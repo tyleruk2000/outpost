@@ -97,6 +97,38 @@ describe("the kind of question", () => {
     expect(intent("store petrol safely").vehicle).toBe(false);
   });
 
+  // outpost-1cws, as a rule for every subject: asked how to do something, or what to do, an encyclopaedia's article
+  // says what the thing is; a manual, a guide or a questions and answers site says what to do.
+  it("counts an encyclopaedia's article for less than practical guidance when asked how to do something or what to do", () => {
+    const encyclopaedia = (q: string) =>
+      adjustFor(intent(q), { title: "Automotive battery", collection: "Wikipedia", tags: [], article: true });
+    for (const q of [
+      "how to change a car battery",
+      "how do I change a car battery",
+      "what to do when the car battery is flat",
+      "replace car battery",
+    ]) {
+      expect(intent(q).practical, q).toBe(true);
+      expect(encyclopaedia(q).factor, q).toBeLessThan(1);
+      expect(encyclopaedia(q).notes, q).toContain("says what it is, not what to do");
+      const guide = adjustFor(intent(q), {
+        title: "Replacing a battery",
+        collection: "Motor Vehicle Mechanics Q&A",
+        tags: [],
+        article: true,
+      });
+      expect(guide.factor, q).toBeGreaterThan(encyclopaedia(q).factor);
+    }
+    // Not asking what to do: how something works, how long or how much, or just its name.
+    for (const q of ["how does a car battery work", "how long does a car battery last", "car battery"]) {
+      expect(intent(q).practical, q).toBe(false);
+      expect(encyclopaedia(q).notes, q).not.toContain("says what it is, not what to do");
+    }
+    // The person's own pages and other kinds of reference collection are never judged so.
+    const own = adjustFor(intent("how to change a car battery"), { title: "Car battery", collection: "Wikipedia", tags: [] });
+    expect(own.notes).not.toContain("says what it is, not what to do");
+  });
+
   it("lowers a result plainly in another meaning of a word, unless the question asks for that meaning", () => {
     const railway = {
       title: "Canadian Pacific Railway",

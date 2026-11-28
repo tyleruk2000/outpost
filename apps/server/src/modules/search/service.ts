@@ -1222,7 +1222,8 @@ export function createSearchService(ctx: AppContext): SearchService {
         const parts = scoreFields(terms, fields);
         if (parts.found === 0 || parts.coverage < RELAXED_COVERAGE) return [];
         if (parts.found === parts.of) everyWord?.add(resultKey(result));
-        const answers = nouns && !(intent && saysWhatItIs(intent, { collection: result.collection, article: result.kind === "reference" }));
+        const answers =
+          nouns && !(intent?.medical && saysWhatItIs(intent, { collection: result.collection, article: result.kind === "reference" }));
         if (answers && titleIsAnswer(result.title, terms, nouns)) {
           // The words it lacks only say what to do ("treat"): scored on the words a title would hold, it holds them all.
           const held = new Set(nouns.map((noun) => noun.toLowerCase()));

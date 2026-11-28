@@ -102,9 +102,10 @@ const MEDICAL_SOURCE =
 const FIRST_AID_SOURCE = /\bfirst[- ]aid\b/i;
 const ENCYCLOPAEDIA = /\b(wikipedia|wikimed|encyclopa?edias?)\b/i;
 /**
- * What an encyclopaedia's article keeps of its score for a question asking what to do about an injury or an illness
- * ("what to do for a burn", "treat a snake bite"): its article on a burn says what a burn is, and a first aid manual
- * what to do. Every burn article's title holds "burn", as "Ken Burns" does, and came before the first aid manual.
+ * What an encyclopaedia's article keeps of its score for a question asking how to do something or what to do
+ * ("what to do for a burn", "treat a snake bite", "how to change a car battery"): its article on a burn says what a
+ * burn is, and a first aid manual what to do. Every burn article's title holds "burn", as "Ken Burns" does, and came
+ * before the first aid manual.
  */
 export const SAYS_WHAT_IT_IS = 0.9;
 const HOW_TO_SOURCE =
@@ -141,6 +142,12 @@ const SENSES: Sense[] = [
 export interface Intent {
   medical: boolean;
   howTo: boolean;
+  /**
+   * It asks how to do something or what to do ("how to change a car battery", "how do I…", "what to do for a burn",
+   * "treat a burn"), not how something works, how long or how much: practical guidance answers it, and an
+   * encyclopaedia's article on the thing does not (`saysWhatItIs`).
+   */
+  practical?: boolean;
   vehicle: boolean;
   safety: boolean;
   /** Ambiguous words of the question in the household's sense, with the pattern of the other sense. */
@@ -168,12 +175,16 @@ export function intentOf(query: IntentQuery): Intent {
       // "CPR railway" is about the railway.
       !sense.other.test(typed),
   ).map((sense) => ({ word: words[stemmed.indexOf(sense.word)]!, other: sense.other }));
+  const asking = (...small: string[]) => small.some((word) => ignored.includes(word));
+  const leadsWithAction = stemmed.length > 1 && ACTION.has(stemmed[0]!);
+  const practical =
+    (asking("how") && (asking("to") || (asking("do", "can", "should") && asking("i", "we", "you")))) ||
+    (asking("what") && asking("do")) ||
+    leadsWithAction;
   return {
     medical: has(MEDICAL) || phrase.includes("first aid"),
-    howTo:
-      ignored.some((word) => HOW_WORDS.has(word)) ||
-      (ignored.includes("what") && ignored.includes("do")) ||
-      (stemmed.length > 1 && ACTION.has(stemmed[0]!)),
+    howTo: ignored.some((word) => HOW_WORDS.has(word)) || practical,
+    practical,
     vehicle: has(VEHICLE),
     safety: phrase.includes("carbon monoxide") || (has(HAZARD) && has(SAFETY)),
     senses,
@@ -197,11 +208,13 @@ function offSubject(intent: Intent, collection: string | null): boolean {
 }
 
 /**
- * Asked what to do about an injury or an illness, an encyclopaedia's article says what it is (`SAYS_WHAT_IT_IS`): its
- * title naming the injury does not make it the answer, and it is not favoured as a medical source.
+ * Asked how to do something or what to do (`Intent.practical`), whatever the subject, an encyclopaedia's article says
+ * what the thing is (`SAYS_WHAT_IT_IS`): its title naming the thing does not make it the answer, and for an injury or
+ * an illness it is not favoured as a medical source. Practical guidance (a manual, a guide, questions and answers,
+ * first aid) says what to do. Asked how long, how much or how something works, an encyclopaedia is judged as any source.
  */
 export function saysWhatItIs(intent: Intent, source: Pick<IntentSource, "collection" | "article">): boolean {
-  return intent.medical && intent.howTo && Boolean(source.article) && ENCYCLOPAEDIA.test(source.collection ?? "");
+  return Boolean(intent.practical) && Boolean(source.article) && ENCYCLOPAEDIA.test(source.collection ?? "");
 }
 
 /** How a result's score is adjusted for the kind of question, and why. */
