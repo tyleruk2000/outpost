@@ -3,10 +3,13 @@
  * search bar, the Tools and Layers buttons and the cards of other things are put away, the
  * app's bottom bar with them, and presses on the map belong to the task.
  */
-export type PhoneTask = "directions";
+import type { Tool } from "../map-chrome";
 
-export function phoneTaskOf({ isDesktop, directions }: { isDesktop: boolean; directions: boolean }): PhoneTask | null {
+export type PhoneTask = "directions" | "measure";
+
+export function phoneTaskOf({ isDesktop, directions, tool }: { isDesktop: boolean; directions: boolean; tool: Tool }): PhoneTask | null {
   if (isDesktop) return null;
   if (directions) return "directions";
+  if (tool === "measure") return tool;
   return null;
 }

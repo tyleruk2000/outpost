@@ -157,25 +157,26 @@ for (const setUp of SET_UPS) {
       expect(centre.y).toBeGreaterThan(search.y + search.height);
       expect(centre.y).toBeLessThan((search.y + search.height + readout.y) / 2);
 
-      // Measuring: the card comes up from the foot, and the map above it can still be touched.
+      // Measuring is a task: its bar at the top in place of the search bar, its sheet at the foot in place of the Maps
+      // list and the bar of screens, and the map between them can still be touched.
       await takeUp(page, "Measure a distance");
-      await expect(page.getByRole("heading", { name: "Measure" })).toBeVisible();
-      // The map did not move for the card: the centre is where it was, and still in the clear.
-      await page.waitForTimeout(450);
-      const still = await cross(page);
-      expect(Math.hypot(still.x - centre.x, still.y - centre.y), "how far the centre moved when the card came up").toBeLessThanOrEqual(1);
+      await expect(page.locator("header[data-task-bar]").getByRole("heading", { name: "Measure" })).toBeVisible();
+      await expect(page.getByLabel("Search the map")).toHaveCount(0);
+      await expect(page.locator('nav[aria-label="Main"]')).toBeHidden();
+      await atRest(page);
+      const measuring = await cross(page);
       for (const [dx, dy] of [
         [-50, -6],
         [0, -40],
         [-70, -44],
       ]) {
-        await page.touchscreen.tap(centre.x + dx!, centre.y + dy!);
+        await page.touchscreen.tap(measuring.x + dx!, measuring.y + dy!);
       }
-      await expect(page.getByText(/^2 legs, last leg heading/)).toBeVisible();
+      await expect(page.getByText(/2 legs, last leg heading/)).toBeVisible();
       await atRest(page);
       expect(await wrong(page), "measuring").toEqual([]);
-      // The card has the sheet's place: edge to edge at the foot, the sheet and the readout out of the way while it is up.
-      await expectInSheetsPlace(page, centre);
+      const measureSheet = (await page.locator('section[data-task-sheet][aria-label="Measure"]').boundingBox())!;
+      expect(measureSheet.y, "the sheet below the cross at the centre").toBeGreaterThan((await cross(page)).y + 10);
       await page.getByRole("button", { name: "Stop measuring" }).tap();
 
       // A found position, with its sun times open: more than the card may show, so it scrolls inside itself.

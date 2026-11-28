@@ -52,17 +52,21 @@ export function TaskBar({
         <BarClose label={closeLabel} onClose={onClose} />
         <div className="min-w-0 flex-1 px-1">
           {onRename ? (
-            <button
-              type="button"
-              onClick={onRename}
-              aria-label={renameLabel ?? `Rename “${title}”`}
-              className="-mx-1 flex min-h-11 max-w-full items-center gap-1.5 rounded-control px-1 text-left hover:bg-spine-active focus-visible:outline-spine-ink"
-            >
-              <span className="min-w-0 text-body font-semibold break-words">{title}</span>
-              <PenLine aria-hidden className="size-4 shrink-0 text-spine-ink-muted" />
-            </button>
+            <>
+              {/* The task's heading is its thing's name; what is pressed says what pressing it does. */}
+              <h2 className="sr-only">{title}</h2>
+              <button
+                type="button"
+                onClick={onRename}
+                aria-label={renameLabel ?? `Rename “${title}”`}
+                className="-mx-1 flex min-h-11 max-w-full items-center gap-1.5 rounded-control px-1 text-left hover:bg-spine-active focus-visible:outline-spine-ink"
+              >
+                <span className="min-w-0 text-body font-semibold break-words">{title}</span>
+                <PenLine aria-hidden className="size-4 shrink-0 text-spine-ink-muted" />
+              </button>
+            </>
           ) : (
-            <p className="text-body font-semibold break-words">{title}</p>
+            <h2 className="text-body font-semibold break-words">{title}</h2>
           )}
           {detail ? <p className="tabular text-small text-spine-ink-muted">{detail}</p> : null}
         </div>

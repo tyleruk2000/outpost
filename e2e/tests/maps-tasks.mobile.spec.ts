@@ -1,0 +1,151 @@
+/**
+ * Tasks on a phone (docs/development/maps-redesign.md, part 3): each tool taken up is a task with
+ * a bar of its own across the top (the spine's colour, ✕ leading) and a sheet of its own at the
+ * foot, the search bar, Layers, Tools and the bar of screens put away while it is in hand. Each
+ * task is taken up here, used, and left, at 320 and 390 pixels wide, in both themes and with the
+ * largest text, and each state is held to the layout audit (layout-audit.ts), bar included.
+ *
+ * With MAPS_SHOTS set to a folder, a picture of each task's bar and sheet is written there.
+ */
+import path from "node:path";
+import type { Locator, Page } from "@playwright/test";
+import { agreeClocks, api, expect, test, watchForErrors } from "./fixtures";
+import { auditLayout, type Finding } from "./layout-audit";
+import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
+import { MAPS_SHEET, takeUpTool } from "./maps-phone";
+
+test.use({ timezoneId: "Europe/London", deviceScaleFactor: 2 });
+
+const VIEW = `/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=13`;
+const SHOTS = process.env.MAPS_SHOTS;
+
+const SET_UPS = [
+  { name: "320 by 568, light", width: 320, height: 568, root: 16, scheme: "light" as const },
+  { name: "390 by 844, dark", width: 390, height: 844, root: 16, scheme: "dark" as const },
+  { name: "320 by 568, the largest text, dark", width: 320, height: 568, root: 24, scheme: "dark" as const },
+  { name: "390 by 844, the largest text, light", width: 390, height: 844, root: 24, scheme: "light" as const },
+  // For the pictures only: each size in the other theme.
+  ...(SHOTS
+    ? [
+        { name: "320 by 568, dark", width: 320, height: 568, root: 16, scheme: "dark" as const },
+        { name: "390 by 844, light", width: 390, height: 844, root: 16, scheme: "light" as const },
+      ]
+    : []),
+];
+
+/** What is wrong with the screen as it stands, in words; the task's bar is audited with the rest. */
+async function wrong(page: Page): Promise<string[]> {
+  const findings: Finding[] = await page.evaluate(auditLayout, { shell: ['nav[aria-label="Main"]'] });
+  return findings
+    .filter((finding) => !finding.shell)
+    .filter((finding) => !(finding.kind === "small-target" && finding.what.startsWith("link in a line of text")))
+    .filter((finding) => !finding.what.includes("a handle of the box on the map"))
+    .map((finding) => `${finding.kind}: ${finding.what} (${finding.detail})`);
+}
+
+const atRest = async (page: Page) => {
+  await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(450);
+};
+
+async function cross(page: Page): Promise<{ x: number; y: number }> {
+  const box = (await page.locator("[data-centre-mark]").boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+const taskBar = (page: Page) => page.locator("header[data-task-bar]");
+const taskSheet = (page: Page, name: string) => page.locator(`section[data-task-sheet][aria-label="${name}"]`);
+
+/** A task in hand: its bar at the top, its sheet at the foot, and what is not the task put away. */
+async function expectTask(page: Page, title: string | RegExp, sheet: string): Promise<{ bar: Locator; sheet: Locator }> {
+  const bar = taskBar(page);
+  await expect(bar.getByRole("heading", { name: title })).toBeVisible({ timeout: 15_000 });
+  const foot = taskSheet(page, sheet);
+  await expect(foot).toBeVisible();
+  await expect(page.getByLabel("Search the map")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Tools", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Layers", exact: true })).toHaveCount(0);
+  await expect(page.locator('nav[aria-label="Main"]')).toBeHidden();
+  await expect(page.locator(MAPS_SHEET)).toHaveCount(0);
+  // The bar is at the very top, edge to edge; the sheet's foot is the screen's.
+  const box = (await bar.boundingBox())!;
+  expect(box.y, "the bar at the top").toBeLessThanOrEqual(1);
+  expect(box.width, "the bar edge to edge").toBeGreaterThanOrEqual(page.viewportSize()!.width - 0.5);
+  const sheetBox = (await foot.boundingBox())!;
+  expect(Math.abs(sheetBox.y + sheetBox.height - page.viewportSize()!.height), "the sheet on the foot of the screen").toBeLessThanOrEqual(
+    1,
+  );
+  // ✕ leads.
+  await expect(bar.getByRole("button").first()).toBeVisible();
+  return { bar, sheet: foot };
+}
+
+/** Left: the search bar, the Maps list and the bar of screens are back. */
+async function expectBrowsing(page: Page): Promise<void> {
+  await expect(page.getByLabel("Search the map")).toBeVisible();
+  await expect(page.locator(MAPS_SHEET)).toBeVisible();
+  await expect(page.locator('nav[aria-label="Main"]')).toBeVisible();
+  await expect(taskBar(page)).toHaveCount(0);
+}
+
+async function shot(page: Page, name: string, setUp: (typeof SET_UPS)[number]): Promise<void> {
+  if (!SHOTS) return;
+  await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+  await page.waitForTimeout(300);
+  const large = setUp.root === 24 ? "-largest-text" : "";
+  await page.screenshot({ path: path.join(SHOTS, `${name}-${setUp.width}x${setUp.height}-${setUp.scheme}${large}.png`) });
+}
+
+for (const setUp of SET_UPS) {
+  test.describe(`tasks on a phone, ${setUp.name}`, () => {
+    test.use({ viewport: { width: setUp.width, height: setUp.height }, colorScheme: setUp.scheme });
+    let maps: InstalledTestMaps | undefined;
+    const made: { markers: string[] } = { markers: [] };
+
+    test.beforeEach(async ({ page }) => {
+      await page.clock.setFixedTime(new Date("2026-06-21T09:00:00Z"));
+      await agreeClocks(page, new Date("2026-06-21T09:00:00Z"));
+      await page.addInitScript((size) => {
+        const apply = () => document.documentElement.style.setProperty("font-size", `${size}px`, "important");
+        if (document.documentElement) apply();
+        document.addEventListener("DOMContentLoaded", apply);
+      }, setUp.root);
+      maps = await installTestMaps(page);
+      made.markers = [];
+    });
+
+    test.afterEach(async ({ page }) => {
+      for (const id of made.markers) await api(page, "DELETE", `/api/maps/markers/${id}`);
+      await removeTestMaps(page, maps);
+    });
+
+    test("each task taken up, used and left", async ({ page }) => {
+      test.setTimeout(240_000);
+      const errors = watchForErrors(page);
+      await page.goto(VIEW);
+      await atRest(page);
+      const dismiss = page.getByRole("button", { name: "Dismiss" });
+      if (await dismiss.isVisible()) await dismiss.tap();
+
+      // ── Measure: the running total in the bar; the points' tools in the sheet ──
+      await takeUpTool(page, "Measure a distance");
+      const measure = await expectTask(page, "Measure", "Measure");
+      await atRest(page);
+      const centre = await cross(page);
+      await page.touchscreen.tap(centre.x - 40, centre.y - 10);
+      await measure.sheet.getByRole("button", { name: "Add centre" }).tap();
+      await expect(measure.bar.getByText(/\d k?m \(/)).toBeVisible();
+      await expect(measure.sheet.getByText(/One leg, last leg heading/)).toBeVisible();
+      await expect(measure.sheet.getByRole("button", { name: "Save as a route" })).toBeVisible();
+      await atRest(page);
+      expect(await wrong(page), "measuring").toEqual([]);
+      await shot(page, "measure", setUp);
+      await measure.sheet.getByRole("button", { name: "Undo" }).tap();
+      await expect(measure.sheet.getByRole("button", { name: "Save as a route" })).toHaveCount(0);
+      await measure.bar.getByRole("button", { name: "Stop measuring" }).tap();
+      await expectBrowsing(page);
+
+      expect(errors).toEqual([]);
+    });
+  });
+}

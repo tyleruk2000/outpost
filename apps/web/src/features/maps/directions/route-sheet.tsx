@@ -44,12 +44,12 @@ import {
   unavailableLine,
 } from "../road-route/street-words";
 import { routeTitle, suggestedName } from "../road-route/words";
-import { sheetPad, TaskSheet } from "../task/frame";
+import { sheetPad, TaskSheet, taskAction } from "../task/frame";
 import { type Directions, MAX_STOPS } from "./use-directions";
 import { type DirectionsRoute, pointLabel, routeSummary } from "./words";
 
-/** The four actions under the answer: 52 px each, their words kept at any width. */
-const action = "h-auto min-h-13 flex-col gap-0.5 px-1 py-1.5 text-micro [&_svg]:size-5";
+/** The four actions under the answer. */
+const action = taskAction;
 
 const titleOf = (route: DirectionsRoute) => ("mode" in route ? streetsTitle(route) : routeTitle(route));
 

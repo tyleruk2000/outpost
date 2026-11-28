@@ -77,11 +77,11 @@ describe("the frame of a task", () => {
     );
     expect(observed).not.toBeNull();
     expect(screen.getByRole("region", { name: "Measure" })).toBeInTheDocument();
-    expect(onHeight).toHaveBeenCalledWith(0);
+    expect(onHeight).toHaveBeenCalledWith(0, false);
     expect(own).toHaveBeenCalledWith(0);
     onHeight.mockClear();
     unmount();
-    expect(onHeight).toHaveBeenCalledWith(0);
+    expect(onHeight).toHaveBeenCalledWith(0, false);
   });
 
   it("renames by pressing the name: one plain field with the name in it, and Save", async () => {
@@ -103,8 +103,9 @@ describe("the frame of a task", () => {
   });
 
   it("says which task is in hand on a phone, and none on a wide screen", () => {
-    expect(phoneTaskOf({ isDesktop: false, directions: true })).toBe("directions");
-    expect(phoneTaskOf({ isDesktop: false, directions: false })).toBeNull();
-    expect(phoneTaskOf({ isDesktop: true, directions: true })).toBeNull();
+    expect(phoneTaskOf({ isDesktop: false, directions: true, tool: "browse" })).toBe("directions");
+    expect(phoneTaskOf({ isDesktop: false, directions: false, tool: "browse" })).toBeNull();
+    expect(phoneTaskOf({ isDesktop: false, directions: false, tool: "measure" })).toBe("measure");
+    expect(phoneTaskOf({ isDesktop: true, directions: true, tool: "measure" })).toBeNull();
   });
 });

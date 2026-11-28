@@ -13,8 +13,8 @@ import { cn } from "@/lib/utils";
 export interface TaskFrame {
   /** Where the bar of the task in hand goes: across the top of the screen. Null until the screen has laid it out. */
   bar: HTMLElement | null;
-  /** Told the height of the task's sheet whenever it changes. */
-  onHeight: (height: number) => void;
+  /** Told the height of the task's sheet whenever it changes, and whether it has the whole room under the bar. */
+  onHeight: (height: number, full: boolean) => void;
 }
 
 const TaskFrameContext = createContext<TaskFrame | null>(null);
@@ -36,13 +36,15 @@ export function TaskBarShell({ children }: { children: ReactNode }) {
 }
 
 /**
- * The sheet of the task in hand, across the foot of the map: as tall as what it holds, up to `max-h-[70%]`, or
+ * The sheet of the task in hand, across the foot of the map: as tall as what it holds, up to seven tenths of the
+ * map (`low`: under half, for a task that puts a point at the cross, which must stay in the clear), or
  * the whole room under the bar while `full`. Its height is told to the frame and published as `--sheet-height` on
  * the map's area, so that the map's buttons, the readout and messages stand above it.
  */
 export function TaskSheet({
   label,
   full = false,
+  low = false,
   onHeight,
   className,
   children,
@@ -50,6 +52,8 @@ export function TaskSheet({
   /** What the sheet is, for a screen reader moving between regions. */
   label: string;
   full?: boolean;
+  /** Kept under half the map's height: the cross at the centre of what is left stays clear of the credits over it. */
+  low?: boolean;
   /** Told the height as well as the frame is: where the task fits something into what the sheet leaves clear. */
   onHeight?: (height: number) => void;
   className?: string;
@@ -57,15 +61,15 @@ export function TaskSheet({
 }) {
   const sheet = useRef<HTMLElement>(null);
   const frame = useContext(TaskFrameContext);
-  const latest = useRef({ frame, onHeight });
-  latest.current = { frame, onHeight };
+  const latest = useRef({ frame, onHeight, full });
+  latest.current = { frame, onHeight, full };
   useLayoutEffect(() => {
     const element = sheet.current;
     if (!element || typeof ResizeObserver === "undefined") return;
     const area = element.parentElement;
     const report = () => {
       const height = Math.round(element.getBoundingClientRect().height);
-      latest.current.frame?.onHeight(height);
+      latest.current.frame?.onHeight(height, latest.current.full);
       latest.current.onHeight?.(height);
       // What floats over the map (its buttons, the readout) stands above the sheet, and messages above that.
       area?.style.setProperty("--sheet-height", `${height}px`);
@@ -82,11 +86,16 @@ export function TaskSheet({
     return () => {
       cancelAnimationFrame(frameId);
       observer.disconnect();
-      latest.current.frame?.onHeight(0);
+      latest.current.frame?.onHeight(0, false);
       area?.style.removeProperty("--sheet-height");
       document.documentElement.style.removeProperty("--sheet-toast-lift");
     };
   }, []);
+  // Raised to the whole room or lowered again: told at once, as the map's furniture is put away under a full sheet.
+  useLayoutEffect(() => {
+    const element = sheet.current;
+    if (element) latest.current.frame?.onHeight(Math.round(element.getBoundingClientRect().height), full);
+  }, [full]);
 
   return (
     <section
@@ -96,7 +105,7 @@ export function TaskSheet({
       data-task-sheet=""
       className={cn(
         "absolute inset-x-0 bottom-0 z-20 flex flex-col border-t border-border bg-page",
-        full ? "top-0" : "max-h-[70%] rounded-t-[14px] shadow-float",
+        full ? "top-0" : cn(low ? "max-h-[45%]" : "max-h-[70%]", "rounded-t-[14px] shadow-float"),
         className,
       )}
     >
@@ -104,6 +113,9 @@ export function TaskSheet({
     </section>
   );
 }
+
+/** One of a task's actions in a row under what it says: 52 px tall, its icon over its word, the words kept at any width. */
+export const taskAction = "h-auto min-h-13 flex-col gap-0.5 px-1 py-1.5 text-micro [&_svg]:size-5";
 
 /** The room round what a task's sheet says, clear of the home indicator. */
 export const sheetPad = "px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]";
