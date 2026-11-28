@@ -197,8 +197,15 @@ Signed-By: /etc/apt/keyrings/docker.asc"
   run sudo apt-get update
   run sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   # So that docker works without sudo after the next sign-in.
-  # USER is not set under some shells and as root (sudo -i, a cron job): the account is asked of the system.
-  run sudo usermod -aG docker "${USER:-$(id -un)}"
+  # The person who will run docker: the one who ran sudo, else this sign-in (asked of the system when USER is not set,
+  # as under sudo -i or cron). Never root, which needs no group to run docker and should not be given one.
+  docker_user="${SUDO_USER:-${USER:-$(id -un)}}"
+  if [ "$docker_user" = root ]; then
+    say "Note: not adding root to the docker group. Sign in as the person who will use Outpost and run
+sudo usermod -aG docker <their name>, or run this script as them with sudo."
+  else
+    run sudo usermod -aG docker "$docker_user"
+  fi
 fi
 
 # This sign-in may not be in the docker group yet.
@@ -210,7 +217,7 @@ elif ! $DRY_RUN && ! docker info >/dev/null 2>&1; then
 elif ! $DRY_RUN && docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep -q rootless; then
   say "Note: \`docker\` here is rootless Docker, your own user's, not the system's. Outpost will run there:
 \`sudo docker ps\` will not show it, and it stops when you sign out unless lingering is on
-(sudo loginctl enable-linger ${USER:-$(id -un)}). To use the system's Docker instead, stop this (Ctrl-C) and
+(sudo loginctl enable-linger ${SUDO_USER:-${USER:-$(id -un)}}). To use the system's Docker instead, stop this (Ctrl-C) and
 run it again with --sudo."
 fi
 
