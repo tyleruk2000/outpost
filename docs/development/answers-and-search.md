@@ -332,6 +332,15 @@ word).
   passage holds and no slip for one left out of the relaxed share, `misspelt` in
   `keyword.ts`): main 0.772 (own 0.933), held-out 0.435 (own 0.763), and on 20 further
   questions written before any of their results were seen 0.564 → 0.593 (own 0.710 → 0.746).
+  That held-out set was then not clean: one of its questions was named in the task and used
+  word for word in a unit test, and the changes cover its wording. Its 20 questions are now in
+  `queries.json` as set "held-out-28-nov", reported on their own line and left out of what the
+  main measures assert (they were set on the first 104), and the reference collections are not
+  measured on them (not recorded for them). `held-out.json` now holds 40 questions written blind
+  the same day, "blind-a" (the 20 further questions above, now with patterns) and "blind-b" (20
+  written after the review, before anything was run), each reported apart. At that point: main
+  0.772, first held-out set 0.435, blind-a 0.640, blind-b 0.448 (own items alone: main 0.933,
+  held-out 0.832). The web page "How search was tuned" says what happened.
 - `node scripts/search-eval.mjs http://host:8080` runs it against a running Outpost with
   GET requests only and grades by pattern, each set apart as well (a dropped connection is
   asked once more); `--rescore` also orders that server's

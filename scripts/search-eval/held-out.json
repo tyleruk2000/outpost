@@ -1,49 +1,354 @@
 {
-  "about": "Held-out questions: written on 28 November 2026, before any of the search changes made after it, with what should answer each decided from the fixture library's subjects and not from what search returned. Graded as queries.json is (`grades` for the fixture library, `pi` patterns for the reference collections). NOT for tuning: nothing in ranking, the synonym table or the library may be changed to make one of these do better. It is run with the evaluation and reported on its own line, to show whether what was tuned on the main set carries over to questions nobody tuned on; when it falls behind the main set by much, the main set has been overfitted.",
+  "about": "Held-out questions, written blind on 28 November 2026. \"blind-a\": written before any of their results were seen; their summary scores were looked at while outpost-0vri.16 was worked on, and their search-by-meaning signals once for outpost-0vri.12, but nothing was changed for any of them. \"blind-b\": written after the review of that work, before anything was run. Graded from the fixture library's subjects (`grades`) and with patterns for any library (`pi`). NOT for tuning: nothing in ranking, the synonym and word-form tables or the library may be changed to make one of these do better. The first held-out set is now in queries.json, set \"held-out-28-nov\".",
   "queries": [
-    { "q": "cool a scald", "grades": { "burns": 3, "sunburn": 1 }, "pi": ["scald|burn"] },
     {
-      "q": "car tyre flat",
-      "grades": { "tyre-change": 3, "tyre-pressure": 2, "tire-care": 1, "bike-repair": 1 },
-      "pi": ["tyre|tire|wheel", "flat|puncture|change|repair"]
-    },
-    { "q": "what do I do if the car overheats", "grades": { "car-overheating": 3, "car-maint": 1 }, "pi": ["overheat|coolant|radiator"] },
-    {
-      "q": "keeping warm in a power outage",
-      "grades": { "power-cut": 2, "power-outage": 2, "shelter": 1, "winter-driving": 1 },
-      "pi": ["power|outage|blackout", "warm|heat|cold"]
+      "q": "children with diarrhoea",
+      "grades": {
+        "diarrhea": 3,
+        "oral-rehydration": 2
+      },
+      "pi": ["diarrh"],
+      "sets": ["blind-a"]
     },
     {
-      "q": "water for drinking on a hike",
-      "grades": { "water-handbook": 3, "supplies-list": 1 },
-      "pi": ["water", "drink|purif|filter|treat"]
+      "q": "my kid is dehydrated",
+      "grades": {
+        "oral-rehydration": 3,
+        "first-aid": 2,
+        "nursing-book": 1,
+        "diarrhea": 1
+      },
+      "pi": ["dehydrat|rehydrat"],
+      "sets": ["blind-a"]
     },
-    { "q": "how to splint a broken leg", "grades": { "first-aid": 2, "nursing-book": 1 }, "pi": ["splint|fracture|broken"] },
-    { "q": "headache and dizziness at home", "grades": { "co-alarm": 3 }, "pi": ["carbon monoxide|headache|dizz"] },
-    { "q": "how to tie a clove hitch", "grades": { "knots": 3 }, "pi": ["clove hitch"] },
-    { "q": "pickled onions", "grades": { "pickling": 3 }, "pi": ["pickl"] },
     {
-      "q": "how long does bread keep in the freezer",
-      "grades": { "food-storage": 3, "freezer": 2 },
-      "pi": ["bread|freez", "keep|last|store|freez"]
+      "q": "bitten by a snake",
+      "grades": {
+        "first-aid": 3
+      },
+      "pi": ["snake", "bite|bitten"],
+      "sets": ["blind-a"]
     },
-    { "q": "child has diarrhoea", "grades": { "diarrhea": 3, "oral-rehydration": 2 }, "pi": ["diarrh"] },
-    { "q": "find north at night", "grades": { "no-compass": 3, "compass": 1, "map-reading": 1 }, "pi": ["north|star|navigat"] },
-    { "q": "whistle signal for help", "grades": { "signal-rescue": 3 }, "pi": ["whistle|signal|distress"] },
     {
-      "q": "how much food per person",
-      "grades": { "food-rationing": 3, "supplies-list": 2 },
-      "pi": ["food|ration|calorie", "person|day|people|family"]
+      "q": "nose is bleeding",
+      "grades": {
+        "first-aid": 3
+      },
+      "pi": ["nose ?bleed|epistaxis|nose"],
+      "sets": ["blind-a"]
     },
-    { "q": "VHF distress channel", "grades": { "radio-freqs": 3, "pmr446": 1 }, "pi": ["VHF|channel 16|distress|marine"] },
     {
-      "q": "solar charge a phone",
-      "grades": { "solar-charger": 3, "phone-charging": 2, "solar-sizing": 1 },
-      "pi": ["solar", "phone|charg"]
+      "q": "tyres are flat",
+      "grades": {
+        "tyre-change": 3,
+        "tyre-pressure": 1,
+        "bike-repair": 1
+      },
+      "pi": ["tyre|tire", "flat|puncture|change"],
+      "sets": ["blind-a"]
     },
-    { "q": "lighting a wood burner", "grades": { "wood-stove": 3, "fire-lighting": 1 }, "pi": ["stove|wood burn|fire"] },
-    { "q": "rescue breathing adult", "grades": { "cpr-adult": 3, "first-aid": 2 }, "pi": ["rescue breath|CPR|resuscitat"] },
-    { "q": "storing diesel at home", "grades": { "fuel-storage": 3, "gasoline-storage": 2 }, "pi": ["diesel|fuel|petrol", "stor"] },
-    { "q": "flood water in the house", "grades": { "flood": 3 }, "pi": ["flood"] }
+    {
+      "q": "batteries died in the cold",
+      "grades": {
+        "flashlight": 2,
+        "car-wont-start": 2
+      },
+      "pi": ["batter", "cold|dead|flat"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "frozen food when the electricity goes off",
+      "grades": {
+        "freezer": 3,
+        "power-cut": 1,
+        "power-outage": 1
+      },
+      "pi": ["freez|frozen", "power|electric|outage"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "a broken arm",
+      "grades": {
+        "first-aid": 3,
+        "nursing-book": 2
+      },
+      "pi": ["arm|fracture", "broken|splint|sling|fracture"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "storing gas for the car",
+      "grades": {
+        "gasoline-storage": 3,
+        "fuel-storage": 2
+      },
+      "pi": ["gasoline|petrol|fuel", "stor"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "lit a fire with no matches",
+      "grades": {
+        "fire-lighting": 3,
+        "wood-stove": 1
+      },
+      "pi": ["fire", "match|ferro|tinder"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "grew potatoes",
+      "grades": {
+        "potatoes": 3
+      },
+      "pi": ["potato"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "baked bread without yeast",
+      "grades": {
+        "soda-bread": 3,
+        "sourdough": 1,
+        "bread-machine": 1
+      },
+      "pi": ["bread", "yeast|soda"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "tied a bowline",
+      "grades": {
+        "knots": 3
+      },
+      "pi": ["bowline"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "shivering and confused after falling in a river",
+      "grades": {
+        "first-aid": 3,
+        "nursing-book": 2,
+        "winter-driving": 1
+      },
+      "pi": ["hypotherm|cold water|shiver"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "chest compressions on children",
+      "grades": {
+        "first-aid": 3,
+        "cpr-adult": 1,
+        "hiking-forum": 1
+      },
+      "pi": ["compression|CPR", "child"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "signals to aircraft",
+      "grades": {
+        "signal-rescue": 3
+      },
+      "pi": ["signal|rescue|mirror"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "pickled vegetables",
+      "grades": {
+        "pickling": 3
+      },
+      "pi": ["pickl"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "headaches from the boiler",
+      "grades": {
+        "co-alarm": 3
+      },
+      "pi": ["carbon monoxide|CO alarm|boiler"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "wheel nuts",
+      "grades": {
+        "tyre-change": 3
+      },
+      "pi": ["wheel|tyre|tire", "nut"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "flooded house",
+      "grades": {
+        "flood": 3
+      },
+      "pi": ["flood"],
+      "sets": ["blind-a"]
+    },
+    {
+      "q": "sling for an arm",
+      "grades": {
+        "first-aid": 3,
+        "nursing-book": 1
+      },
+      "pi": ["sling|arm|splint"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "losing heat in the cold",
+      "grades": {
+        "first-aid": 2,
+        "nursing-book": 2,
+        "winter-driving": 1,
+        "shelter": 1
+      },
+      "pi": ["hypotherm|cold", "warm|heat|shiver"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "co detector placement",
+      "grades": {
+        "co-alarm": 3,
+        "fire-safety": 1
+      },
+      "pi": ["carbon monoxide|co alarm|detector"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "test the smoke alarm",
+      "grades": {
+        "fire-safety": 3
+      },
+      "pi": ["smoke alarm|smoke detector"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "two ways out of the house in a fire",
+      "grades": {
+        "fire-safety": 3
+      },
+      "pi": ["fire", "escape|way out|plan"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "ferro rod",
+      "grades": {
+        "fire-lighting": 3
+      },
+      "pi": ["ferro|fire"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "earthing up spuds",
+      "grades": {
+        "potatoes": 3
+      },
+      "pi": ["potato|spud"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "blight on my potato plants",
+      "grades": {
+        "potatoes": 3
+      },
+      "pi": ["blight"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "grid reference eastings",
+      "grades": {
+        "map-reading": 3
+      },
+      "pi": ["grid reference|easting"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "amber weather warning",
+      "grades": {
+        "storm": 3
+      },
+      "pi": ["warning", "amber|storm|weather"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "turn off the gas before a flood",
+      "grades": {
+        "flood": 3
+      },
+      "pi": ["flood", "gas|electric"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "jump leads which clamp first",
+      "grades": {
+        "jump-start": 3,
+        "car-wont-start": 1
+      },
+      "pi": ["jump", "lead|cable|clamp"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "car clicks but will not start",
+      "grades": {
+        "car-wont-start": 3,
+        "jump-start": 2
+      },
+      "pi": ["start", "click|battery|flat"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "radiator cap hot engine",
+      "grades": {
+        "car-overheating": 3
+      },
+      "pi": ["radiator|coolant|overheat"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "wheel nut pattern when changing a tyre",
+      "grades": {
+        "tyre-change": 3
+      },
+      "pi": ["tyre|tire|wheel", "nut|change"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "hay fever tablet with ibuprofen",
+      "grades": {
+        "allergy-tablets": 3,
+        "painkillers": 1
+      },
+      "pi": ["hay fever|antihistamine|allerg"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "sugar and salt drink for dehydration",
+      "grades": {
+        "oral-rehydration": 3,
+        "first-aid": 1
+      },
+      "pi": ["rehydration|dehydrat"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "tarp shelter between trees",
+      "grades": {
+        "shelter": 3
+      },
+      "pi": ["shelter|tarp"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "sizing a battery for solar",
+      "grades": {
+        "solar-sizing": 3,
+        "solar-charger": 1
+      },
+      "pi": ["solar", "battery|size"],
+      "sets": ["blind-b"]
+    },
+    {
+      "q": "PMR radio meeting channel",
+      "grades": {
+        "pmr446": 3,
+        "radio-freqs": 1
+      },
+      "pi": ["PMR|channel"],
+      "sets": ["blind-b"]
+    }
   ]
 }

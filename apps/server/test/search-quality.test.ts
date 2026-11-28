@@ -62,6 +62,13 @@ const everyday = (rows: Row[]) => rows.filter((row) => row.sets.includes("everyd
 /** What five people asked in the persona tests of 24 November 2026, keyboard-mashing included. */
 const persona = (rows: Row[]) => rows.filter((row) => row.sets.includes("persona"));
 /**
+ * The first held-out set, moved into queries.json on 28 November 2026 (set "held-out-28-nov"): reported on its own, and
+ * left out of what the measures below were set on, the 104 questions before it.
+ */
+const firstHeldOut = (rows: Row[]) => rows.filter((row) => row.sets.includes("held-out-28-nov"));
+const tuned = (rows: Row[]) => rows.filter((row) => !row.sets.includes("held-out-28-nov"));
+const blind = (rows: Row[], set: string) => rows.filter((row) => row.sets.includes(set));
+/**
  * The library's own items alone, graded against their own grades: the reference collections were recorded for the
  * main set's questions, so beside other questions they hold little to find, and the gap between sets measured on
  * everything is partly theirs. Measured on these, a gap is the ranking's.
@@ -159,7 +166,8 @@ describe("search quality on the household evaluation set", () => {
     // The reference collections on their own, as the search screen asks for them, one search after another.
     const base = await app.app.listen({ port: 0, host: "127.0.0.1" });
     for (const query of loadQueries() as Query[]) {
-      if (query.pi.length === 0) continue;
+      // The reference collections were recorded for the first 104 questions only.
+      if (query.pi.length === 0 || query.sets?.includes("held-out-28-nov")) continue;
       referenceRows.push(measureReference(query, await readReference(base, query.q)));
     }
     keywordDone = true;
@@ -168,7 +176,7 @@ describe("search quality on the household evaluation set", () => {
     // A file, not the console: the test runner keeps a passing test's output to itself.
     if (process.env.SEARCH_EVAL_OUT) {
       const withMeaning = meaningRows.length
-        ? `${formatTable(meaningRows)}\n\n${formatSummary("fixture library, keyword again", summarise(keywordAgain))}\n${formatSummary("fixture library, with search by meaning", summarise(meaningRows))}\n${formatSummary("fixture library, with search by meaning, household questions", summarise(household(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, everyday searches", summarise(everyday(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, persona questions", summarise(persona(meaningRows)))}\nFound by meaning alone for keyboard-mashing: ${persona(
+        ? `${formatTable(meaningRows)}\n\n${formatSummary("fixture library, keyword again", summarise(tuned(keywordAgain)))}\n${formatSummary("fixture library, with search by meaning", summarise(tuned(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, household questions", summarise(household(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, everyday searches", summarise(everyday(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, persona questions", summarise(persona(meaningRows)))}\nFound by meaning alone for keyboard-mashing: ${persona(
             meaningRows,
           )
             .filter((row) => !row.expects)
@@ -177,7 +185,10 @@ describe("search quality on the household evaluation set", () => {
         : "";
       writeFileSync(
         process.env.SEARCH_EVAL_OUT,
-        `${formatTable(rows)}\n\n${formatSummary("fixture library", summarise(rows))}\n${formatSummary("fixture library, household questions", summarise(household(rows)))}\n${formatSummary("fixture library, everyday searches", summarise(everyday(rows)))}\n${formatSummary("fixture library, persona questions", summarise(persona(rows)))}\n${formatSummary("held-out questions (not tuned on)", summarise(heldOutRows))}\n${extraRows.length ? `${formatSummary("further questions (SEARCH_EVAL_EXTRA)", summarise(extraRows))}\n` : ""}${formatSummary("fixture library, its own items alone", summarise(ownOnly(rows)))}\n${formatSummary("held-out questions, the library's own items alone", summarise(ownOnly(heldOutRows)))}\n${extraRows.length ? `${formatSummary("further questions, the library's own items alone", summarise(ownOnly(extraRows)))}\n` : ""}\n${formatTable(heldOutRows)}\n\n${extraRows.length ? `${formatTable(extraRows)}\n\n` : ""}${withMeaning}${formatReference("recorded reference collections", referenceRows)}\n`,
+        `${formatTable(rows)}\n\n${formatSummary("fixture library", summarise(tuned(rows)))}
+${formatSummary("first held-out set, moved to the main set", summarise(firstHeldOut(rows)))}\n${formatSummary("fixture library, household questions", summarise(household(rows)))}\n${formatSummary("fixture library, everyday searches", summarise(everyday(rows)))}\n${formatSummary("fixture library, persona questions", summarise(persona(rows)))}\n${formatSummary("held-out questions (not tuned on)", summarise(heldOutRows))}
+${formatSummary("held-out, blind-a", summarise(blind(heldOutRows, "blind-a")))}
+${formatSummary("held-out, blind-b", summarise(blind(heldOutRows, "blind-b")))}\n${extraRows.length ? `${formatSummary("further questions (SEARCH_EVAL_EXTRA)", summarise(extraRows))}\n` : ""}${formatSummary("fixture library, its own items alone", summarise(ownOnly(tuned(rows))))}\n${formatSummary("held-out questions, the library's own items alone", summarise(ownOnly(heldOutRows)))}\n${extraRows.length ? `${formatSummary("further questions, the library's own items alone", summarise(ownOnly(extraRows)))}\n` : ""}\n${formatTable(heldOutRows)}\n\n${extraRows.length ? `${formatTable(extraRows)}\n\n` : ""}${withMeaning}${formatReference("recorded reference collections", referenceRows)}\n`,
       );
     }
     await app?.close();
@@ -185,7 +196,7 @@ describe("search quality on the household evaluation set", () => {
   });
 
   it("puts a useful answer in the first three for nearly every question, and finds something for every one", () => {
-    const summary = summarise(rows);
+    const summary = summarise(tuned(rows));
     expect(summary.success3).toBeGreaterThanOrEqual(0.95);
     expect(summary.zeroResultRate).toBe(0);
     expect(summarise(household(rows)).ndcg5).toBeGreaterThanOrEqual(0.81);
@@ -265,7 +276,7 @@ describe("search quality on the household evaluation set", () => {
     }, 300_000);
 
     it("does at least as well with search by meaning on, and puts the first aid manual first for rescue breaths", () => {
-      const summary = summarise(meaningRows);
+      const summary = summarise(tuned(meaningRows));
       expect(summary.success3).toBeGreaterThanOrEqual(0.95);
       expect(summary.zeroResultRate).toBe(0);
       expect(summarise(household(meaningRows)).ndcg5).toBeGreaterThanOrEqual(summarise(household(keywordAgain)).ndcg5);

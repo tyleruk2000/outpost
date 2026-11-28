@@ -274,9 +274,9 @@ describe("other forms of the same word", () => {
 
   it("searches them with the word, without saying so, and counts them nearly as typed", async () => {
     const test = await app();
-    note(test, "d", "Diarrhoea in children", "Give small sips of oral rehydration solution often.");
+    note(test, "d", "Rashes in children", "A rash that does not fade under a glass needs a doctor at once.");
     note(test, "t", "Teeth", "Brush teeth twice a day.");
-    const child = await search(test, "child has diarrhoea");
+    const child = await search(test, "child with a rash");
     expect(ids(child)).toEqual(["d"]);
     expect(child.alsoSearched).not.toContain("children");
     expect(child.results[0].why).not.toMatch(/also matched|said another way/);
