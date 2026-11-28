@@ -311,6 +311,7 @@ export async function registerSemantic(app: FastifyInstance, ctx: AppContext): P
       return Boolean(provider && index.has(provider.modelId));
     },
     weight: () => settings.get("search.hybrid.semanticWeight"),
+    modelId: () => currentProvider()?.modelId ?? null,
     async searchPassages({ q, kinds, limit, within, exclude, signal }) {
       const provider = currentProvider();
       if (!provider) return [];

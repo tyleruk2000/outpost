@@ -16,6 +16,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
 import { chunks, searchEntities } from "../../db/schema.ts";
+import { BUILT_IN_MODEL_ID } from "../semantic/built-in-model.ts";
 import { type AlsoIn, type CardSource, cardQuery, collapseSameTitles, firstCard, type SearchCard, waterCard } from "./cards.ts";
 import { type ChunkOptions, chunkSections, type Section } from "./chunker.ts";
 import { reciprocalRankFusion } from "./fusion.ts";
@@ -233,6 +234,8 @@ export interface SearchSource {
   kind?: string;
   isAvailable(): boolean;
   weight(): number;
+  /** For a semantic source: the full id of the model it uses now, or null. */
+  modelId?(): string | null;
   search(params: {
     q: string;
     kinds?: string[];
@@ -615,12 +618,26 @@ const NEVER_BY_MEANING_ALONE: ReadonlySet<string> = new Set(["contact"]);
  */
 export const UNANCHORED_FLOOR = 0.46;
 
+/**
+ * `UNANCHORED_FLOOR` is a similarity, and similarities are a model's own: measured for the model that comes with
+ * Outpost, it means nothing for another. Each model it was measured for, by its full id; any other model gets none
+ * (meaning alone is let in as before it), and the log says so once.
+ */
+export const UNANCHORED_FLOORS: ReadonlyMap<string, number> = new Map([[BUILT_IN_MODEL_ID, UNANCHORED_FLOOR]]);
+
 export const BESIDE_WORDS: MeaningAlone = {
   floor: MEANING_FLOOR,
   unanchored: UNANCHORED_FLOOR,
   most: MEANING_ONLY_MOST,
   never: NEVER_BY_MEANING_ALONE,
 };
+
+/** `BESIDE_WORDS` for the model in use: its own floor for meaning the words do not back, or none. */
+export function besideWordsFor(modelId: string | null, unmeasured: (modelId: string) => void = () => {}): MeaningAlone {
+  const unanchored = modelId === null ? undefined : UNANCHORED_FLOORS.get(modelId);
+  if (unanchored === undefined && modelId !== null) unmeasured(modelId);
+  return { ...BESIDE_WORDS, unanchored: unanchored ?? 0 };
+}
 export const MEANING_ONLY: MeaningAlone = { floor: 0, unanchored: 0, most: Number.POSITIVE_INFINITY, never: new Set() };
 
 /** Which results hold every word that matters, and which are trusted sources for the question (intent.ts). */
@@ -923,6 +940,14 @@ export function createSearchService(ctx: AppContext): SearchService {
     return hiddenKept;
   }
   const unseen = () => hiddenHere().passages;
+  const semanticSource = () => sources.find((source) => source.layer === "semantic");
+  const unmeasuredNoted = new Set<string>();
+  /** Said once per model: no floor was measured for it (`UNANCHORED_FLOORS`). */
+  const noteUnmeasured = (modelId: string) => {
+    if (unmeasuredNoted.has(modelId)) return;
+    unmeasuredNoted.add(modelId);
+    ctx.log.info({ modelId }, "search by meaning: no floor measured for this model, so results by meaning alone are let in without one");
+  };
 
   const suggester = createSuggester(
     sqlite,
@@ -1600,7 +1625,7 @@ export function createSearchService(ctx: AppContext): SearchService {
             semanticWeight: ctx.services.settings.get("search.hybrid.semanticWeight"),
           },
           keyword.held,
-          mode === "semantic" ? MEANING_ONLY : BESIDE_WORDS,
+          mode === "semantic" ? MEANING_ONLY : besideWordsFor(semanticSource()?.modelId?.() ?? null, noteUnmeasured),
         );
       }
       // No word of the query is in any passage, and nothing is close in meaning: what is nearest to it is not about

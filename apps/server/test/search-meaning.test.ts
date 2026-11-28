@@ -1,6 +1,7 @@
 /** How meaning is put on the one scale of the results list (service.ts, `blendMeaning`). */
 import { describe, expect, it } from "vitest";
 import {
+  besideWordsFor,
   blendMeaning,
   MEANING_CEILING,
   MEANING_LIFT,
@@ -9,6 +10,7 @@ import {
   SAME_MEANING,
   type SearchResult,
 } from "../src/modules/search/service.ts";
+import { BUILT_IN_MODEL_ID } from "../src/modules/semantic/built-in-model.ts";
 
 const result = (entityId: string, score: number, sources = ["keyword"], why = "All 3 words"): SearchResult => ({
   kind: "note",
@@ -74,6 +76,13 @@ describe("meaning in the list of results", () => {
     // A result holding every word that meaning finds far: it backs nothing.
     const unbacked = blendMeaning([result("words", 0.8)], [near("x", 0.55), near("y", 0.45), near("words", 0.2)], weights, held(["words"]));
     expect(alone(unbacked)).toEqual(["x"]);
+  });
+
+  it("asks for the floor measured for the model in use, and for none from a model it was not measured for", () => {
+    expect(besideWordsFor(BUILT_IN_MODEL_ID).unanchored).toBe(0.46);
+    const unmeasured: string[] = [];
+    expect(besideWordsFor("ollama:nomic-embed-text", (id) => unmeasured.push(id)).unanchored).toBe(0);
+    expect(unmeasured).toEqual(["ollama:nomic-embed-text"]);
   });
 
   it("does not lift a result the words put down as another sense of the question's word", () => {
