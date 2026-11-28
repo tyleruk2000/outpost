@@ -84,6 +84,8 @@ export interface MapEvents {
   move: undefined;
   /** The camera came to rest. */
   moveend: CameraView;
+  /** The camera came to rest after a move the person made (a pan, a pinch, a key): not a fly, a fit or a first fix. */
+  personmoveend: undefined;
   /** The pointer's position over the map, or null when it leaves (and on touch screens). */
   pointer: LatLon | null;
   click: { position: LatLon; point: { x: number; y: number }; hit: MapHit | null };
@@ -302,10 +304,12 @@ export class MapEngine {
     map.on("zoom", () => {
       if (this.box && this.boxHandles.size > 0) this.fitEdgeHandles(this.box);
     });
-    map.on("moveend", () => {
+    map.on("moveend", (event) => {
       // West, south, east and north of the whole canvas where a move ended, for the end-to-end tests to place what is drawn.
       container.dataset.mapBounds = map.getBounds().toArray().flat().join(",");
       this.emit("moveend", this.getView());
+      // MapLibre gives a move made by a pointer, a finger or a key the event that made it; one made by code has none.
+      if ((event as { originalEvent?: unknown }).originalEvent) this.emit("personmoveend", undefined);
     });
     map.on("dataloading", () => {
       container.dataset.mapIdle = "false";

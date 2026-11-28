@@ -17,7 +17,7 @@ import {
   type TrackDto,
   type TrackWithGeometryDto,
 } from "@outpost/shared";
-import { CircleAlert, Crosshair, FileUp, PanelLeftOpen, Radar, Route as RouteIcon } from "lucide-react";
+import { CircleAlert, FileUp, PanelLeftOpen, Radar, Route as RouteIcon } from "lucide-react";
 import { type DragEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -64,11 +64,18 @@ import { DirectionsBar } from "./directions/route-bar";
 import { DirectionsSheet } from "./directions/route-sheet";
 import { type PickerTarget, useDirections } from "./directions/use-directions";
 import { directionsBounds, endsData, whereIAmState } from "./directions/words";
+import { DrawBar, DrawSheet } from "./draw/draw-task";
+import { drawingWasLeft, useDraw } from "./draw/use-draw";
+import { FindLayersBar, FindLayersSheet } from "./find-layers/find-layers-task";
+import { useFindInLayers } from "./find-layers/use-find-in-layers";
+import { FindRoutePanel } from "./find-route/find-route-panel";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
 import { PREVIEW_TRACK_ID } from "./find-route/words";
 import { useGreyLine } from "./grey-line/grey-line";
 import { setNightShading, useGeolocation, useIsDesktop, useMapTheme, useStoredState } from "./hooks";
 import { useSatellite } from "./imagery/use-satellite";
+import { KeepBar, KeepSheet } from "./keep/keep-task";
+import { useKeepMap } from "./keep/use-keep-map";
 import { type ContourReach, contourReach, contoursSupported } from "./lib/contours";
 import { formatPosition, isReadoutFormat, type ReadoutFormat } from "./lib/coords";
 import { formatDistance, type LatLon } from "./lib/geo";
@@ -85,36 +92,15 @@ import {
 import { MARKER_HEX } from "./lib/palette";
 import { iconOf, pinGlyphOf } from "./lib/place-icons";
 import { pressWord } from "./lib/press";
-import {
-  addPoint,
-  closeLoop,
-  insertPoint,
-  isStoredRouteDraft,
-  movePoint,
-  redo,
-  removePoint,
-  type StoredRouteDraft,
-  startEdit,
-  undo,
-} from "./lib/route-edit";
+import { redo, removePoint, undo } from "./lib/route-edit";
 import type { SearchResult } from "./lib/search";
 import type { StyleInput } from "./lib/style";
 import { regionsCacheKey } from "./lib/tiles";
 import { useUtmGrid } from "./lib/use-utm-grid";
-import {
-  type CameraView,
-  DEFAULT_VIEW,
-  isCameraView,
-  parseView,
-  ROUTE_DRAFT_KEY,
-  readStored,
-  STORAGE_KEYS,
-  withView,
-  writeStored,
-} from "./lib/view";
+import { type CameraView, DEFAULT_VIEW, isCameraView, parseView, readStored, STORAGE_KEYS, withView, writeStored } from "./lib/view";
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
 import type { MapEngine, MapHit } from "./map/engine";
-import { coverageData, EMPTY, locationData, markersData, measureData, pointData, tracksData } from "./map/overlays";
+import { coverageData, EMPTY, locationData, markersData, pointData, tracksData } from "./map/overlays";
 import {
   CONTOUR_NOTES,
   ContextMenu,
@@ -130,16 +116,20 @@ import {
 } from "./map-chrome";
 import { creditsFor, MapFooter } from "./map-footer";
 import { type ClearSpace, MapFurniture } from "./map-furniture";
+import { MeasureBar, MeasureSheet } from "./measure/measure-task";
+import { useMeasure } from "./measure/use-measure";
 import { isNearestKind, NearestDialog } from "./nearest/nearest";
 import { ImportMapFilesDialog } from "./panels/import-map-files";
 import type { OfflineIntent } from "./panels/offline";
 import { draftOf, type PlaceDraft } from "./panels/places";
-import { hasUnsavedWork, type RouteDraft } from "./panels/route-editor";
 import { SunGlance } from "./panels/sun-glance";
+import { PlaceBar, type PlaceInHand, PlaceSheet } from "./place/place-task";
+import { usePlaceTask } from "./place/use-place-task";
 import { locatorOf } from "./radio/locator";
 import { readPointRangePath, usePointRange } from "./radio/point-range";
 import { SightCard } from "./radio/sight-card";
 import { SightPanel } from "./radio/sight-panel";
+import { SightBar, SightSheet } from "./radio/sight-task";
 import { useLocatorGrid } from "./radio/use-locator-grid";
 import { useSight } from "./radio/use-sight";
 import { useReach } from "./reach/reach-tool";
@@ -151,6 +141,9 @@ import type { RoadRouteIntent, ShownRoute } from "./road-route/road-route-panel"
 import { addRoadsLink } from "./road-route/route-needs";
 import { SearchBox } from "./search-box";
 import { DesktopPanel, type Detent, detentHeight, MobileSheet, PANEL_TABS, type PanelTab, PanelTabs, PEEK_HEIGHT } from "./side-panel";
+import { TaskFrameProvider } from "./task/frame";
+import { phoneTaskOf } from "./task/task";
+import { useTaskFocus } from "./task/use-task-focus";
 
 /** "Print or save as PDF", fetched when it is first asked for. */
 const PrintTool = lazy(() => import("./print/print-tool"));
@@ -189,49 +182,6 @@ interface Pin {
 }
 
 type MapStatus = "loading" | "ready" | "unsupported" | "failed";
-
-/**
- * A route that was being drawn when the screen was last left or reloaded in this tab.
- * Unsaved points are the person's work: going to look something up in the library and
- * coming back must not lose them.
- */
-function restoreRouteDraft(): RouteDraft | null {
-  try {
-    const stored: unknown = JSON.parse(sessionStorage.getItem(ROUTE_DRAFT_KEY) ?? "null");
-    if (!isStoredRouteDraft(stored) || stored.points.length === 0) return null;
-    // What it looked like before the changes is not kept, so every point counts as unsaved.
-    const edit = { ...startEdit(stored.points), original: [] };
-    return {
-      trackId: stored.trackId,
-      name: stored.name,
-      color: stored.color,
-      edit,
-      selected: null,
-      replacesRecording: stored.replacesRecording,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function keepRouteDraft(draft: RouteDraft | null): void {
-  try {
-    if (!draft || !hasUnsavedWork(draft)) {
-      sessionStorage.removeItem(ROUTE_DRAFT_KEY);
-      return;
-    }
-    const stored: StoredRouteDraft = {
-      trackId: draft.trackId,
-      name: draft.name,
-      color: draft.color,
-      points: draft.edit.points,
-      replacesRecording: draft.replacesRecording,
-    };
-    sessionStorage.setItem(ROUTE_DRAFT_KEY, JSON.stringify(stored));
-  } catch {
-    // Storage refused (a private window): the route then lasts only while this screen is open.
-  }
-}
 
 /** The toast that asks for a press on the map while saving a place. */
 const ADD_PLACE_HINT = "add-place-hint";
@@ -315,18 +265,8 @@ export default function MapsPage() {
     [],
   );
 
-  const [restoredDraft] = useState(restoreRouteDraft);
-  const [routeDraft, setRouteDraft] = useState<RouteDraft | null>(restoredDraft);
-  const [tool, setTool] = useState<Tool>(restoredDraft ? "draw" : "browse");
-  /** Set while asking whether to throw away unsaved points; `then` is what was being done when the question came up. */
-  const [discarding, setDiscarding] = useState<{ then?: () => void; reshaping?: string; points: number } | null>(null);
-  // What the question was about, kept so its words do not change while the dialog closes.
-  const lastDiscarding = useRef(discarding);
-  if (discarding) lastDiscarding.current = discarding;
+  const [tool, setTool] = useState<Tool>(() => (drawingWasLeft() ? "draw" : "browse"));
   const [mapHasKeyboard, setMapHasKeyboard] = useState(false);
-  const [nameRequested, setNameRequested] = useState(false);
-  const nameShown = useCallback(() => setNameRequested(false), []);
-  const [measurePoints, setMeasurePoints] = useState<LatLon[]>([]);
   /** A position to bring into the clear part of the map once the sheet has moved: a place being saved. */
   const [reveal, setReveal] = useState<LatLon | null>(null);
   /** The two ends a line-of-sight check starts with, when it is taken up from a measured path. */
@@ -389,9 +329,32 @@ export default function MapsPage() {
     onShow: showRoadRoute,
   });
   const phoneDirections = !isDesktop && directions.active;
-  useHideBottomBar(phoneDirections);
-  /** How tall the sheet of Directions is on a phone, for the map to keep the route clear of it. */
-  const [directionsHeight, setDirectionsHeight] = useState(0);
+  /** The task in hand on a phone (task/): its bar at the top in place of the search bar, its sheet at the foot. */
+  /** Find in layers on a phone (find-layers/): a field in the bar with its rows under it, the record's card in the sheet. */
+  const findLayers = useFindInLayers();
+  /** "Keep a map of…" on a phone (keep/): Add a place's first step with its field in the bar, the rest in the sheet. */
+  const keepMap = useKeepMap();
+  const phoneTask = phoneTaskOf({
+    isDesktop,
+    directions: directions.active,
+    tool,
+    place: draft !== null || moving !== null,
+    findLayers: findLayers.active,
+    keep: keepMap.active,
+    findRoute: finding,
+  });
+  const placeTask = usePlaceTask({ engine, phone: !isDesktop, draft, setDraft, moving, setMoving });
+  const measure = useMeasure({ engine, active: tool === "measure" });
+  useHideBottomBar(phoneTask !== null);
+  /** Where a task's bar goes, and how tall its sheet is, for the map to keep what the task shows clear of it. */
+  const [taskBar, setTaskBar] = useState<HTMLElement | null>(null);
+  const [{ height: taskHeight, full: taskFull }, setTaskSheet] = useState({ height: 0, full: false });
+  const inTask = phoneTask !== null;
+  useTaskFocus(phoneTask);
+  const taskFrame = useMemo(
+    () => ({ bar: taskBar, onHeight: (height: number, full: boolean) => setTaskSheet({ height, full }) }),
+    [taskBar],
+  );
   /** On a phone, a saved route opened from Routes: shown in the sheet, its Plan it again handed to Directions. */
   const [phoneSaved, setPhoneSaved] = useState<string | null>(null);
   const [locatorGrid, setLocatorGrid] = useLocatorGrid(engine);
@@ -549,6 +512,9 @@ export default function MapsPage() {
       // then still to be seen above it.
       if (fly) setDetent(FORM_DETENT);
       if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
+      // On a phone the place is a task whose sheet comes up over the foot of the map: once it has, the place is slid
+      // into the clear map above it if it is under it.
+      if (!window.matchMedia("(min-width: 48rem)").matches) setReveal({ lat: marker.lat, lon: marker.lon });
     },
     [engine, showPanel, unpick],
   );
@@ -610,82 +576,23 @@ export default function MapsPage() {
 
   // ── Drawing a route ──
 
-  const resetSaveRoute = saveRoute.reset;
-  /**
-   * Takes up the drawing tool: with nothing for a new route, with points to carry on
-   * from (a measured path, a point from the context menu), or with a saved route's line
-   * to change its shape or to start a copy from.
-   */
-  const startDrawing = useCallback(
-    (points: LatLon[] = [], from?: { track: TrackDto; asCopy: boolean; replacesRecording: boolean }) => {
+  /** Drawing a route, or changing a saved one's shape (draw/use-draw.ts). */
+  const drawing = useDraw({
+    engine,
+    saveRoute,
+    setTool,
+    setPanel,
+    setDetent,
+    clearHand: () => {
       setContextMenu(null);
       setPin(null);
       setDraft(null);
       setMoving(null);
-      setMeasurePoints([]);
-      resetSaveRoute();
-      const reshaping = from && !from.asCopy ? from.track : undefined;
-      setRouteDraft({
-        trackId: reshaping?.id,
-        name: from ? (from.asCopy ? `${from.track.name} (copy)` : from.track.name) : "",
-        color: from?.track.color ?? "teal",
-        edit: startEdit(points),
-        selected: null,
-        replacesRecording: reshaping ? from?.replacesRecording : undefined,
-      });
-      setTool("draw");
-      setPanel({ open: true, tab: "routes" });
-      // On a phone: out of the map's way while points are placed; in view when the next step is a name.
-      const naming = points.length >= 2 && !from;
-      setDetent(naming ? "half" : "peek");
-      // The button that started this is about to go. Focus moves to where the next step is: the
-      // name for a path that is already there, otherwise the map, where the arrow keys aim and Enter places a point.
-      if (naming) setNameRequested(true);
-      else engine?.focus();
     },
-    [engine, setPanel, resetSaveRoute],
-  );
-
-  const stopDrawing = useCallback(() => {
-    setRouteDraft(null);
-    setTool("browse");
-    setDiscarding(null);
-    resetSaveRoute();
-  }, [resetSaveRoute]);
-
-  const latestDraft = useRef(routeDraft);
-  latestDraft.current = routeDraft;
-  /** Puts the drawing tool down, asking first if that would lose points that have not been saved. */
-  const closeDrawing = useCallback(
-    (then?: () => void) => {
-      const current = latestDraft.current;
-      if (current && hasUnsavedWork(current)) {
-        return setDiscarding({ then, reshaping: current.trackId ? current.name : undefined, points: current.edit.points.length });
-      }
-      stopDrawing();
-      then?.();
-    },
-    [stopDrawing],
-  );
-
-  const addRoutePoint = useCallback(
-    (position: LatLon) =>
-      setRouteDraft((current) => (current ? { ...current, edit: addPoint(current.edit, position), selected: null } : current)),
-    [],
-  );
-  const addAtCentre = useCallback(() => {
-    const centre = engine?.getCenter();
-    if (centre) addRoutePoint(centre);
-  }, [engine, addRoutePoint]);
-  const stepRoute = useCallback(
-    (step: typeof undo) => setRouteDraft((current) => (current ? { ...current, edit: step(current.edit), selected: null } : current)),
-    [],
-  );
-
-  useEffect(() => keepRouteDraft(routeDraft), [routeDraft]);
-  useEffect(() => {
-    if (restoredDraft) toast("The route you were drawing is back as you left it. It has not been saved yet.");
-  }, [restoredDraft]);
+    openTrack,
+  });
+  const { routeDraft, setRouteDraft, nameRequested, setNameRequested, nameShown, discarding, setDiscarding, lastDiscarding } = drawing;
+  const { startDrawing, stopDrawing, closeDrawing, addRoutePoint, addAtCentre, stepRoute, saveDrawnRoute, latestDraft } = drawing;
 
   // A tab named in the address (/maps?tab=layers, from the quick search) is opened, once for each arrival; with
   // road=1, the Routes tab opens at Road route, and print=1 takes up the page to print once the map is drawn.
@@ -788,36 +695,6 @@ export default function MapsPage() {
     );
   }, [engine, roadShown, phoneDirections, directions.points]);
 
-  const routePoints = routeDraft?.edit.points;
-  const routeColor = routeDraft?.color;
-  const routeSelected = routeDraft?.selected ?? null;
-  useEffect(() => {
-    engine?.setRoute(routePoints && routeColor ? { points: routePoints, color: MARKER_HEX[routeColor], selected: routeSelected } : null);
-  }, [engine, routePoints, routeColor, routeSelected]);
-
-  useEffect(() => {
-    if (!engine) return;
-    const change = (apply: (draft: RouteDraft) => RouteDraft) => setRouteDraft((current) => (current ? apply(current) : current));
-    const offs = [
-      engine.on("routepoint", ({ index }) =>
-        change((draft) => {
-          // The first point pressed again closes a round walk; any other press selects the point.
-          const closed = closeLoop(draft.edit, index);
-          return closed ? { ...draft, edit: closed, selected: null } : { ...draft, selected: draft.selected === index ? null : index };
-        }),
-      ),
-      engine.on("routemove", ({ index, position }) =>
-        change((draft) => ({ ...draft, edit: movePoint(draft.edit, index, position), selected: index })),
-      ),
-      engine.on("routeinsert", ({ index, position }) =>
-        change((draft) => ({ ...draft, edit: insertPoint(draft.edit, index, position), selected: index })),
-      ),
-    ];
-    return () => {
-      for (const off of offs) off();
-    };
-  }, [engine]);
-
   // The middle of the map is marked while the map itself has the keyboard, so "add a point at the centre" can be aimed.
   useEffect(() => {
     const element = container.current;
@@ -833,10 +710,6 @@ export default function MapsPage() {
   }, []);
 
   useEffect(() => {
-    engine?.setOverlay("o-measure", tool === "measure" ? measureData(measurePoints) : EMPTY);
-  }, [engine, tool, measurePoints]);
-
-  useEffect(() => {
     engine?.setOverlay("o-profile", pointData(selectedTrack ? profilePoint : null));
   }, [engine, profilePoint, selectedTrack]);
 
@@ -849,7 +722,9 @@ export default function MapsPage() {
   useEffect(() => {
     if (!engine) return;
     const howToMove = "Drag to move, or use the arrow keys; Shift moves it further.";
-    if (moving && movingMarker)
+    // While a place is put where the cross is on a phone, the cross is the place.
+    if (placeTask.following) engine.setPin(null);
+    else if (moving && movingMarker)
       engine.setPin({
         position: { lat: moving.lat, lon: moving.lon },
         color: MARKER_HEX[movingMarker.color],
@@ -867,7 +742,7 @@ export default function MapsPage() {
       });
     else if (pin) engine.setPin({ position: pin.position, color: theme.primary, draggable: false, label: pin.title });
     else engine.setPin(null);
-  }, [engine, draft, moving, movingMarker, pin, theme.primary]);
+  }, [engine, draft, moving, movingMarker, pin, theme.primary, placeTask.following]);
 
   useEffect(() => {
     if (!engine) return;
@@ -947,9 +822,9 @@ export default function MapsPage() {
   }, [moving, markers.data, movingMarker]);
 
   // Places can be picked up only while nothing else is in hand: not mid-route, not while another place is open.
-  const placesMovable = tool === "browse" && !draft && !moving && !phoneDirections;
+  const placesMovable = tool === "browse" && !draft && !moving && !inTask;
   /** Whether a press on the map's layers (repeaters, what was heard, reference records) opens their card. */
-  const browsing = tool === "browse" && !moving && !draft && !phoneDirections;
+  const browsing = tool === "browse" && !moving && !draft && !inTask;
   useEffect(() => {
     engine?.setPlacesMovable(placesMovable);
   }, [engine, placesMovable]);
@@ -975,13 +850,13 @@ export default function MapsPage() {
       ? compact
         ? foot
         : 0
-      : phoneDirections
-        ? directionsHeight + clear.bottom
+      : inTask
+        ? taskHeight + clear.bottom
         : detentHeight(detent === "peek" ? "peek" : "half", height, peekHeight) + foot;
     // The centre is kept two fifths of the way down the clear part of the map, not half way: a card that comes up
     // from the foot of it (which may take three fifths, less a margin; see maps.css) then never covers the centre,
     // and the map does not have to move when a card appears or grows.
-    const fifth = (isDesktop && !compact) || cardless || phoneDirections ? 0 : Math.max(0, height - top - under) * 0.2;
+    const fifth = (isDesktop && !compact) || cardless || inTask ? 0 : Math.max(0, height - top - under) * 0.2;
     const sheet = under + fifth;
     // Room kept at the foot that nothing lies over: the fifth for a card, and what is held while something is in hand.
     const spare = fifth + (foot - clear.bottom);
@@ -996,7 +871,7 @@ export default function MapsPage() {
     // The cross that marks the centre is 20 px across: a card at the foot stops 12 px short of it.
     const centre = top + Math.max(0, height - top - bottom) / 2;
     setDockRoom(isDesktop && !compact ? undefined : Math.max(0, Math.round(height - centre - 22)));
-  }, [engine, isDesktop, compact, detent, peekHeight, clear, tool, phoneDirections, directionsHeight]);
+  }, [engine, isDesktop, compact, detent, peekHeight, clear, tool, inTask, taskHeight]);
 
   // The route of Directions is fitted again into what is left when the sheet under it changes height (the answer
   // comes, the steps are put away), so that it is never under the sheet.
@@ -1004,14 +879,23 @@ export default function MapsPage() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: when the sheet's height changes, not on every new route (use-directions fits those)
   useEffect(() => {
     if (engine && directionsRoute) engine.fitBounds(directionsBounds(directionsRoute));
-  }, [engine, directionsHeight]);
+  }, [engine, taskHeight]);
 
   // A place being saved is slid into the clear map if it is where the sheet, the readout or a card would hide it.
+  // During a task its sheet changes as the place is placed (the low sheet of choosing gives way to the form): the map is
+  // asked once that sheet has its height, so that it is measured against the sheet that will be there.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asked again whenever the task's sheet changes height
   useEffect(() => {
     if (!engine || !reveal) return;
-    setReveal(null);
-    if (!engine.isInView(reveal)) engine.panTo(reveal);
-  }, [engine, reveal]);
+    const timer = window.setTimeout(
+      () => {
+        setReveal(null);
+        if (!engine.isInView(reveal)) engine.panTo(reveal);
+      },
+      inTask ? 250 : 0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [engine, reveal, taskHeight]);
 
   // The hint to tap the map goes as soon as the map has been tapped (or the tool put down): it lay over the form.
   useEffect(() => {
@@ -1022,7 +906,7 @@ export default function MapsPage() {
 
   const latest = useRef({
     tool,
-    phoneDirections,
+    inTask,
     markers: markers.data,
     tracks: tracks.data,
     openMarker,
@@ -1034,7 +918,7 @@ export default function MapsPage() {
   });
   latest.current = {
     tool,
-    phoneDirections,
+    inTask,
     markers: markers.data,
     tracks: tracks.data,
     openMarker,
@@ -1050,18 +934,15 @@ export default function MapsPage() {
     const offClick = engine.on("click", ({ position, hit }) => {
       const now = latest.current;
       setContextMenu(null);
-      // While Directions is in hand on a phone, presses on the map belong to it: they open no card and no form.
-      if (now.phoneDirections) return;
-      if (now.tool === "measure") {
-        setMeasurePoints((points) => [...points, position]);
-        return;
-      }
+      // While a task is in hand on a phone, presses on the map belong to it: they open no card and no form. Directions
+      // (the one task with no tool) takes none; the tools take theirs below, or hear them for themselves.
+      if (now.inTask && now.tool === "browse") return;
       if (now.tool === "add-place") {
         now.startPlace(position);
         return;
       }
-      // The line-of-sight and resection cards hear presses on the map for themselves.
-      if (now.tool === "sight" || now.tool === "resection") return;
+      // Measuring, line of sight and resection hear presses on the map for themselves.
+      if (now.tool === "measure" || now.tool === "sight" || now.tool === "resection") return;
       // While a page is being laid out the map is only moved about; a press opens nothing.
       if (now.tool === "print") return;
       // While drawing, a press on a saved place or another route is still a press on the map.
@@ -1078,10 +959,10 @@ export default function MapsPage() {
       }
     });
     const offContext = engine.on("context", (event) => {
-      if (latest.current.tool === "browse" && !latest.current.phoneDirections) setContextMenu(event);
+      if (latest.current.tool === "browse" && !latest.current.inTask) setContextMenu(event);
     });
     const offPick = engine.on("placepick", ({ id }) => {
-      if (latest.current.phoneDirections) return;
+      if (latest.current.inTask) return;
       const marker = latest.current.markers?.find((item) => item.id === id);
       if (marker) latest.current.startMove(marker, "map");
     });
@@ -1096,7 +977,6 @@ export default function MapsPage() {
 
   const leaveTool = useCallback(() => {
     setTool("browse");
-    setMeasurePoints([]);
     setSightStart(null);
   }, []);
 
@@ -1130,7 +1010,7 @@ export default function MapsPage() {
         }
         if (event.key === "Enter" && (tool === "measure" || tool === "add-place")) {
           event.preventDefault();
-          if (tool === "measure") setMeasurePoints((points) => [...points, centre]);
+          if (tool === "measure") measure.add(centre);
           else startPlace(centre);
           return;
         }
@@ -1150,7 +1030,7 @@ export default function MapsPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tool, moving, endMove, leaveTool, closeDrawing, stepRoute, addAtCentre, engine, startPlace]);
+  }, [tool, moving, endMove, leaveTool, closeDrawing, stepRoute, addAtCentre, engine, startPlace, measure.add, latestDraft, setRouteDraft]);
 
   // The map's name says what Enter does at the centre with the tool in hand.
   useEffect(() => {
@@ -1162,15 +1042,13 @@ export default function MapsPage() {
   const takeUpTool = (next: Tool) => {
     if (next === "browse") return leaveTool();
     if (next === "draw") return startDrawing();
-    setMeasurePoints([]);
     setMoving(null);
     setTool(next);
     // The page's box and the box of a region being downloaded are the same box on the map: one at a time.
     if (next === "print" && panel.tab === "offline") setPanel((current) => ({ ...current, tab: "places" }));
     if (next === "print") browse.setDrawingArea(false);
-    // On a phone the sheet would cover the map being clicked on. The page to print is laid out in the sheet itself,
-    // which is raised for it: its settings do not fit in a card over a phone's map.
-    setDetent(next === "print" ? "half" : "peek");
+    // On a phone the sheet would cover the map being clicked on; a task has a sheet of its own.
+    setDetent("peek");
     // On a phone the hint is a card in the sheet's place (below); a message there lay over the sheet's tabs.
     if (next === "add-place" && isDesktop) toast(`${pressWord()} the map where the place is.`, { id: ADD_PLACE_HINT });
   };
@@ -1203,29 +1081,6 @@ export default function MapsPage() {
     setPrintAsked(false);
     changeTool("print");
   }, [printAsked, engine]);
-
-  const saveDrawnRoute = () => {
-    const draft = routeDraft;
-    if (!draft) return;
-    saveRoute.mutate(
-      { id: draft.trackId, name: draft.name.trim(), color: draft.color, points: draft.edit.points },
-      {
-        onSuccess: ({ track, elevation }) => {
-          stopDrawing();
-          const heights =
-            elevation === "terrain"
-              ? " Its heights were read from the installed terrain."
-              : elevation === "partial"
-                ? " Heights were read where terrain is installed."
-                : "";
-          toast.success(
-            draft.trackId ? `Saved the new shape of “${track.name}”.${heights}` : `“${track.name}” is saved to your routes.${heights}`,
-          );
-          openTrack(track, false);
-        },
-      },
-    );
-  };
 
   // A link to the nearest of a kind (/maps?nearest=pharmacy, from search): the list opens on it, and the address forgets it.
   const nearestLinked = new URLSearchParams(location.search).get("nearest");
@@ -1354,7 +1209,7 @@ export default function MapsPage() {
     () => ({
       measure: (position) => {
         setTool("measure");
-        setMeasurePoints([position]);
+        measure.begin([position]);
         setDetent("peek");
       },
       sight: (position) => {
@@ -1375,7 +1230,7 @@ export default function MapsPage() {
         setDetent("peek");
       },
     }),
-    [pointRange.start],
+    [pointRange.start, measure.begin],
   );
   const heard = useHeardOnMap({
     engine,
@@ -1388,7 +1243,14 @@ export default function MapsPage() {
   const rangeCard = useRangeOnMap({ engine, home: heardHome, tools: heardTools });
   const reference = useReferenceLayers({
     engine,
-    browsing,
+    // While finding in layers the chosen record's card is the task's sheet.
+    browsing: browsing || phoneTask === "find-layers",
+    onFind: isDesktop
+      ? undefined
+      : () => {
+          browse.setLayersAt(null);
+          findLayers.start("", engine?.getCenter() ?? null);
+        },
     // Places to find are added and looked after on Map data; an older link (/maps?reference=manage) leads there too.
     onManage: useCallback(() => {
       const fromLink = new URLSearchParams(window.location.search).get("reference") === "manage";
@@ -1418,7 +1280,7 @@ export default function MapsPage() {
   // always, except while the Sun tab itself is open beside the map and says the same and more.
   const sunLine = isDesktop
     ? !(panel.open && panel.tab === "sun")
-    : !phoneDirections && detent === "peek" && tool === "browse" && !pin && !moving && !cardOpen;
+    : !inTask && detent === "peek" && tool === "browse" && !pin && !moving && !cardOpen;
   inHand.current = tool !== "browse" || Boolean(pin) || Boolean(moving);
   // A record opened from the Layers tab (found by name) comes up as a card over the map: on a phone the sheet is
   // lowered for it, as for a found place, or the card had a strip of map and showed none of an airport's frequencies.
@@ -1609,7 +1471,7 @@ export default function MapsPage() {
     isDesktop,
     browse,
     page,
-    busy: tool !== "browse" || Boolean(pin || moving || draft) || phoneDirections,
+    busy: tool !== "browse" || Boolean(pin || moving || draft) || inTask,
     map: { engine, format, markers, tracks, allTracks, detent },
     ui: { setPanel, setDetent, navigate, raiseSheet, lowerSheet, showSun },
     open: { openMarker, editMarker, openTrack, startMove, moveFromList, startRoadRoute, changeTool, hereNow },
@@ -1634,7 +1496,13 @@ export default function MapsPage() {
       satellitesLayer,
       referencePanel: reference.panel,
     },
-    offline: { overview, offlineIntent, clearIntent },
+    offline: {
+      ...{ overview, offlineIntent, clearIntent },
+      onKeep: () => {
+        browse.setLayersAt(null);
+        keepMap.start(engine?.getCenter() ?? null);
+      },
+    },
     sun: { locate, toggleLocate, home: directionsHome },
     hand: { clearHand, setPin, reachable, pointRange },
   });
@@ -1654,20 +1522,19 @@ export default function MapsPage() {
   );
 
   const panelVisible = isDesktop ? panel.open : detent !== "peek";
-  /** On a phone, where in the sheet the print tool draws its first step, and whether it has. */
-  const [printSheet, setPrintSheet] = useState<HTMLElement | null>(null);
-  const [printInSheet, setPrintInSheet] = useState(false);
-  // Put away, the page to print gives the sheet back lowered, as it was when the tool was taken up.
-  const wasPrinting = useRef(false);
-  useEffect(() => {
-    if (wasPrinting.current && tool !== "print" && !isDesktop) setDetent("peek");
-    wasPrinting.current = tool === "print";
-  }, [tool, isDesktop]);
   // On a phone the sheet would cover the map a point is about to be chosen on, and says the same as the card does.
   const pickingSight = tool === "sight" && Boolean(sight.picking);
   useEffect(() => {
     if (!isDesktop && pickingSight) setDetent("peek");
   }, [isDesktop, pickingSight]);
+  const sightFromMeasure = () => {
+    setSightStart([{ position: measure.points[0]! }, { position: measure.points.at(-1)! }]);
+    setTool("sight");
+  };
+  const sightOffline = () => {
+    leaveTool();
+    openOffline({ type: "add" });
+  };
   /** What the panel beside the map holds: its three tabs, or the tool that has taken it over. */
   const panelBody =
     tool === "sight" ? (
@@ -1677,14 +1544,8 @@ export default function MapsPage() {
         mapReady={Boolean(engine)}
         engine={engine}
         onDone={leaveTool}
-        onOpenOffline={() => {
-          leaveTool();
-          openOffline({ type: "add" });
-        }}
+        onOpenOffline={sightOffline}
       />
-    ) : tool === "print" && !isDesktop ? (
-      // The print tool draws its first step here (print-tool.tsx): on a phone it has the sheet, not a card.
-      <div ref={setPrintSheet} className="flex min-h-0 flex-1 flex-col" />
     ) : isDesktop ? (
       tabs
     ) : (
@@ -1702,27 +1563,14 @@ export default function MapsPage() {
       resection.card
     ) : tool === "measure" ? (
       <MeasureCard
-        points={measurePoints}
-        onAddAtCentre={engine ? () => setMeasurePoints((points) => [...points, engine.getCenter()]) : undefined}
-        onUndo={() => setMeasurePoints((points) => points.slice(0, -1))}
-        onClear={() => setMeasurePoints([])}
+        points={measure.points}
+        onAddAtCentre={measure.addCentre}
+        onUndo={measure.undo}
+        onClear={measure.clear}
         onDone={leaveTool}
-        onSaveAsRoute={() => startDrawing(measurePoints)}
-        onSight={() => {
-          setSightStart([{ position: measurePoints[0]! }, { position: measurePoints.at(-1)! }]);
-          setMeasurePoints([]);
-          setTool("sight");
-        }}
+        onSaveAsRoute={() => startDrawing(measure.points)}
+        onSight={sightFromMeasure}
       />
-    ) : tool === "add-place" && !isDesktop ? (
-      <MapCard title="Save a place" onClose={leaveTool} closeLabel="Stop saving a place">
-        <p className="mt-1 text-small text-ink-muted">{pressWord()} the map where the place is.</p>
-        {engine ? (
-          <Button size="sm" className="mt-3" onClick={() => startPlace(engine.getCenter())}>
-            <Crosshair /> Use the centre of the map
-          </Button>
-        ) : null}
-      </MapCard>
     ) : tool === "sight" ? (
       // The whole answer is in the panel; the card stands in for it while a point is chosen and while the panel is out of sight.
       // On a phone the panel is the sheet, which says what the card would while it is raised; lowered, the card has its place.
@@ -1817,7 +1665,12 @@ export default function MapsPage() {
         // On the title's line, so that it is in sight however short the card is on a phone (the words under it may
         // scroll). It opens Add a place on Offline maps: where, then what for it, then its size. Nothing starts here.
         action={
-          <Button size="sm" variant="primary" onClick={() => navigate("/maps/data?add=1")} className="-mt-1">
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => (isDesktop ? navigate("/maps/data?add=1") : keepMap.start(engine?.getCenter() ?? null))}
+            className="-mt-1"
+          >
             Add a place
           </Button>
         }
@@ -1923,6 +1776,28 @@ export default function MapsPage() {
       </Notice>
     ) : undefined;
 
+  /** On a phone, the place in hand for its task (place/place-task.tsx). */
+  const placeInHand: PlaceInHand = {
+    adding: tool === "add-place",
+    ...{ draft, saved: savedDraft, saving: saveMarker.isPending, deleting: deleteMarker.isPending, format },
+    setDraft: (next) => setDraft(next),
+    moving:
+      moving && movingMarker
+        ? { name: movingMarker.name, movedMeters: haversineMeters(movingMarker.lat, movingMarker.lon, moving.lat, moving.lon) }
+        : null,
+    onUseCentre: () => engine && startPlace(engine.getCenter()),
+    ...{ onLeave: leaveTool, onClose: phone.closePlaceForm, onSave: saveDraft, onSaveMove: saveMove, onCancelMove: endMove },
+    onDelete: () => draft?.id && deleteMarker.mutate(draft.id, { onSuccess: () => setDraft(null) }),
+  };
+  /** Whether the task in hand on a phone puts a point where the cross is. */
+  const taskCross =
+    phoneTask === "directions"
+      ? directions.choosing !== null
+      : phoneTask === "sight"
+        ? sight.picking !== null
+        : phoneTask === "place"
+          ? !draft || placeTask.choosing || moving !== null
+          : phoneTask === "measure" || phoneTask === "draw";
   // On a phone, a recording's open card gives way to the card of whatever is taken up next, by folding to its one line.
   const cardUp = Boolean(card);
   useEffect(() => {
@@ -1933,13 +1808,14 @@ export default function MapsPage() {
     <div
       data-map-style={mapStyle}
       // On a phone Maps has the whole height: no app bar at the top (ownsTopBar in components/shell-bars.ts), the room of
-      // a notch kept in the spine's colour, and the bar of screens at the foot unless Directions has put it away.
+      // a notch kept in the spine's colour, and the bar of screens at the foot unless a task has put it away.
       className={cn(
         "outpost-fill relative isolate flex h-dvh overflow-hidden max-md:bg-spine max-md:pt-[env(safe-area-inset-top)]",
-        phoneDirections ? "max-md:flex-col" : "max-md:pb-[var(--mobile-nav-height,calc(3.5rem+env(safe-area-inset-bottom)))]",
+        inTask ? "max-md:flex-col" : "max-md:pb-[var(--mobile-nav-height,calc(3.5rem+env(safe-area-inset-bottom)))]",
       )}
     >
-      {phoneDirections ? <DirectionsBar directions={directions} /> : null}
+      {/* The bar of the task in hand on a phone is put here by the task (task/frame.tsx). */}
+      {isDesktop ? null : <div ref={setTaskBar} className="contents" />}
       {isDesktop && panel.open ? (
         <DesktopPanel onCollapse={() => setPanel((current) => ({ ...current, open: false }))}>{panelBody}</DesktopPanel>
       ) : null}
@@ -1985,11 +1861,11 @@ export default function MapsPage() {
         {/* The point "the centre of the map" means, wherever something on screen is reading it: the readout while it
             says "Centre", the Sun tab, and a route drawn from the keyboard, where it is where the next point will go. */}
         {/* Not over a route being read: only while a point of it is chosen on the map, where the cross is the point. */}
-        {engine && (isDesktop || (phoneDirections ? directions.choosing !== null : detent !== "full")) ? (
+        {engine && (isDesktop || (inTask ? taskCross && !taskFull : detent !== "full")) ? (
           <CentreMark
             engine={engine}
             always={
-              (phoneDirections && directions.choosing !== null) ||
+              (inTask && taskCross) ||
               (panel.tab === "sun" && (isDesktop ? panel.open : detent !== "peek")) ||
               (tool === "draw" && mapHasKeyboard)
             }
@@ -1998,12 +1874,12 @@ export default function MapsPage() {
 
         <MapFurniture
           phone={!isDesktop || compact}
-          covered={!isDesktop && (phoneDirections ? directions.view !== "route" && !directions.choosing : detent === "full")}
-          docked={docked && !phoneDirections}
+          covered={!isDesktop && (inTask ? taskFull : detent === "full")}
+          docked={docked && !inTask}
           dockRoom={dockRoom}
           onClear={onClear}
           search={
-            phoneDirections ? null : (
+            inTask ? null : (
               // On a phone the search bar ends in the Layers button, outside the field (browse/map-buttons.tsx).
               <div className={cn("flex min-w-0 gap-[8px]", isDesktop && "contents")}>
                 <SearchBox
@@ -2014,6 +1890,12 @@ export default function MapsPage() {
                   getCenter={() => engine?.getCenter() ?? null}
                   onChoose={chooseResult}
                   onAddPlaceNames={() => navigate("/maps/data?names=1")}
+                  // Only where a layer is held: with none, there is nothing to find there.
+                  onFindInLayers={
+                    isDesktop || reference.installed.length === 0
+                      ? undefined
+                      : (words) => findLayers.start(words, engine?.getCenter() ?? null)
+                  }
                   onNearest={(kind) => {
                     setNearestKind(kind);
                     setNearestOpen(true);
@@ -2058,8 +1940,8 @@ export default function MapsPage() {
               <MapToolColumn tools={tools} />
             ) : (
               // On a phone: Where I am, North up and Tools; the layers are behind the Layers button at the end of the
-              // search bar. While Directions is in hand Tools is put away with the search bar.
-              <PhoneMapButtons tools={tools} onTools={() => browse.setToolsOpen(true)} task={phoneDirections} />
+              // search bar. While a task is in hand Tools is put away with the search bar.
+              <PhoneMapButtons tools={tools} onTools={() => browse.setToolsOpen(true)} task={inTask} />
             )
           }
           notice={
@@ -2075,7 +1957,7 @@ export default function MapsPage() {
           cards={
             <>
               <TrackRecording engine={engine} onShowTrack={(track) => openTrack(track, false)} />
-              {phoneDirections ? null : card}
+              {inTask ? null : card}
             </>
           }
           footer={
@@ -2102,8 +1984,8 @@ export default function MapsPage() {
               // with the coordinates there, the box on a phone in a browser was 55 px across, too small to take hold of.
               className={cn(
                 "w-full max-md:flex-col max-md:flex-nowrap max-md:items-stretch",
-                // Directions keeps the map for the route: the coordinates and the sun times step aside while it is in hand.
-                (repeaters.ranging || tool === "print" || phoneDirections) && "max-md:[&_.outpost-readout-row]:hidden",
+                // A task keeps the map for what it shows: the coordinates and the sun times step aside while it is in hand.
+                (repeaters.ranging || tool === "print" || inTask) && "max-md:[&_.outpost-readout-row]:hidden",
               )}
             />
           }
@@ -2122,7 +2004,7 @@ export default function MapsPage() {
             onMeasure={() => {
               setContextMenu(null);
               setTool("measure");
-              setMeasurePoints([contextMenu.position]);
+              measure.begin([contextMenu.position]);
               setDetent("peek");
             }}
             onDraw={() => startDrawing([contextMenu.position])}
@@ -2148,32 +2030,96 @@ export default function MapsPage() {
           </div>
         ) : null}
 
-        {/* On a phone the page to print is laid out in the sheet, not in a card over the map. It is held here, not with the
-            cards: those are taken away while the sheet covers the map, and the raised sheet was left empty. */}
-        {!isDesktop && tool === "print" && engine ? (
-          <Suspense fallback={null}>
-            <PrintTool
-              engine={engine}
-              style={styleInput}
-              format={format}
-              onClose={leaveTool}
-              sheet={printSheet}
-              onInSheet={setPrintInSheet}
-            />
-          </Suspense>
-        ) : null}
-
         {phoneDirections ? (
-          <DirectionsSheet
-            directions={directions}
-            onHeight={setDirectionsHeight}
-            onOpenNetworks={(countries) => navigate(addRoadsLink(countries))}
-            onOpenStreets={(country) => navigate(`/maps/data?streets=1${country ? `&country=${country}` : ""}`)}
-            onFitLine={(line) => {
-              const [lon, lat] = line.at;
-              engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 });
-            }}
-          />
+          <TaskFrameProvider value={taskFrame}>
+            <DirectionsBar directions={directions} />
+            <DirectionsSheet
+              directions={directions}
+              onOpenNetworks={(countries) => navigate(addRoadsLink(countries))}
+              onOpenStreets={(country) => navigate(`/maps/data?streets=1${country ? `&country=${country}` : ""}`)}
+              onFitLine={(line) => {
+                const [lon, lat] = line.at;
+                engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 });
+              }}
+            />
+          </TaskFrameProvider>
+        ) : phoneTask === "find-route" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <FindRoutePanel
+              phone
+              engine={engine}
+              terrain={terrainBounds}
+              onClose={() => setFinding(false)}
+              onPreview={setRoutePreview}
+              onAdded={(track) => {
+                setFinding(false);
+                openTrack(track, false);
+              }}
+              onNeedMap={() => {}}
+            />
+          </TaskFrameProvider>
+        ) : phoneTask === "keep" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <KeepBar keep={keepMap} onClose={keepMap.stop} />
+            <KeepSheet
+              keep={keepMap}
+              centre={keepMap.centre}
+              onDraw={() => {
+                keepMap.stop();
+                browse.setDrawingArea(true);
+              }}
+              onImport={() => navigate("/maps/data?import=1")}
+            />
+          </TaskFrameProvider>
+        ) : phoneTask === "find-layers" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <FindLayersBar
+              find={findLayers}
+              installed={reference.installed}
+              colours={reference.colours}
+              near={directionsHome ? { lat: directionsHome.lat, lon: directionsHome.lon } : findLayers.from}
+              nearHome={Boolean(directionsHome)}
+              onOpen={(hit) =>
+                reference.open(hit.id, hit.layer, hit.lat !== null && hit.lon !== null ? { lat: hit.lat, lon: hit.lon } : null)
+              }
+              onClose={() => {
+                reference.close();
+                findLayers.stop();
+              }}
+            />
+            <FindLayersSheet
+              card={reference.card}
+              held={reference.installed.length > 0}
+              ready={reference.summaryReady}
+              nearHome={Boolean(directionsHome)}
+            />
+          </TaskFrameProvider>
+        ) : phoneTask === "place" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <PlaceBar place={placeInHand} task={placeTask} formId="place-task-form" />
+            <PlaceSheet place={placeInHand} task={placeTask} formId="place-task-form" />
+          </TaskFrameProvider>
+        ) : phoneTask === "draw" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <DrawBar drawing={drawing} />
+            <DrawSheet drawing={drawing} engine={engine} terrain={terrainBounds} />
+          </TaskFrameProvider>
+        ) : phoneTask === "print" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <Suspense fallback={null}>
+              {engine ? <PrintTool engine={engine} style={styleInput} format={format} onClose={leaveTool} phone /> : null}
+            </Suspense>
+          </TaskFrameProvider>
+        ) : phoneTask === "sight" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <SightBar sight={sight} onClose={leaveTool} />
+            <SightSheet sight={sight} engine={engine} onOpenOffline={sightOffline} />
+          </TaskFrameProvider>
+        ) : phoneTask === "measure" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <MeasureBar measure={measure} onClose={leaveTool} />
+            <MeasureSheet measure={measure} onSaveAsRoute={() => startDrawing(measure.points)} onSight={sightFromMeasure} />
+          </TaskFrameProvider>
         ) : !isDesktop ? (
           <MobileSheet
             detent={detent}
@@ -2194,7 +2140,7 @@ export default function MapsPage() {
                 </span>
               ) : undefined
             }
-            first={tool === "sight" ? "sight" : tool === "print" && printInSheet ? "print" : formInSheet ? "form" : page}
+            first={tool === "sight" ? "sight" : formInSheet ? "form" : page}
           >
             {panelBody}
           </MobileSheet>
@@ -2204,14 +2150,14 @@ export default function MapsPage() {
       {!isDesktop ? (
         <>
           <LayersSheet
-            at={phoneDirections ? null : browse.layersAt}
+            at={inTask ? null : browse.layersAt}
             onAt={browse.setLayersAt}
             tools={tools}
             things={phone.bodies.layers}
             offline={phone.bodies.offline}
           />
           <ToolsSheet
-            open={browse.toolsOpen && !phoneDirections}
+            open={browse.toolsOpen && !inTask}
             onOpenChange={browse.setToolsOpen}
             tools={tools}
             here={{

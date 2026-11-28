@@ -22,6 +22,15 @@ roads: Outpost does not work out a way for you.**
 
 An unsaved route survives a reload in the same tab. Escape or **Cancel** stops, asking first.
 
+On a phone, drawing is a task. Its bar at the top is the route's name and its length; press
+the name to give or change it (one field and **Save**, in the bar). Its sheet has **Undo**,
+**Redo**, **Add centre** (a point under the cross) and **Details**, which raises the sheet to
+the points one by one and the colour; **Done** saves, asking for a name in the bar first if
+the route has none. ✕ in the bar stops, asking first if points would be lost.
+
+On a phone a saved route is renamed on its **Details** page by pressing its name: one field and
+**Save** (Escape or **Cancel** keeps the name). A saved road route is renamed the same way.
+
 On saving, heights are read from the **terrain installed on this device** for the ascent and
 profile; nothing is downloaded. With no terrain there is no profile, and the panel says so.
 Install terrain later and choose **Fill in heights from terrain**.
@@ -81,6 +90,13 @@ Nothing is sent until you press **Search**; an added route works offline.
 3. **Search**, then choose a result to see it drawn, with its length and any gaps.
 4. **Add to my routes**. Tick **Also add its alternative legs** for alternatives and
    excursions.
+
+On a phone, Find a route (on the **Routes** page of the Maps list) is a task: the name is typed
+in the bar at the top with **This map view** and **Anywhere** under it; the sheet says first
+that searching asks the internet and which server, then has **Search** (Enter in the field
+does the same) and the answers. Nothing is suggested while the name is typed, because nothing
+is asked until Search is pressed. A route chosen has its name in the bar, with the way back to
+the answers leading it, and its details and **Add to my routes** in the sheet.
 
 Searching the view by name also finds named paths (stretches of path sharing a name);
 **Anywhere** finds routes only. A view may be at most 2° by 2°, and a name needs three

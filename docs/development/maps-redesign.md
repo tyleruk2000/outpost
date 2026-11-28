@@ -154,6 +154,81 @@ component, a sheet component.
 | Print | "Print" and the paper size | The print choices; the box on the map. |
 | Rename | Anything with a name is renamed by pressing its name in its bar or on its card's Details page: one plain field, Save. |
 
+### What part 3 built
+
+The frame is `features/maps/task/`: `TaskBar` (✕ leading, the title, a line under it, what
+finishes the task at the trailing edge; a title that is a thing's name is a button that
+renames it, `RenameBar`), `TaskSheet` (as tall as it holds, to seven tenths of the map, or
+under half with `low`, or the whole room; it tells the screen its height through
+`TaskFrameProvider` and publishes `--sheet-height`), `NameToRename` for a Details page, and
+`phoneTaskOf`, which says which task is in hand. Directions uses the same frame. Built on it:
+Save a place and a place's Edit and Move (`place/`), Measure (`measure/`), Draw a route
+(`draw/`), Line of sight (`radio/sight-task.tsx`), Print (`print/use-print.ts`), and Rename (a
+drawn route's name and a saved place's name in their bars; a route's and a saved road route's
+name on their Details pages), Find in layers (`find-layers/`) and Offline "Where?" as "Keep a
+map of…" (`keep/`; the steps after "Where?" are Add a place's own, `AddMapDataSteps`), and
+Find a route (`find-route/find-route-panel.tsx` with `phone`). Every row of the table is built. A bar that is a field with
+suggestions is `task/suggest-bar.tsx`: the field in the spine, its rows on the page's surface
+straight under the bar, over the map.
+
+### Rulings made while building part 3
+- **The sheet's height.** A task that puts a point at the cross (Measure, Draw, Line of sight,
+  a place being placed or moved) and the forms and answers of Line of sight, Print and a place
+  have a low sheet (under half the map), except a place's form, which shows no cross: it is
+  a sheet of the usual height with a handle that raises it to the whole room (overturned on
+  review: it had been held low, and Name was out of sight at 320 px with the largest text): at 320 px with the largest text a taller one left the
+  cross under the map's credits. What is pressed comes first in each sheet and what explains it
+  last, so that what scrolls is the explanation. Directions keeps its own heights.
+- **The total is said once.** Measure's running total is in its bar only; its sheet says it to
+  a screen reader with the legs, not written twice.
+- **Done in Draw a route saves.** With no name yet, the bar becomes the name field first and
+  Save there saves the route. A route whose shape is changed is renamed in its bar too
+  (overturned on review). Details (the points one by one, the colour) raises the sheet to the
+  whole room with "Back to the map".
+- **Line of sight's ends** are rows in the bar saying "Choosing" or "Not chosen" while they
+  are, their name or locator after; the sheet while one is chosen has "Use this point as A/B"
+  and, when moving an end that was chosen, "Keep A where it was".
+- **Print's bar** says "Print" and the paper, which way up and the scale ("A4 portrait ·
+  1:25,000"); Preview the page stays first in the sheet, not in the bar.
+- **A place's sun times** stay one line straight under its name in the sheet (an earlier
+  rule, held by the Sun specs), with the favourite flag, the position, "Move with the cross"
+  and the QR code behind More. A saved place's name is renamed in the bar as well as in the
+  Name field.
+- **Moving a place with the cross.** The map is brought round with the cross on the place;
+  the place is where the cross is when the map comes to rest after a move the person made (a
+  fly to a first fix or a fit made by code does not move it; its pin is put away while it is,
+  the cross being the place). This holds for Move on a card and the map's menu, and for "Move
+  with the cross" in a place's form. A wide screen keeps the pin to drag.
+- **Putting a place away** with ✕ or Escape asks first when anything has changed (Keep editing
+  / Discard), as Draw does; with nothing changed it closes at once. A saved place moved shows
+  how far, with **Undo move**, which keeps the other changes.
+- **The keyboard** goes to a task's bar as it is taken up (its field, else its heading), unless
+  it is in the task already or on the map; put away, back to what last had it outside the task,
+  else Tools. Renaming in a bar gives it back to the name. A measured path handed to Draw is
+  named in the bar at once.
+- **The keyboard on the screen** (Safari on an iPhone): a task's sheet stands on it and takes
+  what is left, as the Maps list does.
+- **The coordinates under the cross** step aside during every task, as they did for
+  Directions: the map is for the task. Presses on the map during a task belong to it: tools
+  that take them (Measure, Draw, Line of sight, Save a place) take them; Directions and a
+  place's form take none.
+- **The cross** is put away while a task's sheet has the whole room.
+- **Keep a map of…** is taken up on Maps (Offline maps in the Layers sheet, the first-use
+  card). The Map data screen keeps its Add a place dialog: it is not the map. Draw an area
+  hands over to drawing the area on the map, as before; Import a file opens the import on Map
+  data. A town found gives two rows, the part of its country and the whole country. Reading
+  Geofabrik's list of parts is left on Map data.
+- **Find a route's bar has no rows.** Its rows would be suggestions, and a suggestion would
+  be a question sent to a server on the internet as letters are typed; nothing is asked until
+  Search. The name and "This map view / Anywhere" are in the bar; the sheet says first, in one
+  line, that Search asks the internet and which server, then the rest of what it sends, Search,
+  and the answers as a list of routes, each opening that route in the sheet with its name in
+  the bar. Its state stays in its component, as it is on a wide screen.
+- **Rows over the map.** A bar's rows lie over the map, its buttons and its credits, as a
+  list dropped from a field does; the audit holds the bar and the rows, not what is under them.
+- **Rename on a Details page** is phone only; a wide screen keeps the name field lower on the
+  page, as the part's "wide screens keep today's behaviour" asks.
+
 ## Part 4 — iPad and desktop (`outpost-kl3k`)
 
 - An iPad held upright (768 to 1023 px) with a coarse pointer gets the phone's bar, map and

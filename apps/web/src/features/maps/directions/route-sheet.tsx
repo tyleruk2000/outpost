@@ -20,7 +20,7 @@ import {
   Save,
   X,
 } from "lucide-react";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
@@ -44,13 +44,12 @@ import {
   unavailableLine,
 } from "../road-route/street-words";
 import { routeTitle, suggestedName } from "../road-route/words";
+import { sheetPad, TaskSheet, taskAction } from "../task/frame";
 import { type Directions, MAX_STOPS } from "./use-directions";
 import { type DirectionsRoute, pointLabel, routeSummary } from "./words";
 
-const sheetPad = "px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]";
-
-/** The four actions under the answer: 52 px each, their words kept at any width. */
-const action = "h-auto min-h-13 flex-col gap-0.5 px-1 py-1.5 text-micro [&_svg]:size-5";
+/** The four actions under the answer. */
+const action = taskAction;
 
 const titleOf = (route: DirectionsRoute) => ("mode" in route ? streetsTitle(route) : routeTitle(route));
 
@@ -62,55 +61,17 @@ export function DirectionsSheet({
   onFitLine,
 }: {
   directions: Directions;
-  /** Told the sheet's height whenever it changes, for the map to keep the route clear of it. */
-  onHeight: (height: number) => void;
+  /** Told the sheet's height whenever it changes (the frame is told too: task/frame.tsx). */
+  onHeight?: (height: number) => void;
   onOpenNetworks: (countries?: readonly string[]) => void;
   onOpenStreets: (country?: string | null) => void;
   /** Brings one turn of a walk, a ride or a door's streets into view. */
   onFitLine: (line: StreetLine) => void;
 }) {
-  const sheet = useRef<HTMLElement>(null);
   const { view, result, choosing } = directions;
   const full = !choosing && view !== "route" && (view === "options" || result !== null);
-  const latest = useRef(onHeight);
-  latest.current = onHeight;
-  useLayoutEffect(() => {
-    const element = sheet.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const area = element.parentElement;
-    const report = () => {
-      const height = Math.round(element.getBoundingClientRect().height);
-      latest.current(height);
-      // What floats over the map (its buttons, the readout) stands above the sheet, and messages above that.
-      area?.style.setProperty("--sheet-height", `${height}px`);
-      document.documentElement.style.setProperty("--sheet-toast-lift", `${height}px`);
-    };
-    report();
-    // Told on the next frame: what it moves (the map's buttons, the readout) is watched by observers of its own.
-    let frame = 0;
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(report);
-    });
-    observer.observe(element);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      area?.style.removeProperty("--sheet-height");
-      document.documentElement.style.removeProperty("--sheet-toast-lift");
-    };
-  }, []);
-
   return (
-    <section
-      ref={sheet}
-      aria-label="Directions"
-      data-full={full ? "" : undefined}
-      className={cn(
-        "absolute inset-x-0 bottom-0 z-20 flex flex-col border-t border-border bg-page",
-        full ? "top-0" : "max-h-[70%] rounded-t-[14px] shadow-float",
-      )}
-    >
+    <TaskSheet label="Directions" full={full} onHeight={onHeight}>
       {choosing ? (
         <ChooseFoot directions={directions} />
       ) : view === "options" ? (
@@ -124,7 +85,7 @@ export function DirectionsSheet({
           <SheetBody directions={directions} onOpenNetworks={onOpenNetworks} onOpenStreets={onOpenStreets} />
         </div>
       )}
-    </section>
+    </TaskSheet>
   );
 }
 

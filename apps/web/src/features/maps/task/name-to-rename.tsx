@@ -1,0 +1,99 @@
+/**
+ * A thing's name at the head of its Details page on a phone, renamed by pressing it: the name
+ * becomes one plain field with Save, and Cancel (or Escape) leaves it as it was. The same as
+ * renaming in a task's bar (task-bar.tsx `RenameBar`), on the page rather than the spine.
+ */
+import { PenLine } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+export function NameToRename({
+  name,
+  saving = false,
+  maxLength = 200,
+  onSave,
+  className,
+}: {
+  name: string;
+  saving?: boolean;
+  maxLength?: number;
+  /** Saves the new name; `done` is called once it is saved, and the name is shown again. */
+  onSave: (name: string, done: () => void) => void;
+  className?: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(name);
+  const field = useRef<HTMLInputElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!editing) return;
+    field.current?.focus();
+    field.current?.select();
+  }, [editing]);
+  const trimmed = text.trim();
+  const stop = () => {
+    setEditing(false);
+    requestAnimationFrame(() => back.current?.focus());
+  };
+
+  if (editing) {
+    return (
+      <form
+        className={cn("grid gap-2", className)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (trimmed && trimmed !== name && !saving) onSave(trimmed, stop);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          event.stopPropagation();
+          stop();
+        }}
+      >
+        <label htmlFor={id} className="text-small font-medium text-ink">
+          Name
+        </label>
+        <Input
+          ref={field}
+          id={id}
+          value={text}
+          maxLength={maxLength}
+          autoComplete="off"
+          enterKeyHint="done"
+          onChange={(event) => setText(event.target.value)}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" variant="primary" loading={saving} disabled={!trimmed || trimmed === name}>
+            Save
+          </Button>
+          <Button variant="ghost" onClick={stop}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    );
+  }
+  return (
+    <div className={cn("font-title text-lead break-words text-ink", className)}>
+      {/* The page's heading is the thing's name; what is pressed says what pressing it does. */}
+      <h3 className="sr-only">{name}</h3>
+      <button
+        ref={back}
+        type="button"
+        aria-label={`Rename “${name}”`}
+        onClick={() => {
+          setText(name);
+          setEditing(true);
+        }}
+        className="-mx-1 inline-flex min-h-11 max-w-full items-center gap-2 rounded-control px-1 text-left hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        <span className="min-w-0 break-words">{name}</span>
+        <PenLine aria-hidden className="size-4 shrink-0 text-ink-muted" />
+      </button>
+    </div>
+  );
+}

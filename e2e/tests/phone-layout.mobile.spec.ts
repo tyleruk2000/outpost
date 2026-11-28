@@ -78,6 +78,21 @@ const takeUp = takeUpTool;
  * A card of what is in hand on a phone has the sheet's place: it reaches both edges of the screen and the foot of the
  * map, stops short of the cross at the centre, and the sheet's tabs and the readout are out of sight while it is up.
  */
+/** A task's sheet in the sheet's place: edge to edge on the foot of the screen, below the cross, the Maps list and the coordinates away. */
+async function expectInTaskSheet(page: Page, name: string): Promise<void> {
+  const sheet = page.locator(`section[data-task-sheet][aria-label="${name}"]`);
+  await expect(sheet).toBeVisible();
+  const box = (await sheet.boundingBox())!;
+  const size = page.viewportSize()!;
+  expect(box.x, "the sheet's left edge").toBeLessThanOrEqual(0.5);
+  expect(box.x + box.width, "the sheet's right edge").toBeGreaterThanOrEqual(size.width - 0.5);
+  expect(Math.abs(box.y + box.height - size.height), "the sheet's foot on the foot of the screen").toBeLessThanOrEqual(1);
+  const centre = await cross(page);
+  expect(box.y, "the sheet's top below the cross at the centre").toBeGreaterThan(centre.y + 10);
+  await expect(page.locator(SHEET)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Copy these coordinates" })).toBeHidden();
+}
+
 async function expectInSheetsPlace(page: Page, centre: { x: number; y: number }): Promise<void> {
   const card = page.locator(".outpost-furniture-dock > .outpost-map-card").last();
   await expect(card).toBeVisible();
@@ -157,25 +172,39 @@ for (const setUp of SET_UPS) {
       expect(centre.y).toBeGreaterThan(search.y + search.height);
       expect(centre.y).toBeLessThan((search.y + search.height + readout.y) / 2);
 
-      // Measuring: the card comes up from the foot, and the map above it can still be touched.
+      // Measuring is a task: its bar at the top in place of the search bar, its sheet at the foot in place of the Maps
+      // list and the bar of screens, and the map between them can still be touched.
+      const before = (() => {
+        const params = new URL(page.url()).searchParams;
+        return { lat: Number(params.get("lat")), lon: Number(params.get("lon")) };
+      })();
       await takeUp(page, "Measure a distance");
-      await expect(page.getByRole("heading", { name: "Measure" })).toBeVisible();
-      // The map did not move for the card: the centre is where it was, and still in the clear.
-      await page.waitForTimeout(450);
-      const still = await cross(page);
-      expect(Math.hypot(still.x - centre.x, still.y - centre.y), "how far the centre moved when the card came up").toBeLessThanOrEqual(1);
+      await expect(page.locator("header[data-task-bar]").getByRole("heading", { name: "Measure" })).toBeVisible();
+      await expect(page.getByLabel("Search the map")).toHaveCount(0);
+      await expect(page.locator('nav[aria-label="Main"]')).toBeHidden();
+      await atRest(page);
+      const measuring = await cross(page);
+      // The map did not move for the task: the same place is at its centre, under the cross, wherever the cross now is
+      // on the screen (the bar of screens has gone and the task's bar is where the search bar was: the clear map is
+      // another shape, so its middle is somewhere else on the glass).
+      const placeOf = (url: string) => {
+        const params = new URL(url).searchParams;
+        return { lat: Number(params.get("lat")), lon: Number(params.get("lon")) };
+      };
+      const after = placeOf(page.url());
+      expect(Math.abs(after.lat - before.lat), "how far the centre moved north or south").toBeLessThan(0.0005);
+      expect(Math.abs(after.lon - before.lon), "how far the centre moved east or west").toBeLessThan(0.0005);
       for (const [dx, dy] of [
         [-50, -6],
         [0, -40],
         [-70, -44],
       ]) {
-        await page.touchscreen.tap(centre.x + dx!, centre.y + dy!);
+        await page.touchscreen.tap(measuring.x + dx!, measuring.y + dy!);
       }
       await expect(page.getByText(/^2 legs, last leg heading/)).toBeVisible();
       await atRest(page);
       expect(await wrong(page), "measuring").toEqual([]);
-      // The card has the sheet's place: edge to edge at the foot, the sheet and the readout out of the way while it is up.
-      await expectInSheetsPlace(page, centre);
+      await expectInTaskSheet(page, "Measure");
       await page.getByRole("button", { name: "Stop measuring" }).tap();
 
       // A found position, with its sun times open: more than the card may show, so it scrolls inside itself.
@@ -207,19 +236,16 @@ for (const setUp of SET_UPS) {
       expect(await wrong(page), "the page to print").toEqual([]);
       await page.getByRole("button", { name: "Stop: put the page away" }).tap();
 
-      // Line of sight takes over the sheet, and is named once: by the sheet, not by the card as well.
+      // Line of sight is a task: its two ends in its bar, what a press does in its sheet, and it is named once.
       await takeUp(page, "Line of sight");
-      await expect(page.getByRole("button", { name: "Use the centre of the map" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Use this point as A" })).toBeVisible();
       await atRest(page);
       const titles = await page.evaluate(
-        () =>
-          [...document.querySelectorAll("h2, h3")].filter(
-            (heading) => heading.textContent === "Line of sight" && heading.getBoundingClientRect().height > 2,
-          ).length,
+        () => [...document.querySelectorAll("h2, h3")].filter((heading) => heading.textContent === "Line of sight").length,
       );
       expect(titles, "titles that say Line of sight").toBe(1);
       expect(await wrong(page), "line of sight, choosing a point").toEqual([]);
-      await expectInSheetsPlace(page, centre);
+      await expectInTaskSheet(page, "Line of sight");
       await page.getByRole("button", { name: "Stop checking line of sight" }).tap();
 
       // Finding where you are from bearings: its card has the sheet's place, with a landmark chosen and its bearing given.
@@ -272,49 +298,55 @@ test.describe("saving a place on a phone", () => {
     await removeTestMaps(page, maps);
   });
 
-  test("the hint goes once the map is tapped, the name field stays above the keyboard, and the place is left in view", async ({ page }) => {
+  test("a place is chosen at the cross or by a tap, the name field stays above the keyboard, and the place is left in view", async ({
+    page,
+  }) => {
     const errors = watchForErrors(page);
     await page.goto(VIEW);
     await atRest(page);
     await takeUp(page, "Save a place");
-    // On a touch screen the words say tap, never click.
-    const hint = page.getByText("Tap the map where the place is.");
-    await expect(hint).toBeVisible();
+    // Saving a place is a task: what to do is in its sheet, and on a touch screen the words say tap, never click.
+    const bar = page.locator("header[data-task-bar]");
+    await expect(bar.getByRole("heading", { name: "Save a place" })).toBeVisible();
+    const choose = page.locator('section[data-task-sheet][aria-label="Save a place"]');
+    await expect(choose.getByText(/or tap the map where the place is\./)).toBeVisible();
+    await expect(choose.getByRole("button", { name: "Use this point" })).toBeVisible();
+    await atRest(page);
     const centre = await cross(page);
-    // Low on the map, where the sheet rising for the form would cover it.
+    // Low on the map, where the form's sheet rising for it covers it: the place is then slid into the clear map above.
     await page.touchscreen.tap(centre.x - 60, centre.y + 150);
     const name = page.getByLabel("Name", { exact: true });
     await expect(name).toBeFocused();
-    await expect(hint).toBeHidden();
+    // What to do was said in the sheet; once the map is tapped, the form has the sheet and those words are gone.
+    await expect(choose.getByText(/or tap the map where the place is\./)).toHaveCount(0);
     // The place being saved is moved into the clear map above the sheet.
     await page.waitForTimeout(600);
     const pin = (await page.locator(".outpost-pin").boundingBox())!;
-    const sheet = (await page.locator(SHEET).boundingBox())!;
+    const sheet = (await page.locator("section[data-task-sheet]").boundingBox())!;
     expect(pin.y + pin.height, "the new place above the sheet").toBeLessThanOrEqual(sheet.y);
 
-    // The on-screen keyboard leaves 420 px: the sheet rises and the field is above the bottom bar.
+    // The on-screen keyboard leaves 420 px: the field stays on the screen.
     await page.setViewportSize({ width: 390, height: 420 });
     // A phone's keyboard is told to the page as a resize of the visual viewport; Chromium emulating a phone does not
     // send one when Playwright changes the size, so it is sent here.
     await page.evaluate(() => window.visualViewport?.dispatchEvent(new Event("resize")));
-    // The sheet rises and then the field is scrolled to: waited for, as on a busy machine that takes longer than it does on a phone.
-    const bar = (await page.locator('nav[aria-label="Main"]').boundingBox())!;
+    // The Name field is above the keyboard: inside the sheet that stands on it, wholly on the screen.
     await expect
       .poll(
         async () => {
           const box = (await name.boundingBox())!;
-          return box.y + box.height;
+          const foot = (await page.locator("section[data-task-sheet]").boundingBox())!;
+          return box.y >= Math.max(0, foot.y) && box.y + box.height <= Math.min(420, foot.y + foot.height);
         },
-        { message: "the Name field above the bottom bar" },
+        { message: "the Name field above the keyboard, in the sheet" },
       )
-      .toBeLessThanOrEqual(bar.y);
-    const field = (await name.boundingBox())!;
-    expect(field.y).toBeGreaterThanOrEqual(0);
+      .toBe(true);
 
     await name.fill("Layout check spring");
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: "Save place" }).tap();
+    await bar.getByRole("button", { name: "Save" }).tap();
     await expect(page.getByText("“Layout check spring” is saved to your places.")).toBeVisible();
+    await expect(bar).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });

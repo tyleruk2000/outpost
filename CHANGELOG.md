@@ -354,6 +354,30 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   card (Directions, Edit, Move; Show all of it, Details; Plan it again, Details). Directions
   puts Layers and Tools away and keeps presses on the map for itself. In search, your own
   places and routes are listed nearest the centre of the map first.
+- On a phone, the map's tools are tasks with a bar and a sheet of their own
+  ([maps-redesign.md](docs/development/maps-redesign.md), part 3), as Directions is: the
+  task's bar across the top in the spine's colour with ✕ on its leading edge, its sheet at
+  the foot, and the search bar, Layers, Tools, the cards of other things and the bar of
+  screens put away until ✕. **Measure**: the running total in the bar; **Add centre**,
+  **Undo**, **Clear**, **Save as a route** and **Check line of sight** in the sheet. **Line
+  of sight**: A and B as rows in the bar with the swap; **Use this point as A** at the cross,
+  then the answer and the side view first in the sheet. **Print**: "Print" with the paper
+  and scale in the bar, the choices in the sheet, the box on the map between them. **Draw a
+  route**: its name (a press renames it, in the bar) and length in the bar; **Undo**,
+  **Redo**, **Add centre**, **Details** (raised) and **Done** in the sheet. **Save a place**
+  and a place's **Edit**: "Save a place" or the place's name (a press renames it) with
+  **Save** in the bar, the name, sun times, note, colour and icon in the sheet with the rest
+  behind **More** and **Delete** for a saved place; where a place is, and **Move** on its
+  card, are chosen with the cross. A route's and a saved road route's name is renamed by
+  pressing it on its Details page: one field and **Save**. **Find in layers**: the field in
+  the bar with the records found in rows under it, nearest first, and the chosen record's
+  card in the sheet; from the Layers sheet, or from the search bar's last row. **Keep a map
+  of…** (Offline maps in the Layers sheet, and the first-use card): Add a place's "Where?"
+  with its field in the bar and the places found under it, the other choices (where the map
+  is now, home, an area drawn, the whole world, a file) in the sheet, then Add a place's
+  steps in the sheet. **Find a route**: the name in the bar with **This map view** /
+  **Anywhere** under it; the sheet says first that it asks the internet and whom, then the
+  answers and the route chosen. Nothing is asked until **Search**.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

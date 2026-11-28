@@ -32,6 +32,11 @@ mapped infrastructure and anything modelled are kept apart and never counted tog
   with nothing held is offered as the step that adds it, for the country in the middle of
   the map (or home): "Add hospitals for United Kingdom", or "Add country boundaries for the
   whole world". Nothing is downloaded or removed from the Layers tab itself.
+- **Find in layers** on a phone is a task: **Find in layers** in the Layers sheet, or the
+  last row of the search bar's results ("Find in layers: …", with what was typed), puts a
+  field in the bar at the top with the records it finds in rows under it, nearest home (or
+  the middle of the map) first. The record chosen opens its card in the sheet at the foot;
+  ✕ in the bar ends it. On a wider screen the search is in the Layers tab.
 - **A press on a record** opens its card: kind, class, source, dates, licence, accuracy,
   and every field the source gives.
 - **Maps → Offline maps** (also from Storage): the one place layer data is managed. What is

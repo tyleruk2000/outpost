@@ -119,7 +119,10 @@ export function LayersPanel({
   lines,
   centre = null,
   roughly = null,
+  onFind,
 }: {
+  /** On a phone: finding by name is a task with its field in the bar (rule 2 of the Maps model): a row leads to it. */
+  onFind?: () => void;
   summary: UseQueryResult<ReferenceLayersResponse>;
   choice: LayerChoice;
   onChoice: (next: LayerChoice | ((current: LayerChoice) => LayerChoice)) => void;
@@ -195,7 +198,21 @@ export function LayersPanel({
         </p>
       </div>
 
-      {layers.length > 0 ? (
+      {layers.length > 0 && onFind ? (
+        <div className="px-4 pt-3">
+          <button
+            type="button"
+            onClick={onFind}
+            className="flex min-h-14 w-full items-center gap-3 rounded-control border border-border px-3 text-left text-body text-ink hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            <Search aria-hidden className="size-5 shrink-0 text-ink-muted" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Find in layers</span>
+              <span className="block text-small text-ink-muted">A hospital, a pharmacy, a shelter, an airport, by name or kind</span>
+            </span>
+          </button>
+        </div>
+      ) : layers.length > 0 ? (
         <div className="px-4 pt-3">
           <div className="relative">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink-muted" />

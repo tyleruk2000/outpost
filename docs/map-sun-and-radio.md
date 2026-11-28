@@ -59,6 +59,13 @@ of daylight is softer. It is also on Radio → HF coverage
 2. Give each aerial's height above the ground (**Handhelds, 1.5 m** or **Masts, 10 m** sets both at once) and the band or frequency.
 3. Read the answer. **Swap A and B** turns it round; Escape puts the tool down.
 
+On a phone, line of sight is a task: A and B are two rows in its bar at the top (press one to
+choose it again; ✕ before them leaves, the arrows after them swap the ends). While an end is
+being chosen the sheet at the foot has **Use this point as A** (or B) for the point under the
+cross, and, when moving an end that was already chosen, **Keep A where it was**. Once both are
+chosen the sheet gives the answer and the side view first, then the distance and bearings, the
+aerials and the band, and **Start again**.
+
 ### What it shows
 
 Distance, bearings both ways, each end's locator, and the answer:

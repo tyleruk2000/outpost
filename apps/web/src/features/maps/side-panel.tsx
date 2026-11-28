@@ -159,7 +159,7 @@ export function typingHeight(detent: Detent, typing: { inset: number; height: nu
  * search box over the map leaves the sheet as it is); followed as the keyboard comes and goes and the page is panned
  * under it.
  */
-function useTypingFit(sheet: RefObject<HTMLElement | null>): { inset: number; height: number } | null {
+export function useTypingFit(sheet: RefObject<HTMLElement | null>): { inset: number; height: number } | null {
   const [fit, setFit] = useState<{ inset: number; height: number } | null>(null);
   useEffect(() => {
     const viewport = window.visualViewport;

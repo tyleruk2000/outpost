@@ -1,0 +1,242 @@
+/**
+ * Saving and changing a place on a phone: the bar says what is being done with Save at its end
+ * (a saved place's name renamed by a press), the sheet has the fields with the rest behind
+ * More, and where the place is, is chosen with the cross.
+ */
+import type { MarkerDto } from "@outpost/shared";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it, vi } from "vitest";
+import type { LatLon } from "../lib/geo";
+import { draftOf, type PlaceDraft } from "../panels/places";
+import { PlaceBar, type PlaceInHand, PlaceSheet } from "./place-task";
+import { usePlaceTask } from "./use-place-task";
+
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
+
+const SAVED: MarkerDto = {
+  id: "m1",
+  name: "Hut",
+  note: "",
+  color: "teal",
+  icon: "pin",
+  isFavorite: false,
+  lat: 51,
+  lon: -1,
+} as MarkerDto;
+
+function fakeEngine() {
+  let centre: LatLon = { lat: 51, lon: -1 };
+  const listeners = new Map<string, Set<() => void>>();
+  const fire = (name: string) => {
+    for (const handler of listeners.get(name) ?? []) handler();
+  };
+  return {
+    getCenter: () => centre,
+    flyTo: vi.fn(),
+    on: vi.fn((name: string, handler: () => void) => {
+      const set = listeners.get(name) ?? new Set();
+      set.add(handler);
+      listeners.set(name, set);
+      return () => set.delete(handler);
+    }),
+    /** The person moves the map and it comes to rest with its centre here. */
+    moveTo: (next: LatLon) =>
+      act(() => {
+        centre = next;
+        fire("moveend");
+        fire("personmoveend");
+      }),
+    /** The map is moved by code (a first fix, a fit) and comes to rest with its centre here. */
+    movedByCode: (next: LatLon) =>
+      act(() => {
+        centre = next;
+        fire("moveend");
+      }),
+  };
+}
+
+interface HarnessProps {
+  engine: ReturnType<typeof fakeEngine>;
+  start: PlaceDraft | null;
+  saved?: MarkerDto;
+  hand: Partial<PlaceInHand>;
+  onDraft?: (draft: PlaceDraft | null) => void;
+}
+
+function Harness({ engine, start, saved, hand, onDraft }: HarnessProps) {
+  const [draft, setDraft] = useState<PlaceDraft | null>(start);
+  const [moving, setMoving] = useState<{ id: string; lat: number; lon: number } | null>(null);
+  onDraft?.(draft);
+  // biome-ignore lint/suspicious/noExplicitAny: the fake engine has what the hook uses
+  const task = usePlaceTask({ engine: engine as any, phone: true, draft, setDraft, moving, setMoving });
+  const place: PlaceInHand = {
+    adding: start === null,
+    draft,
+    saved,
+    setDraft: (next) => setDraft(next),
+    saving: false,
+    deleting: false,
+    format: "decimal",
+    moving: null,
+    ...{
+      onUseCentre: vi.fn(),
+      onLeave: vi.fn(),
+      onClose: vi.fn(),
+      onSave: vi.fn(),
+      onDelete: vi.fn(),
+      onSaveMove: vi.fn(),
+      onCancelMove: vi.fn(),
+    },
+    ...hand,
+  };
+  return (
+    <>
+      <PlaceBar place={place} task={task} formId="place-form" />
+      <PlaceSheet place={place} task={task} formId="place-form" />
+    </>
+  );
+}
+
+describe("a place as a task on a phone", () => {
+  it("before a point is chosen: the place is where the cross is, or where the map is pressed", async () => {
+    const onUseCentre = vi.fn();
+    const onLeave = vi.fn();
+    render(<Harness engine={fakeEngine()} start={null} hand={{ onUseCentre, onLeave }} />);
+    expect(screen.getByRole("heading", { name: "Save a place" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Use this point" }));
+    expect(onUseCentre).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: "Stop saving a place" }));
+    expect(onLeave).toHaveBeenCalledOnce();
+  });
+
+  it("a new place: the fields in the sheet, Save in the bar once it has a name, the rest behind More", async () => {
+    const onSave = vi.fn();
+    render(<Harness engine={fakeEngine()} start={{ ...draftOf(SAVED), id: undefined, name: "" }} hand={{ onSave }} />);
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    expect(screen.getByText("A new place")).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("textbox", { name: "Name" }), "Spring");
+    expect(save).toBeEnabled();
+    expect(screen.queryByRole("switch", { name: /Favourite/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.getByRole("switch", { name: /Favourite/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Move with the cross" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Delete/ })).toBeNull();
+    await userEvent.click(save);
+    expect(onSave).toHaveBeenCalledOnce();
+  });
+
+  it("a saved place: its name in the bar, renamed by a press, and Delete in the sheet", async () => {
+    let draft: PlaceDraft | null = null;
+    render(<Harness engine={fakeEngine()} start={draftOf(SAVED)} saved={SAVED} hand={{}} onDraft={(next) => (draft = next)} />);
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Rename “Hut”" }));
+    const field = screen.getAllByRole("textbox", { name: "Name" })[0]!;
+    expect(field).toHaveFocus();
+    await userEvent.clear(field);
+    await userEvent.type(field, "Mountain hut{Enter}");
+    expect(draft!.name).toBe("Mountain hut");
+    expect(screen.getByText("Not saved yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Delete/ })).toBeInTheDocument();
+  });
+
+  it("moves with the cross: the place follows the map's centre, and can be kept where it was", async () => {
+    const engine = fakeEngine();
+    let draft: PlaceDraft | null = null;
+    render(<Harness engine={engine} start={draftOf(SAVED)} saved={SAVED} hand={{}} onDraft={(next) => (draft = next)} />);
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("button", { name: "Move with the cross" }));
+    expect(engine.flyTo).toHaveBeenCalledWith({ lat: 51, lon: -1 });
+    expect(screen.getByRole("heading", { name: "Move “Hut”" })).toBeInTheDocument();
+    engine.moveTo({ lat: 51.001, lon: -1.002 });
+    expect(draft).toMatchObject({ lat: 51.001, lon: -1.002 });
+    await userEvent.click(screen.getByRole("button", { name: "Keep it where it was" }));
+    expect(draft).toMatchObject({ lat: 51, lon: -1 });
+    // Back at the form, the place unmoved.
+    expect(within(screen.getByRole("region", { name: "Hut" })).getByRole("textbox", { name: "Name" })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Move with the cross" }));
+    engine.moveTo({ lat: 51.002, lon: -1 });
+    await userEvent.click(screen.getByRole("button", { name: "Use this point" }));
+    expect(draft).toMatchObject({ lat: 51.002, lon: -1 });
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  it("moves only with the person's own moves of the map, not with a fly or a fit made by code", async () => {
+    const engine = fakeEngine();
+    let draft: PlaceDraft | null = null;
+    render(<Harness engine={engine} start={draftOf(SAVED)} saved={SAVED} hand={{}} onDraft={(next) => (draft = next)} />);
+    await userEvent.click(screen.getByRole("button", { name: "More" }));
+    await userEvent.click(screen.getByRole("button", { name: "Move with the cross" }));
+    engine.movedByCode({ lat: 52, lon: 0 });
+    expect(draft).toMatchObject({ lat: 51, lon: -1 });
+    engine.moveTo({ lat: 51.003, lon: -1 });
+    expect(draft).toMatchObject({ lat: 51.003, lon: -1 });
+  });
+
+  it("asks before throwing changes away, with the close button and with Escape; with nothing changed, closes at once", async () => {
+    const onClose = vi.fn();
+    const { unmount } = render(<Harness engine={fakeEngine()} start={draftOf(SAVED)} saved={SAVED} hand={{ onClose }} />);
+    await userEvent.click(screen.getByRole("button", { name: "Stop changing “Hut”" }));
+    expect(onClose).toHaveBeenCalledOnce();
+    unmount();
+
+    onClose.mockClear();
+    render(<Harness engine={fakeEngine()} start={draftOf(SAVED)} saved={SAVED} hand={{ onClose }} />);
+    await userEvent.type(screen.getByRole("textbox", { name: "Note" }), "Key under the stone");
+    await userEvent.click(screen.getByRole("button", { name: "Stop changing “Hut”" }));
+    const question = screen.getByRole("alertdialog", { name: "Discard the changes to “Hut”?" });
+    await userEvent.click(within(question).getByRole("button", { name: "Keep editing" }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "Note" })).toHaveValue("Key under the stone");
+    // Escape asks the same.
+    screen.getByRole("textbox", { name: "Note" }).blur();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard changes" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("a new place with nothing typed yet is still asked about, as it would be lost", async () => {
+    const onClose = vi.fn();
+    render(<Harness engine={fakeEngine()} start={{ ...draftOf(SAVED), id: undefined, name: "" }} hand={{ onClose }} />);
+    await userEvent.click(screen.getByRole("button", { name: "Stop saving a place" }));
+    expect(screen.getByRole("alertdialog", { name: "Discard this place?" })).toBeInTheDocument();
+  });
+
+  it("says how far a saved place has been moved, and undoes the move alone", async () => {
+    let draft: PlaceDraft | null = null;
+    render(
+      <Harness
+        engine={fakeEngine()}
+        start={{ ...draftOf(SAVED), lat: 51.01, note: "Changed too" }}
+        saved={SAVED}
+        hand={{}}
+        onDraft={(next) => (draft = next)}
+      />,
+    );
+    expect(screen.getByText(/^Moved 1\.11 km from where it was saved\./)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Undo move" }));
+    expect(draft).toMatchObject({ lat: 51, lon: -1, note: "Changed too" });
+    expect(screen.queryByRole("button", { name: "Undo move" })).toBeNull();
+  });
+
+  it("is a sheet that can be raised, by its handle or by opening the sun times, with the name first", async () => {
+    render(
+      <MemoryRouter>
+        <Harness engine={fakeEngine()} start={draftOf(SAVED)} saved={SAVED} hand={{}} />
+      </MemoryRouter>,
+    );
+    const sheet = screen.getByRole("region", { name: "Hut" });
+    expect(within(sheet).getAllByRole("textbox")[0]).toHaveAccessibleName("Name");
+    await userEvent.click(within(sheet).getByRole("button", { name: /^Panel height: half/ }));
+    expect(sheet).toHaveAttribute("data-full");
+    await userEvent.click(within(sheet).getByRole("button", { name: /^Panel height: full/ }));
+    expect(sheet).not.toHaveAttribute("data-full");
+    await userEvent.click(within(sheet).getByRole("button", { name: /^Sun/ }));
+    expect(sheet).toHaveAttribute("data-full");
+  });
+});

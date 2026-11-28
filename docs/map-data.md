@@ -41,6 +41,13 @@ updates**. Below them: whether walking and cycling is set up, what is kept on th
 
 One button, **Add a place**, wherever a map, routes or nearby places are offered.
 
+On Maps on a phone the first step is a task, **Keep a map of…** (in Offline maps in the
+Layers sheet, and **Add a place** on the card shown while no map is held): the field is in the
+bar at the top, with the places found in rows under it (a town gives two: the part of its
+country and the whole country); the sheet at the foot offers where the map is now, home,
+**Draw an area on the map**, the whole world and **Import a file**, and once a place is chosen
+holds the steps below from step 2. **Another place** goes back to the field in the bar.
+
 1. **Where?** Type a country, a region or a town in **Country, region or town**; a town says
    which country it is in and, where Outpost knows it, the part of it: "Chamonix-Mont-Blanc is
    in France: Rhône-Alpes (smaller) or all of France". This is answered on the device: nothing

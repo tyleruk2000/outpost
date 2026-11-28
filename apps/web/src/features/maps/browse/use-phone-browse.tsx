@@ -139,7 +139,13 @@ export interface PhoneBrowseInput {
     satellitesLayer: ReturnType<typeof useSatellitesOnMap>;
     referencePanel: ReactNode;
   };
-  offline: { overview: UseQueryResult<MapOverview>; offlineIntent: OfflineIntent; clearIntent: () => void };
+  offline: {
+    overview: UseQueryResult<MapOverview>;
+    offlineIntent: OfflineIntent;
+    clearIntent: () => void;
+    /** On a phone: takes up "Keep a map of…". */
+    onKeep?: () => void;
+  };
   sun: {
     locate: { supported: boolean; state: LocateState; fix: PositionFix | null };
     toggleLocate: () => void;
@@ -352,7 +358,8 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
         onOpenNetworks={(countries) => navigate(addRoadsLink(countries))}
         onOpenStreets={(country) => navigate(`/maps/data?streets=1${country ? `&country=${country}` : ""}`)}
       />
-    ) : r.finding ? (
+    ) : r.finding && isDesktop ? (
+      // On a phone Find a route is a task of its own (its field in the bar), drawn by the Maps screen.
       <FindRoutePanel
         engine={engine}
         terrain={r.terrainBounds}
@@ -382,6 +389,7 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
         onScrub={r.setProfilePoint}
         terrain={r.terrainBounds}
         onEditShape={(points, options) => r.selectedTrack && r.startDrawing(points, { track: r.selectedTrack, ...options })}
+        renameByName={!isDesktop}
       />
     ) : (
       <RoutesList
@@ -442,6 +450,8 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
           intent={input.offline.offlineIntent}
           onIntentHandled={input.offline.clearIntent}
           onNeedMap={lowerSheet}
+          // On a phone Add a place's "Where?" is a task with its field in the bar: "Keep a map of…".
+          onKeep={isDesktop ? undefined : input.offline.onKeep}
           // On a phone the area is drawn on the map with its card in the sheet's place, the Layers sheet put away.
           onDraw={
             isDesktop
@@ -530,5 +540,5 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
     },
   };
 
-  return { bodies, sheetBody, pickedCard, atPoint, measuredFrom };
+  return { bodies, sheetBody, pickedCard, atPoint, measuredFrom, closePlaceForm };
 }

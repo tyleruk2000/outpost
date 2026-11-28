@@ -135,10 +135,11 @@ for (const size of [
       await expect.poll(() => pastEdge(page, sheet), { message: "Sun" }).toEqual([]);
       await openSheetPage(page, "Routes");
       await page.locator(sheet).getByRole("button", { name: "Draw a route" }).click();
-      // Drawing has its card in the sheet's place (web-screens.md, "Things over a map").
-      const dock = ".outpost-furniture-dock";
-      await expect(page.locator(dock).getByRole("button", { name: /Add a point at the centre of the map/ })).toBeVisible();
-      await expect.poll(() => pastEdge(page, dock)).toEqual([]);
+      // Drawing is a task: its bar at the top, its sheet at the foot (docs/development/maps-redesign.md, part 3).
+      const drawSheet = 'section[data-task-sheet][aria-label="Draw a route"]';
+      await expect(page.locator(drawSheet).getByRole("button", { name: "Add centre" })).toBeVisible();
+      await expect.poll(() => pastEdge(page, drawSheet)).toEqual([]);
+      await expect.poll(() => pastEdge(page, "header[data-task-bar]")).toEqual([]);
       expect(await tooWide(page)).toEqual([]);
     });
   });

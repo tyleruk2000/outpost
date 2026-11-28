@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import type { Page, TestInfo } from "@playwright/test";
 import { api, expect } from "./fixtures";
-import { openLayers } from "./maps-phone";
+import { findInLayers, openLayers } from "./maps-phone";
 
 /** The made-up hillside the map tests look at (see map-fixture.ts). */
 export const VIEW = { lat: 54.52, lon: -3.05, zoom: 11 };
@@ -93,11 +93,10 @@ export async function referenceLayersFlow(page: Page, testInfo: TestInfo, phone:
   await expect(legend.getByText("Historical document: a ring marked H")).toBeVisible();
 
   // Found by name in the layers, and opened: its card says where it comes from.
-  await page.getByRole("searchbox", { name: "Find in the reference layers" }).fill("Rest centre");
-  await page
-    .getByRole("list", { name: "Found in the reference layers" })
-    .getByRole("button", { name: /Rest centre \(test\)/ })
-    .click();
+  // On a phone Find in layers is a task with its field in the bar (docs/development/maps-redesign.md, part 3).
+  const found = phone ? await findInLayers(page, "Rest centre") : page.getByRole("list", { name: "Found in the reference layers" });
+  if (!phone) await page.getByRole("searchbox", { name: "Find in the reference layers" }).fill("Rest centre");
+  await found.getByRole("button", { name: /Rest centre \(test\)/ }).click();
   const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "Rest centre (test)" }) });
   await expect(card).toContainText("Published public record");
   await expect(card).toContainText("Open Government Licence v3.0");

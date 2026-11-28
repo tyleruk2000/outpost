@@ -75,7 +75,10 @@ export function RouteEditor({
   onMoveToCentre,
   onSave,
   onClose,
+  headless = false,
 }: {
+  /** In a phone's task sheet, which has a head of its own and the route's name in the bar: no "← Routes". */
+  headless?: boolean;
   draft: RouteDraft;
   /** The box installed terrain covers; null when there is none. */
   terrain: Bbox | null;
@@ -143,14 +146,16 @@ export function RouteEditor({
         if (ready) onSave();
       }}
     >
-      <div className="flex items-center gap-1 border-b border-border px-2 py-1.5">
-        <Button variant="ghost" size="sm" onClick={onClose}>
-          <ArrowLeft /> Routes
-        </Button>
-      </div>
+      {headless ? null : (
+        <div className="flex items-center gap-1 border-b border-border px-2 py-1.5">
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            <ArrowLeft /> Routes
+          </Button>
+        </div>
+      )}
       <div ref={body} className="scroll-quiet grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto px-4 py-4">
         <div>
-          <h3 className="font-title text-lead text-ink">{reshaping ? draft.name : "Draw a route"}</h3>
+          {headless ? null : <h3 className="font-title text-lead text-ink">{reshaping ? draft.name : "Draw a route"}</h3>}
           {reshaping ? <p className="text-small text-ink-muted">Editing its shape</p> : null}
           <p className="mt-1.5 text-small text-ink-muted">{STRAIGHT_LINES}</p>
         </div>

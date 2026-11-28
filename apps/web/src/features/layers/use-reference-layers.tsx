@@ -68,6 +68,14 @@ export interface ReferenceLayersOnMap {
   shown: boolean;
   /** Opens a record by its id, switching its layer on and going to it: for a list of records elsewhere on the screen. */
   open: (id: number, layer?: ReferenceLayerId, at?: LatLon | null) => void;
+  /** Closes the record that is open. */
+  close: () => void;
+  /** The layers held on this device, in no order: what finding by name searches. */
+  installed: ReferenceLayerId[];
+  /** Whether what is held has been read yet. */
+  summaryReady: boolean;
+  /** Each layer's colour, as its marks are drawn on the map. */
+  colours: Record<ReferenceLayerId, string>;
 }
 
 export function useReferenceLayers({
@@ -75,9 +83,12 @@ export function useReferenceLayers({
   browsing,
   onManage,
   onFound,
+  onFind,
   way,
 }: {
   engine: MapEngine | null;
+  /** On a phone: finding by name is a task with its field in the bar, and the panel offers it rather than a field of its own. */
+  onFind?: () => void;
   /** How far a record is from home, and Directions to it, on its card. */
   way?: CardWayThere;
   /** No tool is in hand, so a press on the map can open a record. */
@@ -301,8 +312,24 @@ export function useReferenceLayers({
       lines={overlay.data?.lines ?? null}
       centre={centre}
       roughly={roughly}
+      onFind={onFind}
     />
   );
+  const close = useCallback(() => {
+    setSelectedId(null);
+    setAlsoHere([]);
+  }, []);
+  const installedList = useMemo(() => [...installed], [installed]);
 
-  return { panel, card, credits, shown: drawn.length > 0 || populationOn, open };
+  return {
+    panel,
+    card,
+    credits,
+    shown: drawn.length > 0 || populationOn,
+    open,
+    close,
+    installed: installedList,
+    summaryReady: summary.isSuccess,
+    colours,
+  };
 }

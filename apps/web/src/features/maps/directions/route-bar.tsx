@@ -5,54 +5,13 @@
  * travelling where the streets service is installed. One line while the steps are read, and
  * a title of its own while a point is chosen on the map or the stops and options are open.
  */
-import { ArrowUpDown, Circle, MapPin, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowUpDown, Circle, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ROUTE_MODES } from "../road-route/street-words";
+import { TaskBarShell } from "../task/frame";
+import { BarClose, barAction, barButton, TaskBar as TitleBar } from "../task/task-bar";
 import type { Directions } from "./use-directions";
 import { endsTitle, pointLabel } from "./words";
-
-// In pixels, as the map's other buttons are: 44 px to press whatever the text size, so that at 200% the names keep the room.
-const barButton =
-  "grid size-[44px] shrink-0 place-content-center rounded-control text-spine-ink hover:bg-spine-active focus-visible:outline-spine-ink";
-
-function BarShell({ children }: { children: ReactNode }) {
-  return (
-    <header className="shrink-0 bg-spine pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))] text-spine-ink">
-      {children}
-    </header>
-  );
-}
-
-/** A title and a line under it, with a close button before them: choosing on the map, and the steps. */
-function TitleBar({
-  title,
-  detail,
-  closeLabel,
-  onClose,
-  end,
-}: {
-  title: string;
-  detail?: string;
-  closeLabel: string;
-  onClose: () => void;
-  end?: ReactNode;
-}) {
-  return (
-    <BarShell>
-      <div className="flex min-h-[60px] items-center gap-1 py-1">
-        <button type="button" aria-label={closeLabel} onClick={onClose} className={barButton}>
-          <X aria-hidden className="size-5" strokeWidth={1.8} />
-        </button>
-        <div className="min-w-0 flex-1 px-1">
-          <p className="text-body font-semibold break-words">{title}</p>
-          {detail ? <p className="text-small text-spine-ink-muted">{detail}</p> : null}
-        </div>
-        {end}
-      </div>
-    </BarShell>
-  );
-}
 
 const MODE_WORDS = { drive: "Drive", "drive-door": "Door to door", walk: "Walk", cycle: "Cycle" } as const;
 
@@ -79,11 +38,7 @@ export function DirectionsBar({ directions }: { directions: Directions }) {
         closeLabel="Close stops and options"
         onClose={() => directions.setView("route")}
         end={
-          <button
-            type="button"
-            onClick={() => directions.setView("route")}
-            className="min-h-11 shrink-0 rounded-control bg-spine-ink px-4 text-small font-semibold text-spine hover:bg-spine-ink/90 focus-visible:outline-spine-ink"
-          >
+          <button type="button" onClick={() => directions.setView("route")} className={barAction}>
             Done
           </button>
         }
@@ -139,11 +94,9 @@ export function DirectionsBar({ directions }: { directions: Directions }) {
   };
 
   return (
-    <BarShell>
+    <TaskBarShell>
       <div className="flex items-center gap-[4px] pt-2 pb-1.5">
-        <button type="button" aria-label="End directions" onClick={directions.close} className={barButton}>
-          <X aria-hidden className="size-5" strokeWidth={1.8} />
-        </button>
+        <BarClose label="End directions" onClose={directions.close} />
         <div className="min-w-0 flex-1 divide-y divide-spine-border overflow-hidden rounded-control bg-spine-raised">
           {pointRow(0)}
           {stops > 0 ? (
@@ -184,6 +137,6 @@ export function DirectionsBar({ directions }: { directions: Directions }) {
           })}
         </div>
       ) : null}
-    </BarShell>
+    </TaskBarShell>
   );
 }

@@ -6,7 +6,7 @@
  */
 import { ACTIVE_DOWNLOAD_STATES, type Bbox, type DownloadDto, formatBytes, type InstalledRegion, type MapOverview } from "@outpost/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
-import { ArrowRight, CircleAlert, Scan, SquareDashedMousePointer } from "lucide-react";
+import { ArrowRight, CircleAlert, Plus, Scan, SquareDashedMousePointer } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { ErrorState, Joined, Notice } from "@/components/page";
@@ -190,7 +190,10 @@ export function OfflinePanel({
   onIntentHandled,
   onNeedMap,
   onDraw,
+  onKeep,
 }: {
+  /** On a phone: "Keep a map of…", Add a place's first step as a task with its field in the bar. */
+  onKeep?: () => void;
   overview: UseQueryResult<MapOverview>;
   engine: MapEngine | null;
   intent: OfflineIntent;
@@ -261,8 +264,13 @@ export function OfflinePanel({
           </div>
         ) : null}
         <div className="mt-3 flex flex-wrap gap-2">
+          {onKeep ? (
+            <Button variant={nothingYet ? "primary" : "secondary"} onClick={onKeep}>
+              <Plus /> Keep a map of…
+            </Button>
+          ) : null}
           <Button
-            variant={nothingYet ? "primary" : "secondary"}
+            variant={nothingYet && !onKeep ? "primary" : "secondary"}
             disabled={!canAddView}
             onClick={() => area && navigate(addAreaLink(area, "This view"))}
           >

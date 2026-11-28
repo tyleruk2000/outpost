@@ -16,6 +16,7 @@
  * route planned on streets (the same); and a saved route of either kind, kept as it was
  * planned (rename, delete, plan it again).
  */
+
 import type {
   MarkerDto,
   RoadCrossingChoice,
@@ -44,6 +45,7 @@ import type { LatLon } from "../lib/geo";
 import { countryName } from "../lib/search";
 import type { MapEngine } from "../map/engine";
 import { downloadText } from "../radio/range-files";
+import { NameToRename } from "../task/name-to-rename";
 import {
   useDeleteRoadRoute,
   usePlanRoadRoute,
@@ -321,6 +323,7 @@ export function RoadRoutePanel({
       <SavedRoute
         key={view.id}
         backLabel={savedOnly ? "Routes" : "Directions"}
+        renameByName={Boolean(savedOnly)}
         id={view.id}
         selected={selected}
         onLeg={(route, index) => ("mode" in route ? streetsLeg(route, index) : fitLeg(route, index))}
@@ -937,9 +940,12 @@ function SavedRoute({
   onBack,
   onPlanAgain,
   backLabel = "Directions",
+  renameByName = false,
 }: {
   /** Where Back leads: the form, or on a phone the list of routes. */
   backLabel?: string;
+  /** On a phone: the name at the head of the page is pressed to rename the route, rather than a field under it. */
+  renameByName?: boolean;
   id: string;
   selected: number | null;
   onLeg: (route: SavedRouteResult, index: number) => void;
@@ -982,40 +988,61 @@ function SavedRoute({
           <>
             <div>
               <p className="text-micro font-medium text-ink-muted">{SAVED_KIND[saved.data.mode]}</p>
-              <h3 className="font-title text-lead break-words text-ink">{saved.data.name}</h3>
+              {renameByName ? (
+                <NameToRename
+                  name={saved.data.name}
+                  maxLength={160}
+                  saving={rename.isPending}
+                  onSave={(wanted, done) =>
+                    rename.mutate(
+                      { id, name: wanted },
+                      {
+                        onSuccess: (next) => {
+                          toast.success(`Renamed it “${next.name}”.`);
+                          done();
+                        },
+                      },
+                    )
+                  }
+                />
+              ) : (
+                <h3 className="font-title text-lead break-words text-ink">{saved.data.name}</h3>
+              )}
               <p className="text-small text-ink-muted">
                 {saved.data.fromTo ? `${saved.data.fromTo}. ` : ""}Kept as it was planned, never planned again on opening: it opens and
                 prints even if the routes or streets are removed from Offline maps.
               </p>
             </div>
-            <form
-              className="grid gap-2"
-              aria-label="Rename this route"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const wanted = name.trim();
-                if (wanted && wanted !== saved.data.name)
-                  rename.mutate({ id, name: wanted }, { onSuccess: (next) => toast.success(`Renamed it “${next.name}”.`) });
-              }}
-            >
-              <label htmlFor={nameId} className="text-small font-medium text-ink">
-                Name
-              </label>
-              <div className="flex flex-wrap gap-2">
-                <Input
-                  id={nameId}
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  maxLength={160}
-                  enterKeyHint="done"
-                  autoComplete="off"
-                  className="min-w-0 flex-[1_1_10rem]"
-                />
-                <Button type="submit" loading={rename.isPending} disabled={!name.trim() || name.trim() === saved.data.name}>
-                  Rename
-                </Button>
-              </div>
-            </form>
+            {renameByName ? null : (
+              <form
+                className="grid gap-2"
+                aria-label="Rename this route"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const wanted = name.trim();
+                  if (wanted && wanted !== saved.data.name)
+                    rename.mutate({ id, name: wanted }, { onSuccess: (next) => toast.success(`Renamed it “${next.name}”.`) });
+                }}
+              >
+                <label htmlFor={nameId} className="text-small font-medium text-ink">
+                  Name
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <Input
+                    id={nameId}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    maxLength={160}
+                    enterKeyHint="done"
+                    autoComplete="off"
+                    className="min-w-0 flex-[1_1_10rem]"
+                  />
+                  <Button type="submit" loading={rename.isPending} disabled={!name.trim() || name.trim() === saved.data.name}>
+                    Rename
+                  </Button>
+                </div>
+              </form>
+            )}
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => onPlanAgain(saved.data.route)}>
                 <Route /> Plan it again

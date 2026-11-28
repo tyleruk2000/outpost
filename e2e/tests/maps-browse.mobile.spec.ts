@@ -249,10 +249,10 @@ for (const setUp of SET_UPS) {
         await expect(place.getByRole("button", { name, exact: true })).toBeAttached();
       await atRest(page);
       expect(await wrong(page), "a saved place's card").toEqual([]);
-      // Edit opens the place's form; its way back leads to the card again.
+      // Edit takes the place up as a task (its name in the bar, its form in the sheet); ✕ leads to the card again.
       await place.getByRole("button", { name: "Edit", exact: true }).tap();
       await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Browse hut");
-      await page.getByRole("button", { name: "Places", exact: true }).tap();
+      await page.locator("header[data-task-bar]").getByRole("button", { name: "Stop changing “Browse hut”" }).tap();
       await expect(place).toBeVisible();
       await place.getByRole("button", { name: "Close" }).tap();
       await openSheetPage(page, "Places");
