@@ -505,9 +505,9 @@ NTFS need the mount options `uid=1000,gid=1000`. Mount drives at a fixed place
   cgroup_memory=1` to `/boot/firmware/cmdline.txt`. Choose 8 GB to run an embedding
   server on the board too, or to index very large PDFs.
 - Leave **Documents processed at once** at 1 (its default) and downloads at 1 or 2 at a
-  time. Work that needs a lot of memory (a country file, routes, search by meaning,
-  documents, OCR, walking and cycling) does not start beside other such work while less
-  than 1 GB is free, counting Compose's limit when the memory cgroup is on; it says
+  time. Work that needs a lot of memory (a country file, routes, search by meaning, PDFs
+  and EPUBs, OCR) does not start beside other such work while memory is low: less than
+  1 GB free, or less than 35% of Compose's limit when the memory cgroup is on; it says
   "Waiting for memory" on **Downloads and tasks** and starts by itself. PDFs are read in
   pieces as their pages need them, and the PDFs being read at once hold at most 512 MB
   between them, so a second large PDF waits for the first.

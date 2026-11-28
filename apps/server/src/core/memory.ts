@@ -15,19 +15,26 @@ import path from "node:path";
 const MiB = 1024 * 1024;
 
 /**
- * The job types that are heavy: those that can hold more than about 300 MB at their peak,
- * measured or bounded by their own limits. Every other job (a download, a backup, a check
- * of the database) streams and holds a few megabytes. Kept in one list so that what waits
- * for memory can be seen at a glance; a test checks that each name is a registered job.
+ * The job types that may be heavy: those that can hold more than about 300 MB at their peak
+ * inside Outpost's own memory, measured or bounded by their own limits. Every other job (a
+ * download, a backup, a check of the database) streams and holds a few megabytes. Kept in
+ * one list so that what waits for memory can be seen at a glance; a test checks that each
+ * name is a registered job. A handler may say that one job of its type is not heavy after
+ * all (`JobHandler.heavy`): reading the text of a note is not reading a 500 MB PDF.
  *
  * - `maps.country-file.read`, `layers.import`: the PBF reader's memory grows with what
  *   matched; Ohio's nearby places took 650 MB.
  * - `roads.build`: Great Britain 367 MB at most on a Pi, France 852 MB.
  * - `semantic.index`: the built-in model, about 430 MiB seen once, worker heap 512 MB.
- * - `document.extract`: a worker with a 1 GB heap, reading a PDF of up to 512 MB.
+ * - `document.extract`: a worker with a 1 GB heap; heavy only for a PDF or an EPUB, which
+ *   can be hundreds of megabytes to read. Text, Markdown, HTML and audio tags are not.
  * - `document.ocr`: a worker with a 1 GB heap, plus decoded pictures of up to 40 MP.
- * - `streets.build`: a Valhalla build, 2.3 GB for Great Britain. It runs in the streets
- *   service, outside Outpost's own memory limit, but on the same computer.
+ *
+ * Not here: `streets.build`. A Valhalla build runs in the streets service, another
+ * container with its own cap, and stops itself below 800 MB available; Outpost's job only
+ * watches it. Counted as heavy, it held text extraction, OCR and the semantic index back for
+ * the hours a build takes, for memory none of them would have taken from it. What it uses
+ * of the computer still shows in the memory available (MemAvailable), which the others read.
  */
 export const HEAVY_JOB_TYPES: ReadonlySet<string> = new Set([
   "maps.country-file.read",
@@ -36,17 +43,26 @@ export const HEAVY_JOB_TYPES: ReadonlySet<string> = new Set([
   "semantic.index",
   "document.extract",
   "document.ocr",
-  "streets.build",
 ]);
 
 /**
- * Memory is low when less than this is available: below it, a heavy job does not start
- * while another heavy job is running. One gigabyte is the peak of the heaviest of the jobs
- * above that runs inside Outpost (a 1 GB worker heap, France's 852 MB of routes), so with
- * less than that free, starting one beside another risks the OOM killer. A heavy job with
- * nothing heavy beside it always starts: nothing Outpost runs would free memory by waiting.
+ * Memory is low when less than this is available and no container limit applies: below
+ * it, a heavy job does not start while another heavy job is running. One gigabyte is the
+ * peak of the heaviest of the jobs above (a 1 GB worker heap, France's 852 MB of routes), so
+ * with less than that free, starting one beside another risks the OOM killer. A heavy job
+ * with nothing heavy beside it always starts: nothing Outpost runs would free memory by waiting.
  */
 export const LOW_MEMORY_BYTES = 1024 * MiB;
+
+/**
+ * Under a container's limit, memory is low below this share of the limit instead (and never
+ * above `LOW_MEMORY_BYTES`). Compose caps Outpost at 1 GB, which leaves less than 1 GB free
+ * always: an absolute gigabyte would have every heavy job wait for every other. Outpost idle
+ * is about 250 MB of a 1 GB cap; a heavy job takes from 300 MB up; with 35% (358 MB of 1 GB)
+ * still free a second one fits beside the first's start, and below that, two would reach the
+ * cap. The share keeps the same sense on a larger cap (700 MB of 2 GB).
+ */
+export const LOW_MEMORY_SHARE = 0.35;
 
 /** How often a heavy job waiting for memory looks again, besides whenever another job ends. */
 export const MEMORY_RECHECK_MS = 15_000;
@@ -69,11 +85,11 @@ function readBytes(file: string): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-/** A field of a memory.stat file, such as `inactive_file`, in bytes. */
-function statField(file: string, field: string): number {
+/** A field of a memory.stat file, such as `inactive_file`, in bytes; null when it is not there. */
+function statField(file: string, field: string): number | null {
   const text = readText(file);
   const match = text ? new RegExp(`^${field} (\\d+)$`, "m").exec(text) : null;
-  return match ? Number(match[1]) : 0;
+  return match ? Number(match[1]) : null;
 }
 
 /** The cgroup's folder, or the root of the cgroup files when the path is not visible (a container with its own namespace). */
@@ -82,41 +98,51 @@ function cgroupDir(base: string, relative: string): string {
   return fs.existsSync(dir) ? dir : base;
 }
 
+/** What a memory cgroup allows and leaves free: the tightest of the groups that apply. */
+export interface CgroupMemory {
+  limit: number;
+  free: number;
+}
+
 /**
- * What the memory cgroup this process is in leaves free, or null when it sets no limit.
- * Page cache the kernel can drop (inactive files) is counted as free, as the kernel does:
- * reading a large file fills the cache without using up anything.
+ * What the memory cgroup this process is in leaves free, and its limit, or null when it sets
+ * none. Page cache the kernel can drop (inactive files) is counted as free, as the kernel
+ * does: reading a large file fills the cache without using up anything.
+ *
+ * cgroup v2: each group from this one up may set `memory.max` (the hard limit) and
+ * `memory.high` (past which the kernel throttles and reclaims hard); the lower of the two
+ * counts, and the tightest group. cgroup v1: `memory.limit_in_bytes`, and the
+ * `hierarchical_memory_limit` of memory.stat, which is the tightest of the parents' limits.
  */
-function cgroupHeadroom(root: string): number | null {
+function cgroupMemory(root: string): CgroupMemory | null {
   const membership = readText(path.join(root, "proc/self/cgroup"));
   if (!membership) return null;
   const sys = path.join(root, "sys/fs/cgroup");
-  let least: number | null = null;
-  const consider = (value: number | null) => {
-    if (value != null) least = least == null ? value : Math.min(least, value);
+  let least: CgroupMemory | null = null;
+  const consider = (limit: number | null, used: number | null, reclaimable: number | null) => {
+    if (limit == null || used == null) return;
+    const free = Math.max(0, limit - Math.max(0, used - (reclaimable ?? 0)));
+    if (!least || free < least.free) least = { limit, free };
   };
+  const lower = (a: number | null, b: number | null) => (a == null ? b : b == null ? a : Math.min(a, b));
   for (const line of membership.split("\n")) {
     const [, controllers, relative] = /^\d+:([^:]*):(.*)$/.exec(line.trim()) ?? [];
     if (relative == null) continue;
     if (controllers === "" && fs.existsSync(path.join(sys, "cgroup.controllers"))) {
-      // cgroup v2: this group and each above it may set a limit; the tightest counts.
       for (let dir = cgroupDir(sys, relative); ; dir = path.dirname(dir)) {
-        const limit = readBytes(path.join(dir, "memory.max"));
-        const used = readBytes(path.join(dir, "memory.current"));
-        if (limit != null && used != null) consider(limit - Math.max(0, used - statField(path.join(dir, "memory.stat"), "inactive_file")));
+        const limit = lower(readBytes(path.join(dir, "memory.max")), readBytes(path.join(dir, "memory.high")));
+        consider(limit, readBytes(path.join(dir, "memory.current")), statField(path.join(dir, "memory.stat"), "inactive_file"));
         if (dir === sys || !dir.startsWith(sys)) break;
       }
     } else if (controllers?.split(",").includes("memory")) {
-      // cgroup v1, as Raspberry Pi OS and older Docker set it up.
       const dir = cgroupDir(path.join(sys, "memory"), relative);
-      const limit = readBytes(path.join(dir, "memory.limit_in_bytes"));
-      const used = readBytes(path.join(dir, "memory.usage_in_bytes"));
-      if (limit != null && limit < V1_NO_LIMIT && used != null) {
-        consider(limit - Math.max(0, used - statField(path.join(dir, "memory.stat"), "total_inactive_file")));
-      }
+      const stat = path.join(dir, "memory.stat");
+      const limit = lower(readBytes(path.join(dir, "memory.limit_in_bytes")), statField(stat, "hierarchical_memory_limit"));
+      if (limit != null && limit < V1_NO_LIMIT)
+        consider(limit, readBytes(path.join(dir, "memory.usage_in_bytes")), statField(stat, "total_inactive_file"));
     }
   }
-  return least == null ? null : Math.max(0, least);
+  return least;
 }
 
 /** What the computer as a whole has available: MemAvailable, which counts cache the kernel can drop. */
@@ -126,16 +152,36 @@ function hostAvailable(root: string): number {
   return match ? Number(match[1]) * 1024 : os.freemem();
 }
 
+/** Memory as the job runner reads it: what is free, and the container's limit when one applies. */
+export interface MemoryReading {
+  free: number;
+  limit: number | null;
+}
+
 /**
  * Bytes of memory available to start more work with: the less of what the computer has
- * available and what this process's memory cgroup (a container's limit) leaves. `root` is
- * for the tests, which give it a folder laid out as /proc and /sys are.
+ * available and what this process's memory cgroup (a container's limit) leaves, with that
+ * limit. `root` is for the tests, which give it a folder laid out as /proc and /sys are.
  */
-export function availableMemory(root = "/"): number {
+export function readMemory(root = "/"): MemoryReading {
   const host = hostAvailable(root);
-  const cgroup = process.platform === "linux" || root !== "/" ? cgroupHeadroom(root) : null;
-  return cgroup == null ? host : Math.min(host, cgroup);
+  const cgroup = process.platform === "linux" || root !== "/" ? cgroupMemory(root) : null;
+  return cgroup == null ? { free: host, limit: null } : { free: Math.min(host, cgroup.free), limit: cgroup.limit };
 }
+
+/** The free bytes alone. */
+export const availableMemory = (root = "/"): number => readMemory(root).free;
+
+/** Below how many free bytes memory is low, for a reading: a share of a container's limit, else `LOW_MEMORY_BYTES`. */
+export function lowMemoryBytes(reading: MemoryReading): number {
+  return reading.limit == null ? LOW_MEMORY_BYTES : Math.min(LOW_MEMORY_BYTES, reading.limit * LOW_MEMORY_SHARE);
+}
+
+/**
+ * Where the job runner of a server reads memory. The seam tests stand in for, so that what
+ * a test sees does not hang on how much memory the machine running it has free.
+ */
+export const memorySource = { read: (): MemoryReading => readMemory() };
 
 /** Megabytes, rounded, for a sentence. */
 export const megabytes = (bytes: number) => `${Math.max(0, Math.round(bytes / MiB)).toLocaleString("en")} MB`;

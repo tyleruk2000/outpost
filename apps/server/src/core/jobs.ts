@@ -17,26 +17,26 @@ import { jobEvents, jobSamples, jobs } from "../db/schema.ts";
 import { AppError, classifyNetworkError, messageOf, networkSentence } from "./errors.ts";
 import type { EventBus } from "./events.ts";
 import { newId } from "./ids.ts";
-import { availableMemory, HEAVY_JOB_TYPES, LOW_MEMORY_BYTES, MEMORY_RECHECK_MS, megabytes } from "./memory.ts";
+import { HEAVY_JOB_TYPES, lowMemoryBytes, MEMORY_RECHECK_MS, type MemoryReading, megabytes, memorySource } from "./memory.ts";
 
 /** How a queued job waiting for memory begins its message; the message is cleared when it starts. */
 export const MEMORY_WAIT_PREFIX = "Waiting for memory: ";
 
 /** What the runner knows about memory. The server reads the computer's; tests give their own. */
 export interface MemoryWatch {
-  /** Bytes available now (see `core/memory.ts`). */
-  available(): number;
-  /** Below this, a heavy job waits while another heavy job runs. */
-  low: number;
-  /** Job types that are heavy. */
+  /** Memory free now, and the container's limit (see `core/memory.ts`). */
+  read(): MemoryReading;
+  /** Below how many free bytes a heavy job waits while another heavy job runs. */
+  low(reading: MemoryReading): number;
+  /** Job types that may be heavy (a handler can say one job of its type is not). */
   heavy: ReadonlySet<string>;
   /** How often a waiting job looks again. */
   recheckMs: number;
 }
 
 const defaultMemoryWatch = (): MemoryWatch => ({
-  available: () => availableMemory(),
-  low: LOW_MEMORY_BYTES,
+  read: () => memorySource.read(),
+  low: lowMemoryBytes,
   heavy: HEAVY_JOB_TYPES,
   recheckMs: MEMORY_RECHECK_MS,
 });
@@ -69,6 +69,11 @@ export interface JobHandler<P = Record<string, unknown>> {
   run(run: JobRun<P>): Promise<Record<string, unknown> | undefined>;
   /** Called once when a job reaches a final state, including after the last retry. */
   onSettled?(job: JobRow): void | Promise<void>;
+  /**
+   * For a type in `HEAVY_JOB_TYPES`: whether this one job is heavy after all. Left out, every
+   * job of the type is. Reading the text of a note is not reading a large PDF.
+   */
+  heavy?(payload: P): boolean;
 }
 
 export interface EnqueueOptions {
@@ -151,9 +156,11 @@ export function retryDelayMs(attempt: number, random: () => number = Math.random
 export class JobQueue {
   private readonly handlers = new Map<string, JobHandler<never>>();
   private readonly limits = new Map<string, number>();
-  private readonly running = new Map<string, { controller: AbortController; queue: string; type: string; title: string }>();
+  private readonly running = new Map<string, { controller: AbortController; queue: string; type: string; title: string; heavy: boolean }>();
   /** Heavy jobs held back because memory is low, with what their record says about it. Rebuilt on every pump. */
   private memoryWaits = new Map<string, string>();
+  /** Since when each of those has waited for memory: the one that has waited longest goes first, whatever its queue. */
+  private memoryWaitSince = new Map<string, number>();
   private memoryTimer: NodeJS.Timeout | undefined;
   private readonly memory: MemoryWatch;
   /** Where each running job's progress stood over the last few minutes, for its rate. In memory only. */
@@ -226,6 +233,12 @@ export class JobQueue {
     // row, is not started again: it would otherwise take the server down on every start.
     const left = this.db.select().from(jobs).where(eq(jobs.state, "running")).all();
     const now = Date.now();
+    // What a job was waiting for before the restart is not known to be so now: the first pump says it again if it is.
+    this.db
+      .update(jobs)
+      .set({ progressMessage: null, updatedAt: now })
+      .where(and(ne(jobs.state, "running"), sql`${jobs.progressMessage} LIKE ${`${MEMORY_WAIT_PREFIX}%`}`))
+      .run();
     for (const row of left) {
       const interruptions = row.interruptions + 1;
       const attempts = Math.max(0, row.attempts - 1);
@@ -394,7 +407,7 @@ export class JobQueue {
     const memory = held ? undefined : this.memoryWaits.get(job.id);
     if (memory) {
       const heavy = [...this.running.entries()]
-        .filter(([, run]) => this.memory.heavy.has(run.type))
+        .filter(([, run]) => run.heavy)
         .map(([id, run]): JobRef => ({ id, type: run.type, title: run.title, state: "running" }));
       return { ...none, reason: "memory", running: heavy, memory };
     }
@@ -557,6 +570,8 @@ export class JobQueue {
     const now = Date.now();
     const waitingBefore = this.memoryWaits;
     this.memoryWaits = new Map();
+    // What each queue would start now. Light work starts at once; heavy work is weighed below, across all queues together.
+    const heavyNext: JobRow[] = [];
     for (const [queue, limit] of this.limits) {
       if (this.held && queue !== this.held.queue) continue;
       let active = 0;
@@ -571,37 +586,64 @@ export class JobQueue {
         .limit(free)
         .all();
       for (const job of next) {
-        if (this.waitForMemory(job)) continue;
-        this.execute(job).catch((error) => this.log.error({ job: job.id, err: error }, "the job runner could not record a job's end"));
+        if (this.isHeavy(job)) heavyNext.push(job);
+        else this.start1(job, false);
       }
+    }
+    // The heavy job that has waited longest for memory goes first, whatever its queue: a queue with a long line of
+    // heavy work (three thousand PDFs) does not hold another's one job back until it drains. Then the rest in the
+    // order they were queued.
+    const since = (job: JobRow) => this.memoryWaitSince.get(job.id) ?? Number.POSITIVE_INFINITY;
+    heavyNext.sort((a, b) => since(a) - since(b) || a.createdAt - b.createdAt);
+    for (const job of heavyNext) {
+      if (this.waitForMemory(job, now)) continue;
+      this.start1(job, true);
     }
     // A job that was waiting and is no longer (paused, cancelled, or started) has nothing more to say about memory.
     for (const id of waitingBefore.keys()) if (!this.memoryWaits.has(id)) this.clearMemoryWait(id);
+    for (const id of this.memoryWaitSince.keys()) if (!this.memoryWaits.has(id)) this.memoryWaitSince.delete(id);
     this.watchMemory();
     this.wakeAtNextDue(now);
     this.wakeIfIdle();
   }
 
-  /**
-   * True when `job` is heavy, another heavy job is running, and memory is low: then it
-   * stays queued, and its record says why in words, until a job ends or memory is looked
-   * at again. One heavy job with nothing heavy beside it always starts.
-   */
-  private waitForMemory(job: JobRow): boolean {
+  private start1(job: JobRow, heavy: boolean): void {
+    this.execute(job, heavy).catch((error) => this.log.error({ job: job.id, err: error }, "the job runner could not record a job's end"));
+  }
+
+  /** Whether a job counts as heavy: its type is in the list, and its handler does not say this one is not. */
+  private isHeavy(job: JobRow): boolean {
     if (!this.memory.heavy.has(job.type)) return false;
-    const heavy = [...this.running.values()].filter((run) => this.memory.heavy.has(run.type));
+    const says = this.handlers.get(job.type)?.heavy;
+    if (!says) return true;
+    try {
+      return says(job.payload as never);
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * True when `job` (heavy) must wait: memory is low and another heavy job is running, or
+   * one that has waited longer is starting first. It then stays queued, and its record says
+   * why in words, until a job ends or memory is looked at again. With nothing heavy running,
+   * the first heavy job always starts: nothing Outpost runs would free memory by waiting.
+   */
+  private waitForMemory(job: JobRow, now: number): boolean {
+    const heavy = [...this.running.values()].filter((run) => run.heavy);
     if (heavy.length === 0) return false;
-    const free = this.memory.available();
-    if (free >= this.memory.low) return false;
+    const reading = this.memory.read();
+    if (reading.free >= this.memory.low(reading)) return false;
     const first = `“${heavy[0]!.title}”`;
     const what = heavy.length === 1 ? `${first} is running` : `${first} and ${heavy.length - 1} more are running`;
-    const words = `${MEMORY_WAIT_PREFIX}${what}, and only ${megabytes(free)} is free. This starts when one of them ends or more is free.`;
+    const words = `${MEMORY_WAIT_PREFIX}${what}, and only ${megabytes(reading.free)} is free. This starts when one of them ends or more is free.`;
     this.memoryWaits.set(job.id, words);
-    // Said in the record itself, so the list of tasks shows it: written when it starts waiting, not at every look.
-    if (!job.progressMessage?.startsWith(MEMORY_WAIT_PREFIX)) {
-      this.log.info({ job: job.id, type: job.type, free }, "a heavy job waits for memory");
-      this.update(job.id, { progressMessage: words });
+    if (!this.memoryWaitSince.has(job.id)) {
+      this.memoryWaitSince.set(job.id, now);
+      this.log.info({ job: job.id, type: job.type, free: reading.free }, "a heavy job waits for memory");
     }
+    // Said in the record itself, so the list of tasks shows it, and said again when what is running has changed.
+    if (job.progressMessage !== words) this.update(job.id, { progressMessage: words });
     return true;
   }
 
@@ -656,14 +698,14 @@ export class JobQueue {
     if (this.isIdle()) for (const waiter of this.idleWaiters.splice(0)) waiter();
   }
 
-  private async execute(job: JobRow): Promise<void> {
+  private async execute(job: JobRow, heavy: boolean): Promise<void> {
     const handler = this.handlers.get(job.type);
     if (!handler) {
       this.update(job.id, { state: "failed", error: `No handler for "${job.type}".`, finishedAt: Date.now() });
       return;
     }
     const controller = new AbortController();
-    this.running.set(job.id, { controller, queue: job.queue, type: job.type, title: job.title });
+    this.running.set(job.id, { controller, queue: job.queue, type: job.type, title: job.title, heavy });
     this.paces.set(job.id, []);
     const attempt = job.attempts + 1;
     const started = this.update(

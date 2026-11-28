@@ -22,10 +22,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   when the server died three times in a row is not started again, with a note to resume
   it, so that one which takes the server down cannot do so on every start.
 - Work that needs a lot of memory (reading a country file or nearby places, building
-  routes, search by meaning, reading documents, OCR, a walking and cycling build) does
-  not start beside other such work while less than 1 GB is free, counting a container's
-  memory limit: it waits, with "Waiting for memory: … is running" on **Downloads and
-  tasks**, and starts when the other ends or memory comes back.
+  routes, search by meaning, reading a PDF or an EPUB, OCR) does not start beside other
+  such work while memory is low: less than 1 GB free, or under a container's limit less
+  than 35% of it. It waits, with "Waiting for memory: … is running" on **Downloads and
+  tasks**, and starts when the other ends or memory comes back, the one that has waited
+  longest first. A note's text is read at once; a walking and cycling build, which runs
+  in its own container, holds nothing back.
 - Live updates to the browser over one server-sent-events stream.
 - An orderly stop on SIGTERM or SIGINT: stop accepting, end live streams, give requests
   three seconds, stop jobs so they resume, close the database; exit anyway after eight
