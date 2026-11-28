@@ -24,7 +24,7 @@ import { pointName } from "../road-route/point-field";
 import type { RoutePointChoice } from "../road-route/words";
 import { type RecentEnd, recentRows } from "./recent";
 import type { Directions, PickerTarget } from "./use-directions";
-import { distanceFrom, type HomeStart, homeDetail, nearestFirst, pointLabel, samePlace, type WhereIAm } from "./words";
+import { distanceFrom, type HomeStart, homeDetail, nearestFirst, pointLabel, rankFromStart, samePlace, type WhereIAm } from "./words";
 
 const MAX_LISTED = 8;
 
@@ -171,7 +171,7 @@ export function DirectionsPicker({
         );
       return [onMap, ...here, ...homeRow, ...saved];
     }
-    const found = buildSearchResults({
+    const results = buildSearchResults({
       query,
       coordinate: search.data && search.data.query === query ? search.data.coordinate : null,
       otherReadings: search.data?.otherReadings,
@@ -179,34 +179,33 @@ export function DirectionsPicker({
       markers: [...markers],
       tracks: [],
       center: from,
-    })
-      .filter((result) => result.position !== null)
-      .slice(0, MAX_LISTED)
-      .map(
-        (result): Row => ({
-          key: result.key,
-          icon:
-            result.kind === "marker" && result.marker.isFavorite ? (
-              <Star aria-hidden className={cn(iconClass, "text-lamp")} />
-            ) : result.kind === "coordinate" ? (
-              <Crosshair aria-hidden className={cn(iconClass, "text-ink-muted")} />
-            ) : (
-              <MapPin aria-hidden className={cn(iconClass, "text-ink-muted")} />
-            ),
-          title: result.title,
-          detail: result.detail,
-          distance: result.position ? distanceFrom(from, result.position, units) : null,
-          choose: () =>
-            result.position &&
-            take({
-              name: result.kind === "coordinate" ? pointName(result.position) : result.title,
-              lat: result.position.lat,
-              lon: result.position.lon,
-              from: result.kind === "marker" ? "place" : "search",
-              ...(result.kind === "marker" ? { markerId: result.marker.id } : {}),
-            }),
-        }),
-      );
+    }).filter((result) => result.position !== null);
+    // For the end and the stops, saved places and places found are one list, nearest the start first (exact names first).
+    const found = (forStart ? results : rankFromStart(results, query)).slice(0, MAX_LISTED).map(
+      (result): Row => ({
+        key: result.key,
+        icon:
+          result.kind === "marker" && result.marker.isFavorite ? (
+            <Star aria-hidden className={cn(iconClass, "text-lamp")} />
+          ) : result.kind === "coordinate" ? (
+            <Crosshair aria-hidden className={cn(iconClass, "text-ink-muted")} />
+          ) : (
+            <MapPin aria-hidden className={cn(iconClass, "text-ink-muted")} />
+          ),
+        title: result.title,
+        detail: result.detail,
+        distance: result.position ? distanceFrom(from, result.position, units) : null,
+        choose: () =>
+          result.position &&
+          take({
+            name: result.kind === "coordinate" ? pointName(result.position) : result.title,
+            lat: result.position.lat,
+            lon: result.position.lon,
+            from: result.kind === "marker" ? "place" : "search",
+            ...(result.kind === "marker" ? { markerId: result.marker.id } : {}),
+          }),
+      }),
+    );
     return [...found, onMap];
   }, [picker, query, search.data, markers, home, from, units, directions, forStart, whereIAm, onWhereIAm, recents]);
 

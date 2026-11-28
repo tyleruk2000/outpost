@@ -23,6 +23,7 @@ import {
   nearestFirst,
   planKey,
   pointLabel,
+  rankFromStart,
   routeSteps,
   routeSummary,
   type WhereIAm,
@@ -106,6 +107,29 @@ describe("the words of Directions", () => {
     ];
     expect(nearestFirst(places, { lat: 51.3, lon: -0.31 }).map((place) => place.name)).toEqual(["A near", "C fav", "B far"]);
     expect(nearestFirst(places, null).map((place) => place.name)).toEqual(["C fav", "A near", "B far"]);
+  });
+
+  it("ranks what is found for the end by distance from the start, a name typed exactly first, a typed position first of all", () => {
+    const row = (key: string, kind: "coordinate" | "marker" | "place", title: string, distance: number | null) => ({
+      key,
+      kind,
+      title,
+      distance,
+    });
+    const ranked = rankFromStart(
+      [
+        row("coordinate", "coordinate", "51.30000, -0.33000", 900),
+        row("marker-1", "marker", "Reims cathedral", 300_000),
+        row("marker-2", "marker", "Reims far", 900_000),
+        row("place-1", "place", "Reims", 310_000),
+        row("place-2", "place", "Reims-la-Brûlée", 280_000),
+        row("place-3", "place", "Somewhere", null),
+      ],
+      "reims",
+    );
+    expect(ranked.map((result) => result.key)).toEqual(["coordinate", "place-1", "place-2", "marker-1", "marker-2", "place-3"]);
+    // Accents and case aside, "Zurich" is "Zürich" typed exactly.
+    expect(rankFromStart([row("a", "place", "Zürichberg", 1), row("b", "place", "Zürich", 5)], "zurich")[0]?.key).toBe("b");
   });
 
   it("says in one line why Where I am cannot be used", () => {

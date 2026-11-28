@@ -101,7 +101,10 @@ place you found and in the menu a long press opens, and in **Routes**.
   favourites first, each with its distance. Recent places are kept on this device only, for
   each household, and never sent anywhere; a saved place among them shows under the name it
   has now, and one you deleted is left out. Type a saved place, a town (with place names
-  installed), coordinates or a grid reference. Return chooses the first.
+  installed), coordinates or a grid reference. Your saved places and the places found are one
+  list, the nearest to the start first, with a name typed exactly at the top (so "Reims"
+  is above "Reims-la-Brûlée" however far); a stop is found the same way. Return chooses the
+  first.
 - **Where from.** Your household's home; for a household on the move, where it was last
   put; while the map is following where you are, from there. With no home set, or when the
   end is home itself, it asks where from next, and offers:
