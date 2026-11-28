@@ -743,6 +743,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   answers from the library.
 - Radio Romania International's and Radio Exterior de España's schedules removed: their
   terms allow personal use only.
+- **Reachable from here** on a phone folds its card once the areas are drawn, keeping the
+  legend in a line, so that the areas show larger; **Show the choices** opens it again.
+- "How to turn it on" (the streets add-on's set-up) is shown only on a device that may
+  change things; a device that only reads is told whoever looks after Outpost can.
 
 ### Fixed
 

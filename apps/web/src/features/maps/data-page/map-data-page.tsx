@@ -13,6 +13,7 @@ import { Link, useSearchParams } from "react-router";
 import { Disclosure, EmptyState, ErrorState, Page, PageHeader, Rows } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
+import { useCanChange } from "@/features/access/data";
 import { useDownloads } from "@/features/downloads/use-downloads";
 import { useHomeCountry } from "@/features/frequencies/home-country";
 import { ON_THIS_DEVICE } from "@/features/kept/device";
@@ -141,6 +142,7 @@ export default function MapDataPage() {
   const downloads = useDownloads();
   const jobs = useActiveJobs();
   const home = useHomeCountry();
+  const canChange = useCanChange();
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState<AddStart | null>(null);
   const [importing, setImporting] = useState(false);
@@ -281,10 +283,15 @@ export default function MapDataPage() {
           <div className="grid gap-3 text-small">
             {answer.streetsInstalled === false ? (
               <p className="text-ink-muted">
-                Walking and cycling: not set up ·{" "}
-                <Link to="/help/deployment#h-street-routes" className={link}>
-                  How to add it
-                </Link>
+                Walking and cycling: not set up
+                {canChange ? (
+                  <>
+                    {" · "}
+                    <Link to="/help/deployment#h-street-routes" className={link}>
+                      How to add it
+                    </Link>
+                  </>
+                ) : null}
               </p>
             ) : null}
             <p>

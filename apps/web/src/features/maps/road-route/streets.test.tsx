@@ -11,7 +11,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { contentText } from "@/features/print-kit";
 import { StreetsNotInstalled, WalkDetails, walkCostLine } from "../data-page/streets-build";
 import { PRINT_OVERLAYS } from "../print/overlays";
@@ -69,6 +69,8 @@ function serve(status: StreetsStatusResponse, answers: Record<string, unknown> =
       if (init?.method === "POST" && `POST ${path}` in answers) return json(answers[`POST ${path}`]);
       if (path in answers) return json(answers[path]);
       if (path === "/api/streets/status") return json(status);
+      if (path === "/api/access")
+        return json({ access: { mode: "open", canChange: true, pinSetAt: null, unlockedDevices: 0, unlockedAt: null } });
       if (path === "/api/roads/networks") return json({ networks: [{ id: "n1", name: "Great Britain", country: "GB" }], building: [] });
       if (path === "/api/roads/crossings") return json({ crossings: [] });
       if (path === "/api/roads/coverage") return json(COVERAGE_GB);
@@ -373,7 +375,47 @@ function Harness() {
   );
 }
 
+/** A wide screen, where the card never folds itself: the tests of the choices read them all along. */
+function wideScreen() {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("min-width"),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+}
+
+describe("reachable areas on a phone", () => {
+  it("folds the card once the areas are drawn, keeping the key, and opens again for the choices", async () => {
+    serve(NOT_INSTALLED, { "/api/streets/reach": REACH_MAIN_ROADS });
+    show(<Harness />);
+    await userEvent.click(screen.getByRole("button", { name: "Start" }));
+    const open = await screen.findByRole("button", { name: "Show the choices" });
+    expect(open).toHaveAttribute("aria-expanded", "false");
+    // Folded: the key in a line and the credit; the choices, the note and Print are put away.
+    expect(
+      within(screen.getByRole("list", { name: "Legend" }))
+        .getAllByRole("listitem")
+        .map((each) => each.textContent),
+    ).toEqual(["Within 15 min", "Within 30 min"]);
+    expect(screen.queryByRole("radiogroup", { name: "Time" })).toBeNull();
+    expect(screen.queryByText("Main roads only")).toBeNull();
+    // The area was fitted clear of the folded card.
+    expect(reachEngine.fitBounds).toHaveBeenCalled();
+    await userEvent.click(open);
+    expect(screen.getByRole("radiogroup", { name: "Time" })).toBeInTheDocument();
+    expect(screen.getByText("Main roads only")).toBeInTheDocument();
+    // Opened, it stays open while another time is drawn.
+    await userEvent.click(within(screen.getByRole("radiogroup", { name: "Time" })).getByRole("radio", { name: "1 hour" }));
+    await waitFor(() => expect(sent.at(-1)?.body).toMatchObject({ minutes: [15, 30, 60] }));
+    expect(screen.getByRole("button", { name: "Fold the card" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("radiogroup", { name: "Time" })).toBeInTheDocument();
+  });
+});
+
 describe("reachable areas", () => {
+  beforeEach(wideScreen);
+
   it("shows a legend for each time and says where the areas come from", async () => {
     serve(NOT_INSTALLED, { "/api/streets/reach": REACH_MAIN_ROADS });
     show(<Harness />);
@@ -538,9 +580,19 @@ describe("walking and cycling in Add a place", () => {
     expect(walkCostLine("France", null, true)).toMatch(/from the kept source file: nothing to download/);
   });
 
-  it("where the service is not installed, says it is an optional add-on and how to turn it on", () => {
+  it("where the service is not installed, says it is an optional add-on and how to turn it on", async () => {
+    serve(NOT_INSTALLED);
     show(<StreetsNotInstalled />);
     expect(screen.getByText(/come with an optional add-on/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "How to turn it on" })).toHaveAttribute("href", "/help/deployment#h-street-routes");
+    expect(await screen.findByRole("link", { name: "How to turn it on" })).toHaveAttribute("href", "/help/deployment#h-street-routes");
+  });
+
+  it("to a device that only reads, says who can turn it on instead of how", async () => {
+    serve(NOT_INSTALLED, {
+      "/api/access": { access: { mode: "pin", canChange: false, pinSetAt: 1, unlockedDevices: 1, unlockedAt: null } },
+    });
+    show(<StreetsNotInstalled />);
+    expect(await screen.findByText(/Whoever looks after this Outpost can turn it on/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "How to turn it on" })).toBeNull();
   });
 });

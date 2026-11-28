@@ -138,7 +138,11 @@ describe("on foot, in Reachable from here", () => {
       "true",
     );
     expect(walks().at(-1)).toEqual({ at: "54.43000,-3.01000", minutes: "60", pace: "standard" });
-    expect(await screen.findByText("Within 1 h: as far as 3.00 km from here, straight-line.")).toBeInTheDocument();
+    // On a phone the card folds once the walk is drawn, so that it shows larger: how far, in a line.
+    expect(await screen.findByText("On foot within 1 h: as far as 3.00 km, straight-line.")).toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Time" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show the choices" }));
+    expect(screen.getByText("Within 1 h: as far as 3.00 km from here, straight-line.")).toBeInTheDocument();
     expect(screen.getByText(/Hills, paths and water counted\. For a fit adult with no load\./)).toBeInTheDocument();
     expect(screen.getByText(/ground 52 m above sea level/)).toBeInTheDocument();
     await waitFor(() => expect(engine.fitBounds).toHaveBeenCalledTimes(1));
@@ -172,6 +176,7 @@ describe("on foot, in Reachable from here", () => {
     answerWalks((minutes) => reach(minutes, false));
     show();
     act(() => latest.start(AT, null, "walk"));
+    fireEvent.click(await screen.findByRole("button", { name: "Show the choices" }));
     expect(await screen.findByText(/No paths or roads from an installed map here/)).toBeInTheDocument();
     answerWalks((minutes) => ({ ...reach(minutes), coverage: "none", minutesGrid: "", groundMeters: null, furthestMeters: 0 }));
     fireEvent.click(within(screen.getByRole("radiogroup", { name: "Time" })).getByRole("radio", { name: "30 min" }));

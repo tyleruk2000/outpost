@@ -265,7 +265,9 @@ step that puts it right: **Add walking and cycling for** the point's country (no
 yet), or **See its progress** while it is being built. A point outside what is built is
 said plainly ("Walking and cycling is not added for France").
 
-To turn the add-on on, see [Street routes on a Raspberry Pi](deployment.md#street-routes);
+To turn the add-on on, see [Street routes on a Raspberry Pi](deployment.md#street-routes)
+(the screens link there only on a device that may change things; one that only reads, under
+a household PIN, says that whoever looks after Outpost can turn it on);
 **Walking and cycling** is then one of the choices in **Add a place** (see
 [map-getting-around.md](map-getting-around.md#walking-and-cycling)).
 
@@ -300,6 +302,10 @@ on foot, or an hour by bicycle, the card adds that no rests are counted: a real 
 reaches far less than the 8 hour area. **Print or save as PDF** in the card opens the
 map's print with the areas ticked (**Reachable areas**, or **Reachable on foot** for a
 walk), with the legend in words under the map.
+
+On a phone the card folds itself once the areas are drawn, so that they show larger: the
+legend stays in a line (on foot, the way and the time), and **Show the choices** opens the
+rest. Opened, it stays open while you try other times.
 
 ## Saving and printing
 
