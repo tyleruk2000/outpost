@@ -12,8 +12,9 @@ import { ROUTE_MODES } from "../road-route/street-words";
 import type { Directions } from "./use-directions";
 import { endsTitle, pointLabel } from "./words";
 
+// In pixels, as the map's other buttons are: 44 px to press whatever the text size, so that at 200% the names keep the room.
 const barButton =
-  "grid size-11 shrink-0 place-content-center rounded-control text-spine-ink hover:bg-spine-active focus-visible:outline-spine-ink";
+  "grid size-[44px] shrink-0 place-content-center rounded-control text-spine-ink hover:bg-spine-active focus-visible:outline-spine-ink";
 
 function BarShell({ children }: { children: ReactNode }) {
   return (
@@ -117,14 +118,20 @@ export function DirectionsBar({ directions }: { directions: Directions }) {
         type="button"
         onClick={() => directions.openPicker({ index, adding: false })}
         aria-label={`${label}: ${point ? point.name : "not chosen"}. Change`}
-        className="flex min-h-11 w-full min-w-0 items-center gap-2.5 px-3 text-left hover:bg-spine-active focus-visible:-outline-offset-2 focus-visible:outline-spine-ink"
+        className="flex min-h-11 w-full min-w-0 items-center gap-[8px] px-[10px] py-1 text-left hover:bg-spine-active focus-visible:-outline-offset-2 focus-visible:outline-spine-ink"
       >
         {index === 0 ? (
           <Circle aria-hidden className="size-3.5 shrink-0 text-spine-ink-muted" strokeWidth={2.4} />
         ) : (
           <MapPin aria-hidden className="size-4 shrink-0 text-spine-ink-muted" />
         )}
-        <span className={cn("min-w-0 flex-1 truncate text-body", point ? "font-semibold text-spine-ink" : "text-spine-ink-muted")}>
+        {/* Two lines before an ellipsis: at large text a name is read, not cut to its first letters. */}
+        <span
+          className={cn(
+            "line-clamp-2 min-w-0 flex-1 text-body hyphens-auto break-words",
+            point ? "font-semibold text-spine-ink" : "text-spine-ink-muted",
+          )}
+        >
           {point ? point.name : index === 0 ? "Where from?" : "Where to?"}
         </span>
       </button>
@@ -133,7 +140,7 @@ export function DirectionsBar({ directions }: { directions: Directions }) {
 
   return (
     <BarShell>
-      <div className="flex items-center gap-1 pt-2 pb-1.5">
+      <div className="flex items-center gap-[4px] pt-2 pb-1.5">
         <button type="button" aria-label="End directions" onClick={directions.close} className={barButton}>
           <X aria-hidden className="size-5" strokeWidth={1.8} />
         </button>

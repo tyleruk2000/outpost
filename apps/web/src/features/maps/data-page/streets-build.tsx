@@ -14,6 +14,7 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 import { Notice } from "@/components/page";
 import { Skeleton } from "@/components/ui/misc";
+import { useCanChange } from "@/features/access/data";
 import { ChoiceList } from "@/features/downloads/choice-list";
 import { api, errorMessage } from "@/lib/api";
 import { useStorage } from "@/lib/queries";
@@ -140,14 +141,22 @@ export function WalkDetails({
   );
 }
 
-/** Where the optional add-on is not installed: what it would add, and how to turn it on. */
+/**
+ * Where the optional add-on is not installed: what it would add, and how to turn it on, for whoever may change things
+ * here; a device that only reads is told who can.
+ */
 export function StreetsNotInstalled() {
+  const canChange = useCanChange();
   return (
     <p className="max-w-[70ch] text-small text-ink-muted">
       Door-to-door, walking and cycling routes and street-level reachable areas come with an optional add-on, not part of this installation.{" "}
-      <Link to="/help/deployment#h-street-routes" className="text-primary underline underline-offset-2">
-        How to turn it on
-      </Link>
+      {canChange === true ? (
+        <Link to="/help/deployment#h-street-routes" className="text-primary underline underline-offset-2">
+          How to turn it on
+        </Link>
+      ) : canChange === false ? (
+        "Whoever looks after this Outpost can turn it on."
+      ) : null}
     </p>
   );
 }

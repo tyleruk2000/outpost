@@ -161,7 +161,9 @@ green the ground from which a station at a chosen height would have line of sigh
 repeater's aerial, over installed terrain, out to 100 km. The card gives the share in
 sight within 10 and 25 km, the typical range and the furthest ground in sight ("Typical
 range about 12 km; furthest 31 km to the north-east"); **Why this shape: look along one
-direction** shows the cross-section along any bearing. Up to eight ranges can be on;
+direction** shows the cross-section along any bearing. The cross-section is read more finely
+than the shading (every 10 to 250 m along 720 bearings), so right at the edge of a shaded
+patch the two can be a reading apart; where they are, the view says so under its verdict. Up to eight ranges can be on;
 **Hide all ranges** clears them.
 
 On the map:

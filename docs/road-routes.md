@@ -268,7 +268,9 @@ step that puts it right: **Add walking and cycling for** the point's country (no
 yet), or **See its progress** while it is being built. A point outside what is built is
 said plainly ("Walking and cycling is not added for France").
 
-To turn the add-on on, see [Street routes on a Raspberry Pi](deployment.md#street-routes);
+To turn the add-on on, see [Street routes on a Raspberry Pi](deployment.md#street-routes)
+(the screens link there only on a device that may change things; one that only reads, under
+a household PIN, says that whoever looks after Outpost can turn it on);
 **Walking and cycling** is then one of the choices in **Add a place** (see
 [map-getting-around.md](map-getting-around.md#walking-and-cycling)).
 
@@ -304,6 +306,10 @@ reaches far less than the 8 hour area. **Print or save as PDF** in the card open
 map's print with the areas ticked (**Reachable areas**, or **Reachable on foot** for a
 walk), with the legend in words under the map.
 
+On a phone the card folds itself once the areas are drawn, so that they show larger: the
+legend stays in a line (on foot, the way and the time), and **Show the choices** opens the
+rest. Opened, it stays open while you try other times.
+
 ## Saving and printing
 
 Any route can be saved: a drive, door to door, a walk or a ride, with its via points.
@@ -312,6 +318,10 @@ directions and the day it was planned: opening it never plans it again, so it op
 prints even if you later remove or update the routes or the streets. Saved routes are
 listed under the form, as **Saved routes**, each with its way of travelling: open one to
 rename it, delete it, print it, save it as GPX or **Plan it again** on what you have now.
+A route already saved (the same way of travelling, points, crossing, length and line) is
+not saved twice: saving it again says **Already saved as** the name it has, and if it was
+planned in other units (km or miles) the saved one takes the units asked for now. Planned
+again on newer roads, with a different line, it is another route.
 
 **Save GPX**, on a planned or a saved route, downloads the route as a GPX 1.1 file, made on
 this device, for a GPS, a walking app or another map: the line as a track, the start, via

@@ -164,7 +164,11 @@ export function walkData(grid: WalkGrid | null): FeatureCollection {
   return { type: "FeatureCollection", features };
 }
 
-/** The rings in the walk's colour, cased in the page colour; their times in ink. */
+/**
+ * The rings in the walk's colour, cased in the page colour; their times in ink. The casing is as strong as the range's
+ * (75%): at 60%, over mid-tone satellite ground in the light theme (fields, rock, towns), neither the ring nor its
+ * casing stood 3:1 from the ground or from each other (DESIGN.md).
+ */
 export function walkLayers(theme: MapTheme): LayerSpecification[] {
   return [
     {
@@ -173,7 +177,7 @@ export function walkLayers(theme: MapTheme): LayerSpecification[] {
       source: WALK_SOURCE,
       filter: ["==", ["get", "kind"], "ring"],
       layout: { "line-join": "round", "line-cap": "round" },
-      paint: { "line-color": theme.page, "line-width": 3.5, "line-opacity": 0.6 },
+      paint: { "line-color": theme.page, "line-width": 3.5, "line-opacity": 0.75 },
     },
     {
       id: "o-walk-ring",

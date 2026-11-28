@@ -122,11 +122,16 @@ export function MapFurniture({
       // The insets and gaps of the column: 12 px above the search box, 8 px between rows, 16 px above the sheet (the
       // sheet's handle reaches 8 px up, and the credits' "N more" reaches 8 px down to be 44 px to touch).
       latest.current?.({ top: 12 + top + 8, bottom: bottom > 0 ? 16 + bottom + 8 : 16 });
+      // Messages (toasts) stand above the readout and the credits as well as the sheet (main.tsx), not over them.
+      document.documentElement.style.setProperty("--map-foot-lift", `${bottom > 0 ? 16 + bottom : 0}px`);
     };
     report();
     const observer = new ResizeObserver(report);
     for (const part of [column.current, head.current, foot.current]) if (part) observer.observe(part);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--map-foot-lift");
+    };
   }, [phone, covered, docked]);
 
   if (!phone) {

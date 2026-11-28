@@ -773,6 +773,23 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   answers from the library.
 - Radio Romania International's and Radio Exterior de España's schedules removed: their
   terms allow personal use only.
+- **Reachable from here** on a phone folds its card once the areas are drawn, keeping the
+  legend in a line, so that the areas show larger; **Show the choices** opens it again.
+- "How to turn it on" (the streets add-on's set-up) is shown only on a device that may
+  change things; a device that only reads is told whoever looks after Outpost can.
+- Maps on a phone: messages stand above the readout and the credits, not over them. The
+  route's plain text box is set at the small text size (it was 13 px). Directions' bar keeps
+  its buttons at 44 px whatever the text size, so at 200% the start and end are named in
+  full, on two lines where they must, not cut to their first letters. A route saved again
+  (the same way, points, crossing, length and line) is not kept twice: it says it is already saved,
+  under the name it has.
+- The radio range's **Why this shape** says when its cross-section and the shading disagree
+  at the place looked at, and why (the shading is read at coarser steps). The walk's rings
+  are cased as strongly as the range's edge, so they hold on mid-tone satellite imagery.
+- The radio range's GPX and KML hold the shaded ground in sight itself (patches with their
+  holes: polygons in KML, a closed track segment per ring in GPX), not only the outline. They
+  are made when a download is pressed, in a worker that can be cancelled, and kept to a
+  sensible size: nothing under a hectare, edges within 5 m, at most 20,000 corners.
 
 ### Fixed
 

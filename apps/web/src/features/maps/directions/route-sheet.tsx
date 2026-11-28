@@ -255,7 +255,7 @@ export function RouteClimb({ route }: { route: DirectionsRoute }) {
 function Summary({ directions, route }: { directions: Directions; route: DirectionsRoute }) {
   const { distance, time, how } = routeSummary(route);
   const save = useSaveRoadRoute();
-  const [saved, setSaved] = useState<{ plannedAt: number; name: string } | null>(null);
+  const [saved, setSaved] = useState<{ plannedAt: number; name: string; already: boolean } | null>(null);
   const savedNow = saved?.plannedAt === route.plannedAt ? saved : null;
   const warnings = route.warnings;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -296,7 +296,10 @@ function Summary({ directions, route }: { directions: Directions; route: Directi
           onClick={() => {
             if (savedNow) return;
             const name = "mode" in route ? streetsTitle(route) : suggestedName(route);
-            save.mutate({ name, route }, { onSuccess: (done) => setSaved({ plannedAt: route.plannedAt, name: done.name }) });
+            save.mutate(
+              { name, route },
+              { onSuccess: (done) => setSaved({ plannedAt: route.plannedAt, name: done.name, already: done.alreadySaved === true }) },
+            );
           }}
         >
           {savedNow ? <Check aria-hidden /> : <Save aria-hidden />} {savedNow ? "Saved" : "Save"}
@@ -311,7 +314,11 @@ function Summary({ directions, route }: { directions: Directions; route: Directi
       {savedNow ? (
         <p className="flex items-start gap-2 text-small text-ink" role="status">
           <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
-          <span>Saved as “{savedNow.name}”, with its directions.</span>
+          <span>
+            {savedNow.already
+              ? `Already saved as “${savedNow.name}”: not saved twice.`
+              : `Saved as “${savedNow.name}”, with its directions.`}
+          </span>
         </p>
       ) : save.isError ? (
         <p className="text-small text-danger" role="alert">
