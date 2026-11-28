@@ -784,6 +784,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - The Sun tab moves to the new day at midnight.
 - Mesh radio: a radio cannot rename another, and a long topic no longer wipes state.
 - M4A or M4B files of thousands of parts no longer stall reading tags.
+- The server no longer aborts ("FATAL ERROR: Error::New napi_get_last_error_info") when
+  a database check or a count of map layers is stopped in the moment its worker loads
+  SQLite: such a worker is ended only once SQLite has loaded in it.
 - Very long Japanese or emoji file names are shortened instead of failing.
 - A model reply stops where its reader stopped; Chat no longer scrolls you back down.
 - A failed decryption no longer leaves the Encryption screen busy.
