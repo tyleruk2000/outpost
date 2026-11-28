@@ -44,7 +44,7 @@ import { useMediaQuery } from "@/lib/use-media-query";
 import { cn, plural } from "@/lib/utils";
 import { LayersSheet } from "./browse/layers-sheet";
 import { LayersButton, PhoneMapButtons } from "./browse/map-buttons";
-import { phonePage, phoneTarget, type StoredTab, wideTab } from "./browse/sheet-page";
+import { phonePage, phoneTarget, type StoredTab } from "./browse/sheet-page";
 import { ToolsSheet } from "./browse/tools-sheet";
 import { useBrowse } from "./browse/use-browse";
 import { usePhoneBrowse } from "./browse/use-phone-browse";
@@ -59,6 +59,7 @@ import {
   useTrackGeometries,
   useTracks,
 } from "./data";
+import { DirectionsPanel } from "./directions/directions-panel";
 import { DirectionsPicker } from "./directions/picker";
 import { DirectionsBar } from "./directions/route-bar";
 import { DirectionsSheet } from "./directions/route-sheet";
@@ -140,7 +141,7 @@ import { pointName } from "./road-route/point-field";
 import type { RoadRouteIntent, ShownRoute } from "./road-route/road-route-panel";
 import { addRoadsLink } from "./road-route/route-needs";
 import { SearchBox } from "./search-box";
-import { DesktopPanel, type Detent, MobileSheet, PANEL_TABS, type PanelTab, PanelTabs, PEEK_HEIGHT } from "./side-panel";
+import { DesktopPanel, type Detent, MobileSheet, PANEL_TABS, type PanelTab, PEEK_HEIGHT } from "./side-panel";
 import { TaskFrameProvider } from "./task/frame";
 import { phoneTaskOf } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
@@ -231,10 +232,9 @@ export default function MapsPage() {
   const [hiddenTracks, setHiddenTracks] = useStoredState(STORAGE_KEYS.hiddenTracks, isStringArray, []);
   const [panel, setPanel] = useStoredState<PanelState>(STORAGE_KEYS.panel, isPanelState, {
     open: true,
-    tab: isDesktop ? "places" : "maps",
+    tab: "maps",
   });
-  /** The tab the wide panel shows, and on a phone the page of the sheet: the Maps list, Places, Routes or Sun. */
-  const deskTab = wideTab(panel.tab);
+  /** The page of the sheet, or of the wide panel under Directions: the Maps list, Places, Routes or Sun. */
   const page = phonePage(panel.tab);
   /** Browsing on a phone: the Layers and Tools sheets, and the card of a saved place or route that was picked. */
   const browse = useBrowse();
@@ -281,17 +281,14 @@ export default function MapsPage() {
   /** "Find a route" is open in the Routes tab; `routePreview` is the route it is showing on the map, if any. */
   const [finding, setFinding] = useState(false);
   const [routePreview, setRoutePreview] = useState<TrackWithGeometryDto | null>(null);
-  /** "Road route" is open in the Routes tab; `roadShown` is the planned route it draws, with the leg picked out. */
-  const [roadRouting, setRoadRouting] = useState(false);
   /** The page to print was asked for in the address (/maps?print=1, from the quick search): taken up once the map is drawn. */
   const [printAsked, setPrintAsked] = useState(false);
-  const [roadIntent, setRoadIntent] = useState<RoadRouteIntent | null>(null);
+  /** The route Directions or a saved road route's page draws, with the leg picked out. */
   const [roadShown, setRoadShown] = useState<{ route: ShownRoute; selected: number | null } | null>(null);
   const showRoadRoute = useCallback(
     (route: ShownRoute | null, selected: number | null) => setRoadShown(route ? { route, selected } : null),
     [],
   );
-  const clearRoadIntent = useCallback(() => setRoadIntent(null), []);
   const [profilePoint, setProfilePoint] = useState<LatLon | null>(null);
   /** The menu for a point on the map; `keyboard` when it was opened for the centre from the keyboard, which then has it back. */
   const [contextMenu, setContextMenu] = useState<{
@@ -326,7 +323,7 @@ export default function MapsPage() {
   const directions = useDirections({
     engine,
     home: directionsHome ? { name: directionsHome.name, lat: directionsHome.lat, lon: directionsHome.lon, at: directionsHome.at } : null,
-    enabled: !isDesktop,
+    enabled: true,
     onShow: showRoadRoute,
   });
   const phoneDirections = !isDesktop && directions.active;
@@ -349,6 +346,8 @@ export default function MapsPage() {
   useHideBottomBar(phoneTask !== null);
   /** Where a task's bar goes, and how tall its sheet is, for the map to keep what the task shows clear of it. */
   const [taskBar, setTaskBar] = useState<HTMLElement | null>(null);
+  /** The panel beside the map on a wide screen, which the picker of a route's point lies over. */
+  const [panelBox, setPanelBox] = useState<HTMLElement | null>(null);
   const [{ height: taskHeight, full: taskFull }, setTaskSheet] = useState({ height: 0, full: false });
   const inTask = phoneTask !== null;
   useTaskFocus(phoneTask);
@@ -488,16 +487,16 @@ export default function MapsPage() {
 
   // ── Opening things ──
 
-  /** A tab of the wide panel, or on a phone a page of the sheet; Layers and Offline maps are the Layers sheet there. */
+  /** A page of the sheet or the wide panel; Layers and Offline maps are behind the Layers button (a sheet, or a popover). */
   const { setLayersAt } = browse;
   const showPanel = useCallback(
     (tab: StoredTab) => {
-      const target = isDesktop ? null : phoneTarget(tab);
+      const target = phoneTarget(tab);
       if (target && "layers" in target) return setLayersAt(target.layers);
       setPanel({ open: true, tab });
       setDetent((current) => (current === "peek" ? "half" : current));
     },
-    [setPanel, isDesktop, setLayersAt],
+    [setPanel, setLayersAt],
   );
 
   /** A saved place's form: on a wide screen what opening a place is; on a phone what Edit on its card opens. */
@@ -603,9 +602,9 @@ export default function MapsPage() {
     const tab = params.get("tab");
     if (tab === "routes" && params.get("road") === "1") {
       setFinding(false);
-      // On a phone, Directions itself; on a wide screen, the form in the panel.
-      if (isWideNow()) setRoadRouting(true);
-      else return directions.start({});
+      // Directions itself: its bar on a phone, the head of the panel on a wide screen.
+      setPanel((current) => ({ ...current, open: true }));
+      return directions.start({});
     }
     // On a phone, places, routes and sun open that page of the sheet, layers and offline the Layers sheet (showPanel).
     if (tab && (PANEL_TABS as readonly string[]).includes(tab)) showPanel(tab as PanelTab);
@@ -616,17 +615,13 @@ export default function MapsPage() {
     const offline = new URLSearchParams(location.search).get("offline");
     if (offline === "places") navigate("/maps/data?names=1", { replace: true });
     else if (offline === "roads") navigate("/maps/data?add=1&kinds=roads", { replace: true });
-    else if (offline === "draw" && !isWideNow()) {
-      // On a phone an area is drawn on the map with its card in the sheet's place, not inside the Layers sheet over it.
+    else if (offline === "draw") {
+      // An area is drawn on the map with its card in the sheet's place, not inside the Layers sheet or popover over it.
       browse.setDrawingArea(true);
       setDetent("peek");
-    } else if (offline === "region" || offline === "draw" || offline === "imagery") {
+    } else if (offline === "region" || offline === "imagery") {
       const preset = new URLSearchParams(location.search).get("preset");
-      setOfflineIntent(
-        offline === "imagery"
-          ? { type: "imagery" }
-          : { type: "add", ...(preset ? { presetId: preset } : {}), ...(offline === "draw" ? { draw: true } : {}) },
-      );
+      setOfflineIntent(offline === "imagery" ? { type: "imagery" } : { type: "add", ...(preset ? { presetId: preset } : {}) });
       showPanel("offline");
     }
   }, [location.key]);
@@ -692,9 +687,9 @@ export default function MapsPage() {
     // While a route is being planned on a phone its two ends are marked, so that the map says what was asked.
     engine?.setOverlay(
       ROAD_ROUTE_SOURCE,
-      !roadShown && phoneDirections ? endsData(directions.points) : shownRouteData(roadShown?.route ?? null, roadShown?.selected ?? null),
+      !roadShown && directions.active ? endsData(directions.points) : shownRouteData(roadShown?.route ?? null, roadShown?.selected ?? null),
     );
-  }, [engine, roadShown, phoneDirections, directions.points]);
+  }, [engine, roadShown, directions.active, directions.points]);
 
   // The middle of the map is marked while the map itself has the keyboard, so "add a point at the centre" can be aimed.
   useEffect(() => {
@@ -714,7 +709,7 @@ export default function MapsPage() {
     engine?.setOverlay("o-profile", pointData(selectedTrack ? profilePoint : null));
   }, [engine, profilePoint, selectedTrack]);
 
-  const offlineVisible = isDesktop ? panel.tab === "offline" && panel.open : browse.layersAt === "offline" || browse.drawingArea;
+  const offlineVisible = browse.layersAt === "offline" || browse.drawingArea;
   useEffect(() => {
     engine?.setOverlay("o-coverage", offlineVisible ? coverageData(overview.data?.regions ?? []) : EMPTY);
   }, [engine, offlineVisible, overview.data]);
@@ -1024,27 +1019,19 @@ export default function MapsPage() {
     setMoving(null);
     setTool(next);
     // The page's box and the box of a region being downloaded are the same box on the map: one at a time.
-    if (next === "print" && panel.tab === "offline") setPanel((current) => ({ ...current, tab: "places" }));
     if (next === "print") browse.setDrawingArea(false);
     // On a phone the sheet would cover the map being clicked on; a task has a sheet of its own.
     setDetent("peek");
     // On a phone the hint is a card in the sheet's place (below); a message there lay over the sheet's tabs.
     if (next === "add-place" && isDesktop) toast(`${pressWord()} the map where the place is.`, { id: ADD_PLACE_HINT });
   };
-  /** Road route opened in the Routes tab with one end set: from the menu at a point, or a found place's card. */
+  /** Directions with one end set: from the menu at a point, a found place's card, Nearest. A wide panel is opened for it. */
   const startRoadRoute = (role: RoadRouteIntent["role"], point: RoadRouteIntent["point"]) => {
     setContextMenu(null);
     setPin(null);
     if (tool === "draw") closeDrawing();
-    if (!isDesktop) {
-      directions.start({ ...(role === "from" ? { from: point } : { to: point }), here: hereNow() });
-      return;
-    }
-    setFinding(false);
-    setRoadRouting(true);
-    setRoadIntent({ role, point, at: Date.now() });
-    setPanel({ open: true, tab: "routes" });
-    setDetent(FORM_DETENT);
+    if (isDesktop) setPanel((current) => ({ ...current, open: true }));
+    directions.start({ ...(role === "from" ? { from: point } : { to: point }), here: hereNow() });
   };
 
   const changeTool = (next: Tool) => {
@@ -1348,7 +1335,7 @@ export default function MapsPage() {
     return routePreview || roadShown || anyFoundRoute(geometries) ? [...withImagery, ROUTE_CREDIT] : withImagery;
   }, [sources.data, hasTiles, hillshade, contours, geometries, routePreview, roadShown, satellite.credits, reference.credits]);
   // Not while a route is being planned: that panel says what it needs itself.
-  const firstUse = sources.isSuccess && !hasTiles && !mapDownloading && !firstUseDismissed && !offlineVisible && !roadRouting;
+  const firstUse = sources.isSuccess && !hasTiles && !mapDownloading && !firstUseDismissed && !offlineVisible && !directions.active;
   const openOffline = (intent: OfflineIntent) => {
     setOfflineIntent(intent);
     showPanel("offline");
@@ -1435,8 +1422,7 @@ export default function MapsPage() {
    */
   const formInSheet =
     !isDesktop &&
-    ((panel.tab === "places" && draft !== null) ||
-      (panel.tab === "routes" && !routeDraft && (roadRouting || finding || phoneSaved !== null)));
+    ((panel.tab === "places" && draft !== null) || (panel.tab === "routes" && !routeDraft && (finding || phoneSaved !== null)));
 
   /** Puts down what is in hand at a point: the menu, a place being changed or moved, a found point. */
   const clearHand = () => {
@@ -1457,7 +1443,7 @@ export default function MapsPage() {
     place: { draft, setDraft, savedDraft, saveDraft, saveMarker, deleteMarker },
     route: {
       ...{ routeDraft, setRouteDraft, saveRoute, terrainBounds, nameRequested, nameShown, addAtCentre, saveDrawnRoute, closeDrawing },
-      ...{ startDrawing, roadRouting, setRoadRouting, roadIntent, clearRoadIntent, showRoadRoute, phoneSaved, setPhoneSaved, directions },
+      ...{ startDrawing, showRoadRoute, phoneSaved, setPhoneSaved, directions },
       ...{
         finding,
         setFinding,
@@ -1486,19 +1472,13 @@ export default function MapsPage() {
     hand: { clearHand, setPin, reachable, pointRange },
   });
 
-  const tabs = (
-    <PanelTabs
-      tab={deskTab}
-      onTabChange={(tab) => {
-        setPanel({ open: true, tab });
-        if (tab === "offline" && tool === "print") leaveTool();
-      }}
-      onTabPress={() => setDetent((current) => (current === "peek" ? "half" : current))}
-      counts={{ places: markers.data?.length, routes: tracks.data?.length }}
-    >
-      {phone.bodies}
-    </PanelTabs>
-  );
+  /** What finds roads, streets or a turn for Directions, on a phone and in the wide panel alike. */
+  const routeHelp = {
+    onOpenNetworks: (countries?: readonly string[]) => navigate(addRoadsLink(countries)),
+    onOpenStreets: (country?: string | null) => navigate(`/maps/data?streets=1${country ? `&country=${country}` : ""}`),
+    onFitLine: ({ at: [lon, lat] }: { at: [number, number] }) =>
+      engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 }),
+  };
 
   const panelVisible = isDesktop ? panel.open : detent !== "peek";
   // On a phone the sheet would cover the map a point is about to be chosen on, and says the same as the card does.
@@ -1514,7 +1494,10 @@ export default function MapsPage() {
     leaveTool();
     openOffline({ type: "add" });
   };
-  /** What the panel beside the map holds: its three tabs, or the tool that has taken it over. */
+  /**
+   * What the panel beside the map holds: Directions at its head and the Maps list under it (or the page it leads to),
+   * or the tool that has taken it over. On a phone, the sheet's Maps list or page.
+   */
   const panelBody =
     tool === "sight" ? (
       <SightPanel
@@ -1526,7 +1509,18 @@ export default function MapsPage() {
         onOpenOffline={sightOffline}
       />
     ) : isDesktop ? (
-      tabs
+      <>
+        <DirectionsPanel
+          directions={directions}
+          help={routeHelp}
+          hereNow={hereNow}
+          onWhole={() => {
+            directions.setStep(null);
+            if (directions.result) engine?.fitBounds(directionsBounds(directions.result));
+          }}
+        />
+        <div className="flex min-h-[18rem] flex-1 flex-col">{phone.sheetBody}</div>
+      </>
     ) : (
       phone.sheetBody
     );
@@ -1595,7 +1589,7 @@ export default function MapsPage() {
       reachable.card
     ) : pointRange.card ? (
       pointRange.card
-    ) : browse.drawingArea && !isDesktop ? (
+    ) : browse.drawingArea ? (
       <Suspense fallback={null}>
         <DrawAreaCard engine={engine} onDone={() => browse.setDrawingArea(false)} />
       </Suspense>
@@ -1800,7 +1794,9 @@ export default function MapsPage() {
       {/* The bar of the task in hand on a phone is put here by the task (task/frame.tsx). */}
       {isDesktop ? null : <div ref={setTaskBar} className="contents" />}
       {isDesktop && panel.open ? (
-        <DesktopPanel onCollapse={() => setPanel((current) => ({ ...current, open: false }))}>{panelBody}</DesktopPanel>
+        <DesktopPanel ref={setPanelBox} onCollapse={() => setPanel((current) => ({ ...current, open: false }))}>
+          {panelBody}
+        </DesktopPanel>
       ) : null}
 
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a place to drop files, not a control; the same import is a button in the Routes tab */}
@@ -2019,15 +2015,7 @@ export default function MapsPage() {
         {phoneDirections ? (
           <TaskFrameProvider value={taskFrame}>
             <DirectionsBar directions={directions} />
-            <DirectionsSheet
-              directions={directions}
-              onOpenNetworks={(countries) => navigate(addRoadsLink(countries))}
-              onOpenStreets={(country) => navigate(`/maps/data?streets=1${country ? `&country=${country}` : ""}`)}
-              onFitLine={(line) => {
-                const [lon, lat] = line.at;
-                engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 });
-              }}
-            />
+            <DirectionsSheet directions={directions} {...routeHelp} />
           </TaskFrameProvider>
         ) : phoneTask === "find-route" ? (
           <TaskFrameProvider value={taskFrame}>
@@ -2155,9 +2143,11 @@ export default function MapsPage() {
         </>
       ) : null}
 
-      {/* Mounted before it is wanted, so that it is shown and focused inside the press that asks for it (directions/picker.tsx). */}
-      {!isDesktop ? (
+      {/* Mounted before it is wanted, so that it is shown and focused inside the press that asks for it (directions/picker.tsx).
+          On a wide screen it lies over the panel, its field where the From and To rows are. */}
+      {!isDesktop || panelBox ? (
         <DirectionsPicker
+          over={isDesktop ? panelBox : null}
           directions={directions}
           markers={markers.data ?? []}
           home={directions.home}

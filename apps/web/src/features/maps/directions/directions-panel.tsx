@@ -1,0 +1,194 @@
+/**
+ * Directions at the head of the panel beside the map on a wide screen (docs/development/maps-redesign.md, part 4):
+ * the From and To rows always there, each opening the picker over the panel (picker.tsx, `over`), and the route
+ * edited in place under them. It is planned as soon as both ends are known (use-directions.ts: there is no Plan
+ * route button); stops, the way of travelling and the options change it where it is, and its answer, its steps and
+ * the page to print are one under the other rather than pages of their own. The same hook, the same picker and the
+ * same parts of the answer as Directions on a phone (route-sheet.tsx).
+ */
+import { ArrowUpDown, Circle, Flag, MapPin, Plus, X } from "lucide-react";
+import { useEffect, useId, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { Segmented } from "@/components/ui/misc";
+import { cn } from "@/lib/utils";
+import type { LatLon } from "../lib/geo";
+import { ROUTE_MODES, type RouteMode } from "../road-route/street-words";
+import { ChooseFoot, OptionFields, PrintBody, type RouteHelp, SheetBody, StepsBody } from "./route-sheet";
+import { type Directions, MAX_STOPS, type PickerTarget } from "./use-directions";
+import { pointLabel } from "./words";
+
+export function DirectionsPanel({
+  directions,
+  help,
+  hereNow,
+  onWhole,
+}: {
+  directions: Directions;
+  help: RouteHelp;
+  /** Where the device is, while it is followed: the start before home. */
+  hereNow: () => LatLon | null;
+  /** The whole route on the map again, after a step was looked at. */
+  onWhole: () => void;
+}) {
+  const { active, points, result, choosing } = directions;
+  const heading = useId();
+  const rows = useRef<HTMLDivElement>(null);
+  /** The point whose row opened the picker: the keyboard goes back to it when the picker is put away. */
+  const opened = useRef<number | null>(null);
+  const count = active ? points.length : 2;
+
+  const open = (target: PickerTarget) => {
+    opened.current = target.adding ? count : target.index;
+    // Not begun yet: begun from here or home, as on a phone, and then the point asked for.
+    if (!active) {
+      directions.start({ here: hereNow() });
+      if (target.index === 0) directions.openPicker({ index: 0, adding: false });
+      return;
+    }
+    directions.openPicker(target);
+  };
+
+  // The picker put away (Back, Escape, a point chosen): the keyboard back on the row that opened it, unless something
+  // else (the answer's heading) has taken it.
+  const pickerOpen = directions.picker !== null;
+  useEffect(() => {
+    if (pickerOpen || opened.current === null) return;
+    const at = opened.current;
+    opened.current = null;
+    const held = document.activeElement;
+    if (held && held !== document.body && held.isConnected && held.getClientRects().length > 0) return;
+    const buttons = rows.current?.querySelectorAll<HTMLButtonElement>("button[data-point]");
+    if (!buttons || buttons.length === 0) return;
+    (buttons[Math.min(at, buttons.length - 1)] ?? buttons[buttons.length - 1])?.focus();
+  }, [pickerOpen]);
+
+  const stops = count - 2;
+  const selectedLeg = directions.step !== null ? (directions.steps[directions.step]?.leg ?? null) : null;
+
+  return (
+    <section aria-labelledby={heading} className="shrink-0 border-b border-border">
+      <div className="flex min-h-11 items-center justify-between gap-2 pt-2 pr-2 pl-4">
+        <h2 id={heading} className="text-lead font-semibold text-ink">
+          Directions
+        </h2>
+        {active ? (
+          <Button variant="ghost" size="sm" onClick={directions.close}>
+            <X aria-hidden /> End directions
+          </Button>
+        ) : null}
+      </div>
+      <div className="flex items-center gap-1 px-3 pb-2">
+        <div ref={rows} className="min-w-0 flex-1 divide-y divide-border overflow-hidden rounded-control border border-border-strong">
+          {Array.from({ length: count }, (_, index) => {
+            const point = active ? points[index] : null;
+            const label = pointLabel(index, count);
+            const icon =
+              index === 0 ? (
+                <Circle aria-hidden className="size-3.5 shrink-0 text-ink-muted" strokeWidth={2.4} />
+              ) : index === count - 1 ? (
+                <Flag aria-hidden className="size-4 shrink-0 text-ink-muted" />
+              ) : (
+                <MapPin aria-hidden className="size-4 shrink-0 text-ink-muted" />
+              );
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: a point is its place in the order
+              <div key={index} className="flex items-center">
+                <button
+                  type="button"
+                  data-point={index}
+                  onClick={() => open({ index, adding: false })}
+                  aria-label={`${label}: ${point ? point.name : "not chosen"}. Change`}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 px-3 py-1.5 text-left hover:bg-surface focus-visible:-outline-offset-2"
+                >
+                  {icon}
+                  <span className="w-9 shrink-0 text-small text-ink-muted" aria-hidden>
+                    {index === 0 ? "From" : index === count - 1 ? "To" : `Stop ${index}`}
+                  </span>
+                  <span
+                    className={cn("line-clamp-2 min-w-0 flex-1 text-body break-words", point ? "font-semibold text-ink" : "text-ink-muted")}
+                  >
+                    {point ? point.name : index === 0 ? "Where from?" : index === count - 1 ? "Where to?" : "Not chosen"}
+                  </span>
+                </button>
+                {index > 0 && index < count - 1 ? (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove ${label.toLowerCase()}`}
+                    className="mr-1"
+                    onClick={() => directions.removeStop(index)}
+                  >
+                    <X aria-hidden />
+                  </Button>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+        <Button variant="ghost" size="icon" aria-label="Swap the start and the end" disabled={!active} onClick={directions.swap}>
+          <ArrowUpDown aria-hidden />
+        </Button>
+      </div>
+      {active ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3">
+          {stops < MAX_STOPS ? (
+            <Button variant="ghost" size="sm" className="-ml-2 text-primary" onClick={() => open({ index: count - 1, adding: true })}>
+              <Plus aria-hidden /> Add a stop
+            </Button>
+          ) : (
+            <p className="text-small text-ink-muted">Ten stops is as many as a route takes.</p>
+          )}
+          {directions.streetsInstalled ? (
+            <Segmented<RouteMode> label="Way of travelling" value={directions.mode} onChange={directions.setMode} options={ROUTE_MODES} />
+          ) : null}
+        </div>
+      ) : (
+        <p className="px-4 pb-3 text-small text-ink-muted">Choose where to, and the route is planned at once, on this Outpost.</p>
+      )}
+
+      {!active ? null : choosing ? (
+        <div className="grid gap-2 px-4 pb-4">
+          <p className="text-body font-semibold text-ink">Move the map until the cross is on it</p>
+          <ChooseFoot directions={directions} className="" />
+          <Button variant="ghost" className="justify-self-start" onClick={directions.stopChoosing}>
+            Stop choosing on the map
+          </Button>
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-4 px-4 pb-4">
+            <SheetBody
+              directions={directions}
+              onOpenNetworks={help.onOpenNetworks}
+              onOpenStreets={help.onOpenStreets}
+              inPlace
+              onWhole={onWhole}
+            />
+            {directions.complete ? <OptionFields directions={directions} gpx={false} /> : null}
+          </div>
+          {result && directions.view === "print" ? (
+            <section aria-label="Print or save" className="grid grid-cols-[minmax(0,1fr)] gap-5 border-t border-border px-4 py-4">
+              <PrintBody route={result} />
+            </section>
+          ) : null}
+          {result ? (
+            <section aria-label="Steps" className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-border pt-3 pb-4">
+              <h3 className="px-4 text-body font-semibold text-ink">Steps</h3>
+              <StepsBody
+                directions={directions}
+                route={result}
+                selected={selectedLeg}
+                onOpenNetworks={help.onOpenNetworks}
+                onLeg={(leg) => {
+                  const index = directions.steps.findIndex((each) => each.leg === leg);
+                  if (index >= 0) directions.setStep(index);
+                }}
+                onLine={(line, step) => (step !== null ? directions.setStep(step) : help.onFitLine(line))}
+              />
+            </section>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}

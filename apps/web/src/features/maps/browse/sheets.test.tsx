@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { type MapToolsInput, mapTools } from "../map-chrome";
 import { LayersSheet, layerRows } from "./layers-sheet";
 import { buttonsFit, LayersButton, PhoneMapButtons } from "./map-buttons";
-import { phonePage, phoneTarget, wideTab } from "./sheet-page";
+import { phonePage, phoneTarget } from "./sheet-page";
 import { ToolsSheet, toolRows } from "./tools-sheet";
 
 function input(overrides: Partial<MapToolsInput> = {}): MapToolsInput {
@@ -65,8 +65,6 @@ describe("what a tab named in a link opens on a phone", () => {
     expect(phonePage("maps")).toBe("maps");
     expect(phonePage("layers")).toBe("maps");
     expect(phonePage("offline")).toBe("maps");
-    expect(wideTab("maps")).toBe("places");
-    expect(wideTab("offline")).toBe("offline");
   });
 });
 

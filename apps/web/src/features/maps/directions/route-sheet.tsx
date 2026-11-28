@@ -3,6 +3,9 @@
  * As tall as what it says (planning, the answer, a step), or the whole room under the bar (the
  * steps, the page to print, the stops and options). Its first line is always the answer, so
  * the route is in view above it and nothing is typed in it.
+ *
+ * Its parts are the wide panel's too (directions-panel.tsx), where the route is edited in place:
+ * the answer, its steps, its options and the page to print, one under the other.
  */
 import { type RoadRouteResult, roadDistanceText, type StreetLine, type StreetsRouteResult } from "@outpost/shared";
 import {
@@ -18,6 +21,7 @@ import {
   Plus,
   Printer,
   Save,
+  Scan,
   X,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -52,6 +56,14 @@ import { type DirectionsRoute, pointLabel, routeSummary } from "./words";
 const action = taskAction;
 
 const titleOf = (route: DirectionsRoute) => ("mode" in route ? streetsTitle(route) : routeTitle(route));
+
+/** What finds roads, streets or a turn for the route: the same on a phone and in the wide panel. */
+export interface RouteHelp {
+  onOpenNetworks: (countries?: readonly string[]) => void;
+  onOpenStreets: (country?: string | null) => void;
+  /** Brings one turn of a walk, a ride or a door's streets into view. */
+  onFitLine: (line: StreetLine) => void;
+}
 
 export function DirectionsSheet({
   directions,
@@ -89,15 +101,23 @@ export function DirectionsSheet({
   );
 }
 
-/** What the sheet says at its summary height: what stops the route, its planning, its answer or the step in hand. */
-function SheetBody({
+/**
+ * What the sheet says at its summary height: what stops the route, its planning, its answer or the step in hand. In
+ * place (the wide panel) the answer's steps and options are under it already, and it has no buttons that open them.
+ */
+export function SheetBody({
   directions,
   onOpenNetworks,
   onOpenStreets,
+  inPlace = false,
+  onWhole,
 }: {
   directions: Directions;
   onOpenNetworks: (countries?: readonly string[]) => void;
   onOpenStreets: (country?: string | null) => void;
+  inPlace?: boolean;
+  /** In place: the whole route on the map again. */
+  onWhole?: () => void;
 }) {
   const { result, step, steps, mode, streets, routeCountry } = directions;
   if (!directions.complete) {
@@ -109,8 +129,8 @@ function SheetBody({
       </p>
     );
   }
-  if (result && step !== null && steps[step]) return <StepCard directions={directions} />;
-  if (result) return <Summary directions={directions} route={result} />;
+  if (result && step !== null && steps[step] && !inPlace) return <StepCard directions={directions} />;
+  if (result) return <Summary directions={directions} route={result} inPlace={inPlace} onWhole={onWhole} />;
   if (directions.planning) {
     return (
       <div className="grid gap-2" aria-busy>
@@ -213,7 +233,17 @@ export function RouteClimb({ route }: { route: DirectionsRoute }) {
   );
 }
 
-function Summary({ directions, route }: { directions: Directions; route: DirectionsRoute }) {
+function Summary({
+  directions,
+  route,
+  inPlace,
+  onWhole,
+}: {
+  directions: Directions;
+  route: DirectionsRoute;
+  inPlace: boolean;
+  onWhole?: () => void;
+}) {
   const { distance, time, how } = routeSummary(route);
   const save = useSaveRoadRoute();
   const [saved, setSaved] = useState<{ plannedAt: number; name: string; already: boolean } | null>(null);
@@ -245,10 +275,12 @@ function Summary({ directions, route }: { directions: Directions; route: Directi
           Route planned: {distance}, {time}.
         </p>
       </div>
-      <div className="grid grid-cols-4 gap-2">
-        <Button variant="primary" className={action} onClick={() => directions.setView("steps")}>
-          <List aria-hidden /> Steps
-        </Button>
+      <div className={cn("grid gap-2", inPlace ? "grid-cols-3" : "grid-cols-4")}>
+        {inPlace ? null : (
+          <Button variant="primary" className={action} onClick={() => directions.setView("steps")}>
+            <List aria-hidden /> Steps
+          </Button>
+        )}
         {/* Every way of travelling is saved alike: a drive, door to door, a walk or a ride. */}
         <Button
           className={action}
@@ -265,12 +297,23 @@ function Summary({ directions, route }: { directions: Directions; route: Directi
         >
           {savedNow ? <Check aria-hidden /> : <Save aria-hidden />} {savedNow ? "Saved" : "Save"}
         </Button>
-        <Button className={action} onClick={() => directions.setView("print")}>
+        {/* In place the page to print is under the steps: Print opens it there. */}
+        <Button
+          className={action}
+          aria-expanded={inPlace ? directions.view === "print" : undefined}
+          onClick={() => directions.setView(inPlace && directions.view === "print" ? "route" : "print")}
+        >
           <Printer aria-hidden /> Print
         </Button>
-        <Button className={action} onClick={() => directions.setView("options")}>
-          <Ellipsis aria-hidden /> Options
-        </Button>
+        {inPlace ? (
+          <Button className={action} onClick={onWhole}>
+            <Scan aria-hidden /> Whole route
+          </Button>
+        ) : (
+          <Button className={action} onClick={() => directions.setView("options")}>
+            <Ellipsis aria-hidden /> Options
+          </Button>
+        )}
       </div>
       {savedNow ? (
         <p className="flex items-start gap-2 text-small text-ink" role="status">
@@ -366,18 +409,6 @@ function StepsPage({
       directions.setView("route");
     }
   };
-  const streets = "mode" in route ? route : null;
-  const road: RoadRouteResult | null = streets ? streets.road : (route as RoadRouteResult);
-  const openLine = (line: StreetLine) => {
-    const index = streets?.streets?.lines.indexOf(line) ?? -1;
-    if (streets && !streets.road && index >= 0) {
-      directions.setStep(index);
-      directions.setView("route");
-    } else {
-      onFitLine(line);
-      toMap();
-    }
-  };
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHead route={route} onMap={toMap} />
@@ -385,69 +416,120 @@ function StepsPage({
         <h2 ref={heading} tabIndex={-1} className="sr-only">
           Steps
         </h2>
-        {streets ? (
-          streets.warnings.length > 0 ? (
-            <div className="grid gap-2 px-4">
-              {streets.warnings.map((warning) => (
-                <Notice key={warning} tone="warning" icon={<CircleAlert />}>
-                  {warning}
-                </Notice>
-              ))}
-            </div>
-          ) : null
-        ) : (
-          <div className="px-4 empty:hidden">
-            <RouteWarnings route={route as RoadRouteResult} onOpenNetworks={() => onOpenNetworks()} />
-          </div>
-        )}
-        <div>
-          {streets?.mode === "drive-door" && road ? (
-            <DoorToDoorList result={streets} selected={null} onLeg={openLeg} onLine={openLine} />
-          ) : streets?.streets ? (
-            <div className="border-y border-border">
-              <StreetLinesList directions={streets.streets} label="Directions" onLine={openLine} />
-            </div>
-          ) : road ? (
-            <DirectionsList route={road} selected={null} onLeg={openLeg} />
-          ) : null}
-        </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 px-4 break-words">
-          {streets ? <StreetsCredit result={streets} /> : <RouteCredit route={route as RoadRouteResult} />}
-          <Button className="justify-self-start" onClick={() => directions.setView("print")}>
-            <Printer aria-hidden /> Print or copy as text
-          </Button>
-        </div>
+        <StepsBody
+          directions={directions}
+          route={route}
+          onOpenNetworks={onOpenNetworks}
+          onLeg={openLeg}
+          onLine={(line, index) => {
+            if (index !== null) {
+              directions.setStep(index);
+              directions.setView("route");
+            } else {
+              onFitLine(line);
+              toMap();
+            }
+          }}
+        />
       </div>
     </div>
+  );
+}
+
+/**
+ * The route's steps: what to know before setting off, the lines, and the credit. A line pressed shows its part of the
+ * route on the map: `onLine` is told its step, where a walk or a ride counts its streets as steps, else null.
+ */
+export function StepsBody({
+  directions,
+  route,
+  onOpenNetworks,
+  onLeg,
+  onLine,
+  selected = null,
+}: {
+  directions: Directions;
+  route: DirectionsRoute;
+  onOpenNetworks: (countries?: readonly string[]) => void;
+  onLeg: (leg: number) => void;
+  onLine: (line: StreetLine, step: number | null) => void;
+  /** The leg shown on the map just now, picked out in the list. */
+  selected?: number | null;
+}) {
+  const streets = "mode" in route ? route : null;
+  const road: RoadRouteResult | null = streets ? streets.road : (route as RoadRouteResult);
+  const openLine = (line: StreetLine) => {
+    const index = streets?.streets?.lines.indexOf(line) ?? -1;
+    onLine(line, streets && !streets.road && index >= 0 ? index : null);
+  };
+  return (
+    <>
+      {streets ? (
+        streets.warnings.length > 0 ? (
+          <div className="grid gap-2 px-4">
+            {streets.warnings.map((warning) => (
+              <Notice key={warning} tone="warning" icon={<CircleAlert />}>
+                {warning}
+              </Notice>
+            ))}
+          </div>
+        ) : null
+      ) : (
+        <div className="px-4 empty:hidden">
+          <RouteWarnings route={route as RoadRouteResult} onOpenNetworks={() => onOpenNetworks()} />
+        </div>
+      )}
+      <div>
+        {streets?.mode === "drive-door" && road ? (
+          <DoorToDoorList result={streets} selected={selected} onLeg={onLeg} onLine={openLine} />
+        ) : streets?.streets ? (
+          <div className="border-y border-border">
+            <StreetLinesList directions={streets.streets} label="Directions" onLine={openLine} />
+          </div>
+        ) : road ? (
+          <DirectionsList route={road} selected={selected} onLeg={onLeg} />
+        ) : null}
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 px-4 break-words">
+        {streets ? <StreetsCredit result={streets} /> : <RouteCredit route={route as RoadRouteResult} />}
+        <Button className="justify-self-start" onClick={() => directions.setView("print")}>
+          <Printer aria-hidden /> Print or copy as text
+        </Button>
+      </div>
+    </>
   );
 }
 
 function PrintPage({ directions, route }: { directions: Directions; route: DirectionsRoute }) {
-  const title = titleOf(route);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PageHead route={route} onMap={() => directions.setView("route")} />
       <div className="scroll-quiet grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-5 overflow-y-auto px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <RouteCardPdf
-          route={route}
-          name={title}
-          defaultOpen
-          from={{ what: "a route planned on the map", path: "/maps?tab=routes&road=1" }}
-        />
-        <SaveGpxButton route={route} name={title} />
-        <PlainTextBox route={route as RoadRouteResult | StreetsRouteResult} title={title} />
+        <PrintBody route={route} />
       </div>
     </div>
   );
 }
 
+/** The route to print, as a file for a GPS, or to copy as text. */
+export function PrintBody({ route }: { route: DirectionsRoute }) {
+  const title = titleOf(route);
+  return (
+    <>
+      <RouteCardPdf route={route} name={title} defaultOpen from={{ what: "a route planned on the map", path: "/maps?tab=routes&road=1" }} />
+      <SaveGpxButton route={route} name={title} />
+      <PlainTextBox route={route as RoadRouteResult | StreetsRouteResult} title={title} />
+    </>
+  );
+}
+
 /** Choosing a point on the map: the foot says what will be used, and one button uses it. */
-function ChooseFoot({ directions }: { directions: Directions }) {
+export function ChooseFoot({ directions, className = sheetPad }: { directions: Directions; className?: string }) {
   const target = directions.choosing!;
   const count = directions.points.length;
   const role = target.adding ? "stop" : target.index === 0 ? "start" : target.index === count - 1 ? "end" : "stop";
   return (
-    <div className={cn("grid gap-3", sheetPad)}>
+    <div className={cn("grid gap-3", className)}>
       <p className="text-small text-ink-muted">The point under the cross in the middle of the map.</p>
       <Button variant="primary" size="lg" onClick={() => directions.takeCentre()}>
         Use this point as the {role}
@@ -522,58 +604,64 @@ function OptionsPage({ directions }: { directions: Directions }) {
             <Segmented<RouteMode> label="Way of travelling" value={directions.mode} onChange={directions.setMode} options={ROUTE_MODES} />
           </div>
         ) : null}
-        <div className="grid justify-items-start gap-1.5">
-          <p aria-hidden className="text-small font-medium text-ink">
-            Distances in
-          </p>
-          <Segmented
-            label="Distances in"
-            value={directions.units}
-            onChange={directions.setUnits}
-            options={[
-              { value: "km", label: "Kilometres" },
-              { value: "miles", label: "Miles" },
-            ]}
-          />
-        </div>
-        {directions.seaCrossing ? (
-          <Field
-            label="Sea crossing"
-            hint="This route crosses the sea. Choose how, or let Outpost choose; the time given is time on board."
-          >
-            {(ids) =>
-              directions.crossings.isError ? (
-                <p className="text-small text-danger">{errorMessage(directions.crossings.error)}</p>
-              ) : directions.crossings.isPending ? (
-                <Skeleton className="h-11" />
-              ) : (
-                <Select
-                  {...ids}
-                  value={directions.crossing}
-                  onChange={(value) => directions.setCrossing(value)}
-                  options={directions.crossingOptions.map((option) => ({
-                    value: option.value,
-                    label: option.label,
-                    description: option.description,
-                    disabled: option.disabled,
-                  }))}
-                />
-              )
-            }
-          </Field>
-        ) : null}
-        {directions.result ? (
-          <>
-            <p className="text-small text-ink-muted">
-              {roadDistanceText(directions.result.summary.distanceM, directions.units)} as planned. A change here plans the route again.
-            </p>
-            <div className="grid justify-items-start gap-1.5 border-t border-border pt-4">
-              <p className="text-small text-ink-muted">The route as a file for a GPS or another app.</p>
-              <SaveGpxButton route={directions.result} name={titleOf(directions.result)} />
-            </div>
-          </>
-        ) : null}
+        <OptionFields directions={directions} />
       </div>
     </div>
+  );
+}
+
+/** The route's options that are not its points or its way of travelling: the units, the sea crossing, the file for a GPS. */
+export function OptionFields({ directions, gpx = true }: { directions: Directions; gpx?: boolean }) {
+  return (
+    <>
+      <div className="grid justify-items-start gap-1.5">
+        <p aria-hidden className="text-small font-medium text-ink">
+          Distances in
+        </p>
+        <Segmented
+          label="Distances in"
+          value={directions.units}
+          onChange={directions.setUnits}
+          options={[
+            { value: "km", label: "Kilometres" },
+            { value: "miles", label: "Miles" },
+          ]}
+        />
+      </div>
+      {directions.seaCrossing ? (
+        <Field label="Sea crossing" hint="This route crosses the sea. Choose how, or let Outpost choose; the time given is time on board.">
+          {(ids) =>
+            directions.crossings.isError ? (
+              <p className="text-small text-danger">{errorMessage(directions.crossings.error)}</p>
+            ) : directions.crossings.isPending ? (
+              <Skeleton className="h-11" />
+            ) : (
+              <Select
+                {...ids}
+                value={directions.crossing}
+                onChange={(value) => directions.setCrossing(value)}
+                options={directions.crossingOptions.map((option) => ({
+                  value: option.value,
+                  label: option.label,
+                  description: option.description,
+                  disabled: option.disabled,
+                }))}
+              />
+            )
+          }
+        </Field>
+      ) : null}
+      {directions.result && gpx ? (
+        <>
+          <p className="text-small text-ink-muted">
+            {roadDistanceText(directions.result.summary.distanceM, directions.units)} as planned. A change here plans the route again.
+          </p>
+          <div className="grid justify-items-start gap-1.5 border-t border-border pt-4">
+            <p className="text-small text-ink-muted">The route as a file for a GPS or another app.</p>
+            <SaveGpxButton route={directions.result} name={titleOf(directions.result)} />
+          </div>
+        </>
+      ) : null}
+    </>
   );
 }
