@@ -29,6 +29,7 @@ import {
 } from "@outpost/shared";
 import {
   ArrowRight,
+  ChevronRight,
   CircleAlert,
   Download,
   Ellipsis,
@@ -617,6 +618,10 @@ export default function RepeatersPage() {
   const sources = useRepeaterSources();
   const removeList = useRemoveList();
   const hideId = useId();
+  const moreId = useId();
+  // On a phone the filters past Find and Measure from are folded under More filters: open, they put the list 650 px down.
+  // Open from the first when one of them is already on (an address with a band in it, Back from a repeater).
+  const [moreOpen, setMoreOpen] = useState(() => Boolean(band || mode || hideOffAir || within));
   const distance = useDistanceText();
 
   const lists = useMemo(() => new Map((overview.data?.lists ?? []).map((item) => [item.id, item])), [overview.data]);
@@ -675,6 +680,9 @@ export default function RepeatersPage() {
   const showMap = sideBySide || view === "map";
   const showList = sideBySide || view === "list";
   const empty = filtered ? activeFilters(applied, withinKm, origin.name, lists, unit) : [];
+  // What is folded and in force: said on the button, so a filter is never on out of sight without a word.
+  const foldedOn = [applied.band, applied.mode, withinKm, applied.hideOffAir].filter(Boolean).length;
+  const folded = moreOpen ? undefined : "max-md:hidden";
 
   const results = (
     <>
@@ -776,7 +784,26 @@ export default function RepeatersPage() {
                 />
               )}
             </Field>
-            <Field label="Band">
+            <OriginPicker
+              origin={origin}
+              onPoint={() => (sideBySide ? undefined : setView("map"))}
+              className="col-span-2 grid grid-cols-2 gap-x-4 gap-y-3 [&>*:only-child]:col-span-2 max-sm:[&>*]:col-span-2"
+            />
+            <div className="col-span-2 md:hidden">
+              <button
+                type="button"
+                aria-expanded={moreOpen}
+                aria-controls={moreId}
+                onClick={() => setMoreOpen((open) => !open)}
+                className="flex min-h-11 items-center gap-2 text-small font-medium text-ink hover:text-primary"
+              >
+                <ChevronRight aria-hidden className={cn("size-4 shrink-0 text-ink-muted transition-transform", moreOpen && "rotate-90")} />
+                More filters
+                {foldedOn > 0 ? " " : null}
+                {foldedOn > 0 ? <span className="font-normal text-ink-muted">({formatNumber(foldedOn)} on)</span> : null}
+              </button>
+            </div>
+            <Field label="Band" className={folded}>
               {(ids) => (
                 <Select
                   {...ids}
@@ -786,7 +813,7 @@ export default function RepeatersPage() {
                 />
               )}
             </Field>
-            <Field label="Mode">
+            <Field label="Mode" className={folded}>
               {(ids) => (
                 <Select
                   {...ids}
@@ -796,12 +823,7 @@ export default function RepeatersPage() {
                 />
               )}
             </Field>
-            <OriginPicker
-              origin={origin}
-              onPoint={() => (sideBySide ? undefined : setView("map"))}
-              className="col-span-2 grid grid-cols-2 gap-x-4 gap-y-3 [&>*:only-child]:col-span-2 max-sm:[&>*]:col-span-2"
-            />
-            <Field label="Within" hint={origin.position ? undefined : "Choose where to measure from first."}>
+            <Field label="Within" hint={origin.position ? undefined : "Choose where to measure from first."} className={folded}>
               {(ids) => (
                 <Select
                   {...ids}
@@ -812,7 +834,7 @@ export default function RepeatersPage() {
                 />
               )}
             </Field>
-            <Field label="Sort">
+            <Field label="Sort" className={folded}>
               {(ids) => (
                 <Select<RepeaterSort>
                   {...ids}
@@ -831,7 +853,7 @@ export default function RepeatersPage() {
                 />
               )}
             </Field>
-            <div className="col-span-2 flex flex-wrap items-center gap-2.5 lg:col-span-4">
+            <div id={moreId} className={cn("col-span-2 flex flex-wrap items-center gap-2.5 lg:col-span-4", folded)}>
               <Checkbox id={hideId} checked={filters.hideOffAir} onCheckedChange={(checked) => set("hideOffAir", checked === true)} />
               <label htmlFor={hideId} className="flex min-h-11 items-center text-small text-ink md:min-h-8 md:pointer-coarse:min-h-11">
                 Leave out those listed as not operational

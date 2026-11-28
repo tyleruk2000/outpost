@@ -135,6 +135,14 @@ describe("the repeaters screen", () => {
     expect(screen.getByRole("button", { name: "Clear the filters" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Measure from" })).toHaveTextContent("A point on the map (54.45, -2.95)");
     expect(screen.getByRole("searchbox", { name: "Find" })).toHaveValue("zzzz");
+    // On a phone the band, mode, distance and sort are folded under More filters, which says how many of them are on:
+    // open from the first here, since two of them are.
+    const more = screen.getByRole("button", { name: "More filters (2 on)" });
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Band").closest("[class*='max-md:hidden']")).toBeNull();
+    await userEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByText("Band").closest("[class*='max-md:hidden']")).not.toBeNull();
   });
 
   it("says the first list ever got is imported, though the screen behind the dialog changes from empty to the list", async () => {

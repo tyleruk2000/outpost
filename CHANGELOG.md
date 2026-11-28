@@ -366,6 +366,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   deleted; an update leaves your changes alone unless told otherwise.
 - Filters by band, mode and distance with bearing; repeaters on the map, handed to line
   of sight, and found by the search across everything.
+- On a phone, the filters past **Find** and **Measure from** are under **More filters**,
+  so the list is not 650 px down the screen.
 - Export as CHIRP CSV (check before transmitting) and Outpost's own CSV.
 - Each entry shows its source and the date of its data.
 - Frequencies read in the unit their column names, bands up to 250 GHz.

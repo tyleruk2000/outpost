@@ -116,7 +116,9 @@ ones. A merge sets the others aside, never deletes, and **Separate them** undoes
 Filter by band, mode and **Within** a distance, and **Sort** nearest first, by callsign or
 by frequency. Find by callsign, town, locator or frequency (`145.7` finds 145.700 to
 145.799 MHz). Distances are in kilometres, or in miles where **Settings › Units** writes
-heights in feet; bearings are from true north.
+heights in feet; bearings are from true north. On a phone, band, mode,
+**Within**, **Sort** and leaving out those not operational are under **More filters**,
+which says how many are on and is open while any is.
 
 **Measure from** says where distances and bearings are from:
 
