@@ -818,6 +818,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 ### Fixed
 
 - Search counts every match, so every page can be reached.
+- With several households, one household's searches no longer change which reference
+  collections another's are asked of first, and the search index's figures count only what
+  the current household can find.
 - With search by meaning on, your own pages no longer rise above better articles in
   reference collections just for being near the question in meaning: meaning lifts a page
   only by how much nearer it is than the others found, since reference articles cannot be

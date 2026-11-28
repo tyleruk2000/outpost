@@ -1778,16 +1778,20 @@ export function createSearchService(ctx: AppContext): SearchService {
     },
 
     stats() {
+      // Only what the current household may find: another household's plans, supplies and sheets are not counted.
+      const household = ctx.services.households.currentId();
       const entities: Record<string, number> = {};
-      for (const row of db
-        .select({ kind: searchEntities.kind, n: sql<number>`count(*)` })
-        .from(searchEntities)
-        .groupBy(searchEntities.kind)
-        .all()) {
-        entities[row.kind] = row.n;
+      for (const row of sqlite
+        .prepare(
+          `SELECT kind, json_extract(meta, '$.household') AS household, json_extract(meta, '$.households') AS households
+           FROM search_entities`,
+        )
+        .all() as Array<{ kind: string; household: unknown; households: unknown }>) {
+        if (!belongsTo({ kind: row.kind, households: householdsOf(row.household, row.households) }, household)) continue;
+        entities[row.kind] = (entities[row.kind] ?? 0) + 1;
       }
       const total = db.select({ n: sql<number>`count(*)` }).from(chunks).get()?.n ?? 0;
-      return { entities, chunks: total };
+      return { entities, chunks: total - unseen().size };
     },
 
     onChunksChanged(listener) {
