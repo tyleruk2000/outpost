@@ -149,10 +149,13 @@ test.describe("Maps by touch on an iPhone", () => {
     await expect(bar.getByRole("button", { name: /^Rename “Leatherhead/ })).toBeInViewport();
     await expect.poll(() => page.url()).not.toBe(before);
     await picture(page, info, "place-form");
-    // Its note, scrolled to, is wholly on the screen.
+    // Its note, scrolled to, is wholly above what is under it in the sheet (More, then Delete) and on the screen.
     await page.getByRole("textbox", { name: "Note" }).scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
     await expect(page.getByRole("textbox", { name: "Note" })).toBeInViewport({ ratio: 1 });
+    const note = (await page.getByRole("textbox", { name: "Note" }).boundingBox())!;
+    const more = (await page.getByRole("button", { name: "More" }).boundingBox())!;
+    expect(note.y + note.height).toBeLessThanOrEqual(more.y);
     // The filter of saved places is 16 px, so Safari does not zoom in on it.
     await bar.getByRole("button", { name: /^Stop changing/ }).tap();
     await openSheetPage(page, "Places");

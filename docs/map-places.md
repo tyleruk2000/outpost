@@ -19,7 +19,9 @@ sheet has its name, the day's sun times, a note, the colour and the icon, with t
 flag, the position, **Move with the cross** and the QR code behind **More**; **Save** is at the
 end of the bar and ✕ at its start puts it away. **Edit** on a saved place's card opens the
 same, with the place's name in the bar (press it to rename the place) and **Delete** in the
-sheet. **Move** on its card, or on a point pressed and held, moves it with the cross: the map
+sheet. Its handle, or opening the sun times, raises the sheet to the whole screen. A saved
+place moved says how far, with **Undo move**. ✕ or Escape puts it away, asking first when
+something has changed (**Keep editing** or **Discard changes**). **Move** on its card, or on a point pressed and held, moves it with the cross: the map
 is brought round with the cross on the place, the place is wherever the cross is when the map
 comes to rest, and **Save new position** keeps it. On a wider screen the form is in the panel
 and the place's pin is dragged.

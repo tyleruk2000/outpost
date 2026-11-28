@@ -7,8 +7,9 @@
  * A wide screen keeps its form in the panel and its pin to drag.
  */
 import type { MarkerDto } from "@outpost/shared";
-import { ChevronDown, ChevronUp, Copy, Crosshair, Star, Trash2 } from "lucide-react";
-import { useId, useState } from "react";
+import { haversineMeters } from "@outpost/shared";
+import { ChevronDown, ChevronUp, Copy, Crosshair, Star, Trash2, Undo2 } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -103,7 +104,8 @@ export function PlaceBar({ place, task, formId }: { place: PlaceInHand; task: Pl
       onRename={saved ? () => task.setRenaming(true) : undefined}
       detail={saved ? (changed ? "Not saved yet" : undefined) : "A new place"}
       closeLabel={saved ? `Stop changing “${saved.name}”` : "Stop saving a place"}
-      onClose={place.onClose}
+      // With anything changed, asked first (PlaceForm's question); with nothing changed, put away at once.
+      onClose={() => task.requestClose(changed, place.onClose)}
       end={
         <button type="submit" form={formId} disabled={!name || !changed || place.saving} className={cn(barAction, "ml-1")}>
           {place.saving ? "Saving…" : "Save"}
@@ -162,8 +164,22 @@ function PlaceForm({ place, draft, task, formId }: { place: PlaceInHand; draft: 
   const [confirming, setConfirming] = useState(false);
   const coordinates = formatPosition(draft.lat, draft.lon, format).text;
   const changed = isDraftChanged(draft, saved);
+  const moved = saved ? haversineMeters(saved.lat, saved.lon, draft.lat, draft.lon) : 0;
+  // Escape puts the place away as the close button does, asking first when something has changed. Not while a dialog has it.
+  const onEscape = useRef({ changed, close: place.onClose, request: task.requestClose });
+  onEscape.current = { changed, close: place.onClose, request: task.requestClose };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector('[role="dialog"],[role="alertdialog"]')) return;
+      event.preventDefault();
+      onEscape.current.request(onEscape.current.changed, onEscape.current.close);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   return (
-    <TaskSheet label={saved ? saved.name : "Save a place"} low>
+    // Not held low: the form shows no cross. Its handle raises it to the whole room, as opening the sun times does.
+    <TaskSheet label={saved ? saved.name : "Save a place"} raised={task.raised} onRaise={task.setRaised}>
       <form
         id={formId}
         className={cn("scroll-quiet grid min-h-0 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto", sheetPad)}
@@ -187,7 +203,23 @@ function PlaceForm({ place, draft, task, formId }: { place: PlaceInHand; draft: 
           )}
         </Field>
         {/* The day's sun times in one line straight under the name, as on a wide screen's form: a press opens them. */}
-        <SunSection position={{ lat: draft.lat, lon: draft.lon }} name={saved?.name} className="-mt-2 border-b border-border pb-1" />
+        <SunSection
+          position={{ lat: draft.lat, lon: draft.lon }}
+          name={saved?.name}
+          onOpen={() => task.setRaised(true)}
+          className="-mt-2 border-b border-border pb-1"
+        />
+        {saved && moved >= 1 ? (
+          // A move can be undone by itself, keeping every other change.
+          <div className="flex flex-wrap items-center gap-2 rounded-control bg-surface px-3 py-2">
+            <p className="tabular min-w-0 flex-1 text-small text-ink" aria-live="polite">
+              Moved {formatDistance(moved)} from where it was saved. Save keeps the new position.
+            </p>
+            <Button size="sm" variant="ghost" onClick={() => setDraft({ ...draft, lat: saved.lat, lon: saved.lon })}>
+              <Undo2 aria-hidden /> Undo move
+            </Button>
+          </div>
+        ) : null}
         <Field label="Note" hint="Plain text. Anything worth remembering about this place.">
           {(ids) => (
             <Textarea
@@ -266,6 +298,20 @@ function PlaceForm({ place, draft, task, formId }: { place: PlaceInHand; draft: 
           </Button>
         ) : null}
       </form>
+      <ConfirmDialog
+        open={task.asking}
+        onOpenChange={(open) => !open && task.setAsking(false)}
+        title={saved ? `Discard the changes to “${saved.name}”?` : "Discard this place?"}
+        description={
+          saved ? "The place stays as it was last saved. The changes you made are lost." : "The place has not been saved and will be lost."
+        }
+        confirmLabel={saved ? "Discard changes" : "Discard place"}
+        cancelLabel="Keep editing"
+        onConfirm={() => {
+          task.setAsking(false);
+          place.onClose();
+        }}
+      />
       {saved ? (
         <ConfirmDialog
           open={confirming}

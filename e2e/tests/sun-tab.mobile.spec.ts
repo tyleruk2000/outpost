@@ -324,8 +324,9 @@ test.describe("sun times for a saved place, on a phone", () => {
     const save = page.locator("header[data-task-bar]").getByRole("button", { name: "Save" });
     await expectInReach(page, save);
 
-    // Opened, the day's main times are on the screen, and Save has not moved out of reach.
+    // Opened, the sheet is raised to make room: the day's main times are on the screen, and Save has not moved out of reach.
     await sun.tap();
+    await expect(page.getByRole("button", { name: /^Panel height: full/ })).toBeVisible();
     const sunset = page.locator("dt", { hasText: "Sunset" });
     await expect(sunset).toBeVisible();
     await expectInReach(page, sunset);

@@ -38,6 +38,10 @@ export function usePlaceTask({
   const [choosing, setChoosing] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [more, setMore] = useState(false);
+  /** Asking whether to throw away changes before the place is put away. */
+  const [asking, setAsking] = useState(false);
+  /** The place's form raised to the whole room (the sun times opened, or its handle pressed). */
+  const [raised, setRaised] = useState(false);
   /** Where the place was when choosing began: "Keep it where it was" puts it back. */
   const before = useRef<LatLon | null>(null);
 
@@ -48,6 +52,8 @@ export function usePlaceTask({
     setChoosing(false);
     setRenaming(false);
     setMore(false);
+    setAsking(false);
+    setRaised(false);
   }, [open]);
 
   /** Whether the place is where the cross is: while choosing its position, and while a saved place is moved. */
@@ -56,7 +62,8 @@ export function usePlaceTask({
   input.current = { setDraft, setMoving, moving };
   useEffect(() => {
     if (!engine || !following) return;
-    return engine.on("moveend", () => {
+    // Only a move the person made: a first fix flying the map to where they are, or a fit, does not move the place.
+    return engine.on("personmoveend", () => {
       const at = rounded(engine.getCenter());
       if (input.current.moving) input.current.setMoving((current) => (current ? { ...current, ...at } : current));
       else input.current.setDraft((current) => (current ? { ...current, ...at } : current));
@@ -78,6 +85,12 @@ export function usePlaceTask({
   }, [draft, engine]);
 
   return {
+    asking,
+    setAsking,
+    raised,
+    setRaised,
+    /** the close button or Escape: put away at once with nothing changed, else asked first. */
+    requestClose: useCallback((changed: boolean, close: () => void) => (changed ? setAsking(true) : close()), []),
     choosing,
     following,
     renaming,
