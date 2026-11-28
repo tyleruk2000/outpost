@@ -38,10 +38,13 @@ export function LayersButton({ onPress, className }: { onPress: () => void; clas
  */
 export type ButtonsFit = "column" | "row" | "compact" | "tools";
 
-/** The fit for `room` px of height, given the heights of the column and of the named Tools button. */
-export function buttonsFit(room: number, column: number, named: number): ButtonsFit {
+/**
+ * The fit for `room` px of height, given the heights of the column and of the named Tools button. During a task (Tools
+ * put away) Where I am and North up stay whatever the room, in a row: they are all that is left on the map.
+ */
+export function buttonsFit(room: number, column: number, named: number, task = false): ButtonsFit {
   if (room + 0.5 >= column) return "column";
-  if (room + 0.5 >= Math.max(44, named)) return "row";
+  if (task || room + 0.5 >= Math.max(44, named)) return "row";
   if (room + 0.5 >= 44) return "compact";
   return "tools";
 }
@@ -70,7 +73,7 @@ export function PhoneMapButtons({ tools, onTools, task = false }: { tools: MapTo
         natural.current.column = buttons.offsetHeight;
         if (toolsButton.current) natural.current.named = toolsButton.current.offsetHeight;
       }
-      setFit(buttonsFit(element.clientHeight, natural.current.column, task ? 0 : natural.current.named));
+      setFit(buttonsFit(element.clientHeight, natural.current.column, task ? 0 : natural.current.named, task));
     };
     measure();
     const observer = new ResizeObserver(measure);

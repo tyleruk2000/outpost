@@ -99,8 +99,10 @@ describe("the buttons over the map on a phone", () => {
     expect(buttonsFit(100, 149, 52)).toBe("row");
     expect(buttonsFit(48, 149, 52)).toBe("compact");
     expect(buttonsFit(30, 149, 52)).toBe("tools");
-    // With Tools put away for a task, Where I am and North up keep a row while 44 px is left.
+    // With Tools put away for a task, Where I am and North up keep a row while 44 px is left, and stay whatever the room:
+    // a task leaves nothing else on the map.
     expect(buttonsFit(50, 89, 0)).toBe("row");
+    expect(buttonsFit(20, 89, 0, true)).toBe("row");
   });
 
   it("hides Tools while a task is in hand, and keeps Where I am and North up", () => {
