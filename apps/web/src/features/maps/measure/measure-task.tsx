@@ -80,11 +80,13 @@ export function MeasureSheet({
             The total is in the bar; here it is said, not written twice. */}
         <div aria-live="polite" aria-atomic>
           {path ? (
-            <p className="tabular text-small text-ink-muted">
-              <span className="sr-only">{formatDistanceWithMiles(result.totalMeters)}. </span>
-              {result.legs.length === 1 ? "One leg" : `${result.legs.length} legs`}, last leg heading{" "}
-              {formatBearing(result.lastBearing ?? 0)}
-            </p>
+            <>
+              <p className="sr-only">{formatDistanceWithMiles(result.totalMeters)}.</p>
+              <p className="tabular text-small text-ink-muted">
+                {result.legs.length === 1 ? "One leg" : `${result.legs.length} legs`}, last leg heading{" "}
+                {formatBearing(result.lastBearing ?? 0)}
+              </p>
+            </>
           ) : (
             <p className="text-small text-ink-muted">
               {points.length === 0

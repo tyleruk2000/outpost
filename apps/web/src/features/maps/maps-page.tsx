@@ -143,6 +143,7 @@ import { SearchBox } from "./search-box";
 import { DesktopPanel, type Detent, detentHeight, MobileSheet, PANEL_TABS, type PanelTab, PanelTabs, PEEK_HEIGHT } from "./side-panel";
 import { TaskFrameProvider } from "./task/frame";
 import { phoneTaskOf } from "./task/task";
+import { useTaskFocus } from "./task/use-task-focus";
 
 /** "Print or save as PDF", fetched when it is first asked for. */
 const PrintTool = lazy(() => import("./print/print-tool"));
@@ -349,6 +350,7 @@ export default function MapsPage() {
   const [taskBar, setTaskBar] = useState<HTMLElement | null>(null);
   const [{ height: taskHeight, full: taskFull }, setTaskSheet] = useState({ height: 0, full: false });
   const inTask = phoneTask !== null;
+  useTaskFocus(phoneTask);
   const taskFrame = useMemo(
     () => ({ bar: taskBar, onHeight: (height: number, full: boolean) => setTaskSheet({ height, full }) }),
     [taskBar],
@@ -510,6 +512,9 @@ export default function MapsPage() {
       // then still to be seen above it.
       if (fly) setDetent(FORM_DETENT);
       if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
+      // On a phone the place is a task whose sheet comes up over the foot of the map: once it has, the place is slid
+      // into the clear map above it if it is under it.
+      if (!window.matchMedia("(min-width: 48rem)").matches) setReveal({ lat: marker.lat, lon: marker.lon });
     },
     [engine, showPanel, unpick],
   );
@@ -877,11 +882,20 @@ export default function MapsPage() {
   }, [engine, taskHeight]);
 
   // A place being saved is slid into the clear map if it is where the sheet, the readout or a card would hide it.
+  // During a task its sheet changes as the place is placed (the low sheet of choosing gives way to the form): the map is
+  // asked once that sheet has its height, so that it is measured against the sheet that will be there.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asked again whenever the task's sheet changes height
   useEffect(() => {
     if (!engine || !reveal) return;
-    setReveal(null);
-    if (!engine.isInView(reveal)) engine.panTo(reveal);
-  }, [engine, reveal]);
+    const timer = window.setTimeout(
+      () => {
+        setReveal(null);
+        if (!engine.isInView(reveal)) engine.panTo(reveal);
+      },
+      inTask ? 250 : 0,
+    );
+    return () => window.clearTimeout(timer);
+  }, [engine, reveal, taskHeight]);
 
   // The hint to tap the map goes as soon as the map has been tapped (or the tool put down): it lay over the form.
   useEffect(() => {
@@ -1876,7 +1890,12 @@ export default function MapsPage() {
                   getCenter={() => engine?.getCenter() ?? null}
                   onChoose={chooseResult}
                   onAddPlaceNames={() => navigate("/maps/data?names=1")}
-                  onFindInLayers={isDesktop ? undefined : (words) => findLayers.start(words, engine?.getCenter() ?? null)}
+                  // Only where a layer is held: with none, there is nothing to find there.
+                  onFindInLayers={
+                    isDesktop || reference.installed.length === 0
+                      ? undefined
+                      : (words) => findLayers.start(words, engine?.getCenter() ?? null)
+                  }
                   onNearest={(kind) => {
                     setNearestKind(kind);
                     setNearestOpen(true);

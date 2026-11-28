@@ -92,7 +92,11 @@ export function SearchBox({
   const nearest = search.data && search.data.query === query ? (search.data.nearest ?? null) : null;
   /** Every row of the list, the Nearest row first when there is one, Find in layers last: what the arrow keys move through. */
   const foundRows = results.length + (nearest ? 1 : 0);
-  const rowCount = foundRows + (onFindInLayers ? 1 : 0);
+  // Find in layers is the last row once the answer is in, never the first row of a list still on its way: a press or Enter
+  // meant for a place found must not land on it.
+  const waitingNow = search.isFetching && query.length >= 2;
+  const findRow = Boolean(onFindInLayers) && !waitingNow;
+  const rowCount = foundRows + (findRow ? 1 : 0);
   const findInLayers = () => {
     setOpen(false);
     inputRef.current?.blur();
@@ -136,7 +140,7 @@ export function SearchBox({
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (nearest && active === 0) return openNearest(nearest);
-      if (onFindInLayers && active === foundRows) return findInLayers();
+      if (findRow && active === foundRows) return findInLayers();
       const result = results[active - (nearest ? 1 : 0)];
       if (result) choose(result);
     }
@@ -280,7 +284,7 @@ export function SearchBox({
                   </div>
                 );
               })}
-              {onFindInLayers ? (
+              {findRow ? (
                 // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; the list is driven through aria-activedescendant
                 // biome-ignore lint/a11y/useKeyWithClickEvents: arrow keys and Enter are handled by the field
                 <div

@@ -35,7 +35,10 @@ export function TaskBar({
   onRename,
   renameLabel,
   end,
+  live = false,
 }: {
+  /** The line under the title is said as it changes (a running length): politely, after what is being read. */
+  live?: boolean;
   title: string;
   detail?: ReactNode;
   closeLabel: string;
@@ -46,6 +49,13 @@ export function TaskBar({
   renameLabel?: string;
   end?: ReactNode;
 }) {
+  const nameButton = useRef<HTMLButtonElement>(null);
+  // Back from renaming (saved or not), the keyboard is on the name it came from.
+  useEffect(() => {
+    if (!backToName) return;
+    backToName = false;
+    nameButton.current?.focus();
+  }, []);
   return (
     <TaskBarShell>
       <div className="flex min-h-[60px] items-center gap-1 py-1">
@@ -56,6 +66,7 @@ export function TaskBar({
               {/* The task's heading is its thing's name; what is pressed says what pressing it does. */}
               <h2 className="sr-only">{title}</h2>
               <button
+                ref={nameButton}
                 type="button"
                 onClick={onRename}
                 aria-label={renameLabel ?? `Rename “${title}”`}
@@ -68,13 +79,20 @@ export function TaskBar({
           ) : (
             <h2 className="text-body font-semibold break-words">{title}</h2>
           )}
-          {detail ? <p className="tabular text-small text-spine-ink-muted">{detail}</p> : null}
+          {detail ? (
+            <p className="tabular text-small text-spine-ink-muted" aria-live={live ? "polite" : undefined}>
+              {detail}
+            </p>
+          ) : null}
         </div>
         {end}
       </div>
     </TaskBarShell>
   );
 }
+
+/** Set as renaming ends, so that the bar that comes back puts the keyboard on the name. */
+let backToName = false;
 
 /**
  * Renaming, in the bar: one plain field with the name in it, and Save. The close button keeps the name as it was. A name cannot
@@ -104,6 +122,12 @@ export function RenameBar({
     field.current?.select();
   }, []);
   const trimmed = text.trim();
+  useEffect(
+    () => () => {
+      backToName = true;
+    },
+    [],
+  );
   return (
     <TaskBarShell>
       <form

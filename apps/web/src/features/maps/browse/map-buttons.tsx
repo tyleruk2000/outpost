@@ -96,6 +96,8 @@ export function PhoneMapButtons({ tools, onTools, task = false }: { tools: MapTo
           <button
             ref={toolsButton}
             type="button"
+            // Where the keyboard goes back to when a task taken up from the Tools sheet is put away (task/use-task-focus.ts).
+            data-map-tools=""
             onClick={onTools}
             className={cn(namedMapButton, (fit === "compact" || fit === "tools") && "min-h-[44px] size-[44px]")}
           >

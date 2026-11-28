@@ -10,6 +10,7 @@ import { TaskFrameProvider, TaskSheet } from "./frame";
 import { NameToRename } from "./name-to-rename";
 import { phoneTaskOf } from "./task";
 import { RenameBar, TaskBar } from "./task-bar";
+import { useTaskFocus } from "./use-task-focus";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -39,6 +40,72 @@ function Renaming() {
     <TaskBar title={name} closeLabel="Stop drawing" onClose={() => {}} onRename={() => setRenaming(true)} />
   );
 }
+
+describe("a task's sheet with a phone's keyboard up", () => {
+  it("stands on the keyboard and takes what is left above it while a field in it is typed in (the place's Name and Note)", async () => {
+    // A stand-in for Safari's keyboard: the visual viewport is 364 px of a 664 px screen; the map area runs 116 to 664.
+    const viewport = Object.assign(new EventTarget(), { offsetTop: 0, height: 664 });
+    vi.stubGlobal("visualViewport", viewport);
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return (this.dataset.testid === "area" ? { top: 116, bottom: 664, height: 548 } : { top: 0, bottom: 0, height: 0 }) as DOMRect;
+    });
+    render(
+      <div data-testid="area">
+        <TaskSheet label="Hut">
+          <label>
+            Name <input />
+          </label>
+          <label>
+            Note <textarea />
+          </label>
+        </TaskSheet>
+      </div>,
+    );
+    const sheet = screen.getByRole("region", { name: "Hut" });
+    const frame = () => new Promise((done) => requestAnimationFrame(() => done(null)));
+    for (const name of ["Name", "Note"]) {
+      viewport.height = 664;
+      screen.getByRole("textbox", { name }).focus();
+      viewport.height = 364;
+      viewport.dispatchEvent(new Event("resize"));
+      await frame();
+      await frame();
+      expect(sheet.style.bottom, name).toBe("300px");
+      expect(sheet.style.maxHeight, name).toBe("248px");
+      // The keyboard put away: the sheet stands on the foot again.
+      (document.activeElement as HTMLElement).blur();
+      await frame();
+      await frame();
+      expect(sheet.style.bottom, name).toBe("");
+    }
+    rect.mockRestore();
+  });
+});
+
+function Focusing({ task }: { task: string | null }) {
+  useTaskFocus(task);
+  return (
+    <>
+      <button type="button" data-map-tools="">
+        Tools
+      </button>
+      {task ? <TaskBar title="Measure" closeLabel="Stop measuring" onClose={() => {}} /> : null}
+    </>
+  );
+}
+
+describe("the keyboard as a task comes and goes", () => {
+  it("goes to the task's heading when it is taken up, and back to Tools when it is put away, never the page", async () => {
+    const frame = () => new Promise((done) => requestAnimationFrame(() => done(null)));
+    const { rerender } = render(<Focusing task={null} />);
+    rerender(<Focusing task="measure" />);
+    await frame();
+    expect(screen.getByRole("heading", { name: "Measure" })).toHaveFocus();
+    rerender(<Focusing task={null} />);
+    await frame();
+    expect(screen.getByRole("button", { name: "Tools" })).toHaveFocus();
+  });
+});
 
 describe("the frame of a task", () => {
   it("puts the task's bar at the top of the screen, wherever the task is mounted", () => {

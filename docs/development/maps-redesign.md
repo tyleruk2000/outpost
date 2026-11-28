@@ -174,14 +174,16 @@ straight under the bar, over the map.
 ### Rulings made while building part 3
 - **The sheet's height.** A task that puts a point at the cross (Measure, Draw, Line of sight,
   a place being placed or moved) and the forms and answers of Line of sight, Print and a place
-  have a low sheet (under half the map): at 320 px with the largest text a taller one left the
+  have a low sheet (under half the map), except a place's form, which shows no cross: it is
+  a sheet of the usual height with a handle that raises it to the whole room (overturned on
+  review: it had been held low, and Name was out of sight at 320 px with the largest text): at 320 px with the largest text a taller one left the
   cross under the map's credits. What is pressed comes first in each sheet and what explains it
   last, so that what scrolls is the explanation. Directions keeps its own heights.
 - **The total is said once.** Measure's running total is in its bar only; its sheet says it to
   a screen reader with the legs, not written twice.
 - **Done in Draw a route saves.** With no name yet, the bar becomes the name field first and
-  Save there saves the route. A saved route whose shape is changed is renamed on its Details
-  page, not in the bar. Details (the points one by one, the colour) raises the sheet to the
+  Save there saves the route. A route whose shape is changed is renamed in its bar too
+  (overturned on review). Details (the points one by one, the colour) raises the sheet to the
   whole room with "Back to the map".
 - **Line of sight's ends** are rows in the bar saying "Choosing" or "Not chosen" while they
   are, their name or locator after; the sheet while one is chosen has "Use this point as A/B"
@@ -193,9 +195,19 @@ straight under the bar, over the map.
   and the QR code behind More. A saved place's name is renamed in the bar as well as in the
   Name field.
 - **Moving a place with the cross.** The map is brought round with the cross on the place;
-  the place is where the cross is when the map comes to rest (its pin is put away while it is,
+  the place is where the cross is when the map comes to rest after a move the person made (a
+  fly to a first fix or a fit made by code does not move it; its pin is put away while it is,
   the cross being the place). This holds for Move on a card and the map's menu, and for "Move
   with the cross" in a place's form. A wide screen keeps the pin to drag.
+- **Putting a place away** with ✕ or Escape asks first when anything has changed (Keep editing
+  / Discard), as Draw does; with nothing changed it closes at once. A saved place moved shows
+  how far, with **Undo move**, which keeps the other changes.
+- **The keyboard** goes to a task's bar as it is taken up (its field, else its heading), unless
+  it is in the task already or on the map; put away, back to what last had it outside the task,
+  else Tools. Renaming in a bar gives it back to the name. A measured path handed to Draw is
+  named in the bar at once.
+- **The keyboard on the screen** (Safari on an iPhone): a task's sheet stands on it and takes
+  what is left, as the Maps list does.
 - **The coordinates under the cross** step aside during every task, as they did for
   Directions: the map is for the task. Presses on the map during a task belong to it: tools
   that take them (Measure, Draw, Line of sight, Save a place) take them; Directions and a

@@ -37,6 +37,8 @@ const RINGED_BY_WRAPPER: Record<string, string> = {
   "features/library/document-tags.tsx": "focus-within:ring-2 focus-within:ring-focus",
   "features/chat/composer.tsx": "focus-within:ring-2 focus-within:ring-focus",
   "features/games/skerry/skerry-page.tsx": "focus-within:outline-2",
+  // The field of a task's bar on Maps: the box round it draws the spine's ink at full strength.
+  "features/maps/task/suggest-bar.tsx": "focus-within:outline-2",
 };
 
 describe("focus on a field", () => {

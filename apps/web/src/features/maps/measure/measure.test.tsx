@@ -70,6 +70,7 @@ describe("Measure on a phone", () => {
     // About 1.11 km north: in the bar, and said in the sheet.
     expect(screen.getByText("1.11 km (0.69 mi)")).toBeInTheDocument();
     expect(screen.getByText(/^1\.11 km \(0\.69 mi\)\.$/)).toHaveClass("sr-only");
+    expect(screen.getByText(/^One leg, last leg heading/)).toBeInTheDocument();
     expect(screen.getByText(/One leg, last leg heading/)).toBeInTheDocument();
     expect(engine.setOverlay).toHaveBeenLastCalledWith("o-measure", expect.objectContaining({ type: "FeatureCollection" }));
 

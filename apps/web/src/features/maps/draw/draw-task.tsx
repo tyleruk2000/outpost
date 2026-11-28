@@ -6,7 +6,7 @@
  */
 import type { Bbox } from "@outpost/shared";
 import { Check, ChevronDown, Crosshair, ListOrdered, Redo2, Undo2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { cn, plural } from "@/lib/utils";
@@ -29,6 +29,14 @@ export function drawDetail(points: number, totalMeters: number): string {
 
 export function DrawBar({ drawing }: { drawing: Drawing }) {
   const draft = drawing.routeDraft;
+  // A path handed over to be named (Measure's Save as a route): the name is asked for in the bar at once, and the
+  // request is spent, so it does not pull the keyboard to the name field in Details later.
+  const { nameRequested, nameShown, setNaming } = drawing;
+  useEffect(() => {
+    if (!nameRequested) return;
+    nameShown();
+    setNaming("rename");
+  }, [nameRequested, nameShown, setNaming]);
   if (!draft) return null;
   const reshaping = Boolean(draft.trackId);
   if (drawing.naming) {
@@ -52,9 +60,10 @@ export function DrawBar({ drawing }: { drawing: Drawing }) {
   return (
     <TaskBar
       title={name || (reshaping ? "Edit shape" : "Draw a route")}
-      // A saved route's shape is changed here; its name is changed on its Details page.
-      onRename={reshaping ? undefined : () => drawing.setNaming("rename")}
-      renameLabel={name ? undefined : "Name this route"}
+      onRename={() => drawing.setNaming("rename")}
+      // The words on the button are in its name (WCAG 2.5.3).
+      renameLabel={name ? undefined : "Draw a route, name this route"}
+      live
       detail={drawDetail(draft.edit.points.length, measure(draft.edit.points).totalMeters)}
       closeLabel="Stop drawing"
       onClose={() => drawing.closeDrawing()}

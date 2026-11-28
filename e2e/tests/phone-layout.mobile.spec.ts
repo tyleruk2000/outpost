@@ -78,6 +78,21 @@ const takeUp = takeUpTool;
  * A card of what is in hand on a phone has the sheet's place: it reaches both edges of the screen and the foot of the
  * map, stops short of the cross at the centre, and the sheet's tabs and the readout are out of sight while it is up.
  */
+/** A task's sheet in the sheet's place: edge to edge on the foot of the screen, below the cross, the Maps list and the coordinates away. */
+async function expectInTaskSheet(page: Page, name: string): Promise<void> {
+  const sheet = page.locator(`section[data-task-sheet][aria-label="${name}"]`);
+  await expect(sheet).toBeVisible();
+  const box = (await sheet.boundingBox())!;
+  const size = page.viewportSize()!;
+  expect(box.x, "the sheet's left edge").toBeLessThanOrEqual(0.5);
+  expect(box.x + box.width, "the sheet's right edge").toBeGreaterThanOrEqual(size.width - 0.5);
+  expect(Math.abs(box.y + box.height - size.height), "the sheet's foot on the foot of the screen").toBeLessThanOrEqual(1);
+  const centre = await cross(page);
+  expect(box.y, "the sheet's top below the cross at the centre").toBeGreaterThan(centre.y + 10);
+  await expect(page.locator(SHEET)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Copy these coordinates" })).toBeHidden();
+}
+
 async function expectInSheetsPlace(page: Page, centre: { x: number; y: number }): Promise<void> {
   const card = page.locator(".outpost-furniture-dock > .outpost-map-card").last();
   await expect(card).toBeVisible();
@@ -159,12 +174,26 @@ for (const setUp of SET_UPS) {
 
       // Measuring is a task: its bar at the top in place of the search bar, its sheet at the foot in place of the Maps
       // list and the bar of screens, and the map between them can still be touched.
+      const before = (() => {
+        const params = new URL(page.url()).searchParams;
+        return { lat: Number(params.get("lat")), lon: Number(params.get("lon")) };
+      })();
       await takeUp(page, "Measure a distance");
       await expect(page.locator("header[data-task-bar]").getByRole("heading", { name: "Measure" })).toBeVisible();
       await expect(page.getByLabel("Search the map")).toHaveCount(0);
       await expect(page.locator('nav[aria-label="Main"]')).toBeHidden();
       await atRest(page);
       const measuring = await cross(page);
+      // The map did not move for the task: the same place is at its centre, under the cross, wherever the cross now is
+      // on the screen (the bar of screens has gone and the task's bar is where the search bar was: the clear map is
+      // another shape, so its middle is somewhere else on the glass).
+      const placeOf = (url: string) => {
+        const params = new URL(url).searchParams;
+        return { lat: Number(params.get("lat")), lon: Number(params.get("lon")) };
+      };
+      const after = placeOf(page.url());
+      expect(Math.abs(after.lat - before.lat), "how far the centre moved north or south").toBeLessThan(0.0005);
+      expect(Math.abs(after.lon - before.lon), "how far the centre moved east or west").toBeLessThan(0.0005);
       for (const [dx, dy] of [
         [-50, -6],
         [0, -40],
@@ -172,11 +201,10 @@ for (const setUp of SET_UPS) {
       ]) {
         await page.touchscreen.tap(measuring.x + dx!, measuring.y + dy!);
       }
-      await expect(page.getByText(/2 legs, last leg heading/)).toBeVisible();
+      await expect(page.getByText(/^2 legs, last leg heading/)).toBeVisible();
       await atRest(page);
       expect(await wrong(page), "measuring").toEqual([]);
-      const measureSheet = (await page.locator('section[data-task-sheet][aria-label="Measure"]').boundingBox())!;
-      expect(measureSheet.y, "the sheet below the cross at the centre").toBeGreaterThan((await cross(page)).y + 10);
+      await expectInTaskSheet(page, "Measure");
       await page.getByRole("button", { name: "Stop measuring" }).tap();
 
       // A found position, with its sun times open: more than the card may show, so it scrolls inside itself.
@@ -217,6 +245,7 @@ for (const setUp of SET_UPS) {
       );
       expect(titles, "titles that say Line of sight").toBe(1);
       expect(await wrong(page), "line of sight, choosing a point").toEqual([]);
+      await expectInTaskSheet(page, "Line of sight");
       await page.getByRole("button", { name: "Stop checking line of sight" }).tap();
 
       // Finding where you are from bearings: its card has the sheet's place, with a landmark chosen and its bearing given.
@@ -284,9 +313,12 @@ test.describe("saving a place on a phone", () => {
     await expect(choose.getByRole("button", { name: "Use this point" })).toBeVisible();
     await atRest(page);
     const centre = await cross(page);
-    await page.touchscreen.tap(centre.x - 60, centre.y + 40);
+    // Low on the map, where the form's sheet rising for it covers it: the place is then slid into the clear map above.
+    await page.touchscreen.tap(centre.x - 60, centre.y + 150);
     const name = page.getByLabel("Name", { exact: true });
     await expect(name).toBeFocused();
+    // What to do was said in the sheet; once the map is tapped, the form has the sheet and those words are gone.
+    await expect(choose.getByText(/or tap the map where the place is\./)).toHaveCount(0);
     // The place being saved is moved into the clear map above the sheet.
     await page.waitForTimeout(600);
     const pin = (await page.locator(".outpost-pin").boundingBox())!;
@@ -298,13 +330,15 @@ test.describe("saving a place on a phone", () => {
     // A phone's keyboard is told to the page as a resize of the visual viewport; Chromium emulating a phone does not
     // send one when Playwright changes the size, so it is sent here.
     await page.evaluate(() => window.visualViewport?.dispatchEvent(new Event("resize")));
+    // The Name field is above the keyboard: inside the sheet that stands on it, wholly on the screen.
     await expect
       .poll(
         async () => {
           const box = (await name.boundingBox())!;
-          return box.y >= 0 && box.y + box.height <= 420;
+          const foot = (await page.locator("section[data-task-sheet]").boundingBox())!;
+          return box.y >= Math.max(0, foot.y) && box.y + box.height <= Math.min(420, foot.y + foot.height);
         },
-        { message: "the Name field on the screen" },
+        { message: "the Name field above the keyboard, in the sheet" },
       )
       .toBe(true);
 

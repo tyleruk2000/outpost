@@ -71,6 +71,8 @@ describe("drawing a route on a phone", () => {
     const user = userEvent.setup();
     const { saveRoute, moveTo } = setUp();
     expect(screen.getByRole("heading", { name: "Draw a route" })).toBeInTheDocument();
+    // The words on the name's button are in its name.
+    expect(screen.getByRole("button", { name: "Draw a route, name this route" })).toBeInTheDocument();
     expect(screen.getAllByRole("button")[0]).toHaveAccessibleName("Stop drawing");
     expect(screen.getByRole("button", { name: /Done/ })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Add centre" }));
@@ -98,9 +100,14 @@ describe("drawing a route on a phone", () => {
       { lat: 51, lon: -1 },
       { lat: 51.01, lon: -1 },
     ]);
-    await user.click(screen.getByRole("button", { name: "Name this route" }));
-    await user.type(screen.getByRole("textbox", { name: "Name" }), "Ridge walk{Enter}");
+    // A measured path handed over to be saved is named first: the field is in the bar at once, with the keyboard.
+    const field = screen.getByRole("textbox", { name: "Name" });
+    expect(field).toHaveFocus();
+    await user.type(field, "Ridge walk{Enter}");
     expect(drawing().routeDraft?.name).toBe("Ridge walk");
+    // The request is spent: it does not ask again, and the keyboard is back on the name.
+    expect(drawing().nameRequested).toBe(false);
+    expect(screen.getByRole("button", { name: "Rename “Ridge walk”" })).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Rename “Ridge walk”" }));
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Ridge walk");
     await user.click(screen.getByRole("button", { name: "Keep the name as it was" }));
