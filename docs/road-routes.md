@@ -96,8 +96,11 @@ place you found and in the menu a long press opens, and in **Routes**.
 
 - **Where to.** The field is at the top of the screen with its list under it, so the list
   stays above the keyboard. Before you type: **Choose on the map** (move the map until the
-  cross is on the place, then **Use this point as the end**) and your saved places,
-  favourites first, each with its distance. Type a saved place, a town (with place names
+  cross is on the place, then **Use this point as the end**), **Recent** (the last eight
+  places you chose, newest first; ✕ beside one removes it) and your saved places,
+  favourites first, each with its distance. Recent places are kept on this device only, for
+  each household, and never sent anywhere; a saved place among them shows under the name it
+  has now, and one you deleted is left out. Type a saved place, a town (with place names
   installed), coordinates or a grid reference. Return chooses the first.
 - **Where from.** Your household's home; for a household on the move, where it was last
   put; while the map is following where you are, from there. With no home set, or when the

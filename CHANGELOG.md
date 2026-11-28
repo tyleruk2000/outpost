@@ -378,6 +378,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   steps in the sheet. **Find a route**: the name in the bar with **This map view** /
   **Anywhere** under it; the sheet says first that it asks the internet and whom, then the
   answers and the route chosen. Nothing is asked until **Search**.
+- On a phone, Directions' finishing touches
+  ([maps-redesign.md](docs/development/maps-redesign.md), part 5): **Recent**, the last eight
+  ends chosen, under Where I am and Home before anything is typed, each with ✕ to remove it;
+  kept on the device for each household, never sent anywhere, and a saved place among them
+  shown under its name now (left out once deleted).
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

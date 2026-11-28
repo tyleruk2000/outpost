@@ -7,7 +7,7 @@
  * No timers, and nothing resized.
  */
 import type { MarkerDto, RoadDistanceUnit } from "@outpost/shared";
-import { ArrowLeft, Crosshair, House, LocateFixed, MapPin, Star, X } from "lucide-react";
+import { ArrowLeft, Crosshair, History, House, LocateFixed, MapPin, Star, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import type { LatLon } from "../lib/geo";
 import { buildSearchResults } from "../lib/search";
 import { pointName } from "../road-route/point-field";
 import type { RoutePointChoice } from "../road-route/words";
+import { type RecentEnd, recentRows } from "./recent";
 import type { Directions, PickerTarget } from "./use-directions";
 import { distanceFrom, type HomeStart, homeDetail, nearestFirst, pointLabel, samePlace, type WhereIAm } from "./words";
 
@@ -56,6 +57,8 @@ interface Row {
   action?: boolean;
   /** Shown, but cannot be used here; `detail` says why. */
   disabled?: boolean;
+  /** Listed after the recent ends, in the second list (before anything is typed). */
+  after?: boolean;
 }
 
 const iconClass = "mt-0.5 size-5 shrink-0";
@@ -94,12 +97,22 @@ export function DirectionsPicker({
   }, [open, query, points, forStart]);
   const search = usePlaceSearch(open ? query : "", from ?? undefined);
 
+  /** The ends last chosen, under Where I am and Home until something is typed: saved places as they are now. */
+  const recentEnds = directions.recent.ends;
+  const recents = useMemo<RecentEnd[]>(
+    () => (open && query.length < 2 ? recentRows(recentEnds, { markers, home }) : []),
+    [open, query, recentEnds, markers, home],
+  );
+  const [removed, setRemoved] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what was said last time is not said again on opening
+  useEffect(() => setRemoved(""), [open]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: the first row is in hand again whenever the words change
   useEffect(() => setActive(0), [query]);
 
   const rows = useMemo<Row[]>(() => {
     if (!picker) return [];
-    const take = (point: RoutePointChoice) => directions.choose(picker, point);
+    const take = (point: RoutePointChoice & { markerId?: string }) => directions.choose(picker, point);
     const onMap: Row = {
       key: "on-map",
       icon: <Crosshair aria-hidden className={cn(iconClass, "text-primary")} />,
@@ -136,21 +149,26 @@ export function DirectionsPicker({
               },
             ]
           : [];
-      // For the start, the saved places nearest where the person last was come first; for the end, favourites.
-      const saved = (forStart ? nearestFirst(markers, from) : nearestFirst(markers, null)).map(
-        (marker): Row => ({
-          key: `marker-${marker.id}`,
-          icon: marker.isFavorite ? (
-            <Star aria-hidden className={cn(iconClass, "text-lamp")} />
-          ) : (
-            <MapPin aria-hidden className={cn(iconClass, "text-ink-muted")} />
-          ),
-          title: marker.name,
-          detail: marker.isFavorite ? "Saved place · favourite" : "Saved place",
-          distance: distanceFrom(from, marker, units),
-          choose: () => take({ name: marker.name, lat: marker.lat, lon: marker.lon, from: "place" }),
-        }),
-      );
+      // For the start, the saved places nearest where the person last was come first; for the end, favourites. A place
+      // among the recent ends is listed there, not twice.
+      const inRecent = new Set(recents.map((end) => end.markerId));
+      const saved = (forStart ? nearestFirst(markers, from) : nearestFirst(markers, null))
+        .filter((marker) => !inRecent.has(marker.id))
+        .map(
+          (marker): Row => ({
+            key: `marker-${marker.id}`,
+            icon: marker.isFavorite ? (
+              <Star aria-hidden className={cn(iconClass, "text-lamp")} />
+            ) : (
+              <MapPin aria-hidden className={cn(iconClass, "text-ink-muted")} />
+            ),
+            title: marker.name,
+            detail: marker.isFavorite ? "Saved place · favourite" : "Saved place",
+            distance: distanceFrom(from, marker, units),
+            choose: () => take({ name: marker.name, lat: marker.lat, lon: marker.lon, from: "place", markerId: marker.id }),
+            after: true,
+          }),
+        );
       return [onMap, ...here, ...homeRow, ...saved];
     }
     const found = buildSearchResults({
@@ -185,11 +203,12 @@ export function DirectionsPicker({
               lat: result.position.lat,
               lon: result.position.lon,
               from: result.kind === "marker" ? "place" : "search",
+              ...(result.kind === "marker" ? { markerId: result.marker.id } : {}),
             }),
         }),
       );
     return [...found, onMap];
-  }, [picker, query, search.data, markers, home, from, units, directions, forStart, whereIAm, onWhereIAm]);
+  }, [picker, query, search.data, markers, home, from, units, directions, forStart, whereIAm, onWhereIAm, recents]);
 
   const searching = query.length >= 2 && search.isFetching;
   const failed = query.length >= 2 && search.isError && rows.length <= 1;
@@ -208,6 +227,42 @@ export function DirectionsPicker({
       if (query.length >= 2 || active > 0) rows[active]?.choose();
     }
   };
+
+  const option = (row: Row, index: number) => (
+    // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; the list is driven through aria-activedescendant
+    // biome-ignore lint/a11y/useKeyWithClickEvents: arrow keys and Enter are handled by the field
+    <div
+      key={row.key}
+      id={`${listId}-${index}`}
+      role="option"
+      aria-selected={index === active && (query.length >= 2 || active > 0)}
+      aria-disabled={row.disabled || undefined}
+      onClick={row.disabled ? undefined : row.choose}
+      className={cn(
+        "flex min-h-14 items-center gap-3 px-4 py-2",
+        row.disabled ? "cursor-default" : "cursor-pointer hover:bg-surface active:bg-surface-strong",
+        index === active && (query.length >= 2 || active > 0) && "bg-surface-strong",
+        // Choose on the map, before anything is typed, is the large first row: the answer to "where am I" at http.
+        row.action && (query.length < 2 && forStart ? "min-h-16 bg-surface" : "min-h-12"),
+      )}
+    >
+      {row.icon}
+      <span className="min-w-0 flex-1">
+        <span
+          className={cn(
+            "block text-body break-words",
+            row.action ? "font-semibold text-primary" : row.disabled ? "font-semibold text-ink-muted" : "font-semibold text-ink",
+          )}
+        >
+          {row.title}
+        </span>
+        {row.detail ? (
+          <span className={cn("block text-small text-ink-muted", row.disabled ? "break-words" : "truncate")}>{row.detail}</span>
+        ) : null}
+      </span>
+      {row.distance ? <span className="tabular shrink-0 text-small text-ink-muted">{row.distance}</span> : null}
+    </div>
+  );
 
   const layer = (
     <div
@@ -238,7 +293,7 @@ export function DirectionsPicker({
               role="combobox"
               aria-label={`${label}: place, coordinates or grid reference`}
               aria-expanded={open}
-              aria-controls={listId}
+              aria-controls={rows.some((row) => row.after) ? `${listId} ${listId}-saved` : listId}
               aria-autocomplete="list"
               aria-activedescendant={rows[active] && (query.length >= 2 || active > 0) ? `${listId}-${active}` : undefined}
               placeholder={forStart ? "Postcode, place or grid ref" : "Place, postcode or grid ref"}
@@ -293,42 +348,66 @@ export function DirectionsPicker({
           aria-label={`Places for ${label.toLowerCase()}`}
           className="divide-y divide-border border-b border-border"
         >
-          {rows.map((row, index) => (
-            // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; the list is driven through aria-activedescendant
-            // biome-ignore lint/a11y/useKeyWithClickEvents: arrow keys and Enter are handled by the field
-            <div
-              key={row.key}
-              id={`${listId}-${index}`}
-              role="option"
-              aria-selected={index === active && (query.length >= 2 || active > 0)}
-              aria-disabled={row.disabled || undefined}
-              onClick={row.disabled ? undefined : row.choose}
-              className={cn(
-                "flex min-h-14 items-center gap-3 px-4 py-2",
-                row.disabled ? "cursor-default" : "cursor-pointer hover:bg-surface active:bg-surface-strong",
-                index === active && (query.length >= 2 || active > 0) && "bg-surface-strong",
-                // Choose on the map, before anything is typed, is the large first row: the answer to "where am I" at http.
-                row.action && (query.length < 2 && forStart ? "min-h-16 bg-surface" : "min-h-12"),
-              )}
-            >
-              {row.icon}
-              <span className="min-w-0 flex-1">
-                <span
-                  className={cn(
-                    "block text-body break-words",
-                    row.action ? "font-semibold text-primary" : row.disabled ? "font-semibold text-ink-muted" : "font-semibold text-ink",
-                  )}
-                >
-                  {row.title}
-                </span>
-                {row.detail ? (
-                  <span className={cn("block text-small text-ink-muted", row.disabled ? "break-words" : "truncate")}>{row.detail}</span>
-                ) : null}
-              </span>
-              {row.distance ? <span className="tabular shrink-0 text-small text-ink-muted">{row.distance}</span> : null}
-            </div>
-          ))}
+          {rows.map((row, index) => (row.after ? null : option(row, index)))}
         </div>
+        {recents.length > 0 ? (
+          <section aria-labelledby={`${listId}-recent`} className="border-b border-border">
+            <h2 id={`${listId}-recent`} className="px-4 pt-3 pb-1 text-small font-semibold text-ink-muted">
+              Recent
+            </h2>
+            <ul className="divide-y divide-border">
+              {recents.map((end) => (
+                <li key={end.key} className="flex items-center">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      picker &&
+                      directions.choose(picker, {
+                        name: end.name,
+                        lat: end.lat,
+                        lon: end.lon,
+                        from: end.from,
+                        ...(end.markerId ? { markerId: end.markerId } : {}),
+                      })
+                    }
+                    className="flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2 pl-4 text-left hover:bg-surface focus-visible:-outline-offset-2 active:bg-surface-strong"
+                  >
+                    <History aria-hidden className={cn(iconClass, "text-ink-muted")} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-body font-semibold break-words text-ink">{end.name}</span>
+                      <span className="block truncate text-small text-ink-muted">{end.markerId ? "Saved place" : "Chosen before"}</span>
+                    </span>
+                    {from ? <span className="tabular shrink-0 text-small text-ink-muted">{distanceFrom(from, end, units)}</span> : null}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove “${end.name}” from recent`}
+                    onClick={() => {
+                      directions.recent.forget(end.key);
+                      setRemoved(`“${end.name}” removed from recent.`);
+                    }}
+                    className="mx-1 grid size-11 shrink-0 place-content-center rounded-control text-ink-muted hover:bg-surface-strong hover:text-ink"
+                  >
+                    <X aria-hidden className="size-5" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {rows.some((row) => row.after) ? (
+          <div
+            id={`${listId}-saved`}
+            role="listbox"
+            aria-label={`Saved places for ${label.toLowerCase()}`}
+            className="divide-y divide-border border-b border-border"
+          >
+            {rows.map((row, index) => (row.after ? option(row, index) : null))}
+          </div>
+        ) : null}
+        <p className="sr-only" role="status">
+          {removed}
+        </p>
       </div>
     </div>
   );

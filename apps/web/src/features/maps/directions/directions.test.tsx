@@ -363,6 +363,30 @@ describe("Directions on a phone", () => {
     expect(JSON.parse(localStorage.getItem(LAST_POINT_KEY) ?? "null")).toMatchObject({ lat: 50, lon: 2 });
   });
 
+  it("lists the ends chosen before under Where I am and Home, each one removable, and none twice", async () => {
+    serve();
+    const { unmount } = show();
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Reims/ }));
+    await within(screen.getByRole("region", { name: "Directions" })).findByRole("heading", { name: /\d km/ });
+    unmount();
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    const picker = screen.getByRole("dialog", { name: "Where to?" });
+    const recent = within(picker).getByRole("region", { name: "Recent" });
+    expect(within(recent).getByRole("button", { name: /^Reims/ })).toBeInTheDocument();
+    // Listed among the recent ends, not again with the saved places under them.
+    expect(within(picker).queryByRole("option", { name: /^Reims/ })).toBeNull();
+    expect(within(within(picker).getByRole("listbox", { name: "Saved places for to" })).getAllByRole("option")[0]).toHaveTextContent(
+      "Chamonix",
+    );
+    // The field keeps the keyboard; the row goes, and is said to have gone.
+    await userEvent.click(within(recent).getByRole("button", { name: "Remove “Reims” from recent" }));
+    expect(within(picker).queryByRole("region", { name: "Recent" })).toBeNull();
+    expect(within(picker).getByRole("status")).toHaveTextContent("“Reims” removed from recent.");
+    expect(within(picker).getByRole("option", { name: /^Reims/ })).toBeInTheDocument();
+  });
+
   it("takes where the device is when it can say", async () => {
     whereIAm = { state: "ready" };
     serve();
