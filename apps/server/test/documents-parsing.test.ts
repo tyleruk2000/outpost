@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { getDocumentProxy } from "unpdf";
 import { describe, expect, it } from "vitest";
 import { expandSelfClosing } from "../src/modules/documents/extract-epub.ts";
 import { runExtraction } from "../src/modules/documents/extract-host.ts";
@@ -16,6 +17,7 @@ import {
   servedAs,
 } from "../src/modules/documents/file-types.ts";
 import { contentDisposition, matchesEtag, parseRange } from "../src/modules/documents/http.ts";
+import { openPdfSource } from "../src/modules/documents/pdf-source.ts";
 import { cleanTags } from "../src/modules/documents/service.ts";
 import { buildEpub, buildPdf, tinyPng } from "./fixtures/documents/builders.ts";
 import { tempDir } from "./temp.ts";
@@ -240,6 +242,36 @@ describe("a PDF's bookmarks", () => {
     } finally {
       Object.assign(outlineLimits, kept);
     }
+  });
+});
+
+describe("a PDF read in pieces", () => {
+  it("reads the parts its pages use, not the whole file", async () => {
+    const dir = tempDir("outpost-pdf-range-");
+    const file = path.join(dir, "scan.pdf");
+    // Four megabytes nothing on a page uses, as a scan's pictures are to its text.
+    fs.writeFileSync(file, buildPdf([["First page"], ["Second page"]], { title: "Pieces", padding: 4 * 1024 * 1024 }));
+    const pieces = await openPdfSource(file);
+    const pdf = await getDocumentProxy(undefined, { verbosity: 0, ...pieces.init } as Parameters<typeof getDocumentProxy>[1]);
+    try {
+      const page = await pdf.getPage(2);
+      const text = await page.getTextContent();
+      expect(text.items.map((item) => ("str" in item ? item.str : "")).join("")).toBe("Second page");
+      expect(pieces.bytesRead()).toBeLessThan(pieces.size / 8);
+    } finally {
+      await pdf.loadingTask.destroy();
+      await pieces.close();
+    }
+    const read = await extractPdf(file, 0, () => {});
+    expect(read.sections.map((section) => section.text)).toEqual(["First page", "Second page"]);
+    expect(read.meta.title).toBe("Pieces");
+  });
+
+  it("does not follow a link put at the file's name", async () => {
+    const dir = tempDir("outpost-pdf-range-link-");
+    fs.writeFileSync(path.join(dir, "real.pdf"), buildPdf([["Words"]]));
+    fs.symlinkSync(path.join(dir, "real.pdf"), path.join(dir, "link.pdf"));
+    await expect(extractPdf(path.join(dir, "link.pdf"), 0, () => {})).rejects.toThrow(/replaced by a link/);
   });
 });
 

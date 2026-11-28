@@ -21,6 +21,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   orderly stop nor a power cut uses up one of a job's attempts; a job that was running
   when the server died three times in a row is not started again, with a note to resume
   it, so that one which takes the server down cannot do so on every start.
+- Work that needs a lot of memory (reading a country file or nearby places, building
+  routes, search by meaning, reading documents, OCR, a walking and cycling build) does
+  not start beside other such work while less than 1 GB is free, counting a container's
+  memory limit: it waits, with "Waiting for memory: … is running" on **Downloads and
+  tasks**, and starts when the other ends or memory comes back.
 - Live updates to the browser over one server-sent-events stream.
 - An orderly stop on SIGTERM or SIGINT: stop accepting, end live streams, give requests
   three seconds, stop jobs so they resume, close the database; exit anyway after eight
@@ -100,7 +105,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - Uploads of PDF, EPUB, Markdown, text, CSV, JSON, HTML and images: type checked by
   content, duplicates found by checksum, originals kept unchanged.
 - Text extracted for search from PDF (by page), EPUB, Markdown, HTML and text, in a
-  worker thread.
+  worker thread. PDFs are read in pieces as their pages need them, for text and for OCR,
+  not loaded whole first; the PDFs being read at once hold at most 512 MB between them,
+  and one that would go past that waits, saying so.
 - An EPUB reader: contents with cover, the book's table of contents, chapters in order,
   pictures, footnotes, tables and links between chapters, drawn from plain values (never
   the book's HTML). The place reached is kept per device; DRM books are refused; fixed

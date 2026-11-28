@@ -35,7 +35,7 @@ const job = (over: Partial<JobDto> = {}): JobDto => ({
   ...over,
 });
 
-const none: JobWaiting = { reason: null, slots: 1, running: [], ahead: [], aheadCount: 0, held: null, retryAt: null };
+const none: JobWaiting = { reason: null, slots: 1, running: [], ahead: [], aheadCount: 0, held: null, memory: null, retryAt: null };
 
 describe("a task in words", () => {
   it("counts in the unit the job reports, or the one its kind usually counts", () => {
@@ -106,6 +106,9 @@ describe("a task in words", () => {
     );
     expect(waitingWords({ ...none, reason: "held", held: "Space is being reclaimed in the database." }, now)).toBe(
       "Other work waits while this runs: space is being reclaimed in the database.",
+    );
+    expect(waitingWords({ ...none, reason: "memory", memory: "Waiting for memory: “Reading France” is running." }, now)).toBe(
+      "Waiting for memory: “Reading France” is running.",
     );
     expect(waitingWords({ ...none, reason: "retry", retryAt: new Date(2026, 10, 23, 9, 5).getTime() }, now)).toBe(
       "It stopped with an error and tries again by itself at 09:05.",

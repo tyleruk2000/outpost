@@ -16,7 +16,7 @@
  */
 
 import { getDocumentProxy, getResolvedPDFJS, registerImageDecoders } from "unpdf";
-import { readRegularFile } from "../../core/fs-safe.ts";
+import { openPdfSource } from "../documents/pdf-source.ts";
 import { MAX_PAGE_DPI, MAX_PAGE_PIXELS, MAX_SOURCE_PIXELS, OcrError } from "./types.ts";
 
 /** A 2D transform as PDF writes it: x' = a·x + c·y + e, y' = b·x + d·y + f. */
@@ -276,15 +276,18 @@ export interface ScannedPdf {
 export async function openScannedPdf(file: string): Promise<ScannedPdf> {
   // The decoders for fax, JBIG2 and JPEG 2000 pictures, which most scanners produce.
   registerImageDecoders();
-  const data = new Uint8Array(await readRegularFile(file));
-  const pdf = await getDocumentProxy(data, {
+  // Read in pieces as each page needs them, not the whole file at once (see documents/pdf-source.ts).
+  const pieces = await openPdfSource(file);
+  const pdf = await getDocumentProxy(undefined, {
+    ...pieces.init,
     verbosity: 0,
     // Pictures must arrive as plain pixels, not as browser bitmaps.
     isOffscreenCanvasSupported: false,
     isImageDecoderSupported: false,
     // PDF.js leaves out any picture larger than this instead of decoding it.
     maxImageSize: MAX_SOURCE_PIXELS,
-  }).catch((error: unknown) => {
+  } as Parameters<typeof getDocumentProxy>[1]).catch(async (error: unknown) => {
+    await pieces.close();
     if ((error as { name?: string } | null)?.name === "PasswordException") {
       throw new OcrError("This PDF is protected with a password, so its pages cannot be read.");
     }
@@ -335,6 +338,7 @@ export async function openScannedPdf(file: string): Promise<ScannedPdf> {
 
     async close() {
       await pdf.loadingTask.destroy().catch(() => undefined);
+      await pieces.close();
     },
   };
 }

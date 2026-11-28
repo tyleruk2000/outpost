@@ -324,9 +324,11 @@ export interface JobWaiting {
   /**
    * "turn": waiting for a free place on its queue; "held": other work has the server to
    * itself for now; "retry": it failed and tries again at `retryAt`; "paused": a person
-   * paused it. Null when it is running or has ended.
+   * paused it; "memory": it needs a lot of memory, other such work is running, and too
+   * little is free to start it beside that (`memory` says so in words, and `running` names
+   * that work). Null when it is running or has ended.
    */
-  reason: "turn" | "held" | "retry" | "paused" | null;
+  reason: "turn" | "held" | "retry" | "paused" | "memory" | null;
   /** How many of its kind run at once. */
   slots: number;
   /** What is running on its queue now, holding the places it waits for. */
@@ -336,6 +338,8 @@ export interface JobWaiting {
   aheadCount: number;
   /** What the hold is for, in words, when `reason` is "held". */
   held: string | null;
+  /** What it is waiting for, in words, when `reason` is "memory". */
+  memory: string | null;
   retryAt: number | null;
 }
 

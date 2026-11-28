@@ -12,8 +12,8 @@
  */
 
 import { getDocumentProxy } from "unpdf";
-import { readRegularFile } from "../../core/fs-safe.ts";
 import { type Extracted, type ExtractedSection, ExtractionError, type ExtractProgress, tidyText } from "./extract-types.ts";
+import { openPdfSource } from "./pdf-source.ts";
 
 /** Titles that authoring tools write on their own and that say nothing about the content. */
 const JUNK_TITLE = /^(untitled|microsoft word - .*|.*\.(docx?|pdf|pptx?|xlsx?|indd|qxd|dvi|tex|rtf))$/i;
@@ -65,6 +65,7 @@ interface OutlineItem {
 }
 
 type PdfDocument = Awaited<ReturnType<typeof getDocumentProxy>>;
+type PdfOptions = Parameters<typeof getDocumentProxy>[1];
 
 /**
  * Where each bookmark goes, as [page, depth, title], in the order of the outline. A
@@ -128,9 +129,11 @@ function headingsByPage(
 }
 
 export async function extractPdf(file: string, maxPages: number, onProgress: (progress: ExtractProgress) => void): Promise<Extracted> {
-  const data = new Uint8Array(await readRegularFile(file));
+  // Read in pieces as the pages need them, not the whole file at once (see pdf-source.ts).
+  const pieces = await openPdfSource(file);
   // verbosity 0: the parser's own warnings about odd files would otherwise fill the log.
-  const pdf = await getDocumentProxy(data, { verbosity: 0 }).catch((error: unknown) => {
+  const pdf = await getDocumentProxy(undefined, { verbosity: 0, ...pieces.init } as PdfOptions).catch(async (error: unknown) => {
+    await pieces.close();
     throw openError(error);
   });
 
@@ -198,5 +201,6 @@ export async function extractPdf(file: string, maxPages: number, onProgress: (pr
   } finally {
     // Ends the document's parser and frees everything it loaded.
     await pdf.loadingTask.destroy().catch(() => undefined);
+    await pieces.close();
   }
 }

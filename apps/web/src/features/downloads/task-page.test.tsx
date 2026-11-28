@@ -44,7 +44,7 @@ const detail = (over: Partial<JobDetail> = {}): JobDetail => ({
     { at: START - 60_000, kind: "state", state: "queued", message: null },
     { at: START, kind: "state", state: "running", message: null },
   ],
-  waiting: { reason: null, slots: 1, running: [], ahead: [], aheadCount: 0, held: null, retryAt: null },
+  waiting: { reason: null, slots: 1, running: [], ahead: [], aheadCount: 0, held: null, memory: null, retryAt: null },
   ...over,
 });
 
@@ -104,6 +104,7 @@ describe("A task's page", () => {
           ahead: [{ id: "j9", type: "semantic.index", title: "Build semantic search index again", state: "queued" }],
           aheadCount: 1,
           held: null,
+          memory: null,
           retryAt: null,
         },
       }),

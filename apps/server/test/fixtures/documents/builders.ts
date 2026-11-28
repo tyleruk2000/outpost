@@ -23,7 +23,10 @@ export interface PdfBookmark {
   children?: PdfBookmark[];
 }
 
-export function buildPdf(pages: string[][], info: { title?: string; author?: string; outline?: PdfBookmark[] } = {}): Buffer {
+export function buildPdf(
+  pages: string[][],
+  info: { title?: string; author?: string; outline?: PdfBookmark[]; padding?: number } = {},
+): Buffer {
   const objects: string[] = [];
   const pageId = (index: number) => 4 + index * 2;
   const outline = info.outline ?? [];
@@ -71,6 +74,11 @@ export function buildPdf(pages: string[][], info: { title?: string; author?: str
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${pageId(index) + 1} 0 R >>`;
     objects[pageId(index) + 1] = `<< /Length ${Buffer.byteLength(stream, "latin1")} >>\nstream\n${stream}\nendstream`;
   });
+  if (info.padding) {
+    // A stream no page uses, as a scan's pictures are to its text: only a reader that reads everything reads it.
+    const filler = "x".repeat(info.padding);
+    objects[objects.length] = `<< /Length ${filler.length} >>\nstream\n${filler}\nendstream`;
+  }
   const infoId = objects.length;
   const entries = [info.title ? `/Title ${pdfString(info.title)}` : "", info.author ? `/Author ${pdfString(info.author)}` : ""];
   objects[infoId] = `<< ${entries.filter(Boolean).join(" ")} >>`;
