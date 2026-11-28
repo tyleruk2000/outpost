@@ -7,7 +7,7 @@
  */
 import { CloudDownload } from "lucide-react";
 import { RadioGroup } from "radix-ui";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { RadioItem, Switch } from "@/components/ui/misc";
 import type { MapTool } from "../map-chrome";
 import { MapSheet, SheetGroupHeading, SheetRow } from "./sheet";
@@ -115,6 +115,16 @@ export function LayersSheet({
   offline: ReactNode;
 }) {
   const style = tools.find((tool) => tool.id === "map-style" && tool.choices);
+  // Moving between the sheet's two pages, the keyboard goes to the new page's way back, and back to the row that
+  // opened it (WCAG 2.4.3): the button pressed has gone each time.
+  const moved = useRef<LayersAt | null>(null);
+  const backButton = useRef<HTMLButtonElement>(null);
+  const offlineRow = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!moved.current || moved.current !== at) return;
+    moved.current = null;
+    (at === "offline" ? backButton : offlineRow).current?.focus();
+  }, [at]);
   const rows = layerRows(tools);
   const styleHeading = useId();
   const shownHeading = useId();
@@ -124,7 +134,18 @@ export function LayersSheet({
       open={at !== null}
       onOpenChange={(open) => !open && onAt(null)}
       title={at === "offline" ? "Offline maps" : "Layers"}
-      back={at === "offline" ? { label: "Layers", onBack: () => onAt("top") } : undefined}
+      back={
+        at === "offline"
+          ? {
+              label: "Layers",
+              ref: backButton,
+              onBack: () => {
+                moved.current = "top";
+                onAt("top");
+              },
+            }
+          : undefined
+      }
     >
       {at === "offline" ? (
         <div className="flex min-h-0 flex-col">{offline}</div>
@@ -157,7 +178,11 @@ export function LayersSheet({
               name="Offline maps"
               line="What covers this view, and adding a place to keep"
               more
-              onClick={() => onAt("offline")}
+              ref={offlineRow}
+              onClick={() => {
+                moved.current = "offline";
+                onAt("offline");
+              }}
             />
           </div>
         </div>

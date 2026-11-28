@@ -51,7 +51,7 @@ export function toolRows(tools: MapTool[], here: HereTools): ToolRow[] {
         name: tool.id === "record" && tool.pressed ? tool.label : (words?.name ?? tool.label),
         line: words?.line ?? "",
         icon: tool.icon,
-        pressed: tool.pressed ?? false,
+        pressed: tool.pressed,
         disabled: tool.disabled,
         onChoose: tool.onPress,
       };

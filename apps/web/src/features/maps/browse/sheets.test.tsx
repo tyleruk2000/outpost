@@ -5,7 +5,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tooltip } from "radix-ui";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { type MapToolsInput, mapTools } from "../map-chrome";
 import { LayersSheet, layerRows } from "./layers-sheet";
@@ -113,6 +113,12 @@ describe("the buttons over the map on a phone", () => {
   });
 });
 
+/** The Layers sheet, its page kept as the Maps screen keeps it. */
+function LayersSheetOpen() {
+  const [at, setAt] = useState<"top" | "offline" | null>("top");
+  return <LayersSheet at={at} onAt={setAt} tools={mapTools(input())} things={null} offline={<p>What covers this view</p>} />;
+}
+
 describe("the Layers sheet", () => {
   it("lists every layer of the map's list as a switch with its name, and says why one cannot be drawn", () => {
     const rows = layerRows(
@@ -187,6 +193,14 @@ describe("the Layers sheet", () => {
     expect(onAt).toHaveBeenCalledWith("top");
   });
 
+  it("gives the keyboard to the way back of Offline maps, and back to its row on the way back", async () => {
+    render(<LayersSheetOpen />);
+    await userEvent.click(screen.getByRole("button", { name: /^Offline maps/ }));
+    expect(screen.getByRole("button", { name: "Layers" })).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Layers" }));
+    expect(screen.getByRole("button", { name: /^Offline maps/ })).toHaveFocus();
+  });
+
   it("closes with Done and with Escape", async () => {
     const onAt = vi.fn();
     render(<LayersSheet at="top" onAt={onAt} tools={mapTools(input())} things={null} offline={null} />);
@@ -242,5 +256,9 @@ describe("the Tools sheet", () => {
     render(<ToolsSheet open onOpenChange={() => {}} tools={mapTools(input({ tool: "measure" }))} here={here} />);
     expect(screen.getByRole("button", { name: /Measure a distance/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: /Draw a route/ })).toHaveAttribute("aria-pressed", "false");
+    // Only what is put down by a second press is a toggle; North-up-like actions and the centre's three are not.
+    expect(screen.getByRole("button", { name: /Sun times here/ })).not.toHaveAttribute("aria-pressed");
+    const once = toolRows([{ id: "x", label: "Once", icon: null, group: "tools", onPress: () => {} }], here)[0];
+    expect(once?.pressed).toBeUndefined();
   });
 });

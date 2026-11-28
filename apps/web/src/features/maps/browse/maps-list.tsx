@@ -7,7 +7,7 @@
 import { haversineMeters, type MarkerDto } from "@outpost/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { MapPin, Route, Sun } from "lucide-react";
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { formatDistance, type LatLon } from "../lib/geo";
@@ -21,6 +21,35 @@ export interface MeasuredFrom {
   position: LatLon;
   /** "where you are", "home". */
   name: string;
+}
+
+/** A position the device gave longer ago than this is not "where you are" any more. */
+const FRESH_FIX_MS = 300_000;
+
+/**
+ * Where distances to the person's own places are measured from: where the device is, while it is followed and has said
+ * so lately; else home; else nowhere.
+ */
+export function measuredFromOf(
+  fix: { lat: number; lon: number; at?: number } | null,
+  state: "off" | "waiting" | "following",
+  home: { name: string; lat: number; lon: number } | null,
+  now = Date.now(),
+): MeasuredFrom | null {
+  if (fix && state === "following" && now - (fix.at ?? now) < FRESH_FIX_MS) {
+    return { position: { lat: fix.lat, lon: fix.lon }, name: "where you are" };
+  }
+  return home ? { position: { lat: home.lat, lon: home.lon }, name: home.name || "home" } : null;
+}
+
+/**
+ * The count beside Routes: the tracks and the saved road routes. Where the road routes cannot be read, the tracks'
+ * count with "+": what is known, and nothing false. Nothing while the tracks are on their way.
+ */
+export function routeCountOf(tracks: UseQueryResult<unknown[]>, roads: UseQueryResult<unknown[]>): string | undefined {
+  if (!tracks.data) return undefined;
+  if (roads.data) return String(tracks.data.length + roads.data.length);
+  return roads.isError ? `${tracks.data.length}+` : undefined;
 }
 
 /** The starred places, nearest to `from` first; in name order when there is nowhere to measure from. */
@@ -37,28 +66,62 @@ export function MapsList({
   from,
   onPage,
   onPlace,
+  focusRow,
 }: {
   markers: UseQueryResult<MarkerDto[]>;
-  /** The saved routes of both kinds, when known. */
-  routeCount: number | undefined;
+  /** The saved routes of both kinds, as `routeCountOf` words it; nothing while it is not known. */
+  routeCount: string | undefined;
   from: MeasuredFrom | null;
   onPage: (page: Exclude<SheetPage, "maps">) => void;
   onPlace: (marker: MarkerDto) => void;
+  /** Coming back from one of its pages: the row that opened it takes the keyboard again (WCAG 2.4.3). */
+  focusRow?: Exclude<SheetPage, "maps">;
 }) {
   const heading = useId();
+  const rows = useRef<Partial<Record<Exclude<SheetPage, "maps">, HTMLButtonElement | null>>>({});
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the list comes back
+  useEffect(() => {
+    if (focusRow) rows.current[focusRow]?.focus();
+  }, []);
   const favourites = markers.data ? favouritesNearest(markers.data, from?.position ?? null) : [];
   return (
     <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto pb-4">
       <h2 className="sr-only">Maps</h2>
       <ul className="divide-y divide-border border-y border-border">
         <li>
-          <SheetRow icon={<MapPin aria-hidden />} name="Places" trailing={markers.data?.length} more onClick={() => onPage("places")} />
+          <SheetRow
+            ref={(element) => {
+              rows.current.places = element;
+            }}
+            icon={<MapPin aria-hidden />}
+            name="Places"
+            trailing={markers.data ? String(markers.data.length) : undefined}
+            more
+            onClick={() => onPage("places")}
+          />
         </li>
         <li>
-          <SheetRow icon={<Route aria-hidden />} name="Routes" trailing={routeCount} more onClick={() => onPage("routes")} />
+          <SheetRow
+            ref={(element) => {
+              rows.current.routes = element;
+            }}
+            icon={<Route aria-hidden />}
+            name="Routes"
+            trailing={routeCount}
+            more
+            onClick={() => onPage("routes")}
+          />
         </li>
         <li>
-          <SheetRow icon={<Sun aria-hidden />} name="Sun" more onClick={() => onPage("sun")} />
+          <SheetRow
+            ref={(element) => {
+              rows.current.sun = element;
+            }}
+            icon={<Sun aria-hidden />}
+            name="Sun"
+            more
+            onClick={() => onPage("sun")}
+          />
         </li>
       </ul>
       {markers.isPending ? (

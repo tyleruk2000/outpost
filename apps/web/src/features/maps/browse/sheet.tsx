@@ -5,7 +5,7 @@
  */
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { type ComponentProps, type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { type ComponentProps, type PointerEvent, type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useFocusReturn } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -31,7 +31,7 @@ export function MapSheet({
   /** Its name: the dialog's accessible name, written at its head. */
   title: string;
   /** A page inside the sheet: the way back to its first page, at the leading edge of the head ("← Layers"). */
-  back?: { label: string; onBack: () => void };
+  back?: { label: string; onBack: () => void; ref?: Ref<HTMLButtonElement> };
   onCloseAutoFocus?: (event: Event) => void;
   children: ReactNode;
 }) {
@@ -82,7 +82,7 @@ export function MapSheet({
           </div>
           <header className="flex min-h-[48px] shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border pr-2 pb-1 pl-4">
             {back ? (
-              <Button variant="ghost" size="sm" onClick={back.onBack} className="-ml-2 min-h-[44px]">
+              <Button ref={back.ref} variant="ghost" size="sm" onClick={back.onBack} className="-ml-2 min-h-[44px]">
                 <ArrowLeft aria-hidden /> {back.label}
               </Button>
             ) : null}
@@ -145,7 +145,9 @@ export function SheetRow({
         <span className="block text-body font-medium text-ink [overflow-wrap:anywhere]">{name}</span>
         {line ? <span className="block text-small text-ink-muted">{line}</span> : null}
       </span>
-      {trailing ? <span className="tabular shrink-0 text-small text-ink-muted">{trailing}</span> : null}
+      {trailing !== undefined && trailing !== null && trailing !== false ? (
+        <span className="tabular shrink-0 text-small text-ink-muted">{trailing}</span>
+      ) : null}
       {more ? <ChevronRight aria-hidden className="size-4 shrink-0 text-ink-muted" /> : null}
     </button>
   );
@@ -155,10 +157,26 @@ export function SheetRow({
  * The first line of a page in the phone's sheet: the way back to the Maps list ("← Maps"), as the place form's
  * "← Places" leads back to its list. The page's name is its heading, for a screen reader.
  */
-export function SheetPageHead({ back, title, onBack }: { back: string; title: string; onBack: () => void }) {
+export function SheetPageHead({
+  back,
+  title,
+  onBack,
+  focusOnOpen,
+}: {
+  back: string;
+  title: string;
+  onBack: () => void;
+  /** Opened from a row of the list, which has gone: the way back takes the keyboard (WCAG 2.4.3). */
+  focusOnOpen?: boolean;
+}) {
+  const button = useRef<HTMLButtonElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the page opens
+  useEffect(() => {
+    if (focusOnOpen) button.current?.focus();
+  }, []);
   return (
     <div className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1.5">
-      <Button variant="ghost" size="sm" onClick={onBack} className="min-h-11">
+      <Button ref={button} variant="ghost" size="sm" onClick={onBack} className="min-h-11">
         <ArrowLeft aria-hidden /> {back}
       </Button>
       <h2 className="sr-only">{title}</h2>

@@ -63,6 +63,27 @@ describe("a saved place's card", () => {
     expect(actions.onClose).toHaveBeenCalled();
   });
 
+  it("says the place is here, in words that read, when it is where the device or home is", () => {
+    const { rerender } = render(
+      <SavedPlaceCard
+        marker={PLACE}
+        format="decimal"
+        from={{ position: { lat: PLACE.lat, lon: PLACE.lon }, name: "where you are" }}
+        {...actions}
+      />,
+    );
+    expect(screen.getByRole("region", { name: /Pen y Pass/ })).toHaveTextContent("You are here");
+    rerender(
+      <SavedPlaceCard
+        marker={PLACE}
+        format="decimal"
+        from={{ position: { lat: PLACE.lat, lon: PLACE.lon }, name: "Leatherhead" }}
+        {...actions}
+      />,
+    );
+    expect(screen.getByRole("region", { name: /Pen y Pass/ })).toHaveTextContent("At Leatherhead");
+  });
+
   it("gives the coordinates where there is no note, and no distance with nowhere to measure from", () => {
     render(<SavedPlaceCard marker={{ ...PLACE, note: "", isFavorite: true }} format="decimal" from={null} {...actions} />);
     const card = screen.getByRole("region", { name: /Pen y Pass/ });

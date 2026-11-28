@@ -23,6 +23,21 @@ describe("a picked thing", () => {
     expect(result.current.picked).toBeNull();
   });
 
+  it("says what gave way, so that a route's line picked out with its card is put back", () => {
+    const onGiveWay = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ busy }) => {
+        const browse = useBrowse();
+        usePickedGivesWay(browse, busy, () => {}, onGiveWay);
+        return browse;
+      },
+      { initialProps: { busy: false } },
+    );
+    act(() => result.current.pick({ kind: "track", id: "t1" }));
+    rerender({ busy: true });
+    expect(onGiveWay).toHaveBeenCalledWith({ kind: "track", id: "t1" });
+  });
+
   it("takes a saved road route's line with its card, once, and only for a road route", () => {
     const onRoadGone = vi.fn();
     const { result } = setUp(false, onRoadGone);

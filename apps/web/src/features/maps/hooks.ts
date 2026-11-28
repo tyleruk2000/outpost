@@ -166,6 +166,8 @@ export interface PositionFix {
   lon: number;
   /** Radius in metres the device claims to be within. */
   accuracy: number;
+  /** When the device gave it (ms); a position not renewed for a while is not where the device is now. */
+  at?: number;
 }
 
 export type LocateState = "off" | "waiting" | "following";
@@ -208,7 +210,12 @@ export function useGeolocation(onFix: (fix: PositionFix, first: boolean) => void
     setState("waiting");
     watch.current = navigator.geolocation.watchPosition(
       (position) => {
-        const next = { lat: position.coords.latitude, lon: position.coords.longitude, accuracy: position.coords.accuracy };
+        const next = {
+          lat: position.coords.latitude,
+          lon: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+          at: position.timestamp || Date.now(),
+        };
         setFix(next);
         setState("following");
         callbacks.current.onFix(next, first);

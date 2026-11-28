@@ -43,7 +43,7 @@ describe("the favourite places in the Maps list", () => {
 describe("the Maps list", () => {
   it("leads to Places and Routes with their counts, and to Sun", async () => {
     const onPage = vi.fn();
-    render(<MapsList markers={ready([SNOWDON, CAR_PARK])} routeCount={3} from={null} onPage={onPage} onPlace={() => {}} />);
+    render(<MapsList markers={ready([SNOWDON, CAR_PARK])} routeCount="3" from={null} onPage={onPage} onPlace={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: /^Places/ }));
     expect(onPage).toHaveBeenLastCalledWith("places");
     expect(screen.getByRole("button", { name: /^Places/ })).toHaveTextContent("2");
@@ -59,7 +59,7 @@ describe("the Maps list", () => {
     render(
       <MapsList
         markers={ready([SNOWDON, IDWAL, CAR_PARK])}
-        routeCount={0}
+        routeCount="0"
         from={{ position: { lat: 53.12, lon: -4.03 }, name: "where you are" }}
         onPage={() => {}}
         onPlace={onPlace}
@@ -73,7 +73,7 @@ describe("the Maps list", () => {
   });
 
   it("shows nothing of favourites when none is starred", () => {
-    render(<MapsList markers={ready([CAR_PARK])} routeCount={0} from={null} onPage={() => {}} onPlace={() => {}} />);
+    render(<MapsList markers={ready([CAR_PARK])} routeCount="0" from={null} onPage={() => {}} onPlace={() => {}} />);
     expect(screen.queryByRole("list", { name: "Favourite places" })).toBeNull();
     expect(screen.queryByText(/favourite/i)).toBeNull();
   });

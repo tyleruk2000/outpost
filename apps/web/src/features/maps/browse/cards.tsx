@@ -93,7 +93,11 @@ export function SavedPlaceCard({
       </p>
       {meters !== null && from ? (
         <p className="tabular text-small text-ink">
-          {meters < 10 ? `Here, at ${from.name}` : `${formatDistance(meters)} from ${from.name}`}
+          {meters < 10
+            ? from.name === "where you are"
+              ? "You are here"
+              : `At ${from.name}`
+            : `${formatDistance(meters)} from ${from.name}`}
         </p>
       ) : null}
       <div className={actionsRow}>
