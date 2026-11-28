@@ -32,6 +32,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - Every screen reachable from the navigation on any screen size, from one description
   that draws the sidebar, the phone's More sheet, the quick search and the shortcuts.
   Child screens sit indented under their parent; a test fails if a route is in no list.
+  At 200% text on a desktop a child's name wraps inside the sidebar; "How search works"
+  kept to one line and scrolled the whole sidebar sideways.
 - Drop-downs, menus and popovers opened inside a dialog are drawn above it.
 - `THIRD-PARTY-LICENSES.txt` in the packaged app and the Docker image.
 
