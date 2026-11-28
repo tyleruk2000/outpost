@@ -348,16 +348,21 @@ word).
   0.772, first held-out set 0.435, blind-a 0.640, blind-b 0.448 (own items alone: main 0.933,
   held-out 0.832). The web page "How search was tuned" says what happened.
   With the built-in model present, the held-out questions are also run with search by meaning
-  on, as a household has it, and reported (never asserted). The gap, looked at by kind of
-  failure and not question by question (outpost-0vri.18): of 0.772 against 0.544, the larger
-  part is the recorded reference collections, which hold little for questions they were not
-  recorded for (own items alone 0.933 against 0.832); of the rest, five questions share no word
-  with their answers (a paraphrase: "losing heat" for hypothermia), which words cannot find and
-  meaning partly does (own items alone with meaning 0.884; the two still empty have nothing
-  nearer than `UNANCHORED_FLOOR`); and questions shaped "<thing> is <how it is>" lost the pages
-  on the thing to a page holding the rarer word for its state, so the thing now weighs at least
-  as much as any word of the question (`subject`, query.ts; `scoringTerms`, score.ts): own items
-  0.832 → 0.835, everything else the same.
+  on, as a household has it, and reported (never asserted). While outpost-0vri.18 was worked on
+  (28 November 2026) the held-out results were looked at one by one, and a rule was tried for
+  some of them (a question's "thing" weighted up when no page holds every word; dropped after
+  review). Eight questions, those looked at most closely or named in notes, were retired from
+  the blind set into `queries.json` as set "retired-blind-28-nov", reported on their own line
+  and left out of what the main measures assert. No gain is claimed for that work. What it
+  found, by kind of failure: most of the gap is the recorded reference collections, which hold
+  little for questions they were not recorded for (own items alone 0.933 against 0.832 then);
+  most of the rest were questions sharing no word with their answers, which words cannot find
+  and meaning partly does. On the 32 left (13 blind-a, 19 blind-b): 0.606, blind-b 0.464, own
+  items alone 0.967; with meaning the same, own items 0.973; the main set 0.774, with meaning
+  0.780. These are higher than before only because the eight retired were among the hardest
+  (0.298 on their own): a selection, not an improvement. The 32 had their results seen in the
+  same work, though nothing was changed for them, so they are no longer blind either: new
+  held-out questions are needed, written by someone who has not seen the rules or the results.
 - `node scripts/search-eval.mjs http://host:8080` runs it against a running Outpost with
   GET requests only and grades by pattern, each set apart as well (a dropped connection is
   asked once more); `--rescore` also orders that server's

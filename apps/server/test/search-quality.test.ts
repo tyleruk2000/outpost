@@ -66,7 +66,14 @@ const persona = (rows: Row[]) => rows.filter((row) => row.sets.includes("persona
  * left out of what the measures below were set on, the 104 questions before it.
  */
 const firstHeldOut = (rows: Row[]) => rows.filter((row) => row.sets.includes("held-out-28-nov"));
-const tuned = (rows: Row[]) => rows.filter((row) => !row.sets.includes("held-out-28-nov"));
+/**
+ * Eight questions of the blind held-out set, retired into queries.json on 28 November 2026 (set "retired-blind-28-nov")
+ * because they were looked at one by one while working on outpost-0vri.18: reported on their own, and, as the first
+ * held-out set, left out of what the measures below were set on.
+ */
+const retired = (rows: Row[]) => rows.filter((row) => row.sets.includes("retired-blind-28-nov"));
+const NOT_TUNED = ["held-out-28-nov", "retired-blind-28-nov"];
+const tuned = (rows: Row[]) => rows.filter((row) => !row.sets.some((set) => NOT_TUNED.includes(set)));
 const blind = (rows: Row[], set: string) => rows.filter((row) => row.sets.includes(set));
 /**
  * The library's own items alone, graded against their own grades: the reference collections were recorded for the
@@ -169,7 +176,7 @@ describe("search quality on the household evaluation set", () => {
     const base = await app.app.listen({ port: 0, host: "127.0.0.1" });
     for (const query of loadQueries() as Query[]) {
       // The reference collections were recorded for the first 104 questions only.
-      if (query.pi.length === 0 || query.sets?.includes("held-out-28-nov")) continue;
+      if (query.pi.length === 0 || query.sets?.some((set) => NOT_TUNED.includes(set))) continue;
       referenceRows.push(measureReference(query, await readReference(base, query.q)));
     }
     keywordDone = true;
@@ -188,7 +195,7 @@ describe("search quality on the household evaluation set", () => {
       writeFileSync(
         process.env.SEARCH_EVAL_OUT,
         `${formatTable(rows)}\n\n${formatSummary("fixture library", summarise(tuned(rows)))}
-${formatSummary("first held-out set, moved to the main set", summarise(firstHeldOut(rows)))}\n${formatSummary("fixture library, household questions", summarise(household(rows)))}\n${formatSummary("fixture library, everyday searches", summarise(everyday(rows)))}\n${formatSummary("fixture library, persona questions", summarise(persona(rows)))}\n${formatSummary("held-out questions (not tuned on)", summarise(heldOutRows))}
+${formatSummary("first held-out set, moved to the main set", summarise(firstHeldOut(rows)))}\n${formatSummary("retired from the blind set on 28 November", summarise(retired(rows)))}\n${formatSummary("fixture library, household questions", summarise(household(rows)))}\n${formatSummary("fixture library, everyday searches", summarise(everyday(rows)))}\n${formatSummary("fixture library, persona questions", summarise(persona(rows)))}\n${formatSummary("held-out questions (not tuned on)", summarise(heldOutRows))}
 ${formatSummary("held-out, blind-a", summarise(blind(heldOutRows, "blind-a")))}
 ${formatSummary("held-out, blind-b", summarise(blind(heldOutRows, "blind-b")))}\n${extraRows.length ? `${formatSummary("further questions (SEARCH_EVAL_EXTRA)", summarise(extraRows))}\n` : ""}${formatSummary("fixture library, its own items alone", summarise(ownOnly(tuned(rows))))}\n${formatSummary("held-out questions, the library's own items alone", summarise(ownOnly(heldOutRows)))}\n${extraRows.length ? `${formatSummary("further questions, the library's own items alone", summarise(ownOnly(extraRows)))}\n` : ""}\n${formatTable(heldOutRows)}\n\n${extraRows.length ? `${formatTable(extraRows)}\n\n` : ""}${withMeaning}${formatReference("recorded reference collections", referenceRows)}\n`,
       );

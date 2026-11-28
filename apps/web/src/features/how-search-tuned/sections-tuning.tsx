@@ -695,6 +695,16 @@ export function LessonsSection() {
           20 written after the review, before anything was run. They are reported apart. Their numbers are the honest ones, and they are
           lower than the main set’s.
         </p>
+        <p>
+          It happened again later that day. Working on the gap, the held-out results were looked at one question at a time, and a rule was
+          tried for some of them. The review caught it. The rule was dropped, and the eight questions looked at most closely were retired
+          from the held-out set into the main set, on a line of their own. No gain is claimed from that work.
+        </p>
+        <p>
+          The 32 left score higher than the 40 did, but only because the eight retired were among the hardest. And their results were seen
+          too. A held-out set stays honest only while nobody tuning looks at it, so new questions are needed, written by someone who has not
+          seen the rules.
+        </p>
       </Prose>
       <Sub id="lessons-ablation">Ablation: take one change out</Sub>
       <Prose>
