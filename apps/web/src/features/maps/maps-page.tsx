@@ -17,7 +17,7 @@ import {
   type TrackDto,
   type TrackWithGeometryDto,
 } from "@outpost/shared";
-import { CircleAlert, Crosshair, FileUp, PanelLeftOpen, Radar, Route as RouteIcon } from "lucide-react";
+import { CircleAlert, FileUp, PanelLeftOpen, Radar, Route as RouteIcon } from "lucide-react";
 import { type DragEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -1527,15 +1527,6 @@ export default function MapsPage() {
         onSaveAsRoute={() => startDrawing(measure.points)}
         onSight={sightFromMeasure}
       />
-    ) : tool === "add-place" && !isDesktop ? (
-      <MapCard title="Save a place" onClose={leaveTool} closeLabel="Stop saving a place">
-        <p className="mt-1 text-small text-ink-muted">{pressWord()} the map where the place is.</p>
-        {engine ? (
-          <Button size="sm" className="mt-3" onClick={() => startPlace(engine.getCenter())}>
-            <Crosshair /> Use the centre of the map
-          </Button>
-        ) : null}
-      </MapCard>
     ) : tool === "sight" ? (
       // The whole answer is in the panel; the card stands in for it while a point is chosen and while the panel is out of sight.
       // On a phone the panel is the sheet, which says what the card would while it is raised; lowered, the card has its place.

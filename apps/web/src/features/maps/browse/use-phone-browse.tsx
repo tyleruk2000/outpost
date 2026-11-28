@@ -382,6 +382,7 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
         onScrub={r.setProfilePoint}
         terrain={r.terrainBounds}
         onEditShape={(points, options) => r.selectedTrack && r.startDrawing(points, { track: r.selectedTrack, ...options })}
+        renameByName={!isDesktop}
       />
     ) : (
       <RoutesList

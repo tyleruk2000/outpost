@@ -341,7 +341,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   and a place's **Edit**: "Save a place" or the place's name (a press renames it) with
   **Save** in the bar, the name, sun times, note, colour and icon in the sheet with the rest
   behind **More** and **Delete** for a saved place; where a place is, and **Move** on its
-  card, are chosen with the cross.
+  card, are chosen with the cross. A route's and a saved road route's name is renamed by
+  pressing it on its Details page: one field and **Save**.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

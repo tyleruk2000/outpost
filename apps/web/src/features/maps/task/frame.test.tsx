@@ -7,6 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TaskFrameProvider, TaskSheet } from "./frame";
+import { NameToRename } from "./name-to-rename";
 import { phoneTaskOf } from "./task";
 import { RenameBar, TaskBar } from "./task-bar";
 
@@ -100,6 +101,24 @@ describe("the frame of a task", () => {
     await user.type(screen.getByRole("textbox", { name: "Name" }), " and back");
     await user.keyboard("{Escape}");
     expect(screen.getByRole("button", { name: "Rename “Ridge walk, the long way”" })).toBeInTheDocument();
+  });
+
+  it("renames a thing on its Details page by pressing its name: one plain field and Save, Escape leaving it as it was", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn((_name: string, done: () => void) => done());
+    render(<NameToRename name="Ridge walk" onSave={onSave} />);
+    expect(screen.getByRole("heading", { name: "Ridge walk" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Rename “Ridge walk”" }));
+    const field = screen.getByRole("textbox", { name: "Name" });
+    expect(field).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(onSave).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Rename “Ridge walk”" }));
+    await user.clear(screen.getByRole("textbox", { name: "Name" }));
+    await user.type(screen.getByRole("textbox", { name: "Name" }), "Ridge walk, the long way{Enter}");
+    expect(onSave).toHaveBeenCalledWith("Ridge walk, the long way", expect.any(Function));
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
   });
 
   it("says which task is in hand on a phone, and none on a wide screen", () => {

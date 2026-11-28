@@ -28,6 +28,9 @@ the name to give or change it (one field and **Save**, in the bar). Its sheet ha
 the points one by one and the colour; **Done** saves, asking for a name in the bar first if
 the route has none. ✕ in the bar stops, asking first if points would be lost.
 
+On a phone a saved route is renamed on its **Details** page by pressing its name: one field and
+**Save** (Escape or **Cancel** keeps the name). A saved road route is renamed the same way.
+
 On saving, heights are read from the **terrain installed on this device** for the ascent and
 profile; nothing is downloaded. With no terrain there is no profile, and the panel says so.
 Install terrain later and choose **Fill in heights from terrain**.

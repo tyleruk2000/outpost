@@ -27,6 +27,7 @@ import { MARKER_HEX } from "../lib/palette";
 import { buildProfile, routeOrigin } from "../lib/profile";
 import { EDITABLE_POINTS, editablePoints } from "../lib/route-edit";
 import { trackFacts, trackSummary } from "../lib/tracks";
+import { NameToRename } from "../task/name-to-rename";
 import { ColorPicker, Fact, PANEL_ROWS, ShowMoreRow } from "../ui";
 import { ElevationProfile } from "./elevation-profile";
 import { terrainCover } from "./route-editor";
@@ -47,6 +48,7 @@ export function RouteDetail({
   onScrub,
   terrain,
   onEditShape,
+  renameByName = false,
 }: {
   track: TrackDto;
   visible: boolean;
@@ -64,6 +66,8 @@ export function RouteDetail({
    * replace points recorded in a file.
    */
   onEditShape: (points: LatLon[], options: { asCopy: boolean; replacesRecording: boolean }) => void;
+  /** On a phone: the name at the head of the page is pressed to rename the route, rather than a field lower down. */
+  renameByName?: boolean;
 }) {
   const visibleId = useId();
   const geometry = useTrack(track.id);
@@ -93,8 +97,16 @@ export function RouteDetail({
           <ArrowLeft /> Routes
         </Button>
       </div>
-      <div className="scroll-quiet grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-4 py-4">
-        <h3 className="font-title text-lead text-ink">{track.name}</h3>
+      <div className="scroll-quiet grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto px-4 py-4">
+        {renameByName ? (
+          <NameToRename
+            name={track.name}
+            saving={update.isPending && update.variables?.name !== undefined}
+            onSave={(next, done) => update.mutate({ id: track.id, name: next }, { onSuccess: done })}
+          />
+        ) : (
+          <h3 className="font-title text-lead text-ink">{track.name}</h3>
+        )}
 
         {geometry.isPending ? (
           <Skeleton className="h-40" />
@@ -234,22 +246,24 @@ export function RouteDetail({
           </label>
         </div>
 
-        <form
-          className="flex items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (renamed) update.mutate({ id: track.id, name: name.trim() });
-          }}
-        >
-          <Field label="Name" className="min-w-0 flex-1">
-            {(ids) => <Input {...ids} value={name} onChange={(event) => setName(event.target.value)} maxLength={200} required />}
-          </Field>
-          {renamed ? (
-            <Button type="submit" variant="primary" loading={update.isPending && update.variables?.name !== undefined}>
-              Save name
-            </Button>
-          ) : null}
-        </form>
+        {renameByName ? null : (
+          <form
+            className="flex items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (renamed) update.mutate({ id: track.id, name: name.trim() });
+            }}
+          >
+            <Field label="Name" className="min-w-0 flex-1">
+              {(ids) => <Input {...ids} value={name} onChange={(event) => setName(event.target.value)} maxLength={200} required />}
+            </Field>
+            {renamed ? (
+              <Button type="submit" variant="primary" loading={update.isPending && update.variables?.name !== undefined}>
+                Save name
+              </Button>
+            ) : null}
+          </form>
+        )}
 
         <div className="grid gap-1.5">
           <span className="text-small font-medium text-ink">Colour on the map</span>
