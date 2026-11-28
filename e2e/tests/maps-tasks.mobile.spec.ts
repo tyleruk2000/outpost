@@ -145,6 +145,31 @@ for (const setUp of SET_UPS) {
       await measure.bar.getByRole("button", { name: "Stop measuring" }).tap();
       await expectBrowsing(page);
 
+      // ── Line of sight: the two ends as rows in the bar; what a press does, then the answer, in the sheet ──
+      await takeUpTool(page, "Line of sight");
+      const sight = await expectTask(page, "Line of sight", "Line of sight");
+      await expect(sight.bar.getByRole("button", { name: "Point A: Choosing. Choose" })).toBeVisible();
+      await atRest(page);
+      expect(await wrong(page), "line of sight, choosing A").toEqual([]);
+      await shot(page, "sight-choosing", setUp);
+      await sight.sheet.getByRole("button", { name: "Use this point as A" }).tap();
+      await expect(sight.sheet.getByRole("button", { name: "Use this point as B" })).toBeVisible();
+      const middle = await cross(page);
+      await page.touchscreen.tap(middle.x + 50, middle.y - 30);
+      // The answer, whatever the ground: words first, then what it was worked out for.
+      await expect(sight.sheet.getByText("Antenna at A")).toBeAttached();
+      await expect(sight.sheet.getByText("Reading the ground between the two points")).toHaveCount(0, { timeout: 15_000 });
+      await expect(sight.bar.getByRole("button", { name: /^Point B: IO\w+\. Move$/ })).toBeVisible();
+      await atRest(page);
+      expect(await wrong(page), "line of sight, the answer").toEqual([]);
+      await shot(page, "sight-answer", setUp);
+      // Moving an end and thinking better of it.
+      await sight.bar.getByRole("button", { name: /^Point A: / }).tap();
+      await sight.sheet.getByRole("button", { name: "Keep A where it was" }).tap();
+      await expect(sight.sheet.getByText("Antenna at A")).toBeAttached();
+      await sight.bar.getByRole("button", { name: "Stop checking line of sight" }).tap();
+      await expectBrowsing(page);
+
       expect(errors).toEqual([]);
     });
   });

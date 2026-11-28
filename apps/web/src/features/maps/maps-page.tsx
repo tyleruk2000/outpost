@@ -142,6 +142,7 @@ import { locatorOf } from "./radio/locator";
 import { readPointRangePath, usePointRange } from "./radio/point-range";
 import { SightCard } from "./radio/sight-card";
 import { SightPanel } from "./radio/sight-panel";
+import { SightBar, SightSheet } from "./radio/sight-task";
 import { useLocatorGrid } from "./radio/use-locator-grid";
 import { useSight } from "./radio/use-sight";
 import { useReach } from "./reach/reach-tool";
@@ -1673,6 +1674,10 @@ export default function MapsPage() {
     setSightStart([{ position: measure.points[0]! }, { position: measure.points.at(-1)! }]);
     setTool("sight");
   };
+  const sightOffline = () => {
+    leaveTool();
+    openOffline({ type: "add" });
+  };
   /** What the panel beside the map holds: its three tabs, or the tool that has taken it over. */
   const panelBody =
     tool === "sight" ? (
@@ -1682,10 +1687,7 @@ export default function MapsPage() {
         mapReady={Boolean(engine)}
         engine={engine}
         onDone={leaveTool}
-        onOpenOffline={() => {
-          leaveTool();
-          openOffline({ type: "add" });
-        }}
+        onOpenOffline={sightOffline}
       />
     ) : tool === "print" && !isDesktop ? (
       // The print tool draws its first step here (print-tool.tsx): on a phone it has the sheet, not a card.
@@ -1925,7 +1927,8 @@ export default function MapsPage() {
     ) : undefined;
 
   /** Whether the task in hand on a phone puts a point where the cross is. */
-  const taskCross = phoneTask === "directions" ? directions.choosing !== null : phoneTask === "measure";
+  const taskCross =
+    phoneTask === "directions" ? directions.choosing !== null : phoneTask === "sight" ? sight.picking !== null : phoneTask === "measure";
   // On a phone, a recording's open card gives way to the card of whatever is taken up next, by folding to its one line.
   const cardUp = Boolean(card);
   useEffect(() => {
@@ -2179,6 +2182,11 @@ export default function MapsPage() {
                 engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 });
               }}
             />
+          </TaskFrameProvider>
+        ) : phoneTask === "sight" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <SightBar sight={sight} onClose={leaveTool} />
+            <SightSheet sight={sight} engine={engine} onOpenOffline={sightOffline} />
           </TaskFrameProvider>
         ) : phoneTask === "measure" ? (
           <TaskFrameProvider value={taskFrame}>

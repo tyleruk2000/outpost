@@ -97,11 +97,9 @@ export function SightPanel({
   /** The map, for the relay planner to draw on. */
   engine?: MapEngine | null;
 }) {
-  const { from, to, picking, settings, setSettings, profile, result, samples, reading } = sight;
+  const { from, to, picking } = sight;
   // The locator is given beside the position, so the position is never a second locator.
   const shown = format === "maidenhead" ? "decimal" : format;
-  const Icon = reading ? SIGHT_ICONS[reading.tone] : CircleQuestionMark;
-  const distance = from && to ? haversineMeters(from.position.lat, from.position.lon, to.position.lat, to.position.lon) : null;
 
   const end = (label: "A" | "B", value: SightEnd | null, which: SightEndName) => (
     <div className="flex items-start gap-3 border-b border-border py-2">
@@ -165,145 +163,12 @@ export function SightPanel({
         <dl className="border-t border-border">
           {end("A", from, "from")}
           {end("B", to, "to")}
-          {from && to && distance !== null ? (
-            <>
-              <div className="flex items-baseline justify-between gap-3 border-b border-border py-2">
-                <dt className="shrink-0 text-small text-ink-muted">Distance</dt>
-                <dd className="tabular text-right text-small text-ink">{formatDistanceWithMiles(distance)}</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-3 border-b border-border py-2">
-                <dt className="shrink-0 text-small text-ink-muted">Bearing</dt>
-                <dd className="tabular text-right text-small text-ink">
-                  <span className="block">A to B {formatBearing(initialBearing(from.position, to.position))}</span>
-                  <span className="block">B to A {formatBearing(initialBearing(to.position, from.position))}</span>
-                </dd>
-              </div>
-            </>
-          ) : null}
+          <SightDistance sight={sight} />
         </dl>
 
-        <div className="grid grid-cols-2 gap-x-3 gap-y-3">
-          <NumberField
-            label="Antenna at A"
-            value={settings.antennaFrom}
-            min={0}
-            max={MAX_ANTENNA_METERS}
-            unit="m"
-            onChange={(antennaFrom) => setSettings((current) => ({ ...current, antennaFrom }))}
-          />
-          <NumberField
-            label="Antenna at B"
-            value={settings.antennaTo}
-            min={0}
-            max={MAX_ANTENNA_METERS}
-            unit="m"
-            onChange={(antennaTo) => setSettings((current) => ({ ...current, antennaTo }))}
-          />
-          <p className="col-span-2 -mt-1.5 text-small text-ink-muted">Height above the ground each antenna stands on, in metres.</p>
-          {/* A handheld on a summit is held at about head height, not on a 10 m mast: one press for either. */}
-          <fieldset className="col-span-2 -mt-1 flex min-w-0 flex-wrap gap-2" aria-label="Both antennas">
-            {ANTENNA_PRESETS.map((preset) => {
-              const chosen = settings.antennaFrom === preset.meters && settings.antennaTo === preset.meters;
-              return (
-                <Button
-                  key={preset.meters}
-                  size="sm"
-                  variant={chosen ? "soft" : "secondary"}
-                  aria-pressed={chosen}
-                  onClick={() => setSettings((current) => ({ ...current, antennaFrom: preset.meters, antennaTo: preset.meters }))}
-                >
-                  {preset.label}
-                </Button>
-              );
-            })}
-          </fieldset>
-          <Field label="Band" className={settings.band === "other" ? "" : "col-span-2"}>
-            {(ids) => (
-              <Select
-                {...ids}
-                value={settings.band}
-                onChange={(band) => setSettings((current) => ({ ...current, band }))}
-                options={BAND_OPTIONS}
-              />
-            )}
-          </Field>
-          {settings.band === "other" ? (
-            <NumberField
-              label="Frequency"
-              value={settings.otherMHz}
-              min={MIN_MHZ}
-              max={MAX_MHZ}
-              unit="MHz"
-              onChange={(otherMHz) => setSettings((current) => ({ ...current, otherMHz }))}
-            />
-          ) : null}
-        </div>
+        <SightSettingsFields sight={sight} />
 
-        {!from || !to ? null : profile.isPending ? (
-          <div className="grid gap-3" aria-busy>
-            <Skeleton className="h-20" />
-            <Skeleton className="h-44" />
-            <span className="sr-only">Reading the ground between the two points</span>
-          </div>
-        ) : profile.isError ? (
-          <Notice
-            tone="danger"
-            icon={<CircleAlert />}
-            title="The ground between these points could not be read"
-            action={
-              <Button size="sm" variant="ghost" onClick={() => profile.refetch()}>
-                Try again
-              </Button>
-            }
-          >
-            {errorMessage(profile.error)}
-          </Notice>
-        ) : reading && result ? (
-          <>
-            <Notice tone={reading.tone} icon={<Icon />} title={reading.title}>
-              {reading.sentences.map((sentence) => (
-                <p key={sentence} className="mt-1.5 first:mt-0">
-                  {sentence}
-                </p>
-              ))}
-              {result.verdict === "no-terrain" || result.verdict === "end-unknown" || result.verdict === "incomplete" ? (
-                <Button size="sm" className="mt-2.5" onClick={onOpenOffline}>
-                  Offline maps
-                </Button>
-              ) : null}
-            </Notice>
-            {samples ? (
-              <SightChart
-                samples={samples}
-                mark={reading.mark}
-                tone={reading.tone}
-                midBulgeMeters={result.midBulgeMeters}
-                onScrub={sight.setScrub}
-              />
-            ) : null}
-            <div className="grid gap-1.5 border-t border-border pt-3 text-small text-ink-muted">
-              <p className="font-medium text-ink">What this is, and is not</p>
-              <p>
-                A check of geometry against terrain alone, at {formatFrequency(sight.frequencyMHz)}. The terrain knows nothing of buildings,
-                trees or masts.
-              </p>
-              {profile.data?.terrain ? <p>{describeTerrain(profile.data)}</p> : null}
-              <p>
-                Nothing here predicts signal strength or coverage. A clear path can still be a poor one, and a blocked one can still be
-                worked.
-              </p>
-            </div>
-            {engine && from && to && result.verdict !== "no-terrain" ? (
-              <RelaySection
-                engine={engine}
-                from={from.position}
-                to={to.position}
-                heightA={settings.antennaFrom}
-                heightB={settings.antennaTo}
-              />
-            ) : null}
-          </>
-        ) : null}
+        <SightAnswer sight={sight} engine={engine} onOpenOffline={onOpenOffline} />
       </div>
       <footer className="flex flex-wrap items-center gap-2 border-t border-border px-4 py-3">
         <Button disabled={!from || !to} onClick={sight.swap}>
@@ -318,4 +183,152 @@ export function SightPanel({
       </footer>
     </section>
   );
+}
+
+/** How far apart the two ends are, and the bearing each way: two rows of a definition list. */
+export function SightDistance({ sight }: { sight: Sight }) {
+  const { from, to } = sight;
+  const distance = from && to ? haversineMeters(from.position.lat, from.position.lon, to.position.lat, to.position.lon) : null;
+  return from && to && distance !== null ? (
+    <>
+      <div className="flex items-baseline justify-between gap-3 border-b border-border py-2">
+        <dt className="shrink-0 text-small text-ink-muted">Distance</dt>
+        <dd className="tabular text-right text-small text-ink">{formatDistanceWithMiles(distance)}</dd>
+      </div>
+      <div className="flex items-baseline justify-between gap-3 border-b border-border py-2">
+        <dt className="shrink-0 text-small text-ink-muted">Bearing</dt>
+        <dd className="tabular text-right text-small text-ink">
+          <span className="block">A to B {formatBearing(initialBearing(from.position, to.position))}</span>
+          <span className="block">B to A {formatBearing(initialBearing(to.position, from.position))}</span>
+        </dd>
+      </div>
+    </>
+  ) : null;
+}
+
+/** The antenna at each end and the band: what the answer is worked out for. */
+export function SightSettingsFields({ sight }: { sight: Sight }) {
+  const { settings, setSettings } = sight;
+  return (
+    <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+      <NumberField
+        label="Antenna at A"
+        value={settings.antennaFrom}
+        min={0}
+        max={MAX_ANTENNA_METERS}
+        unit="m"
+        onChange={(antennaFrom) => setSettings((current) => ({ ...current, antennaFrom }))}
+      />
+      <NumberField
+        label="Antenna at B"
+        value={settings.antennaTo}
+        min={0}
+        max={MAX_ANTENNA_METERS}
+        unit="m"
+        onChange={(antennaTo) => setSettings((current) => ({ ...current, antennaTo }))}
+      />
+      <p className="col-span-2 -mt-1.5 text-small text-ink-muted">Height above the ground each antenna stands on, in metres.</p>
+      {/* A handheld on a summit is held at about head height, not on a 10 m mast: one press for either. */}
+      <fieldset className="col-span-2 -mt-1 flex min-w-0 flex-wrap gap-2" aria-label="Both antennas">
+        {ANTENNA_PRESETS.map((preset) => {
+          const chosen = settings.antennaFrom === preset.meters && settings.antennaTo === preset.meters;
+          return (
+            <Button
+              key={preset.meters}
+              size="sm"
+              variant={chosen ? "soft" : "secondary"}
+              aria-pressed={chosen}
+              onClick={() => setSettings((current) => ({ ...current, antennaFrom: preset.meters, antennaTo: preset.meters }))}
+            >
+              {preset.label}
+            </Button>
+          );
+        })}
+      </fieldset>
+      <Field label="Band" className={settings.band === "other" ? "" : "col-span-2"}>
+        {(ids) => (
+          <Select
+            {...ids}
+            value={settings.band}
+            onChange={(band) => setSettings((current) => ({ ...current, band }))}
+            options={BAND_OPTIONS}
+          />
+        )}
+      </Field>
+      {settings.band === "other" ? (
+        <NumberField
+          label="Frequency"
+          value={settings.otherMHz}
+          min={MIN_MHZ}
+          max={MAX_MHZ}
+          unit="MHz"
+          onChange={(otherMHz) => setSettings((current) => ({ ...current, otherMHz }))}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** The answer in words, the path from the side, what the answer rests on, and the relay planner; or the ground being read. */
+export function SightAnswer({ sight, engine, onOpenOffline }: { sight: Sight; engine?: MapEngine | null; onOpenOffline: () => void }) {
+  const { from, to, settings, profile, result, samples, reading } = sight;
+  const Icon = reading ? SIGHT_ICONS[reading.tone] : CircleQuestionMark;
+  return !from || !to ? null : profile.isPending ? (
+    <div className="grid gap-3" aria-busy>
+      <Skeleton className="h-20" />
+      <Skeleton className="h-44" />
+      <span className="sr-only">Reading the ground between the two points</span>
+    </div>
+  ) : profile.isError ? (
+    <Notice
+      tone="danger"
+      icon={<CircleAlert />}
+      title="The ground between these points could not be read"
+      action={
+        <Button size="sm" variant="ghost" onClick={() => profile.refetch()}>
+          Try again
+        </Button>
+      }
+    >
+      {errorMessage(profile.error)}
+    </Notice>
+  ) : reading && result ? (
+    <>
+      <Notice tone={reading.tone} icon={<Icon />} title={reading.title}>
+        {reading.sentences.map((sentence) => (
+          <p key={sentence} className="mt-1.5 first:mt-0">
+            {sentence}
+          </p>
+        ))}
+        {result.verdict === "no-terrain" || result.verdict === "end-unknown" || result.verdict === "incomplete" ? (
+          <Button size="sm" className="mt-2.5" onClick={onOpenOffline}>
+            Offline maps
+          </Button>
+        ) : null}
+      </Notice>
+      {samples ? (
+        <SightChart
+          samples={samples}
+          mark={reading.mark}
+          tone={reading.tone}
+          midBulgeMeters={result.midBulgeMeters}
+          onScrub={sight.setScrub}
+        />
+      ) : null}
+      <div className="grid gap-1.5 border-t border-border pt-3 text-small text-ink-muted">
+        <p className="font-medium text-ink">What this is, and is not</p>
+        <p>
+          A check of geometry against terrain alone, at {formatFrequency(sight.frequencyMHz)}. The terrain knows nothing of buildings, trees
+          or masts.
+        </p>
+        {profile.data?.terrain ? <p>{describeTerrain(profile.data)}</p> : null}
+        <p>
+          Nothing here predicts signal strength or coverage. A clear path can still be a poor one, and a blocked one can still be worked.
+        </p>
+      </div>
+      {engine && from && to && result.verdict !== "no-terrain" ? (
+        <RelaySection engine={engine} from={from.position} to={to.position} heightA={settings.antennaFrom} heightB={settings.antennaTo} />
+      ) : null}
+    </>
+  ) : null;
 }

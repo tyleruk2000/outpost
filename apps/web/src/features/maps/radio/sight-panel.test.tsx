@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SIGHT_SETTINGS, readSight, type SightSettings } from "./sight";
 import { SightCard } from "./sight-card";
 import { SightPanel } from "./sight-panel";
+import { SightBar, SightSheet } from "./sight-task";
 import type { Sight } from "./use-sight";
 
 beforeAll(() => {
@@ -63,6 +64,7 @@ function sight(overrides: Partial<Sight> & { data?: TerrainProfile; settings?: S
     to: B,
     picking: null,
     pick: vi.fn(),
+    keep: vi.fn(),
     place: vi.fn(),
     swap: vi.fn(),
     restart: vi.fn(),
@@ -235,5 +237,50 @@ describe("both antennas at once", () => {
     const update = (value.setSettings as ReturnType<typeof vi.fn>).mock.calls.at(-1)![0] as (current: SightSettings) => SightSettings;
     expect(update(DEFAULT_SIGHT_SETTINGS)).toMatchObject({ antennaFrom: 1.5, antennaTo: 1.5 });
     expect(screen.getByRole("button", { name: "Masts, 10 m" })).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+describe("line of sight as a task on a phone", () => {
+  it("has the two ends as rows in the bar, each chosen again by a press, and the swap beside them", async () => {
+    const value = sight({ data: profile("ridge") });
+    const onClose = vi.fn();
+    render(<SightBar sight={value} onClose={onClose} />);
+    expect(screen.getAllByRole("button")[0]).toHaveAccessibleName("Stop checking line of sight");
+    expect(screen.getByRole("heading", { name: "Line of sight" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Point B: Repeater site. Move" }));
+    expect(value.pick).toHaveBeenCalledWith("to");
+    await userEvent.click(screen.getByRole("button", { name: /^Point A: IO\w+\. Move$/ }));
+    expect(value.pick).toHaveBeenCalledWith("from");
+    await userEvent.click(screen.getByRole("button", { name: "Swap A and B" }));
+    expect(value.swap).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: "Stop checking line of sight" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("while an end is chosen: says what a press does, takes the point under the cross, or keeps the end where it was", async () => {
+    const value = sight({ picking: "to" });
+    const centre = { lat: 57.1, lon: -3.5 };
+    render(
+      <>
+        <SightBar sight={value} onClose={() => {}} />
+        <SightSheet sight={value} engine={{ getCenter: () => centre } as never} onOpenOffline={() => {}} />
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "Point B: Choosing. Move" })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByText(/Point B is the other antenna\. Move the map until the cross is on it/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Use this point as B" }));
+    expect(value.place).toHaveBeenCalledWith({ position: centre });
+    await userEvent.click(screen.getByRole("button", { name: "Keep B where it was" }));
+    expect(value.keep).toHaveBeenCalledOnce();
+  });
+
+  it("puts the answer and the path from the side first, then the distance and the antennas", () => {
+    render(<SightSheet sight={sight({ data: profile("ridge") })} engine={null} onOpenOffline={() => {}} />);
+    const sheet = screen.getByRole("region", { name: "Line of sight" });
+    const text = sheet.textContent ?? "";
+    expect(text.indexOf("Blocked")).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf("Blocked")).toBeLessThan(text.indexOf("Distance"));
+    expect(text.indexOf("Distance")).toBeLessThan(text.indexOf("Antenna at A"));
+    expect(within(sheet).getByRole("button", { name: "Start again" })).toBeInTheDocument();
   });
 });

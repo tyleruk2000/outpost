@@ -208,19 +208,15 @@ for (const setUp of SET_UPS) {
       expect(await wrong(page), "the page to print").toEqual([]);
       await page.getByRole("button", { name: "Stop: put the page away" }).tap();
 
-      // Line of sight takes over the sheet, and is named once: by the sheet, not by the card as well.
+      // Line of sight is a task: its two ends in its bar, what a press does in its sheet, and it is named once.
       await takeUp(page, "Line of sight");
-      await expect(page.getByRole("button", { name: "Use the centre of the map" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Use this point as A" })).toBeVisible();
       await atRest(page);
       const titles = await page.evaluate(
-        () =>
-          [...document.querySelectorAll("h2, h3")].filter(
-            (heading) => heading.textContent === "Line of sight" && heading.getBoundingClientRect().height > 2,
-          ).length,
+        () => [...document.querySelectorAll("h2, h3")].filter((heading) => heading.textContent === "Line of sight").length,
       );
       expect(titles, "titles that say Line of sight").toBe(1);
       expect(await wrong(page), "line of sight, choosing a point").toEqual([]);
-      await expectInSheetsPlace(page, centre);
       await page.getByRole("button", { name: "Stop checking line of sight" }).tap();
 
       // Finding where you are from bearings: its card has the sheet's place, with a landmark chosen and its bearing given.

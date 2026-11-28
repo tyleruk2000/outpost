@@ -41,6 +41,8 @@ export interface Sight {
   picking: SightEndName | null;
   /** Asks for an end to be chosen again on the map. */
   pick(end: SightEndName): void;
+  /** Stops choosing an end again, leaving it where it was: only while both ends are known. */
+  keep(): void;
   /** Puts the end being chosen at a position: what a press on the map does. */
   place(end: SightEnd): void;
   swap(): void;
@@ -153,6 +155,7 @@ export function useSight({
     to,
     picking,
     pick: useCallback((end) => setEnds((current) => ({ ...current, picking: end })), []),
+    keep: useCallback(() => setEnds((current) => (current.from && current.to ? { ...current, picking: null } : current)), []),
     place,
     swap: useCallback(() => {
       setEnds((current) => ({ ...current, from: current.to, to: current.from }));

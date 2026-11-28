@@ -332,7 +332,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   task's bar across the top in the spine's colour with ✕ on its leading edge, its sheet at
   the foot, and the search bar, Layers, Tools, the cards of other things and the bar of
   screens put away until ✕. **Measure**: the running total in the bar; **Add centre**,
-  **Undo**, **Clear**, **Save as a route** and **Check line of sight** in the sheet.
+  **Undo**, **Clear**, **Save as a route** and **Check line of sight** in the sheet. **Line
+  of sight**: A and B as rows in the bar with the swap; **Use this point as A** at the cross,
+  then the answer and the side view first in the sheet.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),
