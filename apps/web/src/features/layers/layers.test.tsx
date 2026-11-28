@@ -403,7 +403,12 @@ describe("the record's card", () => {
       ),
     );
     expect(screen.getByText(/^2\.62 km \(1\.63 mi\) NNE of Home, in a straight line$/)).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Directions" }));
+    // As on every card: its name, what it is, then Directions, before where the record comes from.
+    const directions = screen.getByRole("button", { name: "Directions" });
+    const source = screen.getByText("Source, dates, licence and accuracy");
+    expect(directions.compareDocumentPosition(source) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText(/^Hospital, in /).compareDocumentPosition(directions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await userEvent.click(directions);
     expect(onDirections).toHaveBeenCalledWith({ name: "St Helier Hospital", lat: 51.38, lon: -0.18 });
   });
 

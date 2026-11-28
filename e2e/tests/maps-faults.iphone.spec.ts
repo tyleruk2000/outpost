@@ -48,7 +48,7 @@ for (const width of [320, 390]) {
       await standInPlaceNames(page);
       await page.goto("/maps?lat=57&lon=-5&z=6");
       await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-      const sheet = page.getByRole("region", { name: "Places, routes and offline maps" });
+      const sheet = page.getByRole("region", { name: "Maps list" });
       // A tap on the handle steps the sheet up: half, then full.
       for (const height of ["half", "full"]) {
         await sheet.getByRole("button", { name: /^Panel height/ }).tap();

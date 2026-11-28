@@ -1,6 +1,7 @@
 /** How meaning is put on the one scale of the results list (service.ts, `blendMeaning`). */
 import { describe, expect, it } from "vitest";
 import {
+  besideWordsFor,
   blendMeaning,
   MEANING_CEILING,
   MEANING_LIFT,
@@ -9,6 +10,7 @@ import {
   SAME_MEANING,
   type SearchResult,
 } from "../src/modules/search/service.ts";
+import { BUILT_IN_MODEL_ID } from "../src/modules/semantic/built-in-model.ts";
 
 const result = (entityId: string, score: number, sources = ["keyword"], why = "All 3 words"): SearchResult => ({
   kind: "note",
@@ -59,6 +61,40 @@ describe("meaning in the list of results", () => {
       ["close", Math.round(meaningScore(0.62) * 1000) / 1000],
       ["also", Math.round(meaningScore(0.5) * 1000) / 1000],
     ]);
+  });
+
+  it("asks more of meaning alone when the words back nothing it finds: nonsense with a real word in it finds nothing", () => {
+    const alone = (list: SearchResult[]) => list.filter((item) => item.why === "Similar in meaning").map((item) => item.entityId);
+    // "skibidi toilet": the words find a page holding "toilet", not every word; the nearest in meaning are only a little near.
+    const toilet = result("toilet", 0.4, ["keyword"], "1 of 2 words");
+    expect(alone(blendMeaning([toilet], [near("a", 0.43), near("b", 0.4), near("toilet", 0.38)], weights, held([])))).toEqual([]);
+    // A word mistyped: nothing holds every word, and what is near in meaning is plainly near.
+    expect(alone(blendMeaning([], [near("purify", 0.62), near("boil", 0.57), near("far", 0.45)], weights))).toEqual(["purify", "boil"]);
+    // A result holding every word, near in meaning itself: the words back what meaning finds, and the usual floor holds.
+    const backed = blendMeaning([result("words", 0.8)], [near("words", 0.6), near("other", 0.45)], weights, held(["words"]));
+    expect(alone(backed)).toEqual(["other"]);
+    // A result holding every word that meaning finds far: it backs nothing.
+    const unbacked = blendMeaning([result("words", 0.8)], [near("x", 0.55), near("y", 0.45), near("words", 0.2)], weights, held(["words"]));
+    expect(alone(unbacked)).toEqual(["x"]);
+  });
+
+  it("asks for the floor measured for the model in use, and for none from a model it was not measured for", () => {
+    expect(besideWordsFor(BUILT_IN_MODEL_ID).unanchored).toBe(0.46);
+    const unmeasured: string[] = [];
+    expect(besideWordsFor("ollama:nomic-embed-text", (id) => unmeasured.push(id)).unanchored).toBe(0);
+    expect(unmeasured).toEqual(["ollama:nomic-embed-text"]);
+  });
+
+  it("does not lift a result the words put down as another sense of the question's word", () => {
+    // "How to use a generator safely": the signal generator's page is near in meaning, in the wrong sense.
+    const manual = result("manual", 0.6);
+    const signal = { ...result("signal", 0.55), why: "All 3 words; another meaning of “generator”" };
+    const list = blendMeaning([manual, signal], [near("manual", 0.5), near("signal", 0.9)], weights, {
+      ...held(["manual", "signal"]),
+      otherSense: new Set([resultKey(signal)]),
+    });
+    expect(list.map((item) => item.entityId)).toEqual(["manual", "signal"]);
+    expect(list[1]!.score).toBe(0.55);
   });
 
   it("puts a trusted source holding every word that means the same first, and only then", () => {

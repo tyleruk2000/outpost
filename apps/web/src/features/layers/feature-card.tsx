@@ -15,7 +15,7 @@ import {
 } from "@outpost/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { ChevronDown, ChevronUp, ExternalLink, FileText, Route as RouteIcon, X } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
@@ -74,7 +74,7 @@ export function ProvenanceLine({ provenance, className }: { provenance: FeatureP
   );
 }
 
-function Body({ feature }: { feature: ReferenceFeatureDetail }) {
+function Body({ feature, actions }: { feature: ReferenceFeatureDetail; actions?: ReactNode }) {
   const layer = REFERENCE_LAYER_INFO[feature.layer];
   const h = feature.historical;
   const props = Object.entries(feature.props);
@@ -86,6 +86,8 @@ function Body({ feature }: { feature: ReferenceFeatureDetail }) {
         {layer.label.toLowerCase()}
         {feature.country ? `, ${feature.country}` : ""}
       </p>
+      {/* As on every card: its name, what it is, then what to do with it, before what more there is to read. */}
+      {actions}
       {/* An airport's frequencies come first: they are what its card is opened for, and on a phone there is room for little else. */}
       {feature.airportFrequencies ? <AirportFrequencies frequencies={feature.airportFrequencies} /> : null}
       <details className="mt-2">
@@ -295,8 +297,7 @@ function RecordCard({
         ) : undefined
       }
     >
-      <Body feature={feature} />
-      {way ? <WayThere feature={feature} way={way} /> : null}
+      <Body feature={feature} actions={way ? <WayThere feature={feature} way={way} /> : null} />
       {alsoHere.length > 0 ? (
         <div className="mt-2 border-t border-border pt-2">
           <p className="text-small font-medium text-ink">Also here</p>

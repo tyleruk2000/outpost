@@ -16,6 +16,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
 import { chunks, searchEntities } from "../../db/schema.ts";
+import { BUILT_IN_MODEL_ID } from "../semantic/built-in-model.ts";
 import { type AlsoIn, type CardSource, cardQuery, collapseSameTitles, firstCard, type SearchCard, waterCard } from "./cards.ts";
 import { type ChunkOptions, chunkSections, type Section } from "./chunker.ts";
 import { reciprocalRankFusion } from "./fusion.ts";
@@ -31,7 +32,7 @@ import {
   rankKeyword,
   weighTerms,
 } from "./keyword.ts";
-import { createOwners } from "./owners.ts";
+import { belongsTo, createOwners, householdsOf } from "./owners.ts";
 import {
   alternateQuery,
   expandQuery,
@@ -66,6 +67,11 @@ export interface IndexEntity {
    * item is found only while its household is the current one.
    */
   household?: string | null;
+  /**
+   * For what several households keep (a medical sheet, in each household its person is in):
+   * their ids. Found only while one of them is the current one; none, never.
+   */
+  households?: string[] | null;
   sections: Section[];
 }
 
@@ -228,7 +234,16 @@ export interface SearchSource {
   kind?: string;
   isAvailable(): boolean;
   weight(): number;
-  search(params: { q: string; kinds?: string[]; limit: number; signal?: AbortSignal }): Promise<SearchResult[]>;
+  /** For a semantic source: the full id of the model it uses now, or null. */
+  modelId?(): string | null;
+  search(params: {
+    q: string;
+    kinds?: string[];
+    limit: number;
+    /** Passages never to be found: those the current household may not see. Only a semantic source reads it. */
+    exclude?: ReadonlySet<number>;
+    signal?: AbortSignal;
+  }): Promise<SearchResult[]>;
   /**
    * For a semantic source: the passages nearest the question, best first, each with its
    * similarity. Used where passages matter and not the items they belong to.
@@ -238,6 +253,8 @@ export interface SearchSource {
     kinds?: string[];
     limit: number;
     within?: { kind: string; entityId: string };
+    /** Passages never to be found: those the current household may not see. */
+    exclude?: ReadonlySet<number>;
     signal?: AbortSignal;
   }): Promise<Array<{ chunkId: number; similarity: number }>>;
   /**
@@ -500,7 +517,7 @@ export function onDeviceFirst<T extends { kind: string }>(results: T[]): T[] {
 }
 
 /** Kinds of result that one household keeps: found only while it is the current one. */
-export const PER_HOUSEHOLD: ReadonlySet<string> = new Set(["plan", "supply"]);
+export const PER_HOUSEHOLD: ReadonlySet<string> = new Set(["plan", "supply", "medical"]);
 
 /** Places and repeaters shown in their strip beside the results. */
 export const PLACES_SHOWN = 5;
@@ -559,6 +576,8 @@ export const MEANING_FLOOR = SIMILARITY_FLOOR;
 /** How results found by meaning alone are let in: beside words, or on "By meaning", where they are all there is. */
 export interface MeaningAlone {
   floor: number;
+  /** The least similarity when no result holding every word is itself near in meaning (`UNANCHORED_FLOOR`). */
+  unanchored: number;
   most: number;
   never: ReadonlySet<string>;
 }
@@ -583,13 +602,53 @@ export const LOOSE_BELOW = 0.6;
  */
 const NEVER_BY_MEANING_ALONE: ReadonlySet<string> = new Set(["contact"]);
 
-export const BESIDE_WORDS: MeaningAlone = { floor: MEANING_FLOOR, most: MEANING_ONLY_MOST, never: NEVER_BY_MEANING_ALONE };
-export const MEANING_ONLY: MeaningAlone = { floor: 0, most: Number.POSITIVE_INFINITY, never: new Set() };
+/**
+ * The least similarity a result found by meaning alone needs when nothing the words found backs it: no result holding
+ * every word is itself near in meaning (within `SIMILARITY_WINDOW` of the nearest and above `MEANING_FLOOR`). A real
+ * question's words find its subject, and meaning agrees with them; nonsense with a real word in it ("skibidi toilet",
+ * "purple monkey dishwasher", "lorem ipsum dolor sit amet") has no result holding every word, and what is nearest to
+ * it in meaning is only a little less far than to anything else. Measured on 10,600 passages (the fixture library and
+ * the recorded reference collections' snippets) on 28 November 2026: the nearest result to 30 strings of nonsense
+ * written beforehand, and the evaluation's own four, was at most 0.43 similar, while results useful by meaning alone
+ * to a question whose words backed nothing ("purifiy water") were 0.57 and more. Anywhere from 0.44 to 0.55 let in
+ * nothing for nonsense and kept every useful result of the evaluation set. But "purify stream water", beside a page
+ * that says to boil, filter and treat it (test/semantic-built-in.test.ts), is 0.4998 similar: so 0.46, between the
+ * nearest nonsense (0.43) and that. The margin is thin both ways; a larger set of each would place it better. Results
+ * the words back keep the usual floor.
+ */
+export const UNANCHORED_FLOOR = 0.46;
+
+/**
+ * `UNANCHORED_FLOOR` is a similarity, and similarities are a model's own: measured for the model that comes with
+ * Outpost, it means nothing for another. Each model it was measured for, by its full id; any other model gets none
+ * (meaning alone is let in as before it), and the log says so once.
+ */
+export const UNANCHORED_FLOORS: ReadonlyMap<string, number> = new Map([[BUILT_IN_MODEL_ID, UNANCHORED_FLOOR]]);
+
+export const BESIDE_WORDS: MeaningAlone = {
+  floor: MEANING_FLOOR,
+  unanchored: UNANCHORED_FLOOR,
+  most: MEANING_ONLY_MOST,
+  never: NEVER_BY_MEANING_ALONE,
+};
+
+/** `BESIDE_WORDS` for the model in use: its own floor for meaning the words do not back, or none. */
+export function besideWordsFor(modelId: string | null, unmeasured: (modelId: string) => void = () => {}): MeaningAlone {
+  const unanchored = modelId === null ? undefined : UNANCHORED_FLOORS.get(modelId);
+  if (unanchored === undefined && modelId !== null) unmeasured(modelId);
+  return { ...BESIDE_WORDS, unanchored: unanchored ?? 0 };
+}
+export const MEANING_ONLY: MeaningAlone = { floor: 0, unanchored: 0, most: Number.POSITIVE_INFINITY, never: new Set() };
 
 /** Which results hold every word that matters, and which are trusted sources for the question (intent.ts). */
 export interface WordsHeld {
   everyWord: Set<string>;
   trusted: Set<string>;
+  /**
+   * Results plainly in another sense of an ambiguous word of the question (intent.ts): meaning does not lift them.
+   * The model reads "use a signal generator safely" as near "use a generator safely"; the words were right to put it down.
+   */
+  otherSense?: Set<string>;
 }
 
 export const resultKey = (result: { kind: string; entityId: string }) => `${result.kind}:${result.entityId}`;
@@ -612,12 +671,22 @@ export function blendMeaning(
   alone: MeaningAlone = BESIDE_WORDS,
 ): SearchResult[] {
   const meaning = new Map(byMeaning.map((result) => [resultKey(result), result]));
+  const nearest = Math.max(0, ...byMeaning.map((result) => result.score));
+  const nearEnough = (similarity: number) => similarity >= nearest - SIMILARITY_WINDOW && similarity >= alone.floor;
+  // Whether the words back what meaning finds: a result holding every word is itself near in meaning (`UNANCHORED_FLOOR`).
+  const backed = byWords.some((result) => {
+    const key = resultKey(result);
+    const near = meaning.get(key);
+    return held.everyWord.has(key) && near !== undefined && nearEnough(near.score);
+  });
+  const floor = backed ? alone.floor : Math.max(alone.floor, alone.unanchored);
   const confirmed = new Set<string>();
   const blended = byWords.map((result) => {
     const key = resultKey(result);
     const near = meaning.get(key);
     if (!near) return result;
     meaning.delete(key);
+    if (held.otherSense?.has(key)) return { ...result, sources: [...new Set([...result.sources, ...near.sources])] };
     const words = Math.min(1, result.score * weights.keywordWeight);
     const sense = Math.min(1, meaningScore(near.score) * weights.semanticWeight * MEANING_LIFT);
     const same = held.trusted.has(key) && held.everyWord.has(key) && near.score >= SAME_MEANING;
@@ -630,10 +699,9 @@ export function blendMeaning(
     };
   });
   const lowestWithEveryWord = Math.min(...blended.filter((result) => held.everyWord.has(resultKey(result))).map((result) => result.score));
-  const nearest = Math.max(0, ...byMeaning.map((result) => result.score));
   let shownAlone = 0;
   for (const near of meaning.values()) {
-    if (near.score < nearest - SIMILARITY_WINDOW || near.score < alone.floor || alone.never.has(near.kind)) continue;
+    if (near.score < nearest - SIMILARITY_WINDOW || near.score < floor || alone.never.has(near.kind)) continue;
     if (shownAlone >= alone.most) break;
     shownAlone += 1;
     const score = Math.min(meaningScore(near.score) * weights.semanticWeight, MEANING_CEILING, lowestWithEveryWord - 0.001);
@@ -707,6 +775,17 @@ export function createSearchService(ctx: AppContext): SearchService {
   };
 
   const owners = createOwners(sqlite);
+  /** True when an item is the current household's to find (`belongsTo`): another's plans, supplies and sheets are not. */
+  const ownedHere = (entityRowId: number) => {
+    if (!owners.loaded()) owners.reload();
+    return belongsTo(owners.item(entityRowId), ctx.services.households.currentId());
+  };
+  const rowIdOf = sqlite.prepare("SELECT id FROM search_entities WHERE kind = ? AND entity_id = ?").pluck();
+  /** The same for a result found another way (by meaning), by its kind and id. */
+  const foundHere = (result: { kind: string; entityId: string }) => {
+    const id = rowIdOf.get(result.kind, result.entityId) as number | undefined;
+    return id === undefined || ownedHere(id);
+  };
   /** The passages `upsert` gave new numbers (old → new), for the listeners once it returns. */
   let renumbered: Array<[from: number, to: number]> = [];
 
@@ -727,7 +806,11 @@ export function createSearchService(ctx: AppContext): SearchService {
       collection: entity.collection ?? null,
       url: entity.url,
       sourcePath: entity.sourcePath ?? null,
-      meta: { ...entity.meta, tags: entity.tags ?? [], ...(entity.household ? { household: entity.household } : {}) },
+      meta: {
+        ...entity.meta,
+        tags: entity.tags ?? [],
+        ...(entity.household ? { household: entity.household } : entity.households ? { households: entity.households } : {}),
+      },
       updatedAt: now,
     };
     let rowId: number;
@@ -737,7 +820,7 @@ export function createSearchService(ctx: AppContext): SearchService {
     } else {
       rowId = Number(db.insert(searchEntities).values(values).run().lastInsertRowid);
     }
-    owners.noteItem(rowId, { kind: entity.kind, household: entity.household ?? null });
+    owners.noteItem(rowId, { kind: entity.kind, households: householdsOf(entity.household, entity.households) });
 
     let passages = chunkSections(entity.sections, chunkOptions());
     if (passages.length === 0) {
@@ -811,8 +894,65 @@ export function createSearchService(ctx: AppContext): SearchService {
     return { chunks: passages.length, changed: true, rowId };
   });
 
-  const suggester = createSuggester(sqlite, (error) =>
-    ctx.log.error({ err: error }, "the word list of the search index could not be read: the index may need building again"),
+  /**
+   * The passages the current household may not see (another household's plans, supplies and medical sheets), and how
+   * many of them hold each word as written. Everything that tells what the library holds (how many passages hold a
+   * word, the word list for "Did you mean", which items hold every word) leaves them out, or a search in one household
+   * would say what another's sheets say. Read again whenever the database or the current household has changed: few
+   * items are kept per household, so it is quick.
+   */
+  const privatePassages = sqlite.prepare(
+    `SELECT c.id AS id, c.title AS title, c.heading AS heading, c.text AS text,
+            json_extract(e.meta, '$.household') AS household, json_extract(e.meta, '$.households') AS households
+     FROM search_entities e JOIN chunks c ON c.entity_row_id = e.id
+     WHERE json_extract(e.meta, '$.household') IS NOT NULL OR json_extract(e.meta, '$.households') IS NOT NULL`,
+  );
+  const changesSoFar = sqlite.prepare("SELECT total_changes() AS n").pluck();
+  let hiddenKept: { key: string; passages: ReadonlySet<number>; words: ReadonlyMap<string, number> } | null = null;
+  function hiddenHere(): { passages: ReadonlySet<number>; words: ReadonlyMap<string, number> } {
+    const household = ctx.services.households.currentId();
+    const key = `${household} ${changesSoFar.get() as number}`;
+    if (hiddenKept?.key === key) return hiddenKept;
+    const passages = new Set<number>();
+    const words = new Map<string, number>();
+    for (const row of privatePassages.all() as Array<{
+      id: number;
+      title: string;
+      heading: string;
+      text: string;
+      household: unknown;
+      households: unknown;
+    }>) {
+      if (belongsTo({ kind: "", households: householdsOf(row.household, row.households) }, household)) continue;
+      passages.add(row.id);
+      // As the word list reads them (unicode61, diacritics removed): each word once per passage.
+      const seen = new Set(
+        `${row.title} ${row.heading} ${row.text}`
+          .normalize("NFKD")
+          .replace(/\p{M}/gu, "")
+          .toLowerCase()
+          .split(/[^\p{L}\p{N}]+/u)
+          .filter(Boolean),
+      );
+      for (const word of seen) words.set(word, (words.get(word) ?? 0) + 1);
+    }
+    hiddenKept = { key, passages, words };
+    return hiddenKept;
+  }
+  const unseen = () => hiddenHere().passages;
+  const semanticSource = () => sources.find((source) => source.layer === "semantic");
+  const unmeasuredNoted = new Set<string>();
+  /** Said once per model: no floor was measured for it (`UNANCHORED_FLOORS`). */
+  const noteUnmeasured = (modelId: string) => {
+    if (unmeasuredNoted.has(modelId)) return;
+    unmeasuredNoted.add(modelId);
+    ctx.log.info({ modelId }, "search by meaning: no floor measured for this model, so results by meaning alone are let in without one");
+  };
+
+  const suggester = createSuggester(
+    sqlite,
+    (error) => ctx.log.error({ err: error }, "the word list of the search index could not be read: the index may need building again"),
+    () => hiddenHere().words,
   );
 
   /**
@@ -824,7 +964,7 @@ export function createSearchService(ctx: AppContext): SearchService {
    */
   function forReference(q: string, parsed: ParsedQuery): { parsed: ParsedQuery; instead: Suggestion | null } {
     if (parsed.required.length === 0) return { parsed, instead: null };
-    const counts = countTerms(sqlite, parsed);
+    const counts = countTerms(sqlite, parsed, unseen());
     if (!counts.some((count) => count === 0)) return { parsed, instead: null };
     const alternatives = parsed.required.map((_, index) => [...(parsed.alternatives?.[index] ?? [])]);
     let changed = false;
@@ -842,7 +982,7 @@ export function createSearchService(ctx: AppContext): SearchService {
   /** What was typed, ready to search: the words that matter and, unless asked not to, other ways of saying them. */
   function understand(q: string, exact?: boolean): { parsed: ParsedQuery; also: string[] } {
     const parsed = parseQuery(q);
-    return exact ? { parsed, also: [] } : expandQuery(parsed);
+    return exact ? { parsed, also: [] } : expandQuery(parsed, (word) => suggester.holds(word));
   }
 
   /** How many of the person's own items hold every word, counted up to `FEW`: enough to know whether they have plenty. */
@@ -853,9 +993,9 @@ export function createSearchService(ctx: AppContext): SearchService {
       .prepare(
         `SELECT count(*) AS n FROM (SELECT DISTINCT c.entity_row_id FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid
           JOIN search_entities e ON e.id = c.entity_row_id
-          WHERE chunks_fts MATCH ? AND e.kind <> ? LIMIT ${FEW})`,
+          WHERE chunks_fts MATCH ? AND e.kind <> ? AND c.id NOT IN (SELECT value FROM json_each(?)) LIMIT ${FEW})`,
       )
-      .get(all, TO_DOWNLOAD) as { n: number };
+      .get(all, TO_DOWNLOAD, JSON.stringify([...unseen()])) as { n: number };
     return row.n;
   }
 
@@ -872,9 +1012,11 @@ export function createSearchService(ctx: AppContext): SearchService {
     terms: ScoringTerm[];
     didYouMean: Suggestion | null;
     held: WordsHeld;
+    notInLibrary?: string[];
+    apart?: boolean;
   } {
     // Passages holding each word: for its weight, and to see whether a word is in the library at all.
-    const counts = parsed.required.length > 1 ? countTerms(sqlite, parsed) : undefined;
+    const counts = parsed.required.length > 1 ? countTerms(sqlite, parsed, unseen()) : undefined;
     const ranking = rankKeyword(sqlite, parsed, {
       kinds: params.kinds,
       tag: params.tag,
@@ -883,10 +1025,13 @@ export function createSearchService(ctx: AppContext): SearchService {
       counts,
       owners,
       household: ctx.services.households.currentId(),
+      // A short word is a letter away from some word or other ("kid" from "kit"): that it has a neighbour says nothing.
+      hidden: unseen(),
+      misspelt: (index) => parsed.required[index]!.length >= 5 && suggester.nearest(parsed.required[index]!, 0) !== null,
     });
     const didYouMean =
       ranking.total < FEW && parsed.required.length > 0
-        ? suggester.suggest(params.q, parsed, counts ?? countTerms(sqlite, parsed), ranking.everyWord === 0)
+        ? suggester.suggest(params.q, parsed, counts ?? countTerms(sqlite, parsed, unseen()), ranking.everyWord === 0)
         : counts?.some((count) => count === 0)
           ? suggester.suggest(params.q, parsed, counts, false)
           : null;
@@ -959,7 +1104,7 @@ export function createSearchService(ctx: AppContext): SearchService {
       for (const [chunkId, mark] of markPassages(sqlite, toFtsQuery(parsed, "all", undefined, true)!, shownOf(begun)))
         marked.set(chunkId, mark);
     }
-    const held: WordsHeld = { everyWord: new Set(), trusted: new Set() };
+    const held: WordsHeld = { everyWord: new Set(), trusted: new Set(), otherSense: new Set() };
     const results = page.flatMap((item): SearchResult[] => {
       const entity = entities.get(item.entityRowId);
       if (!entity) return [];
@@ -968,6 +1113,7 @@ export function createSearchService(ctx: AppContext): SearchService {
       // Put first only when it is about the question: a word of it in the title, a heading or a tag. A whole nursing
       // book that mentions hypothermia on one page means the same as the question too, and is not what to open first.
       if (adjustments.get(item.entityRowId)?.trusted && item.parts.title > 0) held.trusted.add(key);
+      if (adjustments.get(item.entityRowId)?.otherSense) held.otherSense?.add(key);
       const best = item.passages[0]!;
       const shown = item.passages.slice(0, 3).flatMap((passage) => {
         const snippet = marked.get(passage.chunkId)?.snippet ?? "";
@@ -996,6 +1142,8 @@ export function createSearchService(ctx: AppContext): SearchService {
     return {
       results,
       relaxed: ranking.relaxed,
+      notInLibrary: ranking.notInLibrary,
+      apart: ranking.apart,
       everyWord: ranking.everyWord,
       facets: ranking.facets,
       total: ranking.total,
@@ -1071,11 +1219,15 @@ export function createSearchService(ctx: AppContext): SearchService {
     const all = toFtsQuery(parsed, "all");
     if (!all) return { rows: [], relaxed: false };
     const kinds = params.kinds?.length ? params.kinds : undefined;
+    // Another household's passages are not candidates at all: they would take the places of this one's.
+    const hidden = unseen();
+    const hiddenIds = JSON.stringify([...hidden]);
     const filters = [
       kinds ? `AND e.kind IN (${kinds.map(() => "?").join(",")})` : "",
       params.within ? "AND e.kind = ? AND e.entity_id = ?" : "",
+      "AND c.id NOT IN (SELECT value FROM json_each(?))",
     ].join(" ");
-    const bound = [...(kinds ?? []), ...(params.within ? [params.within.kind, params.within.entityId] : [])];
+    const bound = [...(kinds ?? []), ...(params.within ? [params.within.kind, params.within.entityId] : []), hiddenIds];
     const statement = sqlite.prepare(
       `SELECT c.id AS chunkId, c.entity_row_id AS entityRowId, c.content_hash AS contentHash
        FROM chunks_fts
@@ -1094,13 +1246,19 @@ export function createSearchService(ctx: AppContext): SearchService {
     const taken = new Set(strict.map((row) => row.chunkId));
     const candidates = (statement.all(toFtsQuery(parsed, "any")!, ...bound, pool) as Row[]).filter((row) => !taken.has(row.chunkId));
     if (candidates.length === 0) return { rows: strict, relaxed: false };
-    const total = passageCount(sqlite);
+    const total = passageCount(sqlite, hidden);
     const ids = candidates.map((row) => row.chunkId);
     const held = new Map<number, number>(ids.map((id) => [id, 0]));
     let whole = 0;
     parsed.required.forEach((_, index) => {
       const single = groupExpression(parsed, index, parsed.prefixLast && index === parsed.required.length - 1);
-      const containing = (sqlite.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?").get(single) as { n: number }).n;
+      const containing =
+        (sqlite.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?").get(single) as { n: number }).n -
+        (
+          sqlite
+            .prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid IN (SELECT value FROM json_each(?))")
+            .get(single, hiddenIds) as { n: number }
+        ).n;
       // The index's own measure of how much a word says: a word in few passages says a lot. A word the
       // library does not hold at all counts as one found in a single passage: as much as a word can say,
       // though no passage can earn it. (Counted by the formula alone it would outweigh everything in a
@@ -1139,7 +1297,14 @@ export function createSearchService(ctx: AppContext): SearchService {
     const nearest =
       mode === "keyword" || !semantic
         ? []
-        : await semantic.searchPassages!({ q, kinds: params.kinds, limit: pool, within: params.within, signal: params.signal });
+        : await semantic.searchPassages!({
+            q,
+            kinds: params.kinds,
+            limit: pool,
+            within: params.within,
+            exclude: unseen(),
+            signal: params.signal,
+          });
     const closest = nearest[0]?.similarity ?? 0;
     // A passage found by meaning alone must be on the subject, and not far behind the nearest one.
     const near = nearest.filter(
@@ -1193,7 +1358,7 @@ export function createSearchService(ctx: AppContext): SearchService {
     for (const entry of fused) {
       if (hits.length >= limit) break;
       const row = owner.get(entry.item);
-      if (!row) continue;
+      if (!row || !ownedHere(row.entityRowId)) continue;
       // The same text twice (a file kept in two places) tells a model nothing the first copy did not.
       if (row.contentHash && seenText.has(row.contentHash)) continue;
       const taken = fromItem.get(row.entityRowId) ?? 0;
@@ -1356,7 +1521,8 @@ export function createSearchService(ctx: AppContext): SearchService {
                     .filter((word) => !STOP_WORDS.has(word.toLowerCase()))
                     .join(" ") || q
                 : q;
-            const asked = source.search({ q: words, kinds: params.kinds, limit: window, signal: params.signal });
+            // Another household's passages are left out where they are looked for, so that they take no places.
+            const asked = source.search({ q: words, kinds: params.kinds, limit: window, exclude: unseen(), signal: params.signal });
             asked.catch(() => undefined);
             return [source, asked] as const;
           }),
@@ -1369,7 +1535,7 @@ export function createSearchService(ctx: AppContext): SearchService {
               everyWord: 0,
               facets: {} as Record<string, number>,
               total: 0,
-              terms: weighTerms(sqlite, parsed),
+              terms: weighTerms(sqlite, parsed, undefined, unseen()),
               didYouMean: null,
               held: { everyWord: new Set<string>(), trusted: new Set<string>() },
             }
@@ -1412,7 +1578,8 @@ export function createSearchService(ctx: AppContext): SearchService {
         const source = active[index]!;
         if (answer.status === "fulfilled") {
           if (source.layer === "semantic") {
-            meaning = answer.value;
+            // Found by meaning, an item kept per household is found only in its own, as by words.
+            meaning = answer.value.filter(foundHere);
             return;
           }
           if (source.layer === "reference") {
@@ -1458,7 +1625,7 @@ export function createSearchService(ctx: AppContext): SearchService {
             semanticWeight: ctx.services.settings.get("search.hybrid.semanticWeight"),
           },
           keyword.held,
-          mode === "semantic" ? MEANING_ONLY : BESIDE_WORDS,
+          mode === "semantic" ? MEANING_ONLY : besideWordsFor(semanticSource()?.modelId?.() ?? null, noteUnmeasured),
         );
       }
       // No word of the query is in any passage, and nothing is close in meaning: what is nearest to it is not about
@@ -1472,7 +1639,7 @@ export function createSearchService(ctx: AppContext): SearchService {
         keyword.total === 0 &&
         parsed.required.length > 0 &&
         Math.max(0, ...meaning.map((result) => result.score)) < LOOSE_BELOW &&
-        countTerms(sqlite, parsed).every((count) => count === 0)
+        countTerms(sqlite, parsed, unseen()).every((count) => count === 0)
       ) {
         const kept = results.filter((result) => result.sources.some((source) => source !== "semantic"));
         looseHeld = results.length - kept.length;
@@ -1493,6 +1660,8 @@ export function createSearchService(ctx: AppContext): SearchService {
         query: q,
         mode,
         relaxed: keyword.relaxed,
+        notInLibrary: keyword.notInLibrary ?? [],
+        apart: keyword.apart ?? false,
         everyWord: keyword.everyWord,
         ignored: parsed.ignored ?? [],
         alsoSearched: also,
@@ -1526,7 +1695,7 @@ export function createSearchService(ctx: AppContext): SearchService {
       // finds is put on the same scale as everything else.
       const { parsed, instead } = forReference(q, understand(q, params.exact).parsed);
       if (instead) params.onInstead?.(instead);
-      const terms = weighTerms(sqlite, parsed);
+      const terms = weighTerms(sqlite, parsed, undefined, unseen());
       const nouns = titleWords(parsed);
       const intent = intentFor(parsed);
       const { onInstead: _onInstead, ...rest } = params;

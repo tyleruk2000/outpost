@@ -61,7 +61,8 @@ test.describe("repeaters on a map, on an iPhone", () => {
     await page.goto(`/radio/repeaters?map=${VIEW.lat},${VIEW.lon},${VIEW.zoom}`);
     await expect(page.getByRole("heading", { name: "Repeaters", level: 1 })).toBeVisible();
 
-    // A drop-down chosen by a tap: two metres.
+    // A drop-down chosen by a tap, under More filters on a phone: two metres.
+    await page.getByRole("button", { name: "More filters" }).tap();
     await page.getByRole("combobox", { name: "Band" }).tap();
     await page.getByRole("option", { name: /^2 m \(2\)/ }).tap();
     await expect(page.getByRole("combobox", { name: "Band" })).toHaveText(/2 m \(2\)/);

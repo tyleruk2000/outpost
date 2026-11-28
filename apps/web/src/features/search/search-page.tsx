@@ -1,8 +1,9 @@
 import type { SearchCard, SearchMode, SearchResponse, SearchResult, SearchSuggestion } from "@outpost/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronRight, ClipboardList, LoaderCircle, MapPin, Search as SearchIcon, Wrench, X } from "lucide-react";
+import { ChevronRight, LoaderCircle, Search as SearchIcon, X } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
+import { ANSWER_CARD_LABEL, AnswerCardContent } from "@/components/answer-card";
 import { findPlaces, type Place } from "@/components/find-places";
 import { EmptyState, ErrorState, Notice, Page } from "@/components/page";
 import { ScreensUnder } from "@/components/screens-under";
@@ -68,30 +69,18 @@ function GoTo({ places }: { places: Place[] }) {
   );
 }
 
-const CARD_ICONS = { tool: Wrench, plan: ClipboardList, place: MapPin } as const;
-
-/**
- * The one place in Outpost that is plainly the answer ("purify water": Tools: Water), above
- * the results. The server offers one only where the question leaves no doubt, never more.
- */
+/** The one place in Outpost that is plainly the answer (components/answer-card.tsx), above the results. */
 function AnswerCard({ card }: { card: SearchCard }) {
-  const Icon = CARD_ICONS[card.kind];
   return (
     <section aria-labelledby="answer-card" className="mt-4 max-w-[46rem]">
       <h2 id="answer-card" className="sr-only">
-        The answer in Outpost
+        {ANSWER_CARD_LABEL}
       </h2>
       <Link
         to={card.url}
         className="group flex min-h-11 items-start gap-3 rounded-panel border border-border bg-surface px-4 py-3 text-ink transition-colors duration-(--duration-fast) hover:border-border-strong"
       >
-        <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" strokeWidth={1.6} />
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium group-hover:underline group-hover:decoration-primary group-hover:underline-offset-4">
-            {card.title}
-          </span>
-          <span className="mt-0.5 block text-small text-ink-muted">{card.about}</span>
-        </span>
+        <AnswerCardContent card={card} />
         <ChevronRight aria-hidden className="mt-1 size-4 shrink-0 text-ink-faint" />
       </Link>
     </section>
@@ -149,8 +138,10 @@ function ResultRow({ result, heading: Heading = "h2" }: { result: SearchResult; 
     // choose, and a 28 px title as wide as its words was the only thing that could be pressed). Long unbroken words
     // (a web address, a key, the dotted leaders of a contents page) break rather than push the page sideways.
     <li className="group/row relative isolate py-5 [overflow-wrap:anywhere] before:absolute before:-inset-x-2 before:inset-y-0 before:-z-10 before:rounded-control before:transition-colors before:duration-(--duration-fast) hover:before:bg-surface has-[a:active]:before:bg-surface-strong">
-      <div className="flex items-baseline justify-between gap-4">
-        <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-small text-ink-muted">
+      {/* Where it is from gives way to why it is here down to 10 rem, and then the why goes under it: squeezed beside it at
+          320 px with Largest text it was one letter a line, and kept whole it pushed the page sideways. */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <p className="flex min-w-0 flex-1 basis-40 flex-wrap items-center gap-x-2 text-small text-ink-muted">
           <kind.icon aria-hidden className="size-3.5 shrink-0" />
           {context.map((part, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed, ordered list of context parts
@@ -165,7 +156,7 @@ function ResultRow({ result, heading: Heading = "h2" }: { result: SearchResult; 
           ))}
         </p>
         {/* Why it is here, in words: a percentage would claim more than a ranking knows. */}
-        {result.why ? <span className="shrink-0 text-micro text-ink-faint">{result.why}</span> : null}
+        {result.why ? <span className="ml-auto max-w-full text-right text-micro text-ink-faint">{result.why}</span> : null}
       </div>
       <Heading className="mt-1 font-title text-lead hyphens-auto break-words">
         <Link
@@ -202,8 +193,20 @@ const MODE_WORDS: Record<SearchMode, string> = {
   semantic: "found by meaning",
 };
 
-/** Said when too few results hold every word and results holding most of them follow. */
-function relaxedSentence(everyWord: number): string {
+const quoted = (words: string[]) => words.map((word) => `“${word}”`).join(" or ");
+
+/**
+ * Said when too few results hold every word and results holding most of them follow. When a word typed is in nothing
+ * the library holds, that is said first; and when what is left only says what to do ("treating"), the results are not
+ * about the question, and are listed apart.
+ */
+function relaxedSentence(everyWord: number, notInLibrary: string[] = [], apart = false): string {
+  if (notInLibrary.length > 0) {
+    const none = `Nothing in your library mentions ${quoted(notInLibrary)}`;
+    return apart
+      ? `${none}. Pages with only your other words are below, and are not about it.`
+      : `${none}; showing results with the rest of your words.`;
+  }
   if (everyWord === 0) return "No result has every word; showing results with some.";
   return `Only ${plural(everyWord, "result")} ${everyWord === 1 ? "has" : "have"} every word; results with some of them follow.`;
 }
@@ -391,6 +394,7 @@ function ReferenceLine({ reference, inList, firstPage }: { reference: ReferenceS
 function useNarrow() {
   const [element, setElement] = useState<HTMLElement | null>(null);
   const [narrow, setNarrow] = useState(false);
+  const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     if (!element || typeof ResizeObserver === "undefined") return;
     const sentinel = document.createElement("span");
@@ -401,6 +405,7 @@ function useNarrow() {
       const width = element.getBoundingClientRect().width;
       const rem = sentinel.getBoundingClientRect().width || 16;
       setNarrow(width > 0 && width < 48 * rem);
+      setWidth(width);
     };
     check();
     const observer = new ResizeObserver(check);
@@ -411,8 +416,33 @@ function useNarrow() {
       sentinel.remove();
     };
   }, [element]);
-  return [setElement, narrow] as const;
+  return [setElement, narrow, width] as const;
 }
+
+/**
+ * The width a row of tabs needs on one line, measured from a hidden copy of it (and again when the text size changes
+ * its width). Infinity until it is measured, so that nothing is shown as tabs that would not fit.
+ */
+function useOneRowWidth() {
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  const [width, setWidth] = useState(Number.POSITIVE_INFINITY);
+  useLayoutEffect(() => {
+    if (!element) {
+      setWidth(Number.POSITIVE_INFINITY);
+      return;
+    }
+    const check = () => setWidth(element.getBoundingClientRect().width || Number.POSITIVE_INFINITY);
+    check();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(check);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return [setElement, width] as const;
+}
+
+/** A column this wide or wider is a desktop's or a laptop's, whatever the text size: not a phone or an upright tablet. */
+const WIDE_COLUMN_PX = 768;
 
 /** On a narrow column, what explains the results, folded into one line under the count. */
 function AboutTheseResults({ children }: { children: ReactNode }) {
@@ -443,7 +473,8 @@ export default function SearchPage() {
   /** What is nearest in meaning even when no word typed is in the library: asked for with a press. */
   const loose = params.get("loose") === "1";
   const [draft, setDraft] = useState(q);
-  const [frame, narrow] = useNarrow();
+  const [frame, narrow, frameWidth] = useNarrow();
+  const [tabsRow, oneRowWidth] = useOneRowWidth();
   const inputRef = useRef<HTMLInputElement>(null);
   const arrival = useNavigationType();
   const { key: entry } = useLocation();
@@ -539,6 +570,15 @@ export default function SearchPage() {
   // Reference comes last and is there from the first results, so the other tabs never move when its count arrives.
   const referenceTab = data?.referenceToCome || kind === "reference" || reference.results.length > 0;
   const referenceCount = reference.results.length > 0 || reference.status === "done" ? reference.results.length : undefined;
+  const tabs = [
+    ["", "Everything", undefined] as const,
+    ...facets.map(([key, count]) => [key, kindMeta[key]?.plural ?? key, count] as const),
+    ...(referenceTab ? [["reference", kindMeta.reference!.plural, referenceCount] as const] : []),
+  ];
+  // A phone's or an upright tablet's column, or a wide one at large text where the tabs would take more than a line,
+  // chooses with one drop-down. A wide column at large text keeps the tabs, and their counts, while they fit on a line:
+  // one line of tabs is no taller than the drop-down's, and nothing is hidden behind a press.
+  const showAsList = narrow && !(frameWidth >= WIDE_COLUMN_PX && oneRowWidth <= frameWidth);
   // On "Everything", reference results follow a person's own. They count as something to show while they may still come.
   const referenceBelow = kind === "" && Boolean(data?.referenceToCome) && reference.status !== "idle";
   const trouble = referenceTrouble(reference);
@@ -636,7 +676,21 @@ export default function SearchPage() {
       ) : (
         <>
           <div ref={frame} className="relative mt-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b border-border">
-            {narrow ? (
+            {/* On a wide column at large text, the tabs on one line, measured to see whether they fit there. */}
+            {narrow && frameWidth >= WIDE_COLUMN_PX ? (
+              <div aria-hidden className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden">
+                <div ref={tabsRow} className="flex w-max gap-x-5">
+                  {tabs.map(([key, label, count]) => (
+                    <span key={key || "all"} className="flex items-center gap-1.5 text-small font-medium whitespace-nowrap">
+                      {label}
+                      {count !== undefined ? <span className="tabular text-micro">{count}</span> : null}
+                      {key === "reference" ? <span className="size-3" /> : null}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {showAsList ? (
               <div className="flex w-full items-center gap-3 pb-3">
                 <label htmlFor="search-show" className="shrink-0 text-small text-ink-muted">
                   Show
@@ -688,11 +742,7 @@ export default function SearchPage() {
                 // Wraps rather than scrolling: on a phone the names past the right edge were filters nobody found.
                 className="-mb-px flex flex-wrap gap-x-5 gap-y-0"
               >
-                {[
-                  ["", "Everything", undefined] as const,
-                  ...facets.map(([key, count]) => [key, kindMeta[key]?.plural ?? key, count] as const),
-                  ...(referenceTab ? [["reference", kindMeta.reference!.plural, referenceCount] as const] : []),
-                ].map(([key, label, count]) => (
+                {tabs.map(([key, label, count]) => (
                   <button
                     key={key || "all"}
                     type="button"
@@ -848,7 +898,11 @@ export default function SearchPage() {
                     </Link>
                   </p>
                 )}
-                {own.length > 0 && data.relaxed ? <p className="mt-1 text-small text-ink">{relaxedSentence(data.everyWord)}</p> : null}
+                {own.length > 0 && data.relaxed ? (
+                  <p className="mt-1 text-small text-ink">
+                    {relaxedSentence(data.everyWord, data.notInLibrary ?? [], data.apart ?? false)}
+                  </p>
+                ) : null}
                 {/* A word nothing holds ("zzqqxxyy") still has things nearest to it in meaning: say that nothing was found. */}
                 {own.length > 0 &&
                 own.every((result) => result.sources.length > 0 && result.sources.every((source) => source === "semantic")) ? (
@@ -915,7 +969,19 @@ export default function SearchPage() {
                     {warning.message}
                   </Notice>
                 ))}
-                {list.shown.length > 0 ? (
+                {list.shown.length > 0 && data.apart && data.notInLibrary?.length ? (
+                  // Not about the question: the words left only say what to do. Apart, under a heading that says so.
+                  <section aria-labelledby="apart-results" className="mt-4">
+                    <h2 id="apart-results" className="text-small font-medium text-ink-muted">
+                      Not about {quoted(data.notInLibrary)}: pages with your other words
+                    </h2>
+                    <ol className="mt-1 divide-y divide-border" {...list.hold}>
+                      {list.shown.map((result) => (
+                        <ResultRow key={`${result.kind}:${result.entityId}`} result={result} />
+                      ))}
+                    </ol>
+                  </section>
+                ) : list.shown.length > 0 ? (
                   // Reference articles join it as they come, in score order; a person's own never wait for them.
                   <ol className="mt-1 divide-y divide-border" {...list.hold}>
                     {list.shown.map((result) => (

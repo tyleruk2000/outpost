@@ -111,6 +111,13 @@ describe("documents panel", () => {
     expect(lastRequest()).toEqual({ sort: "added", limit: "50", offset: "0" });
   });
 
+  it("breaks a long unbroken name rather than pushing the page sideways", async () => {
+    serve({ documents: [doc({ title: `Manual_${"x".repeat(120)}` })] });
+    renderPanel();
+    const row = await screen.findByRole("link", { name: /Manual_x/ });
+    expect(within(row).getByRole("heading").parentElement!.className).toMatch(/overflow-wrap:anywhere/);
+  });
+
   it("asks the server for the view the address describes", async () => {
     renderPanel("/library?type=pdf&tag=water&category=Field+guides&sort=title");
     await screen.findByRole("link", { name: /Water treatment/ });

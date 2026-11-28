@@ -6,6 +6,7 @@
  */
 import { KESWICK_BOX } from "../../apps/server/test/fixtures/layers/food-stand-in.ts";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { openLayers } from "./maps-phone";
 import { removeReferencePacks } from "./reference-layers";
 
 test.describe("food and supplies on a phone", () => {
@@ -35,8 +36,8 @@ test.describe("food and supplies on a phone", () => {
       })
       .toBe(12);
 
-    await page.getByRole("tab", { name: "Layers" }).click();
-    await page.getByRole("tab", { name: "Layers" }).click();
+    // On a phone what the Layers tab held is in the Layers sheet, opened from the end of the search bar.
+    await openLayers(page);
     const map = page.locator(".outpost-map canvas").first();
     await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
     const plain = await map.screenshot();

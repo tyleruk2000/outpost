@@ -43,6 +43,16 @@ export const mapCardHeader =
 export const mapCardFoot =
   "flex flex-wrap items-center gap-2 max-md:sticky max-md:-bottom-3.5 max-md:-mx-3.5 max-md:-mb-3.5 max-md:rounded-b-panel max-md:bg-raised max-md:px-3.5 max-md:pt-2 max-md:pb-3.5";
 
+/**
+ * A map button with its name under its icon, 44 px wide in pixels like the icons, as tall as its two lines need so
+ * that larger text is not cut off: Tools on a phone, More on a compact wide screen.
+ */
+export const namedMapButton = cn(
+  mapSurface,
+  "pointer-events-auto flex min-h-[52px] min-w-[44px] flex-col items-center justify-center gap-0.5 px-1 py-1 text-micro font-semibold text-ink",
+  "hover:bg-surface-strong focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[state=open]:bg-primary-soft",
+);
+
 /** A group of icon buttons on one floating surface, stacked with hairlines between them. */
 export function ControlGroup({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn(mapSurface, "flex flex-col divide-y divide-border overflow-hidden", className)} {...props} />;

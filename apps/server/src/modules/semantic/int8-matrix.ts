@@ -174,7 +174,8 @@ export interface Int8Matrix {
   /** Gives a chunk's row another chunk's number, the vector unchanged. False when `from` has no row or `to` has one. */
   renumber(from: number, to: number): boolean;
   /** The `limit` rows nearest `vector` by their 8-bit similarity, best first. */
-  nearest(vector: Float32Array, limit: number): Array<{ chunkId: number; score: number }>;
+  /** The `limit` rows nearest `vector`, best first, never one of `skip`. */
+  nearest(vector: Float32Array, limit: number, skip?: ReadonlySet<number>): Array<{ chunkId: number; score: number }>;
 }
 
 export function createInt8Matrix(dimensions: number, capacity = 1024, options: { simd?: boolean } = {}): Int8Matrix {
@@ -264,7 +265,7 @@ export function createInt8Matrix(dimensions: number, capacity = 1024, options: {
       scales[row] = quantise(vector, scratch);
       bytes.set(scratch, matrixAt + row * stride);
     },
-    nearest(vector, limit) {
+    nearest(vector, limit, skip) {
       if (rows === 0 || limit <= 0) return [];
       scratch.fill(0);
       const queryScale = quantise(vector, scratch);
@@ -274,6 +275,7 @@ export function createInt8Matrix(dimensions: number, capacity = 1024, options: {
       const best: Array<{ chunkId: number; score: number }> = [];
       let floor = Number.NEGATIVE_INFINITY;
       for (let row = 0; row < rows; row += 1) {
+        if (skip?.has(ids[row]!)) continue;
         const score = dots[row]! * scales[row]! * queryScale;
         if (best.length === limit && score <= floor) continue;
         let position = best.length;

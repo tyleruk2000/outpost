@@ -114,6 +114,28 @@ bar → Layers → each group, Tools → each tool taken up, each kind of card, 
 both themes, largest text. Rewrite the opening of `docs/maps.md` and the quick start for
 the new model; update DESIGN.md's Layout lines if they name the tab row or the column.
 
+### Rulings made while building part 2
+- **Wide screens too:** the order every card keeps (name, what it is, primary, others,
+  Close) and search listing your own places and routes first, nearest the centre first,
+  apply on wide screens as well. The cards of picked things (a saved place, a route, a
+  saved road route) are the phone's: on a wide screen a saved place opens in its form and
+  a route in the panel, as before; a screen that widens with a card open opens it that way.
+- A stored `layers` or `offline` tab opens the Maps list: a dialog never opens by itself.
+  Links (`?tab=layers`, `?tab=offline`) still open the Layers sheet.
+- The Layers sheet's map style rows give names only.
+- Favourites, and a place card's distance, are measured from where the device is (while it
+  is followed and its position is under five minutes old), else from home.
+- The Routes count includes saved road routes; where those cannot be read it is the tracks'
+  count with "+".
+- A typed coordinate stays first in search, ahead of your own places and routes.
+- Draw an area (Layers → Offline maps) closes the Layers sheet and shows a card in the
+  sheet's place while the area is drawn on the map.
+- In little room while browsing, Where I am and North up give way (first to a row, last out
+  of sight); Tools never does. During a task they stay whatever the room.
+- Saving a place changed through Edit on its card brings the card back; its form's way
+  back does too. Places and Routes chosen from the Maps list open with the sheet's whole
+  height; closing a card picked from a raised page puts the sheet back as it was.
+
 ## Part 3 — tasks on the bar and sheet (`outpost-yzdg`)
 
 Each of these becomes a task with its own bar (spine colour, ✕ leading, the bottom bar put

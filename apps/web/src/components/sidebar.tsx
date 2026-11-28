@@ -163,7 +163,7 @@ function ParentRow({
         ) : null}
       </div>
       {children.length > 0 && open ? (
-        <ul id={listId} aria-label={`Under ${label}`} className="mt-0.5 mb-1 grid gap-0.5">
+        <ul id={listId} aria-label={`Under ${label}`} className="mt-0.5 mb-1 grid grid-cols-[minmax(0,1fr)] gap-0.5">
           {children.map((child) => (
             <li key={child.to}>
               <NavLink
@@ -367,7 +367,7 @@ export function Sidebar({
 
   const upkeep = (
     <nav aria-label="Upkeep">
-      <ul className="grid gap-0.5">
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
         {upkeepNav.map((item) =>
           row(
             item,
@@ -472,7 +472,7 @@ export function Sidebar({
             )}
           >
             <nav ref={knowledgeRef} aria-label="Knowledge">
-              <ul className="grid gap-0.5">{knowledgeNav.map((item) => row(item))}</ul>
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-0.5">{knowledgeNav.map((item) => row(item))}</ul>
             </nav>
             <div ref={treeRef} className="mt-1 flex-1">
               {!collapsed ? notesTree : null}

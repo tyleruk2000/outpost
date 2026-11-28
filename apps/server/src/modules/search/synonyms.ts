@@ -20,6 +20,7 @@
  * soda" typed is "bicarbonate soda" here; asked for as another way of saying a word,
  * the phrase is searched as written, small words and all.
  */
+import { wordFormsOf } from "./forms.ts";
 import { stem } from "./stem.ts";
 import { STOP_WORDS } from "./stop-words.ts";
 
@@ -375,7 +376,12 @@ const SPELLINGS: Spelling[] = (() => {
 })();
 
 /** The other spellings of one word: "colours" → ["colors"], "sterilising" → ["sterilizing"]. */
-export function spellingsOf(word: string): string[] {
+/**
+ * `known`, when given, says whether the library holds a word as written: a spelling made by rule (`iseOrIze`) is
+ * added only when it does, so that "practise" never becomes "practize" or "imprecise" "imprecize". Without it, only
+ * the spellings listed are given.
+ */
+export function spellingsOf(word: string, known?: (word: string) => boolean): string[] {
   const lower = word.toLowerCase();
   const found: string[] = [];
   for (const { from, to, endings } of SPELLINGS) {
@@ -385,7 +391,29 @@ export function spellingsOf(word: string): string[] {
     const other = to + ending;
     if (other !== lower && !found.includes(other)) found.push(other);
   }
+  const general = known ? iseOrIze(lower) : null;
+  if (general && !found.includes(general) && known!(general)) found.push(general);
   return found;
+}
+
+/**
+ * The verbs `ISE` does not list, spelt "ise" in Britain and "ize" in America (moisturise,
+ * liquidise, sensitised, anaesthetising), by rule: a root of four letters or more, then
+ * "is" or "iz" and a verb's ending. Not the words whose "ise" is no verb ending
+ * (exercise, promise, surprise, otherwise, paradise, sunrise), nor those of "size".
+ */
+const ISE_ENDING = /^([a-z]{4,})i([sz])(e|es|ed|ing|er|ers|ation|ations)$/;
+const NOT_ISE = new Set(
+  "exerc exorc prec conc exc inc circumc prom comprom prem surm chem expert advert chast treat mort parad merchand desp franch".split(" "),
+);
+function iseOrIze(word: string): string | null {
+  const match = ISE_ENDING.exec(word);
+  if (!match) return null;
+  const [, root, letter, ending] = match as unknown as [string, string, string, string];
+  // "-vise" (advise, supervise), "-wise", "-prise" (surprise), "-chise", a vowel before (tortoise, disguise, appraise),
+  // a consonant before "rise" (sunrise); and "size" (capsize, oversized), though not "emphasize" or "fantasize".
+  if (NOT_ISE.has(root) || /(v|w|pr|ch|[aeiou]|[^aeiou]r)$/.test(root) || (letter === "z" && /[^a]s$/.test(root))) return null;
+  return `${root}i${letter === "s" ? "z" : "s"}${ending}`;
 }
 
 interface Entry {
@@ -455,6 +483,8 @@ export interface Expansion {
   length: number;
   /** Other ways of saying them, as written. */
   alternatives: string[];
+  /** Other forms of the same word that its stem does not find ("children" for "child", forms.ts). */
+  forms?: string[];
 }
 
 /** Most alternatives for one word or phrase: enough for the common ways of saying it. */
@@ -465,7 +495,7 @@ const MOST = 6;
  * that have other ways of being said. Longer phrases first: "power cut" before "cut".
  * `skip` marks words that must stay as they are (typed in quotes).
  */
-export function findExpansions(words: string[], skip: boolean[] = []): Expansion[] {
+export function findExpansions(words: string[], skip: boolean[] = [], known?: (word: string) => boolean): Expansion[] {
   const stems = words.map((word) => stem(word.toLowerCase()));
   const expansions: Expansion[] = [];
   let index = 0;
@@ -493,15 +523,16 @@ export function findExpansions(words: string[], skip: boolean[] = []): Expansion
       if (length === 1) {
         // Spellings carry the word's own ending: "colours" → "colors". Alternatives found above are spelt both ways too.
         for (const other of [span[0]!, ...alternatives]) {
-          for (const spelling of spellingsOf(other)) {
+          for (const spelling of spellingsOf(other, known)) {
             if (spelling !== span[0]!.toLowerCase() && !alternatives.includes(spelling)) alternatives.push(spelling);
           }
         }
       }
       const typed = span.join(" ").toLowerCase();
       const kept = alternatives.filter((alternative) => alternative !== typed).slice(0, MOST);
-      if (kept.length > 0) {
-        best = { start: index, length, alternatives: kept };
+      const forms = length === 1 ? wordFormsOf(typed).filter((form) => !kept.includes(form)) : [];
+      if (kept.length > 0 || forms.length > 0) {
+        best = forms.length > 0 ? { start: index, length, alternatives: kept, forms } : { start: index, length, alternatives: kept };
         break;
       }
     }

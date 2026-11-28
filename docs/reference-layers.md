@@ -195,7 +195,7 @@ The Food Standards Agency's list is fuller for UK shops but places some at the p
 
 A shop in both sources is shown once, the other listed under "Also recorded by".
 
-**The Layers tab**: the kinds held with counts (press one to show it alone), and the
+**The Layers tab** (on a phone, the Layers sheet at the end of the search bar): the kinds held with counts (press one to show it alone), and the
 nearest of each, from the current household's home or the middle of the map, with straight-line
 distance and bearing, within 100 km, worked out from what is held. Typing "supermarket",
 "pharmacy" or "drinking water" in the quick search opens it.

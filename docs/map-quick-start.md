@@ -3,12 +3,20 @@
 For anyone in the household who did not set Outpost up. Everything here is on the **Maps**
 screen and works with no internet once a map is installed.
 
+On a phone the screen is the search bar at the top, the map, and a sheet at the foot. At the
+end of the search bar, **Layers** has the map's style, what is shown on it and **Offline
+maps**. Under it, **Tools** names every tool. The sheet's first line has **Nearest** and
+**Directions**; drag it up (or press its handle) for **Places**, **Routes**, **Sun** and your
+favourite places. Anything you press or choose (a saved place, a route, a place found) opens
+its card at the foot, with what you can do with it. On a wider screen the same are in the
+panel beside the map and the buttons at its right.
+
 ## Before you start: is there a map?
 
 If the map shows only a plain outline of the world, none is installed.
 
-1. Open **Maps → Offline maps** and press **Add a place**. Type a country, a region or a
-   town, tap it on the small map, or choose a suggestion (where the map is now, home, or an
+1. Open **Maps → Offline maps** (on a phone, **Layers → Offline maps → All offline maps**)
+   and press **Add a place**. Type a country, a region or a town, tap it on the small map, or choose a suggestion (where the map is now, home, or an
    area you draw).
 2. **Map** (with its hills and towns by name) and **Routes** are ticked. Tick **Nearby
    places** for hospitals, shelters and food.
@@ -45,7 +53,7 @@ spot height. Metres or feet: **Settings → Appearance**.
 
 ## Print a map
 
-1. Press **Print or save as PDF** (on a phone, under **More**). A box appears: the box is the
+1. Press **Print or save as PDF** (on a phone, under **Tools**). A box appears: the box is the
    page.
 2. Drag it over the area. Choose the paper, which way up, and the scale (1:25,000 suits
    walking).
@@ -75,7 +83,7 @@ in 15, 30 or 60 minutes, press and hold a point and choose **Reachable from here
 
 For a radio on VHF or above: can two places see each other over the ground?
 
-1. Press **Line of sight between two points**.
+1. Press **Line of sight between two points** (on a phone, **Tools → Line of sight**).
 2. Tap the map at each end. A saved place puts the end exactly on it.
 3. Give each aerial's height above the ground (1.5 m for a radio in the hand) and the band.
 4. Read the answer: **Clear**, **In sight, with the Fresnel zone partly blocked**,

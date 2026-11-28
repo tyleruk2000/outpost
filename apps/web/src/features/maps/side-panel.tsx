@@ -1,6 +1,6 @@
 /**
- * The panel beside the map (desktop) or the sheet over its lower edge (phones). Both
- * hold the same five tabs; only the container differs.
+ * The panel beside the map (desktop), with its five tabs, and the sheet over the map's lower
+ * edge (phones), which holds the Maps list and the pages it leads to (browse/maps-list.tsx).
  */
 import { PanelLeftClose } from "lucide-react";
 import { type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -25,19 +25,13 @@ export function PanelTabs({
   onTabChange,
   onTabPress,
   counts,
-  hideTabs = false,
   children,
 }: {
   tab: PanelTab;
   onTabChange: (tab: PanelTab) => void;
-  /** Any press on a tab, including the one already showing: on a phone it raises the lowered sheet. */
+  /** Any press on a tab, including the one already showing. */
   onTabPress?: () => void;
   counts: Partial<Record<PanelTab, number>>;
-  /**
-   * On a phone, while a form has the sheet (Plan a route, a place being added or changed, Find a route): the row of
-   * names is put away so the form starts at the top of the sheet. The form's own first line leads back.
-   */
-  hideTabs?: boolean;
   children: Record<PanelTab, ReactNode>;
 }) {
   return (
@@ -46,7 +40,7 @@ export function PanelTabs({
           (its full name is still its accessible name). Where they do not (larger text, a zoomed page, counts in the
           hundreds) the row takes a second line: a name that had slid off the edge of a row that scrolls was a tab nobody found.
           The two lines sit close: each name has its own height to touch, and the map has little enough room there. */}
-      <TabsList hidden={hideTabs} className="shrink-0 gap-y-0 px-4 max-[23rem]:gap-x-3 max-[23rem]:px-3">
+      <TabsList className="shrink-0 gap-y-0 px-4 max-[23rem]:gap-x-3 max-[23rem]:px-3">
         {PANEL_TABS.map((item) => (
           <TabsTrigger
             key={item}
@@ -281,6 +275,14 @@ export function MobileSheet({
   useLayoutEffect(() => {
     const root = body.current;
     if (!root || detent !== "peek" || dragHeight !== null) return;
+    // With an action beside the handle, that row is the first line (browsing on a phone: Nearest and Directions), and
+    // the whole of what is under it is out of sight.
+    if (action) {
+      root.inert = true;
+      return () => {
+        root.inert = false;
+      };
+    }
     const line = [...root.querySelectorAll<HTMLElement>('[data-sheet-peek], [role="tablist"]')].find(
       (each) => each.getClientRects().length > 0,
     );
@@ -357,7 +359,7 @@ export function MobileSheet({
   return (
     <section
       ref={sheet}
-      aria-label="Places, routes and offline maps"
+      aria-label="Maps list"
       data-detent={detent}
       hidden={hidden}
       className={cn(
@@ -369,7 +371,7 @@ export function MobileSheet({
       {action ? (
         // Side by side, never one over the other: a finger meant for the handle cannot press the action. The action's
         // column gives way first: with large text its buttons go one under the other rather than past the screen's edge.
-        <div className="grid shrink-0 grid-cols-[minmax(3rem,1fr)_minmax(0,auto)] items-start">
+        <div data-sheet-peek className="grid shrink-0 grid-cols-[minmax(3rem,1fr)_minmax(0,auto)] items-start">
           <button
             type="button"
             aria-label={`Panel height: ${detent === "peek" ? "lowered" : detent === "half" ? "half" : "full"}. Drag, or press to change`}

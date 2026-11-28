@@ -99,6 +99,17 @@ function RepeaterCard({
       <p className="tabular text-small text-ink">
         {[...access, modesLine(repeater)].filter(Boolean).join(" · ") || "No access details listed"}
       </p>
+      {/* As on every card: its name, what it is, then what to do with it, before what more there is to read. */}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button asChild size="sm" variant="primary">
+          <Link to={`/radio/repeaters/${repeater.id}`}>Details</Link>
+        </Button>
+        {onSight ? (
+          <Button size="sm" onClick={onSight}>
+            Check line of sight
+          </Button>
+        ) : null}
+      </div>
       <p className="mt-1 text-small text-ink-muted">
         {[repeater.place, locator].filter(Boolean).join(" · ")}
         {meters !== null && from && meters >= 50 ? (
@@ -119,16 +130,6 @@ function RepeaterCard({
         </p>
       ) : null}
       {range}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button asChild size="sm" variant="primary">
-          <Link to={`/radio/repeaters/${repeater.id}`}>Details</Link>
-        </Button>
-        {onSight ? (
-          <Button size="sm" onClick={onSight}>
-            Check line of sight
-          </Button>
-        ) : null}
-      </div>
     </MapCard>
   );
 }

@@ -248,7 +248,7 @@ test.describe("Directions on a phone, more", () => {
     const errors = watchForErrors(page);
     await page.goto("/maps?lat=49&lon=3&z=5");
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-    // A saved place found by the map's search opens in the sheet, with Directions on its first line.
+    // A saved place found by the map's search has its card in the sheet's place, with Directions first.
     await page.getByLabel("Search the map").tap();
     await page.keyboard.type("Chamon", { delay: 30 });
     await page.getByRole("option", { name: /^Chamonix/ }).tap();

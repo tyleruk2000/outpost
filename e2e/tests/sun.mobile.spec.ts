@@ -1,5 +1,6 @@
 /** The Sun section of a saved place on a phone: everything in reach, nothing spilling sideways. */
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { openSheetPage } from "./maps-phone";
 
 test.use({ viewport: { width: 360, height: 740 }, timezoneId: "Europe/London" });
 
@@ -21,8 +22,13 @@ test.describe("sun times for a place, on a phone", () => {
     id = marker.id;
 
     await page.goto("/maps");
-    await page.getByRole("tab", { name: /Places/ }).tap();
+    // Chosen from Places, the place has its card; Edit on it opens its form, where its sun times are.
+    await openSheetPage(page, "Places");
     await page.getByRole("button", { name: /^Suva waterfront/ }).tap();
+    await page
+      .getByRole("region", { name: /Suva waterfront/ })
+      .getByRole("button", { name: "Edit" })
+      .tap();
     const sun = page.getByRole("button", { name: /^Sun/ });
     await sun.scrollIntoViewIfNeeded();
     await sun.tap();

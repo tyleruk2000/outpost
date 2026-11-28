@@ -1,5 +1,5 @@
 /**
- * Satellite imagery on a phone, 390 pixels wide: the button is in the map's tools, the
+ * Satellite imagery on a phone, 390 pixels wide: the switch is in the Layers sheet, the
  * picture shows under the map, and adding an area's pictures through Add a place (its day,
  * reading its figures) all fit the screen, with nothing over anything else, nothing scrolling sideways and
  * nothing too small to touch (layout-audit.ts). Against the stand-ins for NASA and
@@ -9,17 +9,18 @@ import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { auditLayout, type Finding } from "./layout-audit";
 import { type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
+import { MAPS_SHEET, setLayer } from "./maps-phone";
 import { imageryNamed, startAreaPictures } from "./satellite-flow";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
-const SHEET = 'section[aria-label="Places, routes and offline maps"]';
+const SHEET = MAPS_SHEET;
 
 async function wrong(page: Page): Promise<string[]> {
   const lowered = await page.getByRole("button", { name: /^Panel height: lowered/ }).count();
   const findings: Finding[] = await page.evaluate(auditLayout, {
     shell: ["header.bg-spine", 'nav[aria-label="Main"]'],
-    folded: lowered ? [`${SHEET} [role="tabpanel"]`] : [],
+    folded: lowered ? [`${SHEET} > div:last-child`] : [],
   });
   return (
     findings
@@ -29,13 +30,6 @@ async function wrong(page: Page): Promise<string[]> {
       .filter((finding) => !finding.what.includes("a handle of the box on the map"))
       .map((finding) => `${finding.kind}: ${finding.what} (${finding.detail})`)
   );
-}
-
-async function takeUp(page: Page, name: string): Promise<void> {
-  const icon = page.getByRole("button", { name, exact: true }).and(page.locator("[aria-pressed]"));
-  if ((await icon.count()) > 0) return icon.tap();
-  await page.getByRole("button", { name: "More map tools" }).tap();
-  await page.getByRole("menuitemcheckbox", { name, exact: true }).tap();
 }
 
 test.describe("satellite imagery on a phone", () => {
@@ -72,12 +66,7 @@ test.describe("satellite imagery on a phone", () => {
     await page.goto("/maps?lat=53.06&lon=-4.09&z=13");
     await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
 
-    await page
-      .getByRole("button", { name: /^Panel height/ })
-      .first()
-      .tap()
-      .catch(() => undefined);
-    await takeUp(page, "Satellite imagery");
+    await setLayer(page, "Satellite imagery", true);
     await page.waitForTimeout(600);
     // The picture's credit is with the others, which on a phone are one line and a press: "N more".
     await page.getByRole("button", { name: /^\d more: show all \d map credits$/ }).tap();

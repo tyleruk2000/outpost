@@ -9,6 +9,7 @@
  */
 import type { Locator, Page } from "@playwright/test";
 import { agreeClocks, api, expect, test, watchForErrors } from "./fixtures";
+import { MAPS_SHEET, openSheetPage } from "./maps-phone";
 
 test.use({ timezoneId: "Europe/London" });
 
@@ -76,14 +77,16 @@ test.describe("sun times on a phone, with no saved places", () => {
     await page.goto(GREENWICH);
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
 
-    // Before anything is opened: the sheet is lowered, and "Sun" is one of the names on it.
-    const tab = page.getByRole("tab", { name: "Sun" });
-    await expect(tab).toBeVisible();
-    await expectInReach(page, tab);
-    expect((await tab.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Before anything is opened: the sheet is lowered, and today's sunrise and sunset are written under the readout,
+    // one touch from the rest of the day.
+    const glance = page.locator("[data-sun-glance]");
+    await expect(glance).toBeVisible();
+    await expect(glance).toContainText("Sunrise");
+    await expectInReach(page, glance);
+    expect((await glance.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(page.getByRole("heading", { name: "Sun at the centre of the map" })).toBeHidden();
 
-    await tab.tap();
+    await glance.tap();
     await expect(page.getByRole("heading", { name: "Sun at the centre of the map" })).toBeVisible();
     // The same point, in the same words, as the readout at the bottom of the map.
     await expect(page.getByRole("button", { name: "Copy coordinates 51.4800, 0.0000" })).toBeVisible();
@@ -130,11 +133,10 @@ test.describe("sun times on a phone, with no saved places", () => {
       await expect(page.getByRole("button", { name: "Copy these coordinates" })).toContainText(shown, { timeout: 500 });
     }).toPass();
 
-    // The tab is remembered, and the sheet starts lowered again: one touch brings the times back.
+    // The page of the sheet is remembered, and the sheet starts lowered again: one touch on its handle brings the times back.
     await page.reload();
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole("tab", { name: "Sun" })).toHaveAttribute("aria-selected", "true");
-    await page.getByRole("tab", { name: "Sun" }).tap();
+    await page.getByRole("button", { name: /^Panel height: lowered/ }).tap();
     await expect(time(page, "Sunrise")).toHaveText(/^04:\d\d$/);
     await expectInReach(page, time(page, "Sunset"));
     expect(errors).toEqual([]);
@@ -180,7 +182,7 @@ test.describe("sun times on a phone, with no saved places", () => {
     const errors = watchForErrors(page);
     await page.goto(GREENWICH);
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("tab", { name: "Sun" }).tap();
+    await openSheetPage(page, "Sun");
 
     // The centre of the map still has its times.
     await expect(time(page, "Sunrise")).toHaveText("04:43");
@@ -190,7 +192,7 @@ test.describe("sun times on a phone, with no saved places", () => {
     await expect(page.getByText(/This page was opened over plain HTTP, so Outpost cannot find where you are\./)).toBeVisible();
     await expect(page.getByText(/Until then, move the map until its centre is where you are\./)).toBeVisible();
     // Nothing is offered that could only fail.
-    await expect(page.getByRole("tabpanel").getByRole("button", { name: "Show where I am" })).toHaveCount(0);
+    await expect(page.locator(MAPS_SHEET).getByRole("button", { name: "Show where I am" })).toHaveCount(0);
 
     const link = page.getByRole("link", { name: "Settings → HTTPS on your network" });
     await link.scrollIntoViewIfNeeded();
@@ -200,15 +202,14 @@ test.describe("sun times on a phone, with no saved places", () => {
     expect(errors).toEqual([]);
   });
 
-  test("fit a small phone: four names across the sheet, and the answer above the fold", async ({ page }) => {
+  test("fit a small phone: the way to them on the screen, and the answer above the fold", async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     const errors = watchForErrors(page);
     await page.goto(GREENWICH);
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-    for (const name of [/^Places/, /^Routes/, "Offline maps", "Sun"]) {
-      await expectInReach(page, page.getByRole("tab", { name }), String(name));
-    }
-    await page.getByRole("tab", { name: "Sun" }).tap();
+    await expectInReach(page, page.locator("[data-sun-glance]"), "the line of sun times");
+    await expectInReach(page, page.getByRole("button", { name: /^Panel height: lowered/ }), "the sheet's handle");
+    await openSheetPage(page, "Sun");
     await expect(time(page, "Sunrise")).toHaveText("04:43");
     await expectInReach(page, time(page, "Sunrise"));
     await expectInReach(page, time(page, "Sunset"));
@@ -223,7 +224,7 @@ test.describe("sun times on a phone, with no saved places", () => {
       const errors = watchForErrors(page);
       await page.goto(GREENWICH);
       await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-      await page.getByRole("tab", { name: "Sun" }).tap();
+      await openSheetPage(page, "Sun");
       await expect(page.getByText("Sunrise 4:43 am, sunset 9:21 pm", { exact: true })).toBeAttached();
       await expect(time(page, "Sunrise")).toHaveText("4:43 am");
       await expectInReach(page, time(page, "Sunrise"));
@@ -259,7 +260,7 @@ test.describe("sun times on a phone, with no saved places", () => {
     const errors = watchForErrors(page);
     await page.goto(GREENWICH);
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("tab", { name: "Sun" }).tap();
+    await openSheetPage(page, "Sun");
     await expect(time(page, "Sunrise")).toHaveText("04:43");
 
     const settings = page.getByRole("link", { name: "Settings → Appearance" });
@@ -277,10 +278,10 @@ test.describe("sun times on a phone, with no saved places", () => {
     await clock.getByRole("radio", { name: "12-hour" }).tap();
     await expect(clock.getByRole("radio", { name: "12-hour" })).toBeChecked();
 
-    // Back on the map, without loading the app again, the Sun tab is still the one chosen and its times have changed style.
+    // Back on the map, without loading the app again, the Sun page is still the one chosen and its times have changed style.
     await page.goBack();
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("tab", { name: "Sun" }).tap();
+    await openSheetPage(page, "Sun");
     await expect(page.getByText(/^Sunrise 4:\d\d am, sunset 9:\d\d pm$/)).toBeAttached();
     await expect(time(page, "Sunrise")).toHaveText(/^4:\d\d am$/);
     await expect(page.getByText(/For the 24-hour clock, see/)).toBeAttached();
@@ -306,8 +307,13 @@ test.describe("sun times for a saved place, on a phone", () => {
     id = marker.id;
 
     await page.goto("/maps");
-    await page.getByRole("tab", { name: /Places/ }).tap();
+    // Chosen from Places, the place has its card; Edit on it opens the place's form.
+    await openSheetPage(page, "Places");
     await page.getByRole("button", { name: /^Greenwich meridian/ }).tap();
+    await page
+      .getByRole("region", { name: /Greenwich meridian/ })
+      .getByRole("button", { name: "Edit" })
+      .tap();
     await expect(page.getByRole("heading", { name: "Greenwich meridian" })).toBeVisible();
 
     // One line, straight under the name, without scrolling the sheet.

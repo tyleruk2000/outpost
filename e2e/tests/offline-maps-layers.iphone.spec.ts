@@ -10,6 +10,7 @@ import path from "node:path";
 import type { Page, TestInfo } from "@playwright/test";
 import { expect, test, watchForErrors } from "./fixtures";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
+import { openLayers } from "./maps-phone";
 
 async function picture(page: Page, info: TestInfo, name: string) {
   const body = await page.screenshot();
@@ -33,10 +34,10 @@ test.describe("layer data in Offline maps on an iPhone", () => {
     await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=12`);
     await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
 
-    // The Layers tab: switches and what is shown, and for a layer with nothing held, the step that adds it.
+    // The Layers sheet: switches and what is shown, and for a layer with nothing held, the step that adds it.
     const add = page.getByRole("link", { name: "Add hospitals for United Kingdom" });
-    await page.getByRole("tab", { name: "Layers" }).tap();
-    if (!(await add.isVisible())) await page.getByRole("tab", { name: "Layers" }).tap();
+    await openLayers(page);
+    await add.scrollIntoViewIfNeeded();
     await expect(add).toBeVisible();
     await expect(page.getByRole("link", { name: "Add country boundaries for the whole world" })).toBeVisible();
     await expect(page.getByRole("button", { name: /layer data/i })).toHaveCount(0);

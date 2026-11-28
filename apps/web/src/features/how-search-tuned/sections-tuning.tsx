@@ -672,6 +672,18 @@ export function LessonsSection() {
           A proper check would be a second set of questions written by someone else, not looked at during tuning, and run once now. That has
           not been done.
         </p>
+        <p>
+          What happened on 28 November 2026. A first held-out set of 20 questions was written and run: 0.400 against 0.769 on the main set.
+          Then the held-out set was not kept apart. Its question “child has diarrhoea”, which found nothing, was named in the task, became a
+          unit test word for word, and the changes made next (other forms of a word, “has” as a small word) cover wording in several of its
+          questions. Its later 0.435 is not a clean measure, and the review said so.
+        </p>
+        <p>
+          So those 20 questions were moved into the main set, reported on their own line. The held-out set is now 40 questions written blind
+          that day: 20 before any of their results were seen (their average was looked at while working, nothing was changed for them), and
+          20 written after the review, before anything was run. They are reported apart. Their numbers are the honest ones, and they are
+          lower than the main set’s.
+        </p>
       </Prose>
       <Sub id="lessons-ablation">Ablation: take one change out</Sub>
       <Prose>

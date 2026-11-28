@@ -167,6 +167,12 @@ describe("the sidebar", () => {
     showSidebar("/radio/plans/abc");
     const sidebar = screen.getByRole("complementary", { name: "Main" });
     const under = within(sidebar).getByRole("list", { name: "Under Radio" });
+    // One column no wider than the sidebar: an implicit one grew to "How search works" on one line at 200% text and
+    // scrolled the whole sidebar sideways.
+    expect(under.className).toMatch(/grid-cols-\[minmax\(0,1fr\)\]/);
+    expect(within(sidebar).getByRole("navigation", { name: "Knowledge" }).querySelector("ul")!.className).toMatch(
+      /grid-cols-\[minmax\(0,1fr\)\]/,
+    );
     expect(
       within(under)
         .getAllByRole("link")

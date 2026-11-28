@@ -1,5 +1,5 @@
 /**
- * The grey line on a phone the width of an iPhone (390 points): the button and the time
+ * The grey line on a phone the width of an iPhone (390 points): its switch and the time
  * control within reach of a thumb and 44 points across, nothing pushed sideways off the
  * screen, the legend clear of the coordinates and the line of sun times at the bottom,
  * and the night drawn over Britain on a December evening.
@@ -10,6 +10,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { agreeClocks, expect, test, watchForErrors } from "./fixtures";
 import { centreOf, lightnessAt, mapReady, settled } from "./grey-line";
+import { openLayers } from "./maps-phone";
 
 test.use({ timezoneId: "Europe/London", viewport: { width: 390, height: 844 } });
 
@@ -54,38 +55,25 @@ test("the grey line on a phone: in reach, clear of the rest, and drawn", async (
   };
   const before = await lightnessAt(page, spot);
 
-  // On a phone a layer is switched in the column of icons where there is room for it, and in the menu at the end
-  // of the search box always. Both go by the same name.
-  const button = page.getByRole("button", { name: "Grey line (day and night)" });
-  const inMenu = async <T>(act: (item: ReturnType<Page["getByRole"]>) => Promise<T>): Promise<T> => {
-    await page.getByRole("button", { name: "More map tools" }).tap();
-    const item = page.getByRole("menuitemcheckbox", { name: "Grey line (day and night)" });
-    await expect(item).toBeVisible();
-    // Measured once the menu has finished opening: it grows into place.
-    await expect.poll(async () => (await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    return act(item);
-  };
-  if ((await button.count()) > 0) {
-    await expect.poll(() => isInReach(page, button)).toBe(true);
-    const size = (await button.boundingBox())!;
-    expect(size.width).toBeGreaterThanOrEqual(44);
-    expect(size.height).toBeGreaterThanOrEqual(44);
-    await button.tap();
-  } else {
-    await inMenu((item) => item.tap());
-  }
+  // On a phone a layer is switched in the Layers sheet, opened from the end of the search bar: a row a thumb can hit.
+  const layers = page.getByRole("button", { name: "Layers", exact: true });
+  await expect.poll(() => isInReach(page, layers)).toBe(true);
+  const size = (await layers.boundingBox())!;
+  expect(size.width).toBeGreaterThanOrEqual(44);
+  expect(size.height).toBeGreaterThanOrEqual(44);
+  const sheet = await openLayers(page);
+  const control = sheet.getByRole("switch", { name: "Grey line (day and night)" });
+  await control.scrollIntoViewIfNeeded();
+  expect((await control.locator("xpath=ancestor::li[1]").boundingBox())!.height).toBeGreaterThanOrEqual(56);
+  await control.tap();
+  // It says it is on.
+  await expect(control).toHaveAttribute("aria-checked", "true");
+  await sheet.getByRole("button", { name: "Done" }).tap();
+  await expect(sheet).toBeHidden();
 
   const legend = page.getByRole("region", { name: "Grey line" });
   await expect(legend).toBeVisible();
-  // It says it is on. The legend takes room from the column, so the icon may have given way to the menu by now.
   await settled(page);
-  if ((await button.count()) > 0) {
-    await expect(button).toHaveAttribute("aria-pressed", "true");
-  } else {
-    await inMenu((item) => expect(item).toHaveAttribute("aria-checked", "true"));
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("menuitemcheckbox", { name: "Grey line (day and night)" })).toHaveCount(0);
-  }
   await expect(legend.locator("[data-grey-line-time]")).toHaveText("Now, 17:00 on Monday 21 December 2026");
   expect(await overflow(page)).toBe(0);
 
@@ -95,9 +83,9 @@ test("the grey line on a phone: in reach, clear of the rest, and drawn", async (
     page.getByRole("button", { name: "Copy these coordinates" }),
     page.locator("[data-sun-glance]"),
     page.getByLabel("Search the map"),
-    page.getByRole("button", { name: "Maidenhead locator grid" }),
-    page.getByRole("button", { name: "Measure a distance" }),
-    button,
+    page.getByRole("button", { name: "Show where I am" }),
+    page.getByRole("button", { name: "Tools", exact: true }),
+    layers,
   ]) {
     if ((await other.count()) === 0 || !(await other.first().isVisible())) continue;
     expect(apart(box, (await other.first().boundingBox())!), `the legend and ${other}`).toBe(true);

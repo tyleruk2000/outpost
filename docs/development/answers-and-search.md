@@ -236,7 +236,16 @@ vectors, pass better reference articles, which have none); one found by meaning 
 (8) of them, never a contact; on "By meaning" (`MEANING_ONLY`) none of these apply. When the keyword
 pass found nothing, every term's count is 0 and the nearest is below `LOOSE_BELOW` (0.6), hybrid search
 drops them and returns their number as `looseHeld`; `loose=1` keeps them. Calibrated on the Pi (24
-November 2026): keyboard-mashing's nearest 0.35 to 0.58, useful meaning results 0.29 at least. It scores at most `MEANING_CEILING` (0.6) and always below the lowest result holding
+November 2026): keyboard-mashing's nearest 0.35 to 0.58, useful meaning results 0.29 at least.
+When no result holding every word is itself within the window and above the floor (`backed` in
+`blendMeaning`), the floor is `UNANCHORED_FLOOR` (0.46, for the built-in model only: `UNANCHORED_FLOORS` by model id, none for another model, said once in the log; `semantic-built-in.test.ts` checks a real question at 0.4998 and the nearest nonsense at 0.43 fall either side of it): measured on the fixture library and the
+recorded collections' 10,600 snippets with 30 nonsense strings written first, nonsense shown
+something by meaning alone fell from 7 of 34 to 0, questions losing every useful result by meaning
+alone stayed 0 of 38 (held-out, checked once afterwards: 0 of 18, 70 of 76 useful results kept).
+A result the words put down as another sense of the question's word (`WordsHeld.otherSense`, from
+`adjustFor(...).otherSense`) is not lifted by meaning: the model read the Arduino's signal generator
+as near "how to use a generator safely" and lifted it to second (with meaning, household nDCG@5
+0.837 → 0.838; that question 0.65 → 0.72). It scores at most `MEANING_CEILING` (0.6) and always below the lowest result holding
 every word (`WordsHeld.everyWord`, from `RankedItem.everyWord` and, for reference articles,
 `rescore`). For a medical question, a result that is a trusted source (`adjustFor(...).trusted`)
 with a word in its title, a heading or a tag (`parts.title > 0`: not a whole book that
@@ -290,7 +299,11 @@ fish, and the recorded collections were not recorded for these questions). A que
 whose title holds the first pattern and nothing but the question's words ("Burn" for "what to
 do for a burn") is graded 2: it has no text that could hold the other patterns, so it could
 otherwise never be more than 1, while "Ken Burns" stays 1 (`titleOnly`, `gradeByPattern` in
-`metrics.mjs`; added 28 November 2026, which moved nDCG@5 from 0.772 to 0.776). Each has graded answers
+`metrics.mjs`; added 28 November 2026, which moved nDCG@5 from 0.772 to 0.776). A first aid
+document (its title or collection says "first aid") with a shown passage whose heading holds
+the first pattern, and whose heading and text hold them all, is graded 3: its section on the
+subject, as an article titled for it (`firstAidSection`; it grades a real library's documents
+only, so the fixture's numbers do not move). Each has graded answers
 in the fixture library (`library.mjs`, item id → 0–3) and patterns for grading any
 library's results. `reference.json` is what 37 reference collections answered to them,
 with each collection's description, category, tags and language, recorded from a real
@@ -312,7 +325,22 @@ word).
   on their own line ("held-out questions (not tuned on)") and asserts nothing about them: a
   wide gap below the main set says the main set has been overfitted. First run: nDCG@5
   0.400, success@3 80%, one question with no result ("child has diarrhoea"), against 0.769
-  and 97% on the main set.
+  and 97% on the main set. The test also reports each set on the library's own items alone
+  (the reference collections were recorded for the main set's questions, so part of the
+  gap is theirs): 0.933 main, 0.709 held-out before outpost-0vri.16. After it (irregular
+  word forms, `forms.ts`; "has"/"have" as small words; any "-ise" verb as "-ize"; a word no
+  passage holds and no slip for one left out of the relaxed share, `misspelt` in
+  `keyword.ts`): main 0.772 (own 0.933), held-out 0.435 (own 0.763), and on 20 further
+  questions written before any of their results were seen 0.564 → 0.593 (own 0.710 → 0.746).
+  That held-out set was then not clean: one of its questions was named in the task and used
+  word for word in a unit test, and the changes cover its wording. Its 20 questions are now in
+  `queries.json` as set "held-out-28-nov", reported on their own line and left out of what the
+  main measures assert (they were set on the first 104), and the reference collections are not
+  measured on them (not recorded for them). `held-out.json` now holds 40 questions written blind
+  the same day, "blind-a" (the 20 further questions above, now with patterns) and "blind-b" (20
+  written after the review, before anything was run), each reported apart. At that point: main
+  0.772, first held-out set 0.435, blind-a 0.640, blind-b 0.448 (own items alone: main 0.933,
+  held-out 0.832). The web page "How search was tuned" says what happened.
 - `node scripts/search-eval.mjs http://host:8080` runs it against a running Outpost with
   GET requests only and grades by pattern, each set apart as well (a dropped connection is
   asked once more); `--rescore` also orders that server's

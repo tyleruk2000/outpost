@@ -15,7 +15,9 @@ import type {
   MedicalSheetsResponse,
   PersonResponse,
 } from "@outpost/shared";
+import { emptyPlanBody } from "@outpost/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { builtInInstallation, defaultModelDir } from "../src/modules/semantic/built-in-model.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
 let app: TestApp;
@@ -104,6 +106,111 @@ describe("several households", () => {
     expect((await app.api("GET", "/api/medical-sheets?household=gone")).status).toBe(404);
   });
 
+  it("finds a sheet in search in each household it is listed in, and in no other", async () => {
+    await ok("PATCH", "/api/settings", { "medical.inSearch": true });
+    const ana = await person("Ana");
+    const ben = await person("Ben");
+    const family = await household({ name: "Family" });
+    const cat = await person("Cat", [family.id]);
+    await ok("PUT", `/api/households/${family.id}/people`, { personIds: [ana, cat] });
+    const write = (name: string, memberId: string | null) =>
+      ok("POST", "/api/medical-sheets", { name, memberId, record: { notes: `${name} takes warfarin daily` } });
+    await write("Ana", ana);
+    await write("Ben", ben);
+    await use(family.id);
+    await write("Cat", cat);
+    const found = async () => {
+      const body = await ok<{ results: Array<{ kind: string; title: string }>; householdShown: string | null }>(
+        "GET",
+        "/api/search?q=warfarin&reference=later",
+      );
+      return {
+        titles: body.results
+          .filter((result) => result.kind === "medical")
+          .map((result) => result.title)
+          .sort(),
+        body,
+      };
+    };
+    const inFamily = await found();
+    expect(inFamily.titles).toEqual(["Medical sheet: Ana", "Medical sheet: Cat"]);
+    expect(inFamily.body.householdShown).toBe("Family");
+    await use("household");
+    expect((await found()).titles).toEqual(["Medical sheet: Ana", "Medical sheet: Ben"]);
+    // The passages a model is given follow the household too.
+    const passages = await app.ctx.services.search.searchPassages({ q: "warfarin", mode: "keyword" });
+    const owners = app.ctx.services.search.getChunks(passages.hits.map((hit) => hit.chunkId)).map((chunk) => chunk.title);
+    expect(owners.sort()).toEqual(["Medical sheet: Ana", "Medical sheet: Ben"]);
+    // Ben joins Family: his sheet is found there as well, as the screen lists it there.
+    await ok("PUT", `/api/households/${family.id}/people`, { personIds: [ana, cat, ben] });
+    await use(family.id);
+    expect((await found()).titles).toEqual(["Medical sheet: Ana", "Medical sheet: Ben", "Medical sheet: Cat"]);
+  });
+
+  it("gives no hint in another household that a word is in a sheet, a plan or a supply list", async () => {
+    await ok("PATCH", "/api/settings", { "medical.inSearch": true });
+    const family = await household({ name: "Family" });
+    // Household A (Home): two sheets and a plan saying words nothing else in the library holds.
+    const ana = await person("Ana");
+    const ben = await person("Ben");
+    await ok("POST", "/api/medical-sheets", { name: "Ana", memberId: ana, record: { notes: "Ana takes warfarin nightly" } });
+    await ok("POST", "/api/medical-sheets", { name: "Ben", memberId: ben, record: { notes: "Ben takes warfarin mornings" } });
+    await ok("POST", "/api/emergency-plans", {
+      name: "Meeting at the rendezvous",
+      kind: "other",
+      kindText: "",
+      templateId: null,
+      emergencyNumber: "999",
+      reviewEveryDays: 180,
+      body: emptyPlanBody(),
+    });
+    for (const name of ["Sauerkraut jars", "Sauerkraut tins"]) {
+      await ok("POST", "/api/supplies/items", { category: "food", quantity: 1, name });
+    }
+    // What every household may find: a note about plasters, in both.
+    for (const id of ["one", "two"]) {
+      app.ctx.services.search.upsert({
+        kind: "note",
+        entityId: id,
+        title: "First aid box",
+        url: `/notes/${id}`,
+        sections: [{ text: "Plasters and bandages." }],
+      });
+    }
+    // In A the words are there, and a slip for them is put right.
+    expect((await ok<{ didYouMean: { query: string } | null }>("GET", "/api/search?q=warfarn&reference=later")).didYouMean?.query).toBe(
+      "warfarin",
+    );
+    await use(family.id);
+    const asked = async (q: string) => {
+      const body = await ok<{
+        results: Array<{ entityId: string }>;
+        didYouMean: unknown;
+        relaxed: boolean;
+        total: number;
+        everyWord: number;
+      }>("GET", `/api/search?q=${encodeURIComponent(q)}&reference=later`);
+      return {
+        ids: body.results.map((result) => result.entityId),
+        didYouMean: body.didYouMean,
+        relaxed: body.relaxed,
+        total: body.total,
+        everyWord: body.everyWord,
+      };
+    };
+    // In B: no offer of the word, and every answer is the one given for a word no passage holds at all.
+    for (const q of ["warfarn", "rendevous", "warfarin", "rendezvous", "sauerkrat", "sauerkraut"])
+      expect((await asked(q)).didYouMean, q).toBeNull();
+    expect(await asked("warfarin plasters")).toEqual(await asked("qzxqzxqz plasters"));
+    expect(await asked("rendezvous plasters")).toEqual(await asked("qzxqzxqzxq plasters"));
+    expect(await asked("warfarin")).toEqual(await asked("qzxqzxqz"));
+    expect(await asked("sauerkraut plasters")).toEqual(await asked("qzxqzxqzxq plasters"));
+    // The passages given to an answer say nothing of it either.
+    expect(
+      (await app.ctx.services.search.searchPassages({ q: "warfarin plasters", mode: "keyword" })).hits.map((hit) => hit.coverage),
+    ).toEqual((await app.ctx.services.search.searchPassages({ q: "qzxqzxqz plasters", mode: "keyword" })).hits.map((hit) => hit.coverage));
+  });
+
   it("keeps a sheet whose person left every household where it was kept, and the sheets of someone removed with their household", async () => {
     const ana = await person("Ana");
     const family = await household({ name: "Family" });
@@ -190,5 +297,37 @@ describe("several households", () => {
     expect(facts.home!.at).toBeGreaterThanOrEqual(before);
     await use("household");
     expect((await ok<BookFacts>("GET", "/api/household-book/facts")).home).toMatchObject({ kind: "place", name: "Cottage", at: null });
+  });
+});
+
+// With the model that comes with Outpost, when its files are here.
+describe.skipIf(!builtInInstallation(defaultModelDir()).installed)("several households, with search by meaning on", () => {
+  it("finds by meaning only the current household's sheets, and another's take none of its places", { timeout: 120_000 }, async () => {
+    await ok("PATCH", "/api/settings", { "medical.inSearch": true });
+    const family = await household({ name: "Family" });
+    for (let index = 0; index < 12; index += 1) {
+      await ok("POST", "/api/medical-sheets", {
+        name: `Home ${index}`,
+        memberId: null,
+        record: { notes: `Takes warfarin, a blood thinner, dose ${index}` },
+      });
+    }
+    await use(family.id);
+    await ok("POST", "/api/medical-sheets", { name: "Cat", memberId: null, record: { notes: "Takes an anticoagulant to thin the blood" } });
+    await ok("PATCH", "/api/settings", { "search.semantic.enabled": true });
+    await app.ctx.services.semantic.settled();
+    await app.ctx.jobs.whenIdle(100_000);
+    const q = encodeURIComponent("blood thinning medicine");
+    const titles = async (extra: string) =>
+      (await ok<{ results: Array<{ title: string }> }>("GET", `/api/search?q=${q}&reference=later${extra}`)).results.map(
+        (result) => result.title,
+      );
+    // Twelve sheets of the other household are nearer in meaning; this household's one is still found, and none of theirs.
+    expect(await titles("&mode=semantic&limit=2")).toEqual(["Medical sheet: Cat"]);
+    expect((await titles("&loose=1")).filter((title) => title.startsWith("Medical sheet: Home"))).toEqual([]);
+    const passages = await app.ctx.services.search.searchPassages({ q: "blood thinning medicine", mode: "semantic", limit: 3 });
+    expect(app.ctx.services.search.getChunks(passages.hits.map((hit) => hit.chunkId)).map((chunk) => chunk.title)).toEqual([
+      "Medical sheet: Cat",
+    ]);
   });
 });

@@ -7,6 +7,7 @@
  */
 import { COLUMBUS } from "../../apps/server/test/fixtures/layers/geofabrik-stand-in.ts";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { openLayers } from "./maps-phone";
 import { removeReferencePacks } from "./reference-layers";
 
 test.describe("food and supplies for a state on a phone", () => {
@@ -68,8 +69,8 @@ test.describe("food and supplies for a state on a phone", () => {
     await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
 
     // The layer on, pharmacies alone, and the nearest from the middle of the map.
-    await page.getByRole("tab", { name: "Layers" }).click();
-    await page.getByRole("tab", { name: "Layers" }).click();
+    // On a phone what the Layers tab held is in the Layers sheet, opened from the end of the search bar.
+    await openLayers(page);
     await page.getByRole("switch", { name: "Food and supplies" }).click();
     await page
       .getByRole("list", { name: "Kinds of place" })

@@ -67,6 +67,12 @@ export const TASK_KINDS: Record<string, TaskKind> = {
     unit: "books",
     from: { to: "/library/calibre", label: "Open Import from Calibre" },
   },
+  "calibre.series": {
+    name: "Making books findable by their series",
+    about: "Writes the search entry again for books from Calibre that are in a series, once.",
+    unit: "books",
+    from: { to: "/library/calibre", label: "Open Import from Calibre" },
+  },
   "collection.move": {
     name: "Moving a collection",
     about: "Copies a collection to another storage location, checks every byte, then removes the old copy.",

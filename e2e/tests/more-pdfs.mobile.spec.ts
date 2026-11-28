@@ -7,6 +7,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { keep } from "./map-fixture";
+import { openSheetPage } from "./maps-phone";
 
 test.use({ timezoneId: "Europe/London", viewport: { width: 390, height: 844 } });
 
@@ -103,7 +104,7 @@ test.describe("more PDFs made in Outpost, on a phone", () => {
     await page.clock.setFixedTime(new Date("2026-06-21T09:00:00Z"));
     await page.goto("/maps?lat=51.48&lon=0&z=9");
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("tab", { name: "Sun" }).tap();
+    await openSheetPage(page, "Sun");
     await expect(page.getByRole("heading", { name: "Sun at the centre of the map" })).toBeVisible();
 
     const open = page.getByRole("button", { name: "A PDF of sun times, day by day" });
