@@ -280,8 +280,13 @@ describe("joining networks and routing", () => {
     north = await network("north", franceNorth(), "FR");
     south = await network("south", franceSouth(), "FR");
   });
-  const plan = (sources: Array<typeof gb>, points: Array<{ lat: number; lon: number; name: string }>, crossing = "any") =>
-    planRoute(buildGraph(sources), points, { crossing, units: "km", request: { points, crossing }, now: Date.parse("2026-11-22") });
+  const plan = (sources: Array<typeof gb>, points: Array<{ lat: number; lon: number; name: string | null }>, crossing = "any") =>
+    planRoute(buildGraph(sources), points, {
+      crossing,
+      units: "km",
+      request: { points: points.map((p) => ({ lat: p.lat, lon: p.lon, name: p.name ?? undefined })), crossing },
+      now: Date.parse("2026-11-22"),
+    });
 
   it("joins two extracts at the nodes they share, keeping the way they both hold once", () => {
     const graph = buildGraph([north, south]);
@@ -375,6 +380,15 @@ describe("joining networks and routing", () => {
       /“Chamonix” is more than 40 km from any main road kept for France: only north is kept\. Add roads for all of France/,
     );
     expect(far.details).toMatchObject({ missing: [], far: [{ index: 1, name: "Chamonix", country: { code: "FR" }, distanceM: 40_000 }] });
+  });
+
+  it("names a point with no name of its own by where it is, not only as the start or the end", () => {
+    // As a point pressed on the map arrives: its "Point at …" name is taken off (ownName), leaving none.
+    const pressed = { lat: CHAMONIX.lat, lon: CHAMONIX.lon, name: ownName("Point at 45.9237, 6.8694") };
+    const far = problem(() => plan([gb, north], [LEATHERHEAD, pressed]));
+    expect(far.message).toMatch(/^The end \(45\.9237, 6\.8694\) is more than 40 km from any main road kept for France/);
+    const start = problem(() => plan([gb, north], [{ ...pressed, lat: 45.9, lon: 6.8 }, LEATHERHEAD]));
+    expect(start.message).toMatch(/^The start \(45\.9000, 6\.8000\) is more than 40 km/);
   });
 
   it("says which countries a route needs before it is planned, without reading a network", () => {

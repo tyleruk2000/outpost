@@ -475,8 +475,11 @@ describe("a plan", () => {
     async function editName() {
       show("/prepare/plans/p1", <PlanPage />, "/prepare/plans/:id");
       const name = (await screen.findAllByRole("textbox", { name: "Name" }))[0]!;
-      await userEvent.clear(name);
-      await userEvent.type(name, "Power cut (mine)");
+      // The whole name in one change, over what was there: typed a key at a time, a loaded machine could pause for
+      // longer than the plan waits before saving (700 ms), and a name cut short was sent (outpost-dcnl).
+      await userEvent.tripleClick(name);
+      await userEvent.paste("Power cut (mine)");
+      expect(name).toHaveValue("Power cut (mine)");
       expect(await screen.findByText("This plan was changed somewhere else")).toBeInTheDocument();
     }
 
@@ -512,7 +515,9 @@ describe("a plan", () => {
       await waitFor(() => expect(nameBox()).toHaveValue("Power cut (from the kitchen)"));
       expect(screen.queryByText("This plan was changed somewhere else")).toBeNull();
       expect(puts(server)).toHaveLength(1);
-      await userEvent.type(screen.getByLabelText("In your words (optional)"), "Storm");
+      // In one change, as the name above: typed a key at a time, a pause could save "Sto".
+      await userEvent.click(screen.getByLabelText("In your words (optional)"));
+      await userEvent.paste("Storm");
       await waitFor(() => expect(puts(server)).toHaveLength(2));
       expect(puts(server)[1]!.body).toMatchObject({ name: "Power cut (from the kitchen)", kindText: "Storm", baseUpdatedAt: THEIRS });
     });

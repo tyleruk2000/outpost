@@ -9,6 +9,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EventBus } from "../src/core/events.ts";
 import { JOB_HISTORY_KEPT_MS, JobQueue, MAX_JOB_EVENTS, MAX_JOB_SAMPLES, paceOf } from "../src/core/jobs.ts";
+import { HEAVY_JOB_TYPES } from "../src/core/memory.ts";
 import { openDatabase } from "../src/db/client.ts";
 import { jobSamples, jobs } from "../src/db/schema.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
@@ -301,6 +302,8 @@ describe("the jobs API", () => {
     expect(types.filter((type) => !TASK_KINDS[type])).toEqual([]);
     // And nothing named that the server no longer runs.
     expect(Object.keys(TASK_KINDS).filter((type) => !types.includes(type))).toEqual([]);
+    // Every job named heavy, which waits for memory, is one the server runs: a renamed job would silently stop waiting.
+    expect([...HEAVY_JOB_TYPES].filter((type) => !types.includes(type))).toEqual([]);
     for (const kind of Object.values(TASK_KINDS)) {
       expect(kind.about).toMatch(/^[A-Z].*\.$/);
       expect(kind.name).toMatch(/^[A-Z].*[^.]$/);

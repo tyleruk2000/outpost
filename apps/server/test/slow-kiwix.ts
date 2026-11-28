@@ -23,7 +23,7 @@ export interface SlowBook {
   /** The archive's file name without ".zim"; also its name in addresses. */
   name: string;
   title: string;
-  /** How long one search of this book takes, in milliseconds. */
+  /** How long one search of this book takes, in milliseconds; `Infinity` never answers (it waits for the request to close). */
   delayMs: number;
   /**
    * How long one search of its titles takes. Given, a title search takes one of the
@@ -170,7 +170,9 @@ export async function startSlowKiwix(options: {
       });
       await place();
       kiwix.started.push(`${book.name}: ${word}`);
-      await new Promise((resolve) => setTimeout(resolve, book.delayMs));
+      // Infinity: never answers, and holds its place until whoever asked gives up and closes the request.
+      if (book.delayMs === Number.POSITIVE_INFINITY) await new Promise((resolve) => response.once("close", resolve));
+      else await new Promise((resolve) => setTimeout(resolve, book.delayMs));
       if (gone) wasted += 1;
       leave();
       if (gone) return;

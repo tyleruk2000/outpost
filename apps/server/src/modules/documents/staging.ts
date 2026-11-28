@@ -11,7 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { AppError } from "../../core/errors.ts";
-import { READ_NO_FOLLOW } from "../../core/fs-safe.ts";
+import { openRegularFile, READ_NO_FOLLOW } from "../../core/fs-safe.ts";
 import { assertContentMatches, type FileFormat, formatForName, SNIFF_BYTES } from "./file-types.ts";
 
 export const INCOMING_DIR = "documents/.incoming";
@@ -137,9 +137,12 @@ export async function stageStream(source: AsyncIterable<Buffer>, options: StageO
   }
 }
 
-/** Reads up to `length` bytes from the start of a file, by its path or through a handle already open (left open). */
+/**
+ * Reads up to `length` bytes from the start of a file, by its path or through a handle already open (left open).
+ * A path is opened by its own name, never through a link or a pipe put there (`openRegularFile`).
+ */
 export async function readHead(file: string | fs.promises.FileHandle, length = SNIFF_BYTES): Promise<Buffer> {
-  const handle = typeof file === "string" ? await fs.promises.open(file, "r") : file;
+  const handle = typeof file === "string" ? (await openRegularFile(file)).handle : file;
   try {
     const buffer = Buffer.alloc(length);
     let read = 0;
@@ -234,6 +237,17 @@ export async function putBack(to: string, from: string): Promise<boolean> {
  * be unchanged from start to end; the original's name is then removed only while it is still
  * that file, unchanged. If it is not, it is left where it is (`leftAtSource`), and the copy,
  * which is of the file that was read, is kept.
+ *
+ * What is left of a window: the check of the original's name (`lstat`) and its removal
+ * (`unlink`) are two calls, and something put at that name between them (microseconds) is
+ * what is removed. `unlink` takes away a name and never follows a link, so the most this can
+ * cost is a name put there in that instant: a link (never what it points to), or another
+ * file's name (the file itself survives under any other name it has). POSIX has no way to
+ * remove a name only if it is a given file. Renaming the original aside first, checking it
+ * there and putting it back if it is not ours only moves the window to the put back, and on
+ * the FAT and exFAT drives most cross-drive moves come from, which have no hard links to
+ * put back with, would leave a person's file under a name of Outpost's; those drives have no
+ * symbolic links to swap in either. So it is left as it is (outpost-xs32, 28 Nov 2026).
  */
 export async function moveOriginal(
   from: string,

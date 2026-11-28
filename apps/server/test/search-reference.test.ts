@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { referenceTimings, resultsFromEach } from "../src/modules/kiwix/index.ts";
 import { createPlaces, createSearchQueue } from "../src/modules/kiwix/search-queue.ts";
-import { inTurn, missingMessage, referenceBudgets } from "../src/modules/search/service.ts";
+import { inTurn, missingMessage, referenceBudgets, referenceClock } from "../src/modules/search/service.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { type SlowBook, type SlowKiwix, startSlowKiwix, uuidFor, writeArchives } from "./slow-kiwix.ts";
 
@@ -310,16 +310,43 @@ describe("search in two parts", () => {
   });
 
   it("stops at its budget for the whole search and names every collection it did not reach", async () => {
-    Object.assign(referenceBudgets, { inPartsMs: 300 });
-    const { base, kiwix } = await world(Array.from({ length: 8 }, (_, index) => book(index + 1, 180)));
-    const lines = await readReference(base, "water");
-    const end = lines.at(-1)!;
-    // Three at a time, 180 ms each: one round fits in 300 ms, the second is under way, the last two never began.
-    expect(end.searched).toBe(3);
-    expect(end.missing.map((item: Line) => item.title)).toEqual(["Book 04", "Book 05", "Book 06", "Book 07", "Book 08"]);
-    expect(end.at).toBeLessThan(450);
-    await kiwix.idle();
-    expect(kiwix.started).toHaveLength(6);
+    // The first three answer at once and the rest never do, and the budget runs out when the test says, not by the
+    // machine's clock: with 180 ms each against 300, a loaded machine reached fewer (outpost-ehet).
+    Object.assign(referenceBudgets, { inPartsMs: 1000 });
+    const asked: number[] = [];
+    const budget = new AbortController();
+    const real = referenceClock.budget;
+    referenceClock.budget = (ms) => {
+      asked.push(ms);
+      return budget.signal;
+    };
+    try {
+      const books = Array.from({ length: 8 }, (_, index) => book(index + 1, index < 3 ? 0 : Number.POSITIVE_INFINITY));
+      const { base, kiwix } = await world(books);
+      const reading = readReference(base, "water");
+      // Three at a time: the first three answered and the next three are under way.
+      await vi.waitFor(() => expect(kiwix.started).toHaveLength(6), { timeout: 15_000, interval: 5 });
+      let spent = false;
+      let endedBefore = false;
+      void reading.then(() => (endedBefore = !spent));
+      setTimeout(() => {
+        spent = true;
+        budget.abort();
+      }, 50);
+      const lines = await reading;
+      expect(endedBefore).toBe(false);
+      const end = lines.at(-1)!;
+      expect(asked).toEqual([1000]);
+      expect(end.searched).toBe(3);
+      expect(end.missing.map((item: Line) => item.title)).toEqual(["Book 04", "Book 05", "Book 06", "Book 07", "Book 08"]);
+      // It ended because the budget was spent (the three under way never answer, so nothing else could end it), and
+      // no later: nothing more was asked, and what was under way was given up.
+      await kiwix.idle();
+      expect(kiwix.started).toHaveLength(6);
+      expect(kiwix.wasted()).toBe(3);
+    } finally {
+      referenceClock.budget = real;
+    }
   });
 
   it("says which collection could not be searched", async () => {

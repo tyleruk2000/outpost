@@ -192,7 +192,10 @@ crosses for more than a corner. Before you press anything it says what is missin
 The line between points is only a guide: a road may go round a country the line crosses.
 If a route still cannot be planned, the message names the countries, with the same button,
 or the point that is too far from any main road kept ("more than 40 km from any main road
-kept for France: only Nord-Pas-de-Calais is kept").
+kept for France: only Nord-Pas-de-Calais is kept"). A point is named by its own name; one
+pressed on the map, which has none, by its place: "The end (45.9237, 6.8694) is more than
+40 km…", or, once it has joined a road, "No road route joins the start (on the A40) and
+the end (on the N205)".
 
 Distances are in kilometres or miles, as you choose.
 

@@ -21,6 +21,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   orderly stop nor a power cut uses up one of a job's attempts; a job that was running
   when the server died three times in a row is not started again, with a note to resume
   it, so that one which takes the server down cannot do so on every start.
+- Work that needs a lot of memory (reading a country file or nearby places, building
+  routes, search by meaning, reading a PDF or an EPUB, OCR) does not start beside other
+  such work while memory is low: less than 1 GB free, or under a container's limit less
+  than 35% of it. It waits, with "Waiting for memory: … is running" on **Downloads and
+  tasks**, and starts when the other ends or memory comes back, the one that has waited
+  longest first. A note's text is read at once; a walking and cycling build, which runs
+  in its own container, holds nothing back.
 - Live updates to the browser over one server-sent-events stream.
 - An orderly stop on SIGTERM or SIGINT: stop accepting, end live streams, give requests
   three seconds, stop jobs so they resume, close the database; exit anyway after eight
@@ -104,7 +111,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - Uploads of PDF, EPUB, Markdown, text, CSV, JSON, HTML and images: type checked by
   content, duplicates found by checksum, originals kept unchanged.
 - Text extracted for search from PDF (by page), EPUB, Markdown, HTML and text, in a
-  worker thread.
+  worker thread. PDFs are read in pieces as their pages need them, for text and for OCR,
+  not loaded whole first; the PDFs being read at once hold at most 512 MB between them,
+  and one that would go past that waits, saying so.
 - An EPUB reader: contents with cover, the book's table of contents, chapters in order,
   pictures, footnotes, tables and links between chapters, drawn from plain values (never
   the book's HTML). The place reached is kept per device; DRM books are refused; fixed
@@ -818,6 +827,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - The Sun tab moves to the new day at midnight.
 - Mesh radio: a radio cannot rename another, and a long topic no longer wipes state.
 - M4A or M4B files of thousands of parts no longer stall reading tags.
+- The server no longer aborts ("FATAL ERROR: Error::New napi_get_last_error_info") when
+  a database check or a count of map layers is stopped in the moment its worker loads
+  SQLite: such a worker is ended only once SQLite has loaded in it.
 - Very long Japanese or emoji file names are shortened instead of failing.
 - A model reply stops where its reader stopped; Chat no longer scrolls you back down.
 - A failed decryption no longer leaves the Encryption screen busy.
@@ -831,6 +843,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - Road routes say **Great Britain** for the United Kingdom's roads when those are Great
   Britain's alone (England, Scotland and Wales), and no longer take a point in Northern
   Ireland as covered by them or join it to a road across the North Channel.
+- A road route's start, end or via point pressed on the map is named in its messages by
+  where it is ("The end (45.9237, 6.8694) is more than 40 km…", "the start (on the A40)"),
+  not only as "the start" or "the end".
 - Offline maps lists a map under the country most of its land is in, by the country
   outlines, not by boxes: Bavaria under Germany, a map imported from a file under its
   country rather than **Other areas**. A map of a part of a country (England, a region the

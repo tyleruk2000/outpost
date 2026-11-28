@@ -6,7 +6,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { CleanupPlan, CleanupResult, NetworkStatus } from "@outpost/shared";
 import { NETWORK_SCAN_LIMITS } from "@outpost/shared";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPacer, runScan, type ScanLimits } from "../src/modules/network/scan.ts";
 import { webUrlOf } from "../src/modules/network/service.ts";
 import { planSubnets } from "../src/modules/network/subnets.ts";
@@ -188,14 +188,27 @@ describe("a scan", () => {
     };
     const { subnets } = planSubnets(world.interfaces);
     const limits: ScanLimits = { ...FAST, packetsPerSecond: 100, concurrent: 3 };
-    const started = Date.now();
-    await runScan(counted, subnets, { limits, signal: new AbortController().signal });
-    const times = system.sent.map((entry) => entry.at).sort((a, b) => a - b);
-    expect(most).toBeLessThanOrEqual(3);
-    // 100 a second: over the whole scan, no faster than that (timers may fire a millisecond or two early or late, one at a time).
-    expect(times.at(-1)! - times[0]!).toBeGreaterThanOrEqual((times.length - 1) * 10 - 5);
-    for (let i = 1; i < times.length; i += 1) expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(5);
-    expect(Date.now() - started).toBeGreaterThanOrEqual((times.length - 1) * 9);
+    // On a clock of the test's own: on the real one, the moment a probe was noted could come a few milliseconds
+    // after the moment the pacer let it start when the machine was loaded, and two looked closer than they were
+    // (outpost-o9fq). Here no time passes but what the timers are moved on by, so each is noted when it started.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    try {
+      const started = Date.now();
+      const scan = runScan(counted, subnets, { limits, signal: new AbortController().signal });
+      let finished = false;
+      void scan.then(() => (finished = true));
+      while (!finished) await vi.advanceTimersByTimeAsync(1);
+      await scan;
+      const times = system.sent.map((entry) => entry.at).sort((a, b) => a - b);
+      expect(times.length).toBeGreaterThan(20);
+      expect(most).toBeLessThanOrEqual(3);
+      // 100 a second: 10 ms between any two, and so over the whole scan.
+      for (let i = 1; i < times.length; i += 1) expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(10);
+      expect(times.at(-1)! - times[0]!).toBeGreaterThanOrEqual((times.length - 1) * 10);
+      expect(Date.now() - started).toBeGreaterThanOrEqual((times.length - 1) * 10);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("does not send a burst after the computer has been too busy to keep time", async () => {

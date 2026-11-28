@@ -1148,15 +1148,20 @@ For **Settings → Updates** ([updating.md](updating.md)).
 - **Fallback typefaces.** Noto Sans, Noto Sans Arabic, Hebrew, Devanagari, Thai, SC and KR
   (The Noto Project Authors), SIL Open Font License 1.1, from the variable files in
   https://github.com/google/fonts (`ofl/notosans*`, read 2026-11-22), instanced and subset
-  with fontTools 4.68 for print; `OFL.txt` in `apps/web/src/features/print-kit/fonts/noto/`.
-  The bold Arabic and Hebrew (`NotoSansArabic-Bold.ttf`, `NotoSansHebrew-Bold.ttf`) are made
-  by `scripts/make-print-fonts.py` (run by hand; it fetches nothing) from
+  for print; `OFL.txt` in `apps/web/src/features/print-kit/fonts/noto/`. Which fontTools
+  made the regulars was not recorded (an earlier note said 4.68, which is not borne out: the
+  steps below with 4.60.1 make the same files). The bolds (`NotoSans-Bold.ttf`,
+  `NotoSansArabic-Bold.ttf`, `NotoSansHebrew-Bold.ttf`) are made by
+  `scripts/make-print-fonts.py` (run by hand; it fetches nothing) from
+  `ofl/notosans/NotoSans[wdth,wght].ttf` (Version 2.015, SHA-256 bfb7bb69…6b3d),
   `ofl/notosansarabic/NotoSansArabic[wdth,wght].ttf` and
   `ofl/notosanshebrew/NotoSansHebrew[wdth,wght].ttf` in the same repository (downloaded
   2026-11-28): instanced at wght 700 and wdth 100 with fontTools 4.60.1, subset to exactly the
   letters of the shipped regulars with every layout feature kept, and named Bold. The same
   steps at wght 400 give files the same size as the shipped regulars, differing only in a few
-  bytes of the head table (dates and checksums).
+  bytes of the head table (dates and checksums). `NotoSans-Bold.ttf` was remade so on
+  28 Nov 2026: its outlines are unchanged, and its names, style bits and weight now say Bold
+  (before, they said Regular).
 
 ## Printed power plan: where the fuses go (read 2026-11-22)
 

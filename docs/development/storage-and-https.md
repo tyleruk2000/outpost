@@ -67,6 +67,31 @@ computer that set the passphrase.
   thread; checks (`quick_check`, `integrity_check`) run on the `database` queue the same
   way. `VACUUM` holds the write lock; requests that may write are counted from start to
   finish so a reclaim can wait for them. Code: `apps/server/src/modules/database/`.
+- **Links put where a file was** (`openRegularFile` in `core/fs-safe.ts`: `O_NOFOLLOW`
+  and `O_NONBLOCK`, then a check that the handle is a regular file, everything read
+  through it). Used for every file a person may keep where they put it: a document's
+  original (served, read for text, PDF pages and OCR, EPUB and ZIP reading, moved,
+  copied onto a portable drive), a saved web page checked before it is replaced, the
+  first bytes sniffed of an upload or an audiobook's files, and Calibre's book files and
+  covers. Not used, on purpose:
+  - files a request names to bring in from storage (a ZIM, a map or country file, an
+    `.osm.pbf` for routes, a release file, a Calibre folder): links to another location
+    or under the storage roots are a set-up people make on purpose
+    (`resolveFollowingLinks`). The link is followed and checked when the request is made
+    and opened again by name later, so a link changed in between is followed; closing
+    that needs each reader (the PBF, tar and minisign readers, kiwix-serve, which opens
+    archives itself) to take the handle that was checked.
+  - an installed collection's own files (map tiles, Kiwix archives, VOACAP and P.533
+    data, downloads being checked): a link there may be the same set-up, and each is read
+    as its own format, never sent on as it is.
+  - Outpost's data folder (attachments, board files, covers, extracted text), which is no
+    storage location and is written by nothing else.
+- **Removing an original moved from another drive** checks its name (`lstat`) and then
+  removes it (`unlink`): something put at that name between the two is what is removed.
+  `unlink` never follows a link, so at most a name put there in that instant goes, never
+  a file's contents under another name. POSIX cannot remove a name only if it is a given
+  file, and renaming it aside first would leave a person's file under one of Outpost's
+  names on FAT and exFAT, which cannot put it back with a hard link (see `moveOriginal`).
 
 ## HTTPS internals
 
