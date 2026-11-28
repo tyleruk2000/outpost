@@ -71,7 +71,7 @@ describe("other ways of saying a word", () => {
     expect(expandQuery(parseQuery("paracetamol ")).also).toEqual(["acetaminophen"]);
     expect(expandQuery(parseQuery("aluminium ")).also).toEqual(["aluminum"]);
     expect(expandQuery(parseQuery("CPR ")).also).toContain("resuscitation");
-    expect(expandQuery(parseQuery("burns ")).also).toEqual(["scald"]);
+    expect(expandQuery(parseQuery("burns ")).also).toEqual(["scald", "burnt"]);
   });
 
   it("knows a phrase of the table by its words that matter, since the small ones are dropped first", () => {
@@ -165,7 +165,7 @@ describe("other ways of saying a word", () => {
     expect(expandQuery(parseQuery("change car battery ")).also).toEqual(["replace", "fit"]);
     expect(expandQuery(parseQuery("change of plan ")).also).toEqual([]);
     expect(expandQuery(parseQuery("treat water ")).also).toEqual(["purify", "disinfect"]);
-    expect(expandQuery(parseQuery("treat a burn ")).also).toEqual(["scald"]);
+    expect(expandQuery(parseQuery("treat a burn ")).also).toEqual(["scald", "burnt"]);
   });
 
   it("never widens a word in quotes", () => {
@@ -272,14 +272,26 @@ describe("other forms of the same word", () => {
     expect(wordFormsOf("childhood")).toEqual([]);
   });
 
-  it("searches them with the word, without saying so, and counts them nearly as typed", async () => {
+  it("leaves out every family where a form is commonly another word or sense", () => {
+    // Either side: "a sink" and "sank", "tears" and "torn", "lights" and "lit", "a fly" and "flew", "to found" and "find".
+    for (const word of [
+      ...["sink", "sank", "tears", "torn", "light", "lights", "lit", "drives", "drove", "means", "meant", "fly", "flies"],
+      ...["flew", "hide", "hidden", "find", "found", "people", "fed", "broke", "fall", "fallen", "drunk", "thought", "stand"],
+      ...["stood", "made", "lying", "lies", "given", "loaves", "appendices", "woke", "swollen", "blown", "drawn", "struck"],
+    ]) {
+      expect(wordFormsOf(word), word).toEqual([]);
+    }
+    expect(wordFormsOf("broken")).toEqual(["break"]);
+  });
+
+  it("searches them with the word, says so, and counts them nearly as typed", async () => {
     const test = await app();
-    note(test, "d", "Rashes in children", "A rash that does not fade under a glass needs a doctor at once.");
+    note(test, "r", "Rashes in children", "A rash that does not fade under a glass needs a doctor at once.");
     note(test, "t", "Teeth", "Brush teeth twice a day.");
     const child = await search(test, "child with a rash");
-    expect(ids(child)).toEqual(["d"]);
-    expect(child.alsoSearched).not.toContain("children");
-    expect(child.results[0].why).not.toMatch(/also matched|said another way/);
+    expect(ids(child)).toEqual(["r"]);
+    expect(child.alsoSearched).toContain("children");
+    expect(child.results[0].why).not.toMatch(/said another way/);
     expect(ids(await search(test, "tooth"))).toEqual(["t"]);
     const { parsed } = expandQuery(parseQuery("child "));
     const terms = scoringTerms(parsed, () => 1);

@@ -30,8 +30,8 @@ export interface ParsedQuery {
   alternatives?: string[][];
   /**
    * For each required term: those of its `alternatives` that are the same word in another
-   * form ("children" for "child", forms.ts). They count nearly as typed and are not shown
-   * as also searched.
+   * form ("children" for "child", forms.ts). They count nearly as typed, and are shown as
+   * also searched like the rest.
    */
   wordForms?: string[][];
   /**
@@ -129,8 +129,8 @@ export function expandQuery(parsed: ParsedQuery): { parsed: ParsedQuery; also: s
     index = expansion.start + expansion.length;
   }
   for (; index < parsed.required.length; index += 1) asTyped(index);
-  const forms = new Set(wordForms.flat());
-  const also = [...new Set(alternatives.flat())].filter((word) => !forms.has(word));
+  // Other forms of a word are listed too: everything searched besides what was typed is said.
+  const also = [...new Set(alternatives.flat())];
   return { parsed: { ...parsed, required, quoted, alternatives, wordForms, joined, prefixLast }, also };
 }
 

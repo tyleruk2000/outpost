@@ -4,14 +4,21 @@
  * ("batteries" and "battery", "boiling" and "boil") but know nothing of irregular ones:
  * "child" never found "children", "tooth" never "teeth", "bitten" never "bite". Each
  * family below is one word in its forms; a word typed in one form is also searched in
- * the others. Unlike other ways of saying a word (synonyms.ts) these are the word
- * itself: they count nearly as typed (`FORM_CREDIT.inflected`) and are not listed as
- * "also searched".
+ * the others, and listed under "also searched" like any other widening. They count
+ * nearly as typed (`FORM_CREDIT.inflected`).
  *
- * Only forms that are not also a common other word: no "saw" for "see" (a saw), "left"
- * for "leave", "felt" for "feel", "spoke" for "speak", "stuck" for "stick", "won" for
- * "win" (the index reads "won't" as "won" and "t"), and no "lives" or "leaves" (also the
- * verbs "live" and "leave", which the index stems the same).
+ * Only families where no form is commonly another word or another sense: a form searched
+ * for one word finds pages about the other. Left out for that reason (28 November 2026):
+ * person/people, loaf/loaves (to loaf), appendix/appendices (a book's), feed/fed (fed up),
+ * broke (penniless; break/broken stay), fall/fallen (the season), swell/swollen (a sea's),
+ * drunk (drink/drank stay), light/lit, given (give/gave stay), drive/drove/driven (a
+ * drive, a drove), tear/torn (tears), blow/blew/blown (a blow), sink/sank/sunk (a sink),
+ * wake/woke/woken, hide/hid/hidden (a hide), mean/meant (a means), think/thought (a
+ * thought), find/found (to found), stand/stood (a stand), make/made (a car's make),
+ * draw/drew/drawn (a draw), fly/flew/flown (a fly), shake/shook/shaken (a shake),
+ * strike/struck (a strike), lie/lay/lying (a lie); and never saw/see, left/leave,
+ * felt/feel, spoke/speak, stuck/stick, won/win ("won't" is read as "won" and "t"),
+ * lives/life or leaves/leaf (the verbs live and leave, which the index stems the same).
  */
 import { stem } from "./stem.ts";
 
@@ -25,12 +32,10 @@ const FAMILIES: string[][] = [
   ["louse", "lice"],
   ["man", "men"],
   ["woman", "women"],
-  ["person", "people"],
   ["knife", "knives"],
   ["wolf", "wolves"],
   ["half", "halves"],
   ["shelf", "shelves"],
-  ["loaf", "loaves"],
   ["thief", "thieves"],
   ["wife", "wives"],
   ["calf", "calves"],
@@ -45,42 +50,31 @@ const FAMILIES: string[][] = [
   ["phenomenon", "phenomena"],
   ["crisis", "crises"],
   ["diagnosis", "diagnoses"],
-  ["appendix", "appendices"],
   // Verbs: the stemmer joins "bites", "biting" and "bite"; these are the forms it cannot.
   ["bite", "bitten"],
   ["sting", "stung"],
   ["freeze", "froze", "frozen"],
   ["bleed", "bled"],
-  ["feed", "fed"],
-  ["break", "broke", "broken"],
-  ["fall", "fallen"],
-  ["swell", "swollen"],
+  ["break", "broken"],
   ["eat", "ate", "eaten"],
-  ["drink", "drank", "drunk"],
+  ["drink", "drank"],
   ["catch", "caught"],
   ["dig", "dug"],
   ["build", "built"],
   ["burn", "burnt"],
-  ["light", "lit"],
   ["grow", "grew", "grown"],
   ["choose", "chose", "chosen"],
   ["take", "took", "taken"],
-  ["give", "gave", "given"],
-  ["drive", "drove", "driven"],
+  ["give", "gave"],
   ["ride", "rode", "ridden"],
   ["write", "wrote", "written"],
-  ["tear", "torn"],
   ["wear", "wore", "worn"],
   ["throw", "threw", "thrown"],
-  ["blow", "blew", "blown"],
-  ["sink", "sank", "sunk"],
   ["shrink", "shrank", "shrunk"],
   ["swim", "swam", "swum"],
   ["run", "ran"],
   ["begin", "began", "begun"],
   ["hang", "hung"],
-  ["wake", "woke", "woken"],
-  ["hide", "hid", "hidden"],
   ["forget", "forgot", "forgotten"],
   ["keep", "kept"],
   ["sleep", "slept"],
@@ -89,28 +83,18 @@ const FAMILIES: string[][] = [
   ["send", "sent"],
   ["spend", "spent"],
   ["bend", "bent"],
-  ["mean", "meant"],
   ["hold", "held"],
   ["sell", "sold"],
   ["tell", "told"],
   ["buy", "bought"],
   ["bring", "brought"],
-  ["think", "thought"],
   ["teach", "taught"],
   ["fight", "fought"],
-  ["find", "found"],
-  ["stand", "stood"],
   ["get", "got", "gotten"],
   ["go", "went", "gone"],
   ["come", "came"],
-  ["make", "made"],
   ["know", "knew", "known"],
-  ["draw", "drew", "drawn"],
-  ["fly", "flew", "flown"],
-  ["shake", "shook", "shaken"],
-  ["strike", "struck"],
   ["die", "dies", "died", "dying"],
-  ["lie", "lies", "lying"],
   ["tie", "ties", "tied", "tying"],
 ];
 
