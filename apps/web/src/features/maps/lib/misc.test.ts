@@ -209,6 +209,31 @@ describe("search results", () => {
     expect(results[3]!.distance).toBeGreaterThan(150_000);
   });
 
+  it("lists the person's own places and routes nearest to the centre of the map first, the nearest kept when there are many", () => {
+    const centre = { lat: 53.0685, lon: -4.0763 };
+    const results = buildSearchResults({
+      query: "hut",
+      coordinate: null,
+      places: [place(1, "Hut Hill")],
+      markers: [
+        marker("far", "Hut in the Cairngorms", { lat: 57.07, lon: -3.67 }),
+        marker("near", "Hut below the col", { lat: 53.07, lon: -4.08 }),
+        marker("mid", "Hut at Ogwen", { lat: 53.12, lon: -4.01 }),
+        ...Array.from({ length: 4 }, (_, index) => marker(`x${index}`, `Hut ${index} in Kent`, { lat: 51.2, lon: 1 })),
+      ],
+      tracks: [track("t1", "Hut to hut", { bounds: [-4.2, 53.1, -4.1, 53.2] })],
+      center: centre,
+    });
+    expect(results.map((result) => result.title)).toEqual([
+      "Hut below the col",
+      "Hut at Ogwen",
+      "Hut to hut",
+      "Hut 0 in Kent",
+      "Hut 1 in Kent",
+      "Hut Hill",
+    ]);
+  });
+
   it("shows coordinates and grid references as results of their own", () => {
     const grid = buildSearchResults({
       query: "sh 609 543",

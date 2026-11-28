@@ -1,0 +1,220 @@
+/**
+ * Browsing on a phone: the Layers and Tools sheets the two buttons over the map open, the
+ * buttons themselves, and what a `?tab=` link opens now that the tab row has gone.
+ */
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Tooltip } from "radix-ui";
+import type { ReactNode } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { type MapToolsInput, mapTools } from "../map-chrome";
+import { LayersSheet, layerRows } from "./layers-sheet";
+import { LayersButton, PhoneMapButtons } from "./map-buttons";
+import { phonePage, phoneTarget, wideTab } from "./sheet-page";
+import { ToolsSheet, toolRows } from "./tools-sheet";
+
+function input(overrides: Partial<MapToolsInput> = {}): MapToolsInput {
+  return {
+    tool: "browse",
+    onToolChange: () => {},
+    rotated: false,
+    onResetNorth: () => {},
+    locate: "off",
+    onLocate: () => {},
+    hillshade: true,
+    onHillshadeChange: () => {},
+    contours: false,
+    contourReach: "drawn",
+    onContoursChange: () => {},
+    locatorGrid: false,
+    onLocatorGridChange: () => {},
+    repeaters: false,
+    onRepeatersChange: () => {},
+    greyLine: false,
+    onGreyLineChange: () => {},
+    satellite: false,
+    onSatelliteChange: () => {},
+    mapStyle: "standard",
+    onMapStyleChange: () => {},
+    roadNumbers: false,
+    onRoadNumbersChange: () => {},
+    magneticLines: false,
+    onMagneticLinesChange: () => {},
+    utmGrid: false,
+    onUtmGridChange: () => {},
+    disabled: false,
+    ...overrides,
+  };
+}
+
+const withTooltips = (children: ReactNode) => <Tooltip.Provider>{children}</Tooltip.Provider>;
+
+describe("what a tab named in a link opens on a phone", () => {
+  it("opens Places, Routes and Sun as pages of the sheet, and Layers and Offline in the Layers sheet", () => {
+    expect(phoneTarget("places")).toEqual({ page: "places" });
+    expect(phoneTarget("routes")).toEqual({ page: "routes" });
+    expect(phoneTarget("sun")).toEqual({ page: "sun" });
+    expect(phoneTarget("layers")).toEqual({ layers: "top" });
+    expect(phoneTarget("offline")).toEqual({ layers: "offline" });
+    expect(phoneTarget("nonsense")).toBeNull();
+    expect(phoneTarget(null)).toBeNull();
+  });
+
+  it("reads the kept tab the same way, but never opens a dialog by itself", () => {
+    expect(phonePage("routes")).toBe("routes");
+    expect(phonePage("maps")).toBe("maps");
+    expect(phonePage("layers")).toBe("maps");
+    expect(phonePage("offline")).toBe("maps");
+    expect(wideTab("maps")).toBe("places");
+    expect(wideTab("offline")).toBe("offline");
+  });
+});
+
+describe("the buttons over the map on a phone", () => {
+  it("names the Layers button in words, and keeps the name for a screen reader where the word is dropped", async () => {
+    const onPress = vi.fn();
+    render(<LayersButton onPress={onPress} />);
+    const button = screen.getByRole("button", { name: "Layers" });
+    expect(button).toHaveTextContent("Layers");
+    await userEvent.click(button);
+    expect(onPress).toHaveBeenCalled();
+  });
+
+  it("holds Where I am, North up only when the map is turned, and Tools with its name under its icon", async () => {
+    const onTools = vi.fn();
+    const { rerender } = render(withTooltips(<PhoneMapButtons tools={mapTools(input())} onTools={onTools} />));
+    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+      "Show where I am",
+      "Tools",
+    ]);
+    rerender(withTooltips(<PhoneMapButtons tools={mapTools(input({ rotated: true }))} onTools={onTools} />));
+    expect(screen.getByRole("button", { name: "North up" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Tools" }));
+    expect(onTools).toHaveBeenCalled();
+  });
+
+  it("hides Tools while a task is in hand, and keeps Where I am and North up", () => {
+    render(withTooltips(<PhoneMapButtons tools={mapTools(input({ rotated: true }))} onTools={() => {}} task />));
+    expect(screen.queryByRole("button", { name: "Tools" })).toBeNull();
+    expect(screen.getByRole("button", { name: "North up" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show where I am" })).toBeInTheDocument();
+  });
+});
+
+describe("the Layers sheet", () => {
+  it("lists every layer of the map's list as a switch with its name, and says why one cannot be drawn", () => {
+    const rows = layerRows(
+      mapTools(input({ contours: true, contourReach: "no-terrain", satellite: false, satelliteLabel: "Satellite: none downloaded yet" })),
+    );
+    expect(rows.map((row) => row.name)).toEqual([
+      "Hill shading",
+      "Contour lines",
+      "Maidenhead locator grid",
+      "Grey line (day and night)",
+      "Repeaters",
+      "Satellite imagery",
+      "Road numbers",
+      "UTM grid",
+      "Magnetic north lines",
+    ]);
+    expect(rows.find((row) => row.name === "Contour lines")?.why).toBe("No terrain is downloaded yet");
+    expect(rows.find((row) => row.name === "Satellite imagery")?.why).toBe("None downloaded yet");
+    expect(rows.find((row) => row.name === "Hill shading")?.why).toBeUndefined();
+  });
+
+  it("holds the map style, what is shown on the map, the things on it and Offline maps, in that order", async () => {
+    const onMapStyleChange = vi.fn();
+    const onContoursChange = vi.fn();
+    const onAt = vi.fn();
+    render(
+      <LayersSheet
+        at="top"
+        onAt={onAt}
+        tools={mapTools(input({ onMapStyleChange, onContoursChange }))}
+        things={<p>Heard on the radio</p>}
+        offline={<p>What covers this view</p>}
+      />,
+    );
+    const sheet = screen.getByRole("dialog", { name: "Layers" });
+    const headings = within(sheet)
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(headings).toEqual(["Map style", "Shown on the map", "Things on the map"]);
+    expect(within(sheet).getByText("Heard on the radio")).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole("radio", { name: /Walking/ }));
+    expect(onMapStyleChange).toHaveBeenCalledWith("walking");
+    await userEvent.click(within(sheet).getByRole("switch", { name: "Contour lines" }));
+    expect(onContoursChange).toHaveBeenCalledWith(true);
+    // Switching a layer leaves the sheet open, to switch the next.
+    expect(onAt).not.toHaveBeenCalled();
+    await userEvent.click(within(sheet).getByRole("button", { name: /Offline maps/ }));
+    expect(onAt).toHaveBeenCalledWith("offline");
+  });
+
+  it("shows Offline maps as a page inside the sheet, with the way back to Layers", async () => {
+    const onAt = vi.fn();
+    render(<LayersSheet at="offline" onAt={onAt} tools={mapTools(input())} things={null} offline={<p>What covers this view</p>} />);
+    const sheet = screen.getByRole("dialog", { name: "Offline maps" });
+    expect(within(sheet).getByText("What covers this view")).toBeInTheDocument();
+    expect(within(sheet).queryByRole("heading", { name: "Map style" })).toBeNull();
+    await userEvent.click(within(sheet).getByRole("button", { name: "Layers" }));
+    expect(onAt).toHaveBeenCalledWith("top");
+  });
+
+  it("closes with Done and with Escape", async () => {
+    const onAt = vi.fn();
+    render(<LayersSheet at="top" onAt={onAt} tools={mapTools(input())} things={null} offline={null} />);
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onAt).toHaveBeenLastCalledWith(null);
+    onAt.mockClear();
+    await userEvent.keyboard("{Escape}");
+    expect(onAt).toHaveBeenLastCalledWith(null);
+  });
+
+  it("is not on the page while closed", () => {
+    render(<LayersSheet at={null} onAt={() => {}} tools={mapTools(input())} things={null} offline={null} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("the Tools sheet", () => {
+  const here = { onReach: vi.fn(), onSun: vi.fn(), onRange: vi.fn() };
+
+  it("lists every tool that is not a layer, Where I am or North up, then the three that act on the centre of the map", () => {
+    const rows = toolRows(
+      mapTools(input({ rotated: true, record: { id: "record", label: "Record a track", icon: null, group: "record", onPress: () => {} } })),
+      here,
+    );
+    expect(rows.map((row) => row.name)).toEqual([
+      "Measure a distance",
+      "Draw a route",
+      "Save a place",
+      "Record a track",
+      "Line of sight",
+      "Find where you are from bearings",
+      "Print or save as PDF",
+      "Reachable from here",
+      "Sun times here",
+      "Estimated radio range",
+    ]);
+    expect(rows.every((row) => row.line.length > 0)).toBe(true);
+  });
+
+  it("closes, then takes the tool up as the column did", async () => {
+    const onToolChange = vi.fn();
+    const onOpenChange = vi.fn();
+    render(<ToolsSheet open onOpenChange={onOpenChange} tools={mapTools(input({ onToolChange }))} here={here} />);
+    const sheet = screen.getByRole("dialog", { name: "Tools" });
+    await userEvent.click(within(sheet).getByRole("button", { name: /Measure a distance/ }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await waitFor(() => expect(onToolChange).toHaveBeenCalledWith("measure"));
+    await userEvent.click(within(sheet).getByRole("button", { name: /Sun times here/ }));
+    await waitFor(() => expect(here.onSun).toHaveBeenCalled());
+  });
+
+  it("says which tool is in hand", () => {
+    render(<ToolsSheet open onOpenChange={() => {}} tools={mapTools(input({ tool: "measure" }))} here={here} />);
+    expect(screen.getByRole("button", { name: /Measure a distance/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /Draw a route/ })).toHaveAttribute("aria-pressed", "false");
+  });
+});

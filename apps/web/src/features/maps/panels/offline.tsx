@@ -18,6 +18,7 @@ import { KeepAreaSection } from "@/features/kept/keep-controls";
 import { detailLabel } from "../lib/detail";
 import { isValidBbox } from "../lib/geo";
 import type { MapEngine } from "../map/engine";
+import { MapCard } from "../map-chrome";
 import { PanelHeading, PanelLoading } from "../ui";
 
 /** What the panel was opened to do, when it was opened from elsewhere on the screen. */
@@ -101,12 +102,10 @@ function useView(engine: MapEngine | null): Bbox | null {
   return view;
 }
 
-/** Drawing an area on the map: drag a box, then Add a place for it. Escape stops. */
-function DrawArea({ engine, onDone, onNeedMap }: { engine: MapEngine | null; onDone: () => void; onNeedMap: () => void }) {
+/** Drawing a box on the map for an area to keep: once drawn, Add a place on Offline maps opens for it. Escape stops. */
+function useDrawArea(engine: MapEngine | null, onDone: () => void, onNeedMap: () => void): string | null {
   const navigate = useNavigate();
   const [problem, setProblem] = useState<string | null>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   useEffect(() => {
     if (!engine) return;
     onNeedMap();
@@ -134,6 +133,35 @@ function DrawArea({ engine, onDone, onNeedMap }: { engine: MapEngine | null; onD
       window.removeEventListener("keydown", onKey, true);
     };
   }, [engine, navigate, onDone, onNeedMap]);
+  return problem;
+}
+
+const DRAW_WORDS = "Drag on the map from one corner of the area to the opposite one.";
+const noRoomNeeded = () => {};
+
+/**
+ * On a phone, drawing an area has a card in the sheet's place, the map in view above it: the Layers sheet it was asked
+ * for from has gone, as a dialog over the map would cover the map being drawn on.
+ */
+export function DrawAreaCard({ engine, onDone }: { engine: MapEngine | null; onDone: () => void }) {
+  const problem = useDrawArea(engine, onDone, noRoomNeeded);
+  return (
+    <MapCard title="Draw an area" onClose={onDone} closeLabel="Stop drawing" focusOnOpen>
+      {engine ? (
+        <p className="text-small text-ink-muted">{DRAW_WORDS}</p>
+      ) : (
+        <p className="text-small text-ink-muted">The map cannot be drawn in this browser, so an area cannot be drawn on it.</p>
+      )}
+      {problem ? <p className="mt-1 text-small text-danger">{problem}</p> : null}
+    </MapCard>
+  );
+}
+
+/** Drawing an area on the map, in the panel beside it: drag a box, then Add a place for it. Escape stops. */
+function DrawArea({ engine, onDone, onNeedMap }: { engine: MapEngine | null; onDone: () => void; onNeedMap: () => void }) {
+  const problem = useDrawArea(engine, onDone, onNeedMap);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus({ preventScroll: true }), []);
   return (
     <div className="grid gap-3 px-4 py-4">
       {/* Takes the place of the button pressed: its heading has the keyboard (WCAG 2.4.3). */}
@@ -141,7 +169,7 @@ function DrawArea({ engine, onDone, onNeedMap }: { engine: MapEngine | null; onD
         Draw an area
       </h3>
       {engine ? (
-        <p className="text-small text-ink">Drag on the map from one corner of the area to the opposite one. Press Escape to stop.</p>
+        <p className="text-small text-ink">{DRAW_WORDS} Press Escape to stop.</p>
       ) : (
         <Notice tone="warning" icon={<CircleAlert />}>
           The map cannot be drawn in this browser, so an area cannot be drawn on it.
@@ -161,6 +189,7 @@ export function OfflinePanel({
   intent,
   onIntentHandled,
   onNeedMap,
+  onDraw,
 }: {
   overview: UseQueryResult<MapOverview>;
   engine: MapEngine | null;
@@ -168,6 +197,8 @@ export function OfflinePanel({
   onIntentHandled: () => void;
   /** Asks the screen to uncover the map (on a phone, lowers the sheet). */
   onNeedMap: () => void;
+  /** Draws the area somewhere else than here (on a phone, with a card over the map: `DrawAreaCard`). */
+  onDraw?: () => void;
 }) {
   const navigate = useNavigate();
   const downloads = useDownloads();
@@ -180,13 +211,13 @@ export function OfflinePanel({
     if (!intent) return;
     if (intent.type === "add") {
       // Adding is done in one place, Add a place on Offline maps; only drawing needs the map.
-      if (intent.draw) setDrawing(true);
+      if (intent.draw) (onDraw ?? (() => setDrawing(true)))();
       else navigate(addPresetLink(intent.presetId));
     }
     // Satellite pictures are added through Add a place, for this view or an area drawn.
     if (intent.type === "imagery") navigate("/maps/data?add=1&kinds=imagery");
     onIntentHandled();
-  }, [intent, onIntentHandled, navigate]);
+  }, [intent, onIntentHandled, navigate, onDraw]);
 
   if (drawing) return <DrawArea engine={engine} onDone={() => setDrawing(false)} onNeedMap={onNeedMap} />;
   if (overview.isPending) return <PanelLoading />;
@@ -237,7 +268,7 @@ export function OfflinePanel({
           >
             <Scan /> Add this view
           </Button>
-          <Button variant="ghost" onClick={() => setDrawing(true)} disabled={!engine}>
+          <Button variant="ghost" onClick={onDraw ?? (() => setDrawing(true))} disabled={!engine}>
             <SquareDashedMousePointer /> Draw an area
           </Button>
         </div>

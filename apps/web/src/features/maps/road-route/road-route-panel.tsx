@@ -68,8 +68,10 @@ import {
   isRouteMode,
   MODE_LINES,
   modeAvailable,
+  planAgain,
   ROUTE_MODES,
   type RouteMode,
+  savedRouteBounds,
   streetsMissFor,
   streetsTitle,
   unavailableLine,
@@ -290,7 +292,7 @@ export function RoadRoutePanel({
     engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 });
     onNeedMap();
   };
-  const boundsOf = (route: SavedRouteResult) => ("mode" in route ? geometryBounds(route) : routeBounds(route));
+  const boundsOf = savedRouteBounds;
 
   if (view.kind === "streets" && streetsPlan.data) {
     const result = streetsPlan.data;
@@ -335,20 +337,8 @@ export function RoadRoutePanel({
         }}
         onPlanAgain={(route) => {
           if (savedOnly) {
-            const again =
-              "mode" in route
-                ? route.request.points.map((point): RoutePointChoice | null =>
-                    "lat" in point ? { name: point.name ?? "", lat: point.lat, lon: point.lon, from: "search" } : null,
-                  )
-                : route.snapped.map(
-                    (point): RoutePointChoice => ({
-                      name: point.input.name ?? "",
-                      lat: point.input.lat,
-                      lon: point.input.lon,
-                      from: "search",
-                    }),
-                  );
-            return savedOnly.onPlanAgain(again, "mode" in route ? route.mode : "drive");
+            const again = planAgain(route);
+            return savedOnly.onPlanAgain(again.points, again.mode);
           }
           if ("mode" in route) {
             // Only the points with a place on the map come back; a saved place since deleted is left for choosing again.
@@ -925,7 +915,7 @@ function PlannedRoute({
 
 // ── A saved route ──
 
-const SAVED_KIND: Record<SavedRoadRouteDto["mode"], string> = {
+export const SAVED_KIND: Record<SavedRoadRouteDto["mode"], string> = {
   drive: "Drive",
   "drive-door": "Door to door",
   walk: "Walk",

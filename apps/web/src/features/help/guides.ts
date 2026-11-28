@@ -549,6 +549,12 @@ export const GUIDES: Guide[] = [
     about: "What a study of the Maps screen on an iPhone found, and what was done about it.",
   },
   {
+    slug: "maps-redesign",
+    file: "development/maps-redesign.md",
+    group: "developers",
+    about: "The Maps screen as a bar, the map and a sheet: the model, and the parts it is built in.",
+  },
+  {
     slug: "offline-audit",
     file: "development/offline-audit.md",
     group: "developers",

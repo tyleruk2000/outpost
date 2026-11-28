@@ -54,7 +54,7 @@ import { canRedo, canUndo, isFull, type RouteEdit } from "./lib/route-edit";
 import { STRAIGHT_LINES } from "./panels/route-editor";
 import { SunSection } from "./panels/sun";
 import { Locator, PathLocators } from "./radio/locator";
-import { ControlButton, ControlGroup, mapCard, mapCardFoot, mapCardHeader, mapSurface } from "./ui";
+import { ControlButton, ControlGroup, mapCard, mapCardFoot, mapCardHeader, mapSurface, namedMapButton } from "./ui";
 
 export type Tool = "browse" | "measure" | "add-place" | "draw" | "sight" | "print" | "resection";
 
@@ -369,7 +369,7 @@ export function mapTools({
   return tools;
 }
 
-function ToolButton({ tool }: { tool: MapTool }) {
+export function ToolButton({ tool }: { tool: MapTool }) {
   if (tool.choices) {
     return (
       <Menu>
@@ -569,15 +569,7 @@ export function MapMenu({ tools }: { tools: MapTool[] }) {
         {/* Words as well as an icon: three dots alone at the end of the search box were found only by chance. 44 px
             wide, in pixels like the icons above it; as tall as its two lines need, so larger text is not cut off. */}
         {/* The name starts with the word that shows, so that a person who says "More" to a voice control is understood. */}
-        <button
-          type="button"
-          aria-label="More map tools"
-          className={cn(
-            mapSurface,
-            "pointer-events-auto flex min-h-[52px] min-w-[44px] flex-col items-center justify-center gap-0.5 px-1 py-1 text-micro font-semibold text-ink",
-            "hover:bg-surface-strong focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus data-[state=open]:bg-primary-soft",
-          )}
-        >
+        <button type="button" aria-label="More map tools" className={namedMapButton}>
           <Ellipsis aria-hidden className="size-5" />
           <span aria-hidden>More</span>
         </button>
@@ -621,10 +613,13 @@ export function MapCard({
   closeLabel,
   action,
   focusOnOpen,
+  labelled,
   children,
   className,
 }: {
   title: ReactNode;
+  /** Named by its title, as a region a screen reader can move to: the card of a thing (a saved place, a route). */
+  labelled?: boolean;
   /**
    * The card takes the keyboard when it opens: for a card opened from somewhere that has just gone (a search result
    * chosen from the list), so that focus is not dropped on the page and the card is read out (WCAG 2.4.3).
@@ -652,7 +647,7 @@ export function MapCard({
     <section
       ref={card}
       // Named by its title when it takes the keyboard, so that what has it is said.
-      aria-labelledby={focusOnOpen ? titleId : undefined}
+      aria-labelledby={focusOnOpen || labelled ? titleId : undefined}
       tabIndex={focusOnOpen ? -1 : undefined}
       className={cn(mapCard, focusOnOpen && "focus:outline-none focus-visible:outline-2 focus-visible:outline-focus", className)}
     >
@@ -923,6 +918,17 @@ export function PinCard({
   return (
     <MapCard title={<span className="font-title">{title}</span>} onClose={onClose} closeLabel={closeLabel} focusOnOpen={focusOnOpen}>
       {detail ? <p className="text-small text-ink-muted">{detail}</p> : null}
+      {/* As on every card: its name, what it is, then what to do with it, before what more there is to read. */}
+      <div className="mt-2 mb-1 flex flex-wrap gap-2">
+        <Button size="sm" variant="primary" onClick={onSave}>
+          Save this place
+        </Button>
+        {onRoadRoute ? (
+          <Button size="sm" onClick={onRoadRoute}>
+            <Car aria-hidden /> Directions to here
+          </Button>
+        ) : null}
+      </div>
       <button
         type="button"
         onClick={async () => {
@@ -937,16 +943,6 @@ export function PinCard({
       {/* Already the locator when that is the format coordinates are shown in. */}
       {format === "maidenhead" ? null : <Locator position={position} className="mt-1 block" />}
       <SunSection position={position} defaultOpen={sunOpen} contained className="mt-2 border-t border-border pt-1" />
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button size="sm" variant="primary" onClick={onSave}>
-          Save this place
-        </Button>
-        {onRoadRoute ? (
-          <Button size="sm" onClick={onRoadRoute}>
-            <Car aria-hidden /> Directions to here
-          </Button>
-        ) : null}
-      </div>
     </MapCard>
   );
 }

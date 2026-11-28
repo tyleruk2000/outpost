@@ -101,6 +101,23 @@ export function HeardCard({ item, home, tools, onClose }: { item: HeardItem; hom
         <p className="text-ink-muted">
           <Joined parts={[item.kindWords, sourceName(item.source), item.heardAs ? `heard as ${item.heardAs}` : null].filter(Boolean)} />
         </p>
+        {/* As on every card: its name, what it is, then what to do with it, before what more there is to read. */}
+        {position && tools ? (
+          <div className="my-1 flex flex-wrap gap-1.5">
+            <Button size="sm" variant="ghost" onClick={() => tools.measure(position)}>
+              <Ruler aria-hidden /> Measure from here
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => tools.sight(position)}>
+              <Waypoints aria-hidden /> Line of sight
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => tools.range(position, item.name)}>
+              <Wifi aria-hidden /> Estimated range
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => tools.sun(position, item.name)}>
+              <Sun aria-hidden /> Sun times
+            </Button>
+          </div>
+        ) : null}
         <p className="text-ink">
           <Joined parts={[item.receiver ? `Heard by ${item.receiver}` : null, item.path].filter(Boolean)} />
         </p>
@@ -120,23 +137,6 @@ export function HeardCard({ item, home, tools, onClose }: { item: HeardItem; hom
         {item.comment ? <p className="text-ink-muted [overflow-wrap:anywhere]">“{item.comment}”</p> : null}
         {item.more}
       </div>
-
-      {position && tools ? (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          <Button size="sm" variant="ghost" onClick={() => tools.measure(position)}>
-            <Ruler aria-hidden /> Measure from here
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => tools.sight(position)}>
-            <Waypoints aria-hidden /> Line of sight
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => tools.range(position, item.name)}>
-            <Wifi aria-hidden /> Estimated range
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => tools.sun(position, item.name)}>
-            <Sun aria-hidden /> Sun times
-          </Button>
-        </div>
-      ) : null}
 
       {pinning ? (
         <PinForm item={item} onDone={() => setPinning(false)} />

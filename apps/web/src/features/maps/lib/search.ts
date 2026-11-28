@@ -140,8 +140,8 @@ export interface SearchInput {
 
 /**
  * The list under the search box. A typed position comes first, then the person's own
- * places and routes whose names contain the text, then place names in the order the
- * server ranked them.
+ * places and routes whose names contain the text, nearest to the middle of the map first,
+ * then place names in the order the server ranked them.
  */
 export function buildSearchResults(input: SearchInput): SearchResult[] {
   const { center } = input;
@@ -175,10 +175,19 @@ export function buildSearchResults(input: SearchInput): SearchResult[] {
   });
   if (!postcodeFirst) results.push(...typed);
 
+  // The person's own places and routes that match, nearest to the centre of the map first (the nearest of each kind kept
+  // when there are more than the limit), ahead of place names.
   const limit = input.ownLimit ?? 4;
-  for (const marker of input.markers.filter((item) => fold(item.name).includes(needle)).slice(0, limit)) {
+  const nearestFirst = <T extends SearchResult>(list: T[]) =>
+    list
+      .map((result, order) => ({ result, order }))
+      .sort((a, b) => (a.result.distance ?? Infinity) - (b.result.distance ?? Infinity) || a.order - b.order)
+      .map(({ result }) => result);
+  const own: SearchResult[] = [];
+  const ownMarkers: SearchResult[] = [];
+  for (const marker of input.markers.filter((item) => fold(item.name).includes(needle))) {
     const position = { lat: marker.lat, lon: marker.lon };
-    results.push({
+    ownMarkers.push({
       kind: "marker",
       key: `marker-${marker.id}`,
       title: marker.name,
@@ -188,9 +197,11 @@ export function buildSearchResults(input: SearchInput): SearchResult[] {
       marker,
     });
   }
-  for (const track of input.tracks.filter((item) => fold(item.name).includes(needle)).slice(0, limit)) {
+  own.push(...nearestFirst(ownMarkers).slice(0, limit));
+  const ownTracks: SearchResult[] = [];
+  for (const track of input.tracks.filter((item) => fold(item.name).includes(needle))) {
     const position = track.bounds ? bboxCenter(track.bounds) : null;
-    results.push({
+    ownTracks.push({
       kind: "track",
       key: `track-${track.id}`,
       title: track.name,
@@ -200,6 +211,8 @@ export function buildSearchResults(input: SearchInput): SearchResult[] {
       track,
     });
   }
+  own.push(...nearestFirst(ownTracks).slice(0, limit));
+  results.push(...nearestFirst(own));
   for (const place of input.places) {
     const position = { lat: place.lat, lon: place.lon };
     results.push({

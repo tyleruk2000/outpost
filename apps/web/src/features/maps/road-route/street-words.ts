@@ -8,6 +8,7 @@ import {
   roadAsciiText,
   roadDistanceText,
   roadDurationText,
+  type SavedRouteResult,
   type StreetDirections,
   type StreetsRouteHills,
   type StreetsRouteResult,
@@ -15,7 +16,7 @@ import {
   wrapRoadText,
 } from "@outpost/shared";
 import { plural } from "@/lib/utils";
-import { endLine, routeTitle, startLine } from "./words";
+import { endLine, type RoutePointChoice, routeBounds, routeTitle, startLine } from "./words";
 
 /** The four ways of planning a route: "drive" is Outpost's own main-roads route, the rest need streets. */
 export type RouteMode = "drive" | "drive-door" | "walk" | "cycle";
@@ -255,3 +256,29 @@ export const reachTimeText = (minutes: number) =>
 
 /** The same, short, for a choice where room is tight: "15 min", "1 h", "1½ h". */
 export const reachTimeShort = (minutes: number) => (minutes >= 60 ? `${hoursText(minutes)} h` : `${minutes} min`);
+
+/** The box round a saved route, of either kind, to fit the map to it. */
+export function savedRouteBounds(route: SavedRouteResult): [number, number, number, number] {
+  return "mode" in route ? geometryBounds(route) : routeBounds(route);
+}
+
+/**
+ * A saved route's ends and stops, and its way of travelling, as Directions takes them to plan it again. Only the points
+ * with a place on the map come back; a saved place since deleted is left as a gap to choose again.
+ */
+export function planAgain(route: SavedRouteResult): { points: Array<RoutePointChoice | null>; mode: RouteMode } {
+  if ("mode" in route) {
+    return {
+      points: route.request.points.map((point): RoutePointChoice | null =>
+        "lat" in point ? { name: point.name ?? "", lat: point.lat, lon: point.lon, from: "search" } : null,
+      ),
+      mode: route.mode,
+    };
+  }
+  return {
+    points: route.snapped.map(
+      (point): RoutePointChoice => ({ name: point.input.name ?? "", lat: point.input.lat, lon: point.input.lon, from: "search" }),
+    ),
+    mode: "drive",
+  };
+}
