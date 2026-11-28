@@ -51,7 +51,7 @@ export function PlainTextBox({ route, title }: { route: RoadRouteResult | Street
         data-testid="road-route-plain-text"
         rows={Math.min(24, text.split("\n").length)}
         value={text}
-        className="w-full resize-y overflow-auto rounded-control border border-border bg-surface p-3 font-mono text-[0.8125rem] leading-snug text-ink"
+        className="w-full resize-y overflow-auto rounded-control border border-border bg-surface p-3 font-mono text-small text-ink"
         style={{ maxWidth: `calc(${PLAIN_TEXT_WIDTH}ch + 1.5rem + 2px)` }}
       />
       <Button

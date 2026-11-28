@@ -660,7 +660,7 @@ function SaveRouteForm({
           { name: wanted, route },
           {
             onSuccess: (saved) => {
-              toast.success(`Saved “${saved.name}”.`);
+              toast.success(saved.alreadySaved ? `Already saved as “${saved.name}”: not saved twice.` : `Saved “${saved.name}”.`);
               onSaved(saved);
             },
           },

@@ -39,11 +39,11 @@ function ThemedToaster() {
       position={top ? "top-center" : "bottom-right"}
       offset={{ bottom: 20, right: 20 }}
       // On Maps the sheet over the foot of the map says how tall it is (--sheet-toast-lift), and messages stand above it
-      // rather than over its handle and tabs.
+      // rather than over its handle and tabs; above the readout and credits standing on it too (--map-foot-lift).
       mobileOffset={
         top
           ? { top: "calc(3.25rem + env(safe-area-inset-top) + 0.5rem)" }
-          : { bottom: "calc(4.25rem + env(safe-area-inset-bottom) + var(--sheet-toast-lift, 0px))" }
+          : { bottom: "calc(4.25rem + env(safe-area-inset-bottom) + var(--sheet-toast-lift, 0px) + var(--map-foot-lift, 0px))" }
       }
       duration={6000}
       closeButton

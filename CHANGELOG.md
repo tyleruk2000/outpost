@@ -747,6 +747,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   legend in a line, so that the areas show larger; **Show the choices** opens it again.
 - "How to turn it on" (the streets add-on's set-up) is shown only on a device that may
   change things; a device that only reads is told whoever looks after Outpost can.
+- Maps on a phone: messages stand above the readout and the credits, not over them. The
+  route's plain text box is set at the small text size (it was 13 px). Directions' bar keeps
+  its buttons at 44 px whatever the text size, so at 200% the start and end are named in
+  full, on two lines where they must, not cut to their first letters. A route saved again
+  (the same way, points, crossing and length) is not kept twice: it says it is already saved,
+  under the name it has.
 
 ### Fixed
 

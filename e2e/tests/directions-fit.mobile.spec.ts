@@ -7,8 +7,8 @@
  * Pictures are attached to the report, and kept in OUTPOST_E2E_SHOTS when it names a folder.
  */
 
-import type { RoadRouteResult } from "@outpost/shared";
 import type { Page, TestInfo } from "@playwright/test";
+import type { RoadRouteResult } from "../../packages/shared/src/roads.ts";
 import { api, expect, test } from "./fixtures";
 import { keyboard, standInKeyboard } from "./keyboard-stand-in";
 import { installChannelTrip, removeChannelTrip, useAsHome } from "./road-routes";

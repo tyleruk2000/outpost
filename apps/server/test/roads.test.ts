@@ -572,6 +572,26 @@ describe("the road routes API", () => {
     const saved = (await app.api("POST", "/api/roads/routes", { name: "Chamonix by ferry", route })).body as SavedRoadRouteDto;
     expect(saved).toMatchObject({ name: "Chamonix by ferry", fromTo: "Leatherhead to Chamonix" });
     expect((await app.api("GET", "/api/roads/routes")).body.routes).toHaveLength(1);
+    expect(saved.alreadySaved).toBeUndefined();
+    // The same route saved again, under any name, or planned again the same way: the one already saved, not a second.
+    const again = (await app.api("POST", "/api/roads/routes", { name: "Twice", route })).body as SavedRoadRouteDto;
+    expect(again).toMatchObject({ id: saved.id, name: "Chamonix by ferry", alreadySaved: true });
+    const replanned = (
+      await app.api("POST", "/api/roads/route", {
+        points: [LEATHERHEAD, { ...CHAMONIX, name: "Chamonix" }],
+        crossing: `way/${FERRY_WAY}`,
+        units: "miles",
+      })
+    ).body as RoadRouteResult;
+    expect((await app.api("POST", "/api/roads/routes", { name: "Thrice", route: replanned })).body).toMatchObject({ id: saved.id });
+    // Another way across is another route.
+    const tunnel = (
+      await app.api("POST", "/api/roads/route", { points: [LEATHERHEAD, { ...CHAMONIX, name: "Chamonix" }], crossing: "eurotunnel" })
+    ).body as RoadRouteResult;
+    const other = (await app.api("POST", "/api/roads/routes", { name: "By the tunnel", route: tunnel })).body as SavedRoadRouteDto;
+    expect(other.id).not.toBe(saved.id);
+    expect((await app.api("GET", "/api/roads/routes")).body.routes).toHaveLength(2);
+    await app.api("DELETE", `/api/roads/routes/${other.id}`);
     // Kept with its directions: it reads back with no network loaded.
     for (const n of (await networks()).networks) await app.api("DELETE", `/api/roads/networks/${n.id}`);
     expect((await networks()).networks).toEqual([]);

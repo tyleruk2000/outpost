@@ -157,6 +157,21 @@ export function toNetworkDto(row: NetworkRow, available: boolean): RoadNetworkDt
   };
 }
 
+/**
+ * What makes two saved routes the same trip: the way of travelling, the points asked for (to about 10 cm), the crossing
+ * chosen and the length found. Planned again on the same roads, a route has the same key; on other data or another
+ * crossing it is another route. Not the name, the units or when it was planned.
+ */
+export function sameRouteKey(route: SavedRouteResult): string {
+  const mode = "mode" in route ? route.mode : "drive";
+  // A saved place asked for by its id is that id; were it moved since, the length found tells the two trips apart.
+  const points = route.request.points
+    .map((point) => ("placeId" in point ? `place ${point.placeId}` : `${point.lat.toFixed(6)},${point.lon.toFixed(6)}`))
+    .join(";");
+  const crossing = route.request.crossing ?? "any";
+  return `${mode}|${points}|${crossing}|${Math.round(route.summary.distanceM)}`;
+}
+
 function summaryOf(row: RouteRow): SavedRoadRouteSummaryDto {
   const route = row.route as { mode?: unknown; plannedAt?: unknown };
   const mode = route.mode === "drive-door" || route.mode === "walk" || route.mode === "cycle" ? route.mode : "drive";
@@ -612,6 +627,14 @@ export function createRoadsService(ctx: AppContext): RoadsService {
       return savedDto(savedRow(id));
     },
     saveRoute({ name, route }) {
+      // The same route saved twice (Save pressed again, or the same trip planned again and saved) is the one kept.
+      const key = sameRouteKey(route);
+      const kept = ctx.db
+        .select()
+        .from(roadRoutes)
+        .all()
+        .find((row) => sameRouteKey(row.route as unknown as SavedRouteResult) === key);
+      if (kept) return { ...savedDto(kept), alreadySaved: true };
       const now = Date.now();
       const names = "mode" in route ? route.request.points.map((p) => p.name) : route.snapped.map((p) => p.input.name);
       const first = names[0]?.trim();

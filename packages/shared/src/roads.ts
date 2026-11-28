@@ -339,6 +339,11 @@ export interface SavedRoadRouteSummaryDto {
 
 export interface SavedRoadRouteDto extends SavedRoadRouteSummaryDto {
   route: SavedRouteResult;
+  /**
+   * In answer to saving: the same route (the same way of travelling, points, crossing and length) was saved already,
+   * and this is it, under the name it has. Nothing new was saved.
+   */
+  alreadySaved?: true;
 }
 
 export interface SaveRoadRouteRequest {
