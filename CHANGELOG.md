@@ -48,6 +48,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - A read-only CardDAV address book for phones, off until turned on.
 - A label such as "constructor" or "__proto__" no longer breaks listing or export.
 - Contacts are in backups, search, "erase everything" and portable drives (`0007_contacts`).
+- The field to find a contact is first on the list; who can read the contacts is said
+  under the list.
 
 #### Storage
 
@@ -417,6 +419,7 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 - **Games**: Allotment, Solitaire, Peg solitaire, Sudoku, Draughts and Pairs, drawn in
   code and playable by touch, mouse and keyboard with spoken names.
+- Steading's choice of land uses the app's own radios, which grow with the text.
 - **Allotment**: one shared plot; crops grow only in their real British months and in
   moist beds; rain worked out from the date; nothing withers or is lost.
 - Allotment, 17 November 2026: crops wait rather than wither; water lasts 12 hours, plus
@@ -865,6 +868,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - Home and the household book say the book is older than the repeaters when a repeater
   is added, changed or removed under **Radio → Repeaters** after a book with radio
   frequencies in it was made; they did not notice before.
+- A household's **Country** list puts the country worked out, and any within a few
+  kilometres of home, first; they were among 236 in alphabetical order.
 
 ### Security
 

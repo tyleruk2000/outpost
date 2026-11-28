@@ -18,7 +18,8 @@ import { Shuffle } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
-import { cn, formatNumber } from "@/lib/utils";
+import { ChoiceList } from "@/features/downloads/choice-list";
+import { formatNumber } from "@/lib/utils";
 import type { Act } from "./panels";
 import { GroundLayer } from "./valley";
 import { amount, holds } from "./words";
@@ -41,34 +42,18 @@ export function FoundSettlement({ busy, act }: { busy: boolean; act: Act }) {
           month, and they decide what solar panels and a turbine make there. The map, {MAP_SIZE} squares each way, is drawn up from the
           seed.
         </p>
-        <fieldset className="grid gap-1">
-          <legend className="mb-1 text-small font-medium text-ink">Land</legend>
-          {LAND_IDS.map((id) => {
-            const each = LANDS[id];
-            return (
-              <label
-                key={id}
-                className={cn(
-                  "flex min-h-11 cursor-pointer items-start gap-3 rounded-control px-2 py-2 hover:bg-surface",
-                  land === id && "bg-surface",
-                )}
-              >
-                <input
-                  type="radio"
-                  name={name}
-                  value={id}
-                  checked={land === id}
-                  onChange={() => setLand(id)}
-                  className="mt-1 accent-[var(--primary)]"
-                />
-                <span className="min-w-0">
-                  <span className="block text-body text-ink">{each.name}</span>
-                  <span className="block text-small text-ink-muted">{each.about}</span>
-                </span>
-              </label>
-            );
-          })}
-        </fieldset>
+        {/* The app's own radios, in rows with hairlines (ChoiceList): the browser's mark stayed 13 px at 200% text. */}
+        <div className="grid gap-1">
+          <p className="text-small font-medium text-ink" aria-hidden>
+            Land
+          </p>
+          <ChoiceList<LandId>
+            label="Land"
+            value={land}
+            onChange={setLand}
+            choices={LAND_IDS.map((id) => ({ value: id, title: LANDS[id].name, detail: LANDS[id].about }))}
+          />
+        </div>
       </div>
       <div className="grid content-start gap-4">
         <div className="mx-auto w-full max-w-80 overflow-hidden rounded-panel border border-border">
