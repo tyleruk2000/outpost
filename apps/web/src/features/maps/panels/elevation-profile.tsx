@@ -66,7 +66,9 @@ export function ElevationProfile({
 
   const baseline = HEIGHT - PAD.bottom;
   return (
-    <div ref={wrapper}>
+    // The room it is given decides its width, never what it draws: the drawing follows the measure and may shrink with it
+    // (max-w-full), so that one drawn for more room (it starts at 320 px) cannot hold a narrower page open sideways.
+    <div ref={wrapper} className="min-w-0">
       <p className="tabular flex min-h-5 items-baseline justify-between gap-3 text-small" aria-live="off">
         <span className="font-medium text-ink">Elevation</span>
         <span className="text-ink-muted">
@@ -91,7 +93,7 @@ export function ElevationProfile({
         onKeyDown={onKeyDown}
         className="mt-1 cursor-crosshair touch-pan-y rounded-control select-none"
       >
-        <svg aria-hidden width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} className="block">
+        <svg aria-hidden width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} className="block max-w-full">
           <line x1={PAD.left} x2={width - PAD.right} y1={PAD.top} y2={PAD.top} className="stroke-border" strokeDasharray="2 3" />
           <path d={geometry.area} fill={color} fillOpacity={0.16} />
           <path d={geometry.line} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
