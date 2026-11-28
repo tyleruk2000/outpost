@@ -87,6 +87,17 @@ Rules:
   its darker range green and 10.4 from its blue water; Low ink as the light map on white,
   6.5:1; satellite 12.2 from the wash over dark ground and 12.9 from brown fields, the
   casing carrying it on dark imagery.
+- Over satellite imagery the range and the walk were drawn, as the map paints them, over
+  twelve typical ground colours of a true-colour picture (conifer and broadleaf woods,
+  pasture, ploughed field, dry grass, peat moor, bare rock, pale scree, deep and shallow
+  water, snow, town; representative values, not taken from real pictures) in both themes
+  (28 November 2026). The wash is told from the ground by its hue everywhere, but where it
+  is close in lightness (light theme: pasture, ploughed field, rock, town, about 1.1:1) only
+  the edge and its casing carry the shape, as the rule above intends. The range's edge, its
+  casing and the ground have at least 3:1 between two of them on every one. The walk's ring
+  had not: its casing at 60% left pasture, fields, dry grass, rock, scree and towns in the
+  light theme under 3:1 every way (2.3 to 2.96:1), so it is now cased at 75% as the range
+  is, which brings each to at least 3:1. Still to be looked at over real imagery.
 - The night style keeps every other colour's lightness only, but the range, its typical
   circle and the walk have reds of their own (`map-range-night` `#c81300`,
   `map-range-typical-night` `#e61600`, `map-walk-night` `#a00f00`), used for the shading's

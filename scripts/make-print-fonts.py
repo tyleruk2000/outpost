@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-Rebuilds the print kit's Noto Sans Arabic and Noto Sans Hebrew files, regular and bold,
-from Google's variable fonts. Run by hand only: nothing in the tests or the build runs it,
-and it fetches nothing. Give it the variable files, downloaded by you from
-https://github.com/google/fonts (ofl/notosansarabic/NotoSansArabic[wdth,wght].ttf and
-ofl/notosanshebrew/NotoSansHebrew[wdth,wght].ttf), and the folder to write to:
+Rebuilds the print kit's Noto Sans (Latin, Greek and Cyrillic), Noto Sans Arabic and Noto
+Sans Hebrew files, regular and bold, from Google's variable fonts. Run by hand only: nothing
+in the tests or the build runs it, and it fetches nothing. Give it the variable files,
+downloaded by you from https://github.com/google/fonts (ofl/notosans/NotoSans[wdth,wght].ttf,
+ofl/notosansarabic/NotoSansArabic[wdth,wght].ttf and
+ofl/notosanshebrew/NotoSansHebrew[wdth,wght].ttf), any of them, and the folder to write to:
 
     pip install fonttools==4.60.1
-    python3 -I scripts/make-print-fonts.py \
+    python3 -I scripts/make-print-fonts.py --latin 'NotoSans[wdth,wght].ttf' \
         --arabic 'NotoSansArabic[wdth,wght].ttf' --hebrew 'NotoSansHebrew[wdth,wght].ttf' \
         --out apps/web/src/features/print-kit/fonts/noto
 
@@ -34,7 +35,11 @@ except ImportError:
 if fontTools.version != FONTTOOLS:
     sys.exit(f"This was written against fontTools {FONTTOOLS}; found {fontTools.version}. Install that version to rebuild.")
 
-FAMILIES = {"arabic": ("Noto Sans Arabic", "NotoSansArabic"), "hebrew": ("Noto Sans Hebrew", "NotoSansHebrew")}
+FAMILIES = {
+    "latin": ("Noto Sans", "NotoSans"),
+    "arabic": ("Noto Sans Arabic", "NotoSansArabic"),
+    "hebrew": ("Noto Sans Hebrew", "NotoSansHebrew"),
+}
 WEIGHTS = {"Regular": 400, "Bold": 700}
 
 
@@ -81,12 +86,16 @@ def build(source: str, shipped_regular: str, family: str, postscript: str, style
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--arabic", required=True, help="NotoSansArabic[wdth,wght].ttf from google/fonts")
-    parser.add_argument("--hebrew", required=True, help="NotoSansHebrew[wdth,wght].ttf from google/fonts")
+    parser.add_argument("--latin", help="NotoSans[wdth,wght].ttf from google/fonts")
+    parser.add_argument("--arabic", help="NotoSansArabic[wdth,wght].ttf from google/fonts")
+    parser.add_argument("--hebrew", help="NotoSansHebrew[wdth,wght].ttf from google/fonts")
     parser.add_argument("--out", required=True, help="the print kit's fonts/noto folder")
     parser.add_argument("--regulars", action="store_true", help="write the regulars too (they are already shipped)")
     args = parser.parse_args()
-    for key, source in (("arabic", args.arabic), ("hebrew", args.hebrew)):
+    given = [(key, getattr(args, key)) for key in FAMILIES if getattr(args, key)]
+    if not given:
+        sys.exit("Give at least one of --latin, --arabic and --hebrew.")
+    for key, source in given:
         family, postscript = FAMILIES[key]
         regular = os.path.join(args.out, f"{postscript}-Regular.ttf")
         if not os.path.exists(regular):

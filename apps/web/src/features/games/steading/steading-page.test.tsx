@@ -71,7 +71,10 @@ describe("the Steading screen", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Steading" })).toBeInTheDocument();
     expect(screen.getByText(LEAVE_IT_WORDS)).toBeInTheDocument();
     expect(screen.getByRole("status", { name: "Loading the settlement" })).toBeInTheDocument();
-    await user.click(await screen.findByRole("radio", { name: /Desert/ }));
+    const desert = await screen.findByRole("radio", { name: /Desert/ });
+    // The app's own radio mark, which grows with the text and reaches 44 px for a finger, not the browser's fixed one.
+    expect(desert.className).toMatch(/outpost-radio/);
+    await user.click(desert);
     expect(screen.getByText("Ouarzazate, Morocco")).toBeInTheDocument();
     expect(screen.getByText(/only within 2 squares of water/)).toBeInTheDocument();
     const seed = screen.getByRole("textbox", { name: "Seed" });

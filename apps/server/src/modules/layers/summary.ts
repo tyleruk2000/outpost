@@ -8,6 +8,7 @@ import { Worker } from "node:worker_threads";
 import type { FeatureProvenance, ReferenceLayerId, ReferenceLayerSummary } from "@outpost/shared";
 import type Database from "better-sqlite3";
 import { workerUrl } from "../../core/paths.ts";
+import { endWhenLoaded, SQLITE_LOADED } from "../../core/sqlite-worker.ts";
 
 /** A layer's counts as they are kept: providers and kinds by id, named when they are given out. */
 export interface CountedLayer {
@@ -100,19 +101,22 @@ export function countInWorker(file: string, signal: AbortSignal): Promise<Counte
       return;
     }
     const worker = new Worker(workerUrl(new URL("./summary.worker.ts", import.meta.url), "summary"), { workerData: { file } });
+    // Never while better-sqlite3 loads in it, which would abort the server (core/sqlite-worker.ts).
+    const end = endWhenLoaded(worker);
     let settled = false;
     const settle = (finish: () => void) => {
       if (settled) return;
       settled = true;
       signal.removeEventListener("abort", stop);
-      void worker.terminate();
+      end();
       finish();
     };
     const stop = () => settle(() => reject(new Error("Stopped")));
     signal.addEventListener("abort", stop, { once: true });
-    worker.once("message", (message: { ok: true; layers: CountedLayer[] } | { ok: false; message: string }) =>
-      settle(() => (message.ok ? resolve(message.layers) : reject(new Error(message.message)))),
-    );
+    worker.on("message", (message: { ok: true; layers: CountedLayer[] } | { ok: false; message: string } | typeof SQLITE_LOADED) => {
+      if (message === SQLITE_LOADED) return;
+      settle(() => (message.ok ? resolve(message.layers) : reject(new Error(message.message))));
+    });
     worker.once("error", (error) => settle(() => reject(error)));
     worker.once("exit", (code) => settle(() => reject(new Error(`The map layers' count stopped unexpectedly (${code}).`))));
   });

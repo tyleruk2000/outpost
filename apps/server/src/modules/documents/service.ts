@@ -48,6 +48,7 @@ import {
   SUPPORTED_TYPES_TEXT,
 } from "./file-types.ts";
 import { createDocumentOcr } from "./ocr.ts";
+import { createPdfBudget } from "./pdf-budget.ts";
 import {
   changedWhileRead,
   describeWriteError,
@@ -235,6 +236,8 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
   const { db, sqlite, events } = ctx;
   const { storage, search, settings } = ctx.services;
   const extracted = createExtractedStore(ctx);
+  /** Shared by text extraction and OCR: how much of their PDFs the workers hold at once. */
+  const pdfBudget = createPdfBudget();
 
   const findRow = (id: string) => db.select().from(documents).where(eq(documents.id, id)).get();
   const changed = (id: string) => events.publish({ type: "documents.changed", id });
@@ -444,7 +447,7 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
     return run;
   }
 
-  const ocr = createDocumentOcr(ctx, { findRow, index, changed, subjectOf, extracted, exclusive });
+  const ocr = createDocumentOcr(ctx, { findRow, index, changed, subjectOf, extracted, exclusive, pdfBudget });
 
   const findBySha = (sha256: string) =>
     db.select().from(documents).where(eq(documents.sha256, sha256)).orderBy(asc(documents.createdAt)).limit(1).get();
@@ -638,7 +641,8 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
       const outcome = await oneAtATime(() => commit({ ...facts, partPath: partPath!, owned: true }, input));
       if (!input.move || outcome.status !== "created") return outcome;
       // The original goes only while its name is still the file that was copied, unchanged: a newer version saved
-      // over it during the copy is kept, and the person is told.
+      // over it during the copy is kept, and the person is told. Between this check and the unlink lies the same
+      // small window as in `moveOriginal`, and for the same reasons it is left (see there).
       if (!(await isSameFile(source, identity))) return { ...outcome, note: ORIGINAL_LEFT };
       await fs.promises.unlink(source).catch(() => undefined);
       return outcome;
@@ -735,6 +739,12 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
 
   ctx.jobs.register<{ documentId: string }>(EXTRACT_JOB, {
     queue: "index",
+    // Heavy (it waits for memory, core/memory.ts) only for what can be large to read: a note is searchable at once.
+    heavy: ({ documentId }) => {
+      const row = findRow(documentId);
+      const type = row ? formatForExt(row.ext)?.type : undefined;
+      return type === "pdf" || type === "epub";
+    },
     async run({ payload, signal, progress }) {
       const id = payload.documentId;
       const row = findRow(id);
@@ -769,8 +779,12 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
       }
       // A link or a pipe put at its name is refused here and again by every read below, each opened without following links.
       const opened = await openRegularFile(file).catch((error: unknown) => error);
-      if (!(opened instanceof Error)) await (opened as { handle: fs.promises.FileHandle }).handle.close();
-      else if (opened instanceof AppError) {
+      let size = row.sizeBytes;
+      if (!(opened instanceof Error)) {
+        const { handle, stat } = opened as { handle: fs.promises.FileHandle; stat: fs.Stats };
+        size = stat.size;
+        await handle.close();
+      } else if (opened instanceof AppError) {
         const detail = `${opened.message} It is at "${storage.get(row.locationId).name}" (${row.relPath}); put the file itself back there and choose "Read text again".`;
         setExtraction(id, "failed", detail);
         throw new PermanentJobError(detail, "conflict");
@@ -791,7 +805,10 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
         return { extraction };
       }
       let result: Extracted;
+      let release: (() => void) | undefined;
       try {
+        // A PDF's worker may come to hold the whole file: room is made for it among the others first.
+        if (format.type === "pdf") release = await pdfBudget.hold(size, signal, progress);
         result = await runExtraction(
           { filePath: file, kind: format.type, maxPdfPages: settings.get("indexing.maxPdfPages") },
           { signal, onProgress: progress },
@@ -808,6 +825,8 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
         const detail = error instanceof ExtractionFailure ? error.message : `This file could not be read: ${messageOf(error)}`;
         setExtraction(id, "failed", detail);
         throw new PermanentJobError(detail, "extraction");
+      } finally {
+        release?.();
       }
       const extraction = await storeExtraction(id, format.type, result);
       await afterExtraction(id);

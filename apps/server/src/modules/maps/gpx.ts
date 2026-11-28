@@ -338,7 +338,7 @@ export function splitCollection(collection: TrackCollection): Pick<GpxDocument, 
  * the reader, and nothing is meant to reach them.
  */
 const GPX_WORKER_HEAP_MB = 384;
-const GPX_WORKER_TIMEOUT_MS = 30_000;
+export const GPX_WORKER_TIMEOUT_MS = 30_000;
 const TOO_COMPLEX = "That GPX file is too complex to read. If it holds many routes, export them one at a time and import them separately.";
 /**
  * Files read at once, and files that may wait behind them. A read holds the text of
@@ -395,7 +395,7 @@ type GpxWorkerMessage = ({ ok: true; parsed: unknown } | { ok: false; code: stri
  * Only `GPX_READS_AT_ONCE` files are read at a time; the rest wait their turn.
  */
 export function parseGpxSafely(source: string, options: GpxWorkerOptions = {}): Promise<ParsedGpx> {
-  return inTurn(() => readInWorker<ParsedGpx>(source, "gpx", options));
+  return inTurn(() => gpxWorker.read<ParsedGpx>(source, "gpx", options));
 }
 
 /**
@@ -403,8 +403,14 @@ export function parseGpxSafely(source: string, options: GpxWorkerOptions = {}): 
  * readers in the same worker, in the same turns as GPX files.
  */
 export function parseMapFileSafely(source: string, format: "kml" | "geojson", options: GpxWorkerOptions = {}): Promise<ParsedMapFile> {
-  return inTurn(() => readInWorker<ParsedMapFile>(source, format, options));
+  return inTurn(() => gpxWorker.read<ParsedMapFile>(source, format, options));
 }
+
+/**
+ * What reads a file once its turn has come. The seam the tests of the turns stand in for, so
+ * that they hold turns open as long as they like rather than racing real workers.
+ */
+export const gpxWorker = { read: readInWorker };
 
 function readInWorker<T>(source: string, format: "gpx" | "kml" | "geojson", options: GpxWorkerOptions): Promise<T> {
   const tooComplex =

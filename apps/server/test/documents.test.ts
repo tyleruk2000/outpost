@@ -3,6 +3,8 @@ import net from "node:net";
 import path from "node:path";
 import type { DocumentDto, UploadResult } from "@outpost/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { memorySource } from "../src/core/memory.ts";
+import { pdfReading } from "../src/modules/documents/extract-types.ts";
 import { EXTRACT_JOB } from "../src/modules/documents/service.ts";
 import { buildEpub, buildPdf, buildZip, multipart, tinyPng, type UploadFile } from "./fixtures/documents/builders.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
@@ -1008,5 +1010,34 @@ describe("the service, as other modules use it", () => {
     const after = app.ctx.services.documents.get(created.id);
     expect(after.extraction).toBe("failed");
     expect(after.extractionDetail).toContain("The file is missing");
+  });
+});
+
+describe("PDFs read at once", () => {
+  const kept = { ...pdfReading };
+  const keptMemory = memorySource.read;
+  beforeEach(async () => {
+    // Room for one of these PDFs at a time, with two documents processed at once, and plenty of memory whatever this
+    // machine has free: what waits here is for the PDFs' budget, never for the memory check across queues.
+    pdfReading.bytesAtOnce = 1024;
+    memorySource.read = () => ({ free: 64 * 1024 * 1024 * 1024, limit: null });
+    app = await createTestApp();
+    await app.api("PATCH", "/api/settings", { "indexing.concurrency": 2 });
+  });
+  afterEach(() => {
+    Object.assign(pdfReading, kept);
+    memorySource.read = keptMemory;
+  });
+
+  it("wait for room among the PDFs being read, saying so, and are all read in the end", async () => {
+    const pdf = (words: string) => ({ name: `${words}.pdf`, content: buildPdf([[words]], { padding: 2048 }) });
+    const { body } = await upload([pdf("Lanterns"), pdf("Candles")]);
+    await app.ctx.jobs.whenIdle();
+    const ids = body.results.map((result: UploadResult) => result.document!.id);
+    for (const id of ids) expect(app.ctx.services.documents.get(id).extraction).toBe("done");
+    const steps = app.ctx.jobs
+      .list({ types: [EXTRACT_JOB] })
+      .flatMap((job) => app.ctx.jobs.detail(job.id).events.map((event) => event.message ?? ""));
+    expect(steps.filter((step) => step.startsWith("Waiting for memory: other PDFs are being read."))).toHaveLength(1);
   });
 });

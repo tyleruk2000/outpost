@@ -160,7 +160,8 @@ function ShapeBlocks({ shape, block }: { shape: Shape; block: string }) {
       return <div className={cn("aspect-[16/10] max-h-[26rem] w-full", block)} />;
     case "bump":
       return (
-        <div className="grid grid-cols-[2rem_1fr_2rem] gap-10">
+        // The gaps give way first: at 200% text on a 320 px phone 2.5rem gaps pushed the outline past the screen.
+        <div className="grid grid-cols-[minmax(0,2rem)_minmax(0,1fr)_minmax(0,2rem)] gap-x-[min(2.5rem,12%)]">
           {[0, 1, 2].map((column) => (
             <div key={column} className="grid gap-2">
               {[0, 1, 2, 3, 4, 5].map((row) => (

@@ -131,7 +131,11 @@ describe("the list", () => {
       "GET /api/contacts": listOf(people),
     });
     show("/contacts");
-    expect(await screen.findByText(/Outpost is open only on this computer at the moment/)).toBeInTheDocument();
+    const notice = await screen.findByText(/Outpost is open only on this computer at the moment/);
+    // The field to find someone comes first; who can read them is said under the list.
+    const field = await screen.findByRole("searchbox", { name: "Find a contact" });
+    expect(field.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Maya Okafor").compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The system summary is polled by the screens that show it; this sentence needs one fact that does not change.
     expect(api.requests.some((request) => request.call === "GET /api/system")).toBe(false);
   });

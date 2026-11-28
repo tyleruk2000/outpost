@@ -353,6 +353,21 @@ describe("writing a portable drive", () => {
     }
   });
 
+  it("copies no document through a link put in its place", async () => {
+    const { app, drive, location } = await setup();
+    const secret = path.join(app.dir, "not-in-storage.txt");
+    fs.writeFileSync(secret, "the computer's own secret");
+    const kept = path.join(location.path, "documents/d-tides/Tide tables.txt");
+    fs.rmSync(kept);
+    fs.symlinkSync(secret, kept);
+    const started = await app.api("POST", "/api/portable/build", request(drive));
+    await app.ctx.jobs.whenIdle();
+    const job = (await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job;
+    expect(job.state).toBe("failed");
+    expect(job.error).toBe('"Tide tables" was not copied. This file has been replaced by a link, so Outpost will not open it.');
+    expect(fs.existsSync(path.join(drive, "library/documents/d-tides/Tide tables.txt"))).toBe(false);
+  });
+
   it("carries the cover of each book it carries, and no other", async () => {
     const { app, drive } = await setup();
     const covers = path.join(app.ctx.config.dataDir, "covers");

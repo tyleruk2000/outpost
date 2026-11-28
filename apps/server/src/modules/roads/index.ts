@@ -54,6 +54,15 @@ const coverageSchema = z.object({
 });
 const idParams = z.object({ id: z.string().min(1).max(40) });
 const routeName = z.string().trim().min(1, "Give the route a name.").max(160);
+/**
+ * The request a saved route answers, as the planner gave it back: what is compared to tell one route from another
+ * (service.ts, `sameRouteKey`), so it is checked as a request is, not taken as any object.
+ */
+const savedRoadRequest = z.object({
+  points: z.array(pointSchema).min(2).max(12),
+  crossing: crossingSchema.optional(),
+  units: z.enum(["km", "miles"]).optional(),
+});
 /** A saved route is kept as it was planned: checked for its shape, not planned again. */
 const summary = z.object({ distanceM: z.number().finite(), durationS: z.number().finite() }).passthrough();
 const roadRouteShape = z
@@ -64,7 +73,7 @@ const roadRouteShape = z
     snapped: z.array(z.record(z.string(), z.unknown())).max(12),
     warnings: z.array(z.string().max(1000)).max(50),
     credit: z.object({ line: z.string().max(1000) }).passthrough(),
-    request: z.record(z.string(), z.unknown()),
+    request: savedRoadRequest,
     plannedAt: z.number().int(),
     networks: z.array(z.record(z.string(), z.unknown())).max(200),
   })
@@ -104,7 +113,12 @@ const streetsRouteShape = z
     geometry: z.object({ type: z.literal("MultiLineString"), coordinates: z.array(z.array(z.tuple([lon, lat]))).max(80) }),
     warnings: z.array(z.string().max(1000)).max(50),
     credit: z.string().max(2000),
-    request: z.object({ points: z.array(z.record(z.string(), z.unknown())).min(2).max(12) }).passthrough(),
+    request: z.object({
+      points: z.array(pointSchema).min(2).max(12),
+      mode: z.enum(["drive-door", "walk", "cycle"]),
+      units: z.enum(["km", "miles"]).optional(),
+      crossing: crossingSchema.optional(),
+    }),
     plannedAt: z.number().int(),
   })
   .passthrough();

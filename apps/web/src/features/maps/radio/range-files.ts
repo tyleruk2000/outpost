@@ -2,31 +2,30 @@
  * An estimated radio range as files for other map apps: GPX 1.1 and KML 2.2, made on this device from the answer
  * already on screen, so nothing is fetched to make them.
  *
- * The QR code holds only the point and the heights; these hold the shape. What a file can carry is a line, so the
- * shape is the outline round the furthest ground in sight on each bearing (one corner per bearing, closed), with the
- * typical-range circle and the point itself. Ground inside the outline can still be hidden by nearer ground: the
- * shading on Outpost's map says which, and the file's description says so. With no terrain it is the smooth-Earth
- * radio horizon, a plain circle.
+ * The QR code holds only the point and the heights; these hold the shape: the ground in sight itself, as the map's
+ * shading has it (patches, with holes where nearer ground hides what is inside them: polygons in KML, a closed track
+ * segment for each ring in GPX, which has no polygons), the outline round the furthest ground in sight on each
+ * bearing, the typical-range circle and the point itself. With no terrain it is the smooth-Earth radio horizon, a
+ * plain circle, and nothing is shaded.
  *
  * KML writes longitude before latitude ("lon,lat"); GPX gives each as an attribute.
  */
-import { destinationPoint, type SightRange } from "@outpost/shared";
+import type { SightRange } from "@outpost/shared";
 import { formatHeight, formatKm, rangeExtent, typicalOf } from "@/features/repeaters/map/range";
 import { escapeXml } from "../recording/gpx";
+import { closed, corner, type Ring, SEEN_MIN_SQUARE_METERS, SEEN_SIMPLIFY_METERS, type SeenGround, seenGround } from "./seen-ground";
 
-/** A closed ring of [longitude, latitude], the first corner repeated at the end. */
-export type Ring = Array<[number, number]>;
-
-const round = (value: number) => Number(value.toFixed(6));
-
-function corner(range: SightRange, bearingDeg: number, meters: number): [number, number] {
-  const at = destinationPoint(range.at, bearingDeg, meters);
-  return [round(at.lon), round(at.lat)];
-}
-
-function closed(points: Array<[number, number]>): Ring {
-  return points.length === 0 ? [] : [...points, points[0]!];
-}
+export {
+  pointInRing,
+  type Ring,
+  ringArea,
+  SEEN_MAX_CORNERS,
+  SEEN_MIN_SQUARE_METERS,
+  type SeenGround,
+  type SeenPolygon,
+  seenGround,
+  seenPolygons,
+} from "./seen-ground";
 
 const circle = (range: SightRange, meters: number, steps = 180): Ring =>
   closed(Array.from({ length: steps }, (_, index) => corner(range, (index * 360) / steps, meters)));
@@ -50,6 +49,25 @@ export function rangeShapes(range: SightRange): RangeShapes | null {
   return { outline, typical: typical && typical > 0 ? { meters: typical, ring: circle(range, typical) } : null };
 }
 
+/** The files and how many points the GPX's tracks hold, the ground in sight worked out once for both. */
+export interface RangeFiles {
+  gpx: string;
+  kml: string;
+  /** Every point of every track in the GPX: what a GPS unit counts against its limit. */
+  trackPoints: number;
+}
+
+/**
+ * Both files from one answer, the polygons traced once (or handed over, traced by the worker: range-files-worker.ts).
+ * Null when there is nothing to draw.
+ */
+export function rangeFiles(input: RangeFileInput, seen = seenGround(input.range)): RangeFiles | null {
+  const gpx = rangeGpx(input, seen);
+  const kml = rangeKml(input, seen);
+  if (!gpx || !kml) return null;
+  return { gpx, kml, trackPoints: (gpx.match(/<trkpt /g) ?? []).length };
+}
+
 export interface RangeFileInput {
   range: SightRange;
   /** "Estimated range", or a saved place's name. */
@@ -60,56 +78,93 @@ export interface RangeFileInput {
 }
 
 /** What the files say they are, in a sentence or two. */
-export function rangeFileDescription({ range, aerialMeters, station }: RangeFileInput): string {
+export function rangeFileDescription({ range, aerialMeters, station }: RangeFileInput, ground?: SeenGround): string {
   const estimate = `Estimated radio range from Outpost: line of sight only, for an aerial ${formatHeight(aerialMeters)} above the ground and the other station (${station}). An estimate, not a promise.`;
   if (range.coverage === "none" || range.bearingCount === 0)
     return `${estimate} No terrain was held here, so it is the smooth-Earth radio horizon, as if the ground were flat all round.`;
-  return `${estimate} The outline joins the furthest ground in sight on each of ${range.bearingCount} bearings; ground inside it can still be hidden by nearer ground.`;
+  const smallest = ground?.smallestSquareMeters ?? SEEN_MIN_SQUARE_METERS;
+  const share = ground && ground.leftOutShare >= 0.005 ? `, ${Math.round(ground.leftOutShare * 100)}% of the ground in sight` : "";
+  return `${estimate} The ground in sight is given as shapes, with holes where nearer ground hides it, read along ${range.bearingCount} bearings; patches and holes under ${formatSquare(smallest)} are left out${share}, and edges simplified to within ${SEEN_SIMPLIFY_METERS} m. The outline joins the furthest ground in sight on each bearing.`;
+}
+
+/** "1 ha", "2.5 ha", "12 ha". */
+function formatSquare(squareMeters: number): string {
+  const hectares = squareMeters / 10_000;
+  return `${hectares < 10 ? Number(hectares.toFixed(1)) : Math.round(hectares)} ha`;
 }
 
 const OUTLINE_NAME = (range: SightRange) =>
   range.coverage === "none" || range.bearingCount === 0 ? "Smooth-Earth radio horizon" : "Furthest ground in sight";
 
-/** GPX 1.1: the point as a waypoint, each ring as a track of one closed segment. Null when there is nothing to draw. */
-export function rangeGpx(input: RangeFileInput): string | null {
+/**
+ * GPX 1.1: the point as a waypoint; the ground in sight as one track with a closed segment for each ring; the outline
+ * and the typical range each a track of one closed segment. Null when there is nothing to draw.
+ */
+export function rangeGpx(input: RangeFileInput, ground = seenGround(input.range)): string | null {
+  const seen = ground.polygons;
   const shapes = rangeShapes(input.range);
   if (!shapes) return null;
   const name = escapeXml(input.name);
-  const description = escapeXml(rangeFileDescription(input));
+  const description = escapeXml(rangeFileDescription(input, ground));
   const { lat, lon } = input.range.at;
-  const track = (title: string, ring: Ring) =>
+  const segment = (ring: Ring) =>
     [
-      `  <trk>\n    <name>${escapeXml(title)}</name>\n    <trkseg>\n`,
+      "    <trkseg>\n",
       ...ring.map(([x, y]) => `      <trkpt lat="${y.toFixed(6)}" lon="${x.toFixed(6)}"></trkpt>\n`),
-      "    </trkseg>\n  </trk>\n",
+      "    </trkseg>\n",
     ].join("");
-  const ground = input.range.groundMeters;
+  const track = (title: string, ring: Ring) => `  <trk>\n    <name>${escapeXml(title)}</name>\n${segment(ring)}  </trk>\n`;
+  const elevation = input.range.groundMeters;
   return [
     '<?xml version="1.0" encoding="UTF-8"?>\n',
     '<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1">\n',
     `  <metadata>\n    <name>${name}</name>\n    <desc>${description}</desc>\n  </metadata>\n`,
-    `  <wpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}">${ground === null ? "" : `<ele>${ground.toFixed(1)}</ele>`}<name>${name}</name><desc>${description}</desc></wpt>\n`,
+    `  <wpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}">${elevation === null ? "" : `<ele>${elevation.toFixed(1)}</ele>`}<name>${name}</name><desc>${description}</desc></wpt>\n`,
+    seen.length > 0
+      ? [
+          `  <trk>\n    <name>Ground in sight</name>\n    <desc>Each segment is one ring: the edge of a patch in sight, or of ground hidden inside one.</desc>\n`,
+          ...seen.flatMap((polygon) => [polygon.outer, ...polygon.holes]).map(segment),
+          "  </trk>\n",
+        ].join("")
+      : "",
     track(OUTLINE_NAME(input.range), shapes.outline),
     shapes.typical ? track(`Typical range, ${formatKm(shapes.typical.meters)}`, shapes.typical.ring) : "",
     "</gpx>\n",
   ].join("");
 }
 
-/** KML 2.2: the point, the outline as a polygon, and the typical range as a line. Null when there is nothing to draw. */
-export function rangeKml(input: RangeFileInput): string | null {
+/**
+ * KML 2.2: the point, the ground in sight as filled polygons with their holes, the outline as an unfilled polygon, and
+ * the typical range as a line. Null when there is nothing to draw.
+ */
+export function rangeKml(input: RangeFileInput, ground = seenGround(input.range)): string | null {
+  const seen = ground.polygons;
   const shapes = rangeShapes(input.range);
   if (!shapes) return null;
   const name = escapeXml(input.name);
-  const description = escapeXml(rangeFileDescription(input));
+  const description = escapeXml(rangeFileDescription(input, ground));
   const coordinates = (ring: Ring) => ring.map(([x, y]) => `${x.toFixed(6)},${y.toFixed(6)}`).join(" ");
   const { lat, lon } = input.range.at;
   return [
     '<?xml version="1.0" encoding="UTF-8"?>\n',
     '<kml xmlns="http://www.opengis.net/kml/2.2">\n',
     `<Document>\n  <name>${name}</name>\n  <description>${description}</description>\n`,
-    // An outline only: a filled shape would hide the map under it in most apps.
+    // The outline unfilled; the ground in sight in the range's green (#13905a, as aabbggrr), filled at 55% as on the map.
     '  <Style id="outline"><LineStyle><width>2</width></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>\n',
+    '  <Style id="seen"><LineStyle><color>ff5a9013</color><width>1</width></LineStyle><PolyStyle><color>8c5a9013</color></PolyStyle></Style>\n',
     `  <Placemark>\n    <name>${name}</name>\n    <Point><coordinates>${lon.toFixed(6)},${lat.toFixed(6)}</coordinates></Point>\n  </Placemark>\n`,
+    seen.length > 0
+      ? `  <Placemark>\n    <name>Ground in sight</name>\n    <styleUrl>#seen</styleUrl>\n    <MultiGeometry>\n${seen
+          .map(
+            (polygon) =>
+              `      <Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>${coordinates(polygon.outer)}</coordinates></LinearRing></outerBoundaryIs>${polygon.holes
+                .map(
+                  (hole) => `<innerBoundaryIs><LinearRing><coordinates>${coordinates(hole)}</coordinates></LinearRing></innerBoundaryIs>`,
+                )
+                .join("")}</Polygon>\n`,
+          )
+          .join("")}    </MultiGeometry>\n  </Placemark>\n`
+      : "",
     `  <Placemark>\n    <name>${escapeXml(OUTLINE_NAME(input.range))}</name>\n    <styleUrl>#outline</styleUrl>\n`,
     `    <Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>${coordinates(shapes.outline)}</coordinates></LinearRing></outerBoundaryIs></Polygon>\n  </Placemark>\n`,
     shapes.typical

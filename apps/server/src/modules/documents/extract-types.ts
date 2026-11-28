@@ -6,6 +6,17 @@
 /** File families that have text to read. Images never reach the worker. */
 export type ExtractKind = "pdf" | "markdown" | "html" | "text" | "epub";
 
+/**
+ * How much of their PDFs the extraction and OCR workers may hold between them. A PDF is
+ * read in pieces, but what a worker has read it keeps until it is done, which for a book
+ * read from end to end is the whole file. Each PDF counts as its whole size, and one that
+ * would take the workers past this waits for another to finish instead (with "Waiting for
+ * memory" on its task). 512 MB is the largest PDF either reads, so one of those runs
+ * alone, and several small ones run together as "Documents processed at once" says.
+ * Tests lower it; nothing else changes it.
+ */
+export const pdfReading = { bytesAtOnce: 512 * 1024 * 1024 };
+
 export interface ExtractRequest {
   filePath: string;
   kind: ExtractKind;

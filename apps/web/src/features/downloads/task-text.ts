@@ -187,6 +187,8 @@ export function waitingWords(waiting: JobWaiting, now: number): string | null {
       return waiting.retryAt ? `It stopped with an error and tries again by itself ${atWords(waiting.retryAt, now)}.` : null;
     case "held":
       return `Other work waits while this runs: ${lowerFirst(waiting.held ?? "the server is busy")}`;
+    case "memory":
+      return waiting.memory ?? "Waiting for memory: other work that needs a lot of it is running.";
     case "turn": {
       const running = waiting.running[0];
       const room = waiting.slots === 1 ? "One task of this kind runs at a time" : `${waiting.slots} tasks of this kind run at a time`;

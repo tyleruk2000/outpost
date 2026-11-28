@@ -127,6 +127,26 @@ if [ $status -eq 0 ] && printf '%s' "$out" | grep -q "would run: sudo apt-get in
 else
   fail "install.sh --dry-run without Docker stopped ($status): $(printf '%s' "$out" | tail -3)"
 fi
+# Run with sudo: the person who ran sudo goes in the docker group, not root.
+out="$(cd "$dir" && env -u USER SUDO_USER=pi PATH="$SCRATCH/no-docker:$PATH" bash deploy/pi/install.sh --dry-run 2>&1)"
+status=$?
+if [ $status -eq 0 ] && printf '%s' "$out" | grep -q "would run: sudo usermod -aG docker pi"; then
+  pass "install.sh --dry-run under sudo adds the person who ran sudo to the docker group"
+else
+  fail "install.sh --dry-run under sudo stopped ($status) or added someone else: $(printf '%s' "$out" | grep -E 'usermod|docker group' | tail -2)"
+fi
+# As root with nobody else to be worked out (USER unset, as under sudo -i or cron): root is never added; it says so.
+fake_id="$SCRATCH/as-root"
+mkdir -p "$fake_id"
+printf '#!/bin/sh\n[ "$1" = -un ] && echo root && exit 0\n[ "$1" = -u ] && echo 0 && exit 0\nexec /usr/bin/id "$@"\n' >"$fake_id/id"
+chmod +x "$fake_id/id"
+out="$(cd "$dir" && env -u USER -u SUDO_USER PATH="$fake_id:$SCRATCH/no-docker:$PATH" bash deploy/pi/install.sh --dry-run 2>&1)"
+status=$?
+if [ $status -eq 0 ] && ! printf '%s' "$out" | grep -q "would run: sudo usermod" && printf '%s' "$out" | grep -q "not adding root to the docker group"; then
+  pass "install.sh --dry-run as root with USER unset adds nobody to the docker group, and says so"
+else
+  fail "install.sh --dry-run as root with USER unset ($status): $(printf '%s' "$out" | grep -E 'usermod|docker group' | tail -2)"
+fi
 
 # ── install.sh again for one option keeps saying what is in force ────────────
 dir="$(checkout again)"

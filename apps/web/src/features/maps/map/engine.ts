@@ -293,6 +293,7 @@ export class MapEngine {
     map.on("move", () => this.emit("move", undefined));
     map.on("movestart", () => {
       container.dataset.mapIdle = "false";
+      delete container.dataset.mapBounds;
       this.cancelLongPress();
       // The map moved under the press: it was a pan, not a hold on a place.
       this.cancelPlaceHold();
@@ -301,12 +302,18 @@ export class MapEngine {
     map.on("zoom", () => {
       if (this.box && this.boxHandles.size > 0) this.fitEdgeHandles(this.box);
     });
-    map.on("moveend", () => this.emit("moveend", this.getView()));
+    map.on("moveend", () => {
+      // West, south, east and north of the whole canvas where a move ended, for the end-to-end tests to place what is drawn.
+      container.dataset.mapBounds = map.getBounds().toArray().flat().join(",");
+      this.emit("moveend", this.getView());
+    });
     map.on("dataloading", () => {
       container.dataset.mapIdle = "false";
     });
     map.on("idle", () => {
       container.dataset.mapIdle = "true";
+      // At rest the bounds are known too, a map that has not moved since it opened included.
+      container.dataset.mapBounds = map.getBounds().toArray().flat().join(",");
       this.emit("idle", undefined);
     });
     map.on("rotate", () => {

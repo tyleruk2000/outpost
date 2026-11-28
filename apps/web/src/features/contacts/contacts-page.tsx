@@ -34,7 +34,7 @@ function WhoCanSee() {
   // The phones screen's status carries the one fact needed here, and is not polled.
   const shared = usePhoneStatus().data?.lanAccess ?? true;
   return (
-    <p className="max-w-[70ch] text-small text-ink-muted">
+    <p className="max-w-[70ch] text-small text-ink-muted" data-who-can-see>
       {shared
         ? "Everyone who can open this Outpost on your network can read, change and export these contacts. There are no accounts to keep them apart."
         : "Outpost is open only on this computer at the moment, so these contacts can be read here and nowhere else. If it is shared on a network, everyone who can open it can read, change and export them: there are no accounts to keep them apart."}
@@ -302,7 +302,6 @@ function Frame({ pane, filter, setFilter }: { pane?: ReactNode; filter: ListFilt
               </>
             }
           />
-          <WhoCanSee />
         </div>
         <div
           className={cn(
@@ -312,6 +311,10 @@ function Frame({ pane, filter, setFilter }: { pane?: ReactNode; filter: ListFilt
         >
           <div className={cn("min-w-0", pane && "max-lg:hidden")}>
             <ContactList filter={filter} setFilter={setFilter} />
+            {/* Under the list, not over it: the field to find someone in comes first, and this is what it rests on. */}
+            <div className="mt-8 border-t border-border pt-4">
+              <WhoCanSee />
+            </div>
           </div>
           <div className={cn("min-w-0", !pane && "max-lg:hidden")}>
             {pane ?? <p className="pt-16 text-small text-ink-muted">Choose a contact to see how to reach them.</p>}

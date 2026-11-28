@@ -24,7 +24,7 @@ import { ChevronDown, ChevronRight, ChevronUp, CircleAlert, Download, X } from "
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { Progress, Segmented } from "@/components/ui/misc";
+import { Progress, Segmented, Spinner } from "@/components/ui/misc";
 import { ShareCodeButton } from "@/features/qr/share-code";
 import {
   describeRangeTerrain,
@@ -45,7 +45,8 @@ import type { LatLon } from "../lib/geo";
 import type { MapEngine } from "../map/engine";
 import { MapCard } from "../map-chrome";
 import { mapCard } from "../ui";
-import { downloadText, rangeFileName, rangeGpx, rangeKml } from "./range-files";
+import { downloadText, rangeFileName, rangeShapes } from "./range-files";
+import { GPS_TRACK_POINTS_WARNING, prepareRangeFiles } from "./range-files-worker";
 import { RangeWhy } from "./range-why";
 import { NumberField } from "./sight-panel";
 import { type RangeWork, useStreamedSightRange } from "./use-range-lines";
@@ -181,19 +182,54 @@ export function usePointRange({
   const reading = answer ? readRange(answer, "here") : null;
   const terrain = answer ? describeRangeTerrain(answer) : null;
   const ground = (answer ?? drawn)?.groundMeters;
-  // Worked out with the answer, not on each render: the outline has one corner per bearing.
-  const files = useMemo(() => {
-    if (!answer) return null;
-    const input = {
-      range: answer,
-      name,
-      aerialMeters: answer.aerialMeters,
-      station: `${station.name.toLowerCase()}, ${formatHeight(answer.stationMeters)}`,
-    };
-    const gpx = rangeGpx(input);
-    const kml = rangeKml(input);
-    return gpx && kml ? { gpx, kml } : null;
-  }, [answer, name, station.name]);
+  // The files are made only when a download is pressed (broken ground takes a while), off the page, and can be stopped.
+  const filesInput = useMemo(
+    () =>
+      answer && rangeShapes(answer)
+        ? {
+            range: answer,
+            name,
+            aerialMeters: answer.aerialMeters,
+            station: `${station.name.toLowerCase()}, ${formatHeight(answer.stationMeters)}`,
+          }
+        : null,
+    [answer, name, station.name],
+  );
+  const [preparing, setPreparing] = useState<{ label: string; stop: AbortController } | null>(null);
+  const [fileNote, setFileNote] = useState<{ tone: "note" | "error"; text: string } | null>(null);
+  // Another answer, or the card put away: a file still being made is no longer wanted.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run again for each new answer, to stop what was asked of the last
+  useEffect(
+    () => () => {
+      setPreparing((current) => {
+        current?.stop.abort();
+        return null;
+      });
+      setFileNote(null);
+    },
+    [filesInput],
+  );
+  const download = (extension: "gpx" | "kml", label: string, type: string) => {
+    if (!filesInput) return;
+    const stop = new AbortController();
+    setPreparing({ label, stop });
+    setFileNote(null);
+    prepareRangeFiles(filesInput, stop.signal)
+      .then((files) => {
+        if (!files) return;
+        downloadText(rangeFileName(name, extension), files[extension], type);
+        if (extension === "gpx" && files.trackPoints > GPS_TRACK_POINTS_WARNING)
+          setFileNote({
+            tone: "note",
+            text: `The GPX holds ${files.trackPoints.toLocaleString("en-GB")} track points: some GPS units keep fewer than that in a track and will cut it. Other map apps read all of it.`,
+          });
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        setFileNote({ tone: "error", text: errorMessage(error) });
+      })
+      .finally(() => setPreparing((current) => (current?.stop === stop ? null : current)));
+  };
 
   const close = () => {
     setAt(null);
@@ -308,26 +344,48 @@ export function usePointRange({
               outpostNote: `It opens the map at the point with the range drawn, worked out there for your aerial at ${formatHeight(prefs.aerial)} and ${station.name.toLowerCase()} at the other end.`,
             }}
           />
-          {/* The outline itself, for other map apps: made here from the answer on screen. */}
-          {files
-            ? (
-                [
-                  ["gpx", "GPX", "application/gpx+xml", files.gpx],
-                  ["kml", "KML", "application/vnd.google-earth.kml+xml", files.kml],
-                ] as const
-              ).map(([extension, label, type, text]) => (
-                <Button
-                  key={extension}
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Download the outline as ${label}`}
-                  onClick={() => downloadText(rangeFileName(name, extension), text, type)}
-                >
-                  <Download /> {label}
-                </Button>
-              ))
-            : null}
+          {/* The range itself, for other map apps (the ground in sight, the outline, the typical circle): made here from the answer on screen. */}
+          {preparing ? (
+            <span className="flex items-center gap-2 text-small text-ink-muted" role="status">
+              <Spinner label={`Preparing the ${preparing.label} file`} /> Preparing the file…
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  preparing.stop.abort();
+                  setPreparing(null);
+                }}
+              >
+                Cancel
+              </Button>
+            </span>
+          ) : filesInput ? (
+            (
+              [
+                ["gpx", "GPX", "application/gpx+xml"],
+                ["kml", "KML", "application/vnd.google-earth.kml+xml"],
+              ] as const
+            ).map(([extension, label, type]) => (
+              <Button
+                key={extension}
+                size="sm"
+                variant="ghost"
+                aria-label={`Download the range as ${label}`}
+                onClick={() => download(extension, label, type)}
+              >
+                <Download /> {label}
+              </Button>
+            ))
+          ) : null}
         </div>
+        {fileNote ? (
+          <p
+            className={cn("text-small", fileNote.tone === "error" ? "text-danger" : "text-ink-muted")}
+            role={fileNote.tone === "error" ? "alert" : "status"}
+          >
+            {fileNote.text}
+          </p>
+        ) : null}
 
         <button
           type="button"

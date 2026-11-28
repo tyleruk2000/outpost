@@ -4,6 +4,8 @@
  * would stop every other request until it finished.
  */
 import { parentPort, workerData } from "node:worker_threads";
+import Database from "better-sqlite3";
+import { loadSqliteFirst } from "../../core/sqlite-worker.ts";
 import { checkFile, measureContents, vacuumFile } from "./inspect.ts";
 
 export type WorkerTask =
@@ -13,6 +15,8 @@ export type WorkerTask =
 
 const input = workerData as WorkerTask;
 try {
+  // Before anything else, so that the host never ends this worker while the addon loads (core/sqlite-worker.ts).
+  loadSqliteFirst(Database, parentPort);
   const result =
     input.task === "contents"
       ? measureContents(input.file)

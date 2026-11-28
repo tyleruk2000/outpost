@@ -9,9 +9,9 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { TaskBarShell } from "./frame";
 
-/** A 44 px icon button on the spine. */
+/** A 44 px icon button on the spine: in pixels, as the map's other buttons are, so that at 200% text the names keep the room. */
 export const barButton =
-  "grid size-11 shrink-0 place-content-center rounded-control text-spine-ink hover:bg-spine-active focus-visible:outline-spine-ink";
+  "grid size-[44px] shrink-0 place-content-center rounded-control text-spine-ink hover:bg-spine-active focus-visible:outline-spine-ink";
 
 /** What finishes the task, at the bar's trailing edge: the spine's ink as the fill. */
 export const barAction =

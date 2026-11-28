@@ -150,7 +150,14 @@ function serve({ hold = false, streets = false }: { hold?: boolean; streets?: bo
       if (path === "/api/roads/coverage") return json(READY);
       if (path === "/api/roads/routes" && init?.method === "POST") {
         saved.push(body);
-        return json({ id: "r1", name: body.name, fromTo: "Home to Reims", route: CHANNEL_TRIP });
+        // The second save of the same route is answered with the one already kept, as the server does.
+        return json({
+          id: "r1",
+          name: saved.length > 1 ? (saved[0] as { name: string }).name : body.name,
+          fromTo: "Home to Reims",
+          route: CHANNEL_TRIP,
+          ...(saved.length > 1 ? { alreadySaved: true } : {}),
+        });
       }
       if (path === "/api/roads/route") {
         planned.push(body);
@@ -278,6 +285,19 @@ describe("Directions on a phone", () => {
     expect(await within(sheet).findByRole("button", { name: "Saved" })).toHaveAttribute("aria-pressed", "true");
     expect(saved).toHaveLength(1);
     expect(within(sheet).getByText(/^Saved as “/)).toBeInTheDocument();
+  });
+
+  it("saving a route that is saved already says so, under the name it has, and does not keep a second", async () => {
+    serve();
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Reims/ }));
+    const sheet = screen.getByRole("region", { name: "Directions" });
+    await within(sheet).findByRole("heading", { name: /\d km/ });
+    saved.push({ name: "Our trip to Reims" });
+    await userEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+    expect(await within(sheet).findByText("Already saved as “Our trip to Reims”: not saved twice.")).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: "Saved" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("shows a walk's climb in the sheet, under the totals", async () => {

@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MapEngine } from "@/features/maps/map/engine";
-import { discPaths, discReach } from "@/features/maps/radio/range-why";
+import { discPaths, discReach, shadingDiffers } from "@/features/maps/radio/range-why";
 import {
   aerialOf,
   DEFAULT_RANGE_PREFS,
@@ -209,6 +209,22 @@ describe("the estimate on the map", () => {
     expect(paths.seen.length).toBeGreaterThan(0);
     expect(paths.unknown.length).toBeGreaterThan(0);
     expect(discPaths(range("terrain"), rangeGrid(range("terrain"))).unknown).toBe("");
+  });
+
+  it("says when the cross-section and the shading disagree at the place looked at, and why", () => {
+    const answer = glen();
+    const grid = rangeGrid(answer);
+    // 900 m north: the shading's last reading in sight; a cross-section read more finely that finds it hidden is told apart.
+    expect(shadingDiffers(answer, grid, { bearingDeg: 0, meters: 880 }, "blocked")).toBe(
+      "The shading says it is in sight: it is read every 10 m along bearings 0.5° apart, this cross-section more finely, so at the edge of a shaded patch the two can differ by a reading.",
+    );
+    expect(shadingDiffers(answer, grid, { bearingDeg: 0, meters: 2_000 }, "clear")).toMatch(
+      /^The shading says it is hidden: it is read every 10 m along bearings 0.5° apart/,
+    );
+    // Where they agree, or where the cross-section cannot say, nothing more is said.
+    expect(shadingDiffers(answer, grid, { bearingDeg: 0, meters: 880 }, "clear")).toBeNull();
+    expect(shadingDiffers(answer, grid, { bearingDeg: 0, meters: 2_000 }, "blocked")).toBeNull();
+    expect(shadingDiffers(answer, grid, { bearingDeg: 0, meters: 2_000 }, "incomplete")).toBeNull();
   });
 });
 

@@ -63,6 +63,8 @@ export const useSetUpdateOnOpen = () => useChange((updateOnOpen: boolean) => api
 export const useSetRiversKm = () => useChange((riversKm: number) => api.put("/api/weather/options", { riversKm }));
 /** The country national warnings are fetched for instead of Home's ("" goes by Home). Fetches nothing. */
 export const useSetAlertCountry = () => useChange((alertCountry: string) => api.put("/api/weather/options", { alertCountry }));
+/** The prefecture the current household is in, for JMA's offices; "" forgets it. */
+export const useSetJmaPrefecture = () => useChange((jmaPrefecture: string) => api.put("/api/weather/options", { jmaPrefecture }));
 /** A station's last few days of readings, on a press on its own view: it makes Outpost contact the Environment Agency. */
 export const useStationReadings = () =>
   useChange(

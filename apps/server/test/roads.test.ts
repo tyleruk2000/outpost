@@ -280,8 +280,13 @@ describe("joining networks and routing", () => {
     north = await network("north", franceNorth(), "FR");
     south = await network("south", franceSouth(), "FR");
   });
-  const plan = (sources: Array<typeof gb>, points: Array<{ lat: number; lon: number; name: string }>, crossing = "any") =>
-    planRoute(buildGraph(sources), points, { crossing, units: "km", request: { points, crossing }, now: Date.parse("2026-11-22") });
+  const plan = (sources: Array<typeof gb>, points: Array<{ lat: number; lon: number; name: string | null }>, crossing = "any") =>
+    planRoute(buildGraph(sources), points, {
+      crossing,
+      units: "km",
+      request: { points: points.map((p) => ({ lat: p.lat, lon: p.lon, name: p.name ?? undefined })), crossing },
+      now: Date.parse("2026-11-22"),
+    });
 
   it("joins two extracts at the nodes they share, keeping the way they both hold once", () => {
     const graph = buildGraph([north, south]);
@@ -375,6 +380,15 @@ describe("joining networks and routing", () => {
       /“Chamonix” is more than 40 km from any main road kept for France: only north is kept\. Add roads for all of France/,
     );
     expect(far.details).toMatchObject({ missing: [], far: [{ index: 1, name: "Chamonix", country: { code: "FR" }, distanceM: 40_000 }] });
+  });
+
+  it("names a point with no name of its own by where it is, not only as the start or the end", () => {
+    // As a point pressed on the map arrives: its "Point at …" name is taken off (ownName), leaving none.
+    const pressed = { lat: CHAMONIX.lat, lon: CHAMONIX.lon, name: ownName("Point at 45.9237, 6.8694") };
+    const far = problem(() => plan([gb, north], [LEATHERHEAD, pressed]));
+    expect(far.message).toMatch(/^The end \(45\.9237, 6\.8694\) is more than 40 km from any main road kept for France/);
+    const start = problem(() => plan([gb, north], [{ ...pressed, lat: 45.9, lon: 6.8 }, LEATHERHEAD]));
+    expect(start.message).toMatch(/^The start \(45\.9000, 6\.8000\) is more than 40 km/);
   });
 
   it("says which countries a route needs before it is planned, without reading a network", () => {
@@ -572,6 +586,61 @@ describe("the road routes API", () => {
     const saved = (await app.api("POST", "/api/roads/routes", { name: "Chamonix by ferry", route })).body as SavedRoadRouteDto;
     expect(saved).toMatchObject({ name: "Chamonix by ferry", fromTo: "Leatherhead to Chamonix" });
     expect((await app.api("GET", "/api/roads/routes")).body.routes).toHaveLength(1);
+    expect(saved.alreadySaved).toBeUndefined();
+    // The same route saved again, under any name, or planned again the same way: the one already saved, not a second.
+    const again = (await app.api("POST", "/api/roads/routes", { name: "Twice", route })).body as SavedRoadRouteDto;
+    expect(again).toMatchObject({ id: saved.id, name: "Chamonix by ferry", alreadySaved: true });
+    const replanned = (
+      await app.api("POST", "/api/roads/route", {
+        points: [LEATHERHEAD, { ...CHAMONIX, name: "Chamonix" }],
+        crossing: `way/${FERRY_WAY}`,
+        units: "miles",
+      })
+    ).body as RoadRouteResult;
+    expect((await app.api("POST", "/api/roads/routes", { name: "Thrice", route: replanned })).body).toMatchObject({ id: saved.id });
+    // Another way across is another route.
+    const tunnel = (
+      await app.api("POST", "/api/roads/route", { points: [LEATHERHEAD, { ...CHAMONIX, name: "Chamonix" }], crossing: "eurotunnel" })
+    ).body as RoadRouteResult;
+    const other = (await app.api("POST", "/api/roads/routes", { name: "By the tunnel", route: tunnel })).body as SavedRoadRouteDto;
+    expect(other.id).not.toBe(saved.id);
+    expect((await app.api("GET", "/api/roads/routes")).body.routes).toHaveLength(2);
+    await app.api("DELETE", `/api/roads/routes/${other.id}`);
+    // The same length and ends but another line (the roads updated since): another route, not the one saved.
+    const moved = structuredClone(route);
+    const [x, y] = moved.geometry.coordinates[0]![1]!;
+    moved.geometry.coordinates[0]![1] = [x + 0.001, y];
+    const newer = (await app.api("POST", "/api/roads/routes", { name: "Newer roads", route: moved })).body as SavedRoadRouteDto;
+    expect(newer.id).not.toBe(saved.id);
+    await app.api("DELETE", `/api/roads/routes/${newer.id}`);
+    // What a request is, checked: one that is not is refused, not kept to trip up later saves.
+    expect((await app.api("POST", "/api/roads/routes", { name: "Odd", route: { ...route, request: { points: "here" } } })).status).toBe(
+      400,
+    );
+    // A row that cannot be read (from before, or edited by hand) is passed over, and saving still works.
+    app.ctx.sqlite
+      .prepare(
+        "INSERT INTO road_routes (id, name, from_to, distance_m, duration_s, route, created_at, updated_at) VALUES (?, ?, '', 1, 1, ?, 0, 0)",
+      )
+      .run("unreadable", "Unreadable", JSON.stringify({ request: 5, summary: null }));
+    const despite = await app.api("POST", "/api/roads/routes", { name: "By the tunnel", route: tunnel });
+    expect(despite.status).toBe(200);
+    await app.api("DELETE", `/api/roads/routes/${(despite.body as SavedRoadRouteDto).id}`);
+    await app.api("DELETE", "/api/roads/routes/unreadable");
+    // The same trip in kilometres is the same route: kept once, its directions now in the units asked.
+    const inKm = (
+      await app.api("POST", "/api/roads/route", {
+        points: [LEATHERHEAD, { ...CHAMONIX, name: "Chamonix" }],
+        crossing: `way/${FERRY_WAY}`,
+        units: "km",
+      })
+    ).body as RoadRouteResult;
+    const kmSave = (await app.api("POST", "/api/roads/routes", { name: "In km", route: inKm })).body as SavedRoadRouteDto;
+    expect(kmSave).toMatchObject({ id: saved.id, name: "Chamonix by ferry", alreadySaved: true });
+    expect((kmSave.route as RoadRouteResult).legs[0]!.detail).toMatch(/km/);
+    expect((await app.api("GET", "/api/roads/routes")).body.routes).toHaveLength(1);
+    // Back as it was, in miles, for what follows.
+    expect((await app.api("POST", "/api/roads/routes", { name: "Miles", route })).body).toMatchObject({ id: saved.id });
     // Kept with its directions: it reads back with no network loaded.
     for (const n of (await networks()).networks) await app.api("DELETE", `/api/roads/networks/${n.id}`);
     expect((await networks()).networks).toEqual([]);

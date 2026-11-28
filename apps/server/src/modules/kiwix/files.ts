@@ -283,7 +283,8 @@ export function registerArchiveFiles(app: FastifyInstance, ctx: AppContext, opti
             yield chunk;
           }
         },
-        syncedWriteStream(temp),
+        // A new name of Outpost's, made with "wx": a link or a file already at it is never written through.
+        syncedWriteStream(temp, { flags: "wx" }),
         { signal },
       );
       clearTimeout(timer);

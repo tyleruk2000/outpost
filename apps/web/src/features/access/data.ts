@@ -13,6 +13,12 @@ export const accessKeys = { state: ["access"] as const };
 export const useAccess = () =>
   useQuery({ queryKey: accessKeys.state, queryFn: () => api.get<AccessResponse>("/api/access"), select: (data) => data.access });
 
+/**
+ * Whether this device may change things (no PIN, or unlocked with it): the one who looks after Outpost. Help on setting
+ * the server up is offered to them only. Undefined while it is not known yet: say neither then.
+ */
+export const useCanChange = (): boolean | undefined => useAccess().data?.canChange;
+
 /** One of the PIN's actions: the answer is the new state, kept at once, and every screen's data is read again. */
 function useAccessAction<Body>(path: string) {
   const client = useQueryClient();

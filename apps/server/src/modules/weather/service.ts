@@ -177,7 +177,7 @@ const NATIONAL_KINDS: readonly WeatherKind[] = ["meteoalarm", "nws", "eccc", "me
 export function createWeatherService(
   ctx: AppContext,
   fetcher: SourceFetcher,
-  options: { riversKm: () => number; alertCountry: () => string | null },
+  options: { riversKm: () => number; alertCountry: () => string | null; jmaPrefecture?: () => string | null },
 ): WeatherService {
   const { db, sqlite } = ctx;
   // Copies kept for places that are no longer in the list (an update an earlier version
@@ -383,6 +383,8 @@ export function createWeatherService(
       country,
       countryName: nameOf(country),
       national: nationalServiceOf(country),
+      // Only for a home in Japan: a household elsewhere reading Japan's warnings has no prefecture of its own there.
+      jmaPrefecture: homeCountry === "JP" ? (options.jmaPrefecture?.() ?? null) : null,
     };
   }
 

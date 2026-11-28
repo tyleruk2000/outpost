@@ -116,7 +116,10 @@ ones. A merge sets the others aside, never deletes, and **Separate them** undoes
 Filter by band, mode and **Within** a distance, and **Sort** nearest first, by callsign or
 by frequency. Find by callsign, town, locator or frequency (`145.7` finds 145.700 to
 145.799 MHz). Distances are in kilometres, or in miles where **Settings › Units** writes
-heights in feet; bearings are from true north.
+heights in feet; bearings are from true north. On a phone, band, mode,
+**Within**, **Sort** and leaving out those not operational are under **More filters**,
+which says how many are set (a sort asked for counts) and is open while any is. A list narrowed
+to one list says so, with **Show all**, outside the fold.
 
 **Measure from** says where distances and bearings are from:
 
@@ -158,7 +161,9 @@ green the ground from which a station at a chosen height would have line of sigh
 repeater's aerial, over installed terrain, out to 100 km. The card gives the share in
 sight within 10 and 25 km, the typical range and the furthest ground in sight ("Typical
 range about 12 km; furthest 31 km to the north-east"); **Why this shape: look along one
-direction** shows the cross-section along any bearing. Up to eight ranges can be on;
+direction** shows the cross-section along any bearing. The cross-section is read more finely
+than the shading (every 10 to 250 m along 720 bearings), so right at the edge of a shaded
+patch the two can be a reading apart; where they are, the view says so under its verdict. Up to eight ranges can be on;
 **Hide all ranges** clears them.
 
 On the map:

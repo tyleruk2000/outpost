@@ -4,14 +4,15 @@
  * screen, the whole page tree is here too.
  */
 import type { NoteListItem, NoteTemplate } from "@outpost/shared";
-import { ArrowRight, Ellipsis, LayoutTemplate, Plus, Star, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { Link } from "react-router";
+import { ArrowRight, Ellipsis, LayoutTemplate, Plus, Search, Star, Trash2, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { EmptyState, ErrorState, Page, PageHeader, Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Menu, MenuContent, MenuTrigger } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/misc";
-import { timeAgo } from "@/lib/utils";
+import { formatNumber, plural, timeAgo } from "@/lib/utils";
 import { displayTitle, useNoteActions, useNoteTree, useRecentNotes, useTemplates } from "./notes-data";
 import { WorkspaceMenuItems } from "./notes-tree";
 import { PageIcon } from "./page-bits";
@@ -63,6 +64,84 @@ function PageRow({
         </span>
       </Link>
     </li>
+  );
+}
+
+/** A name as it is compared with what is typed: without case or accents ("cafe" finds "Café"). */
+function folded(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+/** Every page whose name holds what is typed, wherever it is in the tree, by name. */
+export function pagesNamed(index: TreeIndex, typed: string) {
+  const wanted = folded(typed.trim());
+  if (!wanted) return [];
+  return [...index.byId.values()]
+    .filter((page) => folded(displayTitle(page.title)).includes(wanted))
+    .sort((a, b) => displayTitle(a.title).localeCompare(displayTitle(b.title)));
+}
+
+/** The field over the lists of pages, as the Library's documents are filtered: by name, as the person types. */
+function NameFilter({ value, onChange }: { value: string; onChange(value: string): void }) {
+  const field = useRef<HTMLInputElement>(null);
+  return (
+    <div className="relative mb-6 max-w-md">
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-muted" />
+      <Input
+        ref={field}
+        type="search"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        enterKeyHint="search"
+        autoCapitalize="none"
+        placeholder="Filter by name"
+        aria-label="Filter pages by name"
+        className="pr-11 pl-9 [&::-webkit-search-cancel-button]:hidden"
+      />
+      {value ? (
+        <button
+          type="button"
+          aria-label="Clear the name filter"
+          className="absolute top-1/2 right-0 grid size-11 -translate-y-1/2 place-content-center rounded-control text-ink-muted hover:text-ink md:pointer-fine:right-1 md:pointer-fine:size-8"
+          onClick={() => {
+            onChange("");
+            field.current?.focus();
+          }}
+        >
+          <X className="size-4" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function NamedPages({ index, typed, onClear }: { index: TreeIndex; typed: string; onClear(): void }) {
+  const found = pagesNamed(index, typed);
+  if (found.length === 0)
+    return (
+      <div className="border-t border-border pt-4">
+        <p className="text-ink-muted">No page is named like “{typed.trim()}”.</p>
+        <Button className="mt-3" onClick={onClear}>
+          Clear the filter
+        </Button>
+      </div>
+    );
+  return (
+    <section aria-label="Pages found by name">
+      <p className="tabular mb-2 text-small text-ink-muted">
+        {formatNumber(found.length)} of {plural(index.byId.size, "page")}
+      </p>
+      <ul aria-label={`Pages named like “${typed.trim()}”`} className="divide-y divide-border border-y border-border">
+        {found.map((page) => {
+          const parent = page.parentId ? index.byId.get(page.parentId) : undefined;
+          // Where each is, in words on every screen: two pages of one name can be in two places.
+          return <PageRow key={page.id} page={page} index={undefined} meta={parent ? `in ${displayTitle(parent.title)}` : undefined} />;
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -126,6 +205,19 @@ export function NotesHome() {
   const actions = useNoteActions();
   const starter = useTemplateStarter();
   const [creating, setCreating] = useState(false);
+  const [params, setParams] = useSearchParams();
+  // In the address, so that Back from a page found this way comes back to the same list.
+  const named = params.get("name") ?? "";
+  const setNamed = (value: string) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set("name", value);
+        else next.delete("name");
+        return next;
+      },
+      { replace: true },
+    );
 
   const newPage = async () => {
     setCreating(true);
@@ -196,50 +288,57 @@ export function NotesHome() {
               </EmptyState>
             ) : (
               <>
-                {index ? (
-                  <Section title="Pages" className="md:hidden">
-                    {/* The hairlines line up with the other lists; the rows reach a little wider, for their hover. */}
-                    <div className="border-y border-border py-1.5">
-                      <div className="-mx-2">
-                        <PageTree index={index} tone="page" currentId={undefined} label="Pages" />
-                      </div>
-                    </div>
-                  </Section>
-                ) : null}
+                {index ? <NameFilter value={named} onChange={setNamed} /> : null}
+                {index && named.trim() ? (
+                  <NamedPages index={index} typed={named} onClear={() => setNamed("")} />
+                ) : (
+                  <>
+                    {index ? (
+                      <Section title="Pages" className="md:hidden">
+                        {/* The hairlines line up with the other lists; the rows reach a little wider, for their hover. */}
+                        <div className="border-y border-border py-1.5">
+                          <div className="-mx-2">
+                            <PageTree index={index} tone="page" currentId={undefined} label="Pages" />
+                          </div>
+                        </div>
+                      </Section>
+                    ) : null}
 
-                <Section title="Recently opened" className="md:mt-0">
-                  {recent.isPending ? (
-                    <ListSkeleton />
-                  ) : recent.isError ? (
-                    <ErrorState error={recent.error} onRetry={() => recent.refetch()} />
-                  ) : recent.data.length === 0 ? (
-                    <p className="border-t border-border pt-3 text-small text-ink-muted">
-                      Pages you open are listed here, most recent first.
-                    </p>
-                  ) : (
-                    <ul className="divide-y divide-border border-y border-border">
-                      {recent.data.map((page) => (
-                        <PageRow key={page.id} page={page} index={index} meta={timeAgo(page.lastViewedAt)} />
-                      ))}
-                    </ul>
-                  )}
-                </Section>
+                    <Section title="Recently opened" className="md:mt-0">
+                      {recent.isPending ? (
+                        <ListSkeleton />
+                      ) : recent.isError ? (
+                        <ErrorState error={recent.error} onRetry={() => recent.refetch()} />
+                      ) : recent.data.length === 0 ? (
+                        <p className="border-t border-border pt-3 text-small text-ink-muted">
+                          Pages you open are listed here, most recent first.
+                        </p>
+                      ) : (
+                        <ul className="divide-y divide-border border-y border-border">
+                          {recent.data.map((page) => (
+                            <PageRow key={page.id} page={page} index={index} meta={timeAgo(page.lastViewedAt)} />
+                          ))}
+                        </ul>
+                      )}
+                    </Section>
 
-                {favourites.length > 0 ? (
-                  <Section
-                    title={
-                      <span className="flex items-center gap-2">
-                        Favourites <Star aria-hidden className="size-4 text-lamp" fill="currentColor" />
-                      </span>
-                    }
-                  >
-                    <ul className="divide-y divide-border border-y border-border">
-                      {favourites.map((page) => (
-                        <PageRow key={page.id} page={page} index={index} meta={`Edited ${timeAgo(page.updatedAt)}`} />
-                      ))}
-                    </ul>
-                  </Section>
-                ) : null}
+                    {favourites.length > 0 ? (
+                      <Section
+                        title={
+                          <span className="flex items-center gap-2">
+                            Favourites <Star aria-hidden className="size-4 text-lamp" fill="currentColor" />
+                          </span>
+                        }
+                      >
+                        <ul className="divide-y divide-border border-y border-border">
+                          {favourites.map((page) => (
+                            <PageRow key={page.id} page={page} index={index} meta={`Edited ${timeAgo(page.updatedAt)}`} />
+                          ))}
+                        </ul>
+                      </Section>
+                    ) : null}
+                  </>
+                )}
               </>
             )}
             {/* Also in the "…" menu, but a page someone has just deleted is looked for here. */}

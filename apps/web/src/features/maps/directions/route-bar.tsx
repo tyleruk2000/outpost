@@ -73,14 +73,20 @@ export function DirectionsBar({ directions }: { directions: Directions }) {
         type="button"
         onClick={() => directions.openPicker({ index, adding: false })}
         aria-label={`${label}: ${point ? point.name : "not chosen"}. Change`}
-        className="flex min-h-11 w-full min-w-0 items-center gap-2.5 px-3 text-left hover:bg-spine-active focus-visible:-outline-offset-2 focus-visible:outline-spine-ink"
+        className="flex min-h-11 w-full min-w-0 items-center gap-[8px] px-[10px] py-1 text-left hover:bg-spine-active focus-visible:-outline-offset-2 focus-visible:outline-spine-ink"
       >
         {index === 0 ? (
           <Circle aria-hidden className="size-3.5 shrink-0 text-spine-ink-muted" strokeWidth={2.4} />
         ) : (
           <MapPin aria-hidden className="size-4 shrink-0 text-spine-ink-muted" />
         )}
-        <span className={cn("min-w-0 flex-1 truncate text-body", point ? "font-semibold text-spine-ink" : "text-spine-ink-muted")}>
+        {/* Two lines before an ellipsis: at large text a name is read, not cut to its first letters. */}
+        <span
+          className={cn(
+            "line-clamp-2 min-w-0 flex-1 text-body hyphens-auto break-words",
+            point ? "font-semibold text-spine-ink" : "text-spine-ink-muted",
+          )}
+        >
           {point ? point.name : index === 0 ? "Where from?" : "Where to?"}
         </span>
       </button>
@@ -89,7 +95,7 @@ export function DirectionsBar({ directions }: { directions: Directions }) {
 
   return (
     <TaskBarShell>
-      <div className="flex items-center gap-1 pt-2 pb-1.5">
+      <div className="flex items-center gap-[4px] pt-2 pb-1.5">
         <BarClose label="End directions" onClose={directions.close} />
         <div className="min-w-0 flex-1 divide-y divide-spine-border overflow-hidden rounded-control bg-spine-raised">
           {pointRow(0)}

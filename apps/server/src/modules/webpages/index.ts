@@ -42,7 +42,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, messageOf } from "../../core/errors.ts";
-import { safeFileName } from "../../core/fs-safe.ts";
+import { openRegularFile, safeFileName } from "../../core/fs-safe.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { type JobRow, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { documents as documentsTable } from "../../db/schema.ts";
@@ -192,7 +192,8 @@ export async function registerWebPages(app: FastifyInstance, ctx: AppContext): P
 
   /** Whether a document's own file says it is a page saved from one of these addresses. */
   async function isSavedCopyOf(documentId: string, urls: string[]): Promise<boolean> {
-    const handle = await fs.promises.open(documents.absolutePath(documentId), "r");
+    // A saved page may be kept where a person put it: by its own name, not through a link put there.
+    const { handle } = await openRegularFile(documents.absolutePath(documentId));
     try {
       const head = Buffer.alloc(16_384);
       const { bytesRead } = await handle.read(head, 0, head.length, 0);

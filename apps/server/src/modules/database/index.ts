@@ -30,6 +30,7 @@ import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict } from "../../core/errors.ts";
 import { type JobRow, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { migrationsDir, workerUrl } from "../../core/paths.ts";
+import { endWhenLoaded, SQLITE_LOADED } from "../../core/sqlite-worker.ts";
 import { assertBackupRight, backupRight } from "../backup/right.ts";
 import { SPACE_RESERVE_BYTES } from "../storage/service.ts";
 import type { WorkerTask } from "./database.worker.ts";
@@ -127,19 +128,22 @@ function knownMigrations(): number {
 function runInWorker<T>(task: WorkerTask, signal?: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(workerUrl(new URL("./database.worker.ts", import.meta.url), "database"), { workerData: task });
+    // Never while better-sqlite3 loads in it, which would abort the server (core/sqlite-worker.ts).
+    const end = endWhenLoaded(worker);
     let settled = false;
     const settle = (finish: () => void) => {
       if (settled) return;
       settled = true;
       signal?.removeEventListener("abort", stop);
-      void worker.terminate();
+      end();
       finish();
     };
     // A check stops when SQLite next hands control back, which is when the check is done;
     // its answer is then thrown away. A rewrite is never stopped part way (see the job).
     const stop = () => settle(() => reject(signal?.reason instanceof Error ? signal.reason : new Error("Stopped")));
     signal?.addEventListener("abort", stop, { once: true });
-    worker.once("message", (message: { ok: true; result: T } | { ok: false; message: string }) => {
+    worker.on("message", (message: { ok: true; result: T } | { ok: false; message: string } | typeof SQLITE_LOADED) => {
+      if (message === SQLITE_LOADED) return;
       settle(() => (message.ok ? resolve(message.result) : reject(new Error(message.message))));
     });
     worker.once("error", (error) => settle(() => reject(error)));

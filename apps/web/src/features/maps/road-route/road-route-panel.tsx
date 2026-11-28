@@ -38,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented, Select, Skeleton, Spinner } from "@/components/ui/misc";
+import { useCanChange } from "@/features/access/data";
 import { errorMessage } from "@/lib/api";
 import { useStoredState } from "../hooks";
 import type { LatLon } from "../lib/geo";
@@ -146,6 +147,7 @@ export function RoadRoutePanel({
   const installed = networks.data?.networks ?? [];
   const plan = usePlanRoadRoute();
   const streets = useStreetsStatus();
+  const canChange = useCanChange();
   const streetsPlan = usePlanStreetsRoute();
   const [storedMode, setMode] = useStoredState<RouteMode>(MODE_KEY, isRouteMode, "drive");
   // Without the streets service there is one way only, whatever was chosen on another installation.
@@ -584,13 +586,16 @@ export function RoadRoutePanel({
         {streets.data && !streets.data.installed ? (
           <p className="text-small text-ink-muted">
             Door to door, walking and cycling routes come with an optional add-on for the streets.{" "}
-            <Link
-              to="/help/road-routes#h-door-to-door-walking-and-cycling"
-              // A line of its own and 44 px on a phone, where the form now has the sheet and this is in reach of a thumb.
-              className="text-primary underline underline-offset-2 max-md:flex max-md:min-h-11 max-md:items-center md:pointer-coarse:inline-flex md:pointer-coarse:min-h-11 md:pointer-coarse:items-center"
-            >
-              How to turn it on
-            </Link>
+            {canChange === false ? "Whoever looks after this Outpost can turn it on." : null}
+            {canChange === true ? (
+              <Link
+                to="/help/road-routes#h-door-to-door-walking-and-cycling"
+                // A line of its own and 44 px on a phone, where the form now has the sheet and this is in reach of a thumb.
+                className="text-primary underline underline-offset-2 max-md:flex max-md:min-h-11 max-md:items-center md:pointer-coarse:inline-flex md:pointer-coarse:min-h-11 md:pointer-coarse:items-center"
+              >
+                How to turn it on
+              </Link>
+            ) : null}
           </p>
         ) : null}
 
@@ -658,7 +663,7 @@ function SaveRouteForm({
           { name: wanted, route },
           {
             onSuccess: (saved) => {
-              toast.success(`Saved “${saved.name}”.`);
+              toast.success(saved.alreadySaved ? `Already saved as “${saved.name}”: not saved twice.` : `Saved “${saved.name}”.`);
               onSaved(saved);
             },
           },

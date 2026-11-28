@@ -26,6 +26,7 @@ import { DEFAULT_PROVIDER, MAX_OCR_PAGES, MAX_PDF_BYTES, MAX_SOURCE_PIXELS, type
 import { type ExtractedSection, tidyText, withHeading } from "./extract-types.ts";
 import type { ExtractedStore, StoredDocumentText } from "./extracted-store.ts";
 import { formatForExt } from "./file-types.ts";
+import type { PdfBudget } from "./pdf-budget.ts";
 
 type DocumentRow = typeof documents.$inferSelect;
 
@@ -53,6 +54,8 @@ export interface OcrHooks {
   extracted: ExtractedStore;
   /** Runs one change to a document's stored text at a time. */
   exclusive<T>(id: string, task: () => Promise<T>): Promise<T>;
+  /** Room for a PDF among those the workers are reading, shared with text extraction. */
+  pdfBudget: PdfBudget;
 }
 
 export interface DocumentOcr {
@@ -339,7 +342,9 @@ export function createDocumentOcr(ctx: AppContext, hooks: OcrHooks): DocumentOcr
 
       if (todo.length > 0) {
         report();
+        let release: (() => void) | undefined;
         try {
+          if (kind === "pdf") release = await hooks.pdfBudget.hold(stat.size, signal, progress);
           await runOcr(
             { provider: DEFAULT_PROVIDER, languages: use, filePath: file, kind, pages: kind === "pdf" ? todo : [] },
             {
@@ -358,6 +363,8 @@ export function createDocumentOcr(ctx: AppContext, hooks: OcrHooks): DocumentOcr
           await save();
           if (signal.aborted) throw error;
           throw new PermanentJobError(error instanceof OcrFailure ? error.message : `OCR could not be run: ${messageOf(error)}`, "ocr");
+        } finally {
+          release?.();
         }
       }
       await saving;
