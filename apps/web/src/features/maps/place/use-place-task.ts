@@ -56,6 +56,11 @@ export function usePlaceTask({
     setRaised(false);
   }, [open]);
 
+  // A phone widened to a wide screen and back does not find the question asked again by itself.
+  useEffect(() => {
+    if (!phone) setAsking(false);
+  }, [phone]);
+
   /** Whether the place is where the cross is: while choosing its position, and while a saved place is moved. */
   const following = phone && ((open && choosing) || moving !== null);
   const input = useRef({ setDraft, setMoving, moving });

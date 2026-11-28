@@ -8,7 +8,7 @@
  * With MAPS_SHOTS set to a folder, a picture of each task's bar and sheet is written there.
  */
 import path from "node:path";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import { agreeClocks, api, expect, test, watchForErrors } from "./fixtures";
 import { auditLayout, type Finding } from "./layout-audit";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
@@ -91,8 +91,14 @@ async function expectBrowsing(page: Page): Promise<void> {
 
 /** The messages of what was just saved or moved, put away: with the largest text they lie over search's results. */
 async function hideMessages(page: Page): Promise<void> {
-  for (const close of await page.locator("[data-sonner-toast] button[data-close-button]").all()) await close.tap();
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+  // One at a time, as each may go by itself while it is being reached for.
+  const close = page.locator("[data-sonner-toast] button[data-close-button]");
+  for (let tries = 0; tries < 10 && (await close.count()) > 0; tries += 1)
+    await close
+      .first()
+      .tap({ timeout: 2_000 })
+      .catch(() => {});
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 10_000 });
 }
 
 /**
@@ -102,23 +108,6 @@ async function hideMessages(page: Page): Promise<void> {
 async function underTheRows(page: Page): Promise<string[]> {
   const findings: Finding[] = await page.evaluate(auditLayout, { scope: "header[data-task-bar]" });
   return findings.map((finding) => `${finding.kind}: ${finding.what} (${finding.detail})`);
-}
-
-/**
- * What is wrong beside a place's form. At 320 px with the largest text the form, at its usual height, leaves about 100 px
- * of map, and the two lines of the map's credits then lie over the place's pin and Where I am: reported, not let pass
- * anywhere else (a fold of the credits in so little map would cure it).
- */
-async function besidePlaceForm(page: Page, setUp: (typeof SET_UPS)[number]): Promise<string[]> {
-  return (await wrong(page)).filter(
-    (line) =>
-      !(
-        setUp.width === 320 &&
-        setUp.root === 24 &&
-        /Protomaps|OpenStreetMap/.test(line) &&
-        /the pin on the map|Show where I am/.test(line)
-      ),
-  );
 }
 
 async function shot(page: Page, name: string, setUp: (typeof SET_UPS)[number]): Promise<void> {
@@ -300,7 +289,9 @@ for (const setUp of SET_UPS) {
       await expect(taskSheet(page, "Save a place").getByRole("button", { name: "Move with the cross" })).toBeAttached();
       await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
       await atRest(page);
-      expect(await besidePlaceForm(page, setUp), "saving a place, its form").toEqual([]);
+      expect(await wrong(page), "saving a place, its form").toEqual([]);
+      // Where the form leaves only a strip of map the credits fold to one word, clear of the place and Where I am.
+      if (setUp.width === 320 && setUp.root === 24) await expect(page.locator('[data-credits="tight"]')).toBeVisible();
       await shot(page, "place-form", setUp);
       await taskBar(page).getByRole("button", { name: "Save" }).tap();
       await expect(page.getByText("“Task spec spring” is saved to your places.")).toBeVisible();
@@ -316,7 +307,7 @@ for (const setUp of SET_UPS) {
         .tap();
       await taskBar(page).getByRole("button", { name: "Rename “Task spec spring”" }).tap();
       await taskBar(page).getByRole("textbox", { name: "Name" }).fill("Task spec spring, renamed");
-      expect(await besidePlaceForm(page, setUp), "renaming a place in the bar").toEqual([]);
+      expect(await wrong(page), "renaming a place in the bar").toEqual([]);
       await shot(page, "place-rename", setUp);
       await taskBar(page).getByRole("button", { name: "Save" }).tap();
       await expect(taskBar(page).getByText("Not saved yet")).toBeVisible();
@@ -357,6 +348,30 @@ for (const setUp of SET_UPS) {
       await expect(move.sheet.getByRole("button", { name: "Save new position" })).toBeEnabled({ timeout: 10_000 });
       await move.sheet.getByRole("button", { name: "Save new position" }).tap();
       await expect(page.getByText(/^Moved “Task spec spring, renamed” \d+ m\.$/)).toBeVisible();
+      await expect(taskBar(page)).toHaveCount(0);
+      // Moved again and the move cancelled: nothing is lost unasked. The form opens with the move in it, not saved, where
+      // Undo move puts it back; with that, nothing is changed and the close button puts the place away at once.
+      await hideMessages(page);
+      await page.getByLabel("Search the map").fill("Task spec spring");
+      await page.getByRole("option", { name: /^Task spec spring/ }).tap();
+      await page
+        .getByRole("region", { name: /Task spec spring, renamed/ })
+        .getByRole("button", { name: "Move", exact: true })
+        .tap();
+      await atRest(page);
+      const again = await cross(page);
+      await page.mouse.move(again.x + 30, again.y - 25);
+      await page.mouse.down();
+      await page.mouse.move(again.x - 10, again.y - 55, { steps: 6 });
+      await page.mouse.up();
+      await expect(taskSheet(page, "Move “Task spec spring, renamed”").getByRole("button", { name: "Save new position" })).toBeEnabled({
+        timeout: 10_000,
+      });
+      await taskBar(page).getByRole("button", { name: "Cancel the move" }).tap();
+      const kept = taskSheet(page, "Task spec spring, renamed");
+      await expect(kept.getByText(/^Moved \d+ m from where it was saved\./)).toBeVisible();
+      await kept.getByRole("button", { name: "Undo move" }).tap();
+      await taskBar(page).getByRole("button", { name: "Stop changing “Task spec spring, renamed”" }).tap();
       await expect(taskBar(page)).toHaveCount(0);
 
       // ── Rename: a route's name pressed on its card's Details page, one plain field and Save ──
@@ -471,7 +486,20 @@ for (const setUp of SET_UPS) {
       await expect(routeField).toBeFocused();
       // It says plainly, first, that it asks the internet, and whom; nothing has been asked yet.
       await expect(findRoute.sheet.getByText(/^Search asks the internet: 127\.0\.0\.1:\d+$/)).toBeVisible();
-      await routeField.fill("kestrel");
+      // Nothing leaves this device while the name is typed: no request to any host but this Outpost, and no search asked.
+      const asked: string[] = [];
+      const noteRequest = (request: Request) => asked.push(request.url());
+      page.on("request", noteRequest);
+      await routeField.pressSequentially("kestrel", { delay: 30 });
+      page.off("request", noteRequest);
+      expect(
+        asked.filter((url) => !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(url)),
+        "requests to other hosts",
+      ).toEqual([]);
+      expect(
+        asked.filter((url) => url.includes("/api/maps/route-search")),
+        "searches asked while typing",
+      ).toEqual([]);
       await findRoute.bar.getByRole("radio", { name: "Anywhere" }).tap();
       await expect(findRoute.bar.getByRole("radio", { name: "Anywhere" })).toHaveAttribute("aria-checked", "true");
       await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());

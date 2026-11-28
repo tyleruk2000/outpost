@@ -217,9 +217,27 @@ export function leadingCredit(credits: Credit[]): Credit | undefined {
  * need a credit wherever the data is shown (ODbL, CC BY, OGL) allow one a tap away where
  * there is not the room; none allows it to be taken off.
  */
-function Attribution({ credits, fold }: { credits: Credit[]; fold: boolean }) {
+function Attribution({ credits, fold, tight = false }: { credits: Credit[]; fold: boolean; tight?: boolean }) {
   const [opened, setOpened] = useState(false);
   const lead = leadingCredit(credits);
+  // Where a task's sheet leaves only a strip of map (a small phone, the largest text), even one line of credits lay over
+  // what the task is about: they are one word then, "Credits", a tap from all of them. The licences allow a credit a tap
+  // away where there is not the room (above); none allows it to be taken off.
+  if (tight && !opened && credits.length > 0) {
+    return (
+      <p data-credits="tight" className="pointer-events-auto rounded-[4px] bg-page/85 px-1.5 py-0.5 text-micro leading-snug">
+        <button
+          type="button"
+          aria-expanded={false}
+          aria-label={`Credits: show the ${credits.length === 1 ? "map's credit" : `${credits.length} map credits`}`}
+          onClick={() => setOpened(true)}
+          className="outpost-credits-more relative inline-block min-w-11 rounded-[3px] text-center font-medium text-ink underline decoration-border-strong underline-offset-2 after:absolute after:inset-x-0 after:-top-[19px] after:-bottom-[8px] after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          Credits
+        </button>
+      </p>
+    );
+  }
   const folded = fold && !opened && credits.length > 1;
   const shown = folded && lead ? [lead] : credits;
   return (
@@ -262,7 +280,10 @@ export function MapFooter({
   underReadout,
   heights,
   className,
+  tight = false,
 }: {
+  /** Little map is left clear (a task's sheet on a small phone): the credits fold to one word. */
+  tight?: boolean;
   engine: MapEngine | null;
   format: ReadoutFormat;
   onFormatChange: (format: ReadoutFormat) => void;
@@ -287,7 +308,7 @@ export function MapFooter({
         ) : null}
       </div>
       <div className="outpost-credits ml-auto flex min-w-0 justify-end">
-        <Attribution credits={credits} fold={!desktop} />
+        <Attribution credits={credits} fold={!desktop} tight={tight && !desktop} />
       </div>
     </div>
   );
