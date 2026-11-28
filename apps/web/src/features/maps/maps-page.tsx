@@ -1832,13 +1832,23 @@ export default function MapsPage() {
         markers={markers}
         routeCount={tracks.data && savedRoadRoutes.data ? tracks.data.length + savedRoadRoutes.data.length : tracks.data?.length}
         from={measuredFrom}
-        onPage={(next) => setPanel((current) => ({ ...current, tab: next }))}
+        onPage={(next) => {
+          setPanel((current) => ({ ...current, tab: next }));
+          // A list asked for has the room for its rows; the Sun's answer fits under the map at half height.
+          if (next !== "sun") setDetent("full");
+        }}
         onPlace={(marker) => openMarker(marker, true, true)}
       />
     ) : (
       // The page scrolls as a whole where its fixed parts and its list do not fit (a small phone, larger text); its list
       // keeps room for two rows rather than shrinking to nothing.
-      <div className="scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto [&_ul.overflow-y-auto]:min-h-28">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col",
+          // The Sun page scrolls in itself.
+          page !== "sun" && "scroll-quiet overflow-y-auto [&_ul.overflow-y-auto]:min-h-28",
+        )}
+      >
         {(page === "places" && !draft) || (page === "routes" && routesTop) || page === "sun" ? (
           <SheetPageHead back="Maps" title={page === "places" ? "Places" : page === "routes" ? "Routes" : "Sun"} onBack={backToMaps} />
         ) : null}

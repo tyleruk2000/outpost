@@ -228,8 +228,11 @@ function SunBody({
         {layout.rest.map((row) => (
           <Fact key={row.key} label={row.label}>
             {row.value}
+            {/* A space before it, so that where the line is too short ("sun 16° up" at 320 px with large text) it goes
+                under the time whole, rather than past the edge of the screen. */}
+            {row.detail && !row.detailBelow ? " " : null}
             {row.detail ? (
-              <span className={cn("text-ink-muted", row.detailBelow ? "block" : "ml-2 whitespace-nowrap")}>{row.detail}</span>
+              <span className={cn("text-ink-muted", row.detailBelow ? "block" : "ml-1 whitespace-nowrap")}>{row.detail}</span>
             ) : null}
           </Fact>
         ))}

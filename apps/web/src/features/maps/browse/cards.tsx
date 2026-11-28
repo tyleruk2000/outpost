@@ -30,8 +30,8 @@ const actionsRow = "mt-3 flex flex-wrap items-center gap-2";
 
 /**
  * A saved place: pressed on the map, chosen from Places or the favourites, found by search, or opened from a link. Its
- * name with its icon and colour; its note's first line (or where it is) and how far it is; Directions; Edit (the place's
- * form), Move, and its star.
+ * name with its icon and colour, its star beside Close; its note's first line (or where it is) and how far it is;
+ * Directions; Edit (the place's form) and Move.
  */
 export function SavedPlaceCard({
   marker,
@@ -73,6 +73,19 @@ export function SavedPlaceCard({
           </span>
         </span>
       }
+      // The star on the title's line, beside Close: in sight however narrow the card, where the row of actions wraps.
+      action={
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-pressed={marker.isFavorite}
+          aria-label={marker.isFavorite ? `Remove ${marker.name} from favourites` : `Make ${marker.name} a favourite`}
+          onClick={onToggleFavourite}
+          className="-mt-1"
+        >
+          <Star className={cn(marker.isFavorite ? "fill-lamp text-lamp" : "text-ink-muted")} />
+        </Button>
+      }
       onClose={onClose}
     >
       <p className={cn("text-small text-ink-muted", note ? "line-clamp-2" : "tabular font-mono text-[0.8125rem]")}>
@@ -95,15 +108,6 @@ export function SavedPlaceCard({
             <Move aria-hidden /> Move
           </Button>
         ) : null}
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          aria-pressed={marker.isFavorite}
-          aria-label={marker.isFavorite ? `Remove ${marker.name} from favourites` : `Make ${marker.name} a favourite`}
-          onClick={onToggleFavourite}
-        >
-          <Star className={cn(marker.isFavorite ? "fill-lamp text-lamp" : "text-ink-muted")} />
-        </Button>
       </div>
     </MapCard>
   );

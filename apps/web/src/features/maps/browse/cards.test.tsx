@@ -36,7 +36,7 @@ const buttons = (card: HTMLElement) =>
 describe("a saved place's card", () => {
   const actions = { onDirections: vi.fn(), onEdit: vi.fn(), onMove: vi.fn(), onToggleFavourite: vi.fn(), onClose: vi.fn() };
 
-  it("names the place, says what it is from its note and how far it is, then Directions, Edit, Move, the star and Close", async () => {
+  it("names the place, says what it is from its note and how far it is, the star and Close on its title's line, then Directions, Edit and Move", async () => {
     render(
       <SavedPlaceCard
         marker={PLACE}
@@ -50,7 +50,7 @@ describe("a saved place's card", () => {
     expect(card).toHaveTextContent("Car park, fills by 8 am");
     expect(card).not.toHaveTextContent("Pay by phone");
     expect(card).toHaveTextContent(/4\.\d+ km from where you are/);
-    expect(buttons(card)).toEqual(["Close", "Directions", "Edit", "Move", "Make Pen y Pass a favourite"]);
+    expect(buttons(card)).toEqual(["Make Pen y Pass a favourite", "Close", "Directions", "Edit", "Move"]);
     await userEvent.click(within(card).getByRole("button", { name: "Directions" }));
     expect(actions.onDirections).toHaveBeenCalled();
     await userEvent.click(within(card).getByRole("button", { name: "Edit" }));
