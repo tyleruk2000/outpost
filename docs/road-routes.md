@@ -137,7 +137,8 @@ place you found and in the menu a long press opens, and in **Routes**.
     step on the map, then **Next** and **Previous** walk the route one step at a time;
     **All steps** goes back to the list.
   - **Save** keeps the route under its own name ("Home to Reims") with one press, and says
-    so under the buttons. Saved routes are listed in **Routes**; one opened there has
+    so under the buttons; **Rename** beside that line gives it another name (one field and
+    **Save**; **Cancel** keeps it as it is). Saved routes are listed in **Routes**; one opened there has
     **Plan it again**, which brings it back to Directions.
   - **Print** has the printable route card, **Save GPX** (the route as a file for a GPS or
     another app) and the plain text.

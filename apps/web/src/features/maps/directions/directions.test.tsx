@@ -157,10 +157,12 @@ const READY: RoadCoverageResponse = {
 
 let planned: unknown[] = [];
 let saved: unknown[] = [];
+let renamed: unknown[] = [];
 /** The server, with the route held until `release` is called when `hold` is set. */
 function serve({ hold = false, streets = false }: { hold?: boolean; streets?: boolean } = {}) {
   planned = [];
   saved = [];
+  renamed = [];
   let release: () => void = () => {};
   const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { "content-type": "application/json" } });
   vi.stubGlobal(
@@ -182,6 +184,10 @@ function serve({ hold = false, streets = false }: { hold?: boolean; streets?: bo
           route: CHANNEL_TRIP,
           ...(saved.length > 1 ? { alreadySaved: true } : {}),
         });
+      }
+      if (path === "/api/roads/routes/r1" && init?.method === "PATCH") {
+        renamed.push(body);
+        return json({ id: "r1", name: body.name, fromTo: "Home to Reims", route: CHANNEL_TRIP });
       }
       if (path === "/api/roads/route") {
         planned.push(body);
@@ -309,6 +315,32 @@ describe("Directions on a phone", () => {
     expect(await within(sheet).findByRole("button", { name: "Saved" })).toHaveAttribute("aria-pressed", "true");
     expect(saved).toHaveLength(1);
     expect(within(sheet).getByText(/^Saved as “/)).toBeInTheDocument();
+  });
+
+  it("renames a route just saved from the line that says it was saved, in one plain field, keeping the one press to save", async () => {
+    serve();
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Reims/ }));
+    const sheet = screen.getByRole("region", { name: "Directions" });
+    await within(sheet).findByRole("heading", { name: /\d km/ });
+    await userEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+    const rename = await within(sheet).findByRole("button", { name: /^Rename “/ });
+    await userEvent.click(rename);
+    const field = within(sheet).getByRole("textbox", { name: "Name" });
+    expect(field).toHaveFocus();
+    await userEvent.clear(field);
+    await userEvent.type(field, "Weekend in Champagne{Enter}");
+    expect(await within(sheet).findByText("Saved as “Weekend in Champagne”, with its directions.")).toBeInTheDocument();
+    expect(renamed).toEqual([{ name: "Weekend in Champagne" }]);
+    expect(saved).toHaveLength(1);
+    // Back on the name's line, the keyboard is on Rename again.
+    await waitFor(() => expect(within(sheet).getByRole("button", { name: "Rename “Weekend in Champagne”" })).toHaveFocus());
+    // Cancel leaves it as it was.
+    await userEvent.click(within(sheet).getByRole("button", { name: "Rename “Weekend in Champagne”" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    expect(within(sheet).getByText("Saved as “Weekend in Champagne”, with its directions.")).toBeInTheDocument();
+    expect(renamed).toHaveLength(1);
   });
 
   it("saving a route that is saved already says so, under the name it has, and does not keep a second", async () => {

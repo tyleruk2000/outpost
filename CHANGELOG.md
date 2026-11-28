@@ -383,7 +383,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   ends chosen, under Where I am and Home before anything is typed, each with ✕ to remove it;
   kept on the device for each household, never sent anywhere, and a saved place among them
   shown under its name now (left out once deleted). What is found for the end or a stop is
-  one list, nearest the start first, a name typed exactly at the top.
+  one list, nearest the start first, a name typed exactly at the top. Save keeps its one
+  press, and its "Saved as …" line has **Rename**: one field and **Save**.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

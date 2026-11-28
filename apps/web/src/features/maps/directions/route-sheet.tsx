@@ -15,6 +15,7 @@ import {
   List,
   Map as MapIcon,
   MapPin,
+  PenLine,
   Plus,
   Printer,
   Save,
@@ -27,7 +28,7 @@ import { Field } from "@/components/ui/input";
 import { Segmented, Select, Skeleton, Spinner } from "@/components/ui/misc";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { useSaveRoadRoute } from "../road-route/data";
+import { useRenameRoadRoute, useSaveRoadRoute } from "../road-route/data";
 import { DirectionsList, RouteCredit, RouteWarnings } from "../road-route/directions";
 import { PlainTextBox } from "../road-route/plain-text";
 import { SaveGpxButton } from "../road-route/road-route-panel";
@@ -45,6 +46,7 @@ import {
 } from "../road-route/street-words";
 import { routeTitle, suggestedName } from "../road-route/words";
 import { sheetPad, TaskSheet, taskAction } from "../task/frame";
+import { RenameForm } from "../task/name-to-rename";
 import { type Directions, MAX_STOPS } from "./use-directions";
 import { type DirectionsRoute, pointLabel, routeSummary } from "./words";
 
@@ -216,7 +218,7 @@ export function RouteClimb({ route }: { route: DirectionsRoute }) {
 function Summary({ directions, route }: { directions: Directions; route: DirectionsRoute }) {
   const { distance, time, how } = routeSummary(route);
   const save = useSaveRoadRoute();
-  const [saved, setSaved] = useState<{ plannedAt: number; name: string; already: boolean } | null>(null);
+  const [saved, setSaved] = useState<{ plannedAt: number; id: string; name: string; already: boolean } | null>(null);
   const savedNow = saved?.plannedAt === route.plannedAt ? saved : null;
   const warnings = route.warnings;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -259,7 +261,10 @@ function Summary({ directions, route }: { directions: Directions; route: Directi
             const name = "mode" in route ? streetsTitle(route) : suggestedName(route);
             save.mutate(
               { name, route },
-              { onSuccess: (done) => setSaved({ plannedAt: route.plannedAt, name: done.name, already: done.alreadySaved === true }) },
+              {
+                onSuccess: (done) =>
+                  setSaved({ plannedAt: route.plannedAt, id: done.id, name: done.name, already: done.alreadySaved === true }),
+              },
             );
           }}
         >
@@ -273,19 +278,57 @@ function Summary({ directions, route }: { directions: Directions; route: Directi
         </Button>
       </div>
       {savedNow ? (
-        <p className="flex items-start gap-2 text-small text-ink" role="status">
-          <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
-          <span>
-            {savedNow.already
-              ? `Already saved as “${savedNow.name}”: not saved twice.`
-              : `Saved as “${savedNow.name}”, with its directions.`}
-          </span>
-        </p>
+        <SavedLine saved={savedNow} onRenamed={(name) => setSaved({ ...savedNow, name })} />
       ) : save.isError ? (
         <p className="text-small text-danger" role="alert">
           {errorMessage(save.error)}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** "Saved as …" under the buttons, with Rename: one plain field and Save, in place of the line while it is open. */
+function SavedLine({ saved, onRenamed }: { saved: { id: string; name: string; already: boolean }; onRenamed: (name: string) => void }) {
+  const rename = useRenameRoadRoute();
+  const [renaming, setRenaming] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const stop = () => {
+    setRenaming(false);
+    requestAnimationFrame(() => button.current?.focus());
+  };
+  if (renaming) {
+    return (
+      <RenameForm
+        name={saved.name}
+        maxLength={160}
+        saving={rename.isPending}
+        onCancel={stop}
+        onSave={(name) =>
+          rename.mutate(
+            { id: saved.id, name },
+            {
+              onSuccess: (next) => {
+                onRenamed(next.name);
+                stop();
+              },
+            },
+          )
+        }
+      />
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <p className="flex min-w-0 flex-1 basis-48 items-start gap-2 text-small text-ink" role="status">
+        <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
+        <span className="min-w-0 break-words">
+          {saved.already ? `Already saved as “${saved.name}”: not saved twice.` : `Saved as “${saved.name}”, with its directions.`}
+        </span>
+      </p>
+      <Button ref={button} size="sm" variant="ghost" aria-label={`Rename “${saved.name}”`} onClick={() => setRenaming(true)}>
+        <PenLine aria-hidden /> Rename
+      </Button>
     </div>
   );
 }
