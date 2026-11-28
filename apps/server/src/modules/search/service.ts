@@ -746,6 +746,7 @@ export function intentFor(parsed: ParsedQuery): Intent {
   return intentOf({
     words: parsed.required.flatMap((term, index) => [term, ...(parsed.alternatives?.[index] ?? [])]),
     ignored: parsed.ignored ?? [],
+    practical: parsed.practical,
   });
 }
 

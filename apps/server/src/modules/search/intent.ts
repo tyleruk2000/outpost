@@ -52,6 +52,8 @@ export interface IntentQuery {
   words: string[];
   /** Small words typed and left out ("how", "to"): they still say what kind of question it is. */
   ignored: string[];
+  /** It asks how to do something or what to do, by the order of its words (query.ts `asksWhatToDo`). */
+  practical?: boolean;
 }
 
 export interface IntentSource {
@@ -144,7 +146,7 @@ export interface Intent {
   howTo: boolean;
   /**
    * It asks how to do something or what to do ("how to change a car battery", "how do I…", "what to do for a burn",
-   * "treat a burn"), not how something works, how long or how much: practical guidance answers it, and an
+   * "treat a burn"), not how something works or how long, much or many (query.ts `asksWhatToDo`): practical guidance answers it, and an
    * encyclopaedia's article on the thing does not (`saysWhatItIs`).
    */
   practical?: boolean;
@@ -175,15 +177,13 @@ export function intentOf(query: IntentQuery): Intent {
       // "CPR railway" is about the railway.
       !sense.other.test(typed),
   ).map((sense) => ({ word: words[stemmed.indexOf(sense.word)]!, other: sense.other }));
-  const asking = (...small: string[]) => small.some((word) => ignored.includes(word));
-  const leadsWithAction = stemmed.length > 1 && ACTION.has(stemmed[0]!);
-  const practical =
-    (asking("how") && (asking("to") || (asking("do", "can", "should") && asking("i", "we", "you")))) ||
-    (asking("what") && asking("do")) ||
-    leadsWithAction;
+  const practical = query.practical ?? false;
   return {
     medical: has(MEDICAL) || phrase.includes("first aid"),
-    howTo: ignored.some((word) => HOW_WORDS.has(word)) || practical,
+    howTo:
+      ignored.some((word) => HOW_WORDS.has(word)) ||
+      (ignored.includes("what") && ignored.includes("do")) ||
+      (stemmed.length > 1 && ACTION.has(stemmed[0]!)),
     practical,
     vehicle: has(VEHICLE),
     safety: phrase.includes("carbon monoxide") || (has(HAZARD) && has(SAFETY)),

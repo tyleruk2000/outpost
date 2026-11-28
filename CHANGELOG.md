@@ -834,7 +834,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   illness, an encyclopaedia's article says what it is. The same holds for any question
   asking how to do something or what to do ("how to change a car battery"): an
   encyclopaedia's article counts a little less than a manual, a guide or questions and
-  answers; asked how something works, how long or how much, it does not.
+  answers ("how to…", "how do I…", "what to do…", "treat a burn"); asked how something
+  works, how long, how much or how many, or for a phrase such as "stop sign", it does not.
 - A whole book found by its words says which chapter matched: a PDF's bookmarks name the
   chapter of each page, scanned pages read by OCR included, and are searched and shown
   as other documents' headings are. A PDF added before gets them with **Read text again**.

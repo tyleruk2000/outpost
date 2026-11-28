@@ -28,8 +28,12 @@ archives are asked.
   article says what the thing is, not what to do, and counts a little less ("says what it
   is, not what to do"), so manuals, guides, questions and answers and first aid come first
   when they answer as well. For an injury or an illness, its article named for it is not
-  favoured as a medical source nor taken as the answer, so first aid comes first. Asked how
-  something works, how long or how much, an encyclopaedia counts as any source.
+  favoured as a medical source nor taken as the answer, so first aid comes first. A question
+  counts as asking what to do by the order of its words: "how to", "how do I", "what to do",
+  "what should we do", or a verb followed by "a", "the" or "my" ("treat a burn", "change the
+  tyre"). Asked how something works, how long, how much, how many, how far or how often, what
+  bees eat, or a phrase that only starts with a verb ("stop sign", "use by date"), an
+  encyclopaedia counts as any source.
 - **On Everything**, the ten best articles join the list of your own results as they arrive,
   each where its score puts it, on a phone as on a wide screen: "Car battery flat after
   sitting for 9 months" comes above a radio manual that mentions a flat battery. Between two
