@@ -229,8 +229,12 @@ Other sources' results are scored by `rescore` from what they show (title, subti
 snippet). Local sources (places, repeaters) go to `places`, not `results`, unless their
 kind was asked for; `placesFirst` when the query looks like a name, callsign or frequency.
 Meaning is blended by `blendMeaning`: a result found both ways scores
-`1 − (1 − words)(1 − meaningScore × MEANING_LIFT)` (0.5; full weight let own items, which have
-vectors, pass better reference articles, which have none); one found by meaning alone
+`1 − (1 − words)(1 − max(0, meaningScore − typical) × MEANING_LIFT)` (0.5; full weight let own
+items, which have vectors, pass better reference articles, which have none). `typical`
+(`typicalMeaning`) is the median meaning score of the results found both ways: lifted by the whole
+meaning score, every own item rose against every article, which never has a vector, and with the
+built-in model the household questions scored 0.838 against 0.840 by words alone (outpost-0vri.17;
+0.844 lifted from the median). One found by meaning alone
 (“Similar in meaning”) must be within `SIMILARITY_WINDOW` (0.2) of the nearest and, beside words
 (`BESIDE_WORDS`), at least `MEANING_FLOOR` (0.3, as for answers) similar, at most `MEANING_ONLY_MOST`
 (8) of them, never a contact; on "By meaning" (`MEANING_ONLY`) none of these apply. When the keyword

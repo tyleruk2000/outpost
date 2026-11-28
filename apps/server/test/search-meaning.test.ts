@@ -35,11 +35,30 @@ const held = (everyWord: string[], trusted: string[] = []) => ({
 });
 
 describe("meaning in the list of results", () => {
-  it("lifts a result the words found by half its meaning score", () => {
-    const [both] = blendMeaning([result("a", 0.6)], [near("a", 0.7)], weights, held(["a"]));
-    expect(both!.score).toBeCloseTo(1 - 0.4 * (1 - MEANING_CEILING * MEANING_LIFT), 3);
+  it("lifts a result the words found by half of how much nearer in meaning it is than the typical one found both ways", () => {
+    const [both, less] = blendMeaning([result("a", 0.6), result("b", 0.5)], [near("a", 0.7), near("b", 0.4)], weights, held(["a", "b"]));
+    const typical = (meaningScore(0.7) + meaningScore(0.4)) / 2;
+    expect(both!.score).toBeCloseTo(1 - 0.4 * (1 - (MEANING_CEILING - typical) * MEANING_LIFT), 3);
     expect(both!.why).toBe("All 3 words, and by meaning");
     expect(both!.sources).toEqual(["keyword", "semantic"]);
+    // Less near than the typical one: its words' score, never less.
+    expect(less!.score).toBe(0.5);
+  });
+
+  // outpost-0vri.17: a reference article has no vector, so meaning can never lift it. Lifted by its meaning alone,
+  // whatever it was, the library's own results rose above better reference articles ("Generator manual" above
+  // articles on power cuts): meaning orders what it can see among itself, and leaves the rest where the words put them.
+  it("does not lift the library's own results above reference articles for being found by meaning at all", () => {
+    const article = { ...result("article", 0.62), kind: "reference" };
+    const list = blendMeaning(
+      [article, result("own", 0.6), result("other", 0.55)],
+      [near("own", 0.5), near("other", 0.5)],
+      weights,
+      held(["own", "other"]),
+    );
+    expect(list.map((item) => item.entityId)).toEqual(["article", "own", "other"]);
+    const [first] = blendMeaning([article, result("own", 0.6)], [near("own", 0.7)], weights, held(["own"]));
+    expect(first!.entityId).toBe("article");
   });
 
   it("never puts a result found by meaning alone above one holding every word, and says what it is", () => {

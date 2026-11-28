@@ -818,6 +818,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 ### Fixed
 
 - Search counts every match, so every page can be reached.
+- With search by meaning on, your own pages no longer rise above better articles in
+  reference collections just for being near the question in meaning: meaning lifts a page
+  only by how much nearer it is than the others found, since reference articles cannot be
+  read by meaning at all.
 - "How to preserve fish" finds the canning guide: "preserve" beside a food also finds
   canning, curing, smoking, salting, drying and pickling it.
 - Which reference collections answered well for which words is remembered across a

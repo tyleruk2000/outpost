@@ -184,9 +184,13 @@ export function meaningScore(similarity: number): number {
   return MEANING_CEILING * Math.min(1, Math.max(0, (similarity - 0.2) / 0.5));
 }
 
-/** A result found by its words and by meaning: 1 − (1 − words)(1 − meaning × lift). */
-export function blended(words: number, similarity: number): number {
-  return Math.round((1 - (1 - words) * (1 - meaningScore(similarity) * MEANING_LIFT)) * 1000) / 1000;
+/**
+ * A result found by its words and by meaning: 1 − (1 − words)(1 − (meaning − typical) × lift), where typical is the
+ * median meaning score of the results found both ways, and the difference is never below 0.
+ */
+export function blended(words: number, similarity: number, typical: number): number {
+  const lift = Math.max(0, meaningScore(similarity) - typical) * MEANING_LIFT;
+  return Math.round((1 - (1 - words) * (1 - lift)) * 1000) / 1000;
 }
 
 /** Eight bits for a number: whole numbers from −127 to 127 and one scale for the row (its largest size ÷ 127). */
