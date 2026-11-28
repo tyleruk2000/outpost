@@ -569,7 +569,16 @@ export const SAME_MEANING = 0.6;
 export const MEANING_LIFT = 0.5;
 
 /**
- * What meaning lifts from: the median meaning score of the results the words found that meaning found too. Only the
+ * The fewest results a search ranks, whatever page is asked for: the words' and meaning's candidates and what meaning
+ * lifts from (`typicalMeaning`) are then the same for the first page of five and the second, and the pages follow on
+ * from each other as the list of ten does. Ranked from the page alone, the second page had another typical result,
+ * so the order of the first changed with it, and a result could be on two pages or on none.
+ */
+export const RANKED_AT_LEAST = 20;
+
+/**
+ * What meaning lifts from: the median meaning score of the results the words found that meaning found too, among the
+ * first `RANKED_AT_LEAST` results by their words. Only the
  * library's own items have vectors; a reference article never does, so lifted by its whole meaning score every own
  * item rose against every article, the near and the barely near alike ("Generator manual" above the articles on power
  * cuts, "Kit list" above those on boiling water: the household questions with meaning 0.838 against 0.840 by words
@@ -706,6 +715,7 @@ export function blendMeaning(
   const floor = backed ? alone.floor : Math.max(alone.floor, alone.unanchored);
   const typical = typicalMeaning(
     byWords
+      .slice(0, RANKED_AT_LEAST)
       .map((result) => meaning.get(resultKey(result)))
       .filter((near): near is SearchResult => near !== undefined)
       .map((near) => meaningScore(near.score)),
@@ -1479,7 +1489,8 @@ export function createSearchService(ctx: AppContext): SearchService {
       const started = performance.now();
       const limit = Math.min(Math.max(params.limit ?? 20, 1), 100);
       const offset = Math.max(params.offset ?? 0, 0);
-      const window = limit + offset;
+      // Ranked from the same results whatever page is asked for (`RANKED_AT_LEAST`), so that pages follow on.
+      const window = Math.max(limit + offset, RANKED_AT_LEAST);
       const q = params.q.trim();
       const warnings: SearchResponse["warnings"] = [];
 

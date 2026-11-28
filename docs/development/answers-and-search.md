@@ -234,7 +234,9 @@ items, which have vectors, pass better reference articles, which have none). `ty
 (`typicalMeaning`) is the median meaning score of the results found both ways: lifted by the whole
 meaning score, every own item rose against every article, which never has a vector, and with the
 built-in model the household questions scored 0.838 against 0.840 by words alone (outpost-0vri.17;
-0.844 lifted from the median). One found by meaning alone
+0.844 lifted from the median). The median is taken among the first `RANKED_AT_LEAST` (20) results
+by their words, and a search always ranks at least that many whatever page is asked for, so the
+pages of a list follow on (two pages of five are the list of ten). One found by meaning alone
 (“Similar in meaning”) must be within `SIMILARITY_WINDOW` (0.2) of the nearest and, beside words
 (`BESIDE_WORDS`), at least `MEANING_FLOOR` (0.3, as for answers) similar, at most `MEANING_ONLY_MOST`
 (8) of them, never a contact; on "By meaning" (`MEANING_ONLY`) none of these apply. When the keyword
