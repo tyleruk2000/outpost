@@ -196,7 +196,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   **Show** drop-down. Why a result is there goes under where it is from when the two do
   not fit side by side, rather than pushing the page sideways.
 - The journey diagram on **How search works** grows with the text as a whole, so its
-  words stay inside their boxes at 150% and 200%.
+  words stay inside their boxes at 150% and 200%, up to the width of the column. On a
+  320 px phone at 200% there is no more room: it is drawn at the normal size (labels
+  12.5 px, some cut short), and the readable alternative is the sections below, each box
+  linking to its own, set at the chosen size (screen readers also have the diagram as a
+  table).
 - A document named with no spaces (a long file name) breaks across lines in the Library
   rather than pushing the page sideways at large text.
 

@@ -181,6 +181,11 @@ export function PipelineDiagram({ overview, trace }: { overview: ExplainOverview
   const textScale = useTextScale();
   const layout = layoutPipeline(Math.min(width, Math.max(width / textScale, NARROWEST)));
   const scale = width / layout.width;
+  // The type scale's micro size in the drawing's own units: the token divided by the text size, so that the drawing's
+  // scaling alone enlarges it, as it does the boxes.
+  const micro = { fontSize: `calc(var(--text-micro) / ${textScale})` };
+  /** micro (12.5 px) at normal size, the size every label is measured at. */
+  const MICRO_PX = 12.5;
   const texts = nodeTexts(overview, trace);
 
   return (
@@ -199,7 +204,7 @@ export function PipelineDiagram({ overview, trace }: { overview: ExplainOverview
           </marker>
         </defs>
         {layout.bands.map((band) => (
-          <text key={band.id} x={band.x} y={band.y} className="fill-ink-muted text-[12.5px]">
+          <text key={band.id} x={band.x} y={band.y} className="fill-ink-muted" style={micro}>
             {band.id === "before"
               ? layout.width >= 420
                 ? "Beforehand, once for each document and page"
@@ -235,17 +240,17 @@ export function PipelineDiagram({ overview, trace }: { overview: ExplainOverview
                 strokeWidth={text.outside ? 1.25 : 1.75}
                 strokeDasharray={text.outside ? "4 4" : undefined}
               />
-              <text x={node.x + 8} y={node.y + 20} className="fill-ink text-[13px] font-semibold">
-                {fitLabel(text.title, room, 13, 600)}
+              <text x={node.x + 8} y={node.y + 20} className="fill-ink font-semibold" style={micro}>
+                {fitLabel(text.title, room, MICRO_PX, 600)}
               </text>
               {text.lines.slice(0, 2).map((line, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: at most two fixed lines
-                <text key={index} x={node.x + 8} y={node.y + 37 + index * 15} className="tabular fill-ink-muted text-[12px]">
-                  {fitLabel(line, room, 12)}
+                <text key={index} x={node.x + 8} y={node.y + 37 + index * 15} className="tabular fill-ink-muted" style={micro}>
+                  {fitLabel(line, room, MICRO_PX)}
                 </text>
               ))}
               {text.timing !== undefined ? (
-                <text x={node.x + 8} y={node.y + NODE_HEIGHT + 13} className="tabular fill-ink-muted text-[12px]">
+                <text x={node.x + 8} y={node.y + NODE_HEIGHT + 13} className="tabular fill-ink-muted" style={micro}>
                   {formatMs(text.timing)}
                 </text>
               ) : null}
