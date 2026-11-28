@@ -260,7 +260,7 @@ const found = (results: RouteSearchResult[], change: Partial<RouteSearchResponse
 /** What `GET /api/maps/route-sources` answers; a test may put its own list here. */
 let declared: RouteSourcesResponse = sources;
 
-function show(view: Bbox = [-3.3, 54.4, -3, 54.6]) {
+function show(view: Bbox = [-3.3, 54.4, -3, 54.6], phone = false) {
   const map: FindRouteMap = {
     getBounds: () => view,
     getCenter: () => ({ lat: (view[1] + view[3]) / 2, lon: (view[0] + view[2]) / 2 }),
@@ -271,7 +271,7 @@ function show(view: Bbox = [-3.3, 54.4, -3, 54.6]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const view_ = render(
     <QueryClientProvider client={client}>
-      <FindRoutePanel engine={map} terrain={null} {...props} />
+      <FindRoutePanel engine={map} terrain={null} phone={phone} {...props} />
     </QueryClientProvider>,
   );
   return { map, ...props, ...view_ };
@@ -520,5 +520,46 @@ describe("finding a route", () => {
     await userEvent.click(screen.getByRole("button", { name: "Kestrel Way" }));
     expect(await screen.findByText(/keeps this route as 1 section/)).toBeInTheDocument();
     expect(sent.filter((request) => request.path.endsWith("/preview"))).toHaveLength(2);
+  });
+});
+
+// ── On a phone: a task, the name in the bar ──────────────────────────────────
+
+describe("finding a route on a phone", () => {
+  it("has the name in the bar with where to look under it, says first that it asks the internet, and asks nothing until Search", async () => {
+    serve({ search: () => found([result()]) });
+    const view = show(undefined, true);
+    const field = screen.getByRole("searchbox", { name: "Name of the route" });
+    expect(field).toHaveFocus();
+    expect(screen.getAllByRole("button")[0]).toHaveAccessibleName("Stop finding a route");
+    expect(screen.getByRole("radio", { name: "This map view" })).toHaveAttribute("aria-checked", "true");
+    const sheet = screen.getByRole("region", { name: "Find a route" });
+    expect(await within(sheet).findByText("Search asks the internet: routes.example.org")).toBeInTheDocument();
+    // Nothing with suggestions is typed in the sheet: the name is in the bar only.
+    expect(within(sheet).queryByRole("textbox")).toBeNull();
+    await userEvent.type(field, "Kestrel");
+    expect(sent).toEqual([]);
+    await userEvent.click(screen.getByRole("radio", { name: "Anywhere" }));
+    await userEvent.keyboard("{Enter}");
+    // Enter in the field had no focus there now; Search in the sheet asks.
+    await userEvent.click(within(sheet).getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(sent.filter((request) => request.path === "/api/maps/route-search")).toHaveLength(1));
+    expect(sent[0]!.body).toEqual({ sourceId: "example", text: "Kestrel" });
+    // The answers are in the sheet; one opened has the bar, with the way back to them leading it.
+    await userEvent.click(await within(sheet).findByRole("button", { name: /^Kestrel Ridge Path/ }));
+    expect(await screen.findByRole("heading", { name: "Kestrel Ridge Path" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back to the results" }));
+    expect(screen.getByRole("searchbox", { name: "Name of the route" })).toHaveValue("Kestrel");
+    await userEvent.click(screen.getByRole("button", { name: "Stop finding a route" }));
+    expect(view.onClose).toHaveBeenCalledOnce();
+  });
+
+  it("searches from the field when Enter is pressed there", async () => {
+    serve({ search: () => found([]) });
+    show(undefined, true);
+    await screen.findByText("Search asks the internet: routes.example.org");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Name of the route" }), "Kestrel{Enter}");
+    await waitFor(() => expect(sent.filter((request) => request.path === "/api/maps/route-search")).toHaveLength(1));
+    expect(sent[0]!.body).toMatchObject({ sourceId: "example", text: "Kestrel", bbox: [-3.3, 54.4, -3, 54.6] });
   });
 });

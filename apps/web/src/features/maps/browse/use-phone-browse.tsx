@@ -358,7 +358,8 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
         onOpenNetworks={(countries) => navigate(addRoadsLink(countries))}
         onOpenStreets={(country) => navigate(`/maps/data?streets=1${country ? `&country=${country}` : ""}`)}
       />
-    ) : r.finding ? (
+    ) : r.finding && isDesktop ? (
+      // On a phone Find a route is a task of its own (its field in the bar), drawn by the Maps screen.
       <FindRoutePanel
         engine={engine}
         terrain={r.terrainBounds}

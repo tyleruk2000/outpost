@@ -375,7 +375,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   of…** (Offline maps in the Layers sheet, and the first-use card): Add a place's "Where?"
   with its field in the bar and the places found under it, the other choices (where the map
   is now, home, an area drawn, the whole world, a file) in the sheet, then Add a place's
-  steps in the sheet.
+  steps in the sheet. **Find a route**: the name in the bar with **This map view** /
+  **Anywhere** under it; the sheet says first that it asks the internet and whom, then the
+  answers and the route chosen. Nothing is asked until **Search**.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

@@ -68,6 +68,7 @@ import { DrawBar, DrawSheet } from "./draw/draw-task";
 import { drawingWasLeft, useDraw } from "./draw/use-draw";
 import { FindLayersBar, FindLayersSheet } from "./find-layers/find-layers-task";
 import { useFindInLayers } from "./find-layers/use-find-in-layers";
+import { FindRoutePanel } from "./find-route/find-route-panel";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
 import { PREVIEW_TRACK_ID } from "./find-route/words";
 import { useGreyLine } from "./grey-line/grey-line";
@@ -339,6 +340,7 @@ export default function MapsPage() {
     place: draft !== null || moving !== null,
     findLayers: findLayers.active,
     keep: keepMap.active,
+    findRoute: finding,
   });
   const placeTask = usePlaceTask({ engine, phone: !isDesktop, draft, setDraft, moving, setMoving });
   const measure = useMeasure({ engine, active: tool === "measure" });
@@ -2020,6 +2022,21 @@ export default function MapsPage() {
                 const [lon, lat] = line.at;
                 engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 });
               }}
+            />
+          </TaskFrameProvider>
+        ) : phoneTask === "find-route" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <FindRoutePanel
+              phone
+              engine={engine}
+              terrain={terrainBounds}
+              onClose={() => setFinding(false)}
+              onPreview={setRoutePreview}
+              onAdded={(track) => {
+                setFinding(false);
+                openTrack(track, false);
+              }}
+              onNeedMap={() => {}}
             />
           </TaskFrameProvider>
         ) : phoneTask === "keep" ? (

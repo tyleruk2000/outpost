@@ -91,6 +91,13 @@ Nothing is sent until you press **Search**; an added route works offline.
 4. **Add to my routes**. Tick **Also add its alternative legs** for alternatives and
    excursions.
 
+On a phone, Find a route (on the **Routes** page of the Maps list) is a task: the name is typed
+in the bar at the top with **This map view** and **Anywhere** under it; the sheet says first
+that searching asks the internet and which server, then has **Search** (Enter in the field
+does the same) and the answers. Nothing is suggested while the name is typed, because nothing
+is asked until Search is pressed. A route chosen has its name in the bar, with the way back to
+the answers leading it, and its details and **Add to my routes** in the sheet.
+
 Searching the view by name also finds named paths (stretches of path sharing a name);
 **Anywhere** finds routes only. A view may be at most 2° by 2°, and a name needs three
 letters. A long trail kept as sections is listed by section.

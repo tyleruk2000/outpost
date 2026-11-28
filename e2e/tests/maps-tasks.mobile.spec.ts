@@ -12,7 +12,7 @@ import type { Locator, Page } from "@playwright/test";
 import { agreeClocks, api, expect, test, watchForErrors } from "./fixtures";
 import { auditLayout, type Finding } from "./layout-audit";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
-import { findInLayers, MAPS_SHEET, openLayers, takeUpTool } from "./maps-phone";
+import { findInLayers, MAPS_SHEET, openLayers, openSheetPage, takeUpTool } from "./maps-phone";
 import { removeReferencePacks } from "./reference-layers";
 
 test.use({ timezoneId: "Europe/London", deviceScaleFactor: 2 });
@@ -426,6 +426,44 @@ for (const setUp of SET_UPS) {
       await expect(keep.bar.getByRole("searchbox", { name: "Keep a map of… a country, region or town" })).toBeVisible();
       await keep.bar.getByRole("button", { name: "Stop keeping a map" }).tap();
       await expectBrowsing(page);
+
+      // ── Find a route (online): the name in the bar with where to look under it; who is asked, and the answers, in the sheet ──
+      const routesPage = await openSheetPage(page, "Routes");
+      await routesPage
+        .getByRole("button", { name: /^Find a route/ })
+        .first()
+        .tap();
+      const findRoute = await expectTask(page, "Find a route", "Find a route");
+      const routeField = findRoute.bar.getByRole("searchbox", { name: "Name of the route" });
+      await expect(routeField).toBeFocused();
+      // It says plainly, first, that it asks the internet, and whom; nothing has been asked yet.
+      await expect(findRoute.sheet.getByText(/^Search asks the internet: 127\.0\.0\.1:\d+$/)).toBeVisible();
+      await routeField.fill("kestrel");
+      await findRoute.bar.getByRole("radio", { name: "Anywhere" }).tap();
+      await expect(findRoute.bar.getByRole("radio", { name: "Anywhere" })).toHaveAttribute("aria-checked", "true");
+      await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+      expect(await wrong(page), "finding a route, before Search").toEqual([]);
+      await shot(page, "find-route", setUp);
+      await findRoute.sheet.getByRole("button", { name: "Search", exact: true }).tap();
+      const kestrel = findRoute.sheet.getByRole("button", { name: /Kestrel Ridge Path.*Walking route · local/ });
+      await expect(kestrel).toBeVisible({ timeout: 15_000 });
+      expect(await wrong(page), "finding a route, the answers").toEqual([]);
+      await shot(page, "find-route-results", setUp);
+      await kestrel.tap();
+      await expect(taskBar(page).getByRole("heading", { name: "Kestrel Ridge Path" })).toBeVisible();
+      await expect(taskSheet(page, "Find a route").getByRole("button", { name: /Add to my routes/ })).toBeVisible({ timeout: 15_000 });
+      await atRest(page);
+      expect(await wrong(page), "finding a route, one route").toEqual([]);
+      await shot(page, "find-route-route", setUp);
+      await taskBar(page).getByRole("button", { name: "Back to the results" }).tap();
+      await taskBar(page).getByRole("button", { name: "Stop finding a route" }).tap();
+      await expect(taskBar(page)).toHaveCount(0);
+      await expect(
+        page
+          .locator(MAPS_SHEET)
+          .getByRole("button", { name: /^Find a route/ })
+          .first(),
+      ).toBeVisible();
 
       expect(errors).toEqual([]);
     });

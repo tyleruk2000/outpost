@@ -166,7 +166,8 @@ Save a place and a place's Edit and Move (`place/`), Measure (`measure/`), Draw 
 (`draw/`), Line of sight (`radio/sight-task.tsx`), Print (`print/use-print.ts`), and Rename (a
 drawn route's name and a saved place's name in their bars; a route's and a saved road route's
 name on their Details pages), Find in layers (`find-layers/`) and Offline "Where?" as "Keep a
-map of…" (`keep/`; the steps after "Where?" are Add a place's own, `AddMapDataSteps`). A bar that is a field with
+map of…" (`keep/`; the steps after "Where?" are Add a place's own, `AddMapDataSteps`), and
+Find a route (`find-route/find-route-panel.tsx` with `phone`). Every row of the table is built. A bar that is a field with
 suggestions is `task/suggest-bar.tsx`: the field in the spine, its rows on the page's surface
 straight under the bar, over the map.
 
@@ -205,6 +206,12 @@ straight under the bar, over the map.
   hands over to drawing the area on the map, as before; Import a file opens the import on Map
   data. A town found gives two rows, the part of its country and the whole country. Reading
   Geofabrik's list of parts is left on Map data.
+- **Find a route's bar has no rows.** Its rows would be suggestions, and a suggestion would
+  be a question sent to a server on the internet as letters are typed; nothing is asked until
+  Search. The name and "This map view / Anywhere" are in the bar; the sheet says first, in one
+  line, that Search asks the internet and which server, then the rest of what it sends, Search,
+  and the answers as a list of routes, each opening that route in the sheet with its name in
+  the bar. Its state stays in its component, as it is on a wide screen.
 - **Rows over the map.** A bar's rows lie over the map, its buttons and its credits, as a
   list dropped from a field does; the audit holds the bar and the rows, not what is under them.
 - **Rename on a Details page** is phone only; a wide screen keeps the name field lower on the
