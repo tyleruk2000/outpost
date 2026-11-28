@@ -335,7 +335,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   **Undo**, **Clear**, **Save as a route** and **Check line of sight** in the sheet. **Line
   of sight**: A and B as rows in the bar with the swap; **Use this point as A** at the cross,
   then the answer and the side view first in the sheet. **Print**: "Print" with the paper
-  and scale in the bar, the choices in the sheet, the box on the map between them.
+  and scale in the bar, the choices in the sheet, the box on the map between them. **Draw a
+  route**: its name (a press renames it, in the bar) and length in the bar; **Undo**,
+  **Redo**, **Add centre**, **Details** (raised) and **Done** in the sheet.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

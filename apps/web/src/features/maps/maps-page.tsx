@@ -64,6 +64,8 @@ import { DirectionsBar } from "./directions/route-bar";
 import { DirectionsSheet } from "./directions/route-sheet";
 import { type PickerTarget, useDirections } from "./directions/use-directions";
 import { directionsBounds, endsData, whereIAmState } from "./directions/words";
+import { DrawBar, DrawSheet } from "./draw/draw-task";
+import { drawingWasLeft, useDraw } from "./draw/use-draw";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
 import { PREVIEW_TRACK_ID } from "./find-route/words";
 import { useGreyLine } from "./grey-line/grey-line";
@@ -85,33 +87,12 @@ import {
 import { MARKER_HEX } from "./lib/palette";
 import { iconOf, pinGlyphOf } from "./lib/place-icons";
 import { pressWord } from "./lib/press";
-import {
-  addPoint,
-  closeLoop,
-  insertPoint,
-  isStoredRouteDraft,
-  movePoint,
-  redo,
-  removePoint,
-  type StoredRouteDraft,
-  startEdit,
-  undo,
-} from "./lib/route-edit";
+import { redo, removePoint, undo } from "./lib/route-edit";
 import type { SearchResult } from "./lib/search";
 import type { StyleInput } from "./lib/style";
 import { regionsCacheKey } from "./lib/tiles";
 import { useUtmGrid } from "./lib/use-utm-grid";
-import {
-  type CameraView,
-  DEFAULT_VIEW,
-  isCameraView,
-  parseView,
-  ROUTE_DRAFT_KEY,
-  readStored,
-  STORAGE_KEYS,
-  withView,
-  writeStored,
-} from "./lib/view";
+import { type CameraView, DEFAULT_VIEW, isCameraView, parseView, readStored, STORAGE_KEYS, withView, writeStored } from "./lib/view";
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
 import type { MapEngine, MapHit } from "./map/engine";
 import { coverageData, EMPTY, locationData, markersData, pointData, tracksData } from "./map/overlays";
@@ -136,7 +117,6 @@ import { isNearestKind, NearestDialog } from "./nearest/nearest";
 import { ImportMapFilesDialog } from "./panels/import-map-files";
 import type { OfflineIntent } from "./panels/offline";
 import { draftOf, type PlaceDraft } from "./panels/places";
-import { hasUnsavedWork, type RouteDraft } from "./panels/route-editor";
 import { SunGlance } from "./panels/sun-glance";
 import { locatorOf } from "./radio/locator";
 import { readPointRangePath, usePointRange } from "./radio/point-range";
@@ -194,49 +174,6 @@ interface Pin {
 }
 
 type MapStatus = "loading" | "ready" | "unsupported" | "failed";
-
-/**
- * A route that was being drawn when the screen was last left or reloaded in this tab.
- * Unsaved points are the person's work: going to look something up in the library and
- * coming back must not lose them.
- */
-function restoreRouteDraft(): RouteDraft | null {
-  try {
-    const stored: unknown = JSON.parse(sessionStorage.getItem(ROUTE_DRAFT_KEY) ?? "null");
-    if (!isStoredRouteDraft(stored) || stored.points.length === 0) return null;
-    // What it looked like before the changes is not kept, so every point counts as unsaved.
-    const edit = { ...startEdit(stored.points), original: [] };
-    return {
-      trackId: stored.trackId,
-      name: stored.name,
-      color: stored.color,
-      edit,
-      selected: null,
-      replacesRecording: stored.replacesRecording,
-    };
-  } catch {
-    return null;
-  }
-}
-
-function keepRouteDraft(draft: RouteDraft | null): void {
-  try {
-    if (!draft || !hasUnsavedWork(draft)) {
-      sessionStorage.removeItem(ROUTE_DRAFT_KEY);
-      return;
-    }
-    const stored: StoredRouteDraft = {
-      trackId: draft.trackId,
-      name: draft.name,
-      color: draft.color,
-      points: draft.edit.points,
-      replacesRecording: draft.replacesRecording,
-    };
-    sessionStorage.setItem(ROUTE_DRAFT_KEY, JSON.stringify(stored));
-  } catch {
-    // Storage refused (a private window): the route then lasts only while this screen is open.
-  }
-}
 
 /** The toast that asks for a press on the map while saving a place. */
 const ADD_PLACE_HINT = "add-place-hint";
@@ -320,17 +257,8 @@ export default function MapsPage() {
     [],
   );
 
-  const [restoredDraft] = useState(restoreRouteDraft);
-  const [routeDraft, setRouteDraft] = useState<RouteDraft | null>(restoredDraft);
-  const [tool, setTool] = useState<Tool>(restoredDraft ? "draw" : "browse");
-  /** Set while asking whether to throw away unsaved points; `then` is what was being done when the question came up. */
-  const [discarding, setDiscarding] = useState<{ then?: () => void; reshaping?: string; points: number } | null>(null);
-  // What the question was about, kept so its words do not change while the dialog closes.
-  const lastDiscarding = useRef(discarding);
-  if (discarding) lastDiscarding.current = discarding;
+  const [tool, setTool] = useState<Tool>(() => (drawingWasLeft() ? "draw" : "browse"));
   const [mapHasKeyboard, setMapHasKeyboard] = useState(false);
-  const [nameRequested, setNameRequested] = useState(false);
-  const nameShown = useCallback(() => setNameRequested(false), []);
   /** A position to bring into the clear part of the map once the sheet has moved: a place being saved. */
   const [reveal, setReveal] = useState<LatLon | null>(null);
   /** The two ends a line-of-sight check starts with, when it is taken up from a measured path. */
@@ -623,81 +551,23 @@ export default function MapsPage() {
 
   // ── Drawing a route ──
 
-  const resetSaveRoute = saveRoute.reset;
-  /**
-   * Takes up the drawing tool: with nothing for a new route, with points to carry on
-   * from (a measured path, a point from the context menu), or with a saved route's line
-   * to change its shape or to start a copy from.
-   */
-  const startDrawing = useCallback(
-    (points: LatLon[] = [], from?: { track: TrackDto; asCopy: boolean; replacesRecording: boolean }) => {
+  /** Drawing a route, or changing a saved one's shape (draw/use-draw.ts). */
+  const drawing = useDraw({
+    engine,
+    saveRoute,
+    setTool,
+    setPanel,
+    setDetent,
+    clearHand: () => {
       setContextMenu(null);
       setPin(null);
       setDraft(null);
       setMoving(null);
-      resetSaveRoute();
-      const reshaping = from && !from.asCopy ? from.track : undefined;
-      setRouteDraft({
-        trackId: reshaping?.id,
-        name: from ? (from.asCopy ? `${from.track.name} (copy)` : from.track.name) : "",
-        color: from?.track.color ?? "teal",
-        edit: startEdit(points),
-        selected: null,
-        replacesRecording: reshaping ? from?.replacesRecording : undefined,
-      });
-      setTool("draw");
-      setPanel({ open: true, tab: "routes" });
-      // On a phone: out of the map's way while points are placed; in view when the next step is a name.
-      const naming = points.length >= 2 && !from;
-      setDetent(naming ? "half" : "peek");
-      // The button that started this is about to go. Focus moves to where the next step is: the
-      // name for a path that is already there, otherwise the map, where the arrow keys aim and Enter places a point.
-      if (naming) setNameRequested(true);
-      else engine?.focus();
     },
-    [engine, setPanel, resetSaveRoute],
-  );
-
-  const stopDrawing = useCallback(() => {
-    setRouteDraft(null);
-    setTool("browse");
-    setDiscarding(null);
-    resetSaveRoute();
-  }, [resetSaveRoute]);
-
-  const latestDraft = useRef(routeDraft);
-  latestDraft.current = routeDraft;
-  /** Puts the drawing tool down, asking first if that would lose points that have not been saved. */
-  const closeDrawing = useCallback(
-    (then?: () => void) => {
-      const current = latestDraft.current;
-      if (current && hasUnsavedWork(current)) {
-        return setDiscarding({ then, reshaping: current.trackId ? current.name : undefined, points: current.edit.points.length });
-      }
-      stopDrawing();
-      then?.();
-    },
-    [stopDrawing],
-  );
-
-  const addRoutePoint = useCallback(
-    (position: LatLon) =>
-      setRouteDraft((current) => (current ? { ...current, edit: addPoint(current.edit, position), selected: null } : current)),
-    [],
-  );
-  const addAtCentre = useCallback(() => {
-    const centre = engine?.getCenter();
-    if (centre) addRoutePoint(centre);
-  }, [engine, addRoutePoint]);
-  const stepRoute = useCallback(
-    (step: typeof undo) => setRouteDraft((current) => (current ? { ...current, edit: step(current.edit), selected: null } : current)),
-    [],
-  );
-
-  useEffect(() => keepRouteDraft(routeDraft), [routeDraft]);
-  useEffect(() => {
-    if (restoredDraft) toast("The route you were drawing is back as you left it. It has not been saved yet.");
-  }, [restoredDraft]);
+    openTrack,
+  });
+  const { routeDraft, setRouteDraft, nameRequested, setNameRequested, nameShown, discarding, setDiscarding, lastDiscarding } = drawing;
+  const { startDrawing, stopDrawing, closeDrawing, addRoutePoint, addAtCentre, stepRoute, saveDrawnRoute, latestDraft } = drawing;
 
   // A tab named in the address (/maps?tab=layers, from the quick search) is opened, once for each arrival; with
   // road=1, the Routes tab opens at Road route, and print=1 takes up the page to print once the map is drawn.
@@ -799,36 +669,6 @@ export default function MapsPage() {
       !roadShown && phoneDirections ? endsData(directions.points) : shownRouteData(roadShown?.route ?? null, roadShown?.selected ?? null),
     );
   }, [engine, roadShown, phoneDirections, directions.points]);
-
-  const routePoints = routeDraft?.edit.points;
-  const routeColor = routeDraft?.color;
-  const routeSelected = routeDraft?.selected ?? null;
-  useEffect(() => {
-    engine?.setRoute(routePoints && routeColor ? { points: routePoints, color: MARKER_HEX[routeColor], selected: routeSelected } : null);
-  }, [engine, routePoints, routeColor, routeSelected]);
-
-  useEffect(() => {
-    if (!engine) return;
-    const change = (apply: (draft: RouteDraft) => RouteDraft) => setRouteDraft((current) => (current ? apply(current) : current));
-    const offs = [
-      engine.on("routepoint", ({ index }) =>
-        change((draft) => {
-          // The first point pressed again closes a round walk; any other press selects the point.
-          const closed = closeLoop(draft.edit, index);
-          return closed ? { ...draft, edit: closed, selected: null } : { ...draft, selected: draft.selected === index ? null : index };
-        }),
-      ),
-      engine.on("routemove", ({ index, position }) =>
-        change((draft) => ({ ...draft, edit: movePoint(draft.edit, index, position), selected: index })),
-      ),
-      engine.on("routeinsert", ({ index, position }) =>
-        change((draft) => ({ ...draft, edit: insertPoint(draft.edit, index, position), selected: index })),
-      ),
-    ];
-    return () => {
-      for (const off of offs) off();
-    };
-  }, [engine]);
 
   // The middle of the map is marked while the map itself has the keyboard, so "add a point at the centre" can be aimed.
   useEffect(() => {
@@ -1058,8 +898,9 @@ export default function MapsPage() {
     const offClick = engine.on("click", ({ position, hit }) => {
       const now = latest.current;
       setContextMenu(null);
-      // While a task is in hand on a phone, presses on the map belong to it: they open no card and no form.
-      if (now.inTask) return;
+      // While a task is in hand on a phone, presses on the map belong to it: they open no card and no form. Directions
+      // (the one task with no tool) takes none; the tools take theirs below, or hear them for themselves.
+      if (now.inTask && now.tool === "browse") return;
       if (now.tool === "add-place") {
         now.startPlace(position);
         return;
@@ -1153,7 +994,7 @@ export default function MapsPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tool, moving, endMove, leaveTool, closeDrawing, stepRoute, addAtCentre, engine, startPlace, measure.add]);
+  }, [tool, moving, endMove, leaveTool, closeDrawing, stepRoute, addAtCentre, engine, startPlace, measure.add, latestDraft, setRouteDraft]);
 
   // The map's name says what Enter does at the centre with the tool in hand.
   useEffect(() => {
@@ -1204,29 +1045,6 @@ export default function MapsPage() {
     setPrintAsked(false);
     changeTool("print");
   }, [printAsked, engine]);
-
-  const saveDrawnRoute = () => {
-    const draft = routeDraft;
-    if (!draft) return;
-    saveRoute.mutate(
-      { id: draft.trackId, name: draft.name.trim(), color: draft.color, points: draft.edit.points },
-      {
-        onSuccess: ({ track, elevation }) => {
-          stopDrawing();
-          const heights =
-            elevation === "terrain"
-              ? " Its heights were read from the installed terrain."
-              : elevation === "partial"
-                ? " Heights were read where terrain is installed."
-                : "";
-          toast.success(
-            draft.trackId ? `Saved the new shape of “${track.name}”.${heights}` : `“${track.name}” is saved to your routes.${heights}`,
-          );
-          openTrack(track, false);
-        },
-      },
-    );
-  };
 
   // A link to the nearest of a kind (/maps?nearest=pharmacy, from search): the list opens on it, and the address forgets it.
   const nearestLinked = new URLSearchParams(location.search).get("nearest");
@@ -1915,7 +1733,11 @@ export default function MapsPage() {
 
   /** Whether the task in hand on a phone puts a point where the cross is. */
   const taskCross =
-    phoneTask === "directions" ? directions.choosing !== null : phoneTask === "sight" ? sight.picking !== null : phoneTask === "measure";
+    phoneTask === "directions"
+      ? directions.choosing !== null
+      : phoneTask === "sight"
+        ? sight.picking !== null
+        : phoneTask === "measure" || phoneTask === "draw";
   // On a phone, a recording's open card gives way to the card of whatever is taken up next, by folding to its one line.
   const cardUp = Boolean(card);
   useEffect(() => {
@@ -1979,7 +1801,7 @@ export default function MapsPage() {
         {/* The point "the centre of the map" means, wherever something on screen is reading it: the readout while it
             says "Centre", the Sun tab, and a route drawn from the keyboard, where it is where the next point will go. */}
         {/* Not over a route being read: only while a point of it is chosen on the map, where the cross is the point. */}
-        {engine && (isDesktop || (inTask ? taskCross : detent !== "full")) ? (
+        {engine && (isDesktop || (inTask ? taskCross && !taskFull : detent !== "full")) ? (
           <CentreMark
             engine={engine}
             always={
@@ -2154,6 +1976,11 @@ export default function MapsPage() {
                 engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 });
               }}
             />
+          </TaskFrameProvider>
+        ) : phoneTask === "draw" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <DrawBar drawing={drawing} />
+            <DrawSheet drawing={drawing} engine={engine} terrain={terrainBounds} />
           </TaskFrameProvider>
         ) : phoneTask === "print" ? (
           <TaskFrameProvider value={taskFrame}>

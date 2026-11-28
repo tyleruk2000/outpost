@@ -84,12 +84,15 @@ export function RenameBar({
   name,
   saving = false,
   maxLength = 120,
+  placeholder,
   onSave,
   onCancel,
 }: {
   name: string;
   saving?: boolean;
   maxLength?: number;
+  /** Said in the empty field: what kind of thing is being named. */
+  placeholder?: string;
   onSave: (name: string) => void;
   onCancel: () => void;
 }) {
@@ -126,6 +129,7 @@ export function RenameBar({
           id={id}
           value={text}
           maxLength={maxLength}
+          placeholder={placeholder}
           autoComplete="off"
           enterKeyHint="done"
           onChange={(event) => setText(event.target.value)}

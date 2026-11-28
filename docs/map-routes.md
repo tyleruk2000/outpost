@@ -22,6 +22,12 @@ roads: Outpost does not work out a way for you.**
 
 An unsaved route survives a reload in the same tab. Escape or **Cancel** stops, asking first.
 
+On a phone, drawing is a task. Its bar at the top is the route's name and its length; press
+the name to give or change it (one field and **Save**, in the bar). Its sheet has **Undo**,
+**Redo**, **Add centre** (a point under the cross) and **Details**, which raises the sheet to
+the points one by one and the colour; **Done** saves, asking for a name in the bar first if
+the route has none. ✕ in the bar stops, asking first if points would be lost.
+
 On saving, heights are read from the **terrain installed on this device** for the ascent and
 profile; nothing is downloaded. With no terrain there is no profile, and the panel says so.
 Install terrain later and choose **Fill in heights from terrain**.

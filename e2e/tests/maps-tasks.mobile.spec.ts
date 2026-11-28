@@ -116,6 +116,14 @@ for (const setUp of SET_UPS) {
 
     test.afterEach(async ({ page }) => {
       for (const id of made.markers) await api(page, "DELETE", `/api/maps/markers/${id}`);
+      // Whatever this test saved is named "Task spec …".
+      const { tracks } = await api<{ tracks: Array<{ id: string; name: string }> }>(page, "GET", "/api/maps/tracks");
+      for (const track of tracks.filter((one) => one.name.startsWith("Task spec")))
+        await api(page, "DELETE", `/api/maps/tracks/${track.id}`);
+      const { markers } = await api<{ markers: Array<{ id: string; name: string }> }>(page, "GET", "/api/maps/markers");
+      for (const marker of markers.filter((one) => one.name.startsWith("Task spec"))) {
+        await api(page, "DELETE", `/api/maps/markers/${marker.id}`);
+      }
       await removeTestMaps(page, maps);
     });
 
@@ -198,6 +206,41 @@ for (const setUp of SET_UPS) {
       await print.bar.getByRole("button", { name: "Stop: put the page away" }).tap();
       await expectBrowsing(page);
       await expect(page.locator(".outpost-box-handle")).toHaveCount(0);
+
+      // ── Draw a route: the name (a press renames it) and the length in the bar; Undo, Add centre, Done in the sheet ──
+      await takeUpTool(page, "Draw a route");
+      const draw = await expectTask(page, "Draw a route", "Draw a route");
+      await atRest(page);
+      const start = await cross(page);
+      await page.touchscreen.tap(start.x - 40, start.y - 20);
+      await page.touchscreen.tap(start.x + 30, start.y + 10);
+      await expect(draw.bar.getByText(/ · 2 points$/)).toBeVisible();
+      await draw.sheet.getByRole("button", { name: "Add centre" }).tap();
+      await expect(draw.bar.getByText(/ · 3 points$/)).toBeVisible();
+      await draw.sheet.getByRole("button", { name: "Undo" }).tap();
+      await expect(draw.bar.getByText(/ · 2 points$/)).toBeVisible();
+      await atRest(page);
+      expect(await wrong(page), "drawing a route").toEqual([]);
+      await shot(page, "draw", setUp);
+      // The details behind a raise: the points one by one, the colour.
+      await draw.sheet.getByRole("button", { name: "Details" }).tap();
+      const details = taskSheet(page, "Route details");
+      await expect(details.getByRole("list", { name: "Points of the route, in order" })).toBeVisible();
+      expect(await wrong(page), "drawing a route, its details").toEqual([]);
+      await shot(page, "draw-details", setUp);
+      await details.getByRole("button", { name: "Back to the map" }).tap();
+      // Done with no name: the bar asks for one, then the route is saved and its card shown.
+      await taskSheet(page, "Draw a route").getByRole("button", { name: "Done" }).tap();
+      const name = taskBar(page).getByRole("textbox", { name: "Name" });
+      await expect(name).toBeFocused();
+      await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+      expect(await wrong(page), "naming a route in the bar").toEqual([]);
+      await shot(page, "draw-naming", setUp);
+      await name.fill("Task spec ridge");
+      await taskBar(page).getByRole("button", { name: "Save" }).tap();
+      await expect(page.getByText("“Task spec ridge” is saved to your routes.")).toBeVisible();
+      await expect(taskBar(page)).toHaveCount(0);
+      await expect(page.getByLabel("Search the map")).toBeVisible();
 
       expect(errors).toEqual([]);
     });
