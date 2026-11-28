@@ -599,10 +599,12 @@ const NEVER_BY_MEANING_ALONE: ReadonlySet<string> = new Set(["contact"]);
  * the recorded reference collections' snippets) on 28 November 2026: the nearest result to 30 strings of nonsense
  * written beforehand, and the evaluation's own four, was at most 0.43 similar, while results useful by meaning alone
  * to a question whose words backed nothing ("purifiy water") were 0.57 and more. Anywhere from 0.44 to 0.55 let in
- * nothing for nonsense and kept every useful result of the evaluation set; this is the middle. Results the words back
- * keep the usual floor.
+ * nothing for nonsense and kept every useful result of the evaluation set. But "purify stream water", beside a page
+ * that says to boil, filter and treat it (test/semantic-built-in.test.ts), is 0.4998 similar: so 0.46, between the
+ * nearest nonsense (0.43) and that. The margin is thin both ways; a larger set of each would place it better. Results
+ * the words back keep the usual floor.
  */
-export const UNANCHORED_FLOOR = 0.5;
+export const UNANCHORED_FLOOR = 0.46;
 
 export const BESIDE_WORDS: MeaningAlone = {
   floor: MEANING_FLOOR,

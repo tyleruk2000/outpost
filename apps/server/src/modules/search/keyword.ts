@@ -253,9 +253,12 @@ export function rankKeyword(
     const held = new Set(strictAll.map((item) => item.entityRowId));
     const others = group(anyMatch + tagClause).filter((item) => !held.has(item.entityRowId));
     // Of what the library holds: a word no passage holds ("kid" in a library that says "child") can be held by
-    // none of them, and counted at its full weight it left a question with one such word finding nothing.
-    const weight = (held: boolean) =>
-      terms.reduce((sum, term, index) => sum + (held && counts?.[index] === 0 && !options.misspelt?.(index) ? 0 : term.weight), 0);
+    // none of them, and counted at its full weight it left a question with one such word finding nothing. Only while
+    // most of the question is in the library: "purify stream water" in a library holding neither "stream" nor
+    // "water" is not answered by a page that says "treat".
+    const lacking = terms.map((_, index) => counts?.[index] === 0 && !options.misspelt?.(index));
+    const leaveOut = lacking.filter(Boolean).length * 2 <= terms.length;
+    const weight = (held: boolean) => terms.reduce((sum, term, index) => sum + (held && leaveOut && lacking[index] ? 0 : term.weight), 0);
     const share = weight(true) > 0 ? weight(false) / weight(true) : 1;
     const kept = score(others.slice(0, RESCORE_POOL), false).filter((item) => item.parts.coverage * share >= RELAXED_COVERAGE);
     for (const item of kept) facets[item.kind] = (facets[item.kind] ?? 0) + 1;

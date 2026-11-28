@@ -238,7 +238,7 @@ pass found nothing, every term's count is 0 and the nearest is below `LOOSE_BELO
 drops them and returns their number as `looseHeld`; `loose=1` keeps them. Calibrated on the Pi (24
 November 2026): keyboard-mashing's nearest 0.35 to 0.58, useful meaning results 0.29 at least.
 When no result holding every word is itself within the window and above the floor (`backed` in
-`blendMeaning`), the floor is `UNANCHORED_FLOOR` (0.5): measured on the fixture library and the
+`blendMeaning`), the floor is `UNANCHORED_FLOOR` (0.46; a real question in `semantic-built-in.test.ts` is 0.4998 similar): measured on the fixture library and the
 recorded collections' 10,600 snippets with 30 nonsense strings written first, nonsense shown
 something by meaning alone fell from 7 of 34 to 0, questions losing every useful result by meaning
 alone stayed 0 of 38 (held-out, checked once afterwards: 0 of 18, 70 of 76 useful results kept). It scores at most `MEANING_CEILING` (0.6) and always below the lowest result holding
