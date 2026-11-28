@@ -33,9 +33,35 @@ async function obscuredOnlyByWhereItRests(page: Page, rule: string, target: stri
   }
 }
 
+/**
+ * Long text is drawn a section at a time (`content-visibility: auto`, the reader and the guides). Chromium
+ * leaves a section that is out of sight with the styles it had when last drawn, so after the theme changes
+ * axe read the light theme's ink there against the dark page (1.02:1). A person scrolling to it sees it drawn
+ * in the new theme; so are the sections here, for the check only, and put back after.
+ */
+async function analyseWithEverySectionDrawn(page: Page) {
+  await page.evaluate(() => {
+    for (const element of document.querySelectorAll<HTMLElement>("body *")) {
+      if (getComputedStyle(element).contentVisibility !== "auto") continue;
+      element.dataset.a11yContentVisibility = element.style.contentVisibility;
+      element.style.contentVisibility = "visible";
+    }
+  });
+  try {
+    return await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  } finally {
+    await page.evaluate(() => {
+      for (const element of document.querySelectorAll<HTMLElement>("[data-a11y-content-visibility]")) {
+        element.style.contentVisibility = element.dataset.a11yContentVisibility ?? "";
+        delete element.dataset.a11yContentVisibility;
+      }
+    });
+  }
+}
+
 /** The serious and critical findings on the page as it is now, less the waived ones, one line each. */
 export async function accessibilityFindings(page: Page, path: string, theme: string): Promise<string[]> {
-  const result = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+  const result = await analyseWithEverySectionDrawn(page);
   const found: string[] = [];
   for (const violation of result.violations) {
     if (!FAILING.has(violation.impact ?? "")) continue;
