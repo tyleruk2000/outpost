@@ -371,7 +371,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   card, are chosen with the cross. A route's and a saved road route's name is renamed by
   pressing it on its Details page: one field and **Save**. **Find in layers**: the field in
   the bar with the records found in rows under it, nearest first, and the chosen record's
-  card in the sheet; from the Layers sheet, or from the search bar's last row.
+  card in the sheet; from the Layers sheet, or from the search bar's last row. **Keep a map
+  of…** (Offline maps in the Layers sheet, and the first-use card): Add a place's "Where?"
+  with its field in the bar and the places found under it, the other choices (where the map
+  is now, home, an area drawn, the whole world, a file) in the sheet, then Add a place's
+  steps in the sheet.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

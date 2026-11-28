@@ -139,7 +139,13 @@ export interface PhoneBrowseInput {
     satellitesLayer: ReturnType<typeof useSatellitesOnMap>;
     referencePanel: ReactNode;
   };
-  offline: { overview: UseQueryResult<MapOverview>; offlineIntent: OfflineIntent; clearIntent: () => void };
+  offline: {
+    overview: UseQueryResult<MapOverview>;
+    offlineIntent: OfflineIntent;
+    clearIntent: () => void;
+    /** On a phone: takes up "Keep a map of…". */
+    onKeep?: () => void;
+  };
   sun: {
     locate: { supported: boolean; state: LocateState; fix: PositionFix | null };
     toggleLocate: () => void;
@@ -443,6 +449,8 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
           intent={input.offline.offlineIntent}
           onIntentHandled={input.offline.clearIntent}
           onNeedMap={lowerSheet}
+          // On a phone Add a place's "Where?" is a task with its field in the bar: "Keep a map of…".
+          onKeep={isDesktop ? undefined : input.offline.onKeep}
           // On a phone the area is drawn on the map with its card in the sheet's place, the Layers sheet put away.
           onDraw={
             isDesktop

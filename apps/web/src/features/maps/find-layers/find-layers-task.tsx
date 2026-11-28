@@ -104,7 +104,8 @@ export function FindLayersSheet({
       <TaskSheet
         label="Found in layers"
         low
-        className="[&_.outpost-map-card]:max-w-none [&_.outpost-map-card]:border-0 [&_.outpost-map-card]:shadow-none"
+        // The card fills the sheet edge to edge; its folded sections are a finger's height, as its buttons are.
+        className="[&_.outpost-map-card]:max-w-none [&_.outpost-map-card]:border-0 [&_.outpost-map-card]:shadow-none [&_summary]:min-h-11 [&_summary]:py-2.5"
       >
         {card}
       </TaskSheet>

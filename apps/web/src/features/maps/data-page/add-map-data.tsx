@@ -117,6 +117,8 @@ export interface AddStart {
   world?: boolean;
   /** Which kinds of nearby places to tick (?layers=hospitals): a layer, or "population". */
   layers?: string[];
+  /** Places already chosen, a part of a country among them: on a phone, chosen in the bar of "Keep a map of…". */
+  places?: Chosen[];
 }
 
 /** The older kinds a link may still give, as the bundles they are part of. */
@@ -136,7 +138,7 @@ type Choosable = "map" | "routes" | "nearby" | "walk" | "imagery";
 const CHOOSABLE: Choosable[] = ["map", "routes", "nearby", "walk", "imagery"];
 
 /** A where-result as a place to add for. */
-function chosenOf(result: MapDataWhereResult, part: boolean): Chosen {
+export function chosenOf(result: MapDataWhereResult, part: boolean): Chosen {
   return {
     type: "country",
     code: result.country,
@@ -149,7 +151,7 @@ function chosenOf(result: MapDataWhereResult, part: boolean): Chosen {
   };
 }
 
-const WORLD: Chosen = {
+export const WORLD: Chosen = {
   type: "world",
   code: null,
   name: "The whole world",
@@ -217,7 +219,7 @@ function SuggestionButton({ icon, title, note, onChoose }: { icon: ReactNode; ti
 }
 
 /** Asks the server, offline, where a text, a point or a list of countries is. */
-async function whereIs(query: string): Promise<MapDataWhereResponse> {
+export async function whereIs(query: string): Promise<MapDataWhereResponse> {
   return api.get<MapDataWhereResponse>(`/api/maps/data/where?${query}`);
 }
 
@@ -587,19 +589,36 @@ export function AddMapData({
   );
 }
 
+/**
+ * The steps of Add a place, outside its dialog: on a phone, after "Keep a map of…" on Maps has chosen the place
+ * (keep/keep-task.tsx). "Another place" goes back there rather than to the step with a field of its own.
+ */
+export function AddMapDataSteps(props: {
+  data: MapDataResponse;
+  start: AddStart;
+  onClose: () => void;
+  onImport: () => void;
+  onAnotherPlace: () => void;
+}) {
+  return <Flow {...props} />;
+}
+
 function Flow({
   data,
   start,
   onClose,
   onAdded,
   onImport,
+  onAnotherPlace,
 }: {
   data: MapDataResponse;
   start: AddStart | null;
   onClose: () => void;
   onAdded?: ((place: Chosen) => void) | undefined;
   onImport: () => void;
+  onAnotherPlace?: () => void;
 }) {
+  const toWhere = () => (onAnotherPlace ? onAnotherPlace() : setStep("where"));
   const navigate = useNavigate();
   const client = useQueryClient();
   const presets = useMapRegions(true);
@@ -712,6 +731,7 @@ function Flow({
     if (start.area && overview.isPending) return;
     const codes = start.countries?.length ? start.countries : start.country ? [start.country] : [];
     setApplied(true);
+    if (start.places?.length) return choose(start.places, start.bundles, start.layers);
     if (start.world) return choose([WORLD], start.bundles, start.layers);
     if (start.area)
       return choose(
@@ -1025,6 +1045,8 @@ function Flow({
     }
   };
 
+  // In "Keep a map of…" on a phone, where the place is was asked in the bar: the step with a field of its own is never shown.
+  if (step === "where" && onAnotherPlace) return null;
   if (step === "where") {
     return (
       <DialogBody className="grid content-start gap-6">
@@ -1052,7 +1074,7 @@ function Flow({
             Routes from your own file
           </h3>
         }
-        onBack={() => setStep("where")}
+        onBack={toWhere}
         onDone={onClose}
       />
     );
@@ -1473,7 +1495,7 @@ function Flow({
         {(found ? problems[0] : before[0]) ? (
           <span className="mr-auto text-small text-ink-muted">{found ? problems[0] : before[0]}</span>
         ) : null}
-        <Button onClick={() => setStep("where")}>
+        <Button onClick={toWhere}>
           <ArrowLeft /> Another place
         </Button>
         {pictureOnly ? (

@@ -32,7 +32,7 @@ foot. Quick search is the first row of **More** in the bar of screens.
   **Estimated radio range**. A tool taken up has its card at the foot in the sheet's place,
   or, for a task, a bar and a sheet of its own (below).
 - **A task** (Directions, Save a place and a place's Edit or Move, Measure, Draw a route,
-  Line of sight, Print, Find in layers) has its own bar across the top in place of the search
+  Line of sight, Print, Find in layers, Keep a map of…) has its own bar across the top in place of the search
   bar, with ✕ on its leading edge to leave it, and its own sheet at the foot in place of
   the Maps list; the bar of screens, Layers, Tools and the cards of other things are put
   away until it is left, and presses on the map are the task's. **Measure** keeps the
@@ -47,6 +47,11 @@ foot. Quick search is the first row of **More** in the bar of screens.
   ([map-places.md](map-places.md#saving-and-changing-a-place-on-a-phone)). **Find in layers**
   (in the Layers sheet, and the last row of the search bar's results) has its field in the
   bar and the records found under it ([reference-layers.md](reference-layers.md#where-it-is)).
+  **Keep a map of…** (Offline maps in the Layers sheet, or **Add a place** on the first-use
+  card) has a field in its bar for a country, region or town, with the places found under
+  it; its sheet offers where the map is now, home, drawing an area, the whole world and
+  importing a file, and once a place is chosen holds Add a place's steps
+  ([map-data.md](map-data.md)).
 - **The sheet** is the Maps list. Lowered, it shows its handle, **Nearest** and
   **Directions**. Raised, it lists **Places** (saved places), **Routes**
   ([map-routes.md](map-routes.md) and [road routes](road-routes.md)) and **Sun**

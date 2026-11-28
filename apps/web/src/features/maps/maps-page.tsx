@@ -73,6 +73,8 @@ import { PREVIEW_TRACK_ID } from "./find-route/words";
 import { useGreyLine } from "./grey-line/grey-line";
 import { setNightShading, useGeolocation, useIsDesktop, useMapTheme, useStoredState } from "./hooks";
 import { useSatellite } from "./imagery/use-satellite";
+import { KeepBar, KeepSheet } from "./keep/keep-task";
+import { useKeepMap } from "./keep/use-keep-map";
 import { type ContourReach, contourReach, contoursSupported } from "./lib/contours";
 import { formatPosition, isReadoutFormat, type ReadoutFormat } from "./lib/coords";
 import { formatDistance, type LatLon } from "./lib/geo";
@@ -328,12 +330,15 @@ export default function MapsPage() {
   /** The task in hand on a phone (task/): its bar at the top in place of the search bar, its sheet at the foot. */
   /** Find in layers on a phone (find-layers/): a field in the bar with its rows under it, the record's card in the sheet. */
   const findLayers = useFindInLayers();
+  /** "Keep a map of…" on a phone (keep/): Add a place's first step with its field in the bar, the rest in the sheet. */
+  const keepMap = useKeepMap();
   const phoneTask = phoneTaskOf({
     isDesktop,
     directions: directions.active,
     tool,
     place: draft !== null || moving !== null,
     findLayers: findLayers.active,
+    keep: keepMap.active,
   });
   const placeTask = usePlaceTask({ engine, phone: !isDesktop, draft, setDraft, moving, setMoving });
   const measure = useMeasure({ engine, active: tool === "measure" });
@@ -1475,7 +1480,12 @@ export default function MapsPage() {
       satellitesLayer,
       referencePanel: reference.panel,
     },
-    offline: { overview, offlineIntent, clearIntent },
+    offline: {
+      ...{ overview, offlineIntent, clearIntent },
+      onKeep: () => {
+        browse.setLayersAt(null);
+        keepMap.start(engine?.getCenter() ?? null);
+      },
     },
     sun: { locate, toggleLocate, home: directionsHome },
     hand: { clearHand, setPin, reachable, pointRange },
@@ -1642,7 +1652,7 @@ export default function MapsPage() {
           <Button
             size="sm"
             variant="primary"
-            onClick={() => navigate("/maps/data?add=1")}
+            onClick={() => (isDesktop ? navigate("/maps/data?add=1") : keepMap.start(engine?.getCenter() ?? null))}
             className="-mt-1"
           >
             Add a place
@@ -2010,6 +2020,19 @@ export default function MapsPage() {
                 const [lon, lat] = line.at;
                 engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 });
               }}
+            />
+          </TaskFrameProvider>
+        ) : phoneTask === "keep" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <KeepBar keep={keepMap} onClose={keepMap.stop} />
+            <KeepSheet
+              keep={keepMap}
+              centre={keepMap.centre}
+              onDraw={() => {
+                keepMap.stop();
+                browse.setDrawingArea(true);
+              }}
+              onImport={() => navigate("/maps/data?import=1")}
             />
           </TaskFrameProvider>
         ) : phoneTask === "find-layers" ? (

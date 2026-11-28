@@ -5,7 +5,7 @@
  */
 import type { Tool } from "../map-chrome";
 
-export type PhoneTask = "directions" | "measure" | "sight" | "print" | "draw" | "place" | "find-layers";
+export type PhoneTask = "directions" | "measure" | "sight" | "print" | "draw" | "place" | "find-layers" | "keep";
 
 export function phoneTaskOf({
   isDesktop,
@@ -13,7 +13,10 @@ export function phoneTaskOf({
   tool,
   place = false,
   findLayers = false,
+  keep = false,
 }: {
+  /** "Keep a map of…" is in hand. */
+  keep?: boolean;
   /** Find in layers is in hand. */
   findLayers?: boolean;
   isDesktop: boolean;
@@ -25,6 +28,7 @@ export function phoneTaskOf({
   if (isDesktop) return null;
   if (directions) return "directions";
   if (findLayers) return "find-layers";
+  if (keep) return "keep";
   if (place || tool === "add-place") return "place";
   // A route being drawn or its shape changed: the tool is "draw" for as long as there is a route in hand.
   if (tool === "draw" || tool === "measure" || tool === "sight" || tool === "print") return tool;

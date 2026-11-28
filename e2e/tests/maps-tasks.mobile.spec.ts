@@ -12,7 +12,7 @@ import type { Locator, Page } from "@playwright/test";
 import { agreeClocks, api, expect, test, watchForErrors } from "./fixtures";
 import { auditLayout, type Finding } from "./layout-audit";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
-import { findInLayers, MAPS_SHEET, takeUpTool } from "./maps-phone";
+import { findInLayers, MAPS_SHEET, openLayers, takeUpTool } from "./maps-phone";
 import { removeReferencePacks } from "./reference-layers";
 
 test.use({ timezoneId: "Europe/London", deviceScaleFactor: 2 });
@@ -93,6 +93,15 @@ async function expectBrowsing(page: Page): Promise<void> {
 async function hideMessages(page: Page): Promise<void> {
   for (const close of await page.locator("[data-sonner-toast] button[data-close-button]").all()) await close.tap();
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+}
+
+/**
+ * What is wrong while a bar's rows are open. They lie over the map, its buttons and its credits, as a list dropped from a
+ * field does: that is what they are for. What is in them, and the bar itself, are held to the audit.
+ */
+async function underTheRows(page: Page): Promise<string[]> {
+  const findings: Finding[] = await page.evaluate(auditLayout, { scope: "header[data-task-bar]" });
+  return findings.map((finding) => `${finding.kind}: ${finding.what} (${finding.detail})`);
 }
 
 async function shot(page: Page, name: string, setUp: (typeof SET_UPS)[number]): Promise<void> {
@@ -368,7 +377,7 @@ for (const setUp of SET_UPS) {
       await expect(rows.getByRole("button")).toHaveCount(2);
       await expect(rows.getByRole("button").first()).toContainText("Task spec rest centre");
       await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-      expect(await wrong(page), "finding in layers, the rows").toEqual([]);
+      expect(await underTheRows(page), "finding in layers, the rows").toEqual([]);
       await shot(page, "find-layers-rows", setUp);
       await rows.getByRole("button").first().tap();
       await expect(rows).toHaveCount(0);
@@ -383,6 +392,39 @@ for (const setUp of SET_UPS) {
       await findInLayers(page, "hall");
       await expect(page.getByRole("list", { name: /^Found in the layers/ }).getByRole("button")).toHaveCount(1);
       await taskBar(page).getByRole("button", { name: "Stop finding in layers" }).tap();
+      await expectBrowsing(page);
+
+      // ── Keep a map of…: Add a place's "Where?" with its field in the bar; the other choices, then the steps, in the sheet ──
+      const layersSheet = await openLayers(page);
+      const offlineRow = layersSheet.getByRole("button", { name: /^Offline maps/ });
+      await offlineRow.scrollIntoViewIfNeeded();
+      await offlineRow.tap();
+      await page.getByRole("dialog", { name: "Offline maps" }).getByRole("button", { name: "Keep a map of…" }).tap();
+      const keep = await expectTask(page, /^Keep a map of/, "Keep a map of…");
+      const where = keep.bar.getByRole("searchbox", { name: "Keep a map of… a country, region or town" });
+      await expect(where).toBeFocused();
+      for (const name of [/^Draw an area on the map/, /^The whole world/, /^Import a file/])
+        await expect(keep.sheet.getByRole("button", { name })).toBeAttached();
+      await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+      expect(await wrong(page), "keeping a map, where").toEqual([]);
+      await shot(page, "keep-where", setUp);
+      await where.fill("France");
+      const places = page.getByRole("list", { name: "Places found" });
+      await expect(places.getByRole("button", { name: /^France/ })).toBeVisible();
+      await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+      expect(await underTheRows(page), "keeping a map, the places found").toEqual([]);
+      await shot(page, "keep-rows", setUp);
+      await places.getByRole("button", { name: /^France/ }).tap();
+      await expect(keep.bar.getByRole("heading", { name: "Keep a map of France" })).toBeVisible();
+      const steps = taskSheet(page, "Keep a map");
+      await expect(steps.getByRole("heading", { name: "What for France?" })).toBeVisible();
+      await atRest(page);
+      expect(await wrong(page), "keeping a map, what for").toEqual([]);
+      await shot(page, "keep-what", setUp);
+      // "Another place" is the field in the bar again, not a field in the sheet.
+      await steps.getByRole("button", { name: "Another place" }).tap();
+      await expect(keep.bar.getByRole("searchbox", { name: "Keep a map of… a country, region or town" })).toBeVisible();
+      await keep.bar.getByRole("button", { name: "Stop keeping a map" }).tap();
       await expectBrowsing(page);
 
       expect(errors).toEqual([]);

@@ -11,6 +11,7 @@ import { TaskBarShell } from "./frame";
 import { BarClose } from "./task-bar";
 
 export function SuggestBar({
+  title,
   label,
   placeholder,
   value,
@@ -22,6 +23,8 @@ export function SuggestBar({
   rows,
   autoFocus = true,
 }: {
+  /** The task's name, its heading for a screen reader: the field's name when left out. */
+  title?: string;
   /** The field's name, said to a screen reader and shown as its placeholder when none is given. */
   label: string;
   placeholder?: string;
@@ -53,6 +56,7 @@ export function SuggestBar({
         }}
       >
         <BarClose label={closeLabel} onClose={onClose} />
+        <h2 className="sr-only">{title ?? label}</h2>
         <label htmlFor={id} className="sr-only">
           {label}
         </label>
@@ -88,7 +92,7 @@ export function SuggestBar({
       {below ? <div className="pb-2 pl-[48px]">{below}</div> : null}
       {rows ? (
         // Over the map, under the bar: the page's own surface, so the rows read as a list and not as part of the spine.
-        <div className="absolute inset-x-0 top-full border-b border-border bg-page text-ink shadow-float">
+        <div data-suggest-rows="" className="absolute inset-x-0 top-full border-b border-border bg-page text-ink shadow-float">
           <div className="scroll-quiet max-h-[min(60dvh,28rem)] overflow-y-auto">{rows}</div>
         </div>
       ) : null}

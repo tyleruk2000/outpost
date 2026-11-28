@@ -181,8 +181,11 @@ export default function MapDataPage() {
     if (params.get("get"))
       setAdding({ ...(countries.length > 0 ? { countries } : {}), bundles: ["nearby"], ...(layers.length > 0 ? { layers } : {}) });
     // Walking and cycling are a tick of Add a place, as every kind of map data is added.
+    // On a phone, "Import a file" in "Keep a map of…" on Maps leads here (?import=1).
+    if (params.get("import")) setImporting(true);
     if (params.get("streets")) setAdding({ ...(countries.length > 0 ? { countries } : {}), bundles: ["walk"] as MapDataBundleKind[] });
-    if (params.get("add") || params.get("get") || params.get("names") || params.get("streets")) setParams({}, { replace: true });
+    if (params.get("add") || params.get("get") || params.get("names") || params.get("streets") || params.get("import"))
+      setParams({}, { replace: true });
   }, [params.toString()]);
 
   const answer: MapDataResponse | undefined = data.data;

@@ -165,7 +165,8 @@ under half with `low`, or the whole room; it tells the screen its height through
 Save a place and a place's Edit and Move (`place/`), Measure (`measure/`), Draw a route
 (`draw/`), Line of sight (`radio/sight-task.tsx`), Print (`print/use-print.ts`), and Rename (a
 drawn route's name and a saved place's name in their bars; a route's and a saved road route's
-name on their Details pages), and Find in layers (`find-layers/`). A bar that is a field with
+name on their Details pages), Find in layers (`find-layers/`) and Offline "Where?" as "Keep a
+map of…" (`keep/`; the steps after "Where?" are Add a place's own, `AddMapDataSteps`). A bar that is a field with
 suggestions is `task/suggest-bar.tsx`: the field in the spine, its rows on the page's surface
 straight under the bar, over the map.
 
@@ -199,6 +200,13 @@ straight under the bar, over the map.
   that take them (Measure, Draw, Line of sight, Save a place) take them; Directions and a
   place's form take none.
 - **The cross** is put away while a task's sheet has the whole room.
+- **Keep a map of…** is taken up on Maps (Offline maps in the Layers sheet, the first-use
+  card). The Map data screen keeps its Add a place dialog: it is not the map. Draw an area
+  hands over to drawing the area on the map, as before; Import a file opens the import on Map
+  data. A town found gives two rows, the part of its country and the whole country. Reading
+  Geofabrik's list of parts is left on Map data.
+- **Rows over the map.** A bar's rows lie over the map, its buttons and its credits, as a
+  list dropped from a field does; the audit holds the bar and the rows, not what is under them.
 - **Rename on a Details page** is phone only; a wide screen keeps the name field lower on the
   page, as the part's "wide screens keep today's behaviour" asks.
 
