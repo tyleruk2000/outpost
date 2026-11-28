@@ -641,7 +641,8 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
       const outcome = await oneAtATime(() => commit({ ...facts, partPath: partPath!, owned: true }, input));
       if (!input.move || outcome.status !== "created") return outcome;
       // The original goes only while its name is still the file that was copied, unchanged: a newer version saved
-      // over it during the copy is kept, and the person is told.
+      // over it during the copy is kept, and the person is told. Between this check and the unlink lies the same
+      // small window as in `moveOriginal`, and for the same reasons it is left (see there).
       if (!(await isSameFile(source, identity))) return { ...outcome, note: ORIGINAL_LEFT };
       await fs.promises.unlink(source).catch(() => undefined);
       return outcome;

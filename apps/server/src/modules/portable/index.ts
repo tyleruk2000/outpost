@@ -19,7 +19,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict } from "../../core/errors.ts";
-import { isInside, resolveInside, sizeOnDisk } from "../../core/fs-safe.ts";
+import { isInside, openRegularFile, resolveInside, sizeOnDisk } from "../../core/fs-safe.ts";
 import { createHttpClient, type HttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { PermanentJobError, toJobDto } from "../../core/jobs.ts";
@@ -86,6 +86,12 @@ interface FileCopy {
   to: string;
   bytes: number;
   label: string;
+  /**
+   * A document's file, which may be kept where a person put it: read by its own name, never
+   * through a link or a pipe put there, so that nothing from elsewhere on the computer is
+   * copied onto the drive. A collection may be a link on purpose (to a share), so it is not.
+   */
+  ownFile?: true;
 }
 
 export interface PortablePlan {
@@ -305,6 +311,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         to: resolveInside(path.join(target, "library"), row.relPath),
         bytes: row.sizeBytes,
         label: row.title,
+        ownFile: true,
       });
       includedDocumentIds.push(row.id);
       documentBytes += row.sizeBytes;
@@ -471,7 +478,9 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         const before = done;
         try {
           await pipeline(
-            fs.createReadStream(copy.from, { highWaterMark: 1024 * 1024 }),
+            copy.ownFile
+              ? (await openRegularFile(copy.from)).handle.createReadStream({ highWaterMark: 1024 * 1024 })
+              : fs.createReadStream(copy.from, { highWaterMark: 1024 * 1024 }),
             async function* (source) {
               for await (const chunk of source) {
                 done += (chunk as Buffer).length;
@@ -490,6 +499,8 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
           if (code === "EFBIG")
             throw new PermanentJobError(`"${copy.label}" is too large for this drive's format. Reformat the drive as exFAT and try again.`);
           if (code === "ENOSPC") throw new PermanentJobError("The drive is full. Free some space or choose less to take with you.");
+          if (copy.ownFile && error instanceof AppError)
+            throw new PermanentJobError(`"${copy.label}" was not copied. ${error.message}`, error.code);
           throw error;
         }
       }

@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { identityOf, moveOriginal } from "../src/modules/documents/staging.ts";
+import { identityOf, moveOriginal, readHead } from "../src/modules/documents/staging.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
 let app: TestApp;
@@ -181,5 +181,19 @@ describe("a document kept where it is, swapped for a link later", () => {
     expect(now.extraction).toBe("failed");
     expect(now.extractionDetail).toContain("replaced by a link");
     expect((await app.api("GET", "/api/search?q=quartermaster")).body.results).toEqual([]);
+  });
+});
+
+describe("the first bytes of a file", () => {
+  it("are read by its own name, never through a link or a pipe put there", async () => {
+    const dir = path.join(app.dir, "heads");
+    fs.mkdirSync(dir);
+    fs.writeFileSync(path.join(dir, "secret.txt"), "Quartermaster");
+    fs.writeFileSync(path.join(dir, "real.mp3"), "ID3 real");
+    expect((await readHead(path.join(dir, "real.mp3"))).toString()).toBe("ID3 real");
+    fs.symlinkSync(path.join(dir, "secret.txt"), path.join(dir, "linked.mp3"));
+    await expect(readHead(path.join(dir, "linked.mp3"))).rejects.toThrow(/replaced by a link/);
+    execFileSync("mkfifo", [path.join(dir, "piped.mp3")]);
+    await expect(readHead(path.join(dir, "piped.mp3"))).rejects.toThrow(/not a file/);
   });
 });
