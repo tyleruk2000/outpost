@@ -75,7 +75,9 @@ interface Hit {
  */
 export function countTerms(sqlite: Database.Database, parsed: ParsedQuery, hidden?: ReadonlySet<number>): number[] {
   const all = sqlite.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?");
-  const among = sqlite.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid IN (SELECT value FROM json_each(?))");
+  const among = sqlite.prepare(
+    "SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid IN (SELECT value FROM json_each(?))",
+  );
   const ids = hidden?.size ? JSON.stringify([...hidden]) : null;
   // Passages the current household may not see (another's plans, supplies and sheets) are not counted: how many
   // passages hold a word must say nothing of words only they hold.

@@ -233,7 +233,14 @@ export interface SearchSource {
   kind?: string;
   isAvailable(): boolean;
   weight(): number;
-  search(params: { q: string; kinds?: string[]; limit: number; signal?: AbortSignal }): Promise<SearchResult[]>;
+  search(params: {
+    q: string;
+    kinds?: string[];
+    limit: number;
+    /** Passages never to be found: those the current household may not see. Only a semantic source reads it. */
+    exclude?: ReadonlySet<number>;
+    signal?: AbortSignal;
+  }): Promise<SearchResult[]>;
   /**
    * For a semantic source: the passages nearest the question, best first, each with its
    * similarity. Used where passages matter and not the items they belong to.
@@ -243,6 +250,8 @@ export interface SearchSource {
     kinds?: string[];
     limit: number;
     within?: { kind: string; entityId: string };
+    /** Passages never to be found: those the current household may not see. */
+    exclude?: ReadonlySet<number>;
     signal?: AbortSignal;
   }): Promise<Array<{ chunkId: number; similarity: number }>>;
   /**
@@ -889,7 +898,14 @@ export function createSearchService(ctx: AppContext): SearchService {
     if (hiddenKept?.key === key) return hiddenKept;
     const passages = new Set<number>();
     const words = new Map<string, number>();
-    for (const row of privatePassages.all() as Array<{ id: number; title: string; heading: string; text: string; household: unknown; households: unknown }>) {
+    for (const row of privatePassages.all() as Array<{
+      id: number;
+      title: string;
+      heading: string;
+      text: string;
+      household: unknown;
+      households: unknown;
+    }>) {
       if (belongsTo({ kind: "", households: householdsOf(row.household, row.households) }, household)) continue;
       passages.add(row.id);
       // As the word list reads them (unicode61, diacritics removed): each word once per passage.
@@ -1209,9 +1225,11 @@ export function createSearchService(ctx: AppContext): SearchService {
       const single = groupExpression(parsed, index, parsed.prefixLast && index === parsed.required.length - 1);
       const containing =
         (sqlite.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?").get(single) as { n: number }).n -
-        (sqlite
-          .prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid IN (SELECT value FROM json_each(?))")
-          .get(single, hiddenIds) as { n: number }).n;
+        (
+          sqlite
+            .prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid IN (SELECT value FROM json_each(?))")
+            .get(single, hiddenIds) as { n: number }
+        ).n;
       // The index's own measure of how much a word says: a word in few passages says a lot. A word the
       // library does not hold at all counts as one found in a single passage: as much as a word can say,
       // though no passage can earn it. (Counted by the formula alone it would outweigh everything in a
@@ -1250,7 +1268,14 @@ export function createSearchService(ctx: AppContext): SearchService {
     const nearest =
       mode === "keyword" || !semantic
         ? []
-        : await semantic.searchPassages!({ q, kinds: params.kinds, limit: pool, within: params.within, signal: params.signal });
+        : await semantic.searchPassages!({
+            q,
+            kinds: params.kinds,
+            limit: pool,
+            within: params.within,
+            exclude: unseen(),
+            signal: params.signal,
+          });
     const closest = nearest[0]?.similarity ?? 0;
     // A passage found by meaning alone must be on the subject, and not far behind the nearest one.
     const near = nearest.filter(
@@ -1467,7 +1492,8 @@ export function createSearchService(ctx: AppContext): SearchService {
                     .filter((word) => !STOP_WORDS.has(word.toLowerCase()))
                     .join(" ") || q
                 : q;
-            const asked = source.search({ q: words, kinds: params.kinds, limit: window, signal: params.signal });
+            // Another household's passages are left out where they are looked for, so that they take no places.
+            const asked = source.search({ q: words, kinds: params.kinds, limit: window, exclude: unseen(), signal: params.signal });
             asked.catch(() => undefined);
             return [source, asked] as const;
           }),

@@ -311,18 +311,20 @@ export async function registerSemantic(app: FastifyInstance, ctx: AppContext): P
       return Boolean(provider && index.has(provider.modelId));
     },
     weight: () => settings.get("search.hybrid.semanticWeight"),
-    async searchPassages({ q, kinds, limit, within, signal }) {
+    async searchPassages({ q, kinds, limit, within, exclude, signal }) {
       const provider = currentProvider();
       if (!provider) return [];
       const vector = await queryVector(provider, q, signal);
-      return index.query(provider.modelId, vector, limit, kinds, within).map((hit) => ({ chunkId: hit.chunkId, similarity: hit.score }));
+      return index
+        .query(provider.modelId, vector, limit, kinds, within, exclude)
+        .map((hit) => ({ chunkId: hit.chunkId, similarity: hit.score }));
     },
-    async search({ q, kinds, limit, signal }) {
+    async search({ q, kinds, limit, exclude, signal }) {
       const provider = currentProvider();
       if (!provider) return [];
       const vector = await queryVector(provider, q, signal);
       // Several passages can belong to one entity; fetch extra so `limit` entities survive grouping.
-      const hits = index.query(provider.modelId, vector, limit * 4, kinds);
+      const hits = index.query(provider.modelId, vector, limit * 4, kinds, undefined, exclude);
       const records = new Map(search.getChunks(hits.map((hit) => hit.chunkId)).map((record) => [record.chunkId, record]));
       const byEntity = new Map<string, SearchResult>();
       for (const hit of hits) {

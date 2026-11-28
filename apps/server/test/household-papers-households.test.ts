@@ -17,6 +17,7 @@ import type {
 } from "@outpost/shared";
 import { emptyPlanBody } from "@outpost/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { builtInInstallation, defaultModelDir } from "../src/modules/semantic/built-in-model.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
 let app: TestApp;
@@ -296,5 +297,37 @@ describe("several households", () => {
     expect(facts.home!.at).toBeGreaterThanOrEqual(before);
     await use("household");
     expect((await ok<BookFacts>("GET", "/api/household-book/facts")).home).toMatchObject({ kind: "place", name: "Cottage", at: null });
+  });
+});
+
+// With the model that comes with Outpost, when its files are here.
+describe.skipIf(!builtInInstallation(defaultModelDir()).installed)("several households, with search by meaning on", () => {
+  it("finds by meaning only the current household's sheets, and another's take none of its places", { timeout: 120_000 }, async () => {
+    await ok("PATCH", "/api/settings", { "medical.inSearch": true });
+    const family = await household({ name: "Family" });
+    for (let index = 0; index < 12; index += 1) {
+      await ok("POST", "/api/medical-sheets", {
+        name: `Home ${index}`,
+        memberId: null,
+        record: { notes: `Takes warfarin, a blood thinner, dose ${index}` },
+      });
+    }
+    await use(family.id);
+    await ok("POST", "/api/medical-sheets", { name: "Cat", memberId: null, record: { notes: "Takes an anticoagulant to thin the blood" } });
+    await ok("PATCH", "/api/settings", { "search.semantic.enabled": true });
+    await app.ctx.services.semantic.settled();
+    await app.ctx.jobs.whenIdle(100_000);
+    const q = encodeURIComponent("blood thinning medicine");
+    const titles = async (extra: string) =>
+      (await ok<{ results: Array<{ title: string }> }>("GET", `/api/search?q=${q}&reference=later${extra}`)).results.map(
+        (result) => result.title,
+      );
+    // Twelve sheets of the other household are nearer in meaning; this household's one is still found, and none of theirs.
+    expect(await titles("&mode=semantic&limit=2")).toEqual(["Medical sheet: Cat"]);
+    expect((await titles("&loose=1")).filter((title) => title.startsWith("Medical sheet: Home"))).toEqual([]);
+    const passages = await app.ctx.services.search.searchPassages({ q: "blood thinning medicine", mode: "semantic", limit: 3 });
+    expect(app.ctx.services.search.getChunks(passages.hits.map((hit) => hit.chunkId)).map((chunk) => chunk.title)).toEqual([
+      "Medical sheet: Cat",
+    ]);
   });
 });
