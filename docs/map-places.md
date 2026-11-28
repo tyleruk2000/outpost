@@ -25,7 +25,7 @@ something has changed (**Keep editing** or **Discard changes**); leaving Maps wi
 not saved asks too. **Cancel the move** after a move with the cross opens the place's form with
 the move in it, not saved, where **Undo move** puts it back. **Move** on its card, or on a point pressed and held, moves it with the cross: the map
 is brought round with the cross on the place, the place is wherever the cross is when the map
-comes to rest, and **Save new position** keeps it. On a wider screen the form is in the panel
+comes to rest (move the map, or press where the place goes and the map brings the cross there), and **Save new position** keeps it. On a wider screen the form is in the panel
 and the place's pin is dragged.
 
 ### Every household's home

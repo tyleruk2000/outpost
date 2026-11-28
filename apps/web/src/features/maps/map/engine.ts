@@ -641,6 +641,18 @@ export class MapEngine {
     return { ...this.padding, bottom: this.padding.bottom + Math.max(0, clearBottom - this.spare) };
   }
 
+  /**
+   * A press on the map while a point is chosen with the cross: the map is moved so that the cross is on the point
+   * pressed, gliding unless motion is reduced. It is the person's own move (`personmoveend`): MapLibre hands the end of
+   * the move what it is given here, as it hands it the pointer that dragged the map.
+   */
+  moveCrossTo(position: LatLon): void {
+    const center: [number, number] = [position.lon, position.lat];
+    const made = { originalEvent: { type: "press" } };
+    if (prefersReducedMotion()) this.map.jumpTo({ center }, made);
+    else this.map.easeTo({ center, duration: 200 }, made);
+  }
+
   jumpTo(view: CameraView): void {
     this.map.jumpTo({ center: [view.lon, view.lat], zoom: view.zoom });
   }

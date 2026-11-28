@@ -142,7 +142,7 @@ import { addRoadsLink } from "./road-route/route-needs";
 import { SearchBox } from "./search-box";
 import { DesktopPanel, type Detent, detentHeight, MobileSheet, PANEL_TABS, type PanelTab, PanelTabs, PEEK_HEIGHT } from "./side-panel";
 import { TaskFrameProvider } from "./task/frame";
-import { phoneTaskOf } from "./task/task";
+import { phoneTaskOf, pressMovesCross } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
 
 /** "Print or save as PDF", fetched when it is first asked for. */
@@ -918,36 +918,18 @@ export default function MapsPage() {
 
   // ── What the person does on the map ──
 
-  const latest = useRef({
-    tool,
-    inTask,
-    markers: markers.data,
-    tracks: tracks.data,
-    openMarker,
-    openTrack,
-    startPlace,
-    addRoutePoint,
-    startMove,
-    saveMove,
-  });
-  latest.current = {
-    tool,
-    inTask,
-    markers: markers.data,
-    tracks: tracks.data,
-    openMarker,
-    openTrack,
-    startPlace,
-    addRoutePoint,
-    startMove,
-    saveMove,
-  };
+  const movesCross = pressMovesCross(phoneTask, directions.choosing !== null, placeTask.following);
+  const onMapNow = { tool, inTask, movesCross, markers: markers.data, tracks: tracks.data, openMarker, openTrack };
+  const latest = useRef({ ...onMapNow, startPlace, addRoutePoint, startMove, saveMove });
+  latest.current = { ...onMapNow, startPlace, addRoutePoint, startMove, saveMove };
 
   useEffect(() => {
     if (!engine) return;
     const offClick = engine.on("click", ({ position, hit }) => {
       const now = latest.current;
       setContextMenu(null);
+      // Choosing with the cross (Directions, a place placed or moved), a press brings the cross to the point pressed.
+      if (now.movesCross) return engine.moveCrossTo(position);
       // While a task is in hand on a phone, presses on the map belong to it: they open no card and no form. Directions
       // (the one task with no tool) takes none; the tools take theirs below, or hear them for themselves.
       if (now.inTask && now.tool === "browse") return;

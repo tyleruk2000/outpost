@@ -96,7 +96,8 @@ place you found and in the menu a long press opens, and in **Routes**.
 
 - **Where to.** The field is at the top of the screen with its list under it, so the list
   stays above the keyboard. Before you type: **Choose on the map** (move the map until the
-  cross is on the place, then **Use this point as the end**), **Recent** (the last eight
+  cross is on the place, or press the place and the map brings the cross to it, then **Use
+  this point as the end**), **Recent** (the last eight
   places you chose, newest first; ✕ beside one removes it) and your saved places,
   favourites first, each with its distance. Recent places are kept on this device only, for
   each household, and never sent anywhere; a saved place among them shows under the name it

@@ -38,3 +38,14 @@ export function phoneTaskOf({
   if (tool === "draw" || tool === "measure" || tool === "sight" || tool === "print") return tool;
   return null;
 }
+
+/**
+ * Whether a press on the map moves the map so that the cross is on it (part 5): while Directions is choosing a point on
+ * the map, and while a place is put where the cross is (being placed or moved). A press is the person's own move, so a
+ * place being moved follows it. Measure, Draw and Line of sight take a press as a point instead.
+ */
+export function pressMovesCross(task: PhoneTask | null, directionsChoosing: boolean, placeFollowing: boolean): boolean {
+  if (task === "directions") return directionsChoosing;
+  if (task === "place") return placeFollowing;
+  return false;
+}

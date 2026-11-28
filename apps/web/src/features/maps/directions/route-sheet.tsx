@@ -491,7 +491,7 @@ function ChooseFoot({ directions }: { directions: Directions }) {
   const role = target.adding ? "stop" : target.index === 0 ? "start" : target.index === count - 1 ? "end" : "stop";
   return (
     <div className={cn("grid gap-3", sheetPad)}>
-      <p className="text-small text-ink-muted">The point under the cross in the middle of the map.</p>
+      <p className="text-small text-ink-muted">The point under the cross. Move the map, or press a point to bring the cross to it.</p>
       <Button variant="primary" size="lg" onClick={() => directions.takeCentre()}>
         Use this point as the {role}
       </Button>
