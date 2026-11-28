@@ -202,9 +202,9 @@ for (const setUp of SET_UPS) {
         const close = page.getByRole("button", { name: tool.close, exact: true }).first();
         await expect(close, tool.name).toBeVisible({ timeout: 15_000 });
         await atRest(page);
-        // Two faults this walk found in tools part 2 did not change, left to those tools' own work: the card of a recording is not
-        // docked in the sheet's place, and with the largest text its title reaches the cross (and on a small phone the
-        // Tools button); and the page to print, at 320 px with the largest text, runs under the bar of screens.
+        // Two faults that were there before part 2 (seen the same on the integration branch, 28 November 2026), left to those
+        // tools' own work: the card of a recording is not docked in the sheet's place, and with the largest text its title reaches
+        // the cross (on a small phone, the Tools button); and the page to print, at 320 px with the largest text, runs under the bar.
         const found = (await wrong(page)).filter(
           (line) =>
             !(tool.name === "Record a track" && /the cross at the centre|button “Tools”/.test(line)) &&
