@@ -35,6 +35,8 @@ interface Row {
   sets: string[];
   /** Results found by meaning alone ("Similar in meaning"). */
   byMeaningAlone: number;
+  /** The grades of the fixture library's own items alone, in order, and their ideal: search without the reference collections. */
+  own: { grades: number[]; ideal: number[] };
 }
 interface Recorded {
   collections: Array<{
@@ -59,6 +61,19 @@ const household = (rows: Row[]) => rows.filter((row) => !row.sets.length || row.
 const everyday = (rows: Row[]) => rows.filter((row) => row.sets.includes("everyday"));
 /** What five people asked in the persona tests of 24 November 2026, keyboard-mashing included. */
 const persona = (rows: Row[]) => rows.filter((row) => row.sets.includes("persona"));
+/**
+ * The library's own items alone, graded against their own grades: the reference collections were recorded for the
+ * main set's questions, so beside other questions they hold little to find, and the gap between sets measured on
+ * everything is partly theirs. Measured on these, a gap is the ranking's.
+ */
+const ownOnly = (rows: Row[]) =>
+  rows.map((row) => ({
+    ...row,
+    grades: row.own.grades,
+    ideal: row.own.ideal,
+    expects: row.own.ideal.length > 0,
+    count: row.own.grades.length,
+  }));
 const modelPresent = builtInInstallation(defaultModelDir()).installed;
 
 describe("search quality on the household evaluation set", () => {
@@ -70,6 +85,8 @@ describe("search quality on the household evaluation set", () => {
   const keywordAgain: Row[] = [];
   /** scripts/search-eval/held-out.json: questions nobody tuned on, to see whether tuning carries over. */
   const heldOutRows: Row[] = [];
+  /** SEARCH_EVAL_EXTRA: a file of further questions (as held-out.json is laid out), reported on their own when given. */
+  const extraRows: Row[] = [];
   // biome-ignore lint/suspicious/noExplicitAny: rows of a plain JavaScript module
   const referenceRows: any[] = [];
   let evaluate: (into: Row[], queries?: Query[]) => Promise<void>;
@@ -126,12 +143,17 @@ describe("search quality on the household evaluation set", () => {
           titles: results.map((result) => (result.kind === "reference" ? `[ref] ${result.title}` : result.title)),
           sets: query.sets ?? [],
           byMeaningAlone: results.filter((result) => result.sources.every((source) => source === "semantic")).length,
+          own: {
+            grades: results.filter((result) => result.kind !== "reference").map((result) => grade(query, result)),
+            ideal: Object.values(query.grades).filter((value) => value > 0),
+          },
         });
       }
     };
     await evaluate(rows);
     // The held-out questions, nobody tuned on: reported on their own, never a target.
     await evaluate(heldOutRows, loadQueries("held-out.json") as Query[]);
+    if (process.env.SEARCH_EVAL_EXTRA) await evaluate(extraRows, JSON.parse(readFileSync(process.env.SEARCH_EVAL_EXTRA, "utf8")).queries);
     // The reference collections on their own, as the search screen asks for them, one search after another.
     const base = await app.app.listen({ port: 0, host: "127.0.0.1" });
     for (const query of loadQueries() as Query[]) {
@@ -153,7 +175,7 @@ describe("search quality on the household evaluation set", () => {
         : "";
       writeFileSync(
         process.env.SEARCH_EVAL_OUT,
-        `${formatTable(rows)}\n\n${formatSummary("fixture library", summarise(rows))}\n${formatSummary("fixture library, household questions", summarise(household(rows)))}\n${formatSummary("fixture library, everyday searches", summarise(everyday(rows)))}\n${formatSummary("fixture library, persona questions", summarise(persona(rows)))}\n${formatSummary("held-out questions (not tuned on)", summarise(heldOutRows))}\n\n${formatTable(heldOutRows)}\n\n${withMeaning}${formatReference("recorded reference collections", referenceRows)}\n`,
+        `${formatTable(rows)}\n\n${formatSummary("fixture library", summarise(rows))}\n${formatSummary("fixture library, household questions", summarise(household(rows)))}\n${formatSummary("fixture library, everyday searches", summarise(everyday(rows)))}\n${formatSummary("fixture library, persona questions", summarise(persona(rows)))}\n${formatSummary("held-out questions (not tuned on)", summarise(heldOutRows))}\n${extraRows.length ? `${formatSummary("further questions (SEARCH_EVAL_EXTRA)", summarise(extraRows))}\n` : ""}${formatSummary("fixture library, its own items alone", summarise(ownOnly(rows)))}\n${formatSummary("held-out questions, the library's own items alone", summarise(ownOnly(heldOutRows)))}\n${extraRows.length ? `${formatSummary("further questions, the library's own items alone", summarise(ownOnly(extraRows)))}\n` : ""}\n${formatTable(heldOutRows)}\n\n${extraRows.length ? `${formatTable(extraRows)}\n\n` : ""}${withMeaning}${formatReference("recorded reference collections", referenceRows)}\n`,
       );
     }
     await app?.close();

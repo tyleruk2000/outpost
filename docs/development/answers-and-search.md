@@ -312,7 +312,13 @@ word).
   on their own line ("held-out questions (not tuned on)") and asserts nothing about them: a
   wide gap below the main set says the main set has been overfitted. First run: nDCG@5
   0.400, success@3 80%, one question with no result ("child has diarrhoea"), against 0.769
-  and 97% on the main set.
+  and 97% on the main set. The test also reports each set on the library's own items alone
+  (the reference collections were recorded for the main set's questions, so part of the
+  gap is theirs): 0.933 main, 0.709 held-out before outpost-0vri.16. After it (irregular
+  word forms, `forms.ts`; "has"/"have" as small words; any "-ise" verb as "-ize"; a word no
+  passage holds and no slip for one left out of the relaxed share, `misspelt` in
+  `keyword.ts`): main 0.772 (own 0.933), held-out 0.435 (own 0.763), and on 20 further
+  questions written before any of their results were seen 0.564 → 0.593 (own 0.710 → 0.746).
 - `node scripts/search-eval.mjs http://host:8080` runs it against a running Outpost with
   GET requests only and grades by pattern, each set apart as well (a dropped connection is
   asked once more); `--rescore` also orders that server's

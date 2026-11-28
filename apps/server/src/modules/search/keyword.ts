@@ -125,9 +125,12 @@ export function rankKeyword(
     owners: Owners;
     /** The current household: items kept per household are found only in their own. */
     household: string;
+    /** True for a term no passage holds that looks like a slip for a word some do ("purifiy"): it still counts in full. */
+    misspelt?: (index: number) => boolean;
   },
 ): KeywordRanking {
-  const terms = weighTerms(sqlite, parsed, options.counts);
+  const counts = parsed.required.length > 1 ? (options.counts ?? countTerms(sqlite, parsed)) : undefined;
+  const terms = weighTerms(sqlite, parsed, counts);
   // The last word as typed first; as the start of a longer word only when that finds too little.
   const strictMatch = toFtsQuery(parsed, "all", undefined, false);
   if (!strictMatch) return { items: [], everyWord: 0, relaxed: false, facets: {}, total: 0, terms, prefixUsed: false };
@@ -249,7 +252,12 @@ export function rankKeyword(
     const anyMatch = toFtsQuery(parsed, "any", undefined, false)!;
     const held = new Set(strictAll.map((item) => item.entityRowId));
     const others = group(anyMatch + tagClause).filter((item) => !held.has(item.entityRowId));
-    const kept = score(others.slice(0, RESCORE_POOL), false).filter((item) => item.parts.coverage >= RELAXED_COVERAGE);
+    // Of what the library holds: a word no passage holds ("kid" in a library that says "child") can be held by
+    // none of them, and counted at its full weight it left a question with one such word finding nothing.
+    const weight = (held: boolean) =>
+      terms.reduce((sum, term, index) => sum + (held && counts?.[index] === 0 && !options.misspelt?.(index) ? 0 : term.weight), 0);
+    const share = weight(true) > 0 ? weight(false) / weight(true) : 1;
+    const kept = score(others.slice(0, RESCORE_POOL), false).filter((item) => item.parts.coverage * share >= RELAXED_COVERAGE);
     for (const item of kept) facets[item.kind] = (facets[item.kind] ?? 0) + 1;
     const shown = kept.filter((item) => wanted(item.kind)).sort(byScore);
     if (shown.length > 0) {

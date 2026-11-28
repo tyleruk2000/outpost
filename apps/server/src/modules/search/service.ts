@@ -883,6 +883,8 @@ export function createSearchService(ctx: AppContext): SearchService {
       counts,
       owners,
       household: ctx.services.households.currentId(),
+      // A short word is a letter away from some word or other ("kid" from "kit"): that it has a neighbour says nothing.
+      misspelt: (index) => parsed.required[index]!.length >= 5 && suggester.nearest(parsed.required[index]!, 0) !== null,
     });
     const didYouMean =
       ranking.total < FEW && parsed.required.length > 0

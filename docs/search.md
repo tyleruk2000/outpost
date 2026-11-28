@@ -93,6 +93,13 @@ in quotes is never widened. About 250 entries:
 The word as typed counts a little more than another way of saying it. Phrases such as
 "power cut" are found with their words near each other in any order.
 
+A word is also found in its other forms, without saying so: "child" finds "children",
+"tooth" finds "teeth", "bitten" finds "bite", "frozen" finds "freeze", as "battery" always
+found "batteries". Any verb spelt "-ise" is also searched as "-ize" and back ("moisturise",
+"moisturize"). When one word of a question is in no passage of your library and is no
+slip for a word that is ("toddler"), results holding the rest of the question are shown,
+marked as holding only some of the words.
+
 ### Did you mean
 
 When a word you typed is in no passage of your library (or in only one or two, and few

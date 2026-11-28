@@ -187,6 +187,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   (`/help/search-and-answers`).
 - Keeping the index up to date waits for someone to build it once, and never restarts a
   build they paused.
+- Irregular word forms the stemmer cannot join ("child" and "children", "tooth" and
+  "teeth", "bitten" and "bite"), every "-ise" verb spelt "-ize" too, "has" and "have" left
+  out like "is", and a question with one word your library does not hold at all finds
+  what holds the rest (28 November 2026).
 
 #### Answers from your library
 

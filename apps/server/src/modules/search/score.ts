@@ -40,6 +40,8 @@ export interface ScoringForm {
   credit: number;
   /** Its words must be near each other in any order, not side by side ("power cut": "the power was cut"). */
   near: boolean;
+  /** Another form of the word typed ("children" for "child", forms.ts), not another way of saying it. */
+  sameWord?: boolean;
 }
 
 export interface ScoringTerm {
@@ -115,7 +117,11 @@ export function scoringTerms(parsed: ParsedQuery, weightOf: (term: string, index
     term,
     forms: [
       formOf(term, 1, parsed.joined?.[index] ?? false),
-      ...(parsed.alternatives?.[index] ?? []).map((alternative) => formOf(alternative, FORM_CREDIT.synonym, false)),
+      ...(parsed.alternatives?.[index] ?? []).map((alternative) =>
+        parsed.wordForms?.[index]?.includes(alternative)
+          ? { ...formOf(alternative, FORM_CREDIT.inflected, false), sameWord: true }
+          : formOf(alternative, FORM_CREDIT.synonym, false),
+      ),
     ],
     prefix: parsed.prefixLast && index === parsed.required.length - 1,
     weight: Math.max(0.05, weightOf(term, index)),
@@ -199,7 +205,7 @@ function occurrences(term: ScoringTerm, tokens: Token[]): Occurrence[] {
           match = false;
         }
       }
-      if (match) found.push({ at, length: form.stems.length, credit, typed: formIndex === 0, form: formIndex });
+      if (match) found.push({ at, length: form.stems.length, credit, typed: formIndex === 0 || Boolean(form.sameWord), form: formIndex });
     }
   });
   return found;
