@@ -26,8 +26,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   such work while memory is low: less than 1 GB free, or under a container's limit less
   than 35% of it. It waits, with "Waiting for memory: … is running" on **Downloads and
   tasks**, and starts when the other ends or memory comes back, the one that has waited
-  longest first. A note's text is read at once; a walking and cycling build, which runs
-  in its own container, holds nothing back.
+  longest first. A note's text is read at once. A walking and cycling build, which runs
+  in the streets service's own container, counts as such work while the service builds,
+  so that building routes or reading a country file does not start beside it when memory
+  is low.
 - Live updates to the browser over one server-sent-events stream.
 - An orderly stop on SIGTERM or SIGINT: stop accepting, end live streams, give requests
   three seconds, stop jobs so they resume, close the database; exit anyway after eight
@@ -913,6 +915,18 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   being built or waiting says so instead of building them again. A build that cannot start
   (its source file removed meanwhile) says why by name, with **Try again** and **Dismiss**.
   Add a place says before the press whether the build in front is under way or waiting.
+- Walking and cycling builds end truthfully. **Try again** asks the service again (it said
+  the old failure again at once, so "Not enough free space" stayed after space was freed),
+  is refused for places already being built, and a build dismissed and tried again shows
+  if it fails again. A service that is not running is said at once ("The walking and
+  cycling service is not running…", with what to do), also when its container stopped part
+  of the way through a build, which was followed for ever and held the next build three
+  hours. After a power cut a build the service lost as it restarted is asked for again
+  (it ended "lost track"). The service no longer puts new streets in use after a cancel as
+  a build ends, says when the disk filled as the streets were copied in (and removes what
+  was half copied, here and on a USB SSD after a restart), keeps the streets in use
+  answering during a build, and reads a request so that a line break in a name can never
+  be taken as a path or as "remove"; names and paths with one are refused.
 - Storage: Offline maps' figure and the locations' bars agree. Nearby places' records,
   which are in Outpost's database, were counted on the location of the file they were read
   from; they are now under Outpost's own data, and the row says how much of its size the
