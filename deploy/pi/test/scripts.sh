@@ -127,6 +127,14 @@ if [ $status -eq 0 ] && printf '%s' "$out" | grep -q "would run: sudo apt-get in
 else
   fail "install.sh --dry-run without Docker stopped ($status): $(printf '%s' "$out" | tail -3)"
 fi
+# The same with USER unset, as under sudo -i or cron: the account to add to the docker group is asked of the system.
+out="$(cd "$dir" && env -u USER PATH="$SCRATCH/no-docker:$PATH" bash deploy/pi/install.sh --dry-run 2>&1)"
+status=$?
+if [ $status -eq 0 ] && printf '%s' "$out" | grep -q "would run: sudo usermod -aG docker $(id -un)"; then
+  pass "install.sh --dry-run with USER unset adds this account to the docker group"
+else
+  fail "install.sh --dry-run with USER unset stopped ($status): $(printf '%s' "$out" | tail -3)"
+fi
 
 # ── install.sh again for one option keeps saying what is in force ────────────
 dir="$(checkout again)"
