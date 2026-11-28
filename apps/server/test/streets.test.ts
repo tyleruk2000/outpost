@@ -13,7 +13,7 @@ import type { RouteReply } from "../src/modules/streets/client.ts";
 import { addressProblem } from "../src/modules/streets/connection.ts";
 import { MAX_CELLS_ACROSS, mainRoadsReach, traceRings } from "../src/modules/streets/main-roads-reach.ts";
 import { streetDirections, streetDistanceText, wayName } from "../src/modules/streets/narrative.ts";
-import { estimateBuild, timeLeftText } from "../src/modules/streets/tiles.ts";
+import { estimateBuild, streetsTimings, timeLeftText } from "../src/modules/streets/tiles.ts";
 import { waitFor } from "./fixtures/downloads/file-server.ts";
 import { buildArchive } from "./fixtures/maps/archive.ts";
 import { type Ground, groundTiles, worldOf } from "./fixtures/maps/terrain.ts";
@@ -33,6 +33,24 @@ const DOVER = { lat: 51.1265, lon: 1.3135, name: "Dover" };
 const LEATHERHEAD = { lat: 51.2965, lon: -0.3303, name: "Leatherhead" };
 const BOX_HILL = { lat: 51.2556, lon: -0.3106, name: "Box Hill" };
 const REIMS = { lat: 49.27, lon: 4.06, name: "Reims" };
+
+// A build is followed every 25 ms here, and each wait is a fraction of a second, rather than the seconds and minutes
+// a Pi is given: the same steps, without the tests waiting on the clock.
+const timings = { ...streetsTimings };
+beforeAll(() => {
+  Object.assign(streetsTimings, {
+    followEveryMs: 25,
+    takeWithinMs: 600,
+    stopWithinMs: 300,
+    lostAfterMs: 300,
+    busyEveryMs: 25,
+    silentAfterMs: 1_000,
+    unreadableAfterMs: 300,
+  });
+});
+afterAll(() => {
+  Object.assign(streetsTimings, timings);
+});
 
 /** Valhalla's shape encoding (polyline at six decimal places) of [lon, lat] pairs. */
 function encodePolyline6(points: Array<[number, number]>): string {
@@ -908,6 +926,8 @@ describe("building streets", () => {
     await waitFor(() => app.ctx.jobs.get(jobId)?.state === "running", "the streets service's side", 5_000);
     app.ctx.jobs.cancel(jobId);
     await waitFor(() => fs.existsSync(path.join(dir, "cancel")), "the streets service's side", 5_000);
+    // Named for this build, so that the service never takes it for another.
+    expect(fs.readFileSync(path.join(dir, "cancel"), "utf8")).toBe(jobId);
     writeSidecarStatus(
       dir,
       sidecarStatus({ state: "failed", id: jobId, message: "Stopped.", current: { ...GB_TILESET, name: "Kent and East Sussex" } }),
@@ -1081,5 +1101,265 @@ describe("a build asked for while another runs", () => {
     await app.close();
     await open();
     expect(fs.existsSync(left)).toBe(false);
+  });
+});
+
+describe("a build that goes wrong, and Try again", () => {
+  let app: TestApp;
+  let standIn: ValhallaStandIn;
+  let dir: string;
+  let data: string;
+  const KENT = "europe/great-britain/england/kent";
+  const SUSSEX = "europe/great-britain/england/east-sussex";
+  const request = () => path.join(dir, "request.json");
+  const open = async () => {
+    app = await createTestApp({ OUTPOST_VALHALLA_URL: standIn.url, OUTPOST_VALHALLA_DIR: dir }, data);
+  };
+  beforeAll(async () => {
+    standIn = await createValhallaStandIn();
+    dir = tempDir("outpost-valhalla-");
+    data = tempDir("outpost-builds-");
+    say({ state: "ready" });
+    await open();
+    await keepCountryFile(app, KENT, "Kent", "GB", 54_460_111);
+    await keepCountryFile(app, SUSSEX, "East Sussex", "GB", 22_326_090);
+  });
+  afterAll(async () => {
+    await app.close();
+    await standIn.close();
+  });
+
+  /** The service saying where it is, as one that touches its status every 30 s does. */
+  function say(overrides: Record<string, unknown>) {
+    writeSidecarStatus(dir, sidecarStatus({ current: GB_TILESET, heartbeatS: 30, ...overrides }));
+  }
+  /** The service stopped (its container), an hour ago: nothing has touched its status since. */
+  function stale() {
+    const old = new Date(Date.now() - 3_600_000);
+    fs.utimesSync(path.join(dir, "status.json"), old, old);
+  }
+  /** The service taking the request Outpost left. */
+  async function take(): Promise<{ id: string; name: string }> {
+    await waitFor(() => fs.existsSync(request()), "a request for the service", 5_000);
+    const asked = JSON.parse(fs.readFileSync(request(), "utf8"));
+    fs.rmSync(request());
+    return asked;
+  }
+  async function build(regions: string[]): Promise<string> {
+    const { status, body } = await app.api("POST", "/api/streets/tiles", { regions });
+    expect(status, JSON.stringify(body)).toBe(200);
+    return body.jobId as string;
+  }
+  async function ended(id: string) {
+    await waitFor(() => ["succeeded", "failed", "cancelled"].includes(app.ctx.jobs.get(id)?.state ?? ""), "the build to end", 10_000);
+    return app.ctx.jobs.get(id)!;
+  }
+  const tryAgain = (id: string) => app.api("POST", `/api/jobs/${id}/resume`);
+  const streetsItems = async () => {
+    const answer = (await app.api("GET", "/api/maps/data")).body as MapDataResponse;
+    return answer.countries.find((c) => c.country === "GB")?.rows.find((r) => r.kind === "streets")?.items ?? [];
+  };
+  const NOT_RUNNING = /^The walking and cycling service is not running/;
+
+  it("builds again on Try again, rather than saying the old failure again, and shows a dismissed build that fails again", async () => {
+    const id = await build([KENT]);
+    const first = await take();
+    expect(first.id).toBe(id);
+    say({ state: "failed", id: first.id, message: "Not enough free space: building needs about 1 GB, and 0 GB is free." });
+    expect((await ended(id)).error).toMatch(/^Not enough free space/);
+    expect((await app.api("POST", `/api/streets/builds/${id}/dismiss`)).status).toBe(200);
+    expect((await streetsItems()).some((item) => item.taskId === id)).toBe(false);
+
+    // Space freed: Try again asks the service again, under a new name for this try, and follows that.
+    expect((await tryAgain(id)).status).toBe(200);
+    const second = await take();
+    expect(second.id).not.toBe(first.id);
+    expect(second.id.startsWith(id)).toBe(true);
+    say({ state: "building", id: second.id, stage: "tiles", startedAt: Date.now() });
+    await waitFor(() => app.ctx.jobs.get(id)?.progressMessage?.startsWith("Building walking") === true, "the second try followed", 5_000);
+    say({ state: "failed", id: second.id, message: 'Valhalla stopped at "tiles": out of tiles' });
+    expect((await ended(id)).error).toBe('Valhalla stopped at "tiles": out of tiles');
+    // Failed again: Offline maps shows it again, though the first failure was dismissed.
+    expect((await streetsItems()).find((item) => item.taskId === id)).toMatchObject({ state: "failed" });
+
+    expect((await tryAgain(id)).status).toBe(200);
+    const third = await take();
+    say({ state: "ready", id: third.id, finishedAt: Date.now() });
+    expect((await ended(id)).state).toBe("succeeded");
+  });
+
+  it("refuses Try again for places already being built", async () => {
+    const failed = await build([KENT]);
+    say({ state: "failed", id: (await take()).id, message: "Stopped because this computer was running short of memory." });
+    await ended(failed);
+    const building = await build([KENT]);
+    say({ state: "building", id: (await take()).id, stage: "tiles", startedAt: Date.now() });
+    const again = await tryAgain(failed);
+    expect(again.status).toBe(409);
+    expect(again.body.error.message).toBe("Walking and cycling for Kent are already being built.");
+    expect(app.ctx.jobs.get(failed)!.state).toBe("failed");
+    say({ state: "ready", id: building, finishedAt: Date.now() });
+    expect((await ended(building)).state).toBe("succeeded");
+  });
+
+  it("says at once that the service is not running, writes no request, and builds on Try again once it runs", async () => {
+    say({ state: "ready" });
+    stale();
+    const id = await build([KENT]);
+    const job = await ended(id);
+    expect(job.state).toBe("failed");
+    expect(job.error).toMatch(NOT_RUNNING);
+    expect(job.error).toContain("docker compose up -d");
+    expect(fs.existsSync(request())).toBe(false);
+    // Started again.
+    say({ state: "ready" });
+    expect((await tryAgain(id)).status).toBe(200);
+    say({ state: "ready", id: (await take()).id, finishedAt: Date.now() });
+    expect((await ended(id)).state).toBe("succeeded");
+  });
+
+  it("says the service is not running when one that says nothing of its heartbeat does not take the request", async () => {
+    writeSidecarStatus(dir, sidecarStatus({ state: "ready", current: GB_TILESET }));
+    const id = await build([KENT]);
+    const job = await ended(id);
+    expect(job.error).toMatch(NOT_RUNNING);
+    // Taken back, so that a service started later does not build what the task says failed.
+    expect(fs.existsSync(request())).toBe(false);
+  });
+
+  it("ends a build whose service stopped part of the way through, and the next does not wait for it", async () => {
+    say({ state: "ready" });
+    const id = await build([KENT]);
+    const asked = await take();
+    say({ state: "building", id: asked.id, stage: "tiles", startedAt: Date.now() });
+    await waitFor(() => app.ctx.jobs.get(id)?.progressMessage?.startsWith("Building walking") === true, "the build followed", 5_000);
+    // The container stops: status.json says "building" from then on, and nothing touches it.
+    stale();
+    const job = await ended(id);
+    expect(job.state).toBe("failed");
+    expect(job.error).toMatch(/stopped during the build/);
+    expect(job.error).toContain("is not running");
+    // The next build is told the same at once, rather than waiting three hours for a build that is not happening.
+    const next = await build([SUSSEX]);
+    expect((await ended(next)).error).toMatch(NOT_RUNNING);
+    expect(fs.existsSync(request())).toBe(false);
+  });
+
+  it("ends a build whose status can no longer be read, saying so", async () => {
+    say({ state: "ready" });
+    const id = await build([KENT]);
+    const asked = await take();
+    say({ state: "building", id: asked.id, stage: "tiles", startedAt: Date.now() });
+    await waitFor(() => app.ctx.jobs.get(id)?.state === "running", "the build followed", 5_000);
+    fs.writeFileSync(path.join(dir, "status.json"), "{ not json");
+    const job = await ended(id);
+    expect(job.error).toMatch(/status cannot be read/);
+    say({ state: "ready" });
+  });
+
+  it("after a power cut, asks the service again for a build it lost as it restarted, however soon Outpost is back", async () => {
+    say({ state: "ready" });
+    const id = await build([KENT]);
+    const asked = await take();
+    say({ state: "building", id: asked.id, stage: "tiles", startedAt: Date.now() });
+    await waitFor(() => app.ctx.jobs.get(id)?.progressMessage?.startsWith("Building walking") === true, "the build followed", 5_000);
+    await app.close();
+    // The power was off for an hour; Outpost is back before the service, which still says "building".
+    stale();
+    await open();
+    await waitFor(() => app.ctx.jobs.get(id)?.state === "running", "the build followed again", 5_000);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(app.ctx.jobs.get(id)!.state).toBe("running");
+    // The service starts: it cleaned up the build it lost, and says so with no id.
+    say({ state: "ready" });
+    const again = await take();
+    expect(again.id).toBe(`${id}~2`);
+    say({ state: "ready", id: again.id, finishedAt: Date.now() });
+    expect((await ended(id)).state).toBe("succeeded");
+  });
+
+  it("after a power cut, finishes a build the service finished while Outpost was off", async () => {
+    say({ state: "ready" });
+    const id = await build([KENT]);
+    const asked = await take();
+    say({ state: "building", id: asked.id, stage: "tiles", startedAt: Date.now() });
+    await waitFor(() => app.ctx.jobs.get(id)?.state === "running", "the build followed", 5_000);
+    await app.close();
+    say({ state: "ready", id: asked.id, finishedAt: Date.now() });
+    await open();
+    expect((await ended(id)).state).toBe("succeeded");
+    expect(fs.existsSync(request())).toBe(false);
+  });
+
+  it("follows a build an older Outpost asked for by its own id, rather than asking for it again", async () => {
+    // As an older Outpost left it: a task whose record says nothing of the request it made.
+    const job = app.ctx.jobs.enqueue(
+      "streets.build",
+      { name: "Kent", requested: [{ regionId: KENT, name: "Kent", country: "GB" }], keep: false, expectedMs: 60_000 },
+      { title: "Kent: walking and cycling", paused: true },
+    );
+    say({ state: "building", id: job.id, stage: "tiles", startedAt: Date.now() });
+    app.ctx.jobs.resume(job.id);
+    await waitFor(() => app.ctx.jobs.get(job.id)?.progressMessage?.startsWith("Building walking") === true, "the build followed", 5_000);
+    expect(fs.existsSync(request())).toBe(false);
+    say({ state: "ready", id: job.id, finishedAt: Date.now() });
+    expect((await ended(job.id)).state).toBe("succeeded");
+  });
+
+  it("stops asking again for a build the service keeps losing, and says so", async () => {
+    say({ state: "ready" });
+    const id = await build([KENT]);
+    for (const n of [1, 2, 3]) {
+      const asked = await take();
+      expect(asked.id).toBe(n === 1 ? id : `${id}~${n}`);
+      // Taken, then lost: the service says it is ready, with no id.
+      say({ state: "ready" });
+    }
+    const job = await ended(id);
+    expect(job.error).toMatch(/restarted during this build 3 times/);
+    expect(fs.existsSync(request())).toBe(false);
+  });
+
+  it("says when a cancel came too late: the service had already put the new streets in use", async () => {
+    say({ state: "ready" });
+    const id = await build([KENT]);
+    const asked = await take();
+    say({ state: "building", id: asked.id, stage: "swap", startedAt: Date.now() });
+    await waitFor(() => app.ctx.jobs.get(id)?.state === "running", "the build followed", 5_000);
+    app.ctx.jobs.cancel(id);
+    await waitFor(() => fs.existsSync(path.join(dir, "cancel")), "the cancel", 5_000);
+    expect(fs.readFileSync(path.join(dir, "cancel"), "utf8")).toBe(asked.id);
+    say({ state: "ready", id: asked.id, finishedAt: Date.now(), current: { ...GB_TILESET, name: "Kent" } });
+    const job = await ended(id);
+    expect(job.state).toBe("cancelled");
+    expect(job.result).toMatchObject({ inUse: true, name: "Kent" });
+    fs.rmSync(path.join(dir, "cancel"), { force: true });
+  });
+
+  it("counts the service's build as heavy work, so another heavy task waits for memory beside it", async () => {
+    say({ state: "ready" });
+    expect(app.ctx.jobs.outsideHeavy()).toEqual([]);
+    const id = await build([KENT]);
+    const asked = await take();
+    say({ state: "building", id: asked.id, stage: "tiles", startedAt: Date.now() });
+    await waitFor(() => app.ctx.jobs.get(id)?.state === "running", "the build followed", 5_000);
+    expect(app.ctx.jobs.outsideHeavy()).toEqual([{ id, type: "streets.build", title: "Kent: walking and cycling", state: "running" }]);
+    say({ state: "ready", id: asked.id, finishedAt: Date.now() });
+    await ended(id);
+    expect(app.ctx.jobs.outsideHeavy()).toEqual([]);
+  });
+
+  it("refuses a control character in a name or a path brought in", async () => {
+    const location = app.ctx.services.storage.getDefault();
+    // Both files are there: only the line break stops them.
+    fs.writeFileSync(path.join(location.path, "s.tar"), "tar");
+    fs.writeFileSync(path.join(location.path, "s\n.tar"), "tar");
+    const named = await app.api("POST", "/api/streets/tiles", { import: { locationId: location.id, relPath: "s.tar", name: "Kent\nyes" } });
+    expect(named.status).toBe(400);
+    expect(JSON.stringify(named.body)).toContain("control character");
+    const pathed = await app.api("POST", "/api/streets/tiles", { import: { locationId: location.id, relPath: "s\n.tar" } });
+    expect(pathed.status).toBe(400);
+    expect(JSON.stringify(pathed.body)).toContain("control character");
+    expect(app.ctx.jobs.list({ types: ["streets.build"], states: ["queued", "running"] })).toEqual([]);
   });
 });

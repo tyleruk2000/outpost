@@ -99,6 +99,7 @@ export const streetsReachSchema = z
         message: `${value.mode === "walk" ? "On foot" : value.mode === "cycle" ? "By bicycle" : "By car"}, choose ${reachChoices(value.mode)}.`,
       });
   });
+const CONTROL = /\p{Cc}/u;
 const buildSchema = z.union([
   z
     .object({
@@ -110,8 +111,21 @@ const buildSchema = z.union([
     .object({
       import: z.object({
         locationId: z.string().min(1).max(100),
-        relPath: z.string().min(1).max(1000),
-        name: z.string().trim().max(120).optional(),
+        // A line break or other control character goes no further: the request the streets service reads names them.
+        relPath: z
+          .string()
+          .min(1)
+          .max(1000)
+          .refine(
+            (value) => !CONTROL.test(value),
+            "That file's name has a line break or another control character in it. Rename it first.",
+          ),
+        name: z
+          .string()
+          .trim()
+          .max(120)
+          .refine((value) => !CONTROL.test(value), "A name cannot have a line break or another control character in it.")
+          .optional(),
       }),
     })
     .strict(),
@@ -558,6 +572,8 @@ export async function registerStreets(app: FastifyInstance, ctx: AppContext): Pr
     // A queue of its own: a build holds it for up to an hour, and nothing else waits behind it.
     queue: "streets",
     run: ({ job, payload, signal, progress }) => service.tiles.runJob({ jobId: job.id, payload, signal, progress }),
+    onSettled: (job) => service.tiles.settled(job),
+    beforeResume: (job) => service.tiles.beforeResume(job),
   });
 
   app.get("/api/streets/status", async () => service.status());
