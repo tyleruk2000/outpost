@@ -325,6 +325,88 @@ export interface JmaData {
   entries: JmaEntry[];
 }
 
+/**
+ * Each prefecture by its JIS X 0401 code, with where its prefectural office is (degrees, to about a kilometre). A JMA
+ * office's code in the feed starts with its prefecture's: "…_VPWW53_150000.xml" is Niigata (15); Hokkaido's offices are
+ * 011000 to 017000, Okinawa's 471000 to 474000.
+ */
+const JP_PREFECTURES: ReadonlyArray<readonly [code: string, name: string, lat: number, lon: number]> = [
+  ["01", "北海道", 43.06, 141.35],
+  ["02", "青森県", 40.82, 140.74],
+  ["03", "岩手県", 39.7, 141.15],
+  ["04", "宮城県", 38.27, 140.87],
+  ["05", "秋田県", 39.72, 140.1],
+  ["06", "山形県", 38.24, 140.36],
+  ["07", "福島県", 37.75, 140.47],
+  ["08", "茨城県", 36.34, 140.45],
+  ["09", "栃木県", 36.57, 139.88],
+  ["10", "群馬県", 36.39, 139.06],
+  ["11", "埼玉県", 35.86, 139.65],
+  ["12", "千葉県", 35.61, 140.12],
+  ["13", "東京都", 35.69, 139.69],
+  ["14", "神奈川県", 35.45, 139.64],
+  ["15", "新潟県", 37.9, 139.02],
+  ["16", "富山県", 36.7, 137.21],
+  ["17", "石川県", 36.59, 136.63],
+  ["18", "福井県", 36.07, 136.22],
+  ["19", "山梨県", 35.66, 138.57],
+  ["20", "長野県", 36.65, 138.18],
+  ["21", "岐阜県", 35.39, 136.72],
+  ["22", "静岡県", 34.98, 138.38],
+  ["23", "愛知県", 35.18, 136.91],
+  ["24", "三重県", 34.73, 136.51],
+  ["25", "滋賀県", 35.0, 135.87],
+  ["26", "京都府", 35.02, 135.76],
+  ["27", "大阪府", 34.69, 135.52],
+  ["28", "兵庫県", 34.69, 135.18],
+  ["29", "奈良県", 34.69, 135.83],
+  ["30", "和歌山県", 34.23, 135.17],
+  ["31", "鳥取県", 35.5, 134.24],
+  ["32", "島根県", 35.47, 133.05],
+  ["33", "岡山県", 34.66, 133.93],
+  ["34", "広島県", 34.4, 132.46],
+  ["35", "山口県", 34.19, 131.47],
+  ["36", "徳島県", 34.07, 134.56],
+  ["37", "香川県", 34.34, 134.04],
+  ["38", "愛媛県", 33.84, 132.77],
+  ["39", "高知県", 33.56, 133.53],
+  ["40", "福岡県", 33.61, 130.42],
+  ["41", "佐賀県", 33.25, 130.3],
+  ["42", "長崎県", 32.74, 129.87],
+  ["43", "熊本県", 32.79, 130.74],
+  ["44", "大分県", 33.24, 131.61],
+  ["45", "宮崎県", 31.91, 131.42],
+  ["46", "鹿児島県", 31.56, 130.56],
+  ["47", "沖縄県", 26.21, 127.68],
+];
+
+/**
+ * The prefecture whose prefectural office is nearest a place: Home's prefecture, except near the edge of one, where the
+ * neighbour's office can be nearer (Tsushima is nearer Fukuoka than Nagasaki). Outpost holds no prefecture boundaries.
+ */
+export function nearestPrefecture(lat: number, lon: number): { code: string; name: string } {
+  let best = JP_PREFECTURES[0]!;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  const cosLat = Math.cos((lat * Math.PI) / 180);
+  for (const prefecture of JP_PREFECTURES) {
+    // Near enough flat for choosing the nearest of points a few hundred kilometres apart.
+    const distance = (prefecture[2] - lat) ** 2 + ((prefecture[3] - lon) * cosLat) ** 2;
+    if (distance < bestDistance) {
+      best = prefecture;
+      bestDistance = distance;
+    }
+  }
+  return { code: best[0], name: best[1] };
+}
+
+/** The prefecture an entry's office is in, by the office's code at the end of its link, or by the headline's 【…県…】. */
+export function jmaEntryPrefecture(entry: Pick<JmaEntry, "link" | "headline">): string | null {
+  const code = /_VPWW53_(\d{2})\d{4}\.xml$/.exec(entry.link)?.[1];
+  if (code) return code;
+  const named = JP_PREFECTURES.find(([, name]) => entry.headline.startsWith(`【${name}`));
+  return named ? named[0] : null;
+}
+
 // ── Which national service ──────────────────────────────────────────────────
 
 export const NATIONAL_SERVICES = ["meteoalarm", "nws", "eccc", "metservice", "jma"] as const;

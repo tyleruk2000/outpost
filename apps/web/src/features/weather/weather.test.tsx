@@ -418,6 +418,60 @@ describe("alerts worldwide", () => {
     expect(screen.getByText(/National warnings are fetched for Japan, as chosen below/)).toBeInTheDocument();
     expect(screen.getByText("Lifted (1)")).toBeInTheDocument();
   });
+
+  it("lists the office of Home's prefecture first, lifted or not, and says how the prefecture was found", async () => {
+    const jma: KeptCopy = {
+      id: "j1",
+      kind: "jma",
+      source: "jma-warnings",
+      placeId: null,
+      fetchedAt: NOW,
+      validFrom: null,
+      validUntil: null,
+      bytes: 1000,
+      sent: "www.data.jma.go.jp: no position",
+      data: {
+        updatedAt: NOW,
+        entries: [
+          {
+            id: "a",
+            office: "新潟地方気象台",
+            headline: "【新潟県気象警報・注意報】新潟県では、土砂災害に注意してください。",
+            updated: NOW,
+            level: "注意報",
+            link: "https://www.data.jma.go.jp/developer/xml/data/x_VPWW53_150000.xml",
+          },
+          {
+            id: "b",
+            office: "富山地方気象台",
+            headline: "【富山県気象警報・注意報】注意報を解除します。",
+            updated: NOW,
+            level: "解除",
+            link: "https://www.data.jma.go.jp/developer/xml/data/x_VPWW53_160000.xml",
+          },
+        ],
+      },
+    };
+    // Home in Takaoka, Toyama: Toyama's office says everything is lifted; Niigata's has a warning in force.
+    const toyama = {
+      ...plan,
+      home: { name: "Home", lat: 36.75, lon: 137.02 },
+      chosenCountry: "JP",
+      country: "JP",
+      countryName: "Japan",
+      national: "jma" as const,
+    };
+    show({ alerts: toyama, kept: [jma] }, "?view=warnings");
+    const first = await screen.findByRole("list", { name: "The office of 富山県" });
+    expect(first).toHaveTextContent("【富山県気象警報・注意報】注意報を解除します。");
+    expect(
+      screen.getByText(
+        (_, element) => element?.tagName === "P" && /富山県, the prefecture whose office is nearest Home/.test(element.textContent ?? ""),
+      ),
+    ).toBeInTheDocument();
+    // Not counted twice among the others.
+    expect(screen.queryByText("Lifted (1)")).toBeNull();
+  });
 });
 
 describe("clearing barometer readings", () => {

@@ -870,6 +870,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - Home and the household book say the book is older than the repeaters when a repeater
   is added, changed or removed under **Radio → Repeaters** after a book with radio
   frequencies in it was made; they did not notice before.
+- Japan's weather warnings list the office of Home's prefecture first (the prefecture
+  whose office is nearest Home), lifted or not; Outpost said it could not tell which.
 - A household's **Country** list puts the country worked out, and any within a few
   kilometres of home, first; they were among 236 in alphabetical order.
 

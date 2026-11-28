@@ -13,12 +13,14 @@ import {
   haversineMeters,
   homeLabel,
   type JmaLevel,
+  jmaEntryPrefecture,
   type KeptCopy,
   METEOALARM_DISCLAIMER,
   meteoalarmNotCurrent,
   meteoalarmServices,
   NATIONAL_SERVICE_NAMES,
   namesInWords,
+  nearestPrefecture,
   type WeatherKind,
   type WeatherSourceInfo,
   WORLD_KINDS,
@@ -126,7 +128,7 @@ export function AlertsView({
       {national && plan.national === "metservice" ? (
         <MetserviceSection copy={copyOf("metservice")} source={source("metservice")} now={now} />
       ) : null}
-      {national && plan.national === "jma" ? <JmaSection copy={copyOf("jma")} source={source("jma")} now={now} /> : null}
+      {national && plan.national === "jma" ? <JmaSection copy={copyOf("jma")} source={source("jma")} now={now} home={plan.home} /> : null}
       {world ? <GdacsSection copy={copyOf("gdacs")} source={source("gdacs")} now={now} /> : null}
       {world ? <QuakesSection copy={copyOf("quakes")} source={source("quakes")} now={now} home={plan.home} /> : null}
     </div>
@@ -303,8 +305,22 @@ function CapList({ alerts }: { alerts: NonNullable<KeptCopy<"metservice">["data"
   );
 }
 
-function JmaSection({ copy, source, now }: { copy: KeptCopy<"jma"> | null; source: WeatherSourceInfo | undefined; now: number }) {
-  const entries = copy?.data.entries ?? [];
+function JmaSection({
+  copy,
+  source,
+  now,
+  home,
+}: {
+  copy: KeptCopy<"jma"> | null;
+  source: WeatherSourceInfo | undefined;
+  now: number;
+  home: AlertsPlan["home"];
+}) {
+  // Home's prefecture first, whatever its level: "lifted" is what a household there wants to know too.
+  const prefecture = home ? nearestPrefecture(home.lat, home.lon) : null;
+  const all = copy?.data.entries ?? [];
+  const homeEntries = prefecture ? all.filter((entry) => jmaEntryPrefecture(entry) === prefecture.code) : [];
+  const entries = all.filter((entry) => !homeEntries.includes(entry));
   const inForce = entries.filter((entry) => entry.level !== "解除");
   const lifted = entries.filter((entry) => entry.level === "解除");
   return (
@@ -318,10 +334,28 @@ function JmaSection({ copy, source, now }: { copy: KeptCopy<"jma"> | null; sourc
         <>
           <AgeLine copy={copy} source={source} now={now} />
           <p className="mb-3 max-w-[70ch] text-small text-ink-muted">
-            The latest headline from each local office, in Japanese as JMA wrote it, highest level first. Outpost cannot tell which
-            prefecture Home is in: find its office below. 特別警報 is an emergency warning, 警報 a warning, 注意報 an advisory, 解除 lifted.
+            The latest headline from each local office, in Japanese as JMA wrote it, highest level first.{" "}
+            {prefecture ? (
+              <>
+                <span lang="ja">{prefecture.name}</span>, the prefecture whose office is nearest Home, comes first; near the edge of a
+                prefecture the neighbour&rsquo;s office can be nearer, so check Home&rsquo;s office in the list.{" "}
+              </>
+            ) : (
+              "With no home place, Outpost cannot tell which prefecture is Home's: find its office below. "
+            )}
+            特別警報 is an emergency warning, 警報 a warning, 注意報 an advisory, 解除 lifted.
           </p>
-          {inForce.length === 0 ? (
+          {prefecture ? (
+            homeEntries.length > 0 ? (
+              <JmaList entries={homeEntries} label={`The office of ${prefecture.name}`} />
+            ) : (
+              <p className="mb-3 text-body text-ink">
+                Nothing from the office of <span lang="ja">{prefecture.name}</span> in this copy.
+              </p>
+            )
+          ) : null}
+          {prefecture && entries.length > 0 ? <h4 className="mt-5 text-small font-medium text-ink">Other prefectures</h4> : null}
+          {entries.length === 0 ? null : inForce.length === 0 ? (
             <p className="text-body text-ink">No office's latest message had a warning or advisory in force when this was fetched.</p>
           ) : (
             <JmaList entries={inForce} />
@@ -341,9 +375,9 @@ function JmaSection({ copy, source, now }: { copy: KeptCopy<"jma"> | null; sourc
   );
 }
 
-function JmaList({ entries }: { entries: NonNullable<KeptCopy<"jma">["data"]>["entries"] }) {
+function JmaList({ entries, label }: { entries: NonNullable<KeptCopy<"jma">["data"]>["entries"]; label?: string }) {
   return (
-    <ul className="mt-1 divide-y divide-border border-y border-border">
+    <ul aria-label={label} className="mt-1 divide-y divide-border border-y border-border">
       {entries.map((entry) => (
         <li key={entry.id} className="py-3" lang="ja">
           {entry.level ? <Badge tone={JMA_TONE[entry.level]}>{entry.level}</Badge> : null}

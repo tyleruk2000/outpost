@@ -9,7 +9,7 @@ import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import { windPointOf } from "@outpost/shared";
+import { jmaEntryPrefecture, nearestPrefecture, windPointOf } from "@outpost/shared";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { insideGeoJson, jmaLevel, parseCapDocument, parseJmaFeed } from "../src/modules/weather/alert-parsers.ts";
 import { readReadingsCsv, writeReadingsCsv } from "../src/modules/weather/csv.ts";
@@ -247,5 +247,18 @@ describe("wind with a barometer reading", () => {
       now: Date.now(),
     });
     expect(result.rows[0]).toMatchObject({ windFrom: null, notes: ["“breezy” is not a wind direction; it was left out."] });
+  });
+});
+
+describe("Home's prefecture, for JMA's offices", () => {
+  it("is the prefecture whose office is nearest, and an office is known by its code or its headline", () => {
+    expect(nearestPrefecture(36.75, 137.02)).toEqual({ code: "16", name: "富山県" }); // Takaoka
+    expect(nearestPrefecture(34.71, 137.73).name).toBe("静岡県"); // Hamamatsu
+    expect(nearestPrefecture(43.33, 145.58).name).toBe("北海道"); // Nemuro
+    expect(nearestPrefecture(24.34, 124.16).name).toBe("沖縄県"); // Ishigaki
+    expect(jmaEntryPrefecture({ link: "https://www.data.jma.go.jp/developer/xml/data/x_VPWW53_150000.xml", headline: "" })).toBe("15");
+    expect(jmaEntryPrefecture({ link: "https://www.data.jma.go.jp/developer/xml/data/x_VPWW53_016000.xml", headline: "" })).toBe("01");
+    expect(jmaEntryPrefecture({ link: "", headline: "【富山県気象警報・注意報】注意報を解除します。" })).toBe("16");
+    expect(jmaEntryPrefecture({ link: "", headline: "no office named" })).toBeNull();
   });
 });
