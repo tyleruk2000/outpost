@@ -25,7 +25,7 @@ import { AppError, badRequest, notFound } from "../../core/errors.ts";
 import { randomToken } from "../../core/ids.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import { titleWords } from "../search/query.ts";
-import { gatherParts, referenceBudgets, type SearchResult, type SearchSource } from "../search/service.ts";
+import { gatherParts, referenceBudgets, referenceClock, type SearchResult, type SearchSource } from "../search/service.ts";
 import { type ArchiveAdding, registerArchiveAdding } from "./add-files.ts";
 import { type DocumentLists, registerDocumentLists } from "./document-lists.ts";
 import { type ArchiveFilesService, registerArchiveFiles } from "./files.ts";
@@ -745,7 +745,7 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
       const rest = plan.rest.map((profile) => byId.get(profile.id)!);
       onStart?.(first.length, rest.length);
 
-      const budget = AbortSignal.timeout(budgetMs);
+      const budget = referenceClock.budget(budgetMs);
       const waiting = signal ? AbortSignal.any([signal, budget]) : budget;
       const missing: Array<{ collectionId: string; title: string; reason: "slow" | "failed" }> = [];
       let searched = 0;

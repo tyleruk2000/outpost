@@ -338,7 +338,7 @@ export function splitCollection(collection: TrackCollection): Pick<GpxDocument, 
  * the reader, and nothing is meant to reach them.
  */
 const GPX_WORKER_HEAP_MB = 384;
-const GPX_WORKER_TIMEOUT_MS = 30_000;
+export const GPX_WORKER_TIMEOUT_MS = 30_000;
 const TOO_COMPLEX = "That GPX file is too complex to read. If it holds many routes, export them one at a time and import them separately.";
 /**
  * Files read at once, and files that may wait behind them. A read holds the text of

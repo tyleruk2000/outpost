@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   GPX_READS_AT_ONCE,
   GPX_READS_WAITING,
+  GPX_WORKER_TIMEOUT_MS,
   type GpxWorkerUsage,
   gpxReads,
   gpxWorker,
@@ -419,16 +420,21 @@ describe("reading a GPX file as the server does", () => {
   for (const file of corpus()) {
     it(`gives the same answer from the worker as from the reader for ${file.name}.gpx, and says what it cost`, async () => {
       let usage: GpxWorkerUsage | undefined;
+      const began = performance.now();
       const parsed = await parseGpxSafely(file.source, {
         onUsage: (told) => {
           usage = told;
         },
       });
+      const whole = performance.now() - began;
       expect(JSON.stringify({ ...parsed, stats: trackStats(parsed.collection) }), file.name).toBe(file.expected);
       expect(usage!.heapBytes).toBeGreaterThan(1_000_000);
       expect(usage!.heapBytes).toBeLessThan(64 * 1024 * 1024);
-      // How long it took is said, not judged: on a loaded machine any figure is a guess.
-      expect(usage!.milliseconds).toBeGreaterThanOrEqual(0);
+      // The time it says is the reading alone, in whole milliseconds: never more than the whole call took (which also starts the
+      // worker), and within the worker's own limit. A fixed figure ("under 5 s") judged the machine, not the reader.
+      expect(Number.isInteger(usage!.milliseconds) && usage!.milliseconds >= 0).toBe(true);
+      expect(usage!.milliseconds).toBeLessThanOrEqual(whole + 1);
+      expect(usage!.milliseconds).toBeLessThan(GPX_WORKER_TIMEOUT_MS);
     });
   }
 

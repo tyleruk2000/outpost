@@ -333,6 +333,12 @@ export interface ReferenceOutcome {
   more?: number;
 }
 
+/**
+ * What ends a search of reference collections when its budget is spent. The seam a test
+ * stands in for, to end it at a moment of its own choosing rather than by the machine's clock.
+ */
+export const referenceClock = { budget: (ms: number): AbortSignal => AbortSignal.timeout(ms) };
+
 /** How long a search waits for reference collections altogether. Tests shorten these; nothing else changes them. */
 export const referenceBudgets = {
   /** A search that answers in one part holds everything back while it waits, so it waits less. */

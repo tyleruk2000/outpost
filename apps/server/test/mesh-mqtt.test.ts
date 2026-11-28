@@ -4,6 +4,7 @@
  * built by hand on a raw socket, the way a broken or hostile device on the network would
  * send them. Everything listens on 127.0.0.1 on a port the system chooses.
  */
+import { createHook } from "node:async_hooks";
 import net from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { socketBytes } from "../src/core/socket-bytes.ts";
@@ -331,33 +332,46 @@ describe("MQTT client and broker together", () => {
   });
 
   it("leaves no timers or sockets behind after stop() and close()", async () => {
-    const counts = () => {
-      const counted = new Map<string, number>();
-      for (const kind of process.getActiveResourcesInfo())
-        if (kind === "Timeout" || kind.startsWith("TCP")) counted.set(kind, (counted.get(kind) ?? 0) + 1);
-      return counted;
+    // The timers and sockets made from here on, each until it is gone: the baseline is this test's own, empty. A count
+    // of everything the process held, taken first, still held what an earlier test was closing, which then went
+    // away on a loaded machine and the count never matched again (outpost-o9fq).
+    const made = new Map<number, string>();
+    const watch = createHook({
+      init(id, type) {
+        if (type === "Timeout" || type.startsWith("TCP")) made.set(id, type);
+      },
+      destroy(id) {
+        made.delete(id);
+      },
+    });
+    watch.enable();
+    // Waited for with setImmediate, which makes neither.
+    const allGone = async () => {
+      while (made.size > 0) await new Promise((resolve) => setImmediate(resolve));
     };
-    // No more of each than there were before: what an earlier test left closing may still go away meanwhile, as it
-    // did on a loaded machine, where waiting for the very same list never ended (outpost-o9fq).
-    const noMoreThan = (before: Map<string, number>) => [...counts()].every(([kind, count]) => count <= (before.get(kind) ?? 0));
-    const before = counts();
-    const { broker, port } = await startBroker();
-    const { client } = startClient(port, { subscriptions: [{ filter: "a/#", qos: 1 }] });
-    const r = await raw(port); // one that never logs in, so a connect timer is running
-    await until(() => broker.clients()[0]?.subscriptions.length === 1);
-    // A QoS 1 publish to a client that will never acknowledge: its wait must end with close().
-    const silent = await rawLoggedIn(port, "silent");
-    silent.sock.write(encodePacket({ type: "subscribe", packetId: 1, subscriptions: [{ filter: "a/#", qos: 1 }] }));
-    await until(() => broker.clients().length === 2 && broker.clients().every((c) => c.subscriptions.length === 1));
-    silent.sock.pause();
-    const waiting = broker.publish("a/b", Buffer.from("x"), 1, 60_000);
-    await client.stop();
-    await broker.close();
-    expect((await waiting).matched).toBe(2);
-    r.sock.destroy();
-    silent.sock.destroy();
-    await until(() => noMoreThan(before));
-    expect(client.status()).toEqual({ state: "stopped", since: null, lastError: null, retryAt: null });
+    try {
+      const { broker, port } = await startBroker();
+      const { client } = startClient(port, { subscriptions: [{ filter: "a/#", qos: 1 }] });
+      const r = await raw(port); // one that never logs in, so a connect timer is running
+      await until(() => broker.clients()[0]?.subscriptions.length === 1);
+      // A QoS 1 publish to a client that will never acknowledge: its wait must end with close().
+      const silent = await rawLoggedIn(port, "silent");
+      silent.sock.write(encodePacket({ type: "subscribe", packetId: 1, subscriptions: [{ filter: "a/#", qos: 1 }] }));
+      await until(() => broker.clients().length === 2 && broker.clients().every((c) => c.subscriptions.length === 1));
+      silent.sock.pause();
+      const waiting = broker.publish("a/b", Buffer.from("x"), 1, 60_000);
+      await client.stop();
+      await broker.close();
+      expect((await waiting).matched).toBe(2);
+      r.sock.destroy();
+      silent.sock.destroy();
+      // until() itself makes a timer each time it looks: the last of them must be gone too, so wait without it.
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await allGone();
+      expect(client.status()).toEqual({ state: "stopped", since: null, lastError: null, retryAt: null });
+    } finally {
+      watch.disable();
+    }
   });
 });
 
@@ -517,15 +531,31 @@ describe("MQTT broker against hand-built packets", () => {
     expect(b.closedAt()).toBeNull();
   });
 
-  it("closes a client that publishes faster than the rate limit", async () => {
-    // Next to no refill: at 5 a second, a pause of 200 ms while the packets were read (a loaded machine) let a sixth in.
-    const { broker, port } = await startBroker({ publishesPerSecond: 0.001, publishBurst: 5 });
-    const heard: string[] = [];
-    broker.onPublish((topic) => heard.push(topic));
-    const r = await rawLoggedIn(port, "chatty");
-    r.sock.write(Buffer.concat(Array.from({ length: 20 }, () => publishBytes("msh/a", 0))));
-    await r.closed;
-    expect(heard).toHaveLength(5);
+  it("closes a client that publishes faster than the rate limit, and refills at its rate", async () => {
+    // The broker's clock is the test's (Date only; sockets and timers are real): at 5 a second, a pause while the
+    // packets were read on a loaded machine let a sixth in on the real clock. Here no time passes but what is moved on.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { broker, port } = await startBroker({ publishesPerSecond: 5, publishBurst: 5 });
+      const heard: string[] = [];
+      broker.onPublish((topic) => heard.push(topic));
+      const r = await rawLoggedIn(port, "chatty");
+      const send = (count: number) => r.sock.write(Buffer.concat(Array.from({ length: count }, () => publishBytes("msh/a", 0))));
+      // The burst, at once.
+      send(5);
+      await until(() => heard.length === 5);
+      // A second later, five more have come back, at 5 a second: five more go through, and the line is still open.
+      vi.setSystemTime(Date.now() + 1000);
+      send(5);
+      await until(() => heard.length === 10);
+      expect(r.closedAt()).toBeNull();
+      // With no time passed, one more is one too many.
+      send(1);
+      await r.closed;
+      expect(heard).toHaveLength(10);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("acknowledges a QoS 1 publish, and closes on QoS 2 or a wildcard topic", async () => {
