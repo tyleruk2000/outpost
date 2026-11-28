@@ -31,7 +31,7 @@ export function AgeLine({ copy, source, now }: { copy: KeptCopy; source: Weather
 export function Credit({ source }: { source: WeatherSourceInfo | undefined }) {
   if (!source) return null;
   return (
-    <p className="mt-4 text-micro text-ink-muted">
+    <p className="mt-4 text-micro text-ink-muted [overflow-wrap:anywhere]">
       {source.attribution}.{" "}
       <a className="text-primary underline underline-offset-2" href={source.liveUrl} target="_blank" rel="noreferrer">
         {source.publisher}, live

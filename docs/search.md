@@ -166,7 +166,9 @@ library holds.
 
 ### Filters
 
-The tabs above the results limit them to one kind. When search by meaning is ready, a
+The tabs above the results limit them to one kind. On a phone, an upright tablet, or a
+desktop at large text where the tabs would take more than one line, they are a single
+**Show** drop-down. When search by meaning is ready, a
 switch offers **Best of both**, **Exact words** or **By meaning**. **By meaning** alone
 leaves reference articles out, since they have no vectors. Programs can search the same
 way through the API: [api.md](api.md#search).

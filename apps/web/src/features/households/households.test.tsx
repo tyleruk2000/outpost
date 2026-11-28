@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ForHousehold } from "./for-household";
 import { HouseholdHomeLine } from "./home-line";
-import HouseholdPage from "./household-page";
+import HouseholdPage, { countryChoices } from "./household-page";
 import HouseholdsPage from "./households-page";
 import { HouseholdSwitcher } from "./switcher";
 import { alsoInWords, holdsWords, inWords, whereWords } from "./words";
@@ -346,5 +346,18 @@ describe("words", () => {
       "Nobody is removed from the People list. 1 person or pet will be in no household afterwards, with 1 medical sheet kept.",
     );
     expect(holdsWords({ ...HOLDS, people: 0, peopleOnlyHere: 0 }).stays).toBeNull();
+  });
+});
+
+describe("the country to choose", () => {
+  it("puts the country worked out and those near home first, then the rest by name", () => {
+    const countries = [
+      { code: "FR", name: "France" },
+      { code: "IE", name: "Ireland" },
+      { code: "AF", name: "Afghanistan" },
+      { code: "GB", name: "United Kingdom" },
+    ];
+    expect(countryChoices(countries, "GB", ["IE"]).map((entry) => entry.code)).toEqual(["GB", "IE", "AF", "FR"]);
+    expect(countryChoices(countries, null, []).map((entry) => entry.code)).toEqual(["AF", "FR", "IE", "GB"]);
   });
 });

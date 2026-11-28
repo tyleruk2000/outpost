@@ -1,6 +1,7 @@
 import type { NoteTreeItem } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NotesHome } from "./notes-home";
@@ -48,5 +49,51 @@ describe("Notes with no pages yet", () => {
     renderHome();
     expect(await screen.findByRole("button", { name: "New page" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "No pages yet" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Filtering pages by name", () => {
+  const page = (id: string, title: string, parentId: string | null = null): NoteTreeItem => ({
+    id,
+    title,
+    icon: null,
+    parentId,
+    position: 1,
+    isFavorite: false,
+    childCount: 0,
+    updatedAt: Date.now(),
+  });
+
+  it("lists every page whose name holds the words, nested ones too, with the page each is in", async () => {
+    serve([page("a", "Packing list"), page("b", "Garden"), page("c", "Café water rota", "b"), page("d", "Water filter")]);
+    renderHome();
+    const field = await screen.findByRole("searchbox", { name: "Filter pages by name" });
+    await userEvent.type(field, "WATER");
+    const list = screen.getByRole("list", { name: "Pages named like “WATER”" });
+    const rows = within(list).getAllByRole("link");
+    expect(rows.map((row) => row.getAttribute("href"))).toEqual(["/notes/c", "/notes/d"]);
+    expect(rows[0]).toHaveTextContent("in Garden");
+    expect(screen.getByText("2 of 4 pages")).toBeInTheDocument();
+    // Accents and case are not asked of the person typing.
+    await userEvent.clear(field);
+    await userEvent.type(field, "cafe");
+    expect(within(screen.getByRole("list", { name: "Pages named like “cafe”" })).getAllByRole("link")).toHaveLength(1);
+  });
+
+  it("says when no page matches, with a way to clear the filter", async () => {
+    serve([page("a", "Packing list")]);
+    renderHome();
+    await userEvent.type(await screen.findByRole("searchbox", { name: "Filter pages by name" }), "zebra");
+    expect(screen.getByText("No page is named like “zebra”.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Clear the filter" }));
+    expect(screen.getByRole("searchbox", { name: "Filter pages by name" })).toHaveValue("");
+    expect(screen.getByRole("heading", { name: "Recently opened" })).toBeInTheDocument();
+  });
+
+  it("has no filter while there are no pages", async () => {
+    serve([]);
+    renderHome();
+    await screen.findByRole("heading", { name: "No pages yet" });
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   });
 });
