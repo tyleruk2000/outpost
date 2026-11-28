@@ -6,6 +6,7 @@
 import fs from "node:fs";
 import type { Page, TestInfo } from "@playwright/test";
 import { api, expect } from "./fixtures";
+import { openLayers } from "./maps-phone";
 
 /** The made-up hillside the map tests look at (see map-fixture.ts). */
 export const VIEW = { lat: 54.52, lon: -3.05, zoom: 11 };
@@ -77,9 +78,9 @@ export async function referenceLayersFlow(page: Page, testInfo: TestInfo, phone:
     .poll(async () => (await api<{ packs: unknown[] }>(page, "GET", "/api/reference/packs")).packs.length, { timeout: 15_000 })
     .toBe(2);
 
-  // Switched on in the Layers tab, the shelters are drawn: the map changes where they are.
-  await page.getByRole("tab", { name: "Layers" }).click();
-  if (phone) await page.getByRole("tab", { name: "Layers" }).click();
+  // Switched on in the Layers tab (on a phone, the Layers sheet), the shelters are drawn: the map changes where they are.
+  if (phone) await openLayers(page);
+  else await page.getByRole("tab", { name: "Layers" }).click();
   const shelters = page.getByRole("switch", { name: "Shelters and assembly points" });
   await expect(shelters).not.toBeChecked();
   const map = page.locator(".outpost-map canvas").first();

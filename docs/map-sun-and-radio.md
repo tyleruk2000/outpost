@@ -4,7 +4,7 @@ The map's tools for the sky and the radio: sunrise and sunset anywhere, day and 
 
 ## Sunrise and sunset
 
-Worked out on your device; nothing is looked up. The **Sun** tab gives the day for the
+Worked out on your device; nothing is looked up. The **Sun** tab (on a phone, **Sun** in the Maps list) gives the day for the
 centre of the map; on a phone today's sunrise and sunset are also under the readout. A
 saved place, a found point, **Sun times here** and where you are each have a **Sun** line too.
 

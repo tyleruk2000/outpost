@@ -182,7 +182,10 @@ All three are bundled and served locally. Fixed rem scale, ratio about 1.2:
   under it until asked for. Maps is the exception: it has no app bar (quick search is
   the first row of More there), and a task with a bar of its own (Directions) takes the
   top in the spine's colour and puts the bottom bar away while it is in hand. Search bar
-  on top, the bottom bar is there; a task's bar on top, it is not.
+  on top, the bottom bar is there; a task's bar on top, it is not. Maps on a phone is a
+  bar, the map and a sheet (docs/development/maps-redesign.md): Layers at the end of the
+  search bar, Where I am and a named Tools button over the map, and the sheet is the Maps
+  list, a task's sheet, or the card of the one thing picked.
 - Lists before cards. A card appears only when an item is an object picked from a set
   (a catalogue collection, a map region). Cards are never nested.
 - Home is written as sentences and lists, not tiles of numbers.

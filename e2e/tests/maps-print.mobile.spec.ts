@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { CENTRE, type InstalledTestMaps, installTestMaps, jpegSize, keep, measurePatch, readPdf, removeTestMaps } from "./map-fixture";
+import { MAPS_SHEET, takeUpTool } from "./maps-phone";
 
 test.describe("printing the map from a phone", () => {
   let installed: InstalledTestMaps | undefined;
@@ -26,9 +27,8 @@ test.describe("printing the map from a phone", () => {
       const errors = watchForErrors(page);
       await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=12.5`);
       await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
-      await page.getByRole("button", { name: "More map tools" }).tap();
-      await page.getByRole("menuitemcheckbox", { name: "Print or save as PDF", exact: true }).tap();
-      const sheet = page.locator('section[aria-label="Places, routes and offline maps"]');
+      await takeUpTool(page, "Print or save as PDF");
+      const sheet = page.locator(MAPS_SHEET);
       const step = sheet.getByRole("region", { name: "Print or save as PDF" });
       await expect(step.getByRole("heading", { name: "Print or save as PDF" })).toBeVisible();
       await page.waitForTimeout(600);
@@ -65,9 +65,9 @@ test.describe("printing the map from a phone", () => {
       await expect(step.getByRole("button", { name: "Preview the page" })).toBeVisible();
       for (let press = 0; press < 3 && !/half/.test((await handle.getAttribute("aria-label")) ?? ""); press += 1) await handle.tap();
       await expect(step.getByRole("combobox", { name: "Paper" })).toBeVisible();
-      // Lowered, the sheet shows the step's title and what puts it down; put down, the tabs are back.
+      // Lowered, the sheet shows the step's title and what puts it down; put down, the sheet's first line is back.
       await step.getByRole("button", { name: "Stop: put the page away" }).tap();
-      await expect(sheet.getByRole("tab", { name: /Places/ })).toBeVisible();
+      await expect(sheet.getByRole("button", { name: "Directions", exact: true })).toBeVisible();
       await expect(page.locator(".outpost-box-handle")).toHaveCount(0);
       expect(errors).toEqual([]);
     });
@@ -80,17 +80,9 @@ test.describe("printing the map from a phone", () => {
     await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=12.5`);
     await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
 
-    // Its icon where the column has room for it, otherwise under "More", by name.
-    const control = page.getByRole("button", { name: "Print or save as PDF" });
-    if ((await control.count()) > 0) {
-      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      await control.tap();
-    } else {
-      const more = page.getByRole("button", { name: "More map tools" });
-      expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      await more.tap();
-      await page.getByRole("menuitemcheckbox", { name: "Print or save as PDF" }).tap();
-    }
+    // In the Tools sheet, by name, behind a button a finger can hit.
+    expect((await page.getByRole("button", { name: "Tools", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await takeUpTool(page, "Print or save as PDF");
     await expect(page.getByRole("heading", { name: "Print or save as PDF" })).toBeVisible();
     await page.getByRole("combobox", { name: "Scale" }).tap();
     await page.getByRole("option", { name: /1:25,000/ }).tap();

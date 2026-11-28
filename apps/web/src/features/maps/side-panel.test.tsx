@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { detentHeight, keyboardFit, nearestDetent, PanelTabs, PEEK_HEIGHT, typingHeight } from "./side-panel";
+import { detentHeight, keyboardFit, MobileSheet, nearestDetent, PanelTabs, PEEK_HEIGHT, typingHeight } from "./side-panel";
 
 describe("the sheet with a phone's keyboard up", () => {
   // The map area of an iPhone at 390 by 664: under the 52 px bar, over the 64 px bar of screens.
@@ -45,6 +45,31 @@ describe("the heights the sheet rests at", () => {
     expect(detentHeight("half", 400, 215)).toBe(215);
     expect(nearestDetent(220, 460, 215)).toBe("peek");
     expect(nearestDetent(380, 460, 215)).toBe("full");
+  });
+});
+
+/** Whether an element is inside one made inert (jsdom keeps `inert` as a property, not always as an attribute). */
+const outOfReach = (element: HTMLElement | null): boolean => (element ? element.inert || outOfReach(element.parentElement) : false);
+
+describe("the lowered sheet on a phone", () => {
+  it("shows its first line, the handle with Nearest and Directions, and puts all below it out of reach", () => {
+    const { rerender } = render(
+      <div>
+        <MobileSheet detent="peek" onDetentChange={() => {}} action={<button type="button">Directions</button>}>
+          <button type="button">Places</button>
+        </MobileSheet>
+      </div>,
+    );
+    expect(screen.getByRole("button", { name: "Directions" }).closest("[data-sheet-peek]")).not.toBeNull();
+    expect(outOfReach(screen.getByText("Places"))).toBe(true);
+    rerender(
+      <div>
+        <MobileSheet detent="half" onDetentChange={() => {}} action={<button type="button">Directions</button>}>
+          <button type="button">Places</button>
+        </MobileSheet>
+      </div>,
+    );
+    expect(outOfReach(screen.getByText("Places"))).toBe(false);
   });
 });
 

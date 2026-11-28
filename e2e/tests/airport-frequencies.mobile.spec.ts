@@ -4,6 +4,7 @@
  * its card listing its frequencies in MHz with the cautions, with no sideways scroll.
  */
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { openLayers } from "./maps-phone";
 import { removeReferencePacks } from "./reference-layers";
 
 test.describe("airport frequencies on a phone", () => {
@@ -26,8 +27,8 @@ test.describe("airport frequencies on a phone", () => {
       })
       .toBe(4);
 
-    await page.getByRole("tab", { name: "Layers" }).click();
-    await page.getByRole("tab", { name: "Layers" }).click();
+    // On a phone what the Layers tab held is in the Layers sheet, opened from the end of the search bar.
+    await openLayers(page);
     await page.getByRole("searchbox", { name: "Find in the reference layers" }).fill("Heathrow");
     await page
       .getByRole("list", { name: "Found in the reference layers" })

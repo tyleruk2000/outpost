@@ -8,6 +8,7 @@
  */
 import { parseCelestrakCsv } from "../../packages/shared/src/index.ts";
 import { expect, test, watchForErrors } from "./fixtures";
+import { openLayers } from "./maps-phone";
 
 const HEADER =
   "OBJECT_NAME,OBJECT_ID,EPOCH,MEAN_MOTION,ECCENTRICITY,INCLINATION,RA_OF_ASC_NODE,ARG_OF_PERICENTER,MEAN_ANOMALY,EPHEMERIS_TYPE,CLASSIFICATION_TYPE,NORAD_CAT_ID,ELEMENT_SET_NO,REV_AT_EPOCH,BSTAR,MEAN_MOTION_DOT,MEAN_MOTION_DDOT";
@@ -81,7 +82,8 @@ test("Show on the map, tapped on an iPhone, switches the satellites on, fits the
   expect(Math.abs(view.lat - 51.5)).toBeLessThan(25);
   await info.attach("fitted to the ISS's pass", { body: await page.screenshot(), contentType: "image/png" });
 
-  await page.getByRole("tab", { name: "Layers" }).tap();
+  // In the Layers sheet, opened from the end of the search bar.
+  await openLayers(page);
   const layer = page.getByRole("region", { name: "Satellites" });
   await expect(layer.getByRole("switch")).toBeChecked();
   await expect(layer).toContainText("The track drawn is ISS (ZARYA)'s");

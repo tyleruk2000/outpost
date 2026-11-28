@@ -307,6 +307,15 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   it names the server first and keeps the route's credit.
 - On a phone, one layout rule for everything over the map: search on top, tools under it,
   one card at most three fifths of the map, credits on one line with **4 more**.
+- On a phone, Maps is a bar, the map and a sheet
+  ([maps-redesign.md](docs/development/maps-redesign.md), part 2): **Layers** at the end of
+  the search bar (map style, every layer as a switch, what is on the map, **Offline maps**);
+  **Where I am** and a named **Tools** under it in place of the column of icons and More;
+  the sheet is the Maps list (**Places**, **Routes**, **Sun**, favourites nearest first) in
+  place of the tabs; and a saved place, a saved route and a saved road route each open a
+  card (Directions, Edit, Move; Show all of it, Details; Plan it again, Details). Directions
+  puts Layers and Tools away and keeps presses on the map for itself. In search, your own
+  places and routes are listed nearest the centre of the map first.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

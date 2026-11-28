@@ -4,7 +4,9 @@
  * Two things went wrong on a real phone that a test at one size, at the usual text size,
  * on a screen with no home indicator, did not see: the names on the lowered sheet lay
  * under the bar at the bottom of the screen, and with larger text the last of them, Sun,
- * was off the edge of a row that gave no sign it scrolled. So these run at 320, 375 and
+ * was off the edge of a row that gave no sign it scrolled. The row of names has since gone
+ * (the Maps list, docs/development/maps-redesign.md); what the lowered sheet shows now is its
+ * handle, Nearest and Directions, and the Sun is a page of the list. So these run at 320, 375 and
  * 390 pixels wide, with the text at its usual size and enlarged, and with the inset at
  * the bottom of the screen that a phone with a home indicator reports.
  *
@@ -14,6 +16,7 @@
  */
 import type { Locator, Page } from "@playwright/test";
 import { agreeClocks, api, expect, test, watchForErrors } from "./fixtures";
+import { MAPS_SHEET, openSheetPage } from "./maps-phone";
 
 test.use({ timezoneId: "Europe/London" });
 
@@ -83,7 +86,7 @@ async function openMaps(page: Page): Promise<void> {
   // On the smallest screens with the largest text its close button is off the top of the map; it is then left
   // where it is, which is what a person there has too.
   const dismiss = page.getByRole("button", { name: "Dismiss" });
-  await expect(dismiss.or(page.getByRole("tab", { name: "Sun" })).first()).toBeVisible();
+  await expect(dismiss.or(page.getByRole("button", { name: "Directions", exact: true })).first()).toBeVisible();
   // Only touched where a finger could reach it: asked to tap something off the screen, the browser would scroll
   // the map's own box to bring it into view, which no person can do.
   if ((await dismiss.isVisible()) && (await isInReach(page, dismiss))) await dismiss.tap();
@@ -95,7 +98,13 @@ async function crossAt(page: Page): Promise<{ x: number; y: number }> {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-const TABS = [/^Places/, /^Routes/, "Offline maps", "Sun"] as const;
+/** What the lowered sheet shows: its handle, and Nearest and Directions beside it. */
+const firstLine = (page: Page) => [
+  page.getByRole("button", { name: /^Panel height: lowered/ }),
+  page.getByRole("button", { name: "Nearest", exact: true }),
+  page.getByRole("button", { name: "Directions", exact: true }),
+];
+const SUN_HEADING = "Sun at the centre of the map";
 
 test.describe("sun times on a phone", () => {
   test.beforeEach(async ({ page }) => {
@@ -129,7 +138,7 @@ test.describe("sun times on a phone", () => {
 
     // One touch opens the rest of the day, with the sheet raised to show it.
     await line.tap();
-    await expect(page.getByRole("tab", { name: "Sun" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { name: SUN_HEADING })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Panel height: half/ })).toBeVisible();
     await expect(time(page, "Sunrise")).toHaveText("04:43");
     await expectInReach(page, time(page, "Sunrise"));
@@ -148,7 +157,7 @@ test.describe("sun times on a phone", () => {
   test("set sunrise and sunset largest, first and last light next, and the rest quieter beneath", async ({ page }) => {
     const errors = watchForErrors(page);
     await openMaps(page);
-    await page.getByRole("tab", { name: "Sun" }).tap();
+    await openSheetPage(page, "Sun");
     await page.getByRole("button", { name: /^Panel height: half/ }).tap();
     await expect(page.getByRole("button", { name: /^Panel height: full/ })).toBeVisible();
     // The sheet takes a moment to finish rising; nothing is measured until it has come to rest.
@@ -219,17 +228,17 @@ test.describe("sun times on a phone", () => {
   });
 
   for (const size of SIZES) {
-    test(`fit a screen ${size.width} pixels wide: every name on the sheet, the line under the readout, and the two times whole`, async ({
+    test(`fit a screen ${size.width} pixels wide: the sheet's first line, the line under the readout, and the two times whole`, async ({
       page,
     }) => {
       await page.setViewportSize(size);
       const errors = watchForErrors(page);
       await openMaps(page);
-      for (const name of TABS) await expectInReach(page, page.getByRole("tab", { name }), `the ${String(name)} tab`);
+      for (const control of firstLine(page)) await expectInReach(page, control, String(control));
       await expectInReach(page, page.locator("[data-sun-glance]"), "today's sunrise and sunset under the readout");
       expect(await overflow(page)).toBeLessThanOrEqual(1);
 
-      await page.getByRole("tab", { name: "Sun" }).tap();
+      await openSheetPage(page, "Sun");
       // With the sheet half raised, sunrise and sunset are both on the screen, whole.
       for (const label of ["Sunrise", "Sunset"]) {
         await expect(time(page, label)).toHaveText(/^\d\d:\d\d$/);
@@ -238,7 +247,7 @@ test.describe("sun times on a phone", () => {
       // Nothing in the tab is cut off at the side, in either clock or in UTC, which is the widest.
       const clipped = () =>
         page.evaluate(() => {
-          const panel = document.querySelector('[role="tabpanel"]:not([hidden])');
+          const panel = document.querySelector('section[aria-label="Maps list"]');
           if (!panel) return ["no panel"];
           const edge = panel.getBoundingClientRect().right;
           // Not the line kept for screen readers, which is clipped to nothing on purpose.
@@ -267,35 +276,35 @@ test.describe("sun times on a phone", () => {
   }
 
   for (const size of SIZES) {
-    test(`put the five names on the sheet on one line at ${size.width} pixels wide`, async ({ page }) => {
+    test(`put the lowered sheet's Nearest and Directions on one line at ${size.width} pixels wide`, async ({ page }) => {
       await page.setViewportSize(size);
       await openMaps(page);
-      await expect(page.getByRole("tab", { name: "Sun" })).toBeVisible();
-      const tops = await page.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => Math.round(tab.getBoundingClientRect().top)));
-      expect(tops).toHaveLength(5);
-      expect(new Set(tops).size, `tabs at ${tops.join(", ")}`).toBe(1);
+      const [, nearest, directions] = firstLine(page);
+      await expect(directions!).toBeVisible();
+      const tops = [Math.round((await nearest!.boundingBox())!.y), Math.round((await directions!.boundingBox())!.y)];
+      expect(new Set(tops).size, `at ${tops.join(", ")}`).toBe(1);
     });
 
     for (const root of [20, 24]) {
-      test(`keep every name on the sheet in reach at ${size.width} pixels wide with the text at ${root} pixels`, async ({ page }) => {
+      test(`keep the sheet's first line in reach at ${size.width} pixels wide with the text at ${root} pixels`, async ({ page }) => {
         await page.setViewportSize(size);
         await largerText(page, root);
         const errors = watchForErrors(page);
         await openMaps(page);
         expect(await page.evaluate(() => Number.parseFloat(getComputedStyle(document.documentElement).fontSize))).toBe(root);
         // None is off the edge and none is under the bar at the bottom, on one line or two.
-        for (const name of TABS) await expectInReach(page, page.getByRole("tab", { name }), `the ${String(name)} tab`);
-        const list = page.getByRole("tablist");
+        for (const control of firstLine(page)) await expectInReach(page, control, String(control));
+        const line = page.locator(`${MAPS_SHEET} [data-sheet-peek]`);
         expect(
-          await list.evaluate((element) => element.scrollWidth - element.clientWidth),
-          "the row of names does not scroll",
+          await line.evaluate((element) => element.scrollWidth - element.clientWidth),
+          "the first line does not scroll",
         ).toBeLessThanOrEqual(1);
         await expectInReach(page, page.locator("[data-sun-glance]"), "today's sunrise and sunset under the readout");
         await expect(page.locator("[data-sun-glance]")).toContainText("Sunrise 04:43");
         await expect(page.locator("[data-sun-glance]")).toContainText("Sunset 21:21");
 
-        await page.getByRole("tab", { name: "Sun" }).tap();
-        await expect(page.getByRole("tab", { name: "Sun" })).toHaveAttribute("aria-selected", "true");
+        await openSheetPage(page, "Sun");
+        await expect(page.getByRole("heading", { name: SUN_HEADING })).toBeVisible();
         await expect(time(page, "Sunrise")).toHaveText("04:43");
         expect(await overflow(page)).toBeLessThanOrEqual(1);
         expect(errors).toEqual([]);
@@ -312,14 +321,13 @@ test.describe("sun times on a phone", () => {
       // The bar at the bottom is taller by the inset, and nothing of the sheet is under it.
       const bar = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;
       expect(bar.height).toBeGreaterThanOrEqual(34 + 44);
-      for (const name of TABS) {
-        const tab = page.getByRole("tab", { name });
-        await expectInReach(page, tab, `the ${String(name)} tab`);
-        const box = (await tab.boundingBox())!;
-        expect(box.y + box.height, `the foot of the ${String(name)} tab`).toBeLessThanOrEqual(bar.y + 0.5);
+      for (const control of firstLine(page)) {
+        await expectInReach(page, control, String(control));
+        const box = (await control.boundingBox())!;
+        expect(box.y + box.height, `the foot of ${String(control)}`).toBeLessThanOrEqual(bar.y + 0.5);
       }
       await expectInReach(page, page.locator("[data-sun-glance]"));
-      await page.getByRole("tab", { name: "Sun" }).tap();
+      await openSheetPage(page, "Sun");
       await expect(time(page, "Sunrise")).toHaveText("04:43");
       await expectInReach(page, time(page, "Sunrise"));
       expect(errors).toEqual([]);
@@ -335,7 +343,7 @@ test.describe("sun times on a phone", () => {
       await openMaps(page);
       await expect(page.locator("[data-sun-glance]")).toContainText("Sunrise 4:43 am");
       await expectInReach(page, page.locator("[data-sun-glance]"));
-      await page.getByRole("tab", { name: "Sun" }).tap();
+      await openSheetPage(page, "Sun");
       await expect(time(page, "Sunrise")).toHaveText("4:43 am");
       await expect(time(page, "Sunset")).toHaveText("9:21 pm");
       await expectInReach(page, time(page, "Sunrise"));
@@ -358,16 +366,16 @@ test.describe("sun times on a phone", () => {
     });
   });
 
-  test("are pointed to from an empty Places tab, for someone who looks for them there", async ({ page }) => {
+  test("are pointed to from an empty Places page, for someone who looks for them there", async ({ page }) => {
     const errors = watchForErrors(page);
     await openMaps(page);
-    await page.getByRole("tab", { name: /^Places/ }).tap();
+    await openSheetPage(page, "Places");
     await expect(page.getByRole("heading", { name: "No saved places yet" })).toBeVisible();
     const pointer = page.getByText(/Sunrise and sunset do not need a saved place\./);
     await pointer.scrollIntoViewIfNeeded();
     await expect(pointer).toBeVisible();
     await page.getByRole("button", { name: "Show sun times" }).tap();
-    await expect(page.getByRole("tab", { name: "Sun" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { name: SUN_HEADING })).toBeVisible();
     await expect(time(page, "Sunrise")).toHaveText("04:43");
     expect(errors).toEqual([]);
   });

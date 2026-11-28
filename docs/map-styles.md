@@ -36,7 +36,7 @@ rely on them where a few metres matter. Where there is no terrain the button say
 
 ## Layers
 
-The **Layers** tab draws published data over the map: boundaries, airports, hospitals,
+The **Layers** tab (on a phone, the **Layers** sheet at the end of the search bar) draws published data over the map: boundaries, airports, hospitals,
 shelters, planning zones and more. **Find in the reference layers** lists what matches nearest
 home first (or the middle of the map, with no home set), each with its kind, the town it is near
 where the Towns layer is held, and its distance. See [reference-layers.md](reference-layers.md).

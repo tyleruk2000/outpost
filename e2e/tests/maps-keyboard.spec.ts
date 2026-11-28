@@ -8,6 +8,7 @@ import type { Page } from "@playwright/test";
 import { accessibilityFindings } from "./a11y";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { CENTRE, installTestMaps, removeTestMaps } from "./map-fixture";
+import { openTools } from "./maps-phone";
 
 const VIEW = `/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=12`;
 
@@ -243,16 +244,14 @@ test.describe("map credits", () => {
   });
 });
 
-test.describe("the menu of every tool on the narrowest phone", () => {
+test.describe("the sheet of every tool on the narrowest phone", () => {
   test.use({ viewport: { width: 320, height: 568 } });
   test("is wholly on the screen", async ({ page }) => {
     const maps = await installTestMaps(page);
     try {
       await open(page);
       await sunAndMagneticApart(page);
-      await page.getByRole("button", { name: "More map tools" }).click();
-      const menu = page.getByRole("menu", { name: "More map tools" });
-      await expect(menu).toBeVisible();
+      const menu = await openTools(page);
       const box = (await menu.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(320);

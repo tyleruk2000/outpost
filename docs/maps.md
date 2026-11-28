@@ -8,26 +8,43 @@ More on the map: [Routes and tracks](map-routes.md), [Road routes](road-routes.m
 
 ## The Maps screen
 
-On a phone, Maps has the whole screen: the search box is at the top (quick search is the first
-row of **More**), and **Directions** is at the foot, beside the handle of the sheet. See
-[road routes](road-routes.md).
+On a phone, Maps is three things: a **bar** at the top, the **map**, and a **sheet** at the
+foot. Quick search is the first row of **More** in the bar of screens.
 
-The panel beside the map (a sheet you drag up on a phone) has five tabs: **Places** (saved
-places), **Routes** ([map-routes.md](map-routes.md) and [road routes](road-routes.md)),
-**Layers** ([reference-layers.md](reference-layers.md)), **Offline** (what covers the view,
-adding an area, satellite pictures, keeping the view on a phone) and **Sun**
-([Sunrise and sunset](map-sun-and-radio.md#sunrise-and-sunset)).
+- **The bar** is the search box (place names, postcodes in Great Britain, or any of the
+  [Coordinate formats](map-places.md#coordinate-formats)), with **Layers** at its end. Your own places
+  and routes that match come first, nearest the centre of the map first. While a task with
+  a bar of its own is in hand (**Directions**, see [road routes](road-routes.md)) its bar
+  takes the top and the bar of screens is put away.
+- **On the map**, under the bar at the right: **Show where I am**, **North up** (only while
+  the map is turned) and **Tools**. Pinch to zoom.
+- **Layers** opens a sheet with the map's style; every layer as a switch (hill shading,
+  contour lines, satellite imagery, road numbers, the UTM and Maidenhead grids, the grey
+  line, repeaters, magnetic north lines), each saying why when it cannot be drawn; the
+  things on the map (what was heard on the radio, satellites, and the
+  [reference layers](reference-layers.md)); and **Offline maps** (what covers the view,
+  adding an area, satellite pictures, keeping the view on a phone). **Done**, Escape or a
+  drag down puts it away.
+- **Tools** opens a sheet of every tool by name: **Measure a distance** (then **Save as a
+  route** or **Check line of sight**), **Draw a route**, **Save a place**, **Record a
+  track**, **Line of sight**, **Find where you are from bearings**, **Print or save as
+  PDF**, and, for the centre of the map, **Reachable from here**, **Sun times here** and
+  **Estimated radio range**. A tool taken up has its card at the foot in the sheet's place.
+- **The sheet** is the Maps list. Lowered, it shows its handle, **Nearest** and
+  **Directions**. Raised, it lists **Places** (saved places), **Routes**
+  ([map-routes.md](map-routes.md) and [road routes](road-routes.md)) and **Sun**
+  ([Sunrise and sunset](map-sun-and-radio.md#sunrise-and-sunset)), each a page with **← Maps** at its top, and
+  under them your favourite places, nearest first.
+- **One card for every thing.** A saved place (pressed on the map, chosen from a list, found
+  by search or linked to) opens its card: **Directions**, **Edit** (its form), **Move** and
+  its star. A saved route has **Show all of it** and **Details**; a saved road route **Plan
+  it again** and **Details**. A place found by search has **Save this place** and
+  **Directions to here**. Close the card to have the sheet back.
 
-The buttons on the map: the **search box** (place names, postcodes in Great Britain, or any
-of the [Coordinate formats](map-places.md#coordinate-formats)), **Measure a distance** (then **Save as a
-route** or **Check line of sight**), **Draw a route**, **Save a place**, **Show where I
-am**, **Record a track**, **Hill shading**, **Contour lines**, **Map style**, **Find where
-you are from bearings**, **Print or save as PDF**, **Road numbers**, **Magnetic north
-lines**, **UTM grid**, **Maidenhead locator grid**, **Grey line (day and night)**,
-**Repeaters**, **Satellite imagery** and **Line of sight between two points**. Where there
-is not room for them all, as on a phone, the column shows as many as fit and **More** under
-it lists every tool by name. A tool taken up on a phone has its card at the foot of the
-screen in place of the tabs; close the card to have the tabs back. Pinch to zoom.
+On a wider screen the panel beside the map has five tabs, **Places**, **Routes**, **Layers**,
+**Offline** and **Sun**, and the map's tools are a column of buttons at its right, named in
+their tooltips. Where the map is too small for the column (large text, a small window), the
+column shows as many as fit and **More** under it lists every tool by name.
 
 Right-click the map (press and hold on a touch screen) for **Save a place here**, **Measure
 from here**, **Draw a route from here**, **Directions from here**, **Directions to here**,
