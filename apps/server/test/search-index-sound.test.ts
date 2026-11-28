@@ -90,10 +90,12 @@ describe("the search index after erasing saves", () => {
   // encrypted, in a library where pages had been edited, retitled, trashed, restored and erased in no set order.
   // The same, in a fixed but mixed order (a seeded sequence), with the word list read after every step.
   it("stays sound through a long mixed run of edits, encrypting saves, trashing, restoring and erasing", async () => {
+    // A 32-bit linear congruential generator (Numerical Recipes' constants), read from its high bits: the low bits of
+    // such a generator repeat with a short period, and a product past 2^53 in plain numbers loses them altogether.
     let seed = 20261124;
     const next = (below: number) => {
-      seed = (seed * 1103515245 + 12345) % 2147483648;
-      return seed % below;
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return (seed >>> 8) % below;
     };
     const live: string[] = [];
     const trashed: string[] = [];
@@ -103,38 +105,73 @@ describe("the search index after erasing saves", () => {
       live.push((await create({ title: `Hut ${index}`, content: doc(h(`Shelf ${index}`), p(sentence(index, 250))) })).id);
     }
     const steps: string[] = [];
-    for (let step = 0; step < 90; step += 1) {
+    for (let step = 0; step < 120; step += 1) {
       const choice = next(10);
       const id = live[next(live.length)]!;
-      if (choice < 2) await patch(id, { title: `Hut ${step} renamed` });
-      else if (choice < 4) await patch(id, { tags: [`shelf-${step}`, ...(next(2) ? ["huts"] : [])] });
-      else if (choice < 7 && encrypted.has(id)) await patch(id, { title: `Locked hut ${step}` });
-      else if (choice < 6) await patch(id, { content: doc(h(`Shelf ${step}`), p(sentence(step, 120 + next(300)))) });
-      else if (choice === 6) {
+      let done: string;
+      if (choice < 2) {
+        await patch(id, { title: `Hut ${step} renamed` });
+        done = "retitle";
+      } else if (choice < 4) {
+        const huts = next(2) === 1;
+        await patch(id, { tags: [`shelf-${step}`, ...(huts ? ["huts"] : [])] });
+        done = huts ? "tags-two" : "tags-one";
+      } else if (choice < 7 && encrypted.has(id)) {
+        await patch(id, { title: `Locked hut ${step}` });
+        done = "retitle-encrypted";
+      } else if (choice < 6) {
+        await patch(id, { content: doc(h(`Shelf ${step}`), p(sentence(step, 120 + next(300)))) });
+        done = "edit";
+      } else if (choice === 6) {
         await patch(id, { content: encryptedNoteDoc(ARMOR) });
         encrypted.add(id);
+        done = "encrypt";
       } else if (choice === 7 && live.length > 4) {
         expect((await app.api("DELETE", `/api/notes/${id}`)).status).toBe(200);
         live.splice(live.indexOf(id), 1);
         trashed.push(id);
+        done = "trash";
       } else if (choice === 8 && trashed.length > 0) {
         const back = trashed.shift()!;
         // Erased for good, or back from the bin, half each.
-        if (next(2)) expect((await app.api("DELETE", `/api/notes/${back}?permanent=true`)).status).toBe(200);
-        else {
+        if (next(2) === 1) {
+          expect((await app.api("DELETE", `/api/notes/${back}?permanent=true`)).status).toBe(200);
+          done = "erase";
+        } else {
           expect((await app.api("POST", `/api/notes/${back}/restore`)).status).toBe(200);
           live.push(back);
+          done = "restore";
         }
       } else if (choice === 9) {
         expect((await app.api("DELETE", "/api/notes/versions")).status).toBe(200);
-      } else live.push((await create({ title: `Hut new ${step}`, content: doc(p(sentence(step, 200))) })).id);
-      steps.push(String(choice));
+        done = "clear-versions";
+      } else {
+        live.push((await create({ title: `Hut new ${step}`, content: doc(p(sentence(step, 200))) })).id);
+        done = "create";
+      }
+      steps.push(done);
       try {
         expectSound();
       } catch (error) {
         throw new Error(`broken after steps ${steps.join(",")}: ${(error as Error).message}`);
       }
     }
+    // Every kind of step ran, so the run is as mixed as it says.
+    expect([...new Set(steps)].sort()).toEqual(
+      [
+        "clear-versions",
+        "create",
+        "edit",
+        "encrypt",
+        "erase",
+        "restore",
+        "retitle",
+        "retitle-encrypted",
+        "tags-one",
+        "tags-two",
+        "trash",
+      ].sort(),
+    );
     for (const slip of SLIPS) expect((await app.api("GET", `/api/search?q=${slip}`)).status).toBe(200);
   });
 
