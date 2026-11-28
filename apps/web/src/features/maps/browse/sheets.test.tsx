@@ -161,6 +161,20 @@ describe("the Layers sheet", () => {
     expect(onAt).toHaveBeenCalledWith("offline");
   });
 
+  it("names a switch by its layer alone, and gives why it is not drawn as its description", () => {
+    render(
+      <LayersSheet
+        at="top"
+        onAt={() => {}}
+        tools={mapTools(input({ contours: true, contourReach: "no-terrain" }))}
+        things={null}
+        offline={null}
+      />,
+    );
+    const contours = screen.getByRole("switch", { name: "Contour lines" });
+    expect(contours).toHaveAccessibleDescription("No terrain is downloaded yet");
+  });
+
   it("shows Offline maps as a page inside the sheet, with the way back to Layers", async () => {
     const onAt = vi.fn();
     render(<LayersSheet at="offline" onAt={onAt} tools={mapTools(input())} things={null} offline={<p>What covers this view</p>} />);

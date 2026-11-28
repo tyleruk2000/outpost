@@ -74,11 +74,24 @@ function LayerSwitch({ row }: { row: LayerRow }) {
   const id = useId();
   return (
     <li className="flex min-h-[56px] items-center gap-3 px-4 py-2">
-      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer">
-        <span className="block text-body font-medium text-ink">{row.name}</span>
-        {row.why ? <span className="block text-small text-ink-muted">{row.why}</span> : null}
-      </label>
-      <Switch id={id} checked={row.on} disabled={row.disabled} onCheckedChange={row.onChange} />
+      {/* Named by its name; why it is not drawn is its description, so the name stays the same whatever the reason. */}
+      <div className="min-w-0 flex-1">
+        <label htmlFor={id} className="block cursor-pointer text-body font-medium text-ink">
+          {row.name}
+        </label>
+        {row.why ? (
+          <span id={`${id}-why`} className="block text-small text-ink-muted">
+            {row.why}
+          </span>
+        ) : null}
+      </div>
+      <Switch
+        id={id}
+        checked={row.on}
+        disabled={row.disabled}
+        onCheckedChange={row.onChange}
+        aria-describedby={row.why ? `${id}-why` : undefined}
+      />
     </li>
   );
 }
