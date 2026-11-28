@@ -74,3 +74,197 @@ describe.skipIf(!BASH)("the streets sidecar's build priority", () => {
     expect(fs.existsSync(log)).toBe(false);
   });
 });
+
+/**
+ * The service's side of the shared folder, with stand-ins for Valhalla's tools: each step
+ * succeeds at once, and the packing step writes a small tiles.tar. Python, tar and the
+ * rest are the real ones.
+ */
+describe.skipIf(!BASH)("the streets sidecar taking a request", () => {
+  function standIns(): string {
+    const dir = tempDir("outpost-sidecar-tools-");
+    const put = (name: string, body: string) => fs.writeFileSync(path.join(dir, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
+    // Writes a configuration; for serving the new streets (after the swap), a cancel arrives then, if asked.
+    put(
+      "valhalla_build_config",
+      'case "$2" in */current/tiles) if [ -n "$CANCEL_AT_SERVE" ]; then printf %s "$CANCEL_AT_SERVE" > "$VALHALLA_HOME/cancel"; fi ;; esac\necho \'{}\'',
+    );
+    // Making the streets' own work folder finds the disk full, when asked.
+    put(
+      "mkdir",
+      'for last; do :; done\nif [ -n "$MKDIR_FULL" ] && [ "$last" = "$VALHALLA_HOME/work" ]; then echo "mkdir: cannot create directory: No space left on device" >&2; exit 1; fi\nexec /bin/mkdir "$@"',
+    );
+    put("valhalla_build_admins", "exit 0");
+    put("valhalla_build_tiles", "exit 0");
+    put("osmium", "exit 0");
+    // Packs: a real tar, so the import check passes; then, if asked, a cancel arrives as it ends.
+    put(
+      "valhalla_build_extract",
+      'dir=$(dirname "$2"); mkdir -p "$dir/x"; echo tile > "$dir/x/t"; tar -cf "$dir/tiles.tar" -C "$dir/x" t; rm -rf "$dir/x"\n' +
+        'if [ -n "$CANCEL_AS_PACKED" ]; then printf %s "$CANCEL_AS_PACKED" > "$VALHALLA_HOME/cancel"; fi\nexit 0',
+    );
+    put("valhalla_service", 'echo "serving $1" >> "$VALHALLA_HOME/service.log"\nexec /bin/sleep 30 >/dev/null 2>&1');
+    // The copy back to the streets' volume finds it full, when asked.
+    put(
+      "cp",
+      'for last; do :; done\nif [ -n "$CP_FULL" ] && [ "$last" = "$VALHALLA_HOME/work/" ]; then echo partial > "$VALHALLA_HOME/work/tiles.tar"; echo "cp: error writing \'$VALHALLA_HOME/work/tiles.tar\': No space left on device" >&2; exit 1; fi\nexec /bin/cp "$@"',
+    );
+    put("sleep", "exec /bin/sleep 0.05");
+    return dir;
+  }
+
+  /** A home with streets in use (current/ with a tileset named "In use"), and a small country file. */
+  function home() {
+    const dir = tempDir("outpost-sidecar-home-");
+    fs.mkdirSync(path.join(dir, "current"));
+    fs.writeFileSync(path.join(dir, "current", "tiles.tar"), "in use");
+    fs.writeFileSync(path.join(dir, "current", "tileset.json"), JSON.stringify({ name: "In use" }));
+    const pbf = path.join(dir, "kent.osm.pbf");
+    fs.writeFileSync(pbf, "pbf");
+    return { dir, pbf };
+  }
+
+  function run(homeDir: string, script: string, env: Record<string, string> = {}) {
+    return execFileSync(BASH!, ["-c", `source "$1"; ${script}`, "-", SCRIPT], {
+      env: { PATH: `${standIns()}:${process.env.PATH}`, VALHALLA_HOME: homeDir, VALHALLA_MIN_AVAILABLE_MB: "1", ...env },
+      stdio: ["ignore", "pipe", "pipe"],
+    }).toString();
+  }
+  const statusOf = (dir: string) => JSON.parse(fs.readFileSync(path.join(dir, "status.json"), "utf8"));
+  const ask = (dir: string, request: unknown) => fs.writeFileSync(path.join(dir, "request.json"), JSON.stringify(request));
+  const inUse = (dir: string) => JSON.parse(fs.readFileSync(path.join(dir, "current", "tileset.json"), "utf8")).name;
+
+  it("builds and swaps the new streets in, saying it beats", () => {
+    const { dir, pbf } = home();
+    ask(dir, { id: "job1", name: "Kent", extracts: [pbf], regions: [] });
+    run(dir, "handle_request; stop_service");
+    expect(statusOf(dir)).toMatchObject({ state: "ready", id: "job1", heartbeatS: 30 });
+    expect(inUse(dir)).toBe("Kent");
+  });
+
+  it("reads a name with a line break in it as a name, never as the remove field or a path", () => {
+    const { dir, pbf } = home();
+    ask(dir, { id: "job2", name: "Kent\nyes\n/etc\nyes", extracts: [pbf] });
+    run(dir, "handle_request; stop_service");
+    const status = statusOf(dir);
+    expect(status.state).toBe("ready");
+    expect(inUse(dir)).toBe("Kent yes /etc yes");
+    // Not the boolean true: not a removal.
+    ask(dir, { id: "job3", remove: "yes", name: "x", extracts: [pbf] });
+    run(dir, "handle_request; stop_service");
+    expect(fs.existsSync(path.join(dir, "current", "tiles.tar"))).toBe(true);
+  });
+
+  it("refuses a request with a control character in a path or a bad id, keeping the streets in use", () => {
+    const { dir, pbf } = home();
+    ask(dir, { id: "job4", name: "Kent", extracts: [`${pbf}\n${pbf}`] });
+    run(dir, "handle_request");
+    // Said for that request, by its id, and as a request not read (stage "request"), not as a build that failed.
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: "job4", stage: "request", message: "The request could not be read." });
+    ask(dir, { id: "job 5\n", remove: true });
+    run(dir, "handle_request");
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: null, stage: "request", message: "The request could not be read." });
+    expect(inUse(dir)).toBe("In use");
+  });
+
+  it("does not stop when the request is taken back just before it is read", () => {
+    const { dir } = home();
+    expect(run(dir, "handle_request; echo still-here")).toContain("still-here");
+  });
+
+  it("stops on a cancel for this build left before it was taken, and ignores one left for another", () => {
+    const { dir, pbf } = home();
+    fs.writeFileSync(path.join(dir, "cancel"), "old-build");
+    ask(dir, { id: "job6", name: "Kent", extracts: [pbf] });
+    run(dir, "handle_request; stop_service");
+    expect(statusOf(dir)).toMatchObject({ state: "ready", id: "job6" });
+    fs.writeFileSync(path.join(dir, "cancel"), "job7");
+    ask(dir, { id: "job7", name: "Sussex", extracts: [pbf] });
+    run(dir, "handle_request; stop_service");
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: "job7", message: "Stopped." });
+    expect(inUse(dir)).toBe("Kent");
+  });
+
+  it("does not swap the new streets in when cancelled as the build ends", () => {
+    const { dir, pbf } = home();
+    ask(dir, { id: "job8", name: "Kent", extracts: [pbf] });
+    run(dir, "handle_request; stop_service", { CANCEL_AS_PACKED: "job8" });
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: "job8", message: "Stopped." });
+    expect(inUse(dir)).toBe("In use");
+    expect(fs.existsSync(path.join(dir, "work"))).toBe(false);
+  });
+
+  it("says the disk is full when the copy back fails, cleans up both work folders and keeps running", () => {
+    const { dir, pbf } = home();
+    const work = path.join(tempDir("outpost-sidecar-usb-"), "outpost-streets-work");
+    ask(dir, { id: "job9", name: "Kent", extracts: [pbf], work });
+    const out = run(dir, "handle_request; echo still-here; stop_service", { CP_FULL: "1" });
+    expect(out).toContain("still-here");
+    const status = statusOf(dir);
+    expect(status).toMatchObject({ state: "failed", id: "job9" });
+    expect(status.message).toMatch(/ran out of space/);
+    expect(fs.existsSync(path.join(dir, "work"))).toBe(false);
+    expect(fs.existsSync(path.join(work, "build"))).toBe(false);
+    expect(inUse(dir)).toBe("In use");
+  });
+
+  it("says the disk is full when the streets' own work folder cannot be made, and keeps running", () => {
+    const { dir, pbf } = home();
+    const work = path.join(tempDir("outpost-sidecar-usb-"), "outpost-streets-work");
+    ask(dir, { id: "job12", name: "Kent", extracts: [pbf], work });
+    const out = run(dir, "handle_request; echo still-here; stop_service", { MKDIR_FULL: "1" });
+    expect(out).toContain("still-here");
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: "job12" });
+    expect(statusOf(dir).message).toMatch(/ran out of space/);
+    expect(fs.existsSync(path.join(work, "build"))).toBe(false);
+    expect(inUse(dir)).toBe("In use");
+  });
+
+  it("says in its last status when a cancel came after the swap had begun", () => {
+    const { dir, pbf } = home();
+    ask(dir, { id: "job13", name: "Kent", extracts: [pbf] });
+    run(dir, "handle_request; stop_service", { CANCEL_AT_SERVE: "job13" });
+    expect(statusOf(dir)).toMatchObject({ state: "ready", id: "job13", stage: "cancel-too-late" });
+    expect(inUse(dir)).toBe("Kent");
+    expect(fs.existsSync(path.join(dir, "cancel"))).toBe(false);
+  });
+
+  it("on starting again, removes a build's work folder on another disk left by a restart", () => {
+    const { dir } = home();
+    const work = path.join(tempDir("outpost-sidecar-usb-"), "outpost-streets-work");
+    fs.mkdirSync(path.join(work, "build"), { recursive: true });
+    fs.writeFileSync(path.join(work, "build", "tiles.tar"), "half");
+    fs.writeFileSync(path.join(dir, "last-request.json"), JSON.stringify({ id: "job10", work }));
+    fs.mkdirSync(path.join(dir, "work"));
+    run(dir, "clean_up_after_restart");
+    expect(fs.existsSync(path.join(work, "build"))).toBe(false);
+    expect(fs.existsSync(path.join(dir, "work"))).toBe(false);
+    // Never anything not so named.
+    const other = path.join(tempDir("outpost-sidecar-usb-"), "photos");
+    fs.mkdirSync(path.join(other, "build"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "last-request.json"), JSON.stringify({ id: "job11", work: other }));
+    run(dir, "clean_up_after_restart");
+    expect(fs.existsSync(path.join(other, "build"))).toBe(true);
+  });
+
+  it("starts the streets service again during a build if it stops", () => {
+    const { dir } = home();
+    run(
+      dir,
+      'start_service; kill "$SERVICE_PID"; wait "$SERVICE_PID" 2>/dev/null || true; run_stage "$VALHALLA_HOME" tiles "Building" /bin/sleep 0.3; stop_service',
+    );
+    const served = fs.readFileSync(path.join(dir, "service.log"), "utf8").trim().split("\n");
+    expect(served).toHaveLength(2);
+  });
+
+  it("keeps the status file's time fresh while it runs, and never makes one that is not there", () => {
+    const { dir } = home();
+    run(dir, "heartbeat & beat=$!; /bin/sleep 0.3; kill $beat");
+    expect(fs.existsSync(path.join(dir, "status.json"))).toBe(false);
+    run(dir, 'write_status idle "" ""');
+    const old = new Date(Date.now() - 3_600_000);
+    fs.utimesSync(path.join(dir, "status.json"), old, old);
+    run(dir, "heartbeat & beat=$!; /bin/sleep 0.3; kill $beat");
+    expect(fs.statSync(path.join(dir, "status.json")).mtimeMs).toBeGreaterThan(Date.now() - 60_000);
+  });
+});

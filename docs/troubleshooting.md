@@ -329,6 +329,18 @@ Valhalla" means `OUTPOST_VALHALLA_URL` points at another program. "The streets s
 status cannot be read" means its status file is damaged: restart the container, as above
 ([deployment.md](deployment.md#street-routes)).
 
+### "The walking and cycling service is not running" (building walking and cycling)
+
+A build was asked for, or was under way, and the streets service's container is not
+running: stopped, or stopped part of the way through ("stopped during the build"). Nothing
+waits for it, and the walking and cycling in use are as they were. Start it with the
+commands above, then **Try again** on Offline maps: the build starts afresh. After a power
+cut Outpost gives the service three minutes to start again and asks it again for a build
+it lost; "restarted during this build 3 times" means it keeps stopping: read its log.
+"Still busy with another build after 3 hours" is the one wait: the service was building
+something else all that time. "The disk ran out of space" or "Not enough free space" name
+the disk to free space on; the half-built files are removed.
+
 ### "No way joins these points", "That is too far for this way of travelling", or "away from every street"
 
 The streets service planned nothing for these points. No way joins them on foot or by

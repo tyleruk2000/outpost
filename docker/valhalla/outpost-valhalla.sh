@@ -14,20 +14,35 @@
 #                   "work": "/storage/usb-ssd/outpost-streets-work"}                 optional, see below
 #                  {"id": "...", "name": "United Kingdom", "import": "/storage/internal/…/streets-2026-11-23.tar"}
 #                  {"id": "...", "remove": true}   stops serving and deletes the streets in use
-#                  Taken once: it is renamed to last-request.json when work starts.
+#                  Taken once: it is renamed to last-request.json when work starts. "id" is
+#                  letters, digits and _~.- (Outpost's task id, "~2" and on for a later try);
+#                  a field with a control character in it (a path, "work", "import") refuses
+#                  the request; one in "name" becomes a space. "remove" counts only as the
+#                  JSON true. The fields reach the shell NUL-separated, so nothing in one can
+#                  be read as another.
 #                  "work" puts a build's working files (and its ~50 GB of writes for Great Britain)
 #                  in that folder instead of /tiles/work: a USB SSD rather than an SD card. Its
 #                  last part must be "outpost-streets-work" (it is deleted afterwards), and the
 #                  storage it is on must be mounted read-write in this service.
-#   cancel         an empty file: stops a build under way (the tiles in use stay).
+#   cancel         the id of the build to stop (the tiles in use stay); one naming another id
+#                  is left over and stops nothing (an empty one, from an older Outpost, stops
+#                  whatever is building). Looked for before each step, every 5 s during one,
+#                  and once more before the swap; once the swap has begun it is too late.
 # Answering:
 #   status.json    {"state": "idle"|"building"|"ready"|"failed", "id", "name", "stage", "message",
-#                   "startedAt", "finishedAt", "current": tileset.json or null}
+#                   "startedAt", "finishedAt", "current": tileset.json or null, "heartbeatS": 30}
+#                  Touched every heartbeatS seconds while the service runs (see heartbeat):
+#                  Outpost takes one untouched for minutes as the service not running.
+#                  "failed" with stage "request": the request could not be read (its id, when
+#                  that could be). "ready" with stage "cancel-too-late": a cancel came once the
+#                  swap had begun, and the new streets are in use.
 #   current/       tiles.tar, valhalla.json, tileset.json: what is served
 #                  tileset.json: {"name", "extracts": [{"file", "bytes"}], "builtAt", "tarBytes", "valhalla", "regions"}
 #
 # A build works in /tiles/work and replaces current/ only when it has finished; a failed
-# or stopped build leaves the tiles in use as they were. Measured on a Raspberry Pi 5
+# or stopped build leaves the tiles in use as they were, and its work folders (here, and
+# on another disk) are removed, also on starting again after a restart cut one short.
+# Measured on a Raspberry Pi 5
 # (8 GB): Great Britain takes about an hour with two threads and writes about 53 GB to
 # the disk it works on; see docs/development/street-routes-measurements.md.
 set -euo pipefail
@@ -38,19 +53,23 @@ SERVE_THREADS="${VALHALLA_SERVE_THREADS:-2}"
 # Stop a build when the computer has less memory than this left (MB), so that Outpost
 # and everything else on it keep working.
 MIN_AVAILABLE_MB="${VALHALLA_MIN_AVAILABLE_MB:-800}"
+# How often, in seconds, the service touches status.json while it runs (see heartbeat).
+HEARTBEAT_S=30
 PORT=8002
 
 log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
 now_ms() { python3 -c 'import time; print(int(time.time() * 1000))'; }
 
 # write_status STATE STAGE MESSAGE: status.json, written whole and renamed into place.
+# Never stops the service: a status that cannot be written (a full disk) is logged, and
+# the next one tries again.
 STATUS_ID=""
 STATUS_NAME=""
 STATUS_STARTED=null
 STATUS_FINISHED=null
 write_status() {
-  STATE="$1" STAGE="$2" MESSAGE="$3" ID="$STATUS_ID" NAME="$STATUS_NAME" \
-    STARTED="$STATUS_STARTED" FINISHED="$STATUS_FINISHED" HOME_DIR="$HOME_DIR" python3 - <<'EOF'
+  STATE="$1" STAGE="$2" MESSAGE="$3" ID="$STATUS_ID" NAME="$STATUS_NAME" HEARTBEAT_S="$HEARTBEAT_S" \
+    STARTED="$STATUS_STARTED" FINISHED="$STATUS_FINISHED" HOME_DIR="$HOME_DIR" python3 - <<'EOF' || { log "status.json could not be written ($1)"; rm -f "$HOME_DIR/status.json.part"; }
 import json, os
 home = os.environ["HOME_DIR"]
 current = None
@@ -71,12 +90,44 @@ status = {
     "startedAt": num("STARTED"),
     "finishedAt": num("FINISHED"),
     "current": current,
+    "heartbeatS": int(os.environ["HEARTBEAT_S"]),
 }
 tmp = os.path.join(home, "status.json.part")
 with open(tmp, "w") as f:
     json.dump(status, f)
 os.replace(tmp, os.path.join(home, "status.json"))
 EOF
+}
+
+# heartbeat: touches status.json every HEARTBEAT_S seconds for as long as the service runs,
+# in a process of its own so that a long step of a build does not hold it up. Outpost takes
+# a status.json that has not changed for some minutes as the service not running (its
+# container stopped), rather than following a build that is not happening. It never makes
+# a status.json that is not there.
+heartbeat() {
+  while true; do
+    touch -c "$HOME_DIR/status.json" 2>/dev/null || true
+    sleep "$HEARTBEAT_S"
+  done
+}
+
+# cancelled: a cancel for the build under way. Outpost writes the build's id in it; one
+# for another id is left over from an earlier build and stops nothing. (An empty one,
+# from an older Outpost, stops whatever is building.)
+cancelled() {
+  [ -e "$HOME_DIR/cancel" ] || return 1
+  local said
+  said=$(head -c 200 "$HOME_DIR/cancel" 2>/dev/null || true)
+  [ -z "$said" ] || [ "$said" = "$STATUS_ID" ]
+}
+
+# keep_serving: starts valhalla_service again if it has stopped, also while a build runs.
+keep_serving() {
+  if [ -n "$SERVICE_PID" ] && ! kill -0 "$SERVICE_PID" 2>/dev/null; then
+    log "valhalla_service stopped; starting it again"
+    SERVICE_PID=""
+    start_service
+  fi
 }
 
 # write_config DIR: a Valhalla configuration reading DIR/tiles.tar, with nothing fetched:
@@ -117,17 +168,23 @@ low_priority() {
 }
 
 # run_stage DIR STAGE MESSAGE COMMAND...: one step of a build, at low priority, stopped
-# when cancelled or when memory runs short. Returns 0, or 1 with REASON set.
+# when cancelled or when memory runs short. Returns 0, or 1 with REASON set. While it
+# runs, valhalla_service is started again if it stops (the streets in use keep answering).
 REASON=""
 run_stage() {
   local dir="$1" stage="$2" message="$3"
   shift 3
-  [ -n "$STATUS_ID" ] && write_status building "$stage" "$message"
+  if cancelled; then
+    REASON="Stopped."
+    return 1
+  fi
+  if [ -n "$STATUS_ID" ]; then write_status building "$stage" "$message"; fi
   log "$stage: $message"
   ${PRIORITY[@]+"${PRIORITY[@]}"} "$@" >>"$dir/build.log" 2>&1 &
   local pid=$!
   while kill -0 "$pid" 2>/dev/null; do
-    if [ -e "$HOME_DIR/cancel" ]; then
+    keep_serving
+    if cancelled; then
       kill "$pid" 2>/dev/null || true
       wait "$pid" 2>/dev/null || true
       REASON="Stopped."
@@ -144,7 +201,11 @@ run_stage() {
     sleep 5
   done
   if ! wait "$pid"; then
-    REASON="Valhalla stopped at \"$stage\": $(tail -n 3 "$dir/build.log" | tr '\n' ' ' | cut -c1-400)"
+    if grep -q "No space left on device" "$dir/build.log" 2>/dev/null; then
+      REASON="The disk ran out of space at \"$stage\". The walking and cycling in use are as they were. Free some space on it (or choose another disk under Where it works), then try again."
+    else
+      REASON="Valhalla stopped at \"$stage\": $(tail -n 3 "$dir/build.log" | tr '\n' ' ' | cut -c1-400)"
+    fi
     return 1
   fi
 }
@@ -238,28 +299,57 @@ stop_service() {
 
 handle_request() {
   local request="$HOME_DIR/request.json"
-  mv "$request" "$HOME_DIR/last-request.json"
-  rm -f "$HOME_DIR/cancel"
-  local fields
-  fields=$(python3 -c '
-import json, sys
+  # Outpost may take a request back (a cancel) between the look and the move: nothing to do then.
+  mv "$request" "$HOME_DIR/last-request.json" 2>/dev/null || return 0
+  # A cancel left for another build stops nothing; one for this build, written as it was taken, still counts.
+  local left_cancel=""
+  [ -e "$HOME_DIR/cancel" ] && left_cancel=$(head -c 200 "$HOME_DIR/cancel" 2>/dev/null || true)
+  # The fields, checked, one after another with a NUL between: a line break in a name stays in the name.
+  local fields_file="$HOME_DIR/request.fields" id_file="$HOME_DIR/request.id"
+  rm -f "$id_file"
+  if ! python3 - "$HOME_DIR/last-request.json" "$fields_file" "$id_file" <<'EOF' 2>/dev/null; then
+import json, re, sys
 r = json.load(open(sys.argv[1]))
-print(str(r.get("id") or ""))
-print(str(r.get("name") or "Streets"))
-print(str(r.get("import") or ""))
-print(str(r.get("work") or ""))
-print("yes" if r.get("remove") is True else "")
-for p in r.get("extracts") or []:
-    print(str(p))
-' "$HOME_DIR/last-request.json" 2>/dev/null) || {
-    STATUS_ID="" STATUS_NAME="" STATUS_STARTED=null STATUS_FINISHED=null
-    write_status failed "" "The request could not be read."
-    return
-  }
-  local id name import_from work_from remove
-  local -a extracts=()
-  { read -r id; read -r name; read -r import_from; read -r work_from; read -r remove; while read -r line; do extracts+=("$line"); done; } <<<"$fields"
+control = re.compile(r"[\x00-\x1f\x7f]")
+def text(key, default=""):
+    value = r.get(key)
+    if value is None:
+        return default
+    if not isinstance(value, str) or control.search(value):
+        raise ValueError(key)
+    return value
+if not isinstance(r, dict):
+    raise ValueError("request")
+rid = r.get("id")
+if not isinstance(rid, str) or not re.fullmatch(r"[A-Za-z0-9_~.-]{1,100}", rid):
+    raise ValueError("id")
+# A request with a good id and a bad field is answered by that id, so Outpost knows which it was.
+with open(sys.argv[3], "w") as f:
+    f.write(rid)
+name = r.get("name")
+name = " ".join(control.sub(" ", name).split())[:400] if isinstance(name, str) else ""
+extracts = r.get("extracts") or []
+if not isinstance(extracts, list) or any(not isinstance(p, str) or not p or control.search(p) for p in extracts):
+    raise ValueError("extracts")
+fields = [rid, name or "Streets", text("import"), text("work"), "yes" if r.get("remove") is True else ""] + extracts
+with open(sys.argv[2], "w") as f:
+    f.write("".join(field + "\0" for field in fields))
+EOF
+    rm -f "$fields_file"
+    # Stage "request": the request itself could not be read, which Outpost says as such (not a lost build).
+    STATUS_ID="$(cat "$id_file" 2>/dev/null || true)" STATUS_NAME="" STATUS_STARTED=null STATUS_FINISHED=$(now_ms)
+    rm -f "$id_file"
+    write_status failed request "The request could not be read."
+    return 0
+  fi
+  rm -f "$id_file"
+  local -a fields=()
+  mapfile -d '' -t fields <"$fields_file"
+  rm -f "$fields_file"
+  local id="${fields[0]}" name="${fields[1]}" import_from="${fields[2]}" work_from="${fields[3]}" remove="${fields[4]}"
+  local -a extracts=("${fields[@]:5}")
   STATUS_ID="$id" STATUS_NAME="$name" STATUS_STARTED=$(now_ms) STATUS_FINISHED=null
+  if [ -n "$left_cancel" ] && [ "$left_cancel" != "$id" ]; then rm -f "$HOME_DIR/cancel"; fi
   if [ "$remove" = "yes" ]; then
     write_status building remove "Removing the streets"
     stop_service
@@ -267,8 +357,10 @@ for p in r.get("extracts") or []:
     STATUS_FINISHED=$(now_ms)
     log "removed the streets in use"
     write_status idle "" ""
-    return
+    return 0
   fi
+  # Said at once, so that Outpost knows the request was taken and by which build.
+  write_status building "" "Starting"
   local work="$HOME_DIR/work"
   REASON=""
   local ok=true
@@ -293,11 +385,24 @@ for p in r.get("extracts") or []:
       REQUEST_FILE="$HOME_DIR/last-request.json" build "$work" "$name" "${extracts[@]}" || ok=false
     fi
   fi
-  # Built on another disk: bring the finished streets onto the streets' volume before the swap.
+  # Built on another disk: bring the finished streets onto the streets' volume before the swap,
+  # when there is room for them there. The copy's log stays on the other disk, which has room.
   if $ok && [ "$work" != "$HOME_DIR/work" ]; then
     rm -rf "$HOME_DIR/work"
-    mkdir -p "$HOME_DIR/work"
-    if run_stage "$HOME_DIR/work" swap "Copying the new streets" cp "$work/tiles.tar" "$work/tileset.json" "$HOME_DIR/work/"; then
+    local size="" free="" tar_bytes="" tileset_bytes=""
+    # Each step can fail on a full disk; none may stop the service (set -e), each says so instead.
+    if mkdir -p "$HOME_DIR/work" 2>/dev/null && tar_bytes=$(stat -c %s "$work/tiles.tar" 2>/dev/null) &&
+      tileset_bytes=$(stat -c %s "$work/tileset.json" 2>/dev/null) &&
+      free=$(df -B1 --output=avail "$HOME_DIR/work" 2>/dev/null | tail -n 1) && [ -n "$free" ]; then
+      size=$((tar_bytes + tileset_bytes))
+    fi
+    if [ -z "$size" ]; then
+      ok=false
+      REASON="The streets' own disk (the valhalla-tiles volume) ran out of space, or could not be written, as the new streets were brought onto it. The walking and cycling in use are as they were. Free some space there, then try again."
+    elif [ "$free" -lt "$size" ]; then
+      ok=false
+      REASON="Not enough free space to bring the new streets onto the streets' own disk (the valhalla-tiles volume): they take about $((size / 1000000000 + 1)) GB, and $((free / 1000000000)) GB is free. The walking and cycling in use are as they were. Free some space there, then try again."
+    elif run_stage "$work" swap "Copying the new streets" cp "$work/tiles.tar" "$work/tileset.json" "$HOME_DIR/work/"; then
       cp "$work/build.log" "$HOME_DIR/work/build.log" 2>/dev/null || true
       rm -rf "$work"
       work="$HOME_DIR/work"
@@ -305,24 +410,55 @@ for p in r.get("extracts") or []:
       ok=false
     fi
   fi
+  # A cancel that came as the build ended: the new streets are not put in use.
+  if $ok && cancelled; then
+    ok=false
+    REASON="Stopped."
+  fi
   STATUS_FINISHED=$(now_ms)
   if ! $ok; then
     log "failed: $REASON"
     cp "$work/build.log" "$HOME_DIR/last-build.log" 2>/dev/null || true
-    rm -rf "$work"
+    # Both work folders go before the status is written: on a full disk, that frees the room to write it.
+    rm -rf "$work" "$HOME_DIR/work"
+    if cancelled; then rm -f "$HOME_DIR/cancel"; fi
     write_status failed "" "$REASON"
-    return
+    return 0
   fi
-  # Swap: the old tiles go only once the new ones are in place.
+  # Swap: the old tiles go only once the new ones are in place. Past here a cancel is too late.
   write_status building swap "Starting the new streets"
   stop_service
   rm -rf "$HOME_DIR/previous"
-  [ -d "$HOME_DIR/current" ] && mv "$HOME_DIR/current" "$HOME_DIR/previous"
+  if [ -d "$HOME_DIR/current" ]; then mv "$HOME_DIR/current" "$HOME_DIR/previous"; fi
   mv "$work" "$HOME_DIR/current"
   cp "$HOME_DIR/current/build.log" "$HOME_DIR/last-build.log" 2>/dev/null || true
   rm -rf "$HOME_DIR/previous"
   start_service
-  write_status ready "" ""
+  # A cancel that came once the swap had begun: the new streets are in use, and the last status says so
+  # (stage "cancel-too-late"), so that Outpost reports what happened whatever the timing.
+  if cancelled; then
+    rm -f "$HOME_DIR/cancel"
+    log "a cancel came after the swap had begun; the new streets are in use"
+    write_status ready cancel-too-late "The cancel came too late: the new walking and cycling were already being put in use."
+  else
+    write_status ready "" ""
+  fi
+}
+
+# clean_up_after_restart: what a build cut short (the service stopped, the power cut) left:
+# its work folder here, and its folder on another disk, named in the last request taken
+# (only one called outpost-streets-work, never anything else); a swap cut short.
+clean_up_after_restart() {
+  rm -rf "$HOME_DIR/work" "$HOME_DIR/status.json.part" "$HOME_DIR/request.fields" "$HOME_DIR/request.id"
+  local work_from
+  work_from=$(python3 -c '
+import json, sys
+w = json.load(open(sys.argv[1])).get("work")
+print(w if isinstance(w, str) and "\n" not in w else "")
+' "$HOME_DIR/last-request.json" 2>/dev/null || true)
+  if [ -n "$work_from" ] && [ "$(basename "$work_from")" = "outpost-streets-work" ]; then rm -rf "$work_from/build"; fi
+  # A swap cut short: previous/ is the last complete set.
+  if [ ! -d "$HOME_DIR/current" ] && [ -d "$HOME_DIR/previous" ]; then mv "$HOME_DIR/previous" "$HOME_DIR/current"; fi
 }
 
 serve() {
@@ -331,21 +467,18 @@ serve() {
   # it must be able to write in this folder. This service runs as root and keeps writing.
   chown "${OUTPOST_UID:-1000}:${OUTPOST_GID:-1000}" "$HOME_DIR" 2>/dev/null || true
   chmod 0775 "$HOME_DIR" 2>/dev/null || true
-  rm -rf "$HOME_DIR/work" "$HOME_DIR/status.json.part"
-  # A swap cut short: previous/ is the last complete set.
-  if [ ! -d "$HOME_DIR/current" ] && [ -d "$HOME_DIR/previous" ]; then mv "$HOME_DIR/previous" "$HOME_DIR/current"; fi
-  trap 'stop_service; exit 0' TERM INT
+  clean_up_after_restart
+  local beat=""
+  trap 'stop_service; [ -n "$beat" ] && kill "$beat" 2>/dev/null; exit 0' TERM INT
   start_service
   if [ -n "$SERVICE_PID" ]; then write_status ready "" ""; else write_status idle "" ""; fi
+  heartbeat &
+  beat=$!
   while true; do
     if [ -e "$HOME_DIR/request.json" ]; then
       handle_request
     fi
-    if [ -n "$SERVICE_PID" ] && ! kill -0 "$SERVICE_PID" 2>/dev/null; then
-      log "valhalla_service stopped; starting it again"
-      SERVICE_PID=""
-      start_service
-    fi
+    keep_serving
     sleep 5 &
     wait $! || true
   done
