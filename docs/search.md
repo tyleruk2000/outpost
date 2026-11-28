@@ -93,6 +93,15 @@ in quotes is never widened. About 250 entries:
 The word as typed counts a little more than another way of saying it. Phrases such as
 "power cut" are found with their words near each other in any order.
 
+A word is also found in its other forms, said under "Also searched": "child" finds "children",
+"tooth" finds "teeth", "bitten" finds "bite", "frozen" finds "freeze", as "battery" always
+found "batteries" (only forms that are not also another word: not "found" for "find", or "lit" for "light"). Any verb spelt "-ise" is also searched as "-ize" and back, when your library holds the other spelling ("moisturise",
+"moisturize"). When one word of a question is in no passage of your library and is no
+slip for a word that is ("toddler"), the screen says "Nothing in your library mentions
+“toddler”" and shows results holding the rest of the question. When what is left only
+says what to do ("treating tetanus" with no page on tetanus), the pages holding "treating"
+are not about it: they are listed apart, under "Not about “tetanus”".
+
 ### Did you mean
 
 When a word you typed is in no passage of your library (or in only one or two, and few
@@ -133,7 +142,8 @@ results with some."
 Not searched: the notes trash, your page templates, and the household board.
 
 Emergency plans and supplies belong to a household: only the current household's are
-found. With several households, each such result names whose it is.
+found. A medical sheet is found in each household it is listed in (that of its person, in
+both for someone in two), by words, by meaning, and in what Answers and Chat are given. With several households, each such result names whose it is.
 
 Text is cut into passages of about 1,200 characters overlapping by 150 (**Settings →
 Reading documents**). A passage never crosses a page or heading, so a result points at
@@ -151,7 +161,8 @@ the results links to it:
   name: the place on the map.
 
 Never more than one, only on the first page of **Everything**, and never instead of the
-results.
+results. Quick search offers the same line, under **The answer in Outpost**, above what your
+library holds.
 
 ### Filters
 

@@ -29,3 +29,28 @@ describe("grading a title-only reference hit", () => {
     expect(gradeByPattern({ ...query, titleNeeds: "scald" }, hit("Burn"))).toBe(1);
   });
 });
+
+describe("grading a first aid document", () => {
+  const bleeding = { q: "stop bleeding", pi: ["bleed", "stop|press|pressure"] };
+  const section = (title: string, heading: string, text: string, collection: string | null = null) => ({
+    title,
+    collection,
+    passages: [{ heading, segments: [{ text }] }],
+  });
+
+  it("grades its section on the subject as the answer, as an article titled for it", () => {
+    expect(gradeByPattern(bleeding, section("First aid manual", "Severe bleeding", "Press firmly on the wound."))).toBe(3);
+    expect(gradeByPattern(bleeding, section("Manual", "Severe bleeding", "Press firmly on the wound.", "First aid"))).toBe(3);
+  });
+
+  it("grades as before a section on something else, one that does not say what to do, and other documents", () => {
+    // The text holds every pattern, but the section is about burns.
+    expect(gradeByPattern(bleeding, section("First aid manual", "Burns", "Cool it. If it is bleeding, press on it."))).toBe(2);
+    expect(gradeByPattern(bleeding, section("First aid manual", "Severe bleeding", "Bleeding is common."))).toBe(0);
+    // Not a first aid source: graded by its title and text, as before.
+    expect(gradeByPattern(bleeding, section("Nursing handbook", "Severe bleeding", "Press firmly on the bleeding wound."))).toBe(2);
+    expect(
+      gradeByPattern({ ...bleeding, titleNeeds: "nose" }, section("First aid manual", "Severe bleeding", "Press on the bleeding.")),
+    ).toBe(1);
+  });
+});

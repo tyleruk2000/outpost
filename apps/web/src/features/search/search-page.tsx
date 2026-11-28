@@ -1,8 +1,9 @@
 import type { SearchCard, SearchMode, SearchResponse, SearchResult, SearchSuggestion } from "@outpost/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronRight, ClipboardList, LoaderCircle, MapPin, Search as SearchIcon, Wrench, X } from "lucide-react";
+import { ChevronRight, LoaderCircle, Search as SearchIcon, X } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
+import { ANSWER_CARD_LABEL, AnswerCardContent } from "@/components/answer-card";
 import { findPlaces, type Place } from "@/components/find-places";
 import { EmptyState, ErrorState, Notice, Page } from "@/components/page";
 import { ScreensUnder } from "@/components/screens-under";
@@ -68,30 +69,18 @@ function GoTo({ places }: { places: Place[] }) {
   );
 }
 
-const CARD_ICONS = { tool: Wrench, plan: ClipboardList, place: MapPin } as const;
-
-/**
- * The one place in Outpost that is plainly the answer ("purify water": Tools: Water), above
- * the results. The server offers one only where the question leaves no doubt, never more.
- */
+/** The one place in Outpost that is plainly the answer (components/answer-card.tsx), above the results. */
 function AnswerCard({ card }: { card: SearchCard }) {
-  const Icon = CARD_ICONS[card.kind];
   return (
     <section aria-labelledby="answer-card" className="mt-4 max-w-[46rem]">
       <h2 id="answer-card" className="sr-only">
-        The answer in Outpost
+        {ANSWER_CARD_LABEL}
       </h2>
       <Link
         to={card.url}
         className="group flex min-h-11 items-start gap-3 rounded-panel border border-border bg-surface px-4 py-3 text-ink transition-colors duration-(--duration-fast) hover:border-border-strong"
       >
-        <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" strokeWidth={1.6} />
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium group-hover:underline group-hover:decoration-primary group-hover:underline-offset-4">
-            {card.title}
-          </span>
-          <span className="mt-0.5 block text-small text-ink-muted">{card.about}</span>
-        </span>
+        <AnswerCardContent card={card} />
         <ChevronRight aria-hidden className="mt-1 size-4 shrink-0 text-ink-faint" />
       </Link>
     </section>
@@ -202,8 +191,20 @@ const MODE_WORDS: Record<SearchMode, string> = {
   semantic: "found by meaning",
 };
 
-/** Said when too few results hold every word and results holding most of them follow. */
-function relaxedSentence(everyWord: number): string {
+const quoted = (words: string[]) => words.map((word) => `“${word}”`).join(" or ");
+
+/**
+ * Said when too few results hold every word and results holding most of them follow. When a word typed is in nothing
+ * the library holds, that is said first; and when what is left only says what to do ("treating"), the results are not
+ * about the question, and are listed apart.
+ */
+function relaxedSentence(everyWord: number, notInLibrary: string[] = [], apart = false): string {
+  if (notInLibrary.length > 0) {
+    const none = `Nothing in your library mentions ${quoted(notInLibrary)}`;
+    return apart
+      ? `${none}. Pages with only your other words are below, and are not about it.`
+      : `${none}; showing results with the rest of your words.`;
+  }
   if (everyWord === 0) return "No result has every word; showing results with some.";
   return `Only ${plural(everyWord, "result")} ${everyWord === 1 ? "has" : "have"} every word; results with some of them follow.`;
 }
@@ -848,7 +849,11 @@ export default function SearchPage() {
                     </Link>
                   </p>
                 )}
-                {own.length > 0 && data.relaxed ? <p className="mt-1 text-small text-ink">{relaxedSentence(data.everyWord)}</p> : null}
+                {own.length > 0 && data.relaxed ? (
+                  <p className="mt-1 text-small text-ink">
+                    {relaxedSentence(data.everyWord, data.notInLibrary ?? [], data.apart ?? false)}
+                  </p>
+                ) : null}
                 {/* A word nothing holds ("zzqqxxyy") still has things nearest to it in meaning: say that nothing was found. */}
                 {own.length > 0 &&
                 own.every((result) => result.sources.length > 0 && result.sources.every((source) => source === "semantic")) ? (
@@ -915,7 +920,19 @@ export default function SearchPage() {
                     {warning.message}
                   </Notice>
                 ))}
-                {list.shown.length > 0 ? (
+                {list.shown.length > 0 && data.apart && data.notInLibrary?.length ? (
+                  // Not about the question: the words left only say what to do. Apart, under a heading that says so.
+                  <section aria-labelledby="apart-results" className="mt-4">
+                    <h2 id="apart-results" className="text-small font-medium text-ink-muted">
+                      Not about {quoted(data.notInLibrary)}: pages with your other words
+                    </h2>
+                    <ol className="mt-1 divide-y divide-border" {...list.hold}>
+                      {list.shown.map((result) => (
+                        <ResultRow key={`${result.kind}:${result.entityId}`} result={result} />
+                      ))}
+                    </ol>
+                  </section>
+                ) : list.shown.length > 0 ? (
                   // Reference articles join it as they come, in score order; a person's own never wait for them.
                   <ol className="mt-1 divide-y divide-border" {...list.hold}>
                     {list.shown.map((result) => (

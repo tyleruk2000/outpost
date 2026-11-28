@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
+import { besideWordsFor } from "../src/modules/search/service.ts";
 import { type BuiltInEmbedder, createBuiltInEmbedder } from "../src/modules/semantic/built-in.ts";
 import manifest from "../src/modules/semantic/built-in-model.json" with { type: "json" };
 import {
@@ -558,6 +559,30 @@ describe.skipIf(!modelPresent)(`the built-in embedding model, run for real (${mo
       (await app.api("GET", `/api/search?q=${encodeURIComponent("what length should the aerial be")}&mode=semantic`)).body.results[0]
         .entityId,
     ).toBe("n-aerial");
+    // The floor for meaning the words do not back (UNANCHORED_FLOORS) lies between these two, measured with this model:
+    // this question beside its answer, and the nearest any nonsense came on 10,600 passages. A model that moved
+    // either across it would let nonsense in or keep a real answer out.
+    const floor = besideWordsFor(BUILT_IN_MODEL_ID).unanchored;
+    const nearest = async (q: string) => (await search.searchPassages({ q, mode: "semantic", limit: 1 })).hits[0]?.similarity ?? 0;
+    expect(await nearest(question)).toBeGreaterThan(floor);
+    search.upsert({
+      kind: "note",
+      entityId: "n-mug",
+      title: "questions/tagged/filament-choice_page=4",
+      url: "/notes/n-mug",
+      sections: [
+        {
+          text: "...Is Safe to Drink From/Dishwasher/Microwave Safe I'm looking to get printed a design for a coffee mug, which needs to be dishwasher safe, microwavable safe, a",
+        },
+      ],
+    });
+    expect((await app.api("POST", "/api/semantic/index")).status).toBe(200);
+    await app.ctx.jobs.whenIdle();
+    const nonsense = await nearest("purple monkey dishwasher");
+    // The mug page, 0.43 as measured: near enough to be the one it was, below the floor.
+    expect(nonsense).toBeGreaterThan(0.4);
+    expect(nonsense).toBeLessThan(floor);
+    search.remove("note", "n-mug");
     // The default mode is now hybrid, and still finds it.
     const hybrid = (await app.api("GET", `/api/search?q=${encodeURIComponent(question)}`)).body;
     expect(hybrid.mode).toBe("hybrid");

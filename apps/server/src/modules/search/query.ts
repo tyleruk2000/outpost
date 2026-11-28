@@ -29,6 +29,12 @@ export interface ParsedQuery {
   /** For each required term: other ways of saying it, any of which satisfies it (`expandQuery`). */
   alternatives?: string[][];
   /**
+   * For each required term: those of its `alternatives` that are the same word in another
+   * form ("children" for "child", forms.ts). They count nearly as typed, and are shown as
+   * also searched like the rest.
+   */
+  wordForms?: string[][];
+  /**
    * For each required term: several typed words joined because together they mean one
    * thing ("power cut"). Their words must be near each other, in any order.
    */
@@ -93,38 +99,39 @@ export function parseQuery(input: string): ParsedQuery {
  * "power cut" also "power outage" and "blackout". Words in quotes stay as typed. Also
  * returns what was added, as words to show the person.
  */
-export function expandQuery(parsed: ParsedQuery): { parsed: ParsedQuery; also: string[] } {
-  const expansions = findExpansions(parsed.required, parsed.quoted ?? []);
+export function expandQuery(parsed: ParsedQuery, known?: (word: string) => boolean): { parsed: ParsedQuery; also: string[] } {
+  const expansions = findExpansions(parsed.required, parsed.quoted ?? [], known);
   if (expansions.length === 0) return { parsed, also: [] };
   const required: string[] = [];
   const quoted: boolean[] = [];
   const alternatives: string[][] = [];
+  const wordForms: string[][] = [];
   const joined: boolean[] = [];
   let prefixLast = parsed.prefixLast;
   let index = 0;
+  const asTyped = (at: number) => {
+    required.push(parsed.required[at]!);
+    quoted.push(parsed.quoted?.[at] ?? false);
+    alternatives.push([]);
+    wordForms.push([]);
+    joined.push(false);
+  };
   for (const expansion of expansions) {
-    for (; index < expansion.start; index += 1) {
-      required.push(parsed.required[index]!);
-      quoted.push(parsed.quoted?.[index] ?? false);
-      alternatives.push([]);
-      joined.push(false);
-    }
+    for (; index < expansion.start; index += 1) asTyped(index);
     required.push(parsed.required.slice(expansion.start, expansion.start + expansion.length).join(" "));
     quoted.push(false);
-    alternatives.push(expansion.alternatives);
+    alternatives.push([...expansion.alternatives, ...(expansion.forms ?? [])]);
+    wordForms.push(expansion.forms ?? []);
     joined.push(expansion.length > 1);
-    // A recognised word is a whole word: it is not still being typed.
-    if (expansion.start + expansion.length === parsed.required.length) prefixLast = false;
+    // A recognised word is a whole word: it is not still being typed. A short word with other forms may be
+    // ("men" on the way to "menu"), so other forms alone leave it open.
+    if (expansion.start + expansion.length === parsed.required.length && expansion.alternatives.length > 0) prefixLast = false;
     index = expansion.start + expansion.length;
   }
-  for (; index < parsed.required.length; index += 1) {
-    required.push(parsed.required[index]!);
-    quoted.push(parsed.quoted?.[index] ?? false);
-    alternatives.push([]);
-    joined.push(false);
-  }
+  for (; index < parsed.required.length; index += 1) asTyped(index);
+  // Other forms of a word are listed too: everything searched besides what was typed is said.
   const also = [...new Set(alternatives.flat())];
-  return { parsed: { ...parsed, required, quoted, alternatives, joined, prefixLast }, also };
+  return { parsed: { ...parsed, required, quoted, alternatives, wordForms, joined, prefixLast }, also };
 }
 
 const quote = (term: string) => `"${term.replace(/"/g, '""')}"`;

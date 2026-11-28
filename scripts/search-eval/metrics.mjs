@@ -59,6 +59,8 @@ export function titleOnly(result) {
  * is made of nothing but the question's words ("Burn" for "what to do for a burn",
  * "Hypothermia" for "signs of hypothermia") is graded 2: that subject's own article, whose
  * text is not seen. "Ken Burns" or "Burn Away" hold words the question does not: still 1.
+ *
+ * A first aid document's section on the subject is graded as an article titled for it (`firstAidSection`).
  */
 export function gradeByPattern(query, result) {
   const patterns = query.pi.map((source) => new RegExp(source, "i"));
@@ -67,6 +69,7 @@ export function gradeByPattern(query, result) {
   if (query.not && new RegExp(query.not, "i").test(title)) return 0;
   const cap = query.titleNeeds && !new RegExp(query.titleNeeds, "i").test(title) ? 1 : 3;
   if (patterns.every((pattern) => pattern.test(title))) return Math.min(cap, 3);
+  if (firstAidSection(query, patterns, result)) return 3;
   const text = resultText(result);
   if (patterns.every((pattern) => pattern.test(text))) return Math.min(cap, 2);
   if (titleOnly(result) && patterns[0].test(title) && query.q) {
@@ -75,6 +78,29 @@ export function gradeByPattern(query, result) {
     if (words.length > 0 && words.every((word) => asked.has(roughStem(word)))) return Math.min(cap, 2);
   }
   return patterns.some((pattern) => pattern.test(title)) ? 1 : 0;
+}
+
+/** A first aid source, by its title or the collection it is in: "First aid manual", "St John Ambulance first aid". */
+const FIRST_AID = /\bfirst[- ]aid\b/i;
+
+/**
+ * A first aid document's section on the question's subject is the answer, as an article titled for it is: a
+ * first aid manual is titled "First aid manual" and its chapters "Severe bleeding" or "Burns", so its title holds
+ * none of the patterns and it could never earn more than 2. A shown passage whose heading holds the first pattern
+ * (what the question is about), and whose heading and text hold them all, makes it 3; `not` and `titleNeeds` are
+ * read against the title and that heading together.
+ */
+function firstAidSection(query, patterns, result) {
+  if (!FIRST_AID.test(`${result.title ?? ""} ${result.collection ?? ""}`)) return false;
+  return (result.passages ?? []).some((passage) => {
+    const heading = passage.heading ?? "";
+    if (!heading || !patterns[0].test(heading)) return false;
+    const titled = `${result.title ?? ""} ${heading}`;
+    if (query.not && new RegExp(query.not, "i").test(heading)) return false;
+    if (query.titleNeeds && !new RegExp(query.titleNeeds, "i").test(titled)) return false;
+    const text = `${heading} ${passage.segments.map((segment) => segment.text).join("")}`;
+    return patterns.every((pattern) => pattern.test(text));
+  });
 }
 
 const gain = (grade) => 2 ** grade - 1;

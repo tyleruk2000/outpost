@@ -4,6 +4,7 @@
  * "Did you mean" from the words the library holds.
  */
 import { afterEach, describe, expect, it } from "vitest";
+import { wordFormsOf } from "../src/modules/search/forms.ts";
 import { alternateQuery, expandQuery, parseQuery, plainQuery, toFtsQuery } from "../src/modules/search/query.ts";
 import { FORM_CREDIT, scoreFields, scoringTerms } from "../src/modules/search/score.ts";
 import { editDistance } from "../src/modules/search/suggest.ts";
@@ -70,7 +71,7 @@ describe("other ways of saying a word", () => {
     expect(expandQuery(parseQuery("paracetamol ")).also).toEqual(["acetaminophen"]);
     expect(expandQuery(parseQuery("aluminium ")).also).toEqual(["aluminum"]);
     expect(expandQuery(parseQuery("CPR ")).also).toContain("resuscitation");
-    expect(expandQuery(parseQuery("burns ")).also).toEqual(["scald"]);
+    expect(expandQuery(parseQuery("burns ")).also).toEqual(["scald", "burnt"]);
   });
 
   it("knows a phrase of the table by its words that matter, since the small ones are dropped first", () => {
@@ -119,6 +120,51 @@ describe("other ways of saying a word", () => {
     expect(spellingsOf("organism")).toEqual([]);
   });
 
+  it("spells any 'ise' verb with 'ize' and back, by rule, but not words whose 'ise' is no ending", () => {
+    // By rule only where the library holds the other spelling: everything is known here.
+    const known = () => true;
+    expect(spellingsOf("moisturise", known)).toEqual(["moisturize"]);
+    expect(spellingsOf("moisturize", known)).toEqual(["moisturise"]);
+    expect(spellingsOf("liquidised", known)).toEqual(["liquidized"]);
+    expect(spellingsOf("baptizing", known)).toEqual(["baptising"]);
+    expect(spellingsOf("emphasize", known)).toEqual(["emphasise"]);
+    // A spelling no passage holds is never made up: "practise" is not "practize", nor "imprecise" "imprecize".
+    const library = new Set(["moisturize"]);
+    const held = (word: string) => library.has(word);
+    expect(spellingsOf("moisturise", held)).toEqual(["moisturize"]);
+    expect(spellingsOf("practise", held)).toEqual([]);
+    expect(spellingsOf("imprecise", held)).toEqual([]);
+    // Without a word list, only the spellings listed (ISE): never one made by rule.
+    expect(spellingsOf("moisturise")).toEqual([]);
+    expect(spellingsOf("sterilise")).toEqual(["sterilize"]);
+    for (const word of [
+      "exercise",
+      "promise",
+      "surprise",
+      "advertise",
+      "supervised",
+      "otherwise",
+      "sunrise",
+      "tortoise",
+      "disguise",
+      "capsize",
+      "oversized",
+      "size",
+      "raise",
+      "visiting",
+    ]) {
+      expect(spellingsOf(word, known), word).toEqual([]);
+    }
+  });
+
+  it("searches a made spelling only when the library holds it", async () => {
+    const test = await app();
+    note(test, "p", "Practise drills", "Practise the fire drill twice a year.");
+    note(test, "m", "Dry hands", "Moisturize after washing in cold weather.");
+    expect((await search(test, "practise")).alsoSearched).toEqual([]);
+    expect((await search(test, "moisturise")).alsoSearched).toEqual(["moisturize"]);
+  });
+
   it("does not take a word for another that shares its stem", () => {
     // "tired" stems to "tire", but is not a tyre.
     expect(expandQuery(parseQuery("tired driving ")).also).toEqual([]);
@@ -139,7 +185,7 @@ describe("other ways of saying a word", () => {
     expect(expandQuery(parseQuery("change car battery ")).also).toEqual(["replace", "fit"]);
     expect(expandQuery(parseQuery("change of plan ")).also).toEqual([]);
     expect(expandQuery(parseQuery("treat water ")).also).toEqual(["purify", "disinfect"]);
-    expect(expandQuery(parseQuery("treat a burn ")).also).toEqual(["scald"]);
+    expect(expandQuery(parseQuery("treat a burn ")).also).toEqual(["scald", "burnt"]);
   });
 
   it("never widens a word in quotes", () => {
@@ -224,6 +270,95 @@ describe("other ways of saying a word", () => {
     kiwix.started.length = 0;
     await test.api("GET", `/api/search?q=${encodeURIComponent("caravan pressure")}`);
     expect(kiwix.started).toEqual(["qa: caravan pressure"]);
+  });
+});
+
+describe("other forms of the same word", () => {
+  it("knows the forms the stemmer cannot join: irregular plurals and past forms", () => {
+    expect(wordFormsOf("child")).toEqual(["children"]);
+    expect(wordFormsOf("children")).toEqual(["child"]);
+    expect(wordFormsOf("teeth")).toEqual(["tooth"]);
+    expect(wordFormsOf("foot")).toEqual(["feet"]);
+    expect(wordFormsOf("knives")).toEqual(["knife"]);
+    expect(wordFormsOf("bitten")).toContain("bite");
+    expect(wordFormsOf("biting")).toContain("bitten");
+    expect(wordFormsOf("frozen")).toEqual(expect.arrayContaining(["freeze", "froze"]));
+    expect(wordFormsOf("tying")).toContain("tie");
+    // "dies" and "died" share a stem: the index finds both by either.
+    expect(wordFormsOf("dying")).toEqual(["die", "dies"]);
+    // Regular endings are the stemmer's: nothing to add. Longer words that share a stem are other words.
+    expect(wordFormsOf("battery")).toEqual([]);
+    expect(wordFormsOf("personal")).toEqual([]);
+    expect(wordFormsOf("childhood")).toEqual([]);
+  });
+
+  it("leaves out every family where a form is commonly another word or sense", () => {
+    // Either side: "a sink" and "sank", "tears" and "torn", "lights" and "lit", "a fly" and "flew", "to found" and "find".
+    for (const word of [
+      ...["sink", "sank", "tears", "torn", "light", "lights", "lit", "drives", "drove", "means", "meant", "fly", "flies"],
+      ...["flew", "hide", "hidden", "find", "found", "people", "fed", "broke", "fall", "fallen", "drunk", "thought", "stand"],
+      ...["stood", "made", "lying", "lies", "given", "loaves", "appendices", "woke", "swollen", "blown", "drawn", "struck"],
+    ]) {
+      expect(wordFormsOf(word), word).toEqual([]);
+    }
+    expect(wordFormsOf("broken")).toEqual(["break"]);
+  });
+
+  it("searches them with the word, says so, and counts them nearly as typed", async () => {
+    const test = await app();
+    note(test, "r", "Rashes in children", "A rash that does not fade under a glass needs a doctor at once.");
+    note(test, "t", "Teeth", "Brush teeth twice a day.");
+    const child = await search(test, "child with a rash");
+    expect(ids(child)).toEqual(["r"]);
+    expect(child.alsoSearched).toContain("children");
+    expect(child.results[0].why).not.toMatch(/said another way/);
+    expect(ids(await search(test, "tooth"))).toEqual(["t"]);
+    const { parsed } = expandQuery(parseQuery("child "));
+    const terms = scoringTerms(parsed, () => 1);
+    expect(scoreFields(terms, { title: "Children", text: "" }).coverage).toBeCloseTo(FORM_CREDIT.inflected);
+  });
+
+  it("leaves the word still being typed open: 'men' may become 'menu'", () => {
+    expect(expandQuery(parseQuery("radio men")).parsed.prefixLast).toBe(true);
+  });
+
+  it("finds what holds the rest of a question when one of its words is in no passage at all", async () => {
+    const test = await app();
+    note(test, "dehydration", "Dehydration", "Signs of dehydration: thirst, dark urine, dizziness. Give small sips often.");
+    note(test, "water", "Water storage", "Store four litres of water per person per day. Water prevents dehydration.");
+    // "toddler" is in no passage, and is no slip for a word that is: what holds "dehydrated" is found, and says so.
+    const toddler = await search(test, "toddler dehydrated");
+    expect(ids(toddler)).toEqual(["dehydration", "water"]);
+    expect(toddler.relaxed).toBe(true);
+    expect(toddler.notInLibrary).toEqual(["toddler"]);
+    expect(toddler.apart).toBe(false);
+    // A slip for a word the library holds still counts in full: it is offered, not searched without.
+    const slip = await search(test, "dehydratoin storage");
+    expect(slip.didYouMean?.query).toBe("dehydration storage");
+  });
+
+  it("never takes pages holding only the action word for the answer when the subject is in no passage", async () => {
+    const test = await app();
+    note(test, "water", "Treating water", "Treat water by boiling it for a minute. Store it in clean containers.");
+    note(test, "burn", "Treating a burn", "Cool a burn under running water for twenty minutes. Fix a dressing loosely.");
+    note(test, "bike", "Fixing a puncture", "Fix the puncture with a patch, then store the bike indoors.");
+    // "tetanus", "sprocket", "anchovies", "gout": no passage holds them, and what is left says only what to do.
+    for (const [q, subject] of [
+      ["treating tetanus", "tetanus"],
+      ["fixing a sprocket", "sprocket"],
+      ["storing anchovies", "anchovies"],
+      ["how to treat gout", "gout"],
+    ] as const) {
+      const body = await search(test, q);
+      expect(body.notInLibrary, q).toEqual([subject]);
+      // Whatever holds the other words is offered apart from the results, never as the answer.
+      expect(body.apart, q).toBe(true);
+    }
+  });
+
+  it("leaves out 'has' and 'have', as it does 'is' and 'does'", () => {
+    expect(parseQuery("child has a fever").required).toEqual(["child", "fever"]);
+    expect(parseQuery("what to have in a grab bag").required).toEqual(["grab", "bag"]);
   });
 });
 

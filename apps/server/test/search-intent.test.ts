@@ -399,7 +399,7 @@ describe("what is kept in memory", () => {
       item: number;
     };
     expect(owners.ownerOf(row.chunk)).toBe(row.item);
-    expect(owners.item(row.item)).toEqual({ kind: "note", household: null });
+    expect(owners.item(row.item)).toEqual({ kind: "note", households: null });
     expect(owners.ownerOf(row.chunk + 10_000)).toBe(0);
   });
 

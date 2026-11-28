@@ -18,8 +18,30 @@ import type Database from "better-sqlite3";
 
 export interface ItemFacts {
   kind: string;
-  /** The household an item belongs to, for items kept per household (plans, supplies); null for the rest. */
-  household: string | null;
+  /**
+   * The households an item belongs to, for items kept per household (plans, supplies, a
+   * medical sheet: each household its person is in); null for the rest.
+   */
+  households: string[] | null;
+}
+
+/** True when an item may be found while `household` is the current one. */
+export function belongsTo(facts: ItemFacts | undefined, household: string): boolean {
+  return !facts || facts.households === null || facts.households.includes(household);
+}
+
+/** The households of an item as its row's meta holds them: `household`, or `households` (JSON, as SQLite gives it) for several. */
+export function householdsOf(household: unknown, households: unknown): string[] | null {
+  if (typeof household === "string") return [household];
+  let list = households;
+  if (typeof list === "string") {
+    try {
+      list = JSON.parse(list);
+    } catch {
+      return [];
+    }
+  }
+  return Array.isArray(list) ? list.filter((id): id is string => typeof id === "string") : null;
 }
 
 export interface Owners {
@@ -65,11 +87,11 @@ export function createOwners(sqlite: Database.Database): Owners {
         owner[id] = entityRowId;
       }
       items = new Map();
-      for (const [id, kind, household] of sqlite
-        .prepare("SELECT id, kind, json_extract(meta, '$.household') FROM search_entities")
+      for (const [id, kind, household, households] of sqlite
+        .prepare("SELECT id, kind, json_extract(meta, '$.household'), json_extract(meta, '$.households') FROM search_entities")
         .raw()
-        .iterate() as Iterable<[number, string, unknown]>) {
-        items.set(id, { kind, household: typeof household === "string" ? household : null });
+        .iterate() as Iterable<[number, string, unknown, unknown]>) {
+        items.set(id, { kind, households: householdsOf(household, households) });
       }
       isLoaded = true;
     },

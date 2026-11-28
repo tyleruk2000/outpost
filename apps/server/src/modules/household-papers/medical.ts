@@ -199,6 +199,11 @@ export function createMedicalService(ctx: AppContext, changed: () => void): Medi
       collection: "Medical sheets",
       url: `/prepare/medical/${sheet.id}`,
       tags: [],
+      // Found in each household the sheet is listed in, as on the screen, and in no other.
+      households: households()
+        .list()
+        .filter((household) => idsOf(household.id).includes(sheet.id))
+        .map((household) => household.id),
       sections: sections(sheet.record, new Date().toISOString().slice(0, 10)),
     });
   };
@@ -218,6 +223,11 @@ export function createMedicalService(ctx: AppContext, changed: () => void): Medi
   // A sheet linked to someone in a household goes with them; any other is kept with a household.
   const householdOf = (memberId: string | null, kept: string | null): string | null =>
     inSomeHousehold(memberId) ? null : (kept ?? households().currentId());
+
+  // Who is in which household decides where a sheet is found.
+  ctx.events.subscribe((event) => {
+    if (event.type === "households.changed" && inSearch()) reindexAll();
+  });
 
   let searchWas = inSearch();
   ctx.services.settings.onChange((settings) => {

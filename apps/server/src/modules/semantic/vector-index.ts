@@ -29,7 +29,15 @@ export interface VectorHit {
 export interface VectorIndex {
   upsert(modelId: string, items: Array<{ chunkId: number; contentHash: string; vector: Float32Array }>): void;
   /** Nearest `limit` chunks to `vector`, optionally restricted to some entity kinds, or to the passages of one item. */
-  query(modelId: string, vector: Float32Array, limit: number, kinds?: string[], within?: { kind: string; entityId: string }): VectorHit[];
+  /** The nearest passages, best first; never one of `exclude` (another household's, for one). */
+  query(
+    modelId: string,
+    vector: Float32Array,
+    limit: number,
+    kinds?: string[],
+    within?: { kind: string; entityId: string },
+    exclude?: ReadonlySet<number>,
+  ): VectorHit[];
   count(modelId: string): number;
   /** Whether any vector is stored for the model. Asked on every search, so it does not count them. */
   has(modelId: string): boolean;
@@ -165,11 +173,11 @@ export function createFlatVectorIndex(sqlite: Sqlite): VectorIndex {
       }
     },
 
-    query(modelId, vector, limit, kinds, within) {
+    query(modelId, vector, limit, kinds, within, exclude) {
       if (!kinds?.length && !within) {
         const matrix = matrixFor(modelId);
         if (!matrix || matrix.dimensions !== vector.length) return [];
-        return rescore(modelId, vector, matrix.nearest(vector, CANDIDATES(limit)), limit);
+        return rescore(modelId, vector, matrix.nearest(vector, CANDIDATES(limit), exclude), limit);
       }
       const kindFilter = kinds?.length ? `AND e.kind IN (${kinds.map(() => "?").join(",")})` : "";
       const itemFilter = within ? "AND e.kind = ? AND e.entity_id = ?" : "";
@@ -186,6 +194,7 @@ export function createFlatVectorIndex(sqlite: Sqlite): VectorIndex {
       const best: VectorHit[] = [];
       let floor = Number.NEGATIVE_INFINITY;
       for (const row of statement.iterate(modelId, ...bound) as IterableIterator<{ chunkId: number; vector: Buffer }>) {
+        if (exclude?.has(row.chunkId)) continue;
         const stored = new Float32Array(row.vector.buffer, row.vector.byteOffset, row.vector.byteLength / 4);
         if (stored.length !== vector.length) continue;
         let dot = 0;

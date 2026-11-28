@@ -36,7 +36,8 @@ not encrypted. Two switches, both off to start, let others see them:
   programs over MCP where that is on, may read them. The GP, pharmacy and next of kin are
   never given to a model.
 
-An encrypted sheet is never searched or read by a model.
+An encrypted sheet is never searched or read by a model. In search, a sheet is found only
+while a household it is listed in is the current one.
 
 ### Encrypting a sheet
 

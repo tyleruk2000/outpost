@@ -12,6 +12,7 @@ import { CornerDownLeft, Eraser, FolderInput, Globe, ListChecks, type LucideIcon
 import { Dialog } from "radix-ui";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { ANSWER_CARD_LABEL, AnswerCardContent } from "@/components/answer-card";
 import { searchRowFocus } from "@/components/ui/input";
 import { findGuides, useGuideIndex } from "@/features/help/guide-places";
 import { api } from "@/lib/api";
@@ -146,7 +147,12 @@ export function CommandPalette({
   // Every screen, those under another with its name first ("Radio: Repeaters"); with words typed, the sections of
   // Settings too. Nothing typed lists the screens alone.
   const guides = useGuideIndex(open);
-  const places = typed ? [...findPlaces(typed), ...findGuides(typed, guides)] : everyPlace.filter((place) => !place.section);
+  // The one place that is plainly the answer, as the search screen shows it: for the words searched, not those before.
+  const card = searching && !results.isPlaceholderData ? (results.data?.card ?? null) : null;
+  // The answer card is not offered twice.
+  const places = (typed ? [...findPlaces(typed), ...findGuides(typed, guides)] : everyPlace.filter((place) => !place.section)).filter(
+    (place) => place.to !== card?.url,
+  );
   const actions = everyAction.filter((action) => matchesWords(`${action.label}${action.keywords ? ` ${action.keywords}` : ""}`, typed));
 
   const doGroup =
@@ -222,6 +228,13 @@ export function CommandPalette({
                 </Command.Group>
               ) : null}
               {typed ? doGroup : null}
+              {card ? (
+                <Command.Group heading={ANSWER_CARD_LABEL} className={groupClass}>
+                  <Command.Item value={`__card ${card.url}`} onSelect={() => go(card.url)} className={`${itemClass} items-start`}>
+                    <AnswerCardContent card={card} compact />
+                  </Command.Item>
+                </Command.Group>
+              ) : null}
               {typed.length > 0 ? (
                 <>
                   <Command.Group heading={places.length + actions.length > 0 ? "In your library" : undefined} className={groupClass}>
@@ -239,7 +252,16 @@ export function CommandPalette({
                   </Command.Group>
                   {searching && results.data && results.data.results.length > 0 ? (
                     own.length > 0 ? (
-                      <Command.Group heading={results.data.relaxed ? "Closest matches" : "Top matches"} className={groupClass}>
+                      <Command.Group
+                        heading={
+                          results.data.apart && results.data.notInLibrary?.length
+                            ? `Nothing mentions ${results.data.notInLibrary.map((word) => `“${word}”`).join(" or ")}: pages with your other words`
+                            : results.data.relaxed
+                              ? "Closest matches"
+                              : "Top matches"
+                        }
+                        className={groupClass}
+                      >
                         {own.map((result) => (
                           <ResultItem key={`${result.kind}:${result.entityId}`} result={result} onSelect={() => go(resultHref(result))} />
                         ))}
@@ -297,7 +319,7 @@ export function CommandPalette({
             <p role="status" className="sr-only">
               {searching && results.isSuccess && !results.isFetching
                 ? (() => {
-                    const count = places.length + actions.length + own.length + referenceShown.length + toDownload.length;
+                    const count = (card ? 1 : 0) + places.length + actions.length + own.length + referenceShown.length + toDownload.length;
                     return count === 0 ? `Nothing matches ${debounced}` : `${count} ${count === 1 ? "result" : "results"}`;
                   })()
                 : ""}

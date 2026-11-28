@@ -1,5 +1,5 @@
 {
-  "about": "Household questions and what a good answer would be. `grades` grade the fixture library's items (3 the answer, 2 useful, 1 on the subject); `pi` are patterns that must all match a real library's result for it to count (all in the title: 3; all in title and text: 2; any in the title: 1). `sets` names the sets a question is in when not only the first: \"household\" (the first 56) and \"everyday\" (the searches the everyday searches the owner tried on a Raspberry Pi (November 2026), reported apart as well). \"persona\": the questions five people asked in the persona tests of 24 November 2026 (a relative at 200% text, a parent, a stressed walker, a teenager, someone abroad), graded from the Raspberry Pi's collections. `titleNeeds`: a result whose title does not match it is graded at most 1 (a page about another medicine that mentions this one is not the answer); `not`: a result whose title matches it is graded 0 (another meaning). `nonsense`: keyboard-mashing, where nothing should be found by meaning alone. \"fish\": how to preserve fish (the owner, 28 November 2026) and four ways of doing it, graded against what the catalogue offers on them (the USDA canning guide for seafood); salting and drying have nothing in the fixture library to find.",
+  "about": "Household questions and what a good answer would be. `grades` grade the fixture library's items (3 the answer, 2 useful, 1 on the subject); `pi` are patterns that must all match a real library's result for it to count (all in the title: 3; all in title and text: 2; any in the title: 1). `sets` names the sets a question is in when not only the first: \"household\" (the first 56) and \"everyday\" (the searches the everyday searches the owner tried on a Raspberry Pi (November 2026), reported apart as well). \"persona\": the questions five people asked in the persona tests of 24 November 2026 (a relative at 200% text, a parent, a stressed walker, a teenager, someone abroad), graded from the Raspberry Pi's collections. `titleNeeds`: a result whose title does not match it is graded at most 1 (a page about another medicine that mentions this one is not the answer); `not`: a result whose title matches it is graded 0 (another meaning). `nonsense`: keyboard-mashing, where nothing should be found by meaning alone. \"fish\": how to preserve fish (the owner, 28 November 2026) and four ways of doing it, graded against what the catalogue offers on them (the USDA canning guide for seafood); salting and drying have nothing in the fixture library to find. \"held-out-28-nov\": the 20 questions of the first held-out set (written 28 November 2026), moved here the same day because changes were made with some of them in view (docs/development/how-search-was-tuned.md); they no longer count as held out.",
   "queries": [
     {
       "q": "How to change car battery",
@@ -877,6 +877,187 @@
       },
       "pi": ["fish|salmon|trout|mackerel|herring|cod|seafood", "cann|canned|pressure canner"],
       "sets": ["fish"]
+    },
+    {
+      "q": "cool a scald",
+      "grades": {
+        "burns": 3,
+        "sunburn": 1
+      },
+      "pi": ["scald|burn"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "car tyre flat",
+      "grades": {
+        "tyre-change": 3,
+        "tyre-pressure": 2,
+        "tire-care": 1,
+        "bike-repair": 1
+      },
+      "pi": ["tyre|tire|wheel", "flat|puncture|change|repair"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "what do I do if the car overheats",
+      "grades": {
+        "car-overheating": 3,
+        "car-maint": 1
+      },
+      "pi": ["overheat|coolant|radiator"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "keeping warm in a power outage",
+      "grades": {
+        "power-cut": 2,
+        "power-outage": 2,
+        "shelter": 1,
+        "winter-driving": 1
+      },
+      "pi": ["power|outage|blackout", "warm|heat|cold"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "water for drinking on a hike",
+      "grades": {
+        "water-handbook": 3,
+        "supplies-list": 1
+      },
+      "pi": ["water", "drink|purif|filter|treat"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "how to splint a broken leg",
+      "grades": {
+        "first-aid": 2,
+        "nursing-book": 1
+      },
+      "pi": ["splint|fracture|broken"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "headache and dizziness at home",
+      "grades": {
+        "co-alarm": 3
+      },
+      "pi": ["carbon monoxide|headache|dizz"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "how to tie a clove hitch",
+      "grades": {
+        "knots": 3
+      },
+      "pi": ["clove hitch"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "pickled onions",
+      "grades": {
+        "pickling": 3
+      },
+      "pi": ["pickl"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "how long does bread keep in the freezer",
+      "grades": {
+        "food-storage": 3,
+        "freezer": 2
+      },
+      "pi": ["bread|freez", "keep|last|store|freez"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "child has diarrhoea",
+      "grades": {
+        "diarrhea": 3,
+        "oral-rehydration": 2
+      },
+      "pi": ["diarrh"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "find north at night",
+      "grades": {
+        "no-compass": 3,
+        "compass": 1,
+        "map-reading": 1
+      },
+      "pi": ["north|star|navigat"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "whistle signal for help",
+      "grades": {
+        "signal-rescue": 3
+      },
+      "pi": ["whistle|signal|distress"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "how much food per person",
+      "grades": {
+        "food-rationing": 3,
+        "supplies-list": 2
+      },
+      "pi": ["food|ration|calorie", "person|day|people|family"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "VHF distress channel",
+      "grades": {
+        "radio-freqs": 3,
+        "pmr446": 1
+      },
+      "pi": ["VHF|channel 16|distress|marine"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "solar charge a phone",
+      "grades": {
+        "solar-charger": 3,
+        "phone-charging": 2,
+        "solar-sizing": 1
+      },
+      "pi": ["solar", "phone|charg"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "lighting a wood burner",
+      "grades": {
+        "wood-stove": 3,
+        "fire-lighting": 1
+      },
+      "pi": ["stove|wood burn|fire"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "rescue breathing adult",
+      "grades": {
+        "cpr-adult": 3,
+        "first-aid": 2
+      },
+      "pi": ["rescue breath|CPR|resuscitat"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "storing diesel at home",
+      "grades": {
+        "fuel-storage": 3,
+        "gasoline-storage": 2
+      },
+      "pi": ["diesel|fuel|petrol", "stor"],
+      "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "flood water in the house",
+      "grades": {
+        "flood": 3
+      },
+      "pi": ["flood"],
+      "sets": ["held-out-28-nov"]
     }
   ]
 }

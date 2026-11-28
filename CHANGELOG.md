@@ -187,6 +187,17 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   (`/help/search-and-answers`).
 - Keeping the index up to date waits for someone to build it once, and never restarts a
   build they paused.
+- Irregular word forms the stemmer cannot join ("child" and "children", "tooth" and
+  "teeth", "bitten" and "bite"), every "-ise" verb spelt "-ize" too, "has" and "have" left
+  out like "is", and a question with one word your library does not hold at all finds
+  what holds the rest (28 November 2026).
+- With search by meaning on, nonsense with a real word in it ("skibidi toilet") no longer
+  lists pages found by meaning alone: when nothing holding all the words is itself close in
+  meaning, such a page must be plainly close (28 November 2026).
+- Quick search shows the answer card the Search screen shows; a medical sheet is found
+  only in the households it is listed in, by words, by meaning and in what Answers are
+  given; the evaluation grades a first aid document's section on the subject as the answer
+  (28 November 2026).
 
 #### Answers from your library
 

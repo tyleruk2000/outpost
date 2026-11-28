@@ -16,8 +16,8 @@
  *    after them, and the answer says so.
  */
 import type Database from "better-sqlite3";
-import type { Owners } from "./owners.ts";
-import { groupExpression, HIT_CLOSE, HIT_OPEN, type ParsedQuery, toFtsQuery } from "./query.ts";
+import { belongsTo, type Owners } from "./owners.ts";
+import { ACTION_WORDS, groupExpression, HIT_CLOSE, HIT_OPEN, type ParsedQuery, toFtsQuery } from "./query.ts";
 import { inverseFrequency, type ScoreParts, type ScoringTerm, scoreFields, scoringTerms } from "./score.ts";
 
 /** How many items, at least, are scored again: enough that BM25's order only decides what is looked at. */
@@ -60,6 +60,13 @@ export interface KeywordRanking {
   terms: ScoringTerm[];
   /** Some items hold the last word only as the start of a longer one: their snippets must mark it so. */
   prefixUsed: boolean;
+  /** Words typed that no passage the household may see holds (and no slip for one that does): what was searched without. */
+  notInLibrary?: string[];
+  /**
+   * What holds the rest of the question holds only what to do ("treating" for "treating tetanus"), not what it is
+   * about: offered apart, under the words the library lacks, never as the answer.
+   */
+  apart?: boolean;
 }
 
 interface Hit {
@@ -73,12 +80,19 @@ interface Hit {
  * How many passages hold each term, as the index finds it: the word itself (or any of
  * its other ways of being said), and only when that finds nothing, a word it begins.
  */
-export function countTerms(sqlite: Database.Database, parsed: ParsedQuery): number[] {
-  const count = sqlite.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?");
+export function countTerms(sqlite: Database.Database, parsed: ParsedQuery, hidden?: ReadonlySet<number>): number[] {
+  const all = sqlite.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?");
+  const among = sqlite.prepare(
+    "SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid IN (SELECT value FROM json_each(?))",
+  );
+  const ids = hidden?.size ? JSON.stringify([...hidden]) : null;
+  // Passages the current household may not see (another's plans, supplies and sheets) are not counted: how many
+  // passages hold a word must say nothing of words only they hold.
+  const count = (match: string) => (all.get(match) as { n: number }).n - (ids ? (among.get(match, ids) as { n: number }).n : 0);
   return parsed.required.map((_, index) => {
-    const exact = (count.get(groupExpression(parsed, index, false)) as { n: number }).n;
+    const exact = count(groupExpression(parsed, index, false));
     if (exact > 0 || !(parsed.prefixLast && index === parsed.required.length - 1)) return exact;
-    return (count.get(groupExpression(parsed, index, true)) as { n: number }).n;
+    return count(groupExpression(parsed, index, true));
   });
 }
 
@@ -93,12 +107,12 @@ const passageCounts = new WeakMap<Database.Database, { n: number; at: number }>(
  * minute, for passages removed some other way. Weights move by a hair for a few
  * passages more or less.
  */
-export function passageCount(sqlite: Database.Database): number {
+export function passageCount(sqlite: Database.Database, hidden?: ReadonlySet<number>): number {
   const kept = passageCounts.get(sqlite);
-  if (kept && Date.now() - kept.at < COUNT_TRUSTED_MS) return kept.n;
+  if (kept && Date.now() - kept.at < COUNT_TRUSTED_MS) return Math.max(1, kept.n - (hidden?.size ?? 0));
   const n = (sqlite.prepare("SELECT count(*) AS n FROM chunks").get() as { n: number }).n;
   passageCounts.set(sqlite, { n, at: Date.now() });
-  return n;
+  return Math.max(1, n - (hidden?.size ?? 0));
 }
 
 export function forgetPassageCount(sqlite: Database.Database): void {
@@ -106,10 +120,10 @@ export function forgetPassageCount(sqlite: Database.Database): void {
 }
 
 /** The weight of each term: how rare it is in the index. `counts` when already known (`countTerms`). */
-export function weighTerms(sqlite: Database.Database, parsed: ParsedQuery, counts?: number[]): ScoringTerm[] {
+export function weighTerms(sqlite: Database.Database, parsed: ParsedQuery, counts?: number[], hidden?: ReadonlySet<number>): ScoringTerm[] {
   if (parsed.required.length < 2) return scoringTerms(parsed, () => 1);
-  const rows = passageCount(sqlite);
-  const held = counts ?? countTerms(sqlite, parsed);
+  const rows = passageCount(sqlite, hidden);
+  const held = counts ?? countTerms(sqlite, parsed, hidden);
   return scoringTerms(parsed, (_, index) => inverseFrequency(rows, held[index]!));
 }
 
@@ -125,9 +139,14 @@ export function rankKeyword(
     owners: Owners;
     /** The current household: items kept per household are found only in their own. */
     household: string;
+    /** Passages the current household may not see: left out of every count. */
+    hidden?: ReadonlySet<number>;
+    /** True for a term no passage holds that looks like a slip for a word some do ("purifiy"): it still counts in full. */
+    misspelt?: (index: number) => boolean;
   },
 ): KeywordRanking {
-  const terms = weighTerms(sqlite, parsed, options.counts);
+  const counts = parsed.required.length > 1 ? (options.counts ?? countTerms(sqlite, parsed, options.hidden)) : undefined;
+  const terms = weighTerms(sqlite, parsed, counts, options.hidden);
   // The last word as typed first; as the start of a longer word only when that finds too little.
   const strictMatch = toFtsQuery(parsed, "all", undefined, false);
   if (!strictMatch) return { items: [], everyWord: 0, relaxed: false, facets: {}, total: 0, terms, prefixUsed: false };
@@ -148,8 +167,8 @@ export function rankKeyword(
       let item = byItem.get(entityRowId);
       if (!item) {
         const facts = owners.item(entityRowId);
-        // Another household's plans and supplies are not this one's to find.
-        if (!facts || (facts.household !== null && facts.household !== options.household)) continue;
+        // Another household's plans, supplies and medical sheets are not this one's to find.
+        if (!facts || !belongsTo(facts, options.household)) continue;
         item = { entityRowId, kind: facts.kind, hits: [] };
         byItem.set(entityRowId, item);
       }
@@ -243,22 +262,50 @@ export function rankKeyword(
 
   let relaxed = false;
   let added = 0;
+  let notInLibrary: string[] = [];
+  let apart = false;
   if (strictAll.length < FEW && parsed.required.length > 1) {
     // Words as typed: any one of them matched as a beginning would read every passage of every word
     // it begins ("sand*" with "water": tens of thousands), for items that hold too little anyway.
     const anyMatch = toFtsQuery(parsed, "any", undefined, false)!;
     const held = new Set(strictAll.map((item) => item.entityRowId));
     const others = group(anyMatch + tagClause).filter((item) => !held.has(item.entityRowId));
-    const kept = score(others.slice(0, RESCORE_POOL), false).filter((item) => item.parts.coverage >= RELAXED_COVERAGE);
+    // Of what the library holds: a word no passage holds ("kid" in a library that says "child") can be held by
+    // none of them, and counted at its full weight it left a question with one such word finding nothing. Only while
+    // most of the question is in the library: "purify stream water" in a library holding neither "stream" nor
+    // "water" is not answered by a page that says "treat".
+    const lacking = terms.map((_, index) => counts?.[index] === 0 && !options.misspelt?.(index));
+    const leaveOut = lacking.some(Boolean) && lacking.filter(Boolean).length * 2 <= terms.length;
+    // What is left must still say what the question is about: "treating" alone does not (query.ts `ACTION_WORDS`).
+    const aboutLeft = parsed.required.some(
+      (term, index) => !lacking[index] && term.split(" ").some((word) => !ACTION_WORDS.has(word.toLowerCase())),
+    );
+    const weight = (held: boolean) => terms.reduce((sum, term, index) => sum + (held && leaveOut && lacking[index] ? 0 : term.weight), 0);
+    const share = weight(true) > 0 ? weight(false) / weight(true) : 1;
+    const kept = score(others.slice(0, RESCORE_POOL), false).filter((item) => item.parts.coverage * share >= RELAXED_COVERAGE);
     for (const item of kept) facets[item.kind] = (facets[item.kind] ?? 0) + 1;
     const shown = kept.filter((item) => wanted(item.kind)).sort(byScore);
     if (shown.length > 0) {
       relaxed = true;
       added = shown.length;
       items.push(...shown);
+      if (leaveOut) {
+        notInLibrary = parsed.required.filter((_, index) => lacking[index]);
+        apart = !aboutLeft;
+      }
     }
   }
-  return { items, everyWord: strict.length, relaxed, facets, total: strict.length + added, terms, prefixUsed: begun.size > 0 };
+  return {
+    items,
+    everyWord: strict.length,
+    relaxed,
+    facets,
+    total: strict.length + added,
+    terms,
+    prefixUsed: begun.size > 0,
+    notInLibrary,
+    apart,
+  };
 }
 
 /** Snippets and the marked title for the passages that will be shown. */

@@ -55,8 +55,16 @@ const normalise = (word: string) => word.normalize("NFKD").replace(/\p{M}/gu, ""
 
 const nextLetter = (letter: string) => String.fromCodePoint(letter.codePointAt(0)! + 1);
 
-/** `failed` hears of a word list that could not be read. */
-export function createSuggester(sqlite: Database.Database, failed: (error: unknown) => void = () => {}) {
+/**
+ * `failed` hears of a word list that could not be read. `hidden` gives, for each word, how many of the passages
+ * the current household may not see hold it (another household's plans, supplies and sheets): they are taken off
+ * the word list's counts, so that a word only they hold is never offered.
+ */
+export function createSuggester(
+  sqlite: Database.Database,
+  failed: (error: unknown) => void = () => {},
+  hidden: () => ReadonlyMap<string, number> = () => new Map(),
+) {
   let vocabulary: Database.Statement | null = null;
   const words = () => {
     if (!vocabulary) {
@@ -77,7 +85,9 @@ export function createSuggester(sqlite: Database.Database, failed: (error: unkno
     let best: Candidate | null = null;
     /** The best word starting with another letter: a slip of the first key ("vattery" for "battery"). */
     let otherStart: Candidate | null = null;
-    const consider = (row: { term: string; doc: number }) => {
+    const unseen = hidden();
+    const consider = (listed: { term: string; doc: number }) => {
+      const row = { term: listed.term, doc: listed.doc - (unseen.get(listed.term) ?? 0) };
       if (row.doc < MIN_PASSAGES || Math.abs(row.term.length - word.length) > limit || row.term === word) return;
       // A small word ("and" for "sand") says nothing about what was looked for.
       if (row.term.length < 3 || STOP_WORDS.has(row.term)) return;
@@ -144,7 +154,28 @@ export function createSuggester(sqlite: Database.Database, failed: (error: unkno
     return query === q ? null : { query, words: changes.map((change) => change.word) };
   }
 
-  return { suggest, nearest: (typed: string, held: number) => safely(() => nearest(typed, held), failed) };
+  let exactly: Database.Statement | null = null;
+  /** True when a passage the current household may see holds `word` as written. */
+  function holds(word: string): boolean {
+    words();
+    exactly ??= sqlite.prepare("SELECT doc FROM temp.chunks_words_vocab WHERE term = ?").pluck();
+    const lower = normalise(word);
+    const doc = (exactly.get(lower) as number | undefined) ?? 0;
+    return doc - (hidden().get(lower) ?? 0) > 0;
+  }
+
+  return {
+    suggest,
+    nearest: (typed: string, held: number) => safely(() => nearest(typed, held), failed),
+    holds: (word: string) => {
+      try {
+        return holds(word);
+      } catch (error) {
+        failed(error);
+        return false;
+      }
+    },
+  };
 }
 
 /**
