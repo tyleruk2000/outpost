@@ -1,5 +1,6 @@
 /**
- * The Layers sheet on a phone, opened by the Layers button at the end of the search bar: one
+ * The Layers sheet on a phone, opened by the Layers button at the end of the search bar (on a wide
+ * screen the same list is a popover from the Layers button over the map): one
  * list of everything that can be drawn on the map, in the order a person looks for it. The map's
  * style; the layers of the map's own list (`mapTools`, `layer: true`) as switches; the things on
  * the map that the Layers tab held (heard on the radio, satellites, the reference layers); and
@@ -96,12 +97,24 @@ function LayerSwitch({ row }: { row: LayerRow }) {
   );
 }
 
+/** The map's layers as one list of named switches: "Shown on the map" in the Layers sheet or popover. */
+export function LayerSwitches({ tools }: { tools: MapTool[] }) {
+  return (
+    <ul className="divide-y divide-border border-y border-border">
+      {layerRows(tools).map((row) => (
+        <LayerSwitch key={row.id} row={row} />
+      ))}
+    </ul>
+  );
+}
+
 export function LayersSheet({
   at,
   onAt,
   tools,
   things,
   offline,
+  trigger,
 }: {
   /** Open, and at which page; null while closed. */
   at: LayersAt | null;
@@ -113,6 +126,8 @@ export function LayersSheet({
   things: ReactNode;
   /** What the Offline tab held, shown as a page inside the sheet. */
   offline: ReactNode;
+  /** On a wide screen, the Layers button over the map: the list is its popover. */
+  trigger?: ReactNode;
 }) {
   const style = tools.find((tool) => tool.id === "map-style" && tool.choices);
   // Moving between the sheet's two pages, the keyboard goes to the new page's way back, and back to the row that
@@ -131,8 +146,9 @@ export function LayersSheet({
   const thingsHeading = useId();
   return (
     <MapSheet
+      trigger={trigger}
       open={at !== null}
-      onOpenChange={(open) => !open && onAt(null)}
+      onOpenChange={(open) => onAt(open ? (at ?? "top") : null)}
       title={at === "offline" ? "Offline maps" : "Layers"}
       back={
         at === "offline"
@@ -161,11 +177,7 @@ export function LayersSheet({
           {rows.length > 0 ? (
             <section aria-labelledby={shownHeading}>
               <SheetGroupHeading id={shownHeading}>Shown on the map</SheetGroupHeading>
-              <ul className="divide-y divide-border border-y border-border">
-                {rows.map((row) => (
-                  <LayerSwitch key={row.id} row={row} />
-                ))}
-              </ul>
+              <LayerSwitches tools={tools} />
             </section>
           ) : null}
           <section aria-labelledby={thingsHeading}>

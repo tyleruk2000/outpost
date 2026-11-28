@@ -1,5 +1,6 @@
 /**
- * The Tools sheet on a phone, opened by the Tools button over the map: every tool of the map's
+ * The Tools sheet on a phone, opened by the Tools button over the map (on a wide screen the same
+ * list is a popover from that button): every tool of the map's
  * list (`mapTools`) that is not a layer, Where I am or North up, by name and with a line saying
  * what it does, then the three that act on the centre of the map as the menu of a long press
  * does on a point. Choosing one closes the sheet and takes the tool up as the column of icons did.
@@ -86,15 +87,18 @@ export function ToolsSheet({
   onOpenChange,
   tools,
   here,
+  trigger,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tools: MapTool[];
   here: HereTools;
+  /** On a wide screen, the Tools button over the map: the list is its popover. */
+  trigger?: ReactNode;
 }) {
   const rows = toolRows(tools, here);
   return (
-    <MapSheet open={open} onOpenChange={onOpenChange} title="Tools">
+    <MapSheet open={open} onOpenChange={onOpenChange} title="Tools" trigger={trigger}>
       <ul className="divide-y divide-border border-b border-border">
         {rows.map((row) => (
           <li key={row.id}>

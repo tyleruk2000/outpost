@@ -9,7 +9,7 @@ import { type ReactNode, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { type MapToolsInput, mapTools } from "../map-chrome";
 import { LayersSheet, layerRows } from "./layers-sheet";
-import { buttonsFit, LayersButton, PhoneMapButtons } from "./map-buttons";
+import { buttonsFit, LayersButton, NamedMapButton, PhoneMapButtons, WideMapButtons } from "./map-buttons";
 import { phonePage, phoneTarget } from "./sheet-page";
 import { ToolsSheet, toolRows } from "./tools-sheet";
 
@@ -258,5 +258,92 @@ describe("the Tools sheet", () => {
     expect(screen.getByRole("button", { name: /Sun times here/ })).not.toHaveAttribute("aria-pressed");
     const once = toolRows([{ id: "x", label: "Once", icon: null, group: "tools", onPress: () => {} }], here)[0];
     expect(once?.pressed).toBeUndefined();
+  });
+});
+
+const wideHere = { onReach: vi.fn(), onSun: vi.fn(), onRange: vi.fn() };
+
+/** The wide screen's column, with the same Layers and Tools lists as the phone's sheets, as popovers. */
+function Wide({ overrides = {} }: { overrides?: Partial<MapToolsInput> }) {
+  const [at, setAt] = useState<"top" | "offline" | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const tools = mapTools(input(overrides));
+  return (
+    <WideMapButtons
+      view={tools}
+      layers={
+        <LayersSheet
+          at={at}
+          onAt={setAt}
+          tools={tools}
+          things={<p>Heard on the radio</p>}
+          offline={<p>What covers this view</p>}
+          trigger={<NamedMapButton icon={null} word="Layers" />}
+        />
+      }
+      tools={
+        <ToolsSheet
+          open={toolsOpen}
+          onOpenChange={setToolsOpen}
+          tools={tools}
+          here={wideHere}
+          trigger={<NamedMapButton icon={null} word="Tools" />}
+        />
+      }
+      onZoomIn={() => {}}
+      onZoomOut={() => {}}
+      disabled={false}
+    />
+  );
+}
+
+describe("the named buttons over a wide map", () => {
+  it("names every button in words under its icon: Layers, Tools, Where I am, North up while turned, and the zooms", () => {
+    render(<Wide overrides={{ rotated: true }} />);
+    const named: Array<[string, string]> = [
+      ["Layers", "Layers"],
+      ["Tools", "Tools"],
+      ["Show where I am", "Where I am"],
+      ["North up", "North up"],
+      ["Zoom in", "Zoom in"],
+      ["Zoom out", "Zoom out"],
+    ];
+    for (const [name, word] of named) expect(screen.getByRole("button", { name })).toHaveTextContent(word);
+    expect(screen.getByRole("button", { name: "Show where I am" })).toHaveAttribute("aria-pressed", "false");
+    // No column of icons, no More.
+    expect(screen.queryByRole("button", { name: "More map tools" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Measure a distance" })).toBeNull();
+  });
+
+  it("leaves North up out while the map points north", () => {
+    render(<Wide />);
+    expect(screen.queryByRole("button", { name: "North up" })).toBeNull();
+  });
+
+  it("opens the same Layers list as the phone's sheet in a popover, with Offline maps a page inside it", async () => {
+    render(<Wide />);
+    await userEvent.click(screen.getByRole("button", { name: "Layers" }));
+    const popover = await screen.findByRole("dialog", { name: "Layers" });
+    for (const heading of ["Map style", "Shown on the map", "Things on the map"])
+      expect(within(popover).getByRole("heading", { name: heading })).toBeInTheDocument();
+    expect(within(popover).getByRole("switch", { name: "Hill shading" })).toBeInTheDocument();
+    await userEvent.click(within(popover).getByRole("button", { name: /^Offline maps/ }));
+    const offline = await screen.findByRole("dialog", { name: "Offline maps" });
+    expect(within(offline).getByText("What covers this view")).toBeInTheDocument();
+    await userEvent.click(within(offline).getByRole("button", { name: "Layers" }));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("button", { name: "Layers" })).toHaveFocus();
+  });
+
+  it("opens the same Tools list in a popover, and takes a tool up from it", async () => {
+    const onToolChange = vi.fn();
+    render(<Wide overrides={{ onToolChange }} />);
+    await userEvent.click(screen.getByRole("button", { name: "Tools" }));
+    const popover = await screen.findByRole("dialog", { name: "Tools" });
+    expect(within(popover).getByRole("button", { name: /^Reachable from here/ })).toBeInTheDocument();
+    await userEvent.click(within(popover).getByRole("button", { name: /^Measure a distance/ }));
+    await waitFor(() => expect(onToolChange).toHaveBeenCalledWith("measure"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });

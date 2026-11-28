@@ -83,9 +83,9 @@ describe("where the map keeps its centre", () => {
     expect(padding.left).toBe(384);
   });
 
-  it("on a wide screen keeps the room of the column of buttons on the right", () => {
+  it("on a wide screen keeps the room of the column of named buttons on the right", () => {
     const { padding, dockRoom } = mapPadding({ ...base, isDesktop: true });
-    expect(padding).toEqual({ top: 16, right: 56, bottom: 0, left: 0 });
+    expect(padding).toEqual({ top: 16, right: 108, bottom: 0, left: 0 });
     expect(dockRoom).toBeUndefined();
   });
 });

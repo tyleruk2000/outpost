@@ -17,7 +17,7 @@ import {
   type TrackDto,
   type TrackWithGeometryDto,
 } from "@outpost/shared";
-import { CircleAlert, FileUp, PanelLeftOpen, Radar, Route as RouteIcon } from "lucide-react";
+import { CircleAlert, FileUp, Layers, PanelLeftOpen, Radar, Route as RouteIcon, Wrench } from "lucide-react";
 import { type DragEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -40,10 +40,9 @@ import { type SightStart, useRepeatersOnMap } from "@/features/repeaters/map/use
 import { passFromParams, useSatellitesOnMap } from "@/features/satellites/map";
 import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
-import { useMediaQuery } from "@/lib/use-media-query";
 import { cn, plural } from "@/lib/utils";
 import { LayersSheet } from "./browse/layers-sheet";
-import { LayersButton, PhoneMapButtons } from "./browse/map-buttons";
+import { LayersButton, NamedMapButton, PhoneMapButtons, WideMapButtons } from "./browse/map-buttons";
 import { phonePage, phoneTarget, type StoredTab } from "./browse/sheet-page";
 import { ToolsSheet } from "./browse/tools-sheet";
 import { useBrowse } from "./browse/use-browse";
@@ -102,19 +101,7 @@ import { type CameraView, DEFAULT_VIEW, isCameraView, parseView, readStored, STO
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
 import type { MapEngine, MapHit } from "./map/engine";
 import { coverageData, EMPTY, locationData, markersData, pointData, tracksData } from "./map/overlays";
-import {
-  CONTOUR_NOTES,
-  ContextMenu,
-  DrawCard,
-  MapCard,
-  MapControls,
-  MapToolColumn,
-  MeasureCard,
-  MoveCard,
-  mapTools,
-  PinCard,
-  type Tool,
-} from "./map-chrome";
+import { CONTOUR_NOTES, ContextMenu, DrawCard, MapCard, MeasureCard, MoveCard, mapTools, PinCard, type Tool } from "./map-chrome";
 import { creditsFor, MapFooter } from "./map-footer";
 import { type ClearSpace, MapFurniture } from "./map-furniture";
 import { MeasureBar, MeasureSheet } from "./measure/measure-task";
@@ -204,8 +191,6 @@ export default function MapsPage() {
   const isDesktop = useIsDesktop();
   /** An iPad held upright: the phone's model, its sheet a panel at the leading edge of the map. */
   const side = useSheetAtSide();
-  /** A finger, not a mouse (a tablet at any width): the map's own controls are 44 px each. */
-  const coarse = useMediaQuery("(pointer: coarse)");
   const { flavour, theme } = useMapTheme();
 
   const sources = useMapSources();
@@ -1698,10 +1683,39 @@ export default function MapsPage() {
   };
   const tools = mapTools(toolsInput);
 
-  // Whether the wide screen's map is compact (see `compact`): narrower than 30rem, or shorter than its column of tools
-  // (zoom and every tool, about 2.17rem each with the hairlines and the gaps between blocks, or 45 px each under a
-  // finger, where they are 44 px whatever the size of the text) above the line of credits.
-  const toolCount = tools.length + 2;
+  /**
+   * The Layers and Tools lists: sheets from the foot on a phone, popovers from their named buttons over a wide map. The
+   * same lists either way (browse/layers-sheet.tsx, browse/tools-sheet.tsx).
+   */
+  const named = (word: "Layers" | "Tools") => (
+    <NamedMapButton icon={word === "Layers" ? <Layers /> : <Wrench />} word={word} data-map-tools={word === "Tools" ? "" : undefined} />
+  );
+  const layersList = (
+    <LayersSheet
+      at={inTask ? null : browse.layersAt}
+      onAt={browse.setLayersAt}
+      tools={tools}
+      things={phone.bodies.layers}
+      offline={phone.bodies.offline}
+      trigger={isDesktop ? named("Layers") : undefined}
+    />
+  );
+  const toolsList = (
+    <ToolsSheet
+      open={browse.toolsOpen && !inTask}
+      onOpenChange={browse.setToolsOpen}
+      tools={tools}
+      trigger={isDesktop ? named("Tools") : undefined}
+      here={{
+        onReach: () => engine && phone.atPoint.reach(engine.getCenter()),
+        onSun: () => engine && phone.atPoint.sun(engine.getCenter(), "The centre of the map"),
+        onRange: () => engine && phone.atPoint.range(engine.getCenter()),
+      }}
+    />
+  );
+
+  // Whether the wide screen's map is compact (see `compact`): narrower than 30rem, or shorter than its column of named
+  // buttons (six, about 3.6rem each with the gaps) above the line of credits.
   useEffect(() => {
     const element = area.current;
     if (!isDesktop || !element || typeof ResizeObserver === "undefined") {
@@ -1714,14 +1728,14 @@ export default function MapsPage() {
       if (element.clientWidth === 0 || element.clientHeight === 0) return;
       const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const narrow = element.clientWidth < 30 * rem;
-      const short = element.clientHeight - 3 * rem < toolCount * (coarse ? 45 : 2.17 * rem);
+      const short = element.clientHeight - 3 * rem < 6 * 3.6 * rem;
       setCompact(narrow || short);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [isDesktop, toolCount, coarse]);
+  }, [isDesktop]);
 
   const mapNotice =
     loadError || sources.isError ? (
@@ -1906,17 +1920,17 @@ export default function MapsPage() {
             )
           }
           tools={
-            isDesktop && !compact ? (
-              <MapControls
-                className="pointer-events-auto ml-auto"
-                {...toolsInput}
+            isDesktop ? (
+              // A wide screen's column of named buttons: Layers, Tools, Where I am, North up, the zooms.
+              <WideMapButtons
+                className={cn("pointer-events-auto ml-auto", compact && "flex-1")}
+                view={tools}
+                layers={layersList}
+                tools={toolsList}
                 onZoomIn={() => engine?.zoomIn()}
                 onZoomOut={() => engine?.zoomOut()}
+                disabled={!engine}
               />
-            ) : compact ? (
-              // A compact wide screen keeps the column of icons with More under it: it has a pointer to hover the icons
-              // with and the panel beside the map, and gets named map buttons of its own in part 4.
-              <MapToolColumn tools={tools} />
             ) : (
               // On a phone: Where I am, North up and Tools; the layers are behind the Layers button at the end of the
               // search bar. While a task is in hand Tools is put away with the search bar.
@@ -2123,23 +2137,8 @@ export default function MapsPage() {
 
       {!isDesktop ? (
         <>
-          <LayersSheet
-            at={inTask ? null : browse.layersAt}
-            onAt={browse.setLayersAt}
-            tools={tools}
-            things={phone.bodies.layers}
-            offline={phone.bodies.offline}
-          />
-          <ToolsSheet
-            open={browse.toolsOpen && !inTask}
-            onOpenChange={browse.setToolsOpen}
-            tools={tools}
-            here={{
-              onReach: () => engine && phone.atPoint.reach(engine.getCenter()),
-              onSun: () => engine && phone.atPoint.sun(engine.getCenter(), "The centre of the map"),
-              onRange: () => engine && phone.atPoint.range(engine.getCenter()),
-            }}
-          />
+          {layersList}
+          {toolsList}
         </>
       ) : null}
 

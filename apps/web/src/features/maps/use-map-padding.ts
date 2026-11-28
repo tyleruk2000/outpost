@@ -57,10 +57,11 @@ export function mapPadding(input: Omit<PaddingInput, "engine" | "area"> & { heig
   const spare = side ? 0 : fifth + (foot - clear.bottom);
   // A short screen (a phone on its side) keeps some map clear whatever lies over it.
   const bottom = Math.max(0, Math.min(sheet, height - top - 96));
-  // The column of map buttons on the right is 44 px wide, 12 px in from the edge: a phone's and a compact wide
-  // screen's camera do not keep that room (the centre stays the middle), but a fit does, so a route never ends under it.
+  // A phone's and a compact wide screen's camera do not keep the room of the buttons on the right (the centre stays the
+  // middle), but a fit does, so a route never ends under them.
   const left = side ? Math.round(SIDE_SHEET_REM * rem) : 0;
-  const padding = { top, right: wide ? 56 : 0, bottom, left };
+  // The column of named buttons on the right is 5.5rem wide, 12 px in from the edge (browse/map-buttons.tsx).
+  const padding = { top, right: wide ? Math.round(5.5 * rem) + 20 : 0, bottom, left };
   // The cross that marks the centre is 20 px across: a card at the foot stops 12 px short of it. Beside the sheet a card
   // has the sheet's whole height.
   const centre = top + Math.max(0, height - top - bottom) / 2;

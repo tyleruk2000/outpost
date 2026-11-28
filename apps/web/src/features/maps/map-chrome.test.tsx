@@ -3,30 +3,32 @@ import userEvent from "@testing-library/user-event";
 import { Tooltip } from "radix-ui";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { CONTOUR_NOTES, ContextMenu, MapControls, MoveCard, PinCard } from "./map-chrome";
+import { LayerSwitches } from "./browse/layers-sheet";
+import { CONTOUR_NOTES, ContextMenu, type MapToolsInput, MoveCard, mapTools, PinCard } from "./map-chrome";
 
-function controls(overrides: Partial<ComponentProps<typeof MapControls>> = {}) {
+/** The map's layers as the Layers sheet and popover list them, one switch each. */
+function controls(overrides: Partial<MapToolsInput> = {}) {
   const onContoursChange = vi.fn();
   render(
     <Tooltip.Provider>
-      <MapControls
-        tool="browse"
-        onToolChange={() => {}}
-        onZoomIn={() => {}}
-        onZoomOut={() => {}}
-        rotated={false}
-        onResetNorth={() => {}}
-        locate={undefined}
-        onLocate={() => {}}
-        hillshade
-        onHillshadeChange={() => {}}
-        contours={false}
-        contourReach="drawn"
-        onContoursChange={onContoursChange}
-        locatorGrid={false}
-        onLocatorGridChange={() => {}}
-        disabled={false}
-        {...overrides}
+      <LayerSwitches
+        tools={mapTools({
+          tool: "browse",
+          onToolChange: () => {},
+          rotated: false,
+          onResetNorth: () => {},
+          locate: undefined,
+          onLocate: () => {},
+          hillshade: true,
+          onHillshadeChange: () => {},
+          contours: false,
+          contourReach: "drawn",
+          onContoursChange,
+          locatorGrid: false,
+          onLocatorGridChange: () => {},
+          disabled: false,
+          ...overrides,
+        })}
       />
     </Tooltip.Provider>,
   );
@@ -36,39 +38,41 @@ function controls(overrides: Partial<ComponentProps<typeof MapControls>> = {}) {
 describe("the contour lines control", () => {
   it("sits after hill shading and says whether it is on", async () => {
     const onChange = controls();
-    const names = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+    const names = screen
+      .getAllByRole("switch")
+      .map((control) => control.id && document.querySelector(`label[for="${control.id}"]`)?.textContent);
     expect(names.indexOf("Contour lines")).toBe(names.indexOf("Hill shading") + 1);
-    const button = screen.getByRole("button", { name: "Contour lines" });
-    expect(button).toHaveAttribute("aria-pressed", "false");
+    const button = screen.getByRole("switch", { name: "Contour lines" });
+    expect(button).toHaveAttribute("aria-checked", "false");
     await userEvent.click(button);
     expect(onChange).toHaveBeenCalledWith(true);
   });
 
   it("switches off again when it is on", async () => {
     const onChange = controls({ contours: true });
-    const button = screen.getByRole("button", { name: "Contour lines" });
-    expect(button).toHaveAttribute("aria-pressed", "true");
+    const button = screen.getByRole("switch", { name: "Contour lines" });
+    expect(button).toHaveAttribute("aria-checked", "true");
     await userEvent.click(button);
     expect(onChange).toHaveBeenCalledWith(false);
   });
 
   it("is offered when no terrain is installed, where hill shading is not", () => {
     controls({ hillshade: undefined, contourReach: "no-terrain" });
-    expect(screen.queryByRole("button", { name: "Hill shading" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Contour lines" })).toBeEnabled();
+    expect(screen.queryByRole("switch", { name: "Hill shading" })).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Contour lines" })).toBeEnabled();
   });
 
   it("names the reason when it is on and there is nothing to draw here", () => {
     controls({ contours: true, contourReach: "no-terrain-here" });
-    expect(screen.getByRole("button", { name: "Contour lines: no terrain is downloaded for this area" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    // The switch keeps its name; why nothing is drawn is its description.
+    const button = screen.getByRole("switch", { name: "Contour lines" });
+    expect(button).toHaveAttribute("aria-checked", "true");
+    expect(button).toHaveAccessibleDescription("No terrain is downloaded for this area");
   });
 
   it("says to zoom in when the map is too far out", () => {
     controls({ contours: true, contourReach: "too-far-out" });
-    expect(screen.getByRole("button", { name: "Contour lines: zoom in to see them" })).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Contour lines" })).toHaveAccessibleDescription("Zoom in to see them");
   });
 
   it("has a plain sentence for every way of having nothing to draw", () => {
@@ -81,7 +85,7 @@ describe("the contour lines control", () => {
 
   it("cannot be used while there is no map", () => {
     controls({ disabled: true });
-    expect(screen.getByRole("button", { name: "Contour lines" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "Contour lines" })).toBeDisabled();
   });
 });
 

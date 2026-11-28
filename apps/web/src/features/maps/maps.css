@@ -398,13 +398,13 @@ body:has(.outpost-fill[data-map-style="night"]) .bg-danger {
 }
 
 /*
- * On a wide screen the column of tools runs down the right of the map, where messages (sonner's toasts) come up: they lay
+ * On a wide screen the column of named buttons runs down the right of the map, where messages (sonner's toasts) come up: they lay
  * over its last buttons, and stayed there while the pointer rested on them. On the Maps screen they come up to its left.
  */
 @media (min-width: 48rem) {
   body:has(.outpost-touch:not([data-compact])) [data-sonner-toaster][data-x-position="right"] {
     /* biome-ignore lint/complexity/noImportantStyles: sonner sets the offset in the element's own style */
-    --offset-right: calc(24px + 2.25rem) !important;
+    --offset-right: calc(24px + 5.5rem) !important;
   }
 }
 
