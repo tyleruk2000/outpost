@@ -86,6 +86,58 @@ describe("the search index after erasing saves", () => {
     expect((await app.api("GET", "/api/search?kinds=note&q=kettle&limit=50")).body.results.length).toBeGreaterThan(20);
   });
 
+  // outpost-m9xi as reported: "Did you mean" read "database disk image is malformed" some time after a page was
+  // encrypted, in a library where pages had been edited, retitled, trashed, restored and erased in no set order.
+  // The same, in a fixed but mixed order (a seeded sequence), with the word list read after every step.
+  it("stays sound through a long mixed run of edits, encrypting saves, trashing, restoring and erasing", async () => {
+    let seed = 20261124;
+    const next = (below: number) => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % below;
+    };
+    const live: string[] = [];
+    const trashed: string[] = [];
+    /** Plain text is not put over an encrypted page (notes-encrypted.test.ts): its content is left alone after. */
+    const encrypted = new Set<string>();
+    for (let index = 0; index < 12; index += 1) {
+      live.push((await create({ title: `Hut ${index}`, content: doc(h(`Shelf ${index}`), p(sentence(index, 250))) })).id);
+    }
+    const steps: string[] = [];
+    for (let step = 0; step < 90; step += 1) {
+      const choice = next(10);
+      const id = live[next(live.length)]!;
+      if (choice < 2) await patch(id, { title: `Hut ${step} renamed` });
+      else if (choice < 4) await patch(id, { tags: [`shelf-${step}`, ...(next(2) ? ["huts"] : [])] });
+      else if (choice < 7 && encrypted.has(id)) await patch(id, { title: `Locked hut ${step}` });
+      else if (choice < 6) await patch(id, { content: doc(h(`Shelf ${step}`), p(sentence(step, 120 + next(300)))) });
+      else if (choice === 6) {
+        await patch(id, { content: encryptedNoteDoc(ARMOR) });
+        encrypted.add(id);
+      } else if (choice === 7 && live.length > 4) {
+        expect((await app.api("DELETE", `/api/notes/${id}`)).status).toBe(200);
+        live.splice(live.indexOf(id), 1);
+        trashed.push(id);
+      } else if (choice === 8 && trashed.length > 0) {
+        const back = trashed.shift()!;
+        // Erased for good, or back from the bin, half each.
+        if (next(2)) expect((await app.api("DELETE", `/api/notes/${back}?permanent=true`)).status).toBe(200);
+        else {
+          expect((await app.api("POST", `/api/notes/${back}/restore`)).status).toBe(200);
+          live.push(back);
+        }
+      } else if (choice === 9) {
+        expect((await app.api("DELETE", "/api/notes/versions")).status).toBe(200);
+      } else live.push((await create({ title: `Hut new ${step}`, content: doc(p(sentence(step, 200))) })).id);
+      steps.push(String(choice));
+      try {
+        expectSound();
+      } catch (error) {
+        throw new Error(`broken after steps ${steps.join(",")}: ${(error as Error).message}`);
+      }
+    }
+    for (const slip of SLIPS) expect((await app.api("GET", `/api/search?q=${slip}`)).status).toBe(200);
+  });
+
   it("refuses to change a passage's indexed text in place", async () => {
     await create({ title: "Hut", content: doc(p("kettle")) });
     const { sqlite } = app.ctx;
