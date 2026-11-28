@@ -10,23 +10,22 @@
  *
  * KML writes longitude before latitude ("lon,lat"); GPX gives each as an attribute.
  */
-import { destinationPoint, rangeGrid, type SightRange } from "@outpost/shared";
+import type { SightRange } from "@outpost/shared";
 import { formatHeight, formatKm, rangeExtent, typicalOf } from "@/features/repeaters/map/range";
 import { escapeXml } from "../recording/gpx";
+import { closed, corner, type Ring, SEEN_MIN_SQUARE_METERS, SEEN_SIMPLIFY_METERS, type SeenGround, seenGround } from "./seen-ground";
 
-/** A closed ring of [longitude, latitude], the first corner repeated at the end. */
-export type Ring = Array<[number, number]>;
-
-const round = (value: number) => Number(value.toFixed(6));
-
-function corner(range: SightRange, bearingDeg: number, meters: number): [number, number] {
-  const at = destinationPoint(range.at, bearingDeg, meters);
-  return [round(at.lon), round(at.lat)];
-}
-
-function closed(points: Array<[number, number]>): Ring {
-  return points.length === 0 ? [] : [...points, points[0]!];
-}
+export {
+  pointInRing,
+  type Ring,
+  ringArea,
+  SEEN_MAX_CORNERS,
+  SEEN_MIN_SQUARE_METERS,
+  type SeenGround,
+  type SeenPolygon,
+  seenGround,
+  seenPolygons,
+} from "./seen-ground";
 
 const circle = (range: SightRange, meters: number, steps = 180): Ring =>
   closed(Array.from({ length: steps }, (_, index) => corner(range, (index * 360) / steps, meters)));
@@ -50,175 +49,23 @@ export function rangeShapes(range: SightRange): RangeShapes | null {
   return { outline, typical: typical && typical > 0 ? { meters: typical, ring: circle(range, typical) } : null };
 }
 
-/** One patch of ground in sight: its outer ring anticlockwise, and the ground hidden inside it as holes, clockwise. */
-export interface SeenPolygon {
-  outer: Ring;
-  holes: Ring[];
+/** The files and how many points the GPX's tracks hold, the ground in sight worked out once for both. */
+export interface RangeFiles {
+  gpx: string;
+  kml: string;
+  /** Every point of every track in the GPX: what a GPS unit counts against its limit. */
+  trackPoints: number;
 }
 
 /**
- * The shaded ground itself, as polygons: the viewshed's cells (one bearing wide, one reading deep, as the map's
- * shading reads them) joined into patches and traced round. Each reading on a bearing stands for half a step either
- * side along it (as `seenRunsOf`) and half a bearing either side across; the first reaches in to the aerial.
- *
- * Traced with the ground in sight always on the left, so that outer rings come out anticlockwise and holes clockwise,
- * as GeoJSON (RFC 7946) asks and KML advises; where two patches touch only at a corner they are kept apart, so that no
- * ring crosses or touches itself. Corners along a bearing that add nothing (straight on along it) are left out.
- * Empty with no terrain or nothing in sight.
+ * Both files from one answer, the polygons traced once (or handed over, traced by the worker: range-files-worker.ts).
+ * Null when there is nothing to draw.
  */
-export function seenPolygons(range: SightRange): SeenPolygon[] {
-  if (range.coverage === "none" || range.bearingCount === 0) return [];
-  const grid = rangeGrid(range);
-  const bearings = grid.bearingCount;
-  const count = grid.distances.length;
-  // The edges between readings: 0 at the aerial, then half way between readings, then the last reading.
-  const edges = [0];
-  for (let index = 1; index < count; index += 1) edges.push((grid.distances[index - 1]! + grid.distances[index]!) / 2);
-  edges.push(grid.distances[count - 1] ?? 0);
-  const seen = (bearing: number, index: number) => index >= 0 && index < count && grid.seen(bearing, index);
-
-  // Directed edges between corners (x across the bearings, wrapping; y out along them), the ground in sight on the left.
-  const key = (x: number, y: number) => (((x % bearings) + bearings) % bearings) * (count + 1) + y;
-  const outgoing = new Map<number, Array<{ to: [number, number]; dx: number; dy: number }>>();
-  const add = (x0: number, y0: number, x1: number, y1: number) => {
-    const from = key(x0, y0);
-    const list = outgoing.get(from) ?? [];
-    list.push({ to: [x1, y1], dx: x1 - x0, dy: y1 - y0 });
-    outgoing.set(from, list);
-  };
-  for (let x = 0; x < bearings; x += 1)
-    for (let y = 0; y < count; y += 1) {
-      if (!seen(x, y)) continue;
-      if (!seen(x, y - 1)) add(x, y, x + 1, y);
-      if (!seen(x + 1, y)) add(x + 1, y, x + 1, y + 1);
-      if (!seen(x, y + 1)) add(x + 1, y + 1, x, y + 1);
-      if (!seen(x - 1, y)) add(x, y + 1, x, y);
-    }
-
-  const step = 360 / bearings;
-  const pointAt = (x: number, y: number): [number, number] => {
-    const meters = edges[y]!;
-    if (meters === 0) return [round(range.at.lon), round(range.at.lat)];
-    return corner(range, ((((x - 0.5) * step) % 360) + 360) % 360, meters);
-  };
-
-  const rings: Ring[] = [];
-  const width = count + 1;
-  for (const [start, list] of outgoing) {
-    while (list.length > 0) {
-      let edge = list.pop()!;
-      const corners: number[] = [start];
-      // Follows the edges round until it comes back to where it began.
-      for (let guard = 0; guard < 4 * bearings * width; guard += 1) {
-        const at = key(edge.to[0], edge.to[1]);
-        if (at === start) break;
-        corners.push(at);
-        const next = outgoing.get(at);
-        if (!next || next.length === 0) break;
-        // Where four cells meet corner to corner, the sharpest turn to the left keeps the two patches apart.
-        let chosen = 0;
-        let best = Number.NEGATIVE_INFINITY;
-        next.forEach((option, index) => {
-          const score = 2 * (edge.dx * option.dy - edge.dy * option.dx) + (edge.dx * option.dx + edge.dy * option.dy);
-          if (score > best) {
-            best = score;
-            chosen = index;
-          }
-        });
-        edge = next.splice(chosen, 1)[0]!;
-      }
-      for (const loop of splitAtRepeats(corners)) {
-        // Into longitude and latitude, leaving out corners straight on along a bearing; the readings at the aerial
-        // are all one point, and repeats are dropped.
-        const points: Array<[number, number]> = [];
-        loop.forEach((corner, index) => {
-          const x = Math.floor(corner / width);
-          const before = loop[(index - 1 + loop.length) % loop.length]!;
-          const after = loop[(index + 1) % loop.length]!;
-          if (Math.floor(before / width) === x && Math.floor(after / width) === x) return;
-          const point = pointAt(x, corner % width);
-          const previous = points.at(-1);
-          if (!previous || previous[0] !== point[0] || previous[1] !== point[1]) points.push(point);
-        });
-        while (points.length > 1 && points[0]![0] === points.at(-1)![0] && points[0]![1] === points.at(-1)![1]) points.pop();
-        if (points.length >= 3) rings.push(closed(points));
-      }
-    }
-  }
-
-  const outers = rings.filter((ring) => ringArea(ring) > 0);
-  const polygons: SeenPolygon[] = outers.map((outer) => ({ outer, holes: [] }));
-  for (const hole of rings.filter((ring) => ringArea(ring) < 0)) {
-    // In the smallest patch round it: a hole's corners are inside its patch or on its edge, never outside it.
-    const probe = ringInside(hole);
-    const around = polygons.filter((polygon) => pointInRing(probe, polygon.outer)).sort((a, b) => ringArea(a.outer) - ringArea(b.outer))[0];
-    around?.holes.push(hole);
-  }
-  return polygons;
-}
-
-/** Twice the signed area of a ring in degrees, positive anticlockwise (longitude east, latitude north). */
-export function ringArea(ring: Ring): number {
-  let sum = 0;
-  for (let index = 0; index + 1 < ring.length; index += 1) {
-    const [x0, y0] = ring[index]!;
-    const [x1, y1] = ring[index + 1]!;
-    sum += x0 * y1 - x1 * y0;
-  }
-  return sum;
-}
-
-/** Whether a point is inside a ring, by the crossings of a line due east from it. */
-export function pointInRing([x, y]: [number, number], ring: Ring): boolean {
-  let inside = false;
-  for (let index = 0, previous = ring.length - 1; index < ring.length; previous = index, index += 1) {
-    const [xi, yi] = ring[index]!;
-    const [xj, yj] = ring[previous]!;
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
-/**
- * A loop of corners that comes back through a corner it has passed (a patch that wraps round and touches itself) as
- * two loops that meet there, so that no ring touches itself.
- */
-function splitAtRepeats(corners: number[]): number[][] {
-  const loops: number[][] = [];
-  const stack: number[] = [];
-  const at = new Map<number, number>();
-  for (const corner of corners) {
-    const earlier = at.get(corner);
-    if (earlier !== undefined) {
-      const loop = stack.splice(earlier);
-      for (const each of loop) at.delete(each);
-      loops.push(loop);
-    }
-    at.set(corner, stack.length);
-    stack.push(corner);
-  }
-  if (stack.length > 0) loops.push(stack);
-  return loops;
-}
-
-/**
- * A point just off a hole's longest edge on the side of the ground in sight round it (on the left of every edge), to
- * find which patch holds the hole. Nudged by about 10 cm, well within the narrowest reading anywhere but at the aerial.
- */
-function ringInside(ring: Ring): [number, number] {
-  let longest = 0;
-  let at: [number, number] = ring[0]!;
-  for (let index = 0; index + 1 < ring.length; index += 1) {
-    const [x0, y0] = ring[index]!;
-    const [x1, y1] = ring[index + 1]!;
-    const length = Math.hypot(x1 - x0, y1 - y0);
-    if (length > longest) {
-      longest = length;
-      const nudge = 1e-6;
-      at = [(x0 + x1) / 2 - ((y1 - y0) / length) * nudge, (y0 + y1) / 2 + ((x1 - x0) / length) * nudge];
-    }
-  }
-  return at;
+export function rangeFiles(input: RangeFileInput, seen = seenGround(input.range)): RangeFiles | null {
+  const gpx = rangeGpx(input, seen);
+  const kml = rangeKml(input, seen);
+  if (!gpx || !kml) return null;
+  return { gpx, kml, trackPoints: (gpx.match(/<trkpt /g) ?? []).length };
 }
 
 export interface RangeFileInput {
@@ -231,11 +78,19 @@ export interface RangeFileInput {
 }
 
 /** What the files say they are, in a sentence or two. */
-export function rangeFileDescription({ range, aerialMeters, station }: RangeFileInput): string {
+export function rangeFileDescription({ range, aerialMeters, station }: RangeFileInput, ground?: SeenGround): string {
   const estimate = `Estimated radio range from Outpost: line of sight only, for an aerial ${formatHeight(aerialMeters)} above the ground and the other station (${station}). An estimate, not a promise.`;
   if (range.coverage === "none" || range.bearingCount === 0)
     return `${estimate} No terrain was held here, so it is the smooth-Earth radio horizon, as if the ground were flat all round.`;
-  return `${estimate} The ground in sight is given as shapes, with holes where nearer ground hides it, read along ${range.bearingCount} bearings; the outline joins the furthest ground in sight on each.`;
+  const smallest = ground?.smallestSquareMeters ?? SEEN_MIN_SQUARE_METERS;
+  const share = ground && ground.leftOutShare >= 0.005 ? `, ${Math.round(ground.leftOutShare * 100)}% of the ground in sight` : "";
+  return `${estimate} The ground in sight is given as shapes, with holes where nearer ground hides it, read along ${range.bearingCount} bearings; patches and holes under ${formatSquare(smallest)} are left out${share}, and edges simplified to within ${SEEN_SIMPLIFY_METERS} m. The outline joins the furthest ground in sight on each bearing.`;
+}
+
+/** "1 ha", "2.5 ha", "12 ha". */
+function formatSquare(squareMeters: number): string {
+  const hectares = squareMeters / 10_000;
+  return `${hectares < 10 ? Number(hectares.toFixed(1)) : Math.round(hectares)} ha`;
 }
 
 const OUTLINE_NAME = (range: SightRange) =>
@@ -245,11 +100,12 @@ const OUTLINE_NAME = (range: SightRange) =>
  * GPX 1.1: the point as a waypoint; the ground in sight as one track with a closed segment for each ring; the outline
  * and the typical range each a track of one closed segment. Null when there is nothing to draw.
  */
-export function rangeGpx(input: RangeFileInput): string | null {
+export function rangeGpx(input: RangeFileInput, ground = seenGround(input.range)): string | null {
+  const seen = ground.polygons;
   const shapes = rangeShapes(input.range);
   if (!shapes) return null;
   const name = escapeXml(input.name);
-  const description = escapeXml(rangeFileDescription(input));
+  const description = escapeXml(rangeFileDescription(input, ground));
   const { lat, lon } = input.range.at;
   const segment = (ring: Ring) =>
     [
@@ -258,13 +114,12 @@ export function rangeGpx(input: RangeFileInput): string | null {
       "    </trkseg>\n",
     ].join("");
   const track = (title: string, ring: Ring) => `  <trk>\n    <name>${escapeXml(title)}</name>\n${segment(ring)}  </trk>\n`;
-  const seen = seenPolygons(input.range);
-  const ground = input.range.groundMeters;
+  const elevation = input.range.groundMeters;
   return [
     '<?xml version="1.0" encoding="UTF-8"?>\n',
     '<gpx version="1.1" creator="Outpost" xmlns="http://www.topografix.com/GPX/1/1">\n',
     `  <metadata>\n    <name>${name}</name>\n    <desc>${description}</desc>\n  </metadata>\n`,
-    `  <wpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}">${ground === null ? "" : `<ele>${ground.toFixed(1)}</ele>`}<name>${name}</name><desc>${description}</desc></wpt>\n`,
+    `  <wpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}">${elevation === null ? "" : `<ele>${elevation.toFixed(1)}</ele>`}<name>${name}</name><desc>${description}</desc></wpt>\n`,
     seen.length > 0
       ? [
           `  <trk>\n    <name>Ground in sight</name>\n    <desc>Each segment is one ring: the edge of a patch in sight, or of ground hidden inside one.</desc>\n`,
@@ -282,12 +137,12 @@ export function rangeGpx(input: RangeFileInput): string | null {
  * KML 2.2: the point, the ground in sight as filled polygons with their holes, the outline as an unfilled polygon, and
  * the typical range as a line. Null when there is nothing to draw.
  */
-export function rangeKml(input: RangeFileInput): string | null {
+export function rangeKml(input: RangeFileInput, ground = seenGround(input.range)): string | null {
+  const seen = ground.polygons;
   const shapes = rangeShapes(input.range);
   if (!shapes) return null;
-  const seen = seenPolygons(input.range);
   const name = escapeXml(input.name);
-  const description = escapeXml(rangeFileDescription(input));
+  const description = escapeXml(rangeFileDescription(input, ground));
   const coordinates = (ring: Ring) => ring.map(([x, y]) => `${x.toFixed(6)},${y.toFixed(6)}`).join(" ");
   const { lat, lon } = input.range.at;
   return [

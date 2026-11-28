@@ -40,9 +40,14 @@ one closed line, the typical-range circle, and the point. In KML the ground in s
 filled polygons in the range's green, outer edges anticlockwise and holes clockwise; GPX has
 no polygons, so it is one track with a closed segment for each edge, which most apps draw as
 lines only. With no terrain there is nothing shaded and the outline is the smooth-Earth
-horizon. Broken ground makes a large file: a made-up viewshed of ridges every few hundred metres
-out to 40 km gave 20,000 corners, about 400 KB of KML and 1.1 MB of GPX. Not
-yet opened in OsmAnd, Google Earth or Gaia.
+horizon. The files are made when a button is pressed, away from the page ("Preparing the
+file…", with **Cancel**), as broken ground takes a while to trace. Patches in sight and
+pockets hidden inside them smaller than a hectare are left out, and edges are simplified to
+within 5 m; on very broken ground the smallest go until the ground in sight has at most
+20,000 corners, about 1.1 MB of GPX and 0.6 MB of KML. The file's description says how
+large the smallest kept is and what share of the ground in sight was left out. A GPX of more
+than 10,000 track points is said to be one some GPS units will cut. Not yet opened in
+OsmAnd, Google Earth or Gaia.
 
 ### Moving a saved place
 

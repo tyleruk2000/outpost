@@ -12,12 +12,17 @@ import { api } from "@/lib/api";
 import type { MapEngine } from "../map/engine";
 import { ContextMenu } from "../map-chrome";
 import { type PointRange, pointRangePath, readPointRangePath, usePointRange } from "./point-range";
+import { downloadText, rangeFiles } from "./range-files";
 
 vi.mock("@/lib/api", () => ({
   api: { get: vi.fn(), lines: vi.fn() },
   errorMessage: (error: unknown) => String(error),
   ApiError: class extends Error {},
 }));
+vi.mock("./range-files", async (actual) => {
+  const real = await actual<typeof import("./range-files")>();
+  return { ...real, rangeFiles: vi.fn(real.rangeFiles), downloadText: vi.fn() };
+});
 const asked = vi.mocked(api.get);
 /** The range is asked a line at a time. */
 const streamed = vi.mocked(api.lines);
@@ -130,6 +135,31 @@ describe("an estimated radio range from any point", () => {
     // Drawn with the repeaters' outlines, named; and brought into view once.
     await waitFor(() => expect(latest.outline?.name).toBe("Scafell Pike"));
     await waitFor(() => expect(fitBounds).toHaveBeenCalledTimes(1));
+  });
+
+  it("makes its files only when a download is pressed, says it is preparing them, and can be stopped", async () => {
+    vi.mocked(rangeFiles).mockClear();
+    vi.mocked(downloadText).mockClear();
+    asked.mockImplementation(answer("terrain"));
+    show();
+    act(() => latest.start({ position: { lat: 54.4542, lon: -3.2116 }, name: "Scafell Pike" }));
+    await screen.findByText(/^\d+% in sight within 10 km/);
+    unfold();
+    const gpx = await screen.findByRole("button", { name: "Download the range as GPX" });
+    // Drawn and said, and no file made yet: broken ground takes a while to trace, and only a press asks for it.
+    expect(rangeFiles).not.toHaveBeenCalled();
+    fireEvent.click(gpx);
+    expect(screen.getByText("Preparing the file…")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText("Preparing the file…")).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(downloadText).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Download the range as KML" }));
+    await waitFor(() => expect(downloadText).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(downloadText).mock.calls[0]![0]).toBe("Scafell Pike.kml");
+    expect(vi.mocked(downloadText).mock.calls[0]![1]).toContain("<name>Ground in sight</name>");
+    expect(rangeFiles).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Download the range as GPX" })).toBeInTheDocument());
   });
 
   it("asks again for a mast and a roof aerial at the other end, and remembers them", async () => {

@@ -2,7 +2,19 @@
 import { destinationPoint, haversineMeters, RANGE_BEARINGS, rangeDistances } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
 import { rangeFixture } from "@/features/repeaters/map/range-fixture";
-import { pointInRing, type Ring, rangeFileName, rangeGpx, rangeKml, rangeShapes, ringArea, seenPolygons } from "./range-files";
+import {
+  pointInRing,
+  type Ring,
+  rangeFileName,
+  rangeFiles,
+  rangeGpx,
+  rangeKml,
+  rangeShapes,
+  ringArea,
+  SEEN_MAX_CORNERS,
+  SEEN_MIN_SQUARE_METERS,
+  seenPolygons,
+} from "./range-files";
 
 // Far from the equator and west of Greenwich, so a swapped pair would be off Africa's coast, not a rounding away.
 const AT = { lat: 57, lon: -3.4 };
@@ -219,5 +231,69 @@ describe("the ground in sight as polygons", () => {
     );
     expect(segments).toEqual(seenPolygons(range).flatMap((polygon) => [polygon.outer, ...polygon.holes]));
     for (const segment of segments) expectValidRing(segment);
+  });
+});
+
+/**
+ * A deterministic speckle out to 30 km: blocks `across` bearings wide and `deep` metres deep, `share` in 100 in sight.
+ * (2, 100, 40) makes over ten thousand patches before any are left out, about what a desktop took 19 s over.
+ */
+const speckleRule = (across: number, deep: number, share: number) => (bearing: number, meters: number) => {
+  if (meters > 30_000) return false;
+  const b = Math.floor((bearing * 2) / across);
+  const m = Math.floor(meters / deep);
+  let hash = (b * 73_856_093) ^ (m * 19_349_663);
+  hash = Math.imul(hash ^ (hash >>> 13), 1_274_126_177);
+  return ((hash ^ (hash >>> 16)) >>> 0) % 100 < share;
+};
+
+/** Square metres in a ring near the test's point, from its area in degrees. */
+const squareMeters = (ring: Ring) => Math.abs(ringArea(ring)) * 0.5 * 111_320 * 111_320 * Math.cos((AT.lat * Math.PI) / 180);
+
+describe("the range files for broken ground", () => {
+  it("are made quickly from a speckled viewshed, of a sensible size, with nothing under the smallest patch kept", () => {
+    const range = rangeFixture("terrain", { seen: speckleRule(2, 100, 40) });
+    const started = performance.now();
+    const files = rangeFiles(input(range))!;
+    const took = performance.now() - started;
+    // A desktop does it in a fraction of a second; the guard is loose for a loaded test machine.
+    expect(took).toBeLessThan(3_000);
+    expect(files.gpx.length).toBeLessThan(2_000_000);
+    expect(files.kml.length).toBeLessThan(1_000_000);
+    expect(files.gpx).toBe(rangeGpx(input(range)));
+    expect(files.kml).toBe(rangeKml(input(range)));
+    expect(files.trackPoints).toBeGreaterThan(1_000);
+    // Very broken ground keeps its largest patches within the most corners, and the files say what went.
+    expect(files.trackPoints).toBeLessThan(SEEN_MAX_CORNERS + 1_500);
+    expect(files.gpx).toMatch(
+      /patches and holes under [\d.]+ ha are left out, \d+% of the ground in sight, and edges simplified to within 5 m/,
+    );
+    const polygons = seenPolygons(range);
+    expect(polygons.length).toBeGreaterThan(50);
+    for (const polygon of polygons) {
+      expect(squareMeters(polygon.outer)).toBeGreaterThanOrEqual(SEEN_MIN_SQUARE_METERS * 0.9);
+      expectValidRing(polygon.outer);
+      for (const hole of polygon.holes) {
+        expect(squareMeters(hole)).toBeGreaterThanOrEqual(SEEN_MIN_SQUARE_METERS * 0.9);
+        expectValidRing(hole);
+      }
+    }
+  });
+
+  it("splits a ring that would pass through the aerial twice: hidden wedges reaching in to it", () => {
+    // Hidden from the aerial out to 3 km in two narrow wedges, in sight beyond them: one patch, whose inner edge runs in
+    // to the aerial along each wedge.
+    const wedges = (bearing: number, meters: number) =>
+      meters <= 5_000 && !(meters < 3_000 && ((bearing >= 10 && bearing < 13) || (bearing >= 100 && bearing < 103)));
+    const polygons = seenPolygons(rangeFixture("terrain", { seen: wedges }));
+    expect(polygons).toHaveLength(1);
+    for (const polygon of polygons) {
+      expectValidRing(polygon.outer);
+      for (const hole of polygon.holes) expectValidRing(hole);
+    }
+    const hidden = destinationPoint(AT, 11.5, 1_500);
+    expect(inPolygons(polygons, [hidden.lon, hidden.lat])).toBe(false);
+    const open = destinationPoint(AT, 50, 3_000);
+    expect(inPolygons(polygons, [open.lon, open.lat])).toBe(true);
   });
 });
