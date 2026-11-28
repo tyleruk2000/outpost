@@ -165,8 +165,9 @@ under half with `low`, or the whole room; it tells the screen its height through
 Save a place and a place's Edit and Move (`place/`), Measure (`measure/`), Draw a route
 (`draw/`), Line of sight (`radio/sight-task.tsx`), Print (`print/use-print.ts`), and Rename (a
 drawn route's name and a saved place's name in their bars; a route's and a saved road route's
-name on their Details pages). Not yet built: Find a route, Find in layers and Offline "Where?"
-(the three rows whose bar is a field with suggestions); they are reached as before.
+name on their Details pages), and Find in layers (`find-layers/`). A bar that is a field with
+suggestions is `task/suggest-bar.tsx`: the field in the spine, its rows on the page's surface
+straight under the bar, over the map.
 
 ### Rulings made while building part 3
 - **The sheet's height.** A task that puts a point at the cross (Measure, Draw, Line of sight,

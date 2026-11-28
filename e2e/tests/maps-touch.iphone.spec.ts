@@ -197,10 +197,18 @@ test.describe("Other lists of suggestions by touch", () => {
     // The whole row of a layer switches it, not only the switch.
     const row = page.locator("label", { has: page.getByRole("switch", { name: "Food and supplies" }) });
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await page.getByRole("searchbox", { name: "Find in the reference layers" }).tap();
+    // Find in layers is a task: its field in the bar, taken with the keyboard straight away, and its rows under it.
+    await touch(page, page.getByRole("dialog", { name: "Layers" }).getByRole("button", { name: /^Find in layers/ }));
+    await expect(page.getByRole("searchbox", { name: "Find in layers" })).toBeFocused();
     await page.keyboard.type("Booths", { delay: 40 });
-    await touch(page, page.getByRole("list", { name: "Found in the reference layers" }).getByRole("button").first());
-    await expect(page.locator(SHEET)).toHaveAttribute("data-detent", "peek");
+    await touch(
+      page,
+      page
+        .getByRole("list", { name: /^Found in the layers/ })
+        .getByRole("button")
+        .first(),
+    );
+    await expect(page.locator("section[data-task-sheet]")).toBeVisible();
     await expect(page.getByRole("heading", { name: /Booths/ })).toBeVisible();
     await picture(page, info, "layers-found");
     expect(errors).toEqual([]);

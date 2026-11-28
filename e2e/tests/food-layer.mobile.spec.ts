@@ -6,7 +6,7 @@
  */
 import { KESWICK_BOX } from "../../apps/server/test/fixtures/layers/food-stand-in.ts";
 import { api, expect, test, watchForErrors } from "./fixtures";
-import { openLayers } from "./maps-phone";
+import { findInLayers, openLayers } from "./maps-phone";
 import { removeReferencePacks } from "./reference-layers";
 
 test.describe("food and supplies on a phone", () => {
@@ -74,11 +74,7 @@ test.describe("food and supplies on a phone", () => {
     await expect(water).toHaveAttribute("aria-pressed", "false");
 
     // A shop found by name, and its card.
-    await page.getByRole("searchbox", { name: "Find in the reference layers" }).fill("Booths");
-    await page
-      .getByRole("list", { name: "Found in the reference layers" })
-      .getByRole("button", { name: /Booths/ })
-      .click();
+    await (await findInLayers(page, "Booths")).getByRole("button", { name: /Booths/ }).click();
     const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "Booths" }) });
     await expect(card).toContainText("Supermarket, in food and supplies");
     await expect(card).toContainText("1 Tithebarn Street, Keswick, CA12 5EA");

@@ -70,3 +70,21 @@ export async function takeUpTool(page: Page, name: string): Promise<void> {
   await sheet.getByRole("button", { name: new RegExp(`^${literal(name)}`) }).click();
   await expect(sheet).toBeHidden();
 }
+
+/**
+ * Finds a record in the reference layers on a phone (part 3): Find in layers is a task, taken up from the Layers sheet,
+ * its field in the bar and its rows under it. Returns the list of rows for `words`.
+ */
+export async function findInLayers(page: Page, words: string): Promise<Locator> {
+  const field = page.getByRole("searchbox", { name: "Find in layers" });
+  if (!(await field.isVisible())) {
+    const open = page.getByRole("dialog", { name: "Layers" });
+    const layers = (await open.isVisible()) ? open : await openLayers(page);
+    const row = layers.getByRole("button", { name: /^Find in layers/ });
+    await row.scrollIntoViewIfNeeded();
+    await row.click();
+    await expect(field).toBeFocused();
+  }
+  await field.fill(words);
+  return page.getByRole("list", { name: /^Found in the layers/ });
+}

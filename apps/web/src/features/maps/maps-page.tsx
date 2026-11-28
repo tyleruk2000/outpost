@@ -66,6 +66,8 @@ import { type PickerTarget, useDirections } from "./directions/use-directions";
 import { directionsBounds, endsData, whereIAmState } from "./directions/words";
 import { DrawBar, DrawSheet } from "./draw/draw-task";
 import { drawingWasLeft, useDraw } from "./draw/use-draw";
+import { FindLayersBar, FindLayersSheet } from "./find-layers/find-layers-task";
+import { useFindInLayers } from "./find-layers/use-find-in-layers";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
 import { PREVIEW_TRACK_ID } from "./find-route/words";
 import { useGreyLine } from "./grey-line/grey-line";
@@ -324,7 +326,15 @@ export default function MapsPage() {
   });
   const phoneDirections = !isDesktop && directions.active;
   /** The task in hand on a phone (task/): its bar at the top in place of the search bar, its sheet at the foot. */
-  const phoneTask = phoneTaskOf({ isDesktop, directions: directions.active, tool, place: draft !== null || moving !== null });
+  /** Find in layers on a phone (find-layers/): a field in the bar with its rows under it, the record's card in the sheet. */
+  const findLayers = useFindInLayers();
+  const phoneTask = phoneTaskOf({
+    isDesktop,
+    directions: directions.active,
+    tool,
+    place: draft !== null || moving !== null,
+    findLayers: findLayers.active,
+  });
   const placeTask = usePlaceTask({ engine, phone: !isDesktop, draft, setDraft, moving, setMoving });
   const measure = useMeasure({ engine, active: tool === "measure" });
   useHideBottomBar(phoneTask !== null);
@@ -1212,7 +1222,14 @@ export default function MapsPage() {
   const rangeCard = useRangeOnMap({ engine, home: heardHome, tools: heardTools });
   const reference = useReferenceLayers({
     engine,
-    browsing,
+    // While finding in layers the chosen record's card is the task's sheet.
+    browsing: browsing || phoneTask === "find-layers",
+    onFind: isDesktop
+      ? undefined
+      : () => {
+          browse.setLayersAt(null);
+          findLayers.start("", engine?.getCenter() ?? null);
+        },
     // Places to find are added and looked after on Map data; an older link (/maps?reference=manage) leads there too.
     onManage: useCallback(() => {
       const fromLink = new URLSearchParams(window.location.search).get("reference") === "manage";
@@ -1459,6 +1476,7 @@ export default function MapsPage() {
       referencePanel: reference.panel,
     },
     offline: { overview, offlineIntent, clearIntent },
+    },
     sun: { locate, toggleLocate, home: directionsHome },
     hand: { clearHand, setPin, reachable, pointRange },
   });
@@ -1621,7 +1639,12 @@ export default function MapsPage() {
         // On the title's line, so that it is in sight however short the card is on a phone (the words under it may
         // scroll). It opens Add a place on Offline maps: where, then what for it, then its size. Nothing starts here.
         action={
-          <Button size="sm" variant="primary" onClick={() => navigate("/maps/data?add=1")} className="-mt-1">
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => navigate("/maps/data?add=1")}
+            className="-mt-1"
+          >
             Add a place
           </Button>
         }
@@ -1841,6 +1864,7 @@ export default function MapsPage() {
                   getCenter={() => engine?.getCenter() ?? null}
                   onChoose={chooseResult}
                   onAddPlaceNames={() => navigate("/maps/data?names=1")}
+                  onFindInLayers={isDesktop ? undefined : (words) => findLayers.start(words, engine?.getCenter() ?? null)}
                   onNearest={(kind) => {
                     setNearestKind(kind);
                     setNearestOpen(true);
@@ -1986,6 +2010,29 @@ export default function MapsPage() {
                 const [lon, lat] = line.at;
                 engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 });
               }}
+            />
+          </TaskFrameProvider>
+        ) : phoneTask === "find-layers" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <FindLayersBar
+              find={findLayers}
+              installed={reference.installed}
+              colours={reference.colours}
+              near={directionsHome ? { lat: directionsHome.lat, lon: directionsHome.lon } : findLayers.from}
+              nearHome={Boolean(directionsHome)}
+              onOpen={(hit) =>
+                reference.open(hit.id, hit.layer, hit.lat !== null && hit.lon !== null ? { lat: hit.lat, lon: hit.lon } : null)
+              }
+              onClose={() => {
+                reference.close();
+                findLayers.stop();
+              }}
+            />
+            <FindLayersSheet
+              card={reference.card}
+              held={reference.installed.length > 0}
+              ready={reference.summaryReady}
+              nearHome={Boolean(directionsHome)}
             />
           </TaskFrameProvider>
         ) : phoneTask === "place" ? (

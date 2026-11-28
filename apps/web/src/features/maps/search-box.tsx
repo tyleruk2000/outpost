@@ -4,7 +4,7 @@
  * person's own saved places and routes.
  */
 import type { MarkerDto, NearestKind, TrackDto } from "@outpost/shared";
-import { Crosshair, LocateFixed, MapPin, Route, Search, X } from "lucide-react";
+import { Crosshair, Layers, LocateFixed, MapPin, Route, Search, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { searchRowFocus } from "@/components/ui/input";
@@ -38,10 +38,13 @@ export function SearchBox({
   onChoose,
   onAddPlaceNames,
   onNearest,
+  onFindInLayers,
   leading,
   trailing,
   className,
 }: {
+  /** On a phone: the last row takes what is typed to Find in layers, a task of its own. */
+  onFindInLayers?: (text: string) => void;
   markers: MarkerDto[];
   tracks: TrackDto[];
   /** False when no place-name list is installed: only positions and the person's own things can be found. */
@@ -87,8 +90,14 @@ export function SearchBox({
 
   const navigate = useNavigate();
   const nearest = search.data && search.data.query === query ? (search.data.nearest ?? null) : null;
-  /** Every row of the list, the Nearest row first when there is one: what the arrow keys move through. */
-  const rowCount = results.length + (nearest ? 1 : 0);
+  /** Every row of the list, the Nearest row first when there is one, Find in layers last: what the arrow keys move through. */
+  const foundRows = results.length + (nearest ? 1 : 0);
+  const rowCount = foundRows + (onFindInLayers ? 1 : 0);
+  const findInLayers = () => {
+    setOpen(false);
+    inputRef.current?.blur();
+    onFindInLayers?.(query);
+  };
   const openNearest = (kind: NearestKind) => {
     setOpen(false);
     setText("");
@@ -127,13 +136,14 @@ export function SearchBox({
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (nearest && active === 0) return openNearest(nearest);
+      if (onFindInLayers && active === foundRows) return findInLayers();
       const result = results[active - (nearest ? 1 : 0)];
       if (result) choose(result);
     }
   };
 
   const waiting = search.isFetching && query.length >= 2;
-  const nothing = !waiting && rowCount === 0;
+  const nothing = !waiting && foundRows === 0;
   const shift = nearest ? 1 : 0;
 
   return (
@@ -191,7 +201,7 @@ export function SearchBox({
       </div>
 
       {/* Nothing yet while the first answer is on its way: no empty box under the field. */}
-      {showList && !(waiting && rowCount === 0 && placesInstalled) ? (
+      {showList && !(waiting && foundRows === 0 && placesInstalled) ? (
         // The shadow and border on a box that does not scroll, the scrolling inside it, clipped. Without the clip,
         // Chromium left the map undrawn where the hidden part of a long list would have been: a blank panel the
         // height of the whole list hung under the results, over the map.
@@ -270,6 +280,25 @@ export function SearchBox({
                   </div>
                 );
               })}
+              {onFindInLayers ? (
+                // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the field; the list is driven through aria-activedescendant
+                // biome-ignore lint/a11y/useKeyWithClickEvents: arrow keys and Enter are handled by the field
+                <div
+                  id={`${listId}-${foundRows}`}
+                  role="option"
+                  aria-selected={active === foundRows}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={findInLayers}
+                  onMouseMove={() => setActive(foundRows)}
+                  className={cn(
+                    "mt-1 flex cursor-pointer items-start gap-2.5 rounded-[4px] border-t border-border px-2.5 py-2 max-md:py-2.5 md:pointer-coarse:py-2.5",
+                    active === foundRows && "bg-surface-strong",
+                  )}
+                >
+                  <Layers aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-muted" />
+                  <span className="min-w-0 flex-1 font-medium text-ink [overflow-wrap:anywhere]">Find in layers: “{query}”</span>
+                </div>
+              ) : null}
             </div>
             {search.isError ? (
               <p role="alert" className="px-2.5 py-2 text-small text-danger">

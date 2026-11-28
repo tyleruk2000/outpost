@@ -5,14 +5,17 @@
  */
 import type { Tool } from "../map-chrome";
 
-export type PhoneTask = "directions" | "measure" | "sight" | "print" | "draw" | "place";
+export type PhoneTask = "directions" | "measure" | "sight" | "print" | "draw" | "place" | "find-layers";
 
 export function phoneTaskOf({
   isDesktop,
   directions,
   tool,
   place = false,
+  findLayers = false,
 }: {
+  /** Find in layers is in hand. */
+  findLayers?: boolean;
   isDesktop: boolean;
   directions: boolean;
   tool: Tool;
@@ -21,6 +24,7 @@ export function phoneTaskOf({
 }): PhoneTask | null {
   if (isDesktop) return null;
   if (directions) return "directions";
+  if (findLayers) return "find-layers";
   if (place || tool === "add-place") return "place";
   // A route being drawn or its shape changed: the tool is "draw" for as long as there is a route in hand.
   if (tool === "draw" || tool === "measure" || tool === "sight" || tool === "print") return tool;

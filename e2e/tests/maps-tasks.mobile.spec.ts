@@ -12,7 +12,8 @@ import type { Locator, Page } from "@playwright/test";
 import { agreeClocks, api, expect, test, watchForErrors } from "./fixtures";
 import { auditLayout, type Finding } from "./layout-audit";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
-import { MAPS_SHEET, takeUpTool } from "./maps-phone";
+import { findInLayers, MAPS_SHEET, takeUpTool } from "./maps-phone";
+import { removeReferencePacks } from "./reference-layers";
 
 test.use({ timezoneId: "Europe/London", deviceScaleFactor: 2 });
 
@@ -130,6 +131,7 @@ for (const setUp of SET_UPS) {
       for (const marker of markers.filter((one) => one.name.startsWith("Task spec"))) {
         await api(page, "DELETE", `/api/maps/markers/${marker.id}`);
       }
+      await removeReferencePacks(page);
       await removeTestMaps(page, maps);
     });
 
@@ -275,7 +277,7 @@ for (const setUp of SET_UPS) {
       // ── Changing it: Edit on its card; its name renamed in the bar; moved with the cross ──
       await hideMessages(page);
       await page.getByLabel("Search the map").fill("Task spec spring");
-      await page.getByRole("option", { name: /Task spec spring/ }).tap();
+      await page.getByRole("option", { name: /^Task spec spring/ }).tap();
       await page
         .getByRole("region", { name: /Task spec spring/ })
         .getByRole("button", { name: "Edit", exact: true })
@@ -319,7 +321,7 @@ for (const setUp of SET_UPS) {
       await hideMessages(page);
       await page.getByLabel("Search the map").fill("Task spec ridge");
       await page
-        .getByRole("option", { name: /Task spec ridge/ })
+        .getByRole("option", { name: /^Task spec ridge/ })
         .first()
         .tap();
       await page
@@ -338,6 +340,50 @@ for (const setUp of SET_UPS) {
       await shot(page, "rename-details", setUp);
       await page.locator(MAPS_SHEET).getByRole("button", { name: "Save" }).tap();
       await expect(page.getByRole("button", { name: "Rename “Task spec ridge, renamed”" })).toBeVisible();
+
+      // ── Find in layers: its field in the bar with its rows under it, nearest first; the record's card in the sheet ──
+      const shelters = [
+        "name,latitude,longitude,layer,kind,country,provenance,publisher,license,source_url,published,accuracy",
+        `Task spec rest centre,${CENTRE.lat + 0.004},${CENTRE.lon},shelters,Rest centre,GB,public-record,A made-up council,Open Government Licence v3.0,,,To the building`,
+        `Task spec rest hall,${CENTRE.lat + 0.04},${CENTRE.lon},shelters,Rest centre,GB,public-record,A made-up council,Open Government Licence v3.0,,,To the building`,
+      ].join("\n");
+      const imported = await page.request.post("/api/reference/imports", {
+        headers: { "X-Outpost-Request": "1" },
+        multipart: {
+          format: "features-csv",
+          title: "Task spec shelters",
+          options: "{}",
+          file: { name: "shelters.csv", mimeType: "text/csv", buffer: Buffer.from(shelters) },
+        },
+      });
+      expect(imported.ok(), await imported.text()).toBe(true);
+      await page.goto(VIEW);
+      await atRest(page);
+      // From the search bar's last row, with what was typed there.
+      await page.getByLabel("Search the map").fill("Task spec rest");
+      await page.getByRole("option", { name: "Find in layers: “Task spec rest”" }).tap();
+      const find = await expectTask(page, "Find in layers", "Find in layers");
+      await expect(find.bar.getByRole("searchbox", { name: "Find in layers" })).toHaveValue("Task spec rest");
+      const rows = page.getByRole("list", { name: /^Found in the layers, nearest/ });
+      await expect(rows.getByRole("button")).toHaveCount(2);
+      await expect(rows.getByRole("button").first()).toContainText("Task spec rest centre");
+      await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+      expect(await wrong(page), "finding in layers, the rows").toEqual([]);
+      await shot(page, "find-layers-rows", setUp);
+      await rows.getByRole("button").first().tap();
+      await expect(rows).toHaveCount(0);
+      const record = taskSheet(page, "Found in layers");
+      await expect(record.getByRole("heading", { name: "Task spec rest centre" })).toBeVisible();
+      await atRest(page);
+      expect(await wrong(page), "finding in layers, the record").toEqual([]);
+      await shot(page, "find-layers-card", setUp);
+      await find.bar.getByRole("button", { name: "Stop finding in layers" }).tap();
+      await expectBrowsing(page);
+      // From the Layers sheet too.
+      await findInLayers(page, "hall");
+      await expect(page.getByRole("list", { name: /^Found in the layers/ }).getByRole("button")).toHaveCount(1);
+      await taskBar(page).getByRole("button", { name: "Stop finding in layers" }).tap();
+      await expectBrowsing(page);
 
       expect(errors).toEqual([]);
     });

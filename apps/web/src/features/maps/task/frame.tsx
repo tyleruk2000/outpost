@@ -21,12 +21,15 @@ const TaskFrameContext = createContext<TaskFrame | null>(null);
 export const TaskFrameProvider = TaskFrameContext.Provider;
 
 /** The bar's header, put at the top of the screen; where there is no frame (a test of the bar alone), where it is. */
-export function TaskBarShell({ children }: { children: ReactNode }) {
+export function TaskBarShell({ children, className }: { children: ReactNode; className?: string }) {
   const frame = useContext(TaskFrameContext);
   const header = (
     <header
       data-task-bar=""
-      className="shrink-0 bg-spine pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))] text-spine-ink"
+      className={cn(
+        "shrink-0 bg-spine pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))] text-spine-ink",
+        className,
+      )}
     >
       {children}
     </header>
