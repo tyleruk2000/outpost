@@ -5,23 +5,24 @@
  */
 import type { Tool } from "../map-chrome";
 
-export type PhoneTask = "directions" | "measure" | "sight" | "print" | "draw";
+export type PhoneTask = "directions" | "measure" | "sight" | "print" | "draw" | "place";
 
 export function phoneTaskOf({
   isDesktop,
   directions,
   tool,
-  drawing = false,
+  place = false,
 }: {
   isDesktop: boolean;
   directions: boolean;
   tool: Tool;
-  /** A route is being drawn or its shape changed. */
-  drawing?: boolean;
+  /** A place is being saved, changed or moved. */
+  place?: boolean;
 }): PhoneTask | null {
   if (isDesktop) return null;
   if (directions) return "directions";
-  if (drawing || tool === "draw") return "draw";
-  if (tool === "measure" || tool === "sight" || tool === "print") return tool;
+  if (place || tool === "add-place") return "place";
+  // A route being drawn or its shape changed: the tool is "draw" for as long as there is a route in hand.
+  if (tool === "draw" || tool === "measure" || tool === "sight" || tool === "print") return tool;
   return null;
 }

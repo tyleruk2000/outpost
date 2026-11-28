@@ -530,5 +530,5 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
     },
   };
 
-  return { bodies, sheetBody, pickedCard, atPoint, measuredFrom };
+  return { bodies, sheetBody, pickedCard, atPoint, measuredFrom, closePlaceForm };
 }

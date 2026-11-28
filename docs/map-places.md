@@ -10,6 +10,20 @@ Meeting point, Danger, Star, Flag), a favourite flag, and optionally a link to a
 The app-wide search finds them. Favourites are named at every zoom, others from zoom 9.
 Where places crowd together an icon gives way to its neighbour until you zoom in.
 
+### Saving and changing a place on a phone
+
+On a phone, saving a place is a task. **Save a place** (in Tools, or **Save a place here** on
+a point pressed and held) puts a bar at the top and a sheet at the foot: move the map until
+the cross is on the place and press **Use this point**, or tap the map where it is. Then the
+sheet has its name, the day's sun times, a note, the colour and the icon, with the favourite
+flag, the position, **Move with the cross** and the QR code behind **More**; **Save** is at the
+end of the bar and ✕ at its start puts it away. **Edit** on a saved place's card opens the
+same, with the place's name in the bar (press it to rename the place) and **Delete** in the
+sheet. **Move** on its card, or on a point pressed and held, moves it with the cross: the map
+is brought round with the cross on the place, the place is wherever the cross is when the map
+comes to rest, and **Save new position** keeps it. On a wider screen the form is in the panel
+and the place's pin is dragged.
+
 ### Every household's home
 
 With several households, each one's home is labelled on the map with the household's name:

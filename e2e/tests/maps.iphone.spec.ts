@@ -113,13 +113,13 @@ for (const size of SIZES) {
       await expect(page.locator(MAPS_SHEET).getByRole("button", { name: "Directions", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Copy these coordinates" })).toBeVisible();
 
-      // Saving a place: the hint is in a card, not a message over the sheet.
+      // Saving a place is a task: what to do is in its sheet, not a message over the map.
       await takeUpTool(page, "Save a place");
-      await expect(card.getByText("Tap the map where the place is.")).toBeVisible();
+      await expect(page.locator("section[data-task-sheet]").getByText(/or tap the map where the place is\./)).toBeVisible();
       await atRest(page);
       await picture(page, info, "saving a place");
       expect(await wrong(page), "saving a place").toEqual([]);
-      await card.getByRole("button", { name: "Stop saving a place" }).tap();
+      await page.locator("header[data-task-bar]").getByRole("button", { name: "Stop saving a place" }).tap();
 
       // A position found by search: what to do with it is in reach.
       await page.getByLabel("Search the map").fill(`${CENTRE.lat + 0.01}, ${CENTRE.lon + 0.01}`);

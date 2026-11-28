@@ -107,5 +107,11 @@ describe("the frame of a task", () => {
     expect(phoneTaskOf({ isDesktop: false, directions: false, tool: "browse" })).toBeNull();
     expect(phoneTaskOf({ isDesktop: false, directions: false, tool: "measure" })).toBe("measure");
     expect(phoneTaskOf({ isDesktop: true, directions: true, tool: "measure" })).toBeNull();
+    for (const tool of ["draw", "sight", "print"] as const) expect(phoneTaskOf({ isDesktop: false, directions: false, tool })).toBe(tool);
+    // A place being saved, changed or moved is a task, from "Save a place" until it is saved or put away.
+    expect(phoneTaskOf({ isDesktop: false, directions: false, tool: "add-place" })).toBe("place");
+    expect(phoneTaskOf({ isDesktop: false, directions: false, tool: "browse", place: true })).toBe("place");
+    // Finding where you are from bearings keeps its card.
+    expect(phoneTaskOf({ isDesktop: false, directions: false, tool: "resection" })).toBeNull();
   });
 });

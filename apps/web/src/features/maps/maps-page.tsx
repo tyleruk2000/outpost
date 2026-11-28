@@ -118,6 +118,8 @@ import { ImportMapFilesDialog } from "./panels/import-map-files";
 import type { OfflineIntent } from "./panels/offline";
 import { draftOf, type PlaceDraft } from "./panels/places";
 import { SunGlance } from "./panels/sun-glance";
+import { PlaceBar, type PlaceInHand, PlaceSheet } from "./place/place-task";
+import { usePlaceTask } from "./place/use-place-task";
 import { locatorOf } from "./radio/locator";
 import { readPointRangePath, usePointRange } from "./radio/point-range";
 import { SightCard } from "./radio/sight-card";
@@ -322,7 +324,8 @@ export default function MapsPage() {
   });
   const phoneDirections = !isDesktop && directions.active;
   /** The task in hand on a phone (task/): its bar at the top in place of the search bar, its sheet at the foot. */
-  const phoneTask = phoneTaskOf({ isDesktop, directions: directions.active, tool });
+  const phoneTask = phoneTaskOf({ isDesktop, directions: directions.active, tool, place: draft !== null || moving !== null });
+  const placeTask = usePlaceTask({ engine, phone: !isDesktop, draft, setDraft, moving, setMoving });
   const measure = useMeasure({ engine, active: tool === "measure" });
   useHideBottomBar(phoneTask !== null);
   /** Where a task's bar goes, and how tall its sheet is, for the map to keep what the task shows clear of it. */
@@ -697,7 +700,9 @@ export default function MapsPage() {
   useEffect(() => {
     if (!engine) return;
     const howToMove = "Drag to move, or use the arrow keys; Shift moves it further.";
-    if (moving && movingMarker)
+    // While a place is put where the cross is on a phone, the cross is the place.
+    if (placeTask.following) engine.setPin(null);
+    else if (moving && movingMarker)
       engine.setPin({
         position: { lat: moving.lat, lon: moving.lon },
         color: MARKER_HEX[movingMarker.color],
@@ -715,7 +720,7 @@ export default function MapsPage() {
       });
     else if (pin) engine.setPin({ position: pin.position, color: theme.primary, draggable: false, label: pin.title });
     else engine.setPin(null);
-  }, [engine, draft, moving, movingMarker, pin, theme.primary]);
+  }, [engine, draft, moving, movingMarker, pin, theme.primary, placeTask.following]);
 
   useEffect(() => {
     if (!engine) return;
@@ -1731,13 +1736,28 @@ export default function MapsPage() {
       </Notice>
     ) : undefined;
 
+  /** On a phone, the place in hand for its task (place/place-task.tsx). */
+  const placeInHand: PlaceInHand = {
+    adding: tool === "add-place",
+    ...{ draft, saved: savedDraft, saving: saveMarker.isPending, deleting: deleteMarker.isPending, format },
+    setDraft: (next) => setDraft(next),
+    moving:
+      moving && movingMarker
+        ? { name: movingMarker.name, movedMeters: haversineMeters(movingMarker.lat, movingMarker.lon, moving.lat, moving.lon) }
+        : null,
+    onUseCentre: () => engine && startPlace(engine.getCenter()),
+    ...{ onLeave: leaveTool, onClose: phone.closePlaceForm, onSave: saveDraft, onSaveMove: saveMove, onCancelMove: endMove },
+    onDelete: () => draft?.id && deleteMarker.mutate(draft.id, { onSuccess: () => setDraft(null) }),
+  };
   /** Whether the task in hand on a phone puts a point where the cross is. */
   const taskCross =
     phoneTask === "directions"
       ? directions.choosing !== null
       : phoneTask === "sight"
         ? sight.picking !== null
-        : phoneTask === "measure" || phoneTask === "draw";
+        : phoneTask === "place"
+          ? !draft || placeTask.choosing || moving !== null
+          : phoneTask === "measure" || phoneTask === "draw";
   // On a phone, a recording's open card gives way to the card of whatever is taken up next, by folding to its one line.
   const cardUp = Boolean(card);
   useEffect(() => {
@@ -1976,6 +1996,11 @@ export default function MapsPage() {
                 engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 });
               }}
             />
+          </TaskFrameProvider>
+        ) : phoneTask === "place" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <PlaceBar place={placeInHand} task={placeTask} formId="place-task-form" />
+            <PlaceSheet place={placeInHand} task={placeTask} formId="place-task-form" />
           </TaskFrameProvider>
         ) : phoneTask === "draw" ? (
           <TaskFrameProvider value={taskFrame}>

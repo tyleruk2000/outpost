@@ -142,21 +142,20 @@ test.describe("Maps by touch on an iPhone", () => {
     await touch(page, page.getByRole("option", { name: /Leatherhead/ }));
     await expect(page.getByRole("option")).toHaveCount(0);
     await expect(box).toHaveValue("Leatherhead");
-    // A saved place found opens its card in the sheet's place, and Edit on it its form: on a phone, the whole sheet,
-    // the form's first line in view.
+    // A saved place found opens its card in the sheet's place, and Edit on it takes the place up as a task: its name
+    // in the bar at the top, its form in the sheet.
     await touch(page, page.getByRole("region", { name: /Leatherhead/ }).getByRole("button", { name: "Edit" }));
-    await expect(page.getByRole("button", { name: "Places", exact: true })).toBeInViewport();
-    await expect(page.locator(SHEET)).toHaveAttribute("data-detent", "full");
+    const bar = page.locator("header[data-task-bar]");
+    await expect(bar.getByRole("button", { name: /^Rename “Leatherhead/ })).toBeInViewport();
     await expect.poll(() => page.url()).not.toBe(before);
     await picture(page, info, "place-form");
-    // Its note, scrolled to, is wholly above its buttons.
+    // Its note, scrolled to, is wholly on the screen.
     await page.getByRole("textbox", { name: "Note" }).scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
-    const note = (await page.getByRole("textbox", { name: "Note" }).boundingBox())!;
-    const footer = (await page.getByRole("button", { name: /^(Close|Cancel)$/ }).boundingBox())!;
-    expect(note.y + note.height).toBeLessThanOrEqual(footer.y);
+    await expect(page.getByRole("textbox", { name: "Note" })).toBeInViewport({ ratio: 1 });
     // The filter of saved places is 16 px, so Safari does not zoom in on it.
-    await page.getByRole("button", { name: "Places", exact: true }).tap();
+    await bar.getByRole("button", { name: /^Stop changing/ }).tap();
+    await openSheetPage(page, "Places");
     expect(await page.getByLabel("Filter saved places by name").evaluate((field) => getComputedStyle(field).fontSize)).toBe("16px");
     expect(errors).toEqual([]);
   });

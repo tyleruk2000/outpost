@@ -31,7 +31,8 @@ foot. Quick search is the first row of **More** in the bar of screens.
   PDF**, and, for the centre of the map, **Reachable from here**, **Sun times here** and
   **Estimated radio range**. A tool taken up has its card at the foot in the sheet's place,
   or, for a task, a bar and a sheet of its own (below).
-- **A task** (Directions, Measure, Draw a route, Line of sight, Print) has its own bar across the top in place of the search
+- **A task** (Directions, Save a place and a place's Edit or Move, Measure, Draw a route,
+  Line of sight, Print) has its own bar across the top in place of the search
   bar, with ✕ on its leading edge to leave it, and its own sheet at the foot in place of
   the Maps list; the bar of screens, Layers, Tools and the cards of other things are put
   away until it is left, and presses on the map are the task's. **Measure** keeps the
@@ -41,15 +42,17 @@ foot. Quick search is the first row of **More** in the bar of screens.
   ([map-sun-and-radio.md](map-sun-and-radio.md#line-of-sight)); **Print** has the paper and
   scale in its bar and the box on the map ([map-printing.md](map-printing.md)); **Draw a
   route** has the route's name (press it to rename) and length in its bar
-  ([map-routes.md](map-routes.md#drawing-a-route)).
+  ([map-routes.md](map-routes.md#drawing-a-route)); a place being saved or changed has its
+  name and **Save** in its bar, and is put where the cross is
+  ([map-places.md](map-places.md#saving-and-changing-a-place-on-a-phone)).
 - **The sheet** is the Maps list. Lowered, it shows its handle, **Nearest** and
   **Directions**. Raised, it lists **Places** (saved places), **Routes**
   ([map-routes.md](map-routes.md) and [road routes](road-routes.md)) and **Sun**
   ([Sunrise and sunset](map-sun-and-radio.md#sunrise-and-sunset)), each a page with **← Maps** at its top, and
   under them your favourite places, nearest first.
 - **One card for every thing.** A saved place (pressed on the map, chosen from a list, found
-  by search or linked to) opens its card: **Directions**, **Edit** (its form), **Move** and
-  its star. A saved route has **Show all of it** and **Details**; a saved road route **Plan
+  by search or linked to) opens its card: **Directions**, **Edit** (the place as a task, below),
+  **Move** (with the cross) and its star. A saved route has **Show all of it** and **Details**; a saved road route **Plan
   it again** and **Details**. A place found by search has **Save this place** and
   **Directions to here**. Close the card to have the sheet back.
 

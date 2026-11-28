@@ -241,6 +241,72 @@ for (const setUp of SET_UPS) {
       await expect(page.getByText("“Task spec ridge” is saved to your routes.")).toBeVisible();
       await expect(taskBar(page)).toHaveCount(0);
       await expect(page.getByLabel("Search the map")).toBeVisible();
+      await page
+        .getByRole("region", { name: /Task spec ridge/ })
+        .getByRole("button", { name: "Close" })
+        .tap();
+
+      // ── Save a place: where it is at the cross, then its name, note, colour and icon, the rest behind More ──
+      await takeUpTool(page, "Save a place");
+      const adding = await expectTask(page, "Save a place", "Save a place");
+      await atRest(page);
+      expect(await wrong(page), "saving a place, choosing where").toEqual([]);
+      await shot(page, "place-choosing", setUp);
+      await adding.sheet.getByRole("button", { name: "Use this point" }).tap();
+      const placeName = taskSheet(page, "Save a place").getByLabel("Name", { exact: true });
+      await expect(placeName).toBeFocused();
+      await placeName.fill("Task spec spring");
+      await taskSheet(page, "Save a place").getByRole("button", { name: "More" }).tap();
+      await expect(taskSheet(page, "Save a place").getByRole("button", { name: "Move with the cross" })).toBeAttached();
+      await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+      await atRest(page);
+      expect(await wrong(page), "saving a place, its form").toEqual([]);
+      await shot(page, "place-form", setUp);
+      await taskBar(page).getByRole("button", { name: "Save" }).tap();
+      await expect(page.getByText("“Task spec spring” is saved to your places.")).toBeVisible();
+      await expectBrowsing(page);
+
+      // ── Changing it: Edit on its card; its name renamed in the bar; moved with the cross ──
+      await page.getByLabel("Search the map").fill("Task spec spring");
+      await page.getByRole("option", { name: /Task spec spring/ }).tap();
+      await page
+        .getByRole("region", { name: /Task spec spring/ })
+        .getByRole("button", { name: "Edit", exact: true })
+        .tap();
+      await taskBar(page).getByRole("button", { name: "Rename “Task spec spring”" }).tap();
+      await taskBar(page).getByRole("textbox", { name: "Name" }).fill("Task spec spring, renamed");
+      expect(await wrong(page), "renaming a place in the bar").toEqual([]);
+      await shot(page, "place-rename", setUp);
+      await taskBar(page).getByRole("button", { name: "Save" }).tap();
+      await expect(taskBar(page).getByText("Not saved yet")).toBeVisible();
+      const editing = taskSheet(page, "Task spec spring");
+      await editing.getByRole("button", { name: "More" }).tap();
+      await editing.getByRole("button", { name: "Move with the cross" }).scrollIntoViewIfNeeded();
+      await editing.getByRole("button", { name: "Move with the cross" }).tap();
+      await expect(taskBar(page).getByRole("heading", { name: "Move “Task spec spring”" })).toBeVisible();
+      await atRest(page);
+      expect(await wrong(page), "moving a place with the cross").toEqual([]);
+      await shot(page, "place-move", setUp);
+      await taskSheet(page, "Where the place is").getByRole("button", { name: "Use this point" }).tap();
+      await taskBar(page).getByRole("button", { name: "Save" }).tap();
+      await expect(page.getByText("Saved “Task spec spring, renamed”.")).toBeVisible();
+      // Saved, the place's card is back.
+      const renamed = page.getByRole("region", { name: /Task spec spring, renamed/ });
+      await expect(renamed.getByRole("button", { name: "Move", exact: true })).toBeVisible();
+
+      // ── Moving it from its card: the place is where the cross is when the map comes to rest ──
+      await renamed.getByRole("button", { name: "Move", exact: true }).tap();
+      const move = await expectTask(page, "Move “Task spec spring, renamed”", "Move “Task spec spring, renamed”");
+      await atRest(page);
+      const from = await cross(page);
+      await page.mouse.move(from.x, from.y);
+      await page.mouse.down();
+      await page.mouse.move(from.x - 40, from.y - 30, { steps: 6 });
+      await page.mouse.up();
+      await expect(move.sheet.getByRole("button", { name: "Save new position" })).toBeEnabled({ timeout: 10_000 });
+      await move.sheet.getByRole("button", { name: "Save new position" }).tap();
+      await expect(page.getByText(/^Moved “Task spec spring, renamed” \d+ m\.$/)).toBeVisible();
+      await expect(taskBar(page)).toHaveCount(0);
 
       expect(errors).toEqual([]);
     });

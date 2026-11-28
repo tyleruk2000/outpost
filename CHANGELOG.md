@@ -337,7 +337,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   then the answer and the side view first in the sheet. **Print**: "Print" with the paper
   and scale in the bar, the choices in the sheet, the box on the map between them. **Draw a
   route**: its name (a press renames it, in the bar) and length in the bar; **Undo**,
-  **Redo**, **Add centre**, **Details** (raised) and **Done** in the sheet.
+  **Redo**, **Add centre**, **Details** (raised) and **Done** in the sheet. **Save a place**
+  and a place's **Edit**: "Save a place" or the place's name (a press renames it) with
+  **Save** in the bar, the name, sun times, note, colour and icon in the sheet with the rest
+  behind **More** and **Delete** for a saved place; where a place is, and **Move** on its
+  card, are chosen with the cross.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

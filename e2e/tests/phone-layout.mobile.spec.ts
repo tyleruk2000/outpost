@@ -269,49 +269,50 @@ test.describe("saving a place on a phone", () => {
     await removeTestMaps(page, maps);
   });
 
-  test("the hint goes once the map is tapped, the name field stays above the keyboard, and the place is left in view", async ({ page }) => {
+  test("a place is chosen at the cross or by a tap, the name field stays above the keyboard, and the place is left in view", async ({
+    page,
+  }) => {
     const errors = watchForErrors(page);
     await page.goto(VIEW);
     await atRest(page);
     await takeUp(page, "Save a place");
-    // On a touch screen the words say tap, never click.
-    const hint = page.getByText("Tap the map where the place is.");
-    await expect(hint).toBeVisible();
+    // Saving a place is a task: what to do is in its sheet, and on a touch screen the words say tap, never click.
+    const bar = page.locator("header[data-task-bar]");
+    await expect(bar.getByRole("heading", { name: "Save a place" })).toBeVisible();
+    const choose = page.locator('section[data-task-sheet][aria-label="Save a place"]');
+    await expect(choose.getByText(/or tap the map where the place is\./)).toBeVisible();
+    await expect(choose.getByRole("button", { name: "Use this point" })).toBeVisible();
+    await atRest(page);
     const centre = await cross(page);
-    // Low on the map, where the sheet rising for the form would cover it.
-    await page.touchscreen.tap(centre.x - 60, centre.y + 150);
+    await page.touchscreen.tap(centre.x - 60, centre.y + 40);
     const name = page.getByLabel("Name", { exact: true });
     await expect(name).toBeFocused();
-    await expect(hint).toBeHidden();
     // The place being saved is moved into the clear map above the sheet.
     await page.waitForTimeout(600);
     const pin = (await page.locator(".outpost-pin").boundingBox())!;
-    const sheet = (await page.locator(SHEET).boundingBox())!;
+    const sheet = (await page.locator("section[data-task-sheet]").boundingBox())!;
     expect(pin.y + pin.height, "the new place above the sheet").toBeLessThanOrEqual(sheet.y);
 
-    // The on-screen keyboard leaves 420 px: the sheet rises and the field is above the bottom bar.
+    // The on-screen keyboard leaves 420 px: the field stays on the screen.
     await page.setViewportSize({ width: 390, height: 420 });
     // A phone's keyboard is told to the page as a resize of the visual viewport; Chromium emulating a phone does not
     // send one when Playwright changes the size, so it is sent here.
     await page.evaluate(() => window.visualViewport?.dispatchEvent(new Event("resize")));
-    // The sheet rises and then the field is scrolled to: waited for, as on a busy machine that takes longer than it does on a phone.
-    const bar = (await page.locator('nav[aria-label="Main"]').boundingBox())!;
     await expect
       .poll(
         async () => {
           const box = (await name.boundingBox())!;
-          return box.y + box.height;
+          return box.y >= 0 && box.y + box.height <= 420;
         },
-        { message: "the Name field above the bottom bar" },
+        { message: "the Name field on the screen" },
       )
-      .toBeLessThanOrEqual(bar.y);
-    const field = (await name.boundingBox())!;
-    expect(field.y).toBeGreaterThanOrEqual(0);
+      .toBe(true);
 
     await name.fill("Layout check spring");
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: "Save place" }).tap();
+    await bar.getByRole("button", { name: "Save" }).tap();
     await expect(page.getByText("“Layout check spring” is saved to your places.")).toBeVisible();
+    await expect(bar).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 });
