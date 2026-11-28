@@ -44,14 +44,14 @@ import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn, plural } from "@/lib/utils";
-import { SavedPlaceCard, SavedRoadRouteCard, TrackCard } from "./browse/cards";
 import { LayersSheet } from "./browse/layers-sheet";
 import { LayersButton, PhoneMapButtons } from "./browse/map-buttons";
 import { MapsList, type MeasuredFrom } from "./browse/maps-list";
+import { PickedCard } from "./browse/picked-card";
 import { SheetPageHead } from "./browse/sheet";
 import { phonePage, phoneTarget, type StoredTab, wideTab } from "./browse/sheet-page";
 import { ToolsSheet } from "./browse/tools-sheet";
-import { type Picked, useBrowse } from "./browse/use-browse";
+import { type Picked, useBrowse, usePickedGivesWay } from "./browse/use-browse";
 import { CentreMark } from "./centre-mark";
 import {
   useDeleteMarker,
@@ -1434,23 +1434,11 @@ export default function MapsPage() {
     ? !(panel.open && panel.tab === "sun")
     : !phoneDirections && detent === "peek" && tool === "browse" && !pin && !moving && !cardOpen;
   inHand.current = tool !== "browse" || Boolean(pin) || Boolean(moving);
-  // A picked place or route gives way to whatever is taken up next: a tool, a found point, a place being moved or
-  // changed, Directions.
-  useEffect(() => {
-    if (tool !== "browse" || pin || moving || draft || phoneDirections) unpick();
-  }, [tool, pin, moving, draft, phoneDirections, unpick]);
-  // A saved road route is drawn on the map while its card is open; the card gone, so is the route, unless its page or
-  // Directions has it now.
-  const pickedRoad = picked?.kind === "road" ? picked.id : null;
-  const drewPickedRoad = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: when the card goes, not when what took its place changes
-  useEffect(() => {
-    if (pickedRoad) drewPickedRoad.current = true;
-    else if (drewPickedRoad.current) {
-      drewPickedRoad.current = false;
-      if (!phoneSaved && !directions.active) showRoadRoute(null, null);
-    }
-  }, [pickedRoad]);
+  // A picked place or route gives way to what is taken up next; a saved road route's line goes with its card, unless
+  // its page or Directions has it now.
+  usePickedGivesWay(browse, tool !== "browse" || Boolean(pin || moving || draft) || phoneDirections, () => {
+    if (!phoneSaved && !directions.active) showRoadRoute(null, null);
+  });
   // A record opened from the Layers tab (found by name) comes up as a card over the map: on a phone the sheet is
   // lowered for it, as for a found place, or the card had a strip of map and showed none of an airport's frequencies.
   const recordOpen = Boolean(reference.card ?? heard.card);
@@ -1848,7 +1836,9 @@ export default function MapsPage() {
         onPlace={(marker) => openMarker(marker, true, true)}
       />
     ) : (
-      <div className="flex min-h-0 flex-1 flex-col">
+      // The page scrolls as a whole where its fixed parts and its list do not fit (a small phone, larger text); its list
+      // keeps room for two rows rather than shrinking to nothing.
+      <div className="scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto [&_ul.overflow-y-auto]:min-h-28">
         {(page === "places" && !draft) || (page === "routes" && routesTop) || page === "sun" ? (
           <SheetPageHead back="Maps" title={page === "places" ? "Places" : page === "routes" ? "Routes" : "Sun"} onBack={backToMaps} />
         ) : null}
@@ -1898,69 +1888,41 @@ export default function MapsPage() {
    * On a phone, the card of one of the person's own things that was picked: on the map, from a list, from search or from
    * a link. Its actions are what opening it in the sheet used to offer, one press each.
    */
-  const pickedCard = (thing: Picked): ReactNode => {
-    if (thing.kind === "place") {
-      const marker = markers.data?.find((each) => each.id === thing.id);
-      if (!marker) return null;
-      return (
-        <SavedPlaceCard
-          key={`place ${marker.id}`}
-          marker={marker}
-          format={format}
-          from={measuredFrom}
-          focusOnOpen={thing.focus}
-          onDirections={() => startRoadRoute("to", { name: marker.name, lat: marker.lat, lon: marker.lon, from: "place" })}
-          onEdit={() => editMarker(marker)}
-          onMove={engine ? () => startMove(marker, "map") : undefined}
-          onToggleFavourite={() => saveMarker.mutate({ id: marker.id, isFavorite: !marker.isFavorite })}
-          onClose={unpick}
-        />
-      );
-    }
-    if (thing.kind === "track") {
-      const track = allTracks.find((each) => each.id === thing.id);
-      if (!track) return null;
-      return (
-        <TrackCard
-          key={`track ${track.id}`}
-          track={track}
-          focusOnOpen={thing.focus}
-          onShowAll={() => track.bounds && engine?.fitBounds(track.bounds)}
-          onDetails={() => {
-            unpick();
-            // The route's page (RouteDetail) in the sheet, its way back leading to the list of routes.
-            setPanel((current) => ({ ...current, tab: "routes" }));
-            setDetent("half");
-          }}
-          onClose={() => {
-            unpick();
-            setTrackId(null);
-          }}
-        />
-      );
-    }
-    return (
-      <SavedRoadRouteCard
-        key={`road ${thing.id}`}
-        id={thing.id}
-        onShow={(route) => {
+  const pickedCard = (thing: Picked): ReactNode => (
+    <PickedCard
+      picked={thing}
+      markers={markers.data ?? []}
+      tracks={allTracks}
+      format={format}
+      from={measuredFrom}
+      actions={{
+        directionsTo: (marker) => startRoadRoute("to", { name: marker.name, lat: marker.lat, lon: marker.lon, from: "place" }),
+        edit: (marker) => editMarker(marker),
+        move: engine ? (marker) => startMove(marker, "map") : undefined,
+        toggleFavourite: (marker) => saveMarker.mutate({ id: marker.id, isFavorite: !marker.isFavorite }),
+        showAll: (track) => track.bounds && engine?.fitBounds(track.bounds),
+        showRoad: (route) => {
           showRoadRoute(route, null);
           engine?.fitBounds(savedRouteBounds(route));
-        }}
-        onPlanAgain={(points, way) => {
+        },
+        planAgain: (points, way) => {
           unpick();
           directions.startWith(points, way);
-        }}
-        onDetails={() => {
-          setPhoneSaved(thing.id);
+        },
+        // The route's page in the sheet (a track's RouteDetail, a saved road route's page), its way back to Routes.
+        details: (picked) => {
+          if (picked.kind === "road") setPhoneSaved(picked.id);
           unpick();
           setPanel((current) => ({ ...current, tab: "routes" }));
-          setDetent("full");
-        }}
-        onClose={unpick}
-      />
-    );
-  };
+          setDetent(picked.kind === "road" ? "full" : "half");
+        },
+        close: (picked) => {
+          unpick();
+          if (picked.kind === "track") setTrackId(null);
+        },
+      }}
+    />
+  );
 
   /** The card of what is in hand: a tool, a point found, a place being moved. On a phone it takes the sheet's place. */
   const handCard =

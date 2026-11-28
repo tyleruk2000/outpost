@@ -9,8 +9,9 @@
  * thing owns one place and gives way in a set order. They are laid out as one column
  * from the top of the map to the top of the sheet, so nothing can lie over anything else:
  *
- *   search, and the menu of every tool      the top edge, always
- *   the tools as icons                      under the end of the search box, as many as fit
+ *   search, and Layers at its end           the top edge, always
+ *   Where I am, North up, Tools             under the end of the search box (browse/map-buttons.tsx);
+ *                                           a compact wide screen has its icons and More here instead
  *   (the clear map)                         the centre of the map is two fifths of the way down it
  *   the cards                               the lower three fifths of the clear map, at most
  *   the readout, the scale, the credits     just above the sheet
@@ -20,9 +21,9 @@
  *   that marks it are never under a card, and the map does not move when one comes up.
  *   With more to say than that, a card scrolls inside itself; its title and its close
  *   button stay put.
- * - The column of icons shows what fits above the cards and stops there. Every tool is
- *   in the menu at the end of the search box by name, so none is lost when it is not in
- *   the column.
+ * - On a compact wide screen the column of icons shows what fits above the cards and stops
+ *   there, with every tool by name in More under it. On a phone every tool is named in the
+ *   Tools sheet and every layer in the Layers sheet.
  * - As the room gets shorter (larger text, a small phone, the sheet raised), things step
  *   aside in this order: the icons, which show only what fits; then the coordinates of
  *   the centre, with the scale bar; then the line of sun times that is under them while

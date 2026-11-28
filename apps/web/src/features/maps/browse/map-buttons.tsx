@@ -4,6 +4,7 @@
  * the column of icons and its More were. Each says what it is in words or has a tooltip.
  */
 import { Layers, Wrench } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { type MapTool, ToolButton } from "../map-chrome";
 import { ControlGroup, mapSurface, namedMapButton } from "../ui";
@@ -31,26 +32,75 @@ export function LayersButton({ onPress, className }: { onPress: () => void; clas
 }
 
 /**
+ * How the buttons under the search bar stand in the room there is: one under the other; in a row; in a row with Tools
+ * as its icon alone (its name kept for a screen reader); and, where not even that fits, Tools alone, with Where I am
+ * and North up stepped aside. Tools never steps aside: it is the only way to the tools.
+ */
+export type ButtonsFit = "column" | "row" | "compact" | "tools";
+
+/** The fit for `room` px of height, given the heights of the column and of the named Tools button. */
+export function buttonsFit(room: number, column: number, named: number): ButtonsFit {
+  if (room + 0.5 >= column) return "column";
+  if (room + 0.5 >= Math.max(44, named)) return "row";
+  if (room + 0.5 >= 44) return "compact";
+  return "tools";
+}
+
+/**
  * Under the search bar at the right: Where I am, North up while the map is turned, and Tools with its name under its
  * icon. While a task is in hand (Directions) Tools goes: what is not the task is put away.
  */
 export function PhoneMapButtons({ tools, onTools, task = false }: { tools: MapTool[]; onTools: () => void; task?: boolean }) {
   const view = ["locate", "north"].flatMap((id) => tools.filter((tool) => tool.id === id));
+  const area = useRef<HTMLDivElement>(null);
+  const group = useRef<HTMLDivElement>(null);
+  const toolsButton = useRef<HTMLButtonElement>(null);
+  const [fit, setFit] = useState<ButtonsFit>("column");
+  // The natural heights, measured while the buttons stand as a column with Tools named.
+  const natural = useRef({ column: 0, named: 52 });
+  const current = useRef(fit);
+  current.current = fit;
+  useLayoutEffect(() => {
+    const element = area.current;
+    const buttons = group.current;
+    // Not laid out (a test without a browser): a column.
+    if (!element || !buttons || element.offsetParent === null || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      if (current.current === "column") {
+        natural.current.column = buttons.offsetHeight;
+        if (toolsButton.current) natural.current.named = toolsButton.current.offsetHeight;
+      }
+      setFit(buttonsFit(element.clientHeight, natural.current.column, task ? 0 : natural.current.named));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    observer.observe(buttons);
+    return () => observer.disconnect();
+  }, [task]);
+  const row = fit !== "column";
   return (
-    <div className="flex shrink-0 flex-col items-end gap-[8px]">
-      {view.length > 0 ? (
-        <ControlGroup className="pointer-events-auto shrink-0">
-          {view.map((tool) => (
-            <ToolButton key={tool.id} tool={tool} />
-          ))}
-        </ControlGroup>
-      ) : null}
-      {task ? null : (
-        <button type="button" onClick={onTools} className={namedMapButton}>
-          <Wrench aria-hidden className="size-5" />
-          <span>Tools</span>
-        </button>
-      )}
+    <div ref={area} className="flex min-h-0 flex-1 flex-col items-end">
+      <div ref={group} data-fit={fit} className={cn("flex shrink-0 gap-[8px]", row ? "flex-row items-start" : "flex-col items-end")}>
+        {view.length > 0 && fit !== "tools" ? (
+          <ControlGroup className={cn("pointer-events-auto shrink-0", row && "flex-row divide-x divide-y-0")}>
+            {view.map((tool) => (
+              <ToolButton key={tool.id} tool={tool} />
+            ))}
+          </ControlGroup>
+        ) : null}
+        {task ? null : (
+          <button
+            ref={toolsButton}
+            type="button"
+            onClick={onTools}
+            className={cn(namedMapButton, (fit === "compact" || fit === "tools") && "min-h-[44px] size-[44px]")}
+          >
+            <Wrench aria-hidden className="size-5" />
+            <span className={cn((fit === "compact" || fit === "tools") && "sr-only")}>Tools</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }

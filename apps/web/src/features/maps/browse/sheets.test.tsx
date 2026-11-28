@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { type MapToolsInput, mapTools } from "../map-chrome";
 import { LayersSheet, layerRows } from "./layers-sheet";
-import { LayersButton, PhoneMapButtons } from "./map-buttons";
+import { buttonsFit, LayersButton, PhoneMapButtons } from "./map-buttons";
 import { phonePage, phoneTarget, wideTab } from "./sheet-page";
 import { ToolsSheet, toolRows } from "./tools-sheet";
 
@@ -91,6 +91,16 @@ describe("the buttons over the map on a phone", () => {
     expect(screen.getByRole("button", { name: "North up" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Tools" }));
     expect(onTools).toHaveBeenCalled();
+  });
+
+  it("stand in a column, then a row, then with Tools as its icon alone, and last with Tools alone, as the room shrinks", () => {
+    // Where I am, North up and Tools: 44 + 44 + 8 + 52; Tools named is 52 tall.
+    expect(buttonsFit(200, 149, 52)).toBe("column");
+    expect(buttonsFit(100, 149, 52)).toBe("row");
+    expect(buttonsFit(48, 149, 52)).toBe("compact");
+    expect(buttonsFit(30, 149, 52)).toBe("tools");
+    // With Tools put away for a task, Where I am and North up keep a row while 44 px is left.
+    expect(buttonsFit(50, 89, 0)).toBe("row");
   });
 
   it("hides Tools while a task is in hand, and keeps Where I am and North up", () => {
