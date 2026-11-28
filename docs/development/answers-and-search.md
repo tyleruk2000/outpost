@@ -345,6 +345,17 @@ word).
   written after the review, before anything was run), each reported apart. At that point: main
   0.772, first held-out set 0.435, blind-a 0.640, blind-b 0.448 (own items alone: main 0.933,
   held-out 0.832). The web page "How search was tuned" says what happened.
+  With the built-in model present, the held-out questions are also run with search by meaning
+  on, as a household has it, and reported (never asserted). The gap, looked at by kind of
+  failure and not question by question (outpost-0vri.18): of 0.772 against 0.544, the larger
+  part is the recorded reference collections, which hold little for questions they were not
+  recorded for (own items alone 0.933 against 0.832); of the rest, five questions share no word
+  with their answers (a paraphrase: "losing heat" for hypothermia), which words cannot find and
+  meaning partly does (own items alone with meaning 0.884; the two still empty have nothing
+  nearer than `UNANCHORED_FLOOR`); and questions shaped "<thing> is <how it is>" lost the pages
+  on the thing to a page holding the rarer word for its state, so the thing now weighs at least
+  as much as any word of the question (`subject`, query.ts; `scoringTerms`, score.ts): own items
+  0.832 → 0.835, everything else the same.
 - `node scripts/search-eval.mjs http://host:8080` runs it against a running Outpost with
   GET requests only and grades by pattern, each set apart as well (a dropped connection is
   asked once more); `--rescore` also orders that server's

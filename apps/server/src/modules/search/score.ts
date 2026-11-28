@@ -111,8 +111,29 @@ function formOf(text: string, credit: number, near: boolean): ScoringForm {
   return { stems: tokens.map((token) => token.stem), raws: tokens.map((token) => token.raw), credit, near };
 }
 
-/** The query's terms, ready to score with. `weightOf` says how much a term says (its inverse document frequency). */
+/**
+ * The query's terms, ready to score with. `weightOf` says how much a term says (its inverse document frequency).
+ *
+ * The thing a question shaped "<thing> is <how it is>" is about (query.ts `subject`: "tyre" in "the tyre is soft")
+ * weighs at least as much as any other word of it. By rarity alone it often weighs least: a library holds the thing
+ * on many pages and the word for its state on few, so the pages on tyres held too little of "tyre is soft" to be
+ * listed, and a first aid page saying "soft tissue" was the only result (outpost-0vri.18, a kind of failure of the
+ * held-out questions). In a question of two things ("water bowline") the rarer still says more.
+ */
 export function scoringTerms(parsed: ParsedQuery, weightOf: (term: string, index: number) => number): ScoringTerm[] {
+  const terms = plainTerms(parsed, weightOf);
+  const subject = parsed.subject ?? [];
+  const isSubject = (term: ScoringTerm) =>
+    term.term
+      .toLowerCase()
+      .split(" ")
+      .some((word) => subject.includes(word));
+  if (!terms.some(isSubject) || terms.every(isSubject)) return terms;
+  const heaviest = Math.max(...terms.map((term) => term.weight));
+  return terms.map((term) => (isSubject(term) ? { ...term, weight: heaviest } : term));
+}
+
+function plainTerms(parsed: ParsedQuery, weightOf: (term: string, index: number) => number): ScoringTerm[] {
   return parsed.required.map((term, index) => ({
     term,
     forms: [

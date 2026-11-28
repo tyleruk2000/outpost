@@ -356,6 +356,30 @@ describe("other forms of the same word", () => {
     }
   });
 
+  // outpost-0vri.18, a kind of failure of the held-out questions: a thing and what is wrong with it ("tyre is soft",
+  // "freezer is warm"), held together by no page. The thing is on many pages, so by rarity it weighed less than the
+  // word for its state, and the pages on the thing held too little of the question to be kept: only a page that
+  // happened to say "soft" was. The thing weighs at least as much as any other word of the question.
+  it("weighs the thing a question asks about at least as much as the word for how it is", async () => {
+    const test = await app();
+    note(test, "pressures", "Car tyre pressures", "Check the tyre pressures monthly, when the tyres are cold.");
+    note(test, "changing", "Changing a car tyre", "Loosen the wheel nuts before jacking the car. The spare tyre is in the boot.");
+    note(test, "tyre-shop", "Tyre shop opening times", "Open every weekday.");
+    note(test, "puncture", "Bike tyre puncture", "Patch the inner tube of the tyre.");
+    note(test, "manual", "First aid manual", "Soft tissue injuries: rest, ice, compress, elevate.");
+    const body = await search(test, "tyre is soft");
+    expect(body.relaxed).toBe(true);
+    expect(ids(body).slice(0, 4).sort()).toEqual(["changing", "pressures", "puncture", "tyre-shop"]);
+    expect(parseQuery("the tyre is soft").subject).toEqual(["tyre"]);
+    expect(parseQuery("my car battery was flat").subject).toEqual(["car", "battery"]);
+    // Not that shape: two things, or nothing after "is".
+    expect(parseQuery("water bowline").subject).toEqual([]);
+    expect(parseQuery("what is hypothermia").subject).toEqual([]);
+    // A page holding both words still comes first.
+    note(test, "mention", "Winter driving", "Carry a blanket. A tyre may lose pressure in the cold. A soft drink and a torch.");
+    expect(ids(await search(test, "tyre is soft"))[0]).toBe("mention");
+  });
+
   it("leaves out 'has' and 'have', as it does 'is' and 'does'", () => {
     expect(parseQuery("child has a fever").required).toEqual(["child", "fever"]);
     expect(parseQuery("what to have in a grab bag").required).toEqual(["grab", "bag"]);

@@ -39,9 +39,18 @@ export interface ParsedQuery {
    * thing ("power cut"). Their words must be near each other, in any order.
    */
   joined?: boolean[];
+  /**
+   * The words a question shaped "<thing> is <how it is>" names as its thing ("tyre" in "the tyre is soft", "freezer"
+   * in "my freezer is warm"), lower case: the words that matter typed before its first "is", "are", "was" or "were",
+   * when some are typed after it. Empty for any other question. A page named for the thing is about the question
+   * even without the word for its state (keyword.ts `namedFor`).
+   */
+  subject?: string[];
 }
 
 export { STOP_WORDS };
+
+const LINKING = new Set(["is", "are", "was", "were"]);
 
 /**
  * "Won't" and the like typed without the apostrophe, as a thumb types them, are read as
@@ -91,7 +100,11 @@ export function parseQuery(input: string): ParsedQuery {
   const required = kept.map((item) => item.term);
   // The prefix belongs to the word still being typed. If that was a small word and left out, no word is open.
   const lastKept = typed.length > 0 && kept.at(-1) === typed.at(-1);
-  return { required, excluded, prefixLast: endsOpen && lastKept, ignored, quoted: kept.map((item) => item.quoted) };
+  const link = typed.findIndex((item) => !item.quoted && LINKING.has(item.term.toLowerCase()));
+  const before = link > 0 ? typed.slice(0, link).filter((item) => kept.includes(item)) : [];
+  const after = link > 0 ? typed.slice(link + 1).filter((item) => kept.includes(item)) : [];
+  const subject = before.length > 0 && after.length > 0 ? before.map((item) => item.term.toLowerCase()) : [];
+  return { required, excluded, prefixLast: endsOpen && lastKept, ignored, quoted: kept.map((item) => item.quoted), subject };
 }
 
 /**

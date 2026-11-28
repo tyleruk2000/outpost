@@ -818,6 +818,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 ### Fixed
 
 - Search counts every match, so every page can be reached.
+- "The tyre is soft", "my freezer is warm": when no page holds every word, the pages on the
+  thing asked about are listed, not only a page that happens to say "soft" or "warm"; the
+  thing counts at least as much as the word for how it is.
 - With search by meaning on, your own pages no longer rise above better articles in
   reference collections just for being near the question in meaning: meaning lifts a page
   only by how much nearer it is than the others found, since reference articles cannot be

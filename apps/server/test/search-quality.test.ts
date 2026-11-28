@@ -94,6 +94,8 @@ describe("search quality on the household evaluation set", () => {
   const nonsenseRows: Row[] = [];
   /** scripts/search-eval/held-out.json: questions nobody tuned on, to see whether tuning carries over. */
   const heldOutRows: Row[] = [];
+  /** The same with search by meaning on, as a household with the built-in model has it: reported, never a target. */
+  const heldOutMeaningRows: Row[] = [];
   /** SEARCH_EVAL_EXTRA: a file of further questions (as held-out.json is laid out), reported on their own when given. */
   const extraRows: Row[] = [];
   // biome-ignore lint/suspicious/noExplicitAny: rows of a plain JavaScript module
@@ -176,7 +178,7 @@ describe("search quality on the household evaluation set", () => {
     // A file, not the console: the test runner keeps a passing test's output to itself.
     if (process.env.SEARCH_EVAL_OUT) {
       const withMeaning = meaningRows.length
-        ? `${formatTable(meaningRows)}\n\n${formatSummary("fixture library, keyword again", summarise(tuned(keywordAgain)))}\n${formatSummary("fixture library, with search by meaning", summarise(tuned(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, household questions", summarise(household(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, everyday searches", summarise(everyday(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, persona questions", summarise(persona(meaningRows)))}\nFound by meaning alone for keyboard-mashing: ${persona(
+        ? `${formatTable(meaningRows)}\n\n${formatSummary("fixture library, keyword again", summarise(tuned(keywordAgain)))}\n${formatSummary("fixture library, with search by meaning", summarise(tuned(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, household questions", summarise(household(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, everyday searches", summarise(everyday(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, persona questions", summarise(persona(meaningRows)))}\n${formatSummary("held-out questions, with search by meaning", summarise(heldOutMeaningRows))}\n${formatSummary("held-out, blind-b, with search by meaning", summarise(blind(heldOutMeaningRows, "blind-b")))}\n${formatSummary("held-out questions, with search by meaning, the library's own items alone", summarise(ownOnly(heldOutMeaningRows)))}\nFound by meaning alone for keyboard-mashing: ${persona(
             meaningRows,
           )
             .filter((row) => !row.expects)
@@ -269,6 +271,7 @@ ${formatSummary("held-out, blind-b", summarise(blind(heldOutRows, "blind-b")))}\
       expect(built.length).toBeGreaterThan(0);
       expect(built.filter((job) => job.state !== "succeeded").map((job) => `${job.state}: ${job.error ?? ""}`)).toEqual([]);
       await evaluate(meaningRows);
+      await evaluate(heldOutMeaningRows, loadQueries("held-out.json") as Query[]);
       await evaluate(
         nonsenseRows,
         (loadQueries("nonsense.json") as string[]).map((q) => ({ q, grades: {}, pi: [], nonsense: true })),

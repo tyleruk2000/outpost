@@ -4,7 +4,9 @@ The order of a search's results, the sources it favours, and why each result is 
 
 Every result, whatever found it, is scored on one scale from 0 to 1, so a page of your
 own and an article in a reference collection can be put in one order. Half the score is
-how much of the query a result holds, rarer words counting for more; the rest is the
+how much of the query a result holds, rarer words counting for more (except that in a
+question like "the tyre is soft" the thing asked about counts at least as much as any other
+word, so pages on tyres are not lost to a page that happens to say "soft"); the rest is the
 words in its title, how near together they are, whether they stand side by side in the
 order typed, and how often they occur. Words held far apart count for less: a passage that
 says "car" at its start and "the battery is flat" at its end is not about a flat car
