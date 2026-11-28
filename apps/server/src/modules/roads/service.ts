@@ -159,8 +159,9 @@ export function toNetworkDto(row: NetworkRow, available: boolean): RoadNetworkDt
 
 /**
  * What makes two saved routes the same trip: the way of travelling, the points asked for (to about 10 cm), the crossing
- * chosen and the length found. Planned again on the same roads, a route has the same key; on other data or another
- * crossing it is another route. Not the name, the units or when it was planned.
+ * chosen, the length found and the line itself. Planned again on the same roads, a route has the same key; on newer
+ * roads (another line, even of the same length) or another crossing it is another route. Not the name, the units the
+ * directions are written in, or when it was planned. Throws on a route it cannot read.
  */
 export function sameRouteKey(route: SavedRouteResult): string {
   const mode = "mode" in route ? route.mode : "drive";
@@ -169,7 +170,20 @@ export function sameRouteKey(route: SavedRouteResult): string {
     .map((point) => ("placeId" in point ? `place ${point.placeId}` : `${point.lat.toFixed(6)},${point.lon.toFixed(6)}`))
     .join(";");
   const crossing = route.request.crossing ?? "any";
-  return `${mode}|${points}|${crossing}|${Math.round(route.summary.distanceM)}`;
+  return `${mode}|${points}|${crossing}|${Math.round(route.summary.distanceM)}|${lineHash(route.geometry.coordinates)}`;
+}
+
+/** FNV-1a over the line's coordinates, to six places: the same line gives the same few characters. */
+function lineHash(lines: ReadonlyArray<ReadonlyArray<readonly [number, number]>>): string {
+  let hash = 0x811c9dc5;
+  for (const line of lines) {
+    for (const [x, y] of line) {
+      const text = `${x.toFixed(6)},${y.toFixed(6)};`;
+      for (let index = 0; index < text.length; index += 1) hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193);
+    }
+    hash = Math.imul(hash ^ 0x7c, 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
 }
 
 function summaryOf(row: RouteRow): SavedRoadRouteSummaryDto {
@@ -189,6 +203,8 @@ function summaryOf(row: RouteRow): SavedRoadRouteSummaryDto {
 }
 
 export function createRoadsService(ctx: AppContext): RoadsService {
+  /** Saved routes that could not be read to compare, each said in the log once. */
+  const unreadableRoutes = new Set<string>();
   const roadsDir = () => resolveInside(ctx.config.dataDir, "roads");
   const rows = () => ctx.db.select().from(roadNetworks).orderBy(roadNetworks.name).all();
   const changed = () => ctx.events.publish({ type: "roads.changed" });
@@ -633,8 +649,33 @@ export function createRoadsService(ctx: AppContext): RoadsService {
         .select()
         .from(roadRoutes)
         .all()
-        .find((row) => sameRouteKey(row.route as unknown as SavedRouteResult) === key);
-      if (kept) return { ...savedDto(kept), alreadySaved: true };
+        .find((row) => {
+          try {
+            return sameRouteKey(row.route as unknown as SavedRouteResult) === key;
+          } catch (error) {
+            // A row this cannot read (kept before routes were checked, or changed by hand) is passed over, said once.
+            if (!unreadableRoutes.has(row.id)) {
+              unreadableRoutes.add(row.id);
+              ctx.log.warn({ err: error, route: row.id }, "a saved route could not be read to compare with one being saved");
+            }
+            return false;
+          }
+        });
+      if (kept) {
+        // The same trip with its directions in other units (km, miles): kept once, in the units asked for now.
+        const units = (value: SavedRouteResult) => value.request.units ?? "km";
+        if (units(kept.route as unknown as SavedRouteResult) !== units(route)) {
+          const now = Date.now();
+          ctx.db
+            .update(roadRoutes)
+            .set({ route: route as unknown as Record<string, unknown>, updatedAt: now })
+            .where(eq(roadRoutes.id, kept.id))
+            .run();
+          changed();
+          return { ...savedDto(savedRow(kept.id)), alreadySaved: true };
+        }
+        return { ...savedDto(kept), alreadySaved: true };
+      }
       const now = Date.now();
       const names = "mode" in route ? route.request.points.map((p) => p.name) : route.snapped.map((p) => p.input.name);
       const first = names[0]?.trim();

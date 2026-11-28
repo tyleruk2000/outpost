@@ -772,7 +772,7 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   route's plain text box is set at the small text size (it was 13 px). Directions' bar keeps
   its buttons at 44 px whatever the text size, so at 200% the start and end are named in
   full, on two lines where they must, not cut to their first letters. A route saved again
-  (the same way, points, crossing and length) is not kept twice: it says it is already saved,
+  (the same way, points, crossing, length and line) is not kept twice: it says it is already saved,
   under the name it has.
 - The radio range's **Why this shape** says when its cross-section and the shading disagree
   at the place looked at, and why (the shading is read at coarser steps). The walk's rings

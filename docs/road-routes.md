@@ -315,8 +315,10 @@ directions and the day it was planned: opening it never plans it again, so it op
 prints even if you later remove or update the routes or the streets. Saved routes are
 listed under the form, as **Saved routes**, each with its way of travelling: open one to
 rename it, delete it, print it, save it as GPX or **Plan it again** on what you have now.
-A route already saved (the same way of travelling, points, crossing and length) is not
-saved twice: saving it again says **Already saved as** the name it has.
+A route already saved (the same way of travelling, points, crossing, length and line) is
+not saved twice: saving it again says **Already saved as** the name it has, and if it was
+planned in other units (km or miles) the saved one takes the units asked for now. Planned
+again on newer roads, with a different line, it is another route.
 
 **Save GPX**, on a planned or a saved route, downloads the route as a GPX 1.1 file, made on
 this device, for a GPS, a walking app or another map: the line as a track, the start, via
