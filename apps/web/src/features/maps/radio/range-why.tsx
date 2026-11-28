@@ -15,6 +15,7 @@ import {
   type RangeGrid,
   rangeGrid,
   type SightRange,
+  type SightVerdict,
   seenRunsOf,
   sightSamples,
 } from "@outpost/shared";
@@ -93,6 +94,21 @@ export function discPaths(range: SightRange, grid: RangeGrid, max = discReach(ra
       unknown += wedge(left, right, discRadius(bearing.unknownFromMeters, max), RADIUS);
   }
   return { seen, unknown };
+}
+
+/**
+ * Where the cross-section's verdict at the place looked at differs from the shading there, why: the shading (the
+ * viewshed) is read at fixed steps along fixed bearings, and the cross-section along the exact direction from a finer
+ * profile of the ground, so at the edge of a shaded patch the two can be a reading apart. Null where they agree, or
+ * where the cross-section cannot say (no terrain, part of the way unknown).
+ */
+export function shadingDiffers(range: SightRange, grid: RangeGrid, look: Look, verdict: SightVerdict): string | null {
+  const sees = verdict === "clear" || verdict === "fresnel" ? true : verdict === "blocked" ? false : null;
+  if (sees === null) return null;
+  const shaded = seenAt(range, grid, look.bearingDeg, look.meters) >= 0.5;
+  if (shaded === sees) return null;
+  const step = range.bands.find((band) => look.meters <= band.toMeters)?.stepMeters ?? range.bands.at(-1)?.stepMeters ?? 0;
+  return `The shading says it is ${shaded ? "in sight" : "hidden"}: it is read every ${formatNumber(step)} m along bearings ${formatNumber(360 / grid.bearingCount)}° apart, this cross-section more finely, so at the edge of a shaded patch the two can differ by a reading.`;
 }
 
 /** The choice as words: "north-east (45°), 31 km out". */
@@ -176,6 +192,8 @@ export function RangeWhy({ range, aerialName = "the aerial" }: { range: SightRan
         : result.verdict === "incomplete"
           ? "Nothing is in the way where terrain is held, but part of the way has none."
           : "In sight: nothing stands in the way.";
+  // A cross-section that just grazes the ground is "on the edge of sight" either way: nothing more to explain there.
+  const differs = result && !(blocked && blocked.depthMeters < 2) ? shadingDiffers(range, grid, chosen, result.verdict) : null;
   const lookX = CENTRE + discRadius(look.meters, max) * Math.sin((look.bearingDeg * Math.PI) / 180);
   const lookY = CENTRE - discRadius(look.meters, max) * Math.cos((look.bearingDeg * Math.PI) / 180);
 
@@ -269,6 +287,7 @@ export function RangeWhy({ range, aerialName = "the aerial" }: { range: SightRan
 
       <p className="tabular text-small text-ink" aria-live="polite">
         Looking {describeLook(look)}.{verdict && look === chosen ? ` ${verdict}` : ""}
+        {differs && look === chosen ? <span className="block text-ink-muted">{differs}</span> : null}
       </p>
       {profile.isPending ? (
         <p className="flex items-center gap-2 text-small text-ink-muted">
