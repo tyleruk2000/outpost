@@ -186,8 +186,14 @@ arrays for Great Britain are 3.5 million node references (28 MB as `Float64Array
 collector takes back; France's are 7.9 million references and 6.9 million unique ids.
 Joining Great Britain and France: 1,201,133 nodes and 1,413,245 edges, 134 MB of
 arrays, joined in 0.5 s, the process at 540 MB afterwards; Leatherhead to Chamonix
-planned in 0.18 s. Not measured: a Raspberry Pi (none in this work; expect three to four
-times these times), and Germany and Austria (Germany is downloaded by Land).
+planned in 0.18 s.
+
+On the owner's Raspberry Pi 5 (8 GB, SD card, 23 Nov 2026), Great Britain built in 168 s
+with 367 MB at most and 47 MB written, and routes planned in 0.08–0.18 s
+([street-routes-measurements.md](street-routes-measurements.md)). Not measured: France and
+other countries on a Pi (France's 852 MB here is close to Compose's 1 GB limit for
+Outpost, which Raspberry Pi OS applies only with the memory cgroup on), and Germany and
+Austria (Germany is downloaded by Land).
 
 ## API
 
@@ -197,7 +203,7 @@ back as `{ error: { code, message } }` with a 4xx.
 | Method and path | Body | Answer |
 | --- | --- | --- |
 | `GET /networks` | | `RoadNetworksResponse`: `networks: RoadNetworkDto[]`, `building` (jobs and downloads under way), `credit` |
-| `POST /networks` | `{ regionId, keepExtract?, locationId? }` (a Geofabrik region id, as `GET /api/reference/regions` lists them once read with `POST /api/reference/regions`) or `{ locationId, relPath, name, country? }` (a file already in storage) | `{ downloadId, jobId }`: for a region, the country file's download, or, where the region's country file is kept, a task reading it (no download); for a file in storage, a build job. See [map data](../maps.md#the-source-file) |
+| `POST /networks` | `{ regionId, keepExtract?, locationId? }` (a Geofabrik region id, as `GET /api/reference/regions` lists them once read with `POST /api/reference/regions`) or `{ locationId, relPath, name, country? }` (a file already in storage) | `{ downloadId, jobId }`: for a region, the country file's download, or, where the region's country file is kept, a task reading it (no download); for a file in storage, a build job. See [map data](../map-data.md#the-source-file) |
 | `POST /networks/:id/update` | | as above: the region downloaded again, or the file read again; the new network replaces the old when built |
 | `DELETE /networks/:id` | | `{ ok: true }`: the network file and row go; a kept extract stays |
 | `POST /countries` | `{ boxes: [w, s, e, n][] }` (≤ 200) | `{ countries }`: ISO codes the boxes cover, most first, from the country outlines; a box over 40° by 25° is passed over. The web app sends the installed map regions' boxes, to offer their countries first |

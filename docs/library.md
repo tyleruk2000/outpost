@@ -92,7 +92,10 @@ to 2×) and the chapter list. The next chapter follows on.
 ## Books from Calibre
 
 **Library → Import from Calibre** brings in your Calibre e-books with authors, series,
-tags, description and cover. The Calibre folder is only read, never changed.
+tags, description and cover. The Calibre folder is only read, never changed. Search, and
+the search box of the library's list, find a book by the name of its series as well as its
+title. Books brought in before this are made findable by their series once, by a task under
+**Tasks** after the update (on a large library, minutes).
 
 1. Make the drive or folder holding the Calibre library a storage location (**Storage →
    Add location**).
@@ -115,7 +118,7 @@ as not added, with the reason.
 | Screen | The PDF |
 | --- | --- |
 | Maps → **Print or save as PDF** | One page of map at a stated scale ([map-printing.md](map-printing.md)) |
-| Maps → Sun tab, or a place's Sun section | Sun times for two weeks, a month or a year ([maps.md](maps.md#sun-times-on-paper)) |
+| Maps → Sun tab, or a place's Sun section | Sun times for two weeks, a month or a year ([map-sun-and-radio.md](map-sun-and-radio.md#sun-times-on-paper)) |
 | Maps → Routes → Road route | A route card: overview map and directions ([road-routes.md](road-routes.md)) |
 | Radio → HF propagation | A prediction, or a comparison ([hf-propagation.md](hf-propagation.md#a-prediction-on-paper)) |
 | Radio → HF coverage | The coverage map, with its grid in figures ([hf-propagation.md](hf-propagation.md#a-coverage-map-on-paper)) |

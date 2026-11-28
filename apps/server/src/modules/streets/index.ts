@@ -359,7 +359,8 @@ export function createStreetsService(ctx: AppContext): StreetsService {
   async function reach(request: StreetsReachRequest, signal?: AbortSignal): Promise<StreetsReachResult> {
     const [point] = resolvePoints([request.point]);
     const minutes = [...new Set(request.minutes)].sort((a, b) => a - b);
-    const ready = (await connection.describe()).state === "ready";
+    const described = await connection.describe();
+    const ready = described.state === "ready";
     const where = { lat: point!.lat, lon: point!.lon, name: point!.name };
     if (request.source !== "main-roads" && ready) {
       const tileset = tiles.tileset()!;
@@ -383,6 +384,12 @@ export function createStreetsService(ctx: AppContext): StreetsService {
         madeAt: Date.now(),
       };
     }
+    // Walking and cycling built, but the service down or its status unreadable: say that, not "add it".
+    if (request.mode !== "drive" && (described.state === "not-answering" || described.state === "problem"))
+      throw new AppError(
+        described.state === "not-answering" ? "offline" : "bad_request",
+        described.message ?? "Streets for routes are not ready.",
+      );
     if (request.mode !== "drive")
       throw new AppError(
         ready ? "bad_request" : "unsupported",
@@ -474,40 +481,60 @@ export function createStreetsService(ctx: AppContext): StreetsService {
         });
       }
     }
+    // The builds under way and waiting, each its own task: the first is the one the service is on.
     const build = tiles.buildState();
-    if (build && build.state !== "failed" && build.jobId) {
-      const job = ctx.jobs.get(build.jobId);
-      const payload = (job?.payload ?? {}) as StreetsBuildPayload;
-      const countries = [...new Set((payload.regions ?? []).map((r) => r.country))];
+    const queue = tiles.queue();
+    const front = queue[0];
+    const regionsOf = (payload: StreetsBuildPayload) =>
+      payload.regions?.length
+        ? payload.regions.map((r) => ({ regionId: r.regionId, country: r.country }))
+        : (payload.requested ?? []).map((r) => ({
+            regionId: r.regionId,
+            country: r.country ?? tiles.countryFiles().find((f) => f.regionId === r.regionId)?.country ?? null,
+          }));
+    for (const job of queue) {
+      const payload = (job.payload ?? {}) as StreetsBuildPayload;
+      const places = regionsOf(payload);
+      const countries = [...new Set(places.map((r) => r.country))];
+      const inFront = job.id === front?.id;
       for (const country of countries.length > 0 ? countries : [null]) {
         out.push({
           country,
           item: {
-            ...base(`task:${build.jobId}:streets`, `Streets for routes: ${payload.name ?? "building"}`),
-            state: build.state === "waiting" ? "waiting" : "processing",
+            ...base(`task:${job.id}:streets`, `Streets for routes: ${payload.name ?? "building"}`),
+            state: inFront && build?.state === "building" ? "processing" : "waiting",
             progress: {
-              current: job?.progressCurrent ?? 0,
-              total: job?.progressTotal ?? null,
+              current: inFront ? job.progressCurrent : 0,
+              total: inFront ? job.progressTotal : null,
               unit: null,
-              message: build.message ?? build.stageLabel,
-              step: build.step,
+              message: inFront
+                ? (build?.message ?? build?.stageLabel ?? job.progressMessage)
+                : `Starts once the walking and cycling build under way (${(front!.payload as StreetsBuildPayload).name ?? front!.title}) has finished.`,
+              step: inFront ? (build?.step ?? null) : null,
             },
-            regionId: payload.regions?.find((r) => r.country === country)?.regionId ?? null,
-            taskId: build.jobId,
+            regionId: places.find((r) => r.country === country)?.regionId ?? null,
+            taskId: job.id,
           },
         });
       }
-    } else if (build?.state === "failed") {
-      const said = connection.status();
-      out.push({
-        country: null,
-        item: {
-          ...base(`streets:failed:${said?.id ?? "last"}`, `Streets for routes: ${said?.name ?? "the last build"}`),
-          state: "failed",
-          reason: build.message ?? "The streets could not be built. The streets in use are as they were.",
-          taskId: build.jobId,
-        },
-      });
+    }
+    const failed = queue.length === 0 ? tiles.lastFailure() : null;
+    if (failed) {
+      const payload = (failed.payload ?? {}) as StreetsBuildPayload;
+      const places = regionsOf(payload);
+      const countries = [...new Set(places.map((r) => r.country))];
+      for (const country of countries.length > 0 ? countries : [null]) {
+        out.push({
+          country,
+          item: {
+            ...base(`task:${failed.id}:streets`, `Streets for routes: ${payload.name ?? "the last build"}`),
+            state: "failed",
+            reason: failed.error ?? "The streets could not be built. The streets in use are as they were.",
+            regionId: places.find((r) => r.country === country)?.regionId ?? null,
+            taskId: failed.id,
+          },
+        });
+      }
     }
     return out;
   }
@@ -545,6 +572,12 @@ export async function registerStreets(app: FastifyInstance, ctx: AppContext): Pr
     const body = buildSchema.parse(request.body);
     if ("import" in body) return { ...service.tiles.importFile(body.import), estimate: null };
     return service.tiles.build({ regions: body.regions, ...(body.workLocationId ? { workLocationId: body.workLocationId } : {}) });
+  });
+  /** Takes a build that failed off Offline maps; it stays under Downloads and tasks. */
+  app.post("/api/streets/builds/:id/dismiss", async (request) => {
+    const { id } = z.object({ id: z.string().min(1).max(40) }).parse(request.params);
+    service.tiles.dismiss(id);
+    return { ok: true };
   });
   app.delete("/api/streets/tiles", async () => {
     await service.tiles.remove();

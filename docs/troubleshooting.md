@@ -273,7 +273,7 @@ On a slow drive the first search of an archive can take seconds. A collection th
 too long is named in a note; search again and it is quick. Each search asks the
 collections likeliest to hold the answer first: **Search all reference collections**
 under the results asks every one
-([search.md](search.md#reference-collections-in-results)).
+([search-reference-collections.md](search-reference-collections.md)).
 
 ## Maps
 
@@ -296,7 +296,7 @@ download and add the place again.
 
 The servers are volunteers'. Wait a minute, or **Ask another server**. An administrator
 can declare another in `<data directory>/catalog/routes/route-sources.json`
-([maps.md](map-routes.md#what-is-sent-and-to-whom)).
+([map-routes.md](map-routes.md#what-is-sent-and-to-whom)).
 
 ### "Find a route" finds nothing for a path I know exists
 
@@ -309,6 +309,40 @@ A drive needs **Routes** for every country it passes through, added under
 **Maps → Offline maps**. **Directions** names the countries missing before you plan, with
 one button to add them. Across the sea, both sides need routes, joined by a car ferry or
 the Channel Tunnel ([road-routes.md](road-routes.md#adding-routes-for-a-place)).
+
+### "The streets service … is not answering" (walking, cycling, door to door)
+
+Walking and cycling is built, but its container is stopped or still starting. Drives
+and a drive's reachable area carry on over the main roads meanwhile. On the computer
+Outpost runs on:
+
+```bash
+docker compose --profile routes ps valhalla
+docker compose --profile routes logs --tail 100 valhalla
+docker compose --profile routes up -d valhalla
+```
+
+"The streets service (valhalla) is not running" means its container was never started:
+`COMPOSE_PROFILES=routes` is missing from `.env` (`./deploy/pi/install.sh --street-routes`
+puts it there). "Something answers at the streets service's address, but it is not
+Valhalla" means `OUTPOST_VALHALLA_URL` points at another program. "The streets service's
+status cannot be read" means its status file is damaged: restart the container, as above
+([deployment.md](deployment.md#street-routes)).
+
+### "No way joins these points", "That is too far for this way of travelling", or "away from every street"
+
+The streets service planned nothing for these points. No way joins them on foot or by
+bicycle (a river with no bridge, a motorway); or the distance is beyond what it plans for
+a walk or a ride (drive, or choose nearer points); or a point is off every street and path
+it holds (move it onto one). "Walking and cycling is not added for France" means the
+streets built do not cover that country: add them under **Offline maps**
+([road-routes.md](road-routes.md#door-to-door-walking-and-cycling)).
+
+### "The streets service on this device is older than Outpost and stops at 2 hours"
+
+A reachable area over 2 hours needs the streets service from the same release as
+Outpost. Rebuild and restart it; the streets already built are kept:
+`git pull && docker compose --profile routes up -d --build valhalla`.
 
 ### "That area is too large to download at this detail in one go"
 
@@ -325,7 +359,7 @@ is disconnected.
 ### A PDF has no searchable text
 
 Its pages are scans. Choose **Read text from the scanned pages**
-([search.md](search.md#scanned-pages-and-images-ocr)). Text is not read from PDFs over
+([ocr.md](ocr.md)). Text is not read from PDFs over
 512 MB.
 
 ### An EPUB book will not open, or looks different from the printed book
@@ -351,7 +385,7 @@ are accepted; a file must be what its extension says; text must be UTF-8.
 ### Semantic search: "The embedding server at … is not reachable."
 
 Check it is running and the address is right from where Outpost runs. In Docker,
-`127.0.0.1` is the container ([search.md](search.md#a-local-embedding-server-local-server)).
+`127.0.0.1` is the container ([search-by-meaning.md](search-by-meaning.md#a-local-embedding-server-local-server)).
 
 ### Semantic search: "The built-in model has not been fetched yet" or "…is not part of this installation"
 
