@@ -85,6 +85,7 @@ describe("alerts worldwide", () => {
       country: null,
       countryName: null,
       national: null,
+      jmaPrefecture: null,
     });
     await home(50.72, -3.53);
     expect((await app.api("GET", "/api/weather")).body.alerts).toMatchObject({

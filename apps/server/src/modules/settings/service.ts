@@ -136,6 +136,11 @@ export const settingsSchema = z.object({
     .string()
     .regex(/^([A-Z]{2})?$/)
     .default(""),
+  /**
+   * The prefecture (JIS code) each household said it is in, by household id, for the Japan Meteorological Agency's
+   * offices. Chosen by the person: the nearest prefectural office is often not a place's own.
+   */
+  "weather.jmaPrefectures": z.record(z.string(), z.string().regex(/^\d{2}$/)).default({}),
   /** Days a file sent on the household board is kept before it is removed by itself; 0 keeps it until someone removes it. */
   "board.fileDays": z.number().int().min(0).max(BOARD_FILE_DAYS_MAX).default(BOARD_FILE_DAYS_DEFAULT),
   /** Aircraft heard on the radio are many: keep only the last so many hours of them; 0 keeps them until cleared. */

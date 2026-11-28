@@ -9,6 +9,10 @@ and text. A page can be duplicated, with or without its sub-pages. A new page le
 word typed in it is removed when you leave it, so a **New page** pressed by mistake
 leaves no empty "Untitled" behind; one typed in, even once, stays.
 
+**Filter by name**, at the top of the Notes screen, lists every page whose name holds what
+you type, wherever it is in the tree, each with the page it is in. Case and accents do
+not matter ("cafe" finds "Café"). To find words inside pages, use Search.
+
 ### Moving pages
 
 - **With a mouse**, drag a page in the tree: onto the middle of a row to put it inside,

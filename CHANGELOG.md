@@ -32,6 +32,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - Every screen reachable from the navigation on any screen size, from one description
   that draws the sidebar, the phone's More sheet, the quick search and the shortcuts.
   Child screens sit indented under their parent; a test fails if a route is in no list.
+  At 200% text on a desktop a child's name wraps inside the sidebar; "How search works"
+  kept to one line and scrolled the whole sidebar sideways.
 - Drop-downs, menus and popovers opened inside a dialog are drawn above it.
 - `THIRD-PARTY-LICENSES.txt` in the packaged app and the Docker image.
 
@@ -48,6 +50,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - A read-only CardDAV address book for phones, off until turned on.
 - A label such as "constructor" or "__proto__" no longer breaks listing or export.
 - Contacts are in backups, search, "erase everything" and portable drives (`0007_contacts`).
+- The field to find a contact is first on the list; who can read the contacts is said
+  under the list.
 
 #### Storage
 
@@ -149,6 +153,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   and Alt with an arrow; every move can be undone.
 - A block handle for single list items, with what is nested under them.
 - Markdown export of a page or the whole workspace, with links and attachments.
+- **Filter by name** over the lists on the Notes screen: every page whose name holds the
+  words, nested ones too, each with the page it is in; case and accents are not needed.
 
 #### Imports
 
@@ -198,6 +204,18 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   only in the households it is listed in, by words, by meaning and in what Answers are
   given; the evaluation grades a first aid document's section on the subject as the answer
   (28 November 2026).
+- At Larger and Largest text on a desktop, the kinds of result stay tabs, with their
+  counts, while they fit on one line; on a phone or an upright tablet they are one
+  **Show** drop-down. Why a result is there goes under where it is from when the two do
+  not fit side by side, rather than pushing the page sideways.
+- The journey diagram on **How search works** grows with the text as a whole, so its
+  words stay inside their boxes at 150% and 200%, up to the width of the column. On a
+  320 px phone at 200% there is no more room: it is drawn at the normal size (labels
+  12.5 px, some cut short), and the readable alternative is the sections below, each box
+  linking to its own, set at the chosen size (screen readers also have the diagram as a
+  table).
+- A document named with no spaces (a long file name) breaks across lines in the Library
+  rather than pushing the page sideways at large text.
 
 #### Answers from your library
 
@@ -374,6 +392,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   deleted; an update leaves your changes alone unless told otherwise.
 - Filters by band, mode and distance with bearing; repeaters on the map, handed to line
   of sight, and found by the search across everything.
+- On a phone, the filters past **Find** and **Measure from** are under **More filters**,
+  so the list is not 650 px down the screen.
 - Export as CHIRP CSV (check before transmitting) and Outpost's own CSV.
 - Each entry shows its source and the date of its data.
 - Frequencies read in the unit their column names, bands up to 250 GHz.
@@ -427,6 +447,7 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 - **Games**: Allotment, Solitaire, Peg solitaire, Sudoku, Draughts and Pairs, drawn in
   code and playable by touch, mouse and keyboard with spoken names.
+- Steading's choice of land uses the app's own radios, which grow with the text.
 - **Allotment**: one shared plot; crops grow only in their real British months and in
   moist beds; rain worked out from the date; nothing withers or is lost.
 - Allotment, 17 November 2026: crops wait rather than wither; water lasts 12 hours, plus
@@ -890,6 +911,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - Home and the household book say the book is older than the repeaters when a repeater
   is added, changed or removed under **Radio → Repeaters** after a book with radio
   frequencies in it was made; they did not notice before.
+- Japan's weather warnings, for a home in Japan: **Your prefecture**, chosen once for each
+  household (the three nearest offices suggested first, then all 47), puts its office's
+  warnings first, lifted or not. Until one is chosen, the three nearest offices are shown
+  under **Nearest to Home** with their distances, never as Home's own: the nearest office
+  is often not a place's own (Hakodate is nearer Aomori's than Sapporo's).
+- A household's **Country** list puts the country worked out, and any within a few
+  kilometres of home, first; they were among 236 in alphabetical order.
 
 ### Security
 

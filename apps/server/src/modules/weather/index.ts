@@ -17,6 +17,7 @@ import {
   HEIGHT_RANGE,
   type HomeWarningsResponse,
   inReadingsRange,
+  isJpPrefectureCode,
   MET_OFFICE_REGION_IDS,
   nationalServiceOf,
   PRESSURE_UNITS,
@@ -150,9 +151,22 @@ export async function registerWeather(app: FastifyInstance, ctx: AppContext): Pr
     return (RIVER_DISTANCES_KM as readonly number[]).includes(chosen) ? chosen : DEFAULT_RIVER_KM;
   };
   const alertCountry = (): string | null => ctx.services.settings.get("weather.alertCountry") || null;
+  /** The current household's id, or null when the households service is not there (some tests). */
+  const householdId = (): string | null => {
+    try {
+      return ctx.services.households.current().id;
+    } catch {
+      return null;
+    }
+  };
+  const jmaPrefecture = (): string | null => {
+    const id = householdId();
+    return id ? (ctx.services.settings.get("weather.jmaPrefectures")[id] ?? null) : null;
+  };
   const service = createWeatherService(ctx, createSourceFetcher(http, { standIn: ctx.config.weatherStandIn }), {
     riversKm,
     alertCountry,
+    jmaPrefecture,
   });
   ctx.services.weather = service;
 
@@ -251,10 +265,20 @@ export async function registerWeather(app: FastifyInstance, ctx: AppContext): Pr
           .string()
           .refine((code) => code === "" || nationalServiceOf(code) !== null, "Outpost fetches no national warnings for that country.")
           .optional(),
+        /** The prefecture the current household is in, for JMA's offices; "" forgets it. */
+        jmaPrefecture: z
+          .string()
+          .refine((code) => code === "" || isJpPrefectureCode(code), "That is not one of Japan's prefectures.")
+          .optional(),
       })
       .strict()
       .parse(request.body);
     if (input.alertCountry !== undefined) ctx.services.settings.update({ "weather.alertCountry": input.alertCountry });
+    const id = householdId();
+    if (input.jmaPrefecture !== undefined && id) {
+      const { [id]: _was, ...others } = ctx.services.settings.get("weather.jmaPrefectures");
+      ctx.services.settings.update({ "weather.jmaPrefectures": input.jmaPrefecture ? { ...others, [id]: input.jmaPrefecture } : others });
+    }
     if (input.updateOnOpen !== undefined) ctx.services.settings.update({ "weather.updateOnOpen": input.updateOnOpen });
     if (input.riversKm !== undefined) ctx.services.settings.update({ "weather.riversKm": input.riversKm });
     ctx.events.publish({ type: "weather.changed" });

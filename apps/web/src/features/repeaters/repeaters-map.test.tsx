@@ -135,6 +135,46 @@ describe("the repeaters screen", () => {
     expect(screen.getByRole("button", { name: "Clear the filters" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Measure from" })).toHaveTextContent("A point on the map (54.45, -2.95)");
     expect(screen.getByRole("searchbox", { name: "Find" })).toHaveValue("zzzz");
+    // On a phone the band, mode, distance and sort are folded under More filters, which says how many of them are on:
+    // open from the first here, since two of them are.
+    const more = screen.getByRole("button", { name: "More filters (2 on)" });
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    // aria-controls names the whole folded region: the band, mode, distance, sort and not-operational all in it.
+    const region = document.getElementById(more.getAttribute("aria-controls")!)!;
+    for (const name of ["Band", "Mode", "Within", "Sort"]) expect(within(region).getByText(name)).toBeInTheDocument();
+    expect(within(region).getByText("Leave out those listed as not operational")).toBeInTheDocument();
+    expect(region.className).not.toMatch(/max-md:hidden/);
+    await userEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(region.className).toMatch(/max-md:hidden/);
+  });
+
+  it("on a phone keeps one list's filter in sight outside the fold, and counts a sort asked for, opening the fold", async () => {
+    fakeApi({
+      "GET /api/maps/markers": { markers: [] },
+      "GET /api/repeaters/overview": {
+        total: 6,
+        withPosition: 6,
+        ownCount: 0,
+        lists: [],
+        bands: { "2m": 2, "70cm": 4 },
+        modes: { fm: 6 },
+      },
+      "GET /api/repeaters": { total: 0, withoutPosition: 0, repeaters: [] },
+      "GET /api/repeaters/sources": { regions: [], sources: [], problems: [] },
+      "GET /api/repeaters/overlay": { total: 0, points: [], cells: [] },
+      "GET /api/maps/sources": { hasTiles: false, attributions: [], imagery: [] },
+      "GET /api/maps/overview": { regions: [] },
+    });
+    renderScreen(<RepeatersPage />, "/radio/repeaters?list=l1&sort=frequency");
+    const more = await screen.findByRole("button", { name: "More filters (1 on)" });
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    const region = document.getElementById(more.getAttribute("aria-controls")!)!;
+    const showAll = screen.getByRole("button", { name: /Showing one list only/ });
+    expect(region.contains(showAll)).toBe(false);
+    await userEvent.click(more);
+    expect(region.className).toMatch(/max-md:hidden/);
+    expect(showAll.closest("[class*='max-md:hidden']")).toBeNull();
   });
 
   it("says the first list ever got is imported, though the screen behind the dialog changes from empty to the list", async () => {

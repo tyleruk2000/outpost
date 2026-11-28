@@ -59,6 +59,20 @@ export const HOUSEHOLD_THINGS = [
   { to: "/prepare/book", label: "Household book" },
 ] as const;
 
+/**
+ * The countries to choose from, those it could be first: the one worked out and any within a few kilometres of home (the
+ * hint asks for a check of just those), then every other by name. On a phone the list is 236 rows of 44 px.
+ */
+export function countryChoices<T extends { code: string; name: string }>(
+  countries: readonly T[],
+  workedOut: string | null,
+  near: readonly string[],
+): T[] {
+  const sorted = [...countries].sort((a, b) => a.name.localeCompare(b.name));
+  const first = [...new Set([workedOut, ...near])].flatMap((code) => sorted.filter((entry) => entry.code === code));
+  return [...first, ...sorted.filter((entry) => !first.includes(entry))];
+}
+
 function DetailsForm({ household }: { household: HouseholdDto }) {
   const [name, setName] = useState(household.name);
   const [kind, setKind] = useState<HouseholdKind>(household.kind);
@@ -71,7 +85,7 @@ function DetailsForm({ household }: { household: HouseholdDto }) {
   const [homeOpen, setHomeOpen] = useState(false);
   const catalogue = useCatalogue();
   const save = useUpdateHousehold(household.id);
-  const countries = [...(catalogue.data?.countries ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+  const countries = catalogue.data?.countries ?? [];
   const workedOut = household.home?.country ?? null;
   const near = household.home?.countryNear ?? [];
   const dirty =
@@ -199,7 +213,7 @@ function DetailsForm({ household }: { household: HouseholdDto }) {
               onChange={setCountry}
               options={[
                 { value: WORKED_OUT, label: workedOut ? `As worked out (${countryName(workedOut) ?? workedOut})` : "As worked out" },
-                ...countries.map((entry) => ({ value: entry.code, label: entry.name })),
+                ...countryChoices(countries, workedOut, near).map((entry) => ({ value: entry.code, label: entry.name })),
                 // A choice made earlier stays shown, even while the list of countries is loading.
                 ...(household.countryOverride && !countries.some((entry) => entry.code === household.countryOverride)
                   ? [{ value: household.countryOverride, label: countryName(household.countryOverride) ?? household.countryOverride }]
