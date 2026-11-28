@@ -97,7 +97,11 @@ export async function referenceLayersFlow(page: Page, testInfo: TestInfo, phone:
   const found = phone ? await findInLayers(page, "Rest centre") : page.getByRole("list", { name: "Found in the reference layers" });
   if (!phone) await page.getByRole("searchbox", { name: "Find in the reference layers" }).fill("Rest centre");
   await found.getByRole("button", { name: /Rest centre \(test\)/ }).click();
-  const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "Rest centre (test)" }) });
+  // The card itself, not the task's sheet it is in on a phone (its innermost section).
+  const card = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Rest centre (test)" }) })
+    .last();
   await expect(card).toContainText("Published public record");
   await expect(card).toContainText("Open Government Licence v3.0");
   await card.getByRole("button", { name: "Close this record" }).click();

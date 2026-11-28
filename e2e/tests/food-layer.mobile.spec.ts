@@ -75,7 +75,11 @@ test.describe("food and supplies on a phone", () => {
 
     // A shop found by name, and its card.
     await (await findInLayers(page, "Booths")).getByRole("button", { name: /Booths/ }).click();
-    const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "Booths" }) });
+    // The card itself, not the task's sheet it is in on a phone (its innermost section).
+    const card = page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { name: "Booths" }) })
+      .last();
     await expect(card).toContainText("Supermarket, in food and supplies");
     await expect(card).toContainText("1 Tithebarn Street, Keswick, CA12 5EA");
     await expect(card).toContainText("Mo-Sa 08:00-22:00");
