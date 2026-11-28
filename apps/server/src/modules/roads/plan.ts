@@ -53,12 +53,31 @@ export const countryLookup: CountryLookup = (lat, lon, hint) => countryOfPoint(l
 
 const countryName = (code: string | null) => (code ? (countryOf(code)?.name ?? code) : null);
 
-function pointWords(point: PlanPoint, index: number, count: number): string {
+/**
+ * A point as a sentence names it: by its own name; else by its role and where it is. A point
+ * pressed on the map has no name of its own (see `ownName`), and "the end" alone does not say
+ * which point is meant on a route with several, so its place is given too: the main road it
+ * joined, when the sentence is about the route past the join, which a person reads on the map;
+ * else its coordinates, as the map showed them when it was pressed.
+ */
+function pointWords(point: PlanPoint, index: number, count: number, road?: string | null): string {
   if (point.name) return `“${point.name}”`;
-  if (index === 0) return "the start";
-  if (index === count - 1) return "the end";
-  return `via point ${index}`;
+  const role = index === 0 ? "the start" : index === count - 1 ? "the end" : `via point ${index}`;
+  if (road) return `${role} (on ${/^[A-Z]+\d/.test(road) ? "the " : ""}${road})`;
+  return `${role} (${point.lat.toFixed(4)}, ${point.lon.toFixed(4)})`;
 }
+
+/** The first road of a node, by its number ("A40") else its name: the road a point joined. */
+function roadAt(graph: Graph, node: number): string | null {
+  for (let i = graph.offsets[node]!; i < graph.offsets[node + 1]!; i += 1) {
+    const edge = graph.adjacency[i]! >>> 1;
+    const road = (graph.strings[graph.ref[edge]!] ?? "").split(";")[0] || graph.strings[graph.name[edge]!] || null;
+    if (road) return road;
+  }
+  return null;
+}
+
+const capitalised = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 
 const listWords = (words: string[]) => (words.length <= 1 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
@@ -134,7 +153,7 @@ export function planRoute(
         // Northern Ireland's roads come with the whole United Kingdom's (Geofabrik's), not Great Britain's.
         far.push({ index, name: point.name, country: missingCountry("GB", regionOf), distanceM: SNAP_WITHIN_M });
         sentences.push(
-          `${where.charAt(0).toUpperCase()}${where.slice(1)} is in Northern Ireland, and Northern Ireland's roads are not held: those kept are Great Britain's. Add roads for all of the United Kingdom, which hold Northern Ireland's.`,
+          `${capitalised(where)} is in Northern Ireland, and Northern Ireland's roads are not held: those kept are Great Britain's. Add roads for all of the United Kingdom, which hold Northern Ireland's.`,
         );
         continue;
       }
@@ -145,7 +164,7 @@ export function planRoute(
         ? ` Add roads for all of ${countryName(code)}, or choose a point nearer a main road.`
         : " Choose a point nearer a main road.";
       sentences.push(
-        `${where.charAt(0).toUpperCase()}${where.slice(1)} is more than ${roadDistanceText(SNAP_WITHIN_M, units)} from any main road kept${code ? ` for ${countryName(code)}` : ""}${kept}.${next}`,
+        `${capitalised(where)} is more than ${roadDistanceText(SNAP_WITHIN_M, units)} from any main road kept${code ? ` for ${countryName(code)}` : ""}${kept}.${next}`,
       );
     }
     refuse([...(missing.length > 0 ? [addWords(missing)] : []), ...sentences].join(" "), { missing, far, reason: "point" });
@@ -185,7 +204,8 @@ export function planRoute(
           `There is no way by ${chosen} with the networks installed: it does not reach both sides. Choose another crossing or let Outpost choose.`,
         );
       }
-      const words = `${pointWords(points[i]!, i, points.length)} and ${pointWords(points[i + 1]!, i + 1, points.length)}`;
+      // Both points have joined a road by now: an unnamed one is told by that road, which the map shows.
+      const words = `${pointWords(points[i]!, i, points.length, roadAt(graph, a))} and ${pointWords(points[i + 1]!, i + 1, points.length, roadAt(graph, b))}`;
       throw new AppError(
         "bad_request",
         `No road route joins ${words} with the networks installed (one-way roads or a missing piece between them).`,
@@ -198,15 +218,11 @@ export function planRoute(
   const snapped: RoadSnappedPoint[] = points.map((point, index) => {
     const join = joins[index]!;
     const node = join.node;
-    let road: string | null = null;
-    for (let i = graph.offsets[node]!; i < graph.offsets[node + 1]! && !road; i += 1) {
-      const edge = graph.adjacency[i]! >>> 1;
-      road = (graph.strings[graph.ref[edge]!] ?? "").split(";")[0] || graph.strings[graph.name[edge]!] || null;
-    }
+    const road = roadAt(graph, node);
     const country = countryLookup(graph.lat[node]!, graph.lon[node]!, graph.networks[graph.nodeNetwork[node]!]?.country ?? null);
     if (join.distanceM > FAR_JOIN_M)
       warnings.push(
-        `${pointWords(point, index, points.length).replace(/^t/, "T")} is ${roadDistanceText(join.distanceM, units)} in a straight line from the nearest main road the networks hold; the directions ${index === 0 ? "start" : "pass"} there.`,
+        `${capitalised(pointWords(point, index, points.length))} is ${roadDistanceText(join.distanceM, units)} in a straight line from the nearest main road the networks hold; the directions ${index === 0 ? "start" : "pass"} there.`,
       );
     return {
       input: { lat: point.lat, lon: point.lon, name: point.name },

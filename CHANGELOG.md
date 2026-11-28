@@ -797,6 +797,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - Road routes say **Great Britain** for the United Kingdom's roads when those are Great
   Britain's alone (England, Scotland and Wales), and no longer take a point in Northern
   Ireland as covered by them or join it to a road across the North Channel.
+- A road route's start, end or via point pressed on the map is named in its messages by
+  where it is ("The end (45.9237, 6.8694) is more than 40 km…", "the start (on the A40)"),
+  not only as "the start" or "the end".
 - Offline maps lists a map under the country most of its land is in, by the country
   outlines, not by boxes: Bavaria under Germany, a map imported from a file under its
   country rather than **Other areas**. A map of a part of a country (England, a region the
