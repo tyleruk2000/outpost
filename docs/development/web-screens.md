@@ -251,25 +251,33 @@ of the sheet:
 
 | Place | What is there | Gives way? |
 | --- | --- | --- |
-| Top edge | Search | Never |
-| Under it | Tools as icons (`MapToolColumn`), then a button that says "More" (`MapMenu`): every tool by name | Icons show what fits, a tool in hand or a layer that is on first; "More" never |
+| Top edge | Search, and Layers at its end (`browse/map-buttons.tsx`), or a task's bar | Never |
+| Under it, at the right | Where I am, North up while the map is turned, and Tools with its name under its icon (`PhoneMapButtons`); a task in hand puts Tools away | Never |
 | Clear map | Nothing; the centre is two fifths of the way down | |
 | Just above the sheet | Readout, scale, credits | Credits never; the rest in order below |
 | Foot | The sheet; while something is in hand, its card in the sheet's place | |
 
-- **A tool is one entry in `mapTools`** (`map-chrome.tsx`); no buttons anywhere else.
+- **A tool is one entry in `mapTools`** (`map-chrome.tsx`); no buttons anywhere else. On a
+  phone its layers are listed in the Layers sheet and its tools in the Tools sheet
+  (`browse/`), by name; a compact wide screen keeps the column of icons (`MapToolColumn`)
+  with "More" (`MapMenu`) under it.
+- **The sheet while browsing is the Maps list** (`browse/maps-list.tsx`): Places, Routes and
+  Sun, each a page with "← Maps" on its first line, then the favourites. Lowered, it shows
+  its handle, Nearest and Directions.
 - **A card is a `MapCard`** and does not set its own height; extra content scrolls
   inside it, under its title and close button. **On a phone the card of what is in hand
   takes the lowered sheet's place** (`docked` in `maps-page.tsx`): edge to edge, the
   credits over it, up to 12 px below the cross and no higher; the readout and the
-  sheet's tabs come back when it is closed. One thing at a time. The camera keeps the
+  sheet come back when it is closed. A thing picked (a saved place, a route) has a card of
+  its own in the same place (`browse/cards.tsx`), in the order every card keeps: its name,
+  what it is, the primary action, the others, Close. One thing at a time. The camera keeps the
   centre where it was, so the map does not move. A card while nothing is in hand (where
   the device is, first use), or while the sheet is raised, floats above the readout in
   the lower three fifths of the clear map.
 - **One title**: a tool that takes over the sheet (the page to print) is named there;
   its card has `titleHidden`.
 - **A hint is a card, not a message**: a message at the foot of a phone lies over the
-  sheet's tabs.
+  sheet's first line.
 - **As room shrinks**, the icons step aside first, then the centre's coordinates with the
   scale bar, then the sun times. `MapFurniture` measures and sets `data-room` (`all`,
   `sun`, `none`) for `maps.css`; everything stays reachable elsewhere.

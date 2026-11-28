@@ -15,6 +15,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { BrowserContext, Page } from "@playwright/test";
 import { api, expect, test } from "./fixtures";
+import { openLayers, openSheetPage } from "./maps-phone";
 
 const root = path.resolve(import.meta.dirname, "../..");
 const fromSource = process.env.OUTPOST_E2E_SOURCE === "1";
@@ -156,10 +157,15 @@ test("keeps a page, a route and a map area on a phone, and opens them with the s
   await expect(page.getByText("“Field plan” and the 1 page inside it are kept on this phone")).toBeVisible();
 
   // ── Keeping a route and the saved places ──
+  // A route linked to opens its card; Details on it is the route's page, with Keep on this phone.
   await page.goto(`/maps?track=${track.id}`);
+  await page
+    .getByRole("region", { name: /Seathwaite round/ })
+    .getByRole("button", { name: "Details" })
+    .click();
   await page.getByRole("button", { name: "Keep on this phone" }).click();
   await expect(page.getByText("“Seathwaite round” is kept on this phone")).toBeVisible();
-  await page.getByRole("tab", { name: /Places/ }).click();
+  await openSheetPage(page, "Places");
   await page.getByRole("button", { name: "Keep on this phone" }).click();
   await expect(page.getByText("1 saved place kept on this phone")).toBeVisible();
 
@@ -172,7 +178,8 @@ test("keeps a page, a route and a map area on a phone, and opens them with the s
   // ── Keeping the part of the map in view: measured first, then fetched ──
   await page.goto("/maps?lat=54.5&lon=-3.1&z=8");
   await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
-  await page.getByRole("tab", { name: "Offline maps" }).click();
+  // Offline maps is a page of the Layers sheet.
+  await (await openLayers(page)).getByRole("button", { name: /^Offline maps/ }).click();
   const areas = page.getByRole("region", { name: "Map areas on this phone" });
   await areas.getByRole("button", { name: "Measure the area in view" }).click();
   await expect(areas.getByText(/^about \d/)).toBeVisible();

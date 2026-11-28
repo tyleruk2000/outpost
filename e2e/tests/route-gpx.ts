@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import type { Page } from "@playwright/test";
 import { api, expect } from "./fixtures";
+import { MAPS_SHEET, openSheetPage } from "./maps-phone";
 import { choosePlace, useAsHome } from "./road-routes";
 import { installStreets, removeStreets } from "./streets";
 
@@ -67,8 +68,8 @@ export async function planSaveReopenAndDownload(page: Page, touch: boolean): Pro
     }
     // Opened again from Saved routes: as planned, nothing asked of the streets.
     const saveName = touch ? `${from} to ${to}` : `Box Hill by Mickleham ${tag}`;
-    // On a phone they are under the Routes tab's list, in the sheet raised by pressing the tab.
-    if (touch) await page.getByRole("tab", { name: /^Routes/ }).tap();
+    // On a phone they are on the Routes page of the sheet, under its list.
+    if (touch) await openSheetPage(page, "Routes");
     const list = page.getByRole("region", { name: "Saved routes" });
     const row = list.getByRole("button", { name: new RegExp(saveName) });
     await expect(row).toContainText("Walk");
@@ -77,6 +78,8 @@ export async function planSaveReopenAndDownload(page: Page, touch: boolean): Pro
       if (request.url().endsWith("/api/streets/route")) replanned = true;
     });
     await press(row);
+    // On a phone the saved route has its card first; Details on it is the saved route's page.
+    if (touch) await press(page.getByRole("region", { name: new RegExp(saveName) }).getByRole("button", { name: "Details" }));
     await expect(page.getByRole("heading", { name: saveName })).toBeVisible();
     await expect(page.getByText(/Kept as it was planned/)).toBeVisible();
     await expect(page.getByRole("list", { name: "Directions" }).getByText("Take the steps").first()).toBeAttached();
@@ -127,7 +130,7 @@ export async function planSaveReopenAndDownload(page: Page, touch: boolean): Pro
  * with Directions ended and the Routes tab open.
  */
 async function planAndSaveOnPhone(page: Page, ends: { from: string; via: string; to: string }): Promise<string> {
-  await page.locator('[role="tabpanel"]').getByRole("button", { name: "Directions", exact: true }).first().tap();
+  await page.locator(MAPS_SHEET).getByRole("button", { name: "Directions", exact: true }).first().tap();
   await page
     .getByRole("dialog", { name: "Where to?" })
     .getByRole("option", { name: new RegExp(`^${ends.to}`) })

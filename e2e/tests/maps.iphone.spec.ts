@@ -2,8 +2,9 @@
  * The Maps screen in Safari on an iPhone: WebKit, at the room Safari leaves with its bars
  * showing. Found on a real iPhone (390 by 664): the column of tools stopped short with
  * nothing to say there were more, and the card of the tool in hand was a small box over
- * the readout that scrolled inside itself, its choices cut off. Now the column ends in a
- * button that says "More", and the card in hand takes the sheet's place at the foot.
+ * the readout that scrolled inside itself, its choices cut off. Now the tools are named in
+ * the Tools sheet, behind a button that says "Tools", and the card in hand takes the sheet's
+ * place at the foot.
  *
  * Each state is measured (layout-audit.ts) and a picture of it is attached to the report,
  * to be looked at when the layout changes. WebKit here is not Safari on a phone: no
@@ -13,6 +14,7 @@ import type { Page, TestInfo } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { auditLayout } from "./layout-audit";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
+import { MAPS_SHEET, openTools, takeUpTool } from "./maps-phone";
 
 const VIEW = `/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=12`;
 
@@ -72,20 +74,19 @@ for (const size of SIZES) {
       await picture(page, info, "browsing");
       expect(await wrong(page), "browsing").toEqual([]);
 
-      // The column ends in a button that says More, wholly on the screen, above the readout.
-      const more = page.getByRole("button", { name: "More map tools" });
-      await expect(more).toBeInViewport({ ratio: 1 });
-      await expect(more).toHaveText("More");
+      // Under the search bar, a button that says Tools, wholly on the screen, above the readout.
+      const tools = page.getByRole("button", { name: "Tools", exact: true });
+      await expect(tools).toBeInViewport({ ratio: 1 });
+      await expect(tools).toHaveText("Tools");
       const readout = (await page.getByRole("button", { name: "Copy these coordinates" }).boundingBox())!;
-      const moreBox = (await more.boundingBox())!;
-      expect(moreBox.y + moreBox.height).toBeLessThanOrEqual(readout.y);
-      await more.tap();
-      const menu = page.getByRole("menu");
-      await expect(menu.getByRole("menuitemcheckbox", { name: "Find where you are from bearings" })).toBeVisible();
-      await picture(page, info, "the menu of every tool");
+      const toolsBox = (await tools.boundingBox())!;
+      expect(toolsBox.y + toolsBox.height).toBeLessThanOrEqual(readout.y);
+      const sheet = await openTools(page);
+      await expect(sheet.getByRole("button", { name: /^Find where you are from bearings/ })).toBeVisible();
+      await picture(page, info, "the Tools sheet");
 
       // The owner's case: finding where you are from bearings.
-      await menu.getByRole("menuitemcheckbox", { name: "Find where you are from bearings" }).tap();
+      await sheet.getByRole("button", { name: /^Find where you are from bearings/ }).tap();
       const card = page.locator(".outpost-furniture-dock > .outpost-map-card");
       await expect(card.getByRole("heading", { name: "Find where you are from bearings" })).toBeVisible();
       await atRest(page);
@@ -101,20 +102,19 @@ for (const size of SIZES) {
       expect(Math.abs(box.y + box.height - bar.y)).toBeLessThanOrEqual(1);
       expect(box.y).toBeGreaterThan(cross.y + cross.height);
       await expect(page.getByRole("button", { name: "Copy these coordinates" })).toBeHidden();
-      await expect(page.getByRole("tab", { name: /^Places/ })).toBeHidden();
+      await expect(page.locator(MAPS_SHEET)).toBeHidden();
       // Taller than the box it was (about 180 px on this phone), and its choice of north wholly in view once scrolled to.
       expect(box.height).toBeGreaterThan(size.height * 0.33);
       const trueNorth = card.getByText("True north", { exact: true });
       await trueNorth.scrollIntoViewIfNeeded();
       await expect(trueNorth).toBeInViewport({ ratio: 1 });
-      // Closed with one press in the card's own first line, and the sheet's tabs are back.
+      // Closed with one press in the card's own first line, and the sheet's first line is back.
       await card.getByRole("button", { name: "Stop finding where you are" }).tap();
-      await expect(page.getByRole("tab", { name: /^Places/ })).toBeVisible();
+      await expect(page.locator(MAPS_SHEET).getByRole("button", { name: "Directions", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Copy these coordinates" })).toBeVisible();
 
-      // Saving a place: the hint is in a card, not a message over the sheet's tabs.
-      await more.tap();
-      await page.getByRole("menuitemcheckbox", { name: "Save a place: then tap the map" }).tap();
+      // Saving a place: the hint is in a card, not a message over the sheet.
+      await takeUpTool(page, "Save a place");
       await expect(card.getByText("Tap the map where the place is.")).toBeVisible();
       await atRest(page);
       await picture(page, info, "saving a place");

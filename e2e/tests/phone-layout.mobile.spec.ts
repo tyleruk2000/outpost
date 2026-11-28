@@ -20,25 +20,25 @@ import type { Page } from "@playwright/test";
 import { agreeClocks, api, expect, test, watchForErrors } from "./fixtures";
 import { auditLayout, type Finding } from "./layout-audit";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
+import { MAPS_SHEET, openLayers, openSheetPage, openTools, takeUpTool } from "./maps-phone";
 
 test.use({ timezoneId: "Europe/London" });
 
 const VIEW = `/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=12`;
-const SHEET = 'section[aria-label="Places, routes and offline maps"]';
+const SHEET = MAPS_SHEET;
+/** In the Tools sheet, by name. */
 const TOOLS = [
   "Measure a distance",
   "Draw a route",
-  "Save a place: then tap the map",
+  "Save a place",
   "Print or save as PDF",
-  "Line of sight between two points",
-  "Hill shading",
-  "Contour lines",
-  "Maidenhead locator grid",
+  "Line of sight",
   "Find where you are from bearings",
-  "UTM grid",
-  // Offered before any imagery is installed, named for what it needs.
-  "Satellite: none downloaded yet",
+  "Reachable from here",
+  "Sun times here",
 ];
+/** In the Layers sheet, as switches. */
+const LAYERS = ["Hill shading", "Contour lines", "Maidenhead locator grid", "UTM grid", "Satellite imagery"];
 
 const SET_UPS = [
   { name: "a small phone, 320 by 568", width: 320, height: 568, root: 16 },
@@ -54,7 +54,7 @@ async function wrong(page: Page): Promise<string[]> {
   const findings: Finding[] = await page.evaluate(auditLayout, {
     shell: ["header.bg-spine", 'nav[aria-label="Main"]'],
     // The body of the lowered sheet is below the edge of the screen on purpose.
-    folded: lowered ? [`${SHEET} [role="tabpanel"]`, `${SHEET} section[aria-label="Line of sight"] > :not(:first-child)`] : [],
+    folded: lowered ? [`${SHEET} > div:last-child`, `${SHEET} section[aria-label="Line of sight"] > :not(:first-child)`] : [],
   });
   return (
     findings
@@ -71,13 +71,8 @@ const atRest = async (page: Page) => {
   await page.waitForTimeout(450);
 };
 
-/** Takes up a tool: from its icon in the column, or from "More" where the column has no room for it. */
-async function takeUp(page: Page, name: string): Promise<void> {
-  const icon = page.getByRole("button", { name, exact: true }).and(page.locator("[aria-pressed]"));
-  if ((await icon.count()) > 0) return icon.tap();
-  await page.getByRole("button", { name: "More map tools" }).tap();
-  await page.getByRole("menuitemcheckbox", { name, exact: true }).tap();
-}
+/** Takes up a tool from the Tools sheet. */
+const takeUp = takeUpTool;
 
 /**
  * A card of what is in hand on a phone has the sheet's place: it reaches both edges of the screen and the foot of the
@@ -93,7 +88,7 @@ async function expectInSheetsPlace(page: Page, centre: { x: number; y: number })
   expect(box.x + box.width, "the card's right edge").toBeGreaterThanOrEqual(width - 0.5);
   expect(Math.abs(box.y + box.height - bar.y), "the card's foot on the bar of screens").toBeLessThanOrEqual(1);
   expect(box.y, "the card's top below the cross at the centre").toBeGreaterThan(centre.y + 10);
-  await expect(page.getByRole("tab", { name: /^Places/ })).toBeHidden();
+  await expect(page.locator(SHEET)).toBeHidden();
   await expect(page.getByRole("button", { name: "Copy these coordinates" })).toBeHidden();
 }
 
@@ -138,16 +133,22 @@ for (const setUp of SET_UPS) {
       // Browsing, the sheet lowered.
       expect(await wrong(page), "browsing").toEqual([]);
 
-      // Every tool is in the menu by name, whether or not the column has room for its icon; and the button that opens
-      // it says "More" in words, under the icons, wherever the column is cut short.
-      const more = page.getByRole("button", { name: "More map tools" });
-      await expect(more).toBeInViewport({ ratio: 1 });
-      await expect(more).toHaveText("More");
-      await more.tap();
-      const menu = page.getByRole("menu");
-      for (const name of TOOLS) await expect(menu.getByRole("menuitemcheckbox", { name, exact: true })).toBeVisible();
+      // Every tool is in the Tools sheet by name, and every layer in the Layers sheet; the buttons that open them say
+      // what they are in words, under the search bar and at its end.
+      const toolsButton = page.getByRole("button", { name: "Tools", exact: true });
+      await expect(toolsButton).toBeInViewport({ ratio: 1 });
+      await expect(toolsButton).toHaveText("Tools");
+      const toolsSheet = await openTools(page);
+      for (const name of TOOLS) await expect(toolsSheet.getByRole("button", { name: new RegExp(`^${name}`) })).toBeAttached();
+      await toolsSheet.getByRole("button", { name: "Done" }).tap();
+      await expect(toolsSheet).toBeHidden();
+      await expect(page.getByRole("button", { name: "Layers", exact: true })).toBeInViewport({ ratio: 1 });
+      const layersSheet = await openLayers(page);
+      for (const name of LAYERS) await expect(layersSheet.getByRole("switch", { name, exact: true })).toBeAttached();
+      // Offered before any imagery is installed, saying what it needs.
+      await expect(layersSheet.getByText("None downloaded yet")).toBeAttached();
       await page.keyboard.press("Escape");
-      await expect(menu).toBeHidden();
+      await expect(layersSheet).toBeHidden();
 
       // The cross at the centre is on clear map, above the middle of it, so a card has room to come up under it.
       const centre = await cross(page);
@@ -207,7 +208,7 @@ for (const setUp of SET_UPS) {
       await page.getByRole("button", { name: "Stop: put the page away" }).tap();
 
       // Line of sight takes over the sheet, and is named once: by the sheet, not by the card as well.
-      await takeUp(page, "Line of sight between two points");
+      await takeUp(page, "Line of sight");
       await expect(page.getByRole("button", { name: "Use the centre of the map" })).toBeVisible();
       await atRest(page);
       const titles = await page.evaluate(
@@ -241,19 +242,18 @@ for (const setUp of SET_UPS) {
       await page.getByRole("button", { name: "Stop finding where you are" }).tap();
       await expect(resection).toBeHidden();
 
-      // The sheet half raised, with the list of places in it.
-      await page.getByRole("tab", { name: /^Places/ }).tap();
+      // The sheet half raised: the Maps list, then the list of places in it.
+      await page.getByRole("button", { name: /^Panel height: lowered/ }).tap();
       await expect(page.getByRole("button", { name: /^Panel height: half/ })).toBeVisible();
       await atRest(page);
-      expect(await wrong(page), "the Places tab, half raised").toEqual([]);
-
-      // And at full height only the search box is left over the map.
-      await page.getByRole("button", { name: /^Panel height: half/ }).press("ArrowUp");
+      expect(await wrong(page), "the Maps list, half raised").toEqual([]);
+      // Places, chosen from it, has all the height there is, and only the search box is left over the map.
+      await openSheetPage(page, "Places");
       await expect(page.getByRole("button", { name: /^Panel height: full/ })).toBeVisible();
       await expect(page.getByRole("button", { name: "Copy these coordinates" })).toHaveCount(0);
       await expect(page.getByLabel("Search the map")).toBeVisible();
       await page.waitForTimeout(450);
-      expect(await wrong(page), "the Places tab, at full height").toEqual([]);
+      expect(await wrong(page), "the Places page, at full height").toEqual([]);
       expect(errors).toEqual([]);
     });
   });
@@ -276,7 +276,7 @@ test.describe("saving a place on a phone", () => {
     const errors = watchForErrors(page);
     await page.goto(VIEW);
     await atRest(page);
-    await takeUp(page, "Save a place: then tap the map");
+    await takeUp(page, "Save a place");
     // On a touch screen the words say tap, never click.
     const hint = page.getByText("Tap the map where the place is.");
     await expect(hint).toBeVisible();

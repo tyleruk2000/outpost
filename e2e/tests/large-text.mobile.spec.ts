@@ -6,6 +6,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test, watchForErrors } from "./fixtures";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
+import { MAPS_SHEET, openLayers, openSheetPage } from "./maps-phone";
 
 /** What reaches past the right of the screen, if the page scrolls sideways at all; nothing when it does not. */
 async function tooWide(page: Page): Promise<string[]> {
@@ -124,18 +125,15 @@ for (const size of [
       maps = await installTestMaps(page);
       await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=12`);
       await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
-      const sheet = 'section[aria-label="Places, routes and offline maps"]';
-      for (const tab of ["Offline maps", "Sun"]) {
-        await page
-          .getByRole("tab", { name: new RegExp(tab) })
-          .first()
-          .click();
-        await expect.poll(() => pastEdge(page, `${sheet} [role="tabpanel"]`), { message: tab }).toEqual([]);
-      }
-      await page
-        .getByRole("tab", { name: /Routes/ })
-        .first()
-        .click();
+      const sheet = MAPS_SHEET;
+      // Offline maps is a page of the Layers sheet; the Sun a page of the Maps list.
+      const layers = await openLayers(page);
+      await layers.getByRole("button", { name: /^Offline maps/ }).click();
+      await expect.poll(() => pastEdge(page, '[role="dialog"]'), { message: "Offline maps" }).toEqual([]);
+      await page.keyboard.press("Escape");
+      await openSheetPage(page, "Sun");
+      await expect.poll(() => pastEdge(page, sheet), { message: "Sun" }).toEqual([]);
+      await openSheetPage(page, "Routes");
       await page.locator(sheet).getByRole("button", { name: "Draw a route" }).click();
       // Drawing has its card in the sheet's place (web-screens.md, "Things over a map").
       const dock = ".outpost-furniture-dock";

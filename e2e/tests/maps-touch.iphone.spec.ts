@@ -16,6 +16,7 @@ import type { BrowserContext, Page, TestInfo } from "@playwright/test";
 import { KESWICK_BOX } from "../../apps/server/test/fixtures/layers/food-stand-in.ts";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { aboveKeyboard, keyboard, standInKeyboard } from "./keyboard-stand-in";
+import { openLayers, openSheetPage } from "./maps-phone";
 import { removeReferencePacks } from "./reference-layers";
 import { installChannelTrip, removeChannelTrip, useAsHome } from "./road-routes";
 
@@ -43,10 +44,11 @@ async function touch(page: Page, locator: ReturnType<Page["locator"]>): Promise<
   await page.touchscreen.tap(x, y);
 }
 
-/** Opens the Routes tab and Directions there, as a person does: the picker for where to, its field focused. */
+/** Opens the Routes page of the sheet and Directions there, as a person does: the picker for where to, its field focused. */
 async function openDirections(page: Page): Promise<void> {
-  await page.getByRole("tab", { name: /^Routes/ }).tap();
-  await page.locator('[role="tabpanel"]').getByRole("button", { name: "Directions", exact: true }).first().tap();
+  await openSheetPage(page, "Routes");
+  // The Routes page's own Directions, after the one on the sheet's first line.
+  await page.locator(SHEET).getByRole("button", { name: "Directions", exact: true }).last().tap();
   await expect(page.getByRole("dialog", { name: "Where to?" })).toBeVisible();
   await expect(page.getByRole("combobox", { name: /^To: / })).toBeFocused();
 }
@@ -140,9 +142,10 @@ test.describe("Maps by touch on an iPhone", () => {
     await touch(page, page.getByRole("option", { name: /Leatherhead/ }));
     await expect(page.getByRole("option")).toHaveCount(0);
     await expect(box).toHaveValue("Leatherhead");
-    // A saved place found opens its form: on a phone, the whole sheet, the tabs put away, the form's first line in view.
+    // A saved place found opens its card in the sheet's place, and Edit on it its form: on a phone, the whole sheet,
+    // the form's first line in view.
+    await touch(page, page.getByRole("region", { name: /Leatherhead/ }).getByRole("button", { name: "Edit" }));
     await expect(page.getByRole("button", { name: "Places", exact: true })).toBeInViewport();
-    await expect(page.getByRole("tab", { name: /^Routes/ })).toBeHidden();
     await expect(page.locator(SHEET)).toHaveAttribute("data-detent", "full");
     await expect.poll(() => page.url()).not.toBe(before);
     await picture(page, info, "place-form");
@@ -190,7 +193,8 @@ test.describe("Other lists of suggestions by touch", () => {
       .toBeGreaterThan(0);
     await page.goto("/maps?lat=54.602&lon=-3.135&z=14");
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("tab", { name: /^Layers/ }).tap();
+    // What the Layers tab held is in the Layers sheet, opened from the end of the search bar.
+    await openLayers(page);
     // The whole row of a layer switches it, not only the switch.
     const row = page.locator("label", { has: page.getByRole("switch", { name: "Food and supplies" }) });
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
