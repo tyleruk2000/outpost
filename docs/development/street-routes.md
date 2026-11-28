@@ -65,6 +65,21 @@ an SD card): Outpost passes `<location>/outpost-streets-work`, the service refus
 folder not so named, builds in it, copies the finished streets onto its own volume, and
 deletes it. That location must be mounted read-write in the `valhalla` service.
 
+The service runs as root and Outpost as another user (the image's `node`, uid 1000). On
+starting, the service gives the shared folder to `OUTPOST_UID`:`OUTPOST_GID` (1000:1000
+unless `compose.yaml` passes others from `.env`), so that Outpost can write `request.json`
+and `cancel` there. `test/streets-valhalla.test.ts` (`OUTPOST_TEST_VALHALLA=1`, Docker)
+runs it the same way: the service as root in a folder Docker makes, Outpost as the user
+running the test, or as uid 1000 when that is root.
+
+A build asked for while another runs is a `streets.build` task queued behind it (the
+queue runs one at a time). Its record names the places asked for; which files, and which
+places of the streets in use are kept beside them, is worked out when it starts. Before
+writing `request.json` it waits, up to three hours, while the service says it is building
+something else (a cancelled build slow to stop, one Outpost did not start), then fails with
+words and can be retried. A request for places already being built or waiting is refused
+(409) rather than queued again.
+
 ## The build task
 
 `streets.build` (queue `streets`, one at a time, not paused or retried by itself):
@@ -74,9 +89,17 @@ deletes it. That location must be mounted read-write in the `valhalla` service.
 2. Follows `status.json` every 3 s. Progress is stage `at` of `of`: `merge` (several files
    only), `admins`, `tiles`, `extract`, `swap`; or `import`, `swap`. The message adds the
    time left, from the expected time of the whole build and the measured shares of each
-   stage (tiles are 95% of it).
+   stage (tiles are 95% of it). Once a stage has run past where the estimate had it end
+   (a Pi building Great Britain for over an hour), it says "taking longer than usual"
+   instead of counting down.
 3. Ends when `status.json` says `ready` with its id; fails with the service's own
    sentence when it says `failed`. The streets in use stay until a build has finished.
+
+Each step of a build runs as `nice -n 19 ionice -c 3` (lowest processor priority, idle
+disk class) so that Outpost stays quick while it builds; either is left out where it is
+not installed or the container refuses it (`outpost-valhalla.sh priority` prints what is
+used, and the service logs it at start). `ionice` only counts with an I/O scheduler that
+honours classes (BFQ); with `mq-deadline` or `none` it changes nothing.
 
 Cancelling writes `cancel` (or removes a request not yet taken). Outpost stopping or
 restarting leaves the build running: the task is queued again and follows it, by its id.
@@ -98,7 +121,11 @@ warning to choose a smaller one.
 `mode: "drive-door"`: Outpost's road route (`ctx.services.roads.plan`) is the spine, its
 legs unchanged. The streets service routes the door to Outpost's first join point and its
 last join point to the door, when either is more than 100 m off; the last road leg's
-"then local roads to the end" becomes "then the streets to the door". An end outside the
+"then local roads to the end" becomes "then the streets to the door", and the streets
+from the door end "Join Kingston Road (B2430), then the main roads below" rather than
+"Arrive at the end" (the main road's number alone, "Join the A24", when the last turn is
+not onto it). A via point of a walk or ride is named as the main-road planner names it: a
+name for its role only ("via") or its position is none, and the street it is on is said. An end outside the
 streets built keeps Outpost's route to its main road, with a warning. Doors under 15 km
 apart (straight line), or no road network installed, are driven on streets all the way
 (`spine: "streets"`).
@@ -155,7 +182,7 @@ heights); over an hour by bicycle or 2 hours on foot it adds "no rests counted".
 | --- | --- |
 | `GET /api/streets/status` | `StreetsStatusResponse`: `state` (`not-installed`, `no-streets`, `ready`, `not-answering`, `problem`), `installed`, `message`, the streets in use (`tileset`: name, regions, countries, size, data date, Valhalla's version), a build under way or the last failed one (`build`), the `modes` available now, kept `countryFiles` to build from, `reachMinutes`. |
 | `POST /api/streets/route` | `{ points (2–12: {lat, lon, name?} or {placeId}), mode: drive-door \| walk \| cycle, units?: km \| miles, crossing? }` → `StreetsRouteResult`: `spine`, `road` (Outpost's `RoadRouteResult`), `start`, `end` or `streets` (each `{ lines, distanceM, durationS, geometry }`), `summary`, `geometry`, `warnings`, `credit`. `415` not installed; `400` "Streets are not installed for France", no way, too far; `503` the service not answering; `502` a bad or late reply. |
-| `POST /api/streets/reach` | `{ point, mode: drive \| walk \| cycle, minutes: [one to three of the way's times], source?: auto \| main-roads }` → `StreetsReachResult`: `source`, `label` ("Streets" or "Main roads only"), `note`, `areas` (a FeatureCollection, smallest time first, `properties.minutes`), `settings`, `credit`. Walking and cycling without streets: `415`. |
+| `POST /api/streets/reach` | `{ point, mode: drive \| walk \| cycle, minutes: [one to three of the way's times], source?: auto \| main-roads }` → `StreetsReachResult`: `source`, `label` ("Streets" or "Main roads only"), `note`, `areas` (a FeatureCollection, smallest time first, `properties.minutes`), `settings`, `credit`. Walking and cycling without the add-on: `415`; installed with none built: `400`; built but the service not answering: `503` with its sentence (a drive's area then comes from the main roads). |
 | `POST /api/streets/tiles/estimate` | `{ regions: [Geofabrik ids of kept country files] }` → `StreetsEstimate`. |
 | `POST /api/streets/tiles` | `{ regions, workLocationId? }` builds one set from those country files, joined, replacing the set in use; `{ import: { locationId, relPath, name? } }` brings in a `.tar` from `deploy/valhalla/build-tiles.sh`. → `{ jobId, estimate }`. `409` while one is under way. |
 | `DELETE /api/streets/tiles` | Stops serving and deletes the streets in use. `409` while building. |
@@ -172,7 +199,25 @@ from a real Valhalla serving Great Britain (`test/fixtures/streets/`), and plays
 service's side of the folder: not installed, words, door to door joined to the road-route
 fixture, streets outside the area built, reach on streets and on main roads, the build
 followed stage by stage, a failure, a cancel, removal and Map data's row.
-`streets-valhalla.test.ts` starts the real sidecar image with Docker, builds from the
+`streets-errors.test.ts` uses the same stand-in for what goes wrong: the service installed
+with streets built but nothing listening (every way of travelling and each reachable area
+says it is not answering, `503`, never "add it"), a health check answering 500, something
+other than Valhalla at the address, an unreadable `status.json`, nothing built yet,
+Valhalla's refusals 442/443, 154/155 and 171 in words, an unknown one kept as Valhalla said
+it (`502`), an answer that is not JSON, and the service stopping between two questions.
+`streets-hills.test.ts` re-times walks and rides over made-up terrain (Tobler's rule, the
+bicycle table, gaps in the terrain, noise not counted as climbing).
+`streets-sidecar.test.ts` runs the sidecar script's `priority` with stand-ins for `nice`
+and `ionice` (there, missing, refused). Not covered by a stand-in: a reply slower than the
+20 s and 30 s limits (the limits are fixed, so a test would wait that long). `streets-valhalla.test.ts` starts the real sidecar image with Docker, builds from the
 road-route fixture's country file on a work folder, routes, draws an area and removes the
-streets: `OUTPOST_TEST_VALHALLA=1` (and `docker build -t outpost-valhalla:local docker/valhalla`
-first).
+streets. It is off unless asked for, and needs Docker and the image built first (the build
+fetches Valhalla's image, about 700 MB, so it needs the internet once; the test itself
+does not):
+
+```bash
+docker build -t outpost-valhalla:local docker/valhalla
+OUTPOST_TEST_VALHALLA=1 pnpm --filter @outpost/server exec vitest run test/streets-valhalla.test.ts
+```
+
+`OUTPOST_TEST_VALHALLA_IMAGE` names another image (a release's). It takes a minute or two.

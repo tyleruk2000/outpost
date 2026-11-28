@@ -269,7 +269,7 @@ small words left out; `alsoSearched` the other spellings and names searched as w
 `didYouMean` (`{ query, words }` or null) a near word for one in no passage, offered
 only while fewer than five results are found; `facets` are per kind; `warnings` name sources that could not
 answer. Each result's `score` is 0 to 1 on one scale for every source, and `why` says in
-a few words why it is there ([search.md](search.md#ranking)). With `reference=include`
+a few words why it is there ([search-ranking.md](search-ranking.md)). With `reference=include`
 the search waits up to 10 seconds for archives and counts their articles in `total`; with
 `later` it leaves them to `/reference`, and `referenceToCome` says whether there are any.
 Repeaters (kind `repeater`) and places in reference layers (`map-feature`) are answered by
@@ -290,7 +290,7 @@ like one of their names), or in `results` when their kind is asked for.
 | `POST /api/semantic/import` | The exported file, `application/gzip`. `{ modelId, vectorsInFile, passagesUpdated, vectorsWithoutPassage }`; `400` for vectors of another size. |
 
 Pause or cancel a build through `/api/jobs`. File format:
-[search.md](search.md#moving-vectors-between-installations).
+[search-by-meaning.md](search-by-meaning.md#moving-vectors-between-installations).
 
 ## Answers
 
@@ -821,11 +821,11 @@ Worked out by VOACAP on the server, offline. Types: `propagation.ts`,
 | `POST /api/radio/propagation/second-model/engine/build` | Builds P.533 here (job on `engine-build`), installed only if the result matches the recorded file. `415` where no compiler exists. |
 | `POST /api/radio/propagation/second-model/maps/download` | The ITU's maps (25 files, 137 MB). |
 | `POST /api/radio/propagation/second-model/compare` | The `predict` body, run by both models with isotropic 0 dBi antennas → `SecondModelComparison`. `415 second-model-unavailable`; `400` for power under 1 W or SSN outside 1 to 311. |
-| `GET`, `POST /api/radio/communication-plans`, `GET`, `PATCH`, `DELETE …/:id` | Communication plans: `name`, `notes`, `stations` (≤8), `date`, `fromUtc`, `toUtc`, `bands`, `mode`, `requiredSnrDb`, `referenceBandwidthHz`, `solar`, `links`. `PATCH` with `baseUpdatedAt` → `409 changed-elsewhere`. |
+| `GET`, `POST /api/radio/communication-plans`, `GET`, `PATCH`, `DELETE …/:id` | Communication plans: `name`, `notes`, `stations` (≤8; each with an optional `callsign`, letters, figures and strokes, kept in capitals), `date`, `fromUtc`, `toUtc`, `bands`, `mode`, `requiredSnrDb`, `referenceBandwidthHz`, `solar`, `links`. `PATCH` with `baseUpdatedAt` → `409 changed-elsewhere`. |
 | `POST /api/radio/communication-plans/import` | `{ text }`: a plan file from an export (`format: outpost-communication-plan`) or a bare plan → a new plan; links to pages and documents not held here are dropped. |
 | `POST …/communication-plans/:id/matrix`, `GET` | Works the plan out (≤56 runs) → `PlanResult`; the last result if the plan is unchanged. |
 | `GET /api/radio/observations` | The contact log: `limit` (≤500), `offset`; `imports`, `importing`, `adif`. |
-| `POST /api/radio/observations`, `DELETE …/:id` | One entry: `at`, `frequencyMhz`, `band`, `mode`, `outcome` (`contact`, `heard`, `failed`), `tx`, `rx`, power, antenna, reports, notes. `409` duplicate. |
+| `POST /api/radio/observations`, `PUT …/:id`, `DELETE …/:id` | One entry (`PUT` replaces its fields and keeps its source and import): `at`, `frequencyMhz`, `band`, `mode`, `outcome` (`contact`, `heard`, `failed`), `tx`, `rx`, power, antenna, reports, notes. `409` duplicate. |
 | `POST /api/radio/observations/import` | ADIF, ≤64 MB. ≤128 kB at once (`{ import }`), larger as a `propagation.adif-import` job. All or nothing. `400 not-adif` or `nothing-to-read`; `409 import-busy`. |
 | `DELETE /api/radio/observations/imports/:id` | Takes an import back. |
 | `POST /api/radio/observations/compare` | The log against the engine (≤500 paths). |
@@ -1086,7 +1086,7 @@ reaches out. Dates are `YYYY-MM-DD`; routes about today take `?today=`.
 | `GET /api/supplies/shopping`, `POST …/work-out`, `POST`, `PATCH`, `DELETE …/:id` | The shopping list; work it out again (own lines kept); lines. |
 | `POST /api/supplies/shopping/:id/bought` | Adds to stock and takes the line off or lowers it. |
 | `GET /api/supplies/export.csv` | Every row. |
-| `POST /api/supplies/import/preview`, `/apply` | `{ text ≤2 MB }` → `ImportPreview`; `{ rows }` applied all or nothing. |
+| `POST /api/supplies/import/preview`, `/apply` | `{ text ≤2 MB }` → `ImportPreview` (with the `household` it was read against); `{ householdId?, rows }` applied all or nothing, 409 if another household is current since. |
 
 ## Devices on this network
 
@@ -1144,7 +1144,7 @@ are searchable only while `medical.inSearch` is on and readable by tools only wh
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/medical-sheets`, `POST` | `{ sheets, inSearch, inTools }`; make one (≤60). |
+| `GET /api/medical-sheets`, `POST` | `{ sheets, inSearch, inTools, household }`, the current household's or `?household=<id>`'s (404 if unknown); make one (≤60). |
 | `GET`, `PUT`, `DELETE /api/medical-sheets/:id` | `PUT` with `baseUpdatedAt`; a `record` over an encrypted sheet needs `removeEncryption: true`. |
 | `GET /api/keeping-in-touch`, `PUT` | The communication plan and `resolved` links. `PUT` with `baseUpdatedAt`: `409` if older than the stored plan, or `null` once a plan is kept. |
 | `GET /api/household-binder` | `BinderStatus`: last made, changes since, and `fingerprints` (a hash per part of what it is made from; `stale` compares them, so a deletion counts). |

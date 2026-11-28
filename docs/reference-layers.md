@@ -63,7 +63,7 @@ are counted into patches: move closer.
 ## Providers
 
 Each publisher's terms, quoted with the day read, are in
-[sources.md](sources.md#reference-layers) (R1 to R20).
+[sources.md](sources.md#reference-layers) (RL1 to RL19).
 
 | Provider | What | How it is used |
 | --- | --- | --- |
@@ -220,15 +220,15 @@ found once Geofabrik's list of regions has been read, which the first **Check si
 
 Sizes run from Cumbria's 46 MB to England's 1.72 GB and the United States' 12.3 GB. The
 file is deleted once read or kept, as you choose on the source file's line. A state the
-size of Ohio takes about a minute and 650 MB of memory to read on a Mac, a few minutes on
-a Raspberry Pi; on a Pi with 1 GB start Outpost with a capped heap. Germany's whole-country
+size of Ohio takes about a minute and 650 MB of memory to read on a Mac; it has not yet
+been timed on a Raspberry Pi. Germany's whole-country
 file is on another host, which Outpost does not follow: choose its Länder.
 
 ### A second source for the United States (not built)
 
 The USDA's list of SNAP retailers could be a second US source, but its pages refused to
-be read, so its terms are unknown and nothing was built ([sources.md](sources.md), R19).
-In the European Union no official list was found: OpenStreetMap is the source (R20).
+be read, so its terms are unknown and nothing was built ([sources.md](sources.md), RL19).
+In the European Union no official list was found: OpenStreetMap is the source (RL15).
 
 ## What is not built, and why
 

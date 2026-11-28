@@ -17,12 +17,13 @@ import type { OcrStatus } from "@outpost/shared";
 import { eq } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, messageOf } from "../../core/errors.ts";
+import { replacedByLink } from "../../core/fs-safe.ts";
 import { type JobRow, PermanentJobError } from "../../core/jobs.ts";
 import { documents } from "../../db/schema.ts";
 import { OcrFailure, runOcr } from "../ocr/host.ts";
 import { engineInstalled, installedLanguages, LANGUAGE_FOLDER, languageName, parseLanguages } from "../ocr/tesseract-assets.ts";
 import { DEFAULT_PROVIDER, MAX_OCR_PAGES, MAX_PDF_BYTES, MAX_SOURCE_PIXELS, type OcrLanguageFile, type OcrPage } from "../ocr/types.ts";
-import { type ExtractedSection, tidyText } from "./extract-types.ts";
+import { type ExtractedSection, tidyText, withHeading } from "./extract-types.ts";
 import type { ExtractedStore, StoredDocumentText } from "./extracted-store.ts";
 import { formatForExt } from "./file-types.ts";
 
@@ -217,7 +218,13 @@ export function createDocumentOcr(ctx: AppContext, hooks: OcrHooks): DocumentOcr
         attempted.add(key);
         const text = tidyText(result.text);
         if (text) {
-          read.set(key, result.page === null ? { text, ocr: true } : { text, ocr: true, page: result.page });
+          // A scanned book's bookmarks still name the chapter of the page read.
+          read.set(
+            key,
+            result.page === null
+              ? { text, ocr: true }
+              : withHeading({ text, ocr: true, page: result.page }, stored.pageHeadings[result.page]),
+          );
           found += 1;
         } else {
           read.delete(key);
@@ -230,6 +237,7 @@ export function createDocumentOcr(ctx: AppContext, hooks: OcrHooks): DocumentOcr
         id,
         sections,
         [...attempted].sort((a, b) => a - b),
+        stored.pageHeadings,
       );
 
       const patch: Partial<DocumentRow> = {
@@ -283,7 +291,9 @@ export function createDocumentOcr(ctx: AppContext, hooks: OcrHooks): DocumentOcr
       } catch (error) {
         throw new PermanentJobError(`${messageOf(error)} The scanned pages can be read once it is reconnected.`, "storage_unavailable");
       }
-      const stat = await fs.promises.stat(file).catch(() => undefined);
+      // By its own name: a link put in its place is not a file, and is not read.
+      const stat = await fs.promises.lstat(file).catch(() => undefined);
+      if (stat?.isSymbolicLink()) throw new PermanentJobError(replacedByLink().message, "conflict");
       if (!stat?.isFile()) {
         throw new PermanentJobError(
           `The file is missing from "${storage.get(row.locationId).name}" (${row.relPath}). If it was moved or deleted outside Outpost, put it back and try again.`,

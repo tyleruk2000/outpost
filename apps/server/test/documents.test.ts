@@ -2,7 +2,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import type { DocumentDto, UploadResult } from "@outpost/shared";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EXTRACT_JOB } from "../src/modules/documents/service.ts";
 import { buildEpub, buildPdf, buildZip, multipart, tinyPng, type UploadFile } from "./fixtures/documents/builders.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
@@ -139,6 +139,46 @@ describe("uploading and reading text", () => {
     expect(found.results[0].url).toBe(`/library/documents/${document.id}?page=2`);
     expect(found.results[0].passages[0].page).toBe(2);
     expect(found.results[0].subtitle).toBe("A. Ranger");
+  });
+
+  it("finds the chapter of a whole book by its bookmarks, and shows it with the result", async () => {
+    const pdf = buildPdf(
+      [
+        ["Contents"],
+        ["Batteries", "A flat battery is charged before it is changed."],
+        ["Terminals are cleaned with a wire brush."],
+        ["Tyres", "Pressure is checked when the tyres are cold."],
+        ["Spare wheels are kept inflated."],
+      ],
+      {
+        title: "Car maintenance manual",
+        outline: [
+          { title: "Contents", page: 1 },
+          {
+            title: "Part one: electrics",
+            page: 2,
+            children: [{ title: "Chapter 1: Batteries", page: 2, named: true }],
+          },
+          { title: "Part two: wheels", page: 4, children: [{ title: "Chapter 2: Tyres", page: 4 }] },
+        ],
+      },
+    );
+    const document = await add({ name: "manual.pdf", content: pdf });
+    const text = (await app.api("GET", `/api/documents/${document.id}/text`)).body;
+    // Each page under the bookmark it falls in, the most particular one: the chapter, not its part.
+    expect(text.sections.map((section: { page: number; heading: string | null }) => [section.page, section.heading])).toEqual([
+      [1, "Contents"],
+      [2, "Chapter 1: Batteries"],
+      [3, "Chapter 1: Batteries"],
+      [4, "Chapter 2: Tyres"],
+      [5, "Chapter 2: Tyres"],
+    ]);
+
+    const found = await search("wire brush");
+    expect(found.results[0].passages[0]).toMatchObject({ page: 3, heading: "Chapter 1: Batteries" });
+    // The chapter's name is searched too, as a heading is: "spare tyres" finds page 5 by its chapter.
+    const spare = await search("spare tyres");
+    expect(spare.results[0].passages[0]).toMatchObject({ page: 5, heading: "Chapter 2: Tyres" });
   });
 
   it("keeps a title a person chose, and says when a PDF was cut short or is a scan", async () => {
@@ -867,6 +907,58 @@ describe("the service, as other modules use it", () => {
     expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
     expect(fs.readFileSync(secret, "utf8")).toBe("The private notes of someone else.");
     expect(documents.list().total).toBe(0);
+  });
+
+  it("never keeps a link swapped in after the file was read, moved in or kept where it is", async () => {
+    const { documents, storage } = app.ctx.services;
+    const secret = path.join(app.dir, "private-notes.txt");
+    fs.writeFileSync(secret, "The private notes of someone else.");
+    const location = storage.getDefault();
+    const swapForLink = (file: string) => {
+      fs.rmSync(file);
+      fs.symlinkSync(secret, file);
+    };
+
+    // Moved in by a rename: the link goes in place of the file at the last moment before the rename.
+    const moving = path.join(location.path, "moving.txt");
+    fs.writeFileSync(moving, "Read and checked as this.");
+    const rename = fs.promises.rename;
+    const renameSpy = vi.spyOn(fs.promises, "rename").mockImplementation(async (from, to) => {
+      if (String(from) === moving && fs.lstatSync(moving).isFile()) swapForLink(moving);
+      return rename(from, to);
+    });
+    try {
+      await expect(documents.ingestFile({ sourcePath: moving, originalName: "moving.txt", move: true })).rejects.toMatchObject({
+        code: "conflict",
+      });
+    } finally {
+      renameSpy.mockRestore();
+    }
+    // The link is put back where it was, untouched, and nothing of it is kept.
+    expect(fs.lstatSync(moving).isSymbolicLink()).toBe(true);
+    expect(fs.readlinkSync(moving)).toBe(secret);
+    expect(fs.readdirSync(path.join(location.path, "documents")).filter((name) => name !== ".incoming")).toEqual([]);
+
+    // Kept where it is: the link goes in just after the last look at it by name.
+    const keeping = path.join(location.path, "keeping.txt");
+    fs.writeFileSync(keeping, "Also read and checked as this.");
+    const lstat = fs.promises.lstat;
+    let looks = 0;
+    const lstatSpy = vi.spyOn(fs.promises, "lstat").mockImplementation(async (file, ...rest) => {
+      const result = await lstat(file, ...(rest as []));
+      if (String(file) === keeping && looks++ === 0) swapForLink(keeping);
+      return result;
+    });
+    try {
+      await expect(documents.ingestFile({ sourcePath: keeping, originalName: "keeping.txt", inPlace: true })).rejects.toMatchObject({
+        code: "conflict",
+      });
+    } finally {
+      lstatSpy.mockRestore();
+    }
+    expect(fs.lstatSync(keeping).isSymbolicLink()).toBe(true);
+    expect(documents.list().total).toBe(0);
+    expect(fs.readFileSync(secret, "utf8")).toBe("The private notes of someone else.");
   });
 
   it("checks an EPUB whose mimetype is not first through the file it opened", async () => {

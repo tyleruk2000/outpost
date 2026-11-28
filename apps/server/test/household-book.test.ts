@@ -83,6 +83,7 @@ describe("the book's answers", () => {
       "places",
       "plans",
       "radio",
+      "repeaters",
       "supplies",
     ]);
     const saved = await ok<BookResponse>("PUT", "/api/household-book", {
@@ -163,6 +164,32 @@ describe("the book's answers", () => {
     expect((await ok<BookResponse>("GET", "/api/household-book")).stale).toEqual(["plans"]);
   });
 
+  it("says a book with radio frequencies is older than the repeaters when one is added, changed or removed", async () => {
+    const madeNow = async (sections: string[]) => {
+      const now = await ok<BookResponse>("GET", "/api/household-book");
+      await ok("POST", "/api/household-book/made", { pages: 41, sections, summary: {}, fingerprints: now.fingerprints });
+      expect((await ok<BookResponse>("GET", "/api/household-book")).stale).toEqual([]);
+    };
+    await madeNow(["frequencies"]);
+    const added = await ok<{ repeater: { id: string; updatedAt: number } }>("POST", "/api/repeaters", {
+      callsign: "QZ3HAND",
+      outputHz: 145_725_000,
+      lat: 54.4,
+      lon: -2.9,
+    });
+    expect((await ok<BookResponse>("GET", "/api/household-book")).stale).toEqual(["repeaters"]);
+    await madeNow(["frequencies"]);
+    await ok("PATCH", `/api/repeaters/${added.repeater.id}`, { callsign: "QZ3HAND", outputHz: 145_737_500, lat: 54.4, lon: -2.9 });
+    expect((await ok<BookResponse>("GET", "/api/household-book")).stale).toEqual(["repeaters"]);
+    await madeNow(["frequencies"]);
+    await ok("DELETE", `/api/repeaters/${added.repeater.id}`);
+    expect((await ok<BookResponse>("GET", "/api/household-book")).stale).toEqual(["repeaters"]);
+    // A book without the frequencies has no repeaters in it to be old.
+    await madeNow(["situations"]);
+    await ok("POST", "/api/repeaters", { callsign: "QZ3MORE", outputHz: 145_600_000, lat: 54.4, lon: -2.9 });
+    expect((await ok<BookResponse>("GET", "/api/household-book")).stale).toEqual([]);
+  });
+
   it("says the book is older than the radio plans when one is added, changed or deleted", async () => {
     const madeNow = async () => {
       const now = await ok<BookResponse>("GET", "/api/household-book");
@@ -220,6 +247,22 @@ describe("the book's answers", () => {
     expect(some.answers).toMatchObject({ radioPlanChoice: "some", radioPlanIds: ["rp1"] });
     expect((await app.api("PUT", "/api/household-book", { ...some.answers, radioPlanChoice: "most" })).status).toBe(400);
     await ok("PUT", "/api/household-book", { ...some.answers, radioPlanChoice: "all", radioPlanIds: [], baseAnswersAt: some.answersAt });
+  });
+
+  it("keeps how many repeaters go on each map, every one until told otherwise", async () => {
+    const saved = await ok<BookResponse>("GET", "/api/household-book");
+    expect(saved.answers.repeaterMapMost).toBeNull();
+    const fewer = await ok<BookResponse>("PUT", "/api/household-book", {
+      ...saved.answers,
+      repeaterMapMost: 3,
+      baseAnswersAt: saved.answersAt,
+    });
+    expect(fewer.answers.repeaterMapMost).toBe(3);
+    // Only the choices the book offers: the nearest 4, 3 or 2, or all.
+    for (const most of [0, 1, 5, 8, 2.5]) {
+      expect((await app.api("PUT", "/api/household-book", { ...fewer.answers, repeaterMapMost: most })).status, String(most)).toBe(400);
+    }
+    await ok("PUT", "/api/household-book", { ...fewer.answers, repeaterMapMost: null, baseAnswersAt: fewer.answersAt });
   });
 
   it("keeps which plans go in the book", async () => {
@@ -368,6 +411,18 @@ describe("answers saved before the binder became part of the book", () => {
         "grab-cards",
       ]);
       expect(response.body.answers).toMatchObject({ planChoice: "all", grabCardSize: "wallet", radioPlanChoice: "all" });
+    } finally {
+      await own.close();
+    }
+  });
+
+  it("read a number of repeaters on each map that is not one of the choices as all, keeping the rest", async () => {
+    const own = await createTestApp({}, undefined, { voacapData: false });
+    try {
+      const odd = { ...DEFAULT_BOOK_ANSWERS, householdName: "The Allens", repeaterMapMost: 6 };
+      own.ctx.db.insert(householdBook).values({ id: "household", answers: odd, answersAt: 1, made: null }).run();
+      const response = await own.api<BookResponse>("GET", "/api/household-book");
+      expect(response.body.answers).toMatchObject({ householdName: "The Allens", repeaterMapMost: null });
     } finally {
       await own.close();
     }

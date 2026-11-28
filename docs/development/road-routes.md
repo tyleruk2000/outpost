@@ -45,8 +45,15 @@ POST /api/roads/route ─▶ graph.ts: every installed network joined in memory
   motorway carriageway or a slip road) within 40 km, in a piece of network every point
   can reach; then A* by time, the estimate being straight-line distance at 120 km/h.
 - **directions.ts**: the path as lines (below). **countries.ts**: which country a point is
-  in, from Natural Earth outlines (`country-outlines.json`, written by
-  `scripts/write-country-outlines.mjs`).
+  in, from the server's own country outlines (`layers/borders.ts`, Natural Earth 1:10m),
+  so a town by a border (Freilassing, Vancouver) or Lesotho is in the right country.
+  `inNorthernIreland` and `reachesNorthernIreland`: a network's build records in its
+  `stats` whether its junctions reach Northern Ireland (Geofabrik's United Kingdom does, its
+  Great Britain does not; never judged by region id). A network built before that was
+  recorded is read once, soon after start (`recordNorthernIreland`), and the answer kept;
+  until then its box says. One that does not is named Great Britain
+  (`networkName`, service.ts), covers no point there in coverage, and plan.ts never joins a
+  point there to a node in Great Britain.
 - **speeds.ts**: the speed table (below).
 
 ## Directions
@@ -92,6 +99,9 @@ How the path becomes lines:
    times that, fold into the line before (or the one after, at a start or after a
    crossing); an A–B–A dog-leg folds into A. More than 28 road lines left: the shortest
    fold until 28.
+5. The same road on, signed for a place its earlier signs already named, or after a
+   stretch whose signs named no place at all, is one line for the later place; a place
+   not signed before is a line of its own (A26 for Reims, then for Troyes).
 
 On the real Great Britain and France networks, the owner's own trip (Leatherhead to
 Chamonix, 1,075 km) comes out at 15 lines, against the owner's 10:
@@ -176,8 +186,14 @@ arrays for Great Britain are 3.5 million node references (28 MB as `Float64Array
 collector takes back; France's are 7.9 million references and 6.9 million unique ids.
 Joining Great Britain and France: 1,201,133 nodes and 1,413,245 edges, 134 MB of
 arrays, joined in 0.5 s, the process at 540 MB afterwards; Leatherhead to Chamonix
-planned in 0.18 s. Not measured: a Raspberry Pi (none in this work; expect three to four
-times these times), and Germany and Austria (Germany is downloaded by Land).
+planned in 0.18 s.
+
+On the owner's Raspberry Pi 5 (8 GB, SD card, 23 Nov 2026), Great Britain built in 168 s
+with 367 MB at most and 47 MB written, and routes planned in 0.08–0.18 s
+([street-routes-measurements.md](street-routes-measurements.md)). Not measured: France and
+other countries on a Pi (France's 852 MB here is close to Compose's 1 GB limit for
+Outpost, which Raspberry Pi OS applies only with the memory cgroup on), and Germany and
+Austria (Germany is downloaded by Land).
 
 ## API
 
@@ -187,7 +203,7 @@ back as `{ error: { code, message } }` with a 4xx.
 | Method and path | Body | Answer |
 | --- | --- | --- |
 | `GET /networks` | | `RoadNetworksResponse`: `networks: RoadNetworkDto[]`, `building` (jobs and downloads under way), `credit` |
-| `POST /networks` | `{ regionId, keepExtract?, locationId? }` (a Geofabrik region id, as `GET /api/reference/regions` lists them once read with `POST /api/reference/regions`) or `{ locationId, relPath, name, country? }` (a file already in storage) | `{ downloadId, jobId }`: for a region, the country file's download, or, where the region's country file is kept, a task reading it (no download); for a file in storage, a build job. See [map data](../maps.md#the-source-file) |
+| `POST /networks` | `{ regionId, keepExtract?, locationId? }` (a Geofabrik region id, as `GET /api/reference/regions` lists them once read with `POST /api/reference/regions`) or `{ locationId, relPath, name, country? }` (a file already in storage) | `{ downloadId, jobId }`: for a region, the country file's download, or, where the region's country file is kept, a task reading it (no download); for a file in storage, a build job. See [map data](../map-data.md#the-source-file) |
 | `POST /networks/:id/update` | | as above: the region downloaded again, or the file read again; the new network replaces the old when built |
 | `DELETE /networks/:id` | | `{ ok: true }`: the network file and row go; a kept extract stays |
 | `POST /countries` | `{ boxes: [w, s, e, n][] }` (≤ 200) | `{ countries }`: ISO codes the boxes cover, most first, from the country outlines; a box over 40° by 25° is passed over. The web app sends the installed map regions' boxes, to offer their countries first |
@@ -264,16 +280,20 @@ was planned in.
 `apps/web/src/features/maps/road-route/`: `road-route-panel.tsx` (the Routes tab's **Road
 route**: form, planned route, saved route, saved list), `point-field.tsx` (a point from the
 map's search, saved places or the map centre), `directions.tsx`, `plain-text.tsx`,
-`road-networks.tsx` (Offline maps, **Road networks for routes**), `layers.ts` (the
-`o-road-route` overlay), `route-map.ts` and `route-card.ts` (the print-kit card; the
+`layers.ts` (the `o-road-route` overlay), `route-map.ts` and `route-card.ts` (the print-kit card; the
 installed maps are read before the overview is drawn), `words.ts` (start and end lines,
 crossing choices, and `legLines`, which cuts the route's geometry into each leg's part by
 the legs' ends). Query keys start with `roads`; `roads.changed` refreshes them. The map's
-point menu has **Road route from here / to here**; `/maps?offline=roads` opens the networks.
+point menu has **Road route from here / to here**; road networks are added and listed on
+Map data (`data-page/`; `/maps?offline=roads` leads to `/maps/data?add=1&kinds=roads`).
 A region's roads come from its country file, one download read for roads and places
 together and then kept or deleted as the person chose (`POST /api/maps/data/add`, see
 [map data](maps.md#map-data-and-country-files)); a kept file is read again with no
-download. Building from a file of the person's own in storage is offered through the API.
+download. A file of the person's own in storage is built from in **Add a place → Routes from
+your own file** (`data-page/own-roads-file.tsx`: location, path, name, country), as
+`POST /api/roads/networks` with `locationId` and `relPath`; the path is resolved inside the
+location and checked with links followed (`resolveFollowingLinks`), and a folder is refused.
+The file is never moved or deleted.
 Tests: `road-route.test.tsx`, `e2e/tests/road-routes*.spec.ts` (networks built from the
 server fixtures in storage).
 

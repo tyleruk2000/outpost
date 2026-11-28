@@ -87,6 +87,14 @@ export const TASK_KINDS: Record<string, TaskKind> = {
     retry: true,
     from: { to: "/storage", label: "Open Storage" },
   },
+  "database.rebuild-search": {
+    name: "Building the search index again",
+    about:
+      "Builds the search index again from your notes and files, after a check found it out of step with them. Saving waits until it has finished.",
+    cancel: false,
+    retry: true,
+    from: { to: "/storage", label: "Open Storage" },
+  },
   "database.vacuum": {
     name: "Reclaiming space in the database",
     about: "Rewrites the database without its unused pages. Other work waits until it has finished.",
@@ -225,6 +233,14 @@ export const TASK_KINDS: Record<string, TaskKind> = {
   "maps.country-file.read": {
     name: "Reading a source file",
     about: "Reads a place's kept source file (its OpenStreetMap record) again for routes and nearby places, with nothing downloaded.",
+    pause: "restarts",
+    retry: true,
+    from: { to: "/maps/data", label: "Open Offline maps" },
+  },
+  "maps.country-file.repair": {
+    name: "Repairing a source file",
+    about:
+      "Fetches only the damaged part of a kept source file again from Geofabrik, then checks the whole file against Geofabrik's checksum. If that fails, the file is left as it was.",
     pause: "restarts",
     retry: true,
     from: { to: "/maps/data", label: "Open Offline maps" },

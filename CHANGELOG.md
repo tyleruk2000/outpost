@@ -17,7 +17,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - One Node 24 server (TypeScript, Fastify) serving the web app and an HTTP API from one
   SQLite database and a set of folders; migrations applied at start.
 - A background job queue in the database: named queues with limits, pause, resume,
-  cancel, retries with growing pauses, and jobs that survive a restart.
+  cancel, retries with growing pauses, and jobs that survive a restart. Neither an
+  orderly stop nor a power cut uses up one of a job's attempts; a job that was running
+  when the server died three times in a row is not started again, with a note to resume
+  it, so that one which takes the server down cannot do so on every start.
 - Live updates to the browser over one server-sent-events stream.
 - An orderly stop on SIGTERM or SIGINT: stop accepting, end live streams, give requests
   three seconds, stop jobs so they resume, close the database; exit anyway after eight
@@ -317,6 +320,14 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),
   and **Settings → Appearance → Heights** for metres or feet.
+- **Repair the damaged part** of a kept source file that no longer matches its checksum:
+  only the damaged stretch is fetched again from Geofabrik with a bounded Range request,
+  then the whole file is checked against Geofabrik's checksum; if that fails, or Geofabrik
+  sends the whole file instead, the file is left exactly as it was.
+- **Routes from your own file**, in **Add a place**: routes built from an OpenStreetMap
+  source file (`.osm.pbf`) already in a storage location, by its path. Nothing is
+  downloaded and the file is left where it is; a link to a file outside every storage
+  location is not followed.
 
 #### Reference layers for the map
 
@@ -382,7 +393,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - **Communication plans**: stations, hours and bands, each pair both ways, with primary
   and alternate bands chosen by a stated rule; PDF and Markdown.
 - **Contact log**: contacts typed or imported from ADIF 3.1.8 (large files as a job, all
-  or nothing), set beside the predictions as counts.
+  or nothing), set beside the predictions as counts. **Edit** puts an entry right in
+  place; one from a file still goes back with it.
 - **Compare with a second model (ITU P.533)**: optional, built on your computer from the
   ITU's source by **Build the P.533 engine**, with its 137 MB of maps downloaded on
   request; nothing of the ITU's ships with Outpost.
@@ -499,7 +511,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 - A standalone Outpost written to a removable drive: the app, checked Node runtimes,
   launchers for macOS, Windows and Linux, a narrowed database and chosen content; the
-  collection reader for macOS and Linux; updated in place.
+  collection reader for macOS and Linux; updated in place. Books from Calibre keep their
+  covers on the drive.
 - **Storage → Bring back changes from a drive**: a preview by kind, conflicts kept both
   ways unless chosen, nothing removed at home unless ticked, as a stoppable, undoable
   job that only reads the drive. A drive records what each item was when written.
@@ -605,7 +618,7 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   through updates, listed under **Library → Learning** and printable
   (`0029_learning_progress`).
 - **Import from Calibre** under Library: copy the books or use them in place; the Calibre
-  folder is only read.
+  folder is only read. Search and the library's list find a book by its series.
 
 #### Catalogue additions (17 November 2026)
 
@@ -624,6 +637,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   quick search.
 - **Which model**: seven models compared on a Mac for answers and looking things up.
 - Map and radio quick starts for whoever did not set Outpost up.
+- The map and search guides in smaller parts: the Maps screen, map data, styles and
+  layers, places and coordinates, reach, walking and cycling, and sun and radio; search,
+  ranking, reference collections, OCR and search by meaning, each a guide of its own.
+  **How search by meaning works** is listed under Help too.
 
 #### Chat: tools a model can use, and MCP
 
@@ -643,6 +660,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - `apps/server/test/eval/tools-eval.ts` and `scripts/write-which-model.mjs` for model
   trials.
 - README screenshots made from demonstration data, and `scripts/check-readme-links.mjs`.
+- `docs/development/pi-only-review.md`: what works on a Raspberry Pi alone, what is
+  unmeasured or risky there, and a checklist of what to measure on the Pi.
 
 ### Raspberry Pi, first run on real hardware (17 November 2026)
 
@@ -651,6 +670,21 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   memory limits are off on Raspberry Pi OS, and leaves Docker's networks out of the
   addresses it prints.
 - `nas-share.sh`, new, tried against a Synology NAS.
+- Follow-ups from that install: **Storage → Connect a share** in Docker leads with the
+  `nas-share.sh` line filled in from the form; the restore, passphrase, keeping-fewer and
+  erasing notices, and the clock's, say how to open Outpost as the Pi with
+  `on-this-pi.sh`; **Settings → Who can use this library** shows the address for phones
+  with a QR code made in the browser; Settings' **Set-up guide** is now **Search and chat
+  set-up**, beside a new **Raspberry Pi set-up**; a guide opened at a heading stays on it
+  while the page settles.
+- **Tasks say what they count**: looking through an import counts files then pages,
+  reading and bringing in a Calibre library books, and a map layer read from a file its
+  bytes or the population grid's tiles, so a task reads "3 of 12 files", not a bare
+  number. The downloads plan lists the tasks alongside, each with when it should finish.
+- **The container keeps the Pi's time zone.** It had none, so it ran on UTC and the
+  nightly backup ran at 4:00 am in a British summer. `compose.yaml` passes `TZ` from
+  `.env` (UTC when it is not set) and `install.sh` sets it to the Pi's own zone where
+  `.env` has no `TZ`. Backup file names and logs stay in UTC.
 
 ### Changed
 
@@ -670,6 +704,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   a save from an older copy and offer a choice; at most 500 power plans.
 - **Finding your way**: Downloads, Storage and Settings always in view; child screens lead
   back; one name for each thing; Settings lists its sections.
+- **Reference collections searched widely answer sooner**: their title searches, a tenth
+  of a second each on a Pi, use every place at kiwix-serve the full-text searches leave
+  free instead of going one at a time (never more than its four at once). Thirty
+  archives had waited three to six seconds for their titles alone.
 - **Quick search** finds screens and Settings sections by everyday words, and lists the
   shortcuts; Search puts what is on this device first.
 - **One way everywhere**: one look for toasts, separators, dates, empty states and
@@ -698,9 +736,32 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 ### Fixed
 
 - Search counts every match, so every page can be reached.
+- "How to preserve fish" finds the canning guide: "preserve" beside a food also finds
+  canning, curing, smoking, salting, drying and pickling it.
+- Which reference collections answered well for which words is remembered across a
+  restart, so the likeliest are still asked first; **Erase everything** forgets it.
+- "What to do for a burn" and "treat a burn" put first aid first, not encyclopaedia
+  articles named for the injury (or "Ken Burns"): asked what to do about an injury or an
+  illness, an encyclopaedia's article says what it is.
+- A whole book found by its words says which chapter matched: a PDF's bookmarks name the
+  chapter of each page, scanned pages read by OCR included, and are searched and shown
+  as other documents' headings are. A PDF added before gets them with **Read text again**.
+- "Bicarbonate of soda" also finds "baking soda" and "bicarb", and "accident and
+  emergency" the other names for it: a name in the table of other ways of saying things
+  with a small word in it never matched, as the small words are left out of a search first.
+- **Run the full check** under Storage, Database also checks the search index against
+  the passages it was built from, says in words when they differ, and offers **Build the
+  search index again** instead of a restore.
+- Encrypting a page no longer breaks the search index ("database disk image is
+  malformed" from "Did you mean"). A passage retitled or retagged had been changed in
+  place, which SQLite 3.54's erasing delete cannot then take out cleanly; passages are now
+  put back under new numbers with their vectors, and both indexes are built again once at
+  the update (a few seconds on a Pi), which also repairs one already broken.
 - CSV numbers read by the file's own decimal mark, with ambiguous cells refused.
 - Answers decline only when the model says the passages do not hold the answer.
 - Stream errors on a full or unplugged drive fail the download, not the process.
+- A download whose server sends no length and more than the stated size is held to
+  that size on every attempt; the retry no longer takes and installs whatever it is sent.
 - "Reclaim unused space" waits for writes under way, and blocks all writes, `/dav/` too.
 - A refused reference import leaves nothing behind.
 - Wrong-size search-by-meaning vectors are refused.
@@ -730,9 +791,93 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - A failed decryption no longer leaves the Encryption screen busy.
 - An HF basis sentence is dated, not "(today)"; a map page made twice a day is one
   document; `formatDuration` never says "60 seconds".
+- On a phone, the Directions sheet shows a walk's or a ride's climb and its steepest
+  stretch under the totals, as the panel does.
 - Many small layout fixes on phones and narrow windows.
+- Road routes put Freilassing in Germany, Vancouver in Canada and Maseru in Lesotho: they
+  use the same country outlines as the rest of Outpost, not a coarser copy.
+- Road routes say **Great Britain** for the United Kingdom's roads when those are Great
+  Britain's alone (England, Scotland and Wales), and no longer take a point in Northern
+  Ireland as covered by them or join it to a road across the North Channel.
+- Offline maps lists a map under the country most of its land is in, by the country
+  outlines, not by boxes: Bavaria under Germany, a map imported from a file under its
+  country rather than **Other areas**. A map of a part of a country (England, a region the
+  regions layer knows) is of the part, not the whole country, and is named for it; a town
+  finds its part from its place names (England, Ohio, Cumbria) without the regions layer.
+- A walk's or a ride's reachable area, with walking and cycling built but the streets
+  service stopped, says the service is not answering and where to look, rather than
+  asking to add walking and cycling again. Troubleshooting lists the streets service's
+  messages.
+- Add a place: the kinds of nearby places read from the source file say what each takes
+  after **Check size** ("up to 120 MB", the most they can take, from the source file's size), as the kinds from their
+  own source did; a part of a country can be found in **Where?** before Geofabrik's list has
+  been read, with **Read the list of parts** under the search, instead of choosing the
+  country and pressing **Check size** first.
+- Radio buttons and tick boxes grow with the text: at 200% the radio's dot no longer
+  spilled out of its ring, and the source file's choices no longer looked half the size of
+  their words. Their reach for a finger is at least 44 px at any text size, smaller text
+  included.
+- Walking and cycling asked for while another build runs (a source file finishing its
+  download mid-build, or a second country) is a task queued behind it: it shows as waiting
+  on Offline maps and under Downloads and tasks, can be cancelled from either, survives a
+  restart, and starts once the service is free, building on what the one in front made. It
+  was only written to the server's log, and never built. Asking again for places already
+  being built or waiting says so instead of building them again. A build that cannot start
+  (its source file removed meanwhile) says why by name, with **Try again** and **Dismiss**.
+  Add a place says before the press whether the build in front is under way or waiting.
+- Storage: Offline maps' figure and the locations' bars agree. Nearby places' records,
+  which are in Outpost's database, were counted on the location of the file they were read
+  from; they are now under Outpost's own data, and the row says how much of its size the
+  bars do not show. Its places list no longer squeezes where and how big into a column of a
+  word or two on a phone at 200% text.
+- Satellite pictures of the view: Add this view leaves **Map** unticked where a map on a
+  connected storage location already covers the view, and says so beside it ("A map you hold
+  already covers this view"): one press fewer (eight, as before Add a place).
+- Offline maps on a phone: a place's note ("Everywhere, at less detail", "Drawn on the map",
+  "Home") is a line under its name instead of breaking after a dot; a kind a place cannot
+  have takes no room in its row; at large text the size goes under the name, which was
+  squeezed to a letter a line. A drawn area offers **Nearby places: Add**, opening Add a
+  place for the same box, as Add a place offers them for an area.
+- Words: nearby places' source is "OpenStreetMap, from a country's source file", and the
+  Overpass messages send you to the country's nearby places on Offline maps rather than "a
+  Geofabrik extract"; keeping a map area on a phone with no map yet links to Add a place
+  rather than saying "Download a map region first"; a routes task's last stage is "Saving
+  the roads for routes", not "Writing the network"; a satellite picture's update says to add
+  the area again and choose a newer picture.
+- Hills and heights no longer show the day they were downloaded as the day of their data:
+  Mapterhorn gives no date, and Offline maps and **Check** say so. OS Open Names is dated by
+  its edition (it was dated by its download too), so it is over a year old when its edition
+  is, and is checked and updated through **Check for updates** like the rest.
+- Walking and cycling under Docker: Compose passes `OUTPOST_UID` and `OUTPOST_GID` (1000 by
+  default) to the streets service, which gives that user their shared folder; the test
+  against the real service runs the service as root and Outpost as uid 1000, as Docker
+  does, so a folder Outpost cannot write in fails the test as it failed on the Pi.
+- Nuclear preparedness: with no population grid for the rings, the button is **Add
+  population density for** the rings' country, opening Add a place with it ticked; it no
+  longer said "Get layer data", a dialog that is gone.
+- Celestial navigation's plotting sheet draws a line of position that passes more than
+  eight miles from the position worked from; it drew an empty sheet. Its north arrow's N
+  is no longer cut by the edge, and no name is put over the scale.
+- The night sky's chart names the Moon, the planets and the bright stars on a phone; kept
+  clear of every faint dot, it had room for one name. "True north" and "True south" sit
+  beside the horizon, not across it.
+- Home and the household book say the book is older than the repeaters when a repeater
+  is added, changed or removed under **Radio → Repeaters** after a book with radio
+  frequencies in it was made; they did not notice before.
 
 ### Security
+
+- **A file added to the library from a folder is not kept if something is swapped in for it
+  at the last moment.** A person's own file moved in, or recorded where it is, is checked by
+  its name once it has been moved or recorded. What was swapped in is put back at its old
+  name only if that name is free (never over a newer file there); otherwise it is left where
+  it was moved to and the message says where. Nothing is added to the library either way.
+- **A file moved in from another drive is removed only while it is still the file copied**,
+  unchanged; one saved again during the copy is left where it is, and the person is told.
+- **A document's file is never read through a link.** Opening it, reading its text, OCR,
+  pictures, audio tags and moving it to another location all open it by its own name and
+  refuse a link or anything that is not a file, with "This file has been replaced by a link,
+  so Outpost will not open it."
 
 - **A symbolic link in a storage root no longer opens the whole disk.** Paths are checked
   as written and again with links followed (on a Mac `/Volumes/Macintosh HD` links to `/`).

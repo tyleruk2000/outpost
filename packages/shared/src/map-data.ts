@@ -57,6 +57,13 @@ export interface MapDataItem {
   state: MapDataState;
   /** Bytes on disk; for a download, the size it will be once arrived, where known. */
   sizeBytes: number | null;
+  /**
+   * Why it has no date, where its source gives none (Mapterhorn's hills and heights): said in its
+   * place, rather than the day it was downloaded passed off as the day of its data.
+   */
+  undated?: string | null;
+  /** The area a map or satellite picture of a drawn area covers, where it is listed as an area of its own. */
+  bbox?: [number, number, number, number] | null;
   /** The storage location; null for a road network, which is kept with Outpost's own data. */
   locationId: string | null;
   locationName: string | null;
@@ -226,6 +233,8 @@ export interface MapDataPlace {
   locations: string[];
   /** How many of its items are over a year old (ageless sets left out). */
   stale: number;
+  /** A drawn area's box, where its items say it: what Add a place adds more to. */
+  bbox?: [number, number, number, number] | null;
 }
 
 /** `GET /api/maps/data/where?q=` (or `?lat=&lon=`, or `?countries=FR,CH`): a country, a part or a town, found offline. */
@@ -242,6 +251,12 @@ export interface MapDataWhereResult {
   part: { regionId: string; name: string } | null;
   /** The country's box, for a map of it where no ready-made one is listed. */
   bbox: [number, number, number, number] | null;
+  /**
+   * The part's own box, for a map of the part alone: from a ready-made area of its name, or
+   * the Natural Earth regions layer where it is held; null where neither knows it (a map of
+   * the part then takes the country's box).
+   */
+  partBbox?: [number, number, number, number] | null;
   /** Where a town is. */
   lat: number | null;
   lon: number | null;
