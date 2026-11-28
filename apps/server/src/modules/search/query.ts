@@ -99,8 +99,8 @@ export function parseQuery(input: string): ParsedQuery {
  * "power cut" also "power outage" and "blackout". Words in quotes stay as typed. Also
  * returns what was added, as words to show the person.
  */
-export function expandQuery(parsed: ParsedQuery): { parsed: ParsedQuery; also: string[] } {
-  const expansions = findExpansions(parsed.required, parsed.quoted ?? []);
+export function expandQuery(parsed: ParsedQuery, known?: (word: string) => boolean): { parsed: ParsedQuery; also: string[] } {
+  const expansions = findExpansions(parsed.required, parsed.quoted ?? [], known);
   if (expansions.length === 0) return { parsed, also: [] };
   const required: string[] = [];
   const quoted: boolean[] = [];

@@ -154,7 +154,28 @@ export function createSuggester(
     return query === q ? null : { query, words: changes.map((change) => change.word) };
   }
 
-  return { suggest, nearest: (typed: string, held: number) => safely(() => nearest(typed, held), failed) };
+  let exactly: Database.Statement | null = null;
+  /** True when a passage the current household may see holds `word` as written. */
+  function holds(word: string): boolean {
+    words();
+    exactly ??= sqlite.prepare("SELECT doc FROM temp.chunks_words_vocab WHERE term = ?").pluck();
+    const lower = normalise(word);
+    const doc = (exactly.get(lower) as number | undefined) ?? 0;
+    return doc - (hidden().get(lower) ?? 0) > 0;
+  }
+
+  return {
+    suggest,
+    nearest: (typed: string, held: number) => safely(() => nearest(typed, held), failed),
+    holds: (word: string) => {
+      try {
+        return holds(word);
+      } catch (error) {
+        failed(error);
+        return false;
+      }
+    },
+  };
 }
 
 /**

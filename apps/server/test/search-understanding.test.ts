@@ -121,10 +121,22 @@ describe("other ways of saying a word", () => {
   });
 
   it("spells any 'ise' verb with 'ize' and back, by rule, but not words whose 'ise' is no ending", () => {
-    expect(spellingsOf("moisturise")).toEqual(["moisturize"]);
-    expect(spellingsOf("liquidised")).toEqual(["liquidized"]);
-    expect(spellingsOf("baptizing")).toEqual(["baptising"]);
-    expect(spellingsOf("emphasize")).toEqual(["emphasise"]);
+    // By rule only where the library holds the other spelling: everything is known here.
+    const known = () => true;
+    expect(spellingsOf("moisturise", known)).toEqual(["moisturize"]);
+    expect(spellingsOf("moisturize", known)).toEqual(["moisturise"]);
+    expect(spellingsOf("liquidised", known)).toEqual(["liquidized"]);
+    expect(spellingsOf("baptizing", known)).toEqual(["baptising"]);
+    expect(spellingsOf("emphasize", known)).toEqual(["emphasise"]);
+    // A spelling no passage holds is never made up: "practise" is not "practize", nor "imprecise" "imprecize".
+    const library = new Set(["moisturize"]);
+    const held = (word: string) => library.has(word);
+    expect(spellingsOf("moisturise", held)).toEqual(["moisturize"]);
+    expect(spellingsOf("practise", held)).toEqual([]);
+    expect(spellingsOf("imprecise", held)).toEqual([]);
+    // Without a word list, only the spellings listed (ISE): never one made by rule.
+    expect(spellingsOf("moisturise")).toEqual([]);
+    expect(spellingsOf("sterilise")).toEqual(["sterilize"]);
     for (const word of [
       "exercise",
       "promise",
@@ -141,8 +153,16 @@ describe("other ways of saying a word", () => {
       "raise",
       "visiting",
     ]) {
-      expect(spellingsOf(word), word).toEqual([]);
+      expect(spellingsOf(word, known), word).toEqual([]);
     }
+  });
+
+  it("searches a made spelling only when the library holds it", async () => {
+    const test = await app();
+    note(test, "p", "Practise drills", "Practise the fire drill twice a year.");
+    note(test, "m", "Dry hands", "Moisturize after washing in cold weather.");
+    expect((await search(test, "practise")).alsoSearched).toEqual([]);
+    expect((await search(test, "moisturise")).alsoSearched).toEqual(["moisturize"]);
   });
 
   it("does not take a word for another that shares its stem", () => {

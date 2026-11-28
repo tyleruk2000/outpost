@@ -376,7 +376,12 @@ const SPELLINGS: Spelling[] = (() => {
 })();
 
 /** The other spellings of one word: "colours" → ["colors"], "sterilising" → ["sterilizing"]. */
-export function spellingsOf(word: string): string[] {
+/**
+ * `known`, when given, says whether the library holds a word as written: a spelling made by rule (`iseOrIze`) is
+ * added only when it does, so that "practise" never becomes "practize" or "imprecise" "imprecize". Without it, only
+ * the spellings listed are given.
+ */
+export function spellingsOf(word: string, known?: (word: string) => boolean): string[] {
   const lower = word.toLowerCase();
   const found: string[] = [];
   for (const { from, to, endings } of SPELLINGS) {
@@ -386,8 +391,8 @@ export function spellingsOf(word: string): string[] {
     const other = to + ending;
     if (other !== lower && !found.includes(other)) found.push(other);
   }
-  const general = iseOrIze(lower);
-  if (general && !found.includes(general)) found.push(general);
+  const general = known ? iseOrIze(lower) : null;
+  if (general && !found.includes(general) && known!(general)) found.push(general);
   return found;
 }
 
@@ -490,7 +495,7 @@ const MOST = 6;
  * that have other ways of being said. Longer phrases first: "power cut" before "cut".
  * `skip` marks words that must stay as they are (typed in quotes).
  */
-export function findExpansions(words: string[], skip: boolean[] = []): Expansion[] {
+export function findExpansions(words: string[], skip: boolean[] = [], known?: (word: string) => boolean): Expansion[] {
   const stems = words.map((word) => stem(word.toLowerCase()));
   const expansions: Expansion[] = [];
   let index = 0;
@@ -518,7 +523,7 @@ export function findExpansions(words: string[], skip: boolean[] = []): Expansion
       if (length === 1) {
         // Spellings carry the word's own ending: "colours" → "colors". Alternatives found above are spelt both ways too.
         for (const other of [span[0]!, ...alternatives]) {
-          for (const spelling of spellingsOf(other)) {
+          for (const spelling of spellingsOf(other, known)) {
             if (spelling !== span[0]!.toLowerCase() && !alternatives.includes(spelling)) alternatives.push(spelling);
           }
         }

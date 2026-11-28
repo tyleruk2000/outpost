@@ -95,7 +95,7 @@ The word as typed counts a little more than another way of saying it. Phrases su
 
 A word is also found in its other forms, said under "Also searched": "child" finds "children",
 "tooth" finds "teeth", "bitten" finds "bite", "frozen" finds "freeze", as "battery" always
-found "batteries" (only forms that are not also another word: not "found" for "find", or "lit" for "light"). Any verb spelt "-ise" is also searched as "-ize" and back ("moisturise",
+found "batteries" (only forms that are not also another word: not "found" for "find", or "lit" for "light"). Any verb spelt "-ise" is also searched as "-ize" and back, when your library holds the other spelling ("moisturise",
 "moisturize"). When one word of a question is in no passage of your library and is no
 slip for a word that is ("toddler"), the screen says "Nothing in your library mentions
 “toddler”" and shows results holding the rest of the question. When what is left only

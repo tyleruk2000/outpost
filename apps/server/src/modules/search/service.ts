@@ -982,7 +982,7 @@ export function createSearchService(ctx: AppContext): SearchService {
   /** What was typed, ready to search: the words that matter and, unless asked not to, other ways of saying them. */
   function understand(q: string, exact?: boolean): { parsed: ParsedQuery; also: string[] } {
     const parsed = parseQuery(q);
-    return exact ? { parsed, also: [] } : expandQuery(parsed);
+    return exact ? { parsed, also: [] } : expandQuery(parsed, (word) => suggester.holds(word));
   }
 
   /** How many of the person's own items hold every word, counted up to `FEW`: enough to know whether they have plenty. */
