@@ -151,6 +151,8 @@ import type { RoadRouteIntent, ShownRoute } from "./road-route/road-route-panel"
 import { addRoadsLink } from "./road-route/route-needs";
 import { SearchBox } from "./search-box";
 import { DesktopPanel, type Detent, detentHeight, MobileSheet, PANEL_TABS, type PanelTab, PanelTabs, PEEK_HEIGHT } from "./side-panel";
+import { TaskFrameProvider } from "./task/frame";
+import { phoneTaskOf } from "./task/task";
 
 /** "Print or save as PDF", fetched when it is first asked for. */
 const PrintTool = lazy(() => import("./print/print-tool"));
@@ -389,9 +391,14 @@ export default function MapsPage() {
     onShow: showRoadRoute,
   });
   const phoneDirections = !isDesktop && directions.active;
-  useHideBottomBar(phoneDirections);
-  /** How tall the sheet of Directions is on a phone, for the map to keep the route clear of it. */
-  const [directionsHeight, setDirectionsHeight] = useState(0);
+  /** The task in hand on a phone (task/): its bar at the top in place of the search bar, its sheet at the foot. */
+  const phoneTask = phoneTaskOf({ isDesktop, directions: directions.active });
+  useHideBottomBar(phoneTask !== null);
+  /** Where a task's bar goes, and how tall its sheet is, for the map to keep what the task shows clear of it. */
+  const [taskBar, setTaskBar] = useState<HTMLElement | null>(null);
+  const [taskHeight, setTaskHeight] = useState(0);
+  const inTask = phoneTask !== null;
+  const taskFrame = useMemo(() => ({ bar: taskBar, onHeight: setTaskHeight }), [taskBar]);
   /** On a phone, a saved route opened from Routes: shown in the sheet, its Plan it again handed to Directions. */
   const [phoneSaved, setPhoneSaved] = useState<string | null>(null);
   const [locatorGrid, setLocatorGrid] = useLocatorGrid(engine);
@@ -947,9 +954,9 @@ export default function MapsPage() {
   }, [moving, markers.data, movingMarker]);
 
   // Places can be picked up only while nothing else is in hand: not mid-route, not while another place is open.
-  const placesMovable = tool === "browse" && !draft && !moving && !phoneDirections;
+  const placesMovable = tool === "browse" && !draft && !moving && !inTask;
   /** Whether a press on the map's layers (repeaters, what was heard, reference records) opens their card. */
-  const browsing = tool === "browse" && !moving && !draft && !phoneDirections;
+  const browsing = tool === "browse" && !moving && !draft && !inTask;
   useEffect(() => {
     engine?.setPlacesMovable(placesMovable);
   }, [engine, placesMovable]);
@@ -975,13 +982,13 @@ export default function MapsPage() {
       ? compact
         ? foot
         : 0
-      : phoneDirections
-        ? directionsHeight + clear.bottom
+      : inTask
+        ? taskHeight + clear.bottom
         : detentHeight(detent === "peek" ? "peek" : "half", height, peekHeight) + foot;
     // The centre is kept two fifths of the way down the clear part of the map, not half way: a card that comes up
     // from the foot of it (which may take three fifths, less a margin; see maps.css) then never covers the centre,
     // and the map does not have to move when a card appears or grows.
-    const fifth = (isDesktop && !compact) || cardless || phoneDirections ? 0 : Math.max(0, height - top - under) * 0.2;
+    const fifth = (isDesktop && !compact) || cardless || inTask ? 0 : Math.max(0, height - top - under) * 0.2;
     const sheet = under + fifth;
     // Room kept at the foot that nothing lies over: the fifth for a card, and what is held while something is in hand.
     const spare = fifth + (foot - clear.bottom);
@@ -996,7 +1003,7 @@ export default function MapsPage() {
     // The cross that marks the centre is 20 px across: a card at the foot stops 12 px short of it.
     const centre = top + Math.max(0, height - top - bottom) / 2;
     setDockRoom(isDesktop && !compact ? undefined : Math.max(0, Math.round(height - centre - 22)));
-  }, [engine, isDesktop, compact, detent, peekHeight, clear, tool, phoneDirections, directionsHeight]);
+  }, [engine, isDesktop, compact, detent, peekHeight, clear, tool, inTask, taskHeight]);
 
   // The route of Directions is fitted again into what is left when the sheet under it changes height (the answer
   // comes, the steps are put away), so that it is never under the sheet.
@@ -1004,7 +1011,7 @@ export default function MapsPage() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: when the sheet's height changes, not on every new route (use-directions fits those)
   useEffect(() => {
     if (engine && directionsRoute) engine.fitBounds(directionsBounds(directionsRoute));
-  }, [engine, directionsHeight]);
+  }, [engine, taskHeight]);
 
   // A place being saved is slid into the clear map if it is where the sheet, the readout or a card would hide it.
   useEffect(() => {
@@ -1022,7 +1029,7 @@ export default function MapsPage() {
 
   const latest = useRef({
     tool,
-    phoneDirections,
+    inTask,
     markers: markers.data,
     tracks: tracks.data,
     openMarker,
@@ -1034,7 +1041,7 @@ export default function MapsPage() {
   });
   latest.current = {
     tool,
-    phoneDirections,
+    inTask,
     markers: markers.data,
     tracks: tracks.data,
     openMarker,
@@ -1050,8 +1057,8 @@ export default function MapsPage() {
     const offClick = engine.on("click", ({ position, hit }) => {
       const now = latest.current;
       setContextMenu(null);
-      // While Directions is in hand on a phone, presses on the map belong to it: they open no card and no form.
-      if (now.phoneDirections) return;
+      // While a task is in hand on a phone, presses on the map belong to it: they open no card and no form.
+      if (now.inTask) return;
       if (now.tool === "measure") {
         setMeasurePoints((points) => [...points, position]);
         return;
@@ -1078,10 +1085,10 @@ export default function MapsPage() {
       }
     });
     const offContext = engine.on("context", (event) => {
-      if (latest.current.tool === "browse" && !latest.current.phoneDirections) setContextMenu(event);
+      if (latest.current.tool === "browse" && !latest.current.inTask) setContextMenu(event);
     });
     const offPick = engine.on("placepick", ({ id }) => {
-      if (latest.current.phoneDirections) return;
+      if (latest.current.inTask) return;
       const marker = latest.current.markers?.find((item) => item.id === id);
       if (marker) latest.current.startMove(marker, "map");
     });
@@ -1418,7 +1425,7 @@ export default function MapsPage() {
   // always, except while the Sun tab itself is open beside the map and says the same and more.
   const sunLine = isDesktop
     ? !(panel.open && panel.tab === "sun")
-    : !phoneDirections && detent === "peek" && tool === "browse" && !pin && !moving && !cardOpen;
+    : !inTask && detent === "peek" && tool === "browse" && !pin && !moving && !cardOpen;
   inHand.current = tool !== "browse" || Boolean(pin) || Boolean(moving);
   // A record opened from the Layers tab (found by name) comes up as a card over the map: on a phone the sheet is
   // lowered for it, as for a found place, or the card had a strip of map and showed none of an airport's frequencies.
@@ -1609,7 +1616,7 @@ export default function MapsPage() {
     isDesktop,
     browse,
     page,
-    busy: tool !== "browse" || Boolean(pin || moving || draft) || phoneDirections,
+    busy: tool !== "browse" || Boolean(pin || moving || draft) || inTask,
     map: { engine, format, markers, tracks, allTracks, detent },
     ui: { setPanel, setDetent, navigate, raiseSheet, lowerSheet, showSun },
     open: { openMarker, editMarker, openTrack, startMove, moveFromList, startRoadRoute, changeTool, hereNow },
@@ -1933,13 +1940,14 @@ export default function MapsPage() {
     <div
       data-map-style={mapStyle}
       // On a phone Maps has the whole height: no app bar at the top (ownsTopBar in components/shell-bars.ts), the room of
-      // a notch kept in the spine's colour, and the bar of screens at the foot unless Directions has put it away.
+      // a notch kept in the spine's colour, and the bar of screens at the foot unless a task has put it away.
       className={cn(
         "outpost-fill relative isolate flex h-dvh overflow-hidden max-md:bg-spine max-md:pt-[env(safe-area-inset-top)]",
-        phoneDirections ? "max-md:flex-col" : "max-md:pb-[var(--mobile-nav-height,calc(3.5rem+env(safe-area-inset-bottom)))]",
+        inTask ? "max-md:flex-col" : "max-md:pb-[var(--mobile-nav-height,calc(3.5rem+env(safe-area-inset-bottom)))]",
       )}
     >
-      {phoneDirections ? <DirectionsBar directions={directions} /> : null}
+      {/* The bar of the task in hand on a phone is put here by the task (task/frame.tsx). */}
+      {isDesktop ? null : <div ref={setTaskBar} className="contents" />}
       {isDesktop && panel.open ? (
         <DesktopPanel onCollapse={() => setPanel((current) => ({ ...current, open: false }))}>{panelBody}</DesktopPanel>
       ) : null}
@@ -1999,11 +2007,11 @@ export default function MapsPage() {
         <MapFurniture
           phone={!isDesktop || compact}
           covered={!isDesktop && (phoneDirections ? directions.view !== "route" && !directions.choosing : detent === "full")}
-          docked={docked && !phoneDirections}
+          docked={docked && !inTask}
           dockRoom={dockRoom}
           onClear={onClear}
           search={
-            phoneDirections ? null : (
+            inTask ? null : (
               // On a phone the search bar ends in the Layers button, outside the field (browse/map-buttons.tsx).
               <div className={cn("flex min-w-0 gap-[8px]", isDesktop && "contents")}>
                 <SearchBox
@@ -2058,8 +2066,8 @@ export default function MapsPage() {
               <MapToolColumn tools={tools} />
             ) : (
               // On a phone: Where I am, North up and Tools; the layers are behind the Layers button at the end of the
-              // search bar. While Directions is in hand Tools is put away with the search bar.
-              <PhoneMapButtons tools={tools} onTools={() => browse.setToolsOpen(true)} task={phoneDirections} />
+              // search bar. While a task is in hand Tools is put away with the search bar.
+              <PhoneMapButtons tools={tools} onTools={() => browse.setToolsOpen(true)} task={inTask} />
             )
           }
           notice={
@@ -2075,7 +2083,7 @@ export default function MapsPage() {
           cards={
             <>
               <TrackRecording engine={engine} onShowTrack={(track) => openTrack(track, false)} />
-              {phoneDirections ? null : card}
+              {inTask ? null : card}
             </>
           }
           footer={
@@ -2102,8 +2110,8 @@ export default function MapsPage() {
               // with the coordinates there, the box on a phone in a browser was 55 px across, too small to take hold of.
               className={cn(
                 "w-full max-md:flex-col max-md:flex-nowrap max-md:items-stretch",
-                // Directions keeps the map for the route: the coordinates and the sun times step aside while it is in hand.
-                (repeaters.ranging || tool === "print" || phoneDirections) && "max-md:[&_.outpost-readout-row]:hidden",
+                // A task keeps the map for what it shows: the coordinates and the sun times step aside while it is in hand.
+                (repeaters.ranging || tool === "print" || inTask) && "max-md:[&_.outpost-readout-row]:hidden",
               )}
             />
           }
@@ -2164,16 +2172,18 @@ export default function MapsPage() {
         ) : null}
 
         {phoneDirections ? (
-          <DirectionsSheet
-            directions={directions}
-            onHeight={setDirectionsHeight}
-            onOpenNetworks={(countries) => navigate(addRoadsLink(countries))}
-            onOpenStreets={(country) => navigate(`/maps/data?streets=1${country ? `&country=${country}` : ""}`)}
-            onFitLine={(line) => {
-              const [lon, lat] = line.at;
-              engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 });
-            }}
-          />
+          <TaskFrameProvider value={taskFrame}>
+            <DirectionsBar directions={directions} />
+            <DirectionsSheet
+              directions={directions}
+              onOpenNetworks={(countries) => navigate(addRoadsLink(countries))}
+              onOpenStreets={(country) => navigate(`/maps/data?streets=1${country ? `&country=${country}` : ""}`)}
+              onFitLine={(line) => {
+                const [lon, lat] = line.at;
+                engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 });
+              }}
+            />
+          </TaskFrameProvider>
         ) : !isDesktop ? (
           <MobileSheet
             detent={detent}
@@ -2204,14 +2214,14 @@ export default function MapsPage() {
       {!isDesktop ? (
         <>
           <LayersSheet
-            at={phoneDirections ? null : browse.layersAt}
+            at={inTask ? null : browse.layersAt}
             onAt={browse.setLayersAt}
             tools={tools}
             things={phone.bodies.layers}
             offline={phone.bodies.offline}
           />
           <ToolsSheet
-            open={browse.toolsOpen && !phoneDirections}
+            open={browse.toolsOpen && !inTask}
             onOpenChange={browse.setToolsOpen}
             tools={tools}
             here={{
