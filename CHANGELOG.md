@@ -191,6 +191,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   "teeth", "bitten" and "bite"), every "-ise" verb spelt "-ize" too, "has" and "have" left
   out like "is", and a question with one word your library does not hold at all finds
   what holds the rest (28 November 2026).
+- Quick search shows the answer card the Search screen shows; a medical sheet is found
+  only in the households it is listed in, by words, by meaning and in what Answers are
+  given; the evaluation grades a first aid document's section on the subject as the answer
+  (28 November 2026).
 
 #### Answers from your library
 

@@ -16,7 +16,7 @@
  *    after them, and the answer says so.
  */
 import type Database from "better-sqlite3";
-import type { Owners } from "./owners.ts";
+import { belongsTo, type Owners } from "./owners.ts";
 import { groupExpression, HIT_CLOSE, HIT_OPEN, type ParsedQuery, toFtsQuery } from "./query.ts";
 import { inverseFrequency, type ScoreParts, type ScoringTerm, scoreFields, scoringTerms } from "./score.ts";
 
@@ -151,8 +151,8 @@ export function rankKeyword(
       let item = byItem.get(entityRowId);
       if (!item) {
         const facts = owners.item(entityRowId);
-        // Another household's plans and supplies are not this one's to find.
-        if (!facts || (facts.household !== null && facts.household !== options.household)) continue;
+        // Another household's plans, supplies and medical sheets are not this one's to find.
+        if (!facts || !belongsTo(facts, options.household)) continue;
         item = { entityRowId, kind: facts.kind, hits: [] };
         byItem.set(entityRowId, item);
       }

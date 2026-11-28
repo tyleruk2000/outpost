@@ -31,7 +31,7 @@ import {
   rankKeyword,
   weighTerms,
 } from "./keyword.ts";
-import { createOwners } from "./owners.ts";
+import { belongsTo, createOwners, householdsOf } from "./owners.ts";
 import {
   alternateQuery,
   expandQuery,
@@ -66,6 +66,11 @@ export interface IndexEntity {
    * item is found only while its household is the current one.
    */
   household?: string | null;
+  /**
+   * For what several households keep (a medical sheet, in each household its person is in):
+   * their ids. Found only while one of them is the current one; none, never.
+   */
+  households?: string[] | null;
   sections: Section[];
 }
 
@@ -500,7 +505,7 @@ export function onDeviceFirst<T extends { kind: string }>(results: T[]): T[] {
 }
 
 /** Kinds of result that one household keeps: found only while it is the current one. */
-export const PER_HOUSEHOLD: ReadonlySet<string> = new Set(["plan", "supply"]);
+export const PER_HOUSEHOLD: ReadonlySet<string> = new Set(["plan", "supply", "medical"]);
 
 /** Places and repeaters shown in their strip beside the results. */
 export const PLACES_SHOWN = 5;
@@ -707,6 +712,17 @@ export function createSearchService(ctx: AppContext): SearchService {
   };
 
   const owners = createOwners(sqlite);
+  /** True when an item is the current household's to find (`belongsTo`): another's plans, supplies and sheets are not. */
+  const ownedHere = (entityRowId: number) => {
+    if (!owners.loaded()) owners.reload();
+    return belongsTo(owners.item(entityRowId), ctx.services.households.currentId());
+  };
+  const rowIdOf = sqlite.prepare("SELECT id FROM search_entities WHERE kind = ? AND entity_id = ?").pluck();
+  /** The same for a result found another way (by meaning), by its kind and id. */
+  const foundHere = (result: { kind: string; entityId: string }) => {
+    const id = rowIdOf.get(result.kind, result.entityId) as number | undefined;
+    return id === undefined || ownedHere(id);
+  };
   /** The passages `upsert` gave new numbers (old → new), for the listeners once it returns. */
   let renumbered: Array<[from: number, to: number]> = [];
 
@@ -727,7 +743,11 @@ export function createSearchService(ctx: AppContext): SearchService {
       collection: entity.collection ?? null,
       url: entity.url,
       sourcePath: entity.sourcePath ?? null,
-      meta: { ...entity.meta, tags: entity.tags ?? [], ...(entity.household ? { household: entity.household } : {}) },
+      meta: {
+        ...entity.meta,
+        tags: entity.tags ?? [],
+        ...(entity.household ? { household: entity.household } : entity.households ? { households: entity.households } : {}),
+      },
       updatedAt: now,
     };
     let rowId: number;
@@ -737,7 +757,7 @@ export function createSearchService(ctx: AppContext): SearchService {
     } else {
       rowId = Number(db.insert(searchEntities).values(values).run().lastInsertRowid);
     }
-    owners.noteItem(rowId, { kind: entity.kind, household: entity.household ?? null });
+    owners.noteItem(rowId, { kind: entity.kind, households: householdsOf(entity.household, entity.households) });
 
     let passages = chunkSections(entity.sections, chunkOptions());
     if (passages.length === 0) {
@@ -1195,7 +1215,7 @@ export function createSearchService(ctx: AppContext): SearchService {
     for (const entry of fused) {
       if (hits.length >= limit) break;
       const row = owner.get(entry.item);
-      if (!row) continue;
+      if (!row || !ownedHere(row.entityRowId)) continue;
       // The same text twice (a file kept in two places) tells a model nothing the first copy did not.
       if (row.contentHash && seenText.has(row.contentHash)) continue;
       const taken = fromItem.get(row.entityRowId) ?? 0;
@@ -1414,7 +1434,8 @@ export function createSearchService(ctx: AppContext): SearchService {
         const source = active[index]!;
         if (answer.status === "fulfilled") {
           if (source.layer === "semantic") {
-            meaning = answer.value;
+            // Found by meaning, an item kept per household is found only in its own, as by words.
+            meaning = answer.value.filter(foundHere);
             return;
           }
           if (source.layer === "reference") {

@@ -1,8 +1,9 @@
 import type { SearchCard, SearchMode, SearchResponse, SearchResult, SearchSuggestion } from "@outpost/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronRight, ClipboardList, LoaderCircle, MapPin, Search as SearchIcon, Wrench, X } from "lucide-react";
+import { ChevronRight, LoaderCircle, Search as SearchIcon, X } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigationType, useSearchParams } from "react-router";
+import { ANSWER_CARD_LABEL, AnswerCardContent } from "@/components/answer-card";
 import { findPlaces, type Place } from "@/components/find-places";
 import { EmptyState, ErrorState, Notice, Page } from "@/components/page";
 import { ScreensUnder } from "@/components/screens-under";
@@ -68,30 +69,18 @@ function GoTo({ places }: { places: Place[] }) {
   );
 }
 
-const CARD_ICONS = { tool: Wrench, plan: ClipboardList, place: MapPin } as const;
-
-/**
- * The one place in Outpost that is plainly the answer ("purify water": Tools: Water), above
- * the results. The server offers one only where the question leaves no doubt, never more.
- */
+/** The one place in Outpost that is plainly the answer (components/answer-card.tsx), above the results. */
 function AnswerCard({ card }: { card: SearchCard }) {
-  const Icon = CARD_ICONS[card.kind];
   return (
     <section aria-labelledby="answer-card" className="mt-4 max-w-[46rem]">
       <h2 id="answer-card" className="sr-only">
-        The answer in Outpost
+        {ANSWER_CARD_LABEL}
       </h2>
       <Link
         to={card.url}
         className="group flex min-h-11 items-start gap-3 rounded-panel border border-border bg-surface px-4 py-3 text-ink transition-colors duration-(--duration-fast) hover:border-border-strong"
       >
-        <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" strokeWidth={1.6} />
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium group-hover:underline group-hover:decoration-primary group-hover:underline-offset-4">
-            {card.title}
-          </span>
-          <span className="mt-0.5 block text-small text-ink-muted">{card.about}</span>
-        </span>
+        <AnswerCardContent card={card} />
         <ChevronRight aria-hidden className="mt-1 size-4 shrink-0 text-ink-faint" />
       </Link>
     </section>

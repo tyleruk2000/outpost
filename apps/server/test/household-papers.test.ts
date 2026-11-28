@@ -100,6 +100,19 @@ describe("medical sheets", () => {
     expect(locked.encrypted).toBe(true);
     expect(locked.record).toBeNull();
     expect(await found("Levothyroxine")).toHaveLength(0);
+    // Nothing of what it said is left to leak: no result, title or snippet, no passage for a model, no word in the
+    // index's word list for "Did you mean" to offer.
+    for (const q of ["Levothyroxine", "Sam", "medical sheet", "penicillin hives"]) {
+      const body = (await app.api("GET", `/api/search?q=${encodeURIComponent(q)}&reference=later`)).body;
+      expect(JSON.stringify(body.results), q).not.toMatch(/Levothyroxine|Penicillin|Medical sheet/i);
+      const passages = await app.ctx.services.search.searchPassages({ q, mode: "keyword" });
+      const texts = app.ctx.services.search
+        .getChunks(passages.hits.map((hit) => hit.chunkId))
+        .map((chunk) => `${chunk.title} ${chunk.text}`);
+      expect(texts.join(" "), q).not.toMatch(/Levothyroxine|Penicillin/i);
+    }
+    expect((await app.api("GET", "/api/search?q=levothyroxin&reference=later")).body.didYouMean).toBeNull();
+    expect(app.ctx.sqlite.prepare("SELECT count(*) FROM chunks WHERE text LIKE '%levothyroxine%'").pluck().get()).toBe(0);
     const row = app.ctx.sqlite.prepare("SELECT record FROM medical_sheets WHERE id = ?").get(sheet.id) as { record: string | null };
     expect(row.record).toBeNull();
     const answer = await app.ctx.services.tools.call("medical_sheets", { person: "Sam" }, { signal: new AbortController().signal });

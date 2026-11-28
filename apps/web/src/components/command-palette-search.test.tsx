@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -103,6 +103,35 @@ describe("the palette, with reference collections answering later", () => {
     await waitFor(() => expect(server.reference.at(-1)?.q).toBe("bowline"));
     expect(first.signal?.aborted).toBe(true);
     expect(server.reference.at(-1)!.signal?.aborted).toBe(false);
+  });
+});
+
+describe("the answer card in the palette", () => {
+  const card = { kind: "tool" as const, title: "Tools: Water", about: "Making water safe to drink.", url: "/tools/water" };
+
+  it("offers the one place that is the answer, as the search screen does, and not again under Go to", async () => {
+    const user = userEvent.setup();
+    serveSearch(() => ownAnswer([ownResult("d1", "Water treatment handbook")], { referenceToCome: false, card }));
+    show();
+    await user.type(screen.getByPlaceholderText(/Search, or go to a screen/), "purify water");
+    const answer = await screen.findByRole("group", { name: "The answer in Outpost" });
+    const option = within(answer).getByRole("option", { name: /Tools: Water/ });
+    expect(option).toHaveTextContent("Making water safe to drink.");
+    // Before what the library holds, and once only.
+    const names = options();
+    expect(names.findIndex((name) => name?.includes("Tools: Water"))).toBeLessThan(
+      names.findIndex((name) => name?.includes("See all results")),
+    );
+    expect(names.filter((name) => name?.includes("Tools: Water"))).toHaveLength(1);
+  });
+
+  it("shows no card when the server offers none", async () => {
+    const user = userEvent.setup();
+    serveSearch(() => ownAnswer([ownResult("d1", "Water treatment handbook")], { referenceToCome: false }));
+    show();
+    await user.type(screen.getByPlaceholderText(/Search, or go to a screen/), "purify water");
+    await screen.findByRole("option", { name: /Water treatment handbook/ });
+    expect(screen.queryByRole("group", { name: "The answer in Outpost" })).not.toBeInTheDocument();
   });
 });
 

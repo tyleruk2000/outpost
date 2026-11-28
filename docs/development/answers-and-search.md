@@ -290,7 +290,11 @@ fish, and the recorded collections were not recorded for these questions). A que
 whose title holds the first pattern and nothing but the question's words ("Burn" for "what to
 do for a burn") is graded 2: it has no text that could hold the other patterns, so it could
 otherwise never be more than 1, while "Ken Burns" stays 1 (`titleOnly`, `gradeByPattern` in
-`metrics.mjs`; added 28 November 2026, which moved nDCG@5 from 0.772 to 0.776). Each has graded answers
+`metrics.mjs`; added 28 November 2026, which moved nDCG@5 from 0.772 to 0.776). A first aid
+document (its title or collection says "first aid") with a shown passage whose heading holds
+the first pattern, and whose heading and text hold them all, is graded 3: its section on the
+subject, as an article titled for it (`firstAidSection`; it grades a real library's documents
+only, so the fixture's numbers do not move). Each has graded answers
 in the fixture library (`library.mjs`, item id → 0–3) and patterns for grading any
 library's results. `reference.json` is what 37 reference collections answered to them,
 with each collection's description, category, tags and language, recorded from a real

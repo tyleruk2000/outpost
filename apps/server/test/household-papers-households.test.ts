@@ -104,6 +104,47 @@ describe("several households", () => {
     expect((await app.api("GET", "/api/medical-sheets?household=gone")).status).toBe(404);
   });
 
+  it("finds a sheet in search in each household it is listed in, and in no other", async () => {
+    await ok("PATCH", "/api/settings", { "medical.inSearch": true });
+    const ana = await person("Ana");
+    const ben = await person("Ben");
+    const family = await household({ name: "Family" });
+    const cat = await person("Cat", [family.id]);
+    await ok("PUT", `/api/households/${family.id}/people`, { personIds: [ana, cat] });
+    const write = (name: string, memberId: string | null) =>
+      ok("POST", "/api/medical-sheets", { name, memberId, record: { notes: `${name} takes warfarin daily` } });
+    await write("Ana", ana);
+    await write("Ben", ben);
+    await use(family.id);
+    await write("Cat", cat);
+    const found = async () => {
+      const body = await ok<{ results: Array<{ kind: string; title: string }>; householdShown: string | null }>(
+        "GET",
+        "/api/search?q=warfarin&reference=later",
+      );
+      return {
+        titles: body.results
+          .filter((result) => result.kind === "medical")
+          .map((result) => result.title)
+          .sort(),
+        body,
+      };
+    };
+    const inFamily = await found();
+    expect(inFamily.titles).toEqual(["Medical sheet: Ana", "Medical sheet: Cat"]);
+    expect(inFamily.body.householdShown).toBe("Family");
+    await use("household");
+    expect((await found()).titles).toEqual(["Medical sheet: Ana", "Medical sheet: Ben"]);
+    // The passages a model is given follow the household too.
+    const passages = await app.ctx.services.search.searchPassages({ q: "warfarin", mode: "keyword" });
+    const owners = app.ctx.services.search.getChunks(passages.hits.map((hit) => hit.chunkId)).map((chunk) => chunk.title);
+    expect(owners.sort()).toEqual(["Medical sheet: Ana", "Medical sheet: Ben"]);
+    // Ben joins Family: his sheet is found there as well, as the screen lists it there.
+    await ok("PUT", `/api/households/${family.id}/people`, { personIds: [ana, cat, ben] });
+    await use(family.id);
+    expect((await found()).titles).toEqual(["Medical sheet: Ana", "Medical sheet: Ben", "Medical sheet: Cat"]);
+  });
+
   it("keeps a sheet whose person left every household where it was kept, and the sheets of someone removed with their household", async () => {
     const ana = await person("Ana");
     const family = await household({ name: "Family" });
