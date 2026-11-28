@@ -13,6 +13,7 @@ import {
   haversineMeters,
   homeLabel,
   type JmaLevel,
+  JP_PREFECTURES,
   jmaEntryPrefecture,
   type KeptCopy,
   METEOALARM_DISCLAIMER,
@@ -20,7 +21,7 @@ import {
   meteoalarmServices,
   NATIONAL_SERVICE_NAMES,
   namesInWords,
-  nearestPrefecture,
+  nearestPrefectures,
   type WeatherKind,
   type WeatherSourceInfo,
   WORLD_KINDS,
@@ -31,7 +32,7 @@ import { Badge, Select } from "@/components/ui/misc";
 import { NoHome } from "@/features/households/home";
 import { formatDateTime, formatNumber, plural } from "@/lib/utils";
 import { AgeLine, Credit } from "./age-line";
-import { useSetAlertCountry } from "./data";
+import { useSetAlertCountry, useSetJmaPrefecture } from "./data";
 
 /** How near an earthquake must be to Home to be listed first, km. Outpost's choice. */
 const NEAR_KM = 1000;
@@ -76,8 +77,8 @@ export function AlertsView({
   const movedSince = plan.home?.at != null && kept !== null && kept.fetchedAt < plan.home.at;
 
   return (
-    <div className="grid gap-10">
-      <div className="grid max-w-[70ch] gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-10">
+      <div className="grid max-w-[70ch] grid-cols-[minmax(0,1fr)] gap-3">
         <p className="text-body text-ink">
           {plan.home
             ? plan.homeCountryName
@@ -128,7 +129,7 @@ export function AlertsView({
       {national && plan.national === "metservice" ? (
         <MetserviceSection copy={copyOf("metservice")} source={source("metservice")} now={now} />
       ) : null}
-      {national && plan.national === "jma" ? <JmaSection copy={copyOf("jma")} source={source("jma")} now={now} home={plan.home} /> : null}
+      {national && plan.national === "jma" ? <JmaSection copy={copyOf("jma")} source={source("jma")} now={now} plan={plan} /> : null}
       {world ? <GdacsSection copy={copyOf("gdacs")} source={source("gdacs")} now={now} /> : null}
       {world ? <QuakesSection copy={copyOf("quakes")} source={source("quakes")} now={now} home={plan.home} /> : null}
     </div>
@@ -139,7 +140,7 @@ export function AlertsView({
 function CountryChoice({ plan }: { plan: AlertsPlan }) {
   const set = useSetAlertCountry();
   return (
-    <div className="grid max-w-sm gap-1.5">
+    <div className="grid max-w-sm grid-cols-[minmax(0,1fr)] gap-1.5">
       <span className="text-small font-medium text-ink">Country for national warnings</span>
       <Select
         aria-label="Country for national warnings"
@@ -305,22 +306,63 @@ function CapList({ alerts }: { alerts: NonNullable<KeptCopy<"metservice">["data"
   );
 }
 
+type JmaEntries = NonNullable<KeptCopy<"jma">["data"]>["entries"];
+
+/**
+ * The prefecture the household is in, said by the person: Outpost holds no prefecture boundaries, and the nearest
+ * prefectural office is often not a place's own (Hakodate is nearer Aomori's than Sapporo's). The three nearest are
+ * offered first as suggestions, then all 47.
+ */
+function PrefectureChoice({ chosen, nearest }: { chosen: string | null; nearest: ReturnType<typeof nearestPrefectures> }) {
+  const set = useSetJmaPrefecture();
+  const nearCodes = nearest.map((prefecture) => prefecture.code);
+  return (
+    <div className="mb-4 grid max-w-sm grid-cols-[minmax(0,1fr)] gap-1.5">
+      <span className="text-small font-medium text-ink">Your prefecture</span>
+      <Select
+        aria-label="Your prefecture"
+        value={chosen ?? "none"}
+        onChange={(code) => set.mutate(code === "none" ? "" : code)}
+        disabled={set.isPending}
+        options={[
+          { value: "none", label: "Not chosen" },
+          ...nearest.map((prefecture) => ({
+            value: prefecture.code,
+            label: `${prefecture.name} ${prefecture.english}`,
+            description: `Nearest to Home, ${formatNumber(Math.round(prefecture.km))} km: check which is yours`,
+          })),
+          ...JP_PREFECTURES.filter((prefecture) => !nearCodes.includes(prefecture.code)).map((prefecture) => ({
+            value: prefecture.code,
+            label: `${prefecture.name} ${prefecture.english}`,
+          })),
+        ]}
+      />
+      <span className="text-small text-ink-muted">Kept for this household. Its office&rsquo;s warnings are then listed first.</span>
+    </div>
+  );
+}
+
 function JmaSection({
   copy,
   source,
   now,
-  home,
+  plan,
 }: {
   copy: KeptCopy<"jma"> | null;
   source: WeatherSourceInfo | undefined;
   now: number;
-  home: AlertsPlan["home"];
+  plan: AlertsPlan;
 }) {
-  // Home's prefecture first, whatever its level: "lifted" is what a household there wants to know too.
-  const prefecture = home ? nearestPrefecture(home.lat, home.lon) : null;
+  // Only for a home in Japan: a household elsewhere reading Japan's warnings has no prefecture there.
+  const inJapan = plan.homeCountry === "JP" && plan.home !== null;
+  const chosen = inJapan ? (JP_PREFECTURES.find((prefecture) => prefecture.code === plan.jmaPrefecture) ?? null) : null;
+  const nearest = inJapan && plan.home ? nearestPrefectures(plan.home.lat, plan.home.lon) : [];
+  // The chosen prefecture's office first, whatever its level: "lifted" is what a household there wants to know too.
+  // Until one is chosen, the three nearest offices as suggestions, each with how far it is.
+  const leadCodes = chosen ? [chosen.code] : nearest.map((prefecture) => prefecture.code);
   const all = copy?.data.entries ?? [];
-  const homeEntries = prefecture ? all.filter((entry) => jmaEntryPrefecture(entry) === prefecture.code) : [];
-  const entries = all.filter((entry) => !homeEntries.includes(entry));
+  const lead = inJapan ? all.filter((entry) => leadCodes.includes(jmaEntryPrefecture(entry) ?? "")) : [];
+  const entries = all.filter((entry) => !lead.includes(entry));
   const inForce = entries.filter((entry) => entry.level !== "解除");
   const lifted = entries.filter((entry) => entry.level === "解除");
   return (
@@ -335,26 +377,43 @@ function JmaSection({
           <AgeLine copy={copy} source={source} now={now} />
           <p className="mb-3 max-w-[70ch] text-small text-ink-muted">
             The latest headline from each local office, in Japanese as JMA wrote it, highest level first.{" "}
-            {prefecture ? (
-              <>
-                <span lang="ja">{prefecture.name}</span>, the prefecture whose office is nearest Home, comes first; near the edge of a
-                prefecture the neighbour&rsquo;s office can be nearer, so check Home&rsquo;s office in the list.{" "}
-              </>
-            ) : (
-              "With no home place, Outpost cannot tell which prefecture is Home's: find its office below. "
-            )}
+            {!inJapan
+              ? "Find the office for the place you want below. "
+              : chosen
+                ? null
+                : "Nearest to Home is not necessarily Home's own prefecture: choose yours, and its office is listed first. "}
             特別警報 is an emergency warning, 警報 a warning, 注意報 an advisory, 解除 lifted.
           </p>
-          {prefecture ? (
-            homeEntries.length > 0 ? (
-              <JmaList entries={homeEntries} label={`The office of ${prefecture.name}`} />
-            ) : (
-              <p className="mb-3 text-body text-ink">
-                Nothing from the office of <span lang="ja">{prefecture.name}</span> in this copy.
-              </p>
-            )
+          {inJapan ? <PrefectureChoice chosen={chosen?.code ?? null} nearest={nearest} /> : null}
+          {chosen ? (
+            <section aria-label={`${chosen.name} ${chosen.english}`} className="mb-5">
+              <h4 className="text-small font-medium text-ink">
+                <span lang="ja">{chosen.name}</span> {chosen.english}
+              </h4>
+              {lead.length > 0 ? (
+                <JmaList entries={lead} />
+              ) : (
+                <p className="mt-1 text-body text-ink">Nothing from its office in this copy.</p>
+              )}
+            </section>
+          ) : inJapan ? (
+            <section aria-label="Nearest to Home" className="mb-5">
+              <h4 className="text-small font-medium text-ink">Nearest to Home</h4>
+              <ul className="mt-1 text-small text-ink-muted">
+                {nearest.map((prefecture) => (
+                  <li key={prefecture.code}>
+                    <span lang="ja">{prefecture.name}</span> {prefecture.english}, {formatNumber(Math.round(prefecture.km))} km from Home
+                  </li>
+                ))}
+              </ul>
+              {lead.length > 0 ? (
+                <JmaList entries={lead} />
+              ) : (
+                <p className="mt-1 text-body text-ink">Nothing from these offices in this copy.</p>
+              )}
+            </section>
           ) : null}
-          {prefecture && entries.length > 0 ? <h4 className="mt-5 text-small font-medium text-ink">Other prefectures</h4> : null}
+          {inJapan && entries.length > 0 ? <h4 className="text-small font-medium text-ink">Other offices</h4> : null}
           {entries.length === 0 ? null : inForce.length === 0 ? (
             <p className="text-body text-ink">No office's latest message had a warning or advisory in force when this was fetched.</p>
           ) : (
@@ -375,9 +434,9 @@ function JmaSection({
   );
 }
 
-function JmaList({ entries, label }: { entries: NonNullable<KeptCopy<"jma">["data"]>["entries"]; label?: string }) {
+function JmaList({ entries }: { entries: JmaEntries }) {
   return (
-    <ul aria-label={label} className="mt-1 divide-y divide-border border-y border-border">
+    <ul className="mt-1 divide-y divide-border border-y border-border">
       {entries.map((entry) => (
         <li key={entry.id} className="py-3" lang="ja">
           {entry.level ? <Badge tone={JMA_TONE[entry.level]}>{entry.level}</Badge> : null}

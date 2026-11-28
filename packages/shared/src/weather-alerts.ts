@@ -325,86 +325,96 @@ export interface JmaData {
   entries: JmaEntry[];
 }
 
+/** One of Japan's 47 prefectures: its JIS X 0401 code, its name in Japanese and in English, and where its prefectural office is. */
+export interface JpPrefecture {
+  code: string;
+  name: string;
+  english: string;
+  lat: number;
+  lon: number;
+}
+
 /**
  * Each prefecture by its JIS X 0401 code, with where its prefectural office is (degrees, to about a kilometre). A JMA
  * office's code in the feed starts with its prefecture's: "…_VPWW53_150000.xml" is Niigata (15); Hokkaido's offices are
  * 011000 to 017000, Okinawa's 471000 to 474000.
  */
-const JP_PREFECTURES: ReadonlyArray<readonly [code: string, name: string, lat: number, lon: number]> = [
-  ["01", "北海道", 43.06, 141.35],
-  ["02", "青森県", 40.82, 140.74],
-  ["03", "岩手県", 39.7, 141.15],
-  ["04", "宮城県", 38.27, 140.87],
-  ["05", "秋田県", 39.72, 140.1],
-  ["06", "山形県", 38.24, 140.36],
-  ["07", "福島県", 37.75, 140.47],
-  ["08", "茨城県", 36.34, 140.45],
-  ["09", "栃木県", 36.57, 139.88],
-  ["10", "群馬県", 36.39, 139.06],
-  ["11", "埼玉県", 35.86, 139.65],
-  ["12", "千葉県", 35.61, 140.12],
-  ["13", "東京都", 35.69, 139.69],
-  ["14", "神奈川県", 35.45, 139.64],
-  ["15", "新潟県", 37.9, 139.02],
-  ["16", "富山県", 36.7, 137.21],
-  ["17", "石川県", 36.59, 136.63],
-  ["18", "福井県", 36.07, 136.22],
-  ["19", "山梨県", 35.66, 138.57],
-  ["20", "長野県", 36.65, 138.18],
-  ["21", "岐阜県", 35.39, 136.72],
-  ["22", "静岡県", 34.98, 138.38],
-  ["23", "愛知県", 35.18, 136.91],
-  ["24", "三重県", 34.73, 136.51],
-  ["25", "滋賀県", 35.0, 135.87],
-  ["26", "京都府", 35.02, 135.76],
-  ["27", "大阪府", 34.69, 135.52],
-  ["28", "兵庫県", 34.69, 135.18],
-  ["29", "奈良県", 34.69, 135.83],
-  ["30", "和歌山県", 34.23, 135.17],
-  ["31", "鳥取県", 35.5, 134.24],
-  ["32", "島根県", 35.47, 133.05],
-  ["33", "岡山県", 34.66, 133.93],
-  ["34", "広島県", 34.4, 132.46],
-  ["35", "山口県", 34.19, 131.47],
-  ["36", "徳島県", 34.07, 134.56],
-  ["37", "香川県", 34.34, 134.04],
-  ["38", "愛媛県", 33.84, 132.77],
-  ["39", "高知県", 33.56, 133.53],
-  ["40", "福岡県", 33.61, 130.42],
-  ["41", "佐賀県", 33.25, 130.3],
-  ["42", "長崎県", 32.74, 129.87],
-  ["43", "熊本県", 32.79, 130.74],
-  ["44", "大分県", 33.24, 131.61],
-  ["45", "宮崎県", 31.91, 131.42],
-  ["46", "鹿児島県", 31.56, 130.56],
-  ["47", "沖縄県", 26.21, 127.68],
+export const JP_PREFECTURES: readonly JpPrefecture[] = [
+  { code: "01", name: "北海道", english: "Hokkaido", lat: 43.06, lon: 141.35 },
+  { code: "02", name: "青森県", english: "Aomori", lat: 40.82, lon: 140.74 },
+  { code: "03", name: "岩手県", english: "Iwate", lat: 39.7, lon: 141.15 },
+  { code: "04", name: "宮城県", english: "Miyagi", lat: 38.27, lon: 140.87 },
+  { code: "05", name: "秋田県", english: "Akita", lat: 39.72, lon: 140.1 },
+  { code: "06", name: "山形県", english: "Yamagata", lat: 38.24, lon: 140.36 },
+  { code: "07", name: "福島県", english: "Fukushima", lat: 37.75, lon: 140.47 },
+  { code: "08", name: "茨城県", english: "Ibaraki", lat: 36.34, lon: 140.45 },
+  { code: "09", name: "栃木県", english: "Tochigi", lat: 36.57, lon: 139.88 },
+  { code: "10", name: "群馬県", english: "Gunma", lat: 36.39, lon: 139.06 },
+  { code: "11", name: "埼玉県", english: "Saitama", lat: 35.86, lon: 139.65 },
+  { code: "12", name: "千葉県", english: "Chiba", lat: 35.61, lon: 140.12 },
+  { code: "13", name: "東京都", english: "Tokyo", lat: 35.69, lon: 139.69 },
+  { code: "14", name: "神奈川県", english: "Kanagawa", lat: 35.45, lon: 139.64 },
+  { code: "15", name: "新潟県", english: "Niigata", lat: 37.9, lon: 139.02 },
+  { code: "16", name: "富山県", english: "Toyama", lat: 36.7, lon: 137.21 },
+  { code: "17", name: "石川県", english: "Ishikawa", lat: 36.59, lon: 136.63 },
+  { code: "18", name: "福井県", english: "Fukui", lat: 36.07, lon: 136.22 },
+  { code: "19", name: "山梨県", english: "Yamanashi", lat: 35.66, lon: 138.57 },
+  { code: "20", name: "長野県", english: "Nagano", lat: 36.65, lon: 138.18 },
+  { code: "21", name: "岐阜県", english: "Gifu", lat: 35.39, lon: 136.72 },
+  { code: "22", name: "静岡県", english: "Shizuoka", lat: 34.98, lon: 138.38 },
+  { code: "23", name: "愛知県", english: "Aichi", lat: 35.18, lon: 136.91 },
+  { code: "24", name: "三重県", english: "Mie", lat: 34.73, lon: 136.51 },
+  { code: "25", name: "滋賀県", english: "Shiga", lat: 35.0, lon: 135.87 },
+  { code: "26", name: "京都府", english: "Kyoto", lat: 35.02, lon: 135.76 },
+  { code: "27", name: "大阪府", english: "Osaka", lat: 34.69, lon: 135.52 },
+  { code: "28", name: "兵庫県", english: "Hyogo", lat: 34.69, lon: 135.18 },
+  { code: "29", name: "奈良県", english: "Nara", lat: 34.69, lon: 135.83 },
+  { code: "30", name: "和歌山県", english: "Wakayama", lat: 34.23, lon: 135.17 },
+  { code: "31", name: "鳥取県", english: "Tottori", lat: 35.5, lon: 134.24 },
+  { code: "32", name: "島根県", english: "Shimane", lat: 35.47, lon: 133.05 },
+  { code: "33", name: "岡山県", english: "Okayama", lat: 34.66, lon: 133.93 },
+  { code: "34", name: "広島県", english: "Hiroshima", lat: 34.4, lon: 132.46 },
+  { code: "35", name: "山口県", english: "Yamaguchi", lat: 34.19, lon: 131.47 },
+  { code: "36", name: "徳島県", english: "Tokushima", lat: 34.07, lon: 134.56 },
+  { code: "37", name: "香川県", english: "Kagawa", lat: 34.34, lon: 134.04 },
+  { code: "38", name: "愛媛県", english: "Ehime", lat: 33.84, lon: 132.77 },
+  { code: "39", name: "高知県", english: "Kochi", lat: 33.56, lon: 133.53 },
+  { code: "40", name: "福岡県", english: "Fukuoka", lat: 33.61, lon: 130.42 },
+  { code: "41", name: "佐賀県", english: "Saga", lat: 33.25, lon: 130.3 },
+  { code: "42", name: "長崎県", english: "Nagasaki", lat: 32.74, lon: 129.87 },
+  { code: "43", name: "熊本県", english: "Kumamoto", lat: 32.79, lon: 130.74 },
+  { code: "44", name: "大分県", english: "Oita", lat: 33.24, lon: 131.61 },
+  { code: "45", name: "宮崎県", english: "Miyazaki", lat: 31.91, lon: 131.42 },
+  { code: "46", name: "鹿児島県", english: "Kagoshima", lat: 31.56, lon: 130.56 },
+  { code: "47", name: "沖縄県", english: "Okinawa", lat: 26.21, lon: 127.68 },
 ];
 
 /**
- * The prefecture whose prefectural office is nearest a place: Home's prefecture, except near the edge of one, where the
- * neighbour's office can be nearer (Tsushima is nearer Fukuoka than Nagasaki). Outpost holds no prefecture boundaries.
+ * The prefectures whose prefectural offices are nearest a place, nearest first, with how far each is, km. Suggestions
+ * only: the nearest office is often not the place's own (Hakodate is nearer Aomori than Sapporo; Amami nearer Naha than
+ * Kagoshima), and Outpost holds no prefecture boundaries, so the person says which prefecture is theirs.
  */
-export function nearestPrefecture(lat: number, lon: number): { code: string; name: string } {
-  let best = JP_PREFECTURES[0]!;
-  let bestDistance = Number.POSITIVE_INFINITY;
-  const cosLat = Math.cos((lat * Math.PI) / 180);
-  for (const prefecture of JP_PREFECTURES) {
-    // Near enough flat for choosing the nearest of points a few hundred kilometres apart.
-    const distance = (prefecture[2] - lat) ** 2 + ((prefecture[3] - lon) * cosLat) ** 2;
-    if (distance < bestDistance) {
-      best = prefecture;
-      bestDistance = distance;
-    }
-  }
-  return { code: best[0], name: best[1] };
+export function nearestPrefectures(lat: number, lon: number, count = 3): Array<JpPrefecture & { km: number }> {
+  const toRad = Math.PI / 180;
+  const km = (other: JpPrefecture) => {
+    const dLat = (other.lat - lat) * toRad;
+    const dLon = (other.lon - lon) * toRad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat * toRad) * Math.cos(other.lat * toRad) * Math.sin(dLon / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(a)));
+  };
+  return JP_PREFECTURES.map((prefecture) => ({ ...prefecture, km: km(prefecture) }))
+    .sort((a, b) => a.km - b.km)
+    .slice(0, count);
 }
+
+export const isJpPrefectureCode = (code: string): boolean => JP_PREFECTURES.some((prefecture) => prefecture.code === code);
 
 /** The prefecture an entry's office is in, by the office's code at the end of its link, or by the headline's 【…県…】. */
 export function jmaEntryPrefecture(entry: Pick<JmaEntry, "link" | "headline">): string | null {
   const code = /_VPWW53_(\d{2})\d{4}\.xml$/.exec(entry.link)?.[1];
   if (code) return code;
-  const named = JP_PREFECTURES.find(([, name]) => entry.headline.startsWith(`【${name}`));
-  return named ? named[0] : null;
+  const named = JP_PREFECTURES.find((prefecture) => entry.headline.startsWith(`【${prefecture.name}`));
+  return named ? named.code : null;
 }
 
 // ── Which national service ──────────────────────────────────────────────────
@@ -468,6 +478,11 @@ export interface AlertsPlan {
   countryName: string | null;
   /** The national service asked, or null when Outpost knows none for that country. */
   national: NationalService | null;
+  /**
+   * The prefecture (JIS code) the person said the current household is in, for JMA's offices; null until they say.
+   * Only while Home is in Japan.
+   */
+  jmaPrefecture?: string | null;
 }
 
 // ── Space weather ───────────────────────────────────────────────────────────

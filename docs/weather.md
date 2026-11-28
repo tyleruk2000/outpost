@@ -113,10 +113,12 @@ What each national service gives:
   area holds Home first. An alert whose full text cannot be had is shown from the feed's
   words, and says so.
 - **Japan**: the latest headline from each local office, in Japanese as written, highest
-  level first. The office of Home's prefecture comes first, lifted or not: the prefecture
-  whose prefectural office is nearest Home, since Outpost holds no prefecture boundaries.
-  Near the edge of a prefecture the neighbour's can be nearer (Tsushima is nearer Fukuoka
-  than Nagasaki), so check the office named.
+  level first. For a home in Japan, choose **Your prefecture** (kept for each household):
+  its office's warnings then come first, lifted or not. Outpost holds no prefecture
+  boundaries, and the nearest office is often not a place's own (Hakodate is nearer
+  Aomori's than Sapporo's, Amami nearer Naha's than Kagoshima's), so the three nearest
+  are only suggested, first in the list and, until you choose, shown under **Nearest to
+  Home** with their distances.
 
 Each is old after an hour (GDACS three, MeteoAlarm ten minutes) and shows the publisher's words and credit.
 

@@ -9,7 +9,7 @@ import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import { jmaEntryPrefecture, nearestPrefecture, windPointOf } from "@outpost/shared";
+import { jmaEntryPrefecture, nearestPrefectures, windPointOf } from "@outpost/shared";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { insideGeoJson, jmaLevel, parseCapDocument, parseJmaFeed } from "../src/modules/weather/alert-parsers.ts";
 import { readReadingsCsv, writeReadingsCsv } from "../src/modules/weather/csv.ts";
@@ -251,14 +251,53 @@ describe("wind with a barometer reading", () => {
 });
 
 describe("Home's prefecture, for JMA's offices", () => {
-  it("is the prefecture whose office is nearest, and an office is known by its code or its headline", () => {
-    expect(nearestPrefecture(36.75, 137.02)).toEqual({ code: "16", name: "富山県" }); // Takaoka
-    expect(nearestPrefecture(34.71, 137.73).name).toBe("静岡県"); // Hamamatsu
-    expect(nearestPrefecture(43.33, 145.58).name).toBe("北海道"); // Nemuro
-    expect(nearestPrefecture(24.34, 124.16).name).toBe("沖縄県"); // Ishigaki
+  it("suggests the three nearest prefectural offices, and the place's own is among them where the nearest is not it", () => {
+    const codes = (lat: number, lon: number) => nearestPrefectures(lat, lon).map((prefecture) => prefecture.code);
+    // Hakodate is nearer Aomori's office than Sapporo's; Amami nearer Naha's than Kagoshima's.
+    expect(codes(41.77, 140.73)[0]).toBe("02");
+    expect(codes(41.77, 140.73)).toContain("01");
+    expect(codes(28.38, 129.49)[0]).toBe("47");
+    expect(codes(28.38, 129.49)).toContain("46");
+    // Chichijima, a thousand kilometres out: three suggestions, each with its distance, and Tokyo's (its own) not first.
+    const ogasawara = nearestPrefectures(27.09, 142.19);
+    expect(ogasawara).toHaveLength(3);
+    expect(ogasawara[0]!.km).toBeGreaterThan(800);
+    expect(ogasawara[0]!.code).not.toBe("13");
+    expect(nearestPrefectures(35.69, 139.69)[0]).toMatchObject({ code: "13", name: "東京都", english: "Tokyo" });
+    expect(Math.round(nearestPrefectures(35.69, 139.69)[0]!.km)).toBe(0);
+  });
+
+  it("knows an office by its code or its headline", () => {
     expect(jmaEntryPrefecture({ link: "https://www.data.jma.go.jp/developer/xml/data/x_VPWW53_150000.xml", headline: "" })).toBe("15");
     expect(jmaEntryPrefecture({ link: "https://www.data.jma.go.jp/developer/xml/data/x_VPWW53_016000.xml", headline: "" })).toBe("01");
     expect(jmaEntryPrefecture({ link: "", headline: "【富山県気象警報・注意報】注意報を解除します。" })).toBe("16");
     expect(jmaEntryPrefecture({ link: "", headline: "no office named" })).toBeNull();
+  });
+
+  it("keeps the prefecture a person chose for each household, and gives it only while Home is in Japan", async () => {
+    await home(41.77, 140.73); // Hakodate
+    expect((await weather()).alerts).toMatchObject({ homeCountry: "JP", jmaPrefecture: null });
+    expect((await app.api("PUT", "/api/weather/options", { jmaPrefecture: "99" })).status).toBe(400);
+    expect((await app.api("PUT", "/api/weather/options", { jmaPrefecture: "01" })).status).toBe(200);
+    expect((await weather()).alerts).toMatchObject({ jmaPrefecture: "01" });
+
+    // Another household has its own, unchosen.
+    const other = (await app.api("POST", "/api/households", { name: "Caravan", kind: "portable" })).body.household as { id: string };
+    const first = (await app.api("GET", "/api/households")).body.currentId as string;
+    await app.api("PUT", "/api/households/current", { id: other.id });
+    expect((await weather()).alerts.jmaPrefecture ?? null).toBeNull();
+    await app.api("PUT", "/api/households/current", { id: first });
+    expect((await weather()).alerts).toMatchObject({ jmaPrefecture: "01" });
+
+    // Cleared with "".
+    await app.api("PUT", "/api/weather/options", { jmaPrefecture: "" });
+    expect((await weather()).alerts).toMatchObject({ jmaPrefecture: null });
+  });
+
+  it("gives no prefecture for a home outside Japan, even with Japan's warnings chosen", async () => {
+    await home(51.5, -0.12); // London
+    await app.api("PUT", "/api/weather/options", { alertCountry: "JP" });
+    await app.api("PUT", "/api/weather/options", { jmaPrefecture: "42" });
+    expect((await weather()).alerts).toMatchObject({ homeCountry: "GB", national: "jma", jmaPrefecture: null });
   });
 });

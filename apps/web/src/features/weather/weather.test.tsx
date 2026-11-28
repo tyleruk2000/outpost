@@ -419,58 +419,101 @@ describe("alerts worldwide", () => {
     expect(screen.getByText("Lifted (1)")).toBeInTheDocument();
   });
 
-  it("lists the office of Home's prefecture first, lifted or not, and says how the prefecture was found", async () => {
-    const jma: KeptCopy = {
-      id: "j1",
-      kind: "jma",
-      source: "jma-warnings",
-      placeId: null,
-      fetchedAt: NOW,
-      validFrom: null,
-      validUntil: null,
-      bytes: 1000,
-      sent: "www.data.jma.go.jp: no position",
-      data: {
-        updatedAt: NOW,
-        entries: [
-          {
-            id: "a",
-            office: "新潟地方気象台",
-            headline: "【新潟県気象警報・注意報】新潟県では、土砂災害に注意してください。",
-            updated: NOW,
-            level: "注意報",
-            link: "https://www.data.jma.go.jp/developer/xml/data/x_VPWW53_150000.xml",
-          },
-          {
-            id: "b",
-            office: "富山地方気象台",
-            headline: "【富山県気象警報・注意報】注意報を解除します。",
-            updated: NOW,
-            level: "解除",
-            link: "https://www.data.jma.go.jp/developer/xml/data/x_VPWW53_160000.xml",
-          },
-        ],
-      },
-    };
-    // Home in Takaoka, Toyama: Toyama's office says everything is lifted; Niigata's has a warning in force.
-    const toyama = {
-      ...plan,
-      home: { name: "Home", lat: 36.75, lon: 137.02 },
-      chosenCountry: "JP",
-      country: "JP",
-      countryName: "Japan",
-      national: "jma" as const,
-    };
-    show({ alerts: toyama, kept: [jma] }, "?view=warnings");
-    const first = await screen.findByRole("list", { name: "The office of 富山県" });
-    expect(first).toHaveTextContent("【富山県気象警報・注意報】注意報を解除します。");
-    expect(
-      screen.getByText(
-        (_, element) => element?.tagName === "P" && /富山県, the prefecture whose office is nearest Home/.test(element.textContent ?? ""),
-      ),
-    ).toBeInTheDocument();
-    // Not counted twice among the others.
-    expect(screen.queryByText("Lifted (1)")).toBeNull();
+  const twoOffices = (): KeptCopy => ({
+    id: "j1",
+    kind: "jma",
+    source: "jma-warnings",
+    placeId: null,
+    fetchedAt: NOW,
+    validFrom: null,
+    validUntil: null,
+    bytes: 1000,
+    sent: "www.data.jma.go.jp: no position",
+    data: {
+      updatedAt: NOW,
+      entries: [
+        {
+          id: "a",
+          office: "青森地方気象台",
+          headline: "【青森県気象警報・注意報】青森県では、大雪に警戒してください。",
+          updated: NOW,
+          level: "警報",
+          link: "https://www.data.jma.go.jp/developer/xml/data/x_VPWW53_020000.xml",
+        },
+        {
+          id: "b",
+          office: "函館地方気象台",
+          headline: "【渡島・檜山地方気象警報・注意報】注意報を解除します。",
+          updated: NOW,
+          level: "解除",
+          link: "https://www.data.jma.go.jp/developer/xml/data/x_VPWW53_017000.xml",
+        },
+        {
+          id: "c",
+          office: "新潟地方気象台",
+          headline: "【新潟県気象警報・注意報】新潟県では、土砂災害に注意してください。",
+          updated: NOW,
+          level: "注意報",
+          link: "https://www.data.jma.go.jp/developer/xml/data/x_VPWW53_150000.xml",
+        },
+      ],
+    },
+  });
+  const japan = (lat: number, lon: number, jmaPrefecture: string | null = null) => ({
+    ...plan,
+    home: { name: "Home", lat, lon },
+    homeCountry: "JP",
+    homeCountryName: "Japan",
+    country: "JP",
+    countryName: "Japan",
+    national: "jma" as const,
+    jmaPrefecture,
+  });
+
+  it("in Hakodate with no prefecture chosen, shows the three nearest offices as suggestions with distances, and asks", async () => {
+    show({ alerts: japan(41.77, 140.73), kept: [twoOffices()] }, "?view=warnings");
+    const nearest = await screen.findByRole("region", { name: "Nearest to Home" });
+    // Aomori's office is nearer Hakodate than Sapporo's: both are suggested, nearest first, each with its distance.
+    expect(nearest).toHaveTextContent(/青森県 Aomori, \d+ km from Home/);
+    expect(nearest).toHaveTextContent(/北海道 Hokkaido, \d+ km from Home/);
+    expect(nearest.textContent!.indexOf("青森県")).toBeLessThan(nearest.textContent!.indexOf("北海道"));
+    expect(nearest).toHaveTextContent("【渡島・檜山地方気象警報・注意報】注意報を解除します。");
+    expect(nearest).not.toHaveTextContent(/the office of|your prefecture/i);
+    expect(screen.getByText(/Nearest to Home is not necessarily Home's own prefecture/)).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Your prefecture" })).toHaveTextContent("Not chosen");
+  });
+
+  it("puts the chosen prefecture's office first, under its name", async () => {
+    show({ alerts: japan(41.77, 140.73, "01"), kept: [twoOffices()] }, "?view=warnings");
+    const chosen = await screen.findByRole("region", { name: "北海道 Hokkaido" });
+    expect(chosen).toHaveTextContent("函館地方気象台");
+    expect(chosen).not.toHaveTextContent("青森地方気象台");
+    expect(screen.queryByRole("region", { name: "Nearest to Home" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Your prefecture" })).toHaveTextContent("北海道 Hokkaido");
+  });
+
+  it("on Chichijima, a thousand kilometres out, suggests the three nearest with their distances", async () => {
+    show({ alerts: japan(27.09, 142.19), kept: [twoOffices()] }, "?view=warnings");
+    const far = await screen.findByRole("region", { name: "Nearest to Home" });
+    expect(far.textContent!.match(/\d[\d,]* km from Home/g)).toHaveLength(3);
+    expect(far).not.toHaveTextContent(/the office of|your prefecture/i);
+  });
+
+  it("on Amami suggests Okinawa's and Kagoshima's offices without claiming either is Home's", async () => {
+    show({ alerts: japan(28.38, 129.49), kept: [twoOffices()] }, "?view=warnings");
+    const amami = await screen.findByRole("region", { name: "Nearest to Home" });
+    expect(amami).toHaveTextContent(/沖縄県 Okinawa, \d+ km from Home/);
+    expect(amami).toHaveTextContent(/鹿児島県 Kagoshima, \d+ km from Home/);
+    expect(amami).toHaveTextContent("Nothing from these offices in this copy.");
+  });
+
+  it("with Home outside Japan and Japan's warnings chosen, groups nothing and asks for no prefecture", async () => {
+    const london = { ...japan(51.5, -0.12), homeCountry: "GB", homeCountryName: "the United Kingdom", chosenCountry: "JP" };
+    show({ alerts: london, kept: [twoOffices()] }, "?view=warnings");
+    expect(await screen.findByText(/【新潟県気象警報・注意報】/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Nearest to Home" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Your prefecture" })).toBeNull();
+    expect(screen.queryByText(/長崎県|Nagasaki/)).toBeNull();
   });
 });
 
