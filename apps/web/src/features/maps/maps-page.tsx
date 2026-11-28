@@ -1170,9 +1170,8 @@ export default function MapsPage() {
     // The page's box and the box of a region being downloaded are the same box on the map: one at a time.
     if (next === "print" && panel.tab === "offline") setPanel((current) => ({ ...current, tab: "places" }));
     if (next === "print") browse.setDrawingArea(false);
-    // On a phone the sheet would cover the map being clicked on. The page to print is laid out in the sheet itself,
-    // which is raised for it: its settings do not fit in a card over a phone's map.
-    setDetent(next === "print" ? "half" : "peek");
+    // On a phone the sheet would cover the map being clicked on; a task has a sheet of its own.
+    setDetent("peek");
     // On a phone the hint is a card in the sheet's place (below); a message there lay over the sheet's tabs.
     if (next === "add-place" && isDesktop) toast(`${pressWord()} the map where the place is.`, { id: ADD_PLACE_HINT });
   };
@@ -1656,15 +1655,6 @@ export default function MapsPage() {
   );
 
   const panelVisible = isDesktop ? panel.open : detent !== "peek";
-  /** On a phone, where in the sheet the print tool draws its first step, and whether it has. */
-  const [printSheet, setPrintSheet] = useState<HTMLElement | null>(null);
-  const [printInSheet, setPrintInSheet] = useState(false);
-  // Put away, the page to print gives the sheet back lowered, as it was when the tool was taken up.
-  const wasPrinting = useRef(false);
-  useEffect(() => {
-    if (wasPrinting.current && tool !== "print" && !isDesktop) setDetent("peek");
-    wasPrinting.current = tool === "print";
-  }, [tool, isDesktop]);
   // On a phone the sheet would cover the map a point is about to be chosen on, and says the same as the card does.
   const pickingSight = tool === "sight" && Boolean(sight.picking);
   useEffect(() => {
@@ -1689,9 +1679,6 @@ export default function MapsPage() {
         onDone={leaveTool}
         onOpenOffline={sightOffline}
       />
-    ) : tool === "print" && !isDesktop ? (
-      // The print tool draws its first step here (print-tool.tsx): on a phone it has the sheet, not a card.
-      <div ref={setPrintSheet} className="flex min-h-0 flex-1 flex-col" />
     ) : isDesktop ? (
       tabs
     ) : (
@@ -2155,21 +2142,6 @@ export default function MapsPage() {
           </div>
         ) : null}
 
-        {/* On a phone the page to print is laid out in the sheet, not in a card over the map. It is held here, not with the
-            cards: those are taken away while the sheet covers the map, and the raised sheet was left empty. */}
-        {!isDesktop && tool === "print" && engine ? (
-          <Suspense fallback={null}>
-            <PrintTool
-              engine={engine}
-              style={styleInput}
-              format={format}
-              onClose={leaveTool}
-              sheet={printSheet}
-              onInSheet={setPrintInSheet}
-            />
-          </Suspense>
-        ) : null}
-
         {phoneDirections ? (
           <TaskFrameProvider value={taskFrame}>
             <DirectionsBar directions={directions} />
@@ -2182,6 +2154,12 @@ export default function MapsPage() {
                 engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 });
               }}
             />
+          </TaskFrameProvider>
+        ) : phoneTask === "print" ? (
+          <TaskFrameProvider value={taskFrame}>
+            <Suspense fallback={null}>
+              {engine ? <PrintTool engine={engine} style={styleInput} format={format} onClose={leaveTool} phone /> : null}
+            </Suspense>
           </TaskFrameProvider>
         ) : phoneTask === "sight" ? (
           <TaskFrameProvider value={taskFrame}>
@@ -2213,7 +2191,7 @@ export default function MapsPage() {
                 </span>
               ) : undefined
             }
-            first={tool === "sight" ? "sight" : tool === "print" && printInSheet ? "print" : formInSheet ? "form" : page}
+            first={tool === "sight" ? "sight" : formInSheet ? "form" : page}
           >
             {panelBody}
           </MobileSheet>

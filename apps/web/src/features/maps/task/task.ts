@@ -5,11 +5,11 @@
  */
 import type { Tool } from "../map-chrome";
 
-export type PhoneTask = "directions" | "measure" | "sight";
+export type PhoneTask = "directions" | "measure" | "sight" | "print";
 
 export function phoneTaskOf({ isDesktop, directions, tool }: { isDesktop: boolean; directions: boolean; tool: Tool }): PhoneTask | null {
   if (isDesktop) return null;
   if (directions) return "directions";
-  if (tool === "measure" || tool === "sight") return tool;
+  if (tool === "measure" || tool === "sight" || tool === "print") return tool;
   return null;
 }

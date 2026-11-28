@@ -20,7 +20,7 @@ test.describe("printing the map from a phone", () => {
 
   // A phone's browser keeps its own bars on the screen: an iPhone 14 in Safari leaves a page about 390 by 664.
   // The first step was a card over the map, which there had 160 px of the 286 it needs: its settings could not
-  // be seen (the first Raspberry Pi, 18 November 2026). It is now in the sheet, raised to half.
+  // be seen (the first Raspberry Pi, 18 November 2026). It is now a task: "Print" in its bar, the choices in its sheet.
   test.describe("on a phone in a browser, with its bars", () => {
     test.use({ viewport: { width: 390, height: 664 } });
     test("shows every setting of the first step and both buttons, with the box on the map above", async ({ page }) => {
@@ -28,11 +28,11 @@ test.describe("printing the map from a phone", () => {
       await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=12.5`);
       await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
       await takeUpTool(page, "Print or save as PDF");
-      const sheet = page.locator(MAPS_SHEET);
-      const step = sheet.getByRole("region", { name: "Print or save as PDF" });
-      await expect(step.getByRole("heading", { name: "Print or save as PDF" })).toBeVisible();
+      await expect(page.locator("header[data-task-bar]").getByRole("heading", { name: "Print" })).toBeVisible();
+      const step = page.locator('section[data-task-sheet][aria-label="Print or save as PDF"]');
+      await expect(step).toBeVisible();
       await page.waitForTimeout(600);
-      const within = (await sheet.boundingBox())!;
+      const within = (await step.boundingBox())!;
       const foot = Math.min(within.y + within.height, page.viewportSize()!.height);
       for (const control of [
         step.getByRole("combobox", { name: "Paper" }),
@@ -56,18 +56,9 @@ test.describe("printing the map from a phone", () => {
           return nw.y > 60 && se.y + se.height < within.y && se.x - nw.x >= 80 && se.y - nw.y >= 80;
         })
         .toBe(true);
-      // Raised all the way, the step is still there (it was an empty sheet: the cards it was drawn from are put away
-      // while the sheet covers the map), and lowered again it is unchanged.
-      const handle = page.getByRole("button", { name: /^Panel height/ });
-      for (let press = 0; press < 3 && !/full/.test((await handle.getAttribute("aria-label")) ?? ""); press += 1) await handle.tap();
-      await expect(handle).toHaveAttribute("aria-label", /full/);
-      await expect(step.getByRole("combobox", { name: "Scale" })).toBeVisible();
-      await expect(step.getByRole("button", { name: "Preview the page" })).toBeVisible();
-      for (let press = 0; press < 3 && !/half/.test((await handle.getAttribute("aria-label")) ?? ""); press += 1) await handle.tap();
-      await expect(step.getByRole("combobox", { name: "Paper" })).toBeVisible();
-      // Lowered, the sheet shows the step's title and what puts it down; put down, the sheet's first line is back.
-      await step.getByRole("button", { name: "Stop: put the page away" }).tap();
-      await expect(sheet.getByRole("button", { name: "Directions", exact: true })).toBeVisible();
+      // ✕ in the bar puts it down: the search bar, the Maps list and the bar of screens are back, and the box is gone.
+      await page.getByRole("button", { name: "Stop: put the page away" }).tap();
+      await expect(page.locator(MAPS_SHEET).getByRole("button", { name: "Directions", exact: true })).toBeVisible();
       await expect(page.locator(".outpost-box-handle")).toHaveCount(0);
       expect(errors).toEqual([]);
     });
@@ -83,11 +74,12 @@ test.describe("printing the map from a phone", () => {
     // In the Tools sheet, by name, behind a button a finger can hit.
     expect((await page.getByRole("button", { name: "Tools", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await takeUpTool(page, "Print or save as PDF");
-    await expect(page.getByRole("heading", { name: "Print or save as PDF" })).toBeVisible();
+    const step = page.locator('section[data-task-sheet][aria-label="Print or save as PDF"]');
+    await expect(step).toBeVisible();
     await page.getByRole("combobox", { name: "Scale" }).tap();
     await page.getByRole("option", { name: /1:25,000/ }).tap();
     await expect(page.getByText("4.7 × 6.3 km on A4 portrait at 1:25,000")).toBeVisible();
-    // The card and everything on it is on the screen, with targets a finger can hit.
+    // The sheet and everything on it is on the screen, with targets a finger can hit.
     const next = page.getByRole("button", { name: "Preview the page" });
     const nextBox = (await next.boundingBox())!;
     const viewport = page.viewportSize()!;
@@ -99,8 +91,8 @@ test.describe("printing the map from a phone", () => {
       expect((await page.getByRole("combobox", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
     }
     expect(await overflow(), "sideways overflow while choosing the area").toBeLessThanOrEqual(1);
-    // The box is brought into the part of the map the card leaves free, large enough to take hold of.
-    const card = (await page.getByRole("heading", { name: "Print or save as PDF" }).boundingBox())!;
+    // The box is brought into the part of the map the sheet leaves free, large enough to take hold of.
+    const card = (await step.boundingBox())!;
     await expect
       .poll(async () => {
         const corner = async (name: string) => (await page.locator(`.outpost-box-handle[data-handle="${name}"]`).boundingBox())!;

@@ -170,6 +170,35 @@ for (const setUp of SET_UPS) {
       await sight.bar.getByRole("button", { name: "Stop checking line of sight" }).tap();
       await expectBrowsing(page);
 
+      // ── Print: "Print" and the paper in the bar; the choices in the sheet; the box on the map between them ──
+      await takeUpTool(page, "Print or save as PDF");
+      const print = await expectTask(page, "Print", "Print or save as PDF");
+      await expect(print.bar.getByText(/portrait · 1:[\d,]+$/)).toBeVisible();
+      await print.sheet.getByRole("radio", { name: "Landscape" }).tap();
+      await expect(print.bar.getByText(/landscape · 1:[\d,]+$/)).toBeVisible();
+      await atRest(page);
+      // The box is on the map between the bar and the sheet.
+      const top = (await print.bar.boundingBox())!;
+      const foot = (await print.sheet.boundingBox())!;
+      await expect
+        .poll(async () => {
+          const nw = await page.locator('.outpost-box-handle[data-handle="nw"]').boundingBox();
+          const se = await page.locator('.outpost-box-handle[data-handle="se"]').boundingBox();
+          return Boolean(nw && se && nw.y >= top.y + top.height && se.y + se.height <= foot.y);
+        })
+        .toBe(true);
+      expect(await wrong(page), "printing, the box on the map").toEqual([]);
+      await shot(page, "print", setUp);
+      await print.sheet.getByRole("button", { name: "Preview the page" }).tap();
+      const preview = page.getByRole("dialog", { name: "Print or save as PDF" });
+      await expect(preview).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(preview).toBeHidden();
+      await print.sheet.getByRole("radio", { name: "Portrait" }).tap();
+      await print.bar.getByRole("button", { name: "Stop: put the page away" }).tap();
+      await expectBrowsing(page);
+      await expect(page.locator(".outpost-box-handle")).toHaveCount(0);
+
       expect(errors).toEqual([]);
     });
   });

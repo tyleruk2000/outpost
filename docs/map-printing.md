@@ -9,7 +9,9 @@ device from the installed maps; nothing is sent anywhere until you choose **Add 
 1. Press **Print or save as PDF**. A box appears: **the box is the page**. Drag it, or its
    handles; **Centre the box here** moves it to the middle of the map.
 2. Choose the paper (A4, A3 or US Letter), which way up, and the scale: **Fit the box**, or
-   1:10,000 to 1:250,000. On a phone these are in the sheet; lower it to move the box.
+   1:10,000 to 1:250,000. On a phone printing is a task: **Print** and the paper and
+   scale in its bar at the top, these choices in its sheet at the foot, the box on the map
+   between them, and ✕ in the bar to put it away.
 3. **Preview the page**. Give it a title, choose a **Map style** (**Low ink** saves ink), and
    tick what to show: names, contour lines, hill shading, road numbers, routes, saved places,
    **Magnetic north**, latitude and longitude lines, UTM grid lines, Maidenhead squares, the

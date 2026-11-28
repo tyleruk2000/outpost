@@ -31,14 +31,15 @@ foot. Quick search is the first row of **More** in the bar of screens.
   PDF**, and, for the centre of the map, **Reachable from here**, **Sun times here** and
   **Estimated radio range**. A tool taken up has its card at the foot in the sheet's place,
   or, for a task, a bar and a sheet of its own (below).
-- **A task** (Directions, Measure, Line of sight) has its own bar across the top in place of the search
+- **A task** (Directions, Measure, Line of sight, Print) has its own bar across the top in place of the search
   bar, with ✕ on its leading edge to leave it, and its own sheet at the foot in place of
   the Maps list; the bar of screens, Layers, Tools and the cards of other things are put
   away until it is left, and presses on the map are the task's. **Measure** keeps the
   running total in its bar; its sheet has **Add centre** (the point under the cross),
   **Undo**, **Clear**, and once there is a leg, **Save as a route** and **Check line of
   sight**. **Line of sight** has A and B as rows in its bar
-  ([map-sun-and-radio.md](map-sun-and-radio.md#line-of-sight)).
+  ([map-sun-and-radio.md](map-sun-and-radio.md#line-of-sight)); **Print** has the paper and
+  scale in its bar and the box on the map ([map-printing.md](map-printing.md)).
 - **The sheet** is the Maps list. Lowered, it shows its handle, **Nearest** and
   **Directions**. Raised, it lists **Places** (saved places), **Routes**
   ([map-routes.md](map-routes.md) and [road routes](road-routes.md)) and **Sun**

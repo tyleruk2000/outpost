@@ -141,37 +141,24 @@ describe("laying out a page on the map", () => {
     expect(scaleOfBox(lastBox(fake.setBox), portrait)).toBeCloseTo(scaleOfBox(grown, portrait), 3);
   });
 
-  it("on a phone is drawn in the sheet, not as a card: every setting, both buttons, and what puts it down", async () => {
+  it("on a phone is a task: Print and the paper in its bar, every choice in its sheet, no card over the map", async () => {
     const fake = fakeEngine();
-    const sheet = document.createElement("div");
-    document.body.append(sheet);
-    const onInSheet = vi.fn();
     const onClose = vi.fn();
-    const { container, unmount } = render(
-      <PrintTool engine={fake.engine} style={style} format="decimal" onClose={onClose} sheet={sheet} onInSheet={onInSheet} />,
-    );
-    // Nothing over the map: the card's place is empty.
+    const { container } = render(<PrintTool engine={fake.engine} style={style} format="decimal" onClose={onClose} phone />);
     expect(container.querySelector(".outpost-map-card")).toBeNull();
-    const step = within(sheet).getByRole("region", { name: "Print or save as PDF" });
-    // Its first line is what the lowered sheet shows.
-    expect(step.querySelector("[data-sheet-peek]")).toHaveTextContent("Print or save as PDF");
-    for (const name of ["Paper", "Scale"]) expect(within(step).getByRole("combobox", { name })).toBeInTheDocument();
-    expect(within(step).getByRole("radio", { name: "Landscape" })).toBeInTheDocument();
-    expect(within(step).getByRole("button", { name: "Preview the page" })).toBeInTheDocument();
-    expect(within(step).getByRole("button", { name: "Centre the box here" })).toBeInTheDocument();
-    expect(onInSheet).toHaveBeenLastCalledWith(true);
-    await userEvent.click(within(step).getByRole("button", { name: "Stop: put the page away" }));
+    const bar = container.querySelector("header[data-task-bar]") as HTMLElement;
+    expect(within(bar).getByRole("heading", { name: "Print" })).toBeInTheDocument();
+    expect(bar).toHaveTextContent(/A4 portrait · 1:[\d,]+/);
+    // ✕ leads.
+    expect(within(bar).getAllByRole("button")[0]).toHaveAccessibleName("Stop: put the page away");
+    const sheet = screen.getByRole("region", { name: "Print or save as PDF" });
+    for (const name of ["Paper", "Scale"]) expect(within(sheet).getByRole("combobox", { name })).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole("radio", { name: "Landscape" }));
+    expect(bar).toHaveTextContent(/A4 landscape · 1:[\d,]+/);
+    expect(within(sheet).getByRole("button", { name: "Preview the page" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: "Centre the box here" })).toBeInTheDocument();
+    await userEvent.click(within(bar).getByRole("button", { name: "Stop: put the page away" }));
     expect(onClose).toHaveBeenCalledTimes(1);
-    unmount();
-    expect(onInSheet).toHaveBeenLastCalledWith(false);
-    sheet.remove();
-  });
-
-  it("waits for the sheet to make its place, and draws no card meanwhile", () => {
-    const fake = fakeEngine();
-    const { container } = render(<PrintTool engine={fake.engine} style={style} format="decimal" onClose={() => {}} sheet={null} />);
-    expect(container.querySelector(".outpost-map-card")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Preview the page" })).toBeNull();
   });
 
   it("takes its box off the map when it is put away", () => {
