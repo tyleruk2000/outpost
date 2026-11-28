@@ -564,6 +564,8 @@ export const MEANING_FLOOR = SIMILARITY_FLOOR;
 /** How results found by meaning alone are let in: beside words, or on "By meaning", where they are all there is. */
 export interface MeaningAlone {
   floor: number;
+  /** The least similarity when no result holding every word is itself near in meaning (`UNANCHORED_FLOOR`). */
+  unanchored: number;
   most: number;
   never: ReadonlySet<string>;
 }
@@ -588,8 +590,27 @@ export const LOOSE_BELOW = 0.6;
  */
 const NEVER_BY_MEANING_ALONE: ReadonlySet<string> = new Set(["contact"]);
 
-export const BESIDE_WORDS: MeaningAlone = { floor: MEANING_FLOOR, most: MEANING_ONLY_MOST, never: NEVER_BY_MEANING_ALONE };
-export const MEANING_ONLY: MeaningAlone = { floor: 0, most: Number.POSITIVE_INFINITY, never: new Set() };
+/**
+ * The least similarity a result found by meaning alone needs when nothing the words found backs it: no result holding
+ * every word is itself near in meaning (within `SIMILARITY_WINDOW` of the nearest and above `MEANING_FLOOR`). A real
+ * question's words find its subject, and meaning agrees with them; nonsense with a real word in it ("skibidi toilet",
+ * "purple monkey dishwasher", "lorem ipsum dolor sit amet") has no result holding every word, and what is nearest to
+ * it in meaning is only a little less far than to anything else. Measured on 10,600 passages (the fixture library and
+ * the recorded reference collections' snippets) on 28 November 2026: the nearest result to 30 strings of nonsense
+ * written beforehand, and the evaluation's own four, was at most 0.43 similar, while results useful by meaning alone
+ * to a question whose words backed nothing ("purifiy water") were 0.57 and more. Anywhere from 0.44 to 0.55 let in
+ * nothing for nonsense and kept every useful result of the evaluation set; this is the middle. Results the words back
+ * keep the usual floor.
+ */
+export const UNANCHORED_FLOOR = 0.5;
+
+export const BESIDE_WORDS: MeaningAlone = {
+  floor: MEANING_FLOOR,
+  unanchored: UNANCHORED_FLOOR,
+  most: MEANING_ONLY_MOST,
+  never: NEVER_BY_MEANING_ALONE,
+};
+export const MEANING_ONLY: MeaningAlone = { floor: 0, unanchored: 0, most: Number.POSITIVE_INFINITY, never: new Set() };
 
 /** Which results hold every word that matters, and which are trusted sources for the question (intent.ts). */
 export interface WordsHeld {
@@ -617,6 +638,15 @@ export function blendMeaning(
   alone: MeaningAlone = BESIDE_WORDS,
 ): SearchResult[] {
   const meaning = new Map(byMeaning.map((result) => [resultKey(result), result]));
+  const nearest = Math.max(0, ...byMeaning.map((result) => result.score));
+  const nearEnough = (similarity: number) => similarity >= nearest - SIMILARITY_WINDOW && similarity >= alone.floor;
+  // Whether the words back what meaning finds: a result holding every word is itself near in meaning (`UNANCHORED_FLOOR`).
+  const backed = byWords.some((result) => {
+    const key = resultKey(result);
+    const near = meaning.get(key);
+    return held.everyWord.has(key) && near !== undefined && nearEnough(near.score);
+  });
+  const floor = backed ? alone.floor : Math.max(alone.floor, alone.unanchored);
   const confirmed = new Set<string>();
   const blended = byWords.map((result) => {
     const key = resultKey(result);
@@ -635,10 +665,9 @@ export function blendMeaning(
     };
   });
   const lowestWithEveryWord = Math.min(...blended.filter((result) => held.everyWord.has(resultKey(result))).map((result) => result.score));
-  const nearest = Math.max(0, ...byMeaning.map((result) => result.score));
   let shownAlone = 0;
   for (const near of meaning.values()) {
-    if (near.score < nearest - SIMILARITY_WINDOW || near.score < alone.floor || alone.never.has(near.kind)) continue;
+    if (near.score < nearest - SIMILARITY_WINDOW || near.score < floor || alone.never.has(near.kind)) continue;
     if (shownAlone >= alone.most) break;
     shownAlone += 1;
     const score = Math.min(meaningScore(near.score) * weights.semanticWeight, MEANING_CEILING, lowestWithEveryWord - 0.001);

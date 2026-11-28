@@ -236,7 +236,12 @@ vectors, pass better reference articles, which have none); one found by meaning 
 (8) of them, never a contact; on "By meaning" (`MEANING_ONLY`) none of these apply. When the keyword
 pass found nothing, every term's count is 0 and the nearest is below `LOOSE_BELOW` (0.6), hybrid search
 drops them and returns their number as `looseHeld`; `loose=1` keeps them. Calibrated on the Pi (24
-November 2026): keyboard-mashing's nearest 0.35 to 0.58, useful meaning results 0.29 at least. It scores at most `MEANING_CEILING` (0.6) and always below the lowest result holding
+November 2026): keyboard-mashing's nearest 0.35 to 0.58, useful meaning results 0.29 at least.
+When no result holding every word is itself within the window and above the floor (`backed` in
+`blendMeaning`), the floor is `UNANCHORED_FLOOR` (0.5): measured on the fixture library and the
+recorded collections' 10,600 snippets with 30 nonsense strings written first, nonsense shown
+something by meaning alone fell from 7 of 34 to 0, questions losing every useful result by meaning
+alone stayed 0 of 38 (held-out, checked once afterwards: 0 of 18, 70 of 76 useful results kept). It scores at most `MEANING_CEILING` (0.6) and always below the lowest result holding
 every word (`WordsHeld.everyWord`, from `RankedItem.everyWord` and, for reference articles,
 `rescore`). For a medical question, a result that is a trusted source (`adjustFor(...).trusted`)
 with a word in its title, a heading or a tag (`parts.title > 0`: not a whole book that

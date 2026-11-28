@@ -473,6 +473,9 @@ results says which way they were found ("found by words and by meaning").
 - When no word you typed is in your library at all ("asdfghjkl") and nothing is close in
   meaning, the screen says **Nothing matches** and offers **Show N loosely related
   pages** instead of listing them. **By meaning** always lists them.
+- When no result holding all your words is itself close in meaning, as for nonsense with a
+  real word in it ("skibidi toilet"), a result found by meaning alone must be plainly close
+  to be listed; a mistyped word ("purifiy water") still finds its pages that way.
 - For a first aid or medical question, a trusted source holding all your words, with one of
   them in its title, a heading or a tag, whose passage means the same as the question comes
   first, and says "means the same". A whole book that mentions the word on one page does not.

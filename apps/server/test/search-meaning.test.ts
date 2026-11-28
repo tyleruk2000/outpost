@@ -61,6 +61,21 @@ describe("meaning in the list of results", () => {
     ]);
   });
 
+  it("asks more of meaning alone when the words back nothing it finds: nonsense with a real word in it finds nothing", () => {
+    const alone = (list: SearchResult[]) => list.filter((item) => item.why === "Similar in meaning").map((item) => item.entityId);
+    // "skibidi toilet": the words find a page holding "toilet", not every word; the nearest in meaning are only a little near.
+    const toilet = result("toilet", 0.4, ["keyword"], "1 of 2 words");
+    expect(alone(blendMeaning([toilet], [near("a", 0.43), near("b", 0.4), near("toilet", 0.38)], weights, held([])))).toEqual([]);
+    // A word mistyped: nothing holds every word, and what is near in meaning is plainly near.
+    expect(alone(blendMeaning([], [near("purify", 0.62), near("boil", 0.57), near("far", 0.45)], weights))).toEqual(["purify", "boil"]);
+    // A result holding every word, near in meaning itself: the words back what meaning finds, and the usual floor holds.
+    const backed = blendMeaning([result("words", 0.8)], [near("words", 0.6), near("other", 0.45)], weights, held(["words"]));
+    expect(alone(backed)).toEqual(["other"]);
+    // A result holding every word that meaning finds far: it backs nothing.
+    const unbacked = blendMeaning([result("words", 0.8)], [near("x", 0.55), near("y", 0.45), near("words", 0.2)], weights, held(["words"]));
+    expect(alone(unbacked)).toEqual(["x"]);
+  });
+
   it("puts a trusted source holding every word that means the same first, and only then", () => {
     // The forum post's title is the question; the first aid manual's page says the same thing.
     const forum = result("forum", 0.95, ["keyword"], "All 3 words in the title");

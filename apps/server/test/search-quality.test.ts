@@ -83,6 +83,8 @@ describe("search quality on the household evaluation set", () => {
   /** The same searches with search by meaning on, when the built-in model is here. */
   const meaningRows: Row[] = [];
   const keywordAgain: Row[] = [];
+  /** scripts/search-eval/nonsense.json, with search by meaning on: 30 strings of nonsense, some of real words. */
+  const nonsenseRows: Row[] = [];
   /** scripts/search-eval/held-out.json: questions nobody tuned on, to see whether tuning carries over. */
   const heldOutRows: Row[] = [];
   /** SEARCH_EVAL_EXTRA: a file of further questions (as held-out.json is laid out), reported on their own when given. */
@@ -256,6 +258,10 @@ describe("search quality on the household evaluation set", () => {
       expect(built.length).toBeGreaterThan(0);
       expect(built.filter((job) => job.state !== "succeeded").map((job) => `${job.state}: ${job.error ?? ""}`)).toEqual([]);
       await evaluate(meaningRows);
+      await evaluate(
+        nonsenseRows,
+        (loadQueries("nonsense.json") as string[]).map((q) => ({ q, grades: {}, pi: [], nonsense: true })),
+      );
     }, 300_000);
 
     it("does at least as well with search by meaning on, and puts the first aid manual first for rescue breaths", () => {
@@ -269,7 +275,7 @@ describe("search quality on the household evaluation set", () => {
     it("finds nothing by meaning alone for keyboard-mashing, with search by meaning on", () => {
       const mashing = persona(meaningRows).filter((row) => !row.expects);
       expect(mashing.length).toBeGreaterThanOrEqual(4);
-      for (const row of mashing) expect(row.byMeaningAlone, `${row.q}: ${row.titles.join(" | ")}`).toBe(0);
+      for (const row of [...mashing, ...nonsenseRows]) expect(row.byMeaningAlone, `${row.q}: ${row.titles.join(" | ")}`).toBe(0);
     });
   });
 });
