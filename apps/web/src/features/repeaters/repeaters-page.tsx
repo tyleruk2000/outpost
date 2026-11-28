@@ -620,8 +620,10 @@ export default function RepeatersPage() {
   const hideId = useId();
   const moreId = useId();
   // On a phone the filters past Find and Measure from are folded under More filters: open, they put the list 650 px down.
-  // Open from the first when one of them is already on (an address with a band in it, Back from a repeater).
-  const [moreOpen, setMoreOpen] = useState(() => Boolean(band || mode || hideOffAir || within));
+  // What is folded and set: said on the button, so nothing folded is in force out of sight without a word, and the fold is
+  // open from the first when any is (an address with a band in it, Back from a repeater). A sort asked for counts too.
+  const foldedOn = [band, mode, within, hideOffAir, params.get("sort")].filter(Boolean).length;
+  const [moreOpen, setMoreOpen] = useState(() => foldedOn > 0);
   const distance = useDistanceText();
 
   const lists = useMemo(() => new Map((overview.data?.lists ?? []).map((item) => [item.id, item])), [overview.data]);
@@ -680,9 +682,6 @@ export default function RepeatersPage() {
   const showMap = sideBySide || view === "map";
   const showList = sideBySide || view === "list";
   const empty = filtered ? activeFilters(applied, withinKm, origin.name, lists, unit) : [];
-  // What is folded and in force: said on the button, so a filter is never on out of sight without a word.
-  const foldedOn = [applied.band, applied.mode, withinKm, applied.hideOffAir].filter(Boolean).length;
-  const folded = moreOpen ? undefined : "max-md:hidden";
 
   const results = (
     <>
@@ -803,67 +802,73 @@ export default function RepeatersPage() {
                 {foldedOn > 0 ? <span className="font-normal text-ink-muted">({formatNumber(foldedOn)} on)</span> : null}
               </button>
             </div>
-            <Field label="Band" className={folded}>
-              {(ids) => (
-                <Select
-                  {...ids}
-                  value={filters.band || ANY}
-                  onChange={(band) => set("band", band === ANY ? "" : (band as RepeaterBand))}
-                  options={bandOptions}
-                />
-              )}
-            </Field>
-            <Field label="Mode" className={folded}>
-              {(ids) => (
-                <Select
-                  {...ids}
-                  value={filters.mode || ANY}
-                  onChange={(mode) => set("mode", mode === ANY ? "" : (mode as RepeaterMode))}
-                  options={modeOptions}
-                />
-              )}
-            </Field>
-            <Field label="Within" hint={origin.position ? undefined : "Choose where to measure from first."} className={folded}>
-              {(ids) => (
-                <Select
-                  {...ids}
-                  value={origin.position && within ? String(within) : ANY}
-                  onChange={(value) => update({ within: value === ANY ? null : value })}
-                  disabled={!origin.position}
-                  options={[{ value: ANY, label: "Any distance" }, ...withinOptions(unit)]}
-                />
-              )}
-            </Field>
-            <Field label="Sort" className={folded}>
-              {(ids) => (
-                <Select<RepeaterSort>
-                  {...ids}
-                  value={sort}
-                  onChange={(value) => update({ sort: value === "near" ? null : value })}
-                  options={[
-                    {
-                      value: "near",
-                      label: "Nearest first",
-                      disabled: !origin.position,
-                      description: origin.position ? undefined : "Choose where to measure from first",
-                    },
-                    { value: "callsign", label: "Callsign" },
-                    { value: "frequency", label: "Frequency" },
-                  ]}
-                />
-              )}
-            </Field>
-            <div id={moreId} className={cn("col-span-2 flex flex-wrap items-center gap-2.5 lg:col-span-4", folded)}>
-              <Checkbox id={hideId} checked={filters.hideOffAir} onCheckedChange={(checked) => set("hideOffAir", checked === true)} />
-              <label htmlFor={hideId} className="flex min-h-11 items-center text-small text-ink md:min-h-8 md:pointer-coarse:min-h-11">
-                Leave out those listed as not operational
-              </label>
-              {filters.list ? (
-                <Button variant="ghost" size="sm" className="ml-auto" onClick={() => set("list", "")}>
-                  Showing one list only. Show all
-                </Button>
-              ) : null}
+            {/* The folded part, one region for aria-controls: its own grid items laid out in the section's grid. */}
+            <div id={moreId} className={cn("contents", !moreOpen && "max-md:hidden")}>
+              <Field label="Band">
+                {(ids) => (
+                  <Select
+                    {...ids}
+                    value={filters.band || ANY}
+                    onChange={(band) => set("band", band === ANY ? "" : (band as RepeaterBand))}
+                    options={bandOptions}
+                  />
+                )}
+              </Field>
+              <Field label="Mode">
+                {(ids) => (
+                  <Select
+                    {...ids}
+                    value={filters.mode || ANY}
+                    onChange={(mode) => set("mode", mode === ANY ? "" : (mode as RepeaterMode))}
+                    options={modeOptions}
+                  />
+                )}
+              </Field>
+              <Field label="Within" hint={origin.position ? undefined : "Choose where to measure from first."}>
+                {(ids) => (
+                  <Select
+                    {...ids}
+                    value={origin.position && within ? String(within) : ANY}
+                    onChange={(value) => update({ within: value === ANY ? null : value })}
+                    disabled={!origin.position}
+                    options={[{ value: ANY, label: "Any distance" }, ...withinOptions(unit)]}
+                  />
+                )}
+              </Field>
+              <Field label="Sort">
+                {(ids) => (
+                  <Select<RepeaterSort>
+                    {...ids}
+                    value={sort}
+                    onChange={(value) => update({ sort: value === "near" ? null : value })}
+                    options={[
+                      {
+                        value: "near",
+                        label: "Nearest first",
+                        disabled: !origin.position,
+                        description: origin.position ? undefined : "Choose where to measure from first",
+                      },
+                      { value: "callsign", label: "Callsign" },
+                      { value: "frequency", label: "Frequency" },
+                    ]}
+                  />
+                )}
+              </Field>
+              <div className="col-span-2 flex flex-wrap items-center gap-2.5 lg:col-span-4">
+                <Checkbox id={hideId} checked={filters.hideOffAir} onCheckedChange={(checked) => set("hideOffAir", checked === true)} />
+                <label htmlFor={hideId} className="flex min-h-11 items-center text-small text-ink md:min-h-8 md:pointer-coarse:min-h-11">
+                  Leave out those listed as not operational
+                </label>
+              </div>
             </div>
+            {/* Outside the fold: a list narrowed to one list is said on every screen, folded or not. */}
+            {filters.list ? (
+              <div className="col-span-2 lg:col-span-4">
+                <Button variant="ghost" size="sm" onClick={() => set("list", "")}>
+                  Showing one list only · Show all
+                </Button>
+              </div>
+            ) : null}
           </section>
           {!origin.position && !origin.locating ? (
             <p className="mt-3 flex items-start gap-1.5 text-small text-ink">
