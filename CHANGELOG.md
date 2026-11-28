@@ -756,6 +756,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - The radio range's **Why this shape** says when its cross-section and the shading disagree
   at the place looked at, and why (the shading is read at coarser steps). The walk's rings
   are cased as strongly as the range's edge, so they hold on mid-tone satellite imagery.
+- The radio range's GPX and KML hold the shaded ground in sight itself (patches with their
+  holes: polygons in KML, a closed track segment per ring in GPX), not only the outline.
 
 ### Fixed
 

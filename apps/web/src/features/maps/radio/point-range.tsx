@@ -308,7 +308,7 @@ export function usePointRange({
               outpostNote: `It opens the map at the point with the range drawn, worked out there for your aerial at ${formatHeight(prefs.aerial)} and ${station.name.toLowerCase()} at the other end.`,
             }}
           />
-          {/* The outline itself, for other map apps: made here from the answer on screen. */}
+          {/* The range itself, for other map apps (the ground in sight, the outline, the typical circle): made here from the answer on screen. */}
           {files
             ? (
                 [
@@ -320,7 +320,7 @@ export function usePointRange({
                   key={extension}
                   size="sm"
                   variant="ghost"
-                  aria-label={`Download the outline as ${label}`}
+                  aria-label={`Download the range as ${label}`}
                   onClick={() => downloadText(rangeFileName(name, extension), text, type)}
                 >
                   <Download /> {label}

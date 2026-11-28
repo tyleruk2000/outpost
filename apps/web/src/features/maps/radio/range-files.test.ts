@@ -1,8 +1,8 @@
 /** The estimated range as GPX and KML for other map apps: well-formed, closed, longitude and latitude the right way round. */
-import { haversineMeters } from "@outpost/shared";
+import { destinationPoint, haversineMeters, RANGE_BEARINGS, rangeDistances } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
 import { rangeFixture } from "@/features/repeaters/map/range-fixture";
-import { rangeFileName, rangeGpx, rangeKml, rangeShapes } from "./range-files";
+import { pointInRing, type Ring, rangeFileName, rangeGpx, rangeKml, rangeShapes, ringArea, seenPolygons } from "./range-files";
 
 // Far from the equator and west of Greenwich, so a swapped pair would be off Africa's coast, not a rounding away.
 const AT = { lat: 57, lon: -3.4 };
@@ -51,10 +51,11 @@ describe("the range outline as files", () => {
     expect(point.getElementsByTagName("name")[0]!.textContent).toBe("Hill <top> & mast");
     const tracks = [...gpx.getElementsByTagName("trk")];
     expect(tracks.map((track) => track.getElementsByTagName("name")[0]!.textContent)).toEqual([
+      "Ground in sight",
       "Furthest ground in sight",
       expect.stringMatching(/^Typical range, /),
     ]);
-    for (const track of tracks) {
+    for (const track of tracks.slice(1)) {
       const points = [...track.getElementsByTagName("trkpt")].map((trkpt) => [
         Number(trkpt.getAttribute("lat")),
         Number(trkpt.getAttribute("lon")),
@@ -66,7 +67,7 @@ describe("the range outline as files", () => {
         expect(Math.abs(lon! - AT.lon)).toBeLessThan(0.5);
       }
     }
-    expect(gpx.getElementsByTagName("desc")[0]!.textContent).toMatch(/line of sight only.*can still be hidden by nearer ground/i);
+    expect(gpx.getElementsByTagName("desc")[0]!.textContent).toMatch(/line of sight only.*with holes where nearer ground hides it/i);
   });
 
   it("writes KML 2.2 that parses, the outline a closed polygon with longitude before latitude", () => {
@@ -94,6 +95,8 @@ describe("the range outline as files", () => {
     expect(ring.at(-1)).toEqual(ring[0]);
     for (const [x, y] of ring.slice(0, -1)) expect(haversineMeters(AT.lat, AT.lon, y, x)).toBeCloseTo(range.horizonMeters, -1);
     expect(parse(rangeGpx(input(range))!).getElementsByTagName("trk")).toHaveLength(1);
+    expect(seenPolygons(range)).toEqual([]);
+    expect(kml).not.toContain("Ground in sight");
   });
 
   it("has nothing to give when no ground is in sight", () => {
@@ -107,5 +110,114 @@ describe("the range outline as files", () => {
     expect(rangeFileName("Estimated range", "kml")).toBe("Estimated range.kml");
     expect(rangeFileName("Cairn / mast?", "gpx")).toBe("Cairn mast.gpx");
     expect(rangeFileName("???", "gpx")).toBe("Estimated range.gpx");
+  });
+});
+
+/**
+ * A viewshed with what a real one has: ground in sight all round near the aerial with a hidden hollow in it, a ridge
+ * in sight further out to the east, a gap to the south-west joined to the disc, and a patch that wraps across north.
+ */
+function patchyRule(bearing: number, meters: number): boolean {
+  return (
+    (meters <= 5_000 && !(bearing >= 90 && bearing < 100 && meters >= 2_000 && meters <= 3_000)) ||
+    (bearing >= 30 && bearing < 120 && meters >= 8_000 && meters <= 12_000) ||
+    (bearing >= 200 && bearing < 210 && meters <= 20_000) ||
+    ((bearing >= 350 || bearing < 10) && meters >= 15_000 && meters <= 16_000)
+  );
+}
+const patchy = () => rangeFixture("terrain", { seen: patchyRule });
+
+/** Whether a point is in the ground in sight the polygons give: in an outer ring and in none of its holes. */
+const inPolygons = (polygons: ReturnType<typeof seenPolygons>, point: [number, number]) =>
+  polygons.some((polygon) => pointInRing(point, polygon.outer) && !polygon.holes.some((hole) => pointInRing(point, hole)));
+
+/** A ring as the formats ask: closed, at least four positions, none repeated but the last, longitude then latitude. */
+function expectValidRing(ring: Ring) {
+  expect(ring.length).toBeGreaterThanOrEqual(4);
+  expect(ring.at(-1)).toEqual(ring[0]);
+  const corners = ring.slice(0, -1).map(([x, y]) => `${x},${y}`);
+  expect(new Set(corners).size, "no ring touches or crosses itself at a corner").toBe(corners.length);
+  for (const [x, y] of ring) {
+    expect(Math.abs(x - AT.lon)).toBeLessThan(0.5);
+    expect(Math.abs(y - AT.lat)).toBeLessThan(0.5);
+  }
+}
+
+describe("the ground in sight as polygons", () => {
+  it("covers exactly the readings in sight, the hollow left out as a hole", () => {
+    const range = patchy();
+    const polygons = seenPolygons(range);
+    // The disc with its hollow and the gap, the ridge, and the patch across north.
+    expect(polygons).toHaveLength(3);
+    expect(polygons.map((polygon) => polygon.holes.length).sort()).toEqual([0, 0, 1]);
+    const distances = rangeDistances();
+    let checked = 0;
+    for (let bearing = 0; bearing < RANGE_BEARINGS; bearing += 7)
+      for (let index = 3; index < distances.length; index += 11) {
+        const bearingDeg = (bearing * 360) / RANGE_BEARINGS;
+        const meters = distances[index]!;
+        if (meters > 25_000) continue;
+        const at = destinationPoint(AT, bearingDeg, meters);
+        expect(inPolygons(polygons, [at.lon, at.lat]), `${bearingDeg}° ${meters} m`).toBe(patchyRule(bearingDeg, meters));
+        checked += 1;
+      }
+    expect(checked).toBeGreaterThan(1000);
+  });
+
+  it("winds outer rings anticlockwise and holes clockwise, closed, each hole inside its own patch", () => {
+    for (const polygon of seenPolygons(patchy())) {
+      expectValidRing(polygon.outer);
+      expect(ringArea(polygon.outer)).toBeGreaterThan(0);
+      for (const hole of polygon.holes) {
+        expectValidRing(hole);
+        expect(ringArea(hole)).toBeLessThan(0);
+        for (const corner of hole) expect(pointInRing(corner, polygon.outer)).toBe(true);
+      }
+    }
+  });
+
+  it("is one disc with no hole where all is in sight out to a distance", () => {
+    const polygons = seenPolygons(rangeFixture("terrain"));
+    expect(polygons).toHaveLength(1);
+    expect(polygons[0]!.holes).toEqual([]);
+    for (const [x, y] of polygons[0]!.outer) expect(haversineMeters(AT.lat, AT.lon, y, x)).toBeCloseTo(18_000, -2);
+  });
+
+  it("goes in the KML as filled polygons with their holes, longitude before latitude", () => {
+    const range = patchy();
+    const kml = parse(rangeKml(input(range))!);
+    const placemark = [...kml.getElementsByTagName("Placemark")].find(
+      (each) => each.getElementsByTagName("name")[0]?.textContent === "Ground in sight",
+    )!;
+    expect(placemark.getElementsByTagName("styleUrl")[0]!.textContent).toBe("#seen");
+    const polygons = [...placemark.getElementsByTagName("Polygon")];
+    const expected = seenPolygons(range);
+    expect(polygons).toHaveLength(expected.length);
+    polygons.forEach((polygon, index) => {
+      const outer = kmlPairs(polygon.querySelector("outerBoundaryIs coordinates")!);
+      expect(outer).toEqual(expected[index]!.outer);
+      expectValidRing(outer);
+      expect(ringArea(outer)).toBeGreaterThan(0);
+      const holes = [...polygon.querySelectorAll("innerBoundaryIs coordinates")].map(kmlPairs);
+      expect(holes).toEqual(expected[index]!.holes);
+      for (const hole of holes) expect(ringArea(hole)).toBeLessThan(0);
+    });
+    expect(kml.querySelector('Style[id="seen"] PolyStyle color')!.textContent).toBe("8c5a9013");
+  });
+
+  it("goes in the GPX as one track, a closed segment for each ring, latitude and longitude in their own attributes", () => {
+    const range = patchy();
+    const gpx = parse(rangeGpx(input(range))!);
+    const track = [...gpx.getElementsByTagName("trk")].find(
+      (each) => each.getElementsByTagName("name")[0]!.textContent === "Ground in sight",
+    )!;
+    const segments = [...track.getElementsByTagName("trkseg")].map((segment) =>
+      [...segment.getElementsByTagName("trkpt")].map((point): [number, number] => [
+        Number(point.getAttribute("lon")),
+        Number(point.getAttribute("lat")),
+      ]),
+    );
+    expect(segments).toEqual(seenPolygons(range).flatMap((polygon) => [polygon.outer, ...polygon.holes]));
+    for (const segment of segments) expectValidRing(segment);
   });
 });

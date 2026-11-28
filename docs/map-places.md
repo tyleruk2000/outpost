@@ -33,10 +33,16 @@ If Outpost answers this computer only, a phone cannot open the links: share it u
 **Settings → Who can use this library**.
 
 The QR code for a range holds only the point and the heights. For the shape itself in other
-map apps, **GPX** and **KML** beside it download the outline, made on this device: the
-furthest ground in sight on each bearing joined into one closed line, the typical-range
-circle, and the point. Ground inside the outline can still be hidden by nearer ground; only
-Outpost's shading shows which. With no terrain the outline is the smooth-Earth horizon.
+map apps, **GPX** and **KML** beside it download it, made on this device: the ground in
+sight itself, as the map shades it (**Ground in sight**: each patch with holes where nearer
+ground hides what is inside it), the furthest ground in sight on each bearing joined into
+one closed line, the typical-range circle, and the point. In KML the ground in sight is
+filled polygons in the range's green, outer edges anticlockwise and holes clockwise; GPX has
+no polygons, so it is one track with a closed segment for each edge, which most apps draw as
+lines only. With no terrain there is nothing shaded and the outline is the smooth-Earth
+horizon. Broken ground makes a large file: a made-up viewshed of ridges every few hundred metres
+out to 40 km gave 20,000 corners, about 400 KB of KML and 1.1 MB of GPX. Not
+yet opened in OsmAnd, Google Earth or Gaia.
 
 ### Moving a saved place
 

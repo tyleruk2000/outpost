@@ -29,9 +29,9 @@ test("a radio range from any point: from the right-click menu, said in a card an
     await card.getByRole("button", { name: /^Heights and details/ }).click();
     await expect(card.getByText(/ground \d+ m above sea level/)).toBeVisible();
 
-    // The outline for other map apps, made in the page: a KML polygon, closed, longitude first, round the point.
+    // The range for other map apps, made in the page: KML polygons (the ground in sight first), closed, longitude first, round the point.
     const downloading = page.waitForEvent("download");
-    await card.getByRole("button", { name: "Download the outline as KML" }).click();
+    await card.getByRole("button", { name: "Download the range as KML" }).click();
     const download = await downloading;
     expect(download.suggestedFilename()).toBe("Estimated range.kml");
     const kml = fs.readFileSync((await download.path())!, "utf8");
@@ -47,7 +47,7 @@ test("a radio range from any point: from the right-click menu, said in a card an
       expect(Math.abs(lat! - 57)).toBeLessThan(1);
     }
     const gpxDownloading = page.waitForEvent("download");
-    await card.getByRole("button", { name: "Download the outline as GPX" }).click();
+    await card.getByRole("button", { name: "Download the range as GPX" }).click();
     expect((await gpxDownloading).suggestedFilename()).toBe("Estimated range.gpx");
     await idle(page);
 
