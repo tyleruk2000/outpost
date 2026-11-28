@@ -310,14 +310,18 @@ describe("search in two parts", () => {
   });
 
   it("stops at its budget for the whole search and names every collection it did not reach", async () => {
-    Object.assign(referenceBudgets, { inPartsMs: 300 });
-    const { base, kiwix } = await world(Array.from({ length: 8 }, (_, index) => book(index + 1, 180)));
+    // The first three answer at once and the rest never do, so what is reached does not hang on how fast this
+    // machine is: with 180 ms each against 300, a loaded machine reached fewer (outpost-ehet).
+    Object.assign(referenceBudgets, { inPartsMs: 1000 });
+    const books = Array.from({ length: 8 }, (_, index) => book(index + 1, index < 3 ? 0 : Number.POSITIVE_INFINITY));
+    const { base, kiwix } = await world(books);
     const lines = await readReference(base, "water");
     const end = lines.at(-1)!;
-    // Three at a time, 180 ms each: one round fits in 300 ms, the second is under way, the last two never began.
+    // Three at a time: the first three answered, the next three were under way when the budget ran out, the last two never began.
     expect(end.searched).toBe(3);
     expect(end.missing.map((item: Line) => item.title)).toEqual(["Book 04", "Book 05", "Book 06", "Book 07", "Book 08"]);
-    expect(end.at).toBeLessThan(450);
+    // It stopped when its budget ran out, not before: a timer is never early. (Nothing answered, so only the budget ends it.)
+    expect(end.at).toBeGreaterThanOrEqual(1000 - 5);
     await kiwix.idle();
     expect(kiwix.started).toHaveLength(6);
   });

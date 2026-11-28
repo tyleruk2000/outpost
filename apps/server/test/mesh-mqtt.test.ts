@@ -5,7 +5,7 @@
  * send them. Everything listens on 127.0.0.1 on a port the system chooses.
  */
 import net from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { socketBytes } from "../src/core/socket-bytes.ts";
 import { type BrokerLimits, createBroker, type MqttBroker } from "../src/modules/mesh/mqtt/broker.ts";
 import { createClient, type MqttClient } from "../src/modules/mesh/mqtt/client.ts";
@@ -48,7 +48,7 @@ afterEach(async () => {
 
 async function startBroker(
   limits: Partial<BrokerLimits> = {},
-  extra: { allowAddress?: (a: string) => boolean; port?: number; logins?: string[] } = {},
+  extra: { allowAddress?: (a: string) => boolean; port?: number; logins?: string[]; loginTimes?: number[] } = {},
 ): Promise<{ broker: MqttBroker; port: number; logged: string[] }> {
   const captured = captureLog();
   const broker = createBroker({
@@ -56,6 +56,7 @@ async function startBroker(
     port: extra.port ?? 0,
     checkLogin: (user, password) => {
       extra.logins?.push(user);
+      extra.loginTimes?.push(Date.now());
       return user === USER && password.equals(Buffer.from(PASSWORD));
     },
     allowAddress: extra.allowAddress ?? (() => true),
@@ -86,12 +87,13 @@ function startClient(port: number, overrides: Partial<Parameters<typeof createCl
   return { client, logged: captured.lines };
 }
 
-async function until(check: () => boolean, timeoutMs = 3000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!check()) {
-    if (Date.now() > deadline) throw new Error("Timed out waiting");
-    await new Promise((r) => setTimeout(r, 10));
-  }
+/**
+ * Waits until `check` holds, however long that takes on a loaded machine: the test's own
+ * time limit is the only one. A deadline of its own here was a guess at how fast timers and
+ * sockets answer, and failed when they were slow (outpost-o9fq).
+ */
+async function until(check: () => boolean): Promise<void> {
+  while (!check()) await new Promise((r) => setTimeout(r, 10));
 }
 
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -129,10 +131,6 @@ async function raw(port: number): Promise<Raw> {
     closedAt: () => closedAt,
     closed,
   };
-}
-
-async function closedWithin(r: Raw, ms: number): Promise<boolean> {
-  return Promise.race([r.closed.then(() => true), delay(ms).then(() => false)]);
 }
 
 function connectBytes(clientId: string, extra: { keepAliveSeconds?: number; password?: string; userName?: string | null } = {}): Buffer {
@@ -282,26 +280,30 @@ describe("MQTT client and broker together", () => {
     await until(() => client.status().state === "connected");
     await first.broker.close();
     await until(() => client.status().state === "away");
-    expect(client.status().retryAt).toBeGreaterThan(Date.now() - 50);
+    // The next try is set for after it went away (a time it recorded, not when this test looked).
+    expect(client.status().retryAt).toBeGreaterThan(client.status().since!);
     expect(client.status().lastError).toBeTruthy();
     // Let a few attempts fail against nothing, then bring the broker back on the same port.
     await delay(500);
     const second = await startBroker({}, { port: first.port });
-    await until(() => client.status().state === "connected", 3000);
+    await until(() => client.status().state === "connected");
     await until(() => second.broker.clients()[0]?.subscriptions.length === 1);
     expect(client.status().lastError).toBeNull();
   });
 
   it("backs off after a refused login rather than hammering", async () => {
     const logins: string[] = [];
-    const { port, logged } = await startBroker({}, { logins });
+    const loginTimes: number[] = [];
+    const { port, logged } = await startBroker({}, { logins, loginTimes });
     const { client, logged: clientLogged } = startClient(port, { password: "not-the-one-9", backoff: { firstMs: 200, maxMs: 5000 } });
     await until(() => client.status().state === "away");
     expect(client.status().lastError).toBe("The broker refused the user name or password.");
-    await delay(700);
-    // 0 ms, about 200 ms, then about 600 ms: three tries at most, not dozens.
-    expect(logins.length).toBeGreaterThanOrEqual(2);
-    expect(logins.length).toBeLessThanOrEqual(3);
+    // The waits between tries, not the tries counted in a stretch of time: a timer can be late on a loaded
+    // machine but never early, so each wait is at least the backoff, and doubles (200 ms, then 400 ms).
+    await until(() => loginTimes.length >= 3);
+    const gaps = [loginTimes[1]! - loginTimes[0]!, loginTimes[2]! - loginTimes[1]!];
+    expect(gaps[0]).toBeGreaterThanOrEqual(195);
+    expect(gaps[1]).toBeGreaterThanOrEqual(395);
     expect([...logged, ...clientLogged].join("\n")).not.toContain("not-the-one-9");
   });
 
@@ -317,9 +319,10 @@ describe("MQTT client and broker together", () => {
     try {
       const { client } = startClient(port, { keepAliveSeconds: 1, backoff: { firstMs: 5000, maxMs: 5000 } });
       await until(() => client.status().state === "connected");
-      const at = Date.now();
-      await until(() => client.status().state === "away", 4000);
-      expect(Date.now() - at).toBeGreaterThanOrEqual(1500);
+      // When each state began, as the client recorded it: not when this test got round to looking.
+      const connectedAt = client.status().since!;
+      await until(() => client.status().state === "away");
+      expect(client.status().since! - connectedAt).toBeGreaterThanOrEqual(1500);
       expect(client.status().lastError).toBe("The broker stopped answering.");
       await client.stop();
     } finally {
@@ -328,14 +331,16 @@ describe("MQTT client and broker together", () => {
   });
 
   it("leaves no timers or sockets behind after stop() and close()", async () => {
-    const kinds = () =>
-      process
-        .getActiveResourcesInfo()
-        .filter((k) => k === "Timeout" || k.startsWith("TCP"))
-        .sort()
-        .join(",");
-    await delay(20);
-    const before = kinds();
+    const counts = () => {
+      const counted = new Map<string, number>();
+      for (const kind of process.getActiveResourcesInfo())
+        if (kind === "Timeout" || kind.startsWith("TCP")) counted.set(kind, (counted.get(kind) ?? 0) + 1);
+      return counted;
+    };
+    // No more of each than there were before: what an earlier test left closing may still go away meanwhile, as it
+    // did on a loaded machine, where waiting for the very same list never ended (outpost-o9fq).
+    const noMoreThan = (before: Map<string, number>) => [...counts()].every(([kind, count]) => count <= (before.get(kind) ?? 0));
+    const before = counts();
     const { broker, port } = await startBroker();
     const { client } = startClient(port, { subscriptions: [{ filter: "a/#", qos: 1 }] });
     const r = await raw(port); // one that never logs in, so a connect timer is running
@@ -351,7 +356,7 @@ describe("MQTT client and broker together", () => {
     expect((await waiting).matched).toBe(2);
     r.sock.destroy();
     silent.sock.destroy();
-    await until(() => kinds() === before);
+    await until(() => noMoreThan(before));
     expect(client.status()).toEqual({ state: "stopped", since: null, lastError: null, retryAt: null });
   });
 });
@@ -361,7 +366,7 @@ describe("MQTT broker against hand-built packets", () => {
     const { port } = await startBroker();
     const r = await raw(port);
     r.sock.write(Buffer.from([0x10, 0xff, 0xff, 0xff, 0xff, 0x01]));
-    expect(await closedWithin(r, 2000)).toBe(true);
+    await r.closed;
     expect(r.received().length).toBe(0);
   });
 
@@ -371,7 +376,7 @@ describe("MQTT broker against hand-built packets", () => {
     // CONNECT, protocol MQTT 4, clean session, keep-alive 60, then a client id said to be 100 bytes long holding 3.
     const body = [0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x3c, 0x00, 0x64, 0x61, 0x62, 0x63];
     r.sock.write(Buffer.from([0x10, body.length, ...body]));
-    expect(await closedWithin(r, 2000)).toBe(true);
+    await r.closed;
     expect(r.received().length).toBe(0);
   });
 
@@ -380,11 +385,11 @@ describe("MQTT broker against hand-built packets", () => {
     const r = await rawLoggedIn(port, "big");
     // A PUBLISH whose header says 2 MB: refused before any of the body is sent or held.
     r.sock.write(Buffer.from([0x30, 0x80, 0x80, 0x80, 0x01]));
-    expect(await closedWithin(r, 2000)).toBe(true);
+    await r.closed;
     // And one that gets there gradually, just over the limit.
     const r2 = await rawLoggedIn(port, "big2");
     r2.sock.write(publishBytes("a/b", 0, "x".repeat(1100)));
-    expect(await closedWithin(r2, 2000)).toBe(true);
+    await r2.closed;
     // The broker still serves others.
     await rawLoggedIn(port, "after");
     expect(broker.clients().map((c) => c.clientId)).toEqual(["after"]);
@@ -394,7 +399,7 @@ describe("MQTT broker against hand-built packets", () => {
     const { port } = await startBroker();
     const r = await raw(port);
     r.sock.write(encodePacket({ type: "pingreq" }));
-    expect(await closedWithin(r, 2000)).toBe(true);
+    await r.closed;
     expect(r.received().length).toBe(0);
   });
 
@@ -403,7 +408,7 @@ describe("MQTT broker against hand-built packets", () => {
     const r = await raw(port);
     const body = [0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x03, 0x02, 0x00, 0x3c, 0x00, 0x01, 0x78];
     r.sock.write(Buffer.from([0x10, body.length, ...body]));
-    expect(await closedWithin(r, 3000)).toBe(true);
+    await r.closed;
     expect([...r.received()]).toEqual([0x20, 0x02, 0x00, 0x01]);
   });
 
@@ -412,7 +417,7 @@ describe("MQTT broker against hand-built packets", () => {
     const { port, logged } = await startBroker({}, { logins });
     const r = await raw(port);
     r.sock.write(connectBytes("radio-1", { password: "hunter2-wrong-pass" }));
-    expect(await closedWithin(r, 3000)).toBe(true);
+    await r.closed;
     expect([...r.received()]).toEqual([0x20, 0x02, 0x00, 0x04]);
     expect(logins).toEqual([USER]);
     expect(logged.length).toBeGreaterThan(0);
@@ -427,7 +432,7 @@ describe("MQTT broker against hand-built packets", () => {
     const { port } = await startBroker({}, { logins });
     const r = await raw(port);
     r.sock.write(connectBytes("anon", { userName: null }));
-    expect(await closedWithin(r, 3000)).toBe(true);
+    await r.closed;
     expect([...r.received()]).toEqual([0x20, 0x02, 0x00, 0x04]);
     expect(logins).toEqual([]);
   });
@@ -447,7 +452,7 @@ describe("MQTT broker against hand-built packets", () => {
         password: Buffer.from(PASSWORD),
       }),
     );
-    expect(await closedWithin(r, 3000)).toBe(true);
+    await r.closed;
     expect([...r.received()]).toEqual([0x20, 0x02, 0x00, 0x02]);
   });
 
@@ -455,36 +460,49 @@ describe("MQTT broker against hand-built packets", () => {
     const { broker, port } = await startBroker();
     const first = await rawLoggedIn(port, "radio");
     const second = await rawLoggedIn(port, "radio");
-    expect(await closedWithin(first, 2000)).toBe(true);
+    await first.closed;
     expect(second.closedAt()).toBeNull();
     expect(broker.clients()).toHaveLength(1);
     expect(broker.clients()[0]?.clientId).toBe("radio");
   });
 
   it("closes a client silent for one and a half keep-alive periods, and not one that pings", async () => {
+    // The allowance the broker sets is read from the socket, not timed: a timer may be late on a loaded
+    // machine, so how long after the period a close came says nothing (outpost-o9fq).
+    const idle = vi.spyOn(net.Socket.prototype, "setTimeout");
     const { port } = await startBroker();
+    // Taken before it logs in: the broker's wait starts after this, so the close cannot come sooner.
+    const start = Date.now();
     const quiet = await rawLoggedIn(port, "quiet", 1);
     const pinging = await rawLoggedIn(port, "pinging", 1);
-    const start = Date.now();
-    const pings = setInterval(() => pinging.sock.write(encodePacket({ type: "pingreq" })), 500);
+    expect(idle.mock.calls.filter(([ms]) => ms === 1500)).toHaveLength(2);
+    idle.mockRestore();
+    // Pings as soon as each answer comes: the line is never quiet for longer than one answer takes.
+    let stopped = false;
+    const ping = () => {
+      if (!stopped && pinging.closedAt() === null) pinging.sock.write(encodePacket({ type: "pingreq" }));
+    };
+    pinging.sock.on("data", () => setImmediate(ping));
+    ping();
     try {
       await quiet.closed;
-      const after = quiet.closedAt()! - start;
-      expect(after).toBeGreaterThanOrEqual(1300);
-      expect(after).toBeLessThan(2500);
-      await delay(300);
+      expect(quiet.closedAt()! - start).toBeGreaterThanOrEqual(1500);
+      // Answered again after the quiet one was closed, and still open.
+      const answers = () => pinging.packets().filter((p) => p.type === "pingresp").length;
+      const before = answers();
+      await until(() => answers() > before);
       expect(pinging.closedAt()).toBeNull();
-      expect(pinging.packets().filter((p) => p.type === "pingresp").length).toBeGreaterThan(0);
     } finally {
-      clearInterval(pings);
+      stopped = true;
     }
   });
 
   it("closes a connection that sends no CONNECT in time", async () => {
     const { port } = await startBroker({ connectTimeoutMs: 200 });
-    const r = await raw(port);
+    // Taken before connecting: the broker's wait starts after this, however late this side hears it connected.
     const start = Date.now();
-    expect(await closedWithin(r, 2000)).toBe(true);
+    const r = await raw(port);
+    await r.closed;
     expect(Date.now() - start).toBeGreaterThanOrEqual(150);
   });
 
@@ -494,18 +512,19 @@ describe("MQTT broker against hand-built packets", () => {
     const b = await raw(port);
     await delay(50);
     const c = await raw(port);
-    expect(await closedWithin(c, 2000)).toBe(true);
+    await c.closed;
     expect(a.closedAt()).toBeNull();
     expect(b.closedAt()).toBeNull();
   });
 
   it("closes a client that publishes faster than the rate limit", async () => {
-    const { broker, port } = await startBroker({ publishesPerSecond: 5, publishBurst: 5 });
+    // Next to no refill: at 5 a second, a pause of 200 ms while the packets were read (a loaded machine) let a sixth in.
+    const { broker, port } = await startBroker({ publishesPerSecond: 0.001, publishBurst: 5 });
     const heard: string[] = [];
     broker.onPublish((topic) => heard.push(topic));
     const r = await rawLoggedIn(port, "chatty");
     r.sock.write(Buffer.concat(Array.from({ length: 20 }, () => publishBytes("msh/a", 0))));
-    expect(await closedWithin(r, 2000)).toBe(true);
+    await r.closed;
     expect(heard).toHaveLength(5);
   });
 
@@ -518,13 +537,13 @@ describe("MQTT broker against hand-built packets", () => {
 
     const qos2 = await rawLoggedIn(port, "qos2");
     qos2.sock.write(publishBytes("msh/a", 2));
-    expect(await closedWithin(qos2, 2000)).toBe(true);
+    await qos2.closed;
 
     const wild = await rawLoggedIn(port, "wild");
     // Built by hand, as the encoder would write it: a PUBLISH to msh/+.
     const topic = Buffer.from("msh/+");
     wild.sock.write(Buffer.from([0x30, 2 + topic.length + 1, 0x00, topic.length, ...topic, 0x21]));
-    expect(await closedWithin(wild, 2000)).toBe(true);
+    await wild.closed;
   });
 
   it("refuses bad filters in SUBSCRIBE with 0x80, grants QoS 2 as 1, and answers UNSUBSCRIBE", async () => {
@@ -548,7 +567,7 @@ describe("MQTT broker against hand-built packets", () => {
     await until(() => r.packets().some((p) => p.type === "unsuback"));
     expect(broker.clients()[0]?.subscriptions).toEqual(["b/+"]);
     r.sock.write(encodePacket({ type: "disconnect" }));
-    expect(await closedWithin(r, 3000)).toBe(true);
+    await r.closed;
   });
 
   it("closes a connection from an address that is not allowed before reading anything", async () => {
@@ -563,7 +582,7 @@ describe("MQTT broker against hand-built packets", () => {
       },
     );
     const r = await raw(port);
-    expect(await closedWithin(r, 2000)).toBe(true);
+    await r.closed;
     expect(seen).toEqual(["127.0.0.1"]);
   });
 });
