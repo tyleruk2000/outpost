@@ -215,7 +215,7 @@ export function DirectionsPicker({
       role="dialog"
       aria-modal="true"
       aria-label={label === "To" ? "Where to?" : label === "From" ? "Where from?" : `${label}: where?`}
-      className="fixed inset-0 z-(--z-dialog) flex flex-col bg-page md:hidden"
+      className="fixed inset-0 z-(--z-dialog) flex flex-col bg-page"
     >
       <div className="shrink-0 bg-spine pt-[env(safe-area-inset-top)] pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))]">
         <div className="flex h-[60px] items-center gap-1">

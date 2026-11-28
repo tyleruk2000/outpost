@@ -407,3 +407,48 @@ body:has(.outpost-fill[data-map-style="night"]) .bg-danger {
     --offset-right: calc(24px + 2.25rem) !important;
   }
 }
+
+/*
+ * An iPad held upright (768 to 1023 px with a finger: hooks.ts, `useSheetAtSide`): the phone's bar, map and sheet, the
+ * sheet a 24rem panel at the leading edge of the map rather than across its foot, and a task's sheet the same. The
+ * search bar stands over the panel; the map's buttons, its cards and its readout are in the map beside it. A card
+ * that takes the sheet's place takes it at the leading edge.
+ */
+[data-sheet-side] :is(.outpost-sheet, [data-task-sheet]) {
+  right: auto;
+  width: min(24rem, 100%);
+  border-inline-end: 1px solid var(--border);
+  border-start-start-radius: 0;
+}
+/* The handle's bar in the middle of the handle, beside Nearest and Directions, not under them. */
+[data-sheet-side] .outpost-sheet [data-sheet-peek] > button {
+  position: relative;
+}
+[data-sheet-side] [data-task-sheet]:not([data-full]) {
+  max-height: 100%;
+}
+[data-sheet-side] .outpost-furniture {
+  bottom: 12px;
+  /* Over the panel: the search box's list of results drops over it. The rest of the column is beside the panel. */
+  z-index: 21;
+}
+[data-sheet-side] .outpost-furniture > :first-child {
+  width: calc(min(24rem, 100%) - 24px);
+}
+[data-sheet-side] .outpost-furniture:not([data-docked]) > :is(.outpost-furniture-clear, :last-child:not(:first-child)) {
+  margin-inline-start: 24rem;
+}
+[data-sheet-side] .outpost-furniture[data-docked] > :last-child {
+  align-self: flex-start;
+  width: min(24rem, 100%);
+}
+[data-sheet-side] .outpost-furniture-dock > .outpost-map-card {
+  border-inline-end: 1px solid var(--border);
+  border-start-start-radius: 0;
+}
+/* The Layers and Tools sheets rise at the leading edge too, as wide as the panel. */
+body:has([data-sheet-side]) .outpost-map-sheet {
+  right: auto;
+  width: min(24rem, 100vw);
+  border-inline-end: 1px solid var(--border);
+}

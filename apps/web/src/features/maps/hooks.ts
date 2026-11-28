@@ -6,16 +6,41 @@ import { FALLBACK_NIGHT, FALLBACK_THEME } from "./lib/palette";
 import type { MapFlavour, MapTheme } from "./lib/style";
 import { readStored, writeStored } from "./lib/view";
 
-/** True from the `md` breakpoint up, where the sidebar and the side panel are shown. */
-export function useIsDesktop(): boolean {
-  const [desktop, setDesktop] = useState(() => window.matchMedia("(min-width: 48rem)").matches);
+/**
+ * Where Maps has its wide layout, the panel beside the map: from 1024 px, and from 768 px with a mouse or a trackpad.
+ * An iPad held upright (768 to 1023 px, a finger) has the phone's bar, map and sheet, the sheet at its leading edge
+ * (docs/development/maps-redesign.md, part 4).
+ */
+export const MAPS_WIDE = "(min-width: 64rem), (min-width: 48rem) and (pointer: fine), (min-width: 48rem) and (pointer: none)";
+
+/** Whether Maps has its wide layout just now, for a choice made once inside a press or a link. */
+export const isWideNow = () => window.matchMedia(MAPS_WIDE).matches;
+
+function useMatches(query: string): boolean {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
-    const media = window.matchMedia("(min-width: 48rem)");
-    const onChange = (event: MediaQueryListEvent) => setDesktop(event.matches);
+    const media = window.matchMedia(query);
+    setMatches(media.matches);
+    const onChange = (event: MediaQueryListEvent) => setMatches(event.matches);
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
-  }, []);
-  return desktop;
+  }, [query]);
+  return matches;
+}
+
+/** True where Maps has the side panel and the named buttons over the map (`MAPS_WIDE`); false for the phone's model. */
+export function useIsDesktop(): boolean {
+  return useMatches(MAPS_WIDE);
+}
+
+/**
+ * The phone's model on a screen 768 px wide or more (an iPad held upright): its sheet is a 24rem panel at the leading
+ * edge of the map rather than across the foot, and there is no bar of screens at the foot to make room for.
+ */
+export function useSheetAtSide(): boolean {
+  const wide = useIsDesktop();
+  const tabletWidth = useMatches("(min-width: 48rem)");
+  return tabletWidth && !wide;
 }
 
 /** State that is remembered in this browser. */

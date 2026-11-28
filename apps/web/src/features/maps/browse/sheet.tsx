@@ -60,7 +60,7 @@ export function MapSheet({
           aria-describedby={undefined}
           onCloseAutoFocus={focusReturn.onCloseAutoFocus}
           className={cn(
-            "outpost-touch fixed inset-x-0 bottom-0 z-(--z-dialog) flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] flex-col",
+            "outpost-touch outpost-map-sheet fixed inset-x-0 bottom-0 z-(--z-dialog) flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] flex-col",
             "rounded-t-[14px] border-t border-border bg-raised pb-[env(safe-area-inset-bottom)] shadow-dialog focus:outline-none data-[state=open]:animate-sheet",
           )}
           style={drag > 0 ? { transform: `translateY(${drag}px)` } : undefined}

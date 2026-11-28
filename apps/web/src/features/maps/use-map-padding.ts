@@ -1,0 +1,83 @@
+/**
+ * Where the map keeps its centre: the camera's padding, worked out from what lies over the map. On a phone the
+ * search bar or a task's bar is at the top and the sheet at the foot; on an iPad held upright the sheet is a panel
+ * at the leading edge instead (`side`); on a wide screen little lies over the map but the column of named buttons.
+ * Also how tall a card in the sheet's place may be (`dockRoom`), from the foot of the map to just below its centre.
+ */
+import { type RefObject, useEffect, useState } from "react";
+import type { MapEngine } from "./map/engine";
+import type { ClearSpace } from "./map-furniture";
+import { type Detent, detentHeight } from "./side-panel";
+
+/** The width of the sheet at the leading edge on an iPad held upright, in rem (maps.css, `[data-sheet-side]`). */
+export const SIDE_SHEET_REM = 24;
+
+export interface PaddingInput {
+  engine: MapEngine | null;
+  area: RefObject<HTMLDivElement | null>;
+  isDesktop: boolean;
+  compact: boolean;
+  /** The sheet is a panel at the leading edge (an iPad held upright). */
+  side: boolean;
+  detent: Detent;
+  peekHeight: number;
+  clear: ClearSpace & { held: number };
+  /** The page to print is laid out on a phone: no room is kept for a card. */
+  printing: boolean;
+  inTask: boolean;
+  taskHeight: number;
+}
+
+/** The camera's padding and the room of a docked card for a map area `height` px tall (pure, for the tests). */
+export function mapPadding(input: Omit<PaddingInput, "engine" | "area"> & { height: number; rem: number }) {
+  const { isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight, height, rem } = input;
+  const wide = isDesktop && !compact;
+  // On a phone the search box is across the top; what it takes is measured, as larger text makes it taller.
+  const top = wide ? 16 : clear.top;
+  // A page being laid out on a phone has the sheet, not a card: no room is kept for a card to come up into, nor for
+  // the coordinates that have stepped aside for it. The box then has all of the clear map, and the centre its middle.
+  const cardless = !isDesktop && printing;
+  const foot = cardless ? clear.bottom : clear.held;
+  // At the leading edge, the sheet lies beside the map's centre, not under it: only the readout is at the foot.
+  const under = isDesktop
+    ? compact
+      ? foot
+      : 0
+    : side
+      ? clear.bottom
+      : inTask
+        ? taskHeight + clear.bottom
+        : detentHeight(detent === "peek" ? "peek" : "half", height, peekHeight) + foot;
+  // The centre is kept two fifths of the way down the clear part of the map, not half way: a card that comes up
+  // from the foot of it (which may take three fifths, less a margin; see maps.css) then never covers the centre,
+  // and the map does not have to move when a card appears or grows. Beside the sheet a card is in the sheet's place.
+  const fifth = wide || cardless || inTask || side ? 0 : Math.max(0, height - top - under) * 0.2;
+  const sheet = under + fifth;
+  // Room kept at the foot that nothing lies over: the fifth for a card, and what is held while something is in hand.
+  const spare = side ? 0 : fifth + (foot - clear.bottom);
+  // A short screen (a phone on its side) keeps some map clear whatever lies over it.
+  const bottom = Math.max(0, Math.min(sheet, height - top - 96));
+  // The column of map buttons on the right is 44 px wide, 12 px in from the edge: a phone's and a compact wide
+  // screen's camera do not keep that room (the centre stays the middle), but a fit does, so a route never ends under it.
+  const left = side ? Math.round(SIDE_SHEET_REM * rem) : 0;
+  const padding = { top, right: wide ? 56 : 0, bottom, left };
+  // The cross that marks the centre is 20 px across: a card at the foot stops 12 px short of it. Beside the sheet a card
+  // has the sheet's whole height.
+  const centre = top + Math.max(0, height - top - bottom) / 2;
+  const dockRoom = wide ? undefined : side ? Math.max(0, height - 24) : Math.max(0, Math.round(height - centre - 22));
+  return { padding, steady: !isDesktop || compact, spare, fitRight: wide ? 0 : 56, dockRoom };
+}
+
+export function useMapPadding(input: PaddingInput): number | undefined {
+  const { engine, area, isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight } = input;
+  const [dockRoom, setDockRoom] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (!engine) return;
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const height = area.current?.clientHeight ?? 0;
+    const next = mapPadding({ isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight, height, rem });
+    engine.setPadding(next.padding, next.steady, next.spare, next.fitRight);
+    setDockRoom(next.dockRoom);
+  }, [engine, area, isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight]);
+  return dockRoom;
+}

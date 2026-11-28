@@ -72,7 +72,7 @@ import { FindRoutePanel } from "./find-route/find-route-panel";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
 import { PREVIEW_TRACK_ID } from "./find-route/words";
 import { useGreyLine } from "./grey-line/grey-line";
-import { setNightShading, useGeolocation, useIsDesktop, useMapTheme, useStoredState } from "./hooks";
+import { isWideNow, setNightShading, useGeolocation, useIsDesktop, useMapTheme, useSheetAtSide, useStoredState } from "./hooks";
 import { useSatellite } from "./imagery/use-satellite";
 import { KeepBar, KeepSheet } from "./keep/keep-task";
 import { useKeepMap } from "./keep/use-keep-map";
@@ -140,10 +140,11 @@ import { pointName } from "./road-route/point-field";
 import type { RoadRouteIntent, ShownRoute } from "./road-route/road-route-panel";
 import { addRoadsLink } from "./road-route/route-needs";
 import { SearchBox } from "./search-box";
-import { DesktopPanel, type Detent, detentHeight, MobileSheet, PANEL_TABS, type PanelTab, PanelTabs, PEEK_HEIGHT } from "./side-panel";
+import { DesktopPanel, type Detent, MobileSheet, PANEL_TABS, type PanelTab, PanelTabs, PEEK_HEIGHT } from "./side-panel";
 import { TaskFrameProvider } from "./task/frame";
 import { phoneTaskOf } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
+import { useMapPadding } from "./use-map-padding";
 
 /** "Print or save as PDF", fetched when it is first asked for. */
 const PrintTool = lazy(() => import("./print/print-tool"));
@@ -200,6 +201,8 @@ export default function MapsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const isDesktop = useIsDesktop();
+  /** An iPad held upright: the phone's model, its sheet a panel at the leading edge of the map. */
+  const side = useSheetAtSide();
   /** A finger, not a mouse (a tablet at any width): the map's own controls are 44 px each. */
   const coarse = useMediaQuery("(pointer: coarse)");
   const { flavour, theme } = useMapTheme();
@@ -241,8 +244,6 @@ export default function MapsPage() {
   const [peekHeight, setPeekHeight] = useState(PEEK_HEIGHT);
   /** On a phone: how much of the map the search box and the readout take, as `MapFurniture` measured them. */
   const [clear, setClear] = useState<ClearSpace & { held: number }>({ top: 64, bottom: 98, held: 98 });
-  /** On a phone: from the foot of the map up to just below its centre, the room a card in the sheet's place may take. */
-  const [dockRoom, setDockRoom] = useState<number | undefined>(undefined);
   /**
    * On a wide screen whose map is too narrow (large text on a computer, the panel open on a small laptop) or too short
    * for the column of tools: the phone's layout over the map, with as many tools as fit and the rest under More, and the
@@ -514,7 +515,7 @@ export default function MapsPage() {
       if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
       // On a phone the place is a task whose sheet comes up over the foot of the map: once it has, the place is slid
       // into the clear map above it if it is under it.
-      if (!window.matchMedia("(min-width: 48rem)").matches) setReveal({ lat: marker.lat, lon: marker.lon });
+      if (!isWideNow()) setReveal({ lat: marker.lat, lon: marker.lon });
     },
     [engine, showPanel, unpick],
   );
@@ -603,7 +604,7 @@ export default function MapsPage() {
     if (tab === "routes" && params.get("road") === "1") {
       setFinding(false);
       // On a phone, Directions itself; on a wide screen, the form in the panel.
-      if (window.matchMedia("(min-width: 48rem)").matches) setRoadRouting(true);
+      if (isWideNow()) setRoadRouting(true);
       else return directions.start({});
     }
     // On a phone, places, routes and sun open that page of the sheet, layers and offline the Layers sheet (showPanel).
@@ -615,7 +616,7 @@ export default function MapsPage() {
     const offline = new URLSearchParams(location.search).get("offline");
     if (offline === "places") navigate("/maps/data?names=1", { replace: true });
     else if (offline === "roads") navigate("/maps/data?add=1&kinds=roads", { replace: true });
-    else if (offline === "draw" && !window.matchMedia("(min-width: 48rem)").matches) {
+    else if (offline === "draw" && !isWideNow()) {
       // On a phone an area is drawn on the map with its card in the sheet's place, not inside the Layers sheet over it.
       browse.setDrawingArea(true);
       setDetent("peek");
@@ -847,45 +848,9 @@ export default function MapsPage() {
     engine?.setCursor(tool === "browse" || tool === "print" ? "" : "crosshair");
   }, [engine, tool]);
 
-  // "Fit" and "fly" should land in the part of the map that is not under the chrome.
-  useEffect(() => {
-    if (!engine) return;
-    // On a phone the search box is across the top; what it takes is measured, as larger text makes it taller.
-    const top = isDesktop && !compact ? 16 : clear.top;
-    const height = area.current?.clientHeight ?? 0;
-    // On a phone: the sheet (at most half the height, as "full" hides the map anyway) and, above it, the readout
-    // with whatever is written under it (while the sheet is lowered, today's sunrise and sunset) and the credits.
-    // A page being laid out on a phone has the sheet, not a card: no room is kept for a card to come up into, nor for
-    // the coordinates that have stepped aside for it. The box then has all of the clear map, and the centre its middle.
-    const cardless = !isDesktop && tool === "print";
-    const foot = cardless ? clear.bottom : clear.held;
-    // A compact wide screen has no sheet: only the readout at the foot.
-    const under = isDesktop
-      ? compact
-        ? foot
-        : 0
-      : inTask
-        ? taskHeight + clear.bottom
-        : detentHeight(detent === "peek" ? "peek" : "half", height, peekHeight) + foot;
-    // The centre is kept two fifths of the way down the clear part of the map, not half way: a card that comes up
-    // from the foot of it (which may take three fifths, less a margin; see maps.css) then never covers the centre,
-    // and the map does not have to move when a card appears or grows.
-    const fifth = (isDesktop && !compact) || cardless || inTask ? 0 : Math.max(0, height - top - under) * 0.2;
-    const sheet = under + fifth;
-    // Room kept at the foot that nothing lies over: the fifth for a card, and what is held while something is in hand.
-    const spare = fifth + (foot - clear.bottom);
-    // A short screen (a phone on its side) keeps some map clear whatever lies over it.
-    const bottom = Math.max(0, Math.min(sheet, height - top - 96));
-    // A phone's sheet covers the lower part of the map, so there the camera keeps the space all the time and the
-    // centre of the map is in the part that shows. On a wide screen nothing lies over the middle of the map.
-    // The column of map buttons on the right is 44 px wide, 12 px in from the edge: a phone's and a compact wide
-    // screen's camera do not keep that room (the centre stays the middle), but a fit does, so a route never ends under it.
-    const wide = isDesktop && !compact;
-    engine.setPadding({ top, right: wide ? 56 : 0, bottom, left: 0 }, !isDesktop || compact, spare, wide ? 0 : 56);
-    // The cross that marks the centre is 20 px across: a card at the foot stops 12 px short of it.
-    const centre = top + Math.max(0, height - top - bottom) / 2;
-    setDockRoom(isDesktop && !compact ? undefined : Math.max(0, Math.round(height - centre - 22)));
-  }, [engine, isDesktop, compact, detent, peekHeight, clear, tool, inTask, taskHeight]);
+  // "Fit" and "fly" should land in the part of the map that is not under the chrome (use-map-padding.ts).
+  const printing = tool === "print";
+  const dockRoom = useMapPadding({ engine, area, isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight });
 
   // The route of Directions is fitted again into what is left when the sheet under it changes height (the answer
   // comes, the steps are put away), so that it is never under the sheet.
@@ -1821,11 +1786,15 @@ export default function MapsPage() {
   return (
     <div
       data-map-style={mapStyle}
+      // The sheet at the leading edge (an iPad held upright): maps.css lays it, a task's sheet and the map's furniture out.
+      data-sheet-side={side ? "" : undefined}
       // On a phone Maps has the whole height: no app bar at the top (ownsTopBar in components/shell-bars.ts), the room of
-      // a notch kept in the spine's colour, and the bar of screens at the foot unless a task has put it away.
+      // a notch kept in the spine's colour, and the bar of screens at the foot unless a task has put it away. An iPad
+      // held upright has the phone's model beside the rail of screens, with no bar at the foot.
       className={cn(
-        "outpost-fill relative isolate flex h-dvh overflow-hidden max-md:bg-spine max-md:pt-[env(safe-area-inset-top)]",
-        inTask ? "max-md:flex-col" : "max-md:pb-[var(--mobile-nav-height,calc(3.5rem+env(safe-area-inset-bottom)))]",
+        "outpost-fill relative isolate flex h-dvh overflow-hidden",
+        !isDesktop && "bg-spine pt-[env(safe-area-inset-top)]",
+        inTask ? !isDesktop && "flex-col" : !isDesktop && !side && "pb-[var(--mobile-nav-height,calc(3.5rem+env(safe-area-inset-bottom)))]",
       )}
     >
       {/* The bar of the task in hand on a phone is put here by the task (task/frame.tsx). */}
@@ -1875,7 +1844,7 @@ export default function MapsPage() {
         {/* The point "the centre of the map" means, wherever something on screen is reading it: the readout while it
             says "Centre", the Sun tab, and a route drawn from the keyboard, where it is where the next point will go. */}
         {/* Not over a route being read: only while a point of it is chosen on the map, where the cross is the point. */}
-        {engine && (isDesktop || (inTask ? taskCross && !taskFull : detent !== "full")) ? (
+        {engine && (isDesktop || (inTask ? taskCross && (side || !taskFull) : side || detent !== "full")) ? (
           <CentreMark
             engine={engine}
             always={
@@ -1888,7 +1857,7 @@ export default function MapsPage() {
 
         <MapFurniture
           phone={!isDesktop || compact}
-          covered={!isDesktop && (inTask ? taskFull : detent === "full")}
+          covered={!isDesktop && !side && (inTask ? taskFull : detent === "full")}
           docked={docked && !inTask}
           dockRoom={dockRoom}
           onClear={onClear}
@@ -1982,7 +1951,7 @@ export default function MapsPage() {
               onFormatChange={setFormat}
               credits={engine ? credits : []}
               // A task's sheet that leaves under 240 px of map: the credits fold to one word, clear of what the task shows.
-              tight={inTask && (area.current?.clientHeight ?? 0) - taskHeight < 240}
+              tight={inTask && !side && (area.current?.clientHeight ?? 0) - taskHeight < 240}
               heights={{ terrain: sources.data?.hasTerrain ?? false, onGetTerrain: () => openOffline({ type: "add" }) }}
               underReadout={
                 engine && (sunLine || isDesktop) ? (
@@ -1999,9 +1968,10 @@ export default function MapsPage() {
               // The same while a page to print is laid out, when the sheet is raised and the box has what map is left:
               // with the coordinates there, the box on a phone in a browser was 55 px across, too small to take hold of.
               className={cn(
-                "w-full max-md:flex-col max-md:flex-nowrap max-md:items-stretch",
+                "w-full",
+                !isDesktop && "flex-col flex-nowrap items-stretch",
                 // A task keeps the map for what it shows: the coordinates and the sun times step aside while it is in hand.
-                (repeaters.ranging || tool === "print" || inTask) && "max-md:[&_.outpost-readout-row]:hidden",
+                !isDesktop && (repeaters.ranging || tool === "print" || inTask) && "[&_.outpost-readout-row]:hidden",
               )}
             />
           }
