@@ -868,8 +868,50 @@ export function createSearchService(ctx: AppContext): SearchService {
     return { chunks: passages.length, changed: true, rowId };
   });
 
-  const suggester = createSuggester(sqlite, (error) =>
-    ctx.log.error({ err: error }, "the word list of the search index could not be read: the index may need building again"),
+  /**
+   * The passages the current household may not see (another household's plans, supplies and medical sheets), and how
+   * many of them hold each word as written. Everything that tells what the library holds (how many passages hold a
+   * word, the word list for "Did you mean", which items hold every word) leaves them out, or a search in one household
+   * would say what another's sheets say. Read again whenever the database or the current household has changed: few
+   * items are kept per household, so it is quick.
+   */
+  const privatePassages = sqlite.prepare(
+    `SELECT c.id AS id, c.title AS title, c.heading AS heading, c.text AS text,
+            json_extract(e.meta, '$.household') AS household, json_extract(e.meta, '$.households') AS households
+     FROM search_entities e JOIN chunks c ON c.entity_row_id = e.id
+     WHERE json_extract(e.meta, '$.household') IS NOT NULL OR json_extract(e.meta, '$.households') IS NOT NULL`,
+  );
+  const changesSoFar = sqlite.prepare("SELECT total_changes() AS n").pluck();
+  let hiddenKept: { key: string; passages: ReadonlySet<number>; words: ReadonlyMap<string, number> } | null = null;
+  function hiddenHere(): { passages: ReadonlySet<number>; words: ReadonlyMap<string, number> } {
+    const household = ctx.services.households.currentId();
+    const key = `${household} ${changesSoFar.get() as number}`;
+    if (hiddenKept?.key === key) return hiddenKept;
+    const passages = new Set<number>();
+    const words = new Map<string, number>();
+    for (const row of privatePassages.all() as Array<{ id: number; title: string; heading: string; text: string; household: unknown; households: unknown }>) {
+      if (belongsTo({ kind: "", households: householdsOf(row.household, row.households) }, household)) continue;
+      passages.add(row.id);
+      // As the word list reads them (unicode61, diacritics removed): each word once per passage.
+      const seen = new Set(
+        `${row.title} ${row.heading} ${row.text}`
+          .normalize("NFKD")
+          .replace(/\p{M}/gu, "")
+          .toLowerCase()
+          .split(/[^\p{L}\p{N}]+/u)
+          .filter(Boolean),
+      );
+      for (const word of seen) words.set(word, (words.get(word) ?? 0) + 1);
+    }
+    hiddenKept = { key, passages, words };
+    return hiddenKept;
+  }
+  const unseen = () => hiddenHere().passages;
+
+  const suggester = createSuggester(
+    sqlite,
+    (error) => ctx.log.error({ err: error }, "the word list of the search index could not be read: the index may need building again"),
+    () => hiddenHere().words,
   );
 
   /**
@@ -881,7 +923,7 @@ export function createSearchService(ctx: AppContext): SearchService {
    */
   function forReference(q: string, parsed: ParsedQuery): { parsed: ParsedQuery; instead: Suggestion | null } {
     if (parsed.required.length === 0) return { parsed, instead: null };
-    const counts = countTerms(sqlite, parsed);
+    const counts = countTerms(sqlite, parsed, unseen());
     if (!counts.some((count) => count === 0)) return { parsed, instead: null };
     const alternatives = parsed.required.map((_, index) => [...(parsed.alternatives?.[index] ?? [])]);
     let changed = false;
@@ -910,9 +952,9 @@ export function createSearchService(ctx: AppContext): SearchService {
       .prepare(
         `SELECT count(*) AS n FROM (SELECT DISTINCT c.entity_row_id FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid
           JOIN search_entities e ON e.id = c.entity_row_id
-          WHERE chunks_fts MATCH ? AND e.kind <> ? LIMIT ${FEW})`,
+          WHERE chunks_fts MATCH ? AND e.kind <> ? AND c.id NOT IN (SELECT value FROM json_each(?)) LIMIT ${FEW})`,
       )
-      .get(all, TO_DOWNLOAD) as { n: number };
+      .get(all, TO_DOWNLOAD, JSON.stringify([...unseen()])) as { n: number };
     return row.n;
   }
 
@@ -931,7 +973,7 @@ export function createSearchService(ctx: AppContext): SearchService {
     held: WordsHeld;
   } {
     // Passages holding each word: for its weight, and to see whether a word is in the library at all.
-    const counts = parsed.required.length > 1 ? countTerms(sqlite, parsed) : undefined;
+    const counts = parsed.required.length > 1 ? countTerms(sqlite, parsed, unseen()) : undefined;
     const ranking = rankKeyword(sqlite, parsed, {
       kinds: params.kinds,
       tag: params.tag,
@@ -941,11 +983,12 @@ export function createSearchService(ctx: AppContext): SearchService {
       owners,
       household: ctx.services.households.currentId(),
       // A short word is a letter away from some word or other ("kid" from "kit"): that it has a neighbour says nothing.
+      hidden: unseen(),
       misspelt: (index) => parsed.required[index]!.length >= 5 && suggester.nearest(parsed.required[index]!, 0) !== null,
     });
     const didYouMean =
       ranking.total < FEW && parsed.required.length > 0
-        ? suggester.suggest(params.q, parsed, counts ?? countTerms(sqlite, parsed), ranking.everyWord === 0)
+        ? suggester.suggest(params.q, parsed, counts ?? countTerms(sqlite, parsed, unseen()), ranking.everyWord === 0)
         : counts?.some((count) => count === 0)
           ? suggester.suggest(params.q, parsed, counts, false)
           : null;
@@ -1131,11 +1174,15 @@ export function createSearchService(ctx: AppContext): SearchService {
     const all = toFtsQuery(parsed, "all");
     if (!all) return { rows: [], relaxed: false };
     const kinds = params.kinds?.length ? params.kinds : undefined;
+    // Another household's passages are not candidates at all: they would take the places of this one's.
+    const hidden = unseen();
+    const hiddenIds = JSON.stringify([...hidden]);
     const filters = [
       kinds ? `AND e.kind IN (${kinds.map(() => "?").join(",")})` : "",
       params.within ? "AND e.kind = ? AND e.entity_id = ?" : "",
+      "AND c.id NOT IN (SELECT value FROM json_each(?))",
     ].join(" ");
-    const bound = [...(kinds ?? []), ...(params.within ? [params.within.kind, params.within.entityId] : [])];
+    const bound = [...(kinds ?? []), ...(params.within ? [params.within.kind, params.within.entityId] : []), hiddenIds];
     const statement = sqlite.prepare(
       `SELECT c.id AS chunkId, c.entity_row_id AS entityRowId, c.content_hash AS contentHash
        FROM chunks_fts
@@ -1154,13 +1201,17 @@ export function createSearchService(ctx: AppContext): SearchService {
     const taken = new Set(strict.map((row) => row.chunkId));
     const candidates = (statement.all(toFtsQuery(parsed, "any")!, ...bound, pool) as Row[]).filter((row) => !taken.has(row.chunkId));
     if (candidates.length === 0) return { rows: strict, relaxed: false };
-    const total = passageCount(sqlite);
+    const total = passageCount(sqlite, hidden);
     const ids = candidates.map((row) => row.chunkId);
     const held = new Map<number, number>(ids.map((id) => [id, 0]));
     let whole = 0;
     parsed.required.forEach((_, index) => {
       const single = groupExpression(parsed, index, parsed.prefixLast && index === parsed.required.length - 1);
-      const containing = (sqlite.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?").get(single) as { n: number }).n;
+      const containing =
+        (sqlite.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?").get(single) as { n: number }).n -
+        (sqlite
+          .prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid IN (SELECT value FROM json_each(?))")
+          .get(single, hiddenIds) as { n: number }).n;
       // The index's own measure of how much a word says: a word in few passages says a lot. A word the
       // library does not hold at all counts as one found in a single passage: as much as a word can say,
       // though no passage can earn it. (Counted by the formula alone it would outweigh everything in a
@@ -1429,7 +1480,7 @@ export function createSearchService(ctx: AppContext): SearchService {
               everyWord: 0,
               facets: {} as Record<string, number>,
               total: 0,
-              terms: weighTerms(sqlite, parsed),
+              terms: weighTerms(sqlite, parsed, undefined, unseen()),
               didYouMean: null,
               held: { everyWord: new Set<string>(), trusted: new Set<string>() },
             }
@@ -1533,7 +1584,7 @@ export function createSearchService(ctx: AppContext): SearchService {
         keyword.total === 0 &&
         parsed.required.length > 0 &&
         Math.max(0, ...meaning.map((result) => result.score)) < LOOSE_BELOW &&
-        countTerms(sqlite, parsed).every((count) => count === 0)
+        countTerms(sqlite, parsed, unseen()).every((count) => count === 0)
       ) {
         const kept = results.filter((result) => result.sources.some((source) => source !== "semantic"));
         looseHeld = results.length - kept.length;
@@ -1587,7 +1638,7 @@ export function createSearchService(ctx: AppContext): SearchService {
       // finds is put on the same scale as everything else.
       const { parsed, instead } = forReference(q, understand(q, params.exact).parsed);
       if (instead) params.onInstead?.(instead);
-      const terms = weighTerms(sqlite, parsed);
+      const terms = weighTerms(sqlite, parsed, undefined, unseen());
       const nouns = titleWords(parsed);
       const intent = intentFor(parsed);
       const { onInstead: _onInstead, ...rest } = params;

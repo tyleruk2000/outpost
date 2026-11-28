@@ -15,6 +15,7 @@ import type {
   MedicalSheetsResponse,
   PersonResponse,
 } from "@outpost/shared";
+import { emptyPlanBody } from "@outpost/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
@@ -143,6 +144,70 @@ describe("several households", () => {
     await ok("PUT", `/api/households/${family.id}/people`, { personIds: [ana, cat, ben] });
     await use(family.id);
     expect((await found()).titles).toEqual(["Medical sheet: Ana", "Medical sheet: Ben", "Medical sheet: Cat"]);
+  });
+
+  it("gives no hint in another household that a word is in a sheet, a plan or a supply list", async () => {
+    await ok("PATCH", "/api/settings", { "medical.inSearch": true });
+    const family = await household({ name: "Family" });
+    // Household A (Home): two sheets and a plan saying words nothing else in the library holds.
+    const ana = await person("Ana");
+    const ben = await person("Ben");
+    await ok("POST", "/api/medical-sheets", { name: "Ana", memberId: ana, record: { notes: "Ana takes warfarin nightly" } });
+    await ok("POST", "/api/medical-sheets", { name: "Ben", memberId: ben, record: { notes: "Ben takes warfarin mornings" } });
+    await ok("POST", "/api/emergency-plans", {
+      name: "Meeting at the rendezvous",
+      kind: "other",
+      kindText: "",
+      templateId: null,
+      emergencyNumber: "999",
+      reviewEveryDays: 180,
+      body: emptyPlanBody(),
+    });
+    for (const name of ["Sauerkraut jars", "Sauerkraut tins"]) {
+      await ok("POST", "/api/supplies/items", { category: "food", quantity: 1, name });
+    }
+    // What every household may find: a note about plasters, in both.
+    for (const id of ["one", "two"]) {
+      app.ctx.services.search.upsert({
+        kind: "note",
+        entityId: id,
+        title: "First aid box",
+        url: `/notes/${id}`,
+        sections: [{ text: "Plasters and bandages." }],
+      });
+    }
+    // In A the words are there, and a slip for them is put right.
+    expect((await ok<{ didYouMean: { query: string } | null }>("GET", "/api/search?q=warfarn&reference=later")).didYouMean?.query).toBe(
+      "warfarin",
+    );
+    await use(family.id);
+    const asked = async (q: string) => {
+      const body = await ok<{
+        results: Array<{ entityId: string }>;
+        didYouMean: unknown;
+        relaxed: boolean;
+        total: number;
+        everyWord: number;
+      }>("GET", `/api/search?q=${encodeURIComponent(q)}&reference=later`);
+      return {
+        ids: body.results.map((result) => result.entityId),
+        didYouMean: body.didYouMean,
+        relaxed: body.relaxed,
+        total: body.total,
+        everyWord: body.everyWord,
+      };
+    };
+    // In B: no offer of the word, and every answer is the one given for a word no passage holds at all.
+    for (const q of ["warfarn", "rendevous", "warfarin", "rendezvous", "sauerkrat", "sauerkraut"])
+      expect((await asked(q)).didYouMean, q).toBeNull();
+    expect(await asked("warfarin plasters")).toEqual(await asked("qzxqzxqz plasters"));
+    expect(await asked("rendezvous plasters")).toEqual(await asked("qzxqzxqzxq plasters"));
+    expect(await asked("warfarin")).toEqual(await asked("qzxqzxqz"));
+    expect(await asked("sauerkraut plasters")).toEqual(await asked("qzxqzxqzxq plasters"));
+    // The passages given to an answer say nothing of it either.
+    expect(
+      (await app.ctx.services.search.searchPassages({ q: "warfarin plasters", mode: "keyword" })).hits.map((hit) => hit.coverage),
+    ).toEqual((await app.ctx.services.search.searchPassages({ q: "qzxqzxqz plasters", mode: "keyword" })).hits.map((hit) => hit.coverage));
   });
 
   it("keeps a sheet whose person left every household where it was kept, and the sheets of someone removed with their household", async () => {

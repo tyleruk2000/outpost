@@ -73,12 +73,17 @@ interface Hit {
  * How many passages hold each term, as the index finds it: the word itself (or any of
  * its other ways of being said), and only when that finds nothing, a word it begins.
  */
-export function countTerms(sqlite: Database.Database, parsed: ParsedQuery): number[] {
-  const count = sqlite.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?");
+export function countTerms(sqlite: Database.Database, parsed: ParsedQuery, hidden?: ReadonlySet<number>): number[] {
+  const all = sqlite.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?");
+  const among = sqlite.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid IN (SELECT value FROM json_each(?))");
+  const ids = hidden?.size ? JSON.stringify([...hidden]) : null;
+  // Passages the current household may not see (another's plans, supplies and sheets) are not counted: how many
+  // passages hold a word must say nothing of words only they hold.
+  const count = (match: string) => (all.get(match) as { n: number }).n - (ids ? (among.get(match, ids) as { n: number }).n : 0);
   return parsed.required.map((_, index) => {
-    const exact = (count.get(groupExpression(parsed, index, false)) as { n: number }).n;
+    const exact = count(groupExpression(parsed, index, false));
     if (exact > 0 || !(parsed.prefixLast && index === parsed.required.length - 1)) return exact;
-    return (count.get(groupExpression(parsed, index, true)) as { n: number }).n;
+    return count(groupExpression(parsed, index, true));
   });
 }
 
@@ -93,12 +98,12 @@ const passageCounts = new WeakMap<Database.Database, { n: number; at: number }>(
  * minute, for passages removed some other way. Weights move by a hair for a few
  * passages more or less.
  */
-export function passageCount(sqlite: Database.Database): number {
+export function passageCount(sqlite: Database.Database, hidden?: ReadonlySet<number>): number {
   const kept = passageCounts.get(sqlite);
-  if (kept && Date.now() - kept.at < COUNT_TRUSTED_MS) return kept.n;
+  if (kept && Date.now() - kept.at < COUNT_TRUSTED_MS) return Math.max(1, kept.n - (hidden?.size ?? 0));
   const n = (sqlite.prepare("SELECT count(*) AS n FROM chunks").get() as { n: number }).n;
   passageCounts.set(sqlite, { n, at: Date.now() });
-  return n;
+  return Math.max(1, n - (hidden?.size ?? 0));
 }
 
 export function forgetPassageCount(sqlite: Database.Database): void {
@@ -106,10 +111,10 @@ export function forgetPassageCount(sqlite: Database.Database): void {
 }
 
 /** The weight of each term: how rare it is in the index. `counts` when already known (`countTerms`). */
-export function weighTerms(sqlite: Database.Database, parsed: ParsedQuery, counts?: number[]): ScoringTerm[] {
+export function weighTerms(sqlite: Database.Database, parsed: ParsedQuery, counts?: number[], hidden?: ReadonlySet<number>): ScoringTerm[] {
   if (parsed.required.length < 2) return scoringTerms(parsed, () => 1);
-  const rows = passageCount(sqlite);
-  const held = counts ?? countTerms(sqlite, parsed);
+  const rows = passageCount(sqlite, hidden);
+  const held = counts ?? countTerms(sqlite, parsed, hidden);
   return scoringTerms(parsed, (_, index) => inverseFrequency(rows, held[index]!));
 }
 
@@ -125,12 +130,14 @@ export function rankKeyword(
     owners: Owners;
     /** The current household: items kept per household are found only in their own. */
     household: string;
+    /** Passages the current household may not see: left out of every count. */
+    hidden?: ReadonlySet<number>;
     /** True for a term no passage holds that looks like a slip for a word some do ("purifiy"): it still counts in full. */
     misspelt?: (index: number) => boolean;
   },
 ): KeywordRanking {
-  const counts = parsed.required.length > 1 ? (options.counts ?? countTerms(sqlite, parsed)) : undefined;
-  const terms = weighTerms(sqlite, parsed, counts);
+  const counts = parsed.required.length > 1 ? (options.counts ?? countTerms(sqlite, parsed, options.hidden)) : undefined;
+  const terms = weighTerms(sqlite, parsed, counts, options.hidden);
   // The last word as typed first; as the start of a longer word only when that finds too little.
   const strictMatch = toFtsQuery(parsed, "all", undefined, false);
   if (!strictMatch) return { items: [], everyWord: 0, relaxed: false, facets: {}, total: 0, terms, prefixUsed: false };
