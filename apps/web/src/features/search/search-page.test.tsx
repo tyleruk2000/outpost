@@ -386,6 +386,33 @@ describe("what else was searched, and what might have been meant", () => {
 });
 
 describe("the answer, repeated titles and whose plans", () => {
+  it("says plainly what the library does not mention, and puts pages with only the other words apart", async () => {
+    const pages = [ownResult("d1", "Treating water"), ownResult("d2", "Treating a burn")];
+    serveSearch(() => ownAnswer(pages, { referenceToCome: false, relaxed: true, everyWord: 0, notInLibrary: ["tetanus"], apart: true }));
+    show("/search?q=treating%20tetanus");
+    expect(await screen.findByText(/Nothing in your library mentions “tetanus”/)).toBeInTheDocument();
+    const apart = screen.getByRole("region", { name: /Not about “tetanus”/ });
+    expect(within(apart).getByRole("link", { name: "Treating water" })).toBeInTheDocument();
+    expect(screen.queryByText(/showing results with some/)).not.toBeInTheDocument();
+  });
+
+  it("says which word was searched without when the rest still says what it is about", async () => {
+    serveSearch(() =>
+      ownAnswer([ownResult("d1", "Dehydration")], {
+        referenceToCome: false,
+        relaxed: true,
+        everyWord: 0,
+        notInLibrary: ["toddler"],
+        apart: false,
+      }),
+    );
+    show("/search?q=toddler%20dehydrated");
+    expect(
+      await screen.findByText(/Nothing in your library mentions “toddler”; showing results with the rest of your words/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /Not about/ })).not.toBeInTheDocument();
+  });
+
   it("shows one answer card above the results, and does not offer its screen again under Go to", async () => {
     const card = { kind: "tool" as const, title: "Tools: Water", about: "Making water safe to drink.", url: "/tools/water" };
     serveSearch(() => ownAnswer([ownResult("d1", "Water treatment handbook")], { referenceToCome: false, card }));

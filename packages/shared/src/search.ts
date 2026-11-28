@@ -134,6 +134,16 @@ export interface SearchResponse {
   mode: SearchMode;
   /** Too few results had every word, so results holding most of them follow those that do. */
   relaxed: boolean;
+  /**
+   * Words typed that nothing in the library holds, searched without ("toddler" in "toddler dehydrated"). Absent from
+   * an older server.
+   */
+  notInLibrary?: string[];
+  /**
+   * True when what holds the rest of the question holds only what to do ("treating" for "treating tetanus"): the
+   * results are not about it, and are shown apart, under "Nothing in your library mentions …".
+   */
+  apart?: boolean;
   /** How many items hold every word that matters. */
   everyWord: number;
   /** Words typed that only shape the question ("how", "to"), left out of matching and ranking. */

@@ -17,7 +17,7 @@
  */
 import type Database from "better-sqlite3";
 import { belongsTo, type Owners } from "./owners.ts";
-import { groupExpression, HIT_CLOSE, HIT_OPEN, type ParsedQuery, toFtsQuery } from "./query.ts";
+import { ACTION_WORDS, groupExpression, HIT_CLOSE, HIT_OPEN, type ParsedQuery, toFtsQuery } from "./query.ts";
 import { inverseFrequency, type ScoreParts, type ScoringTerm, scoreFields, scoringTerms } from "./score.ts";
 
 /** How many items, at least, are scored again: enough that BM25's order only decides what is looked at. */
@@ -60,6 +60,13 @@ export interface KeywordRanking {
   terms: ScoringTerm[];
   /** Some items hold the last word only as the start of a longer one: their snippets must mark it so. */
   prefixUsed: boolean;
+  /** Words typed that no passage the household may see holds (and no slip for one that does): what was searched without. */
+  notInLibrary?: string[];
+  /**
+   * What holds the rest of the question holds only what to do ("treating" for "treating tetanus"), not what it is
+   * about: offered apart, under the words the library lacks, never as the answer.
+   */
+  apart?: boolean;
 }
 
 interface Hit {
@@ -255,6 +262,8 @@ export function rankKeyword(
 
   let relaxed = false;
   let added = 0;
+  let notInLibrary: string[] = [];
+  let apart = false;
   if (strictAll.length < FEW && parsed.required.length > 1) {
     // Words as typed: any one of them matched as a beginning would read every passage of every word
     // it begins ("sand*" with "water": tens of thousands), for items that hold too little anyway.
@@ -266,7 +275,11 @@ export function rankKeyword(
     // most of the question is in the library: "purify stream water" in a library holding neither "stream" nor
     // "water" is not answered by a page that says "treat".
     const lacking = terms.map((_, index) => counts?.[index] === 0 && !options.misspelt?.(index));
-    const leaveOut = lacking.filter(Boolean).length * 2 <= terms.length;
+    const leaveOut = lacking.some(Boolean) && lacking.filter(Boolean).length * 2 <= terms.length;
+    // What is left must still say what the question is about: "treating" alone does not (query.ts `ACTION_WORDS`).
+    const aboutLeft = parsed.required.some(
+      (term, index) => !lacking[index] && term.split(" ").some((word) => !ACTION_WORDS.has(word.toLowerCase())),
+    );
     const weight = (held: boolean) => terms.reduce((sum, term, index) => sum + (held && leaveOut && lacking[index] ? 0 : term.weight), 0);
     const share = weight(true) > 0 ? weight(false) / weight(true) : 1;
     const kept = score(others.slice(0, RESCORE_POOL), false).filter((item) => item.parts.coverage * share >= RELAXED_COVERAGE);
@@ -276,9 +289,23 @@ export function rankKeyword(
       relaxed = true;
       added = shown.length;
       items.push(...shown);
+      if (leaveOut) {
+        notInLibrary = parsed.required.filter((_, index) => lacking[index]);
+        apart = !aboutLeft;
+      }
     }
   }
-  return { items, everyWord: strict.length, relaxed, facets, total: strict.length + added, terms, prefixUsed: begun.size > 0 };
+  return {
+    items,
+    everyWord: strict.length,
+    relaxed,
+    facets,
+    total: strict.length + added,
+    terms,
+    prefixUsed: begun.size > 0,
+    notInLibrary,
+    apart,
+  };
 }
 
 /** Snippets and the marked title for the passages that will be shown. */

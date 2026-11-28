@@ -252,7 +252,16 @@ export function CommandPalette({
                   </Command.Group>
                   {searching && results.data && results.data.results.length > 0 ? (
                     own.length > 0 ? (
-                      <Command.Group heading={results.data.relaxed ? "Closest matches" : "Top matches"} className={groupClass}>
+                      <Command.Group
+                        heading={
+                          results.data.apart && results.data.notInLibrary?.length
+                            ? `Nothing mentions ${results.data.notInLibrary.map((word) => `“${word}”`).join(" or ")}: pages with your other words`
+                            : results.data.relaxed
+                              ? "Closest matches"
+                              : "Top matches"
+                        }
+                        className={groupClass}
+                      >
                         {own.map((result) => (
                           <ResultItem key={`${result.kind}:${result.entityId}`} result={result} onSelect={() => go(resultHref(result))} />
                         ))}

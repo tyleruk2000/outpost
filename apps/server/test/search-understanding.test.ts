@@ -310,9 +310,30 @@ describe("other forms of the same word", () => {
     const toddler = await search(test, "toddler dehydrated");
     expect(ids(toddler)).toEqual(["dehydration", "water"]);
     expect(toddler.relaxed).toBe(true);
+    expect(toddler.notInLibrary).toEqual(["toddler"]);
+    expect(toddler.apart).toBe(false);
     // A slip for a word the library holds still counts in full: it is offered, not searched without.
     const slip = await search(test, "dehydratoin storage");
     expect(slip.didYouMean?.query).toBe("dehydration storage");
+  });
+
+  it("never takes pages holding only the action word for the answer when the subject is in no passage", async () => {
+    const test = await app();
+    note(test, "water", "Treating water", "Treat water by boiling it for a minute. Store it in clean containers.");
+    note(test, "burn", "Treating a burn", "Cool a burn under running water for twenty minutes. Fix a dressing loosely.");
+    note(test, "bike", "Fixing a puncture", "Fix the puncture with a patch, then store the bike indoors.");
+    // "tetanus", "sprocket", "anchovies", "gout": no passage holds them, and what is left says only what to do.
+    for (const [q, subject] of [
+      ["treating tetanus", "tetanus"],
+      ["fixing a sprocket", "sprocket"],
+      ["storing anchovies", "anchovies"],
+      ["how to treat gout", "gout"],
+    ] as const) {
+      const body = await search(test, q);
+      expect(body.notInLibrary, q).toEqual([subject]);
+      // Whatever holds the other words is offered apart from the results, never as the answer.
+      expect(body.apart, q).toBe(true);
+    }
   });
 
   it("leaves out 'has' and 'have', as it does 'is' and 'does'", () => {

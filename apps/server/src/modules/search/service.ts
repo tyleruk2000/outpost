@@ -987,6 +987,8 @@ export function createSearchService(ctx: AppContext): SearchService {
     terms: ScoringTerm[];
     didYouMean: Suggestion | null;
     held: WordsHeld;
+    notInLibrary?: string[];
+    apart?: boolean;
   } {
     // Passages holding each word: for its weight, and to see whether a word is in the library at all.
     const counts = parsed.required.length > 1 ? countTerms(sqlite, parsed, unseen()) : undefined;
@@ -1115,6 +1117,8 @@ export function createSearchService(ctx: AppContext): SearchService {
     return {
       results,
       relaxed: ranking.relaxed,
+      notInLibrary: ranking.notInLibrary,
+      apart: ranking.apart,
       everyWord: ranking.everyWord,
       facets: ranking.facets,
       total: ranking.total,
@@ -1631,6 +1635,8 @@ export function createSearchService(ctx: AppContext): SearchService {
         query: q,
         mode,
         relaxed: keyword.relaxed,
+        notInLibrary: keyword.notInLibrary ?? [],
+        apart: keyword.apart ?? false,
         everyWord: keyword.everyWord,
         ignored: parsed.ignored ?? [],
         alsoSearched: also,

@@ -191,8 +191,20 @@ const MODE_WORDS: Record<SearchMode, string> = {
   semantic: "found by meaning",
 };
 
-/** Said when too few results hold every word and results holding most of them follow. */
-function relaxedSentence(everyWord: number): string {
+const quoted = (words: string[]) => words.map((word) => `“${word}”`).join(" or ");
+
+/**
+ * Said when too few results hold every word and results holding most of them follow. When a word typed is in nothing
+ * the library holds, that is said first; and when what is left only says what to do ("treating"), the results are not
+ * about the question, and are listed apart.
+ */
+function relaxedSentence(everyWord: number, notInLibrary: string[] = [], apart = false): string {
+  if (notInLibrary.length > 0) {
+    const none = `Nothing in your library mentions ${quoted(notInLibrary)}`;
+    return apart
+      ? `${none}. Pages with only your other words are below, and are not about it.`
+      : `${none}; showing results with the rest of your words.`;
+  }
   if (everyWord === 0) return "No result has every word; showing results with some.";
   return `Only ${plural(everyWord, "result")} ${everyWord === 1 ? "has" : "have"} every word; results with some of them follow.`;
 }
@@ -837,7 +849,11 @@ export default function SearchPage() {
                     </Link>
                   </p>
                 )}
-                {own.length > 0 && data.relaxed ? <p className="mt-1 text-small text-ink">{relaxedSentence(data.everyWord)}</p> : null}
+                {own.length > 0 && data.relaxed ? (
+                  <p className="mt-1 text-small text-ink">
+                    {relaxedSentence(data.everyWord, data.notInLibrary ?? [], data.apart ?? false)}
+                  </p>
+                ) : null}
                 {/* A word nothing holds ("zzqqxxyy") still has things nearest to it in meaning: say that nothing was found. */}
                 {own.length > 0 &&
                 own.every((result) => result.sources.length > 0 && result.sources.every((source) => source === "semantic")) ? (
@@ -904,7 +920,19 @@ export default function SearchPage() {
                     {warning.message}
                   </Notice>
                 ))}
-                {list.shown.length > 0 ? (
+                {list.shown.length > 0 && data.apart && data.notInLibrary?.length ? (
+                  // Not about the question: the words left only say what to do. Apart, under a heading that says so.
+                  <section aria-labelledby="apart-results" className="mt-4">
+                    <h2 id="apart-results" className="text-small font-medium text-ink-muted">
+                      Not about {quoted(data.notInLibrary)}: pages with your other words
+                    </h2>
+                    <ol className="mt-1 divide-y divide-border" {...list.hold}>
+                      {list.shown.map((result) => (
+                        <ResultRow key={`${result.kind}:${result.entityId}`} result={result} />
+                      ))}
+                    </ol>
+                  </section>
+                ) : list.shown.length > 0 ? (
                   // Reference articles join it as they come, in score order; a person's own never wait for them.
                   <ol className="mt-1 divide-y divide-border" {...list.hold}>
                     {list.shown.map((result) => (

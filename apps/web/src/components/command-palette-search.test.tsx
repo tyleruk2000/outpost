@@ -135,6 +135,25 @@ describe("the answer card in the palette", () => {
   });
 });
 
+describe("a word the library does not mention", () => {
+  it("says so over pages holding only the other words", async () => {
+    const user = userEvent.setup();
+    serveSearch(() =>
+      ownAnswer([ownResult("d1", "Treating water")], {
+        referenceToCome: false,
+        relaxed: true,
+        everyWord: 0,
+        notInLibrary: ["tetanus"],
+        apart: true,
+      }),
+    );
+    show();
+    await user.type(screen.getByPlaceholderText(/Search, or go to a screen/), "treating tetanus");
+    const group = await screen.findByRole("group", { name: "Nothing mentions “tetanus”: pages with your other words" });
+    expect(within(group).getByRole("option", { name: /Treating water/ })).toBeInTheDocument();
+  });
+});
+
 describe("the palette on a touch screen", () => {
   it("has a Close button, for a phone with no Escape key and a screen reader that cannot reach the page behind", async () => {
     const user = userEvent.setup();

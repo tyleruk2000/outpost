@@ -97,8 +97,10 @@ A word is also found in its other forms, said under "Also searched": "child" fin
 "tooth" finds "teeth", "bitten" finds "bite", "frozen" finds "freeze", as "battery" always
 found "batteries" (only forms that are not also another word: not "found" for "find", or "lit" for "light"). Any verb spelt "-ise" is also searched as "-ize" and back ("moisturise",
 "moisturize"). When one word of a question is in no passage of your library and is no
-slip for a word that is ("toddler"), results holding the rest of the question are shown,
-marked as holding only some of the words.
+slip for a word that is ("toddler"), the screen says "Nothing in your library mentions
+“toddler”" and shows results holding the rest of the question. When what is left only
+says what to do ("treating tetanus" with no page on tetanus), the pages holding "treating"
+are not about it: they are listed apart, under "Not about “tetanus”".
 
 ### Did you mean
 
