@@ -600,10 +600,14 @@ describe("the road routes API", () => {
     expect(newer.id).not.toBe(saved.id);
     await app.api("DELETE", `/api/roads/routes/${newer.id}`);
     // What a request is, checked: one that is not is refused, not kept to trip up later saves.
-    expect((await app.api("POST", "/api/roads/routes", { name: "Odd", route: { ...route, request: { points: "here" } } })).status).toBe(400);
+    expect((await app.api("POST", "/api/roads/routes", { name: "Odd", route: { ...route, request: { points: "here" } } })).status).toBe(
+      400,
+    );
     // A row that cannot be read (from before, or edited by hand) is passed over, and saving still works.
     app.ctx.sqlite
-      .prepare("INSERT INTO road_routes (id, name, from_to, distance_m, duration_s, route, created_at, updated_at) VALUES (?, ?, '', 1, 1, ?, 0, 0)")
+      .prepare(
+        "INSERT INTO road_routes (id, name, from_to, distance_m, duration_s, route, created_at, updated_at) VALUES (?, ?, '', 1, 1, ?, 0, 0)",
+      )
       .run("unreadable", "Unreadable", JSON.stringify({ request: 5, summary: null }));
     const despite = await app.api("POST", "/api/roads/routes", { name: "By the tunnel", route: tunnel });
     expect(despite.status).toBe(200);

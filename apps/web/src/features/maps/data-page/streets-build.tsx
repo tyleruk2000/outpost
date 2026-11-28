@@ -150,13 +150,13 @@ export function StreetsNotInstalled() {
   return (
     <p className="max-w-[70ch] text-small text-ink-muted">
       Door-to-door, walking and cycling routes and street-level reachable areas come with an optional add-on, not part of this installation.{" "}
-      {canChange ? (
+      {canChange === true ? (
         <Link to="/help/deployment#h-street-routes" className="text-primary underline underline-offset-2">
           How to turn it on
         </Link>
-      ) : (
+      ) : canChange === false ? (
         "Whoever looks after this Outpost can turn it on."
-      )}
+      ) : null}
     </p>
   );
 }

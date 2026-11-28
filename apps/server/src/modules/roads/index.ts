@@ -64,7 +64,7 @@ const savedRoadRequest = z.object({
   units: z.enum(["km", "miles"]).optional(),
 });
 /** A saved route is kept as it was planned: checked for its shape, not planned again. */
-const summary =z.object({ distanceM: z.number().finite(), durationS: z.number().finite() }).passthrough();
+const summary = z.object({ distanceM: z.number().finite(), durationS: z.number().finite() }).passthrough();
 const roadRouteShape = z
   .object({
     legs: z.array(z.record(z.string(), z.unknown())).max(400),

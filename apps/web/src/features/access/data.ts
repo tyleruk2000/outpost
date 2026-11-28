@@ -15,9 +15,9 @@ export const useAccess = () =>
 
 /**
  * Whether this device may change things (no PIN, or unlocked with it): the one who looks after Outpost. Help on setting
- * the server up is offered to them only. False while it is not known yet.
+ * the server up is offered to them only. Undefined while it is not known yet: say neither then.
  */
-export const useCanChange = () => useAccess().data?.canChange === true;
+export const useCanChange = (): boolean | undefined => useAccess().data?.canChange;
 
 /** One of the PIN's actions: the answer is the new state, kept at once, and every screen's data is read again. */
 function useAccessAction<Body>(path: string) {

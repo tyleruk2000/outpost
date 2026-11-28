@@ -198,6 +198,7 @@ export function usePointRange({
   const [preparing, setPreparing] = useState<{ label: string; stop: AbortController } | null>(null);
   const [fileNote, setFileNote] = useState<{ tone: "note" | "error"; text: string } | null>(null);
   // Another answer, or the card put away: a file still being made is no longer wanted.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run again for each new answer, to stop what was asked of the last
   useEffect(
     () => () => {
       setPreparing((current) => {

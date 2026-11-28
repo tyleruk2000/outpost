@@ -67,7 +67,8 @@ function serve(status: StreetsStatusResponse, answers: Record<string, unknown> =
       const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
       if (init?.method === "POST") sent.push({ path, body });
       if (init?.method === "POST" && `POST ${path}` in answers) return json(answers[`POST ${path}`]);
-      if (path in answers) return json(answers[path]);
+      // A promise stands for an answer still on its way.
+      if (path in answers) return answers[path] instanceof Promise ? (answers[path] as Promise<Response>) : json(answers[path]);
       if (path === "/api/streets/status") return json(status);
       if (path === "/api/access")
         return json({ access: { mode: "open", canChange: true, pinSetAt: null, unlockedDevices: 0, unlockedAt: null } });
@@ -585,6 +586,15 @@ describe("walking and cycling in Add a place", () => {
     show(<StreetsNotInstalled />);
     expect(screen.getByText(/come with an optional add-on/)).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "How to turn it on" })).toHaveAttribute("href", "/help/deployment#h-street-routes");
+  });
+
+  it("while it is not known yet who may change things, says neither how nor who", async () => {
+    serve(NOT_INSTALLED, { "/api/access": new Promise(() => {}) as never });
+    show(<StreetsNotInstalled />);
+    expect(screen.getByText(/come with an optional add-on/)).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(screen.queryByRole("link", { name: "How to turn it on" })).toBeNull();
+    expect(screen.queryByText(/Whoever looks after/)).toBeNull();
   });
 
   it("to a device that only reads, says who can turn it on instead of how", async () => {

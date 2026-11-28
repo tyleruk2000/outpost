@@ -312,6 +312,8 @@ export class MapEngine {
     });
     map.on("idle", () => {
       container.dataset.mapIdle = "true";
+      // At rest the bounds are known too, a map that has not moved since it opened included.
+      container.dataset.mapBounds = map.getBounds().toArray().flat().join(",");
       this.emit("idle", undefined);
     });
     map.on("rotate", () => {

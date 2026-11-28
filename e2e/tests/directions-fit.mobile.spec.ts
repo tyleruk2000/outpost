@@ -70,6 +70,10 @@ for (const size of [
         try {
           await page.goto("/maps?lat=49&lon=3&z=5");
           await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
+          // Where the map is before: the fit must move it, so that a map left where it was does not pass for one fitted.
+          const map = page.locator(".outpost-map");
+          await expect(map).toHaveAttribute("data-map-bounds", /,/, { timeout: 15_000 });
+          const before = await map.getAttribute("data-map-bounds");
           const planned = page.waitForResponse((response) => response.url().endsWith("/api/roads/route") && response.ok(), {
             timeout: 60_000,
           });
@@ -89,6 +93,8 @@ for (const size of [
             await page.waitForTimeout(500);
             await picture(page, info, `directions-fit-${size.width}-${trip}-${moment}`);
             const points = await onScreen(page, route.geometry.coordinates.flat());
+            expect(points.length, "the route has a line to check").toBeGreaterThan(1);
+            expect(await map.getAttribute("data-map-bounds"), "the map moved to the route").not.toBe(before);
             const bar = (await page.getByRole("button", { name: "End directions" }).locator("xpath=ancestor::header[1]").boundingBox())!;
             const foot = (await sheet.boundingBox())!;
             // Clear of the column of map buttons on the right too (Where I am), which a fit keeps room for.

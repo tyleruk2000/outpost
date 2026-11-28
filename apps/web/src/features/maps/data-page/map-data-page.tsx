@@ -284,7 +284,7 @@ export default function MapDataPage() {
             {answer.streetsInstalled === false ? (
               <p className="text-ink-muted">
                 Walking and cycling: not set up
-                {canChange ? (
+                {canChange === true ? (
                   <>
                     {" · "}
                     <Link to="/help/deployment#h-street-routes" className={link}>
