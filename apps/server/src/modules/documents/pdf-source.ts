@@ -23,9 +23,36 @@ import { openRegularFile } from "../../core/fs-safe.ts";
 /** How much is read at a time. PDF.js's own default; a page's objects are usually within one or two. */
 export const PDF_RANGE_CHUNK = 64 * 1024;
 
+/** How a piece of the file is read. The seam the tests stand in for, to cut a file short or fail a read. */
+export const pdfFileReads = {
+  read: (handle: FileHandle, buffer: Uint8Array, offset: number, length: number, position: number) =>
+    handle.read(buffer, offset, length, position),
+};
+
+/**
+ * A piece of the file could not be had: it ended before its size said (`short`: cut short
+ * or damaged), or the drive would not give it (`error`). PDF.js itself would only wait for
+ * the piece for ever, so this is what ends the reading.
+ */
+export class PdfReadFailure extends Error {
+  readonly kind: "short" | "error";
+  constructor(kind: "short" | "error", cause?: unknown) {
+    super(kind === "short" ? "The file ended before its size said it would." : "A part of the file could not be read.", { cause });
+    this.name = "PdfReadFailure";
+    this.kind = kind;
+  }
+}
+
 export interface PdfSource {
   /** What to hand to `getDocumentProxy` as its options (with no data). */
   init: { range: unknown; length: number; rangeChunkSize: number; disableAutoFetch: true; disableStream: true };
+  /**
+   * `work`, or the failure of a piece read for it, whichever comes first: every call into
+   * PDF.js that may read goes through this, so that a piece that never comes ends it at once.
+   */
+  guard<T>(work: Promise<T>): Promise<T>;
+  /** The failure, once a piece could not be read. */
+  failed(): PdfReadFailure | null;
   /** Bytes read from the file so far, for the tests. */
   bytesRead(): number;
   size: number;
@@ -39,30 +66,40 @@ export async function openPdfSource(file: string): Promise<PdfSource> {
     let read = 0;
     let closed = false;
     const size = stat.size;
+    let failure: PdfReadFailure | null = null;
+    let fail!: (error: PdfReadFailure) => void;
+    const failing = new Promise<never>((_, reject) => {
+      fail = (error) => {
+        if (failure) return;
+        failure = error;
+        reject(error);
+      };
+    });
+    // Nothing may be waiting on it when it fails: that is not an unhandled rejection.
+    failing.catch(() => undefined);
 
-    const readRange = async (fh: FileHandle, begin: number, end: number): Promise<Uint8Array> => {
+    const readRange = async (begin: number, end: number): Promise<Uint8Array> => {
       const length = Math.max(0, Math.min(end, size) - begin);
       const bytes = new Uint8Array(length);
       let at = 0;
       while (at < length) {
-        const { bytesRead } = await fh.read(bytes, at, length - at, begin + at);
-        // The file grew shorter while it was read: PDF.js is given what there is and reports a damaged file.
-        if (bytesRead === 0) break;
+        const { bytesRead } = await pdfFileReads.read(handle, bytes, at, length - at, begin + at);
+        // The file is shorter than it was when it was opened: handed a short piece, PDF.js would wait for ever.
+        if (bytesRead === 0) throw new PdfReadFailure("short");
         at += bytesRead;
       }
       read += at;
-      return at === length ? bytes : bytes.subarray(0, at);
+      return bytes;
     };
 
     class FileRange extends PDFDataRangeTransport {
       override requestDataRange(begin: number, end: number): void {
-        if (closed) return;
-        readRange(handle, begin, end).then(
+        if (closed || failure) return;
+        readRange(begin, end).then(
           (bytes) => {
-            if (!closed) this.onDataRange(begin, bytes);
+            if (!closed && !failure) this.onDataRange(begin, bytes);
           },
-          // A read that fails leaves PDF.js waiting for that piece; closing the document ends the wait.
-          () => undefined,
+          (error: unknown) => fail(error instanceof PdfReadFailure ? error : new PdfReadFailure("error", error)),
         );
       }
     }
@@ -70,6 +107,8 @@ export async function openPdfSource(file: string): Promise<PdfSource> {
     const range = new FileRange(size, null);
     return {
       init: { range, length: size, rangeChunkSize: PDF_RANGE_CHUNK, disableAutoFetch: true, disableStream: true },
+      guard: (work) => Promise.race([work, failing]),
+      failed: () => failure,
       bytesRead: () => read,
       size,
       async close() {

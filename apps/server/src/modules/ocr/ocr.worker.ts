@@ -72,6 +72,8 @@ async function readPdf(engine: OcrEngine, request: OcrRequest): Promise<void> {
             : { page: number, text: "", confidence: 0, skipped: "There is no picture on the page to read." };
         }
       } catch (error) {
+        // A piece of the file that could not be had ends the reading: no page after it can be had either.
+        if (pdf.failed()) throw error;
         // One page that cannot be drawn or read should not cost the rest of the document.
         result = { page: number, text: "", confidence: 0, skipped: error instanceof Error ? error.message : String(error) };
       }

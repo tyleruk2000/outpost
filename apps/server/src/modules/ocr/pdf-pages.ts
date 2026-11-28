@@ -16,7 +16,7 @@
  */
 
 import { getDocumentProxy, getResolvedPDFJS, registerImageDecoders } from "unpdf";
-import { openPdfSource } from "../documents/pdf-source.ts";
+import { openPdfSource, PdfReadFailure } from "../documents/pdf-source.ts";
 import { MAX_PAGE_DPI, MAX_PAGE_PIXELS, MAX_SOURCE_PIXELS, OcrError } from "./types.ts";
 
 /** A 2D transform as PDF writes it: x' = a·x + c·y + e, y' = b·x + d·y + f. */
@@ -270,6 +270,8 @@ export interface ScannedPdf {
   pageCount: number;
   /** The page as a picture, or null when it has no pictures on it to read. */
   render(pageNumber: number): Promise<GreyPage | null>;
+  /** True once a piece of the file could not be read: no page after it can be either. */
+  failed(): boolean;
   close(): Promise<void>;
 }
 
@@ -278,7 +280,17 @@ export async function openScannedPdf(file: string): Promise<ScannedPdf> {
   registerImageDecoders();
   // Read in pieces as each page needs them, not the whole file at once (see documents/pdf-source.ts).
   const pieces = await openPdfSource(file);
-  const pdf = await getDocumentProxy(undefined, {
+  const fileError = (failure: PdfReadFailure) =>
+    new OcrError(
+      failure.kind === "short"
+        ? "This file could not be read as a PDF: it ended part of the way through. It may be damaged or incomplete."
+        : "This file could not be read from its drive part of the way through. Check the drive, then try again.",
+    );
+  const guarded = <T>(work: Promise<T>): Promise<T> =>
+    pieces.guard(work).catch((error: unknown) => {
+      throw error instanceof PdfReadFailure ? fileError(error) : error;
+    });
+  const opening = getDocumentProxy(undefined, {
     ...pieces.init,
     verbosity: 0,
     // Pictures must arrive as plain pixels, not as browser bitmaps.
@@ -286,8 +298,10 @@ export async function openScannedPdf(file: string): Promise<ScannedPdf> {
     isImageDecoderSupported: false,
     // PDF.js leaves out any picture larger than this instead of decoding it.
     maxImageSize: MAX_SOURCE_PIXELS,
-  } as Parameters<typeof getDocumentProxy>[1]).catch(async (error: unknown) => {
+  } as Parameters<typeof getDocumentProxy>[1]);
+  const pdf = await pieces.guard(opening).catch(async (error: unknown) => {
     await pieces.close();
+    if (error instanceof PdfReadFailure) throw fileError(error);
     if ((error as { name?: string } | null)?.name === "PasswordException") {
       throw new OcrError("This PDF is protected with a password, so its pages cannot be read.");
     }
@@ -298,12 +312,14 @@ export async function openScannedPdf(file: string): Promise<ScannedPdf> {
 
   return {
     pageCount: pdf.numPages,
+    failed: () => pieces.failed() !== null,
 
     async render(pageNumber) {
-      const page = await pdf.getPage(pageNumber);
+      // Every call that may read a piece of the file is guarded: a piece that never comes ends the reading at once.
+      const page = await guarded(pdf.getPage(pageNumber));
       try {
-        const operators = await page.getOperatorList();
-        const paints = await collectPaints(page as unknown as PageLike, operators, ops);
+        const operators = await guarded(page.getOperatorList());
+        const paints = await guarded(collectPaints(page as unknown as PageLike, operators, ops));
         if (paints.length === 0) return null;
 
         // At scale 1 a page pixel is one point (1/72 inch); the viewport also applies

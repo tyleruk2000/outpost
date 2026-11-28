@@ -17,8 +17,9 @@ import {
   servedAs,
 } from "../src/modules/documents/file-types.ts";
 import { contentDisposition, matchesEtag, parseRange } from "../src/modules/documents/http.ts";
-import { openPdfSource } from "../src/modules/documents/pdf-source.ts";
+import { openPdfSource, pdfFileReads } from "../src/modules/documents/pdf-source.ts";
 import { cleanTags } from "../src/modules/documents/service.ts";
+import { openScannedPdf } from "../src/modules/ocr/pdf-pages.ts";
 import { buildEpub, buildPdf, tinyPng } from "./fixtures/documents/builders.ts";
 import { tempDir } from "./temp.ts";
 
@@ -265,6 +266,40 @@ describe("a PDF read in pieces", () => {
     const read = await extractPdf(file, 0, () => {});
     expect(read.sections.map((section) => section.text)).toEqual(["First page", "Second page"]);
     expect(read.meta.title).toBe("Pieces");
+  });
+
+  it("says a file cut short while it is read is damaged, at once, rather than waiting on it", async () => {
+    const dir = tempDir("outpost-pdf-range-short-");
+    const file = path.join(dir, "cut.pdf");
+    fs.writeFileSync(file, buildPdf([["First page"], ["Second page"]], { padding: 1024 * 1024 }));
+    const real = pdfFileReads.read;
+    // The file is cut to half once it has been opened, before PDF.js has read its end.
+    pdfFileReads.read = (handle, buffer, offset, length, position) => {
+      fs.truncateSync(file, 512 * 1024);
+      return real(handle, buffer, offset, length, position);
+    };
+    try {
+      await expect(extractPdf(file, 0, () => {})).rejects.toThrow(/damaged or incomplete/);
+    } finally {
+      pdfFileReads.read = real;
+    }
+  });
+
+  it("says a file that cannot be read is unreadable, at once", async () => {
+    const dir = tempDir("outpost-pdf-range-eio-");
+    const file = path.join(dir, "eio.pdf");
+    fs.writeFileSync(file, buildPdf([["Words"]]));
+    const real = pdfFileReads.read;
+    pdfFileReads.read = async () => {
+      throw Object.assign(new Error("i/o error"), { code: "EIO" });
+    };
+    try {
+      await expect(extractPdf(file, 0, () => {})).rejects.toThrow(/could not be read from its drive/);
+      // And for OCR, which reads the same way.
+      await expect(openScannedPdf(file)).rejects.toThrow(/could not be read from its drive/);
+    } finally {
+      pdfFileReads.read = real;
+    }
   });
 
   it("does not follow a link put at the file's name", async () => {
