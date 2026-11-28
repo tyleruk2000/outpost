@@ -39,6 +39,48 @@ export interface ParsedQuery {
    * thing ("power cut"). Their words must be near each other, in any order.
    */
   joined?: boolean[];
+  /** It asks how to do something or what to do (`asksWhatToDo`). */
+  practical?: boolean;
+}
+
+/** Words for how much of something: "how long to boil an egg" asks a length of time, not how to boil it. */
+const HOW_MUCH = new Set(
+  "long much many far often old big large small tall high deep heavy wide soon fast quick quickly hot cold warm early late".split(" "),
+);
+const PERSON = new Set(["i", "we", "you", "one"]);
+const ASKING = new Set(["do", "can", "could", "should", "would", "must", "shall"]);
+/** Verbs that, first and followed by "a", "the", "my"…, tell someone what to do: "treat a burn", "fix the tap". */
+const IMPERATIVE = new Set(
+  "fix repair replace change make build tie use mend start stop treat purify store clean remove cure prevent boil cook grow charge check filter light unblock bleed jump".split(
+    " ",
+  ),
+);
+const DETERMINER = new Set("a an the my your our his her their this that these those some".split(" "));
+
+/**
+ * Whether a question asks how to do something or what to do, by the order of its words: "how to…", "how do I / can
+ * we / should you…", "what to do…", "what do I / should we do…", or a verb telling someone what to do followed by
+ * "a", "the", "my" and the like ("treat a burn", "change the tyre"). Not "how long / much / many / far / often…"
+ * (a quantity), not "what do bees eat" (a fact), and not a phrase that merely starts with a verb ("stop sign", "use by
+ * date", "change management", "make of car"). The title "How to train your dragon" reads as one too: words cannot
+ * tell it from a question.
+ */
+export function asksWhatToDo(words: string[]): boolean {
+  const w = words.map((word) => word.toLowerCase());
+  for (let index = 0; index < w.length; index += 1) {
+    const word = w[index]!;
+    const next = w[index + 1];
+    const after = w[index + 2];
+    if (word === "how" && next !== undefined && !HOW_MUCH.has(next)) {
+      if (next === "to") return true;
+      if (ASKING.has(next) && after !== undefined && PERSON.has(after)) return true;
+    }
+    if (word === "what") {
+      if (next === "to" && after === "do") return true;
+      if (next !== undefined && ASKING.has(next) && after !== undefined && PERSON.has(after) && w[index + 3] === "do") return true;
+    }
+  }
+  return w.length > 1 && IMPERATIVE.has(w[0]!) && DETERMINER.has(w[1]!);
 }
 
 export { STOP_WORDS };
@@ -91,7 +133,14 @@ export function parseQuery(input: string): ParsedQuery {
   const required = kept.map((item) => item.term);
   // The prefix belongs to the word still being typed. If that was a small word and left out, no word is open.
   const lastKept = typed.length > 0 && kept.at(-1) === typed.at(-1);
-  return { required, excluded, prefixLast: endsOpen && lastKept, ignored, quoted: kept.map((item) => item.quoted) };
+  return {
+    required,
+    excluded,
+    prefixLast: endsOpen && lastKept,
+    ignored,
+    quoted: kept.map((item) => item.quoted),
+    practical: asksWhatToDo(typed.map((item) => item.term)),
+  };
 }
 
 /**

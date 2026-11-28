@@ -1,5 +1,5 @@
 {
-  "about": "Held-out questions, written blind on 28 November 2026. \"blind-a\": written before any of their results were seen; their summary scores were looked at while outpost-0vri.16 was worked on, and their search-by-meaning signals once for outpost-0vri.12, but nothing was changed for any of them. \"blind-b\": written after the review of that work, before anything was run. Graded from the fixture library's subjects (`grades`) and with patterns for any library (`pi`). NOT for tuning: nothing in ranking, the synonym and word-form tables or the library may be changed to make one of these do better. The first held-out set is now in queries.json, set \"held-out-28-nov\".",
+  "about": "Held-out questions, written blind on 28 November 2026. \"blind-a\": written before any of their results were seen; their summary scores were looked at while outpost-0vri.16 was worked on, and their search-by-meaning signals once for outpost-0vri.12, but nothing was changed for any of them. \"blind-b\": written after the review of that work, before anything was run. Graded from the fixture library's subjects (`grades`) and with patterns for any library (`pi`). NOT for tuning: nothing in ranking, the synonym and word-form tables or the library may be changed to make one of these do better. The first held-out set is now in queries.json, set \"held-out-28-nov\". Eight of the 40 (\"blind-a\" and \"blind-b\" alike) were retired to queries.json on 28 November 2026, set \"retired-blind-28-nov\": they were looked at one by one while outpost-0vri.18 was worked on, and a rule was tried for some of them (later dropped). The 32 left had their results seen in that work too, though nothing was changed for them: fresh questions, written by someone who has not seen the rules, are needed.",
   "queries": [
     {
       "q": "children with diarrhoea",
@@ -11,59 +11,11 @@
       "sets": ["blind-a"]
     },
     {
-      "q": "my kid is dehydrated",
-      "grades": {
-        "oral-rehydration": 3,
-        "first-aid": 2,
-        "nursing-book": 1,
-        "diarrhea": 1
-      },
-      "pi": ["dehydrat|rehydrat"],
-      "sets": ["blind-a"]
-    },
-    {
       "q": "bitten by a snake",
       "grades": {
         "first-aid": 3
       },
       "pi": ["snake", "bite|bitten"],
-      "sets": ["blind-a"]
-    },
-    {
-      "q": "nose is bleeding",
-      "grades": {
-        "first-aid": 3
-      },
-      "pi": ["nose ?bleed|epistaxis|nose"],
-      "sets": ["blind-a"]
-    },
-    {
-      "q": "tyres are flat",
-      "grades": {
-        "tyre-change": 3,
-        "tyre-pressure": 1,
-        "bike-repair": 1
-      },
-      "pi": ["tyre|tire", "flat|puncture|change"],
-      "sets": ["blind-a"]
-    },
-    {
-      "q": "batteries died in the cold",
-      "grades": {
-        "flashlight": 2,
-        "car-wont-start": 2
-      },
-      "pi": ["batter", "cold|dead|flat"],
-      "sets": ["blind-a"]
-    },
-    {
-      "q": "frozen food when the electricity goes off",
-      "grades": {
-        "freezer": 3,
-        "power-cut": 1,
-        "power-outage": 1
-      },
-      "pi": ["freez|frozen", "power|electric|outage"],
       "sets": ["blind-a"]
     },
     {
@@ -73,15 +25,6 @@
         "nursing-book": 2
       },
       "pi": ["arm|fracture", "broken|splint|sling|fracture"],
-      "sets": ["blind-a"]
-    },
-    {
-      "q": "storing gas for the car",
-      "grades": {
-        "gasoline-storage": 3,
-        "fuel-storage": 2
-      },
-      "pi": ["gasoline|petrol|fuel", "stor"],
       "sets": ["blind-a"]
     },
     {
@@ -117,16 +60,6 @@
         "knots": 3
       },
       "pi": ["bowline"],
-      "sets": ["blind-a"]
-    },
-    {
-      "q": "shivering and confused after falling in a river",
-      "grades": {
-        "first-aid": 3,
-        "nursing-book": 2,
-        "winter-driving": 1
-      },
-      "pi": ["hypotherm|cold water|shiver"],
       "sets": ["blind-a"]
     },
     {
@@ -186,17 +119,6 @@
         "nursing-book": 1
       },
       "pi": ["sling|arm|splint"],
-      "sets": ["blind-b"]
-    },
-    {
-      "q": "losing heat in the cold",
-      "grades": {
-        "first-aid": 2,
-        "nursing-book": 2,
-        "winter-driving": 1,
-        "shelter": 1
-      },
-      "pi": ["hypotherm|cold", "warm|heat|shiver"],
       "sets": ["blind-b"]
     },
     {

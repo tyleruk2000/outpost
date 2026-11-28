@@ -1,5 +1,5 @@
 {
-  "about": "Household questions and what a good answer would be. `grades` grade the fixture library's items (3 the answer, 2 useful, 1 on the subject); `pi` are patterns that must all match a real library's result for it to count (all in the title: 3; all in title and text: 2; any in the title: 1). `sets` names the sets a question is in when not only the first: \"household\" (the first 56) and \"everyday\" (the searches the everyday searches the owner tried on a Raspberry Pi (November 2026), reported apart as well). \"persona\": the questions five people asked in the persona tests of 24 November 2026 (a relative at 200% text, a parent, a stressed walker, a teenager, someone abroad), graded from the Raspberry Pi's collections. `titleNeeds`: a result whose title does not match it is graded at most 1 (a page about another medicine that mentions this one is not the answer); `not`: a result whose title matches it is graded 0 (another meaning). `nonsense`: keyboard-mashing, where nothing should be found by meaning alone. \"fish\": how to preserve fish (the owner, 28 November 2026) and four ways of doing it, graded against what the catalogue offers on them (the USDA canning guide for seafood); salting and drying have nothing in the fixture library to find. \"held-out-28-nov\": the 20 questions of the first held-out set (written 28 November 2026), moved here the same day because changes were made with some of them in view (docs/development/how-search-was-tuned.md); they no longer count as held out.",
+  "about": "Household questions and what a good answer would be. `grades` grade the fixture library's items (3 the answer, 2 useful, 1 on the subject); `pi` are patterns that must all match a real library's result for it to count (all in the title: 3; all in title and text: 2; any in the title: 1). `sets` names the sets a question is in when not only the first: \"household\" (the first 56) and \"everyday\" (the searches the everyday searches the owner tried on a Raspberry Pi (November 2026), reported apart as well). \"persona\": the questions five people asked in the persona tests of 24 November 2026 (a relative at 200% text, a parent, a stressed walker, a teenager, someone abroad), graded from the Raspberry Pi's collections. `titleNeeds`: a result whose title does not match it is graded at most 1 (a page about another medicine that mentions this one is not the answer); `not`: a result whose title matches it is graded 0 (another meaning). `nonsense`: keyboard-mashing, where nothing should be found by meaning alone. \"fish\": how to preserve fish (the owner, 28 November 2026) and four ways of doing it, graded against what the catalogue offers on them (the USDA canning guide for seafood); salting and drying have nothing in the fixture library to find. \"held-out-28-nov\": the 20 questions of the first held-out set (written 28 November 2026), moved here the same day because changes were made with some of them in view (docs/development/how-search-was-tuned.md); they no longer count as held out. \"retired-blind-28-nov\": eight questions of the blind held-out set, moved here on 28 November 2026 because they were looked at one by one while working on outpost-0vri.18 (one quoted in the docs, some behind a rule since dropped); reported on their own line and left out of what the main measures assert.",
   "queries": [
     {
       "q": "How to change car battery",
@@ -1058,6 +1058,84 @@
       },
       "pi": ["flood"],
       "sets": ["held-out-28-nov"]
+    },
+    {
+      "q": "my kid is dehydrated",
+      "grades": {
+        "oral-rehydration": 3,
+        "first-aid": 2,
+        "nursing-book": 1,
+        "diarrhea": 1
+      },
+      "pi": ["dehydrat|rehydrat"],
+      "sets": ["retired-blind-28-nov"]
+    },
+    {
+      "q": "nose is bleeding",
+      "grades": {
+        "first-aid": 3
+      },
+      "pi": ["nose ?bleed|epistaxis|nose"],
+      "sets": ["retired-blind-28-nov"]
+    },
+    {
+      "q": "tyres are flat",
+      "grades": {
+        "tyre-change": 3,
+        "tyre-pressure": 1,
+        "bike-repair": 1
+      },
+      "pi": ["tyre|tire", "flat|puncture|change"],
+      "sets": ["retired-blind-28-nov"]
+    },
+    {
+      "q": "batteries died in the cold",
+      "grades": {
+        "flashlight": 2,
+        "car-wont-start": 2
+      },
+      "pi": ["batter", "cold|dead|flat"],
+      "sets": ["retired-blind-28-nov"]
+    },
+    {
+      "q": "frozen food when the electricity goes off",
+      "grades": {
+        "freezer": 3,
+        "power-cut": 1,
+        "power-outage": 1
+      },
+      "pi": ["freez|frozen", "power|electric|outage"],
+      "sets": ["retired-blind-28-nov"]
+    },
+    {
+      "q": "storing gas for the car",
+      "grades": {
+        "gasoline-storage": 3,
+        "fuel-storage": 2
+      },
+      "pi": ["gasoline|petrol|fuel", "stor"],
+      "sets": ["retired-blind-28-nov"]
+    },
+    {
+      "q": "shivering and confused after falling in a river",
+      "grades": {
+        "first-aid": 3,
+        "nursing-book": 2,
+        "winter-driving": 1
+      },
+      "pi": ["hypotherm|cold water|shiver"],
+      "sets": ["retired-blind-28-nov"]
+    },
+    {
+      "q": "losing heat in the cold",
+      "grades": {
+        "first-aid": 2,
+        "nursing-book": 2,
+        "winter-driving": 1,
+        "shelter": 1
+      },
+      "pi": ["hypotherm|cold", "warm|heat|shiver"],
+      "sets": ["retired-blind-28-nov"]
     }
   ]
 }
