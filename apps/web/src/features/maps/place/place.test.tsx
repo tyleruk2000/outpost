@@ -7,11 +7,11 @@ import type { MarkerDto } from "@outpost/shared";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, Link, MemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import type { LatLon } from "../lib/geo";
 import { draftOf, type PlaceDraft } from "../panels/places";
-import { PlaceBar, type PlaceInHand, PlaceSheet } from "./place-task";
+import { PlaceBar, type PlaceInHand, PlaceLeaveGuard, PlaceSheet } from "./place-task";
 import { usePlaceTask } from "./use-place-task";
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
@@ -96,6 +96,32 @@ function Harness({ engine, start, saved, hand, onDraft }: HarnessProps) {
     <>
       <PlaceBar place={place} task={task} formId="place-form" />
       <PlaceSheet place={place} task={task} formId="place-form" />
+    </>
+  );
+}
+
+function Widening({ phone }: { phone: boolean }) {
+  const [draft, setDraft] = useState<PlaceDraft | null>({ ...draftOf(SAVED), note: "Changed" });
+  const [moving, setMoving] = useState<{ id: string; lat: number; lon: number } | null>(null);
+  // biome-ignore lint/suspicious/noExplicitAny: the fake engine has what the hook uses
+  const task = usePlaceTask({ engine: fakeEngine() as any, phone, draft, setDraft, moving, setMoving });
+  return (
+    <button type="button" onClick={() => task.requestClose(true, () => {})}>
+      {task.asking ? "Asking" : "Not asking"}
+    </button>
+  );
+}
+
+function Maps() {
+  const [draft, setDraft] = useState<PlaceDraft | null>(draftOf(SAVED));
+  return (
+    <>
+      <h1>Maps</h1>
+      <button type="button" onClick={() => setDraft((current) => (current ? { ...current, note: "Changed" } : current))}>
+        Change the note
+      </button>
+      <Link to="/settings/appearance">Settings → Appearance</Link>
+      <PlaceLeaveGuard draft={draft} saved={SAVED} />
     </>
   );
 }
@@ -238,5 +264,60 @@ describe("a place as a task on a phone", () => {
     expect(sheet).not.toHaveAttribute("data-full");
     await userEvent.click(within(sheet).getByRole("button", { name: /^Sun/ }));
     expect(sheet).toHaveAttribute("data-full");
+  });
+
+  it("does not ask again by itself after the screen is widened and narrowed", async () => {
+    const { rerender } = render(<Widening phone />);
+    await userEvent.click(screen.getByRole("button", { name: "Not asking" }));
+    expect(screen.getByRole("button", { name: "Asking" })).toBeInTheDocument();
+    rerender(<Widening phone={false} />);
+    rerender(<Widening phone />);
+    expect(screen.getByRole("button", { name: "Not asking" })).toBeInTheDocument();
+  });
+});
+
+describe("leaving Maps with a place changed", () => {
+  const show = () => {
+    const router = createMemoryRouter(
+      [
+        { path: "/", element: <h1>Home</h1> },
+        { path: "/maps", element: <Maps /> },
+        { path: "/settings/appearance", element: <h1>Appearance</h1> },
+      ],
+      { initialEntries: ["/", "/maps"], initialIndex: 1 },
+    );
+    render(<RouterProvider router={router} />);
+    return router;
+  };
+
+  it("goes at once with nothing changed", async () => {
+    show();
+    await userEvent.click(screen.getByRole("link", { name: "Settings → Appearance" }));
+    expect(await screen.findByRole("heading", { name: "Appearance" })).toBeInTheDocument();
+  });
+
+  it("asks before a link takes it to another screen, and stays or goes as answered", async () => {
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Change the note" }));
+    await userEvent.click(screen.getByRole("link", { name: "Settings → Appearance" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
+    expect(ask).toHaveTextContent("The changes to “Hut” are not saved yet.");
+    await userEvent.click(within(ask).getByRole("button", { name: "Stay here" }));
+    expect(screen.getByRole("heading", { name: "Maps" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("link", { name: "Settings → Appearance" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Leave without saving" }));
+    expect(await screen.findByRole("heading", { name: "Appearance" })).toBeInTheDocument();
+  });
+
+  it("asks before Back takes it to the screen before", async () => {
+    const router = show();
+    await userEvent.click(screen.getByRole("button", { name: "Change the note" }));
+    await act(() => router.navigate(-1));
+    const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
+    await userEvent.click(within(ask).getByRole("button", { name: "Stay here" }));
+    expect(screen.getByRole("heading", { name: "Maps" })).toBeInTheDocument();
+    await act(() => router.navigate(-1));
+    await userEvent.click(await screen.findByRole("button", { name: "Leave without saving" }));
+    expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
   });
 });

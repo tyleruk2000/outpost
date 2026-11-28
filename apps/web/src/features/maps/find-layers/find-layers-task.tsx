@@ -4,7 +4,7 @@
  * keeps the field in its Layers tab.
  */
 import type { LayerSearchHit, ReferenceLayerId } from "@outpost/shared";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { useLayerSearch } from "@/features/layers/data";
 import { ProvenanceMark } from "@/features/layers/marks";
@@ -37,40 +37,47 @@ export function FindLayersBar({
   const found = useLayerSearch(find.active ? find.text : "", { layers: installed }, near);
   const typed = find.text.trim().length >= 2;
   const hits = found.data?.hits ?? [];
+  // The rows of the words before are kept while the newer answer is on its way, dimmed and not to be pressed.
+  const stale = found.isFetching && found.isPlaceholderData;
   let rows: ReactNode | null = null;
   if (typed && find.rowsOpen) {
     rows = found.isError ? (
       <SuggestNote tone="danger">The search could not be made. {errorMessage(found.error)}</SuggestNote>
-    ) : found.isPending ? (
+    ) : found.isPending || (stale && hits.length === 0) ? (
       <SuggestNote>Looking in the layers…</SuggestNote>
     ) : hits.length === 0 ? (
       <SuggestNote>Nothing by that name in the layers held here.</SuggestNote>
     ) : (
-      <ul
-        className="divide-y divide-border"
-        aria-label={near ? `Found in the layers, nearest ${nearHome ? "home" : "the middle of the map"} first` : "Found in the layers"}
-      >
-        {hits.map((hit) => (
-          <SuggestRow
-            key={hit.id}
-            mark={<ProvenanceMark provenance={hit.provenance} colour={colours[hit.layer]} />}
-            title={hit.name || hit.kindLabel}
-            detail={[hit.name ? hit.kindLabel : null, hit.place ? `near ${hit.place}` : null].filter(Boolean).join(" · ") || undefined}
-            end={
-              typeof hit.distanceMeters === "number" ? (
-                <>
-                  {formatDistance(hit.distanceMeters)}
-                  <span className="sr-only">{nearHome ? " from home" : " from the middle of the map"}</span>
-                </>
-              ) : undefined
-            }
-            onChoose={() => {
-              find.chosen();
-              onOpen(hit);
-            }}
-          />
-        ))}
-      </ul>
+      <>
+        {stale ? <SuggestNote>Looking in the layers…</SuggestNote> : null}
+        <ul
+          className={cn("divide-y divide-border", stale && "pointer-events-none opacity-50")}
+          aria-busy={stale || undefined}
+          inert={stale || undefined}
+          aria-label={near ? `Found in the layers, nearest ${nearHome ? "home" : "the middle of the map"} first` : "Found in the layers"}
+        >
+          {hits.map((hit) => (
+            <SuggestRow
+              key={hit.id}
+              mark={<ProvenanceMark provenance={hit.provenance} colour={colours[hit.layer]} />}
+              title={hit.name || hit.kindLabel}
+              detail={[hit.name ? hit.kindLabel : null, hit.place ? `near ${hit.place}` : null].filter(Boolean).join(" · ") || undefined}
+              end={
+                typeof hit.distanceMeters === "number" ? (
+                  <>
+                    {formatDistance(hit.distanceMeters)}
+                    <span className="sr-only">{nearHome ? " from home" : " from the middle of the map"}</span>
+                  </>
+                ) : undefined
+              }
+              onChoose={() => {
+                find.chosen();
+                onOpen(hit);
+              }}
+            />
+          ))}
+        </ul>
+      </>
     );
   }
   return (
@@ -100,16 +107,7 @@ export function FindLayersSheet({
   nearHome: boolean;
 }) {
   if (card) {
-    return (
-      <TaskSheet
-        label="Found in layers"
-        low
-        // The card fills the sheet edge to edge; its folded sections are a finger's height, as its buttons are.
-        className="[&_.outpost-map-card]:max-w-none [&_.outpost-map-card]:border-0 [&_.outpost-map-card]:shadow-none [&_summary]:min-h-11 [&_summary]:py-2.5"
-      >
-        {card}
-      </TaskSheet>
-    );
+    return <FoundCard card={card} />;
   }
   return (
     <TaskSheet label="Find in layers" low>
@@ -135,6 +133,37 @@ export function FindLayersSheet({
             </p>
           </>
         )}
+      </div>
+    </TaskSheet>
+  );
+}
+
+/** The chosen record's card in the sheet; its heading takes the keyboard as it comes, as a step's heading does. */
+function FoundCard({ card }: { card: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The record is read as the card opens: its heading is looked for on each frame until it is there (a second at most).
+    let frame = 0;
+    let tries = 0;
+    const look = () => {
+      const heading = box.current?.querySelector<HTMLElement>("h2, h3");
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      } else if (tries++ < 60) frame = requestAnimationFrame(look);
+    };
+    frame = requestAnimationFrame(look);
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return (
+    <TaskSheet
+      label="Found in layers"
+      low
+      // The card fills the sheet edge to edge; its folded sections are a finger's height, as its buttons are.
+      className="[&_.outpost-map-card]:max-w-none [&_.outpost-map-card]:border-0 [&_.outpost-map-card]:shadow-none [&_summary]:min-h-11 [&_summary]:py-2.5"
+    >
+      <div ref={box} className="contents">
+        {card}
       </div>
     </TaskSheet>
   );

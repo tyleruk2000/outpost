@@ -123,7 +123,7 @@ import { ImportMapFilesDialog } from "./panels/import-map-files";
 import type { OfflineIntent } from "./panels/offline";
 import { draftOf, type PlaceDraft } from "./panels/places";
 import { SunGlance } from "./panels/sun-glance";
-import { PlaceBar, type PlaceInHand, PlaceSheet } from "./place/place-task";
+import { PlaceBar, type PlaceInHand, PlaceLeaveGuard, PlaceSheet } from "./place/place-task";
 import { usePlaceTask } from "./place/use-place-task";
 import { locatorOf } from "./radio/locator";
 import { readPointRangePath, usePointRange } from "./radio/point-range";
@@ -786,6 +786,20 @@ export default function MapsPage() {
     else if (pinHadKeyboard) engine?.focus();
   }, [engine]);
 
+  /**
+   * Cancel the move (the close button, Escape). Nothing moved: put away at once. On a phone, moved with the cross: the
+   * place's form opens with the move in it, not saved, where "Undo move" puts it back, so nothing done is lost unasked.
+   */
+  const cancelMove = () => {
+    if (isDesktop || !moving || !movingMarker || haversineMeters(movingMarker.lat, movingMarker.lon, moving.lat, moving.lon) < 1)
+      return endMove();
+    setDraft({ ...draftOf(movingMarker), lat: moving.lat, lon: moving.lon });
+    setMoving(null);
+    toast(`The move of “${movingMarker.name}” is in its form, not saved. Undo move there puts it back.`);
+  };
+  const latestCancelMove = useRef(cancelMove);
+  latestCancelMove.current = cancelMove;
+
   const saveMove = () => {
     if (!moving || !movingMarker || saveMarker.isPending) return;
     const { id, name } = movingMarker;
@@ -989,7 +1003,7 @@ export default function MapsPage() {
       if (event.key === "Escape") {
         if (moving) {
           event.preventDefault();
-          endMove();
+          latestCancelMove.current();
           return;
         }
         if (tool === "browse") return;
@@ -1030,7 +1044,7 @@ export default function MapsPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tool, moving, endMove, leaveTool, closeDrawing, stepRoute, addAtCentre, engine, startPlace, measure.add, latestDraft, setRouteDraft]);
+  }, [tool, moving, leaveTool, closeDrawing, stepRoute, addAtCentre, engine, startPlace, measure.add, latestDraft, setRouteDraft]);
 
   // The map's name says what Enter does at the centre with the tool in hand.
   useEffect(() => {
@@ -1786,7 +1800,7 @@ export default function MapsPage() {
         ? { name: movingMarker.name, movedMeters: haversineMeters(movingMarker.lat, movingMarker.lon, moving.lat, moving.lon) }
         : null,
     onUseCentre: () => engine && startPlace(engine.getCenter()),
-    ...{ onLeave: leaveTool, onClose: phone.closePlaceForm, onSave: saveDraft, onSaveMove: saveMove, onCancelMove: endMove },
+    ...{ onLeave: leaveTool, onClose: phone.closePlaceForm, onSave: saveDraft, onSaveMove: saveMove, onCancelMove: cancelMove },
     onDelete: () => draft?.id && deleteMarker.mutate(draft.id, { onSuccess: () => setDraft(null) }),
   };
   /** Whether the task in hand on a phone puts a point where the cross is. */
@@ -1967,6 +1981,8 @@ export default function MapsPage() {
               format={format}
               onFormatChange={setFormat}
               credits={engine ? credits : []}
+              // A task's sheet that leaves under 240 px of map: the credits fold to one word, clear of what the task shows.
+              tight={inTask && (area.current?.clientHeight ?? 0) - taskHeight < 240}
               heights={{ terrain: sources.data?.hasTerrain ?? false, onGetTerrain: () => openOffline({ type: "add" }) }}
               underReadout={
                 engine && (sunLine || isDesktop) ? (
@@ -2206,6 +2222,9 @@ export default function MapsPage() {
         }}
       />
 
+      {/* A place changed and not saved is not left behind by going to another screen (Back, a link) unasked. A route
+          being drawn needs no question: it is kept in the tab and comes back with Maps (use-draw.ts). */}
+      <PlaceLeaveGuard draft={draft} saved={savedDraft} />
       <ConfirmDialog
         open={discarding !== null}
         onOpenChange={(open) => !open && setDiscarding(null)}
