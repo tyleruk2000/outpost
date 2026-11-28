@@ -664,7 +664,37 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
       return undefined;
     }
   };
-  const memory = createRouteMemory(2000, readRoutes());
+  // Kept per household: which archives answered which words says what was searched for, and one household's searches
+  // change nothing in which archives another's are asked of first. Saved as { version: 2, households: { id: memory } };
+  // what was saved before (version 1, learned from every household's searches together) is kept only where there has
+  // only ever been one household to learn it from.
+  const routesSaved = readRoutes() as { version?: number; households?: Record<string, unknown> } | undefined;
+  const memories = new Map<string, ReturnType<typeof createRouteMemory>>();
+  for (const [id, saved] of Object.entries(routesSaved?.version === 2 ? (routesSaved.households ?? {}) : {})) {
+    memories.set(id, createRouteMemory(2000, saved));
+  }
+  let legacyRoutes = routesSaved && routesSaved.version !== 2 ? routesSaved : undefined;
+  const memoryHere = () => {
+    const id = ctx.services.households.currentId();
+    let memory = memories.get(id);
+    if (!memory) {
+      const onlyOne = ctx.services.households.list().length === 1;
+      memory = createRouteMemory(2000, onlyOne ? legacyRoutes : undefined);
+      legacyRoutes = undefined;
+      memories.set(id, memory);
+    }
+    return memory;
+  };
+  const memory = {
+    forget: (archiveId: string) => {
+      for (const each of memories.values()) each.forget(archiveId);
+    },
+    clear: () => {
+      memories.clear();
+      legacyRoutes = undefined;
+    },
+    saved: () => ({ version: 2, households: Object.fromEntries([...memories].map(([id, each]) => [id, each.saved()])) }),
+  };
   let routesTimer: NodeJS.Timeout | undefined;
   const saveRoutes = () => {
     clearTimeout(routesTimer);
@@ -733,13 +763,18 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
         };
       }
       const books = zimCollections().filter(servable);
+      const learned = memoryHere();
       const words = parsed ?? { required: q.split(/\s+/).filter(Boolean), excluded: [], prefixLast: false };
       const route = routeWords(words);
       const titleTerm = titleWords(words).join(" ");
       // A book that is a list of documents has no articles to search; its documents are found by their titles, at no cost.
       const listedOf = new Map(books.map((row) => [row.id, lists?.hits(row, q, referenceShape.firstEach) ?? []]));
       const always = new Set([...listedOf].filter(([, hits]) => hits.length > 0).map(([id]) => id));
-      const plan = routeArchives(books.map(profileOf), route, { memory, always, first: scope === "all" ? books.length : undefined });
+      const plan = routeArchives(books.map(profileOf), route, {
+        memory: learned,
+        always,
+        first: scope === "all" ? books.length : undefined,
+      });
       const byId = new Map(books.map((row) => [row.id, row]));
       const first = plan.first.map((profile) => byId.get(profile.id)!);
       const rest = plan.rest.map((profile) => byId.get(profile.id)!);
@@ -862,7 +897,7 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
             const goodHere = results.filter((result) => result.score >= GOOD_SCORE).length;
             good += goodHere;
             if (answered) {
-              memory.record(route.words, row.id, goodHere > 0);
+              learned.record(route.words, row.id, goodHere > 0);
               saveRoutesSoon();
             }
             if (!answered && results.length === 0) return;

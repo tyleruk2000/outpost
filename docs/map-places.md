@@ -21,7 +21,9 @@ end of the bar and ✕ at its start puts it away. **Edit** on a saved place's ca
 same, with the place's name in the bar (press it to rename the place) and **Delete** in the
 sheet. Its handle, or opening the sun times, raises the sheet to the whole screen. A saved
 place moved says how far, with **Undo move**. ✕ or Escape puts it away, asking first when
-something has changed (**Keep editing** or **Discard changes**). **Move** on its card, or on a point pressed and held, moves it with the cross: the map
+something has changed (**Keep editing** or **Discard changes**); leaving Maps with a change
+not saved asks too. **Cancel the move** after a move with the cross opens the place's form with
+the move in it, not saved, where **Undo move** puts it back. **Move** on its card, or on a point pressed and held, moves it with the cross: the map
 is brought round with the cross on the place, the place is wherever the cross is when the map
 comes to rest, and **Save new position** keeps it. On a wider screen the form is in the panel
 and the place's pin is dragged.

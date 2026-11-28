@@ -17,6 +17,7 @@ import {
   dcg,
   EVERYDAY_SEARCHES,
   GRADED_EXAMPLES,
+  meaningScore,
   ndcg,
   OWNER_RESULTS,
   oldShownScore,
@@ -163,7 +164,7 @@ describe("how search was tuned", () => {
     expect(screen.getByRole("table", { name: "The score of one passage, part by part" })).toHaveTextContent("0.712");
     const bm25 = screen.getByRole("table", { name: "BM25 for “car battery” in three passages" });
     for (const passage of BM25_PASSAGES) expect(bm25).toHaveTextContent(bm25Score(passage).total.toFixed(2));
-    expect(screen.getByText(/= 0\.763/)).toBeVisible();
+    expect(screen.getByText(/= 0\.727/)).toBeVisible();
     expect(screen.getByText(/0\.90 rises only to 0\.92/)).toBeVisible();
     expect(screen.getByRole("table", { name: "The Raspberry Pi before and after tuning" })).toHaveTextContent("888 ms122 ms");
   });
@@ -206,7 +207,7 @@ describe("the page's figures", () => {
     const { bytes, back } = quantise(QUANTISE_EXAMPLE);
     expect(bytes).toEqual([78, -34, 13, -114, 62, 127]);
     for (const [index, value] of QUANTISE_EXAMPLE.entries()) expect(Math.abs(back[index]! - value)).toBeLessThan(0.003);
-    expect(blended(0.7, 0.55)).toBe(0.763);
-    expect(blended(0.7, 0.1)).toBe(0.7);
+    expect(blended(0.7, 0.55, meaningScore(0.4))).toBe(0.727);
+    expect(blended(0.7, 0.3, meaningScore(0.4))).toBe(0.7);
   });
 });

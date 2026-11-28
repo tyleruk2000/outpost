@@ -288,9 +288,10 @@ export async function registerSemantic(app: FastifyInstance, ctx: AppContext): P
   // ── Search source ──
   // A question's vector, kept for the next time it is asked: the quick search and the search
   // screen ask the same words one after the other, and the model takes tens of milliseconds a time.
+  // Kept per household: a question another household asked would otherwise come back sooner, and so be told.
   const queryVectors = new Map<string, Float32Array>();
   async function queryVector(provider: { modelId: string; embed: EmbeddingProvider["embed"] }, q: string, signal?: AbortSignal) {
-    const key = `${provider.modelId}\n${q}`;
+    const key = `${ctx.services.households.currentId()}\n${provider.modelId}\n${q}`;
     const kept = queryVectors.get(key);
     if (kept) {
       queryVectors.delete(key);

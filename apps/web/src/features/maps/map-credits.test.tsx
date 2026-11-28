@@ -86,4 +86,14 @@ describe("the credits under a map", () => {
     expect(leadingCredit(credits)?.key).toBe("Protomaps");
     expect(leadingCredit([])).toBeUndefined();
   });
+
+  it("fold to one word, Credits, where a task's sheet leaves only a strip of map, and open all of them with a press", async () => {
+    screenOf(false);
+    render(<MapFooter engine={null} format="decimal" onFormatChange={() => {}} credits={credits} tight />);
+    expect(line()).toHaveAttribute("data-credits", "tight");
+    expect(line()).toHaveTextContent(/^Credits$/);
+    await userEvent.click(screen.getByRole("button", { name: "Credits: show the 5 map credits" }));
+    expect(line()).toHaveTextContent(/Protomaps © OpenStreetMap/);
+    expect(within(line()).getByRole("link", { name: "OpenStreetMap" })).toBeInTheDocument();
+  });
 });

@@ -308,7 +308,7 @@ describe("reference collections", () => {
 });
 
 describe("words and meaning together", () => {
-  it("score more than either alone, and meaning alone stays below a result with every word", () => {
+  it("score more than either alone when nearer in meaning than the rest, and meaning alone stays below a result with every word", () => {
     const result = (entityId: string, score: number, source: string): SearchResult => ({
       kind: "note",
       entityId,
@@ -323,12 +323,14 @@ describe("words and meaning together", () => {
       sources: [source],
     });
     const blended = blendMeaning(
-      [result("both", 0.7, "keyword"), result("words", 0.75, "keyword")],
-      [result("both", 0.6, "semantic"), result("meaning", 0.95, "semantic")],
+      [result("both", 0.73, "keyword"), result("words", 0.75, "keyword"), result("far", 0.72, "keyword")],
+      [result("both", 0.6, "semantic"), result("far", 0.3, "semantic"), result("meaning", 0.95, "semantic")],
       { keywordWeight: 1, semanticWeight: 1 },
     );
-    expect(blended.map((item) => item.entityId)).toEqual(["both", "words", "meaning"]);
+    expect(blended.map((item) => item.entityId)).toEqual(["both", "words", "far", "meaning"]);
     expect(blended[0]!.sources).toEqual(["keyword", "semantic"]);
-    expect(blended[2]!.score).toBeLessThanOrEqual(0.6);
+    // Less near in meaning than the typical result found both ways: kept at its words' score, never lowered.
+    expect(blended[2]!.score).toBe(0.72);
+    expect(blended[3]!.score).toBeLessThanOrEqual(0.6);
   });
 });

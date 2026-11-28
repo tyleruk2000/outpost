@@ -202,6 +202,18 @@ straight under the bar, over the map.
 - **Putting a place away** with ✕ or Escape asks first when anything has changed (Keep editing
   / Discard), as Draw does; with nothing changed it closes at once. A saved place moved shows
   how far, with **Undo move**, which keeps the other changes.
+- **Leaving Maps** (Back, a link such as the sun times' Settings → Appearance, a reload) with a
+  place changed and not saved asks first, with the app's own question (`LeaveGuard`). A route
+  being drawn is not asked about: it is kept in the tab and comes back with Maps.
+- **Cancel the move**, with the place moved by the cross: the place's form opens with the move
+  in it, not saved, and says so; **Undo move** there puts it back. Nothing moved: put away at
+  once. (The simpler of the two ways offered on review; nothing is lost unasked.)
+- **Credits in a strip of map.** Where a task's sheet leaves under 240 px of map, the credits
+  fold to one word, **Credits**, a press from all of them, so that they lie over nothing the
+  task shows.
+- **Rows of the words before** stay while a newer answer is on its way, dimmed, inert and
+  marked busy, under "Looking…". Where the map is now and Home say that they are being found,
+  or could not be, rather than being left out.
 - **The keyboard** goes to a task's bar as it is taken up (its field, else its heading), unless
   it is in the task already or on the map; put away, back to what last had it outside the task,
   else Tools. Renaming in a bar gives it back to the name. A measured path handed to Draw is

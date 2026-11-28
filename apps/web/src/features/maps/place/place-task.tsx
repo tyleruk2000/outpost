@@ -11,6 +11,7 @@ import { haversineMeters } from "@outpost/shared";
 import { ChevronDown, ChevronUp, Copy, Crosshair, Star, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { LeaveGuard } from "@/components/leave-guard";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
@@ -55,6 +56,16 @@ export interface PlaceInHand {
 }
 
 const CROSS = "Move the map until the cross is on it";
+
+/** Asks before Maps is left (Back, a link to another screen, a reload) with a place changed and not saved. */
+export function PlaceLeaveGuard({ draft, saved }: { draft: PlaceDraft | null; saved: MarkerDto | undefined }) {
+  return (
+    <LeaveGuard
+      when={draft !== null && isDraftChanged(draft, saved)}
+      what={saved ? `the changes to “${saved.name}”` : "the details of the new place"}
+    />
+  );
+}
 
 export function PlaceBar({ place, task, formId }: { place: PlaceInHand; task: PlaceTask; formId: string }) {
   const { draft, saved } = place;

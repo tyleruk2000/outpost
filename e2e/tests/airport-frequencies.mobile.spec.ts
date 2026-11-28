@@ -29,7 +29,11 @@ test.describe("airport frequencies on a phone", () => {
 
     // On a phone Find in layers is a task taken up from the Layers sheet, its field in the bar and its rows under it.
     await (await findInLayers(page, "Heathrow")).getByRole("button", { name: /London Heathrow Airport/ }).click();
-    const card = page.locator("section").filter({ has: page.getByRole("heading", { name: "London Heathrow Airport" }) });
+    // The card itself, not the task's sheet it is in on a phone (its innermost section).
+    const card = page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { name: "London Heathrow Airport" }) })
+      .last();
     const list = card.getByRole("list", { name: "Radio frequencies" });
     await expect(list).toBeVisible();
     await expect(list.getByRole("listitem").first()).toContainText("Tower");

@@ -31,6 +31,8 @@ foot. Quick search is the first row of **More** in the bar of screens.
   PDF**, and, for the centre of the map, **Reachable from here**, **Sun times here** and
   **Estimated radio range**. A tool taken up has its card at the foot in the sheet's place,
   or, for a task, a bar and a sheet of its own (below).
+- **Credits.** On a phone the map's credits are one line with **N more**; where a task's sheet
+  leaves only a strip of map they fold to one word, **Credits**, which opens them all.
 - **A task** (Directions, Save a place and a place's Edit or Move, Measure, Draw a route,
   Line of sight, Print, Find in layers, Keep a map of…, Find a route) has its own bar across the top in place of the search
   bar, with ✕ on its leading edge to leave it, and its own sheet at the foot in place of
