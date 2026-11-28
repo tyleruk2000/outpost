@@ -618,6 +618,11 @@ export const MEANING_ONLY: MeaningAlone = { floor: 0, unanchored: 0, most: Numbe
 export interface WordsHeld {
   everyWord: Set<string>;
   trusted: Set<string>;
+  /**
+   * Results plainly in another sense of an ambiguous word of the question (intent.ts): meaning does not lift them.
+   * The model reads "use a signal generator safely" as near "use a generator safely"; the words were right to put it down.
+   */
+  otherSense?: Set<string>;
 }
 
 export const resultKey = (result: { kind: string; entityId: string }) => `${result.kind}:${result.entityId}`;
@@ -655,6 +660,7 @@ export function blendMeaning(
     const near = meaning.get(key);
     if (!near) return result;
     meaning.delete(key);
+    if (held.otherSense?.has(key)) return { ...result, sources: [...new Set([...result.sources, ...near.sources])] };
     const words = Math.min(1, result.score * weights.keywordWeight);
     const sense = Math.min(1, meaningScore(near.score) * weights.semanticWeight * MEANING_LIFT);
     const same = held.trusted.has(key) && held.everyWord.has(key) && near.score >= SAME_MEANING;
@@ -1012,7 +1018,7 @@ export function createSearchService(ctx: AppContext): SearchService {
       for (const [chunkId, mark] of markPassages(sqlite, toFtsQuery(parsed, "all", undefined, true)!, shownOf(begun)))
         marked.set(chunkId, mark);
     }
-    const held: WordsHeld = { everyWord: new Set(), trusted: new Set() };
+    const held: WordsHeld = { everyWord: new Set(), trusted: new Set(), otherSense: new Set() };
     const results = page.flatMap((item): SearchResult[] => {
       const entity = entities.get(item.entityRowId);
       if (!entity) return [];
@@ -1021,6 +1027,7 @@ export function createSearchService(ctx: AppContext): SearchService {
       // Put first only when it is about the question: a word of it in the title, a heading or a tag. A whole nursing
       // book that mentions hypothermia on one page means the same as the question too, and is not what to open first.
       if (adjustments.get(item.entityRowId)?.trusted && item.parts.title > 0) held.trusted.add(key);
+      if (adjustments.get(item.entityRowId)?.otherSense) held.otherSense?.add(key);
       const best = item.passages[0]!;
       const shown = item.passages.slice(0, 3).flatMap((passage) => {
         const snippet = marked.get(passage.chunkId)?.snippet ?? "";

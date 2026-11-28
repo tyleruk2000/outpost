@@ -76,6 +76,18 @@ describe("meaning in the list of results", () => {
     expect(alone(unbacked)).toEqual(["x"]);
   });
 
+  it("does not lift a result the words put down as another sense of the question's word", () => {
+    // "How to use a generator safely": the signal generator's page is near in meaning, in the wrong sense.
+    const manual = result("manual", 0.6);
+    const signal = { ...result("signal", 0.55), why: "All 3 words; another meaning of “generator”" };
+    const list = blendMeaning([manual, signal], [near("manual", 0.5), near("signal", 0.9)], weights, {
+      ...held(["manual", "signal"]),
+      otherSense: new Set([resultKey(signal)]),
+    });
+    expect(list.map((item) => item.entityId)).toEqual(["manual", "signal"]);
+    expect(list[1]!.score).toBe(0.55);
+  });
+
   it("puts a trusted source holding every word that means the same first, and only then", () => {
     // The forum post's title is the question; the first aid manual's page says the same thing.
     const forum = result("forum", 0.95, ["keyword"], "All 3 words in the title");

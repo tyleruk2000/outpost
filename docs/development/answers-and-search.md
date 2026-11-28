@@ -241,7 +241,11 @@ When no result holding every word is itself within the window and above the floo
 `blendMeaning`), the floor is `UNANCHORED_FLOOR` (0.46; a real question in `semantic-built-in.test.ts` is 0.4998 similar): measured on the fixture library and the
 recorded collections' 10,600 snippets with 30 nonsense strings written first, nonsense shown
 something by meaning alone fell from 7 of 34 to 0, questions losing every useful result by meaning
-alone stayed 0 of 38 (held-out, checked once afterwards: 0 of 18, 70 of 76 useful results kept). It scores at most `MEANING_CEILING` (0.6) and always below the lowest result holding
+alone stayed 0 of 38 (held-out, checked once afterwards: 0 of 18, 70 of 76 useful results kept).
+A result the words put down as another sense of the question's word (`WordsHeld.otherSense`, from
+`adjustFor(...).otherSense`) is not lifted by meaning: the model read the Arduino's signal generator
+as near "how to use a generator safely" and lifted it to second (with meaning, household nDCG@5
+0.837 → 0.838; that question 0.65 → 0.72). It scores at most `MEANING_CEILING` (0.6) and always below the lowest result holding
 every word (`WordsHeld.everyWord`, from `RankedItem.everyWord` and, for reference articles,
 `rescore`). For a medical question, a result that is a trusted source (`adjustFor(...).trusted`)
 with a word in its title, a heading or a tag (`parts.title > 0`: not a whole book that

@@ -72,6 +72,8 @@ export interface IntentAdjustment {
   notes: string[];
   /** A first aid or medical source, for a question about first aid or medicine. */
   trusted?: boolean;
+  /** Plainly in another sense of an ambiguous word of the question (`OTHER_SENSE`). */
+  otherSense?: boolean;
 }
 
 const stems = (text: string) => new Set(text.split(" ").map((word) => stem(word)));
@@ -259,13 +261,15 @@ export function adjustFor(intent: Intent, source: IntentSource): IntentAdjustmen
     factor *= SAYS_WHAT_IT_IS;
     notes.push("says what it is, not what to do");
   }
+  let otherSense = false;
   for (const sense of intent.senses) {
     if (sense.other.test(shown)) {
       factor *= OTHER_SENSE;
       notes.push(`another meaning of “${sense.word}”`);
+      otherSense = true;
     }
   }
-  return { factor, notes, trusted };
+  return { factor, notes, trusted, otherSense };
 }
 
 /**
