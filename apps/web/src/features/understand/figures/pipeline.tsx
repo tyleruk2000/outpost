@@ -1,4 +1,5 @@
 import type { ExplainOverview, ExplainResponse } from "@outpost/shared";
+import { useEffect, useState } from "react";
 import { useWidth } from "@/lib/use-width";
 import { formatNumber, plural } from "@/lib/utils";
 import { COLOR } from "../charts/colors";
@@ -149,18 +150,46 @@ const ORDER: NodeId[] = [
   "answer",
 ];
 
+/** How many times the normal size the text is (Settings → Appearance, or the browser's own size), and again when it changes. */
+function useTextScale(): number {
+  const read = () =>
+    typeof document === "undefined" ? 1 : (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
+  const [scale, setScale] = useState(read);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read is the same sum each time
+  useEffect(() => {
+    const update = () => setScale(read());
+    update();
+    const watch = typeof MutationObserver === "undefined" ? null : new MutationObserver(update);
+    watch?.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+    return () => watch?.disconnect();
+  }, []);
+  return scale;
+}
+
+/**
+ * The narrowest the drawing is laid out for, in the units of normal-sized text: narrower, the labels would be cut to a
+ * letter or two. A phone at 200% text (240 px of column) draws it at this width, at the normal size.
+ */
+const NARROWEST = 240;
+
 /** The whole journey: what is prepared beforehand, and what happens to one question. */
 export function PipelineDiagram({ overview, trace }: { overview: ExplainOverview | undefined; trace: ExplainResponse | undefined }) {
   const [ref, width] = useWidth(760);
-  const layout = layoutPipeline(width);
+  // Drawn at normal size and then enlarged as the text is, boxes and words together: words set in rem in boxes set in
+  // pixels ran out of them and over each other at 150% and 200%. The drawing never grows past the column, so at large
+  // text on a phone it is laid out as if for a narrower one, down to NARROWEST.
+  const textScale = useTextScale();
+  const layout = layoutPipeline(Math.min(width, Math.max(width / textScale, NARROWEST)));
+  const scale = width / layout.width;
   const texts = nodeTexts(overview, trace);
 
   return (
     // Clipped at its own edge: with the text at 200% a label drawn past the figure never makes the page scroll sideways.
     <div ref={ref} className="overflow-x-clip">
       <svg
-        width={layout.width}
-        height={layout.height}
+        width={Math.round(layout.width * scale)}
+        height={Math.round(layout.height * scale)}
+        viewBox={`0 0 ${layout.width} ${layout.height}`}
         aria-label="The journey of a question, stage by stage. Each stage links to its section."
         className="block max-w-full overflow-visible"
       >
@@ -170,7 +199,7 @@ export function PipelineDiagram({ overview, trace }: { overview: ExplainOverview
           </marker>
         </defs>
         {layout.bands.map((band) => (
-          <text key={band.id} x={band.x} y={band.y} className="fill-ink-muted text-[0.78125rem]">
+          <text key={band.id} x={band.x} y={band.y} className="fill-ink-muted text-[12.5px]">
             {band.id === "before"
               ? layout.width >= 420
                 ? "Beforehand, once for each document and page"
@@ -206,17 +235,17 @@ export function PipelineDiagram({ overview, trace }: { overview: ExplainOverview
                 strokeWidth={text.outside ? 1.25 : 1.75}
                 strokeDasharray={text.outside ? "4 4" : undefined}
               />
-              <text x={node.x + 8} y={node.y + 20} className="fill-ink text-[0.8125rem] font-semibold">
+              <text x={node.x + 8} y={node.y + 20} className="fill-ink text-[13px] font-semibold">
                 {fitLabel(text.title, room, 13, 600)}
               </text>
               {text.lines.slice(0, 2).map((line, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: at most two fixed lines
-                <text key={index} x={node.x + 8} y={node.y + 37 + index * 15} className="tabular fill-ink-muted text-[0.75rem]">
+                <text key={index} x={node.x + 8} y={node.y + 37 + index * 15} className="tabular fill-ink-muted text-[12px]">
                   {fitLabel(line, room, 12)}
                 </text>
               ))}
               {text.timing !== undefined ? (
-                <text x={node.x + 8} y={node.y + NODE_HEIGHT + 13} className="tabular fill-ink-muted text-[0.75rem]">
+                <text x={node.x + 8} y={node.y + NODE_HEIGHT + 13} className="tabular fill-ink-muted text-[12px]">
                   {formatMs(text.timing)}
                 </text>
               ) : null}

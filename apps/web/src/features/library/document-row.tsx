@@ -76,7 +76,8 @@ export function DocumentRow({ document, locationName }: { document: DocumentDto;
         className="group -mx-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 rounded-control px-3 py-3.5 transition-colors duration-(--duration-fast) hover:bg-surface md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-4"
       >
         <kind.icon aria-hidden className={cn("mt-1 size-5 shrink-0", away ? "text-ink-faint" : "text-ink-muted")} strokeWidth={1.6} />
-        <div className="min-w-0">
+        {/* A name with no spaces (a file name, a long code) breaks rather than pushing the page sideways at large text. */}
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <h3
             className={cn(
               "font-title text-lead decoration-primary decoration-1 underline-offset-[0.22em] group-hover:underline",

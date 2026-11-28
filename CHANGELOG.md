@@ -149,6 +149,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   and Alt with an arrow; every move can be undone.
 - A block handle for single list items, with what is nested under them.
 - Markdown export of a page or the whole workspace, with links and attachments.
+- **Filter by name** over the lists on the Notes screen: every page whose name holds the
+  words, nested ones too, each with the page it is in; case and accents are not needed.
 
 #### Imports
 
@@ -187,6 +189,14 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   (`/help/search-and-answers`).
 - Keeping the index up to date waits for someone to build it once, and never restarts a
   build they paused.
+- At Larger and Largest text on a desktop, the kinds of result stay tabs, with their
+  counts, while they fit on one line; on a phone or an upright tablet they are one
+  **Show** drop-down. Why a result is there goes under where it is from when the two do
+  not fit side by side, rather than pushing the page sideways.
+- The journey diagram on **How search works** grows with the text as a whole, so its
+  words stay inside their boxes at 150% and 200%.
+- A document named with no spaces (a long file name) breaks across lines in the Library
+  rather than pushing the page sideways at large text.
 
 #### Answers from your library
 
