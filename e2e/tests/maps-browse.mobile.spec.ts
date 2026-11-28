@@ -249,11 +249,13 @@ for (const setUp of SET_UPS) {
         await expect(place.getByRole("button", { name, exact: true })).toBeAttached();
       await atRest(page);
       expect(await wrong(page), "a saved place's card").toEqual([]);
-      // Edit opens the place's form; closed, the place is in the list of places.
+      // Edit opens the place's form; its way back leads to the card again.
       await place.getByRole("button", { name: "Edit", exact: true }).tap();
       await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Browse hut");
       await page.getByRole("button", { name: "Places", exact: true }).tap();
-      await expect(sheet.getByRole("button", { name: "Maps", exact: true })).toBeVisible();
+      await expect(place).toBeVisible();
+      await place.getByRole("button", { name: "Close" }).tap();
+      await openSheetPage(page, "Places");
       await atRest(page);
       expect(await wrong(page), "the Places page").toEqual([]);
 
@@ -264,16 +266,17 @@ for (const setUp of SET_UPS) {
       await expect(handle).toHaveAttribute("aria-label", /lowered/);
       await page.getByLabel("Search the map").fill("Browse car");
       await page.getByRole("option", { name: /Browse car park/ }).tap();
-      await expectCard(page, page.getByRole("region", { name: /Browse car park/ }));
+      const carPark = page.getByRole("region", { name: /Browse car park/ });
+      await expectCard(page, carPark);
+      // Closed first, so that what the press opens is the press's doing: the place is under the cross.
+      await carPark.getByRole("button", { name: "Close" }).tap();
+      await expect(carPark).toHaveCount(0);
       await atRest(page);
       const at = await cross(page);
       await page.touchscreen.tap(at.x, at.y);
-      await expect(page.getByRole("region", { name: /Browse car park/ })).toBeVisible();
+      await expect(carPark).toBeVisible();
       await expect(page.getByRole("textbox", { name: "Name" })).toHaveCount(0);
-      await page
-        .getByRole("region", { name: /Browse car park/ })
-        .getByRole("button", { name: "Close" })
-        .tap();
+      await carPark.getByRole("button", { name: "Close" }).tap();
 
       // A route drawn or imported: its length and climb, Show all of it, Details.
       await openSheetPage(page, "Routes");
@@ -326,36 +329,48 @@ for (const setUp of SET_UPS) {
       const errors = watchForErrors(page);
       await page.goto(VIEW);
       await atRest(page);
-      await page.locator(MAPS_SHEET).getByRole("button", { name: "Directions", exact: true }).tap();
+      // A third place, not one of the ends: found, its card closed, and the cross on it. A press there opens its card,
+      // which proves the press lands on the place.
+      await page.getByLabel("Search the map").fill("Browse ford");
+      await page.getByRole("option", { name: /Browse ford/ }).tap();
+      const ford = page.getByRole("region", { name: /Browse ford/ });
+      await expectCard(page, ford);
+      await ford.getByRole("button", { name: "Close" }).tap();
+      await atRest(page);
+      let at = await cross(page);
+      await page.touchscreen.tap(at.x, at.y);
+      await expect(ford).toBeVisible();
+      await ford.getByRole("button", { name: "Close" }).tap();
+      await atRest(page);
+
+      // Directions, its end to be chosen on the map: Layers and Tools are put away, Where I am stays.
+      await page.locator(MAPS_SHEET).getByRole("button", { name: "Directions", exact: true }).first().tap();
       await page
         .getByRole("dialog", { name: "Where to?" })
-        .getByRole("option", { name: /^Browse hut/ })
+        .getByRole("option", { name: /^Choose on the map/ })
         .tap();
-      // No home and no position: it asks where from.
-      const from = page.getByRole("dialog", { name: "Where from?" });
-      if (await from.isVisible()) await from.getByRole("option", { name: /^Browse car park/ }).tap();
-      await expect(page.getByRole("button", { name: "End directions" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Stop choosing on the map" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Layers", exact: true })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Tools", exact: true })).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Show where I am" })).toBeVisible();
       await atRest(page);
-      expect(await wrong(page), "Directions").toEqual([]);
-      // Presses across the map, where the two ends (saved places both) are drawn, open neither a card nor a form.
-      const map = (await page.locator(".outpost-map").boundingBox())!;
-      for (const [fx, fy] of [
-        [0.3, 0.3],
-        [0.5, 0.3],
-        [0.7, 0.3],
-        [0.3, 0.45],
-        [0.5, 0.45],
-        [0.7, 0.45],
-      ])
-        await page.touchscreen.tap(map.x + map.width * fx!, map.y + map.height * fy!);
-      await page.waitForTimeout(400);
-      await expect(page.getByRole("region", { name: /Browse/ })).toHaveCount(0);
+      expect(await wrong(page), "Directions, choosing on the map").toEqual([]);
+      // The same press on the same place, during Directions: neither its card nor its form.
+      at = await cross(page);
+      await page.touchscreen.tap(at.x, at.y);
+      await page.waitForTimeout(500);
+      await expect(ford).toHaveCount(0);
       await expect(page.getByRole("textbox", { name: "Name" })).toHaveCount(0);
-      await page.getByRole("button", { name: "End directions" }).tap();
+      await page.getByRole("button", { name: "Stop choosing on the map" }).tap();
+      const end = page.getByRole("button", { name: "End directions" });
+      if (await end.isVisible()) await end.tap();
       await expect(page.getByRole("button", { name: "Tools", exact: true })).toBeVisible();
+
+      // Directions ended: the press opens the card again.
+      await atRest(page);
+      at = await cross(page);
+      await page.touchscreen.tap(at.x, at.y);
+      await expect(ford).toBeVisible();
       expect(errors).toEqual([]);
     });
 
