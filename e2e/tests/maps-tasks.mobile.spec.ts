@@ -88,6 +88,12 @@ async function expectBrowsing(page: Page): Promise<void> {
   await expect(taskBar(page)).toHaveCount(0);
 }
 
+/** The messages of what was just saved or moved, put away: with the largest text they lie over search's results. */
+async function hideMessages(page: Page): Promise<void> {
+  for (const close of await page.locator("[data-sonner-toast] button[data-close-button]").all()) await close.tap();
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+}
+
 async function shot(page: Page, name: string, setUp: (typeof SET_UPS)[number]): Promise<void> {
   if (!SHOTS) return;
   await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
@@ -267,6 +273,7 @@ for (const setUp of SET_UPS) {
       await expectBrowsing(page);
 
       // ── Changing it: Edit on its card; its name renamed in the bar; moved with the cross ──
+      await hideMessages(page);
       await page.getByLabel("Search the map").fill("Task spec spring");
       await page.getByRole("option", { name: /Task spec spring/ }).tap();
       await page
@@ -309,12 +316,16 @@ for (const setUp of SET_UPS) {
       await expect(taskBar(page)).toHaveCount(0);
 
       // ── Rename: a route's name pressed on its card's Details page, one plain field and Save ──
-      // The messages of what was just saved and moved are put away first: with the largest text they lie over the results.
-      for (const close of await page.locator("[data-sonner-toast] button[data-close-button]").all()) await close.tap();
-      await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
+      await hideMessages(page);
       await page.getByLabel("Search the map").fill("Task spec ridge");
-      await page.getByRole("option", { name: /Task spec ridge/ }).first().tap();
-      await page.getByRole("region", { name: /Task spec ridge/ }).getByRole("button", { name: "Details" }).tap();
+      await page
+        .getByRole("option", { name: /Task spec ridge/ })
+        .first()
+        .tap();
+      await page
+        .getByRole("region", { name: /Task spec ridge/ })
+        .getByRole("button", { name: "Details" })
+        .tap();
       await page.getByRole("button", { name: "Rename “Task spec ridge”" }).tap();
       const routeName = page.locator(MAPS_SHEET).getByRole("textbox", { name: "Name" });
       await expect(routeName).toBeFocused();
