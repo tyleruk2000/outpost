@@ -24,8 +24,11 @@ off; and fetch nothing from the internet without a press.
   an earlier press with nobody pressing: a job left unfinished at shutdown (a download, a
   layer import, the P.533 build) resumes on start, and a failed job is retried on a
   back-off. The owner chose to keep this on 22 Nov 2026: it carries on a press already
-  made, so a download finishes after a power cut with nobody there. Weather can refresh on opening only if its "also update when I open this
-  screen" box is ticked (off by default).
+  made, so a download finishes after a power cut with nobody there. Since 28 Nov 2026 an
+  orderly stop counts nothing against a job, and a job that was running when the server
+  died is started again by itself up to three times in a row; after the third it waits,
+  with a note, for **Resume** (`core/jobs.ts`, migration 0048). Weather can refresh on
+  opening only if its "also update when I open this screen" box is ticked (off by default).
 
 ## Screens
 
@@ -58,6 +61,8 @@ off; and fetch nothing from the internet without a press.
 
 ## Not checked
 
-The wording of OCR's reasons, the empty states of On this device and Storage, the model
-size line in the model set-up, and the error sentences of imagery, OS Names and route
-finding (each does classify network errors).
+The wording of OCR's reasons, Storage with no location (there is always the internal
+one, so it is not reached by hand), the model size line in the model set-up, and the error
+sentences of imagery, OS Names and route finding (each does classify network errors).
+On this computer's empty state (the "On this device" row above) was looked at on
+28 Nov 2026: it says what can be kept and where, and needs nothing from outside.
