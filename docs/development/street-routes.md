@@ -53,7 +53,7 @@ POST /api/streets/tiles ─▶ tiles.ts: task streets.build writes request.json,
 
 | File | Who writes it | What |
 | --- | --- | --- |
-| `request.json` | Outpost | `{ id, name, extracts: [absolute paths], regions: [StreetsRegion], work? }` to build; `{ id, name, import: path }` to bring in a `.tar`; `{ id, remove: true }` to delete the streets in use. Taken once (renamed `last-request.json`). `id` is the task's id for its first request and `<task id>~2`, `~3` for each after (Try again, or asked again after the service lost it). The service refuses a request with a control character in an id, a path or `work`, makes one in `name` a space, counts `remove` only as JSON `true`, and passes the fields to the shell NUL-separated, so a line break in a name cannot become a path or "remove". |
+| `request.json` | Outpost | `{ id, name, extracts: [absolute paths], regions: [StreetsRegion], work? }` to build; `{ id, name, import: path }` to bring in a `.tar`; `{ id, remove: true }` to delete the streets in use. Taken once (renamed `last-request.json`). `id` is the task's id for its first request and `<task id>~2`, `~3` for each after (Try again, or asked again after the service lost it), skipping any id `status.json` already shows (a failure left by an Outpost from before tries were named). The service refuses a request with a control character in an id, a path or `work` (Outpost refuses such paths first, at the route), answering `failed` with stage `request` under the request's id when it could read that (Outpost says "could not read the request", never a lost build); makes one in `name` a space, counts `remove` only as JSON `true`, and passes the fields to the shell NUL-separated, so a line break in a name cannot become a path or "remove". |
 | `cancel` | Outpost | The id of the request to stop. One naming another id is left over and stops nothing. Looked for before each step, every 5 s during one, and before the swap. |
 | `status.json` | the service | `{ state: idle \| building \| ready \| failed, id, name, stage, message, startedAt, finishedAt, current, heartbeatS }`. `id` is the request's. `heartbeatS` (30): the service touches the file that often for as long as it runs, from a process of its own. |
 | `current/tileset.json` | the service | `{ name, extracts, builtAt, tarBytes, valhalla, regions }`. |
@@ -95,6 +95,9 @@ waits below are `streetsTimings` in `tiles.ts`; the tests shorten them.
    no request left, saying "The walking and cycling service is not running, so nothing was
    built…" and how to start it, then **Try again**. A request not taken within the minute
    ends the same way, and is taken back. (Only "busy with another build" waits, three hours.)
+   A service older than this Outpost (no `heartbeatS`) saying `building` with its status
+   untouched for 3 hours is taken as not running, with words to rebuild its image, so it
+   neither blocks the next build nor counts as heavy work for ever.
 2. Follows `status.json` every 3 s. Progress is stage `at` of `of`: `merge` (several files
    only), `admins`, `tiles`, `extract`, `swap`; or `import`, `swap`. The message adds the
    time left, from the expected time of the whole build and the measured shares of each
@@ -128,7 +131,9 @@ honours classes (BFQ); with `mq-deadline` or `none` it changes nothing.
 Cancelling removes a request not yet taken and writes `cancel` with the request's id (so a
 cancel written just as the service takes the request still counts). The service looks
 once more before the swap, so a cancel as a build ends keeps the streets in use; one that
-comes after the swap has begun is too late, and the task, cancelled, says so in its result
+comes after the swap has begun is too late: the service's last status is `ready` with stage
+`cancel-too-late`, the task waits for that word while the service says `swap` (up to 10
+minutes, never past a service that has stopped), and, cancelled, says so in its result
 (`inUse: true`). Outpost stopping or restarting leaves the build running: the task is
 queued again and follows it, by its request's id. A task from before requests were named
 by try is followed by its own id. The service itself, on starting, removes the work

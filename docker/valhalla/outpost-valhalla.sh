@@ -33,6 +33,9 @@
 #                   "startedAt", "finishedAt", "current": tileset.json or null, "heartbeatS": 30}
 #                  Touched every heartbeatS seconds while the service runs (see heartbeat):
 #                  Outpost takes one untouched for minutes as the service not running.
+#                  "failed" with stage "request": the request could not be read (its id, when
+#                  that could be). "ready" with stage "cancel-too-late": a cancel came once the
+#                  swap had begun, and the new streets are in use.
 #   current/       tiles.tar, valhalla.json, tileset.json: what is served
 #                  tileset.json: {"name", "extracts": [{"file", "bytes"}], "builtAt", "tarBytes", "valhalla", "regions"}
 #
@@ -302,8 +305,9 @@ handle_request() {
   local left_cancel=""
   [ -e "$HOME_DIR/cancel" ] && left_cancel=$(head -c 200 "$HOME_DIR/cancel" 2>/dev/null || true)
   # The fields, checked, one after another with a NUL between: a line break in a name stays in the name.
-  local fields_file="$HOME_DIR/request.fields"
-  if ! python3 - "$HOME_DIR/last-request.json" "$fields_file" <<'EOF' 2>/dev/null; then
+  local fields_file="$HOME_DIR/request.fields" id_file="$HOME_DIR/request.id"
+  rm -f "$id_file"
+  if ! python3 - "$HOME_DIR/last-request.json" "$fields_file" "$id_file" <<'EOF' 2>/dev/null; then
 import json, re, sys
 r = json.load(open(sys.argv[1]))
 control = re.compile(r"[\x00-\x1f\x7f]")
@@ -319,6 +323,9 @@ if not isinstance(r, dict):
 rid = r.get("id")
 if not isinstance(rid, str) or not re.fullmatch(r"[A-Za-z0-9_~.-]{1,100}", rid):
     raise ValueError("id")
+# A request with a good id and a bad field is answered by that id, so Outpost knows which it was.
+with open(sys.argv[3], "w") as f:
+    f.write(rid)
 name = r.get("name")
 name = " ".join(control.sub(" ", name).split())[:400] if isinstance(name, str) else ""
 extracts = r.get("extracts") or []
@@ -329,10 +336,13 @@ with open(sys.argv[2], "w") as f:
     f.write("".join(field + "\0" for field in fields))
 EOF
     rm -f "$fields_file"
-    STATUS_ID="" STATUS_NAME="" STATUS_STARTED=null STATUS_FINISHED=null
-    write_status failed "" "The request could not be read."
+    # Stage "request": the request itself could not be read, which Outpost says as such (not a lost build).
+    STATUS_ID="$(cat "$id_file" 2>/dev/null || true)" STATUS_NAME="" STATUS_STARTED=null STATUS_FINISHED=$(now_ms)
+    rm -f "$id_file"
+    write_status failed request "The request could not be read."
     return 0
   fi
+  rm -f "$id_file"
   local -a fields=()
   mapfile -d '' -t fields <"$fields_file"
   rm -f "$fields_file"
@@ -379,11 +389,17 @@ EOF
   # when there is room for them there. The copy's log stays on the other disk, which has room.
   if $ok && [ "$work" != "$HOME_DIR/work" ]; then
     rm -rf "$HOME_DIR/work"
-    mkdir -p "$HOME_DIR/work"
-    local size free
-    size=$(($(stat -c %s "$work/tiles.tar") + $(stat -c %s "$work/tileset.json")))
-    free=$(df -B1 --output=avail "$HOME_DIR/work" | tail -n 1)
-    if [ "$free" -lt "$size" ]; then
+    local size="" free="" tar_bytes="" tileset_bytes=""
+    # Each step can fail on a full disk; none may stop the service (set -e), each says so instead.
+    if mkdir -p "$HOME_DIR/work" 2>/dev/null && tar_bytes=$(stat -c %s "$work/tiles.tar" 2>/dev/null) &&
+      tileset_bytes=$(stat -c %s "$work/tileset.json" 2>/dev/null) &&
+      free=$(df -B1 --output=avail "$HOME_DIR/work" 2>/dev/null | tail -n 1) && [ -n "$free" ]; then
+      size=$((tar_bytes + tileset_bytes))
+    fi
+    if [ -z "$size" ]; then
+      ok=false
+      REASON="The streets' own disk (the valhalla-tiles volume) ran out of space, or could not be written, as the new streets were brought onto it. The walking and cycling in use are as they were. Free some space there, then try again."
+    elif [ "$free" -lt "$size" ]; then
       ok=false
       REASON="Not enough free space to bring the new streets onto the streets' own disk (the valhalla-tiles volume): they take about $((size / 1000000000 + 1)) GB, and $((free / 1000000000)) GB is free. The walking and cycling in use are as they were. Free some space there, then try again."
     elif run_stage "$work" swap "Copying the new streets" cp "$work/tiles.tar" "$work/tileset.json" "$HOME_DIR/work/"; then
@@ -417,16 +433,23 @@ EOF
   mv "$work" "$HOME_DIR/current"
   cp "$HOME_DIR/current/build.log" "$HOME_DIR/last-build.log" 2>/dev/null || true
   rm -rf "$HOME_DIR/previous"
-  if cancelled; then rm -f "$HOME_DIR/cancel"; fi
   start_service
-  write_status ready "" ""
+  # A cancel that came once the swap had begun: the new streets are in use, and the last status says so
+  # (stage "cancel-too-late"), so that Outpost reports what happened whatever the timing.
+  if cancelled; then
+    rm -f "$HOME_DIR/cancel"
+    log "a cancel came after the swap had begun; the new streets are in use"
+    write_status ready cancel-too-late "The cancel came too late: the new walking and cycling were already being put in use."
+  else
+    write_status ready "" ""
+  fi
 }
 
 # clean_up_after_restart: what a build cut short (the service stopped, the power cut) left:
 # its work folder here, and its folder on another disk, named in the last request taken
 # (only one called outpost-streets-work, never anything else); a swap cut short.
 clean_up_after_restart() {
-  rm -rf "$HOME_DIR/work" "$HOME_DIR/status.json.part" "$HOME_DIR/request.fields"
+  rm -rf "$HOME_DIR/work" "$HOME_DIR/status.json.part" "$HOME_DIR/request.fields" "$HOME_DIR/request.id"
   local work_from
   work_from=$(python3 -c '
 import json, sys

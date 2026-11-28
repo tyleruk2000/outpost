@@ -84,7 +84,16 @@ describe.skipIf(!BASH)("the streets sidecar taking a request", () => {
   function standIns(): string {
     const dir = tempDir("outpost-sidecar-tools-");
     const put = (name: string, body: string) => fs.writeFileSync(path.join(dir, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
-    put("valhalla_build_config", "echo '{}'");
+    // Writes a configuration; for serving the new streets (after the swap), a cancel arrives then, if asked.
+    put(
+      "valhalla_build_config",
+      'case "$2" in */current/tiles) if [ -n "$CANCEL_AT_SERVE" ]; then printf %s "$CANCEL_AT_SERVE" > "$VALHALLA_HOME/cancel"; fi ;; esac\necho \'{}\'',
+    );
+    // Making the streets' own work folder finds the disk full, when asked.
+    put(
+      "mkdir",
+      'for last; do :; done\nif [ -n "$MKDIR_FULL" ] && [ "$last" = "$VALHALLA_HOME/work" ]; then echo "mkdir: cannot create directory: No space left on device" >&2; exit 1; fi\nexec /bin/mkdir "$@"',
+    );
     put("valhalla_build_admins", "exit 0");
     put("valhalla_build_tiles", "exit 0");
     put("osmium", "exit 0");
@@ -150,10 +159,11 @@ describe.skipIf(!BASH)("the streets sidecar taking a request", () => {
     const { dir, pbf } = home();
     ask(dir, { id: "job4", name: "Kent", extracts: [`${pbf}\n${pbf}`] });
     run(dir, "handle_request");
-    expect(statusOf(dir)).toMatchObject({ state: "failed", message: "The request could not be read." });
+    // Said for that request, by its id, and as a request not read (stage "request"), not as a build that failed.
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: "job4", stage: "request", message: "The request could not be read." });
     ask(dir, { id: "job 5\n", remove: true });
     run(dir, "handle_request");
-    expect(statusOf(dir)).toMatchObject({ state: "failed", message: "The request could not be read." });
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: null, stage: "request", message: "The request could not be read." });
     expect(inUse(dir)).toBe("In use");
   });
 
@@ -196,6 +206,27 @@ describe.skipIf(!BASH)("the streets sidecar taking a request", () => {
     expect(fs.existsSync(path.join(dir, "work"))).toBe(false);
     expect(fs.existsSync(path.join(work, "build"))).toBe(false);
     expect(inUse(dir)).toBe("In use");
+  });
+
+  it("says the disk is full when the streets' own work folder cannot be made, and keeps running", () => {
+    const { dir, pbf } = home();
+    const work = path.join(tempDir("outpost-sidecar-usb-"), "outpost-streets-work");
+    ask(dir, { id: "job12", name: "Kent", extracts: [pbf], work });
+    const out = run(dir, "handle_request; echo still-here; stop_service", { MKDIR_FULL: "1" });
+    expect(out).toContain("still-here");
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: "job12" });
+    expect(statusOf(dir).message).toMatch(/ran out of space/);
+    expect(fs.existsSync(path.join(work, "build"))).toBe(false);
+    expect(inUse(dir)).toBe("In use");
+  });
+
+  it("says in its last status when a cancel came after the swap had begun", () => {
+    const { dir, pbf } = home();
+    ask(dir, { id: "job13", name: "Kent", extracts: [pbf] });
+    run(dir, "handle_request; stop_service", { CANCEL_AT_SERVE: "job13" });
+    expect(statusOf(dir)).toMatchObject({ state: "ready", id: "job13", stage: "cancel-too-late" });
+    expect(inUse(dir)).toBe("Kent");
+    expect(fs.existsSync(path.join(dir, "cancel"))).toBe(false);
   });
 
   it("on starting again, removes a build's work folder on another disk left by a restart", () => {

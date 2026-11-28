@@ -61,6 +61,17 @@ export const streetsTimings = {
   silentAfterMs: 3 * 60_000,
   /** How long the status may be unreadable while a build is followed before Outpost says so. */
   unreadableAfterMs: 30_000,
+  /**
+   * The same for a service older than this Outpost, which never touches its status between stages: one
+   * untouched this long is taken as not running. Longer than any stage measured (Great Britain's tiles,
+   * 53 minutes on a Pi 5), and as long as a build waits for another.
+   */
+  legacySilentAfterMs: 3 * 60 * 60_000,
+  /**
+   * How long a cancel during the swap (past the service's last look for one) is followed before the task
+   * ends without the service's word on it: the swap itself takes seconds, so this is only a bound.
+   */
+  swapWithinMs: 10 * 60_000,
 };
 /** Requests for one build in one run of its task: the first, and two more after the service lost it as it restarted. */
 const MOST_SENDS = 3;
@@ -70,7 +81,14 @@ const AS_THEY_WERE = "The walking and cycling in use are as they were.";
 const NOT_RUNNING = `The walking and cycling service is not running, so nothing was built. ${AS_THEY_WERE} ${START_IT}`;
 const STOPPED_DURING = `The walking and cycling service stopped during the build, and is not running now. ${AS_THEY_WERE} ${START_IT}`;
 const UNREADABLE = `The walking and cycling service's status cannot be read, so this build cannot be followed. ${AS_THEY_WERE} Restart its container (with Docker: “docker compose restart valhalla”), then choose Try again on Offline maps.`;
+const OLD_SERVICE = `The walking and cycling service has said nothing for 3 hours and is older than this Outpost, so it is taken as not running. ${AS_THEY_WERE} Rebuild and start it (with Docker: “docker compose --profile routes up -d --build valhalla”), then choose Try again on Offline maps.`;
+const REQUEST_UNREAD = `The walking and cycling service could not read the request for this build, so nothing was built. ${AS_THEY_WERE} A storage location's or a source file's path may have a character in it the service refuses: check its log (with Docker: “docker compose logs valhalla”).`;
 const LOST_AGAIN = `The walking and cycling service restarted during this build ${MOST_SENDS} times, so it was not asked again. ${AS_THEY_WERE} Look at what it says (with Docker: “docker compose logs valhalla”), then choose Try again on Offline maps.`;
+
+/** A control character (a line break, a tab): never in a path the service is asked to read. */
+const CONTROL = /\p{Cc}/u;
+const CONTROL_IN_PATH =
+  "A source file or storage location for this build has a line break or another control character in its path, which the streets service cannot be asked to read. Rename it, then ask again.";
 
 /** The task a request to the service was for: its id, or its id and the try (`<id>~2`). */
 export const jobOfRequest = (id: string) => id.replace(/~\d+$/, "");
@@ -299,7 +317,7 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
   // start beside it when memory is low.
   ctx.jobs.addOutsideWork(() => {
     const said = connection.status();
-    if (said?.state !== "building" || !said.id || said.stage === "remove" || quiet(said)) return [];
+    if (said?.state !== "building" || !said.id || said.stage === "remove" || quiet(said) !== null) return [];
     const job = ctx.jobs.get(jobOfRequest(said.id));
     return [
       {
@@ -413,6 +431,12 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
       if (!location) throw badRequest("That storage location is not known.");
       if (!ctx.services.storage.isAvailable(location.id)) throw badRequest(`“${location.name}” is not connected.`);
     }
+    for (const f of files) {
+      const row = ctx.services.collections.get(f.collectionId);
+      if (row && CONTROL.test(ctx.services.storage.resolve(row.locationId, row.relPath))) throw badRequest(CONTROL_IN_PATH);
+    }
+    if (input.workLocationId && CONTROL.test(ctx.services.storage.resolve(input.workLocationId, WORK_FOLDER)))
+      throw badRequest(CONTROL_IN_PATH);
     const est = estimate(input.keep ? adding(input.regions) : input.regions);
     const name = listWords(files.map((f) => f.name));
     const waiting = activeJobs().length > 0;
@@ -512,16 +536,22 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
   }
 
   /**
-   * True when the service is not running: it says it touches status.json every so often, and
-   * nothing has for longer than `silentAfterMs` (counted from when Outpost started at the
-   * earliest). A service that does not say so is never taken as stopped this way.
+   * Whether the service is not running, by how long since anything touched status.json (counted
+   * from when Outpost started at the earliest): "stopped" when it says it touches it every so
+   * often and nothing has for `silentAfterMs`; "old" when it is a service older than this Outpost,
+   * which never says so, saying it is building and untouched for `legacySilentAfterMs`; else null.
    */
-  function quiet(status: SidecarStatus | null): boolean {
-    if (!status?.heartbeatS) return false;
+  function quiet(status: SidecarStatus | null): "stopped" | "old" | null {
+    if (!status) return null;
     const touched = connection.touchedAt();
-    if (touched === null) return false;
-    return Date.now() - Math.max(touched, startedAt) > streetsTimings.silentAfterMs;
+    if (touched === null) return null;
+    const silent = Date.now() - Math.max(touched, startedAt);
+    if (status.heartbeatS) return silent > streetsTimings.silentAfterMs ? "stopped" : null;
+    return status.state === "building" && silent > streetsTimings.legacySilentAfterMs ? "old" : null;
   }
+  /** The words for a service that is not running: before a build (`during` false) or part of the way through. */
+  const notRunning = (kind: "stopped" | "old", during: boolean) =>
+    new PermanentJobError(kind === "old" ? OLD_SERVICE : during ? STOPPED_DURING : NOT_RUNNING);
 
   /**
    * Waits while the service is building something that is not this task's request (one cancelled and
@@ -533,7 +563,8 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
     let said = false;
     for (;;) {
       const status = connection.status();
-      if (quiet(status)) throw new PermanentJobError(NOT_RUNNING);
+      const stopped = quiet(status);
+      if (stopped) throw notRunning(stopped, false);
       if (status?.state !== "building") return;
       if (!said) {
         const message = "Waiting for the streets service to finish the build it is doing";
@@ -596,8 +627,15 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
           request.work = work;
         }
       }
-      const sends = (next.sends ?? 0) + 1;
-      next = { ...next, sends, sent: sends === 1 ? jobId : `${jobId}~${sends}` };
+      for (const path of [request.import, request.work, ...((request.extracts as string[] | undefined) ?? [])])
+        if (typeof path === "string" && CONTROL.test(path)) throw new PermanentJobError(CONTROL_IN_PATH);
+      // Never an id the service's status already shows (a failure of an earlier try, or of a build from before
+      // requests were named by try): it would be read back as this request's answer.
+      const shown = connection.status()?.id;
+      let sends = (next.sends ?? 0) + 1;
+      const idOf = (n: number) => (n === 1 ? jobId : `${jobId}~${n}`);
+      while (idOf(sends) === shown) sends += 1;
+      next = { ...next, sends, sent: idOf(sends) };
       // Kept with the task before it is asked, so that its stages, and a restart following it, read what it builds.
       keep(next);
       stages = stagesOf(payload);
@@ -615,7 +653,18 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
       if (stop.reason === "cancelled") {
         fs.rmSync(file("request.json"), { force: true });
         if (payload.sent) fs.writeFileSync(file("cancel"), payload.sent);
-        const end = await waitFor((s) => !ours(s) || s?.state !== "building", streetsTimings.stopWithinMs);
+        // The service stops at its next look for a cancel (within seconds); once it is swapping, past its last
+        // look, the task waits for its last word on the swap, however long that takes, so that what the task
+        // says is what happened. Bounded all the same, and never past a service that has stopped.
+        const asked = Date.now();
+        let end = connection.status();
+        for (;;) {
+          end = connection.status();
+          if (!ours(end) || end!.state !== "building" || quiet(end)) break;
+          const waited = Date.now() - asked;
+          if (waited > streetsTimings.swapWithinMs || (waited > streetsTimings.stopWithinMs && end!.stage !== "swap")) break;
+          await sleep(Math.min(streetsTimings.followEveryMs, 1000));
+        }
         connection.forget();
         ctx.events.publish({ type: "streets.changed" });
         if (ours(end) && end!.state === "ready") {
@@ -644,7 +693,8 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
         if (!payload.sent) {
           if (sendsNow >= MOST_SENDS) throw new PermanentJobError(LOST_AGAIN);
           // Not running: said at once, with nothing left for a service started later to build.
-          if (quiet(connection.status())) throw new PermanentJobError(NOT_RUNNING);
+          const stopped = quiet(connection.status());
+          if (stopped) throw notRunning(stopped, false);
           await send();
           sendsNow += 1;
           since = Date.now();
@@ -659,9 +709,11 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
           if (status!.state === "failed") {
             connection.forget();
             ctx.events.publish({ type: "streets.changed" });
+            if (status!.stage === "request") throw new PermanentJobError(REQUEST_UNREAD);
             throw new PermanentJobError(status!.message ?? `Walking and cycling could not be built. ${AS_THEY_WERE}`);
           }
-          if (quiet(status)) throw new PermanentJobError(STOPPED_DURING);
+          const stopped = quiet(status);
+          if (stopped) throw notRunning(stopped, true);
           const stage = status!.stage ?? "";
           if (stage) {
             const at = Math.max(0, stages.indexOf(stage));
@@ -685,13 +737,18 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
         } else if (waiting) {
           // Not taken yet: a service that is not running never takes it, and what is left is taken back.
           unreadableSince = null;
-          if (quiet(status) || Date.now() - since > streetsTimings.takeWithinMs) {
+          const stopped = quiet(status);
+          if (stopped || Date.now() - since > streetsTimings.takeWithinMs) {
             fs.rmSync(file("request.json"), { force: true });
-            throw new PermanentJobError(NOT_RUNNING);
+            throw notRunning(stopped ?? "stopped", false);
           }
         } else {
           unreadableSince = null;
-          if (quiet(status)) throw new PermanentJobError(STOPPED_DURING);
+          const stopped = quiet(status);
+          if (stopped) throw notRunning(stopped, true);
+          // Taken, and its id could not be read either: the service says so, since this request was left.
+          if (status.state === "failed" && status.stage === "request" && status.id === null && (status.finishedAt ?? 0) >= since)
+            throw new PermanentJobError(REQUEST_UNREAD);
           // Taken, and then nothing said of it: the service takes a request a moment before it says so, so
           // only a long silence means it lost it, as it does when it restarts part of the way through (a power
           // cut). It builds on a copy, so asking again is safe; send() waits first if it is building another.
