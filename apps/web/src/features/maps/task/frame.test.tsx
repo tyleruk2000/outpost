@@ -1,6 +1,6 @@
 /**
  * The frame of a task on a phone: its bar goes to the top of the screen, its sheet tells the
- * screen how tall it is, the bar's ✕ leads, and a name in the bar is renamed by pressing it.
+ * screen how tall it is, the bar's close button leads, and a name in the bar is renamed by pressing it.
  */
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -50,7 +50,7 @@ describe("the frame of a task", () => {
     const bar = screen.getByText("Measure").closest("header");
     expect(screen.getByTestId("top")).toContainElement(bar);
     expect(screen.getByTestId("map")).toBeEmptyDOMElement();
-    // ✕ leads: the way out is the bar's first control.
+    // The close button leads: the way out is the bar's first control.
     expect(screen.getAllByRole("button")[0]).toHaveAccessibleName("Stop measuring");
     expect(screen.getByText("1.2 km")).toBeInTheDocument();
   });

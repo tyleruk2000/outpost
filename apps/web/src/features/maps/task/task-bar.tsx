@@ -1,5 +1,5 @@
 /**
- * The bar of a task on a phone, in the spine's colour where the app's top bar would be: ✕ on its
+ * The bar of a task on a phone, in the spine's colour where the app's top bar would be: the close button on its
  * leading edge (the way out), the task's name and a line under it, and at its trailing edge what
  * finishes it (Save, Done) or acts on it. A name that can be changed is a button: pressing it
  * turns the bar into one plain field and Save (RenameBar).
@@ -17,7 +17,7 @@ export const barButton =
 export const barAction =
   "min-h-11 shrink-0 rounded-control bg-spine-ink px-4 text-small font-semibold text-spine hover:bg-spine-ink/90 focus-visible:outline-spine-ink disabled:opacity-60";
 
-/** ✕, the way out of a task, on the bar's leading edge. */
+/** The close button, the way out of a task, on the bar's leading edge. */
 export function BarClose({ label, onClose }: { label: string; onClose: () => void }) {
   return (
     <button type="button" aria-label={label} onClick={onClose} className={barButton}>
@@ -26,7 +26,7 @@ export function BarClose({ label, onClose }: { label: string; onClose: () => voi
   );
 }
 
-/** A title and a line under it, with ✕ before them and, after them, what finishes the task. */
+/** A title and a line under it, with the close button before them and, after them, what finishes the task. */
 export function TaskBar({
   title,
   detail,
@@ -77,7 +77,7 @@ export function TaskBar({
 }
 
 /**
- * Renaming, in the bar: one plain field with the name in it, and Save. ✕ keeps the name as it was. A name cannot
+ * Renaming, in the bar: one plain field with the name in it, and Save. The close button keeps the name as it was. A name cannot
  * be left empty: Save waits for one.
  */
 export function RenameBar({

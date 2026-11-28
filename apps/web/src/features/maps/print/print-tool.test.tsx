@@ -149,7 +149,7 @@ describe("laying out a page on the map", () => {
     const bar = container.querySelector("header[data-task-bar]") as HTMLElement;
     expect(within(bar).getByRole("heading", { name: "Print" })).toBeInTheDocument();
     expect(bar).toHaveTextContent(/A4 portrait · 1:[\d,]+/);
-    // ✕ leads.
+    // The close button leads.
     expect(within(bar).getAllByRole("button")[0]).toHaveAccessibleName("Stop: put the page away");
     const sheet = screen.getByRole("region", { name: "Print or save as PDF" });
     for (const name of ["Paper", "Scale"]) expect(within(sheet).getByRole("combobox", { name })).toBeInTheDocument();
