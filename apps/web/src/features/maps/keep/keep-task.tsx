@@ -75,6 +75,9 @@ export function KeepBar({ keep, onClose }: { keep: KeepMap; onClose: () => void 
     return <TaskBar title={`Keep a map of ${name}`} closeLabel="Stop keeping a map" onClose={onClose} />;
   }
   const results = typed.length >= 2 ? (found.data?.results ?? []) : [];
+  // The places of the words before are kept while the newer answer is on its way (or the words are still being
+  // typed), dimmed and not to be pressed.
+  const stale = typed !== keep.text.trim() || (found.isFetching && found.isPlaceholderData);
   let rows: ReactNode | null = null;
   if (keep.text.trim().length >= 2) {
     rows = found.isError ? (
@@ -86,19 +89,27 @@ export function KeepBar({ keep, onClose }: { keep: KeepMap; onClose: () => void 
         <SuggestNote>Nothing is called that. Try a country's name in English.</SuggestNote>
       )
     ) : (
-      <ul aria-label="Places found" className="divide-y divide-border">
-        {results.flatMap((result) =>
-          keepRows(result).map((row) => (
-            <SuggestRow
-              key={row.key}
-              mark={<Globe aria-hidden className="size-5 shrink-0 text-ink-muted" />}
-              title={row.title}
-              detail={row.detail}
-              onChoose={() => keep.choose({ places: [chosenOf(result, row.part)] })}
-            />
-          )),
-        )}
-      </ul>
+      <>
+        {stale ? <SuggestNote>Looking…</SuggestNote> : null}
+        <ul
+          aria-label="Places found"
+          aria-busy={stale || undefined}
+          inert={stale || undefined}
+          className={cn("divide-y divide-border", stale && "pointer-events-none opacity-50")}
+        >
+          {results.flatMap((result) =>
+            keepRows(result).map((row) => (
+              <SuggestRow
+                key={row.key}
+                mark={<Globe aria-hidden className="size-5 shrink-0 text-ink-muted" />}
+                title={row.title}
+                detail={row.detail}
+                onChoose={() => keep.choose({ places: [chosenOf(result, row.part)] })}
+              />
+            )),
+          )}
+        </ul>
+      </>
     );
   }
   return (
@@ -112,6 +123,16 @@ export function KeepBar({ keep, onClose }: { keep: KeepMap; onClose: () => void 
       onClose={onClose}
       rows={rows}
     />
+  );
+}
+
+/** A choice that cannot be made yet, or at all, saying why: in the list where it would be. */
+function Waiting({ icon, words }: { icon: ReactNode; words: string }) {
+  return (
+    <li className="flex min-h-14 items-center gap-3 px-4 py-2 text-small text-ink-muted" role="status">
+      <span className="shrink-0 [&_svg]:size-5">{icon}</span>
+      {words}
+    </li>
   );
 }
 
@@ -169,6 +190,9 @@ export function KeepSheet({
       <TaskSheet label="Keep a map" full>
         {data.isPending ? (
           <div className="grid gap-3 p-4" aria-busy>
+            <p className="text-small text-ink-muted" role="status">
+              Reading what is held here…
+            </p>
             <Skeleton className="h-8" />
             <Skeleton className="h-32" />
           </div>
@@ -197,9 +221,26 @@ export function KeepSheet({
               title={`Where the map is now: ${nowAt.countryName}`}
               onChoose={() => keep.choose({ places: [chosenOf(nowAt, false)] })}
             />
+          ) : at ? (
+            // Not left out without a word while the country is looked for, or when there is none there.
+            <Waiting
+              icon={<LocateFixed />}
+              words={
+                here.isPending
+                  ? "Where the map is now: finding the country…"
+                  : here.isError
+                    ? "Where the map is now: the country could not be found"
+                    : "Where the map is now: no country there"
+              }
+            />
           ) : null}
           {home && homeResult ? (
             <Choice icon={<House />} title={`Home: ${home.name}`} onChoose={() => keep.choose({ places: [chosenOf(homeResult, false)] })} />
+          ) : home ? (
+            <Waiting
+              icon={<House />}
+              words={homeAt.isPending ? `Home: finding ${home.name}…` : `Home: ${home.name} could not be found here`}
+            />
           ) : null}
           <Choice
             icon={<SquareDashedMousePointer />}

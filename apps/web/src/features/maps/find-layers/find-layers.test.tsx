@@ -5,7 +5,7 @@
  */
 import type { LayerSearchHit } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
@@ -146,5 +146,38 @@ describe("Find in layers on a phone", () => {
     expect(screen.getByRole("link", { name: "Map data" })).toHaveAttribute("href", "/maps/data?get=places");
     rerender(wrap(<FindLayersSheet card={<p>The record's card</p>} held ready nearHome />));
     expect(within(screen.getByRole("region", { name: "Found in layers" })).getByText("The record's card")).toBeInTheDocument();
+  });
+
+  it("keeps the rows of the words before inert and dimmed, and says it is looking, while the newer answer is on its way", async () => {
+    let answer: (() => void) | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("q=pharm&")) return Response.json({ query: "pharm", hits: HITS });
+        await new Promise<void>((done) => {
+          answer = done;
+        });
+        return Response.json({ query: "pharmacy", hits: [HITS[1]] });
+      }),
+    );
+    render(wrap(<Finding onOpen={() => {}} />));
+    await userEvent.click(screen.getByRole("button", { name: "Take it up" }));
+    const field = screen.getByRole("searchbox", { name: "Find in layers" });
+    await userEvent.type(field, "pharm");
+    const list = await screen.findByRole("list", { name: /^Found in the layers/ });
+    expect(within(list).getAllByRole("button")).toHaveLength(2);
+    await userEvent.type(field, "acy");
+    expect(await screen.findByText("Looking in the layers…")).toBeInTheDocument();
+    const old = screen.getByRole("list", { name: /^Found in the layers/, busy: true });
+    expect(old).toHaveAttribute("inert");
+    act(() => answer?.());
+    await waitFor(() => expect(screen.queryByText("Looking in the layers…")).toBeNull());
+    expect(within(screen.getByRole("list", { name: /^Found in the layers/ })).getAllByRole("button")).toHaveLength(1);
+  });
+
+  it("gives the keyboard to the chosen record's card heading", async () => {
+    render(wrap(<FindLayersSheet card={<h2>Boots</h2>} held ready nearHome />));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Boots" })).toHaveFocus());
   });
 });

@@ -103,4 +103,18 @@ describe("Keep a map of… on a phone", () => {
     await userEvent.click(within(sheet).getByRole("button", { name: /^The whole world/ }));
     expect(keep!.chosen?.places?.[0]).toMatchObject({ type: "world" });
   });
+
+  it("says that where the map is now is being found, or could not be, rather than leaving it out", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes("/api/maps/data/where?lat=")
+          ? Response.json({ error: { code: "internal", message: "No." } }, { status: 500 })
+          : Response.json({}),
+      ),
+    );
+    render(wrap(<Keeping onKeep={() => {}} centre={{ lat: 45.9, lon: 6.8 }} />));
+    await userEvent.click(screen.getByRole("button", { name: "Take it up" }));
+    expect(await screen.findByText("Where the map is now: the country could not be found")).toBeInTheDocument();
+  });
 });

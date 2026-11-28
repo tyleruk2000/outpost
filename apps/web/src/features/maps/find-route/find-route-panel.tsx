@@ -443,6 +443,9 @@ export function FindRoutePanel({
 
         {sources.isPending ? (
           <div className="grid gap-3" aria-busy>
+            <p className="text-small text-ink-muted" role="status">
+              Reading which servers can be asked…
+            </p>
             <Skeleton className="h-9" />
             <Skeleton className="h-16" />
           </div>
