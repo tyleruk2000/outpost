@@ -12,7 +12,7 @@ import type {
   RepeaterSourcesResponse,
 } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup as cleanupRender, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { hereHome, household, households } from "@/features/households/test-support";
@@ -683,6 +683,42 @@ describe("where lists can be had", () => {
       </QueryClientProvider>,
     );
   }
+
+  it("with nothing to say where home is, folds every country on a phone and leaves them open on a wide screen", async () => {
+    const nowhere = households([household({})]);
+    vi.spyOn(api, "get").mockImplementation(
+      async (path) => (path === "/api/repeaters/sources" ? sources : path === "/api/households" ? nowhere : { markers: [] }) as never,
+    );
+    const media = vi
+      .spyOn(window, "matchMedia")
+      .mockImplementation(
+        (query: string) =>
+          ({ matches: query.includes("max-width"), media: query, addEventListener() {}, removeEventListener() {} }) as never,
+      );
+    show();
+    const section = (await screen.findByRole("heading", { name: "Get a list" })).closest("section")!;
+    await waitFor(() => expect(within(section).getAllByRole("group").length).toBeGreaterThan(1));
+    const open = () =>
+      within(section)
+        .getAllByRole("group")
+        .filter((group) => group.hasAttribute("aria-label"))
+        .map((group) => `${group.getAttribute("aria-label")}: ${(group as HTMLDetailsElement).open ? "open" : "folded"}`);
+    // On a phone every country open was four thousand pixels of sources: the names fold, the world stays open.
+    expect(open()).toEqual(["Worldwide: open", "United Kingdom: folded"]);
+    cleanupRender();
+    media.mockImplementation(
+      (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} }) as never,
+    );
+    show();
+    const wide = (await screen.findByRole("heading", { name: "Get a list" })).closest("section")!;
+    await waitFor(() => expect(within(wide).getAllByRole("group").length).toBeGreaterThan(1));
+    expect(
+      within(wide)
+        .getAllByRole("group")
+        .filter((group) => group.hasAttribute("aria-label"))
+        .every((group) => (group as HTMLDetailsElement).open),
+    ).toBe(true);
+  });
 
   it("says of each source whether Outpost can get it, how to get it by hand, or that there is nothing, with the reason and the terms", async () => {
     // Home is in the Lake District.

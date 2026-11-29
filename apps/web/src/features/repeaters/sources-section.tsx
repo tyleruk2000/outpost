@@ -21,6 +21,7 @@ import { useHome } from "@/features/households/home";
 import { useMarkers } from "@/features/maps/data";
 import { ApiError, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { formatDate, plural } from "@/lib/utils";
 import { fetchSource, type LatLon, useRepeaterSources } from "./data";
 import { ImportDialog } from "./import-dialog";
@@ -267,6 +268,7 @@ export function SourcesSection({ getList, className }: { getList: GetList; class
       ),
     [sources.data, centre, markers.data],
   );
+  const phone = useMediaQuery("(max-width: 47.99rem)");
   const group = (region: RepeaterSourceRegion, open: boolean) => {
     const mine = (sources.data?.sources ?? []).filter((source) => source.region === region.id);
     if (mine.length === 0) return null;
@@ -326,7 +328,9 @@ export function SourcesSection({ getList, className }: { getList: GetList; class
           ))}
           <div className="border-t border-border">
             {ordered.likely.map((region) => group(region, true))}
-            {ordered.rest.map((region) => group(region, region.bbox === null || ordered.likely.length === 0))}
+            {/* With nothing to say where home is, every country is open on a wide screen; on a phone that was four
+                thousand pixels of sources, so the countries fold there and only the world stays open. */}
+            {ordered.rest.map((region) => group(region, region.bbox === null || (ordered.likely.length === 0 && !phone)))}
           </div>
         </>
       )}

@@ -26,11 +26,16 @@ export function AddAudiobookButton({ variant = "secondary" }: { variant?: "prima
   );
 }
 
+/** A book's row as it will be (its icon, title, byline and facts), so that nothing moves when the list arrives. */
 function RowSkeleton() {
   return (
-    <li className="grid gap-2 py-3.5">
-      <Skeleton className="h-5 w-64 max-w-full" />
-      <Skeleton className="h-4 w-48 max-w-full" />
+    <li className="flex items-start gap-3 py-3.5">
+      <Skeleton className="mt-1 size-4 shrink-0" />
+      <span className="grid min-w-0 flex-1 gap-1.5 py-0.5">
+        <Skeleton className="h-[1.375rem] w-64 max-w-full" />
+        <Skeleton className="h-4 w-52 max-w-full" />
+        <Skeleton className="h-4 w-40 max-w-full" />
+      </span>
     </li>
   );
 }

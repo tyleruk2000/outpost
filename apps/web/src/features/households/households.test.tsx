@@ -249,6 +249,15 @@ describe("a household's page", () => {
     expect(server.sent.some((entry) => entry.call.startsWith("DELETE /api/people"))).toBe(false);
   });
 
+  it("draws one hairline between the last person and Save people, the bar's own", async () => {
+    serve({ households: [household({ personIds: ["p1"] }), caravan], people });
+    wrap(null, "/prepare/households/caravan");
+    const list = await screen.findByRole("list", { name: "People of Caravan" });
+    expect(list).toHaveClass("border-t");
+    expect(list).not.toHaveClass("border-y");
+    expect(screen.getByRole("button", { name: "Save people" }).closest("[data-save-bar]")).toHaveClass("border-t");
+  });
+
   it("adds a new person to the People list and to the household", async () => {
     const server = serve({ households: [household({ personIds: [] })], people: [] });
     wrap(null, "/prepare/households/household");

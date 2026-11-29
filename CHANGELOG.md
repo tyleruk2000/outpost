@@ -1031,6 +1031,23 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   is often not a place's own (Hakodate is nearer Aomori's than Sapporo's).
 - A household's **Country** list puts the country worked out, and any within a few
   kilometres of home, first; they were among 236 in alphabetical order.
+- **Weather and hazards** says once that a place is needed, in the tab that needs one; it
+  was said above the tabs and again under them. The units sit with the forecast (wind and
+  temperature) and the climate (temperature) rather than above every tab, so on a phone
+  the tabs come a row sooner.
+- A household's page draws one hairline between the last person and **Save people**, not
+  two.
+- On a short laptop window the screen in view is scrolled into the sidebar clear of the
+  fade at its foot; it was put just under the fade, dimmed (Games, Garden, Heard on the
+  radio at 1280 × 720).
+- The small icon buttons (a PDF's Download original, Details, zoom) draw their icons at
+  the size of the text: at 200% on a phone they were 15 px specks in 88 px boxes.
+- The list of audiobooks, while it loads, holds rows shaped as a book's (icon, title,
+  byline, facts), so nothing jumps when it arrives.
+- The sidebar and the More sheet list the radio screens in the Radio screen's order:
+  listening first, then learning, then planning and transmitting.
+- **Repeaters → Get a list** on a phone, with no home to go by, folds every country and
+  leaves Worldwide open; all open, the sources were about 4,000 px long.
 
 ### Security
 

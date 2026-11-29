@@ -41,6 +41,22 @@ test.describe("a PDF on a phone with the text at 200%", () => {
     expect(await offScreen(page, ["Zoom out", "Zoom in", "More viewing controls"])).toEqual([]);
     await api(page, "DELETE", `/api/documents/${id}`);
   });
+
+  test("draws the header's and the bar's icons at the size of the text, not 15 px in a box grown to 88", async ({ page }) => {
+    const id = await addPdf(page, "Large text icons");
+    await page.goto(`/library/documents/${id}`);
+    await expect(page.getByRole("toolbar", { name: "Viewing controls" }).getByRole("textbox", { name: /^Page/ })).toHaveValue("1");
+    for (const control of [
+      page.getByRole("link", { name: "Download original" }),
+      page.getByRole("button", { name: "Details" }),
+      page.getByRole("button", { name: "Zoom in" }),
+    ]) {
+      const icon = (await control.locator("svg").boundingBox())!;
+      // 0.9375rem at a 32 px root.
+      expect(icon.width).toBeGreaterThanOrEqual(29);
+    }
+    await api(page, "DELETE", `/api/documents/${id}`);
+  });
 });
 
 test.describe("a tablet on its side, touched", () => {
