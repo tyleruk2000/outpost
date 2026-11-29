@@ -259,3 +259,14 @@ export function rankFromStart<T extends { kind: string; title: string; distance:
     )
     .map(({ result }) => result);
 }
+
+/** Rows in the order they were shown (`shown`, by key) where they still are, then those new, in the order given. */
+export function keepShown<T extends { key: string }>(shown: readonly string[], next: readonly T[]): T[] {
+  const byKey = new Map(next.map((row) => [row.key, row]));
+  const kept = shown.flatMap((key) => {
+    const row = byKey.get(key);
+    return row ? [row] : [];
+  });
+  const old = new Set(shown);
+  return [...kept, ...next.filter((row) => !old.has(row.key))];
+}

@@ -83,7 +83,9 @@ function thing(stack: BackStack, key: string, { refuses = false }: { refuses?: (
     open: false,
     id: 0,
     closes: 0,
-    show() {
+    /** Opened by the person's press (the default), or by itself (a link as Maps arrives, code after a Back). */
+    show({ pressed = true }: { pressed?: boolean } = {}) {
+      if (pressed) stack.activate();
       item.open = true;
       item.id = stack.add(key, item.close);
     },
@@ -91,10 +93,12 @@ function thing(stack: BackStack, key: string, { refuses = false }: { refuses?: (
       item.open = false;
       stack.remove(item.id);
     },
-    close: vi.fn(() => {
+    close: vi.fn((): "refused" | undefined => {
       item.closes += 1;
       const no = typeof refuses === "function" ? refuses() : refuses;
-      if (!no) item.hide();
+      if (no) return "refused";
+      item.hide();
+      return undefined;
     }),
   };
   return item;
@@ -179,8 +183,10 @@ describe("Back on Maps", () => {
     const second = thing(stack, "card");
     first.show();
     idle();
+    // One press: the first card's place taken by the second, in the same moment.
+    stack.activate();
     first.hide();
-    second.show();
+    second.show({ pressed: false });
     idle();
     expect(history.length).toBe(2);
     history.person(-1);
@@ -203,6 +209,9 @@ describe("Back on Maps", () => {
     idle();
     card.hide();
     idle();
+    // The card's entry is the task's now; the picker's waits for the next press, as the history has moved.
+    expect(depth(history)).toBe(1);
+    stack.activate();
     expect(history.length - 1).toBe(history.index);
     expect(depth(history)).toBe(2);
     history.person(-1);
@@ -235,7 +244,7 @@ describe("Back on Maps", () => {
     expect(history.index).toBe(0);
   });
 
-  it("with changes not saved, Back asks first, and Keep editing keeps both the thing and its entry", () => {
+  it("with changes not saved, Back asks first; no entry is pushed until Keep editing, in that press", () => {
     const { history, stack, idle } = setUp();
     stack.attach("one");
     idle();
@@ -248,26 +257,30 @@ describe("Back on Maps", () => {
     idle();
     history.person(-1);
     idle();
-    // Asked (the close was refused): the place stays, and has its entry again.
+    // Asked (the close answered "refused"): the place stays, owed no entry while the question is open.
     expect(place.close).toHaveBeenCalledTimes(1);
     expect(place.open).toBe(true);
-    expect(depth(history)).toBe(2);
+    expect(depth(history)).toBe(1);
+    expect(history.length).toBe(3);
     expect(card.close).not.toHaveBeenCalled();
-    // Back again asks again; Discard then closes it and spends its entry.
+    // Keep editing: its entry, pushed inside that press.
+    stack.activate();
+    stack.resume();
+    expect(depth(history)).toBe(2);
+    // Back again asks again; Discard then closes it, and its entry is spent with the Back.
     keep = false;
     history.person(-1);
     idle();
     expect(place.open).toBe(false);
     expect(card.open).toBe(true);
     expect(depth(history)).toBe(1);
-    // And the next Back closes the card, as nothing was lost or doubled on the way.
     history.person(-1);
     idle();
     expect(card.open).toBe(false);
     expect(history.index).toBe(0);
   });
 
-  it("Discard pressed in the question after Back was refused takes the entry it has again", () => {
+  it("Discard in the question after Back pushes nothing and takes nothing back", () => {
     const { history, stack, idle } = setUp();
     stack.attach("one");
     idle();
@@ -276,10 +289,65 @@ describe("Back on Maps", () => {
     idle();
     history.person(-1);
     idle();
-    expect(depth(history)).toBe(1);
+    expect(depth(history)).toBe(0);
+    const length = history.length;
+    stack.activate();
     place.hide();
     idle();
     expect(history.index).toBe(0);
+    expect(history.length).toBe(length);
+  });
+
+  it("Back while the question is open closes nothing more; Keep editing gives back every entry owed", () => {
+    const { history, stack, idle } = setUp();
+    stack.attach("one");
+    idle();
+    const card = thing(stack, "card");
+    card.show();
+    idle();
+    const place = thing(stack, "place", { refuses: true });
+    place.show();
+    idle();
+    history.person(-1);
+    idle();
+    history.person(-1);
+    idle();
+    expect(card.open).toBe(true);
+    expect(card.close).not.toHaveBeenCalled();
+    expect(history.index).toBe(0);
+    stack.activate();
+    stack.resume();
+    expect(depth(history)).toBe(2);
+  });
+
+  it("an entry owed after the history moved waits for the person's next press", () => {
+    const { history, stack, idle } = setUp();
+    stack.attach("one");
+    idle();
+    const task = thing(stack, "task");
+    task.show();
+    idle();
+    history.person(-1);
+    idle();
+    // Something opens by itself straight after (no press): no entry yet, so the entry under it is not left untouched.
+    const card = thing(stack, "card");
+    card.show({ pressed: false });
+    idle();
+    expect(depth(history)).toBe(0);
+    stack.activate();
+    expect(depth(history)).toBe(1);
+  });
+
+  it("what opens by itself as Maps arrives (a card from a link) has no entry: Back leaves Maps", () => {
+    const { history, stack, idle } = setUp();
+    stack.attach("one");
+    const card = thing(stack, "card");
+    card.show({ pressed: false });
+    idle();
+    expect(history.length).toBe(1);
+    stack.activate();
+    idle();
+    expect(history.length).toBe(1);
   });
 
   it("Back pressed before the entry of something just closed is taken back is for what is still open", () => {
@@ -335,9 +403,13 @@ describe("Back on Maps", () => {
     idle();
     history.person(-3);
     idle();
+    // Closed in turn, not told apart by the clock: the task closed, the card asked, the page under it left alone.
     expect(task.open).toBe(false);
     expect(card.open).toBe(true);
     expect(page.close).not.toHaveBeenCalled();
+    expect(depth(history)).toBe(0);
+    stack.activate();
+    stack.resume();
     expect(depth(history)).toBe(2);
   });
 
@@ -438,6 +510,46 @@ describe("Back on Maps", () => {
     stack.detach(true);
     history.settle();
     expect(history.index).toBe(0);
+  });
+
+  it("finishes taking its entries back when it stops while a go of its own is on its way", () => {
+    const { history, stack, idle } = setUp();
+    stack.attach("one");
+    idle();
+    thing(stack, "card").show();
+    idle();
+    const task = thing(stack, "task");
+    task.show();
+    idle();
+    task.hide();
+    // The go(-1) for the task is asked for and not yet done when the screen widens.
+    stack.activate();
+    stack.detach(true);
+    history.settle();
+    expect(history.index).toBe(0);
+  });
+
+  it("an entry the router made on Maps' own address is an ordinary one: Back and Forward move to it and from it", () => {
+    const { history, stack, idle } = setUp();
+    stack.attach("one");
+    idle();
+    // A link to /maps?tab=places while on Maps: the router's entry, unmarked.
+    history.leaveTo("/maps");
+    stack.adopt();
+    history.person(-1);
+    idle();
+    expect(history.index).toBe(0);
+    history.person(1);
+    idle();
+    expect(history.index).toBe(1);
+    // A thing opened there, and Back: it closes, and the router's entry is where Maps is.
+    const card = thing(stack, "card");
+    card.show();
+    idle();
+    history.person(-1);
+    idle();
+    expect(card.open).toBe(false);
+    expect(history.index).toBe(1);
   });
 
   it("does nothing until it is attached, and nothing for a pop it did not make", () => {

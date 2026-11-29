@@ -19,7 +19,7 @@ import { Switch } from "@/components/ui/misc";
 import { ShareCodeButton } from "@/features/qr/share-code";
 import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
-import { useBackLayer } from "../back/use-back";
+import { keepOpen, useBackLayer } from "../back/use-back";
 import { formatPosition, type ReadoutFormat } from "../lib/coords";
 import { formatDistance } from "../lib/geo";
 import { pressWord } from "../lib/press";
@@ -323,7 +323,12 @@ function PlaceForm({ place, draft, task, formId }: { place: PlaceInHand; draft: 
       </form>
       <ConfirmDialog
         open={task.asking}
-        onOpenChange={(open) => !open && task.setAsking(false)}
+        onOpenChange={(open) => {
+          if (open) return;
+          task.setAsking(false);
+          // Kept: inside this press, the place has its entry in the history again (back/back-stack.ts).
+          keepOpen();
+        }}
         title={saved ? `Discard the changes to “${saved.name}”?` : "Discard this place?"}
         description={
           saved ? "The place stays as it was last saved. The changes you made are lost." : "The place has not been saved and will be lost."

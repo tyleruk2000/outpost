@@ -42,7 +42,7 @@ import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn, plural } from "@/lib/utils";
-import { useBackStack } from "./back/use-back";
+import { keepOpen, useBackStack } from "./back/use-back";
 import { LayersSheet } from "./browse/layers-sheet";
 import { LayersButton, PhoneMapButtons } from "./browse/map-buttons";
 import { phonePage, phoneTarget, type StoredTab, wideTab } from "./browse/sheet-page";
@@ -2213,7 +2213,11 @@ export default function MapsPage() {
       <PlaceLeaveGuard draft={draft} saved={savedDraft} />
       <ConfirmDialog
         open={discarding !== null}
-        onOpenChange={(open) => !open && setDiscarding(null)}
+        onOpenChange={(open) => {
+          if (open) return;
+          setDiscarding(null);
+          keepOpen();
+        }}
         title={lastDiscarding.current?.reshaping ? `Discard the changes to “${lastDiscarding.current.reshaping}”?` : "Discard this route?"}
         description={
           lastDiscarding.current?.reshaping

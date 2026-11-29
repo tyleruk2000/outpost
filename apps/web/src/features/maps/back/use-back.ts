@@ -1,12 +1,14 @@
 /**
  * Back on Maps, for components (back-stack.ts says how it works). The Maps screen calls
  * `useBackStack(phone)` once; each thing that can be opened calls `useBackLayer(key, close)`
- * while it is open (a null key while it is not), with what its own way out does. There is one
- * history in a tab, so there is one stack; elsewhere, and on a wide screen, nothing is attached
- * and registering does nothing.
+ * while it is open (a null key while it is not), with what its own way out does. A close that
+ * asks a question first answers "refused"; the question's "keep" calls `keepOpen()` inside its
+ * press. There is one history in a tab, so there is one stack; elsewhere, and on a wide screen,
+ * nothing is attached and registering does nothing.
  */
 import { useEffect, useRef } from "react";
-import { BackStack, type HistoryLike } from "./back-stack";
+import { useLocation } from "react-router";
+import { BackStack, type CloseResult, type HistoryLike } from "./back-stack";
 
 const soon = (run: () => void) => window.setTimeout(run, 0);
 
@@ -35,18 +37,30 @@ export function useBackStack(enabled: boolean): void {
     const onPop = (event: PopStateEvent) => {
       if (window.location.pathname === page) own.popped(event.state);
     };
+    // A press or a key, before what it does: an entry pushed from here on is the person's (back-stack.ts).
+    const touched = () => own.activate();
     window.addEventListener("popstate", onPop);
+    window.addEventListener("pointerdown", touched, { capture: true, passive: true });
+    window.addEventListener("keydown", touched, { capture: true, passive: true });
     return () => {
       window.removeEventListener("popstate", onPop);
+      window.removeEventListener("pointerdown", touched, { capture: true });
+      window.removeEventListener("keydown", touched, { capture: true });
       // Still on Maps (a phone turned into a wide screen): its entries are taken back. Gone to another screen: the
       // history has moved on already.
       own.detach(window.location.pathname === page);
     };
   }, [enabled]);
+  // A link on Maps' own address (the bottom bar's Maps, the quick search): the router's entry, an ordinary one.
+  const { key } = useLocation();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: for each new entry of the router
+  useEffect(() => {
+    if (enabled) theStack().adopt();
+  }, [key]);
 }
 
-/** Registers a thing as open while `key` is not null; `close` is what its own way out (the close button, Done, the way back to Maps) does. */
-export function useBackLayer(key: string | null, close: () => void): void {
+/** Registers a thing as open while `key` is not null; `close` is what its own way out does ("refused" if it asks first). */
+export function useBackLayer(key: string | null, close: () => CloseResult): void {
   const latest = useRef(close);
   latest.current = close;
   useEffect(() => {
@@ -55,4 +69,9 @@ export function useBackLayer(key: string | null, close: () => void): void {
     const id = own.add(key, () => latest.current());
     return () => own.remove(id);
   }, [key]);
+}
+
+/** A question asked by a close was answered "keep" (Keep editing, Escape): call inside that press. */
+export function keepOpen(): void {
+  theStack().resume();
 }

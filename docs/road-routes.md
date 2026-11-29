@@ -98,7 +98,7 @@ place you found and in the menu a long press opens, and in **Routes**.
   stays above the keyboard. Before you type: **Choose on the map** (move the map until the
   cross is on the place, or press the place and the map brings the cross to it, then **Use
   this point as the end**), **Recent** (the last eight
-  places you chose, newest first; ✕ beside one removes it) and your saved places,
+  places you chose, newest first; ✕ beside one removes it, **Clear recent** under them all of them) and your saved places,
   favourites first, each with its distance. Recent places are kept on this device only, for
   each household, and never sent anywhere; a saved place among them shows under the name it
   has now, and one you deleted is left out. Type a saved place, a town (with place names

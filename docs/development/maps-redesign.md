@@ -303,7 +303,11 @@ straight under the bar, over the map.
   travelling, the last point on the map) once per browser; recent journeys are the one thing a
   household sharing a device with another would not want to see the other's of, and the
   household is the nearest thing to who is using it. Before any household exists they are the
-  device's own. Where the device was ("Where you are") is not kept: Where I am stands for it.
+  device's own, and are taken into the first household when one is made (newest first, none
+  twice). An end chosen while the households are still being asked for is held and written once
+  they are known. Where the device was ("Where you are") is not kept: Where I am stands for it.
+- **Clear recent** is a line under the list: it takes them all at once, with no question and a
+  message said to a screen reader, as removing one does; they are cheap to make again.
 - **A saved place among them is shown as it is now**: renamed, under its new name; moved, where
   it is; deleted, left out. Home is not listed among them: it has its row above.
 - **Recent rows are not options of the picker's list.** A row with a second button (✕) cannot
@@ -317,6 +321,21 @@ straight under the bar, over the map.
   one. Back calls the thing's own way out, so what ✕ asks Back asks (a place changed, a route
   being drawn). Back in the picker with nothing chosen ends Directions too, in one press, as its
   ← does. Choosing on the map is undone to Directions, not back into the picker.
+- **No entry without the person's press.** Chrome's own Back passes over an entry that the page
+  left by pushing another without the person having touched it. So an entry is pushed only after
+  a press or a key since the history last moved: what opens by itself as Maps arrives (a card from
+  a link, a route kept in the tab, a page kept on the device) is part of arriving and has no entry,
+  so Back from it leaves Maps; an entry owed after a Back (a thing opened by code in its wake)
+  waits for the next press.
+- **A close that asks says so.** A place changed or a route being drawn answers Back with its
+  question and "refused"; while the question is open it is owed no entry and Back closes nothing
+  more (with nothing under it, Back leaves Maps, and the place's leave guard asks before anything
+  is lost). "Keep editing" (or Escape) gives it its entry inside that press; "Discard" closes it
+  and pushes nothing. Several things closed by one jump back (the long-pressed Back list) are
+  closed in turn, the first that asks stopping the rest; nothing is told apart by timing.
+- **The router's own entries on Maps' address** (the bottom bar's Maps, the quick search's
+  /maps?tab=places) are ordinary entries: they are taken as standing where Maps is, and Back and
+  Forward move to them and from them as anywhere else.
 - **A page of the sheet under something** (a card in the sheet's place, a task) is not what Back
   closes while it is hidden: the card or the task is, and then the page, once it is in sight again.
 - **What is open on arriving has no entry.** A page of the sheet kept on the device, a route
@@ -326,17 +345,28 @@ straight under the bar, over the map.
   the screen's "once for each arrival" links do not run again; each is marked with which visit
   made it. Entries of another visit (a reload, a return with Back from another screen) are
   passed over, backwards towards what was before Maps, forwards back to where Maps is. A
-  phone widened into a wide screen takes its entries back.
+  phone widened into a wide screen takes its entries back, the rest of them after a go of its own
+  that was on its way.
 - **Press to move the cross** is a move the person made: a place being moved follows it (part 3's
   rule). Measure, Draw, Line of sight and Save a place (before a point is chosen) still take a
-  press as a point.
+  press as a point. A single press waits 280 ms before the map glides, and a second tap within
+  half a second (a double tap, which MapLibre zooms on) moves nothing: otherwise each tap moved
+  the cross and the zoom left it away from the point.
 - **Ranked from the start**: a typed coordinate stays first (part 2's ruling), then a name typed
   exactly (accents and case aside), then saved places and places found together, nearest the
   start first; with no start yet, nearest the middle of the map. The start's own picker keeps
-  part 1's order.
+  part 1's order. **Rows do not move under the finger**: saved places are shown at once and
+  places found come a moment later, so rows already shown for the words typed keep their places
+  and later ones go under them, in their own order; only the answer for the words typed is used.
+  Return takes the row in hand when it is pressed (kept by its key, not its position).
 - **outpost-wir0's leftovers** were each found done before part 5: messages stand above the
   readout (`maps-toasts.mobile.spec.ts`), the plain-text box is at the small size
   (`road-route/plain-text.tsx`), the route bar wraps full names at 200% (`road-routes.mobile.spec.ts`)
   and a route saved twice is kept once (`roads.test.ts`). Left: a look on a real phone.
-- **Not tried on an iPhone.** The edge swipe is Safari's Back and should do what Back does;
-  WebKit is not on this machine, so it was not run.
+- **Not tried on a real phone.** The spec presses the browser's own Back (Playwright's goBack),
+  which goes to the entry before however it was made, so it cannot show Chrome passing an
+  entry over; WebKit is not on this machine. To check on Android Chrome and on an iPhone (Back
+  button there; a swipe from the left edge in Safari): open Places, a place's card, Edit, change
+  its name and Save it in the bar; Back asks; Keep editing; Back asks again; Discard; the card is
+  back; Back closes it; Back shows the Maps list; Back leaves Maps. Then open Maps from a link to
+  a saved place (the app-wide search) and press Back once: it should leave Maps.

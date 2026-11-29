@@ -8,7 +8,7 @@
  * A saved place is kept by its id and shown as it is now: renamed, under its new name; moved, where
  * it is; deleted, not at all. Where the device was is not kept: the picker's Where I am stands for it.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useHome } from "@/features/households/home";
 import type { RoutePointChoice } from "../road-route/words";
 import { samePlace } from "./words";
@@ -16,6 +16,9 @@ import { samePlace } from "./words";
 export const MAX_RECENT = 8;
 
 export const recentKey = (household: string) => `outpost.maps.directions.recent.${household}`;
+
+/** Where the ends are kept before any household is set up. */
+export const DEVICE = "none";
 
 /** One end as kept: where, its name then, and the saved place it was, if it was one. */
 export interface RecentEnd {
@@ -90,6 +93,30 @@ export function forgetRecent(household: string | null, key: string): void {
   );
 }
 
+/** Takes every end away, at the person's asking (Clear recent). */
+export function clearRecent(household: string | null): void {
+  if (!household) return;
+  try {
+    localStorage.removeItem(recentKey(household));
+  } catch {
+    // Nothing kept, or nothing that can be reached: either way there is nothing to clear.
+  }
+}
+
+/**
+ * The ends kept before any household was set up, taken into the first household there is (newest first, no two alike,
+ * eight at most), so that they are not left where no household will read them.
+ */
+export function adoptDeviceRecent(household: string): void {
+  const own = readRecent(DEVICE);
+  if (own.length === 0) return;
+  const merged: RecentEnd[] = [];
+  for (const end of [...readRecent(household), ...own].sort((a, b) => b.at - a.at))
+    if (!merged.some((kept) => sameEnd(kept, end))) merged.push(end);
+  write(household, merged.slice(0, MAX_RECENT));
+  clearRecent(DEVICE);
+}
+
 /**
  * The rows the picker shows: a saved place as it is now (deleted ones left out), and not the household's home, which has
  * a row of its own above.
@@ -116,15 +143,28 @@ export function recentRows(
 /** The current household's recent ends, and the ways to add to them and take one away. */
 export function useRecentEnds() {
   const current = useHome();
-  // Before any household is set up, the device's own; while the households are asked for, none yet.
-  const household = current.isPending ? null : (current.household?.id ?? "none");
+  // Before any household is set up, the device's own ("none"); while the households are asked for, not known yet.
+  const household = current.isPending ? null : (current.household?.id ?? DEVICE);
   const [ends, setEnds] = useState<RecentEnd[]>(() => readRecent(household));
-  // Another household made current (here or on another device): its own ends.
-  useEffect(() => setEnds(readRecent(household)), [household]);
+  /** Ends chosen before the household was known: kept here, and written once it is. */
+  const waiting = useRef<Array<RoutePointChoice & { markerId?: string; at: number }>>([]);
+  // The household known (or another made current, here or on another device): its own ends, with the device's own
+  // taken in the first time there is one, and what was chosen while it was being asked for.
+  useEffect(() => {
+    if (household === null) return;
+    if (household !== DEVICE) adoptDeviceRecent(household);
+    for (const point of waiting.current) rememberRecent(household, point, point.at);
+    waiting.current = [];
+    setEnds(readRecent(household));
+  }, [household]);
   return {
     ends,
     remember: useCallback(
       (point: RoutePointChoice & { markerId?: string }) => {
+        if (household === null) {
+          waiting.current.push({ ...point, at: Date.now() });
+          return;
+        }
         rememberRecent(household, point);
         setEnds(readRecent(household));
       },
@@ -137,5 +177,9 @@ export function useRecentEnds() {
       },
       [household],
     ),
+    clear: useCallback(() => {
+      clearRecent(household);
+      setEnds([]);
+    }, [household]),
   };
 }

@@ -18,21 +18,44 @@ function engineWith(reduced: boolean) {
   return { engine, map };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe("pressing the map to move the cross", () => {
-  it("glides the pressed point under the cross, as the person's own move", () => {
+  it("glides the pressed point under the cross, as the person's own move, once it is not the first tap of two", () => {
+    vi.useFakeTimers();
     const { engine, map } = engineWith(false);
     engine.moveCrossTo({ lat: 45.9, lon: 6.87 });
+    expect(map.easeTo).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(300);
     expect(map.easeTo).toHaveBeenCalledWith({ center: [6.87, 45.9], duration: 200 }, { originalEvent: expect.anything() });
     expect(map.jumpTo).not.toHaveBeenCalled();
   });
 
   it("goes there at once when motion is reduced", () => {
+    vi.useFakeTimers();
     const { engine, map } = engineWith(true);
     engine.moveCrossTo({ lat: 45.9, lon: 6.87 });
+    vi.advanceTimersByTime(300);
     expect(map.jumpTo).toHaveBeenCalledWith({ center: [6.87, 45.9] }, { originalEvent: expect.anything() });
     expect(map.easeTo).not.toHaveBeenCalled();
+  });
+
+  it("does not move for a double tap, which zooms: the second tap cancels the first", () => {
+    vi.useFakeTimers();
+    const { engine, map } = engineWith(false);
+    engine.moveCrossTo({ lat: 45.9, lon: 6.87 });
+    vi.advanceTimersByTime(150);
+    engine.moveCrossTo({ lat: 45.9, lon: 6.87 });
+    vi.advanceTimersByTime(1000);
+    expect(map.easeTo).not.toHaveBeenCalled();
+    // Taps far enough apart are two presses, each moving the cross.
+    vi.advanceTimersByTime(1000);
+    engine.moveCrossTo({ lat: 45.8, lon: 6.8 });
+    vi.advanceTimersByTime(300);
+    expect(map.easeTo).toHaveBeenCalledTimes(1);
   });
 
   it("is what a press does while Directions or a place is choosing with the cross, and only then", () => {

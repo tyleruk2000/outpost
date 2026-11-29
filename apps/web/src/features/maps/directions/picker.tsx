@@ -8,7 +8,7 @@
  */
 import type { MarkerDto, RoadDistanceUnit } from "@outpost/shared";
 import { ArrowLeft, Crosshair, History, House, LocateFixed, MapPin, Star, X } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { searchRowFocus } from "@/components/ui/input";
@@ -24,7 +24,17 @@ import { pointName } from "../road-route/point-field";
 import type { RoutePointChoice } from "../road-route/words";
 import { type RecentEnd, recentRows } from "./recent";
 import type { Directions, PickerTarget } from "./use-directions";
-import { distanceFrom, type HomeStart, homeDetail, nearestFirst, pointLabel, rankFromStart, samePlace, type WhereIAm } from "./words";
+import {
+  distanceFrom,
+  type HomeStart,
+  homeDetail,
+  keepShown,
+  nearestFirst,
+  pointLabel,
+  rankFromStart,
+  samePlace,
+  type WhereIAm,
+} from "./words";
 
 const MAX_LISTED = 8;
 
@@ -83,7 +93,10 @@ export function DirectionsPicker({
   const { picker, points, pickerText: text, setPickerText: setText, units } = directions;
   const open = picker !== null;
   const listId = useId();
-  const [active, setActive] = useState(0);
+  /** The row in hand, by its key: rows arriving later do not move it. Null: the first row, once something is typed. */
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  /** The order rows were shown in for the words typed: those already in sight keep their places as more arrive. */
+  const shown = useRef<{ query: string; keys: string[] }>({ query: "", keys: [] });
   const inset = useKeyboardInset(open);
   const query = useDebounced(text.trim(), 180);
   const label = picker ? (picker.adding ? `Stop ${picker.index}` : pointLabel(picker.index, points.length)) : "To";
@@ -108,7 +121,7 @@ export function DirectionsPicker({
   useEffect(() => setRemoved(""), [open]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the first row is in hand again whenever the words change
-  useEffect(() => setActive(0), [query]);
+  useEffect(() => setActiveKey(null), [query]);
 
   const rows = useMemo<Row[]>(() => {
     if (!picker) return [];
@@ -175,13 +188,18 @@ export function DirectionsPicker({
       query,
       coordinate: search.data && search.data.query === query ? search.data.coordinate : null,
       otherReadings: search.data?.otherReadings,
-      places: search.data?.places ?? [],
+      // Only the answer for these words: places found for the words before would be swapped out under the finger.
+      places: search.data && search.data.query === query ? search.data.places : [],
       markers: [...markers],
       tracks: [],
       center: from,
     }).filter((result) => result.position !== null);
     // For the end and the stops, saved places and places found are one list, nearest the start first (exact names first).
-    const found = (forStart ? results : rankFromStart(results, query)).slice(0, MAX_LISTED).map(
+    const ranked = forStart ? results : rankFromStart(results, query);
+    // Places found arrive after the saved places: those already shown keep their places, the new ones go under them.
+    const ordered = shown.current.query === query ? keepShown(shown.current.keys, ranked) : ranked;
+    shown.current = { query, keys: ordered.map((result) => result.key) };
+    const found = ordered.slice(0, MAX_LISTED).map(
       (result): Row => ({
         key: result.key,
         icon:
@@ -213,17 +231,24 @@ export function DirectionsPicker({
   const failed = query.length >= 2 && search.isError && rows.length <= 1;
   const nothing = query.length >= 2 && !search.isFetching && !search.isError && rows.length <= 1;
 
+  const at = activeKey === null ? -1 : rows.findIndex((row) => row.key === activeKey);
+  const active = Math.max(0, at);
+  /** A row is in hand: the first once something is typed, or the one the arrows moved to. */
+  const highlighted = query.length >= 2 || at >= 0;
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
       event.preventDefault();
       directions.closePicker();
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      if (rows.length > 0) setActive((current) => (current + (event.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      if (rows.length > 0) setActiveKey(rows[(active + step + rows.length) % rows.length]!.key);
     } else if (event.key === "Enter") {
       event.preventDefault();
       // Return chooses the row in hand: the first, until the arrows move it.
-      if (query.length >= 2 || active > 0) rows[active]?.choose();
+      // The row in hand as Return is pressed, wherever later rows have come in.
+      if (highlighted) rows[active]?.choose();
     }
   };
 
@@ -234,13 +259,13 @@ export function DirectionsPicker({
       key={row.key}
       id={`${listId}-${index}`}
       role="option"
-      aria-selected={index === active && (query.length >= 2 || active > 0)}
+      aria-selected={index === active && highlighted}
       aria-disabled={row.disabled || undefined}
       onClick={row.disabled ? undefined : row.choose}
       className={cn(
         "flex min-h-14 items-center gap-3 px-4 py-2",
         row.disabled ? "cursor-default" : "cursor-pointer hover:bg-surface active:bg-surface-strong",
-        index === active && (query.length >= 2 || active > 0) && "bg-surface-strong",
+        index === active && highlighted && "bg-surface-strong",
         // Choose on the map, before anything is typed, is the large first row: the answer to "where am I" at http.
         row.action && (query.length < 2 && forStart ? "min-h-16 bg-surface" : "min-h-12"),
       )}
@@ -294,7 +319,7 @@ export function DirectionsPicker({
               aria-expanded={open}
               aria-controls={rows.some((row) => row.after) ? `${listId} ${listId}-saved` : listId}
               aria-autocomplete="list"
-              aria-activedescendant={rows[active] && (query.length >= 2 || active > 0) ? `${listId}-${active}` : undefined}
+              aria-activedescendant={rows[active] && highlighted ? `${listId}-${active}` : undefined}
               placeholder={forStart ? "Postcode, place or grid ref" : "Place, postcode or grid ref"}
               value={text}
               onChange={(event) => setText(event.target.value)}
@@ -398,6 +423,17 @@ export function DirectionsPicker({
                 </li>
               ))}
             </ul>
+            <button
+              type="button"
+              onClick={() => {
+                directions.recent.clear();
+                setRemoved("Recent places cleared.");
+                directions.inputRef.current?.focus({ preventScroll: true });
+              }}
+              className="mx-2 my-1 inline-flex min-h-11 items-center rounded-control px-2 text-small font-semibold text-primary hover:bg-surface"
+            >
+              Clear recent
+            </button>
           </section>
         ) : null}
         {rows.some((row) => row.after) ? (

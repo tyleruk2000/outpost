@@ -95,7 +95,14 @@ export function usePlaceTask({
     raised,
     setRaised,
     /** the close button or Escape: put away at once with nothing changed, else asked first. */
-    requestClose: useCallback((changed: boolean, close: () => void) => (changed ? setAsking(true) : close()), []),
+    requestClose: useCallback((changed: boolean, close: () => void): "refused" | undefined => {
+      if (!changed) {
+        close();
+        return undefined;
+      }
+      setAsking(true);
+      return "refused";
+    }, []),
     choosing,
     following,
     renaming,

@@ -58,8 +58,9 @@ async function shot(page: Page, name: string, setUp: (typeof SET_UPS)[number]): 
   await page.screenshot({ path: path.join(SHOTS, `${name}-${setUp.width}x${setUp.height}-${setUp.scheme}${large}.png`) });
 }
 
-const back = (page: Page) => page.evaluate(() => window.history.back());
-const forward = (page: Page) => page.evaluate(() => window.history.forward());
+/** The browser's own Back and Forward (as its button does), not the page's history.back(). */
+const back = (page: Page) => page.goBack({ waitUntil: "commit" });
+const forward = (page: Page) => page.goForward({ waitUntil: "commit" });
 const DIRECTIONS = 'section[aria-label="Directions"]';
 const taskBar = (page: Page) => page.locator("header[data-task-bar]");
 

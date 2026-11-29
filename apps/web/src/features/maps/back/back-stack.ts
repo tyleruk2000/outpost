@@ -7,21 +7,28 @@
  * with it. Each open thing registers itself (`add`, `remove`: use-back.ts does it for a
  * component) in the order it was opened, and the history is brought to match:
  *
- * - a thing opened pushes an entry; one put in place of another at the top replaces that entry;
- * - a thing closed by its own button (the close button, Done, Escape) takes its entry back with it (`go(-1)`),
- *   so that no press of Back is spent on nothing, and Forward has nothing to bring back;
+ * - a thing the person opens pushes an entry; one put in place of another at the top replaces it;
+ * - a thing closed by its own way out (the close button, Done, Escape) takes its entry back with
+ *   it (`go(-1)`), so that no press of Back is spent on nothing, and Forward has nothing to bring back;
  * - Back lands on an entry lower down: the things above it are closed, the topmost first. A close
- *   may be refused (a place with changes asks first): the thing stays, and gets its entry back,
- *   so that "Keep editing" leaves the history as it was and the next Back asks again;
+ *   may be refused, and says so (a place with changes asks first: its close answers "refused"); the
+ *   thing then has no entry while the question is open. "Keep editing" (`resume`, called in that
+ *   press) gives it its entry again; "Discard" closes it, and nothing is pushed;
  * - Forward onto an entry of something already closed goes straight back: nothing comes back.
+ *
+ * Browsers pass over, with their own Back, an entry the page left by pushing another without the
+ * person having touched it (Chrome's history intervention). So an entry is pushed only after the
+ * person has pressed or typed since the history last moved (`activate`, from the hook's
+ * listeners): what opens by itself (a card from a link as Maps arrives) is part of arriving, and an
+ * entry owed after a Back waits for the next press.
  *
  * Every entry Maps adds is the same address, with the router's own key and the next index, so the
  * router sees a move within the same screen and nothing reruns. Entries carry a mark: which visit
  * of Maps made them (a reload or a return from another screen is a new visit) and how deep they
- * are. What is open when Maps arrives (a route being drawn, kept in the tab; the page of the sheet
- * kept on the device) is part of arriving and has no entry: Back from there leaves Maps. Entries a
- * visit before left behind (after a reload, say) are passed over in the direction of travel, so
- * that none of them is a press of Back that does nothing.
+ * are. Entries a visit before left behind (after a reload, say) are passed over in the direction
+ * of travel. An entry the router made on Maps' own address (a link to /maps?tab=places) is an
+ * ordinary entry: it is taken as standing where Maps is (`adopt`), and Back and Forward move to
+ * it and from it as they would anywhere.
  *
  * The browser does `go` later, as a popstate; while one asked for is on its way, nothing else is
  * asked of the history.
@@ -38,6 +45,9 @@ export interface HistoryLike {
 /** Runs something soon: after the screen has drawn what it was told (setTimeout 0 in the app). */
 export type Defer = (run: () => void) => void;
 
+/** What a thing's close answers: nothing when it closed, "refused" when it asked first and is still open. */
+export type CloseResult = "refused" | undefined | void;
+
 /** The field of `history.state` that is Maps' own. */
 export const MARK = "outpostMaps";
 
@@ -53,8 +63,8 @@ interface Mark {
 interface Layer {
   id: number;
   key: string;
-  close: () => void;
-  /** Open when Maps arrived, or while nothing was attached: no entry of its own. */
+  close: () => CloseResult;
+  /** Open when Maps arrived (before the person had pressed anything), or while nothing was attached: no entry. */
   base: boolean;
 }
 
@@ -83,11 +93,13 @@ export class BackStack {
   private here: number | null = null;
   /** The depth a `go` asked for will land on; null when none is on its way. */
   private expecting: number | null = null;
-  /** What Back asked to be closed and is not closed yet, topmost first. */
-  private closing: number[] = [];
+  /** Things whose close asked a question: open, and owed no entry until the person answers. */
+  private asking = new Set<number>();
   private scheduled = false;
-  /** Set while Maps is arriving: what registers then is part of arriving. */
-  private arriving = false;
+  /** The person has pressed or typed since Maps arrived: what opens now is theirs. */
+  private touched = false;
+  /** …and since the history last moved: an entry may be pushed. */
+  private touchedHere = false;
   private nextId = 1;
 
   constructor(history: HistoryLike, defer: Defer) {
@@ -96,9 +108,9 @@ export class BackStack {
   }
 
   /** A thing opened; `close` is what its own way out does. Returns its id, for `remove`. */
-  add(key: string, close: () => void): number {
+  add(key: string, close: () => CloseResult): number {
     const id = this.nextId++;
-    this.layers.push({ id, key, close, base: this.mount === null || this.arriving });
+    this.layers.push({ id, key, close, base: this.mount === null || !this.touched });
     this.schedule();
     return id;
   }
@@ -106,51 +118,83 @@ export class BackStack {
   /** A thing closed, however it was. */
   remove(id: number): void {
     this.layers = this.layers.filter((layer) => layer.id !== id);
+    this.asking.delete(id);
     this.schedule();
+  }
+
+  /** The person pressed or typed: entries owed may be pushed now, inside their press. */
+  activate(): void {
+    this.touched = true;
+    this.touchedHere = true;
+    this.reconcile();
+  }
+
+  /** The person answered a question with "keep it" (inside that press): what asked gets its entry again. */
+  resume(): void {
+    this.asking.clear();
+    this.touched = true;
+    this.touchedHere = true;
+    this.reconcile();
   }
 
   /** Maps has arrived (`mount` names this visit): its entry is marked, and what is open already is part of arriving. */
   attach(mount: string): void {
     this.mount = mount;
     this.entries = [];
-    this.closing = [];
+    this.asking.clear();
     this.expecting = null;
+    this.touched = false;
+    this.touchedHere = false;
     for (const layer of this.layers) layer.base = true;
     const state = asState(this.history.state);
     this.here = indexOf(state);
     this.history.replaceState({ ...state, [MARK]: { mount, depth: 0, id: 0 } satisfies Mark }, "");
-    this.arriving = true;
-    this.defer(() => {
-      this.arriving = false;
-    });
   }
 
   /**
    * Maps stops keeping the history: it was left (`consume` false: the history has moved on), or it is now a wide screen
-   * (`consume`: its entries are taken back, so that none is left for Back to stop on).
+   * (`consume`: its entries are taken back, so that none is left for Back to stop on; with a `go` of its own on the
+   * way, the rest of them after it).
    */
   detach(consume: boolean): void {
-    if (consume && this.entries.length > 0 && this.expecting === null) this.history.go(-this.entries.length);
+    if (consume) {
+      const left = this.expecting ?? this.entries.length;
+      if (left > 0) this.history.go(-left);
+    }
     this.mount = null;
     this.entries = [];
-    this.closing = [];
+    this.asking.clear();
     this.expecting = null;
     for (const layer of this.layers) layer.base = true;
+  }
+
+  /** An entry the router made on Maps' own address, now current: it stands where Maps is, as an ordinary entry. */
+  adopt(): void {
+    if (this.mount === null || markOf(this.history.state)) return;
+    const state = asState(this.history.state);
+    this.here = indexOf(state);
+    this.history.replaceState({ ...state, [MARK]: { mount: this.mount, depth: this.entries.length, id: this.entries.at(-1) ?? 0 } }, "");
   }
 
   /** The history moved (Back, Forward, a `go` asked for here) to an entry of the same screen. */
   popped(state: unknown): void {
     if (this.mount === null) return;
+    this.touchedHere = false;
     const mark = markOf(state);
     const landed = indexOf(state);
-    if (!mark || mark.mount !== this.mount) {
+    if (!mark) {
+      // The router's own entry on this address: an ordinary one.
+      this.adopt();
+      return;
+    }
+    if (mark.mount !== this.mount) {
       // An entry another visit left: nothing of it is open now. Forward goes back to where Maps is; Back passes over it
       // and every entry of that visit under it, towards what was before Maps.
       const forward = landed !== null && this.here !== null && landed > this.here;
       if (forward) {
         this.expecting = this.entries.length;
         this.history.go(this.here! - landed!);
-      } else this.history.go(-((mark?.depth ?? 0) + 1));
+      } else this.history.go(-(mark.depth + 1));
       return;
     }
     const depth = mark.depth;
@@ -171,12 +215,12 @@ export class BackStack {
       return;
     }
     if (depth === this.entries.length) return;
-    // Back: what is above the entry is closed, the topmost first.
     const above = this.entries.slice(depth);
     this.entries = this.entries.slice(0, depth);
+    // A question is open: Back closes nothing more (its entries are owed again when it is answered with "keep").
+    if (this.asking.size > 0) return;
     if (above.some((id) => this.isOpen(id))) {
-      this.closing = above.reverse();
-      this.closeNext();
+      this.closeAll(above.reverse());
       return;
     }
     // Back came before the entries of things just closed by their own way out were taken back: those entries are spent
@@ -186,35 +230,24 @@ export class BackStack {
       this.history.go(-1);
       return;
     }
-    this.closing = [top];
-    this.closeNext();
+    this.closeAll([top]);
   }
 
   private isOpen(id: number): boolean {
     return this.layers.some((layer) => layer.id === id);
   }
 
-  private closeNext(): void {
-    const id = this.closing[0];
-    if (id === undefined) {
-      this.schedule();
-      return;
+  /** Closes these, the first first; one that asks a question stops the rest, which stay open. */
+  private closeAll(ids: number[]): void {
+    for (const id of ids) {
+      const layer = this.layers.find((each) => each.id === id);
+      if (!layer) continue;
+      if (layer.close() === "refused") {
+        this.asking.add(id);
+        break;
+      }
     }
-    const layer = this.layers.find((each) => each.id === id);
-    if (!layer) {
-      this.closing.shift();
-      this.closeNext();
-      return;
-    }
-    layer.close();
-    // Once the screen has drawn what the close did: closed, the next one; refused (a question asked), it stays open
-    // and gets its entry again, and nothing under it is closed.
-    this.defer(() => {
-      if (this.closing[0] !== id) return;
-      if (this.layers.some((each) => each.id === id)) this.closing = [];
-      else this.closing.shift();
-      this.closeNext();
-    });
+    this.schedule();
   }
 
   private schedule(): void {
@@ -228,8 +261,11 @@ export class BackStack {
 
   /** Brings the history to match what is open. */
   private reconcile(): void {
-    if (this.mount === null || this.expecting !== null || this.closing.length > 0) return;
-    const wanted = this.layers.filter((layer) => !layer.base).map((layer) => layer.id);
+    if (this.mount === null || this.expecting !== null) return;
+    // A thing asking a question keeps an entry it has, and is owed none it has not.
+    const wanted = this.layers
+      .filter((layer) => !layer.base && (!this.asking.has(layer.id) || this.entries.includes(layer.id)))
+      .map((layer) => layer.id);
     let same = 0;
     while (same < this.entries.length && same < wanted.length && this.entries[same] === wanted[same]) same += 1;
     const extra = this.entries.length - same;
@@ -251,6 +287,8 @@ export class BackStack {
   }
 
   private pushFrom(wanted: number[], from: number): void {
+    // Not without a press since the history last moved: the browser would pass the entry left behind over.
+    if (!this.touchedHere) return;
     for (let at = from; at < wanted.length; at += 1) {
       this.entries.push(wanted[at]!);
       this.write("push", at + 1, wanted[at]!);
