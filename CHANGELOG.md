@@ -436,7 +436,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   the card a place's form came from comes back only for that form; and Directions' ends,
   stops, way of travelling and options are kept for the tab however it is left (closed,
   Back, a reload, a link away), back when it is opened again, never sent anywhere, with
-  **Clear** to start afresh.
+  **Clear** to start afresh. A place or a route removed on another device while its form is
+  open is kept as a new one, and a message says so, rather than Save failing every time.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

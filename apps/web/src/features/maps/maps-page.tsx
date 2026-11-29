@@ -140,6 +140,7 @@ import { pointName, type RoutePointChoice } from "./road-route/words";
 import { SearchBox } from "./search-box";
 import { DesktopPanel, type Detent, MobileSheet, PANEL_TABS, type PanelTab, PEEK_HEIGHT } from "./side-panel";
 import { TaskFrameProvider } from "./task/frame";
+import { useRemovedElsewhere } from "./task/removed-elsewhere";
 import { phoneTaskOf, pressMovesCross } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
 import { useMapPadding } from "./use-map-padding";
@@ -830,10 +831,13 @@ export default function MapsPage() {
     if (engine && movingId && movingReady) engine.focusPin();
   }, [engine, movingId, movingReady]);
 
-  // A place deleted from somewhere else while it was being moved has nothing left to move.
+  // A place deleted from somewhere else while it was being moved has nothing left to move; one being changed, or a route
+  // being reshaped, is kept as a new one (task/removed-elsewhere.ts).
   useEffect(() => {
     if (moving && markers.data && !movingMarker) setMoving(null);
   }, [moving, markers.data, movingMarker]);
+  const deletingHere = deleteMarker.isIdle || deleteMarker.isError ? undefined : deleteMarker.variables;
+  useRemovedElsewhere({ draft, setDraft, markers: markers.data, routeDraft, setRouteDraft, tracks: tracks.data, deletingHere });
 
   // Places can be picked up only while nothing else is in hand: not mid-route, not while another place is open.
   const placesMovable = tool === "browse" && !draft && !moving && !inTask;

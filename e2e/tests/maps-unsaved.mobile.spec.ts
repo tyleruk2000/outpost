@@ -113,6 +113,31 @@ test.describe("Maps on a phone, unsaved work", () => {
     expect(errors).toEqual([]);
   });
 
+  test("a place removed on another device while its form is open is saved as a new place", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = watchForErrors(page);
+    await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=14`);
+    await atRest(page);
+    const dismiss = page.getByRole("button", { name: "Dismiss" });
+    if (await dismiss.isVisible()) await dismiss.tap();
+
+    const card = await openCard(page, "Unsaved spec hut");
+    await card.getByRole("button", { name: "Edit", exact: true }).tap();
+    await page.getByRole("textbox", { name: "Note" }).fill("Kept though removed");
+    await api(page, "DELETE", `/api/maps/markers/${made[0]}`);
+    await expect(page.getByText("“Unsaved spec hut” was removed on another device. Save keeps it as a new place.")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(taskBar(page).getByText("A new place")).toBeVisible();
+    await taskBar(page).getByRole("button", { name: "Save" }).tap();
+    await expect(page.getByText("“Unsaved spec hut” is saved to your places.")).toBeVisible();
+    const { markers } = await api<{ markers: Array<{ id: string; name: string; note: string }> }>(page, "GET", "/api/maps/markers");
+    const kept = markers.find((marker) => marker.name === "Unsaved spec hut");
+    expect(kept?.note).toBe("Kept though removed");
+    if (kept) made.push(kept.id);
+    expect(errors).toEqual([]);
+  });
+
   test("the map and the task in hand survive a household switched on another device", async ({ page }) => {
     test.setTimeout(120_000);
     const errors = watchForErrors(page);

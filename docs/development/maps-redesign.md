@@ -482,3 +482,9 @@ saved route's page stays, as a saved road route's Details).
   menu, Nearest) starts a new route, and Plan it again replaces it. Its own **Clear** (in the
   sheet on a phone, beside End directions on a wide screen) forgets it and starts afresh. The
   recent ends are kept on the device as before and are not touched by either.
+- **Removed elsewhere while open.** A saved place whose form is open, or a saved route whose
+  shape is being changed, removed on another device (the change arriving here) is kept as a new
+  place or a new route, with what was typed or drawn, and a message says so plainly ("“Hut” was
+  removed on another device. Save keeps it as a new place."); Save then makes it anew rather
+  than failing. Only once the list is known again: while it is being asked for, nothing changes
+  (`task/removed-elsewhere.ts`).
