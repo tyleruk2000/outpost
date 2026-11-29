@@ -270,12 +270,12 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
           const name = safeFileName(part.filename || "import.csv") || "import.csv";
           const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
           const folder = "collections/reference/imports";
-          await fs.promises.mkdir(ctx.services.storage.resolve(location.id, folder), { recursive: true });
+          await fs.promises.mkdir(await ctx.services.storage.resolveChecked(location.id, folder), { recursive: true });
           let relPath = `${folder}/${stamp}-${name}`;
           for (let n = 2; await pathExists(ctx.services.storage.resolve(location.id, relPath)); n += 1)
             relPath = `${folder}/${stamp}-${n}-${name}`;
-          const target = ctx.services.storage.resolve(location.id, relPath);
-          const temp = `${target}.uploading`;
+          const target = await ctx.services.storage.resolveChecked(location.id, relPath);
+          const temp = await ctx.services.storage.resolveChecked(location.id, `${relPath}.uploading`);
           saved = { locationId: location.id, relPath, target, temp };
           await pipeline(part.file, fs.createWriteStream(temp, { flags: "wx" }));
           if (part.file.truncated) {

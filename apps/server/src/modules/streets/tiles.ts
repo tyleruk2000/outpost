@@ -622,8 +622,8 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
         request.extracts = files.map((f) => ctx.services.storage.resolve(f.locationId, f.relPath));
         request.regions = next.regions ?? [];
         if (next.workLocationId) {
-          const work = ctx.services.storage.resolve(next.workLocationId, WORK_FOLDER);
-          fs.mkdirSync(work, { recursive: true });
+          const work = await ctx.services.storage.resolveChecked(next.workLocationId, WORK_FOLDER);
+          await fs.promises.mkdir(work, { recursive: true });
           request.work = work;
         }
       }

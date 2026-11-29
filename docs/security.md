@@ -542,7 +542,13 @@ inside the roots is checked as written and again with links followed (on a Mac
 another place under the roots, never elsewhere. Nor is a file in a location read or
 written through a folder on the way that is a link leading out of every location and root
 (one planted on a drive, say): the path to it is refused. A file a person keeps is opened
-without following a link at its own name.
+without following a link at its own name. Wherever Outpost writes or deletes in a location
+(downloads, uploads, imports, collections and documents removed with their files, backups,
+exports, map, layer, audiobook and streets work folders), the same check is made on a
+network share too, and on the last part of the path: a folder or file there that is a link
+must lead to a location or under the roots. On a share it is made off the server's thread
+and given up after a few seconds ("… is not answering"), so a share that has stopped holds
+up only what asked.
 
 ### Archives
 

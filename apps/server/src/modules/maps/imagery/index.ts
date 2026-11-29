@@ -931,8 +931,10 @@ export function createImageryService(ctx: AppContext, deps: ImageryDeps): Imager
     const partial = partials.get(event.id);
     partials.delete(event.id);
     if (!partial || !storage.isAvailable(partial.locationId)) return;
-    const dir = sourceDirOf(`${storage.resolve(partial.locationId, partial.relPath)}.part`);
-    fs.promises.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    storage
+      .resolveChecked(partial.locationId, `${partial.relPath}.part`)
+      .then((part) => fs.promises.rm(sourceDirOf(part), { recursive: true, force: true }))
+      .catch(() => undefined);
   });
   ctx.onClose.push(async () => unsubscribe());
 

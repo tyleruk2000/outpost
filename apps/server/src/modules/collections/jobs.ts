@@ -25,7 +25,7 @@ export interface CollectionJobsHost {
   requireRow(id: string): CollectionRow;
   get(id: string): CollectionRow | undefined;
   write(id: string, patch: Partial<typeof collections.$inferInsert>): CollectionRow;
-  resolveTarget(locationId: string, relPath: string): { absolute: string; relPath: string };
+  resolveTarget(locationId: string, relPath: string): Promise<{ absolute: string; relPath: string }>;
   hasActiveJob(id: string): boolean;
   notifyMoved(collection: CollectionRow, from: MovedFrom): Promise<void>;
 }
@@ -129,9 +129,9 @@ export function createCollectionJobs(ctx: AppContext, host: CollectionJobsHost) 
     const from: MovedFrom = {
       locationId: row.locationId,
       relPath: row.relPath,
-      path: storage.resolve(row.locationId, row.relPath),
+      path: await storage.resolveChecked(row.locationId, row.relPath),
     };
-    const target = host.resolveTarget(targetLocationId, row.relPath).absolute;
+    const target = (await host.resolveTarget(targetLocationId, row.relPath)).absolute;
     const targetName = storage.get(targetLocationId).name;
 
     if (!(await pathExists(from.path))) {
@@ -277,7 +277,7 @@ export function createCollectionJobs(ctx: AppContext, host: CollectionJobsHost) 
       }
       // Fail now, with the reason, rather than in a background job a moment later.
       const source = storage.resolve(row.locationId, row.relPath);
-      const destination = host.resolveTarget(targetLocationId, row.relPath).absolute;
+      const destination = (await host.resolveTarget(targetLocationId, row.relPath)).absolute;
       if (await pathExists(destination)) {
         throw conflict(`"${target.name}" already has a file at ${row.relPath}. Outpost will not overwrite it.`);
       }

@@ -378,7 +378,7 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
         const name = storage.list().find((candidate) => candidate.id === row.locationId)?.name ?? "Its storage location";
         throw new PermanentJobError(`“${name}”, where the source file is kept, is not connected. Connect it and try again.`);
       }
-      const filePath = storage.resolve(row.locationId, row.relPath);
+      const filePath = await storage.resolveChecked(row.locationId, row.relPath);
       if (!fs.existsSync(filePath))
         throw new PermanentJobError("The kept source file is missing from its storage location. Download it again.");
       const made = await readAll({

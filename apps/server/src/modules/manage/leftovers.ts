@@ -269,7 +269,7 @@ export function createLeftovers(ctx: AppContext, inventory: Inventory, survey: S
   /** Deletes one file inside a folder Outpost made, having checked that it is still nobody's. */
   async function deleteLooseFile(locationId: string, relPath: string, upload: boolean): Promise<number> {
     const location = storage.get(locationId);
-    const absolute = storage.resolve(locationId, relPath);
+    const absolute = await storage.resolveChecked(locationId, relPath);
     const relative = path.relative(location.path, absolute).split(path.sep).join("/");
     const folder = OUTPOST_FOLDERS.find((name) => relative.startsWith(`${name}/`));
     if (!folder) throw badRequest("That file is not inside a folder Outpost made, so Outpost will not delete it.");

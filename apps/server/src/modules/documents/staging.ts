@@ -64,8 +64,8 @@ export function describeWriteError(error: unknown, locationName: string): unknow
   return error;
 }
 
-export async function newPartPath(locationPath: string): Promise<string> {
-  const dir = path.join(locationPath, INCOMING_DIR);
+/** A new part file's name in `dir`, a location's incoming folder as `StorageService.resolveChecked` gives it. */
+export async function newPartPath(dir: string): Promise<string> {
   await fs.promises.mkdir(dir, { recursive: true });
   return path.join(dir, `${randomBytes(12).toString("hex")}.part`);
 }
@@ -76,6 +76,8 @@ export async function discardPart(partPath: string): Promise<void> {
 
 export interface StageOptions {
   location: { id: string; name: string; path: string };
+  /** The location's incoming folder (`INCOMING_DIR`), checked as a place Outpost writes. */
+  incoming: string;
   originalName: string;
   maxBytes: number;
   /** True once the source has been cut short by an upstream size limit. */
@@ -107,7 +109,7 @@ export async function stageStream(source: AsyncIterable<Buffer>, options: StageO
     head = Buffer.concat(pending!);
     pending = undefined;
     assertContentMatches(format, head.subarray(0, SNIFF_BYTES), complete, originalName);
-    partPath = await newPartPath(location.path);
+    partPath = await newPartPath(options.incoming);
     handle = await fs.promises.open(partPath, "wx");
     await write(head);
     head = Buffer.from(head.subarray(0, SNIFF_BYTES));

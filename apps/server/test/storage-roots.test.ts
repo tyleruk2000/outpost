@@ -295,6 +295,67 @@ describe("a symbolic link inside a storage location", () => {
     expect(await storage.resolveChecked(id, "plain/new.zim")).toBe(path.join(nas, "plain", "new.zim"));
   });
 
+  it("where a file is written or deleted, looks at the last part too, and gives up on a share that does not answer", async () => {
+    const server = await start("media");
+    const usb = path.join(dir, "media", "usb");
+    const nas = path.join(dir, "media", "nas-share");
+    const elsewhere = path.join(dir, "home-folder");
+    for (const folder of [usb, nas, elsewhere]) fs.mkdirSync(folder, { recursive: true });
+    const add = async (name: string, at: string, kind: string) =>
+      (await server.api("POST", "/api/storage/locations", { name, path: at, kind })).body.location.id as string;
+    const usbId = await add("USB", usb, "external");
+    const nasId = await add("NAS", nas, "network");
+    const { storage } = server.ctx.services;
+    for (const [id, root] of [
+      [usbId, usb],
+      [nasId, nas],
+    ] as const) {
+      fs.symlinkSync(elsewhere, path.join(root, "outpost-work"));
+      fs.symlinkSync(path.join(elsewhere, "file.txt"), path.join(root, "note.txt"));
+      await expect(storage.resolveChecked(id, "outpost-work"), root).rejects.toThrow(/symbolic link to a folder outside/);
+      await expect(storage.resolveChecked(id, "note.txt"), root).rejects.toThrow(/symbolic link to a folder outside/);
+    }
+    // A link to another location is as people set things up, and is followed.
+    fs.symlinkSync(nas, path.join(usb, "to-the-nas"));
+    expect(await storage.resolveChecked(usbId, "to-the-nas")).toBe(path.join(usb, "to-the-nas"));
+
+    // A share that has stopped answering holds up only what asked, and not for long.
+    const lstat = vi.spyOn(fs.promises, "lstat").mockImplementation(() => new Promise(() => {}));
+    try {
+      const started = Date.now();
+      await expect(storage.resolveChecked(nasId, "deep/folder/file.zim")).rejects.toThrow(/is not answering/);
+      expect(Date.now() - started).toBeLessThan(10_000);
+    } finally {
+      lstat.mockRestore();
+    }
+  });
+
+  it("on a network share, deletes nothing through a link that leads out, however the delete is asked for", async () => {
+    const server = await start("media");
+    const nas = path.join(dir, "media", "nas-share");
+    const elsewhere = path.join(dir, "home-folder");
+    for (const folder of [path.join(nas, "collections"), path.join(elsewhere, "zim")]) fs.mkdirSync(folder, { recursive: true });
+    const id = (await server.api("POST", "/api/storage/locations", { name: "NAS", path: nas, kind: "network" })).body.location.id as string;
+    const kept = path.join(elsewhere, "zim", "atlas.zim");
+    fs.writeFileSync(kept, "a file of the computer's own");
+    fs.mkdirSync(path.join(nas, "collections", "zim"));
+    fs.writeFileSync(path.join(nas, "collections", "zim", "atlas.zim"), "zim");
+    const { collections } = server.ctx.services;
+    const row = await collections.create({
+      kind: "zim",
+      title: "Atlas",
+      locationId: id,
+      relPath: "collections/zim/atlas.zim",
+      sizeBytes: 3,
+      meta: {},
+    });
+    // Swapped for a link on the share afterwards.
+    fs.rmSync(path.join(nas, "collections", "zim"), { recursive: true });
+    fs.symlinkSync(path.join(elsewhere, "zim"), path.join(nas, "collections", "zim"));
+    await expect(collections.remove(row.id, { deleteFiles: true })).rejects.toThrow(/symbolic link to a folder outside/);
+    expect(fs.readFileSync(kept, "utf8")).toBe("a file of the computer's own");
+  });
+
   it("is checked on the file opened, so a link swapped in after the check leads nowhere", async () => {
     const server = await start("media");
     const usb = path.join(dir, "media", "usb");

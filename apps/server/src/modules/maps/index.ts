@@ -176,9 +176,10 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
     const partial = partials.get(event.id);
     partials.delete(event.id);
     if (!partial || !storage.isAvailable(partial.locationId)) return;
-    removeExtractSidecars(`${storage.resolve(partial.locationId, partial.relPath)}.part`).catch((error) =>
-      ctx.log.warn({ err: error, download: event.id }, "could not tidy up after a removed map download"),
-    );
+    storage
+      .resolveChecked(partial.locationId, `${partial.relPath}.part`)
+      .then((part) => removeExtractSidecars(part))
+      .catch((error) => ctx.log.warn({ err: error, download: event.id }, "could not tidy up after a removed map download"));
   });
 
   // ── Collections ──

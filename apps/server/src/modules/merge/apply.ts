@@ -962,7 +962,7 @@ export async function applyMerge(ctx: AppContext, input: ApplyInput): Promise<vo
       const fileName = safeFileName(path.basename(theirs.relPath.replaceAll("\\", "/")), `collection-${item.driveItemId}`);
       // The same folders a download uses: collections/zim, collections/maps, collections/terrain.
       const relPath = `collections/${kind === "map" ? "maps" : kind}/${fileName}`;
-      const target = storage.resolve(location.id, relPath);
+      const target = await storage.resolveChecked(location.id, relPath);
       if (fs.existsSync(target)) {
         throw badRequest(`A file named “${fileName}” is already in your library’s folder, so nothing was copied over it.`);
       }

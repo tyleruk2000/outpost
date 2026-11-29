@@ -180,9 +180,9 @@ export function createCollectionsService(ctx: AppContext): CollectionsService {
   }
 
   /** Absolute path for a relPath, refusing the location's own root: that is never one collection. */
-  function resolveTarget(locationId: string, relPath: string): { absolute: string; relPath: string } {
+  async function resolveTarget(locationId: string, relPath: string): Promise<{ absolute: string; relPath: string }> {
     const root = storage.resolve(locationId, "");
-    const absolute = storage.resolve(locationId, relPath);
+    const absolute = await storage.resolveChecked(locationId, relPath);
     if (absolute === root) throw badRequest("A collection needs its own file or folder inside the storage location.");
     return { absolute, relPath: path.relative(root, absolute).split(path.sep).join("/") };
   }
@@ -208,7 +208,7 @@ export function createCollectionsService(ctx: AppContext): CollectionsService {
     async create(input) {
       const title = input.title.trim();
       if (!title) throw badRequest("A collection needs a title.");
-      const target = resolveTarget(input.locationId, input.relPath);
+      const target = await resolveTarget(input.locationId, input.relPath);
       if (!(await pathExists(target.absolute))) {
         throw badRequest("There is no file at that place in the storage location, so there is nothing to add.");
       }
@@ -285,7 +285,7 @@ export function createCollectionsService(ctx: AppContext): CollectionsService {
             { locationId: row.locationId },
           );
         }
-        absolute = resolveTarget(row.locationId, row.relPath).absolute;
+        absolute = (await resolveTarget(row.locationId, row.relPath)).absolute;
       }
       await notify("removed", removedListeners, row, options);
       // The one place a collection's file is deleted: the person asked for exactly this.

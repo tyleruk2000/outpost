@@ -915,6 +915,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - A file in a storage location is never read or written through a folder on its way that
   is a symbolic link leading out of every location (one put on a drive or share, say);
   before, only a link at the file's own name was refused.
+  Wherever Outpost writes or deletes, this is now checked on a network share too (it was
+  left out there, but for downloads and moving documents), and so is the last part of the
+  path: the streets work folder, for one, was written into wherever a link at its name led.
+  On a share the check gives up after a few seconds rather than wait on one that stopped.
 - Search counts every match, so every page can be reached.
 - With several households, one household's searches no longer change which reference
   collections another's are asked of first, and the search index's figures count only what

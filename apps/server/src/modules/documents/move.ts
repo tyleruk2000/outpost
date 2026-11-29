@@ -82,8 +82,18 @@ export function registerDocumentMoves(app: FastifyInstance, ctx: AppContext): vo
           done += row.sizeBytes;
           continue;
         }
-        const source = await storage.resolveChecked(row.locationId, row.relPath);
-        const destination = await storage.resolveChecked(target.id, row.relPath);
+        let source: string;
+        let destination: string;
+        try {
+          source = await storage.resolveChecked(row.locationId, row.relPath);
+          destination = await storage.resolveChecked(target.id, row.relPath);
+        } catch (error) {
+          // A link on the way or at the name that leads out, or a share that stopped answering: this one stays.
+          if (!(error instanceof AppError)) throw error;
+          left.push({ title: row.title, reason: `${error.message} This document was left where it is.` });
+          done += row.sizeBytes;
+          continue;
+        }
         const partial = `${destination}${MOVE_PART}`;
         const inTheWay = (relPath: string) =>
           `"${target.name}" already has a file at ${relPath}. Outpost will not overwrite it, so this document was left where it is.`;

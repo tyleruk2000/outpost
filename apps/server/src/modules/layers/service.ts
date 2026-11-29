@@ -492,7 +492,7 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
       let relPath = input.countryFile
         ? `collections/reference/osm-extract/${base}-read-${newId().toLowerCase()}.read.json`
         : `${input.relPath.replace(/(\.osm)?\.pbf$/, "")}.read.json`;
-      await fs.promises.mkdir(path.dirname(storage.resolve(input.locationId, relPath)), { recursive: true });
+      await fs.promises.mkdir(path.dirname(await storage.resolveChecked(input.locationId, relPath)), { recursive: true });
       const record = JSON.stringify(
         {
           what: "The record of an OpenStreetMap extract Outpost read and then deleted, keeping only the places read from it (in its database).",
@@ -512,7 +512,7 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
       // Written as a new file (wx), never over one already there: a record of an earlier read, or a file of a person's.
       for (let n = 2; ; n += 1) {
         try {
-          await fs.promises.writeFile(storage.resolve(input.locationId, relPath), record, { flag: "wx" });
+          await fs.promises.writeFile(await storage.resolveChecked(input.locationId, relPath), record, { flag: "wx" });
           break;
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== "EEXIST" || n > 100) throw error;

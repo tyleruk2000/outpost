@@ -667,7 +667,7 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
   ): Promise<{ collection: CollectionRow; documentId?: string }> {
     const { version } = entry.source as { version?: string };
     const relPath = await freeDestination(locationId, safeFileName(path.basename(file.path), "document"), version);
-    const target = storage.resolve(locationId, relPath);
+    const target = await storage.resolveChecked(locationId, relPath);
     await fs.promises.mkdir(path.dirname(target), { recursive: true });
     // COPYFILE_EXCL: never write over a file that appeared in the meantime.
     await fs.promises.copyFile(file.path, target, fs.constants.COPYFILE_EXCL);
@@ -696,7 +696,7 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
   ): Promise<{ collection: CollectionRow; chapterCount: number }> {
     const { version } = entry.source as { version?: string };
     const relPath = await freeFolder(locationId, safeFileName(entry.id, "book"), version);
-    const target = storage.resolve(locationId, relPath);
+    const target = await storage.resolveChecked(locationId, relPath);
     await fs.promises.mkdir(path.dirname(target), { recursive: true });
     // Not recursive: the folder must be new, so nothing that is already there is written into.
     await fs.promises.mkdir(target);

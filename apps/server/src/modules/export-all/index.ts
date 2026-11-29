@@ -131,7 +131,7 @@ export async function registerExportAll(app: FastifyInstance, ctx: AppContext): 
         if (!location) throw new PermanentJobError("That storage location is no longer one of this Outpost's locations.");
         if (location.status !== "available") throw new PermanentJobError(`"${location.name}" is not connected, so nothing was written.`);
         await storage.assertSpace(location.id, sized.totalBytes);
-        const folder = storage.resolve(location.id, EXPORT_FOLDER);
+        const folder = await storage.resolveChecked(location.id, EXPORT_FOLDER);
         await fs.promises.mkdir(folder, { recursive: true });
         if (!(await fs.promises.lstat(folder)).isDirectory()) {
           throw new PermanentJobError(`"${EXPORT_FOLDER}" on "${location.name}" is not an ordinary folder, so nothing was written there.`);
