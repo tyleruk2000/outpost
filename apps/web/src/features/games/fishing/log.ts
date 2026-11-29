@@ -1,0 +1,204 @@
+/**
+ * The catch log, the one thing Fishing keeps, in this browser only: for each kind caught, how
+ * many, the longest and the heaviest, and where and how the first was caught. A line for a kind
+ * that is no longer in the data is kept as it is (the data may bring it back under the same id),
+ * and only not shown.
+ *
+ * Two tabs may fish at once, so a catch is never written as a whole copy of one tab's log over the
+ * other's: each catch is added to the log as it is stored at that moment (`CatchStore`). A reset
+ * starts a new epoch, the time it was made; a catch made before it is not added after it, in any tab.
+ */
+import type { Bite } from "./engine";
+import type { Place } from "./place";
+
+export const SAVE_KEY = "fishing";
+
+export interface FirstCatch {
+  /** The day, as YYYY-MM-DD. */
+  on: string;
+  place: string;
+  region: string;
+  kind: string;
+  seed: number;
+  method: string;
+  bait: string;
+}
+
+export interface LogEntry {
+  caught: number;
+  /** The longest, in centimetres, and the heaviest, in grams; null where the data gives no size. */
+  longestCm: number | null;
+  heaviestG: number | null;
+  first: FirstCatch;
+}
+
+export interface Log {
+  version: 2;
+  /** When the log was last reset (milliseconds since 1970), or 0. */
+  epoch: number;
+  entries: Record<string, LogEntry>;
+}
+
+export const emptyLog = (epoch = 0): Log => ({ version: 2, epoch, entries: {} });
+
+const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) < 1e9;
+const isSize = (value: unknown): value is number | null =>
+  value === null || (typeof value === "number" && Number.isFinite(value) && value > 0 && value < 1e7);
+const isWord = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 200;
+const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function readFirst(value: unknown): FirstCatch | null {
+  if (!value || typeof value !== "object") return null;
+  const first = value as Record<string, unknown>;
+  if (typeof first.on !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(first.on)) return null;
+  if (![first.place, first.region, first.kind, first.method].every(isWord)) return null;
+  if (typeof first.bait !== "string" || first.bait.length > 200) return null;
+  if (!Number.isInteger(first.seed) || (first.seed as number) < 0) return null;
+  return {
+    on: first.on,
+    place: first.place as string,
+    region: first.region as string,
+    kind: first.kind as string,
+    seed: first.seed as number,
+    method: first.method as string,
+    bait: first.bait,
+  };
+}
+
+/**
+ * What was kept, read line by line: a damaged line is left out rather than losing the rest, and
+ * anything that is not a log at all is an empty one.
+ */
+export function readLog(value: unknown): Log {
+  const log = emptyLog();
+  if (!value || typeof value !== "object") return log;
+  const kept = value as Record<string, unknown>;
+  if (kept.version !== 2 || !kept.entries || typeof kept.entries !== "object") return log;
+  if (typeof kept.epoch === "number" && Number.isFinite(kept.epoch) && kept.epoch > 0) log.epoch = kept.epoch;
+  for (const [id, raw] of Object.entries(kept.entries as Record<string, unknown>)) {
+    if (!ID.test(id) || !raw || typeof raw !== "object") continue;
+    const entry = raw as Record<string, unknown>;
+    const first = readFirst(entry.first);
+    if (!isCount(entry.caught) || !isSize(entry.longestCm) || !isSize(entry.heaviestG) || !first) continue;
+    log.entries[id] = { caught: entry.caught, longestCm: entry.longestCm, heaviestG: entry.heaviestG, first };
+  }
+  return log;
+}
+
+const larger = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b));
+
+export interface Recorded {
+  log: Log;
+  first: boolean;
+  /** Longer or heavier than any of its kind before. */
+  best: boolean;
+}
+
+/** A fish landed, added to the log. */
+export function recordCatch(log: Log, bite: Bite, where: { place: Place; method: string; bait: string; on: string }): Recorded {
+  const before = log.entries[bite.species];
+  const best =
+    !before ||
+    (bite.grams !== null && bite.grams > (before.heaviestG ?? 0)) ||
+    (bite.lengthCm !== null && bite.lengthCm > (before.longestCm ?? 0));
+  const entry: LogEntry = before
+    ? {
+        ...before,
+        caught: before.caught + 1,
+        longestCm: larger(before.longestCm, bite.lengthCm),
+        heaviestG: larger(before.heaviestG, bite.grams),
+      }
+    : {
+        caught: 1,
+        longestCm: bite.lengthCm,
+        heaviestG: bite.grams,
+        first: {
+          on: where.on,
+          place: where.place.name,
+          region: where.place.region,
+          kind: where.place.kind,
+          seed: where.place.seed,
+          method: where.method,
+          bait: where.bait,
+        },
+      };
+  return { log: { ...log, entries: { ...log.entries, [bite.species]: entry } }, first: !before, best: best && !!before };
+}
+
+/** Today, as the log keeps it. */
+export function today(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** A catch waiting to be added to the stored log, with when it was made. */
+export interface Catch {
+  bite: Bite;
+  where: { place: Place; method: string; bait: string; on: string };
+  at: number;
+}
+
+/** Adds catches to a log, leaving out any made before its last reset. */
+export function addCatches(log: Log, catches: readonly Catch[]): Log {
+  let next = log;
+  for (const each of catches) if (each.at >= log.epoch) next = recordCatch(next, each.bite, each.where).log;
+  return next;
+}
+
+/** Where the log is kept: in the game, this browser's storage; in tests, anything. */
+export interface LogStorage {
+  read(): unknown;
+  write(log: Log): void;
+}
+
+/**
+ * One tab's hold on the catch log. A catch is added to the log as stored at that moment, then
+ * written; a log another tab wrote is taken up (`taken`) with this tab's unwritten catches on top.
+ * A reset writes an empty log of a new epoch.
+ */
+export class CatchStore {
+  private pending: Catch[] = [];
+  private storage: LogStorage;
+  private now: () => number;
+  log: Log;
+
+  constructor(storage: LogStorage, now: () => number = Date.now) {
+    this.storage = storage;
+    this.now = now;
+    this.log = readLog(storage.read());
+  }
+
+  /** A fish landed: what it means for the log, as this tab sees it, and the log written with it. */
+  record(bite: Bite, where: Catch["where"]): Recorded {
+    const result = recordCatch(this.log, bite, where);
+    this.pending.push({ bite, where, at: this.now() });
+    this.flush();
+    return { ...result, log: this.log };
+  }
+
+  /** Writes this tab's catches into the log as stored now. */
+  flush(): void {
+    const raw = this.storage.read();
+    // Storage that cannot be read (a private window, blocked site data) leaves this tab's own log to add to.
+    const stored = raw === null || raw === undefined ? this.log : readLog(raw);
+    const merged = addCatches(stored, this.pending);
+    this.pending = [];
+    this.storage.write(merged);
+    this.log = merged;
+  }
+
+  /** Another tab wrote the log: this tab shows it, with its own unwritten catches on top. */
+  taken(value: unknown): Log {
+    this.log = addCatches(readLog(value), this.pending);
+    return this.log;
+  }
+
+  /** Empties the log, here and, through storage, in every tab. */
+  reset(): Log {
+    const epoch = Math.max(this.now(), readLog(this.storage.read()).epoch + 1);
+    this.pending = [];
+    this.log = emptyLog(epoch);
+    this.storage.write(this.log);
+    return this.log;
+  }
+}

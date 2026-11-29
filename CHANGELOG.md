@@ -538,6 +538,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - Solitaire (draw one or three), Peg solitaire (33 holes), Sudoku with one answer each,
   Draughts against the computer or two players, and Pairs.
 - Each game's tally in one table (`0027_games`); a game in progress stays on its device.
+- **Fishing**: fresh water and the sea in any region, at places made from a seed (a lake, a
+  river, a reef, the open sea …) and found again by number; float, ledger, fly, lure,
+  shore, boat, trolling and ice fishing, each with its own twist; rods, lines, hooks and
+  baits that change what bites and how it fights; a tension gauge in words; and a catch log
+  of every fish in the list, with a page of sourced facts for each. Only the log is kept,
+  in the browser; Reset the log clears it after asking.
 
 #### Frequencies to listen to (Radio)
 
