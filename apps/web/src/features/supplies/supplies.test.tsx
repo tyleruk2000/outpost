@@ -363,7 +363,9 @@ describe("the Supplies screen", () => {
       },
     });
     await userEvent.click(await screen.findByRole("button", { name: "One more Baked beans" }));
-    await waitFor(() => expect(server.posted).toContainEqual({ path: "PATCH /api/supplies/shopping/l1", body: { quantity: 6 } }));
+    await waitFor(() =>
+      expect(server.posted).toContainEqual({ path: "PATCH /api/supplies/shopping/l1", body: { quantity: 6, householdId: "household" } }),
+    );
     expect(screen.getByText("6 tins of Baked beans")).toBeInTheDocument();
     const minus = screen.getByRole("button", { name: "One fewer Matches" });
     expect(minus).toHaveAttribute("aria-disabled", "true");
@@ -391,7 +393,7 @@ describe("the Supplies screen", () => {
     await waitFor(() =>
       expect(server.posted).toContainEqual({
         path: "POST /api/supplies/shopping/l1/bought",
-        body: { quantity: 5, dateKind: "best-before", date: "2028-03-01", location: "Pantry" },
+        body: { quantity: 5, dateKind: "best-before", date: "2028-03-01", location: "Pantry", householdId: "household" },
       }),
     );
   });
