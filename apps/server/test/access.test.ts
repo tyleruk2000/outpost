@@ -157,6 +157,16 @@ describe("the household PIN", () => {
     }
   });
 
+  it("does not let a guest write the binder's record of what it was made from", async () => {
+    app = await createTestApp();
+    const set = await app.api("POST", "/api/access/pin", { pin: "2468" });
+    const made = { parts: ["plans"], contentAt: 1, pages: 2 };
+    const guest = await app.api("POST", "/api/household-binder/made", made);
+    expect(guest.status).toBe(403);
+    expect(guest.body.error.code).toBe("locked");
+    expect((await app.api("POST", "/api/household-binder/made", made, withCookie(cookieFrom(set.headers)))).status).toBe(200);
+  });
+
   it("lets through by POST only routes that exist", async () => {
     app = await createTestApp();
     for (const url of READ_BY_POST) expect(app.app.hasRoute({ method: "POST", url }), url).toBe(true);

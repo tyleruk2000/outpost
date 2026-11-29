@@ -893,6 +893,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   backup still keeps this Outpost's PIN and ignores the backup's. If a backup made before
   this version has left your hands, choose a new PIN. docs/security.md now says what the
   PIN does and does not protect, and how long a PIN takes to guess each way.
+- With a household PIN set, a device that is not unlocked can no longer record that the
+  binder was made, which decided what the binder says has changed since.
 - Search counts every match, so every page can be reached.
 - With several households, one household's searches no longer change which reference
   collections another's are asked of first, and the search index's figures count only what
