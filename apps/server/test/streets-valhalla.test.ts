@@ -53,8 +53,9 @@ function becomeOutpost(user: { uid: number; gid: number }, dir: string) {
     .map((name) => path.join(dir, name));
   execFileSync("chown", ["-R", `${user.uid}:${user.gid}`, ...mine]);
   execFileSync("chown", [`${user.uid}:${user.gid}`, dir]);
-  // The run's temporary folder (made 0700 by root) is passed through, not read.
-  fs.chmodSync(path.dirname(dir), 0o711);
+  // The run's temporary folder (made 0700 by root) is passed through, not read, and, sticky as /tmp is, lets this
+  // user remove the folder it now owns once the tests have run: with 0711 removing it failed (EACCES), failing the file.
+  fs.chmodSync(path.dirname(dir), 0o1733);
   process.env.TMPDIR = path.join(dir, "tmp");
   const socket = ["/var/run/docker.sock", "/run/docker.sock"].find((file) => fs.existsSync(file));
   const groups = [user.gid, ...(socket ? [fs.statSync(socket).gid] : [])];
