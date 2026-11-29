@@ -20,6 +20,7 @@
 import type { Flavor } from "@protomaps/basemaps";
 import { IMAGERY_SOURCE_PREFIX } from "../imagery/style";
 import { FALLBACK_NIGHT, FALLBACK_THEME } from "./palette";
+import { PLACE_IMAGE_PREFIX, PLACE_NIGHT_IMAGE_PREFIX } from "./place-icons";
 import type { MapFlavour, MapTheme } from "./style";
 import type { LayerSpecification } from "./style-types";
 
@@ -559,9 +560,13 @@ function nightVariant(flavour: MapFlavour, theme: MapTheme, tuned: (flavour: Map
         // Satellite imagery is a picture, which no colour in a style can make red: it is made grey and dim instead.
         if (layer.type === "raster" && layer.source.startsWith(IMAGERY_SOURCE_PREFIX))
           return { ...layer, paint: { ...layer.paint, ...NIGHT_IMAGERY_PAINT } } as LayerSpecification;
-        return "paint" in layer && layer.paint
-          ? ({ ...layer, paint: nightData(mapStrings(layer.paint, red)) } as LayerSpecification)
-          : layer;
+        const painted =
+          "paint" in layer && layer.paint ? ({ ...layer, paint: nightData(mapStrings(layer.paint, red)) } as LayerSpecification) : layer;
+        // A place's picture (a pin with an icon) is drawn in the page, not painted: its red one is asked for by name.
+        const picture = painted.type === "symbol" ? painted.layout?.["icon-image"] : undefined;
+        if (!picture) return painted;
+        const named = mapStrings(picture, (text) => (text === PLACE_IMAGE_PREFIX ? PLACE_NIGHT_IMAGE_PREFIX : text));
+        return { ...painted, layout: { ...painted.layout, "icon-image": named } } as LayerSpecification;
       }),
     shields: false,
   };

@@ -1,6 +1,7 @@
 import type { MapSources } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
 import { rangeLayers } from "@/features/repeaters/map/range";
+import { OVERLAY_LAYERS, overlayLayers } from "../map/overlays";
 import { walkLayers } from "../walk/walk-map";
 import {
   contrastRatio,
@@ -14,6 +15,7 @@ import {
   roadClassColour,
 } from "./map-styles";
 import { FALLBACK_NIGHT, FALLBACK_THEME } from "./palette";
+import { PLACE_IMAGE_PREFIX, PLACE_NIGHT_IMAGE_PREFIX, parsePlaceImageId, placeImageId } from "./place-icons";
 import { buildStyle, type StyleInput } from "./style";
 import type { LayerSpecification } from "./style-types";
 
@@ -297,6 +299,29 @@ describe("the night map", () => {
       expect(evaluate(paint("night")["circle-stroke-color"], { color: chosen, first: true }), chosen).toBe(nightRed(chosen));
     }
     expect(evaluate(paint("night")["circle-stroke-color"], { color: "#1e88e5", first: false })).toBe(nightRed("#ffffff"));
+  });
+
+  it("asks for the red picture of a pin with an icon, which is drawn in the page and cannot be painted", () => {
+    const theme = FALLBACK_THEME.light;
+    const overlays = {
+      sources: { "o-markers": { type: "geojson", data: { type: "FeatureCollection", features: [] } } as never },
+      layers: overlayLayers(theme).filter((layer) => layer.id === OVERLAY_LAYERS.markerIcons) as never,
+    };
+    const picture = (mapStyle: StyleInput["mapStyle"]) =>
+      (
+        buildStyle(input({ mapStyle, overlays })).layers.find((layer) => layer.id === OVERLAY_LAYERS.markerIcons) as {
+          layout: Record<string, unknown>;
+        }
+      ).layout["icon-image"] as unknown[];
+    expect(picture("standard")[1]).toBe(PLACE_IMAGE_PREFIX);
+    expect(picture("night")[1]).toBe(PLACE_NIGHT_IMAGE_PREFIX);
+    // The name it asks for is one the pictures are drawn for, in red.
+    expect(parsePlaceImageId(placeImageId("tent", "teal", "#141a1c").replace(PLACE_IMAGE_PREFIX, PLACE_NIGHT_IMAGE_PREFIX))).toEqual({
+      icon: "tent",
+      color: "teal",
+      page: "#141a1c",
+      night: true,
+    });
   });
 });
 
