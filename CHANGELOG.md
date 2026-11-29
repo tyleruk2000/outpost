@@ -1139,6 +1139,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - **A symbolic link in a storage root no longer opens the whole disk.** Paths are checked
   as written and again with links followed (on a Mac `/Volumes/Macintosh HD` links to `/`).
 - **Erasing everything clears erased words from the search index's storage.**
+- **What a person searches for no longer goes into the log.** At the default level each
+  request was logged with its whole address, so every search's words, the place of every
+  map tile and the names of backups landed in standard output and `docker compose logs`.
+  A request is now logged by its method and the route it reached.
 - **Erasing freed space after an encrypting save is tried until it has finished.** With
   the disk full it failed once and was never tried again, and Outpost then said nothing
   was left to erase; a stop at its last step left its table of zeros behind, so that

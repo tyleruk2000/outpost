@@ -6,7 +6,7 @@ import { setMaxListeners } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import fastifyStatic from "@fastify/static";
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { ZodError } from "zod";
 import type { Config } from "./config.ts";
 import { registerJsonCompression } from "./core/compress.ts";
@@ -65,6 +65,21 @@ export function mapAssetsCaching(relative: string): string | undefined {
   return undefined;
 }
 
+/**
+ * A request as the log writes it, at every level: its method and the route it reached
+ * (`/api/maps/tiles/:z/:x/:file`), never the address as sent. The query holds what a
+ * person searched for, and a path can hold the place a map tile shows or the name of one
+ * of their files. A request that reached no route is logged by its path, without the query.
+ */
+export function serializeRequest(request: FastifyRequest): Record<string, unknown> {
+  const route = request.routeOptions?.url;
+  return {
+    method: request.method,
+    url: route ?? (request.url.split("?")[0] ?? "").slice(0, 200),
+    remoteAddress: request.ip,
+  };
+}
+
 export interface BuiltApp {
   app: FastifyInstance;
   ctx: AppContext;
@@ -80,6 +95,7 @@ export async function buildApp(config: Config): Promise<BuiltApp> {
         ? false
         : {
             level: config.logLevel,
+            serializers: { req: serializeRequest },
             // Pretty logs are a development convenience; the packaged app does not carry the formatter.
             ...(config.env === "development" && !config.portable && !isBundled
               ? { transport: { target: "pino-pretty", options: { translateTime: "HH:MM:ss", ignore: "pid,hostname" } } }

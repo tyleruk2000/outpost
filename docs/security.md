@@ -843,6 +843,14 @@ an action is "offered here because", they name the rule ("connected from its own
 that sees its own address there has found a set-up the rule does not fit
 ([reverse proxies](deployment.md#behind-a-reverse-proxy)).
 
+### What the log holds
+
+The server's log (standard output; `docker compose logs`) names each request by its method
+and the route it reached, such as `GET /api/maps/tiles/:z/:x/:file`, never by the address as
+sent: what a person searched for, the place a map tile shows and the names of their files
+are not written to it, at any level. A request that reaches no route is logged by its path
+without the query. A network scan logs counts, not names or addresses.
+
 ### No telemetry
 
 Outpost sends no usage data and makes no outbound request unless a person starts one of
