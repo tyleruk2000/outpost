@@ -54,6 +54,58 @@ describe("the kind of question", () => {
     expect(adjustFor(intent("car battery"), { title: "First aid manual", collection: null, tags: [] }).trusted).toBe(false);
   });
 
+  it("reads a word with a medical and an everyday sense by what the question names beside it", () => {
+    // Plainly medical words (bleeding, shock, stroke, strain) stay medical unless something names their other sense;
+    // the everyday verbs (cut, set, dress, break, drain) count only beside the body, a person or a wound.
+    const table: Array<[string, boolean]> = [
+      ["shock", true],
+      ["dress a burn", true],
+      ["dress a wound", true],
+      ["bleeding wont stop", true],
+      ["bleeding heavily", true],
+      ["bleeding gums", true],
+      ["crash victim bleeding", true],
+      ["dog bleeding", true],
+      ["person in shock after accident", true],
+      ["stroke symptoms", true],
+      ["muscle strain", true],
+      ["set a broken bone", true],
+      ["set a broken arm", true],
+      ["broken arm", true],
+      ["deep cut on my hand", true],
+      ["my son cut his foot on glass", true],
+      ["cut my hand on a knife", true],
+      ["stroke", true],
+      ["signs of shock in a child", true],
+      ["nosebleed that will not stop", true],
+      ["shock the pool", false],
+      ["shock absorber", false],
+      ["electric shock", false],
+      ["how to dress for winter", false],
+      ["how to dress", false],
+      ["dress a deer", false],
+      ["bleed the radiator", false],
+      ["bleed the brakes", false],
+      ["two stroke engine oil", false],
+      ["set the map", false],
+      ["set", false],
+      ["break", false],
+      ["drain", false],
+      ["clean drain", false],
+      ["check drain", false],
+      ["fix broken", false],
+      ["repair broken", false],
+      ["broken car window", false],
+      ["power cut", false],
+      ["cut of beef", false],
+      ["cut the grass", false],
+      ["strain the pasta", false],
+      ["break a password", false],
+      ["set a table", false],
+    ];
+    for (const [q, medical] of table) expect(intent(q).medical, q).toBe(medical);
+  });
+
   it("does not count the question's own words in a title as the kind of source", () => {
     // "car" is the question's word: a chemistry page is not a vehicle source for saying it.
     const chemistry = adjustFor(intent("car battery"), { title: "Electric car battery chemistry", collection: null, tags: [] });

@@ -9,8 +9,10 @@ words in its title, how near together they are, whether they stand side by side 
 order typed, and how often they occur. Words held far apart count for less: a passage that
 says "car" at its start and "the battery is flat" at its end is not about a flat car
 battery, and says "All 3 words, far apart". An item is scored by its best passage and shows up
-to three, with the words that matter marked; a PDF opens at that passage's page. The
-exact weights are in [development/answers-and-search.md](development/answers-and-search.md#ranking-weights).
+to three, with the words that matter marked; a PDF opens at that passage's page. Words
+that only say what to do ("change", "keep", "put", "up") count for a little
+less than what the question is about: a page on the spare wheel answers "put on the spare
+wheel" though it never says "put". The exact weights are in [development/answers-and-search.md](development/answers-and-search.md#ranking-weights).
 
 - **Places and repeaters** whose names match are shown apart, under **Places and
   repeaters**: after the results, or before them when what you typed looks like a name, a
@@ -43,6 +45,13 @@ The other way round, a collection plainly about another subject than the questio
 little less, and says "on another subject": a radio manual for "car battery flat", a woodshop
 forum for "first aid kit list". Collections for the whole household (preparedness, the
 outdoors, repairs, water) are never another subject.
+
+Some words have a medical sense and another. "Bleeding", "shock", "stroke" and "strain" are
+taken as medical unless the question names the other sense: "bleeding gums" and "person in
+shock" are medical, "bleed the radiator", "shock absorber" and "electric shock" are not.
+Everyday verbs such as "cut", "set", "dress", "break" and "drain" count as medical only beside
+the body or a person: "cut my hand on a knife" and "set a broken arm" are, "cut of beef",
+"set the map" and "how to dress for winter" are not.
 
 A few words have a strong other meaning: "CPR" in a railway history, a signal
 "generator", the "stroke" of an engine, a "shock" absorber, "bleeding" brakes. When the

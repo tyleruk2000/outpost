@@ -1,5 +1,5 @@
 {
-  "about": "Household questions and what a good answer would be. `grades` grade the fixture library's items (3 the answer, 2 useful, 1 on the subject); `pi` are patterns that must all match a real library's result for it to count (all in the title: 3; all in title and text: 2; any in the title: 1). `sets` names the sets a question is in when not only the first: \"household\" (the first 56) and \"everyday\" (the searches the everyday searches the owner tried on a Raspberry Pi (November 2026), reported apart as well). \"persona\": the questions five people asked in the persona tests of 24 November 2026 (a relative at 200% text, a parent, a stressed walker, a teenager, someone abroad), graded from the Raspberry Pi's collections. `titleNeeds`: a result whose title does not match it is graded at most 1 (a page about another medicine that mentions this one is not the answer); `not`: a result whose title matches it is graded 0 (another meaning). `nonsense`: keyboard-mashing, where nothing should be found by meaning alone. \"fish\": how to preserve fish (the owner, 28 November 2026) and four ways of doing it, graded against what the catalogue offers on them (the USDA canning guide for seafood); salting and drying have nothing in the fixture library to find. \"held-out-28-nov\": the 20 questions of the first held-out set (written 28 November 2026), moved here the same day because changes were made with some of them in view (docs/development/how-search-was-tuned.md); they no longer count as held out. \"retired-blind-28-nov\": eight questions of the blind held-out set, moved here on 28 November 2026 because they were looked at one by one while working on outpost-0vri.18 (one quoted in the docs, some behind a rule since dropped); reported on their own line and left out of what the main measures assert.",
+  "about": "Household questions and what a good answer would be. `grades` grade the fixture library's items (3 the answer, 2 useful, 1 on the subject); `pi` are patterns that must all match a real library's result for it to count (all in the title: 3; all in title and text: 2; any in the title: 1). `sets` names the sets a question is in when not only the first: \"household\" (the first 56) and \"everyday\" (the searches the everyday searches the owner tried on a Raspberry Pi (November 2026), reported apart as well). \"persona\": the questions five people asked in the persona tests of 24 November 2026 (a relative at 200% text, a parent, a stressed walker, a teenager, someone abroad), graded from the Raspberry Pi's collections. `titleNeeds`: a result whose title does not match it is graded at most 1 (a page about another medicine that mentions this one is not the answer); `not`: a result whose title matches it is graded 0 (another meaning). `nonsense`: keyboard-mashing, where nothing should be found by meaning alone. \"fish\": how to preserve fish (the owner, 28 November 2026) and four ways of doing it, graded against what the catalogue offers on them (the USDA canning guide for seafood); salting and drying have nothing in the fixture library to find. \"held-out-28-nov\": the 20 questions of the first held-out set (written 28 November 2026), moved here the same day because changes were made with some of them in view (docs/development/how-search-was-tuned.md); they no longer count as held out. \"retired-blind-28-nov\": eight questions of the blind held-out set, moved here on 28 November 2026 because they were looked at one by one while working on outpost-0vri.18 (one quoted in the docs, some behind a rule since dropped); reported on their own line and left out of what the main measures assert. \"dev-29-nov\": 38 development questions, and 4 with no answer in the fixture library, written on 29 November 2026 for the kinds of failure the owner's blind set showed (everyday verbs and colloquial wording, a verb's sense decided by its object, own how-to pages below long documents, nothing in the library), without seeing that set's questions or results; tuned on.",
   "queries": [
     {
       "q": "How to change car battery",
@@ -1136,6 +1136,372 @@
       },
       "pi": ["hypotherm|cold", "warm|heat|shiver"],
       "sets": ["retired-blind-28-nov"]
+    },
+    {
+      "q": "mend a flat bike tyre",
+      "grades": {
+        "bike-repair": 3
+      },
+      "pi": ["puncture|inner tube|flat (tyre|tire)"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "swap the car battery",
+      "grades": {
+        "car-maint": 3,
+        "jump-start": 1,
+        "car-wont-start": 1
+      },
+      "pi": ["\\b(car|vehicle|automotive)", "batter"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "put on the spare wheel",
+      "grades": {
+        "tyre-change": 3
+      },
+      "pi": ["spare (wheel|tyre|tire)|chang\\w* (a )?(car )?(tyre|tire|wheel)"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "my car battery died",
+      "grades": {
+        "car-wont-start": 3,
+        "jump-start": 3,
+        "car-maint": 1
+      },
+      "pi": ["batter", "dead|flat|died|jump"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "engine running hot",
+      "grades": {
+        "car-overheating": 3
+      },
+      "pi": ["overheat"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "new wiper blades",
+      "grades": {
+        "car-maint": 3
+      },
+      "pi": ["wiper"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "top up the coolant",
+      "grades": {
+        "car-overheating": 3
+      },
+      "pi": ["coolant|antifreeze"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "dead battery in the car",
+      "grades": {
+        "car-wont-start": 3,
+        "jump-start": 3,
+        "car-maint": 1
+      },
+      "pi": ["batter", "dead|flat|jump"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "cut wont stop bleeding",
+      "grades": {
+        "first-aid": 3
+      },
+      "pi": ["bleed", "stop|pressure|wound"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "stop a bloody nose",
+      "grades": {
+        "first-aid": 3
+      },
+      "pi": ["nosebleed|nose bleed|epistaxis"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "scalded my hand on the kettle",
+      "grades": {
+        "burns": 3,
+        "first-aid": 3,
+        "sunburn": 1
+      },
+      "pi": ["burn|scald"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "someone collapsed and is not breathing",
+      "grades": {
+        "cpr-adult": 3,
+        "first-aid": 2
+      },
+      "pi": ["cpr|resuscitation|rescue breath"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "shaking with cold and confused",
+      "grades": {
+        "first-aid": 3,
+        "nursing-book": 1,
+        "winter-driving": 1
+      },
+      "pi": ["hypotherm"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "set a broken bone",
+      "grades": {
+        "first-aid": 3,
+        "nursing-book": 2
+      },
+      "pi": ["fracture|broken|splint"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "dress a burn",
+      "grades": {
+        "burns": 3,
+        "first-aid": 3,
+        "sunburn": 1
+      },
+      "pi": ["burn|scald"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "kid has the runs",
+      "grades": {
+        "diarrhea": 3,
+        "oral-rehydration": 2
+      },
+      "pi": ["diarrh"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "set the map with a compass",
+      "grades": {
+        "map-reading": 3,
+        "compass": 2
+      },
+      "pi": ["map|compass"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "shock the pool",
+      "grades": {
+        "pool-care": 3
+      },
+      "pi": ["pool"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "keep bread fresh longer",
+      "grades": {
+        "food-storage": 3,
+        "freezer": 1
+      },
+      "pi": ["bread", "stor|freez|keep|last"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "how long does frozen meat keep",
+      "grades": {
+        "food-storage": 3,
+        "freezer": 2
+      },
+      "pi": ["meat|food", "freez|frozen"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "make vegetables last longer",
+      "grades": {
+        "pickling": 3,
+        "food-storage": 2
+      },
+      "pi": ["vegetable", "pickl|stor|preserv|canning"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "keep food cold when the electricity goes off",
+      "grades": {
+        "freezer": 3,
+        "power-outage": 2,
+        "power-cut": 1
+      },
+      "pi": ["power (cut|outage)|blackout|electricity", "food|fridge|freezer"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "the lights went out",
+      "grades": {
+        "power-cut": 3,
+        "power-outage": 3,
+        "generator": 1
+      },
+      "pi": ["power (cut|outage)|blackout"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "treat water from a stream",
+      "grades": {
+        "water-handbook": 3,
+        "kit-list": 1
+      },
+      "pi": ["water", "purif|treat|disinfect|boil|filter"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "make stream water safe to drink",
+      "grades": {
+        "water-handbook": 3
+      },
+      "pi": ["water", "purif|treat|disinfect|boil|filter"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "clean dirty water",
+      "grades": {
+        "water-handbook": 3
+      },
+      "pi": ["water", "purif|treat|disinfect|boil|filter"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "how much water to stockpile",
+      "grades": {
+        "water-handbook": 3,
+        "supplies-list": 2,
+        "water-storage": 1
+      },
+      "pi": ["water", "stor|litre|per person"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "make a lean-to out of branches",
+      "grades": {
+        "shelter": 3
+      },
+      "pi": ["shelter|lean-to"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "get a fire going with no matches",
+      "grades": {
+        "fire-lighting": 3,
+        "wood-stove": 1
+      },
+      "pi": ["fire", "match|ferro|tinder|bow drill"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "keep warm overnight in the woods",
+      "grades": {
+        "shelter": 3,
+        "fire-lighting": 1
+      },
+      "pi": ["shelter|bivouac|camp"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "charge my phone without power",
+      "grades": {
+        "solar-charger": 3,
+        "phone-charging": 2
+      },
+      "pi": ["charg", "phone"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "which way is north",
+      "grades": {
+        "no-compass": 3,
+        "compass": 1,
+        "map-reading": 1
+      },
+      "pi": ["north|direction"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "find my way without a compass",
+      "grades": {
+        "no-compass": 3,
+        "compass": 1
+      },
+      "pi": ["compass|navigat"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "take a bearing",
+      "grades": {
+        "compass": 3,
+        "map-reading": 1
+      },
+      "pi": ["bearing"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "work out a grid reference",
+      "grades": {
+        "map-reading": 3
+      },
+      "pi": ["grid reference"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "lost in the hills and need help",
+      "grades": {
+        "signal-rescue": 3,
+        "no-compass": 1
+      },
+      "pi": ["rescue|signal"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "plant spuds",
+      "grades": {
+        "potatoes": 3
+      },
+      "pi": ["potato"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "potatoes going black and rotten",
+      "grades": {
+        "potatoes": 3
+      },
+      "pi": ["potato", "blight|rot|disease"],
+      "sets": ["dev-29-nov"]
+    },
+    {
+      "q": "exercises to get fit for a long walk",
+      "grades": {},
+      "pi": [],
+      "sets": ["dev-29-nov"],
+      "expect": "Nothing in the fixture library answers it: the search should say so."
+    },
+    {
+      "q": "where to keep passports and insurance papers",
+      "grades": {},
+      "pi": [],
+      "sets": ["dev-29-nov"],
+      "expect": "Nothing in the fixture library answers it: the search should say so."
+    },
+    {
+      "q": "how to sharpen an axe",
+      "grades": {},
+      "pi": [],
+      "sets": ["dev-29-nov"],
+      "expect": "Nothing in the fixture library answers it: the search should say so."
+    },
+    {
+      "q": "train for a marathon",
+      "grades": {},
+      "pi": [],
+      "sets": ["dev-29-nov"],
+      "expect": "Nothing in the fixture library answers it: the search should say so."
     }
   ]
 }

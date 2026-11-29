@@ -44,7 +44,7 @@ export interface ParsedQuery {
 }
 
 /** Words for how much of something: "how long to boil an egg" asks a length of time, not how to boil it. */
-const HOW_MUCH = new Set(
+export const HOW_MUCH: ReadonlySet<string> = new Set(
   "long much many far often old big large small tall high deep heavy wide soon fast quick quickly hot cold warm early late".split(" "),
 );
 const PERSON = new Set(["i", "we", "you", "one"]);
@@ -108,6 +108,15 @@ function clean(term: string): string {
     .trim();
 }
 
+/**
+ * Words that, right after "how", only make it ask a quantity ("how much water to store", "how many tins per
+ * person"): an answer gives the amount, and seldom says "much" or "many". Left out like the small words. Not
+ * "long", "far" or "old": "how long food lasts" is how a guide titles it.
+ */
+const QUANTITY: ReadonlySet<string> = new Set(["much", "many"]);
+const asksHowMuch = (typed: Array<{ term: string; quoted: boolean }>, at: number) =>
+  at > 0 && QUANTITY.has(typed[at]!.term.toLowerCase()) && typed[at - 1]!.term.toLowerCase() === "how";
+
 export function parseQuery(input: string): ParsedQuery {
   const typed: Array<{ term: string; quoted: boolean }> = [];
   const excluded: string[] = [];
@@ -125,10 +134,11 @@ export function parseQuery(input: string): ParsedQuery {
     }
   }
   const endsOpen = /[\p{L}\p{N}]$/u.test(text) && !text.trimEnd().endsWith('"');
-  const isStop = (item: { term: string; quoted: boolean }) => !item.quoted && STOP_WORDS.has(item.term.toLowerCase());
+  const isStop = (item: { term: string; quoted: boolean }, at: number) =>
+    !item.quoted && (STOP_WORDS.has(item.term.toLowerCase()) || asksHowMuch(typed, at));
   // A query of nothing but small words keeps them: they are all there is to look for.
   const keepAll = typed.every(isStop);
-  const kept = typed.filter((item) => keepAll || !isStop(item));
+  const kept = typed.filter((item, at) => keepAll || !isStop(item, at));
   const ignored = typed.filter((item) => !kept.includes(item)).map((item) => item.term);
   const required = kept.map((item) => item.term);
   // The prefix belongs to the word still being typed. If that was a small word and left out, no word is open.
@@ -254,12 +264,21 @@ export const ACTION_WORDS: ReadonlySet<string> = new Set(
   (
     "treat treating treatment fix fixing make making change changing store storing stop stopping start starting purify " +
     "filter tie tying charge charging check checking replace replacing repair repairing use using build building cook " +
-    "grow growing clean cleaning remove find get keep cure prevent read boil put last tell need want best good " +
+    "grow growing clean cleaning remove find get keep cure prevent read boil put last tell need want best good longer " +
     "signs sign symptoms way ways much many long term without per day safely safe quickly properly easily correctly " +
     // "Can I take paracetamol and ibuprofen together" is about paracetamol and ibuprofen: a title holds those.
     "take taking together"
   ).split(" "),
 );
+
+/**
+ * The small words of a phrasal verb and verbs that say nothing of their own: "top up", "put on", "went out", "work
+ * out", "get going". Kept (the lights going out is not their coming on), but, as `ACTION_WORDS`, they say what is
+ * done, not what about.
+ *
+ * Not "back" (the back: "back pain"), "off" (it changes the meaning: "turn off the gas") or "go" (a "go bag").
+ */
+export const PARTICLES: ReadonlySet<string> = new Set("up out down over away goes going went gone got getting gets new".split(" "));
 
 /** The words of a question a title would hold: those that matter, without the action words. All of them if none is left. */
 export function titleWords(parsed: ParsedQuery): string[] {

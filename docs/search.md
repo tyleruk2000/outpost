@@ -67,7 +67,8 @@ ignored; `AND` and `OR` are just words. Up to 500 characters.
 Small words that only shape a question ("how", "to", "the", "what", "do", "I", "my" and
 the like) are left out, and the results name them: "How to change car battery" looks for
 "change", "car" and "battery". "Not", "no", "without" and "off" are kept, since they change
-the meaning. Inside quotes every word counts. "Wont", "dont", "cant" and the like, typed
+the meaning. "Much" and "many" right after "how" are left out too: "how much water to
+store" asks an amount, which a page gives without saying "much". Inside quotes every word counts. "Wont", "dont", "cant" and the like, typed
 without the apostrophe, are read as "won't", "don't", "can't".
 
 ### Other spellings and names
@@ -121,6 +122,16 @@ word weighed by how rare it is in your library: an item with "bowline" alone can
 "water bowline", but one with "water" alone does not. The results say "Only 2 results have
 every word; results with some of them follow", or "No result has every word; showing
 results with some."
+
+When nothing holds most of the words either, the closest pages still come, under the same
+"No result has every word; showing results with some", as long as most of what the question
+is about is in your library: a page must hold two of its words or more, one of them about
+the subject ("cut wont stop bleeding" finds the first aid manual's page on bleeding). When
+most of the subject is in no passage at all ("how to sharpen an axe" in a library that never
+says "axe"), nothing is shown as if it were the answer, and the screen says so: "Nothing of
+your own mentions “sharpen” or “axe”", with **Search all reference collections** when some
+were left out, or "Nothing in your library mentions …" once every reference collection was
+searched as well and found nothing.
 
 ### What is searched
 

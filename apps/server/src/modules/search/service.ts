@@ -757,6 +757,7 @@ export function intentFor(parsed: ParsedQuery): Intent {
     words: parsed.required.flatMap((term, index) => [term, ...(parsed.alternatives?.[index] ?? [])]),
     ignored: parsed.ignored ?? [],
     practical: parsed.practical,
+    typed: parsed.required,
   });
 }
 
@@ -1011,7 +1012,7 @@ export function createSearchService(ctx: AppContext): SearchService {
     let changed = false;
     parsed.required.forEach((term, index) => {
       if (counts[index] !== 0 || parsed.quoted?.[index] || parsed.joined?.[index] || term.includes(" ")) return;
-      const word = suggester.nearest(term, 0);
+      const word = suggester.nearest(term, 0, parsed.required);
       if (!word) return;
       alternatives[index] = [word, ...alternatives[index]!.filter((other) => other !== word)];
       changed = true;
@@ -1068,7 +1069,7 @@ export function createSearchService(ctx: AppContext): SearchService {
       household: ctx.services.households.currentId(),
       // A short word is a letter away from some word or other ("kid" from "kit"): that it has a neighbour says nothing.
       hidden: unseen(),
-      misspelt: (index) => parsed.required[index]!.length >= 5 && suggester.nearest(parsed.required[index]!, 0) !== null,
+      misspelt: (index) => parsed.required[index]!.length >= 5 && suggester.nearest(parsed.required[index]!, 0, parsed.required) !== null,
     });
     const didYouMean =
       ranking.total < FEW && parsed.required.length > 0
@@ -1086,6 +1087,7 @@ export function createSearchService(ctx: AppContext): SearchService {
         terms: ranking.terms,
         didYouMean,
         held: { everyWord: new Set(), trusted: new Set() },
+        notInLibrary: ranking.notInLibrary,
       };
     }
 

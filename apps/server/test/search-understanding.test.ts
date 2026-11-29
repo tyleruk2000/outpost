@@ -5,6 +5,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { wordFormsOf } from "../src/modules/search/forms.ts";
+import { ACTION_SHARE, termShares } from "../src/modules/search/keyword.ts";
 import { alternateQuery, expandQuery, parseQuery, plainQuery, toFtsQuery } from "../src/modules/search/query.ts";
 import { FORM_CREDIT, scoreFields, scoringTerms } from "../src/modules/search/score.ts";
 import { editDistance } from "../src/modules/search/suggest.ts";
@@ -337,6 +338,85 @@ describe("other forms of the same word", () => {
     expect(slip.didYouMean?.query).toBe("dehydration storage");
   });
 
+  it("offers the best partial matches, said to be so, when nothing holds every word or most of them", async () => {
+    const test = await app();
+    note(test, "first-aid", "Severe bleeding", "To stop bleeding, press firmly on the wound with a clean pad. Keep pressing.");
+    note(test, "power", "Power cut checklist", "In a power cut, unplug appliances and use torches.");
+    note(test, "car", "Car won't start", "When the car won't start and only clicks, the battery is flat.");
+    note(test, "bus", "Bus stop timetable", "The bus stop by the shop has a timetable.");
+    const body = await search(test, "cut wont stop bleeding");
+    expect(ids(body)[0]).toBe("first-aid");
+    expect(body.relaxed).toBe(true);
+    expect(body.everyWord).toBe(0);
+    // One word alone is no partial match: "cut", "won't" or "stop" find pages on anything.
+    expect(ids(body)).toEqual(["first-aid"]);
+  });
+
+  it("says which words nothing in the library holds when nothing is found, and shows no page for one word of it", async () => {
+    const test = await app();
+    note(test, "flood", "Flood: what to do", "Never walk or drive through flood water.");
+    note(test, "battery", "Changing a car battery", "Lift the old battery out and fit the new one.");
+    note(test, "knots", "Knots", "A long rope and a short one.");
+    const axe = await search(test, "how to sharpen an axe");
+    expect(axe.results).toEqual([]);
+    expect(axe.notInLibrary).toEqual(["sharpen", "axe"]);
+    // Most of what it is about is in no passage: a page holding "walk" or "fit" is not an answer.
+    const fitness = await search(test, "exercises to get fit for a long walk");
+    expect(fitness.results).toEqual([]);
+    expect(fitness.notInLibrary).toEqual(["exercises"]);
+  });
+
+  it("counts what a question is about for more than the words that say what to do", async () => {
+    const test = await app();
+    note(test, "wheel", "Changing a tyre", "Loosen the nuts, jack the car up and swap in the spare wheel.");
+    note(test, "kettle", "Making tea", "Put the kettle on and warm the pot first.");
+    for (let index = 0; index < 6; index += 1) note(test, `other-${index}`, `Garage ${index}`, "The garage door sticks.");
+    // "put" and "spare wheel" are as rare as each other here: the page on the wheel answers it; one on tea, holding
+    // only "put", holds less than half of what matters.
+    const body = await search(test, "put on the spare wheel");
+    expect(ids(body)).toEqual(["wheel"]);
+  });
+
+  it("offers nothing for a word search already knows to be spelt right", async () => {
+    const test = await app();
+    note(test, "a", "Cooling", "Let it cool before you fit the cover.");
+    note(test, "b", "Dough", "Let the dough rise, then fit it to the tin.");
+    note(test, "c", "Fresh fish", "Flush the fish with cold water while it is fresh.");
+    // "get" is one letter from "let", but it is a word ("get", "keep", "put"... query.ts ACTION_WORDS), not a slip.
+    expect((await search(test, "get fit")).didYouMean).toBeNull();
+    expect((await search(test, "kept fresh")).didYouMean).toBeNull();
+  });
+
+  it("weighs a word that says what to do for less only beside what the question is about", () => {
+    expect(termShares(["change", "car", "battery"])).toEqual([ACTION_SHARE, 1, 1]);
+    // "back" is also the back ("back pain"), "off" changes the meaning, "go" names a go bag: never weighed down.
+    expect(termShares(["back", "pain"])).toEqual([1, 1]);
+    expect(termShares(["turn", "off", "gas"])).toEqual([1, 1, 1]);
+    expect(termShares(["go", "bag"])).toEqual([1, 1]);
+    // Nothing else to be about: the words that say what to do are the subject.
+    expect(termShares(["keep", "going"])).toEqual([1, 1]);
+  });
+
+  it("counts terms, not words, when it asks for two of them in a partial match", async () => {
+    const test = await app();
+    note(test, "power", "Power cut checklist", "In a power cut, use torches, not candles.");
+    note(test, "kettle", "Tea", "Put the kettle on.");
+    note(test, "whistle", "Signals", "Six blasts on a whistle.");
+    // "power cut" is one term of three: a page holding it alone holds one of them.
+    expect(ids(await search(test, "power cut kettle whistle"))).toEqual([]);
+  });
+
+  it("never takes a word for a slip for another word of the same question", async () => {
+    const test = await app();
+    note(test, "handbook", "Water treatment", "Treat water by boiling it. Treat cloudy water after filtering it.");
+    note(test, "tablets", "Treatment tablets", "Treat a litre with one tablet.");
+    // "stream" is two edits from "treat", but "treat" is typed already: nobody means "treat water from a treat".
+    const body = await search(test, "treat water from a stream");
+    expect(body.didYouMean).toBeNull();
+    expect(ids(body)[0]).toBe("handbook");
+    expect(body.notInLibrary).toEqual(["stream"]);
+  });
+
   it("never takes pages holding only the action word for the answer when the subject is in no passage", async () => {
     const test = await app();
     note(test, "water", "Treating water", "Treat water by boiling it for a minute. Store it in clean containers.");
@@ -354,6 +434,14 @@ describe("other forms of the same word", () => {
       // Whatever holds the other words is offered apart from the results, never as the answer.
       expect(body.apart, q).toBe(true);
     }
+  });
+
+  it("leaves out 'much' and 'many' after 'how': they ask an amount, which an answer gives without them", () => {
+    expect(parseQuery("how much water to stockpile").required).toEqual(["water", "stockpile"]);
+    expect(parseQuery("how many tins per person").ignored).toContain("many");
+    // Elsewhere they are words like any other, and "how long" is how a guide titles it ("How long food lasts").
+    expect(parseQuery("too much salt").required).toEqual(["too", "much", "salt"]);
+    expect(parseQuery("how long does rice keep").required).toEqual(["long", "rice", "keep"]);
   });
 
   it("leaves out 'has' and 'have', as it does 'is' and 'does'", () => {

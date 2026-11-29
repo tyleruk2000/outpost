@@ -215,6 +215,23 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   only in the households it is listed in, by words, by meaning and in what Answers are
   given; the evaluation grades a first aid document's section on the subject as the answer
   (28 November 2026).
+- "Did you mean" never offers another word of the same question: "treat water from a
+  stream" is no longer read as "treat water from a treat", and finds what holds the rest
+  of it, saying nothing in your library mentions "stream"; nor a word for one search knows
+  is spelt right ("get fit" is not "let fit") (29 November 2026).
+- A search that found nothing because no page held most of its words shows the closest
+  pages, holding two of its words or more, under "No result has every word; showing
+  results with some"; and when the library holds nothing on what was asked, the empty
+  screen says which words nothing of your own mentions, or nothing in your library once
+  every reference collection was searched (29 November 2026).
+- A verb with a medical and an everyday sense is read by what the question names beside
+  it: "shock the pool" and "how to dress for winter" no longer favour medical sources,
+  "set a broken bone" now does (29 November 2026).
+- Words that only say what to do ("change", "keep", "put", "up", "went") count for a little
+  less than what a question is about: "put on the spare wheel" finds the page on changing
+  a tyre before a page that says "put" (29 November 2026).
+- "Much" and "many" after "how" are left out like the small words: "how much water to
+  stockpile" finds the page on storing water (29 November 2026).
 - At Larger and Largest text on a desktop, the kinds of result stay tabs, with their
   counts, while they fit on one line; on a phone or an upright tablet they are one
   **Show** drop-down. Why a result is there goes under where it is from when the two do

@@ -27,6 +27,7 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { notFound } from "../../core/errors.ts";
 import { reciprocalRankFusion } from "../search/fusion.ts";
+import { termShares } from "../search/keyword.ts";
 import { expandQuery, groupExpression, HIT_CLOSE, HIT_OPEN, parseQuery, toFtsQuery, toSegments } from "../search/query.ts";
 import { reasonFor, scoreFields, scoringTerms } from "../search/score.ts";
 import { demoProvider, demoTerms, type EmbeddingProvider } from "../semantic/providers.ts";
@@ -301,7 +302,9 @@ export function registerExplain(app: FastifyInstance, ctx: AppContext): void {
       keywordRows = keywordSql.all(expression, limit * 6) as KeywordRow[];
       relaxed = keywordRows.length > 0;
     }
-    const scoring = scoringTerms(parsed, (_, index) => (parsed.required.length < 2 ? 1 : terms[index]!.idf));
+    // Weighed as search weighs them: a word that only says what to do counts for less (search/keyword.ts `termShares`).
+    const shares = termShares(parsed.required);
+    const scoring = scoringTerms(parsed, (_, index) => (parsed.required.length < 2 ? 1 : terms[index]!.idf * shares[index]!));
     const scored = keywordRows
       .map((row) => ({ row, parts: scoreFields(scoring, row) }))
       .sort((a, b) => b.parts.score - a.parts.score)
