@@ -161,17 +161,17 @@ export const knowledgeNav: NavItem[] = [
     keywords: "ham amateur",
     // The radio tools, in the order the Radio screen lists them.
     children: [
-      { to: "/radio/propagation", label: "HF propagation", icon: Waves, keywords: "band conditions voacap shortwave" },
-      { to: "/radio/coverage", label: "HF coverage", icon: Grid3x3, keywords: "range reach map" },
-      { to: "/radio/plans", label: "Communication plans", icon: ListTree, keywords: "comms channels schedule net" },
-      { to: "/radio/log", label: "Contact log", icon: ClipboardList, keywords: "logbook qso adif" },
-      { to: "/radio/repeaters", label: "Repeaters", icon: RadioReceiver, keywords: "repeater callsign" },
-      { to: "/radio/morse", label: "Morse trainer", icon: AudioWaveform, keywords: "cw code learn" },
       {
         to: "/radio/frequencies",
         label: "Frequencies to listen to",
         icon: Radio,
         keywords: "frequency scanner shortwave broadcast channels listen pmr cb",
+      },
+      {
+        to: "/radio/heard",
+        label: "Heard on the radio",
+        icon: Antenna,
+        keywords: "aprs ads-b adsb aircraft planes ships ais vessels receiver sdr dire wolf direwolf kiss tracker range",
       },
       {
         to: "/radio/satellites",
@@ -185,12 +185,12 @@ export const knowledgeNav: NavItem[] = [
         icon: BadgeCheck,
         keywords: "licence license band plan privileges power pmr446 frs gmrs cb uhf country",
       },
-      {
-        to: "/radio/heard",
-        label: "Heard on the radio",
-        icon: Antenna,
-        keywords: "aprs ads-b adsb aircraft planes ships ais vessels receiver sdr dire wolf direwolf kiss tracker range",
-      },
+      { to: "/radio/morse", label: "Morse trainer", icon: AudioWaveform, keywords: "cw code learn" },
+      { to: "/radio/repeaters", label: "Repeaters", icon: RadioReceiver, keywords: "repeater callsign" },
+      { to: "/radio/propagation", label: "HF propagation", icon: Waves, keywords: "band conditions voacap shortwave" },
+      { to: "/radio/coverage", label: "HF coverage", icon: Grid3x3, keywords: "range reach map" },
+      { to: "/radio/plans", label: "Communication plans", icon: ListTree, keywords: "comms channels schedule net" },
+      { to: "/radio/log", label: "Contact log", icon: ClipboardList, keywords: "logbook qso adif" },
     ],
   },
   // Two sections that are lists of screens, each drawn from its own registry (features/<section>/screens.ts).

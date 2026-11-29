@@ -1044,6 +1044,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   the size of the text: at 200% on a phone they were 15 px specks in 88 px boxes.
 - The list of audiobooks, while it loads, holds rows shaped as a book's (icon, title,
   byline, facts), so nothing jumps when it arrives.
+- The sidebar and the More sheet list the radio screens in the Radio screen's order:
+  listening first, then learning, then planning and transmitting.
+- **Repeaters → Get a list** on a phone, with no home to go by, folds every country and
+  leaves Worldwide open; all open, the sources were about 4,000 px long.
 
 ### Security
 
