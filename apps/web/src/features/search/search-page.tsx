@@ -197,12 +197,13 @@ const quoted = (words: string[]) => words.map((word) => `“${word}”`).join(" 
 
 /**
  * Said when too few results hold every word and results holding most of them follow. When a word typed is in nothing
- * the library holds, that is said first; and when what is left only says what to do ("treating"), the results are not
- * about the question, and are listed apart.
+ * the library holds, that is said first (the whole library only once every reference collection was searched too, as
+ * with no results at all); and when what is left only says what to do ("treating"), the results are not about the
+ * question, and are listed apart.
  */
-function relaxedSentence(everyWord: number, notInLibrary: string[] = [], apart = false): string {
+function relaxedSentence(everyWord: number, notInLibrary: string[] = [], apart = false, wholeLibrary = false): string {
   if (notInLibrary.length > 0) {
-    const none = `Nothing in your library mentions ${quoted(notInLibrary)}`;
+    const none = `${wholeLibrary ? "Nothing in your library mentions" : "Nothing of your own mentions"} ${quoted(notInLibrary)}`;
     return apart
       ? `${none}. Pages with only your other words are below, and are not about it.`
       : `${none}; showing results with the rest of your words.`;
@@ -916,7 +917,7 @@ export default function SearchPage() {
                 )}
                 {own.length > 0 && data.relaxed ? (
                   <p className="mt-1 text-small text-ink">
-                    {relaxedSentence(data.everyWord, data.notInLibrary ?? [], data.apart ?? false)}
+                    {relaxedSentence(data.everyWord, data.notInLibrary ?? [], data.apart ?? false, wholeLibrarySearched)}
                   </p>
                 ) : null}
                 {/* A word nothing holds ("zzqqxxyy") still has things nearest to it in meaning: say that nothing was found. */}

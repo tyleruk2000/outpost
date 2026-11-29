@@ -42,7 +42,9 @@ export function useRemovedElsewhere({
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the route is found to have gone
   useEffect(() => {
     if (!routeGone) return;
-    setRouteDraft((current) => (current && current.trackId === trackId ? { ...current, trackId: undefined, replacesRecording: undefined } : current));
+    setRouteDraft((current) =>
+      current && current.trackId === trackId ? { ...current, trackId: undefined, replacesRecording: undefined } : current,
+    );
     toast(`“${routeDraft?.name.trim() || "The route"}” was removed on another device. Save keeps it as a new route.`);
   }, [routeGone, trackId]);
 }

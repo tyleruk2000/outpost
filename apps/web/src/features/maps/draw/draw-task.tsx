@@ -33,13 +33,14 @@ export function DrawBar({ drawing }: { drawing: Drawing }) {
   // Back is Stop drawing: points not saved are asked about first.
   useBackLayer(draft ? "task:draw" : null, () => drawing.closeDrawing());
   useBackLayer(draft && drawing.naming ? "draw:name" : null, () => drawing.setNaming(null));
-  // A path handed over to be named (Measure's Save as a route): the name is asked for in the bar at once, and the
-  // request is spent, so it does not pull the keyboard to the name field in Details later.
+  // A path handed over to be saved (Measure's Save as a route): the name is asked for in the bar at once, and Save there
+  // saves it, as the button that handed it over said; the request is spent, so it does not pull the keyboard to the
+  // name field in Details later.
   const { nameRequested, nameShown, setNaming } = drawing;
   useEffect(() => {
     if (!nameRequested) return;
     nameShown();
-    setNaming("rename");
+    setNaming("save");
   }, [nameRequested, nameShown, setNaming]);
   if (!draft) return null;
   const reshaping = Boolean(draft.trackId);

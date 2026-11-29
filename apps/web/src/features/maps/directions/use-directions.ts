@@ -56,7 +56,7 @@ export interface PickerTarget {
   adding: boolean;
 }
 
-export type DirectionsMap = Pick<MapEngine, "getCenter" | "fitBounds"> & Partial<Pick<MapEngine, "getView" | "jumpTo">>;
+export type DirectionsMap = Pick<MapEngine, "getCenter" | "fitBounds"> & Partial<Pick<MapEngine, "getView" | "jumpTo" | "settledCenter">>;
 
 /** How a route is started: a point handed in at one end, or nothing (the end is asked). */
 export interface DirectionsStart {
@@ -399,7 +399,7 @@ export function useDirections({
     },
     /** Uses the point under the cross in the middle of the map for the point being chosen. */
     takeCentre: () => {
-      const at = engine?.getCenter();
+      const at = engine ? (engine.settledCenter?.() ?? engine.getCenter()) : null;
       if (choosing && at) choose(choosing, { name: pointName(at), lat: at.lat, lon: at.lon, from: "centre" });
     },
     swap,

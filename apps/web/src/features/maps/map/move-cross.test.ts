@@ -58,6 +58,28 @@ describe("pressing the map to move the cross", () => {
     expect(map.easeTo).toHaveBeenCalledTimes(1);
   });
 
+  it("carries a waiting press out at once when the point under the cross is taken (Use this point straight after)", () => {
+    vi.useFakeTimers();
+    const { engine, map } = engineWith(false);
+    let centre = { lng: 6.8, lat: 45.8 };
+    Object.assign(map, {
+      getCenter: () => centre,
+      jumpTo: vi.fn(({ center }: { center: [number, number] }) => {
+        centre = { lng: center[0], lat: center[1] };
+      }),
+    });
+    engine.moveCrossTo({ lat: 45.9, lon: 6.87 });
+    vi.advanceTimersByTime(100);
+    expect(engine.settledCenter()).toEqual({ lat: 45.9, lon: expect.closeTo(6.87, 6) });
+    expect(map.jumpTo).toHaveBeenCalledWith({ center: [6.87, 45.9] }, { originalEvent: expect.anything() });
+    // Carried out once: the timer has nothing left to do.
+    vi.advanceTimersByTime(1000);
+    expect(map.easeTo).not.toHaveBeenCalled();
+    // With nothing waiting, it is the centre as it is.
+    expect(engine.settledCenter()).toEqual({ lat: 45.9, lon: expect.closeTo(6.87, 6) });
+    expect(map.jumpTo).toHaveBeenCalledTimes(1);
+  });
+
   it("is what a press does while Directions or a place is choosing with the cross, and only then", () => {
     expect(pressMovesCross("directions", true, false)).toBe(true);
     expect(pressMovesCross("directions", false, false)).toBe(false);

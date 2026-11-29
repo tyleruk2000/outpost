@@ -138,6 +138,22 @@ test.describe("Maps on a phone, unsaved work", () => {
     expect(errors).toEqual([]);
   });
 
+  test("a tool taken up from Tools is put down by Back straight after, staying on Maps", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto("/");
+    await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=14`);
+    await atRest(page);
+    await page.getByRole("button", { name: "Tools", exact: true }).tap();
+    await page
+      .getByRole("dialog", { name: "Tools" })
+      .getByRole("button", { name: /^Measure a distance/ })
+      .tap();
+    await expect(taskBar(page).getByRole("heading", { name: /^Measure/ })).toBeVisible();
+    await page.goBack({ waitUntil: "commit" });
+    await expect(taskBar(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/maps/);
+  });
+
   test("the map and the task in hand survive a household switched on another device", async ({ page }) => {
     test.setTimeout(120_000);
     const errors = watchForErrors(page);

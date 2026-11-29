@@ -6,7 +6,7 @@
  * does on a point. Choosing one closes the sheet and takes the tool up as the column of icons did.
  */
 import { Clock, Radio, Sunrise } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useBackLayer } from "../back/use-back";
 import type { MapTool } from "../map-chrome";
 import { MapSheet, SheetRow } from "./sheet";
@@ -97,7 +97,13 @@ export function ToolsSheet({
   /** On a wide screen, the Tools button over the map: the list is its popover. */
   trigger?: ReactNode;
 }) {
-  useBackLayer(open ? "sheet:tools" : null, () => onOpenChange(false));
+  /**
+   * A row chosen: the sheet has gone, and its tool is about to be taken up. The sheet keeps its place in Back until
+   * then, so that the tool's own entry takes the sheet's in the same step (back/back-stack.ts) rather than the sheet's
+   * being taken back first and the tool left with none until the next press.
+   */
+  const [handing, setHanding] = useState(false);
+  useBackLayer(open || handing ? "sheet:tools" : null, () => onOpenChange(false));
   const rows = toolRows(tools, here);
   return (
     <MapSheet open={open} onOpenChange={onOpenChange} title="Tools" trigger={trigger}>
@@ -113,10 +119,14 @@ export function ToolsSheet({
               disabled={row.disabled}
               className="disabled:opacity-50"
               onClick={() => {
+                setHanding(true);
                 onOpenChange(false);
                 // Once the sheet has gone and given the keyboard back to the Tools button: a tool that takes the
                 // keyboard (drawing gives it to the map) then has it.
-                window.setTimeout(row.onChoose, 0);
+                window.setTimeout(() => {
+                  row.onChoose();
+                  setHanding(false);
+                }, 0);
               }}
             />
           </li>

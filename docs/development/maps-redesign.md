@@ -488,3 +488,12 @@ saved route's page stays, as a saved road route's Details).
   removed on another device. Save keeps it as a new place."); Save then makes it anew rather
   than failing. Only once the list is known again: while it is being asked for, nothing changes
   (`task/removed-elsewhere.ts`).
+- **Smaller things put right on review.** Edit on a place's card opens its task without
+  changing the sheet under it, so a place deleted there leaves the sheet as it was rather than
+  raised on Places. A tool chosen from the Tools sheet takes the sheet's entry in Back at once
+  (the sheet keeps it until the tool is up), so Back straight after puts the tool down. Use this
+  point carries out a press still waiting to move the cross (`settledCenter` in
+  `map/engine.ts`). A measured path handed to Draw with Save as a route is saved once it is
+  named in the bar. A place's raise handle is a 44 px target. On a wide screen, Directions from a
+  found point, or an area drawn to keep offline, asks first about a route being drawn and starts
+  only once it is put down; an area and a route are never drawn at once.

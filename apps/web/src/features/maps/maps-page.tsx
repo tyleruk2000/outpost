@@ -503,14 +503,12 @@ export default function MapsPage() {
         setMoving(null);
         unpick();
         setDraft(draftOf(marker));
-        showPanel("places");
-        // On a phone the form takes the whole sheet (FORM_DETENT), unless the place was pressed on the map, which is
-        // then still to be seen above it.
-        if (fly) setDetent(FORM_DETENT);
         if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
-        // On a phone the place is a task whose sheet comes up over the foot of the map: once it has, the place is slid
-        // into the clear map above it if it is under it.
-        if (!isWideNow()) setReveal({ lat: marker.lat, lon: marker.lon });
+        // A wide screen's form is in the panel's Places. On a phone the place is a task with a sheet of its own, the
+        // sheet under it left as it was (deleted, it is not left raised on Places); once the task's sheet is up, the
+        // place is slid into the clear map above it if it is under it.
+        if (isWideNow()) showPanel("places");
+        else setReveal({ lat: marker.lat, lon: marker.lon });
       }),
     [engine, showPanel, unpick, leave],
   );
@@ -575,6 +573,16 @@ export default function MapsPage() {
 
   // ── Drawing a route ──
 
+  /** Puts down what is in hand at a point: the menu, a place being changed or moved, a found point, an area being drawn. */
+  const clearHand = () => {
+    setContextMenu(null);
+    setDraft(null);
+    setMoving(null);
+    setPin(null);
+    // The area's box and a route's points both take presses on the map: one at a time.
+    browse.setDrawingArea(false);
+  };
+
   /** Drawing a route, or changing a saved one's shape (draw/use-draw.ts). */
   const drawing = useDraw({
     engine,
@@ -582,12 +590,7 @@ export default function MapsPage() {
     setTool,
     setPanel,
     setDetent,
-    clearHand: () => {
-      setContextMenu(null);
-      setPin(null);
-      setDraft(null);
-      setMoving(null);
-    },
+    clearHand,
     leave,
     openTrack,
   });
@@ -1019,9 +1022,13 @@ export default function MapsPage() {
   const startRoadRoute = (role: "from" | "to", point: RoutePointChoice) => {
     setContextMenu(null);
     setPin(null);
-    if (tool === "draw") closeDrawing();
-    if (isDesktop) setPanel((current) => ({ ...current, open: true }));
-    directions.start({ ...(role === "from" ? { from: point } : { to: point }), here: hereNow() });
+    const begin = () => {
+      if (isDesktop) setPanel((current) => ({ ...current, open: true }));
+      directions.start({ ...(role === "from" ? { from: point } : { to: point }), here: hereNow() });
+    };
+    // A route being drawn with points not saved is asked about first; Directions starts only once it is put down.
+    if (tool === "draw") closeDrawing(begin);
+    else begin();
   };
 
   const changeTool = (next: Tool) => {
@@ -1418,13 +1425,6 @@ export default function MapsPage() {
     !isDesktop &&
     ((panel.tab === "places" && draft !== null) || (panel.tab === "routes" && !routeDraft && (finding || phoneSaved !== null)));
 
-  /** Puts down what is in hand at a point: the menu, a place being changed or moved, a found point. */
-  const clearHand = () => {
-    setContextMenu(null);
-    setDraft(null);
-    setMoving(null);
-    setPin(null);
-  };
   /** Browsing, wired (browse/use-phone-browse.tsx): the panel's bodies, the phone's sheet, a picked thing's card. */
   const phone = usePhoneBrowse({
     isDesktop,

@@ -15,7 +15,7 @@ import type { LatLon } from "../lib/geo";
 import type { MapEngine } from "../map/engine";
 import { isDraftChanged, type PlaceDraft } from "../panels/places";
 
-type PlaceEngine = Pick<MapEngine, "getCenter" | "flyTo" | "on">;
+type PlaceEngine = Pick<MapEngine, "getCenter" | "flyTo" | "on"> & Partial<Pick<MapEngine, "settledCenter">>;
 type Moving = { id: string; lat: number; lon: number };
 
 const rounded = (position: LatLon) => ({ lat: Number(position.lat.toFixed(6)), lon: Number(position.lon.toFixed(6)) });
@@ -153,7 +153,8 @@ export function usePlaceTask({
     startChoosing,
     /** The place at the cross, now: what "Use this point" does without waiting for the map to come to rest. */
     take: useCallback(() => {
-      if (engine) setDraft((current) => (current ? { ...current, ...rounded(engine.getCenter()) } : current));
+      const at = engine ? (engine.settledCenter?.() ?? engine.getCenter()) : null;
+      if (at) setDraft((current) => (current ? { ...current, ...rounded(at) } : current));
       setChoosing(false);
     }, [engine, setDraft]),
     keep: useCallback(() => {

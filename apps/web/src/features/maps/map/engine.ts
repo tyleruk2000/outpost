@@ -657,8 +657,11 @@ export class MapEngine {
     const second = now - this.lastPress < DOUBLE_TAP_MS;
     this.lastPress = second ? 0 : now;
     window.clearTimeout(this.pressMove);
+    this.pressTarget = null;
     if (second) return;
+    this.pressTarget = position;
     this.pressMove = window.setTimeout(() => {
+      this.pressTarget = null;
       if (this.destroyed) return;
       const center: [number, number] = [position.lon, position.lat];
       const made = { originalEvent: { type: "press" } };
@@ -668,6 +671,22 @@ export class MapEngine {
   }
   private lastPress = 0;
   private pressMove: number | undefined;
+  /** Where a press waiting to move the cross will bring it. */
+  private pressTarget: LatLon | null = null;
+
+  /**
+   * The point under the cross, for "Use this point": a press still waiting to move the cross there (`moveCrossTo`) is
+   * carried out at once first, so that a press and then Use this point straight after takes the point pressed.
+   */
+  settledCenter(): LatLon {
+    const target = this.pressTarget;
+    if (target) {
+      window.clearTimeout(this.pressMove);
+      this.pressTarget = null;
+      this.map.jumpTo({ center: [target.lon, target.lat] }, { originalEvent: { type: "press" } });
+    }
+    return this.getCenter();
+  }
 
   jumpTo(view: CameraView): void {
     this.map.jumpTo({ center: [view.lon, view.lat], zoom: view.zoom });

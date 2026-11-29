@@ -57,7 +57,7 @@ export function readKept(): KeptDirections | null {
  */
 export function keepDirections(kept: KeptDirections | null): void {
   try {
-    if (!kept || !kept.points.slice(1).some(Boolean)) sessionStorage.removeItem(KEPT_KEY);
+    if (!kept?.points.slice(1).some(Boolean)) sessionStorage.removeItem(KEPT_KEY);
     else sessionStorage.setItem(KEPT_KEY, JSON.stringify(kept));
   } catch {
     // Storage refused (a private window): Directions then lasts only while it is open.

@@ -450,7 +450,9 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
           onDraw={() => {
             browse.setLayersAt(null);
             setDetent("peek");
-            browse.setDrawingArea(true);
+            // A route being drawn takes the same presses: put down first, asked about if it has points not saved.
+            if (r.routeDraft) r.closeDrawing(() => browse.setDrawingArea(true));
+            else browse.setDrawingArea(true);
           }}
         />
       </Suspense>

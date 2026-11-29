@@ -438,6 +438,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   Back, a reload, a link away), back when it is opened again, never sent anywhere, with
   **Clear** to start afresh. A place or a route removed on another device while its form is
   open is kept as a new one, and a message says so, rather than Save failing every time.
+  Smaller things: Back straight after a tool chosen from Tools puts it down rather than
+  leaving Maps; **Use this point** just after a press takes the point pressed; Measure's
+  **Save as a route** saves once the route is named; a place's raise handle is 44 px; and on
+  a wide screen Directions or an area to keep offline asks first about a route being drawn.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

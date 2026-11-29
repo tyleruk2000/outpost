@@ -95,6 +95,19 @@ describe("drawing a route on a phone", () => {
     );
   });
 
+  it("saves a measured path handed over with Save as a route once it is named in the bar, not only names it", async () => {
+    const user = userEvent.setup();
+    const { saveRoute } = setUp([
+      { lat: 51, lon: -1 },
+      { lat: 51.01, lon: -1 },
+    ]);
+    await user.type(screen.getByRole("textbox", { name: "Name" }), "Ridge walk{Enter}");
+    expect(saveRoute.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Ridge walk", points: [expect.anything(), expect.anything()] }),
+      expect.anything(),
+    );
+  });
+
   it("renames by pressing the name in the bar, and has the details behind a raise", async () => {
     const user = userEvent.setup();
     const { drawing } = setUp([
