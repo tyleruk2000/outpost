@@ -1455,16 +1455,26 @@ export function createSearchService(ctx: AppContext): SearchService {
     const free = () => Number(sqlite.pragma("freelist_count", { simple: true }));
     if (free() === 0) return;
     const pageSize = Number(sqlite.pragma("page_size", { simple: true }));
-    if (free() * pageSize > eraseInlineBytes) {
-      ctx.services.database.erase({ mergeIndex: false });
-      return;
+    if (free() * pageSize <= eraseInlineBytes) {
+      try {
+        sqlite.transaction(() => {
+          sqlite.exec("DROP TABLE IF EXISTS outpost_erasing_now; CREATE TABLE outpost_erasing_now (zeros BLOB)");
+          const fill = sqlite.prepare("INSERT INTO outpost_erasing_now (zeros) VALUES (zeroblob(?))");
+          for (let left = free(), rounds = 0; left > 0 && rounds < 1000; left = free(), rounds += 1) fill.run(left * pageSize);
+          sqlite.exec("DROP TABLE outpost_erasing_now");
+        })();
+        return;
+      } catch (error) {
+        // The zeros did not fit (the disk full): undone, and left to the job, which takes the pages a step at a time
+        // and is tried again until it has finished. What was saved stays saved.
+        ctx.log.warn({ err: error }, "freed space could not be erased at once; it is left to a task");
+      }
     }
-    sqlite.transaction(() => {
-      sqlite.exec("DROP TABLE IF EXISTS outpost_erasing_now; CREATE TABLE outpost_erasing_now (zeros BLOB)");
-      const fill = sqlite.prepare("INSERT INTO outpost_erasing_now (zeros) VALUES (zeroblob(?))");
-      for (let left = free(), rounds = 0; left > 0 && rounds < 1000; left = free(), rounds += 1) fill.run(left * pageSize);
-      sqlite.exec("DROP TABLE outpost_erasing_now");
-    })();
+    try {
+      ctx.services.database.erase({ mergeIndex: false });
+    } catch (error) {
+      ctx.log.warn({ err: error }, "erasing freed space could not be queued; it is tried at the next start");
+    }
   }
 
   /** Whether the log could not be emptied after the last erasing save, and is being tried again. */
@@ -1539,7 +1549,11 @@ export function createSearchService(ctx: AppContext): SearchService {
     } finally {
       erasingDepth -= 1;
       // Put back: erasing costs more than unlinking, and what cannot be encrypted does not need it.
-      indexSecureDelete(false);
+      try {
+        indexSecureDelete(false);
+      } catch (error) {
+        ctx.log.error({ err: error }, "the search index's erasing could not be turned off again");
+      }
       sqlite.pragma(`secure_delete = ${secureDeleteWas === 1 ? "ON" : secureDeleteWas === 2 ? "FAST" : "OFF"}`);
     }
   }

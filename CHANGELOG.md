@@ -1136,6 +1136,14 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - **A symbolic link in a storage root no longer opens the whole disk.** Paths are checked
   as written and again with links followed (on a Mac `/Volumes/Macintosh HD` links to `/`).
 - **Erasing everything clears erased words from the search index's storage.**
+- **Erasing freed space after an encrypting save is tried until it has finished.** With
+  the disk full it failed once and was never tried again, and Outpost then said nothing
+  was left to erase; a stop at its last step left its table of zeros behind, so that
+  **Reclaim** found no unused space. It is now tried again a quarter of an hour later and
+  at the next start, the table left behind is removed at start, and "still erasing" is
+  said until an erase has finished. A save whose erasing at once did not fit on the disk
+  answered with an error although the page was saved encrypted; it now answers that it was
+  saved, and the erasing is left to the task.
 - **A portable drive written without contacts, documents or a collection holds no word
   of them.** Their rows were deleted, but the search index kept their words (a contact's
   names and phone number among them) in its own storage, which compacting copied onto the
