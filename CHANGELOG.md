@@ -866,6 +866,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- A guide or chapter opened at a heading no longer pulls the text back to it, while the
+  page settles, after it is scrolled by find in page, a screen reader or the book reader.
 - Search counts every match, so every page can be reached.
 - With several households, one household's searches no longer change which reference
   collections another's are asked of first, and the search index's figures count only what

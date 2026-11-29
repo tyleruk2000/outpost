@@ -316,6 +316,49 @@ describe("arriving at a heading named in the address", () => {
       rect.mockRestore();
     }
   });
+
+  it("is left where it is once the text is scrolled by anything but the page settling (find in page, a screen reader, a script)", async () => {
+    // The heading's top on screen is its place in the text less how far the text is scrolled.
+    let inText = 900;
+    let scrollTop = 0;
+    const scrolled: string[] = [];
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+      scrolled.push(this.id);
+      scrollTop = inText;
+    });
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return { top: this.id === "h-street-routes" ? inText - scrollTop : 0 } as DOMRect;
+    });
+    try {
+      // The text scrolls in a box of its own, as a book's chapter does; set up before the heading is gone to.
+      const box = (element: HTMLDivElement | null) => {
+        if (!element) return;
+        Object.defineProperty(element, "scrollTop", { configurable: true, get: () => scrollTop, set: (v: number) => (scrollTop = v) });
+        Object.defineProperty(element, "scrollHeight", { configurable: true, get: () => 5000 });
+        Object.defineProperty(element, "clientHeight", { configurable: true, get: () => 800 });
+      };
+      render(
+        <div ref={box} style={{ overflowY: "auto" }}>
+          <MarkdownDocument
+            title="Installing"
+            blocks={[paragraph("Long words."), { t: "heading", depth: 3, id: "street-routes", c: words("Street routes") }]}
+          />
+        </div>,
+        "/help/deployment#h-street-routes",
+      );
+      expect(scrolled).toEqual(["h-street-routes"]);
+      // Something above it grows: gone back to.
+      inText = 1140;
+      await waitFor(() => expect(scrolled).toHaveLength(2));
+      // The text is scrolled with no wheel, key or touch, the heading's place in it unchanged: it stays scrolled.
+      scrollTop = 2000;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(scrolled).toHaveLength(2);
+    } finally {
+      scrollIntoView.mockRestore();
+      rect.mockRestore();
+    }
+  });
 });
 
 describe("a picture in a Markdown document", () => {

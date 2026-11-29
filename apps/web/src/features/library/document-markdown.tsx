@@ -140,18 +140,32 @@ function scrollToHeading(root: ParentNode | null, elementId: string): boolean {
   return true;
 }
 
+/** The nearest box around an element that scrolls up and down, else the page. */
+function scrollerOf(element: Element): Element | null {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    // A box that scrolls only sideways (a wide table) has overflow-y "auto" too, and no more height than it shows.
+    if (/auto|scroll/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight) return parent;
+  }
+  return document.scrollingElement;
+}
+
 /** How long a heading arrived at from the address is kept in view while the page settles, in milliseconds. */
 const HEADING_SETTLE_MS = 2000;
 
 /**
  * Goes to the heading, then keeps it where it landed while the page settles: a font that arrives late, a picture,
  * or a part of a long guide drawn only as it comes into view can each push the heading down after the first
- * scroll (a Pi on its own Wi-Fi, Nov 2026). Given up the moment the person scrolls themselves. Returns the stop.
+ * scroll (a Pi on its own Wi-Fi, Nov 2026). Given up the moment the person scrolls themselves, and the moment the
+ * text is scrolled with the heading's place in it unchanged, which is not the page settling: find in page, a screen
+ * reader, or the reader going back to where it was left. Returns the stop.
  */
 function goToHeading(root: ParentNode | null, elementId: string): () => void {
   if (!scrollToHeading(root, elementId)) return () => {};
   const target = document.getElementById(elementId);
   const landed = target?.getBoundingClientRect().top ?? 0;
+  const scroller = target ? scrollerOf(target) : null;
+  const scrollTop = () => scroller?.scrollTop ?? 0;
+  let at = scrollTop();
   let frame = 0;
   let stopped = false;
   const started = performance.now();
@@ -162,7 +176,13 @@ function goToHeading(root: ParentNode | null, elementId: string): () => void {
   };
   const check = () => {
     if (stopped || !target?.isConnected) return;
-    if (Math.abs(target.getBoundingClientRect().top - landed) > 2) target.scrollIntoView({ block: "start" });
+    const top = target.getBoundingClientRect().top;
+    if (Math.abs(top - landed) > 2) {
+      // Scrolled, and the heading moved on screen by just that much: something else scrolled the text.
+      if (Math.abs(scrollTop() - at) > 2 && Math.abs(top + scrollTop() - (landed + at)) <= 2) return stop();
+      target.scrollIntoView({ block: "start" });
+      at = scrollTop();
+    }
     if (performance.now() - started > HEADING_SETTLE_MS) stop();
     else frame = requestAnimationFrame(check);
   };
