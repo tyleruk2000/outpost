@@ -161,6 +161,7 @@ test.describe("on a phone", () => {
           // Quick games first, the slow ones the household builds over weeks last.
           ["Chess", "/games/chess"],
           ["Snake", "/games/snake"],
+          ["Fishing", "/games/fishing"],
           ["Pairs", "/games/pairs"],
           ["Sudoku", "/games/sudoku"],
           ["Solitaire", "/games/solitaire"],

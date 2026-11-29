@@ -292,6 +292,7 @@ describe("the Games section", () => {
     expect(games.children!.map((child) => [child.label, child.to])).toEqual([
       ["Chess", "/games/chess"],
       ["Snake", "/games/snake"],
+      ["Fishing", "/games/fishing"],
       ["Pairs", "/games/pairs"],
       ["Sudoku", "/games/sudoku"],
       ["Solitaire", "/games/solitaire"],

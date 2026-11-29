@@ -164,6 +164,35 @@
   --game-snake-eye: oklch(0.98 0.005 90);
   --game-snake-food: oklch(0.55 0.19 27);
   --game-snake-leaf: oklch(0.55 0.14 140);
+  /* Fishing: a lake under the sky of the time of day, the far bank, reeds at the near edge, and a white float with a red tip */
+  --game-fish-sky-dawn: oklch(0.88 0.05 45);
+  --game-fish-sky-morning: oklch(0.9 0.04 225);
+  --game-fish-sky-afternoon: oklch(0.86 0.06 232);
+  --game-fish-sky-dusk: oklch(0.78 0.08 32);
+  --game-fish-sky-night: oklch(0.36 0.05 265);
+  --game-fish-sun: oklch(0.92 0.12 88);
+  --game-fish-moon: oklch(0.95 0.02 95);
+  --game-fish-far: oklch(0.58 0.07 145);
+  --game-fish-trees: oklch(0.45 0.07 150);
+  --game-fish-water: oklch(0.6 0.06 222);
+  --game-fish-water-deep: oklch(0.5 0.06 228);
+  --game-fish-ripple: oklch(0.82 0.035 215);
+  --game-fish-bank: oklch(0.62 0.1 135);
+  --game-fish-bank-edge: oklch(0.42 0.06 70);
+  --game-fish-reed: oklch(0.48 0.09 128);
+  --game-fish-reed-head: oklch(0.38 0.06 55);
+  --game-fish-float: oklch(0.98 0.01 90);
+  --game-fish-float-tip: oklch(0.55 0.2 30);
+  /* The line is pale in both themes: it runs over the water, and a dark line was under 3:1 on it. */
+  --game-fish-line: oklch(0.97 0.008 220);
+  --game-fish-edge: oklch(0.22 0.01 220);
+  --game-fish-rod: oklch(0.34 0.045 50);
+  --game-fish-fish: oklch(0.5 0.05 150);
+  --game-fish-fish-belly: oklch(0.85 0.04 95);
+  --game-fish-shadow: oklch(0.25 0.04 230 / 0.5);
+  --game-fish-target: oklch(0.98 0.01 90);
+  --game-fish-dusk-wash: oklch(0.55 0.1 40 / 0.18);
+  --game-fish-night-wash: oklch(0.25 0.06 270 / 0.45);
   /*
    * Allotment: a kept plot, green in every season. The lawn by season, then its
    * texture (blades, mown stripes, the longer grass of ground still pegged out), the
@@ -422,6 +451,34 @@
   --game-snake-eye: oklch(0.18 0.02 220);
   --game-snake-food: oklch(0.66 0.18 27);
   --game-snake-leaf: oklch(0.68 0.14 140);
+  /* Fishing: in the dark the lake and sky dim, and the line lightens so it stands off the water. */
+  --game-fish-sky-dawn: oklch(0.45 0.06 45);
+  --game-fish-sky-morning: oklch(0.43 0.05 230);
+  --game-fish-sky-afternoon: oklch(0.41 0.06 235);
+  --game-fish-sky-dusk: oklch(0.38 0.07 32);
+  --game-fish-sky-night: oklch(0.2 0.04 265);
+  --game-fish-sun: oklch(0.82 0.12 88);
+  --game-fish-moon: oklch(0.9 0.02 95);
+  --game-fish-far: oklch(0.34 0.05 148);
+  --game-fish-trees: oklch(0.27 0.05 150);
+  --game-fish-water: oklch(0.34 0.05 225);
+  --game-fish-water-deep: oklch(0.28 0.05 230);
+  --game-fish-ripple: oklch(0.52 0.04 215);
+  --game-fish-bank: oklch(0.38 0.07 135);
+  --game-fish-bank-edge: oklch(0.27 0.04 70);
+  --game-fish-reed: oklch(0.46 0.08 128);
+  --game-fish-reed-head: oklch(0.33 0.05 55);
+  --game-fish-float: oklch(0.95 0.01 90);
+  --game-fish-float-tip: oklch(0.68 0.19 32);
+  --game-fish-line: oklch(0.88 0.01 220);
+  --game-fish-edge: oklch(0.16 0.01 220);
+  --game-fish-rod: oklch(0.62 0.045 55);
+  --game-fish-fish: oklch(0.62 0.05 150);
+  --game-fish-fish-belly: oklch(0.86 0.04 95);
+  --game-fish-shadow: oklch(0.1 0.03 230 / 0.6);
+  --game-fish-target: oklch(0.95 0.01 90);
+  --game-fish-dusk-wash: oklch(0.4 0.1 40 / 0.15);
+  --game-fish-night-wash: oklch(0.1 0.04 270 / 0.4);
   --game-grass-spring: oklch(0.52 0.1 135);
   --game-grass-summer: oklch(0.46 0.09 142);
   --game-grass-autumn: oklch(0.5 0.085 126);

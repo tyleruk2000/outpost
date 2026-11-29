@@ -223,6 +223,7 @@ describe("the Games page", () => {
     expect(gameScreens.map((game) => game.label)).toEqual([
       "Chess",
       "Snake",
+      "Fishing",
       "Pairs",
       "Sudoku",
       "Solitaire",

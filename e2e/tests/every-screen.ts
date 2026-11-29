@@ -49,6 +49,7 @@ export const AT_LEAST: Array<[string, string]> = [
   ["Chess", "/games/chess"],
   ["Pairs", "/games/pairs"],
   ["Snake", "/games/snake"],
+  ["Fishing", "/games/fishing"],
   ["Skerry", "/games/skerry"],
   ["Steading", "/games/steading"],
   ["Notes", "/notes"],
