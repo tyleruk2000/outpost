@@ -866,6 +866,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- Moving documents to another storage location never replaces a file already there. A
+  document kept where you put it (a Calibre library added in place, say) has your own
+  folder and name, and a file of yours with the same name at the destination used to be
+  written over. Now that document stays where it is, the task lists it with the name of
+  the file in the way, and the rest are moved. Finished downloads, imported reference
+  files, collections copied from a drive, collection moves and exports to a storage
+  location also never take the place of a file that appeared while they were written.
 - Search counts every match, so every page can be reached.
 - With several households, one household's searches no longer change which reference
   collections another's are asked of first, and the search index's figures count only what

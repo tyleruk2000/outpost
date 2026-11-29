@@ -26,7 +26,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, notFound } from "../../core/errors.ts";
-import { resolveInside } from "../../core/fs-safe.ts";
+import { entryExists, placeWithoutReplacing, resolveInside } from "../../core/fs-safe.ts";
 import { type JobRow, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { VERSION } from "../../core/version.ts";
 import { addEntry } from "../notes/export.ts";
@@ -143,8 +143,14 @@ export async function registerExportAll(app: FastifyInstance, ctx: AppContext): 
         target = downloadFile(run.job.id);
       }
       const part = `${target}.part`;
+      // On a storage location the names are among a person's own files: neither is ever written over.
+      if (destination.kind === "location" && ((await entryExists(part)) || (await entryExists(target)))) {
+        throw new PermanentJobError(`A file named ${name} or ${name}.part is already there, so nothing was written.`);
+      }
       const archive = new ZipArchive({ zlib: { level: 6 } });
-      const written = pipeline(archive, fs.createWriteStream(part, { flags: "w" }), { signal: run.signal });
+      const written = pipeline(archive, fs.createWriteStream(part, { flags: destination.kind === "location" ? "wx" : "w" }), {
+        signal: run.signal,
+      });
       written.catch(() => undefined);
       const done: Array<{ id: ExportSection; count: number }> = [];
       const leftOut: string[] = [];
@@ -161,10 +167,11 @@ export async function registerExportAll(app: FastifyInstance, ctx: AppContext): 
         await addEntry(archive, readme(now, done, leftOut), "README.md", new Date(now));
         await archive.finalize();
         await written;
-        if (destination.kind === "location" && (await fs.promises.lstat(target).catch(() => undefined))) {
-          throw conflict(`A file named ${name} is already there.`);
-        }
-        await fs.promises.rename(part, target);
+        if (destination.kind === "location") {
+          await placeWithoutReplacing(part, target).catch((error: NodeJS.ErrnoException) => {
+            throw error.code === "EEXIST" ? conflict(`A file named ${name} is already there.`) : error;
+          });
+        } else await fs.promises.rename(part, target);
         // The newest export kept for downloading replaces the one before it.
         if (destination.kind === "download") await clearDownloads(run.job.id);
       } catch (error) {

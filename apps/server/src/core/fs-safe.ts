@@ -118,6 +118,39 @@ export async function readRegularFile(file: string): Promise<Buffer> {
   }
 }
 
+/** True when anything at all is at `target`, a dangling link included (lstat, not access). */
+export async function entryExists(target: string): Promise<boolean> {
+  try {
+    await fs.promises.lstat(target);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
+}
+
+/** Errors a file system gives when it has no hard links (exFAT, FAT, some network shares). */
+const NO_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV", "EMLINK", "EINVAL"]);
+
+/**
+ * Puts a finished copy (`from`, usually a ".part") at `to`, never replacing anything already there.
+ * Where the file system has hard links this is atomic: the link fails if `to` exists. Elsewhere
+ * `to` is checked just before the rename, which leaves only a moment in which another writer
+ * could put a file there. Throws `EEXIST` when something is in the way; `from` is then left alone.
+ */
+export async function placeWithoutReplacing(from: string, to: string): Promise<void> {
+  try {
+    await fs.promises.link(from, to);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "EEXIST" || !code || !NO_LINKS.has(code)) throw error;
+    if (await entryExists(to)) throw Object.assign(new Error(`${to} already exists`), { code: "EEXIST" });
+    await fs.promises.rename(from, to);
+    return;
+  }
+  await fs.promises.unlink(from);
+}
+
 export async function pathExists(target: string): Promise<boolean> {
   try {
     await fs.promises.access(target);

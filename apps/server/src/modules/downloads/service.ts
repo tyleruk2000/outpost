@@ -27,7 +27,7 @@ import { and, count, desc, eq, inArray, ne, notInArray, sql } from "drizzle-orm"
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, classifyNetworkError, conflict, messageOf, notFound } from "../../core/errors.ts";
-import { pathExists } from "../../core/fs-safe.ts";
+import { entryExists, pathExists, placeWithoutReplacing } from "../../core/fs-safe.ts";
 import { hashFile, sha256File } from "../../core/hashing.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
@@ -707,13 +707,16 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
         }
         row = write(id, { sha256Actual: sha256, ...checked });
         signal.throwIfAborted();
-        if (await pathExists(finalPath)) {
-          throw new AppError(
+        const appeared = () =>
+          new AppError(
             "conflict",
             `A file named ${path.basename(finalPath)} has appeared at the destination. Outpost will not overwrite it.`,
           );
-        }
-        await fs.promises.rename(partPath, finalPath);
+        if (await entryExists(finalPath)) throw appeared();
+        // Never over a file put there while this one downloaded, not even in the instant before the rename.
+        await placeWithoutReplacing(partPath, finalPath).catch((error: NodeJS.ErrnoException) => {
+          throw error.code === "EEXIST" ? appeared() : error;
+        });
         file = { sizeBytes, sha256 };
       }
 

@@ -14,7 +14,7 @@ import type { CollectionVerifyResult } from "@outpost/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict } from "../../core/errors.ts";
-import { pathExists, sizeOnDisk } from "../../core/fs-safe.ts";
+import { pathExists, placeWithoutReplacing, sizeOnDisk } from "../../core/fs-safe.ts";
 import { type JobRow, type JobRun, PermanentJobError } from "../../core/jobs.ts";
 import { type collections, downloads } from "../../db/schema.ts";
 import type { CollectionRow, MovedFrom } from "./service.ts";
@@ -209,8 +209,12 @@ export function createCollectionJobs(ctx: AppContext, host: CollectionJobsHost) 
       }
       run.signal.throwIfAborted();
 
-      // The switch: from here on the copy is the collection.
-      await fs.promises.rename(part, target);
+      // The switch: from here on the copy is the collection. Never over a file put there while it was copied.
+      await placeWithoutReplacing(part, target).catch((error: NodeJS.ErrnoException) => {
+        throw error.code === "EEXIST"
+          ? conflict(`"${targetName}" already has a file at ${row.relPath}. Outpost will not overwrite it.`)
+          : error;
+      });
       try {
         const moved = host.write(row.id, {
           locationId: run.payload.targetLocationId,
