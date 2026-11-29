@@ -78,7 +78,11 @@ export async function registerHouseholdPapers(app: FastifyInstance, ctx: AppCont
   });
   app.post("/api/medical-sheets", async (request) => ({ sheet: medical.create(sheetSchema.parse(request.body)) }));
   app.get("/api/medical-sheets/:id", async (request) => ({ sheet: medical.get(id(request)) }));
-  app.put("/api/medical-sheets/:id", async (request) => ({ sheet: medical.update(id(request), sheetSchema.parse(request.body)) }));
+  app.put("/api/medical-sheets/:id", async (request) => {
+    const sheet = medical.update(id(request), sheetSchema.parse(request.body));
+    // Said, not implied: after an encrypting save, freed space may still be being erased (a job), or the log not yet emptied.
+    return { sheet, erasing: sheet.encrypted && ctx.services.search.erasePending() };
+  });
   app.delete("/api/medical-sheets/:id", async (request) => {
     medical.remove(id(request));
     return { ok: true };

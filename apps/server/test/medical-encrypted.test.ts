@@ -5,7 +5,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { emptyPlanBody, PLAN_PHASES } from "@outpost/shared";
+import { emptyPlanBody, encryptedNoteDoc, PLAN_PHASES } from "@outpost/shared";
+import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
@@ -47,12 +48,35 @@ async function plainSheet(inSearch: boolean) {
   return sheet as { id: string; updatedAt: number };
 }
 
-/** The words of the sheet still anywhere in the database's files, once the log has been folded in. */
-function leftOnDisk(): string[] {
-  app!.ctx.sqlite.pragma("wal_checkpoint(TRUNCATE)");
-  const files = ["outpost.db", "outpost.db-wal"].map((name) => path.join(app!.dir, "data", name));
-  return SECRETS.filter((word) => files.some((file) => fs.existsSync(file) && fs.readFileSync(file).includes(word)));
+/** Every file under a folder. */
+function filesIn(dir: string, found: string[] = []): string[] {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) filesIn(full, found);
+    else if (entry.isFile()) found.push(full);
+  }
+  return found;
 }
+
+/** The words of the sheet still anywhere in the data directory's files, as they are now. */
+function onDiskNow(words = SECRETS): string[] {
+  const files = filesIn(path.join(app!.dir, "data"));
+  return words.filter((word) => files.some((file) => fs.readFileSync(file).includes(word)));
+}
+
+/** The same once the log has been folded in. */
+function leftOnDisk(words = SECRETS): string[] {
+  app!.ctx.sqlite.pragma("wal_checkpoint(TRUNCATE)");
+  return onDiskNow(words);
+}
+
+const record = (medicine: string, notes: string) => ({
+  bloodGroup: "",
+  medicines: [{ id: "m1", name: medicine, dose: "5mg", when: "", keptWhere: "" }],
+  allergies: [],
+  conditions: [],
+  notes,
+});
 
 describe("encrypting a medical sheet", () => {
   for (const inSearch of [false, true]) {
@@ -73,6 +97,90 @@ describe("encrypting a medical sheet", () => {
       expect(sqlite.pragma("integrity_check", { simple: true })).toBe("ok");
     });
   }
+});
+
+describe("a word removed by an ordinary edit, before encrypting", () => {
+  it("is not left in the index's files once the sheet is encrypted", async () => {
+    app = await createTestApp({}, undefined, { voacapData: false });
+    let sheet = await plainSheet(true);
+    sheet = (
+      await ok("PUT", `/api/medical-sheets/${sheet.id}`, {
+        memberId: null,
+        name: "Gran",
+        record: record("aspirin", `nothing much ${FILLER.slice(0, 3500)}`),
+        baseUpdatedAt: sheet.updatedAt,
+      })
+    ).sheet;
+    for (let index = 0; index < 4; index += 1) await ok("POST", "/api/notes", page(`Even later ${index}`));
+    await ok("PUT", `/api/medical-sheets/${sheet.id}`, { memberId: null, name: "Gran", armor: ARMOR, baseUpdatedAt: sheet.updatedAt });
+    expect(leftOnDisk([...SECRETS, "aspirin"])).toEqual([]);
+    const { sqlite } = app.ctx;
+    expect(sqlite.pragma("integrity_check", { simple: true })).toBe("ok");
+    for (const index of ["chunks_fts", "chunks_words"])
+      sqlite.prepare(`INSERT INTO ${index}(${index}, rank) VALUES('integrity-check', 1)`).run();
+  });
+
+  it("nor for a page of notes", async () => {
+    app = await createTestApp({}, undefined, { voacapData: false });
+    for (let index = 0; index < 8; index += 1) await ok("POST", "/api/notes", page(`Other ${index}`));
+    const paragraph = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+    let { note } = await ok("POST", "/api/notes", { title: "Combination", content: paragraph(`zyxquorvate flimbertwist ${FILLER}`) });
+    for (let index = 0; index < 4; index += 1) await ok("POST", "/api/notes", page(`Later ${index}`));
+    note = (
+      await ok("PATCH", `/api/notes/${note.id}`, { content: paragraph(`Changed its mind. ${FILLER}`), baseUpdatedAt: note.updatedAt })
+    ).note;
+    for (let index = 0; index < 4; index += 1) await ok("POST", "/api/notes", page(`Even later ${index}`));
+    await ok("PATCH", `/api/notes/${note.id}`, { content: encryptedNoteDoc(ARMOR), baseUpdatedAt: note.updatedAt });
+    expect(leftOnDisk()).toEqual([]);
+  });
+});
+
+describe("erasing a lot of freed space", () => {
+  it("is left to a job in the worker, which the save says is still going on", async () => {
+    app = await createTestApp({}, undefined, { voacapData: false });
+    const sheet = await plainSheet(true);
+    const { sqlite } = app.ctx;
+    // Freed space of a pack deleted earlier, more than an encrypting save writes over at once.
+    sqlite.exec("CREATE TABLE junk (b BLOB)");
+    sqlite.prepare("INSERT INTO junk VALUES (randomblob(?))").run(2 * 1024 * 1024);
+    sqlite.exec("DROP TABLE junk");
+    app.ctx.services.search.setEraseInlineBytes(256 * 1024);
+    const saved = await ok("PUT", `/api/medical-sheets/${sheet.id}`, {
+      memberId: null,
+      name: "Gran",
+      armor: ARMOR,
+      baseUpdatedAt: sheet.updatedAt,
+    });
+    expect(saved.erasing).toBe(true);
+    await app.ctx.jobs.whenIdle();
+    const jobs = (await ok("GET", "/api/jobs?types=database.erase")).jobs as Array<{ state: string }>;
+    expect(jobs.map((job) => job.state)).toEqual(["succeeded"]);
+    expect(leftOnDisk()).toEqual([]);
+    expect(sqlite.pragma("integrity_check", { simple: true })).toBe("ok");
+    expect(sqlite.prepare("SELECT count(*) FROM sqlite_master WHERE name LIKE 'outpost_erasing%'").pluck().get()).toBe(0);
+  });
+
+  it("empties the write-ahead log once a reader that held it has finished", async () => {
+    app = await createTestApp({}, undefined, { voacapData: false });
+    const sheet = await plainSheet(false);
+    const reader = new Database(path.join(app.dir, "data", "outpost.db"), { readonly: true, fileMustExist: true });
+    reader.exec("BEGIN");
+    reader.prepare("SELECT count(*) FROM medical_sheets").get();
+    const saved = await ok("PUT", `/api/medical-sheets/${sheet.id}`, {
+      memberId: null,
+      name: "Gran",
+      armor: ARMOR,
+      baseUpdatedAt: sheet.updatedAt,
+    });
+    expect(saved.erasing).toBe(true);
+    reader.exec("COMMIT");
+    reader.close();
+    // Nobody folds the log in by hand: Outpost tries again by itself.
+    const deadline = Date.now() + 5000;
+    while (onDiskNow().length > 0 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(onDiskNow()).toEqual([]);
+    expect(app.ctx.services.search.erasePending()).toBe(false);
+  });
 });
 
 describe("encrypting a step of an emergency plan", () => {
@@ -104,7 +212,8 @@ describe("sheets encrypted before that", () => {
     // As an earlier version saved it: the ciphertext in place of the record, the words left in freed space and the index.
     const { sqlite } = app.ctx;
     sqlite.prepare("UPDATE medical_sheets SET record = NULL, armor = ?, updated_at = updated_at + 1 WHERE id = ?").run(ARMOR, sheet.id);
-    app.ctx.services.search.remove("medical", sheet.id);
+    // Taken out of the index as earlier versions did, without erasing.
+    sqlite.prepare("DELETE FROM search_entities WHERE kind = 'medical' AND entity_id = ?").run(sheet.id);
     expect(leftOnDisk()).not.toEqual([]);
     // An earlier version had no record of the scrub, done or not needed.
     sqlite.prepare("DELETE FROM library_meta WHERE key = 'medical.scrubbedEncrypted'").run();
@@ -113,8 +222,8 @@ describe("sheets encrypted before that", () => {
 
     app = await createTestApp({}, dir, { voacapData: false });
     await app.ctx.jobs.whenIdle();
-    const jobs = (await ok("GET", "/api/jobs?types=medical.scrub")).jobs as Array<{ state: string }>;
-    expect(jobs.map((job) => job.state)).toEqual(["succeeded"]);
+    const jobs = (await ok("GET", "/api/jobs?types=database.erase")).jobs as Array<{ state: string; title: string }>;
+    expect(jobs.map((job) => [job.state, job.title])).toEqual([["succeeded", "Erasing what encrypted pages and sheets said"]]);
     expect(leftOnDisk()).toEqual([]);
     expect(app.ctx.sqlite.prepare("SELECT * FROM medical_sheets").all()).toEqual(before);
     expect(app.ctx.sqlite.pragma("integrity_check", { simple: true })).toBe("ok");
@@ -127,12 +236,27 @@ describe("sheets encrypted before that", () => {
     await app.close();
     app = await createTestApp({}, dir, { voacapData: false });
     await app.ctx.jobs.whenIdle();
-    expect(((await ok("GET", "/api/jobs?types=medical.scrub")).jobs as unknown[]).length).toBe(1);
+    expect(((await ok("GET", "/api/jobs?types=database.erase")).jobs as unknown[]).length).toBe(1);
+  });
+
+  it("is tried at most three times", async () => {
+    const dir = tempDir("medical-scrub-");
+    app = await createTestApp({}, dir, { voacapData: false });
+    const sheet = await plainSheet(false);
+    const { sqlite } = app.ctx;
+    sqlite.prepare("UPDATE medical_sheets SET record = NULL, armor = ? WHERE id = ?").run(ARMOR, sheet.id);
+    sqlite.prepare("DELETE FROM library_meta WHERE key = 'medical.scrubbedEncrypted'").run();
+    // Three starts that each began it and never finished.
+    sqlite.prepare("INSERT INTO library_meta (key, value) VALUES ('medical.scrubbedEncrypted.attempts', '3')").run();
+    await app.close();
+    app = await createTestApp({}, dir, { voacapData: false });
+    await app.ctx.jobs.whenIdle();
+    expect(((await ok("GET", "/api/jobs?types=database.erase")).jobs as unknown[]).length).toBe(0);
   });
 
   it("has nothing to do where no sheet is encrypted", async () => {
     app = await createTestApp({}, undefined, { voacapData: false });
     await app.ctx.jobs.whenIdle();
-    expect(((await ok("GET", "/api/jobs?types=medical.scrub")).jobs as unknown[]).length).toBe(0);
+    expect(((await ok("GET", "/api/jobs?types=database.erase")).jobs as unknown[]).length).toBe(0);
   });
 });

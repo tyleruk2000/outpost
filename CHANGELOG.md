@@ -873,6 +873,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   the file in the way, and the rest are moved. Finished downloads, imported reference
   files, collections copied from a drive, collection moves and exports to a storage
   location also never take the place of a file that appeared while they were written.
+- A restore whose backup database went missing before it was applied changes nothing, and
+  the database it would have replaced is put back with its write-ahead log; a damaged
+  restore plan no longer stops Outpost starting.
 - A power cut while a restore was being applied could leave Outpost starting with an empty
   database, the restored one moved into a second "Data set aside by a restore" folder. The
   restore now writes down its plan before it moves anything, moves each file only while it
@@ -880,12 +883,17 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   marked done only at the end, so the next start finishes it whatever step it stopped at.
 - Encrypting a medical sheet, or a step or note of an emergency plan, now erases what it
   said from the database file and the search index, as encrypting a page does; before, it
-  stayed there and went into every later backup and portable drive. Sheets encrypted
-  earlier are scrubbed once on the first start of this version, without changing them.
-  Encrypting anything also writes zeros over the database's freed space, and space freed
-  inside the database is zeroed as it is freed, so earlier versions of a page do not
-  linger there. In a database from before this version, compact it once (**Storage →
-  Manage and clean up**) to remove what may still be inside parts in use.
+  stayed there and went into every later backup and portable drive. Pages, sheets, plans
+  and supplies are taken out of the search index with erasing on at every save, so a word
+  an ordinary edit removed is not left in the index either. Encrypting also writes zeros
+  over the database's freed space: at once when there is little of it, otherwise as a task,
+  "Erasing freed space in the database", that runs beside everything else and carries on
+  after a restart; the sheet's page says when that is still going on. Space freed inside
+  the database is zeroed as it is freed. On the first start of this version, where
+  anything was encrypted earlier, the search index is merged once and freed space erased,
+  without changing what is encrypted. In a database from before this version, compact it
+  once (**Storage → Manage and clean up**) to remove what may still be inside parts in
+  use. A backup is now written from a compacted copy, so it holds none of that either.
 - With a household PIN set, a device that is not unlocked could download a backup, and
   every backup held the PIN's hash, from which a four-digit PIN can be found in minutes
   on any computer. Backups, downloaded or automatic, no longer hold the PIN or the

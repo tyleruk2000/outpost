@@ -101,6 +101,13 @@ export const TASK_KINDS: Record<string, TaskKind> = {
     retry: true,
     from: { to: "/storage", label: "Open Storage" },
   },
+  "database.erase": {
+    name: "Erasing freed space in the database",
+    about:
+      "Writes zeros over the parts of the database file that held what was removed or encrypted, a little at a time. Outpost keeps working meanwhile, and a stop part way carries on at the next start.",
+    cancel: false,
+    from: { to: "/storage", label: "Open Storage" },
+  },
   "database.vacuum": {
     name: "Reclaiming space in the database",
     about: "Rewrites the database without its unused pages. Other work waits until it has finished.",
@@ -179,13 +186,6 @@ export const TASK_KINDS: Record<string, TaskKind> = {
     about: "Removes the chosen collections, documents and maps, and their files where that was asked for.",
     unit: "items",
     from: { to: "/storage/manage", label: "Open Manage and clean up" },
-  },
-  "medical.scrub": {
-    name: "Erasing what encrypted medical sheets said",
-    about:
-      "Erases, once, the words of medical sheets encrypted before Outpost did so itself, from the search index and the database's free space. The sheets are not changed.",
-    cancel: false,
-    from: { to: "/prepare/medical", label: "Open Medical sheets" },
   },
   "merge.analyse": {
     name: "Looking for changes on a portable drive",
