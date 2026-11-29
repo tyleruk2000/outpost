@@ -33,7 +33,7 @@ import {
 } from "@outpost/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
-import { badRequest, conflict, notFound } from "../../core/errors.ts";
+import { badRequest, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
 import { supplyHousehold, supplyItems, supplyMembers, supplyProducts, supplyShopping } from "../../db/schema.ts";
 
@@ -49,7 +49,8 @@ export interface SuppliesService {
   locations(): string[];
   /** The current household's settings and people, or another household's when named. */
   household(householdId?: string): Household;
-  setHousehold(input: HouseholdInput): Household;
+  /** Saves the current household's settings and people; `confirm` lets people with medical sheets go from the People list. */
+  setHousehold(input: HouseholdInput, options?: { confirm: boolean }): Household;
   lookup(code: string): BarcodeLookup;
   shopping(): ShoppingList;
   workOutShopping(today: string): ShoppingList;
@@ -58,10 +59,7 @@ export interface SuppliesService {
   removeShoppingLine(id: string): void;
   bought(id: string, input: BoughtInput): { item: SupplyItem; line: ShoppingLine | null };
   /** Adds and updates rows from an import, all or nothing. */
-  importRows(
-    rows: Array<{ action: "add" | "update"; id?: string; item: SupplyItemInput }>,
-    householdId?: string,
-  ): { added: number; updated: number };
+  importRows(rows: Array<{ action: "add" | "update"; id?: string; item: SupplyItemInput }>): { added: number; updated: number };
   count(): SuppliesKept;
   eraseAll(): SuppliesKept;
 }
@@ -307,8 +305,9 @@ export function createSuppliesService(ctx: AppContext): SuppliesService {
       };
     },
 
-    setHousehold(input) {
+    setHousehold(input, { confirm } = { confirm: false }) {
       const now = Date.now();
+      let announce = () => {};
       sqlite.transaction(() => {
         touch(now);
         db.update(supplyHousehold)
@@ -324,9 +323,8 @@ export function createSuppliesService(ctx: AppContext): SuppliesService {
           .run();
         // The people of the current household (modules/households): the ones sent are kept or
         // added, in this order; one left out leaves this household, and goes from the People
-        // list only if they are in no other household.
+        // list only if they are in no other household, by the People list's own rules.
         const households = ctx.services.households;
-        const before = households.personIds();
         const known = new Set(
           db
             .select({ id: supplyMembers.id })
@@ -361,12 +359,10 @@ export function createSuppliesService(ctx: AppContext): SuppliesService {
           known.add(id);
           return id;
         });
-        households.syncMembers(ids);
-        for (const gone of before.filter((id) => !ids.includes(id))) {
-          const elsewhere = sqlite.prepare("SELECT 1 FROM household_people WHERE person_id = ?").get(gone);
-          if (!elsewhere) db.delete(supplyMembers).where(eq(supplyMembers.id, gone)).run();
-        }
+        announce = households.syncMembers(ids, { confirm });
       })();
+      // Once the transaction has committed, so that what is read again on these is what was saved.
+      announce();
       changed();
       return service.household();
     },
@@ -402,7 +398,12 @@ export function createSuppliesService(ctx: AppContext): SuppliesService {
       const row = householdRow();
       const lines = db.select().from(supplyShopping).where(myLines()).orderBy(asc(supplyShopping.position)).all().map(toLine);
       const workedOutAt = row?.shoppingWorkedAt ?? null;
-      return { lines, workedOutAt, stale: workedOutAt !== null && row !== undefined && row.stockChangedAt > workedOutAt };
+      return {
+        householdId: hid(),
+        lines,
+        workedOutAt,
+        stale: workedOutAt !== null && row !== undefined && row.stockChangedAt > workedOutAt,
+      };
     },
 
     workOutShopping(today) {
@@ -575,17 +576,9 @@ export function createSuppliesService(ctx: AppContext): SuppliesService {
       return { item: item!, line: result };
     },
 
-    importRows(rows, householdId) {
+    importRows(rows) {
       let added = 0;
       let updated = 0;
-      // The file was read against one household's stock: it lands there or nowhere, never in one made current since.
-      if (householdId !== undefined && householdId !== hid()) {
-        const now = ctx.services.households.current();
-        throw conflict(
-          `Outpost has been set to ${now.name} since the file was read, so nothing was brought in. Read the file again to bring it into ${now.name}.`,
-          { householdId: now.id },
-        );
-      }
       if (itemsHere() + rows.filter((row) => row.action === "add").length > SUPPLY_LIMITS.items)
         throw badRequest(`The inventory holds at most ${SUPPLY_LIMITS.items.toLocaleString("en-GB")} rows; this file would take it over.`);
       const now = Date.now();

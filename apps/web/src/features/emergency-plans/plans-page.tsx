@@ -16,9 +16,10 @@ import { useHomeCountry } from "@/features/frequencies/home-country";
 import { BookPlansLine } from "@/features/household-book/book-line";
 import { ForHousehold } from "@/features/households/for-household";
 import { useHome } from "@/features/households/home";
+import { HOLD, householdMoved, useHouseholdForm, useOpenedFor } from "@/features/households/household-moved";
 import { errorMessage } from "@/lib/api";
 import { formatDate, localId, plural } from "@/lib/utils";
-import { useCreatePlan, usePlans } from "./data";
+import { useCreatePlan, usePlans, usePlansHouseholdId } from "./data";
 import { TemplateLicences, templateSources } from "./licences";
 import { HomeWarningLine } from "./warning-line";
 import { blankPlan, guessEmergencyNumber, planCountry, templatesFor, templatesWhereLine } from "./words";
@@ -74,7 +75,8 @@ function NewPlanDialog({
 }) {
   const [chosen, setChosen] = useState<PlanTemplate | "blank" | null>(start ?? null);
   const [name, setName] = useState(start?.name ?? "");
-  const create = useCreatePlan();
+  const { openedFor } = useOpenedFor(usePlansHouseholdId());
+  const create = useCreatePlan(openedFor);
   const navigate = useNavigate();
   const close = (next: boolean) => {
     if (!next) {
@@ -90,12 +92,17 @@ function NewPlanDialog({
   const householdName = current.several && current.household ? current.household.name : null;
   const number = guessEmergencyNumber(undefined, home?.code);
   const whereLine = templatesWhereLine(home, undefined, householdName);
+  // A plan being started holds the list as it was opened; it is made for that household or not at all.
+  const household = useHouseholdForm({ hold: HOLD.plans, openedFor, dirty: open && chosen !== null, onReload: () => close(false) });
   const make = () => {
-    if (!chosen) return;
+    if (!chosen || household.moved) return;
     const input =
       chosen === "blank" ? blankPlan(name.trim() || "Our plan", number) : planFromTemplate(chosen, localId, number, planCountry(home));
     if (name.trim()) input.name = name.trim();
-    create.mutate(input, { onSuccess: (response) => navigate(`/prepare/plans/${response.plan.id}${fromBook ? "?from=book" : ""}`) });
+    create.mutate(input, {
+      onSuccess: (response) => navigate(`/prepare/plans/${response.plan.id}${fromBook ? "?from=book" : ""}`),
+      onError: (error) => void household.refused(error),
+    });
   };
   return (
     <Dialog open={open} onOpenChange={close}>
@@ -154,7 +161,8 @@ function NewPlanDialog({
           <Field label="Name" className="mt-4" hint="You can change everything later.">
             {(ids) => <Input {...ids} value={name} onChange={(event) => setName(event.target.value)} maxLength={120} />}
           </Field>
-          {create.isError ? (
+          {household.notice}
+          {create.isError && !householdMoved(create.error) ? (
             <p role="alert" className="mt-3 text-small text-danger">
               {errorMessage(create.error)}
             </p>
@@ -162,7 +170,7 @@ function NewPlanDialog({
         </DialogBody>
         <DialogFooter>
           <Button onClick={() => close(false)}>Cancel</Button>
-          <Button variant="primary" disabled={!chosen} loading={create.isPending} onClick={make}>
+          <Button variant="primary" disabled={!chosen || household.moved !== null} loading={create.isPending} onClick={make}>
             Make the plan
           </Button>
         </DialogFooter>

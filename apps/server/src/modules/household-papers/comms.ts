@@ -162,7 +162,7 @@ export function createCommsService(ctx: AppContext, changed: () => void): CommsS
   const service: CommsService = {
     get() {
       const plan = read();
-      return { plan, resolved: resolve(plan) };
+      return { householdId: rowId(), plan, resolved: resolve(plan) };
     },
     save(input) {
       const before = read();

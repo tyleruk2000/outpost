@@ -318,12 +318,16 @@ describe("marking a check done", () => {
           bodies.push(JSON.parse(String(init?.body)));
           return json({ check: check({ updatedAt: 9, lastDoneAt: Date.now(), overdue: false }) });
         }
-        return json(pathname === "/api/routine-checks" ? { checks: [check({ updatedAt: 7 })], expiringSupplies: 0 } : ONE_HOUSEHOLD);
+        return json(
+          pathname === "/api/routine-checks"
+            ? { householdId: "household", checks: [check({ updatedAt: 7 })], expiringSupplies: 0 }
+            : ONE_HOUSEHOLD,
+        );
       }),
     );
     renderScreen(<ChecksPage />);
     fireEvent.click(await screen.findByRole("button", { name: /Done today/ }));
-    await vi.waitFor(() => expect(bodies).toEqual([{ by: "Ana", baseUpdatedAt: 7 }]));
+    await vi.waitFor(() => expect(bodies).toEqual([{ by: "Ana", baseUpdatedAt: 7, householdId: "household" }]));
   });
 });
 
@@ -346,7 +350,9 @@ describe("undoing a check marked done", () => {
             : check({ ...current, ...body, updatedAt: current.updatedAt + 1 });
           return json({ check: current });
         }
-        return json(pathname === "/api/routine-checks" ? { checks: [current], expiringSupplies: 0 } : ONE_HOUSEHOLD);
+        return json(
+          pathname === "/api/routine-checks" ? { householdId: "household", checks: [current], expiringSupplies: 0 } : ONE_HOUSEHOLD,
+        );
       }),
     );
     return bodies;
@@ -360,7 +366,7 @@ describe("undoing a check marked done", () => {
     await vi.waitFor(() =>
       expect(bodies.at(-1)).toEqual({
         path: "POST /api/routine-checks/c1/done",
-        body: { by: "Sam", at: Date.UTC(2026, 9, 1), baseUpdatedAt: 8 },
+        body: { by: "Sam", at: Date.UTC(2026, 9, 1), baseUpdatedAt: 8, householdId: "household" },
       }),
     );
     await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Undo “Done today”" })).toBeNull());
@@ -374,7 +380,10 @@ describe("undoing a check marked done", () => {
     fireEvent.change(field, { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await vi.waitFor(() =>
-      expect(bodies.at(-1)).toEqual({ path: "POST /api/routine-checks/c1/done", body: { by: "", at: null, baseUpdatedAt: 8 } }),
+      expect(bodies.at(-1)).toEqual({
+        path: "POST /api/routine-checks/c1/done",
+        body: { by: "", at: null, baseUpdatedAt: 8, householdId: "household" },
+      }),
     );
   });
 });

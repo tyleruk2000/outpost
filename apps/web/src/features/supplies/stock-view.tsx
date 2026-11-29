@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Segmented, Select } from "@/components/ui/misc";
 import { cn, plural } from "@/lib/utils";
-import { useAdjust } from "./data";
+import { useAdjust, useSupplies } from "./data";
 import { contentWords, dateState, dateWords, dayWords, quantityWords } from "./words";
 
 type Order = "name" | "date";
@@ -63,7 +63,7 @@ export function ItemFacts({ item, today, className }: { item: SupplyItem; today:
  * keyboard's focus to the top of the page.
  */
 export function Adjuster({ item }: { item: SupplyItem }) {
-  const adjust = useAdjust();
+  const adjust = useAdjust(useSupplies().data?.householdId);
   const [said, setSaid] = useState("");
   // "Use one tin of Baked beans"; counted without a unit, "Use one of AA batteries".
   // A unit typed in the plural ("bottles") is left out, not read as "one bottles".

@@ -190,7 +190,7 @@ export function createEventLogService(ctx: AppContext, changed: () => void): Eve
 
   return {
     list(query) {
-      return { ...lines(query), planInUse: planInUse() };
+      return { householdId: householdId(), ...lines(query), planInUse: planInUse() };
     },
 
     add(input) {

@@ -760,6 +760,8 @@ export function barcodeKey(code: string): string | null {
 // ── What the routes answer ──────────────────────────────────────────────────
 
 export interface SuppliesResponse {
+  /** The household this is (the current one): every change made from it names it (`HouseholdWrite`). */
+  householdId: string;
   items: SupplyItem[];
   household: Household;
   /** Every location in use, for choosing one. */
@@ -798,6 +800,8 @@ export interface ShoppingLine {
 }
 
 export interface ShoppingList {
+  /** The household the list is (the current one): every change made from it names it (`HouseholdWrite`). */
+  householdId: string;
   lines: ShoppingLine[];
   workedOutAt: number | null;
   /** The stock or the household changed after the list was worked out. */

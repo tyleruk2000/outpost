@@ -42,7 +42,7 @@ export function ScannerDialog({ onClose, onNew }: { onClose: () => void; onNew: 
   const photo = useRef<HTMLInputElement>(null);
   const scanning = useRef<AbortController | null>(null);
   const camera = cameraState();
-  const used = useUpdateItem();
+  const used = useUpdateItem(useSupplies().data?.householdId);
   // The rows found are shown as the stock has them now, so that plus and minus here change the number at once.
   const stock = useSupplies();
   const live = (row: SupplyItem) => stock.data?.items.find((entry) => entry.id === row.id) ?? row;

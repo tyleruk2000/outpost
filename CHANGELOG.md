@@ -1037,6 +1037,30 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   is often not a place's own (Hakodate is nearer Aomori's than Sapporo's).
 - A household's **Country** list puts the country worked out, and any within a few
   kilometres of home, first; they were among 236 in alphabetical order.
+- A change made on a screen opened for one household no longer lands in another made
+  current since on a different device. Keeping in touch, the household book, Supplies
+  (stock, shopping list, Household), the garden, the log, routine checks, a new
+  emergency plan or medical sheet: each names the household it was opened for, and
+  if that is no longer current the save is refused with "This was opened for Home, and
+  Outpost is now on Caravan. Nothing was saved." What was typed stays on screen, with
+  **Switch back to Home** and **Open Caravan's instead**. Before, a phone left open on
+  Home's plan replaced Caravan's with it.
+- A form with changes not saved (Supplies' Household, an item, the shopping list, the
+  household book's questions, Keeping in touch, a medical sheet, the garden, the log,
+  routine checks, a new plan) stays on screen with what was typed when another device
+  makes a different household current: it says so at once, Save waits, and **Switch
+  back to Home** keeps the changes to save. Before, the screen was read again for the
+  other household and what was typed was lost.
+- Saving Supplies' **Household** with someone left out no longer deletes them from the
+  People list without asking: if they are in no other household and have a medical
+  sheet, Outpost asks first, as the People list does, and keeps the sheet, linked to
+  nobody, with the household. Before, the sheet was left linked to someone gone and
+  shown under the first household. A sheet already left so is listed as "linked to
+  someone no longer on the People list", and can be opened and changed as before:
+  changing it no longer moves it to whichever household is current. Whose it is now is
+  chosen on the sheet, under **Whose sheet this is**.
+- The limit of 200 emergency plans is each household's, as the guide says; it counted
+  every household's plans together.
 - **Weather and hazards** says once that a place is needed, in the tab that needs one; it
   was said above the tabs and again under them. The units sit with the forecast (wind and
   temperature) and the climate (temperature) rather than above every tab, so on a phone

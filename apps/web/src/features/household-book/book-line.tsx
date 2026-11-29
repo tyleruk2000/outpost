@@ -34,6 +34,7 @@ export function BookPlansLine({ planId, className }: { planId?: string; classNam
         sections: answers.sections.includes("situations") ? answers.sections : [...answers.sections, "situations"],
         planIds: planId && !answers.planIds.includes(planId) ? [...answers.planIds, planId] : answers.planIds,
         baseAnswersAt: data.answersAt,
+        householdId: data.householdId,
       });
     } catch (error) {
       notify.error(errorMessage(error));

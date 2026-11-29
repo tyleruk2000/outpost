@@ -14,7 +14,9 @@
  * Contacts, saved places, repeaters and mesh channels are linked by id, never copied:
  * each screen and printable reads them as they are now, and says when one has gone.
  */
+
 import type { ResolvedContact, ResolvedPlace } from "./emergency-plans.ts";
+import type { HouseholdWrite } from "./households.ts";
 import { daysBetween } from "./supplies.ts";
 
 // ── Medical sheets ───────────────────────────────────────────────────────────
@@ -124,7 +126,7 @@ export interface MedicalSheet {
 }
 
 /** What `POST` and `PUT /api/medical-sheets` take: a record, or an armoured message, never both. */
-export interface MedicalSheetInput {
+export interface MedicalSheetInput extends HouseholdWrite {
   memberId: string | null;
   name: string;
   record?: MedicalRecord;
@@ -133,6 +135,11 @@ export interface MedicalSheetInput {
   baseUpdatedAt?: number;
   /** For `PUT` of a record over an encrypted sheet: says that taking the encryption off is meant. */
   removeEncryption?: boolean;
+  /**
+   * For `PUT` of a sheet for nobody in the household: the household the person chose to
+   * keep it with. Left out, it stays where it is (a sheet is never moved by an edit).
+   */
+  keepWith?: string;
 }
 
 export interface MedicalSheetsResponse {
@@ -285,11 +292,13 @@ export interface CommsResolved {
 }
 
 export interface CommsResponse {
+  /** The household the plan is (the current one): a save names it (`HouseholdWrite`). */
+  householdId: string;
   plan: CommsPlan;
   resolved: CommsResolved;
 }
 
-export type CommsInput = Omit<CommsPlan, "updatedAt"> & { baseUpdatedAt?: number | null };
+export type CommsInput = Omit<CommsPlan, "updatedAt"> & HouseholdWrite & { baseUpdatedAt?: number | null };
 
 /** "145.500 MHz", from hertz. */
 export const megahertz = (hz: number): string => `${(hz / 1e6).toFixed(hz % 1000 === 0 ? 3 : 4)} MHz`;
@@ -325,6 +334,8 @@ export interface BinderMade {
 }
 
 export interface BinderStatus {
+  /** The household the binder is (the current one): "made" names it (`HouseholdWrite`). */
+  householdId: string;
   made: BinderMade | null;
   /** When each part's content last changed; null when it has none. */
   changedAt: Record<BinderPart, number | null>;

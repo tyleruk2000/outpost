@@ -18,6 +18,7 @@ import { ChooseName } from "@/features/board/compose";
 import { useBoardSummary, useDeviceName } from "@/features/board/data";
 import { libraryQuestion } from "@/features/household-papers/paper-pdf";
 import { ForHousehold } from "@/features/households/for-household";
+import { HOLD, useHouseholdForm, useOpenedFor } from "@/features/households/household-moved";
 import { PdfActions } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
@@ -79,20 +80,38 @@ function LineRow({ line, onEdit, onRemove }: { line: EventLogLine; onEdit: () =>
   );
 }
 
-function EditDialog({ line, name, onClose }: { line: EventLogLine | null; name: string; onClose: () => void }) {
-  const edit = useEditLine();
+function EditDialog({
+  line,
+  name,
+  householdId,
+  onClose,
+}: {
+  line: EventLogLine | null;
+  name: string;
+  householdId: string | undefined;
+  onClose: () => void;
+}) {
+  const { openedFor } = useOpenedFor(householdId);
+  const edit = useEditLine(openedFor);
   const [text, setText] = useState(line?.text ?? "");
   const [when, setWhen] = useState(line ? localInput(line.at) : "");
   const [problem, setProblem] = useState<string | null>(null);
+  const household = useHouseholdForm({
+    hold: HOLD.log,
+    openedFor,
+    dirty: text !== (line?.text ?? "") || when !== (line ? localInput(line.at) : ""),
+    onReload: onClose,
+  });
   if (!line) return null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (household.moved) return;
     const at = fromLocalInput(when);
     edit.mutate(
       { id: line.id, by: name, text, ...(at !== null && at !== line.at ? { at } : {}), baseUpdatedAt: line.updatedAt },
       {
         onSuccess: onClose,
-        onError: (error) => setProblem(errorMessage(error)),
+        onError: (error) => (household.refused(error) ? undefined : setProblem(errorMessage(error))),
       },
     );
   };
@@ -112,12 +131,13 @@ function EditDialog({ line, name, onClose }: { line: EventLogLine | null; name: 
                 {problem}
               </p>
             ) : null}
+            {household.notice}
           </DialogBody>
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" loading={edit.isPending}>
+            <Button type="submit" variant="primary" loading={edit.isPending} disabled={household.moved !== null}>
               Save
             </Button>
           </DialogFooter>
@@ -127,16 +147,36 @@ function EditDialog({ line, name, onClose }: { line: EventLogLine | null; name: 
   );
 }
 
-function AddLine({ name, planInUse }: { name: string; planInUse: { id: string; name: string } | null }) {
-  const add = useAddLine();
+function AddLine({
+  name,
+  planInUse,
+  householdId,
+}: {
+  name: string;
+  planInUse: { id: string; name: string } | null;
+  /** The household the log was read for: a line typed here goes to it or nowhere. */
+  householdId: string;
+}) {
+  const { openedFor, reopen } = useOpenedFor(householdId);
+  const add = useAddLine(openedFor);
   const [text, setText] = useState("");
   const [earlier, setEarlier] = useState(false);
   const [when, setWhen] = useState(() => localInput(Date.now()));
   const [linked, setLinked] = useState(true);
+  // A line being typed holds the log as it was opened; it goes to that household or nowhere.
+  const household = useHouseholdForm({
+    hold: HOLD.log,
+    openedFor,
+    dirty: text.trim() !== "",
+    onReload: () => {
+      setText("");
+      reopen(undefined);
+    },
+  });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim() || household.moved) return;
     const at = earlier ? fromLocalInput(when) : null;
     add.mutate(
       { author: name, text: text.trim(), ...(at !== null ? { at } : {}), planId: planInUse && linked ? planInUse.id : null },
@@ -145,7 +185,7 @@ function AddLine({ name, planInUse }: { name: string; planInUse: { id: string; n
           setText("");
           setEarlier(false);
         },
-        onError: (error) => notify.error(errorMessage(error)),
+        onError: (error) => (household.refused(error) ? undefined : notify.error(errorMessage(error))),
       },
     );
   };
@@ -194,10 +234,11 @@ function AddLine({ name, planInUse }: { name: string; planInUse: { id: string; n
         </Field>
       ) : null}
       <div>
-        <Button type="submit" variant="primary" loading={add.isPending} disabled={!text.trim()}>
+        <Button type="submit" variant="primary" loading={add.isPending} disabled={!text.trim() || household.moved !== null}>
           Add to the log
         </Button>
       </div>
+      {household.notice}
     </form>
   );
 }
@@ -211,8 +252,8 @@ export default function LogPage() {
   // The start of the span is fixed when it is chosen, so that the key does not change on every render.
   const [from, setFrom] = useState<number | null>(null);
   const log = useEventLog(from, others);
-  const toNotes = useLogToNotes();
-  const remove = useRemoveLine();
+  const toNotes = useLogToNotes(log.data?.householdId);
+  const remove = useRemoveLine(log.data?.householdId);
   const navigate = useNavigate();
   const [editing, setEditing] = useState<EventLogLine | null>(null);
   const [removing, setRemoving] = useState<EventLogLine | null>(null);
@@ -273,7 +314,7 @@ export default function LogPage() {
         </Section>
       ) : log.data ? (
         <Section title="Add a line">
-          <AddLine name={name} planInUse={log.data.planInUse} />
+          <AddLine name={name} planInUse={log.data.planInUse} householdId={log.data.householdId} />
         </Section>
       ) : null}
 
@@ -357,7 +398,9 @@ export default function LogPage() {
         </Section>
       ) : null}
 
-      {name && editing ? <EditDialog key={editing.id} line={editing} name={name} onClose={() => setEditing(null)} /> : null}
+      {name && editing ? (
+        <EditDialog key={editing.id} line={editing} name={name} householdId={log.data?.householdId} onClose={() => setEditing(null)} />
+      ) : null}
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}

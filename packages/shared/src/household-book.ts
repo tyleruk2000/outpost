@@ -16,6 +16,7 @@
  * reference layer, the climate for home, terrain) is said in the book, with where to get it.
  */
 
+import type { HouseholdWrite } from "./households.ts";
 import { toblerKmh, WALK_PACES, type WalkPaceId } from "./walk-reach.ts";
 import type { ClimateMonth } from "./weather.ts";
 
@@ -270,6 +271,8 @@ export type BookStepId = (typeof BOOK_STEPS)[number]["id"];
 
 /** `GET /api/household-book`. */
 export interface BookResponse {
+  /** The household the book is (the current one): a save names it (`HouseholdWrite`). */
+  householdId: string;
   answers: BookAnswers;
   /** Null until the answers are first saved. */
   answersAt: number | null;
@@ -296,7 +299,7 @@ export type BookSource = (typeof BOOK_SOURCES)[number]["id"];
 export const BOOK_SOURCE_IDS = BOOK_SOURCES.map((source) => source.id) as [BookSource, ...BookSource[]];
 
 /** `PUT /api/household-book`. */
-export type BookInput = BookAnswers & { baseAnswersAt?: number | null };
+export type BookInput = BookAnswers & HouseholdWrite & { baseAnswersAt?: number | null };
 
 /** The record of the last book made. */
 export interface BookMade {
@@ -311,9 +314,10 @@ export interface BookMade {
   fromBinder?: boolean;
 }
 
-export type BookMadeInput = Omit<BookMade, "madeAt" | "fingerprints" | "fromBinder"> & {
-  fingerprints?: Partial<Record<BookSource, string>>;
-};
+export type BookMadeInput = Omit<BookMade, "madeAt" | "fingerprints" | "fromBinder"> &
+  HouseholdWrite & {
+    fingerprints?: Partial<Record<BookSource, string>>;
+  };
 
 /** What a part of the old binder was made from, as the book's sources: a binder out of date in a part is a book out of date in these. */
 export const BINDER_PART_SOURCES: Record<string, BookSource[]> = {

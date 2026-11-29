@@ -27,6 +27,7 @@ import type { AppContext } from "../../core/context.ts";
 import { badRequest, conflict, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
 import { gardenSettings, gardenSowings } from "../../db/schema.ts";
+import { forCurrentHousehold } from "../households/opened-for.ts";
 
 export interface GardenService {
   get(): GardenResponse;
@@ -138,6 +139,7 @@ export async function registerGarden(app: FastifyInstance, ctx: AppContext): Pro
 
   const service: GardenService = {
     get: () => ({
+      householdId: householdId(),
       settings: settings(),
       sowings: db
         .select()
@@ -209,10 +211,13 @@ export async function registerGarden(app: FastifyInstance, ctx: AppContext): Pro
   const id = (request: { params: unknown }) => idParams.parse(request.params).id;
 
   app.get("/api/garden", async () => service.get());
-  app.put("/api/garden/settings", async (request) => ({ settings: service.saveSettings(settingsSchema.parse(request.body)) }));
-  app.post("/api/garden/sowings", async (request) => ({ sowing: service.create(sowingSchema.parse(request.body)) }));
-  app.put("/api/garden/sowings/:id", async (request) => ({ sowing: service.update(id(request), sowingSchema.parse(request.body)) }));
+  // Every change names the household it was opened for (households/opened-for.ts).
+  const write = (request: { body?: unknown; query?: unknown }) => forCurrentHousehold(ctx, request);
+  app.put("/api/garden/settings", async (request) => ({ settings: service.saveSettings(settingsSchema.parse(write(request))) }));
+  app.post("/api/garden/sowings", async (request) => ({ sowing: service.create(sowingSchema.parse(write(request))) }));
+  app.put("/api/garden/sowings/:id", async (request) => ({ sowing: service.update(id(request), sowingSchema.parse(write(request))) }));
   app.delete("/api/garden/sowings/:id", async (request) => {
+    write(request);
     service.remove(id(request));
     return { ok: true };
   });

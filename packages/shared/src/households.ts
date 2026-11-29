@@ -203,6 +203,52 @@ export interface PersonHolds {
   medicalSheets: number;
 }
 
+// ── A household write names its household ────────────────────────────────────
+
+/**
+ * What every write that belongs to one household carries: the household the screen read
+ * what it changes from (in a JSON body as `householdId`; on a DELETE, or a POST with no
+ * body, as `?household=`). If another household has been made current since, the write is
+ * refused with 409 (`HouseholdMovedDetails`) and nothing is saved. Left out (an older
+ * page, a script): the current household.
+ */
+export interface HouseholdWrite {
+  householdId?: string;
+}
+
+/** The query parameter a write with no body names its household by. */
+export const HOUSEHOLD_WRITE_PARAM = "household";
+
+/** 409 `details` when a write was opened for a household that is no longer current. */
+export interface HouseholdMovedDetails {
+  householdMoved: true;
+  /** The household the screen was opened for, and its name (null when it has been removed). */
+  openedFor: string;
+  openedForName: string | null;
+  /** The household current now. */
+  currentId: string;
+  currentName: string;
+}
+
+/** "This was opened for Home, and Outpost is now on Caravan. Nothing was saved." */
+export function householdMovedMessage(openedForName: string | null, currentName: string): string {
+  const opened = openedForName === null ? "a household that has since been removed" : openedForName;
+  return `This was opened for ${opened}, and Outpost is now on ${currentName}. Nothing was saved.`;
+}
+
+export function isHouseholdMoved(details: unknown): details is HouseholdMovedDetails {
+  return typeof details === "object" && details !== null && (details as { householdMoved?: unknown }).householdMoved === true;
+}
+
+/**
+ * Supplies' Household save refused (409 `details`) until `?confirm=true`: those left out
+ * who would go from the People list (they are in no other household) and have medical
+ * sheets. Their sheets are kept, linked to nobody, with this household.
+ */
+export interface PeopleLeavingHolds {
+  leaving: Array<{ id: string; name: string; medicalSheets: number }>;
+}
+
 /** Published whenever a household, its people or the current one changes. `currentChanged` resets every screen. */
 export const HOUSEHOLDS_CHANGED = "households.changed";
 export interface HouseholdsChangedData {

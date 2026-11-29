@@ -69,7 +69,8 @@ things for a household):
 | `ensure()` | Stores the first household if none is stored. Call it before inserting a row keyed to a household. |
 | `create`, `update`, `holds`, `remove`, `setPeople`, `setHere`, `positions` | What the routes do. |
 | `people.list/get/create/update/remove` | The People list. |
-| `syncMembers(ids)` | Used by Supplies' household screen (below). |
+| `expectCurrent(id)` | Refuses (409) a write opened for a household no longer current (see "A household write names its household"). |
+| `syncMembers(ids, { confirm })` | Used by Supplies' household screen (below), inside its transaction; answers what to publish once it has committed. |
 | `kept.count()`, `kept.eraseAll()` | For Erase everything (wired in `manage/cleanup.ts`). |
 
 ## The API
@@ -97,13 +98,73 @@ sheets (`theirMedicalSheets`). The 409 says all of this before anything goes.
 
 `PUT /api/supplies/household` still takes `members`: they are the current household's
 people. One left out leaves that household, and goes from the People list only if it is
-in no other household. Every other supplies route is the current household's; an item or
-shopping line of another household is 404. The 5,000-item limit is per household. A CSV
-preview answers `household` (`{ id, name }`, the current one it was read against) and
-`POST /api/supplies/import/apply` takes it back as `householdId`: if another household
-has been made current since, the apply is 409 and nothing is brought in (left out, by an
-older page: the current household). `GET /api/supplies/outlooks` gives every
-household's days of food and water, the current one first (Home's lines).
+in no other household, by `people.remove`'s rules: while one of those has a medical
+sheet the save is 409 with `PeopleLeavingHolds` (`{ leaving: [{ id, name,
+medicalSheets }] }`) and nothing changes; `?confirm=true` saves, and their sheets are
+kept, linked to nobody, with this household (`households.syncMembers`, which publishes
+`households.changed` only once supplies' transaction has committed). Every other
+supplies route is the current household's; an item or shopping line of another
+household is 404. The 5,000-item limit is per household. A CSV preview answers
+`household` (`{ id, name }`, the current one it was read against) and `POST
+/api/supplies/import/apply` takes it back as `householdId` (below). `GET
+/api/supplies/outlooks` gives every household's days of food and water, the current one
+first (Home's lines).
+
+## A household write names its household
+
+One household is current for the whole Outpost and any device may change it, so a
+screen opened on Home can save after someone has made Caravan current. **Every write
+that belongs to the current household names the household its screen read**:
+`householdId` in a JSON body, or `?household=` on a DELETE or a POST with no body
+(`HouseholdWrite`, `HOUSEHOLD_WRITE_PARAM`). The route passes the request through
+`forCurrentHousehold(ctx, request)` (`households/opened-for.ts`) before anything else; it
+calls `households.expectCurrent(id)` and answers the body without `householdId`, for
+the route's own (often strict) schema. One opened for another household is 409, with
+`householdMovedMessage` ("This was opened for Home, and Outpost is now on Caravan.
+Nothing was saved.") and `HouseholdMovedDetails` (`householdMoved`, `openedFor`,
+`openedForName`, `currentId`, `currentName`); nothing is saved. Left out (an older page,
+a script, a chat tool) is the current household. Each answer the screens read such
+writes from carries `householdId`: `SuppliesResponse`, `ShoppingList`, `GardenResponse`,
+`EventLogResponse`, `RoutineChecksResponse`, `EmergencyPlansResponse`, `CommsResponse`,
+`BookResponse`, `BinderStatus` (and `MedicalSheetsResponse.household`).
+
+| Write | Names its household |
+| --- | --- |
+| Supplies: items (add, change, adjust, delete), Household, shopping (work out, add, change, delete, bought), import apply | yes |
+| Garden: last frost, sowings (add, change, delete) | yes |
+| Log of events (add, change, delete, to Notes), routine checks (add, suggested, change, delete, done) | yes |
+| Keeping in touch, household book and book made, binder made | yes |
+| A new emergency plan, a plan's copy (into the current household) | yes |
+| A new medical sheet (one for nobody in particular is kept with the current household) | yes |
+| An emergency plan's change, ticks, start, reset, reviewed, opened; a medical sheet's change or removal | no: by the row's own id, whichever household it is |
+| Power plans | no: `householdId` on the plan says whose it is |
+| Households, their people, home and position; the People list | no: by the household's id in the path, or the person's |
+| The offline drill's runs, weather, contacts, Morse | no: the whole Outpost's |
+
+On the web (`features/households/household-moved.tsx`):
+
+- A form keeps the household it was opened for (`useOpenedFor`), and a list sends the
+  `householdId` of the answer it shows, never the current one at the moment of saving.
+  Every write builds its body with `namedFor(body, householdId)` or its URL with
+  `forHousehold(url, householdId)`; both refuse to send without one, and
+  `household-writes.test.ts` fails on any per-household `api.post/put/patch/delete` in the
+  source that uses neither.
+- **A form with unsaved changes keeps its screen and its draft when the current
+  household changes under it.** It calls `useHouseholdForm({ hold, openedFor, dirty,
+  onReload })`; the screen's query hooks pass through `useHeldQuery(hold, query)`, so that
+  while the form is dirty they answer the data it was opened with, also while every query
+  is read again after a switch (and once read, if the data is another household's): the
+  screen does not drop to its loading state and nothing is unmounted. The hook's
+  `notice` ("This was opened for Home, and Outpost is now on Caravan. Nothing was saved.
+  What you typed is still here.", **Switch back to Home**, **Open Caravan's instead**) is
+  shown, and Save is blocked, while `moved` is set: seen live from the households list,
+  or from a refused save passed to `refused(error)`. Switching back keeps the draft;
+  opening the current household's drops it (`onReload`) and reads everything again. The
+  hold keys are `HOLD` (supplies, book, keeping in touch, medical sheets, garden, checks,
+  log, plans). A screen built from other queries too asks `useHolding(key)` before showing
+  its loading state.
+- A toast alone is for one-press actions with nothing typed (plus and minus, a tick, a
+  removal); a form shows the notice. A new per-household form must do the same.
 
 Types: `HouseholdDto` (named so because `Household` is still the supplies settings type,
 also exported as `SupplyHousehold`), `HouseholdHome`, `HouseholdPosition`, `Person` (the

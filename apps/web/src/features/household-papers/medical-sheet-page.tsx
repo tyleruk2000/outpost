@@ -17,10 +17,12 @@ import { SAVE_BAR_ROOM, SaveBar } from "@/components/save-bar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/misc";
+import { Select, Skeleton } from "@/components/ui/misc";
 import { move, RowTools, removeAt, replaceAt } from "@/features/emergency-plans/list-edit";
 import { ContactPicker } from "@/features/emergency-plans/people-section";
 import { getEngine } from "@/features/encryption/engine";
+import { HOLD, useHouseholdForm } from "@/features/households/household-moved";
+import { useHousehold, usePeople } from "@/features/households/use-household";
 import { PdfActions } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
@@ -92,6 +94,9 @@ function CareField({
   );
 }
 
+const KEEP_AS_IT_IS = "__as-it-is__";
+const NOBODY_HERE = "__nobody-here__";
+
 function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record: MedicalRecord; opened: OpenedSheet | null }) {
   const save = useSaveSheet();
   const remove = useRemoveSheet();
@@ -107,6 +112,20 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
   const [pickingKin, setPickingKin] = useState(false);
   const today = localDay();
   const contacts = useContactsById(contactIdsOf(record));
+  // A sheet is changed by its own id, whichever household is current: unsaved changes only hold the screen.
+  useHouseholdForm({ hold: HOLD.medical, openedFor: undefined, dirty });
+  // A sheet still linked to someone no longer on the People list stays where it is shown; whose it
+  // is now is the person's choice here, never a side effect of saving it.
+  const people = usePeople().data;
+  const here = useHousehold().data;
+  const orphaned = sheet.memberId !== null && people !== undefined && !people.some((person) => person.id === sheet.memberId);
+  const [owner, setOwner] = useState<string>(KEEP_AS_IT_IS);
+  const ownerInput = (): { memberId: string | null; keepWith?: string } =>
+    owner === KEEP_AS_IT_IS
+      ? { memberId: sheet.memberId }
+      : owner === NOBODY_HERE
+        ? { memberId: null, keepWith: here?.household.id }
+        : { memberId: owner };
 
   const change = (next: Partial<MedicalRecord>) => {
     setRecord((current) => ({ ...current, ...next }));
@@ -125,7 +144,7 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
         try {
           await save.mutateAsync({
             id: sheet.id,
-            input: { memberId: sheet.memberId, name: name.trim(), armor, baseUpdatedAt: sheet.updatedAt },
+            input: { ...ownerInput(), name: name.trim(), armor, baseUpdatedAt: sheet.updatedAt },
           });
         } catch (failure) {
           holdOpened(sheet.id, opened);
@@ -135,7 +154,7 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
         await save.mutateAsync({
           id: sheet.id,
           input: {
-            memberId: sheet.memberId,
+            ...ownerInput(),
             name: name.trim(),
             record,
             baseUpdatedAt: sheet.updatedAt,
@@ -173,6 +192,32 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
       <p className="text-small text-ink-muted">{MEDICAL_CAVEAT}</p>
 
       <Section title="Who" className="mt-6">
+        {orphaned ? (
+          <div className="mb-4">
+            <Field
+              label="Whose sheet this is"
+              hint="It is linked to someone no longer on the People list. Until you choose, it stays where it is."
+            >
+              {(ids) => (
+                <Select<string>
+                  {...ids}
+                  value={owner}
+                  onChange={(next) => {
+                    setOwner(next);
+                    setDirty(true);
+                  }}
+                  options={[
+                    { value: KEEP_AS_IT_IS, label: "Leave it as it is" },
+                    ...(here ? [{ value: NOBODY_HERE, label: `Nobody in particular, kept with ${here.household.name}` }] : []),
+                    ...(people ?? [])
+                      .filter((person) => person.kind === "person" && here?.household.personIds.includes(person.id))
+                      .map((person) => ({ value: person.id, label: person.name || "A person with no name" })),
+                  ]}
+                />
+              )}
+            </Field>
+          </div>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Name">
             {(ids) => (

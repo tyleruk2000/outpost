@@ -95,7 +95,7 @@ export function createBinderService(
       const made = read();
       const at = changedAt();
       const now = fingerprints.binder();
-      return { made, changedAt: at, fingerprints: now, stale: staleParts(made, at, now) };
+      return { householdId: rowId(), made, changedAt: at, fingerprints: now, stale: staleParts(made, at, now) };
     },
     made(input) {
       const values = {

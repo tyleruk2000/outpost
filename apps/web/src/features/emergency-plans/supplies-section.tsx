@@ -111,7 +111,7 @@ export function SuppliesSection({
   onChange: (patch: { supplies?: PlanSupply[]; days?: number | null }) => void;
 }) {
   const stock = useSupplies();
-  const add = useAddToShopping();
+  const add = useAddToShopping(stock.data?.householdId);
   const template = templateById(templateId);
   const [name, setName] = useState("");
   const held: HeldRow[] = useMemo(() => {

@@ -3,7 +3,7 @@
  * else the household looks after. Says plainly who can read them, since Outpost has no
  * accounts, and holds the two switches that let them into search and the model's tools.
  */
-import { emptyMedicalRecord, localDay, type MedicalSheet, medicinesRunningLow } from "@outpost/shared";
+import { emptyMedicalRecord, localDay, type MedicalSheet, medicinesRunningLow, type PersonDto } from "@outpost/shared";
 import { ChevronRight, LockKeyhole, ShieldAlert } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router";
@@ -13,6 +13,8 @@ import { Field, Input } from "@/components/ui/input";
 import { Skeleton, Switch } from "@/components/ui/misc";
 import { useSupplies } from "@/features/emergency-plans/data";
 import { ForHousehold } from "@/features/households/for-household";
+import { HOLD, useHolding, useHouseholdForm } from "@/features/households/household-moved";
+import { usePeople } from "@/features/households/use-household";
 import { KeepMedicalRow } from "@/features/kept/keep-controls";
 import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
@@ -21,6 +23,17 @@ import { plural } from "@/lib/utils";
 import { useMedicalSheets, useSaveSheet } from "./data";
 import { useOpenedSheets } from "./medical-crypto";
 import { medicineLeftWords, recordOf } from "./medical-words";
+
+/**
+ * What the list says of a sheet for no one in the household: for nobody in particular, for
+ * someone in another household, or still linked to someone no longer on the People list
+ * (left so by an older Outpost; the sheet is kept as it is, for the person to see to).
+ */
+export function otherWords(sheet: MedicalSheet, people: readonly PersonDto[] | undefined): string {
+  if (!sheet.memberId) return "not in the household";
+  if (people && !people.some((person) => person.id === sheet.memberId)) return "linked to someone no longer on the People list";
+  return "no longer in the household";
+}
 
 /** What the list says of one sheet, without opening it. */
 export function sheetSummary(sheet: MedicalSheet | undefined, record: ReturnType<typeof recordOf>, today: string): string[] {
@@ -38,22 +51,35 @@ export function sheetSummary(sheet: MedicalSheet | undefined, record: ReturnType
 export default function MedicalPage() {
   const sheets = useMedicalSheets();
   const supplies = useSupplies();
+  const everyone = usePeople();
   const opened = useOpenedSheets();
   const save = useSaveSheet();
   const settings = useUpdateSettings();
   const navigate = useNavigate();
   const [other, setOther] = useState("");
   const today = localDay();
+  // A name typed for someone else holds the screen as it was opened; a new sheet goes to that household or nowhere.
+  const household = useHouseholdForm({
+    hold: HOLD.medical,
+    openedFor: sheets.data?.household?.id,
+    dirty: other.trim() !== "",
+    onReload: () => setOther(""),
+  });
+  const holding = useHolding(HOLD.medical);
 
   const people = (supplies.data?.household.members ?? []).filter((member) => member.kind === "person");
   const list = sheets.data?.sheets ?? [];
   const byMember = new Map(list.filter((sheet) => sheet.memberId).map((sheet) => [sheet.memberId!, sheet]));
   const others = list.filter((sheet) => !sheet.memberId || !people.some((person) => person.id === sheet.memberId));
 
+  // A new sheet is kept with the household these sheets were read for, or with none if another is current now.
   const make = (memberId: string | null, name: string) =>
     save.mutate(
-      { id: null, input: { memberId, name, record: emptyMedicalRecord() } },
-      { onSuccess: (sheet) => navigate(`/prepare/medical/${sheet.id}`), onError: (error) => notify.error(errorMessage(error)) },
+      { id: null, input: { memberId, name, record: emptyMedicalRecord(), householdId: sheets.data?.household?.id } },
+      {
+        onSuccess: (sheet) => navigate(`/prepare/medical/${sheet.id}`),
+        onError: (error) => (household.refused(error) ? undefined : notify.error(errorMessage(error))),
+      },
     );
 
   const row = (key: string, name: string, sheet: MedicalSheet | undefined, onMake: () => void, aside?: string) => (
@@ -92,7 +118,7 @@ export default function MedicalPage() {
 
   const addOther = (event: FormEvent) => {
     event.preventDefault();
-    if (other.trim()) make(null, other.trim());
+    if (other.trim() && !household.moved) make(null, other.trim());
   };
 
   return (
@@ -108,7 +134,7 @@ export default function MedicalPage() {
         gives no medical advice: it checks no dose, interaction or allergy.
       </Notice>
 
-      {sheets.isPending || supplies.isPending ? (
+      {sheets.isPending || (supplies.isPending && !holding) ? (
         <Skeleton className="mt-8 h-48" />
       ) : sheets.isError ? (
         <div className="mt-8">
@@ -138,9 +164,7 @@ export default function MedicalPage() {
                     make(person.id, person.name || "Unnamed"),
                   ),
                 )}
-                {others.map((sheet) =>
-                  row(sheet.id, sheet.name, sheet, () => undefined, sheet.memberId ? "no longer in the household" : "not in the household"),
-                )}
+                {others.map((sheet) => row(sheet.id, sheet.name, sheet, () => undefined, otherWords(sheet, everyone.data)))}
               </Rows>
             )}
             <KeepMedicalRow
@@ -165,9 +189,10 @@ export default function MedicalPage() {
                   />
                 )}
               </Field>
-              <Button type="submit" disabled={!other.trim()} loading={save.isPending}>
+              <Button type="submit" disabled={!other.trim() || household.moved !== null} loading={save.isPending}>
                 Make a sheet
               </Button>
+              {household.notice}
             </form>
           </Section>
 
