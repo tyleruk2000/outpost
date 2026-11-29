@@ -466,7 +466,8 @@ export function Sidebar({
           <div
             ref={regionRef}
             className={cn(
-              "flex flex-col px-3 pb-2",
+              // The screen in view is scrolled to sit above the fade at the foot, not under it, where it was dimmed.
+              "flex flex-col px-3 pb-2 [&_[aria-current=page]]:scroll-mb-8",
               large ? "flex-none" : "scroll-quiet min-h-0 flex-1 overflow-y-auto [scrollbar-color:var(--spine-border)_transparent]",
               collapsed && "px-2",
             )}

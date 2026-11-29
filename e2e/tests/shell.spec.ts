@@ -203,3 +203,19 @@ test.describe("storage", () => {
     }
   });
 });
+
+test("on a 13-inch laptop the screen in view is shown clear of the sidebar's fade, not dimmed under it", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const screen of ["/tools/garden", "/radio/heard", "/games"]) {
+    await page.goto(screen);
+    const lit = page.locator('aside[aria-label="Main"] nav [aria-current="page"]').first();
+    await expect(lit).toBeInViewport();
+    // The tree arrives a moment after the screen and the sidebar looks again, so it is let settle.
+    await page.waitForTimeout(1600);
+    const fade = page.locator('aside[aria-label="Main"] [data-more-below]');
+    if ((await fade.count()) === 0) continue;
+    const litBox = (await lit.boundingBox())!;
+    const fadeBox = (await fade.boundingBox())!;
+    expect(litBox.y + litBox.height, `${screen}: the lit row runs under the fade`).toBeLessThanOrEqual(fadeBox.y + 1);
+  }
+});

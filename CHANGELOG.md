@@ -1037,6 +1037,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   the tabs come a row sooner.
 - A household's page draws one hairline between the last person and **Save people**, not
   two.
+- On a short laptop window the screen in view is scrolled into the sidebar clear of the
+  fade at its foot; it was put just under the fade, dimmed (Games, Garden, Heard on the
+  radio at 1280 × 720).
 
 ### Security
 
