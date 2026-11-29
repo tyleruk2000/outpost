@@ -214,7 +214,12 @@ export function intentOf(query: IntentQuery): Intent {
     medical:
       readsMedical(
         stemmed,
-        query.typed ? query.typed.flatMap((word) => word.toLowerCase().split(/[^\p{L}\p{N}]+/u)).filter(Boolean).map((word) => stem(word)) : stemmed,
+        query.typed
+          ? query.typed
+              .flatMap((word) => word.toLowerCase().split(/[^\p{L}\p{N}]+/u))
+              .filter(Boolean)
+              .map((word) => stem(word))
+          : stemmed,
       ) || phrase.includes("first aid"),
     howTo:
       ignored.some((word) => HOW_WORDS.has(word)) ||

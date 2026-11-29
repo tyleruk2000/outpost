@@ -17,7 +17,7 @@
  */
 import type Database from "better-sqlite3";
 import { belongsTo, type Owners } from "./owners.ts";
-import { ACTION_WORDS, groupExpression, PARTICLES, HIT_CLOSE, HIT_OPEN, type ParsedQuery, toFtsQuery } from "./query.ts";
+import { ACTION_WORDS, groupExpression, HIT_CLOSE, HIT_OPEN, PARTICLES, type ParsedQuery, toFtsQuery } from "./query.ts";
 import { inverseFrequency, type ScoreParts, type ScoringTerm, scoreFields, scoringTerms } from "./score.ts";
 
 /** How many items, at least, are scored again: enough that BM25's order only decides what is looked at. */

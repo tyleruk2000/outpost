@@ -391,6 +391,24 @@ word).
   "how do I preserver a fish" the library holds canning only. Note that a question whose only
   graded results are grade 1 scores 1.00 when those come first ("change headlight", "how to
   catch animal"): read such a score with its `expect`.
+- Set "dev-29-nov" in `queries.json`: 39 development questions and 4 the fixture library
+  cannot answer, written on 29 November 2026 from the measurer's kinds of failure in the
+  owner's set alone (everyday verbs and colloquial wording, a verb's sense decided by its
+  object, ranking, nothing in the library), without its questions or results being seen.
+  Tuned on; reported apart ("development questions of 29 November", and the questions
+  before them as "tuned questions before 29 November", which the assertions use), and
+  not measured against the reference collections, which were not recorded for them. The
+  changes made with them: no slip for a word already in the question; the best partial
+  matches when nothing holds most of the words, and the words the library never mentions
+  when nothing is found; medical sense read by the object; action words weighed at 0.75;
+  "much"/"many" after "how" left out; no slip for a word search knows. Before → after,
+  keyword (with meaning): tuned before 0.774 → 0.787 (0.783 → 0.795); development 0.328 →
+  0.355, own items 0.470 → 0.559 (own items with meaning 0.623 → 0.667); held-out 0.606 →
+  0.606; blind-b 0.464 → 0.464 (0.462 → 0.462); owner-29-nov 0.506 → 0.532 (0.508 →
+  0.534), own items 0.722 → 0.788 (0.811 → 0.877). A table of everyday verbs beside
+  objects (swap a battery, clean water, keep bread, a dead battery) was tried and dropped:
+  it raised the development questions (own items 0.539 → 0.590) and lowered the owner's
+  set (0.532 → 0.519, through reference articles), the mark of fitting.
 - `node scripts/search-eval.mjs http://host:8080` runs it against a running Outpost with
   GET requests only and grades by pattern, each set apart as well (a dropped connection is
   asked once more); `--rescore` also orders that server's
