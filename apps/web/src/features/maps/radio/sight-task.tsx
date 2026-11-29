@@ -8,6 +8,7 @@
 import { ArrowUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useBackLayer } from "../back/use-back";
 import { pressWord } from "../lib/press";
 import type { MapEngine } from "../map/engine";
 import { sheetPad, TaskBarShell, TaskSheet } from "../task/frame";
@@ -19,6 +20,7 @@ import type { Sight, SightEndName } from "./use-sight";
 const LETTER: Record<SightEndName, "A" | "B"> = { from: "A", to: "B" };
 
 export function SightBar({ sight, onClose }: { sight: Sight; onClose: () => void }) {
+  useBackLayer("task:sight", onClose);
   const row = (which: SightEndName) => {
     const end = sight[which];
     const letter = LETTER[which];

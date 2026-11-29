@@ -31,6 +31,7 @@ import { HeardGroup } from "@/features/heard/heard";
 import { SatellitesLayerPanel, type useSatellitesOnMap } from "@/features/satellites/map";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useBackLayer } from "../back/use-back";
 import type { useDeleteMarker, useSaveMarker, useSaveRoute } from "../data";
 import type { Directions } from "../directions/use-directions";
 import { FindRoutePanel } from "../find-route/find-route-panel";
@@ -183,6 +184,15 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
   const r = input.route;
   const { picked, unpick } = browse;
   const savedRoadRoutes = useSavedRoadRoutes();
+  // Back closes a page of the sheet (back/use-back.ts): a route's page back to Routes, a page back to the Maps list.
+  // A route's page is under its card while the card is open (the route picked out): it is its page once the card goes.
+  const routePage = !isDesktop && !input.busy && !picked && page === "routes";
+  // While something else is in hand (a task hides the sheet) the page is not what Back closes; it is again afterwards.
+  useBackLayer(!isDesktop && !input.busy && page !== "maps" ? `page:${page}` : null, () =>
+    setPanel((current) => ({ ...current, tab: "maps" })),
+  );
+  useBackLayer(routePage && r.phoneSaved ? "page:saved-route" : null, () => r.setPhoneSaved(null));
+  useBackLayer(routePage && !r.phoneSaved && r.selectedTrack ? "page:route" : null, () => r.setTrackId(null));
 
   // A picked thing gives way to what is taken up next; a route picked out with its card is put back; a saved road
   // route's line goes with its card, unless its page or Directions has it now.

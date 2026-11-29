@@ -146,6 +146,9 @@ place you found and in the menu a long press opens, and in **Routes**.
   - **Options** has the stops (**Add a stop**, up to ten, each removed with ✕), the way of
     travelling, kilometres or miles, the sea crossing when there is one, and **Save GPX**.
 
+**Back** undoes the last thing opened: the picker, choosing on the map, a step, the Steps,
+Print or Options page, then Directions itself; it leaves Maps only when nothing is open.
+
 If the route cannot be planned, the sheet says why, with what puts it right first
 (**Change the end**, or **Add roads for France**) and **Try again**.
 

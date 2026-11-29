@@ -24,6 +24,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Checkbox, Segmented, Select, Skeleton, Spinner } from "@/components/ui/misc";
 import { ApiError, errorMessage } from "@/lib/api";
 import { cn, plural } from "@/lib/utils";
+import { useBackLayer } from "../back/use-back";
 import { useStoredState } from "../hooks";
 import { formatDistance, formatDistanceWithMiles, type LatLon } from "../lib/geo";
 import type { MapEngine } from "../map/engine";
@@ -130,6 +131,7 @@ export function FindRoutePanel({
   /** On a phone the panel is a sheet over the map: this lowers it so a preview can be seen. */
   onNeedMap: () => void;
 }) {
+  useBackLayer(phone ? "task:find-route" : null, onClose);
   const sources = useRouteSources();
   const search = useRouteSearch();
   const preview = useRoutePreview();

@@ -43,6 +43,7 @@ import {
 import { Spinner, Tooltip } from "@/components/ui/misc";
 import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
+import { useBackLayer } from "./back/use-back";
 import type { LocateState } from "./hooks";
 import type { ContourReach } from "./lib/contours";
 import { formatPosition, type ReadoutFormat } from "./lib/coords";
@@ -610,6 +611,7 @@ export function MapCard({
   title,
   titleHidden,
   onClose,
+  back = true,
   closeLabel,
   action,
   focusOnOpen,
@@ -633,10 +635,13 @@ export function MapCard({
    */
   titleHidden?: boolean;
   onClose?: () => void;
+  /** Back closes it, as Close does (back/use-back.ts): false for a card nobody opened (where the device is, first use). */
+  back?: boolean;
   closeLabel?: string;
   children: ReactNode;
   className?: string;
 }) {
+  useBackLayer(onClose && back ? "card" : null, () => onClose?.());
   const titleId = useId();
   const card = useRef<HTMLElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, as the card opens
@@ -896,6 +901,7 @@ export function PinCard({
   sunOpen,
   closeLabel = "Remove this pin",
   focusOnOpen,
+  back,
   onSave,
   onRoadRoute,
   onClose,
@@ -909,6 +915,8 @@ export function PinCard({
   closeLabel?: string;
   /** Takes the keyboard as it opens: see `MapCard`. */
   focusOnOpen?: boolean;
+  /** See `MapCard`. */
+  back?: boolean;
   onSave: () => void;
   /** Opens Road route with this point as where to go: a place found is most often somewhere to get to. */
   onRoadRoute?: () => void;
@@ -916,7 +924,7 @@ export function PinCard({
 }) {
   const coordinates = formatPosition(position.lat, position.lon, format).text;
   return (
-    <MapCard title={<span className="font-title">{title}</span>} onClose={onClose} closeLabel={closeLabel} focusOnOpen={focusOnOpen}>
+    <MapCard title={<span className="font-title">{title}</span>} {...{ onClose, closeLabel, focusOnOpen, back }}>
       {detail ? <p className="text-small text-ink-muted">{detail}</p> : null}
       {/* As on every card: its name, what it is, then what to do with it, before what more there is to read. */}
       <div className="mt-2 mb-1 flex flex-wrap gap-2">

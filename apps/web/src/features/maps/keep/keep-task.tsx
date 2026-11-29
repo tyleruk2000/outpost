@@ -14,6 +14,7 @@ import { Skeleton } from "@/components/ui/misc";
 import { useHomeCountry } from "@/features/frequencies/home-country";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useBackLayer } from "../back/use-back";
 import { AddMapDataSteps, chosenOf, WORLD, whereIs } from "../data-page/add-map-data";
 import { mapDataKeys, useMapData } from "../data-page/use-map-data";
 import type { LatLon } from "../lib/geo";
@@ -63,6 +64,7 @@ export function keepRows(result: MapDataWhereResult): Array<{ key: string; title
 }
 
 export function KeepBar({ keep, onClose }: { keep: KeepMap; onClose: () => void }) {
+  useBackLayer("task:keep", onClose);
   const typed = useSettled(keep.text.trim());
   const found = useQuery({
     queryKey: [...mapDataKeys.all, "where", typed],

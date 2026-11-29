@@ -66,6 +66,11 @@ foot. Quick search is the first row of **More** in the bar of screens.
   **Move** (with the cross) and its star. A saved route has **Show all of it** and **Details**; a saved road route **Plan
   it again** and **Details**. A place found by search has **Save this place** and
   **Directions to here**. Close the card to have the sheet back.
+- **Back** (the phone's Back button, or a swipe from the left edge on an iPhone) closes the
+  last thing you opened on Maps (the picker, a task, a card, a page of the sheet, the Layers
+  or Tools sheet) rather than leaving Maps; with nothing open it leaves Maps as before. A
+  place with a change not saved asks first, as ✕ does; **Keep editing** keeps it, and Back
+  asks again. Forward does not bring back what Back closed. After a reload, Back leaves Maps.
 
 On a wider screen the panel beside the map has five tabs, **Places**, **Routes**, **Layers**,
 **Offline** and **Sun**, and the map's tools are a column of buttons at its right, named in

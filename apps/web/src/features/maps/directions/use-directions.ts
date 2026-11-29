@@ -13,6 +13,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api } from "@/lib/api";
+import { useBackLayer } from "../back/use-back";
 import { useStoredState } from "../hooks";
 import type { LatLon } from "../lib/geo";
 import { countryName } from "../lib/search";
@@ -296,6 +297,17 @@ export function useDirections({
     setStopped(null);
     if (ready) void plan.refetch();
   }, [ready, plan]);
+
+  // Back closes the last of these (back/back-stack.ts): the picker, choosing on the map, a step, a page, Directions.
+  const phone = enabled && active;
+  useBackLayer(phone ? "directions" : null, close);
+  useBackLayer(phone && view !== "route" ? `directions:${view}` : null, () => {
+    setStep(null);
+    setView("route");
+  });
+  useBackLayer(phone && view === "route" && step !== null ? "directions:step" : null, () => setStep(null));
+  useBackLayer(phone && choosing ? "directions:choosing" : null, () => setChoosing(null));
+  useBackLayer(phone && picker ? "directions:picker" : null, closePicker);
 
   return {
     active,

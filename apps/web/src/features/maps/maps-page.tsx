@@ -42,6 +42,7 @@ import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn, plural } from "@/lib/utils";
+import { useBackStack } from "./back/use-back";
 import { LayersSheet } from "./browse/layers-sheet";
 import { LayersButton, PhoneMapButtons } from "./browse/map-buttons";
 import { phonePage, phoneTarget, type StoredTab, wideTab } from "./browse/sheet-page";
@@ -329,6 +330,7 @@ export default function MapsPage() {
     onShow: showRoadRoute,
   });
   const phoneDirections = !isDesktop && directions.active;
+  useBackStack(!isDesktop);
   /** The task in hand on a phone (task/): its bar at the top in place of the search bar, its sheet at the foot. */
   /** Find in layers on a phone (find-layers/): a field in the bar with its rows under it, the record's card in the sheet. */
   const findLayers = useFindInLayers();
@@ -1650,6 +1652,7 @@ export default function MapsPage() {
         position={locate.fix}
         format={format}
         closeLabel="Hide this card"
+        back={false}
         onSave={() => locate.fix && startPlace({ lat: locate.fix.lat, lon: locate.fix.lon })}
         onClose={() => setHereDismissed(true)}
       />
@@ -1658,6 +1661,7 @@ export default function MapsPage() {
         title="No detailed maps on this device yet"
         onClose={() => setFirstUseDismissed(true)}
         closeLabel="Dismiss"
+        back={false}
         // On the title's line, so that it is in sight however short the card is on a phone (the words under it may
         // scroll). It opens Add a place on Offline maps: where, then what for it, then its size. Nothing starts here.
         action={

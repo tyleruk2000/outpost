@@ -267,3 +267,74 @@ straight under the bar, over the map.
 - **Results ranked from the start**: in the picker for To and for stops, saved places and
   found places are ordered by distance from the start once anything is typed (exact name
   matches first).
+
+### What part 5 built
+
+- **Recent ends** (`directions/recent.ts`): every end chosen in Directions (from the picker's
+  rows, a search, or the map) is kept at the top of a list of eight, the same end chosen again
+  moving up rather than being kept twice. The picker shows them before anything is typed under
+  **Recent**, between Where I am / Home and the saved places, each with ✕ (44 px, "Remove “…”
+  from recent"); a saved place among them is not listed again under it.
+- **Rename after Save** (`directions/route-sheet.tsx` `SavedLine`): the "Saved as …" line has
+  **Rename**, which puts `RenameForm` (one plain field, Save, Cancel; `task/name-to-rename.tsx`,
+  shared with a Details page's name) in its place.
+- **Back** (`back/back-stack.ts`, `back/use-back.ts`): one module keeps the history in step with
+  what is open. Each thing that can be opened registers while it is open (`useBackLayer`): a
+  card (`MapCard`), a task (each task's bar: Directions in `useDirections`, a place in
+  `PlaceBar`, Measure, Draw and its Details, Line of sight, Print, Find in layers, Keep a map
+  of…, Find a route), Directions' picker, choosing on the map, a step and its pages, a page of
+  the sheet (Places, Routes, Sun, a route's page), the Layers sheet and its Offline maps page,
+  the Tools sheet and Nearest. The Maps screen attaches it on a phone (`useBackStack`).
+- **Press to move the cross** (`MapEngine.moveCrossTo`, `pressMovesCross` in `task/task.ts`):
+  while Directions chooses on the map, or a place is put where the cross is (placed or moved),
+  a press glides the map (200 ms, at once with reduced motion) until the cross is on it.
+- **Ranked from the start** (`rankFromStart` in `directions/words.ts`): for the end and a stop,
+  once two letters are typed.
+- Bugs: a route's Details page no longer scrolls sideways (`outpost-sgt0`); the leftovers of
+  `outpost-wir0` were found done (below). Found on the way, by the new spec's audit of the
+  picker: its **Clear** was 36 px, and with the largest text its bar stayed 60 px high while
+  its field and Back grew, so both were cut by the top of the screen. Clear is 44 px, Back 44
+  px in pixels as the other bars' buttons are, and the bar grows with its field.
+
+### Rulings made while building part 5
+
+- **Recent ends are kept for each household** (`outpost.maps.directions.recent.<household>`).
+  Outpost has no accounts and keeps other device state (the view, the units, the way of
+  travelling, the last point on the map) once per browser; recent journeys are the one thing a
+  household sharing a device with another would not want to see the other's of, and the
+  household is the nearest thing to who is using it. Before any household exists they are the
+  device's own. Where the device was ("Where you are") is not kept: Where I am stands for it.
+- **A saved place among them is shown as it is now**: renamed, under its new name; moved, where
+  it is; deleted, left out. Home is not listed among them: it has its row above.
+- **Recent rows are not options of the picker's list.** A row with a second button (✕) cannot
+  be an option of a list box (its children are presentational), so Recent is a list of its own
+  between two list boxes (where to start, and the saved places), reached with Tab; the arrow
+  keys move through the options as before.
+- **Rename after Save is in the sheet**, not the bar: the line it renames is in the sheet, and
+  a plain field may be there (rule 2).
+- **What Back closes.** Opening a thing adds an entry; one put in place of another at the top
+  (a card for another card, a step for the Steps page) replaces its entry rather than adding
+  one. Back calls the thing's own way out, so what ✕ asks Back asks (a place changed, a route
+  being drawn). Back in the picker with nothing chosen ends Directions too, in one press, as its
+  ← does. Choosing on the map is undone to Directions, not back into the picker.
+- **What is open on arriving has no entry.** A page of the sheet kept on the device, a route
+  being drawn kept in the tab: Back from there leaves Maps. A card opened by a link after the
+  map has come up does get one.
+- **Entries made by Maps are the same address**, with the router's key and the next index, so
+  the screen's "once for each arrival" links do not run again; each is marked with which visit
+  made it. Entries of another visit (a reload, a return with Back from another screen) are
+  passed over, backwards towards what was before Maps, forwards back to where Maps is. A
+  phone widened into a wide screen takes its entries back.
+- **Press to move the cross** is a move the person made: a place being moved follows it (part 3's
+  rule). Measure, Draw, Line of sight and Save a place (before a point is chosen) still take a
+  press as a point.
+- **Ranked from the start**: a typed coordinate stays first (part 2's ruling), then a name typed
+  exactly (accents and case aside), then saved places and places found together, nearest the
+  start first; with no start yet, nearest the middle of the map. The start's own picker keeps
+  part 1's order.
+- **outpost-wir0's leftovers** were each found done before part 5: messages stand above the
+  readout (`maps-toasts.mobile.spec.ts`), the plain-text box is at the small size
+  (`road-route/plain-text.tsx`), the route bar wraps full names at 200% (`road-routes.mobile.spec.ts`)
+  and a route saved twice is kept once (`roads.test.ts`). Left: a look on a real phone.
+- **Not tried on an iPhone.** The edge swipe is Safari's Back and should do what Back does;
+  WebKit is not on this machine, so it was not run.

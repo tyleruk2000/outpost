@@ -387,7 +387,16 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   press, and its "Saved as …" line has **Rename**: one field and **Save**. While a point is
   chosen with the cross (Directions' Choose on the map, a place placed or moved), a press on
   the map brings the cross to the point pressed, gliding unless motion is reduced; a place
-  being moved follows it, as it follows the map moved by hand.
+  being moved follows it, as it follows the map moved by hand. **Back** (and the edge swipe
+  on an iPhone) closes the last thing opened on Maps (the picker, a task, a card, a page of
+  the sheet, the Layers, Tools or Nearest sheet) rather than leaving Maps: a thing closed with
+  its own ✕ takes its entry with it, Forward brings nothing back, a place with a change not
+  saved asks first, and a reload leaves no entry for Back to stop on.
+- A route's Details page on a phone no longer scrolls sideways: its elevation profile was
+  drawn 320 px wide before it was measured and held the page open at that width (16 px too
+  wide at 320, 24 px with the largest text).
+- Directions' picker on a phone: **Clear** is a 44 px target, and with the largest text the
+  bar grows with its field rather than cutting it and **Back** at the top of the screen.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

@@ -9,6 +9,7 @@ import { CloudDownload } from "lucide-react";
 import { RadioGroup } from "radix-ui";
 import { type ReactNode, useEffect, useId, useRef } from "react";
 import { RadioItem, Switch } from "@/components/ui/misc";
+import { useBackLayer } from "../back/use-back";
 import type { MapTool } from "../map-chrome";
 import { MapSheet, SheetGroupHeading, SheetRow } from "./sheet";
 import type { LayersAt } from "./sheet-page";
@@ -114,6 +115,9 @@ export function LayersSheet({
   /** What the Offline tab held, shown as a page inside the sheet. */
   offline: ReactNode;
 }) {
+  // Back closes the sheet; from Offline maps, back to the sheet's first page.
+  useBackLayer(at ? "sheet:layers" : null, () => onAt(null));
+  useBackLayer(at === "offline" ? "sheet:layers:offline" : null, () => onAt("top"));
   const style = tools.find((tool) => tool.id === "map-style" && tool.choices);
   // Moving between the sheet's two pages, the keyboard goes to the new page's way back, and back to the row that
   // opened it (WCAG 2.4.3): the button pressed has gone each time.

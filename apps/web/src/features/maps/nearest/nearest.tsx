@@ -19,6 +19,7 @@ import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { Select, Skeleton } from "@/components/ui/misc";
 import { useLayersSummary, useNearest } from "@/features/layers/data";
 import { cn } from "@/lib/utils";
+import { useBackLayer } from "../back/use-back";
 import { useStoredState } from "../hooks";
 import { formatBearing, formatDistanceWithMiles, type LatLon } from "../lib/geo";
 
@@ -67,6 +68,7 @@ export function NearestDialog({
   onDirections: (hit: NearestHit) => void;
   onShow: (hit: NearestHit, layer: ReferenceLayerId) => void;
 }) {
+  useBackLayer(open ? "sheet:nearest" : null, () => onOpenChange(false));
   const summary = useLayersSummary(open);
   const held = heldKinds(summary.data);
   const shown: NearestKind | null = held.includes(kind) ? kind : (held[0] ?? null);
