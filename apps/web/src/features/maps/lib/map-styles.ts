@@ -239,6 +239,36 @@ export function nightRed(colour: string): string {
   return a < 1 ? `rgba(${red}, ${green}, 0, ${a})` : hex;
 }
 
+/**
+ * `nightRed` as a style expression, for a colour that is not in the style but in the data: the colour a person chose
+ * for a place or a route (`["get", "color"]`). Without it the night map was red and its pins and tracks in their day
+ * colours. Its lightness is kept, so pins of different colours stay told apart.
+ */
+export function nightRedExpression(colour: unknown): unknown[] {
+  const channel = (index: number) => ["at", index, ["var", "rgba"]];
+  return [
+    "let",
+    "rgba",
+    ["to-rgba", ["to-color", colour, "#000000"]],
+    [
+      "let",
+      "lightness",
+      ["/", ["+", ["*", 0.2126, channel(0)], ["*", 0.7152, channel(1)], ["*", 0.0722, channel(2)]], 255],
+      ["rgba", ["round", ["+", 18, ["*", ["var", "lightness"], 212]]], ["round", ["*", ["var", "lightness"], 22]], 0, channel(3)],
+    ],
+  ];
+}
+
+const isColourFromData = (value: unknown) => Array.isArray(value) && value.length === 2 && value[0] === "get" && value[1] === "color";
+
+/** Every colour taken from the data in a paint property made red as the night style draws (`nightRedExpression`). */
+function nightData(value: unknown): unknown {
+  if (isColourFromData(value)) return nightRedExpression(value);
+  if (Array.isArray(value)) return value.map(nightData);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, nightData(item)]));
+  return value;
+}
+
 /** Each Protomaps landuse and landcover colour set to one value: for styles that leave the land plain. */
 function plainLand(flavor: Flavor, colour: string): Flavor {
   const keys = [
@@ -529,7 +559,9 @@ function nightVariant(flavour: MapFlavour, theme: MapTheme, tuned: (flavour: Map
         // Satellite imagery is a picture, which no colour in a style can make red: it is made grey and dim instead.
         if (layer.type === "raster" && layer.source.startsWith(IMAGERY_SOURCE_PREFIX))
           return { ...layer, paint: { ...layer.paint, ...NIGHT_IMAGERY_PAINT } } as LayerSpecification;
-        return "paint" in layer && layer.paint ? ({ ...layer, paint: mapStrings(layer.paint, red) } as LayerSpecification) : layer;
+        return "paint" in layer && layer.paint
+          ? ({ ...layer, paint: nightData(mapStrings(layer.paint, red)) } as LayerSpecification)
+          : layer;
       }),
     shields: false,
   };

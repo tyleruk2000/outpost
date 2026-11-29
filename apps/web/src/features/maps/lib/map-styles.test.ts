@@ -274,7 +274,76 @@ describe("the night map", () => {
     expect(nightRed("rgba(255, 255, 255, 0.5)")).toBe("rgba(230, 22, 0, 0.5)");
     expect(nightRed("kind")).toBe("kind");
   });
+
+  it("draws the pins and tracks in the colours a person chose for them in red too, each as light as its own colour", () => {
+    const overlays = {
+      sources: { "o-markers": { type: "geojson", data: { type: "FeatureCollection", features: [] } } as never },
+      layers: [
+        {
+          id: "o-markers",
+          type: "circle",
+          source: "o-markers",
+          paint: { "circle-color": ["get", "color"], "circle-stroke-color": ["case", ["get", "first"], ["get", "color"], "#ffffff"] },
+        },
+      ] as never,
+    };
+    const paint = (mapStyle: StyleInput["mapStyle"]) =>
+      (buildStyle(input({ mapStyle, overlays })).layers.find((layer) => layer.id === "o-markers") as { paint: Record<string, unknown> })
+        .paint;
+    // The day map keeps the person's colour; the night map makes it red, as `nightRed` would.
+    expect(paint("standard")["circle-color"]).toEqual(["get", "color"]);
+    for (const chosen of ["#1e88e5", "#43a047", "#fdd835", "#000000", "#ffffff"]) {
+      expect(evaluate(paint("night")["circle-color"], { color: chosen }), chosen).toBe(nightRed(chosen));
+      expect(evaluate(paint("night")["circle-stroke-color"], { color: chosen, first: true }), chosen).toBe(nightRed(chosen));
+    }
+    expect(evaluate(paint("night")["circle-stroke-color"], { color: "#1e88e5", first: false })).toBe(nightRed("#ffffff"));
+  });
 });
+
+/**
+ * Just enough of MapLibre's expressions to work out `nightRedExpression` for a feature, giving the colour as `nightRed`
+ * writes it (the library is not loaded in these tests).
+ */
+function evaluate(expression: unknown, properties: Record<string, unknown>, scope: Record<string, unknown> = {}): unknown {
+  if (!Array.isArray(expression)) return expression;
+  const [op, ...args] = expression as [string, ...unknown[]];
+  const at = (index: number) => evaluate(args[index], properties, scope);
+  switch (op) {
+    case "get":
+      return properties[args[0] as string];
+    case "case":
+      for (let i = 0; i + 1 < args.length; i += 2) if (at(i)) return at(i + 1);
+      return at(args.length - 1);
+    case "let":
+      return evaluate(args[2], properties, { ...scope, [args[0] as string]: at(1) });
+    case "var":
+      return scope[args[0] as string];
+    case "to-color":
+      return at(0) ?? at(1);
+    case "to-rgba": {
+      const [r, g, b, a] = parseColour(at(0) as string)!;
+      return [r, g, b, a];
+    }
+    case "at":
+      return (at(1) as unknown[])[at(0) as number];
+    case "+":
+      return args.reduce<number>((sum, _, index) => sum + (at(index) as number), 0);
+    case "*":
+      return (at(0) as number) * (at(1) as number);
+    case "/":
+      return (at(0) as number) / (at(1) as number);
+    case "round":
+      return Math.round(at(0) as number);
+    case "rgba": {
+      const [r, g, b, a] = [at(0), at(1), at(2), at(3)] as number[];
+      return (a ?? 1) < 1
+        ? `rgba(${r}, ${g}, ${b}, ${a})`
+        : `#${[r, g, b].map((channel) => channel!.toString(16).padStart(2, "0")).join("")}`;
+    }
+    default:
+      throw new Error(`not stood in for: ${op}`);
+  }
+}
 
 describe("the low-ink map", () => {
   it("leaves land and water white, drawing the coast and shores as thin lines", () => {
