@@ -236,7 +236,7 @@ function SpeciesPage({ data, species, entry }: { data: FishData; species: Specie
       `usually ${metricWords(Math.round(species.weightKg.common * 1000))}, up to ${metricWords(Math.round(species.weightKg.max * 1000))}`,
     );
   const facts: Array<[string, string]> = [];
-  if (size.length > 0) facts.push(["Size", capital(listWords(size))]);
+  if (size.length > 0) facts.push(["Size", capital(size.join("; "))]);
   facts.push(["Water", capital(listWords(species.water.map((each) => WATER_NAMES[each])))]);
   facts.push(["Lives in", capital(listWords(species.habitats.map((each) => HABITAT_NAMES[each])))]);
   facts.push([

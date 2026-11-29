@@ -4,8 +4,8 @@ Small games for when the internet is out, under **Games** in the navigation, in 
 phone's More sheet and in the quick search. None of them reaches the internet; there is
 no sound.
 
-Quick games first: Chess, Snake, Pairs, Sudoku, Solitaire, Draughts, Peg solitaire and
-Skerry; then the two the household builds over weeks, Allotment and Steading.
+Quick games first: Chess, Snake, Fishing, Pairs, Sudoku, Solitaire, Draughts, Peg
+solitaire and Skerry; then the two the household builds over weeks, Allotment and Steading.
 
 ## What is kept, and where
 
@@ -13,8 +13,8 @@ Skerry; then the two the household builds over weeks, Allotment and Steading.
   **Start again** at the foot of each clears it for everyone, after asking.
 - **Each game's tally** (played, won, best time, fewest moves) is on the server, shared
   by the household. **Clear the tally** under the board forgets it, after asking.
-- **An unfinished game**, Snake's scores and Skerry's progress stay in the browser they
-  are played in, so two people on two devices never overwrite each other. In a private
+- **An unfinished game**, Snake's scores, Skerry's progress and Fishing's catch log stay
+  in the browser they are played in, so two people on two devices never overwrite each other. In a private
   window a game plays the same and is not kept.
 
 Games are in every backup and removed by erase everything.
@@ -335,6 +335,70 @@ field wins.
 Steer with the arrow keys, W A S D, a swipe or the buttons under the field. Four speeds,
 from slow (for small children) to fast. Space or P pauses; it pauses itself when the page
 is hidden.
+
+## Fishing
+
+Fresh water and the sea, anywhere in the world, one fish at a time. The aim is the catch
+log: every kind of fish in the game's list, to be caught at least once.
+
+**Where.** Choose a region (a continent, the Arctic, or an ocean) and fresh water or the
+sea, and a place is made: a lake, pond, river, stream or frozen lake; or a shore, estuary,
+reef, kelp forest, the open sea or deep water offshore. Each has a name and three spots of
+different depth, weed and current. Its number is shown beside its name and kept in the
+address: the same region, water, kind and number always make the same place, so a place
+can be found again or shared. **Another place** makes a new one. Nothing here is a real
+place. The first place is a lake in the region the device's time zone suggests.
+
+**Which fish.** A fish lives at a place if the list gives it that water, that kind of
+place and that region (for the sea off a continent, the seas along its coasts). It bites
+only on a kind of fishing and a bait the list says take it, on a hook it can take into its
+mouth. Smaller fish bite more often than big ones; a fish away from its native waters, or
+out of its depth at a spot, less often.
+
+**The loop.** One button does everything: hold and let go to cast (a cast let go in the
+marked band is tidy, and a fish comes sooner), press when a fish bites to strike (too soon
+or too late and it is gone), then hold to reel and let go to ease off. The gauge shows the
+line's tension in words: past 80% it is near breaking, at 100% it breaks; left slack for
+3.5 seconds, the fish shakes free. A fish runs now and then, and tires as it fights.
+
+**Kinds of fishing**, each the same loop with a twist:
+
+| Kind | Where | The twist |
+| --- | --- | --- |
+| Float fishing | lakes, ponds, rivers, streams, the shore | Watch the float: it trembles, then goes under. |
+| Ledgering, shore casting | lakes, ponds, rivers; the shore and estuaries | No float: bites come later and are knocks on the rod tip. |
+| Fly fishing | lakes, rivers, streams, estuaries, reefs | Cast in the band or the line lands in a heap; the fly drifts 9 seconds; strike a rise quickly. |
+| Spinning, lure fishing | most places | Hold and let go to wind at a steady pace (the share of time held, 30 to 80%); a fish hits a moving lure and hooks itself. |
+| Boat fishing, ice fishing | lakes, reefs, the open sea and deep water; frozen lakes | One press lets the bait down; no cast. |
+| Trolling | lakes, the open sea | Lures towed behind the boat at the depth chosen; take the rod when it bends over. |
+
+**Tackle.** A light rod reaches the near and middle spots only and lets the tension climb
+more slowly; a heavy or sea rod is stiffer but brings a fish in quicker. Line strength is
+from 1 to 50 kg: a fish heavy for the line fights harder, one more than one and a half
+times the breaking strain can break it even while line is let out, and a line far heavier
+than the fish puts small fish off. Hooks are from size 22 (smallest) to 9/0: a hook more
+than a size too big will not go in a fish's mouth; one three sizes too small for it may
+pull free. The bait, lure or fly list shows how many kinds here take each. A starting rig
+is chosen for each place: the bait the most fish there take, a hook for them, and a line
+about three times their usual weight.
+
+**The catch log** lists every fish in the list, caught or not, by water, group and region,
+with how far through you are. Each opens a page of what the list says of it: size, water,
+where it lives and is native, depth, diet, how it is caught and on what, its family, its
+IUCN Red List status, and its sources. A fish not yet caught has a hint of where and how.
+A threatened fish (vulnerable, endangered or critically endangered) is said to go straight
+back; every fish in the game is returned. A size or fact the sources do not give is not
+shown. **Reset the log**, after asking, empties it.
+
+Only the catch log is kept, in the browser: how many of each kind, the longest and the
+heaviest, and where, when and how the first was caught. A kind that later leaves the list
+stays in the log. The time of day moves on every four casts; dawn and dusk bring bites a
+little sooner. Space, Enter or the picture work as the button; the arrow keys choose the
+spot; P or Escape pauses, as does leaving the window. A screen reader's press turns the
+reel, or the winding, on and off. Where the device can, it vibrates at a bite.
+
+The fish data is in `apps/web/src/features/games/fishing/data/`, with where every field
+came from in its `SOURCES.md`.
 
 ## Skerry
 

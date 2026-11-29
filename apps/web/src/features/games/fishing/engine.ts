@@ -575,7 +575,7 @@ export function weightWords(grams: number): string {
 
 /** The same weight in metric: grams under a kilogram, else kilograms to two places. */
 export function metricWords(grams: number): string {
-  return grams < 1000 ? `${grams} g` : `${(grams / 1000).toFixed(2)} kg`;
+  return grams < 1000 ? `${grams} g` : `${Number((grams / 1000).toFixed(2))} kg`;
 }
 
 /** A fish's size in words, with only what is known: "61 cm, 2 lb 6 oz (1.08 kg)". */
