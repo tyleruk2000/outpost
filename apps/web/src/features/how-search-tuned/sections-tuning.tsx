@@ -705,6 +705,13 @@ export function LessonsSection() {
           too. A held-out set stays honest only while nobody tuning looks at it, so new questions are needed, written by someone who has not
           seen the rules.
         </p>
+        <p>
+          On 29 November 2026 the owner wrote 23 such questions, typed as people type, slips included (“how do I preserver a fish”). They
+          were graded from what the library holds before any search was run for them, and are reported on a line of their own. They are
+          never to be tuned against. First run: 0.506 against 0.774 on the main set, 0.722 on the library’s own items alone. A dozen of them
+          ask about things the test library holds nothing on, such as sprains, fitness, trapping or a solar still: there, a low score means
+          missing pages, not bad search.
+        </p>
       </Prose>
       <Sub id="lessons-ablation">Ablation: take one change out</Sub>
       <Prose>

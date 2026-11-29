@@ -103,6 +103,12 @@ describe("search quality on the household evaluation set", () => {
   const heldOutRows: Row[] = [];
   /** The same with search by meaning on, as a household with the built-in model has it: reported, never a target. */
   const heldOutMeaningRows: Row[] = [];
+  /**
+   * scripts/search-eval/owner-29-nov.json: the owner's own questions of 29 November 2026, typed as a person types them and
+   * graded before any search was run for them. Reported on their own line, never asserted, never tuned against.
+   */
+  const ownerRows: Row[] = [];
+  const ownerMeaningRows: Row[] = [];
   /** SEARCH_EVAL_EXTRA: a file of further questions (as held-out.json is laid out), reported on their own when given. */
   const extraRows: Row[] = [];
   // biome-ignore lint/suspicious/noExplicitAny: rows of a plain JavaScript module
@@ -171,6 +177,7 @@ describe("search quality on the household evaluation set", () => {
     await evaluate(rows);
     // The held-out questions, nobody tuned on: reported on their own, never a target.
     await evaluate(heldOutRows, loadQueries("held-out.json") as Query[]);
+    await evaluate(ownerRows, loadQueries("owner-29-nov.json") as Query[]);
     if (process.env.SEARCH_EVAL_EXTRA) await evaluate(extraRows, JSON.parse(readFileSync(process.env.SEARCH_EVAL_EXTRA, "utf8")).queries);
     // The reference collections on their own, as the search screen asks for them, one search after another.
     const base = await app.app.listen({ port: 0, host: "127.0.0.1" });
@@ -185,7 +192,7 @@ describe("search quality on the household evaluation set", () => {
     // A file, not the console: the test runner keeps a passing test's output to itself.
     if (process.env.SEARCH_EVAL_OUT) {
       const withMeaning = meaningRows.length
-        ? `${formatTable(meaningRows)}\n\n${formatSummary("fixture library, keyword again", summarise(tuned(keywordAgain)))}\n${formatSummary("fixture library, with search by meaning", summarise(tuned(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, household questions", summarise(household(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, everyday searches", summarise(everyday(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, persona questions", summarise(persona(meaningRows)))}\n${formatSummary("held-out questions, with search by meaning", summarise(heldOutMeaningRows))}\n${formatSummary("held-out, blind-b, with search by meaning", summarise(blind(heldOutMeaningRows, "blind-b")))}\n${formatSummary("held-out questions, with search by meaning, the library's own items alone", summarise(ownOnly(heldOutMeaningRows)))}\nFound by meaning alone for keyboard-mashing: ${persona(
+        ? `${formatTable(meaningRows)}\n\n${formatSummary("fixture library, keyword again", summarise(tuned(keywordAgain)))}\n${formatSummary("fixture library, with search by meaning", summarise(tuned(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, household questions", summarise(household(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, everyday searches", summarise(everyday(meaningRows)))}\n${formatSummary("fixture library, with search by meaning, persona questions", summarise(persona(meaningRows)))}\n${formatSummary("held-out questions, with search by meaning", summarise(heldOutMeaningRows))}\n${formatSummary("held-out, blind-b, with search by meaning", summarise(blind(heldOutMeaningRows, "blind-b")))}\n${formatSummary("held-out questions, with search by meaning, the library's own items alone", summarise(ownOnly(heldOutMeaningRows)))}\n${formatSummary("owner-29-nov, with search by meaning (not tuned on)", summarise(ownerMeaningRows))}\n${formatSummary("owner-29-nov, with search by meaning, the library's own items alone", summarise(ownOnly(ownerMeaningRows)))}\nFound by meaning alone for keyboard-mashing: ${persona(
             meaningRows,
           )
             .filter((row) => !row.expects)
@@ -197,7 +204,9 @@ describe("search quality on the household evaluation set", () => {
         `${formatTable(rows)}\n\n${formatSummary("fixture library", summarise(tuned(rows)))}
 ${formatSummary("first held-out set, moved to the main set", summarise(firstHeldOut(rows)))}\n${formatSummary("retired from the blind set on 28 November", summarise(retired(rows)))}\n${formatSummary("fixture library, household questions", summarise(household(rows)))}\n${formatSummary("fixture library, everyday searches", summarise(everyday(rows)))}\n${formatSummary("fixture library, persona questions", summarise(persona(rows)))}\n${formatSummary("held-out questions (not tuned on)", summarise(heldOutRows))}
 ${formatSummary("held-out, blind-a", summarise(blind(heldOutRows, "blind-a")))}
-${formatSummary("held-out, blind-b", summarise(blind(heldOutRows, "blind-b")))}\n${extraRows.length ? `${formatSummary("further questions (SEARCH_EVAL_EXTRA)", summarise(extraRows))}\n` : ""}${formatSummary("fixture library, its own items alone", summarise(ownOnly(tuned(rows))))}\n${formatSummary("held-out questions, the library's own items alone", summarise(ownOnly(heldOutRows)))}\n${extraRows.length ? `${formatSummary("further questions, the library's own items alone", summarise(ownOnly(extraRows)))}\n` : ""}\n${formatTable(heldOutRows)}\n\n${extraRows.length ? `${formatTable(extraRows)}\n\n` : ""}${withMeaning}${formatReference("recorded reference collections", referenceRows)}\n`,
+${formatSummary("held-out, blind-b", summarise(blind(heldOutRows, "blind-b")))}
+${formatSummary("owner-29-nov (the owner's questions, not tuned on)", summarise(ownerRows))}
+${formatSummary("owner-29-nov, the library's own items alone", summarise(ownOnly(ownerRows)))}\n${extraRows.length ? `${formatSummary("further questions (SEARCH_EVAL_EXTRA)", summarise(extraRows))}\n` : ""}${formatSummary("fixture library, its own items alone", summarise(ownOnly(tuned(rows))))}\n${formatSummary("held-out questions, the library's own items alone", summarise(ownOnly(heldOutRows)))}\n${extraRows.length ? `${formatSummary("further questions, the library's own items alone", summarise(ownOnly(extraRows)))}\n` : ""}\n${formatTable(heldOutRows)}\n\n${formatTable(ownerRows)}\n\n${ownerMeaningRows.length ? `${formatTable(ownerMeaningRows)}\n\n` : ""}${extraRows.length ? `${formatTable(extraRows)}\n\n` : ""}${withMeaning}${formatReference("recorded reference collections", referenceRows)}\n`,
       );
     }
     await app?.close();
@@ -279,6 +288,7 @@ ${formatSummary("held-out, blind-b", summarise(blind(heldOutRows, "blind-b")))}\
       expect(built.filter((job) => job.state !== "succeeded").map((job) => `${job.state}: ${job.error ?? ""}`)).toEqual([]);
       await evaluate(meaningRows);
       await evaluate(heldOutMeaningRows, loadQueries("held-out.json") as Query[]);
+      await evaluate(ownerMeaningRows, loadQueries("owner-29-nov.json") as Query[]);
       await evaluate(
         nonsenseRows,
         (loadQueries("nonsense.json") as string[]).map((q) => ({ q, grades: {}, pi: [], nonsense: true })),

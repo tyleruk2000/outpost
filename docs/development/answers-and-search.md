@@ -363,6 +363,25 @@ word).
   (0.298 on their own): a selection, not an improvement. The 32 had their results seen in the
   same work, though nothing was changed for them, so they are no longer blind either: new
   held-out questions are needed, written by someone who has not seen the rules or the results.
+- `scripts/search-eval/owner-29-nov.json` (set "owner-29-nov"): 23 questions the owner wrote
+  on 29 November 2026, kept exactly as typed ("how do I preserver a fish", "how to navigate
+  with a compose", "how do preserve meat"). Graded as `held-out.json` is (fixture items by id,
+  patterns for the recorded collections), from what the library's items and the recorded
+  collections hold, before any search was run for them; where the library holds nothing that
+  answers one, its `expect` says so (the right behaviour is to say so, or to point to a
+  reference collection). The test reports it on its own lines ("owner-29-nov", and the library's
+  own items alone), with search by meaning too when the built-in model is here, and asserts
+  nothing. It is NEVER to be tuned against: no ranking rule, synonym, word form, spelling rule,
+  stop word, threshold or fixture item may be added or changed with one of these questions in
+  view, and their results are not to be worked through one by one. A question that is must be
+  retired into `queries.json`, as "retired-blind-28-nov" was. First run (measurement only,
+  nothing changed): nDCG@5 0.506, success@3 52%, zero results 9% (main set 0.774); own items
+  alone 0.722; with search by meaning 0.508, own items 0.811. Twelve of the 23 have nothing in
+  the fixture library that answers them (headlights, bump starting, catching fish or animals,
+  curing meat, a solar still, sprains, fitness, exercise, rucking, where to get seeds); for
+  "how do I preserver a fish" the library holds canning only. Note that a question whose only
+  graded results are grade 1 scores 1.00 when those come first ("change headlight", "how to
+  catch animal"): read such a score with its `expect`.
 - `node scripts/search-eval.mjs http://host:8080` runs it against a running Outpost with
   GET requests only and grades by pattern, each set apart as well (a dropped connection is
   asked once more); `--rescore` also orders that server's
