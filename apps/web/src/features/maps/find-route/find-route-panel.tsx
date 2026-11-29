@@ -128,8 +128,8 @@ export function FindRoutePanel({
   /** Draws a previewed route on the map, or takes it off again. */
   onPreview: (track: TrackWithGeometryDto | null) => void;
   onAdded: (track: TrackDto) => void;
-  /** On a phone the panel is a sheet over the map: this lowers it so a preview can be seen. */
-  onNeedMap: () => void;
+  /** Lowers a sheet the panel is in so that a preview can be seen; a phone's task has its own sheet, and nothing to lower. */
+  onNeedMap?: () => void;
 }) {
   useBackLayer(phone ? "task:find-route" : null, onClose);
   const sources = useRouteSources();
@@ -214,7 +214,7 @@ export function FindRoutePanel({
     add.reset();
     const show = (data: RoutePreview) => {
       engine?.fitBounds(data.bounds);
-      if (data.lines.length > 0) onNeedMap();
+      if (data.lines.length > 0) onNeedMap?.();
     };
     const already = options.afresh ? undefined : fetched[result.key];
     // A preview is held by the server for a quarter of an hour; an older one is fetched afresh.

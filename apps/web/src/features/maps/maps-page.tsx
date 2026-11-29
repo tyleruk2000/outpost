@@ -74,16 +74,7 @@ import { FindRoutePanel } from "./find-route/find-route-panel";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
 import { PREVIEW_TRACK_ID } from "./find-route/words";
 import { useGreyLine } from "./grey-line/grey-line";
-import {
-  isWideNow,
-  setNightShading,
-  useGeolocation,
-  useIsDesktop,
-  useMapTheme,
-  useOnceTrue,
-  useSheetAtSide,
-  useStoredState,
-} from "./hooks";
+import { setNightShading, useGeolocation, useIsDesktop, useMapTheme, useOnceTrue, useSheetAtSide, useStoredState } from "./hooks";
 import { useSatellite } from "./imagery/use-satellite";
 import { KeepBar, KeepSheet } from "./keep/keep-task";
 import { useKeepMap } from "./keep/use-keep-map";
@@ -185,11 +176,6 @@ type MapStatus = "loading" | "ready" | "unsupported" | "failed";
 
 /** The toast that asks for a press on the map while saving a place. */
 const ADD_PLACE_HINT = "add-place-hint";
-/**
- * Where a form opens the sheet on a phone. At half height Plan a route had 74 px for its fields at 390 px (31 at
- * 320) under the tabs, its intro and the Plan route bar, and the keyboard then covered those.
- */
-const FORM_DETENT: Detent = "full";
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLInputElement ||
@@ -314,7 +300,6 @@ export default function MapsPage() {
   const directions = useDirections({
     engine,
     home: directionsHome ? { name: directionsHome.name, lat: directionsHome.lat, lon: directionsHome.lon, at: directionsHome.at } : null,
-    enabled: true,
     onShow: lines.showPlanned,
   });
   const phoneDirections = !isDesktop && directions.active;
@@ -507,10 +492,10 @@ export default function MapsPage() {
         // A wide screen's form is in the panel's Places. On a phone the place is a task with a sheet of its own, the
         // sheet under it left as it was (deleted, it is not left raised on Places); once the task's sheet is up, the
         // place is slid into the clear map above it if it is under it.
-        if (isWideNow()) showPanel("places");
+        if (isDesktop) showPanel("places");
         else setReveal({ lat: marker.lat, lon: marker.lon });
       }),
-    [engine, showPanel, unpick, leave],
+    [engine, isDesktop, showPanel, unpick, leave],
   );
 
   /**
@@ -611,7 +596,6 @@ export default function MapsPage() {
     }
     // On a phone, places, routes and sun open that page of the sheet, layers and offline the Layers sheet (showPanel).
     if (tab && (PANEL_TABS as readonly string[]).includes(tab)) showPanel(tab as PanelTab);
-    if (tab === "routes" && params.get("road") === "1") setDetent(FORM_DETENT);
     if (params.get("print") === "1") setPrintAsked(true);
     // /maps?offline=region&preset=… opens Offline maps at that region, offline=draw at drawing one, offline=imagery at
     // satellite pictures. Place names and roads for routes are on Map data now: the older links lead there.
@@ -1161,10 +1145,9 @@ export default function MapsPage() {
   // "Near home" is the current household's home: its saved place, or where a portable household was last said to be.
   // Every household's home is drawn, labelled with its name (features/households/map.ts).
   useHouseholdsOnMap({ engine });
-  const currentHome = useHome().home;
   const homeMarker = useMemo(
-    () => (currentHome ? { lat: currentHome.lat, lon: currentHome.lon, name: homeLabel(currentHome, Date.now()) } : null),
-    [currentHome],
+    () => (directionsHome ? { lat: directionsHome.lat, lon: directionsHome.lon, name: homeLabel(directionsHome, Date.now()) } : null),
+    [directionsHome],
   );
   const heardTools = useMemo<HeardTools>(
     () => ({
@@ -1418,12 +1401,10 @@ export default function MapsPage() {
     placesMovable && contextMenu?.hit?.type === "marker" ? markers.data?.find((marker) => marker.id === contextMenu.hit?.id) : undefined;
 
   /**
-   * On a phone, whether a form has the sheet: Plan a route, a place being added or changed, Find a route. The row of
-   * tabs is put away while it does, so that the form's first line (its way back) and first field are at the top.
+   * On a phone, whether a page that has a way back of its own has the sheet: a saved road route's. (A place, a route
+   * being drawn and Find a route are tasks, with sheets of their own.)
    */
-  const formInSheet =
-    !isDesktop &&
-    ((panel.tab === "places" && draft !== null) || (panel.tab === "routes" && !routeDraft && (finding || phoneSaved !== null)));
+  const formInSheet = !isDesktop && panel.tab === "routes" && phoneSaved !== null;
 
   /** Browsing, wired (browse/use-phone-browse.tsx): the panel's bodies, the phone's sheet, a picked thing's card. */
   const phone = usePhoneBrowse({
@@ -1490,34 +1471,26 @@ export default function MapsPage() {
   };
   /**
    * What the panel beside the map holds: Directions at its head and the Maps list under it (or the page it leads to),
-   * or the tool that has taken it over. On a phone, the sheet's Maps list or page.
+   * or Line of sight, which takes it over. On a phone, the sheet's Maps list or page (Line of sight is a task there).
    */
-  const panelBody =
-    tool === "sight" ? (
-      <SightPanel
-        sight={sight}
-        format={format}
-        mapReady={Boolean(engine)}
-        engine={engine}
-        onDone={leaveTool}
-        onOpenOffline={sightOffline}
+  const panelBody = !isDesktop ? (
+    phone.sheetBody
+  ) : tool === "sight" ? (
+    <SightPanel sight={sight} format={format} mapReady={Boolean(engine)} engine={engine} onDone={leaveTool} onOpenOffline={sightOffline} />
+  ) : (
+    <>
+      <DirectionsPanel
+        directions={directions}
+        help={routeHelp}
+        hereNow={hereNow}
+        onWhole={() => {
+          directions.setStep(null);
+          if (directions.result) engine?.fitBounds(directionsBounds(directions.result));
+        }}
       />
-    ) : isDesktop ? (
-      <>
-        <DirectionsPanel
-          directions={directions}
-          help={routeHelp}
-          hereNow={hereNow}
-          onWhole={() => {
-            directions.setStep(null);
-            if (directions.result) engine?.fitBounds(directionsBounds(directions.result));
-          }}
-        />
-        <div className="flex min-h-[18rem] flex-1 flex-col">{phone.sheetBody}</div>
-      </>
-    ) : (
-      phone.sheetBody
-    );
+      <div className="flex min-h-[18rem] flex-1 flex-col">{phone.sheetBody}</div>
+    </>
+  );
 
   /** The card of what is in hand: a tool, a point found, a place being moved. On a phone it takes the sheet's place. */
   const handCard =
@@ -2053,7 +2026,6 @@ export default function MapsPage() {
                 setFinding(false);
                 openTrack(track, false);
               }}
-              onNeedMap={() => {}}
             />
           </TaskFrameProvider>
         ) : phoneTask === "keep" ? (
@@ -2126,7 +2098,7 @@ export default function MapsPage() {
             hidden={docked}
             action={
               // Directions under the thumb whenever the tabs are the sheet's first line: the reason most people open a map.
-              tool === "browse" && !formInSheet && !routeDraft ? (
+              tool === "browse" && !formInSheet ? (
                 <span className="flex min-w-0 flex-wrap justify-end gap-2">
                   {/* The nearest hospital, pharmacy, shelter, water or fuel, without switching a layer on. */}
                   <Button size="sm" onClick={() => setNearestOpen(true)}>
@@ -2138,7 +2110,7 @@ export default function MapsPage() {
                 </span>
               ) : undefined
             }
-            first={tool === "sight" ? "sight" : formInSheet ? "form" : page}
+            first={formInSheet ? "form" : page}
           >
             {panelBody}
           </MobileSheet>

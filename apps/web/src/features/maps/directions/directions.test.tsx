@@ -242,7 +242,7 @@ let whereIAm: WhereIAm = INSECURE;
 const onWhereIAm = vi.fn();
 
 function Harness() {
-  const directions = useDirections({ engine, home: HOME, enabled: true, onShow: () => {} });
+  const directions = useDirections({ engine, home: HOME, onShow: () => {} });
   return (
     <>
       <button type="button" onClick={() => directions.start({})}>
@@ -567,7 +567,7 @@ describe("Directions kept for the tab", () => {
 
 /** Directions with "Where I am" wired as the Maps screen wires it: the device answers when the test says. */
 function HereHarness() {
-  const directions = useDirections({ engine, home: HOME, enabled: true, onShow: () => {} });
+  const directions = useDirections({ engine, home: HOME, onShow: () => {} });
   return (
     <>
       <button type="button" onClick={() => directions.start({})}>

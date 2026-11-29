@@ -69,14 +69,11 @@ export interface DirectionsStart {
 export function useDirections({
   engine,
   home,
-  enabled,
   onShow,
 }: {
   engine: DirectionsMap | null;
   /** The current household's home, to start from. */
   home: HomeStart | null;
-  /** False on a wide screen, where the panel's own form plans routes: nothing here asks the server anything. */
-  enabled: boolean;
   /** Draws a route on the map with one leg picked out, or takes it off. */
   onShow: (route: DirectionsRoute | null, selected: number | null) => void;
 }) {
@@ -106,15 +103,15 @@ export function useDirections({
   const recent = useRecentEnds();
   const { remember } = recent;
 
-  const networks = useRoadNetworks(enabled && active);
-  const streets = useStreetsStatus(enabled && active);
+  const networks = useRoadNetworks(active);
+  const streets = useStreetsStatus(active);
   // Without the streets service there is one way only, whatever was chosen on another installation.
   const streetsInstalled = streets.data?.installed ?? false;
   const mode: RouteMode = streetsInstalled ? storedMode : "drive";
 
   const chosen = points.filter((point): point is RoutePointChoice => point !== null);
   const complete = active && chosen.length === points.length;
-  const coverage = useRoadCoverage(active && enabled ? chosen : []);
+  const coverage = useRoadCoverage(active ? chosen : []);
   const needs = routeNeeds(complete ? coverage.data : undefined);
   const routeCountry = useMemo(() => {
     const code = coverage.data?.points.find((point) => point.country)?.country ?? null;
@@ -122,7 +119,7 @@ export function useDirections({
   }, [coverage.data]);
   const installed = networks.data?.networks ?? [];
   const seaCrossing = (complete && coverage.data?.seaCrossing === true) || crossing !== "any";
-  const crossings = useRoadCrossings(enabled && active && installed.length > 0 && seaCrossing);
+  const crossings = useRoadCrossings(active && installed.length > 0 && seaCrossing);
   const options = useMemo(() => crossingOptions(crossings.data ?? []), [crossings.data]);
   const chosenCrossing: RoadCrossingChoice = seaCrossing && options.some((option) => option.value === crossing) ? crossing : "any";
 
@@ -139,7 +136,7 @@ export function useDirections({
   // A drive waits to know which countries it needs, so that no minute is spent finding out what the coverage says.
   const known = mode !== "drive" || coverage.data !== undefined || coverage.isError;
   const key = complete ? planKey({ mode, units, crossing: chosenCrossing, points: chosen }) : null;
-  const ready = enabled && complete && key !== null && blocked === null && known;
+  const ready = complete && key !== null && blocked === null && known;
 
   const plan = useQuery<DirectionsRoute>({
     queryKey: ["directions", key],
@@ -328,7 +325,8 @@ export function useDirections({
   }, [ready, plan]);
 
   // Back closes the last of these (back/back-stack.ts): the picker, choosing on the map, a step, a page, Directions.
-  const phone = enabled && active;
+  // Registered on every screen; only a phone's history is kept in step (use-back.ts).
+  const phone = active;
   useBackLayer(phone ? "directions" : null, close);
   useBackLayer(phone && view !== "route" ? `directions:${view}` : null, () => {
     setStep(null);

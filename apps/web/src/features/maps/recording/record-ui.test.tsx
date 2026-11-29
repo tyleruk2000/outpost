@@ -1,5 +1,5 @@
 /**
- * What the Record button says where recording cannot work. jsdom is such a place: it
+ * What Record a track says where recording cannot work. jsdom is such a place: it
  * is not a secure origin unless told so, and it has no storage of the kind a recording
  * is kept in, which are exactly the two cases a person meets in a browser.
  */
@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/misc";
-import { beforeYouStart, RecordButton, TrackRecording, useAtMostEvery, useNow } from "./record-ui";
+import { beforeYouStart, TrackRecording, useAtMostEvery, useNow, useRecordTool } from "./record-ui";
 
 beforeAll(() => {
   // A browser with geolocation, as every phone has. It is never asked for anything in these tests.
@@ -16,11 +16,22 @@ beforeAll(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+/** Record a track as the Tools sheet lists it: its name, and what pressing it does. */
+function RecordRow() {
+  const tool = useRecordTool();
+  if (!tool) return null;
+  return (
+    <button type="button" aria-label={tool.label} aria-pressed={tool.pressed} onClick={tool.onPress}>
+      {tool.icon}
+    </button>
+  );
+}
+
 const ui = () =>
   render(
     <MemoryRouter>
       <TooltipProvider>
-        <RecordButton />
+        <RecordRow />
         <TrackRecording engine={null} onShowTrack={() => {}} />
       </TooltipProvider>
     </MemoryRouter>,
