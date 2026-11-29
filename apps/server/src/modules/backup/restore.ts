@@ -82,6 +82,21 @@ async function syncTree(folder: string): Promise<void> {
   syncPath(folder);
 }
 
+const ASIDE_NAME = /^before-restore-[0-9A-Za-z-]+$/;
+
+/** The plan, if it is whole and names only what a restore moves; null when it is damaged. */
+function readPlan(file: string): RestorePlan | null {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<RestorePlan>;
+    const known = new Set(["outpost.db", ...RESTORED_FOLDERS]);
+    if (typeof parsed.aside !== "string" || !ASIDE_NAME.test(parsed.aside)) return null;
+    if (!Array.isArray(parsed.staged) || !parsed.staged.every((name) => typeof name === "string" && known.has(name))) return null;
+    return { aside: parsed.aside, staged: parsed.staged };
+  } catch {
+    return null;
+  }
+}
+
 export interface ApplyRestoreOptions {
   /** Called after each change to the disk; tests stop the restore there, as a power cut would. */
   onStep?: () => void;
@@ -113,18 +128,45 @@ export function applyPendingRestore(
   }
 
   const planFile = path.join(pending, PLAN_FILE);
-  let plan: RestorePlan;
-  if (present(planFile)) {
-    plan = JSON.parse(fs.readFileSync(planFile, "utf8")) as RestorePlan;
-  } else {
+  let plan = present(planFile) ? readPlan(planFile) : null;
+  if (!plan) {
+    const damaged = present(planFile);
+    const begun = !present(path.join(pending, "outpost.db"));
+    if (damaged) {
+      // Only the disk damages a plan written whole and handed to it; set aside, never trusted.
+      fs.renameSync(planFile, `${planFile}.damaged`);
+      step();
+    }
+    // Moving had begun when the restored database is no longer staged: the folder its plan named is the newest set aside.
+    const earlier = begun
+      ? fs
+          .readdirSync(dataDir)
+          .filter((name) => ASIDE_NAME.test(name))
+          .sort()
+          .at(-1)
+      : undefined;
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const asideName = earlier ?? `before-restore-${stamp}`;
     // Every staged restore has a database (staging refuses one without), so it is always
     // in the plan: one staged by an earlier version and stopped after moving it in has
-    // no plan, and its database must not then be taken for this machine's old one.
+    // no plan, and its database must not then be taken for this machine's old one. So is
+    // a folder already moved in, which is no longer staged but has its old one set aside.
     plan = {
-      aside: `before-restore-${stamp}`,
-      staged: ["outpost.db", ...RESTORED_FOLDERS.filter((name) => present(path.join(pending, name)))],
+      aside: asideName,
+      staged: [
+        "outpost.db",
+        ...RESTORED_FOLDERS.filter(
+          (name) => present(path.join(pending, name)) || (earlier !== undefined && present(path.join(dataDir, earlier, name))),
+        ),
+      ],
     };
+    if (damaged) {
+      log(
+        begun
+          ? `The restore's plan was damaged, so what is on disk was read instead: the previous data is in ${asideName}.`
+          : "The restore's plan was damaged before anything had been moved, so it was made again.",
+      );
+    }
     const temporary = `${planFile}.tmp`;
     fs.writeFileSync(temporary, JSON.stringify(plan));
     syncPath(temporary);
@@ -132,7 +174,6 @@ export function applyPendingRestore(
     syncPath(pending);
     step();
   }
-  if (!/^before-restore-[0-9A-Za-z-]+$/.test(plan.aside)) throw new Error("The restore's plan is damaged.");
   const aside = path.join(dataDir, plan.aside);
   if (!present(aside)) {
     fs.mkdirSync(aside);
@@ -148,10 +189,27 @@ export function applyPendingRestore(
     step();
   };
 
+  // The backup's database is gone and was never moved in (the one it would replace is still in place,
+  // not aside): there is nothing to restore, and the folders without it would not match the database.
+  if (!present(path.join(pending, "outpost.db")) && !present(path.join(aside, "outpost.db")) && present(path.join(dataDir, "outpost.db"))) {
+    fs.rmSync(path.join(pending, READY_MARKER));
+    syncPath(pending);
+    step();
+    fs.rmSync(pending, { recursive: true, force: true });
+    if (fs.readdirSync(aside).length === 0) fs.rmdirSync(aside);
+    step();
+    log("The backup's database was missing from the restore that was waiting, so nothing was restored.");
+    return false;
+  }
+
   // 1. What is here now steps aside: everything, except a name whose restored copy is already in place.
+  // The database's log and its index go with it: when the database stays, they stay (a log moved
+  // away from the database it belongs to takes with it every change not yet folded in).
+  const databaseStays = !present(path.join(pending, "outpost.db"));
   for (const name of [...DATABASE_FILES, ...RESTORED_FOLDERS]) {
     const staged = plan.staged.includes(name);
     if (staged && !present(path.join(pending, name))) continue;
+    if (databaseStays && DATABASE_FILES.includes(name)) continue;
     if (present(path.join(dataDir, name))) setAside(name);
   }
   syncPath(aside);
@@ -167,9 +225,25 @@ export function applyPendingRestore(
   }
   // Never a start on no database while the one it would have replaced is kept.
   if (!present(path.join(dataDir, "outpost.db")) && present(path.join(aside, "outpost.db"))) {
-    fs.renameSync(path.join(aside, "outpost.db"), path.join(dataDir, "outpost.db"));
+    // With the folders that belong with it (what came from the backup kept beside them) and its log, which
+    // may hold changes not yet folded into it; the log goes back before the database.
+    for (const name of RESTORED_FOLDERS) {
+      if (!present(path.join(aside, name))) continue;
+      if (present(path.join(dataDir, name))) {
+        let kept = path.join(aside, `${name}.from-backup`);
+        for (let n = 2; present(kept); n += 1) kept = path.join(aside, `${name}.from-backup.${n}`);
+        fs.renameSync(path.join(dataDir, name), kept);
+      }
+      fs.renameSync(path.join(aside, name), path.join(dataDir, name));
+      step();
+    }
+    for (const name of ["outpost.db-wal", "outpost.db-shm", "outpost.db"]) {
+      if (present(path.join(aside, name)) && !present(path.join(dataDir, name))) {
+        fs.renameSync(path.join(aside, name), path.join(dataDir, name));
+        step();
+      }
+    }
     log(`The backup's database was missing, so the one in use before was put back from ${aside}.`);
-    step();
   }
   syncPath(dataDir);
   syncPath(pending);

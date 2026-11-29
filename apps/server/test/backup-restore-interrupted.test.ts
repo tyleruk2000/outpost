@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import Database from "better-sqlite3";
+import { describe, expect, it, vi } from "vitest";
 import { applyPendingRestore } from "../src/modules/backup/restore.ts";
 import { tempDir } from "./temp.ts";
 
@@ -73,26 +74,49 @@ const LAYOUTS: Record<string, Layout> = {
   "folders only in the backup": { current: {}, staged: { covers: "new covers", attachments: "new" } },
 };
 
+/** Calls that change the disk: a power cut can come after any one of them. */
+const CHANGES = ["renameSync", "rmSync", "mkdirSync", "writeFileSync", "unlinkSync", "rmdirSync"] as const;
+
+/**
+ * Runs `work` with the disk cut off after the `stop`th change it makes (0: never), as a power
+ * cut would: that change is made, and nothing after it. Says how many changes were made.
+ */
+function cutAfter(stop: number, work: () => void): { changes: number; cut: boolean } {
+  let changes = 0;
+  let cut = false;
+  const spies = CHANGES.map((name) => {
+    const real = fs[name] as (...args: unknown[]) => unknown;
+    return vi.spyOn(fs, name).mockImplementation(((...args: unknown[]) => {
+      if (cut) throw new Error("power cut");
+      const result = real.apply(fs, args);
+      changes += 1;
+      if (changes === stop) {
+        cut = true;
+        throw new Error("power cut");
+      }
+      return result;
+    }) as never);
+  });
+  try {
+    work();
+  } catch (error) {
+    if (!cut) throw error;
+  } finally {
+    for (const spy of spies) spy.mockRestore();
+  }
+  return { changes, cut };
+}
+
 describe("a restore interrupted by a power cut", () => {
   for (const [label, layout] of Object.entries(LAYOUTS)) {
-    it(`finishes on the next start, whichever step it stopped after (${label})`, () => {
-      let steps = 0;
+    it(`finishes on the next start, whichever change it stopped after (${label})`, () => {
       const whole = setUp(layout);
-      expect(applyPendingRestore(whole, undefined, { onStep: () => (steps += 1) })).toBe(true);
+      const { changes } = cutAfter(0, () => expect(applyPendingRestore(whole)).toBe(true));
       expectRestored(whole, layout);
-      expect(steps).toBeGreaterThan(4);
 
-      for (let stop = 1; stop <= steps; stop += 1) {
+      for (let stop = 1; stop <= changes; stop += 1) {
         const data = setUp(layout);
-        let taken = 0;
-        expect(() =>
-          applyPendingRestore(data, undefined, {
-            onStep: () => {
-              taken += 1;
-              if (taken === stop) throw new Error("power cut");
-            },
-          }),
-        ).toThrow("power cut");
+        expect(cutAfter(stop, () => applyPendingRestore(data)).cut).toBe(true);
         applyPendingRestore(data);
         expectRestored(data, layout);
         // And a third start, as after a cut during the second, changes nothing.
@@ -106,24 +130,72 @@ describe("a restore interrupted by a power cut", () => {
         [2, 1],
         [3, 2],
         [5, 1],
+        [4, 3],
       ] as const) {
         const data = setUp(layout);
-        for (const stop of [first, second]) {
-          let taken = 0;
-          try {
-            applyPendingRestore(data, undefined, {
-              onStep: () => {
-                taken += 1;
-                if (taken === stop) throw new Error("power cut");
-              },
-            });
-          } catch {}
-        }
+        cutAfter(first, () => applyPendingRestore(data));
+        cutAfter(second, () => applyPendingRestore(data));
         applyPendingRestore(data);
         expectRestored(data, layout);
       }
     });
   }
+
+  it("puts back the database it replaced with its write-ahead log, when the backup's went missing", () => {
+    const data = tempDir("restore-interrupted-");
+    const live = new Database(path.join(data, "outpost.db"));
+    live.pragma("journal_mode = WAL");
+    live.pragma("wal_autocheckpoint = 0");
+    live.exec("CREATE TABLE t (v TEXT)");
+    live.pragma("wal_checkpoint(TRUNCATE)");
+    const insert = live.prepare("INSERT INTO t VALUES (?)");
+    for (let index = 0; index < 500; index += 1) insert.run(`row ${index}`);
+    // As a power cut leaves them: the rows only in the log.
+    const copy = tempDir("restore-interrupted-");
+    for (const suffix of ["", "-wal", "-shm"])
+      fs.copyFileSync(path.join(data, `outpost.db${suffix}`), path.join(copy, `outpost.db${suffix}`));
+    live.close();
+    fs.mkdirSync(path.join(copy, "restore-pending", "attachments"), { recursive: true });
+    fs.writeFileSync(path.join(copy, "restore-pending", "READY"), "2026");
+    applyPendingRestore(copy);
+    const back = new Database(path.join(copy, "outpost.db"));
+    expect(back.prepare("SELECT count(*) FROM t").pluck().get()).toBe(500);
+    back.close();
+  });
+
+  for (const [label, text] of [
+    ["empty", ""],
+    ["cut short", '{"aside":"before-restore-2026","sta'],
+    ["with nothing staged", '{"aside":"before-restore-x"}'],
+    ["naming a place outside", '{"aside":"before-restore-x","staged":["../../etc"]}'],
+    ["naming an aside outside", '{"aside":"before-restore-x/../..","staged":["outpost.db"]}'],
+  ] as const) {
+    it(`starts, and finishes the restore, when its plan is damaged (${label})`, () => {
+      const layout = LAYOUTS["folders on both sides"]!;
+      const data = setUp(layout);
+      fs.writeFileSync(path.join(data, "restore-pending", "PLAN.json"), text);
+      const said: string[] = [];
+      expect(applyPendingRestore(data, (message) => said.push(message))).toBe(true);
+      expectRestored(data, layout);
+      expect(said.join(" ")).toContain("plan was damaged");
+    });
+  }
+
+  it("reads what is on disk when its plan is damaged after moving had begun", () => {
+    const layout = LAYOUTS["folders on both sides"]!;
+    const data = setUp(layout);
+    // Cut once the restored database had been moved in, then the plan damaged.
+    let moved = 0;
+    for (let stop = 1; moved === 0; stop += 1) {
+      const trial = setUp(layout);
+      cutAfter(stop, () => applyPendingRestore(trial));
+      if (!fs.existsSync(path.join(trial, "restore-pending", "outpost.db"))) moved = stop;
+    }
+    cutAfter(moved, () => applyPendingRestore(data));
+    fs.writeFileSync(path.join(data, "restore-pending", "PLAN.json"), "{");
+    applyPendingRestore(data);
+    expectRestored(data, layout);
+  });
 
   it("does not move the restored database aside when the cut came after it was moved in by an earlier version", () => {
     // What the review found (29 Nov 2026): the old database aside, the restored one in place,
@@ -145,11 +217,27 @@ describe("a restore interrupted by a power cut", () => {
   });
 
   it("never starts on no database while the one it replaced is still on disk", () => {
-    const data = setUp({ current: {}, staged: {} });
+    const data = setUp({ current: { attachments: "mine" }, staged: { attachments: "theirs" } });
     // Staged, then lost (a damaged card, a person tidying up): nothing to put in its place.
     fs.rmSync(path.join(data, "restore-pending", "outpost.db"));
-    fs.mkdirSync(path.join(data, "restore-pending", "attachments"));
-    applyPendingRestore(data);
+    expect(applyPendingRestore(data)).toBe(false);
     expect(fs.readFileSync(path.join(data, "outpost.db"), "utf8")).toBe("OLD");
+    // Nor are the folders that go with it replaced: they would not match the database.
+    expect(fs.readFileSync(path.join(data, "attachments", "file.bin"), "utf8")).toBe("mine");
+    expect(fs.existsSync(path.join(data, "restore-pending"))).toBe(false);
+
+    // And when it was lost after the database here had already been set aside, both come back.
+    const later = setUp({ current: { attachments: "mine" }, staged: { attachments: "theirs" } });
+    let stop = 1;
+    for (; ; stop += 1) {
+      const trial = setUp({ current: { attachments: "mine" }, staged: { attachments: "theirs" } });
+      cutAfter(stop, () => applyPendingRestore(trial));
+      if (!fs.existsSync(path.join(trial, "outpost.db"))) break;
+    }
+    cutAfter(stop, () => applyPendingRestore(later));
+    fs.rmSync(path.join(later, "restore-pending", "outpost.db"));
+    applyPendingRestore(later);
+    expect(fs.readFileSync(path.join(later, "outpost.db"), "utf8")).toBe("OLD");
+    expect(fs.readFileSync(path.join(later, "attachments", "file.bin"), "utf8")).toBe("mine");
   });
 });
