@@ -886,6 +886,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   inside the database is zeroed as it is freed, so earlier versions of a page do not
   linger there. In a database from before this version, compact it once (**Storage →
   Manage and clean up**) to remove what may still be inside parts in use.
+- With a household PIN set, a device that is not unlocked could download a backup, and
+  every backup held the PIN's hash, from which a four-digit PIN can be found in minutes
+  on any computer. Backups, downloaded or automatic, no longer hold the PIN or the
+  unlocked devices, and downloading one needs an unlocked device. Restoring an older
+  backup still keeps this Outpost's PIN and ignores the backup's. If a backup made before
+  this version has left your hands, choose a new PIN. docs/security.md now says what the
+  PIN does and does not protect, and how long a PIN takes to guess each way.
 - Search counts every match, so every page can be reached.
 - With several households, one household's searches no longer change which reference
   collections another's are asked of first, and the search index's figures count only what

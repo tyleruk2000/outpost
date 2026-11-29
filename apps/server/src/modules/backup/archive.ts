@@ -337,6 +337,24 @@ export interface BackupInProgress {
 }
 
 /**
+ * What a backup never holds, though it is in the database: the household PIN's hash and
+ * the devices unlocked with it (modules/access). From the hash a short PIN is found by
+ * trying every one, offline, in minutes; and a restore keeps the ones in use where it is
+ * restored, so a backup has no use for them. Erased with zeros, not only unlinked, and the
+ * snapshot is left in rollback-journal mode so that the file read into the zip is all of it.
+ */
+function leaveOutOfSnapshot(snapshot: string): void {
+  const db = new Database(snapshot);
+  try {
+    db.pragma("journal_mode = DELETE");
+    db.pragma("secure_delete = ON");
+    db.prepare("DELETE FROM settings WHERE key IN ('access.pin', 'access.devices')").run();
+  } finally {
+    db.close();
+  }
+}
+
+/**
  * Starts a backup: takes a snapshot of the database and returns the archive as a
  * stream. Nothing is written to the data directory except that snapshot.
  *
@@ -356,6 +374,7 @@ export async function startBackup(
   try {
     // Refused while space is being reclaimed in the database, and reclaiming is refused while this runs.
     await ctx.services.database.whileCopying(() => ctx.sqlite.backup(snapshot));
+    leaveOutOfSnapshot(snapshot);
     const manifest: BackupManifest = {
       format: FORMAT,
       version: 1,

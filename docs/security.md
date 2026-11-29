@@ -82,13 +82,34 @@ that browser for a year of disuse or until **Lock this device**.
   device and the PIN. A new PIN, or **Lock every other device**, locks the rest.
 - Wrong PINs per address (IPv6 per /64): five, then one a minute. 4 to 12 digits.
 - Stored as a salted scrypt hash; unlocked devices as the SHA-256 of a token in an
-  `HttpOnly`, `SameSite=Strict` cookie (`Secure` over HTTPS). Restore keeps this
-  installation's PIN; drives carry none; erase everything removes it.
+  `HttpOnly`, `SameSite=Strict` cookie (`Secure` over HTTPS). Neither is put in a backup,
+  automatic or downloaded, nor on a portable drive; restore keeps this installation's and
+  ignores any an older backup holds; erase everything removes them.
+- Downloading a backup (**Download a backup**, or one kept on a storage location) needs an
+  unlocked device while a PIN is set: it is all of Outpost in one file to take away.
 - Forgotten: add `OUTPOST_FORGET_PIN=true` to `.env`, restart, then take the line out.
 
-It keeps changes to people who know it. Four digits fall in about a week from one
-address, and over plain HTTP the PIN and cookie can be read off the network. It hides
-nothing.
+What it protects: changes, from devices on which it has not been entered. What it does
+not protect: reading. Every device that reaches Outpost reads everything but a backup
+file, and it hides nothing.
+
+How hard it is to guess:
+
+- **Asking Outpost:** four digits take about a week from one address (five tries, then one
+  a minute: 10,000 minutes). Each address has its own count (IPv6 by /64), so a device that
+  can use many addresses on your network is quicker. Six digits take about two years from
+  one address.
+- **With a copy of the database:** anyone holding the data directory, a copy of
+  `outpost.db`, or a backup made by an Outpost before 29 November 2026 (those held the hash)
+  can try PINs on their own computer, without Outpost's limit. One computer core tries about
+  forty a second: four digits in about four minutes, six in about seven hours, eight in about
+  a month, and many cores or a graphics card far faster. If such a backup has left your
+  hands, choose a new PIN.
+- **Over plain HTTP** the PIN and the device cookie can be read off the network; HTTPS
+  (below) prevents that.
+
+So use more digits than four where it matters, keep the data directory and older backups
+where only the household can reach them, and use HTTPS.
 
 ### HTTPS on the home network
 
