@@ -187,8 +187,9 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
   // Back closes a page of the sheet (back/use-back.ts): a route's page back to Routes, a page back to the Maps list.
   // A route's page is under its card while the card is open (the route picked out): it is its page once the card goes.
   const routePage = !isDesktop && !input.busy && !picked && page === "routes";
-  // While something else is in hand (a task hides the sheet) the page is not what Back closes; it is again afterwards.
-  useBackLayer(!isDesktop && !input.busy && page !== "maps" ? `page:${page}` : null, () =>
+  // While something else is in hand (a task, or a card in the sheet's place, hides the page) the page is not what Back
+  // closes; it is again once that has gone.
+  useBackLayer(!isDesktop && !input.busy && !picked && page !== "maps" ? `page:${page}` : null, () =>
     setPanel((current) => ({ ...current, tab: "maps" })),
   );
   useBackLayer(routePage && r.phoneSaved ? "page:saved-route" : null, () => r.setPhoneSaved(null));

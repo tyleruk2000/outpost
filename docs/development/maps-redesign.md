@@ -317,6 +317,8 @@ straight under the bar, over the map.
   one. Back calls the thing's own way out, so what ✕ asks Back asks (a place changed, a route
   being drawn). Back in the picker with nothing chosen ends Directions too, in one press, as its
   ← does. Choosing on the map is undone to Directions, not back into the picker.
+- **A page of the sheet under something** (a card in the sheet's place, a task) is not what Back
+  closes while it is hidden: the card or the task is, and then the page, once it is in sight again.
 - **What is open on arriving has no entry.** A page of the sheet kept on the device, a route
   being drawn kept in the tab: Back from there leaves Maps. A card opened by a link after the
   map has come up does get one.

@@ -272,12 +272,12 @@ export function DirectionsPicker({
       className="fixed inset-0 z-(--z-dialog) flex flex-col bg-page md:hidden"
     >
       <div className="shrink-0 bg-spine pt-[env(safe-area-inset-top)] pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))]">
-        <div className="flex h-[60px] items-center gap-1">
+        <div className="flex min-h-[60px] items-center gap-1 py-1">
           <button
             type="button"
             aria-label="Back"
             onClick={() => directions.closePicker()}
-            className="grid size-11 shrink-0 place-content-center rounded-control text-spine-ink hover:bg-spine-active focus-visible:outline-spine-ink"
+            className="grid size-[44px] shrink-0 place-content-center rounded-control text-spine-ink hover:bg-spine-active focus-visible:outline-spine-ink"
           >
             <ArrowLeft aria-hidden className="size-5" strokeWidth={1.8} />
           </button>
@@ -313,7 +313,7 @@ export function DirectionsPicker({
                 aria-label="Clear"
                 {...keepFieldFocus}
                 onClick={() => setText("")}
-                className="grid size-9 shrink-0 place-content-center rounded-control text-ink-muted hover:bg-surface-strong hover:text-ink"
+                className="-mr-1 grid size-11 shrink-0 place-content-center rounded-control text-ink-muted hover:bg-surface-strong hover:text-ink"
               >
                 <X aria-hidden className="size-4" />
               </button>
@@ -374,15 +374,21 @@ export function DirectionsPicker({
                     <History aria-hidden className={cn(iconClass, "text-ink-muted")} />
                     <span className="min-w-0 flex-1">
                       <span className="block text-body font-semibold break-words text-ink">{end.name}</span>
-                      <span className="block truncate text-small text-ink-muted">{end.markerId ? "Saved place" : "Chosen before"}</span>
+                      {/* The distance on this line, not beside the name: the row has the button to remove it at its end. */}
+                      <span className="tabular block text-small break-words text-ink-muted">
+                        {[end.markerId ? "Saved place" : "Chosen before", from ? distanceFrom(from, end, units) : null]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
                     </span>
-                    {from ? <span className="tabular shrink-0 text-small text-ink-muted">{distanceFrom(from, end, units)}</span> : null}
                   </button>
                   <button
                     type="button"
                     aria-label={`Remove “${end.name}” from recent`}
                     onClick={() => {
                       directions.recent.forget(end.key);
+                      // The row and its button go: the keyboard stays in the field, not dropped on the page.
+                      directions.inputRef.current?.focus({ preventScroll: true });
                       setRemoved(`“${end.name}” removed from recent.`);
                     }}
                     className="mx-1 grid size-11 shrink-0 place-content-center rounded-control text-ink-muted hover:bg-surface-strong hover:text-ink"
