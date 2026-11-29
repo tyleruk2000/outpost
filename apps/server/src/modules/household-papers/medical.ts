@@ -287,16 +287,23 @@ export function createMedicalService(ctx: AppContext, changed: () => void): Medi
         );
       if (row.armor !== null && input.record !== undefined && !input.removeEncryption)
         throw badRequest("This sheet is encrypted. Saving it unencrypted would take the encryption off, so it was not saved.");
-      db.update(medicalSheets)
-        .set({
-          ...columns(input),
-          householdId: keptAfterEdit(input, row),
-          updatedAt: Math.max(Date.now(), row.updatedAt + 1),
-        })
-        .where(eq(medicalSheets.id, id))
-        .run();
-      const sheet = service.get(id);
-      index(sheet);
+      const save = () => {
+        db.update(medicalSheets)
+          .set({
+            ...columns(input),
+            householdId: keptAfterEdit(input, row),
+            updatedAt: Math.max(Date.now(), row.updatedAt + 1),
+          })
+          .where(eq(medicalSheets.id, id))
+          .run();
+        const saved = service.get(id);
+        index(saved);
+        return saved;
+      };
+      // A save that puts ciphertext in place of what a sheet said also erases what it said from the
+      // database file and the search index, rather than leaving it in freed space (as notes do).
+      const encrypting = row.record !== null && Boolean(input.armor?.trim());
+      const sheet = encrypting ? search().scrubbing(save) : save();
       changed();
       return sheet;
     },

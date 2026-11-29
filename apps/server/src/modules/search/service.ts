@@ -495,12 +495,33 @@ export interface SearchService {
    * write-ahead log, which still holds the old pages, is folded into the database and
    * emptied. For the save that replaces a page's text with an encrypted copy.
    *
-   * It reaches what `work` itself removes. Text freed by earlier changes may still lie
-   * in unused space until the database is compacted, and the disk underneath is not
-   * touched at all.
+   * It reaches what `work` itself removes, and the pages earlier changes freed: up to
+   * `ERASE_INLINE_BYTES` of them are written over with zeros at once; more than that is
+   * left to a `database.erase` job in the worker, which keeps the server answering, and
+   * `erasePending()` says so until it is done. Space freed inside pages still in use is
+   * zeroed as it is freed (`secure_delete = FAST`, db/client.ts). What could be encrypted
+   * (`ENCRYPTABLE_KINDS`) is taken out of the index with erasing on at every save, so no
+   * earlier wording is left there either. The disk underneath is not touched at all.
    */
   scrubbing<T>(work: () => T): T;
+  /** True while what an encrypting save removed is still being erased (a job, or a log not yet emptied). */
+  erasePending(): boolean;
+  /** Empties the write-ahead log once whatever is reading lets it, trying again for a while. */
+  emptyLogSoon(): void;
+  /** Tests lower how much freed space an encrypting save erases at once. */
+  setEraseInlineBytes(bytes: number | undefined): void;
 }
+
+/**
+ * Kinds whose text can be replaced by an encrypted message: their passages are always taken
+ * out of the index with erasing on, so that when one is encrypted no word it ever held is left
+ * in the index's own tables (an ordinary delete leaves entries that hold the words it removed).
+ */
+export const ENCRYPTABLE_KINDS = new Set(["note", "medical", "plan", "supply"]);
+/** Freed space an encrypting save writes over at once, on the server's thread; more goes to a job. */
+const ERASE_INLINE_BYTES = 16 * 1024 * 1024;
+/** How long apart the write-ahead log is tried again when a reader kept it from being emptied. */
+const EMPTY_LOG_WAITS_MS = [250, 1000, 2000, 5000, 10_000, 30_000, 60_000, 120_000, 300_000];
 
 declare module "../../core/context.ts" {
   interface Services {
@@ -1422,12 +1443,114 @@ export function createSearchService(ctx: AppContext): SearchService {
     return { mode, relaxed: keyword.relaxed, hits };
   }
 
+  let eraseInlineBytes = ERASE_INLINE_BYTES;
+
+  /**
+   * Writes zeros over every page on the database's free list, when there is little of it
+   * (`eraseInlineBytes`). SQLite has no command for it, so the pages are taken into use by a
+   * blob of zeros, which SQLite writes into them, and freed again. More than that is left to a
+   * `database.erase` job, which does the same in the worker a step at a time (database/erase.ts).
+   */
+  function eraseFreePages(): void {
+    const free = () => Number(sqlite.pragma("freelist_count", { simple: true }));
+    if (free() === 0) return;
+    const pageSize = Number(sqlite.pragma("page_size", { simple: true }));
+    if (free() * pageSize > eraseInlineBytes) {
+      ctx.services.database.erase({ mergeIndex: false });
+      return;
+    }
+    sqlite.transaction(() => {
+      sqlite.exec("DROP TABLE IF EXISTS outpost_erasing_now; CREATE TABLE outpost_erasing_now (zeros BLOB)");
+      const fill = sqlite.prepare("INSERT INTO outpost_erasing_now (zeros) VALUES (zeroblob(?))");
+      for (let left = free(), rounds = 0; left > 0 && rounds < 1000; left = free(), rounds += 1) fill.run(left * pageSize);
+      sqlite.exec("DROP TABLE outpost_erasing_now");
+    })();
+  }
+
+  /** Whether the log could not be emptied after the last erasing save, and is being tried again. */
+  let logPending = false;
+  let logTimer: NodeJS.Timeout | undefined;
+  let logClosed = false;
+  ctx.onClose.push(() => {
+    logClosed = true;
+    if (logTimer) clearTimeout(logTimer);
+  });
+  /** `wal_checkpoint(TRUNCATE)`, which does not throw when a reader keeps it from finishing: it says so (`busy`). */
+  function emptyLogNow(): boolean {
+    try {
+      const [row] = sqlite.pragma("wal_checkpoint(TRUNCATE)") as Array<{ busy: number }>;
+      return !row || row.busy === 0;
+    } catch {
+      return false;
+    }
+  }
+  function emptyLogSoon(): void {
+    if (emptyLogNow()) {
+      logPending = false;
+      return;
+    }
+    logPending = true;
+    if (logTimer) return;
+    let attempt = 0;
+    const next = () => {
+      if (logClosed) return;
+      const wait = EMPTY_LOG_WAITS_MS[attempt];
+      if (wait === undefined) {
+        logTimer = undefined;
+        ctx.log.warn(
+          "Something kept reading the database for over eight minutes, so the write-ahead log still holds what an encrypting save removed. It is folded in and emptied at the next erasing save or restart.",
+        );
+        return;
+      }
+      attempt += 1;
+      logTimer = setTimeout(() => {
+        if (logClosed) return;
+        if (emptyLogNow()) {
+          logPending = false;
+          logTimer = undefined;
+          return;
+        }
+        next();
+      }, wait);
+      logTimer.unref();
+    };
+    ctx.log.warn("Something was reading the database, so the write-ahead log is emptied once it has finished.");
+    next();
+  }
+
+  /** How many saves are erasing as they go: the settings are turned on by the first and back by the last. */
+  let erasingDepth = 0;
+  const indexSecureDelete = (on: boolean) => {
+    // Written out, not bound: the index only takes this setting as a whole number, and a bound number arrives as a real.
+    // Both indexes: the keyword index, and the words as written that "Did you mean" chooses from.
+    for (const index of ["chunks_fts", "chunks_words"]) {
+      sqlite.exec(`INSERT INTO ${index}(${index}, rank) VALUES('secure-delete', ${on ? 1 : 0})`);
+    }
+  };
+  /** Runs `work` with whatever it deletes erased: freed pages zeroed, passages taken out of the index rather than marked gone. */
+  function erasing<T>(work: () => T): T {
+    if (erasingDepth > 0) return work();
+    const secureDeleteWas = Number(sqlite.pragma("secure_delete", { simple: true }));
+    sqlite.pragma("secure_delete = ON");
+    indexSecureDelete(true);
+    erasingDepth += 1;
+    try {
+      return work();
+    } finally {
+      erasingDepth -= 1;
+      // Put back: erasing costs more than unlinking, and what cannot be encrypted does not need it.
+      indexSecureDelete(false);
+      sqlite.pragma(`secure_delete = ${secureDeleteWas === 1 ? "ON" : secureDeleteWas === 2 ? "FAST" : "OFF"}`);
+    }
+  }
+
   const service: SearchService = {
     searchPassages,
 
     upsert(entity) {
       renumbered = [];
-      const { rowId, ...outcome } = upsert(entity);
+      const write = () => upsert(entity);
+      const { rowId, ...outcome } = ENCRYPTABLE_KINDS.has(entity.kind) ? erasing(write) : write();
       if (outcome.changed) forgetPassageCount(sqlite);
       if (outcome.changed) for (const listener of chunkListeners) listener(rowId);
       if (renumbered.length > 0) for (const listener of renumberListeners) listener(renumbered);
@@ -1455,36 +1578,33 @@ export function createSearchService(ctx: AppContext): SearchService {
 
     remove(kind, entityId) {
       synced.get(kind)?.delete(entityId);
-      db.delete(searchEntities)
-        .where(and(eq(searchEntities.kind, kind), eq(searchEntities.entityId, entityId)))
-        .run();
+      const write = () =>
+        db
+          .delete(searchEntities)
+          .where(and(eq(searchEntities.kind, kind), eq(searchEntities.entityId, entityId)))
+          .run();
+      if (ENCRYPTABLE_KINDS.has(kind)) erasing(write);
+      else write();
       forgetPassageCount(sqlite);
     },
 
     scrubbing(work) {
-      const secureDeleteWas = Number(sqlite.pragma("secure_delete", { simple: true }));
-      // Written out, not bound: the index only takes this setting as a whole number, and a bound number arrives as a real.
-      // Both indexes: the keyword index, and the words as written that "Did you mean" chooses from.
-      const indexSecureDelete = (on: boolean) => {
-        for (const index of ["chunks_fts", "chunks_words"]) {
-          sqlite.exec(`INSERT INTO ${index}(${index}, rank) VALUES('secure-delete', ${on ? 1 : 0})`);
-        }
-      };
-      sqlite.pragma("secure_delete = ON");
-      indexSecureDelete(true);
       try {
-        return work();
+        return erasing(() => {
+          const result = work();
+          eraseFreePages();
+          return result;
+        });
       } finally {
-        // Both are put back: erasing costs more than unlinking, and ordinary edits do not need it.
-        indexSecureDelete(false);
-        sqlite.pragma(`secure_delete = ${secureDeleteWas === 1 ? "ON" : "OFF"}`);
-        try {
-          sqlite.pragma("wal_checkpoint(TRUNCATE)");
-        } catch (error) {
-          // Something else is reading. The log is folded in at the next ordinary checkpoint instead.
-          ctx.log.warn({ err: error }, "could not empty the write-ahead log after a scrubbing save");
-        }
+        // The log still holds the old pages until it is folded in and emptied; a reader can keep it from that for a while.
+        emptyLogSoon();
       }
+    },
+
+    erasePending: () => logPending || ctx.services.database.erasing(),
+    emptyLogSoon,
+    setEraseInlineBytes(bytes) {
+      eraseInlineBytes = bytes ?? ERASE_INLINE_BYTES;
     },
 
     async search(params) {

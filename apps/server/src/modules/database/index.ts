@@ -34,6 +34,7 @@ import { endWhenLoaded, SQLITE_LOADED } from "../../core/sqlite-worker.ts";
 import { assertBackupRight, backupRight } from "../backup/right.ts";
 import { SPACE_RESERVE_BYTES } from "../storage/service.ts";
 import type { WorkerTask } from "./database.worker.ts";
+import type { EraseResult } from "./erase.ts";
 import { hasDbstat } from "./inspect.ts";
 
 const QUEUE = "database";
@@ -41,6 +42,14 @@ const SUBJECT = "database";
 export const CHECK_JOB = "database.check";
 export const VACUUM_JOB = "database.vacuum";
 export const REBUILD_SEARCH_JOB = "database.rebuild-search";
+export const ERASE_JOB = "database.erase";
+const ERASE_SUBJECT = "database-erase";
+
+interface ErasePayload extends Record<string, unknown> {
+  mergeIndex: boolean;
+  /** A key in `library_meta` set once this has been done, with its tries counted beside it (`<key>.attempts`). */
+  once?: string;
+}
 
 export interface DiskSpace {
   freeBytes: number;
@@ -65,6 +74,15 @@ export interface DatabaseService {
   setBeforeVacuum(hook: (() => Promise<void>) | undefined): void;
   /** Tests shorten how long a reclaim waits for changes under way to finish. */
   setDrainWait(ms: number | undefined): void;
+  /**
+   * Queues erasing freed space (and, with `mergeIndex`, merging the search index first) as a job
+   * run in the worker; one already waiting that does as much is returned instead.
+   */
+  erase(options: { mergeIndex: boolean; title?: string; once?: string }): JobRow;
+  /** Whether erasing is queued or under way. */
+  erasing(): boolean;
+  /** Rewrites a copy of the database (a backup's snapshot) without its unused space, in the worker. */
+  compactCopy(file: string): Promise<void>;
 }
 
 declare module "../../core/context.ts" {
@@ -172,6 +190,12 @@ export async function registerDatabase(app: FastifyInstance, ctx: AppContext): P
   const stopMeasuring = new AbortController();
 
   const changed = () => ctx.events.publish({ type: "database.changed" });
+  const metaOf = (key: string) =>
+    (ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = ?").pluck().get(key) as string | undefined) ?? null;
+  const setMeta = (key: string, value: string) =>
+    ctx.sqlite
+      .prepare("INSERT INTO library_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+      .run(key, value);
 
   /** Works out the contents in the worker, once at a time. */
   function measure(): Promise<void> {
@@ -428,7 +452,48 @@ export async function registerDatabase(app: FastifyInstance, ctx: AppContext): P
     setDrainWait(ms) {
       drainWait = ms ?? DRAIN_WAIT_MS;
     },
+    erase({ mergeIndex, title, once }) {
+      const waiting = ctx.jobs
+        .findBySubject(ERASE_SUBJECT)
+        .find(
+          (job) =>
+            (job.state === "queued" || job.state === "paused") && (!mergeIndex || (job.payload as unknown as ErasePayload).mergeIndex),
+        );
+      if (waiting) return waiting;
+      return ctx.jobs.enqueue<ErasePayload>(
+        ERASE_JOB,
+        { mergeIndex, ...(once ? { once } : {}) },
+        { title: title ?? "Erasing freed space in the database", subject: ERASE_SUBJECT },
+      );
+    },
+    erasing: () =>
+      ctx.jobs.findBySubject(ERASE_SUBJECT).some((job) => job.state === "queued" || job.state === "running" || job.state === "paused"),
+    async compactCopy(copy) {
+      await runInWorker({ task: "vacuum", file: copy });
+    },
   };
+
+  // Erasing runs in the worker, a step at a time, so that the server keeps answering (modules/database/erase.ts).
+  ctx.jobs.register<ErasePayload>(ERASE_JOB, {
+    queue: QUEUE,
+    async run(run) {
+      const { once } = run.payload;
+      if (once) {
+        const tries = Number(metaOf(`${once}.attempts`) ?? 0) + 1;
+        setMeta(`${once}.attempts`, String(tries));
+      }
+      run.progress({ message: run.payload.mergeIndex ? "Merging the search index and erasing freed space" : "Erasing freed space" });
+      const result = await runInWorker<EraseResult>({ task: "erase", file, mergeIndex: run.payload.mergeIndex });
+      if (once) setMeta(once, "1");
+      if (!result.logEmptied) ctx.services.search.emptyLogSoon();
+      return {
+        ...result,
+        message: result.logEmptied
+          ? "Freed space in the database was written over with zeros."
+          : "Freed space in the database was written over with zeros. Something was reading the database, so the last of the old pages leave its write-ahead log a little later.",
+      };
+    },
+  });
 
   // ── Routes ──
 

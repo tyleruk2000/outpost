@@ -8,13 +8,14 @@
  * fetched otherwise.
  */
 import fs from "node:fs";
+import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { HISTORICAL_RECORD_TYPES, haversineMeters, REFERENCE_IMPORT_FORMATS, REFERENCE_LAYERS } from "@outpost/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
-import { AppError, badRequest, notFound } from "../../core/errors.ts";
-import { pathExists, safeFileName } from "../../core/fs-safe.ts";
+import { AppError, badRequest, conflict, notFound } from "../../core/errors.ts";
+import { pathExists, placeWithoutReplacing, safeFileName } from "../../core/fs-safe.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
 import { TEMPLATES } from "./adapters/imports.ts";
@@ -254,6 +255,8 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
     let saved: { locationId: string; relPath: string; target: string; temp: string } | undefined;
     // Until the import is accepted the file has a temporary name, and every refusal removes it.
     let kept = false;
+    // Only a file Outpost put at the target is ever removed from it.
+    let placed = false;
     try {
       try {
         for await (const part of request.parts({ limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 8, fieldSize: 8000 } })) {
@@ -281,6 +284,8 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
         }
       } catch (error) {
         const code = (error as { code?: string } | null)?.code;
+        // Something already had the temporary name ("wx"): it is not Outpost's to remove.
+        if (code === "EEXIST") saved = undefined;
         if (code === "FST_REQ_FILE_TOO_LARGE")
           throw new AppError("too_large", "That file is larger than 32 MB. Put it in a storage location and import it from there.");
         if (code === "FST_FILES_LIMIT") throw badRequest("Import one file at a time.");
@@ -288,14 +293,20 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
       }
       if (!saved) throw badRequest("No file was sent. Choose a file to import.");
       const input = { ...readFields(fields), locationId: saved.locationId, relPath: saved.relPath };
-      await fs.promises.rename(saved.temp, saved.target);
+      // Never over a file put at that name since it was found free.
+      await placeWithoutReplacing(saved.temp, saved.target).catch((error: NodeJS.ErrnoException) => {
+        throw error.code === "EEXIST"
+          ? conflict(`A file named ${path.basename(saved!.target)} appeared there meanwhile. Send it again.`)
+          : error;
+      });
+      placed = true;
       const started = startImport(input);
       kept = true;
       return started;
     } finally {
       if (saved && !kept) {
         await fs.promises.rm(saved.temp, { force: true }).catch(() => undefined);
-        await fs.promises.rm(saved.target, { force: true }).catch(() => undefined);
+        if (placed) await fs.promises.rm(saved.target, { force: true }).catch(() => undefined);
       }
     }
   });

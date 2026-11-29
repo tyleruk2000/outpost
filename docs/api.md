@@ -970,13 +970,13 @@ gives `details.reason`: `passphrase_required`, `wrong_passphrase`, `damaged`,
 | --- | --- |
 | `GET /api/backup/status` | `{ lastDownload, restorePending, previousData, supervised, right, protection }`. |
 | `PUT /api/backup/protection`, `DELETE` | Local only. `{ passphrase (1 to 1024) }`: new backups are encrypted to a new key pair; the passphrase is not stored. `DELETE` stops it for new backups. |
-| `GET /api/backup/download` | Streams the database, attachments, extracted text and own manifests: `.zip`, or `.zip.enc` when protected. |
+| `GET /api/backup/download` | Streams the database, attachments, extracted text and own manifests: `.zip`, or `.zip.enc` when protected. Never the household PIN's hash or the unlocked devices. With a PIN set, `403 locked` unless this device is unlocked. |
 | `POST /api/backup/restore` | Local only. The file (`application/zip` or `application/vnd.outpost.backup`); passphrase in `X-Outpost-Backup-Passphrase` (base64 UTF-8). Stages it for the next start; unfinished jobs, downloads and imports are dropped then. |
 | `DELETE /api/backup/restore` | Drops a staged restore. |
 | `GET /api/backup/schedule`, `PATCH` | `BackupSchedule`: `locationId` (`null` off), `frequency`, `time`, `weekday`, `keep` (1 to 60; lowering is local only), last and next run, `waiting`, `lastFailure`, `active`, `right`. |
 | `POST /api/backup/run` | Back up now. `409` no location or busy; `503` disconnected. |
 | `GET /api/backup/stored` | Backups on the chosen location, with `check`, `protected`, `currentPassphrase`. |
-| `GET /api/backup/stored/:name/download` | The file. |
+| `GET /api/backup/stored/:name/download` | The file. With a PIN set, `403 locked` unless this device is unlocked. |
 | `POST /api/backup/stored/:name/restore` | Local only. `{}` or `{ passphrase }`. Stages it. |
 | `DELETE /api/backup/stored/:name` | Local only. |
 | `POST /api/backup/stored/:name/test` | Opens it in a scratch folder, checks and counts, removes it. `{ job }`. |

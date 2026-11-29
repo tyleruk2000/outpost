@@ -20,7 +20,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, messageOf } from "../../core/errors.ts";
-import { safeFileName } from "../../core/fs-safe.ts";
+import { placeWithoutReplacing, safeFileName } from "../../core/fs-safe.ts";
 import { sha256File } from "../../core/hashing.ts";
 import { newId } from "../../core/ids.ts";
 import { dateInWords } from "../../core/locale.ts";
@@ -986,7 +986,12 @@ export async function applyMerge(ctx: AppContext, input: ApplyInput): Promise<vo
         if (expected ? actual !== expected : (await sha256File(source.file, { signal })) !== actual) {
           throw badRequest("The copy does not match the file on the drive (or the drive’s checksum for it), so it was not kept.");
         }
-        await fs.promises.rename(partial, target);
+        // Never over a file put there while this one was copied.
+        await placeWithoutReplacing(partial, target).catch((error: NodeJS.ErrnoException) => {
+          throw error.code === "EEXIST"
+            ? badRequest(`A file named “${fileName}” is already in your library’s folder, so nothing was copied over it.`)
+            : error;
+        });
         const text = (value: unknown, max: number) => (typeof value === "string" && value ? value.slice(0, max) : null);
         const created = await collections.create({
           kind,
@@ -1015,7 +1020,8 @@ export async function applyMerge(ctx: AppContext, input: ApplyInput): Promise<vo
           homeItemId: created.id,
         });
       } catch (error) {
-        await fs.promises.rm(partial, { force: true });
+        // A ".part" that was already there (EEXIST from "wx") is not Outpost's to remove.
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") await fs.promises.rm(partial, { force: true });
         throw error;
       }
     }

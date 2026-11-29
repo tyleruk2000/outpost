@@ -337,6 +337,25 @@ export interface BackupInProgress {
 }
 
 /**
+ * What a backup never holds, though it is in the database: the household PIN's hash and
+ * the devices unlocked with it (modules/access). From the hash a short PIN is found by
+ * trying every one, offline, in minutes; and a restore keeps the ones in use where it is
+ * restored, so a backup has no use for them. Deleted here, and the snapshot then rewritten
+ * (`compactCopy`), so that no earlier copy of them is left in its unused space; it is left in
+ * rollback-journal mode so that the file read into the zip is all of it.
+ */
+function leaveOutOfSnapshot(snapshot: string): void {
+  const db = new Database(snapshot);
+  try {
+    db.pragma("journal_mode = DELETE");
+    db.pragma("secure_delete = ON");
+    db.prepare("DELETE FROM settings WHERE key IN ('access.pin', 'access.devices')").run();
+  } finally {
+    db.close();
+  }
+}
+
+/**
  * Starts a backup: takes a snapshot of the database and returns the archive as a
  * stream. Nothing is written to the data directory except that snapshot.
  *
@@ -356,6 +375,10 @@ export async function startBackup(
   try {
     // Refused while space is being reclaimed in the database, and reclaiming is refused while this runs.
     await ctx.services.database.whileCopying(() => ctx.sqlite.backup(snapshot));
+    leaveOutOfSnapshot(snapshot);
+    // Rewritten whole, in the worker: a database upgraded from before held old copies of those rows in unused space
+    // inside its pages, which deleting does not reach. The snapshot is a copy, so rewriting it touches nothing in use.
+    await ctx.services.database.compactCopy(snapshot);
     const manifest: BackupManifest = {
       format: FORMAT,
       version: 1,

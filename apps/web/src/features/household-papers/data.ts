@@ -61,8 +61,13 @@ export function useSaveSheet() {
   return useMutation({
     mutationFn: ({ id, input }: { id: string | null; input: MedicalSheetInput }) =>
       id
-        ? api.put<{ sheet: MedicalSheet }>(`/api/medical-sheets/${id}`, input).then((data) => data.sheet)
-        : api.post<{ sheet: MedicalSheet }>("/api/medical-sheets", namedFor(input, input.householdId)).then((data) => data.sheet),
+        ? api
+            .put<{ sheet: MedicalSheet; erasing?: boolean }>(`/api/medical-sheets/${id}`, input)
+            // `erasing`: what an encrypting save removed is still being erased from freed space, as a task.
+            .then((data): MedicalSheet & { erasing?: boolean } => ({ ...data.sheet, erasing: data.erasing }))
+        : api
+            .post<{ sheet: MedicalSheet }>("/api/medical-sheets", namedFor(input, input.householdId))
+            .then((data): MedicalSheet & { erasing?: boolean } => data.sheet),
     onSuccess: () => client.invalidateQueries({ queryKey: paperKeys.all }),
   });
 }

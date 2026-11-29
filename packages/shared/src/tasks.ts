@@ -101,6 +101,13 @@ export const TASK_KINDS: Record<string, TaskKind> = {
     retry: true,
     from: { to: "/storage", label: "Open Storage" },
   },
+  "database.erase": {
+    name: "Erasing freed space in the database",
+    about:
+      "Writes zeros over the parts of the database file that held what was removed or encrypted, a little at a time. Outpost keeps working meanwhile, and a stop part way carries on at the next start.",
+    cancel: false,
+    from: { to: "/storage", label: "Open Storage" },
+  },
   "database.vacuum": {
     name: "Reclaiming space in the database",
     about: "Rewrites the database without its unused pages. Other work waits until it has finished.",

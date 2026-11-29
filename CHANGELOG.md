@@ -872,6 +872,46 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- Moving documents to another storage location never replaces a file already there. A
+  document kept where you put it (a Calibre library added in place, say) has your own
+  folder and name, and a file of yours with the same name at the destination used to be
+  written over. Now that document stays where it is, the task lists it with the name of
+  the file in the way, and the rest are moved. Finished downloads, imported reference
+  files, collections copied from a drive, collection moves and exports to a storage
+  location also never take the place of a file that appeared while they were written.
+- A restore whose backup database went missing before it was applied changes nothing, and
+  the database it would have replaced is put back with its write-ahead log; a damaged
+  restore plan no longer stops Outpost starting.
+- A power cut while a restore was being applied could leave Outpost starting with an empty
+  database, the restored one moved into a second "Data set aside by a restore" folder. The
+  restore now writes down its plan before it moves anything, moves each file only while it
+  is still where the plan expects, hands each step to the disk before the next, and is
+  marked done only at the end, so the next start finishes it whatever step it stopped at.
+- Encrypting a medical sheet, or a step or note of an emergency plan, now erases what it
+  said from the database file and the search index, as encrypting a page does; before, it
+  stayed there and went into every later backup and portable drive. Pages, sheets, plans
+  and supplies are taken out of the search index with erasing on at every save, so a word
+  an ordinary edit removed is not left in the index either. Encrypting also writes zeros
+  over the database's freed space: at once when there is little of it, otherwise as a task,
+  "Erasing freed space in the database", that runs beside everything else and carries on
+  after a restart; the sheet's page says when that is still going on. Space freed inside
+  the database is zeroed as it is freed. On the first start of this version, where
+  anything was encrypted earlier, the search index is merged once and freed space erased,
+  without changing what is encrypted. In a database from before this version, compact it
+  once (**Storage → Manage and clean up**) to remove what may still be inside parts in
+  use. A backup is now written from a compacted copy, so it holds none of that either.
+- With a household PIN set, a device that is not unlocked could download a backup, and
+  every backup held the PIN's hash, from which a four-digit PIN can be found in minutes
+  on any computer. Backups, downloaded or automatic, no longer hold the PIN or the
+  unlocked devices, and downloading one needs an unlocked device. Restoring an older
+  backup still keeps this Outpost's PIN and ignores the backup's. If a backup made before
+  this version has left your hands, choose a new PIN. docs/security.md now says what the
+  PIN does and does not protect, and how long a PIN takes to guess each way.
+- With a household PIN set, a device that is not unlocked can no longer record that the
+  binder was made, which decided what the binder says has changed since.
+- A file in a storage location is never read or written through a folder on its way that
+  is a symbolic link leading out of every location (one put on a drive or share, say);
+  before, only a link at the file's own name was refused.
 - Search counts every match, so every page can be reached.
 - With several households, one household's searches no longer change which reference
   collections another's are asked of first, and the search index's figures count only what

@@ -14,7 +14,7 @@ import type { CollectionVerifyResult } from "@outpost/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict } from "../../core/errors.ts";
-import { pathExists, sizeOnDisk } from "../../core/fs-safe.ts";
+import { entryExists, pathExists, placeWithoutReplacing, sizeOnDisk } from "../../core/fs-safe.ts";
 import { type JobRow, type JobRun, PermanentJobError } from "../../core/jobs.ts";
 import { type collections, downloads } from "../../db/schema.ts";
 import type { CollectionRow, MovedFrom } from "./service.ts";
@@ -140,6 +140,11 @@ export function createCollectionJobs(ctx: AppContext, host: CollectionJobsHost) 
     if ((await pathExists(target)) || downloadClaims(targetLocationId, row.relPath)) {
       throw conflict(`"${targetName}" already has a file at ${row.relPath}. Outpost will not overwrite it.`);
     }
+    // A ".part" there is Outpost's own only when this move was under way before (the row says "moving"): then it
+    // is what that attempt left, and goes. Otherwise it is someone else's, and stays.
+    if (row.status !== "moving" && (await entryExists(`${target}.part`))) {
+      throw conflict(`"${targetName}" already has a file at ${row.relPath}.part. Outpost will not overwrite it.`);
+    }
     const size = await sizeOnDisk(from.path);
     await storage.assertSpace(targetLocationId, size);
 
@@ -181,7 +186,7 @@ export function createCollectionJobs(ctx: AppContext, host: CollectionJobsHost) 
     let switched = false;
     try {
       await fs.promises.mkdir(path.dirname(target), { recursive: true });
-      // Anything at the partial path now is what an interrupted attempt of this same move left.
+      // Anything at the partial path now is what an interrupted attempt of this same move left (checked in `runMove`).
       await fs.promises.rm(part, { recursive: true, force: true });
 
       run.progress({ current: 0, total: size * 2, message: `Copying to ${targetName}` });
@@ -209,8 +214,12 @@ export function createCollectionJobs(ctx: AppContext, host: CollectionJobsHost) 
       }
       run.signal.throwIfAborted();
 
-      // The switch: from here on the copy is the collection.
-      await fs.promises.rename(part, target);
+      // The switch: from here on the copy is the collection. Never over a file put there while it was copied.
+      await placeWithoutReplacing(part, target).catch((error: NodeJS.ErrnoException) => {
+        throw error.code === "EEXIST"
+          ? conflict(`"${targetName}" already has a file at ${row.relPath}. Outpost will not overwrite it.`)
+          : error;
+      });
       try {
         const moved = host.write(row.id, {
           locationId: run.payload.targetLocationId,

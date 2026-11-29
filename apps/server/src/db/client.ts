@@ -30,6 +30,10 @@ export function openDatabase(file: string) {
   // After a large write (an import, a restore) the write-ahead log is cut back to this
   // size once it has been copied into the database, rather than kept at its largest.
   sqlite.pragma("journal_size_limit = 67108864");
+  // What is deleted or changed is overwritten with zeros where that costs no extra writes: inside
+  // pages that are written anyway, and in a page taken back into use. Only whole pages freed keep
+  // their old bytes, and erasing (search.scrubbing, when something is encrypted) zeros those.
+  sqlite.pragma("secure_delete = FAST");
 
   const db = drizzle(sqlite, { schema });
   migrate(db, { migrationsFolder: migrationsDir });

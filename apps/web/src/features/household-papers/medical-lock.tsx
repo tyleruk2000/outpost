@@ -8,6 +8,7 @@ import type { MedicalRecord, MedicalSheet } from "@outpost/shared";
 import { CircleAlert, LockKeyhole, TriangleAlert } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router";
+import { toast } from "sonner";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
@@ -195,7 +196,13 @@ export function EncryptSheetDialog({
       // Held first, so that the sheet is open here when its encrypted version arrives.
       holdOpened(sheet.id, { armor, record, lock });
       try {
-        await save.mutateAsync({ id: sheet.id, input: { memberId: sheet.memberId, name, armor, baseUpdatedAt: sheet.updatedAt } });
+        const saved = await save.mutateAsync({
+          id: sheet.id,
+          input: { memberId: sheet.memberId, name, armor, baseUpdatedAt: sheet.updatedAt },
+        });
+        if (saved.erasing) {
+          toast("Sheet encrypted. What it said is still being erased from freed space in the database: see Downloads and tasks.");
+        }
       } catch (failure) {
         lockSheet(sheet.id);
         throw failure;
@@ -242,8 +249,8 @@ export function EncryptSheetDialog({
                 </p>
                 <p>
                   <strong className="font-semibold">Not reached:</strong> copies made before now. Backups, portable drives, printed copies,
-                  PDFs saved or added to the library, and a binder made earlier all still hold it in the clear. Earlier versions can linger
-                  in unused space in the database until it is compacted (Storage, Manage and clean up).
+                  PDFs saved or added to the library, and a binder made earlier all still hold it in the clear. Where the database has a lot
+                  of freed space, erasing it goes on for a while after saving, as a task on Downloads and tasks.
                 </p>
                 <p>
                   <strong className="font-semibold">No way back without the {method === "key" ? "key" : "passphrase"}:</strong> Outpost does

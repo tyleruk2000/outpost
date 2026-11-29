@@ -4,7 +4,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
 
@@ -245,6 +245,54 @@ describe("a symbolic link inside a storage location", () => {
     // And through the route a person uses: importing an archive from storage.
     const zim = await server.api("POST", "/api/kiwix/import", { locationId: id, relPath: "escape/secret.txt" });
     expect(zim.status).toBe(403);
+  });
+
+  it("is never passed through on the way to a file Outpost reads or writes, unless it stays among the locations", async () => {
+    const server = await start("media");
+    const usb = path.join(dir, "media", "usb");
+    const nas = path.join(dir, "media", "nas");
+    const elsewhere = path.join(dir, "home-folder");
+    for (const folder of [usb, nas, path.join(elsewhere, "deeper"), path.join(usb, "inside", "shelf")])
+      fs.mkdirSync(folder, { recursive: true });
+    const id = (await server.api("POST", "/api/storage/locations", { name: "USB", path: usb, kind: "external" })).body.location
+      .id as string;
+    fs.symlinkSync(elsewhere, path.join(usb, "escape"));
+    fs.symlinkSync(nas, path.join(usb, "on-the-nas"));
+    fs.symlinkSync(path.join(usb, "inside"), path.join(usb, "shortcut"));
+    // A link put further down, inside a real folder: as planted on a drive.
+    fs.symlinkSync(elsewhere, path.join(usb, "inside", "shelf", "away"));
+
+    const { storage } = server.ctx.services;
+    for (const relPath of ["escape/secret.txt", "escape/deeper/new.zim", "inside/shelf/away/x.pdf", "escape/not-yet/made/file.txt"]) {
+      expect(() => storage.resolve(id, relPath), relPath).toThrow(/symbolic link to a folder outside every storage location/);
+    }
+    expect(storage.resolve(id, "on-the-nas/map.pmtiles")).toBe(path.join(usb, "on-the-nas", "map.pmtiles"));
+    expect(storage.resolve(id, "shortcut/shelf/book.epub")).toBe(path.join(usb, "shortcut", "shelf", "book.epub"));
+    expect(storage.resolve(id, "plain/new-file.zim")).toBe(path.join(usb, "plain", "new-file.zim"));
+    // The last part of the path is left to the opening of the file, which never follows a link there.
+    expect(storage.resolve(id, "escape")).toBe(path.join(usb, "escape"));
+    expect(storage.resolve(id, "")).toBe(usb);
+    await expect(storage.resolveChecked(id, "escape/secret.txt")).rejects.toThrow(/symbolic link to a folder outside/);
+  });
+
+  it("on a network share, is checked without holding up the server, where a file is written or moved", async () => {
+    const server = await start("media");
+    const nas = path.join(dir, "media", "nas-share");
+    const elsewhere = path.join(dir, "home-folder");
+    for (const folder of [nas, elsewhere]) fs.mkdirSync(folder, { recursive: true });
+    const id = (await server.api("POST", "/api/storage/locations", { name: "NAS", path: nas, kind: "network" })).body.location.id as string;
+    fs.symlinkSync(elsewhere, path.join(nas, "escape"));
+    const { storage } = server.ctx.services;
+    const lstat = vi.spyOn(fs, "lstatSync");
+    try {
+      // `resolve` looks at nothing on a share, which may have stopped answering.
+      expect(storage.resolve(id, "escape/new.zim")).toBe(path.join(nas, "escape", "new.zim"));
+      expect(lstat).not.toHaveBeenCalled();
+    } finally {
+      lstat.mockRestore();
+    }
+    await expect(storage.resolveChecked(id, "escape/new.zim")).rejects.toThrow(/symbolic link to a folder outside/);
+    expect(await storage.resolveChecked(id, "plain/new.zim")).toBe(path.join(nas, "plain", "new.zim"));
   });
 
   it("is checked on the file opened, so a link swapped in after the check leads nowhere", async () => {

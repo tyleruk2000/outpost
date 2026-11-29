@@ -153,8 +153,8 @@ export default function EncryptPageDialog({
                 <p>
                   <strong className="font-semibold">Not reached:</strong> copies made before now. Backups, portable drives, the record of a
                   drive that was brought back, exported files, a copy kept on a phone for use offline, and an unsaved draft open in another
-                  browser all still hold the text in the clear. Earlier wordings of the page can also linger in unused space in the database
-                  until it is compacted (Storage, Manage and clean up).
+                  browser all still hold the text in the clear. Where the database has a lot of freed space, erasing it goes on for a while
+                  after saving, as a task on Downloads and tasks.
                 </p>
                 <p>
                   <strong className="font-semibold">No way back without the {method === "key" ? "key" : "passphrase"}:</strong> Outpost does

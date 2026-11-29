@@ -57,8 +57,16 @@ export const READ_BY_POST = new Set<string>([
   "/api/portable/plan",
   "/api/learning/visits",
   "/api/emergency-plans/:id/opened",
-  "/api/household-binder/made",
+  // Not "/api/household-binder/made": it replaces the record of what the binder was made from,
+  // which decides what the household is told has changed since, so it is a change.
 ]);
+
+/**
+ * The few things read by GET that only an unlocked device may have while a PIN is set: a
+ * backup file. It is the whole database in one file to take away, and it is what a restore
+ * (which needs an unlocked device) brings back; nothing else read here is either.
+ */
+export const UNLOCKED_TO_READ = new Set<string>(["/api/backup/download", "/api/backup/stored/:name/download"]);
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -69,6 +77,9 @@ const removeBody = z.object({ current: z.string().max(64) }).strict();
 
 export const LOCKED_MESSAGE =
   "This device can read but not change anything: changing and deleting need the household PIN. Enter it to unlock this device.";
+
+export const LOCKED_TO_READ_MESSAGE =
+  "Downloading a backup needs the household PIN, because a backup is all of Outpost in one file. Enter it to unlock this device.";
 
 function cookieOf(request: FastifyRequest): string | undefined {
   const header = request.headers.cookie;
@@ -95,7 +106,13 @@ export async function registerAccess(app: FastifyInstance, ctx: AppContext): Pro
   // ── The one check, for every route ──
 
   app.addHook("onRequest", async (request) => {
-    if (READ_METHODS.has(request.method)) return;
+    if (READ_METHODS.has(request.method)) {
+      // Matched by route only: a route is decided after decoding, so an escaped path reaches the same one.
+      const route = request.routeOptions?.url;
+      if (!route || !UNLOCKED_TO_READ.has(route)) return;
+      if (!access.pinOn() || access.deviceOf(cookieOf(request))) return;
+      throw new AppError("locked", LOCKED_TO_READ_MESSAGE);
+    }
     // As the request guard does: from the route that will handle it, so "/%61pi/…" is "/api/…".
     const route = request.routeOptions?.url;
     let pathname = request.url.split("?")[0] ?? "";

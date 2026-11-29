@@ -19,6 +19,7 @@ import { type CommsService, commsSchema, createCommsService } from "./comms.ts";
 import { createBookFacts } from "./facts.ts";
 import { createFingerprints } from "./fingerprints.ts";
 import { createMedicalService, type MedicalService, sheetSchema } from "./medical.ts";
+import { registerMedicalScrub } from "./medical-scrub.ts";
 
 export interface HouseholdPapersService {
   medical: MedicalService;
@@ -39,6 +40,7 @@ const idParams = z.object({ id: z.string().min(1).max(64) });
 export async function registerHouseholdPapers(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const changed = () => ctx.events.publish({ type: "household-papers.changed" });
   const medical = createMedicalService(ctx, changed);
+  registerMedicalScrub(ctx);
   const comms = createCommsService(ctx, changed);
   const fingerprints = createFingerprints(ctx);
   const binder = createBinderService(ctx, { medical: medical.changedAt, comms: comms.changedAt }, fingerprints, changed);
@@ -82,7 +84,11 @@ export async function registerHouseholdPapers(app: FastifyInstance, ctx: AppCont
   // changes (PUT, DELETE) are of that sheet by its id, wherever it is kept.
   app.post("/api/medical-sheets", async (request) => ({ sheet: medical.create(sheetSchema.parse(write(request))) }));
   app.get("/api/medical-sheets/:id", async (request) => ({ sheet: medical.get(id(request)) }));
-  app.put("/api/medical-sheets/:id", async (request) => ({ sheet: medical.update(id(request), sheetSchema.parse(request.body)) }));
+  app.put("/api/medical-sheets/:id", async (request) => {
+    const sheet = medical.update(id(request), sheetSchema.parse(request.body));
+    // Said, not implied: after an encrypting save, freed space may still be being erased (a job), or the log not yet emptied.
+    return { sheet, erasing: sheet.encrypted && ctx.services.search.erasePending() };
+  });
   app.delete("/api/medical-sheets/:id", async (request) => {
     medical.remove(id(request));
     return { ok: true };

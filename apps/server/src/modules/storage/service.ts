@@ -50,6 +50,42 @@ function realPathOf(target: string): string {
 }
 
 /**
+ * Whether a folder between `root` and the last part of `resolved` (which lies inside it) is
+ * a symbolic link. One `lstat` for each folder that exists, from the root down; the root
+ * itself, and the last part (opened without following a link where that matters), are not
+ * looked at. Ordinary paths, with no link on the way, are not followed any further.
+ */
+function passesThroughLink(root: string, resolved: string): boolean {
+  const parts = path.relative(root, resolved).split(path.sep).filter(Boolean).slice(0, -1);
+  let at = root;
+  for (const part of parts) {
+    at = path.join(at, part);
+    let stat: fs.Stats;
+    try {
+      stat = fs.lstatSync(at);
+    } catch {
+      // Not there yet: nothing below it is either, so no link.
+      return false;
+    }
+    if (stat.isSymbolicLink()) return true;
+  }
+  return false;
+}
+
+/** `passesThroughLink` without holding up the server: each look is made off its thread. */
+async function passesThroughLinkAsync(root: string, resolved: string): Promise<boolean> {
+  const parts = path.relative(root, resolved).split(path.sep).filter(Boolean).slice(0, -1);
+  let at = root;
+  for (const part of parts) {
+    at = path.join(at, part);
+    const stat = await fs.promises.lstat(at).catch(() => undefined);
+    if (!stat) return false;
+    if (stat.isSymbolicLink()) return true;
+  }
+  return false;
+}
+
+/**
  * Whether `target` is inside one of the storage roots, both as written and once symbolic
  * links are followed. A link inside a root can lead anywhere: macOS keeps one in the
  * default root itself (`/Volumes/Macintosh HD` is a link to `/`), so a path through it
@@ -151,6 +187,11 @@ export interface StorageService {
    * location or under the storage roots, never to the rest of the computer.
    */
   resolveFollowingLinks(locationId: string, relPath: string): Promise<string>;
+  /**
+   * `resolve`, with the check of folders on the way that are links made on a network share too,
+   * without holding up the server (`resolve` leaves it out there): for a file Outpost writes or moves.
+   */
+  resolveChecked(locationId: string, relPath: string): Promise<string>;
   /**
    * Opens what a request names in a location (a file or a folder) and checks, as
    * `resolveFollowingLinks` does, where what was opened really is. Read it through `handle`
@@ -277,6 +318,25 @@ async function findMarkers(
 export function createStorageService(ctx: AppContext): StorageService {
   const { db, config } = ctx;
   const roots = config.storageRoots;
+  /**
+   * Where a folder on the way that is a link (put there on a drive or share, or by a person on purpose) may
+   * lead, as `resolveFollowingLinks` allows: this location, another, or elsewhere under the storage roots.
+   * A file Outpost writes or reads is never reached through one leading anywhere else.
+   */
+  const placesAmong = (own: string) => [
+    own,
+    ...db
+      .select({ path: storageLocations.path })
+      .from(storageLocations)
+      .all()
+      .map((other) => other.path),
+    ...roots,
+  ];
+  const linkLeadsOut = (relPath: string, name: string) =>
+    new AppError(
+      "forbidden",
+      `"${relPath}" on "${name}" leads through a symbolic link to a folder outside every storage location, so Outpost does not follow it.`,
+    );
 
   function insideRoots(target: string): boolean {
     return isInsideRoots(roots, target);
@@ -609,7 +669,22 @@ export function createStorageService(ctx: AppContext): StorageService {
           locationId,
         });
       }
-      return resolveInside(row.path, relPath);
+      const resolved = resolveInside(row.path, relPath);
+      // On a network share a look at each folder can hold up the server for as long as the share takes to
+      // answer, even when it has stopped: there the check is left to `resolveChecked`, which does not.
+      if (row.kind === "network" || !passesThroughLink(row.path, resolved)) return resolved;
+      const real = realPathOf(path.dirname(resolved));
+      if (placesAmong(row.path).some((place) => isInside(realPathOf(place), real))) return resolved;
+      throw linkLeadsOut(relPath, row.name);
+    },
+
+    async resolveChecked(locationId, relPath) {
+      const resolved = service.resolve(locationId, relPath);
+      const row = get(locationId);
+      if (row.kind !== "network" || !(await passesThroughLinkAsync(row.path, resolved))) return resolved;
+      const real = await realPathOfAsync(path.dirname(resolved));
+      for (const place of placesAmong(row.path)) if (isInside(await realPathOfAsync(place), real)) return resolved;
+      throw linkLeadsOut(relPath, row.name);
     },
 
     async resolveFollowingLinks(locationId, relPath) {

@@ -8,6 +8,7 @@ import { OnThisPi } from "@/components/on-this-pi";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
+import { useAccess } from "@/features/access/data";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { formatDateTime } from "@/lib/utils";
@@ -66,6 +67,9 @@ export function BackupSection() {
     refetchInterval: (query) => (asked !== null && !gaveUp && (query.state.data?.lastDownload?.at ?? 0) === asked ? 1500 : false),
   });
   const lastDownload = status.data?.lastDownload ?? null;
+  // While a PIN is set, a backup file is handed only to a device it was entered on.
+  const access = useAccess();
+  const guest = access.data?.mode === "pin" && !access.data.canChange;
   const made = asked !== null && lastDownload !== null && lastDownload.at !== asked;
   useEffect(() => {
     if (asked === null) return;
@@ -142,21 +146,28 @@ export function BackupSection() {
                 ? "One file, encrypted with your passphrase (.zip.enc). Keep it somewhere other than this device."
                 : "One .zip file. Keep it somewhere other than this device."}
               {lastDownload && !made ? ` Last saved ${formatDateTime(lastDownload.at)}.` : null}
+              {guest ? " Downloading a backup needs the household PIN on this device." : null}
             </>
           }
           control={
-            <Button asChild>
-              <a
-                href="/api/backup/download"
-                download
-                onClick={() => {
-                  setGaveUp(false);
-                  setAsked(lastDownload?.at ?? 0);
-                }}
-              >
+            guest ? (
+              <Button disabled>
                 <Download /> Download backup
-              </a>
-            </Button>
+              </Button>
+            ) : (
+              <Button asChild>
+                <a
+                  href="/api/backup/download"
+                  download
+                  onClick={() => {
+                    setGaveUp(false);
+                    setAsked(lastDownload?.at ?? 0);
+                  }}
+                >
+                  <Download /> Download backup
+                </a>
+              </Button>
+            )
           }
         />
         {/* Said where the button is, not only in a toast: what was made, where it went, and what is not in it. */}

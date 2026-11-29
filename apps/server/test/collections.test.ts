@@ -227,6 +227,29 @@ describe("moving a collection", () => {
     expect((await app.api("GET", `/api/collections/${row.id}`)).body.collection.locationName).toBe("USB drive");
   });
 
+  it("leaves a file of someone else's named like its partial copy, and says so; clears one its own earlier attempt left", async () => {
+    app = await createTestApp();
+    const usb = await addLocation();
+    const body = testBytes(20_000, 5);
+    const row = await install(body, "collections/zim/small.zim", { kind: "zim" });
+    const part = path.join(usb.path, "collections/zim/small.zim.part");
+    fs.mkdirSync(path.dirname(part), { recursive: true });
+    fs.writeFileSync(part, "not Outpost's");
+    const refused = await finished((await app.api("POST", `/api/collections/${row.id}/move`, { locationId: usb.id })).body.job.id);
+    expect(refused.state).toBe("failed");
+    expect(refused.error).toContain("small.zim.part");
+    expect(fs.readFileSync(part, "utf8")).toBe("not Outpost's");
+    expect(service().get(row.id)!.status).toBe("installed");
+
+    // As a move stopped part way leaves it: the row still "moving", its partial copy there.
+    app.ctx.sqlite.prepare("UPDATE collections SET status = 'moving' WHERE id = ?").run(row.id);
+    // The queue starts it again after the restart.
+    const again = app.ctx.jobs.enqueue("collection.move", { collectionId: row.id, targetLocationId: usb.id }, { title: "Move" });
+    const moved = await finished(again.id);
+    expect(moved.state).toBe("succeeded");
+    expect(fs.existsSync(part)).toBe(false);
+  });
+
   it("moves a folder collection, with everything inside it", async () => {
     app = await createTestApp();
     const usb = await addLocation();

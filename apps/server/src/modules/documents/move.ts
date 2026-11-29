@@ -10,12 +10,13 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
+import { promisify } from "node:util";
 import { and, inArray, ne } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict } from "../../core/errors.ts";
-import { openRegularFile } from "../../core/fs-safe.ts";
+import { entryExists, openRegularFile, placeWithoutReplacing } from "../../core/fs-safe.ts";
 import { type JobRow, toJobDto } from "../../core/jobs.ts";
 import { syncedWriteStream } from "../../core/synced-write.ts";
 import { documents } from "../../db/schema.ts";
@@ -36,6 +37,10 @@ declare module "../../core/context.ts" {
     documentMoves: DocumentMoves;
   }
 }
+
+const openFile = promisify(fs.open);
+/** What a copy being moved is called until it is checked: a name only a move makes, so that one left by a stop part way is known for Outpost's own. */
+export const MOVE_PART = ".outpost-move.part";
 
 /** SQLite takes a limited number of values in one statement; a selection can be larger. */
 const ID_BATCH = 400;
@@ -77,16 +82,39 @@ export function registerDocumentMoves(app: FastifyInstance, ctx: AppContext): vo
           done += row.sizeBytes;
           continue;
         }
-        const source = storage.resolve(row.locationId, row.relPath);
-        const destination = storage.resolve(target.id, row.relPath);
-        const partial = `${destination}.part`;
+        const source = await storage.resolveChecked(row.locationId, row.relPath);
+        const destination = await storage.resolveChecked(target.id, row.relPath);
+        const partial = `${destination}${MOVE_PART}`;
+        const inTheWay = (relPath: string) =>
+          `"${target.name}" already has a file at ${relPath}. Outpost will not overwrite it, so this document was left where it is.`;
         const before = done;
+        // Only a partial copy this move made is ever removed: a person's own file of that name is not.
+        let madePartial = false;
         try {
-          await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+          if (await entryExists(destination)) throw new AppError("conflict", inTheWay(row.relPath));
+          // By its own name, not through a link put in its place.
+          const original = (await openRegularFile(source)).handle;
+          let fd: number;
+          try {
+            await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+            // Created afresh (O_EXCL): never written through an existing file or a link.
+            fd = await openFile(partial, "wx").catch(async (error: NodeJS.ErrnoException) => {
+              if (error.code !== "EEXIST") throw error;
+              // A name only a move makes: a plain file there is what a move stopped part way (a power cut) left.
+              const left = await fs.promises.lstat(partial);
+              if (!left.isFile()) throw new AppError("conflict", inTheWay(`${row.relPath}${MOVE_PART}`));
+              await fs.promises.unlink(partial);
+              return openFile(partial, "wx");
+            });
+          } catch (error) {
+            await original.close();
+            if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new AppError("conflict", inTheWay(`${row.relPath}${MOVE_PART}`));
+            throw error;
+          }
+          madePartial = true;
           const hash = createHash("sha256");
           await pipeline(
-            // By its own name, not through a link put in its place.
-            (await openRegularFile(source)).handle.createReadStream({ highWaterMark: 1024 * 1024 }),
+            original.createReadStream({ highWaterMark: 1024 * 1024 }),
             async function* (stream) {
               for await (const chunk of stream) {
                 hash.update(chunk as Buffer);
@@ -95,7 +123,7 @@ export function registerDocumentMoves(app: FastifyInstance, ctx: AppContext): vo
                 yield chunk;
               }
             },
-            syncedWriteStream(partial),
+            syncedWriteStream(partial, { fd }),
             { signal },
           );
           if (hash.digest("hex") !== row.sha256) {
@@ -104,14 +132,20 @@ export function registerDocumentMoves(app: FastifyInstance, ctx: AppContext): vo
               "The file no longer matches the checksum recorded when it was added, so it was left where it is.",
             );
           }
-          await fs.promises.rename(partial, destination);
+          try {
+            await placeWithoutReplacing(partial, destination);
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new AppError("conflict", inTheWay(row.relPath));
+            throw error;
+          }
+          madePartial = false;
           await ctx.services.documents.relocate(row.id, target.id, row.relPath);
           // The record now points at the copy; the original can go, and its folder if that emptied it.
           await fs.promises.rm(source, { force: true });
           await fs.promises.rmdir(path.dirname(source)).catch(() => {});
           moved.push(row.id);
         } catch (error) {
-          await fs.promises.rm(partial, { force: true });
+          if (madePartial) await fs.promises.rm(partial, { force: true });
           if (signal.aborted) throw error;
           done = before + row.sizeBytes;
           const code = (error as NodeJS.ErrnoException).code;

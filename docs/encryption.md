@@ -138,8 +138,14 @@ it from the database file. It does **not** reach, and the dialog says so:
 - backups and portable drives made before now, and a drive's record of changes;
 - exported files, and a copy kept on a phone;
 - an unsaved draft in another tab;
-- freed space in the database until **Storage, Manage and clean up, Compact the
-  database**, and single words left in the search index;
+- freed space in the database, for a while, when there is a lot of it: it is written over
+  with zeros by a task on **Downloads and tasks** ("Erasing freed space in the database"),
+  which runs beside everything else; a small amount is erased at once;
+- in a database first written by an Outpost before 29 November 2026, scraps of earlier
+  versions inside parts of the file still in use, until **Storage, Manage and clean up,
+  Compact the database**. (Earlier wordings are not left in the search index: what can be
+  encrypted is taken out of it with erasing on at every save, and the first start of this
+  version merges the index once where anything was encrypted before.)
 - the disk underneath.
 
 Treat every copy made before now as still holding the text.

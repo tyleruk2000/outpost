@@ -46,9 +46,15 @@ of your keys from **Encryption**, and needs HTTPS. Everything but the name is en
 the browser; Outpost keeps only the name and the encrypted message. **Without the
 passphrase or key there is no way back.**
 
-Copies made before stay in the clear: backups, portable drives, printouts, PDFs, a household
-book made earlier, and old versions in the database's unused space until it is compacted
-(**Storage → Manage and clean up**).
+Encrypting a sheet erases what it said from the database file and the search index, as
+encrypting a page does, earlier wordings included. Where the database has a lot of freed
+space, writing zeros over it goes on after the save as a task on **Downloads and tasks**,
+and the sheet's page says so. Copies made before stay in the clear: backups, portable
+drives, printouts, PDFs, and a household book made earlier. Where anything was encrypted
+before 29 November 2026, the first start of this version merges the search index once and
+erases freed space ("Erasing what encrypted pages and sheets said"), without changing the
+sheets. In a database that old, scraps may still lie inside parts of the file in use until
+it is compacted (**Storage → Manage and clean up**).
 
 An encrypted sheet stays open in the tab until you press **Lock**, leave it five minutes,
 or close the tab; while locked it cannot go on a grab card or in the household book.

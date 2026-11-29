@@ -24,6 +24,7 @@ import {
   type EmergencyPlanSummary,
   type EmergencyPlansResponse,
   emergencyNumberFor,
+  isArmoredMessage,
   PLAN_KIND_IDS,
   PLAN_LIMITS,
   type PlanBody,
@@ -43,6 +44,18 @@ import { newId } from "../../core/ids.ts";
 import { communicationPlans, documents, emergencyPlans, markers, notes, nuclearScenarios, powerPlans } from "../../db/schema.ts";
 import { forCurrentHousehold } from "../households/opened-for.ts";
 import { indexPlans } from "./search.ts";
+
+/** Every encrypted message anywhere in a plan's body (a step, a note, a person's details). */
+function armoredIn(value: unknown, found = new Set<string>()): Set<string> {
+  if (typeof value === "string") {
+    if (isArmoredMessage(value)) found.add(value.trim());
+  } else if (Array.isArray(value)) {
+    for (const item of value) armoredIn(item, found);
+  } else if (value && typeof value === "object") {
+    for (const item of Object.values(value)) armoredIn(item, found);
+  }
+  return found;
+}
 
 export interface EmergencyPlansService {
   /** The current household's plans. A plan of another household is still answered by `get`, by its id. */
@@ -421,16 +434,25 @@ export async function registerEmergencyPlans(app: FastifyInstance, ctx: AppConte
           { current: { updatedAt: row.updatedAt, name: row.name } },
         );
       }
-      db.update(emergencyPlans)
-        .set({
-          ...columns(input),
-          use: keptTicks(toPlan(row).use, input.body) as unknown as Record<string, unknown>,
-          // Always later than the version it replaces, so a base taken from it is never mistaken for it.
-          updatedAt: Math.max(Date.now(), row.updatedAt + 1),
-        })
-        .where(eq(emergencyPlans.id, id))
-        .run();
-      changed(id);
+      const save = () => {
+        db.update(emergencyPlans)
+          .set({
+            ...columns(input),
+            use: keptTicks(toPlan(row).use, input.body) as unknown as Record<string, unknown>,
+            // Always later than the version it replaces, so a base taken from it is never mistaken for it.
+            updatedAt: Math.max(Date.now(), row.updatedAt + 1),
+          })
+          .where(eq(emergencyPlans.id, id))
+          .run();
+        // The index follows at once (search.ts), inside the erasing below when there is one.
+        changed(id);
+      };
+      // A save that puts an encrypted message where there was none erases what was there before
+      // from the database file and the search index, as encrypting a page or a medical sheet does.
+      const before = armoredIn(toPlan(row).body);
+      const encrypting = [...armoredIn(input.body)].some((text) => !before.has(text));
+      if (encrypting) ctx.services.search.scrubbing(save);
+      else save();
       return service.get(id);
     },
     copy(id) {

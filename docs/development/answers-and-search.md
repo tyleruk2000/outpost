@@ -162,6 +162,15 @@ reproduces the break through the API: rename and tag a page, then encrypt it).
 Check an index against its passages with `INSERT INTO chunks_fts(chunks_fts, rank)
 VALUES ('integrity-check', 1)`: without the `1` an index out of step with them passes.
 
+What can be encrypted (`ENCRYPTABLE_KINDS`: notes, medical sheets, plans, supplies) is
+written to and taken out of the index with `secure-delete` on at every save (`erasing`),
+not only the encrypting one: an ordinary delete leaves an entry marking the passage gone
+that holds every word it had, until the index's parts are next merged, and compacting the
+database does not reach it. The encrypting save (`scrubbing`) also writes zeros over the
+free list, at once up to 16 MB and otherwise as a `database.erase` job in the worker
+(`modules/database/erase.ts`, a step at a time: the server waits at most one step), and
+empties the write-ahead log, trying again for a while if a reader keeps it busy.
+
 ### Keyword pass
 
 Keyword ranking (`modules/search/keyword.ts`, `score.ts`):
