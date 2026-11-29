@@ -202,15 +202,8 @@ for (const setUp of SET_UPS) {
         const close = page.getByRole("button", { name: tool.close, exact: true }).first();
         await expect(close, tool.name).toBeVisible({ timeout: 15_000 });
         await atRest(page);
-        // Two faults that were there before part 2 (seen the same on the integration branch, 28 November 2026), left to those
-        // tools' own work: the card of a recording is not docked in the sheet's place, and with the largest text its title reaches
-        // the cross (on a small phone, the Tools button); and the page to print, at 320 px with the largest text, runs under the bar.
-        const found = (await wrong(page)).filter(
-          (line) =>
-            !(tool.name === "Record a track" && /the cross at the centre|button “Tools”/.test(line)) &&
-            !(tool.name === "Print or save as PDF" && setUp.root === 24 && setUp.width === 320),
-        );
-        expect(found, tool.name).toEqual([]);
+        // A recording's open card takes the sheet's place, clear of the cross and Tools at any size of text (outpost-qfwg).
+        expect(await wrong(page), tool.name).toEqual([]);
         await close.tap();
         await expect(
           page.locator(MAPS_SHEET).getByRole("button", { name: "Directions", exact: true }).first(),

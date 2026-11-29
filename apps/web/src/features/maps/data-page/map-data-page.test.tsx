@@ -245,6 +245,16 @@ describe("Offline maps", () => {
     }
   });
 
+  it("sizes a row's … by the text, so it grows with the button at the largest text", async () => {
+    serve(ukAndMore());
+    renderScreen(<MapDataPage />, "/maps/data");
+    const rows = await screen.findByRole("list", { name: "Places" });
+    const menu = rows.querySelector<HTMLElement>('[data-pattern="menu"]')!;
+    // In px it stayed 15 px in a 88 px button with the root text at 200% (outpost-3llg).
+    expect(menu.className).not.toMatch(/\[&_svg\]:size-\[\d+px\]/);
+    expect(menu.className).toMatch(/\[&_svg\]:size-\[[\d.]+rem\]/);
+  });
+
   it("opens a row to its dates, where it is kept and its source file", async () => {
     const user = userEvent.setup();
     serve(ukAndMore());

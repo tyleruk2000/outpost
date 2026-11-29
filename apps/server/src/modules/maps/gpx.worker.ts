@@ -12,6 +12,8 @@ import { AppError } from "../../core/errors.ts";
 import { parseGpx } from "./gpx.ts";
 import { parseMapText } from "./map-files.ts";
 
+// Its modules are loaded: the reading's time limit is counted from here, not from when the worker was asked for.
+parentPort?.postMessage({ ready: true });
 const started = performance.now();
 const usage = () => ({ heapBytes: v8.getHeapStatistics().total_heap_size, milliseconds: Math.round(performance.now() - started) });
 

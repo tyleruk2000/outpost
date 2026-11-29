@@ -8,6 +8,7 @@ import type {
   RoadCountriesResponse,
   RoadCoverageResponse,
   RoadCrossingsResponse,
+  RoadDistanceUnit,
   RoadNetworkInstallRequest,
   RoadNetworkInstallResponse,
   RoadNetworksResponse,
@@ -18,6 +19,16 @@ import type {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
+import { useStoredState } from "../hooks";
+
+/** The units Directions plans in, one choice on this device (Directions' own, the wide panel's and a saved route's). */
+export const ROAD_UNITS_KEY = "outpost.maps.roadRoute.units";
+export const isRoadUnits = (value: unknown): value is RoadDistanceUnit => value === "km" || value === "miles";
+
+/** The units chosen now, in which a saved route is shown whatever it was planned in. */
+export function useRoadUnits(): RoadDistanceUnit {
+  return useStoredState<RoadDistanceUnit>(ROAD_UNITS_KEY, isRoadUnits, "km")[0];
+}
 
 export const roadsKeys = {
   all: ["roads"] as const,

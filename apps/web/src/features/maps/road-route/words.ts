@@ -201,3 +201,39 @@ export function routeBounds(route: Pick<RoadRouteResult, "geometry" | "snapped">
   }
   return [west, south, east, north];
 }
+
+const KM_PER_MILE = 1.609344;
+/** A distance as `roadDistanceText` writes it: "87 km", "4.2 km", "1,204 km", "54 miles", "1 mile". */
+const DISTANCE_WORDS = /\b(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)? (km|miles|mile)\b/g;
+
+/** Every distance in `text` written again in `units`. */
+export function distancesInUnits(text: string, units: RoadDistanceUnit): string {
+  return text.replace(DISTANCE_WORDS, (whole, integer: string, fraction: string | undefined, unit: string) => {
+    const shownIn: RoadDistanceUnit = unit === "km" ? "km" : "miles";
+    if (shownIn === units) return whole;
+    const value = Number(integer.replace(/,/g, "") + (fraction ?? ""));
+    return roadDistanceText(shownIn === "km" ? value * 1000 : value * KM_PER_MILE * 1000, units);
+  });
+}
+
+type UnitsOf = { request: { units?: RoadDistanceUnit }; warnings: string[] };
+
+/**
+ * A planned route, kept as it was planned, said in the units the person uses now: an older route saved in kilometres
+ * opens in miles once miles are chosen, and the other way round (outpost-immx). The lines and warnings the server
+ * wrote are written again; the first and last lines and the totals follow `request.units`.
+ */
+export function routeInUnits<T extends UnitsOf>(route: T, units: RoadDistanceUnit): T {
+  const road = "road" in route ? (route.road as RoadRouteResult | null) : null;
+  if ((route.request.units ?? "km") === units && !road) return route;
+  const changed = { ...route, request: { ...route.request, units }, warnings: route.warnings.map((line) => distancesInUnits(line, units)) };
+  if ("legs" in route) {
+    const legs = (route.legs as RoadLeg[]).map((leg) => ({
+      ...leg,
+      title: distancesInUnits(leg.title, units),
+      detail: distancesInUnits(leg.detail, units),
+    }));
+    return { ...changed, legs };
+  }
+  return "road" in route ? { ...changed, road: road ? routeInUnits(road, units) : null } : changed;
+}

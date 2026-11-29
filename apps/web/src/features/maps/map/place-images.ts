@@ -19,6 +19,7 @@ import type { Map as MapLibreMap } from "maplibre-gl";
 import { drawFoodImage } from "@/features/layers/food-symbols";
 import { drawRepeaterImage } from "@/features/repeaters/map/band-shapes";
 import { drawHatchImage } from "../grey-line/layers";
+import { nightRed } from "../lib/map-styles";
 import { MARKER_HEX } from "../lib/palette";
 import { BADGE, GLYPH_ON, PLACE_GLYPHS, parsePlaceImageId } from "../lib/place-icons";
 
@@ -37,14 +38,16 @@ export function drawPlaceImage(id: string, ratio: number): ImageData | null {
   if (!context) return null;
 
   context.scale(ratio, ratio);
+  // The Night style's picture is the same one in red (`PLACE_NIGHT_IMAGE_PREFIX`).
+  const paint = (colour: string) => (spec.night ? nightRed(colour) : colour);
   const middle = PLACE_IMAGE_SIZE / 2;
   context.beginPath();
   context.arc(middle, middle, BADGE.radius + BADGE.ring, 0, Math.PI * 2);
-  context.fillStyle = spec.page;
+  context.fillStyle = paint(spec.page);
   context.fill();
   context.beginPath();
   context.arc(middle, middle, BADGE.radius, 0, Math.PI * 2);
-  context.fillStyle = MARKER_HEX[spec.color];
+  context.fillStyle = paint(MARKER_HEX[spec.color]);
   context.fill();
 
   // The strokes are on a 24 × 24 grid; here that grid is `BADGE.glyph` pixels across, in the middle of the disc.
@@ -52,8 +55,8 @@ export function drawPlaceImage(id: string, ratio: number): ImageData | null {
   context.translate(middle - BADGE.glyph / 2, middle - BADGE.glyph / 2);
   context.scale(scale, scale);
   const glyph = PLACE_GLYPHS[spec.icon];
-  context.strokeStyle = GLYPH_ON[spec.color];
-  context.fillStyle = GLYPH_ON[spec.color];
+  context.strokeStyle = paint(GLYPH_ON[spec.color]);
+  context.fillStyle = paint(GLYPH_ON[spec.color]);
   context.lineWidth = BADGE.strokeWidth;
   context.lineCap = "round";
   context.lineJoin = "round";

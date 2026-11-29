@@ -339,6 +339,11 @@ export function splitCollection(collection: TrackCollection): Pick<GpxDocument, 
  */
 const GPX_WORKER_HEAP_MB = 384;
 export const GPX_WORKER_TIMEOUT_MS = 30_000;
+/**
+ * How long a worker may take to start (to load its modules) before the reading's own limit
+ * begins. Apart, so that a loaded machine starting it slowly does not count against the file.
+ */
+export const GPX_WORKER_START_MS = 60_000;
 const TOO_COMPLEX = "That GPX file is too complex to read. If it holds many routes, export them one at a time and import them separately.";
 /**
  * Files read at once, and files that may wait behind them. A read holds the text of
@@ -381,12 +386,15 @@ export interface GpxWorkerUsage {
 export interface GpxWorkerOptions {
   /** A tighter heap than usual, for tests that prove how little a file needs. */
   heapMb?: number;
+  /** How long the reading may take, counted once the worker has started (`GPX_WORKER_START_MS` is apart). */
   timeoutMs?: number;
   /** Told what the parse cost, whether it ended in a result or a refusal. */
   onUsage?: (usage: GpxWorkerUsage) => void;
 }
 
-type GpxWorkerMessage = ({ ok: true; parsed: unknown } | { ok: false; code: string; message: string }) & { usage: GpxWorkerUsage };
+type GpxWorkerMessage =
+  | { ready: true }
+  | (({ ok: true; parsed: unknown } | { ok: false; code: string; message: string }) & { usage: GpxWorkerUsage });
 
 /**
  * `parseGpx` in a worker thread with limits of its own. Use this for anything that
@@ -428,8 +436,15 @@ function readInWorker<T>(source: string, format: "gpx" | "kml" | "geojson", opti
       void worker.terminate();
       finish();
     };
-    const timer = setTimeout(() => settle(() => reject(badRequest(tooComplex))), options.timeoutMs ?? GPX_WORKER_TIMEOUT_MS);
-    worker.once("message", (message: GpxWorkerMessage) => {
+    const tooLong = () => settle(() => reject(badRequest(tooComplex)));
+    // First the start, then the reading, each with its own limit.
+    let timer = setTimeout(tooLong, GPX_WORKER_START_MS);
+    worker.on("message", (message: GpxWorkerMessage) => {
+      if ("ready" in message) {
+        clearTimeout(timer);
+        if (!settled) timer = setTimeout(tooLong, options.timeoutMs ?? GPX_WORKER_TIMEOUT_MS);
+        return;
+      }
       options.onUsage?.(message.usage);
       settle(() => (message.ok ? resolve(message.parsed as T) : reject(new AppError(message.code as never, message.message))));
     });

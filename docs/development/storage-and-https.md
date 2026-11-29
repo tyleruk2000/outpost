@@ -77,10 +77,16 @@ computer that set the passphrase.
   - files a request names to bring in from storage (a ZIM, a map or country file, an
     `.osm.pbf` for routes, a release file, a Calibre folder): links to another location
     or under the storage roots are a set-up people make on purpose
-    (`resolveFollowingLinks`). The link is followed and checked when the request is made
-    and opened again by name later, so a link changed in between is followed; closing
-    that needs each reader (the PBF, tar and minisign readers, kiwix-serve, which opens
-    archives itself) to take the handle that was checked.
+    (`openFollowingLinks` in the storage service, on `openFollowingLinks` in
+    `core/fs-safe.ts`). The file is opened with links followed and the check is made on
+    what was opened: on Linux where the handle itself says it is (`/proc/self/fd`), and
+    everything is then read through `readPath`, a path that names that handle, so a link
+    swapped in at its name later leads nowhere. Elsewhere (macOS in development) the path
+    with links followed is checked to be the file opened and is read by name. A ZIM, a
+    reference-layer import, an `.osm.pbf` for routes and a release file are read this way;
+    kiwix-serve opens an archive itself, by name, once it is in the library. A Calibre
+    folder is still checked when the request is made and its books read by name, each book
+    file refusing a link (`ordinaryFile`).
   - an installed collection's own files (map tiles, Kiwix archives, VOACAP and P.533
     data, downloads being checked): a link there may be the same set-up, and each is read
     as its own format, never sent on as it is.

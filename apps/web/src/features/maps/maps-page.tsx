@@ -1629,11 +1629,11 @@ export default function MapsPage() {
     ) : null;
   const card = handCard ?? restingCard;
   /**
-   * On a phone, a card of what is in hand takes the place of the lowered sheet at the foot of the map: one thing at a
-   * time, with the room it needs. The sheet's tabs come back when the card is closed. Not for the page to print, which
-   * has the sheet itself, nor while the sheet has been raised (line of sight's whole answer, a route being named).
+   * On a phone a card in hand, or a recording's open card, takes the lowered sheet's place at the foot: one thing at a time,
+   * with the room it needs. Not for the page to print (it has the sheet), nor while the sheet is raised (a route named).
    */
-  const docked = (!isDesktop && Boolean(handCard) && detent === "peek" && tool !== "print") || (compact && Boolean(handCard));
+  const docked =
+    (!isDesktop && Boolean(handCard || recordTool?.cardOpen) && detent === "peek" && tool !== "print") || (compact && Boolean(handCard));
   // The map does not move for it: the room kept at the foot is what it was before the card came up.
   if (docked) inHand.current = true;
 

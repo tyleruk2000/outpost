@@ -38,6 +38,12 @@ export interface SlowBook {
    * real program answers with any of the words and in an order of its own.
    */
   hits?: Array<{ title: string; path: string; snippet: string }>;
+  /**
+   * Given, a search of this book's full text answers when this settles instead of after
+   * `delayMs`: a test that says what comes while it is still being searched does not race a
+   * clock on a loaded machine.
+   */
+  gate?: Promise<void>;
   /** Answer every search of this book with an error. */
   broken?: boolean;
   /** Refuse every search of this book's full text, as kiwix-serve does an archive without a full-text index. */
@@ -171,7 +177,8 @@ export async function startSlowKiwix(options: {
       await place();
       kiwix.started.push(`${book.name}: ${word}`);
       // Infinity: never answers, and holds its place until whoever asked gives up and closes the request.
-      if (book.delayMs === Number.POSITIVE_INFINITY) await new Promise((resolve) => response.once("close", resolve));
+      if (book.gate) await book.gate;
+      else if (book.delayMs === Number.POSITIVE_INFINITY) await new Promise((resolve) => response.once("close", resolve));
       else await new Promise((resolve) => setTimeout(resolve, book.delayMs));
       if (gone) wasted += 1;
       leave();

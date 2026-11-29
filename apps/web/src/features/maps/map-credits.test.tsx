@@ -4,7 +4,7 @@
  */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Credit, creditsFor, leadingCredit, MapFooter } from "./map-footer";
 
 const original = window.matchMedia;
@@ -95,5 +95,32 @@ describe("the credits under a map", () => {
     await userEvent.click(screen.getByRole("button", { name: "Credits: show the 5 map credits" }));
     expect(line()).toHaveTextContent(/Protomaps © OpenStreetMap/);
     expect(within(line()).getByRole("link", { name: "OpenStreetMap" })).toBeInTheDocument();
+  });
+
+  it("fold to one word too on a phone where their one line would not fit across the map (200% text), and not where it fits", () => {
+    screenOf(false);
+    // jsdom lays nothing out: the width of the map and of the one line are given.
+    const across = (footerWidth: number, lineWidth: number) => {
+      const footerSpy = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute("data-map-footer") ? footerWidth : 0;
+      });
+      const lineSpy = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+        return this.hasAttribute("data-credits-measure") ? lineWidth : 0;
+      });
+      const view = footer();
+      const state = line().getAttribute("data-credits");
+      view.unmount();
+      footerSpy.mockRestore();
+      lineSpy.mockRestore();
+      return state;
+    };
+    // 390 px across, with the text at 200% the line is two lines' worth (as on 28 November).
+    expect(across(366, 560)).toBe("tight");
+    expect(across(366, 280)).toBe("folded");
+    // The measure is no part of what is read or pressed.
+    footer();
+    const measure = document.querySelector("[data-credits-measure]")!;
+    expect(measure.closest("[aria-hidden=true]")).not.toBeNull();
+    expect(measure.querySelectorAll("a, button")).toHaveLength(0);
   });
 });
