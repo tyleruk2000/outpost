@@ -74,7 +74,7 @@ import { FindRoutePanel } from "./find-route/find-route-panel";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
 import { PREVIEW_TRACK_ID } from "./find-route/words";
 import { useGreyLine } from "./grey-line/grey-line";
-import { isWideNow, setNightShading, useGeolocation, useIsDesktop, useMapTheme, useSheetAtSide, useStoredState } from "./hooks";
+import { isWideNow, setNightShading, useGeolocation, useIsDesktop, useMapTheme, useOnceTrue, useSheetAtSide, useStoredState } from "./hooks";
 import { useSatellite } from "./imagery/use-satellite";
 import { KeepBar, KeepSheet } from "./keep/keep-task";
 import { useKeepMap } from "./keep/use-keep-map";
@@ -387,7 +387,7 @@ export default function MapsPage() {
 
   // The first style needs to know what is installed; wait for that, but not for ever: a failed answer still gets the outline map.
   // A first visit waits for the household too, for its home.
-  const settled = !sources.isPending && !overview.isPending && (startView !== null || !currentHousehold.isPending);
+  const settled = useOnceTrue(!sources.isPending && !overview.isPending && (startView !== null || !currentHousehold.isPending));
   useEffect(() => {
     if (!settled || !container.current) return;
     let cancelled = false;

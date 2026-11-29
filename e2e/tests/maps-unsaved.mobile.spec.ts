@@ -82,4 +82,36 @@ test.describe("Maps on a phone, unsaved work", () => {
     await expect(taskBar(page)).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+
+  test("the map and the task in hand survive a household switched on another device", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = watchForErrors(page);
+    const listed = await api<{ households: Array<{ id: string }>; currentId: string }>(page, "GET", "/api/households");
+    const other = await api<{ household: { id: string } }>(page, "POST", "/api/households", { name: "E2E Unsaved spec van" });
+    try {
+      await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=14`);
+      await atRest(page);
+      const dismiss = page.getByRole("button", { name: "Dismiss" });
+      if (await dismiss.isVisible()) await dismiss.tap();
+      // A mark on the map's canvas: a map made again has a canvas of its own.
+      await page.locator(".outpost-map canvas").first().evaluate((canvas) => canvas.setAttribute("data-spec", "first"));
+      await page.getByRole("button", { name: "Tools", exact: true }).tap();
+      await page.getByRole("dialog", { name: "Tools" }).getByRole("button", { name: /^Measure a distance/ }).tap();
+      await expect(taskBar(page).getByRole("heading", { name: /^Measure/ })).toBeVisible();
+      await page.getByRole("button", { name: "Add centre" }).tap();
+      const before = await page.locator(".outpost-map").getAttribute("data-map-bounds");
+
+      // Switched elsewhere: every query is asked again.
+      await api(page, "PUT", "/api/households/current", { id: other.household.id });
+      await page.waitForTimeout(2_000);
+      await expect(page.locator('.outpost-map canvas[data-spec="first"]')).toHaveCount(1);
+      await expect(taskBar(page).getByRole("heading", { name: /^Measure/ })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+      expect(await page.locator(".outpost-map").getAttribute("data-map-bounds")).toBe(before);
+      expect(errors).toEqual([]);
+    } finally {
+      await api(page, "PUT", "/api/households/current", { id: listed.currentId });
+      await api(page, "DELETE", `/api/households/${other.household.id}?confirm=true`);
+    }
+  });
 });

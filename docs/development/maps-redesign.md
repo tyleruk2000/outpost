@@ -470,3 +470,7 @@ saved route's page stays, as a saved road route's Details).
 - **Where I am is wanted only while it is asked for.** The point waits for the device while the
   picker is still open on it; another point chosen, the picker put away or Directions ended, the
   answer arriving later is not used (`waitForHere` and `takeHere` in `directions/use-directions.ts`).
+- **The map survives a refetch.** It is made once what is installed, the overview and (on a
+  first visit) the household are known, and that stays so (`useOnceTrue` in `hooks.ts`): a
+  household switched on another device, which asks every query again, or a reconnect, leaves the
+  map, its view, the task in hand and the place being changed as they were.

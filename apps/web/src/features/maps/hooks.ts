@@ -43,6 +43,17 @@ export function useSheetAtSide(): boolean {
   return tabletWidth && !wide;
 }
 
+/**
+ * True from the first time `value` is, whatever it is after. The map waits for what is installed and the household
+ * before it is made; asked for again (a household switched on another device resets every query, a reconnect), they
+ * are pending once more, and the map, the view, the task and the place in hand must not go with them.
+ */
+export function useOnceTrue(value: boolean): boolean {
+  const [once, setOnce] = useState(value);
+  if (value && !once) setOnce(true);
+  return once || value;
+}
+
 /** State that is remembered in this browser. */
 export function useStoredState<T>(
   key: string,

@@ -1,7 +1,7 @@
 /** Which model Maps has at a screen's size and pointer (hooks.ts), and where it keeps the map's centre (use-map-padding.ts). */
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { isWideNow, useIsDesktop, useSheetAtSide } from "./hooks";
+import { isWideNow, useIsDesktop, useOnceTrue, useSheetAtSide } from "./hooks";
 import { mapPadding } from "./use-map-padding";
 
 const original = window.matchMedia;
@@ -101,5 +101,20 @@ describe("where the map keeps its centre", () => {
     const { padding, dockRoom } = mapPadding({ ...base, isDesktop: true });
     expect(padding).toEqual({ top: 16, right: 108, bottom: 0, left: 0 });
     expect(dockRoom).toBeUndefined();
+  });
+});
+
+describe("the map once it has started", () => {
+  it("stays settled when what it waited for is asked for again (a household switched elsewhere, a reconnect)", () => {
+    // The map is made once what is installed, the overview and the household are known; a refetch of any of them
+    // (resetQueries makes each pending again) must not take it down and make it again from where Maps opened.
+    const { result, rerender } = renderHook(({ ready }) => useOnceTrue(ready), { initialProps: { ready: false } });
+    expect(result.current).toBe(false);
+    rerender({ ready: true });
+    expect(result.current).toBe(true);
+    rerender({ ready: false });
+    expect(result.current).toBe(true);
+    rerender({ ready: true });
+    expect(result.current).toBe(true);
   });
 });
