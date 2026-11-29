@@ -873,6 +873,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   the file in the way, and the rest are moved. Finished downloads, imported reference
   files, collections copied from a drive, collection moves and exports to a storage
   location also never take the place of a file that appeared while they were written.
+- A power cut while a restore was being applied could leave Outpost starting with an empty
+  database, the restored one moved into a second "Data set aside by a restore" folder. The
+  restore now writes down its plan before it moves anything, moves each file only while it
+  is still where the plan expects, hands each step to the disk before the next, and is
+  marked done only at the end, so the next start finishes it whatever step it stopped at.
 - Search counts every match, so every page can be reached.
 - With several households, one household's searches no longer change which reference
   collections another's are asked of first, and the search index's figures count only what

@@ -39,30 +39,147 @@ export const MAX_TOTAL_BYTES = 64 * 1024 * 1024 * 1024;
 const MAX_RATIO = 200;
 const SPACE_RESERVE = 512 * 1024 * 1024;
 
+/** Written into the staging folder before anything is moved: where the data replaced goes, and what the backup brings. */
+const PLAN_FILE = "PLAN.json";
+const DATABASE_FILES = ["outpost.db", "outpost.db-wal", "outpost.db-shm"];
+
+interface RestorePlan {
+  aside: string;
+  staged: string[];
+}
+
+/** Anything at all at the path, a link included; never follows one. */
+function present(file: string): boolean {
+  try {
+    fs.lstatSync(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Hands a file, or a folder's list of names, to the disk. Windows cannot open a folder for this, and needs not. */
+function syncPath(file: string): void {
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(file, "r");
+    fs.fsyncSync(fd);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "EISDIR" && code !== "EPERM" && code !== "EACCES" && code !== "EINVAL") throw error;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+/** Every file under a folder, then the folders themselves, deepest first. */
+async function syncTree(folder: string): Promise<void> {
+  for (const entry of await fs.promises.readdir(folder, { withFileTypes: true })) {
+    const full = path.join(folder, entry.name);
+    if (entry.isDirectory()) await syncTree(full);
+    else if (entry.isFile()) syncPath(full);
+  }
+  syncPath(folder);
+}
+
+export interface ApplyRestoreOptions {
+  /** Called after each change to the disk; tests stop the restore there, as a power cut would. */
+  onStep?: () => void;
+}
+
 /**
  * Called at startup before the database is opened. If a checked restore is waiting,
  * the current files step aside (kept, with a timestamp) and the restored ones take
  * their place.
+ *
+ * A power cut can stop this after any step, and the next start runs it again: each
+ * step is one rename, taken only while what it moves is still where it was, so running
+ * it again finishes what was left and never moves the restored files aside or loses the
+ * ones they replace. The plan (where the old data goes, and what the backup brings) is
+ * written to the disk before the first rename; each phase is handed to the disk before
+ * the next begins; and READY goes last, once everything is in place.
  */
-export function applyPendingRestore(dataDir: string, log: (message: string) => void = () => {}): boolean {
+export function applyPendingRestore(
+  dataDir: string,
+  log: (message: string) => void = () => {},
+  options: ApplyRestoreOptions = {},
+): boolean {
+  const step = options.onStep ?? (() => {});
   const pending = path.join(dataDir, PENDING);
-  if (!fs.existsSync(path.join(pending, READY_MARKER))) {
+  if (!present(path.join(pending, READY_MARKER))) {
     // A half-staged restore from an interrupted upload is discarded, never applied.
-    if (fs.existsSync(pending)) fs.rmSync(pending, { recursive: true, force: true });
+    if (present(pending)) fs.rmSync(pending, { recursive: true, force: true });
     return false;
   }
-  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const aside = path.join(dataDir, `before-restore-${stamp}`);
-  fs.mkdirSync(aside, { recursive: true });
-  for (const name of ["outpost.db", "outpost.db-wal", "outpost.db-shm", ...RESTORED_FOLDERS]) {
-    const current = path.join(dataDir, name);
-    if (fs.existsSync(current)) fs.renameSync(current, path.join(aside, name));
+
+  const planFile = path.join(pending, PLAN_FILE);
+  let plan: RestorePlan;
+  if (present(planFile)) {
+    plan = JSON.parse(fs.readFileSync(planFile, "utf8")) as RestorePlan;
+  } else {
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    // Every staged restore has a database (staging refuses one without), so it is always
+    // in the plan: one staged by an earlier version and stopped after moving it in has
+    // no plan, and its database must not then be taken for this machine's old one.
+    plan = {
+      aside: `before-restore-${stamp}`,
+      staged: ["outpost.db", ...RESTORED_FOLDERS.filter((name) => present(path.join(pending, name)))],
+    };
+    const temporary = `${planFile}.tmp`;
+    fs.writeFileSync(temporary, JSON.stringify(plan));
+    syncPath(temporary);
+    fs.renameSync(temporary, planFile);
+    syncPath(pending);
+    step();
   }
-  for (const name of ["outpost.db", ...RESTORED_FOLDERS]) {
-    const staged = path.join(pending, name);
-    if (fs.existsSync(staged)) fs.renameSync(staged, path.join(dataDir, name));
+  if (!/^before-restore-[0-9A-Za-z-]+$/.test(plan.aside)) throw new Error("The restore's plan is damaged.");
+  const aside = path.join(dataDir, plan.aside);
+  if (!present(aside)) {
+    fs.mkdirSync(aside);
+    syncPath(dataDir);
+    step();
   }
+
+  /** Puts what is at `name` now into the folder aside, beside (never over) anything already put there. */
+  const setAside = (name: string) => {
+    let target = path.join(aside, name);
+    for (let n = 2; present(target); n += 1) target = path.join(aside, `${name}.${n}`);
+    fs.renameSync(path.join(dataDir, name), target);
+    step();
+  };
+
+  // 1. What is here now steps aside: everything, except a name whose restored copy is already in place.
+  for (const name of [...DATABASE_FILES, ...RESTORED_FOLDERS]) {
+    const staged = plan.staged.includes(name);
+    if (staged && !present(path.join(pending, name))) continue;
+    if (present(path.join(dataDir, name))) setAside(name);
+  }
+  syncPath(aside);
+  syncPath(dataDir);
+
+  // 2. The restored files take their place.
+  for (const name of plan.staged) {
+    const from = path.join(pending, name);
+    if (!present(from)) continue;
+    if (present(path.join(dataDir, name))) setAside(name);
+    fs.renameSync(from, path.join(dataDir, name));
+    step();
+  }
+  // Never a start on no database while the one it would have replaced is kept.
+  if (!present(path.join(dataDir, "outpost.db")) && present(path.join(aside, "outpost.db"))) {
+    fs.renameSync(path.join(aside, "outpost.db"), path.join(dataDir, "outpost.db"));
+    log(`The backup's database was missing, so the one in use before was put back from ${aside}.`);
+    step();
+  }
+  syncPath(dataDir);
+  syncPath(pending);
+
+  // 3. Only now is the restore done: READY goes first, so that what is left is discarded, never applied again.
+  fs.rmSync(path.join(pending, READY_MARKER));
+  syncPath(pending);
+  step();
   fs.rmSync(pending, { recursive: true, force: true });
+  step();
   log(`Restored from backup. The previous data was kept in ${aside}.`);
   return true;
 }
@@ -213,7 +330,11 @@ export function createRestoreStager(ctx: AppContext): RestoreStager {
         if (stagedMigrations > migrationCount(path.join(dataDir, "outpost.db"))) {
           throw badRequest(`That backup was made by a newer Outpost (${manifest.appVersion}). Update Outpost, then restore it.`);
         }
-        await fs.promises.writeFile(path.join(pending, READY_MARKER), manifest.createdAt);
+        // Everything staged is on the disk before READY says it may be applied, and READY itself after.
+        await syncTree(pending);
+        await fs.promises.writeFile(path.join(pending, READY_MARKER), manifest.createdAt, { flag: "wx" });
+        syncPath(path.join(pending, READY_MARKER));
+        syncPath(pending);
         return {
           staged: true,
           createdAt: manifest.createdAt,
