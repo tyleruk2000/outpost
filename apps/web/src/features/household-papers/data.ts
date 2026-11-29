@@ -17,6 +17,7 @@ import type {
 } from "@outpost/shared";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { HOLD, namedFor, useHeldQuery } from "@/features/households/household-moved";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 
@@ -27,24 +28,33 @@ export const paperKeys = {
   binder: ["household-papers", "binder"] as const,
 };
 
+// Held as they were opened while a form on the screen has changes not saved (households/household-moved.tsx).
 export const useMedicalSheets = () =>
-  useQuery({ queryKey: paperKeys.medical, queryFn: () => api.get<MedicalSheetsResponse>("/api/medical-sheets") });
+  useHeldQuery(
+    HOLD.medical,
+    useQuery({ queryKey: paperKeys.medical, queryFn: () => api.get<MedicalSheetsResponse>("/api/medical-sheets") }),
+    (data) => data.household?.id,
+  );
 
 /** One sheet by itself, whichever household it is kept with: null once it is gone. */
 export const useMedicalSheet = (id: string, enabled: boolean) =>
-  useQuery({
-    queryKey: [...paperKeys.medical, "one", id],
-    queryFn: () =>
-      api
-        .get<{ sheet: MedicalSheet }>(`/api/medical-sheets/${id}`)
-        .then((data) => data.sheet)
-        .catch((error: unknown) => {
-          if (error instanceof ApiError && error.status === 404) return null;
-          throw error;
-        }),
-    enabled,
-    retry: false,
-  });
+  useHeldQuery(
+    HOLD.medical,
+    useQuery({
+      queryKey: [...paperKeys.medical, "one", id],
+      queryFn: () =>
+        api
+          .get<{ sheet: MedicalSheet }>(`/api/medical-sheets/${id}`)
+          .then((data) => data.sheet)
+          .catch((error: unknown) => {
+            if (error instanceof ApiError && error.status === 404) return null;
+            throw error;
+          }),
+      enabled,
+      retry: false,
+    }),
+    () => undefined,
+  );
 
 export function useSaveSheet() {
   const client = useQueryClient();
@@ -52,7 +62,7 @@ export function useSaveSheet() {
     mutationFn: ({ id, input }: { id: string | null; input: MedicalSheetInput }) =>
       id
         ? api.put<{ sheet: MedicalSheet }>(`/api/medical-sheets/${id}`, input).then((data) => data.sheet)
-        : api.post<{ sheet: MedicalSheet }>("/api/medical-sheets", input).then((data) => data.sheet),
+        : api.post<{ sheet: MedicalSheet }>("/api/medical-sheets", namedFor(input, input.householdId)).then((data) => data.sheet),
     onSuccess: () => client.invalidateQueries({ queryKey: paperKeys.all }),
   });
 }
@@ -66,12 +76,13 @@ export function useRemoveSheet() {
   });
 }
 
-export const useComms = () => useQuery({ queryKey: paperKeys.comms, queryFn: () => api.get<CommsResponse>("/api/keeping-in-touch") });
+export const useComms = () =>
+  useHeldQuery(HOLD.comms, useQuery({ queryKey: paperKeys.comms, queryFn: () => api.get<CommsResponse>("/api/keeping-in-touch") }));
 
 export function useSaveComms() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: CommsInput) => api.put<CommsResponse>("/api/keeping-in-touch", input),
+    mutationFn: (input: CommsInput) => api.put<CommsResponse>("/api/keeping-in-touch", namedFor(input, input.householdId)),
     onSuccess: (data) => {
       client.setQueryData(paperKeys.comms, data);
       void client.invalidateQueries({ queryKey: paperKeys.binder });
@@ -92,7 +103,7 @@ export function useBinderMade() {
       pages: number;
       fingerprints?: BinderStatus["fingerprints"];
       householdId?: string;
-    }) => api.post<BinderStatus>("/api/household-binder/made", made),
+    }) => api.post<BinderStatus>("/api/household-binder/made", namedFor(made, made.householdId)),
     onSuccess: (data) => client.setQueryData(paperKeys.binder, data),
   });
 }

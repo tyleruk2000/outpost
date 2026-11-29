@@ -13,6 +13,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Skeleton, Switch } from "@/components/ui/misc";
 import { useSupplies } from "@/features/emergency-plans/data";
 import { ForHousehold } from "@/features/households/for-household";
+import { HOLD, useHolding, useHouseholdForm } from "@/features/households/household-moved";
 import { usePeople } from "@/features/households/use-household";
 import { KeepMedicalRow } from "@/features/kept/keep-controls";
 import { errorMessage } from "@/lib/api";
@@ -57,6 +58,14 @@ export default function MedicalPage() {
   const navigate = useNavigate();
   const [other, setOther] = useState("");
   const today = localDay();
+  // A name typed for someone else holds the screen as it was opened; a new sheet goes to that household or nowhere.
+  const household = useHouseholdForm({
+    hold: HOLD.medical,
+    openedFor: sheets.data?.household?.id,
+    dirty: other.trim() !== "",
+    onReload: () => setOther(""),
+  });
+  const holding = useHolding(HOLD.medical);
 
   const people = (supplies.data?.household.members ?? []).filter((member) => member.kind === "person");
   const list = sheets.data?.sheets ?? [];
@@ -67,7 +76,10 @@ export default function MedicalPage() {
   const make = (memberId: string | null, name: string) =>
     save.mutate(
       { id: null, input: { memberId, name, record: emptyMedicalRecord(), householdId: sheets.data?.household?.id } },
-      { onSuccess: (sheet) => navigate(`/prepare/medical/${sheet.id}`), onError: (error) => notify.error(errorMessage(error)) },
+      {
+        onSuccess: (sheet) => navigate(`/prepare/medical/${sheet.id}`),
+        onError: (error) => (household.refused(error) ? undefined : notify.error(errorMessage(error))),
+      },
     );
 
   const row = (key: string, name: string, sheet: MedicalSheet | undefined, onMake: () => void, aside?: string) => (
@@ -106,7 +118,7 @@ export default function MedicalPage() {
 
   const addOther = (event: FormEvent) => {
     event.preventDefault();
-    if (other.trim()) make(null, other.trim());
+    if (other.trim() && !household.moved) make(null, other.trim());
   };
 
   return (
@@ -122,7 +134,7 @@ export default function MedicalPage() {
         gives no medical advice: it checks no dose, interaction or allergy.
       </Notice>
 
-      {sheets.isPending || supplies.isPending ? (
+      {sheets.isPending || (supplies.isPending && !holding) ? (
         <Skeleton className="mt-8 h-48" />
       ) : sheets.isError ? (
         <div className="mt-8">
@@ -177,9 +189,10 @@ export default function MedicalPage() {
                   />
                 )}
               </Field>
-              <Button type="submit" disabled={!other.trim()} loading={save.isPending}>
+              <Button type="submit" disabled={!other.trim() || household.moved !== null} loading={save.isPending}>
                 Make a sheet
               </Button>
+              {household.notice}
             </form>
           </Section>
 

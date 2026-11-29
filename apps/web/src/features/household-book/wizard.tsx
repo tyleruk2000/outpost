@@ -37,7 +37,7 @@ import { Checkbox, Segmented, Select } from "@/components/ui/misc";
 import { usePlans } from "@/features/emergency-plans/data";
 import { ageWords, usePaperHousehold, whereWasWords } from "@/features/household-papers/paper-household";
 import { SAVE_BAR_ROOM, SaveBar } from "@/features/household-papers/save-bar";
-import { useOpenedFor } from "@/features/households/household-moved";
+import { HOLD, useHouseholdForm, useOpenedFor } from "@/features/households/household-moved";
 import { usePlans as useRadioPlans } from "@/features/propagation/plans/data";
 import { useSetHousehold } from "@/features/supplies/data";
 import { api, errorMessage } from "@/lib/api";
@@ -80,6 +80,9 @@ export function BookWizard({
   // The answers as last saved: leaving with others asks first (another screen, a reload, closing the tab).
   const [saved, setSaved] = useState<BookAnswers>(initial);
   const dirty = JSON.stringify(answers) !== JSON.stringify(saved);
+  // Answers not saved keep the wizard on screen as it was opened, also when another household is made
+  // current anywhere; nothing is saved until the person switches back, or opens the current one's book.
+  const form = useHouseholdForm({ hold: HOLD.book, openedFor, dirty, onReload: onDone });
   const [step, setStep] = useState<BookStepId>(startAt ?? "people");
   const index = BOOK_STEPS.findIndex((each) => each.id === step);
   const set = useCallback((patch: Partial<BookAnswers>) => setAnswers((current) => ({ ...current, ...patch })), []);
@@ -87,10 +90,11 @@ export function BookWizard({
   const navigate = useNavigate();
   /** Saves the answers, then goes elsewhere in Outpost (to make a plan), to come back after. */
   const leaveFor = async (to: string) => {
+    if (form.moved) return;
     try {
       await save(answers, openedFor);
     } catch (error) {
-      notify.error(errorMessage(error));
+      if (!form.refused(error)) notify.error(errorMessage(error));
       return;
     }
     // Saved: the move that follows has nothing to ask about.
@@ -112,10 +116,11 @@ export function BookWizard({
   }, [step]);
 
   const go = async (to: number | "done") => {
+    if (form.moved) return;
     try {
       await save(answers, openedFor);
     } catch (error) {
-      notify.error(errorMessage(error));
+      if (!form.refused(error)) notify.error(errorMessage(error));
       return;
     }
     setSaved(answers);
@@ -164,13 +169,14 @@ export function BookWizard({
       )}
 
       <LeaveGuard when={dirty && !saving} what="the answers on this step" />
+      {form.notice}
       <SaveBar>
         {index < BOOK_STEPS.length - 1 ? (
-          <Button variant="primary" loading={saving} onClick={() => void go(index + 1)}>
+          <Button variant="primary" loading={saving} disabled={form.moved !== null} onClick={() => void go(index + 1)}>
             Save and go on <ArrowRight />
           </Button>
         ) : (
-          <Button variant="primary" loading={saving} onClick={() => void go("done")}>
+          <Button variant="primary" loading={saving} disabled={form.moved !== null} onClick={() => void go("done")}>
             <Check /> Save the answers
           </Button>
         )}

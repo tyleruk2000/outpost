@@ -37,7 +37,11 @@ const withoutStamp = <T extends { updatedAt?: unknown; energyBasis?: unknown }>(
   return rest;
 };
 
-const expectMoved = (response: { status: number; body: { error: { message: string; details?: unknown } } }, openedForName: string, currentName: string) => {
+const expectMoved = (
+  response: { status: number; body: { error: { message: string; details?: unknown } } },
+  openedForName: string,
+  currentName: string,
+) => {
   expect(response.status, JSON.stringify(response.body)).toBe(409);
   expect(response.body.error.message).toBe(
     `This was opened for ${openedForName}, and Outpost is now on ${currentName}. Nothing was saved.`,
@@ -103,10 +107,7 @@ describe("a write opened for one household after another was made current", () =
 
     const caravan = await create("Caravan");
     await current(caravan.id);
-    const before = app.ctx.sqlite
-      .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
-      .pluck()
-      .all() as string[];
+    const before = app.ctx.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all() as string[];
 
     const snapshot = () =>
       JSON.stringify(
@@ -303,6 +304,34 @@ describe("Supplies' Household save and the People list", () => {
     ).sheet;
     expect(saved.name).toBe("Gran (Mum's side)");
     expect((await ok("GET", "/api/medical-sheets")).sheets).toHaveLength(1);
+  });
+
+  it("leaves such a sheet where it is shown when it is changed with another household current; moving it is the person's choice", async () => {
+    const sheet = (await ok("POST", "/api/medical-sheets", { memberId: null, name: "Gran", record })).sheet;
+    app.ctx.sqlite.prepare("UPDATE medical_sheets SET member_id = 'gone-person', household_id = NULL WHERE id = ?").run(sheet.id);
+    const caravan = await create("Caravan");
+    await current(caravan.id);
+    const edited = (
+      await ok("PUT", `/api/medical-sheets/${sheet.id}`, {
+        memberId: "gone-person",
+        name: "Gran",
+        record: { ...record, notes: "Hearing aid" },
+        baseUpdatedAt: sheet.updatedAt,
+      })
+    ).sheet;
+    // Still shown under Home, the first household, as before the edit; not moved to the caravan.
+    expect(sheets()).toEqual([{ memberId: "gone-person", householdId: null }]);
+    expect((await ok("GET", "/api/medical-sheets?household=household")).sheets).toHaveLength(1);
+    expect((await ok("GET", `/api/medical-sheets?household=${caravan.id}`)).sheets).toHaveLength(0);
+    // The person says it is for nobody in particular, kept with the caravan: then it goes there.
+    await ok("PUT", `/api/medical-sheets/${sheet.id}`, {
+      memberId: null,
+      name: "Gran",
+      record,
+      keepWith: caravan.id,
+      baseUpdatedAt: edited.updatedAt,
+    });
+    expect(sheets()).toEqual([{ memberId: null, householdId: caravan.id }]);
   });
 });
 

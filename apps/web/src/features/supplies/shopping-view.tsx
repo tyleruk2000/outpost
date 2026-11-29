@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented, Select, Skeleton } from "@/components/ui/misc";
-import { useOpenedFor } from "@/features/households/household-moved";
+import { HOLD, useHouseholdForm, useOpenedFor } from "@/features/households/household-moved";
 import { PdfActions } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
@@ -43,7 +43,14 @@ function BoughtDialog({ line, model, onClose }: { line: ShoppingLine; model: Sup
   const [problem, setProblem] = useState<string | null>(null);
   const { openedFor } = useOpenedFor(useShopping().data?.householdId);
   const bought = useBought(openedFor);
+  const household = useHouseholdForm({
+    hold: HOLD.supplies,
+    openedFor,
+    dirty: date !== "" || quantity !== String(line.quantity ?? 1),
+    onReload: onClose,
+  });
   const submit = () => {
+    if (household.moved) return;
     const count = Number(quantity);
     if (!(count > 0)) return setProblem("Say how many you bought.");
     bought.mutate(
@@ -58,7 +65,7 @@ function BoughtDialog({ line, model, onClose }: { line: ShoppingLine; model: Sup
           );
           onClose();
         },
-        onError: (error) => setProblem(errorMessage(error)),
+        onError: (error) => (household.refused(error) ? undefined : setProblem(errorMessage(error))),
       },
     );
   };
@@ -115,12 +122,13 @@ function BoughtDialog({ line, model, onClose }: { line: ShoppingLine; model: Sup
               </Field>
             )}
             {problem ? <Notice tone="danger">{problem}</Notice> : null}
+            {household.notice}
           </DialogBody>
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" loading={bought.isPending}>
+            <Button type="submit" variant="primary" loading={bought.isPending} disabled={household.moved !== null}>
               Add to stock
             </Button>
           </DialogFooter>
@@ -133,17 +141,26 @@ function BoughtDialog({ line, model, onClose }: { line: ShoppingLine; model: Sup
 function OwnLine() {
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState("1");
-  const { openedFor } = useOpenedFor(useShopping().data?.householdId);
-  const add = useAddShoppingLine(openedFor);
+  const { openedFor, reopen } = useOpenedFor(useShopping().data?.householdId);
+  const add = useAddShoppingLine(openedFor, { quiet: true });
+  const household = useHouseholdForm({
+    hold: HOLD.supplies,
+    openedFor,
+    dirty: name.trim() !== "",
+    onReload: () => {
+      setName("");
+      reopen(undefined);
+    },
+  });
   return (
     <form
       className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!name.trim()) return;
+        if (!name.trim() || household.moved) return;
         add.mutate(
           { name, quantity: Number(quantity) > 0 ? Number(quantity) : null, unit: "", note: "" },
-          { onSuccess: () => setName("") },
+          { onSuccess: () => setName(""), onError: (error) => (household.refused(error) ? undefined : notify.error(errorMessage(error))) },
         );
       }}
     >
@@ -151,10 +168,11 @@ function OwnLine() {
         {(ids) => <Input {...ids} value={name} onChange={(event) => setName(event.target.value)} maxLength={SUPPLY_LIMITS.name} />}
       </Field>
       <Field label="How many">{(ids) => <Stepper id={ids.id} value={quantity} onChange={setQuantity} label="how many to buy" />}</Field>
-      <Button type="submit" loading={add.isPending} className="max-md:h-11">
+      <Button type="submit" loading={add.isPending} disabled={household.moved !== null} className="max-md:h-11">
         <Plus />
         Add to the list
       </Button>
+      {household.notice ? <div className="sm:col-span-3">{household.notice}</div> : null}
     </form>
   );
 }

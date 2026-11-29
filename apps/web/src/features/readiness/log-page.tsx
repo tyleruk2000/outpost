@@ -18,7 +18,7 @@ import { ChooseName } from "@/features/board/compose";
 import { useBoardSummary, useDeviceName } from "@/features/board/data";
 import { libraryQuestion } from "@/features/household-papers/paper-pdf";
 import { ForHousehold } from "@/features/households/for-household";
-import { useOpenedFor } from "@/features/households/household-moved";
+import { HOLD, useHouseholdForm, useOpenedFor } from "@/features/households/household-moved";
 import { PdfActions } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
@@ -96,15 +96,22 @@ function EditDialog({
   const [text, setText] = useState(line?.text ?? "");
   const [when, setWhen] = useState(line ? localInput(line.at) : "");
   const [problem, setProblem] = useState<string | null>(null);
+  const household = useHouseholdForm({
+    hold: HOLD.log,
+    openedFor,
+    dirty: text !== (line?.text ?? "") || when !== (line ? localInput(line.at) : ""),
+    onReload: onClose,
+  });
   if (!line) return null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (household.moved) return;
     const at = fromLocalInput(when);
     edit.mutate(
       { id: line.id, by: name, text, ...(at !== null && at !== line.at ? { at } : {}), baseUpdatedAt: line.updatedAt },
       {
         onSuccess: onClose,
-        onError: (error) => setProblem(errorMessage(error)),
+        onError: (error) => (household.refused(error) ? undefined : setProblem(errorMessage(error))),
       },
     );
   };
@@ -124,12 +131,13 @@ function EditDialog({
                 {problem}
               </p>
             ) : null}
+            {household.notice}
           </DialogBody>
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" loading={edit.isPending}>
+            <Button type="submit" variant="primary" loading={edit.isPending} disabled={household.moved !== null}>
               Save
             </Button>
           </DialogFooter>
@@ -149,16 +157,26 @@ function AddLine({
   /** The household the log was read for: a line typed here goes to it or nowhere. */
   householdId: string;
 }) {
-  const { openedFor } = useOpenedFor(householdId);
+  const { openedFor, reopen } = useOpenedFor(householdId);
   const add = useAddLine(openedFor);
   const [text, setText] = useState("");
   const [earlier, setEarlier] = useState(false);
   const [when, setWhen] = useState(() => localInput(Date.now()));
   const [linked, setLinked] = useState(true);
+  // A line being typed holds the log as it was opened; it goes to that household or nowhere.
+  const household = useHouseholdForm({
+    hold: HOLD.log,
+    openedFor,
+    dirty: text.trim() !== "",
+    onReload: () => {
+      setText("");
+      reopen(undefined);
+    },
+  });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim() || household.moved) return;
     const at = earlier ? fromLocalInput(when) : null;
     add.mutate(
       { author: name, text: text.trim(), ...(at !== null ? { at } : {}), planId: planInUse && linked ? planInUse.id : null },
@@ -167,7 +185,7 @@ function AddLine({
           setText("");
           setEarlier(false);
         },
-        onError: (error) => notify.error(errorMessage(error)),
+        onError: (error) => (household.refused(error) ? undefined : notify.error(errorMessage(error))),
       },
     );
   };
@@ -216,10 +234,11 @@ function AddLine({
         </Field>
       ) : null}
       <div>
-        <Button type="submit" variant="primary" loading={add.isPending} disabled={!text.trim()}>
+        <Button type="submit" variant="primary" loading={add.isPending} disabled={!text.trim() || household.moved !== null}>
           Add to the log
         </Button>
       </div>
+      {household.notice}
     </form>
   );
 }

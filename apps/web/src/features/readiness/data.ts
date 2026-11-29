@@ -20,7 +20,7 @@ import type {
   RoutineChecksResponse,
 } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { forHousehold } from "@/features/households/household-moved";
+import { forHousehold, HOLD, namedFor, useHeldQuery } from "@/features/households/household-moved";
 import { api } from "@/lib/api";
 
 export const readinessKeys = {
@@ -46,11 +46,16 @@ export function useAskRollCall() {
   });
 }
 
+// The log and the checks are held as they were opened while a form on their screen has changes not saved
+// (households/household-moved.tsx).
 export const useEventLog = (from: number | null, others: boolean) =>
-  useQuery({
-    queryKey: readinessKeys.log(from, others),
-    queryFn: () => api.get<EventLogResponse>("/api/event-log", { ...(from ? { from } : {}), ...(others ? { others: "1" } : {}) }),
-  });
+  useHeldQuery(
+    HOLD.log,
+    useQuery({
+      queryKey: readinessKeys.log(from, others),
+      queryFn: () => api.get<EventLogResponse>("/api/event-log", { ...(from ? { from } : {}), ...(others ? { others: "1" } : {}) }),
+    }),
+  );
 
 function useInvalidate() {
   const client = useQueryClient();
@@ -64,7 +69,7 @@ export function useAddLine(householdId: string | undefined) {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (input: EventLogInput) =>
-      api.post<{ line: EventLogLine }>("/api/event-log", { ...input, householdId }).then((data) => data.line),
+      api.post<{ line: EventLogLine }>("/api/event-log", namedFor(input, householdId)).then((data) => data.line),
     onSuccess: invalidate,
   });
 }
@@ -73,7 +78,7 @@ export function useEditLine(householdId: string | undefined) {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: ({ id, ...input }: EventLogEditInput & { id: string }) =>
-      api.patch<{ line: EventLogLine }>(`/api/event-log/${encodeURIComponent(id)}`, { ...input, householdId }).then((data) => data.line),
+      api.patch<{ line: EventLogLine }>(`/api/event-log/${encodeURIComponent(id)}`, namedFor(input, householdId)).then((data) => data.line),
     onSettled: invalidate,
   });
 }
@@ -90,21 +95,24 @@ export function useLogToNotes(householdId: string | undefined) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: { from?: number; others: boolean }) =>
-      api.post<EventLogToNotesResponse>("/api/event-log/to-notes", { ...input, householdId }),
+      api.post<EventLogToNotesResponse>("/api/event-log/to-notes", namedFor(input, householdId)),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["notes"] }),
   });
 }
 
 export const useRoutineChecks = () =>
-  useQuery({ queryKey: readinessKeys.checks, queryFn: () => api.get<RoutineChecksResponse>("/api/routine-checks") });
+  useHeldQuery(
+    HOLD.checks,
+    useQuery({ queryKey: readinessKeys.checks, queryFn: () => api.get<RoutineChecksResponse>("/api/routine-checks") }),
+  );
 
 export function useSaveCheck(householdId: string | undefined) {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: ({ id, input }: { id: string | null; input: RoutineCheckInput }) =>
       (id
-        ? api.put<{ check: RoutineCheck }>(`/api/routine-checks/${encodeURIComponent(id)}`, { ...input, householdId })
-        : api.post<{ check: RoutineCheck }>("/api/routine-checks", { ...input, householdId })
+        ? api.put<{ check: RoutineCheck }>(`/api/routine-checks/${encodeURIComponent(id)}`, namedFor(input, householdId))
+        : api.post<{ check: RoutineCheck }>("/api/routine-checks", namedFor(input, householdId))
       ).then((data) => data.check),
     onSuccess: invalidate,
   });
@@ -124,12 +132,10 @@ export function useCheckDone(householdId: string | undefined) {
   return useMutation({
     // The check as the screen showed it goes with it: one marked or changed on another device since is refused.
     mutationFn: ({ id, by, at, baseUpdatedAt }: { id: string; by: string; at?: number | null; baseUpdatedAt: number }) =>
-      api.post<{ check: RoutineCheck }>(`/api/routine-checks/${encodeURIComponent(id)}/done`, {
-        by,
-        ...(at !== undefined ? { at } : {}),
-        baseUpdatedAt,
-        householdId,
-      }),
+      api.post<{ check: RoutineCheck }>(
+        `/api/routine-checks/${encodeURIComponent(id)}/done`,
+        namedFor({ by, ...(at !== undefined ? { at } : {}), baseUpdatedAt }, householdId),
+      ),
     onSuccess: invalidate,
   });
 }

@@ -16,7 +16,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Select, Skeleton } from "@/components/ui/misc";
 import { useDeviceName } from "@/features/board/data";
 import { ForHousehold } from "@/features/households/for-household";
-import { useOpenedFor } from "@/features/households/household-moved";
+import { HOLD, useHouseholdForm, useOpenedFor } from "@/features/households/household-moved";
 import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { cn, plural } from "@/lib/utils";
@@ -52,10 +52,14 @@ function CheckDialog({ check, onClose }: { check: RoutineCheck | "new"; onClose:
   const lastDoneChanged = editing !== null && lastDone !== (editing.lastDoneAt ? dayOf(editing.lastDoneAt) : "");
   const days = Number(every);
   const valid = name.trim() && Number.isInteger(days) && days >= 1 && days <= 3650;
+  const form = JSON.stringify({ name, every, note, link, lastDone });
+  const [opened] = useState(form);
+  const household = useHouseholdForm({ hold: HOLD.checks, openedFor, dirty: form !== opened, onReload: onClose });
+  const failed = (error: unknown) => (household.refused(error) ? undefined : notify.error(errorMessage(error)));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!valid) return;
+    if (!valid || household.moved) return;
     save.mutate(
       {
         id: editing?.id ?? null,
@@ -77,10 +81,10 @@ function CheckDialog({ check, onClose }: { check: RoutineCheck | "new"; onClose:
               at: lastDone ? atOf(lastDone) : null,
               baseUpdatedAt: saved.updatedAt,
             },
-            { onSuccess: onClose, onError: (error) => notify.error(errorMessage(error)) },
+            { onSuccess: onClose, onError: failed },
           );
         },
-        onError: (error) => notify.error(errorMessage(error)),
+        onError: failed,
       },
     );
   };
@@ -135,12 +139,18 @@ function CheckDialog({ check, onClose }: { check: RoutineCheck | "new"; onClose:
                 />
               )}
             </Field>
+            {household.notice}
           </DialogBody>
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={!valid} loading={save.isPending || done.isPending}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={!valid || household.moved !== null}
+              loading={save.isPending || done.isPending}
+            >
               Save
             </Button>
           </DialogFooter>

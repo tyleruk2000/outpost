@@ -1039,12 +1039,20 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   Outpost is now on Caravan. Nothing was saved." What was typed stays on screen, with
   **Switch back to Home** and **Open Caravan's instead**. Before, a phone left open on
   Home's plan replaced Caravan's with it.
+- A form with changes not saved (Supplies' Household, an item, the shopping list, the
+  household book's questions, Keeping in touch, a medical sheet, the garden, the log,
+  routine checks, a new plan) stays on screen with what was typed when another device
+  makes a different household current: it says so at once, Save waits, and **Switch
+  back to Home** keeps the changes to save. Before, the screen was read again for the
+  other household and what was typed was lost.
 - Saving Supplies' **Household** with someone left out no longer deletes them from the
   People list without asking: if they are in no other household and have a medical
   sheet, Outpost asks first, as the People list does, and keeps the sheet, linked to
   nobody, with the household. Before, the sheet was left linked to someone gone and
   shown under the first household. A sheet already left so is listed as "linked to
-  someone no longer on the People list", and can be opened and changed as before.
+  someone no longer on the People list", and can be opened and changed as before:
+  changing it no longer moves it to whichever household is current. Whose it is now is
+  chosen on the sheet, under **Whose sheet this is**.
 - The limit of 200 emergency plans is each household's, as the guide says; it counted
   every household's plans together.
 

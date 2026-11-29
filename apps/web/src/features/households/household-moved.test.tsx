@@ -4,16 +4,18 @@
  * offers to switch back or to open the current household's instead.
  */
 import type { CommsResponse, Household, HouseholdMovedDetails, MedicalSheet, PersonDto } from "@outpost/shared";
-import { emptyCommsPlan } from "@outpost/shared";
+import { DEFAULT_BOOK_ANSWERS, emptyCommsPlan } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import BookPage from "@/features/household-book/book-page";
 import CommsPage from "@/features/household-papers/comms-page";
 import { otherWords } from "@/features/household-papers/medical-page";
 import { HouseholdView } from "@/features/supplies/household-view";
+import SuppliesPage from "@/features/supplies/supplies-page";
 import { forHousehold } from "./household-moved";
 
 afterEach(() => {
@@ -37,7 +39,8 @@ interface Call {
 }
 
 /** A stand-in server: `answer` gives a status and body for a call, or undefined for an empty 200. */
-function server(answer: (call: Call) => { status?: number; body: unknown } | undefined) {
+type Answer = { status?: number; body: unknown } | undefined;
+function server(answer: (call: Call) => Answer | Promise<Answer>) {
   const calls: Call[] = [];
   vi.stubGlobal(
     "fetch",
@@ -48,7 +51,7 @@ function server(answer: (call: Call) => { status?: number; body: unknown } | und
         body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
       };
       calls.push(call);
-      const given = answer(call) ?? { body: {} };
+      const given = (await answer(call)) ?? { body: {} };
       return new Response(JSON.stringify(given.body), { status: given.status ?? 200, headers: { "content-type": "application/json" } });
     }),
   );
@@ -57,19 +60,35 @@ function server(answer: (call: Call) => { status?: number; body: unknown } | und
 const refused = { status: 409, body: { error: { code: "conflict", message: MOVED, details: moved } } };
 const is = (call: Call, method: string, path: string) => call.method === method && call.url.pathname === path;
 
-function wrap(children: ReactNode) {
+function wrap(children: ReactNode, at = "/") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>{children}</MemoryRouter>
+      <MemoryRouter initialEntries={[at]}>{children}</MemoryRouter>
     </QueryClientProvider>,
   );
+  return { ...view, client };
+}
+
+/** Two households, the current one as `state.current` says; a switch by PUT changes it. */
+function households(state: { current: string }, call: Call) {
+  if (is(call, "PUT", "/api/households/current")) state.current = (call.body as { id: string }).id;
+  if (!call.url.pathname.startsWith("/api/households")) return undefined;
+  return {
+    body: {
+      households: [
+        { id: "household", name: "Home", position: 0, kind: "fixed", home: null, country: null, personIds: ["gran"] },
+        { id: "caravan", name: "Caravan", position: 1, kind: "portable", home: null, country: null, personIds: [] },
+      ],
+      currentId: state.current,
+    },
+  };
 }
 
 it("names the household in a write with no body", () => {
   expect(forHousehold("/api/supplies/items/a", "household")).toBe("/api/supplies/items/a?household=household");
   expect(forHousehold("/api/x?today=2026-11-29", "the van")).toBe("/api/x?today=2026-11-29&household=the%20van");
-  expect(forHousehold("/api/x", undefined)).toBe("/api/x");
+  expect(() => forHousehold("/api/x", undefined)).toThrow(/not finished reading its household/);
 });
 
 describe("the communication plan, saved after another household was made current", () => {
@@ -162,17 +181,72 @@ describe("Supplies' Household form", () => {
     expect(screen.getByRole("button", { name: "Open Caravan’s instead" })).toBeTruthy();
   });
 
-  it("gives the figures back after switching back, when the form is drawn again for that household", async () => {
-    server((call) => (is(call, "PUT", "/api/supplies/household") ? refused : undefined));
-    const first = wrap(<HouseholdView household={household} householdId="household" />);
+  it("keeps the screen and what was typed when another device makes Caravan current, and saves once switched back", async () => {
+    const state = { current: "household" };
+    const calls = server((call) => {
+      const answer = households(state, call);
+      if (answer) return answer;
+      if (is(call, "GET", "/api/supplies"))
+        return {
+          body: {
+            householdId: state.current,
+            items: [],
+            locations: [],
+            household: state.current === "household" ? household : { ...household, daysWanted: 2, members: [] },
+          },
+        };
+      if (is(call, "PUT", "/api/supplies/household")) return { body: { household } };
+      return undefined;
+    });
+    const { client } = wrap(<SuppliesPage />, "/prepare/supplies?view=household");
+    await screen.findByLabelText("Days wanted");
     await userEvent.clear(daysField());
     await userEvent.type(daysField(), "21");
-    await userEvent.click(screen.getByRole("button", { name: "Save household" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Switch back to Home" }));
-    first.unmount();
-    // Every screen is read again on the switch: the form comes back for Home with what was typed.
-    wrap(<HouseholdView household={household} householdId="household" />);
+
+    // Another device switches: every query is reset, as the live event does (lib/events.tsx).
+    state.current = "caravan";
+    await act(() => client.resetQueries());
+    expect(await screen.findByText(/This was opened for Home, and Outpost is now on Caravan\. Nothing was saved\./)).toBeTruthy();
     expect(daysField().value).toBe("21");
+    expect((screen.getByRole("button", { name: "Save household" }) as HTMLButtonElement).disabled).toBe(true);
+
+    await userEvent.click(screen.getByRole("button", { name: "Switch back to Home" }));
+    await waitFor(() => expect(screen.queryByText(/This was opened for Home/)).toBeNull());
+    expect(daysField().value).toBe("21");
+    await userEvent.click(screen.getByRole("button", { name: "Save household" }));
+    await waitFor(() =>
+      expect(calls.find((call) => is(call, "PUT", "/api/supplies/household"))?.body).toMatchObject({
+        householdId: "household",
+        daysWanted: 21,
+      }),
+    );
+  });
+
+  it("opens Caravan's instead when the person chooses, dropping what was typed", async () => {
+    const state = { current: "household" };
+    server((call) => {
+      const answer = households(state, call);
+      if (answer) return answer;
+      if (is(call, "GET", "/api/supplies"))
+        return {
+          body: {
+            householdId: state.current,
+            items: [],
+            locations: [],
+            household: state.current === "household" ? household : { ...household, daysWanted: 2, members: [] },
+          },
+        };
+      return undefined;
+    });
+    const { client } = wrap(<SuppliesPage />, "/prepare/supplies?view=household");
+    await screen.findByLabelText("Days wanted");
+    await userEvent.clear(daysField());
+    await userEvent.type(daysField(), "21");
+    state.current = "caravan";
+    await act(() => client.resetQueries());
+    await userEvent.click(await screen.findByRole("button", { name: "Open Caravan’s instead" }));
+    await waitFor(() => expect(daysField().value).toBe("2"));
+    expect(screen.queryByText(/This was opened for Home/)).toBeNull();
   });
 
   it("asks before someone left out goes from the People list with their medical sheet, then saves with confirm", async () => {
@@ -201,6 +275,100 @@ describe("Supplies' Household form", () => {
         true,
       ),
     );
+  });
+});
+
+describe("the household book's questions, when another device makes Caravan current", () => {
+  const household: Household = {
+    daysWanted: 3,
+    energyTable: null,
+    drinkingLitres: 3,
+    allUsesLitres: 7.5,
+    waterBasis: "drinking",
+    members: [
+      {
+        id: "gran",
+        kind: "person",
+        name: "Gran",
+        band: "65-74",
+        sex: "female",
+        kcalPerDay: null,
+        drinkingLitres: null,
+        allUsesLitres: null,
+        note: "",
+      },
+    ],
+    updatedAt: 1,
+  };
+  const facts = {
+    home: null,
+    help: [],
+    keepAway: [],
+    floodZones: null,
+    planningZones: null,
+    climate: null,
+    terrain: false,
+    journeys: [],
+    notMeasured: [],
+  };
+
+  it("keeps the wizard and the answers typed, blocks saving, and saves them once switched back", async () => {
+    const state = { current: "household" };
+    // While the book is read again, the screen would show its loading state: the read waits until let go.
+    let letGo = () => {};
+    let waiting: Promise<void> | null = null;
+    const calls = server(async (call) => {
+      const answer = households(state, call);
+      if (answer) return answer;
+      const path = call.url.pathname;
+      const book = { householdId: state.current, answers: DEFAULT_BOOK_ANSWERS, answersAt: 1, made: null, fingerprints: {}, stale: [] };
+      if (is(call, "PUT", "/api/household-book")) return { body: book };
+      if (path === "/api/household-book") {
+        if (waiting) await waiting;
+        return { body: { ...book, householdId: state.current } };
+      }
+      if (path === "/api/household-book/facts") return { body: facts };
+      if (path === "/api/supplies") return { body: { householdId: state.current, items: [], locations: [], household } };
+      if (path === "/api/medical-sheets") return { body: { sheets: [], inSearch: false, inTools: false } };
+      if (path === "/api/emergency-plans") return { body: { householdId: state.current, plans: [] } };
+      if (path === "/api/maps/markers") return { body: { markers: [] } };
+      if (path === "/api/contacts/emergency") return { body: { contacts: [] } };
+      if (path === "/api/keeping-in-touch")
+        return {
+          body: { householdId: state.current, plan: emptyCommsPlan(), resolved: { contacts: {}, places: {}, repeaters: {}, mesh: {} } },
+        };
+      return undefined;
+    });
+    const { client } = wrap(<BookPage />, "/prepare/book?step=people");
+    const needs = await screen.findByLabelText(/Needs/);
+    await userEvent.type(needs, "Hard of hearing");
+
+    state.current = "caravan";
+    waiting = new Promise<void>((resolve) => {
+      letGo = resolve;
+    });
+    act(() => void client.resetQueries());
+    // While Caravan's book is still being read, the questions and the answer typed are on screen.
+    expect(await screen.findByText(/This was opened for Home, and Outpost is now on Caravan\. Nothing was saved\./)).toBeTruthy();
+    expect((screen.getByLabelText(/Needs/) as HTMLInputElement).value).toBe("Hard of hearing");
+    expect((screen.getByRole("button", { name: /Save and go on/ }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => {
+      letGo();
+      waiting = null;
+    });
+    expect((screen.getByLabelText(/Needs/) as HTMLInputElement).value).toBe("Hard of hearing");
+
+    await userEvent.click(screen.getByRole("button", { name: "Switch back to Home" }));
+    await waitFor(() => expect(screen.queryByText(/This was opened for Home/)).toBeNull());
+    expect((screen.getByLabelText(/Needs/) as HTMLInputElement).value).toBe("Hard of hearing");
+    await userEvent.click(screen.getByRole("button", { name: /Save and go on/ }));
+    await waitFor(() => expect(calls.some((call) => is(call, "PUT", "/api/household-book"))).toBe(true));
+    const saved = calls.find((call) => is(call, "PUT", "/api/household-book"))?.body as {
+      householdId: string;
+      people: Array<{ needs: string }>;
+    };
+    expect(saved.householdId).toBe("household");
+    expect(saved.people[0]?.needs).toBe("Hard of hearing");
   });
 });
 

@@ -135,6 +135,11 @@ export interface MedicalSheetInput extends HouseholdWrite {
   baseUpdatedAt?: number;
   /** For `PUT` of a record over an encrypted sheet: says that taking the encryption off is meant. */
   removeEncryption?: boolean;
+  /**
+   * For `PUT` of a sheet for nobody in the household: the household the person chose to
+   * keep it with. Left out, it stays where it is (a sheet is never moved by an edit).
+   */
+  keepWith?: string;
 }
 
 export interface MedicalSheetsResponse {

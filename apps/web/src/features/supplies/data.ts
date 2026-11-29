@@ -14,7 +14,7 @@ import {
   type SupplyItemInput,
 } from "@outpost/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { forHousehold } from "@/features/households/household-moved";
+import { forHousehold, HOLD, namedFor, useHeldQuery } from "@/features/households/household-moved";
 import { api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 
@@ -25,16 +25,25 @@ export const suppliesKeys = {
   shopping: ["supplies", "shopping"] as const,
 };
 
-export const useSupplies = () => useQuery({ queryKey: suppliesKeys.stock, queryFn: () => api.get<SuppliesResponse>("/api/supplies") });
+// Held as they were opened while a form on the Supplies screens has unsaved changes (households/household-moved.tsx).
+export const useSupplies = () =>
+  useHeldQuery(HOLD.supplies, useQuery({ queryKey: suppliesKeys.stock, queryFn: () => api.get<SuppliesResponse>("/api/supplies") }));
 
 export const useSupplyItem = (id: string) =>
-  useQuery({
-    queryKey: suppliesKeys.item(id),
-    queryFn: () => api.get<{ item: SupplyItem }>(`/api/supplies/items/${encodeURIComponent(id)}`).then((data) => data.item),
-  });
+  useHeldQuery(
+    HOLD.supplies,
+    useQuery({
+      queryKey: suppliesKeys.item(id),
+      queryFn: () => api.get<{ item: SupplyItem }>(`/api/supplies/items/${encodeURIComponent(id)}`).then((data) => data.item),
+    }),
+    () => undefined,
+  );
 
 export const useShopping = () =>
-  useQuery({ queryKey: suppliesKeys.shopping, queryFn: () => api.get<ShoppingList>("/api/supplies/shopping") });
+  useHeldQuery(
+    HOLD.supplies,
+    useQuery({ queryKey: suppliesKeys.shopping, queryFn: () => api.get<ShoppingList>("/api/supplies/shopping") }),
+  );
 
 const refresh = (client: QueryClient) => void client.invalidateQueries({ queryKey: suppliesKeys.all });
 
@@ -52,13 +61,16 @@ function useChange<T, R>(run: (input: T) => Promise<R>, options: { quiet?: boole
 
 export const useAddItem = (householdId: string | undefined) =>
   useChange(
-    (input: SupplyItemInput) => api.post<{ item: SupplyItem }>("/api/supplies/items", { ...input, householdId }).then((data) => data.item),
+    (input: SupplyItemInput) =>
+      api.post<{ item: SupplyItem }>("/api/supplies/items", namedFor(input, householdId)).then((data) => data.item),
     { quiet: true },
   );
 export const useUpdateItem = (householdId: string | undefined) =>
   useChange(
     ({ id, input }: { id: string; input: Partial<SupplyItemInput> }) =>
-      api.patch<{ item: SupplyItem }>(`/api/supplies/items/${encodeURIComponent(id)}`, { ...input, householdId }).then((data) => data.item),
+      api
+        .patch<{ item: SupplyItem }>(`/api/supplies/items/${encodeURIComponent(id)}`, namedFor(input, householdId))
+        .then((data) => data.item),
     { quiet: true },
   );
 export const useRemoveItem = (householdId: string | undefined) =>
@@ -72,7 +84,9 @@ export function useAdjust(householdId: string | undefined) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, by }: { id: string; by: number }) =>
-      api.post<{ item: SupplyItem }>(`/api/supplies/items/${encodeURIComponent(id)}/adjust`, { by, householdId }).then((data) => data.item),
+      api
+        .post<{ item: SupplyItem }>(`/api/supplies/items/${encodeURIComponent(id)}/adjust`, namedFor({ by }, householdId))
+        .then((data) => data.item),
     onMutate: ({ id, by }) => {
       client.setQueryData<SuppliesResponse>(suppliesKeys.stock, (data) =>
         data
@@ -98,34 +112,36 @@ export function useAdjust(householdId: string | undefined) {
 export const useSetHousehold = () =>
   useChange(
     ({ input, householdId, confirm }: { input: HouseholdInput; householdId: string | undefined; confirm?: boolean }) =>
-      api.put<{ household: SuppliesResponse["household"] }>(`/api/supplies/household${confirm ? "?confirm=true" : ""}`, {
-        ...input,
-        householdId,
-      }),
+      api.put<{ household: SuppliesResponse["household"] }>(
+        `/api/supplies/household${confirm ? "?confirm=true" : ""}`,
+        namedFor(input, householdId),
+      ),
     { quiet: true },
   );
 
 export const lookupBarcode = (code: string) => api.get<BarcodeLookup>(`/api/supplies/barcodes/${encodeURIComponent(code)}`);
 
 export const useWorkOutShopping = (householdId: string | undefined) =>
-  useChange(() => api.post<ShoppingList>("/api/supplies/shopping/work-out", { householdId }, { today: localDay() }));
-export const useAddShoppingLine = (householdId: string | undefined) =>
-  useChange((input: { name: string; quantity: number | null; unit: string; note: string }) =>
-    api.post<{ line: ShoppingLine }>("/api/supplies/shopping", { ...input, householdId }),
+  useChange(() => api.post<ShoppingList>("/api/supplies/shopping/work-out", namedFor({}, householdId), { today: localDay() }));
+export const useAddShoppingLine = (householdId: string | undefined, options: { quiet?: boolean } = {}) =>
+  useChange(
+    (input: { name: string; quantity: number | null; unit: string; note: string }) =>
+      api.post<{ line: ShoppingLine }>("/api/supplies/shopping", namedFor(input, householdId)),
+    options,
   );
 export const useUpdateShoppingLine = (householdId: string | undefined) =>
   useChange(({ id, input }: { id: string; input: Partial<Pick<ShoppingLine, "name" | "quantity" | "unit" | "note">> }) =>
-    api.patch<{ line: ShoppingLine }>(`/api/supplies/shopping/${encodeURIComponent(id)}`, { ...input, householdId }),
+    api.patch<{ line: ShoppingLine }>(`/api/supplies/shopping/${encodeURIComponent(id)}`, namedFor(input, householdId)),
   );
 export const useRemoveShoppingLine = (householdId: string | undefined) =>
   useChange((id: string) => api.delete(forHousehold(`/api/supplies/shopping/${encodeURIComponent(id)}`, householdId)));
 export const useBought = (householdId: string | undefined) =>
   useChange(
     ({ id, input }: { id: string; input: BoughtInput }) =>
-      api.post<{ item: SupplyItem; line: ShoppingLine | null }>(`/api/supplies/shopping/${encodeURIComponent(id)}/bought`, {
-        ...input,
-        householdId,
-      }),
+      api.post<{ item: SupplyItem; line: ShoppingLine | null }>(
+        `/api/supplies/shopping/${encodeURIComponent(id)}/bought`,
+        namedFor(input, householdId),
+      ),
     { quiet: true },
   );
 
@@ -134,7 +150,7 @@ export const useApplyImport = () =>
   useChange(
     // The household the file was read against: the server brings nothing in if Outpost has been set to another since.
     (input: { householdId: string; rows: Array<{ action: ImportAction; id?: string; item: SupplyItemInput }> }) =>
-      api.post<ImportResult>("/api/supplies/import/apply", input),
+      api.post<ImportResult>("/api/supplies/import/apply", namedFor(input, input.householdId)),
     { quiet: true },
   );
 

@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Segmented, Select } from "@/components/ui/misc";
-import { useOpenedFor } from "@/features/households/household-moved";
+import { HOLD, useHouseholdForm, useOpenedFor } from "@/features/households/household-moved";
 import { errorMessage } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
 import { useAddItem, useSupplies, useUpdateItem } from "./data";
@@ -236,6 +236,9 @@ export function ItemDialog({
   const { openedFor } = useOpenedFor(useSupplies().data?.householdId);
   const add = useAddItem(openedFor);
   const update = useUpdateItem(openedFor);
+  const [opened] = useState(() => JSON.stringify(draftOf(item ?? start)));
+  // Typed but not saved: the screen behind stays as it was if another household is made current meanwhile.
+  const household = useHouseholdForm({ hold: HOLD.supplies, openedFor, dirty: JSON.stringify(draft) !== opened, onReload: onClose });
   const nameRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
   const moreRef = useRef<HTMLDetailsElement>(null);
@@ -250,6 +253,7 @@ export function ItemDialog({
   const busy = add.isPending || update.isPending;
 
   const save = (another: boolean) => {
+    if (household.moved) return;
     const input = inputOf(draft);
     setFailure(null);
     if ("field" in input) {
@@ -267,7 +271,7 @@ export function ItemDialog({
       setDraft((current) => ({ ...current, date: "" }));
       dateRef.current?.focus();
     };
-    const failed = (cause: unknown) => setFailure(errorMessage(cause));
+    const failed = (cause: unknown) => (household.refused(cause) ? undefined : setFailure(errorMessage(cause)));
     if (item) update.mutate({ id: item.id, input }, { onSuccess: done, onError: failed });
     else add.mutate(input, { onSuccess: done, onError: failed });
   };
@@ -588,6 +592,7 @@ export function ItemDialog({
               </div>
             </details>
             {failure ? <Notice tone="danger">{failure}</Notice> : null}
+            {household.notice}
           </DialogBody>
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
@@ -598,7 +603,7 @@ export function ItemDialog({
                 Add, then another
               </Button>
             )}
-            <Button type="submit" variant="primary" loading={busy}>
+            <Button type="submit" variant="primary" loading={busy} disabled={household.moved !== null}>
               {item ? "Save" : "Add"}
             </Button>
           </DialogFooter>

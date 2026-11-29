@@ -77,14 +77,20 @@ function show(
       if (pathname === "/api/supplies") {
         if (options.items === "fails") return json({ error: { code: "internal", message: "The database is busy." } }, 500);
         if (options.items === "never") return new Promise<Response>(() => {});
-        return json({ items: options.items ?? [], household: options.household ?? DEFAULT_HOUSEHOLD, locations: ["Pantry"] });
+        return json({
+          householdId: "household",
+          items: options.items ?? [],
+          household: options.household ?? DEFAULT_HOUSEHOLD,
+          locations: ["Pantry"],
+        });
       }
       if (pathname === "/api/households") {
         const names = options.households ?? ["Home"];
         const households = names.map((name, index) => ({ id: index === 0 ? "household" : `h${index}`, name, home: null, country: null }));
         return json({ households, currentId: "household" });
       }
-      if (pathname === "/api/supplies/shopping") return json(options.shopping ?? { lines: [], workedOutAt: null, stale: false });
+      if (pathname === "/api/supplies/shopping")
+        return json(options.shopping ?? { householdId: "household", lines: [], workedOutAt: null, stale: false });
       if (pathname.startsWith("/api/supplies/barcodes/"))
         return json(options.lookup ?? { code: decodeURIComponent(pathname.split("/").pop()!), key: "x", items: [], product: null });
       return json({ error: { code: "not_found", message: "No." } }, 404);
@@ -160,7 +166,9 @@ describe("the Supplies screen", () => {
   it("uses one with one press", async () => {
     const server = show({ items: [item({})] });
     await userEvent.click(await screen.findByRole("button", { name: "Use one tin of Baked beans" }));
-    await waitFor(() => expect(server.posted).toContainEqual({ path: "POST /api/supplies/items/i1/adjust", body: { by: -1 } }));
+    await waitFor(() =>
+      expect(server.posted).toContainEqual({ path: "POST /api/supplies/items/i1/adjust", body: { by: -1, householdId: "household" } }),
+    );
   });
 
   it("says the new count after a press, and keeps minus in the keyboard's reach at nought", async () => {

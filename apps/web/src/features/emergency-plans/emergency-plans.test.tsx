@@ -262,7 +262,7 @@ const summary = (over: Partial<EmergencyPlanSummary> = {}): EmergencyPlanSummary
 
 describe("the list of plans", () => {
   it("invites the first plan when there are none", async () => {
-    serve({ "/api/emergency-plans": { plans: [] } });
+    serve({ "/api/emergency-plans": { householdId: "household", plans: [] } });
     show("/prepare/plans", <PlansPage />, "/prepare/plans");
     expect(await screen.findByText("No emergency plans yet")).toBeInTheDocument();
   });
@@ -270,6 +270,7 @@ describe("the list of plans", () => {
   it("lists plans with what is missing and what is due, each a press from use", async () => {
     serve({
       "/api/emergency-plans": {
+        householdId: "household",
         plans: [summary({ missing: 2, reviewedAt: 0 }), summary({ id: "p2", name: "Flood", startedAt: Date.now(), ticked: 3, steps: 10 })],
       },
     });
@@ -282,7 +283,10 @@ describe("the list of plans", () => {
 
   it("titles each plan as every other list does, without saying its name twice or a stray arrow", async () => {
     serve({
-      "/api/emergency-plans": { plans: [summary({ steps: 22 }), summary({ id: "p2", name: "Grandad's house", kind: "flooding" })] },
+      "/api/emergency-plans": {
+        householdId: "household",
+        plans: [summary({ steps: 22 }), summary({ id: "p2", name: "Grandad's house", kind: "flooding" })],
+      },
     });
     show("/prepare/plans", <PlansPage />, "/prepare/plans");
     const title = await screen.findByRole("link", { name: "Power cut" });
@@ -303,7 +307,10 @@ describe("the list of plans", () => {
   });
 
   it("starts a plan from a template", async () => {
-    const server = serve({ "/api/emergency-plans": { plans: [] }, "POST /api/emergency-plans": { plan: plan(), resolved } });
+    const server = serve({
+      "/api/emergency-plans": { householdId: "household", plans: [] },
+      "POST /api/emergency-plans": { plan: plan(), resolved },
+    });
     show("/prepare/plans", <PlansPage />, "/prepare/plans");
     await userEvent.click(await screen.findByRole("button", { name: "New plan" }));
     await userEvent.click(screen.getByRole("radio", { name: /^Power cut/ }));
@@ -320,6 +327,7 @@ const answer = (over: Partial<EmergencyPlan> = {}): EmergencyPlanResponse => ({ 
 describe("a plan", () => {
   const others = {
     "/api/supplies": {
+      householdId: "household",
       items: [],
       household: { daysWanted: 3, drinkingLitres: 3, allUsesLitres: 7.5, waterBasis: "drinking", members: [], updatedAt: 0 },
       locations: [],
@@ -362,6 +370,8 @@ describe("a plan", () => {
       "POST /api/emergency-plans/p1/copy": answer({ id: "p2", name: "Power cut (copy)" }),
       "/api/emergency-plans/p2": answer({ id: "p2", name: "Power cut (copy)" }),
       "POST /api/emergency-plans/p2/opened": answer({ id: "p2", name: "Power cut (copy)", openedAt: Date.now() }),
+      // The copy goes into the household current as the screen shows it, and names it.
+      "/api/households": ONE_HOUSEHOLD,
       ...others,
     });
     show("/prepare/plans/p1", <PlanPage />, "/prepare/plans/:id");
@@ -743,7 +753,7 @@ describe("the line about warnings held for the home place", () => {
     // One reading of the clock: two could straddle a millisecond and make it "2 hours ago".
     const at = Date.now();
     serve({
-      "/api/emergency-plans": { plans: [summary()] },
+      "/api/emergency-plans": { householdId: "household", plans: [summary()] },
       "/api/weather/home-warnings": held({ now: at, fetchedAt: at - 3 * HOUR }),
     });
     show("/prepare/plans", <PlansPage />, "/prepare/plans");
@@ -842,6 +852,7 @@ describe("plans for a household", () => {
   const catalogue = { providers: [], linked: [], countries: [{ code: "DE", name: "Germany", bbox: [5.8, 47.2, 15.1, 55.1] }] };
   const others = {
     "/api/supplies": {
+      householdId: "household",
       items: [],
       household: { daysWanted: 3, drinkingLitres: 3, allUsesLitres: 7.5, waterBasis: "drinking", members: [], updatedAt: 0 },
       locations: [],
@@ -858,7 +869,11 @@ describe("plans for a household", () => {
   });
 
   it("names the household on the list and words the new plan by its country", async () => {
-    serve({ "/api/emergency-plans": { plans: [] }, "/api/households": caravan([]), "/api/reference/catalogue": catalogue });
+    serve({
+      "/api/emergency-plans": { householdId: "household", plans: [] },
+      "/api/households": caravan([]),
+      "/api/reference/catalogue": catalogue,
+    });
     show("/prepare/plans", <PlansPage />, "/prepare/plans");
     expect((await screen.findByTestId("for-household")).textContent).toBe("For Caravan · Change");
     await userEvent.click(await screen.findByRole("button", { name: "New plan" }));
@@ -868,7 +883,7 @@ describe("plans for a household", () => {
 
   it("starts a plan for a home outside the UK without the steps that name the UK's own services", async () => {
     const server = serve({
-      "/api/emergency-plans": { plans: [] },
+      "/api/emergency-plans": { householdId: "caravan", plans: [] },
       "/api/households": caravan([]),
       "/api/reference/catalogue": catalogue,
       "POST /api/emergency-plans": { plan: plan(), resolved },
@@ -889,7 +904,7 @@ describe("plans for a household", () => {
     setDeviceRegion("DE");
     try {
       const server = serve({
-        "/api/emergency-plans": { plans: [] },
+        "/api/emergency-plans": { householdId: "household", plans: [] },
         "/api/households": ONE_HOUSEHOLD,
         "POST /api/emergency-plans": { plan: plan(), resolved },
       });

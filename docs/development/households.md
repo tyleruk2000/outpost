@@ -141,13 +141,30 @@ writes from carries `householdId`: `SuppliesResponse`, `ShoppingList`, `GardenRe
 | Households, their people, home and position; the People list | no: by the household's id in the path, or the person's |
 | The offline drill's runs, weather, contacts, Morse | no: the whole Outpost's |
 
-On the web, a form keeps the household it was opened for (`useOpenedFor` in
-`features/households/household-moved.tsx`), and a list sends the `householdId` of the
-answer it shows, never the current one at the moment of saving. A refusal is shown by
-`<HouseholdMovedNotice />`: the server's words, "What you typed is still here", **Switch
-back to Home** (a form that is drawn again on the switch keeps its state with
-`keepDraft`/`takeDraft`) and **Open Caravan's instead**. A new per-household write must
-do the same.
+On the web (`features/households/household-moved.tsx`):
+
+- A form keeps the household it was opened for (`useOpenedFor`), and a list sends the
+  `householdId` of the answer it shows, never the current one at the moment of saving.
+  Every write builds its body with `namedFor(body, householdId)` or its URL with
+  `forHousehold(url, householdId)`; both refuse to send without one, and
+  `household-writes.test.ts` fails on any per-household `api.post/put/patch/delete` in the
+  source that uses neither.
+- **A form with unsaved changes keeps its screen and its draft when the current
+  household changes under it.** It calls `useHouseholdForm({ hold, openedFor, dirty,
+  onReload })`; the screen's query hooks pass through `useHeldQuery(hold, query)`, so that
+  while the form is dirty they answer the data it was opened with, also while every query
+  is read again after a switch (and once read, if the data is another household's): the
+  screen does not drop to its loading state and nothing is unmounted. The hook's
+  `notice` ("This was opened for Home, and Outpost is now on Caravan. Nothing was saved.
+  What you typed is still here.", **Switch back to Home**, **Open Caravan's instead**) is
+  shown, and Save is blocked, while `moved` is set: seen live from the households list,
+  or from a refused save passed to `refused(error)`. Switching back keeps the draft;
+  opening the current household's drops it (`onReload`) and reads everything again. The
+  hold keys are `HOLD` (supplies, book, keeping in touch, medical sheets, garden, checks,
+  log, plans). A screen built from other queries too asks `useHolding(key)` before showing
+  its loading state.
+- A toast alone is for one-press actions with nothing typed (plus and minus, a tick, a
+  removal); a form shows the notice. A new per-household form must do the same.
 
 Types: `HouseholdDto` (named so because `Household` is still the supplies settings type,
 also exported as `SupplyHousehold`), `HouseholdHome`, `HouseholdPosition`, `Person` (the

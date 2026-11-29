@@ -34,7 +34,7 @@ import { Field, Input, Textarea } from "@/components/ui/input";
 import { Select, Skeleton } from "@/components/ui/misc";
 import { ForHousehold } from "@/features/households/for-household";
 import { NoHome, useHome } from "@/features/households/home";
-import { useOpenedFor } from "@/features/households/household-moved";
+import { HOLD, householdMoved, useHouseholdForm, useOpenedFor } from "@/features/households/household-moved";
 import { useCatalogue } from "@/features/layers/data";
 import { errorMessage } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
@@ -117,17 +117,28 @@ function ThisMonth({ month, plan }: { month: CalendarMonth; plan: GardenMonth })
 }
 
 function LastFrost({ value, updatedAt, loading }: { value: string | null; updatedAt: number | null; loading: boolean }) {
-  const save = useSaveLastFrost(useGarden().data?.householdId);
+  const { openedFor, reopen } = useOpenedFor(useGarden().data?.householdId);
+  const save = useSaveLastFrost(openedFor);
   const parsed = value ? parseMonthDay(value) : null;
   const [month, setMonth] = useState<string>(parsed ? String(parsed.month) : "5");
   const [day, setDay] = useState<string>(parsed ? String(parsed.day) : "");
+  const household = useHouseholdForm({
+    hold: HOLD.garden,
+    openedFor,
+    dirty: day !== (parsed ? String(parsed.day) : "") || month !== (parsed ? String(parsed.month) : "5"),
+    onReload: () => {
+      setDay(parsed ? String(parsed.day) : "");
+      reopen(undefined);
+    },
+  });
+  const refused = { onError: (error: unknown) => void household.refused(error) };
   const dayNumber = Number(day);
   const candidate = `${month.padStart(2, "0")}-${String(dayNumber).padStart(2, "0")}`;
   const valid = day.trim() !== "" && Number.isInteger(dayNumber) && parseMonthDay(candidate) !== null;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (valid) save.mutate({ lastFrost: candidate, baseUpdatedAt: updatedAt });
+    if (valid && !household.moved) save.mutate({ lastFrost: candidate, baseUpdatedAt: updatedAt }, refused);
   };
 
   return (
@@ -153,19 +164,20 @@ function LastFrost({ value, updatedAt, loading }: { value: string | null; update
         <Field label="Day" className="w-24" error={day.trim() && !valid ? "Not a day of that month." : undefined}>
           {(ids) => <Input {...ids} inputMode="numeric" value={day} onChange={(event) => setDay(event.target.value)} />}
         </Field>
-        <Button type="submit" variant="primary" disabled={!valid} loading={save.isPending}>
+        <Button type="submit" variant="primary" disabled={!valid || household.moved !== null} loading={save.isPending}>
           Save last frost
         </Button>
         {value ? (
           <Button
             type="button"
             variant="ghost"
-            onClick={() => save.mutate({ lastFrost: null, baseUpdatedAt: updatedAt })}
-            disabled={save.isPending}
+            onClick={() => save.mutate({ lastFrost: null, baseUpdatedAt: updatedAt }, refused)}
+            disabled={save.isPending || household.moved !== null}
           >
             Clear it
           </Button>
         ) : null}
+        {household.notice}
       </form>
     </div>
   );
@@ -201,11 +213,21 @@ function SowingDialog({
     { value: OTHER, label: "Something else" },
   ];
   const nameMissing = input.cropId === null && !input.name.trim();
+  const [opened] = useState(() => JSON.stringify(input));
+  const household = useHouseholdForm({
+    hold: HOLD.garden,
+    openedFor,
+    dirty: JSON.stringify(input) !== opened,
+    onReload: () => onOpenChange(false),
+  });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (nameMissing || !input.sownOn) return;
-    save.mutate({ id: sowing?.id ?? null, input }, { onSuccess: () => onOpenChange(false) });
+    if (nameMissing || !input.sownOn || household.moved) return;
+    save.mutate(
+      { id: sowing?.id ?? null, input },
+      { onSuccess: () => onOpenChange(false), onError: (error) => void household.refused(error) },
+    );
   };
 
   return (
@@ -227,7 +249,7 @@ function SowingDialog({
               label={input.cropId ? "Variety or name" : "What was sown"}
               optional={input.cropId !== null}
               hint={input.cropId ? `Left empty, it is called ${GARDEN_CROPS[input.cropId].name}.` : undefined}
-              error={save.isError ? errorMessage(save.error) : undefined}
+              error={save.isError && !householdMoved(save.error) ? errorMessage(save.error) : undefined}
             >
               {(ids) => <Input {...ids} value={input.name} maxLength={120} onChange={(event) => set("name", event.target.value)} />}
             </Field>
@@ -267,12 +289,18 @@ function SowingDialog({
             <Field label="Notes" optional>
               {(ids) => <Textarea {...ids} value={input.notes} maxLength={2000} onChange={(event) => set("notes", event.target.value)} />}
             </Field>
+            {household.notice}
           </DialogBody>
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={nameMissing || !input.sownOn} loading={save.isPending}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={nameMissing || !input.sownOn || household.moved !== null}
+              loading={save.isPending}
+            >
               {sowing ? "Save changes" : "Record it"}
             </Button>
           </DialogFooter>

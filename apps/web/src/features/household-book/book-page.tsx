@@ -27,6 +27,7 @@ import { grabHousehold, grabPerson, useHouseholdSources } from "@/features/house
 import { paperHomePlace } from "@/features/household-papers/paper-household";
 import { libraryQuestion } from "@/features/household-papers/paper-pdf";
 import { ForHousehold } from "@/features/households/for-household";
+import { HOLD, useHolding } from "@/features/households/household-moved";
 import { type MadePdf, madePdf } from "@/features/library/made/made-pdf";
 import { PdfActions } from "@/features/library/made/pdf-actions";
 import { useMapOverview, useMapSources } from "@/features/maps/data";
@@ -246,8 +247,10 @@ export default function BookPage() {
     }
   };
 
-  const loading = book.isPending || sources.pending;
-  const failed = book.error ?? sources.error;
+  // Answers not saved in the questions hold the page as it was opened, also while everything is read again.
+  const holding = useHolding(HOLD.book);
+  const loading = (book.isPending || sources.pending) && !holding;
+  const failed = holding ? null : (book.error ?? sources.error);
 
   return (
     <Page width="reading">

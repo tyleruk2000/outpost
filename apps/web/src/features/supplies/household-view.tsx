@@ -15,7 +15,6 @@ import {
   WATER_FIGURES,
   type WaterBasis,
 } from "@outpost/shared";
-import { useQueryClient } from "@tanstack/react-query";
 import { UsersRound } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -27,7 +26,7 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/misc";
 import { SAVE_BAR_ROOM } from "@/features/household-papers/save-bar";
-import { HouseholdMovedNotice, householdMoved, keepDraft, takeDraft } from "@/features/households/household-moved";
+import { HOLD, useHouseholdForm } from "@/features/households/household-moved";
 import { draftToPerson, type MemberDraft, PeopleEditor, readFigure, toDraft } from "@/features/households/people-editor";
 import { useHousehold } from "@/features/households/use-household";
 import { useCatalogue } from "@/features/layers/data";
@@ -72,25 +71,13 @@ const sheetsWords = (count: number) => (count === 1 ? "Their medical sheet is" :
 /** The energy table as the form holds it: "home" for none chosen, by Home's country. */
 type TableChoice = EnergyTable | "home";
 
-/** What the form holds, kept across a switch back to the household it was opened for. */
-interface HouseholdDraft {
-  days: string;
-  tableChoice: TableChoice;
-  basis: WaterBasis;
-  drinking: string;
-  allUses: string;
-  members: MemberDraft[];
-}
-const DRAFT_KEY = "supplies-household";
-
 /**
  * `householdId` is the household `household` was read for: the save names it, so that one
  * made current since on another device refuses it rather than taking these people.
  */
 export function HouseholdView({ household, householdId }: { household: Household; householdId?: string }) {
-  const [kept] = useState(() => takeDraft<HouseholdDraft>(DRAFT_KEY, householdId));
-  const [days, setDays] = useState(kept?.days ?? String(household.daysWanted));
-  const [tableChoice, setTableChoice] = useState<TableChoice>(kept?.tableChoice ?? household.energyTable ?? "home");
+  const [days, setDays] = useState(String(household.daysWanted));
+  const [tableChoice, setTableChoice] = useState<TableChoice>(household.energyTable ?? "home");
   const homeTable: EnergyTable = household.energyBasis?.table ?? "international";
   const energyTable: EnergyTable = tableChoice === "home" ? homeTable : tableChoice;
   // The current household's country (modules/households), named as the reference catalogue names it.
@@ -99,20 +86,16 @@ export function HouseholdView({ household, householdId }: { household: Household
   const code = household.energyBasis?.country;
   const homeName = code ? countries?.find((country) => country.code === code)?.name : undefined;
   const several = current?.several ? current.household.name : undefined;
-  const [basis, setBasis] = useState<WaterBasis>(kept?.basis ?? household.waterBasis);
-  const [drinking, setDrinking] = useState(kept?.drinking ?? String(household.drinkingLitres));
-  const [allUses, setAllUses] = useState(kept?.allUses ?? String(household.allUsesLitres));
-  const [members, setMembers] = useState<MemberDraft[]>(() => kept?.members ?? household.members.map(toDraft));
+  const [basis, setBasis] = useState<WaterBasis>(household.waterBasis);
+  const [drinking, setDrinking] = useState(String(household.drinkingLitres));
+  const [allUses, setAllUses] = useState(String(household.allUsesLitres));
+  const [members, setMembers] = useState<MemberDraft[]>(() => household.members.map(toDraft));
   const [problem, setProblem] = useState<string | null>(null);
-  // A save refused because another household is current now (kept on screen with what was typed), or
-  // because someone left out would go from the People list with their medical sheets (asked first).
-  const [moved, setMoved] = useState<unknown>(null);
+  // Asked first: someone left out would go from the People list with their medical sheets.
   const [leaving, setLeaving] = useState<PeopleLeavingHolds["leaving"] | null>(null);
-  const client = useQueryClient();
   const save = useSetHousehold();
   // Changed since it was saved: the form as it is against the form as it came. The view is drawn again after a save.
-  const draft: HouseholdDraft = { days, tableChoice, basis, drinking, allUses, members };
-  const form = JSON.stringify(draft);
+  const form = JSON.stringify({ days, tableChoice, basis, drinking, allUses, members });
   const [saved] = useState(() =>
     JSON.stringify({
       days: String(household.daysWanted),
@@ -124,6 +107,9 @@ export function HouseholdView({ household, householdId }: { household: Household
     }),
   );
   const dirty = form !== saved;
+  // With changes not saved, the screen stays as it was opened while another household is made current
+  // anywhere; Save waits until the person switches back or opens the current household's.
+  const { moved, refused, notice } = useHouseholdForm({ hold: HOLD.supplies, openedFor: householdId, dirty });
 
   const input = (): HouseholdInput | string => {
     const daysWanted = Number(days);
@@ -162,10 +148,10 @@ export function HouseholdView({ household, householdId }: { household: Household
   const waterTotal = needs ? needs.reduce((sum, need) => sum + ((basis === "all" ? need.allUses : need.drinking) ?? 0), 0) : 0;
 
   const submit = (confirm = false) => {
+    if (moved) return;
     const value = input();
     if (typeof value === "string") return setProblem(value);
     setProblem(null);
-    setMoved(null);
     save.mutate(
       { input: value, householdId, confirm },
       {
@@ -175,7 +161,7 @@ export function HouseholdView({ household, householdId }: { household: Household
         },
         onError: (error) => {
           setLeaving(null);
-          if (householdMoved(error)) return setMoved(error);
+          if (refused(error)) return;
           const holds = peopleLeaving(error);
           if (holds) return setLeaving(holds);
           setProblem(errorMessage(error));
@@ -337,7 +323,7 @@ export function HouseholdView({ household, householdId }: { household: Household
         data-sticky-bottom
         className="sticky bottom-[var(--mobile-nav-height,calc(3.5rem+env(safe-area-inset-bottom)))] z-(--z-sticky) mt-8 flex flex-wrap items-center gap-3 border-t border-border bg-page py-3 md:bottom-0"
       >
-        <Button type="submit" variant="primary" loading={save.isPending}>
+        <Button type="submit" variant="primary" loading={save.isPending} disabled={moved !== null}>
           Save household
         </Button>
         <Button
@@ -354,12 +340,7 @@ export function HouseholdView({ household, householdId }: { household: Household
             {problem}
           </p>
         ) : null}
-        <HouseholdMovedNotice
-          className="w-full"
-          error={moved}
-          onSwitchBack={(details) => keepDraft(DRAFT_KEY, details.openedFor, draft)}
-          onReload={() => void client.resetQueries()}
-        />
+        {notice}
       </div>
       <ConfirmDialog
         open={leaving !== null}

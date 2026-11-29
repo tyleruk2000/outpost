@@ -16,7 +16,7 @@ import type {
 } from "@outpost/shared";
 import { localDay } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { forHousehold } from "@/features/households/household-moved";
+import { forHousehold, HOLD, namedFor, useHeldQuery } from "@/features/households/household-moved";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { plural } from "@/lib/utils";
@@ -28,11 +28,17 @@ export const planKeys = {
 
 const plansQuery = { queryKey: planKeys.all, queryFn: () => api.get<EmergencyPlansResponse>("/api/emergency-plans") };
 
-export const usePlans = () => useQuery({ ...plansQuery, select: (data: EmergencyPlansResponse) => data.plans });
+// Held as they were opened while a new plan is being started (households/household-moved.tsx).
+export const usePlans = () =>
+  useHeldQuery(HOLD.plans, useQuery({ ...plansQuery, select: (data: EmergencyPlansResponse) => data.plans }), () => undefined);
 
 /** The household the plans listed are (the current one, as read): a new plan names it. */
 export const usePlansHouseholdId = () =>
-  useQuery({ ...plansQuery, select: (data: EmergencyPlansResponse) => data.householdId as string | undefined }).data;
+  useHeldQuery(
+    HOLD.plans,
+    useQuery({ ...plansQuery, select: (data: EmergencyPlansResponse) => data.householdId as string | undefined }),
+    (id) => id,
+  ).data;
 
 export const usePlan = (id: string) =>
   useQuery({
@@ -65,7 +71,7 @@ function useAnswer() {
 export function useCreatePlan(householdId: string | undefined) {
   const answer = useAnswer();
   return useMutation({
-    mutationFn: (input: EmergencyPlanInput) => api.post<EmergencyPlanResponse>("/api/emergency-plans", { ...input, householdId }),
+    mutationFn: (input: EmergencyPlanInput) => api.post<EmergencyPlanResponse>("/api/emergency-plans", namedFor(input, householdId)),
     onSuccess: answer,
   });
 }
@@ -205,7 +211,7 @@ export function useAddToShopping(householdId: string | undefined) {
       try {
         // To the shopping list of the household whose supplies the plan was shown against.
         for (const line of lines)
-          added.push((await api.post<{ line: ShoppingLine }>("/api/supplies/shopping", { ...line, householdId })).line);
+          added.push((await api.post<{ line: ShoppingLine }>("/api/supplies/shopping", namedFor(line, householdId))).line);
       } catch (error) {
         if (added.length === 0) throw error;
         throw new Error(

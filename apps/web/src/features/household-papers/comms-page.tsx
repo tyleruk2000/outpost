@@ -33,7 +33,7 @@ import { useMarkers, useSupplies } from "@/features/emergency-plans/data";
 import { move, RowTools, removeAt, replaceAt } from "@/features/emergency-plans/list-edit";
 import { ContactPicker } from "@/features/emergency-plans/people-section";
 import { ForHousehold } from "@/features/households/for-household";
-import { HouseholdMovedNotice, householdMoved } from "@/features/households/household-moved";
+import { HOLD, useHouseholdForm } from "@/features/households/household-moved";
 import { PdfActions } from "@/features/library/made/pdf-actions";
 import { useMesh } from "@/features/mesh/data";
 import { prepareScreens } from "@/features/prepare/screens";
@@ -414,7 +414,6 @@ export default function CommsPage() {
   const [openedFor, setOpenedFor] = useState<string | undefined>(undefined);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [moved, setMoved] = useState<unknown>(null);
   const checkIn = hasCheckIn();
   const data = comms.data;
 
@@ -431,8 +430,9 @@ export default function CommsPage() {
     setDraft(data.plan);
     setOpenedFor(data.householdId);
     setDirty(false);
-    setMoved(null);
   };
+  // While there are changes not saved the plan stays on screen as it was opened, also when another household is made current.
+  const household = useHouseholdForm({ hold: HOLD.comms, openedFor, dirty, onReload: reopen });
 
   const members = useMemo(() => (supplies.data?.household.members ?? []).filter((member) => member.kind === "person"), [supplies.data]);
   const change = (patch: Partial<CommsPlan>) => {
@@ -448,9 +448,8 @@ export default function CommsPage() {
   };
 
   const submit = () => {
-    if (!draft) return;
+    if (!draft || household.moved) return;
     setError(null);
-    setMoved(null);
     const { updatedAt, ...body } = draft;
     const input: CommsInput = {
       ...body,
@@ -465,7 +464,7 @@ export default function CommsPage() {
         setDirty(false);
         toast("The communication plan is saved.");
       },
-      onError: (failure) => (householdMoved(failure) ? setMoved(failure) : setError(`${errorMessage(failure)} Nothing was saved.`)),
+      onError: (failure) => (household.refused(failure) ? undefined : setError(`${errorMessage(failure)} Nothing was saved.`)),
     });
   };
 
@@ -625,7 +624,7 @@ export default function CommsPage() {
 
           <LeaveGuard when={dirty} what="the changes to the plan" />
           <SaveBar stuck={dirty}>
-            <Button variant="primary" loading={save.isPending} disabled={!dirty} onClick={submit}>
+            <Button variant="primary" loading={save.isPending} disabled={!dirty || household.moved !== null} onClick={submit}>
               Save
             </Button>
             <span className="text-small text-ink-muted" role="status">
@@ -643,7 +642,7 @@ export default function CommsPage() {
             </Notice>
           ) : null}
           {/* The page stays while the other household is read, so the draft is kept across a switch back. */}
-          <HouseholdMovedNotice error={moved} onSwitchBack={() => setMoved(null)} onReload={reopen} />
+          {household.notice}
 
           <Section title="Print" description="As saved, a page for each person. A printed copy does not change when the plan does.">
             {make ? (
