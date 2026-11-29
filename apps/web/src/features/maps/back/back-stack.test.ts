@@ -78,7 +78,11 @@ function setUp(history = new FakeHistory()) {
 }
 
 /** A thing that can be open: registered with the stack while it is, closed by a close that may be refused. */
-function thing(stack: BackStack, key: string, { refuses = false }: { refuses?: () => boolean } | { refuses?: boolean } = {}) {
+function thing(
+  stack: BackStack,
+  key: string,
+  { refuses = false, level = 1 }: { refuses?: (() => boolean) | boolean; level?: number } = {},
+) {
   const item = {
     open: false,
     id: 0,
@@ -87,7 +91,7 @@ function thing(stack: BackStack, key: string, { refuses = false }: { refuses?: (
     show({ pressed = true }: { pressed?: boolean } = {}) {
       if (pressed) stack.activate();
       item.open = true;
-      item.id = stack.add(key, item.close);
+      item.id = stack.add(key, item.close, level);
     },
     hide() {
       item.open = false;
@@ -550,6 +554,27 @@ describe("Back on Maps", () => {
     idle();
     expect(card.open).toBe(false);
     expect(history.index).toBe(1);
+  });
+
+  it("keeps a page of the sheet under what is over it, whichever was opened first", () => {
+    const { history, stack, idle } = setUp();
+    stack.attach("one");
+    idle();
+    const card = thing(stack, "card");
+    const page = thing(stack, "page", { level: 0 });
+    // Discard puts the card back and the page it was edited from in one press: the card is on top.
+    card.show();
+    page.show();
+    idle();
+    expect(depth(history)).toBe(2);
+    history.person(-1);
+    idle();
+    expect(card.open).toBe(false);
+    expect(page.open).toBe(true);
+    history.person(-1);
+    idle();
+    expect(page.open).toBe(false);
+    expect(history.index).toBe(0);
   });
 
   it("does nothing until it is attached, and nothing for a pop it did not make", () => {

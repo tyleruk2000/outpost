@@ -186,14 +186,11 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
   const savedRoadRoutes = useSavedRoadRoutes();
   // Back closes a page of the sheet (back/use-back.ts): a route's page back to Routes, a page back to the Maps list.
   // A route's page is under its card while the card is open (the route picked out): it is its page once the card goes.
-  const routePage = !isDesktop && !input.busy && !picked && page === "routes";
-  // While something else is in hand (a task, or a card in the sheet's place, hides the page) the page is not what Back
-  // closes; it is again once that has gone.
-  useBackLayer(!isDesktop && !input.busy && !picked && page !== "maps" ? `page:${page}` : null, () =>
-    setPanel((current) => ({ ...current, tab: "maps" })),
-  );
-  useBackLayer(routePage && r.phoneSaved ? "page:saved-route" : null, () => r.setPhoneSaved(null));
-  useBackLayer(routePage && !r.phoneSaved && r.selectedTrack ? "page:route" : null, () => r.setTrackId(null));
+  const routePage = !isDesktop && !picked && page === "routes";
+  // A page of the sheet is always under what is over it (a card in the sheet's place, a task): level 0.
+  useBackLayer(!isDesktop && page !== "maps" ? `page:${page}` : null, () => setPanel((current) => ({ ...current, tab: "maps" })), 0);
+  useBackLayer(routePage && r.phoneSaved ? "page:saved-route" : null, () => r.setPhoneSaved(null), 0);
+  useBackLayer(routePage && !r.phoneSaved && r.selectedTrack ? "page:route" : null, () => r.setTrackId(null), 0);
 
   // A picked thing gives way to what is taken up next; a route picked out with its card is put back; a saved road
   // route's line goes with its card, unless its page or Directions has it now.

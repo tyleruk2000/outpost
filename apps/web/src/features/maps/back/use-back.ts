@@ -60,15 +60,15 @@ export function useBackStack(enabled: boolean): void {
 }
 
 /** Registers a thing as open while `key` is not null; `close` is what its own way out does ("refused" if it asks first). */
-export function useBackLayer(key: string | null, close: () => CloseResult): void {
+export function useBackLayer(key: string | null, close: () => CloseResult, level = 1): void {
   const latest = useRef(close);
   latest.current = close;
   useEffect(() => {
     if (key === null) return;
     const own = theStack();
-    const id = own.add(key, () => latest.current());
+    const id = own.add(key, () => latest.current(), level);
     return () => own.remove(id);
-  }, [key]);
+  }, [key, level]);
 }
 
 /** A question asked by a close was answered "keep" (Keep editing, Escape): call inside that press. */

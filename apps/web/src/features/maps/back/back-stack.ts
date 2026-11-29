@@ -46,6 +46,7 @@ export interface HistoryLike {
 export type Defer = (run: () => void) => void;
 
 /** What a thing's close answers: nothing when it closed, "refused" when it asked first and is still open. */
+// biome-ignore lint/suspicious/noConfusingVoidType: a close that answers nothing is any `() => void` handler, as passed
 export type CloseResult = "refused" | undefined | void;
 
 /** The field of `history.state` that is Maps' own. */
@@ -66,6 +67,8 @@ interface Layer {
   close: () => CloseResult;
   /** Open when Maps arrived (before the person had pressed anything), or while nothing was attached: no entry. */
   base: boolean;
+  /** 0 for a page of the sheet, which is always under what is over it (a card, a task); 1 for the rest. */
+  level: number;
 }
 
 type State = Record<string, unknown> & { idx?: unknown };
@@ -108,9 +111,9 @@ export class BackStack {
   }
 
   /** A thing opened; `close` is what its own way out does. Returns its id, for `remove`. */
-  add(key: string, close: () => CloseResult): number {
+  add(key: string, close: () => CloseResult, level = 1): number {
     const id = this.nextId++;
-    this.layers.push({ id, key, close, base: this.mount === null || !this.touched });
+    this.layers.push({ id, key, close, level, base: this.mount === null || !this.touched });
     this.schedule();
     return id;
   }
@@ -263,7 +266,8 @@ export class BackStack {
   private reconcile(): void {
     if (this.mount === null || this.expecting !== null) return;
     // A thing asking a question keeps an entry it has, and is owed none it has not.
-    const wanted = this.layers
+    const wanted = [...this.layers]
+      .sort((a, b) => a.level - b.level)
       .filter((layer) => !layer.base && (!this.asking.has(layer.id) || this.entries.includes(layer.id)))
       .map((layer) => layer.id);
     let same = 0;
