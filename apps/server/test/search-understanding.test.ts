@@ -406,6 +406,14 @@ describe("other forms of the same word", () => {
     }
   });
 
+  it("leaves out 'much' and 'many' after 'how': they ask an amount, which an answer gives without them", () => {
+    expect(parseQuery("how much water to stockpile").required).toEqual(["water", "stockpile"]);
+    expect(parseQuery("how many tins per person").ignored).toContain("many");
+    // Elsewhere they are words like any other, and "how long" is how a guide titles it ("How long food lasts").
+    expect(parseQuery("too much salt").required).toEqual(["too", "much", "salt"]);
+    expect(parseQuery("how long does rice keep").required).toEqual(["long", "rice", "keep"]);
+  });
+
   it("leaves out 'has' and 'have', as it does 'is' and 'does'", () => {
     expect(parseQuery("child has a fever").required).toEqual(["child", "fever"]);
     expect(parseQuery("what to have in a grab bag").required).toEqual(["grab", "bag"]);

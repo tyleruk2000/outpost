@@ -108,6 +108,15 @@ function clean(term: string): string {
     .trim();
 }
 
+/**
+ * Words that, right after "how", only make it ask a quantity ("how much water to store", "how many tins per
+ * person"): an answer gives the amount, and seldom says "much" or "many". Left out like the small words. Not
+ * "long", "far" or "old": "how long food lasts" is how a guide titles it.
+ */
+const QUANTITY: ReadonlySet<string> = new Set(["much", "many"]);
+const asksHowMuch = (typed: Array<{ term: string; quoted: boolean }>, at: number) =>
+  at > 0 && QUANTITY.has(typed[at]!.term.toLowerCase()) && typed[at - 1]!.term.toLowerCase() === "how";
+
 export function parseQuery(input: string): ParsedQuery {
   const typed: Array<{ term: string; quoted: boolean }> = [];
   const excluded: string[] = [];
@@ -125,10 +134,11 @@ export function parseQuery(input: string): ParsedQuery {
     }
   }
   const endsOpen = /[\p{L}\p{N}]$/u.test(text) && !text.trimEnd().endsWith('"');
-  const isStop = (item: { term: string; quoted: boolean }) => !item.quoted && STOP_WORDS.has(item.term.toLowerCase());
+  const isStop = (item: { term: string; quoted: boolean }, at: number) =>
+    !item.quoted && (STOP_WORDS.has(item.term.toLowerCase()) || asksHowMuch(typed, at));
   // A query of nothing but small words keeps them: they are all there is to look for.
   const keepAll = typed.every(isStop);
-  const kept = typed.filter((item) => keepAll || !isStop(item));
+  const kept = typed.filter((item, at) => keepAll || !isStop(item, at));
   const ignored = typed.filter((item) => !kept.includes(item)).map((item) => item.term);
   const required = kept.map((item) => item.term);
   // The prefix belongs to the word still being typed. If that was a small word and left out, no word is open.

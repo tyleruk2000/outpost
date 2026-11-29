@@ -166,8 +166,8 @@ VALUES ('integrity-check', 1)`: without the `1` an index out of step with them p
 
 Keyword ranking (`modules/search/keyword.ts`, `score.ts`):
 
-1. `parseQuery` drops `STOP_WORDS` (not inside quotes, not when nothing else is left)
-   and lists them as `ignored`.
+1. `parseQuery` drops `STOP_WORDS` (not inside quotes, not when nothing else is left),
+   and "much" or "many" right after "how" (`QUANTITY`), and lists them as `ignored`.
 2. One FTS pass, no `LIMIT`, returns every matching passage's rowid and BM25 (no join);
    the item, kind and household of each passage come from `owners.ts`, an in-memory map
    noted on every write and read again whole when a rowid is not in it. Items are grouped

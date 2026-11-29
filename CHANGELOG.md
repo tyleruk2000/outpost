@@ -228,6 +228,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - Words that only say what to do ("swap", "keep", "put", "up", "went") count for a little
   less than what a question is about: "put on the spare wheel" finds the page on changing
   a tyre before a page that says "put" (29 November 2026).
+- "Much" and "many" after "how" are left out like the small words: "how much water to
+  stockpile" finds the page on storing water (29 November 2026).
 - At Larger and Largest text on a desktop, the kinds of result stay tabs, with their
   counts, while they fit on one line; on a phone or an upright tablet they are one
   **Show** drop-down. Why a result is there goes under where it is from when the two do

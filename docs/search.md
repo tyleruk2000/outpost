@@ -67,7 +67,8 @@ ignored; `AND` and `OR` are just words. Up to 500 characters.
 Small words that only shape a question ("how", "to", "the", "what", "do", "I", "my" and
 the like) are left out, and the results name them: "How to change car battery" looks for
 "change", "car" and "battery". "Not", "no", "without" and "off" are kept, since they change
-the meaning. Inside quotes every word counts. "Wont", "dont", "cant" and the like, typed
+the meaning. "Much" and "many" right after "how" are left out too: "how much water to
+store" asks an amount, which a page gives without saying "much". Inside quotes every word counts. "Wont", "dont", "cant" and the like, typed
 without the apostrophe, are read as "won't", "don't", "can't".
 
 ### Other spellings and names
