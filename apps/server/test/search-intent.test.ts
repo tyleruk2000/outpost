@@ -54,6 +54,17 @@ describe("the kind of question", () => {
     expect(adjustFor(intent("car battery"), { title: "First aid manual", collection: null, tags: [] }).trusted).toBe(false);
   });
 
+  it("reads a word with a medical and an everyday sense by what else the question names", () => {
+    // Medical beside nothing else, or beside the body, a person or another medical word.
+    for (const q of ["shock", "dress a burn", "bleeding wont stop", "stroke symptoms", "set a broken bone", "broken arm", "deep cut on my hand"]) {
+      expect(intent(q).medical, q).toBe(true);
+    }
+    // In the everyday sense beside a thing of another kind: a pool, the weather, a radiator, an engine, a map, a car.
+    for (const q of ["shock the pool", "how to dress for winter", "bleed the radiator", "two stroke engine oil", "set the map", "broken car window", "power cut"]) {
+      expect(intent(q).medical, q).toBe(false);
+    }
+  });
+
   it("does not count the question's own words in a title as the kind of source", () => {
     // "car" is the question's word: a chemistry page is not a vehicle source for saying it.
     const chemistry = adjustFor(intent("car battery"), { title: "Electric car battery chemistry", collection: null, tags: [] });

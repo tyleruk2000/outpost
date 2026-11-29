@@ -44,6 +44,11 @@ little less, and says "on another subject": a radio manual for "car battery flat
 forum for "first aid kit list". Collections for the whole household (preparedness, the
 outdoors, repairs, water) are never another subject.
 
+Some everyday verbs have a medical sense and another: "shock", "dress", "bleed", "set",
+"cut", "broken", "stroke". Whether the question is medical is read from what it names beside
+them, not from the word: "dress a burn", "set a broken bone" and "bleeding wont stop" are,
+"shock the pool", "how to dress for winter" and "bleed the radiator" are not.
+
 A few words have a strong other meaning: "CPR" in a railway history, a signal
 "generator", the "stroke" of an engine, a "shock" absorber, "bleeding" brakes. When the
 question is in the household's sense and a result is plainly in the other, it counts for

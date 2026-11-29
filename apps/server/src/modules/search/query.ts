@@ -44,7 +44,7 @@ export interface ParsedQuery {
 }
 
 /** Words for how much of something: "how long to boil an egg" asks a length of time, not how to boil it. */
-const HOW_MUCH = new Set(
+export const HOW_MUCH: ReadonlySet<string> = new Set(
   "long much many far often old big large small tall high deep heavy wide soon fast quick quickly hot cold warm early late".split(" "),
 );
 const PERSON = new Set(["i", "we", "you", "one"]);

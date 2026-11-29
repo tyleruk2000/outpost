@@ -118,7 +118,7 @@ The one scale every result is put on (`score.ts`; the guide's summary is
 | Frequency | 0.10 | How often they occur, with diminishing returns. |
 
 BM25 column weights: title 8, tags 4, heading 3, body 1. Intent priors (`intent.ts`):
-medical × 1.25 (medical and first aid sources), safety × 1.25 (official guidance on
+medical × 1.25 (medical and first aid sources; a word of `EITHER` such as "shock", "dress", "set" makes a question medical only when every other typed word is the body, a person, medical, an action word or names nothing, `readsMedical`), safety × 1.25 (official guidance on
 generators, heaters, stoves, fuel, carbon monoxide), vehicle × 1.2, how-to × 1.1 (Q&A,
 manuals, guides); together at most × 1.3, applied so a high score rises by less (0.9 to
 0.92). Fuel alone is not a vehicle word. A medical-source article whose title holds none of the question's words less its action words (`Intent.about`) × `NAMES_ANOTHER` (0.85), "about something else". "Bleeding" is in the household's sense unless the question names the other. Contractions typed without an apostrophe ("wont") are read with one (`CONTRACTIONS`, query.ts). Another sense of an ambiguous word × 0.75. A collection plainly about another subject × 0.9 ("on another subject"): the subjects are routing.ts `TOPICS`, the question's from its words, the source's from its collection name alone; preparedness, outdoors, repair and water count as every question's, and a question or collection naming no subject is left alone.

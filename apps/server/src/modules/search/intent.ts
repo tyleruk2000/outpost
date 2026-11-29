@@ -20,7 +20,7 @@
  *    railway") is taken at its word.
  */
 import { TOPICS } from "../kiwix/routing.ts";
-import { ACTION_WORDS } from "./query.ts";
+import { ACTION_WORDS, HOW_MUCH } from "./query.ts";
 import { stem } from "./stem.ts";
 
 /** The most the favoured-source priors together multiply a score by. */
@@ -54,6 +54,8 @@ export interface IntentQuery {
   ignored: string[];
   /** It asks how to do something or what to do, by the order of its words (query.ts `asksWhatToDo`). */
   practical?: boolean;
+  /** The words as typed, without their other ways of being said: what a word of `EITHER` is read beside. All of `words` when not given. */
+  typed?: string[];
 }
 
 export interface IntentSource {
@@ -86,8 +88,38 @@ const MEDICAL = stems(
     "sprain splint bandage dressing medicine medicines medication dose tablet symptom symptoms pain injury injured choking " +
     "allergy allergic anaphylaxis asthma diabetes shock concussion rash pregnancy antibiotic paracetamol ibuprofen aspirin " +
     "doctor hospital illness sick headache cough flu heart stroke sunburn compressions breaths breathing unconscious " +
-    "recovery position casualty paramedic seizure faint fainting",
+    "recovery position casualty paramedic seizure faint fainting bruise bruised sore swollen swelling",
 );
+/**
+ * Words with a medical sense and an everyday one: "shock" a person or a pool, "dress" a burn or for winter, "bleed" a
+ * wound or a radiator, a "stroke" or a two-stroke engine, a "cut" or a power cut, "set" a bone or the map. Which is
+ * meant is said by what the question names beside them (`readsMedical`), not by the word.
+ */
+const EITHER = stems("shock dress dressing bleed bleeding stroke cut cuts set broken break strain drain");
+/** The body and people: beside these a word of `EITHER` is in its medical sense ("broken arm", "cut on my hand"). */
+const BODY = stems(
+  "body hand hands arm arms leg legs foot feet head face eye eyes ear ears nose mouth lip lips tooth teeth tongue finger " +
+    "fingers thumb toe toes knee knees ankle ankles wrist elbow shoulder back neck chest skin bone bones hip rib ribs " +
+    "person someone somebody child children baby babies kid kids toddler adult man woman patient casualty victim",
+);
+/** Words that name nothing of their own: how much or how bad, a "not", a contraction's parts ("won", "t"). */
+const NEUTRAL = new Set([
+  ...[...HOW_MUCH].map((word) => stem(word)),
+  ...stems("not no won don can cannot isn doesn didn very really badly bad severe little lot one two three"),
+]);
+const ACTION_STEMS = new Set([...ACTION_WORDS].map((word) => stem(word)));
+/**
+ * Medical by its words: a word only medicine uses ("burn", "fever"), or a word of `EITHER` with nothing beside it but
+ * the body, a person, another medical word or words that name nothing ("bleeding wont stop", "set a broken bone").
+ * "Shock the pool", "how to dress for winter" and "bleed the radiator" name a thing of another kind.
+ */
+function readsMedical(stemmed: string[], typed: string[]): boolean {
+  if (stemmed.some((word) => MEDICAL.has(word) && !EITHER.has(word))) return true;
+  if (!typed.some((word) => EITHER.has(word))) return false;
+  return typed.every(
+    (word) => word.length <= 1 || EITHER.has(word) || BODY.has(word) || MEDICAL.has(word) || NEUTRAL.has(word) || ACTION_STEMS.has(word),
+  );
+}
 const VEHICLE = stems(
   // Not fuel: "store petrol safely" is about a shed, not a car.
   "car cars vehicle van truck lorry tyre tyres tire tires engine brake brakes clutch gearbox coolant radiator " +
@@ -179,7 +211,11 @@ export function intentOf(query: IntentQuery): Intent {
   ).map((sense) => ({ word: words[stemmed.indexOf(sense.word)]!, other: sense.other }));
   const practical = query.practical ?? false;
   return {
-    medical: has(MEDICAL) || phrase.includes("first aid"),
+    medical:
+      readsMedical(
+        stemmed,
+        query.typed ? query.typed.flatMap((word) => word.toLowerCase().split(/[^\p{L}\p{N}]+/u)).filter(Boolean).map((word) => stem(word)) : stemmed,
+      ) || phrase.includes("first aid"),
     howTo:
       ignored.some((word) => HOW_WORDS.has(word)) ||
       (ignored.includes("what") && ignored.includes("do")) ||
