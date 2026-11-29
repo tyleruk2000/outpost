@@ -64,7 +64,7 @@ import { DirectionsPicker } from "./directions/picker";
 import { DirectionsBar } from "./directions/route-bar";
 import { DirectionsSheet } from "./directions/route-sheet";
 import { roadLine, useShownLines } from "./directions/shown-line";
-import { type PickerTarget, useDirections } from "./directions/use-directions";
+import { useDirections } from "./directions/use-directions";
 import { directionsBounds, endsData, whereIAmState } from "./directions/words";
 import { DrawBar, DrawSheet } from "./draw/draw-task";
 import { drawingWasLeft, useDraw } from "./draw/use-draw";
@@ -288,8 +288,6 @@ export default function MapsPage() {
   /** Maps' Nearest (nearest/nearest.tsx): open, and the kind shown, kept on this device. */
   const [nearestOpen, setNearestOpen] = useState(false);
   const [nearestKind, setNearestKind] = useStoredState<NearestKind>("outpost.maps.nearest.kind", isNearestKind, "hospital");
-  /** The point of a route waiting for the device to say where it is ("Where I am" in the picker). */
-  const [hereFor, setHereFor] = useState<PickerTarget | null>(null);
   const [rotated, setRotated] = useState(false);
   const [loadError, setLoadError] = useState<string>();
 
@@ -1045,20 +1043,18 @@ export default function MapsPage() {
       if (first) engine?.flyTo(fix, Math.max(engine.getZoom(), 14));
     },
     (message) => {
-      setHereFor(null);
+      directions.takeHere(null);
       notify.error(message);
     },
   );
   useEffect(() => {
     engine?.setOverlay("o-location", locationData(locate.fix));
   }, [engine, locate.fix]);
-  // "Where I am" in the picker: the point is taken as soon as the device says where it is.
+  // "Where I am" in the picker: the point is taken as soon as the device says where it is, if it is still wanted then.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the position arrives for the point waiting
   useEffect(() => {
-    if (!hereFor || !locate.fix) return;
-    directions.choose(hereFor, { name: "Where you are", lat: locate.fix.lat, lon: locate.fix.lon, from: "map" });
-    setHereFor(null);
-  }, [hereFor, locate.fix]);
+    if (directions.findingHere && locate.fix) directions.takeHere(locate.fix);
+  }, [directions.findingHere, locate.fix]);
   /** Where the device is, while it is being followed: the start of Directions before the household's home. */
   const hereNow = () => (locate.state !== "off" && locate.fix ? { lat: locate.fix.lat, lon: locate.fix.lon } : null);
   const toggleLocate = () => {
@@ -2151,9 +2147,9 @@ export default function MapsPage() {
         markers={markers.data ?? []}
         home={directions.home}
         getCenter={() => engine?.getCenter() ?? null}
-        whereIAm={whereIAmState({ supported: locate.supported, secure: window.isSecureContext, finding: hereFor !== null })}
+        whereIAm={whereIAmState({ supported: locate.supported, secure: window.isSecureContext, finding: directions.findingHere })}
         onWhereIAm={(target) => {
-          setHereFor(target);
+          directions.waitForHere(target);
           if (locate.state === "off") locate.start();
         }}
       />

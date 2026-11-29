@@ -85,6 +85,8 @@ export function useDirections({
   const [picker, setPicker] = useState<PickerTarget | null>(null);
   const [pickerText, setPickerText] = useState("");
   const [choosing, setChoosing] = useState<PickerTarget | null>(null);
+  /** "Where I am" pressed in the picker: the point waiting for the device to say where it is. */
+  const [waitingHere, setWaitingHere] = useState<PickerTarget | null>(null);
   const [view, setView] = useState<DirectionsView>("route");
   const [step, setStep] = useState<number | null>(null);
   const [crossing, setCrossing] = useState<RoadCrossingChoice>("any");
@@ -230,6 +232,11 @@ export function useDirections({
     [setMode, engine],
   );
 
+  // Waiting only while the picker is still open on that point: put away, or another point chosen, the answer is not wanted.
+  useEffect(() => {
+    if (waitingHere && (!active || picker?.index !== waitingHere.index || picker.adding !== waitingHere.adding)) setWaitingHere(null);
+  }, [waitingHere, active, picker]);
+
   const close = useCallback(() => {
     if (key && planning) void client.cancelQueries({ queryKey: ["directions", key] });
     setActive(false);
@@ -259,6 +266,7 @@ export function useDirections({
       setPoints(next);
       setStep(null);
       setChoosing(null);
+      setWaitingHere(null);
       setStopped(null);
       const missing = next.indexOf(null);
       if (missing >= 0) focusPicker({ index: missing, adding: false });
@@ -355,6 +363,15 @@ export function useDirections({
       if (target.index === 0 && !target.adding && near && engine?.jumpTo) engine.jumpTo(near);
     },
     stopChoosing: () => setChoosing(null),
+    /** "Where I am" pressed for this point: it is taken when the device says where it is, if it is still wanted then. */
+    waitForHere: setWaitingHere,
+    findingHere: waitingHere !== null,
+    /** The device has said where it is (or could not: null): the point waiting for it, if any, is taken. */
+    takeHere: (fix: LatLon | null) => {
+      const target = waitingHere;
+      setWaitingHere(null);
+      if (fix && target && active) choose(target, { name: "Where you are", lat: fix.lat, lon: fix.lon, from: "map" });
+    },
     /** Uses the point under the cross in the middle of the map for the point being chosen. */
     takeCentre: () => {
       const at = engine?.getCenter();

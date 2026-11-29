@@ -467,3 +467,6 @@ saved route's page stays, as a saved road route's Details).
   by the Maps screen on every screen, whether or not the form is in sight. Taking up Draw also asks
   before a route with points not saved is replaced. What only hides the place for a while
   (Directions over it on a phone) is not asked about: the place is there again after.
+- **Where I am is wanted only while it is asked for.** The point waits for the device while the
+  picker is still open on it; another point chosen, the picker put away or Directions ended, the
+  answer arriving later is not used (`waitForHere` and `takeHere` in `directions/use-directions.ts`).
