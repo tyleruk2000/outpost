@@ -539,7 +539,10 @@ inside the storage roots set at start-up. Every path from a request goes through
 `resolveInside`; `safeFileName` reduces any name to one safe segment. Whether a folder is
 inside the roots is checked as written and again with links followed (on a Mac
 `/Volumes/Macintosh HD` links to `/`). A file read from a location may be a link to
-another place under the roots, never elsewhere.
+another place under the roots, never elsewhere. Nor is a file in a location read or
+written through a folder on the way that is a link leading out of every location and root
+(one planted on a drive, say): the path to it is refused. A file a person keeps is opened
+without following a link at its own name.
 
 ### Archives
 

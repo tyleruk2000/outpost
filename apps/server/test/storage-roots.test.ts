@@ -246,4 +246,31 @@ describe("a symbolic link inside a storage location", () => {
     const zim = await server.api("POST", "/api/kiwix/import", { locationId: id, relPath: "escape/secret.txt" });
     expect(zim.status).toBe(403);
   });
+
+  it("is never passed through on the way to a file Outpost reads or writes, unless it stays among the locations", async () => {
+    const server = await start("media");
+    const usb = path.join(dir, "media", "usb");
+    const nas = path.join(dir, "media", "nas");
+    const elsewhere = path.join(dir, "home-folder");
+    for (const folder of [usb, nas, path.join(elsewhere, "deeper"), path.join(usb, "inside", "shelf")])
+      fs.mkdirSync(folder, { recursive: true });
+    const id = (await server.api("POST", "/api/storage/locations", { name: "USB", path: usb, kind: "external" })).body.location
+      .id as string;
+    fs.symlinkSync(elsewhere, path.join(usb, "escape"));
+    fs.symlinkSync(nas, path.join(usb, "on-the-nas"));
+    fs.symlinkSync(path.join(usb, "inside"), path.join(usb, "shortcut"));
+    // A link put further down, inside a real folder: as planted on a drive.
+    fs.symlinkSync(elsewhere, path.join(usb, "inside", "shelf", "away"));
+
+    const { storage } = server.ctx.services;
+    for (const relPath of ["escape/secret.txt", "escape/deeper/new.zim", "inside/shelf/away/x.pdf", "escape/not-yet/made/file.txt"]) {
+      expect(() => storage.resolve(id, relPath), relPath).toThrow(/symbolic link to a folder outside every storage location/);
+    }
+    expect(storage.resolve(id, "on-the-nas/map.pmtiles")).toBe(path.join(usb, "on-the-nas", "map.pmtiles"));
+    expect(storage.resolve(id, "shortcut/shelf/book.epub")).toBe(path.join(usb, "shortcut", "shelf", "book.epub"));
+    expect(storage.resolve(id, "plain/new-file.zim")).toBe(path.join(usb, "plain", "new-file.zim"));
+    // The last part of the path is left to the opening of the file, which never follows a link there.
+    expect(storage.resolve(id, "escape")).toBe(path.join(usb, "escape"));
+    expect(storage.resolve(id, "")).toBe(usb);
+  });
 });

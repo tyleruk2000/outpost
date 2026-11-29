@@ -895,6 +895,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   PIN does and does not protect, and how long a PIN takes to guess each way.
 - With a household PIN set, a device that is not unlocked can no longer record that the
   binder was made, which decided what the binder says has changed since.
+- A file in a storage location is never read or written through a folder on its way that
+  is a symbolic link leading out of every location (one put on a drive or share, say);
+  before, only a link at the file's own name was refused.
 - Search counts every match, so every page can be reached.
 - With several households, one household's searches no longer change which reference
   collections another's are asked of first, and the search index's figures count only what

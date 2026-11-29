@@ -50,6 +50,29 @@ function realPathOf(target: string): string {
 }
 
 /**
+ * Whether a folder between `root` and the last part of `resolved` (which lies inside it) is
+ * a symbolic link. One `lstat` for each folder that exists, from the root down; the root
+ * itself, and the last part (opened without following a link where that matters), are not
+ * looked at. Ordinary paths, with no link on the way, are not followed any further.
+ */
+function passesThroughLink(root: string, resolved: string): boolean {
+  const parts = path.relative(root, resolved).split(path.sep).filter(Boolean).slice(0, -1);
+  let at = root;
+  for (const part of parts) {
+    at = path.join(at, part);
+    let stat: fs.Stats;
+    try {
+      stat = fs.lstatSync(at);
+    } catch {
+      // Not there yet: nothing below it is either, so no link.
+      return false;
+    }
+    if (stat.isSymbolicLink()) return true;
+  }
+  return false;
+}
+
+/**
  * Whether `target` is inside one of the storage roots, both as written and once symbolic
  * links are followed. A link inside a root can lead anywhere: macOS keeps one in the
  * default root itself (`/Volumes/Macintosh HD` is a link to `/`), so a path through it
@@ -576,7 +599,26 @@ export function createStorageService(ctx: AppContext): StorageService {
           locationId,
         });
       }
-      return resolveInside(row.path, relPath);
+      const resolved = resolveInside(row.path, relPath);
+      if (!passesThroughLink(row.path, resolved)) return resolved;
+      // A folder on the way is a link (put there on a drive or share, or by a person on purpose): it
+      // may lead to another location or elsewhere under the storage roots, as `resolveFollowingLinks`
+      // allows, but a file Outpost writes or reads is never reached through one leading anywhere else.
+      const real = realPathOf(path.dirname(resolved));
+      const among = [
+        row.path,
+        ...db
+          .select({ path: storageLocations.path })
+          .from(storageLocations)
+          .all()
+          .map((other) => other.path),
+        ...roots,
+      ];
+      if (among.some((place) => isInside(realPathOf(place), real))) return resolved;
+      throw new AppError(
+        "forbidden",
+        `"${relPath}" on "${row.name}" leads through a symbolic link to a folder outside every storage location, so Outpost does not follow it.`,
+      );
     },
 
     async resolveFollowingLinks(locationId, relPath) {
