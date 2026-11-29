@@ -361,11 +361,19 @@ function AtTheWater({
   }, [sayPolite]);
 
   // On a phone, the play area is brought between the bars when a cast goes out and when a fish is on.
-  const inView = round.phase === "waiting" || round.phase === "playing";
+  // The bottom of the area (the button) is put just above the bottom bar, after the layout has settled.
+  const inView = round.phase === "waiting" || round.phase === "playing" ? round.phase : null;
   useEffect(() => {
     if (!inView || typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 767px)").matches) return;
-    playArea.current?.scrollIntoView?.({ block: "end", behavior: calm ? "auto" : "smooth" });
-  }, [inView, calm]);
+    const frame = window.requestAnimationFrame(() => {
+      const area = playArea.current;
+      if (!area) return;
+      const nav = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--mobile-nav-height")) || 0;
+      const by = area.getBoundingClientRect().bottom - (window.innerHeight - nav - 8);
+      if (Math.abs(by) > 2) window.scrollBy({ top: by, behavior: "instant" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [inView]);
 
   // ── The clock: a step every tick while something is happening, not while paused or hidden ──
   const active = ACTIVE.includes(round.phase);
@@ -567,7 +575,7 @@ function AtTheWater({
         {/* The play area: the picture, what is happening, the gauge and the button, together. On a phone the picture
             is shorter while a cast is out, and the area is brought into view between the bars, so nothing has to be
             scrolled to while a fish is on. */}
-        <div ref={playArea} className="grid gap-3 scroll-mt-16 scroll-mb-[calc(var(--mobile-nav-height,0px)+0.5rem)]">
+        <div ref={playArea} className="grid gap-3 max-md:gap-2">
           <div
             data-fishing-keys
             role="img"
@@ -575,7 +583,7 @@ function AtTheWater({
             {...pointer}
             className={cn(
               "relative aspect-[5/3] w-full touch-none overflow-hidden rounded-panel border border-border-strong",
-              (active || paused) && "max-md:aspect-auto max-md:h-[min(50vw,22dvh)]",
+              (active || paused) && "max-md:aspect-auto max-md:h-[min(50vw,16dvh)]",
               boardSurface,
             )}
           >
@@ -696,6 +704,11 @@ function AtTheWater({
           Every fish landed goes back in the water. The catch log lists every fish, caught or not, with what the sources it names say of
           each; what they do not give is not shown. The size of each fish you catch is the game&apos;s own draw within what the sources give
           for the species; for a species with no sourced size, no size is given. Threatened fish are marked, and said to go straight back.
+        </p>
+        <p>
+          The descriptions were written for Outpost, and the figures come from the sources named on each fish&apos;s page; sources differ,
+          so sizes are given as &ldquo;about&rdquo;. It is a game for learning the idea of fishing and of the fish, not a guide to telling
+          fish apart, nor to the rules where you live.
         </p>
         <p>
           Everything can be played with presses alone, for a screen reader or a switch: a press starts the power meter and the next lets the

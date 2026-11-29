@@ -62,7 +62,7 @@ function Gauge({
           style={{ width: `${percent}%` }}
         />
       </div>
-      <div aria-hidden className="relative h-4 text-micro text-ink-muted">
+      <div aria-hidden className={cn("relative h-4 text-micro text-ink-muted", danger && "max-md:hidden")}>
         <span
           className="absolute whitespace-nowrap"
           style={mark[0] > 0.5 ? { right: `${(1 - mark[1]) * 100}%` } : { left: `${mark[0] * 100}%` }}

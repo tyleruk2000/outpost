@@ -20,6 +20,7 @@ import {
   type Region,
   type Species,
   STATUS_NAMES,
+  sourcesOf,
   WATER_NAMES,
 } from "./data";
 import { metricWords, weightWords } from "./engine";
@@ -229,17 +230,21 @@ const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1
 
 /** One page of the field guide: what the data says of a kind, and your catches of it. */
 function SpeciesPage({ data, species, entry }: { data: FishData; species: Species; entry: LogEntry | undefined }) {
+  const online = typeof navigator === "undefined" || navigator.onLine !== false;
   const introduced = species.regions.filter((region) => !species.native.includes(region));
-  const size: string[] = [];
-  const said = (range: Range | null, words: (value: number) => string) => {
-    if (!range) return;
-    const parts = [range.common !== null ? `usually ${words(range.common)}` : "", range.max !== null ? `up to ${words(range.max)}` : ""];
-    size.push(parts.filter(Boolean).join(", "));
+  // Each figure with where it is from. Sources differ (standard or total length, a record or a usual fish), so
+  // a figure is "about", never exact.
+  const from = (field: string) => {
+    const names = sourcesOf(species, field);
+    return names.length > 0 ? ` (${names.join(", ")})` : "";
   };
-  said(species.lengthCm, (cm) => `${cm} cm long`);
-  said(species.weightKg, (kg) => metricWords(Math.round(kg * 1000)));
   const facts: Array<[string, string]> = [];
-  if (size.length > 0) facts.push(["Size", capital(size.join("; "))]);
+  const sized = (label: string, range: Range | null, field: string, words: (value: number) => string) => {
+    if (range?.common != null) facts.push([`Usual ${label}`, `About ${words(range.common)}${from(`${field}.common`)}`]);
+    if (range?.max != null) facts.push([`Biggest known ${label}`, `Up to about ${words(range.max)}${from(`${field}.max`)}`]);
+  };
+  sized("length", species.lengthCm, "lengthCm", (cm) => `${cm} cm`);
+  sized("weight", species.weightKg, "weightKg", (kg) => metricWords(Math.round(kg * 1000)));
   facts.push(["Water", capital(listWords(species.water.map((each) => WATER_NAMES[each])))]);
   facts.push(["Lives in", capital(listWords(species.habitats.map((each) => HABITAT_NAMES[each])))]);
   facts.push([
@@ -249,7 +254,7 @@ function SpeciesPage({ data, species, entry }: { data: FishData; species: Specie
   if (species.depthM)
     facts.push([
       "Depth",
-      species.depthM.min !== null ? `${species.depthM.min} to ${species.depthM.max} m` : `down to ${species.depthM.max} m`,
+      `${species.depthM.min !== null ? `About ${species.depthM.min} to ${species.depthM.max} m` : `Down to about ${species.depthM.max} m`}${from("depthM")}`,
     ]);
   if (species.diet) facts.push(["Eats", capital(species.diet)]);
   if (species.methods.length > 0)
@@ -289,22 +294,26 @@ function SpeciesPage({ data, species, entry }: { data: FishData; species: Specie
             <p className="text-ink-muted">Not yet caught. {hintWords(species)}</p>
           )}
         </div>
-        <div className="text-micro text-ink-muted">
-          Sources:{" "}
-          {species.sources.map((source, index) => (
-            <span key={`${source.name}${source.id ?? index}`}>
-              {index > 0 ? ", " : ""}
-              {source.url ? (
-                <a href={source.url} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">
-                  {source.name}
-                  {source.id ? ` ${source.id}` : ""}
-                </a>
-              ) : (
-                `${source.name}${source.id ? ` ${source.id}` : ""}`
-              )}
-            </span>
-          ))}
-          .
+        <div className="grid gap-1 text-micro text-ink-muted">
+          <h3 className="font-medium text-ink">Sources</h3>
+          <ul className="grid gap-1">
+            {species.sources.map((source, index) => {
+              const name = `${source.name}${source.id ? ` ${source.id}` : ""}`;
+              return (
+                <li key={`${source.name}${source.id ?? index}`}>
+                  {/* A link is followed only when pressed; with no connection it is plain words. */}
+                  {source.url && online ? (
+                    <a href={source.url} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">
+                      {name}
+                    </a>
+                  ) : (
+                    name
+                  )}
+                  {source.credit ? <span>. {source.credit}</span> : null}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </DialogBody>
     </DialogContent>

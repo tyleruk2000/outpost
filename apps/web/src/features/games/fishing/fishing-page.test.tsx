@@ -244,4 +244,22 @@ describe("Fishing", () => {
     });
     expect(screen.getByText(`1 of ${species.length} kinds caught, 2 fish in all.`)).toBeInTheDocument();
   });
+
+  it("says where each figure on a fish's page comes from, as about, and credits its sources", async () => {
+    await show();
+    showAll();
+    fireEvent.click(within(log()).getByRole("button", { name: /^Barramundi/ }));
+    const page = screen.getByRole("dialog", { name: "Barramundi" });
+    expect(page).toHaveTextContent("Up to about 200 cm (Fishes of Australia)");
+    expect(page).toHaveTextContent("Up to about 60 kg (Fishes of Australia)");
+    expect(page).toHaveTextContent("About 10 to 40 m (Fishes of Australia)");
+    expect(page).toHaveTextContent(
+      "Gomon, M.F. & Bray, D.J. 2025, Lates calcarifer in Fishes of Australia, Fishes of Australia, Museums Victoria, CC BY 3.0 AU",
+    );
+    // A link only to be followed when pressed.
+    expect(within(page).getByRole("link", { name: "Fishes of Australia 4643" })).toHaveAttribute(
+      "href",
+      "https://fishesofaustralia.net.au/home/species/4643",
+    );
+  });
 });

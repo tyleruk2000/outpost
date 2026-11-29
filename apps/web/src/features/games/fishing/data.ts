@@ -43,6 +43,18 @@ export interface Source {
   name: string;
   id?: string;
   url?: string;
+  /** The fields of the species this source supports: "lengthCm.max", "depthM" … */
+  fields?: string[];
+  /** Attribution its licence asks for, shown with it. */
+  credit?: string;
+}
+
+/** The sources that give a field of a species ("lengthCm.max"), by name. */
+export function sourcesOf(species: Species, field: string): string[] {
+  const names = species.sources
+    .filter((source) => source.fields?.some((each) => each === field || each.startsWith(`${field}.`)))
+    .map((source) => source.name);
+  return [...new Set(names)];
 }
 
 export interface Species {
@@ -151,7 +163,15 @@ function readSpecies(raw: unknown): Species | null {
     about,
     sources: (Array.isArray(raw.sources) ? raw.sources : []).flatMap((source) =>
       isObject(source) && text(source.name)
-        ? [{ name: source.name as string, id: text(source.id) ?? undefined, url: text(source.url) ?? undefined }]
+        ? [
+            {
+              name: source.name as string,
+              id: text(source.id) ?? undefined,
+              url: text(source.url) ?? undefined,
+              fields: Array.isArray(source.fields) ? words(source.fields) : undefined,
+              credit: text(source.credit) ?? undefined,
+            },
+          ]
         : [],
     ),
   };

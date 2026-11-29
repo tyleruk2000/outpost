@@ -90,4 +90,51 @@ test.describe("Fishing on a phone", () => {
     await expect(page.getByText(/^0 of \d+ kinds caught\.$/)).toBeVisible();
     expect(errors).toEqual([]);
   });
+
+  for (const [width, height, size] of [
+    [320, 568, "largest"],
+    [390, 844, null],
+  ] as const) {
+    test(`keeps the picture, the gauge and the button in view together while a fish is on, at ${width} px${size ? " with the largest text" : ""}`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      const errors = watchForErrors(page);
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await page.evaluate((textSize) => {
+        localStorage.removeItem("outpost.games.fishing");
+        if (textSize) localStorage.setItem("outpost.textSize", textSize);
+        else localStorage.removeItem("outpost.textSize");
+      }, size);
+      await page.goto("/games/fishing?region=europe&water=fresh&kind=lake&place=42");
+      const button = page.locator("button[data-fishing-keys]");
+      await button.focus();
+      await page.keyboard.down(" ");
+      await page.waitForTimeout(350);
+      await page.keyboard.up(" ");
+      await expect(status(page)).toHaveText(/It's under! Strike now\./, { timeout: 30_000 });
+      await page.keyboard.down(" ");
+      const meter = page.getByRole("meter", { name: "Line tension" });
+      await expect(meter).toBeVisible();
+      // Let go at once, so the fish stays on (a slack line holds it for a few seconds) while the layout is measured.
+      await page.keyboard.up(" ");
+      await page.waitForTimeout(700);
+      await expect(meter).toBeVisible();
+      const top = (await page.locator("header").first().boundingBox())!;
+      const nav = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;
+      for (const [name, locator] of [
+        ["picture", page.locator("[role=img][data-fishing-keys]")],
+        ["gauge", meter],
+        ["button", button],
+      ] as const) {
+        const box = (await locator.boundingBox())!;
+        expect(box.y, `${name} below the top bar`).toBeGreaterThanOrEqual(top.y + top.height - 1);
+        expect(box.y + box.height, `${name} above the bottom bar`).toBeLessThanOrEqual(nav.y + 1);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await page.screenshot({ path: test.info().outputPath(`fight-${width}${size ? "-largest" : ""}.png`) });
+      expect(errors).toEqual([]);
+    });
+  }
 });
