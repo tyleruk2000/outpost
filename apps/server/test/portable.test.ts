@@ -365,8 +365,16 @@ describe("writing a portable drive", () => {
     });
     expect(contact.status).toBe(200);
     // The collection not chosen ("Whole Wikipedia"), with places, map features and figures read from it.
-    ctx.services.search.upsert({ kind: "collection", entityId: "c-wiki", title: "Whole Wikipedia", url: "/library/collections/c-wiki", sections: [{ text: "Thrumbleweed" }] });
-    ctx.sqlite.prepare("INSERT INTO places (collection_id, name, alt_names, lat, lon) VALUES ('c-wiki', 'Quoxtonbury', 'Quoxtonbury Magna', 1, 2)").run();
+    ctx.services.search.upsert({
+      kind: "collection",
+      entityId: "c-wiki",
+      title: "Whole Wikipedia",
+      url: "/library/collections/c-wiki",
+      sections: [{ text: "Thrumbleweed" }],
+    });
+    ctx.sqlite
+      .prepare("INSERT INTO places (collection_id, name, alt_names, lat, lon) VALUES ('c-wiki', 'Quoxtonbury', 'Quoxtonbury Magna', 1, 2)")
+      .run();
     ctx.sqlite
       .prepare(
         `INSERT INTO reference_features (collection_id, provider, source_id, layer, name, alt_names, lat, lon, props, provenance, accuracy, publisher, license, retrieved_at)
@@ -388,7 +396,9 @@ describe("writing a portable drive", () => {
     // An old version of a page that travels, and a conversation; neither goes.
     const note = (await app.api("POST", "/api/notes", { title: "Shopping", content: { type: "doc", content: [] } })).body.note;
     ctx.sqlite
-      .prepare("INSERT INTO note_versions (id, note_id, title, content, saved_at) VALUES ('v1', ?, 'Grimblestock', '{\"text\":\"Grimblestock\"}', ?)")
+      .prepare(
+        "INSERT INTO note_versions (id, note_id, title, content, saved_at) VALUES ('v1', ?, 'Grimblestock', '{\"text\":\"Grimblestock\"}', ?)",
+      )
       .run(note.id, now);
     ctx.sqlite
       .prepare("INSERT INTO chat_conversations (id, title, created_at, updated_at) VALUES ('chat1', 'Wobblethorpe', ?, ?)")
