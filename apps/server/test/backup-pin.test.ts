@@ -89,6 +89,37 @@ describe("backups and the household PIN", () => {
     expect(app.ctx.services.access.pinOn()).toBe(true);
   });
 
+  it("leaves no copy of them in a backup of a database written by an earlier version, whose pages hold old copies", async () => {
+    const app = await createTestApp({}, undefined, { voacapData: false });
+    apps.push(app);
+    const { sqlite } = app.ctx;
+    // As every version before this one ran: what is deleted or moved inside a page is left there.
+    sqlite.pragma("secure_delete = OFF");
+    const set = await app.api("POST", "/api/access/pin", { pin: "4821" });
+    const unlocked = cookieFrom(set.headers);
+    const headers = { headers: { cookie: unlocked } };
+    const stored = JSON.parse(sqlite.prepare("SELECT value FROM settings WHERE key = 'access.pin'").pluck().get() as string) as {
+      hash: string;
+      salt: string;
+    };
+    // Ordinary life afterwards: other devices unlock, settings change, the settings table grows and splits.
+    for (let index = 0; index < 60; index += 1) {
+      if (index % 30 === 29) await app.api("POST", "/api/access/lock-others", {}, headers);
+      expect((await app.api("POST", "/api/access/unlock", { pin: "4821" })).status).toBe(200);
+    }
+    for (let index = 0; index < 30; index += 1) await app.api("PATCH", "/api/settings", { "medical.inSearch": index % 2 === 0 }, headers);
+    const put = sqlite.prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, 1)");
+    for (let index = 0; index < 40; index += 1) put.run(`test.setting${index}`, JSON.stringify({ text: "x".repeat(250 + index) }));
+    sqlite.pragma("secure_delete = FAST");
+
+    const response = await get(app, "/api/backup/download", unlocked);
+    const file = path.join(tempDir("backup-pin-"), "b.zip");
+    fs.writeFileSync(file, response.rawPayload);
+    const bytes = fs.readFileSync(await databaseIn(file));
+    expect(bytes.includes(stored.hash)).toBe(false);
+    expect(bytes.includes(stored.salt)).toBe(false);
+  }, 120_000);
+
   it("keeps them out of the backups kept on a storage location, and hands those only to an unlocked device", async () => {
     const { app, unlocked, hash } = await withPin();
     const nasPath = path.join(app.dir, "storage", "nas");
