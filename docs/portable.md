@@ -118,6 +118,15 @@ app and `data` are replaced; the old `data` is kept as
 already there are not copied again; collections no longer included are left in
 `library` for you to delete.
 
+That earlier copy still holds everything that was on the drive before, contacts and
+documents included. Before it starts, the update says so, and offers **Remove the earlier
+copy**: ticked when this write leaves off contacts or documents the drive carried, so
+that a drive written without them really is without them; unticked otherwise. Removing it
+also removes any earlier copies before it, and anything written on the drive and not yet
+brought back goes with them. The last step of the update lists the earlier copies on the
+drive, each with its date and **Remove**. Only folders by exactly that name, which Outpost
+made, are ever removed; nothing else on the drive is touched.
+
 ## Bringing changes back from a drive
 
 Plug the drive into the computer with your main Outpost: **Storage → Take it with you →

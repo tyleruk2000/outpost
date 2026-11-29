@@ -452,6 +452,91 @@ describe("writing a portable drive", () => {
     }
   });
 
+  describe("updated without what it carried before", () => {
+    const filesUnder = (dir: string, found: string[] = []) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) filesUnder(full, found);
+        else if (entry.isFile()) found.push(full);
+      }
+      return found;
+    };
+    const holding = (drive: string, words: string[]) =>
+      filesUnder(drive).flatMap((file) => {
+        const text = fs.readFileSync(file).toString("latin1").toLowerCase();
+        return words.filter((word) => text.includes(word)).map((word) => `${word} in ${path.relative(drive, file)}`);
+      });
+    const withContact = async (app: TestApp) =>
+      expect(
+        (
+          await app.api("POST", "/api/contacts", {
+            name: { prefix: "", given: "Zyxquorvate", additional: "", family: "Flimbertwist", suffix: "" },
+            phones: [{ type: "mobile", value: "07700 900461" }],
+          })
+        ).status,
+      ).toBe(200);
+    const build = async (app: TestApp, body: Record<string, unknown>) => {
+      const started = await app.api("POST", "/api/portable/build", body);
+      expect(started.status, JSON.stringify(started.body)).toBe(200);
+      await app.ctx.jobs.whenIdle();
+      const job = (await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job;
+      expect(job.state, job.error).toBe("succeeded");
+      return job;
+    };
+
+    it("says so before it starts, removes the earlier copy that still holds them, and touches nothing else", async () => {
+      const { app, drive } = await setup();
+      await withContact(app);
+      await build(app, request(drive));
+      expect(holding(drive, ["flimbertwist"])).not.toEqual([]);
+      // Things of the person's own on the drive, and a link named as an earlier copy would be.
+      const outside = path.join(app.dir, "outside");
+      fs.mkdirSync(outside);
+      fs.writeFileSync(path.join(outside, "keep.txt"), "Flimbertwist's own file");
+      fs.writeFileSync(path.join(drive, "my-list.txt"), "flimbertwist shopping");
+      fs.mkdirSync(path.join(drive, "data-before-update-mine"));
+      fs.writeFileSync(path.join(drive, "data-before-update-mine", "x.txt"), "mine");
+      fs.symlinkSync(outside, path.join(drive, "data-before-update-2020-01-01-00-00-00"));
+
+      const update = request(drive, { contacts: "none", replaceExisting: true });
+      const plan = (await app.api("POST", "/api/portable/plan", update)).body;
+      expect(plan.earlierCopies).toEqual({ copies: [], leftOff: ["contacts"], removeByDefault: true });
+      expect(plan.warnings.join(" ")).toContain("the earlier copy of the drive's data kept on the drive still holds them");
+      const job = await build(app, update);
+      expect(job.result.removedEarlier).toHaveLength(1);
+
+      expect(fs.readdirSync(drive).filter((name) => /^data-before-update-\d/.test(name))).toEqual([
+        "data-before-update-2020-01-01-00-00-00",
+      ]);
+      const hits = holding(drive, ["zyxquorvate", "flimbertwist", "900461"]).filter((hit) => !hit.endsWith("my-list.txt"));
+      expect(hits).toEqual([]);
+      expect(fs.readFileSync(path.join(drive, "my-list.txt"), "utf8")).toBe("flimbertwist shopping");
+      expect(fs.readFileSync(path.join(drive, "data-before-update-mine", "x.txt"), "utf8")).toBe("mine");
+      expect(fs.readFileSync(path.join(outside, "keep.txt"), "utf8")).toBe("Flimbertwist's own file");
+    });
+
+    it("keeps the earlier copy when asked, shows it with its date, and removes it from the drive's screen", async () => {
+      const { app, drive } = await setup();
+      await withContact(app);
+      await build(app, request(drive));
+      await build(app, request(drive, { contacts: "none", replaceExisting: true, earlierCopy: "keep" }));
+      const plan = (await app.api("POST", "/api/portable/plan", request(drive, { replaceExisting: true }))).body;
+      expect(plan.earlierCopies.copies).toHaveLength(1);
+      expect(plan.earlierCopies.removeByDefault).toBe(false);
+      const [copy] = plan.earlierCopies.copies;
+      expect(Number.isNaN(Date.parse(copy.savedAt))).toBe(false);
+      expect(holding(drive, ["flimbertwist"])).not.toEqual([]);
+
+      const refused = await app.api("POST", "/api/portable/earlier-copies/remove", { targetPath: drive, name: "library" });
+      expect(refused.status).toBe(400);
+      expect(fs.existsSync(path.join(drive, "library"))).toBe(true);
+      const removed = await app.api("POST", "/api/portable/earlier-copies/remove", { targetPath: drive, name: copy.name });
+      expect(removed.status).toBe(200);
+      expect(removed.body.earlierCopies).toEqual([]);
+      expect(holding(drive, ["zyxquorvate", "flimbertwist", "900461"])).toEqual([]);
+    });
+  });
+
   it("copies no document through a link put in its place", async () => {
     const { app, drive, location } = await setup();
     const secret = path.join(app.dir, "not-in-storage.txt");

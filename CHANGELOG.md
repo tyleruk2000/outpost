@@ -1159,6 +1159,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   said until an erase has finished. A save whose erasing at once did not fit on the disk
   answered with an error although the page was saved encrypted; it now answers that it was
   saved, and the erasing is left to the task.
+- **A drive updated without its contacts or documents no longer keeps them in its earlier
+  copy.** An update kept the drive's old data on it as `data-before-update-…`, contacts and
+  all. The update now says so before it starts and removes that copy when it leaves off
+  contacts or documents the drive carried (a choice, **Remove the earlier copy**), and the
+  last step lists the earlier copies on the drive with their dates and **Remove**.
 - **A portable drive written without contacts, documents or a collection holds no word
   of them.** Their rows were deleted, but the search index kept their words (a contact's
   names and phone number among them) in its own storage, which compacting copied onto the

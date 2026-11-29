@@ -30,7 +30,10 @@ export interface DriveContents {
   contacts?: boolean;
 }
 
-export function prepareDriveDatabase(file: string, contents: DriveContents): { collections: number; documents: number; notes: number } {
+export function prepareDriveDatabase(
+  file: string,
+  contents: DriveContents,
+): { collections: number; documents: number; notes: number; contacts: number } {
   const db = new Database(file);
   try {
     db.pragma("journal_mode = DELETE");
@@ -108,7 +111,12 @@ export function prepareDriveDatabase(file: string, contents: DriveContents): { c
     apply();
 
     const count = (table: string) => (db.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
-    const summary = { collections: count("collections"), documents: count("documents"), notes: count("notes") };
+    const summary = {
+      collections: count("collections"),
+      documents: count("documents"),
+      notes: count("notes"),
+      contacts: count("contacts"),
+    };
     db.exec("VACUUM");
     return summary;
   } finally {
