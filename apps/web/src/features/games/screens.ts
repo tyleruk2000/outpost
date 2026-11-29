@@ -8,7 +8,7 @@
  * read the list, opening on two long paragraphs about an allotment and a settlement, as
  * "a contents page" and "homework".
  */
-import { ChessKnight, CircleDot, Crown, Hash, Shapes, Spade, Sprout, SquareTerminal, Warehouse, Worm } from "lucide-react";
+import { ChessKnight, CircleDot, Crown, Fish, Hash, Shapes, Spade, Sprout, SquareTerminal, Warehouse, Worm } from "lucide-react";
 import type { SectionScreen } from "@/components/section";
 
 export const gameScreens: SectionScreen[] = [
@@ -25,6 +25,13 @@ export const gameScreens: SectionScreen[] = [
     label: "Snake",
     icon: Worm,
     about: "Steer, eat, grow, and keep off the walls and your own tail. A minute a go.",
+  },
+  {
+    to: "/games/fishing",
+    keywords: "angling fish lake float catch",
+    label: "Fishing",
+    icon: Fish,
+    about: "Cast, wait for the float to go under, strike, and play the fish in. A minute a fish, and a log of what you catch.",
   },
   {
     to: "/games/pairs",

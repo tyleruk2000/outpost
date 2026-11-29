@@ -1,0 +1,95 @@
+{
+  "note": "Real fishing has local rules, seasons and licences, which differ from one country, water and species to the next. This game teaches the idea of each kind of fishing, not the law: before fishing anywhere real, find out what applies there.",
+  "methods": [
+    {
+      "id": "fly",
+      "name": "Fly fishing",
+      "water": ["fresh", "brackish", "salt"],
+      "what": "Casting an almost weightless fly with a heavy line. The line's weight carries the fly, so the cast is a smooth loop rather than a throw. Flies imitate insects, small fish or crustaceans.",
+      "when": "Trout, grayling and salmon in rivers and lakes are the classic quarry, but fly fishers also catch pike, bass, carp, and saltwater fish such as bass, bonefish and tarpon.",
+      "tip": "Start with a floating line and a nymph or a dry fly on a trout lake or slow river. Short, accurate casts catch more fish than long ones.",
+      "tackle": ["fly-rod", "fly-reel", "fly-line", "dry-fly", "wet-fly", "nymph", "streamer"]
+    },
+    {
+      "id": "float",
+      "name": "Float fishing",
+      "water": ["fresh", "brackish", "salt"],
+      "what": "Suspending a bait under a float at the depth where fish are feeding. The float shows a bite by dipping, lifting or sliding away.",
+      "when": "Roach, rudd, tench, crucian carp, perch and bream in still water; chub, dace and grayling trotted down rivers; mullet, garfish and wrasse in the sea.",
+      "tip": "Find the depth first, then set the bait just off the bottom. Throw in a little loose feed little and often.",
+      "tackle": ["float-rod", "pole", "fixed-spool", "centrepin", "waggler", "stick-float", "split-shot", "hook-small", "maggot", "bread"]
+    },
+    {
+      "id": "ledger",
+      "name": "Ledgering and bottom fishing",
+      "water": ["fresh", "brackish", "salt"],
+      "what": "Holding a bait on the bottom with a weight or a feeder, and watching the rod tip, the line or a bite alarm for a bite.",
+      "when": "Bream, barbel, carp, tench, catfish and eels in fresh water; in the sea, almost every bottom-feeding fish.",
+      "tip": "Cast to the same spot each time so the fish find the feed and the bait together.",
+      "tackle": ["ledger-rod", "carp-rod", "fixed-spool", "ledger-weight", "hook-medium", "worm", "boilie", "pellet"]
+    },
+    {
+      "id": "spinning",
+      "name": "Spinning",
+      "water": ["fresh", "brackish", "salt"],
+      "what": "Casting and winding back a spinner, spoon or small lure on a light spinning rod and fixed-spool reel.",
+      "when": "Trout, perch, pike, asp, salmon and sea trout in fresh water; mackerel, bass and garfish in the sea.",
+      "tip": "Vary the speed and depth of the retrieve until something follows. Fish often follow a lure before they strike it.",
+      "tackle": ["spinning-rod", "fixed-spool", "line-light", "spinner", "spoon"]
+    },
+    {
+      "id": "lure",
+      "name": "Lure fishing",
+      "water": ["fresh", "brackish", "salt"],
+      "what": "Fishing for predators with artificial lures: plugs, soft plastics, jigs, surface lures and spinnerbaits, on spinning or baitcasting tackle.",
+      "when": "Bass, pike, zander, perch, peacock bass and Murray cod in fresh water; bass, pollack, snook, barramundi, trevally and many reef fish in the sea.",
+      "tip": "Fish the edges: weed beds, fallen trees, rocks and drop-offs are where predators wait.",
+      "tackle": ["spinning-rod", "casting-rod", "multiplier", "line-medium", "wire-trace", "plug", "soft-plastic", "surface-lure", "jig"]
+    },
+    {
+      "id": "shore",
+      "name": "Sea fishing from the shore",
+      "water": ["salt", "brackish"],
+      "what": "Fishing the sea from beaches, rocks, piers and harbour walls, usually with bait on the bottom or lures cast into the waves.",
+      "when": "Bass, cod, whiting, flatfish, rays, smooth-hounds and wrasse around Europe; drum, bluefish and pompano in America; bream, kob and whiting around Africa and Australia.",
+      "tip": "Learn the tides. Many beaches fish best on a rising tide, and many rocks are safe only around low water.",
+      "tackle": ["beach-rod", "spinning-rod", "multiplier", "line-heavy", "grip-lead", "hook-large", "lugworm", "ragworm", "peeler-crab"]
+    },
+    {
+      "id": "boat",
+      "name": "Boat fishing",
+      "water": ["salt", "brackish", "fresh"],
+      "what": "Fishing from a boat at anchor or drifting, with bait on the bottom or lures jigged up and down over reefs, wrecks and banks.",
+      "when": "Cod, pollack, ling, conger, rays, bream and snapper over reefs and wrecks; halibut and rockfish in deep water; big catfish and sturgeon in large rivers.",
+      "tip": "Drop the bait to the bottom, then wind up a turn or two so it is not lying in the snags.",
+      "tackle": ["boat-rod", "multiplier", "line-heavy", "boat-weight", "hook-large", "metal-jig", "squid", "fish-strip"]
+    },
+    {
+      "id": "trolling",
+      "name": "Trolling",
+      "water": ["salt", "fresh"],
+      "what": "Pulling lures or baits behind a slowly moving boat so they cover a lot of water at a chosen depth.",
+      "when": "Tuna, marlin, wahoo and dolphinfish offshore; lake trout, salmon, walleye and pike in big lakes.",
+      "tip": "Run lures at different depths and distances until one catches, then match the others to it.",
+      "tackle": ["big-game-rod", "big-game-reel", "line-very-heavy", "skirted-lure", "plug", "spoon"]
+    },
+    {
+      "id": "ice",
+      "name": "Ice fishing",
+      "water": ["fresh", "brackish", "salt"],
+      "what": "Fishing through a hole cut in the ice of a frozen lake or sea, with a tiny rod, a jig or a baited hook.",
+      "when": "Perch, walleye, pike, whitefish, char, smelt, burbot and crappie in winter; in the Arctic, cod and halibut through sea ice.",
+      "tip": "Fish move slowly in cold water. Jig gently and pause often. Never go out on ice alone, and only where people who know the water say it is safe to stand on.",
+      "tackle": ["ice-rod", "handline", "spoon", "jig", "maggot", "life-jacket"]
+    },
+    {
+      "id": "handline",
+      "name": "Handlining",
+      "water": ["salt", "fresh"],
+      "what": "Fishing with a line held in the hand, with no rod. It is the oldest way of fishing with a hook and is still used all over the world.",
+      "when": "From piers, rocks and small boats, and through holes in the ice.",
+      "tip": "Wear gloves or wind the line on a frame. A big fish can cut fingers on a running line.",
+      "tackle": ["handline", "hook-medium", "fish-strip", "squid"]
+    }
+  ]
+}

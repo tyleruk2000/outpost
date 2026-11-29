@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented, Select } from "@/components/ui/misc";
 import { amount } from "@/features/supplies/words";
-import { formatNumber, localId } from "@/lib/utils";
+import { cn, formatNumber, localId } from "@/lib/utils";
 
 /** A person as the form holds them: numbers as typed. */
 export interface MemberDraft {
@@ -109,6 +109,7 @@ export function PeopleEditor({
   under,
   empty = "Nobody yet. The days of food and water are worked out once someone is added.",
   headingLevel = 2,
+  savedBelow = false,
 }: {
   members: MemberDraft[];
   onChange: (update: (list: MemberDraft[]) => MemberDraft[]) => void;
@@ -128,6 +129,8 @@ export function PeopleEditor({
   under?: (draft: MemberDraft) => ReactNode;
   empty?: ReactNode;
   headingLevel?: 2 | 3;
+  /** A Save bar follows the list at once, and its hairline closes the list: a second one of the list's own doubled it. */
+  savedBelow?: boolean;
 }) {
   const change = (key: string, patch: Partial<MemberDraft>) =>
     onChange((list) => list.map((member) => (member.key === key ? { ...member, ...patch } : member)));
@@ -176,7 +179,7 @@ export function PeopleEditor({
       {members.length === 0 ? (
         <p className="border-t border-border pt-4 text-body text-ink-muted">{empty}</p>
       ) : (
-        <ul className="divide-y divide-border border-y border-border" aria-label={listLabel}>
+        <ul className={cn("divide-y divide-border border-t border-border", !savedBelow && "border-b")} aria-label={listLabel}>
           {members.map((member, index) => {
             const label = draftLabel(member, index);
             const table = member.kind === "person" ? tableKcal(member.band, member.sex, energyTable) : null;

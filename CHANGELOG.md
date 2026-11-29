@@ -538,6 +538,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - Solitaire (draw one or three), Peg solitaire (33 holes), Sudoku with one answer each,
   Draughts against the computer or two players, and Pairs.
 - Each game's tally in one table (`0027_games`); a game in progress stays on its device.
+- **Fishing**: fresh water and the sea in any region, at places made from a seed (a lake, a
+  river, a reef, the open sea …) and found again by number; float, ledger, fly, lure,
+  shore, boat, trolling and ice fishing, each with its own twist; rods, lines, hooks and
+  baits that change what bites and how it fights; a tension gauge in words; and a catch log
+  of every fish in the list, with a page of sourced facts for each. Only the log is kept,
+  in the browser; Reset the log clears it after asking.
 
 #### Frequencies to listen to (Radio)
 
@@ -1055,6 +1061,23 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   chosen on the sheet, under **Whose sheet this is**.
 - The limit of 200 emergency plans is each household's, as the guide says; it counted
   every household's plans together.
+- **Weather and hazards** says once that a place is needed, in the tab that needs one; it
+  was said above the tabs and again under them. The units sit with the forecast (wind and
+  temperature) and the climate (temperature) rather than above every tab, so on a phone
+  the tabs come a row sooner.
+- A household's page draws one hairline between the last person and **Save people**, not
+  two.
+- On a short laptop window the screen in view is scrolled into the sidebar clear of the
+  fade at its foot; it was put just under the fade, dimmed (Games, Garden, Heard on the
+  radio at 1280 × 720).
+- The small icon buttons (a PDF's Download original, Details, zoom) draw their icons at
+  the size of the text: at 200% on a phone they were 15 px specks in 88 px boxes.
+- The list of audiobooks, while it loads, holds rows shaped as a book's (icon, title,
+  byline, facts), so nothing jumps when it arrives.
+- The sidebar and the More sheet list the radio screens in the Radio screen's order:
+  listening first, then learning, then planning and transmitting.
+- **Repeaters → Get a list** on a phone, with no home to go by, folds every country and
+  leaves Worldwide open; all open, the sources were about 4,000 px long.
 
 ### Security
 

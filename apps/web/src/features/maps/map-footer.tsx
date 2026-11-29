@@ -7,7 +7,7 @@
  */
 import type { MapAttribution } from "@outpost/shared";
 import { ChevronUp, Copy } from "lucide-react";
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Menu, MenuCheckItem, MenuContent, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { copyText } from "@/lib/clipboard";
@@ -295,8 +295,13 @@ export function MapFooter({
   className?: string;
 }) {
   const desktop = useIsDesktop();
+  const crowded = useCrowdedCredits(!desktop, credits);
   return (
-    <div className={cn("pointer-events-none flex flex-wrap items-end justify-between gap-x-4 gap-y-1.5", className)}>
+    <div
+      ref={crowded.footer}
+      data-map-footer=""
+      className={cn("pointer-events-none flex flex-wrap items-end justify-between gap-x-4 gap-y-1.5", className)}
+    >
       <div className="outpost-readout-row flex min-w-0 items-end gap-3">
         {engine ? (
           <>
@@ -307,9 +312,52 @@ export function MapFooter({
           </>
         ) : null}
       </div>
-      <div className="outpost-credits ml-auto flex min-w-0 justify-end">
-        <Attribution credits={credits} fold={!desktop} tight={tight && !desktop} />
+      <div className="outpost-credits relative ml-auto flex min-w-0 justify-end">
+        <Attribution credits={credits} fold={!desktop} tight={(tight || crowded.wraps) && !desktop} />
+        {desktop ? null : <CreditsMeasure credits={credits} measure={crowded.measure} />}
       </div>
     </div>
   );
+}
+
+/**
+ * The phone's one line of credits as it would be drawn, unseen and unread, to tell whether it fits across the map. With
+ * the largest text (200%) it took two lines of a 390 px map, over what the map shows; then it folds to one word, as in a
+ * strip of map (`tight`).
+ */
+function CreditsMeasure({ credits, measure }: { credits: Credit[]; measure: RefObject<HTMLSpanElement | null> }) {
+  const lead = leadingCredit(credits);
+  if (!lead) return null;
+  const words = lead.parts.map((part) => part.text).join("") + (credits.length > 1 ? ` · ${credits.length - 1} more` : "");
+  return (
+    <span aria-hidden className="pointer-events-none invisible absolute right-0 bottom-0 h-0 w-0 overflow-hidden">
+      <span ref={measure} data-credits-measure="" className="inline-block px-1.5 text-micro leading-snug whitespace-nowrap">
+        {words}
+      </span>
+    </span>
+  );
+}
+
+/** Whether the phone's one line of credits is wider than the map: measured, and again as either changes size. */
+function useCrowdedCredits(phone: boolean, credits: Credit[]) {
+  const footer = useRef<HTMLDivElement>(null);
+  const measure = useRef<HTMLSpanElement>(null);
+  const [wraps, setWraps] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again when the credits change, which change the line
+  useLayoutEffect(() => {
+    if (!phone) {
+      setWraps(false);
+      return;
+    }
+    const check = () => {
+      const room = footer.current?.clientWidth ?? 0;
+      const needed = measure.current?.scrollWidth ?? 0;
+      setWraps(room > 0 && needed > room);
+    };
+    check();
+    const observer = new ResizeObserver(check);
+    for (const element of [footer.current, measure.current]) if (element) observer.observe(element);
+    return () => observer.disconnect();
+  }, [phone, credits]);
+  return { footer, measure, wraps };
 }

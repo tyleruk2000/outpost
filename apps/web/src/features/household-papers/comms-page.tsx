@@ -26,6 +26,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { LeaveGuard } from "@/components/leave-guard";
 import { ErrorState, Notice, Page, PageHeader, Rows, Section } from "@/components/page";
+import { SAVE_BAR_ROOM, SaveBar } from "@/components/save-bar";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Select, Skeleton } from "@/components/ui/misc";
@@ -46,7 +47,6 @@ import { CHECK_IN_PATH, channelKey, contactLines, stepText, TRANSMIT_KINDS } fro
 import { useComms, useSaveComms } from "./data";
 import { commsDocument } from "./kit-papers";
 import { libraryQuestion, PaperPreview } from "./paper-pdf";
-import { SAVE_BAR_ROOM, SaveBar } from "./save-bar";
 
 const NONE = "none";
 const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" });

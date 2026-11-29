@@ -19,7 +19,7 @@ import type { LatLon } from "../lib/geo";
 import { countryName } from "../lib/search";
 import { readStored, writeStored } from "../lib/view";
 import type { MapEngine } from "../map/engine";
-import { useRoadCoverage, useRoadCrossings, useRoadNetworks } from "../road-route/data";
+import { isRoadUnits, ROAD_UNITS_KEY, useRoadCoverage, useRoadCrossings, useRoadNetworks } from "../road-route/data";
 import { routeNeeds } from "../road-route/route-needs";
 import { isRouteMode, modeAvailable, type RouteMode, streetsMissFor } from "../road-route/street-words";
 import { useStreetsStatus } from "../road-route/streets-data";
@@ -41,9 +41,7 @@ import {
 } from "./words";
 
 /** The same keys as the panel on a wide screen: one choice of units and way of travelling on this device. */
-const UNITS_KEY = "outpost.maps.roadRoute.units";
 const MODE_KEY = "outpost.maps.roadRoute.mode";
-const isUnits = (value: unknown): value is RoadDistanceUnit => value === "km" || value === "miles";
 
 /** Ten stops at most: twelve points in all, as the server takes. */
 export const MAX_STOPS = 10;
@@ -90,7 +88,7 @@ export function useDirections({
   const [view, setView] = useState<DirectionsView>("route");
   const [step, setStep] = useState<number | null>(null);
   const [crossing, setCrossing] = useState<RoadCrossingChoice>("any");
-  const [units, setUnits] = useStoredState<RoadDistanceUnit>(UNITS_KEY, isUnits, "km");
+  const [units, setUnits] = useStoredState<RoadDistanceUnit>(ROAD_UNITS_KEY, isRoadUnits, "km");
   const [storedMode, setMode] = useStoredState<RouteMode>(MODE_KEY, isRouteMode, "drive");
   /** The plan the person stopped: not asked again until they ask. */
   const [stopped, setStopped] = useState<string | null>(null);

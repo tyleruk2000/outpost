@@ -1,0 +1,62 @@
+{
+  "_about": "Hand corrections to the automatic build. Each figure here is read from the source page named in its quote; nothing is added that the source does not say.",
+  "Acanthocybium solandri": {
+    "noaa": "pacific-wahoo"
+  },
+  "Albula vulpes": {
+    "dropUsgsSize": true,
+    "lengthMax": {
+      "value": 91,
+      "unit": "cm",
+      "quote": "USGS fact sheet: \"46 cm in eastern Pacific; over 91 cm elsewhere\" (the fish here is the Atlantic one)",
+      "source": "usgs"
+    }
+  },
+  "Hippoglossus hippoglossus": {
+    "dropNoaaLength": true,
+    "why": "the only length on the NOAA page is of small fish (up to 12 inches)"
+  },
+  "Lophius americanus": {
+    "dropNoaaLength": true,
+    "why": "the NOAA length is the size at which it can reproduce, not its maximum"
+  },
+  "Reinhardtius hippoglossoides": {
+    "dropNoaaLength": true,
+    "why": "the NOAA length is the size at which females can reproduce"
+  },
+  "Lopholatilus chamaeleonticeps": {
+    "dropNoaaWeight": true,
+    "why": "the NOAA weight is the size at which it can reproduce"
+  },
+  "Paralichthys dentatus": {
+    "lengthMax": {
+      "value": 3,
+      "unit": "feet",
+      "quote": "NOAA summer flounder page: \"Males grow to more than 2 feet in length and females grow up to 3 feet.\"",
+      "source": "noaa"
+    }
+  },
+  "Parachromis managuensis": {
+    "dropUsgsSize": true,
+    "why": "USGS gives 22 cm standard length, which reads as a typical rather than a largest size; left out as doubtful"
+  },
+  "Opsariichthys platypus": {
+    "wikidataName": "Zacco platypus"
+  },
+  "Chondrostoma nasus": {
+    "family": "Leuciscidae"
+  },
+  "Girella nigricans": {
+    "family": "Kyphosidae"
+  },
+  "Girella punctata": {
+    "family": "Kyphosidae"
+  },
+  "Girella tricuspidata": {
+    "family": "Kyphosidae"
+  },
+  "Galeocerdo cuvier": {
+    "dropFoaSize": true,
+    "why": "Fishes of Australia gives 740 cm, well above the largest sizes other sources report; left out as doubtful"
+  }
+}

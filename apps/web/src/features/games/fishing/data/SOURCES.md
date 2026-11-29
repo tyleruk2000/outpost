@@ -1,0 +1,133 @@
+# Where the fishing game's facts come from
+
+The species table (`species.json`), the kinds of fishing (`methods.json`) and the tackle
+(`tackle.json`) are built for an open project, so every fact in them comes from a source whose
+licence lets us redistribute it, and every sentence a person reads was written for this project.
+No text is copied from any source. Nothing at all is taken from FishBase or SeaLifeBase.
+
+`species.json` is generated. To rebuild it without the network:
+
+```bash
+node scripts/fishing-species.mjs build
+```
+
+To fetch the sources again (slow on purpose: at least 1.2 seconds between requests, longer when a
+site asks for it; raw answers kept in the git-ignored `scripts/fishing-species/.cache/`), then
+rebuild:
+
+```bash
+node scripts/fishing-species.mjs fetch      # or: fetch wikidata | usgs | noaa | foa | wikipedia
+node scripts/fishing-species.mjs build
+```
+
+The test `species.test.ts` checks the result against the data contract and checks that every
+figure names the source it came from.
+
+## Inputs
+
+| File | What it is |
+| --- | --- |
+| `scripts/fishing-species/curated/*.txt` | One line per species, written by hand: the common name, group, water, habitats, regions (with introduced ones marked), angling methods, baits, diet and the "about" text. |
+| `scripts/fishing-species/overrides.json` | Hand corrections, each with its reason: a Wikidata name when the scientific name used here is filed under another; a family where Wikidata gives two; a NOAA page found under another name; a figure dropped because the automatic reading took the wrong number (for example a size at maturity) or because it disagrees badly with other sources; and two figures read by hand from a source page, quoted. |
+| `scripts/fishing-species/wikipedia-figures.json` | The figures taken from Wikipedia, chosen by hand (see below): for each, the value, the unit and which size sentence of the recorded revision it was read from. |
+| `scripts/fishing-species/extract.json` | What `fetch` kept from each source: Wikidata item, labels, English names, IUCN status item, families and measurement statements; USGS species number, water type and fact-sheet "Size" line; NOAA page name, its "Quick Facts" length and weight text, and the page's own sentences about size and depth; the Fishes of Australia page number, its "Max Size", "Max weight" and "Depth" facts and its citation line; and for Wikipedia only the article title, revision id and date, and for each size sentence its figures and the names of the sources it cites, never its wording. Small enough to commit, so the table can be rebuilt and audited offline. |
+
+## Sources
+
+| Source | Licence and attribution | Fetched | Used for |
+| --- | --- | --- | --- |
+| [Wikidata](https://www.wikidata.org/), SPARQL endpoint `query.wikidata.org` | CC0 1.0. No attribution required; each species links its item. | 29 November 2026 | Each species' item by taxon name (P225, rank species); the family (nearest ancestor of rank family through parent taxon, P171); the IUCN category (P141); English common names (P1843) to check ours; length (P2043) and mass (P2067) only where a statement is qualified as a maximum; the English Wikipedia article of each item. |
+| [USGS Nonindigenous Aquatic Species database](https://nas.er.usgs.gov/) (API and species fact sheets) | US federal government work, public domain in the United States. | 29 November 2026 | Maximum length (rarely a usual length or a weight) from the fact sheet's "Size" line. |
+| [NOAA Fisheries species directory](https://www.fisheries.noaa.gov/species-directory) and species pages | US federal government work, public domain in the United States. | 29 November 2026 | Maximum and average length and weight from "Quick Facts" or the "Biology" sentences ("may reach 40 inches long and 50 pounds"), and a depth range stated in feet. |
+| [Fishes of Australia](https://fishesofaustralia.net.au/), Museums Victoria on behalf of the OzFishNet community | CC BY 3.0 Australia ("Content on the Fishes of Australia website is licensed under a Creative Commons Attribution 3.0 Australia License unless otherwise indicated"). Each species' `credit` carries the page's own citation, for example "Bray, D.J. 2024, *Lates calcarifer* in Fishes of Australia", followed by "Fishes of Australia, Museums Victoria, CC BY 3.0 AU". The field guide should show it. | 29 November 2026 | "Max Size" (length, sometimes weight), "Max weight" and "Depth" from each species page's "Quick Facts". Its robots.txt asks for a second between requests and forbids its search, so the script walks family, genus and species pages from its sitemap instead. |
+| English Wikipedia, as **"Wikipedia (fact only)"** | Text is CC BY-SA 4.0, but only individual measurements are taken, which are facts; no sentence, list or table is copied. Each such source links the exact revision read (`oldid`) and its `credit` names the article, revision and date. | 29 November 2026 (API `en.wikipedia.org/w/api.php`, which rate-limits scripts; the fetch waits as long as it is asked) | A maximum length, maximum weight, usual length or depth range, only where no source above gives it. See the rules below. |
+
+### The Wikipedia rules
+
+A figure is taken from a Wikipedia article only if all of these hold, checked by hand for each one:
+
+1. The sentence states it for the species as a maximum, a largest recorded fish, a world (IGFA or
+   national) record, or a usual size, with its unit. Sizes at maturity, at hatching, of one sample,
+   of a region only, or "anecdotal" and "unconfirmed" claims were not taken.
+2. The sentence cites a source that can be named. Sentences with no citation of their own were
+   not used, and neither were sentences citing FishBase or SeaLifeBase (256 of the 1,504 size
+   sentences found), because FishBase's data are CC BY-NC.
+3. The build checks that the figure appears in that sentence of the recorded revision and that the
+   sentence cites no FishBase or SeaLifeBase source; otherwise it stops.
+
+**Spot check.** For 40 species that already had a length or weight from NOAA, USGS or Fishes of
+Australia, the Wikipedia figure for the same field was compared with it. 10 of the 40 differ by
+20% or more (25%); most of those are standard against total length, or a typical against a record
+size, and two look like errors on one side. This is why Wikipedia comes last in the order below.
+
+### Sources considered and not used
+
+- **FishBase and SeaLifeBase**: CC BY-NC. Not used for any figure or text, directly or through
+  another source: a USGS size credited to FishBase, or a Wikipedia sentence citing it, is left out.
+- **Wikipedia text**: CC BY-SA. No wording is copied; see above for the figures.
+- **IUCN Red List assessments**: only the category, as recorded in Wikidata. No assessment text.
+- **NOAA FishWatch API**: retired; the address now redirects to a NOAA web page.
+- **GBIF**: its species API answers scripts, but each dataset carries its own licence (CC0, CC BY
+  and CC BY-NC are mixed), its terms page refused the script (HTTP 403), and it offers vernacular
+  names and distributions rather than sizes. Not used.
+- **British Record (rod-caught) Fish Committee** (Angling Trust): the list refused the script
+  (HTTP 403), so it was not read and its terms were not checked. Not used.
+- **UK Environment Agency, Cefas, Marine Management Organisation**: Open Government Licence would
+  allow reuse with attribution, but no per-species size data were found to use. Not used.
+- **Fisheries and Oceans Canada**: Open Government Licence – Canada would allow reuse with
+  attribution; not fetched in this pass, as its fish pages mostly cover species already sized by
+  USGS or NOAA. A candidate for a later pass.
+- **New Zealand (NIWA, Department of Conservation)** and **South Africa (SAIAB)**: licences not
+  checked, so not used.
+- **FAO species fact sheets**: CC BY-NC-SA, which this project cannot carry. Not used.
+
+## Field by field
+
+| Field | How it is made |
+| --- | --- |
+| `id` | The scientific name in lower case with a hyphen for the space. |
+| `name` | Written by hand: the usual English name in British usage (for example "Pike", not "Northern pike"; "Coalfish", not "Pollock"). Checked against Wikidata's English labels and common names. Where a fish is better known by a local name (kahawai, snoek, roman), that name is used and the about text gives the others. |
+| `scientific` | Written by hand and checked: each name must find a Wikidata item of rank species whose taxon name (P225) matches. *Opsariichthys platypus* is filed in Wikidata as *Zacco platypus* (see `overrides.json`). |
+| `family` | Wikidata: the nearest ancestor of rank family. Where Wikidata gives two (an older and a newer arrangement for *Chondrostoma* and *Girella*), `overrides.json` picks one of them. |
+| `group` | Written by hand: a plain-word grouping for the catch log, not a classification. |
+| `water`, `habitats` | Judgement, from general knowledge of each species, kept to the obvious. |
+| `regions`, `native` | Judgement, from general knowledge of each species' range; not taken from a source. Fresh-water fish are placed on continents. Sea fish are placed in their ocean or sea and, where they are caught near land, on the continents whose coasts they live off. Regions marked "+" in the curated lines are where the fish was introduced by people; `native` lists only the others. |
+| `lengthCm`, `weightKg`, `depthM` | Each takes the first source in this order that gives it: a figure read by hand in `overrides.json`; NOAA; USGS; Fishes of Australia; a Wikidata statement qualified as a maximum; Wikipedia (fact only). Lengths are as each source gives them: some are standard or fork length rather than total length. Inches and feet are converted and rounded to the nearest centimetre or metre, pounds to 0.1 kg. Where a depth gives only the deepest point, `min` is `null`. A `common` figure above its `max` is dropped. No source → `null`. |
+| `diet` | Judgement: a short, plain list from general knowledge, kept to what is well known. |
+| `methods`, `baits` | Judgement, from general angling knowledge of the species and its family, kept to the obvious. Every bait, lure and fly named is explained in `tackle.json`. |
+| `status` | Wikidata P141 (best rank), mapped to LC, NT, VU, EN, CR or DD. Any other value, or none, → `null`. |
+| `about` | Written for this project in our own words, two to four sentences, British spelling, no figures. Statements about decline or recovery were checked against the IUCN status, and words about size against the sourced figures (six were changed in this pass, where an about called a fish "small" that the sources show is not). It avoids superlatives we cannot back, and says nothing about the law. |
+| `sources` | Wikidata for every species, then NOAA, USGS, Fishes of Australia and Wikipedia where used. Each entry lists in `fields` the fields it supplied (`family`, `status`, `lengthCm.max`, `lengthCm.common`, `weightKg.max`, `weightKg.common`, `depthM`), so every number can be traced; Fishes of Australia and Wikipedia entries also carry a `credit` with the attribution to show. |
+
+## Coverage (build of 29 November 2026)
+
+481 species. Every one has a Wikidata item, a family and an about text.
+
+| Field | Sourced | from NOAA / USGS / Fishes of Australia / Wikidata / Wikipedia | `null` |
+| --- | --- | --- | --- |
+| `lengthCm.max` | 281 | 51 / 107 / 60 / 1 / 62 | 200 |
+| `lengthCm.common` | 14 | 1 / 4 / 1 / 0 / 8 | 467 |
+| `weightKg.max` | 178 | 45 / 11 / 29 / 1 / 92 | 303 |
+| `weightKg.common` | 0 | – | 481 |
+| `depthM` | 100 | 20 / 0 / 66 / 0 / 14 | 381 |
+| `status` | 400 | Wikidata | 81 |
+
+Every NOAA figure was checked by eye against the sentence it came from; the wrong readings found
+are corrected in `overrides.json`.
+
+## methods.json and tackle.json
+
+General angling knowledge, written in our own words and kept conservative: what each kind of
+fishing or piece of tackle is, when it is used, and a tip for a beginner. Line strengths and hook
+sizes are given as broad, usual ranges, not rules. Nothing in them is taken from a source, and
+they contain no records and no legal rules; `methods.json` says once, plainly, that real fishing
+has local rules, seasons and licences, and that the game teaches the idea, not the law.
+
+## Known weak spots
+
+- Figures are best for fish of United States and Australian waters. Fresh-water fish of Africa,
+  South America and Asia have the fewest.
+- Many weights are angling records, which are the largest fish caught on a rod, not the largest
+  that exist.
+- Regions, habitats, methods, baits and diet are judgement, not sourced, and are coarse.
+- The Southern Ocean has very few fish that people catch on a line.

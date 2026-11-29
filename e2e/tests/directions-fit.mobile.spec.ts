@@ -1,13 +1,15 @@
 /**
- * Directions on a phone fits the planned route into the part of the map the bar and the sheet
- * leave: every point of the line is on screen, below the bar, above the sheet and inside the
- * edges, at 320 and 390 px wide. Two trips: one chosen by a press (Leatherhead to Chamonix, tall),
- * and one typed with the keyboard up, as on an iPhone (home to Reims, wide).
+ * Directions fits the planned route into the part of the map the bar and the sheet leave: every
+ * point of the line is on screen, below the bar, above the sheet and inside the edges, on a phone
+ * at 320 and 390 px wide; beside the sheet's panel on an iPad held upright; and beside the side
+ * panel, short of the named buttons, on a wide screen. Two trips: one chosen by a press
+ * (Leatherhead to Chamonix, tall), and one typed, on a phone with the keyboard up as on an iPhone
+ * (home to Reims, wide).
  *
  * Pictures are attached to the report, and kept in OUTPOST_E2E_SHOTS when it names a folder.
  */
 
-import type { Page, TestInfo } from "@playwright/test";
+import type { Locator, Page, TestInfo } from "@playwright/test";
 import type { RoadRouteResult } from "../../packages/shared/src/roads.ts";
 import { api, expect, test } from "./fixtures";
 import { keyboard, standInKeyboard } from "./keyboard-stand-in";
@@ -41,18 +43,35 @@ async function onScreen(page: Page, line: Array<[number, number]>) {
   }));
 }
 
-for (const size of [
-  { width: 320, height: 568, keyboard: 260 },
-  { width: 390, height: 664, keyboard: 300 },
-]) {
-  test.describe(`Directions' route fitted at ${size.width} by ${size.height}`, () => {
-    test.use({ viewport: { width: size.width, height: size.height } });
+/**
+ * The phone at 320 and 390; an iPad held upright, whose sheet is a panel at the leading edge (part 4); and a wide
+ * screen, whose Directions is at the head of the side panel beside the map and whose named buttons stand in a column
+ * at the map's right.
+ */
+const FORMS = [
+  { form: "phone", width: 320, height: 568, keyboard: 260 },
+  { form: "phone", width: 390, height: 664, keyboard: 300 },
+  { form: "iPad", width: 820, height: 1180, keyboard: 0 },
+  { form: "wide", width: 1360, height: 860, keyboard: 0 },
+] as const;
+
+for (const size of FORMS) {
+  test.describe(`Directions' route fitted ${size.form === "phone" ? "" : `on ${size.form === "iPad" ? "an iPad held upright" : "a wide screen"} `}at ${size.width} by ${size.height}`, () => {
+    test.use({
+      viewport: { width: size.width, height: size.height },
+      // The wide screen is a desktop's, with a mouse: the phone's project would otherwise give it a touch screen.
+      ...(size.form === "wide" ? { isMobile: false, hasTouch: false } : {}),
+      // At the phone's 2.6 pixels a point a large map is drawn too slowly in software to come to rest in time.
+      ...(size.form === "phone" ? {} : { deviceScaleFactor: 1 }),
+    });
 
     for (const trip of ["Chamonix", "Reims"] as const) {
       test(`to ${trip}: every point of the planned route is in the clear part of the map`, async ({ page }, info) => {
         test.setTimeout(150_000);
         const typed = trip === "Reims";
-        if (typed) await standInKeyboard(page);
+        const wide = size.form === "wide";
+        const press = (target: Locator) => (wide ? target.click() : target.tap());
+        if (typed && size.form === "phone") await standInKeyboard(page);
         await page.goto("/");
         const places = await installChannelTrip(page);
         // Typed, from a home of its own (as the iPhone's test has it); pressed, from Leatherhead.
@@ -77,28 +96,52 @@ for (const size of [
           const planned = page.waitForResponse((response) => response.url().endsWith("/api/roads/route") && response.ok(), {
             timeout: 60_000,
           });
-          await page.getByRole("button", { name: "Directions", exact: true }).tap();
+          // A wide screen's Directions is always at the head of its panel: its To row begins it.
+          if (wide) await press(page.getByRole("button", { name: "To: not chosen. Change" }));
+          else if (size.form === "iPad") await press(page.getByRole("button", { name: "Directions", exact: true }).first());
+          else await press(page.getByRole("button", { name: "Directions", exact: true }));
           const picker = page.getByRole("dialog", { name: "Where to?" });
           if (typed) {
-            await keyboard(page, size.keyboard);
+            if (size.keyboard) await keyboard(page, size.keyboard);
+            await expect(picker.getByRole("combobox")).toBeFocused();
             await page.keyboard.type("Reim", { delay: 40 });
-            await picker.getByRole("option", { name: /^Reims/ }).tap();
-            await keyboard(page, 0);
-          } else await picker.getByRole("option", { name: /^Chamonix/ }).tap();
+            await press(picker.getByRole("option", { name: /^Reims/ }));
+            if (size.keyboard) await keyboard(page, 0);
+          } else await press(picker.getByRole("option", { name: /^Chamonix/ }));
           const route = (await (await planned).json()) as RoadRouteResult;
           const sheet = page.getByRole("region", { name: "Directions" });
           await expect(sheet.getByRole("heading", { name: /\d+ km/ })).toBeVisible({ timeout: 60_000 });
           const inView = async (moment: string) => {
             // The sheet settles, then the map: the fit is a short ease.
             await page.waitForTimeout(500);
-            await picture(page, info, `directions-fit-${size.width}-${trip}-${moment}`);
+            await picture(page, info, `directions-fit-${size.form}-${size.width}-${trip}-${moment}`);
             const points = await onScreen(page, route.geometry.coordinates.flat());
             expect(points.length, "the route has a line to check").toBeGreaterThan(1);
             expect(await map.getAttribute("data-map-bounds"), "the map moved to the route").not.toBe(before);
-            const bar = (await page.getByRole("button", { name: "End directions" }).locator("xpath=ancestor::header[1]").boundingBox())!;
+            const area = (await map.boundingBox())!;
             const foot = (await sheet.boundingBox())!;
-            // Clear of the column of map buttons on the right too (Where I am), which a fit keeps room for.
-            const clear = { left: 0, right: size.width - 56, top: bar.y + bar.height, bottom: foot.y };
+            let clear: { left: number; right: number; top: number; bottom: number };
+            if (wide) {
+              // Beside the panel, and clear of the column of named buttons on the right, which a fit keeps room for.
+              const column = (await page
+                .getByRole("button", { name: /^Layers/ })
+                .first()
+                .boundingBox())!;
+              const left = Math.max(area.x, foot.x + foot.width <= area.x + 1 ? area.x : foot.x + foot.width);
+              // And below the search bar over the map's top.
+              const search = (await page.getByRole("button", { name: "Nearest" }).boundingBox())!;
+              clear = { left, right: column.x, top: search.y + search.height, bottom: area.y + area.height };
+            } else {
+              const bar = (await page.getByRole("button", { name: "End directions" }).locator("xpath=ancestor::header[1]").boundingBox())!;
+              // Clear of the column of map buttons on the right too (Where I am), which a fit keeps room for.
+              const right = area.x + area.width - 56;
+              const top = bar.y + bar.height;
+              // An iPad's sheet is a panel at the leading edge: what it leaves is beside it while it is tall, else above it.
+              const beside = size.form === "iPad" && foot.x + foot.width < area.x + area.width / 2 && foot.height >= area.height / 2;
+              clear = beside
+                ? { left: foot.x + foot.width, right, top, bottom: area.y + area.height }
+                : { left: area.x, right, top, bottom: foot.y };
+            }
             const outside = points.filter(
               (point) => point.x < clear.left || point.x > clear.right || point.y < clear.top || point.y > clear.bottom,
             );
@@ -106,15 +149,18 @@ for (const size of [
           };
           await inView("planned");
           if (!typed) return;
-          // Back from a step on its own and the list of steps, the whole route again; and once it is saved.
-          await sheet.getByRole("button", { name: "Steps" }).tap();
-          await sheet.getByRole("list", { name: "Directions" }).getByRole("button").first().tap();
-          await sheet.getByRole("button", { name: /^Next/ }).tap();
-          await expect(sheet.getByText(/^Step 2 of \d+$/)).toBeVisible();
-          await sheet.getByRole("button", { name: "All steps" }).tap();
-          await sheet.getByRole("button", { name: "Map" }).tap();
-          await inView("back");
-          await sheet.getByRole("button", { name: "Save" }).tap();
+          // Back from a step on its own and the list of steps, the whole route again (a wide screen has its steps in
+          // place, with no Steps page); and once it is saved.
+          if (!wide) {
+            await press(sheet.getByRole("button", { name: "Steps" }));
+            await press(sheet.getByRole("list", { name: "Directions" }).getByRole("button").first());
+            await press(sheet.getByRole("button", { name: /^Next/ }));
+            await expect(sheet.getByText(/^Step 2 of \d+$/)).toBeVisible();
+            await press(sheet.getByRole("button", { name: "All steps" }));
+            await press(sheet.getByRole("button", { name: "Map" }));
+            await inView("back");
+          }
+          await press(sheet.getByRole("button", { name: "Save", exact: true }));
           await expect(sheet.getByText(/^Saved as “Home to Reims”/)).toBeVisible();
           await inView("saved");
         } finally {

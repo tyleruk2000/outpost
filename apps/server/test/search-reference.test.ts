@@ -66,7 +66,14 @@ async function world(books: SlowBook[], env: Record<string, string> = {}): Promi
 // biome-ignore lint/suspicious/noExplicitAny: tests read lines loosely and assert on them
 type Line = Record<string, any>;
 /** Reads the reference part to its end, noting when each line came. */
-async function readReference(base: string, q: string, signal?: AbortSignal, scope?: "all"): Promise<Array<Line & { at: number }>> {
+async function readReference(
+  base: string,
+  q: string,
+  signal?: AbortSignal,
+  scope?: "all",
+  /** Told of the lines so far as each one comes. */
+  onLine?: (lines: Array<Line & { at: number }>) => void,
+): Promise<Array<Line & { at: number }>> {
   const started = performance.now();
   const response = await fetch(`${base}/api/search/reference?q=${encodeURIComponent(q)}${scope ? `&scope=${scope}` : ""}`, { signal });
   expect(response.headers.get("content-type")).toContain("application/x-ndjson");
@@ -80,6 +87,7 @@ async function readReference(base: string, q: string, signal?: AbortSignal, scop
     for (let at = buffer.indexOf("\n"); at !== -1; at = buffer.indexOf("\n")) {
       lines.push({ ...JSON.parse(buffer.slice(0, at)), at: performance.now() - started });
       buffer = buffer.slice(at + 1);
+      onLine?.(lines);
     }
   }
   return lines;
@@ -107,13 +115,32 @@ describe("the queue in front of kiwix-serve", () => {
   }
 
   it("lets only so many through at once, and answers each in turn", async () => {
-    const queue = createSearchQueue<string>(options);
+    // Each search ends when the test says, not after a time: under load a 30 ms search ran past the 80 ms limit.
+    // The limits are out of the way; they have tests of their own.
+    const queue = createSearchQueue<string>({ ...options, limitMs: 60_000, ceilingMs: 60_000 });
     const log: string[] = [];
-    const asked = ["a", "b", "c", "d"].map((name) => queue.ask(name, slow(log, name, 30)));
+    const finish = new Map<string, () => void>();
+    const held = (name: string) => async () => {
+      log.push(`begin ${name}`);
+      await new Promise<void>((resolve) => finish.set(name, resolve));
+      log.push(`end ${name}`);
+      return name;
+    };
+    const asked = ["a", "b", "c", "d"].map((name) => queue.ask(name, held(name)));
     expect(queue.load()).toEqual({ running: 2, waiting: 2 });
+    await vi.waitFor(() => expect(log).toEqual(["begin a", "begin b"]));
+    // The first to end hands its place to the first waiting, whichever of the two it is.
+    finish.get("b")!();
+    expect(await asked[1]).toEqual({ status: "found", value: "b" });
+    await vi.waitFor(() => expect(log).toContain("begin c"));
+    expect(log).toEqual(["begin a", "begin b", "end b", "begin c"]);
+    expect(queue.load()).toEqual({ running: 2, waiting: 1 });
+    finish.get("a")!();
+    await vi.waitFor(() => expect(log).toContain("begin d"));
+    finish.get("c")!();
+    finish.get("d")!();
     expect(await Promise.all(asked)).toEqual(["a", "b", "c", "d"].map((value) => ({ status: "found", value })));
-    expect(log.slice(0, 2)).toEqual(["begin a", "begin b"]);
-    expect(log.indexOf("begin c")).toBeGreaterThan(log.indexOf("end a"));
+    expect(log.indexOf("begin d")).toBeGreaterThan(log.indexOf("end a"));
     expect(queue.load()).toEqual({ running: 0, waiting: 0 });
   });
 
@@ -237,28 +264,55 @@ describe("search in two parts", () => {
   });
 
   it("answers with what Outpost holds at once, and with each collection's articles as that collection answers", async () => {
-    const { app, base, ids } = await world([book(1, 20), book(2, 20), book(3, 450)]);
+    // The slow collection's full text answers when the test lets it, not after a time: "under 300 ms" for what must
+    // not wait for it failed on a loaded machine. Its limits are out of the way, so that only the test lets it go.
+    let letGo!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      letGo = resolve;
+    });
+    Object.assign(referenceTimings, { archiveLimitMs: 60_000, archiveCeilingMs: 60_000, titleLimitMs: 60_000 });
+    Object.assign(referenceBudgets, { onePartMs: 60_000, inPartsMs: 60_000 });
+    const { app, base, kiwix, ids } = await world([book(1, 20), book(2, 20), book(3, 450, { gate })]);
 
-    const started = performance.now();
-    const own = await app.api("GET", "/api/search?q=water&reference=later");
-    expect(performance.now() - started).toBeLessThan(200);
+    // What Outpost holds comes without the reference collections: one of them never answers until it is let go.
+    const own = await Promise.race([
+      app.api("GET", "/api/search?q=water&reference=later"),
+      sleep(10_000).then(() => "waited for a reference collection" as const),
+    ]);
+    if (own === "waited for a reference collection") throw new Error(own);
     expect(own.body.results.map((result: Line) => result.kind).sort()).toEqual(["document", "note"]);
     expect(own.body).toMatchObject({ total: 2, facets: { document: 1, note: 1 }, warnings: [], referenceToCome: true });
     expect((await app.api("GET", "/api/search?q=water&reference=later&kinds=note")).body.referenceToCome).toBe(true);
-    // Asked in one part, the answer does not carry the field. (Another word: answers are remembered.)
-    expect((await app.api("GET", "/api/search?q=walnut")).body.referenceToCome).toBeUndefined();
     expect(own.body.facets.reference).toBeUndefined();
 
-    const lines = await readReference(base, "water");
+    // Let go once the quick ones and the slow one's titles have come, its full text still being searched.
+    let letGoAt = -1;
+    let stillSearched = false;
+    // Let go in any case in the end, so that a fault fails on what came rather than on the test's time.
+    const regardless = setTimeout(letGo, 12_000);
+    const lines = await readReference(base, "water", undefined, undefined, (seen) => {
+      if (letGoAt >= 0) return;
+      const quick = finals(seen).filter((line) => line.collectionId !== ids[2]).length === 2;
+      const titles = seen.some((line) => line.type === "collection" && line.done === false && line.collectionId === ids[2]);
+      if (!quick || !titles) return;
+      stillSearched = kiwix.started.includes("book-03: water") && kiwix.running() > 0;
+      letGoAt = seen.length;
+      letGo();
+    });
+    clearTimeout(regardless);
     expect(lines[0]).toMatchObject({ type: "start", collections: 3, more: 0, ranked: true });
     const last = finals(lines);
     expect(last.map((line) => line.title)).toEqual(["Book 01", "Book 02", "Book 03"]);
     // The slow collection held nothing back: the quick ones were sent while it was still being searched, and its
     // titles, which kiwix-serve finds at once, before its full text.
-    expect(last[1]!.at).toBeLessThan(300);
-    expect(last[2]!.at).toBeGreaterThanOrEqual(440);
+    expect(letGoAt, "the quick collections and the slow one's titles came before it was let go").toBeGreaterThan(0);
+    expect(stillSearched).toBe(true);
+    expect(lines.indexOf(last[1] as (typeof lines)[number])).toBeLessThan(letGoAt);
+    expect(lines.indexOf(last[2] as (typeof lines)[number])).toBeGreaterThanOrEqual(letGoAt);
     const firstLook = lines.find((line) => line.type === "collection" && line.done === false && line.collectionId === ids[2]);
-    expect(firstLook!.at).toBeLessThan(300);
+    expect(lines.indexOf(firstLook!)).toBeLessThan(letGoAt);
+    // Asked in one part, the answer does not carry the field. (Another word: answers are remembered.)
+    expect((await app.api("GET", "/api/search?q=walnut")).body.referenceToCome).toBeUndefined();
     expect(firstLook!.results.map((result: Line) => result.title)).toEqual(["Water", "Water wheel", "Watermill"]);
     expect(last[0]).toMatchObject({ type: "collection", collectionId: ids[0], done: true });
     expect(last[0]!.results).toHaveLength(3);

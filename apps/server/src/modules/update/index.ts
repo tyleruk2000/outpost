@@ -48,6 +48,7 @@ import { type JobRow, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { VERSION } from "../../core/version.ts";
 import { startBackup, verifyBackupFile } from "../backup/archive.ts";
 import { assertBackupRight, backupRight } from "../backup/right.ts";
+import type { OpenedInLocation } from "../storage/service.ts";
 import { detectHost } from "../storage/shares/host.ts";
 import type { PublicKey } from "./minisign.ts";
 import { checkManifest, compareReleases, MAX_IMAGE_BYTES, ReleaseRefused, releaseKey, thisPlatform, unpackRelease } from "./release.ts";
@@ -277,12 +278,16 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
       await fs.promises.mkdir(incoming, { recursive: true });
       let file: string;
       let temporary: string | null = null;
+      let opened: OpenedInLocation | null = null;
       try {
         if (payload.source === "upload") {
           file = resolveInside(incoming, payload.file);
           temporary = file;
         } else if (payload.source === "storage") {
-          file = await ctx.services.storage.resolveFollowingLinks(payload.locationId, payload.relPath);
+          // Opened once and read through what was opened, so a link swapped in at its name is not followed.
+          opened = await ctx.services.storage.openFollowingLinks(payload.locationId, payload.relPath);
+          if (!opened.stat.isFile()) throw new ReleaseRefused("That is not a release file.");
+          file = opened.readPath;
         } else {
           temporary = path.join(incoming, `${newId()}.part`);
           file = temporary;
@@ -300,6 +305,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
         if (error instanceof ReleaseRefused || error instanceof AppError) throw new PermanentJobError(messageOf(error));
         throw new PermanentJobError(`The release file could not be checked: ${messageOf(error)}`);
       } finally {
+        await opened?.close();
         if (temporary) await fs.promises.rm(temporary, { force: true }).catch(() => undefined);
         changed();
       }

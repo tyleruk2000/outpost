@@ -97,6 +97,7 @@ const lands: Array<[string, string | null]> = [
   ["checkers", "Games: Draughts"],
   ["chess", "Games: Chess"],
   ["worm", "Games: Snake"],
+  ["angling", "Games: Fishing"],
   ["help", "Help"],
   ["manual", "Help"],
   ["docker", "Help"],

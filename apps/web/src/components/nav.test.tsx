@@ -178,16 +178,16 @@ describe("the sidebar", () => {
         .getAllByRole("link")
         .map((link) => link.textContent),
     ).toEqual([
+      "Frequencies to listen to",
+      "Heard on the radio",
+      "Satellites",
+      "Licences and band plans",
+      "Morse trainer",
+      "Repeaters",
       "HF propagation",
       "HF coverage",
       "Communication plans",
       "Contact log",
-      "Repeaters",
-      "Morse trainer",
-      "Frequencies to listen to",
-      "Satellites",
-      "Licences and band plans",
-      "Heard on the radio",
     ]);
     expect(within(under).getByRole("link", { name: "Communication plans" })).toHaveAttribute("aria-current", "page");
     expect(within(sidebar).getByRole("link", { name: "Radio" })).not.toHaveAttribute("aria-current");
@@ -214,16 +214,16 @@ describe("the sidebar", () => {
         .map((item) => item.textContent?.trim()),
     ).toEqual([
       "Radio",
+      "Frequencies to listen to",
+      "Heard on the radio",
+      "Satellites",
+      "Licences and band plans",
+      "Morse trainer",
+      "Repeaters",
       "HF propagation",
       "HF coverage",
       "Communication plans",
       "Contact log",
-      "Repeaters",
-      "Morse trainer",
-      "Frequencies to listen to",
-      "Satellites",
-      "Licences and band plans",
-      "Heard on the radio",
     ]);
     await user.click(within(menu).getByRole("menuitem", { name: "Repeaters" }));
     expect(screen.getByRole("status", { name: "Address" })).toHaveTextContent("/radio/repeaters");
@@ -292,6 +292,7 @@ describe("the Games section", () => {
     expect(games.children!.map((child) => [child.label, child.to])).toEqual([
       ["Chess", "/games/chess"],
       ["Snake", "/games/snake"],
+      ["Fishing", "/games/fishing"],
       ["Pairs", "/games/pairs"],
       ["Sudoku", "/games/sudoku"],
       ["Solitaire", "/games/solitaire"],
@@ -320,5 +321,8 @@ describe("the Radio screen", () => {
     const radio = allNav.find((item) => item.to === "/radio")!;
     const hrefs = screen.getAllByRole("link").map((link) => link.getAttribute("href"));
     for (const child of radio.children!) expect(hrefs).toContain(child.to);
+    // In the sidebar and the More sheet in the order the Radio screen lists them.
+    const listed = hrefs.filter((href, index) => radio.children!.some((child) => child.to === href) && hrefs.indexOf(href) === index);
+    expect(radio.children!.map((child) => child.to)).toEqual(listed);
   });
 });
