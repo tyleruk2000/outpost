@@ -396,11 +396,38 @@ describe("the answer, repeated titles and whose plans", () => {
     expect(screen.queryByText(/showing results with some/)).not.toBeInTheDocument();
   });
 
-  it("says what the library does not mention when nothing matches", async () => {
+  it("says only that nothing of your own mentions a word when reference collections were not searched", async () => {
     serveSearch(() => ownAnswer([], { referenceToCome: false, notInLibrary: ["sharpen", "axe"] }));
     show("/search?q=how%20to%20sharpen%20an%20axe");
     expect(await screen.findByRole("heading", { name: "Nothing matches “how to sharpen an axe”" })).toBeInTheDocument();
-    expect(screen.getByText("Nothing in your library mentions “sharpen” or “axe”.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing of your own mentions “sharpen” or “axe”.")).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing in your library mentions/)).not.toBeInTheDocument();
+  });
+
+  it("says the library does not mention a word only once every reference collection was searched", async () => {
+    const server = serveSearch(() => ownAnswer([], { notInLibrary: ["axe"] }));
+    show("/search?q=axe");
+    await waitFor(() => expect(server.reference).toHaveLength(1));
+    await server.send({ type: "start", collections: 2 }, collectionLine("Knots"), collectionLine("Wikivoyage"));
+    await server.end({ searched: 2 });
+    expect(await screen.findByText("Nothing in your library mentions “axe”.")).toBeInTheDocument();
+  });
+
+  it("says nothing of your own mentions it, with the way to search the rest, when some collections were left", async () => {
+    const server = serveSearch(() => ownAnswer([], { notInLibrary: ["axe"] }));
+    show("/search?q=axe");
+    await waitFor(() => expect(server.reference).toHaveLength(1));
+    await server.send({ type: "start", collections: 1, more: 4, ranked: true }, collectionLine("Knots"));
+    await server.end({ searched: 1, more: 4 });
+    expect(await screen.findByText("Nothing of your own mentions “axe”.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Search all reference collections" })).toBeInTheDocument();
+  });
+
+  it("says one thing, not two, when no word of it is in the library and pages near in meaning are held back", async () => {
+    serveSearch(() => ownAnswer([], { referenceToCome: false, looseHeld: 3, notInLibrary: ["zzqq"], query: "zzqq" }));
+    show("/search?q=zzqq");
+    expect(await screen.findByText(/No word of it is in your library/)).toBeInTheDocument();
+    expect(screen.queryByText(/mentions “zzqq”/)).not.toBeInTheDocument();
   });
 
   it("says which word was searched without when the rest still says what it is about", async () => {

@@ -5,8 +5,8 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { wordFormsOf } from "../src/modules/search/forms.ts";
-import { alternateQuery, expandQuery, parseQuery, plainQuery, toFtsQuery } from "../src/modules/search/query.ts";
 import { ACTION_SHARE, termShares } from "../src/modules/search/keyword.ts";
+import { alternateQuery, expandQuery, parseQuery, plainQuery, toFtsQuery } from "../src/modules/search/query.ts";
 import { FORM_CREDIT, scoreFields, scoringTerms } from "../src/modules/search/score.ts";
 import { editDistance } from "../src/modules/search/suggest.ts";
 import { findExpansions, SYNONYM_ENTRIES, spellingsOf } from "../src/modules/search/synonyms.ts";

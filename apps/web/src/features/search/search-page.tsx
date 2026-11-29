@@ -583,6 +583,9 @@ export default function SearchPage() {
   const referenceBelow = kind === "" && Boolean(data?.referenceToCome) && reference.status !== "idle";
   const trouble = referenceTrouble(reference);
   const referenceHasSomething = reference.status === "searching" || reference.results.length > 0 || trouble.length > 0;
+  /** Your own and every reference collection were searched, all of them answering: only then is it "your library". */
+  const wholeLibrarySearched =
+    referenceBelow && reference.status === "done" && reference.more === 0 && reference.missing.length === 0 && !reference.problem;
   const referencePages = Math.max(1, Math.ceil(steady.shown.length / PAGE_SIZE));
   const referencePage = Math.min(page, referencePages);
   // On "Everything", what would have to be downloaded is listed apart, last of all: after a person's own results and after
@@ -837,9 +840,18 @@ export default function SearchPage() {
           ) : data && data.results.length === 0 && data.places.length === 0 && !(referenceBelow && referenceHasSomething) ? (
             <div className="mt-8 max-w-[52ch]">
               <h2 className="font-title text-heading">Nothing matches “{data.query}”</h2>
-              {/* Words no passage holds: the library has nothing on them, which says more than that nothing matched. */}
-              {data.notInLibrary?.length ? (
-                <p className="mt-2 text-body text-ink">Nothing in your library mentions {quoted(data.notInLibrary)}.</p>
+              {/* Words no passage of your own holds. The whole library only once every reference collection was searched
+                  too; otherwise your own, with the way to search the rest. Not beside "No word of it is in your library". */}
+              {data.notInLibrary?.length && !data.looseHeld ? (
+                <>
+                  <p className="mt-2 text-body text-ink">
+                    {wholeLibrarySearched ? "Nothing in your library mentions" : "Nothing of your own mentions"} {quoted(data.notInLibrary)}
+                    .
+                  </p>
+                  {referenceBelow ? (
+                    <SearchAll reference={reference} onAll={() => setParam("collections", "all")} className="mt-3" />
+                  ) : null}
+                </>
               ) : null}
               {data.didYouMean ? <DidYouMean suggestion={data.didYouMean} to={searchFor(data.didYouMean.query)} /> : null}
               {/* On a narrow column the switch is folded with the results' explanations; with no results it is here. */}

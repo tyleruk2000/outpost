@@ -222,7 +222,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - A search that found nothing because no page held most of its words shows the closest
   pages, holding two of its words or more, under "No result has every word; showing
   results with some"; and when the library holds nothing on what was asked, the empty
-  screen says which words it never mentions (29 November 2026).
+  screen says which words nothing of your own mentions, or nothing in your library once
+  every reference collection was searched (29 November 2026).
 - A verb with a medical and an everyday sense is read by what the question names beside
   it: "shock the pool" and "how to dress for winter" no longer favour medical sources,
   "set a broken bone" now does (29 November 2026).
