@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { wordFormsOf } from "../src/modules/search/forms.ts";
 import { alternateQuery, expandQuery, parseQuery, plainQuery, toFtsQuery } from "../src/modules/search/query.ts";
+import { ACTION_SHARE, termShares } from "../src/modules/search/keyword.ts";
 import { FORM_CREDIT, scoreFields, scoringTerms } from "../src/modules/search/score.ts";
 import { editDistance } from "../src/modules/search/suggest.ts";
 import { findExpansions, SYNONYM_ENTRIES, spellingsOf } from "../src/modules/search/synonyms.ts";
@@ -384,6 +385,25 @@ describe("other forms of the same word", () => {
     // "get" is one letter from "let", but it is a word ("get", "keep", "put"... query.ts ACTION_WORDS), not a slip.
     expect((await search(test, "get fit")).didYouMean).toBeNull();
     expect((await search(test, "kept fresh")).didYouMean).toBeNull();
+  });
+
+  it("weighs a word that says what to do for less only beside what the question is about", () => {
+    expect(termShares(["change", "car", "battery"])).toEqual([ACTION_SHARE, 1, 1]);
+    // "back" is also the back ("back pain"), "off" changes the meaning, "go" names a go bag: never weighed down.
+    expect(termShares(["back", "pain"])).toEqual([1, 1]);
+    expect(termShares(["turn", "off", "gas"])).toEqual([1, 1, 1]);
+    expect(termShares(["go", "bag"])).toEqual([1, 1]);
+    // Nothing else to be about: the words that say what to do are the subject.
+    expect(termShares(["keep", "going"])).toEqual([1, 1]);
+  });
+
+  it("counts terms, not words, when it asks for two of them in a partial match", async () => {
+    const test = await app();
+    note(test, "power", "Power cut checklist", "In a power cut, use torches, not candles.");
+    note(test, "kettle", "Tea", "Put the kettle on.");
+    note(test, "whistle", "Signals", "Six blasts on a whistle.");
+    // "power cut" is one term of three: a page holding it alone holds one of them.
+    expect(ids(await search(test, "power cut kettle whistle"))).toEqual([]);
   });
 
   it("never takes a word for a slip for another word of the same question", async () => {

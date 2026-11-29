@@ -275,9 +275,11 @@ export const ACTION_WORDS: ReadonlySet<string> = new Set(
  * The small words of a phrasal verb and verbs that say nothing of their own: "top up", "put on", "went out", "work
  * out", "get going". Kept (the lights going out is not their coming on), but, as `ACTION_WORDS`, they say what is
  * done, not what about.
+ *
+ * Not "back" (the back: "back pain"), "off" (it changes the meaning: "turn off the gas") or "go" (a "go bag").
  */
 export const PARTICLES: ReadonlySet<string> = new Set(
-  "up out down over away back off go goes going went gone got getting gets new".split(" "),
+  "up out down over away goes going went gone got getting gets new".split(" "),
 );
 
 /** The words of a question a title would hold: those that matter, without the action words. All of them if none is left. */

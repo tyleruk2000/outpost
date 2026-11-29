@@ -126,7 +126,7 @@ export function forgetPassageCount(sqlite: Database.Database): void {
 }
 
 /**
- * What a term that only says what to do or how ("swap", "keep", "put", "up", "went": query.ts `ACTION_WORDS` and
+ * What a term that only says what to do or how ("change", "keep", "put", "up", "went": query.ts `ACTION_WORDS` and
  * `PARTICLES`) weighs beside what the question is about, as a share of its rarity. A page on the coolant answers
  * "top up the coolant" though it never says "top up"; a page that says "top up" about oil does not.
  */
@@ -134,13 +134,22 @@ export const ACTION_SHARE = 0.75;
 /** The share of its rarity a term weighs: `ACTION_SHARE` for one that only says what to do, else all of it. */
 export const termShare = (term: string) =>
   term.split(" ").every((word) => ACTION_WORDS.has(word.toLowerCase()) || PARTICLES.has(word.toLowerCase())) ? ACTION_SHARE : 1;
+/**
+ * The share of each term of a question (`termShare`): all of it for every term when none is about anything else, since
+ * then the words that say what to do are the subject ("keep going").
+ */
+export function termShares(required: readonly string[]): number[] {
+  const shares = required.map(termShare);
+  return shares.every((share) => share < 1) ? shares.map(() => 1) : shares;
+}
 
 /** The weight of each term: how rare it is in the index. `counts` when already known (`countTerms`). */
 export function weighTerms(sqlite: Database.Database, parsed: ParsedQuery, counts?: number[], hidden?: ReadonlySet<number>): ScoringTerm[] {
   if (parsed.required.length < 2) return scoringTerms(parsed, () => 1);
   const rows = passageCount(sqlite, hidden);
   const held = counts ?? countTerms(sqlite, parsed, hidden);
-  return scoringTerms(parsed, (term, index) => inverseFrequency(rows, held[index]!) * termShare(term));
+  const shares = termShares(parsed.required);
+  return scoringTerms(parsed, (_, index) => inverseFrequency(rows, held[index]!) * shares[index]!);
 }
 
 export function rankKeyword(
@@ -306,7 +315,7 @@ export function rankKeyword(
     let kept = scored.filter((item) => item.parts.coverage * share >= RELAXED_COVERAGE);
     // Nothing at all, of any kind: the best partial matches, said to be so, rather than nothing. Only while most of what
     // the question is about is in the library ("sharpen an axe" in a library holding neither is not answered by a page
-    // that says "sharpen"), and only items that hold something it is about and more than one of its words: one word
+    // that says "sharpen"), and only items that hold something it is about and more than one of its terms ("power cut" is one): one word
     // alone ("runs" for "kid has the runs") finds pages on anything.
     const aboutLacking = about.filter((isAbout, index) => isAbout && lacking[index]).length;
     const aboutCount = about.filter(Boolean).length;
@@ -315,7 +324,7 @@ export function rankKeyword(
       kept = scored.filter(
         (item) =>
           item.parts.coverage * without >= SOME_WORDS &&
-          item.parts.found >= 2 &&
+          parsed.required.filter((term) => !item.parts.missing?.includes(term)).length >= 2 &&
           parsed.required.some((term, index) => about[index] && !lacking[index] && !item.parts.missing?.includes(term)),
       );
       if (kept.length > 0) leaveOutUsed = lacking.some(Boolean);
