@@ -31,7 +31,8 @@ test.describe("how search was tuned", () => {
 
     const drawn = await checkDiagrams(page);
     expect(drawn.map((each) => each.name)).toEqual(DIAGRAMS);
-    await expect(page.getByText(/nDCG@5 = 9\.71 ÷ 12\.07 = 0\.804/)).toBeVisible();
+    // The ideal grades for "cpr" include a title-only article that names the subject, graded 2 since 28 November.
+    await expect(page.getByText(/nDCG@5 = 9\.71 ÷ 12\.85 = 0\.756/)).toBeVisible();
 
     for (const theme of ["light", "dark"] as const) {
       await page.evaluate((t) => localStorage.setItem("outpost.theme", t), theme);

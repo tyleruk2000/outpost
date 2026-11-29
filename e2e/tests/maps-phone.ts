@@ -141,7 +141,13 @@ export async function chooseEnd(page: Page, label: string, place: string | RegEx
     .first();
   if (!(await picker.isVisible())) await (tap ? row.tap() : row.click());
   await expect(picker).toBeVisible();
-  const option = picker.getByRole("option", { name: typeof place === "string" ? new RegExp(`^${literal(place)}`) : place }).first();
+  const named = typeof place === "string" ? new RegExp(`^${literal(place)}`) : place;
+  // A saved place chosen before in this browser is under Recent, a list of buttons, and not listed again as an option
+  // (maps-redesign.md, part 5). Its ✕ has no words of its own, so a button with the place's words is the place.
+  const option = picker
+    .getByRole("option", { name: named })
+    .or(picker.getByRole("region", { name: "Recent" }).getByRole("button").filter({ hasText: named }))
+    .first();
   await (tap ? option.tap() : option.click());
   await expect(picker).toBeHidden();
 }
