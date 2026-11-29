@@ -1,5 +1,6 @@
 import { lampRoomBook } from "./epub";
 import { api, clearPages, expect, test, watchForErrors } from "./fixtures";
+import { MAPS_SHEET, openTools } from "./maps-phone";
 
 test.describe("on a phone", () => {
   test("uses the bottom bar and the More sheet instead of the sidebar", async ({ page }) => {
@@ -296,8 +297,11 @@ test.describe("on a phone", () => {
     await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
     await page.getByRole("button", { name: "Dismiss" }).click();
 
-    await page.getByRole("button", { name: "Record a track", exact: true }).click();
-    // What a browser will not do is said before the start, and fits the screen.
+    // Taken up from the Tools sheet (docs/development/maps-redesign.md, part 2).
+    const tools = await openTools(page);
+    await tools.getByRole("button", { name: /^Record a track/ }).click();
+    // What a browser will not do is said before the start, and fits the screen; the card has the sheet's place.
+    await expect(page.locator(MAPS_SHEET)).toBeHidden();
     const intro = page.getByRole("region", { name: "Record a track" });
     await expect(intro).toContainText("A recording runs only while this screen is on and Outpost is in front.");
     const start = intro.getByRole("button", { name: "Start recording" });
@@ -317,8 +321,9 @@ test.describe("on a phone", () => {
       expect(box.height, name).toBeGreaterThanOrEqual(40);
       expect(box.width, name).toBeGreaterThanOrEqual(40);
     }
-    // The map's own tools are not under the folded card.
-    await expect(page.getByRole("button", { name: "Measure a distance" })).toBeVisible();
+    // The map's own tools are not under the folded card, and the sheet is back beside it.
+    await expect(page.getByRole("button", { name: "Tools", exact: true })).toBeVisible();
+    await expect(page.locator(MAPS_SHEET).getByRole("button", { name: "Directions", exact: true }).first()).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
 

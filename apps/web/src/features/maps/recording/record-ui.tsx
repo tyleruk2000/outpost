@@ -146,13 +146,15 @@ export function RecordButton() {
 }
 
 /** The same button as an entry in the list the map's controls are drawn from (`mapTools`), so the phone's menu has it too. */
-export function useRecordTool(): MapTool | null {
+export function useRecordTool(): (MapTool & { cardOpen: boolean }) | null {
   const { recorder, state } = useRecorder();
   const view = useCardView();
   // A browser with no geolocation at all has nothing to record with, as it has nothing to locate with.
   if (recorder.ability() === "unsupported") return null;
   const active = state.phase !== "idle";
   return {
+    // Its card is open, whole (not folded to its line): on a phone it takes the sheet's place, as a card in hand does.
+    cardOpen: view === "intro" || (active && view === "open"),
     id: "record",
     group: "record",
     label: active
@@ -835,7 +837,11 @@ export function TrackRecording({ engine, onShowTrack }: { engine: MapEngine | nu
 
   return (
     <>
-      <div ref={cards} className="pointer-events-none flex w-full flex-col items-center gap-2 empty:hidden phone:min-h-[52px] phone:shrink">
+      <div
+        ref={cards}
+        data-recording-cards=""
+        className="pointer-events-none flex w-full flex-col items-center gap-2 empty:hidden phone:min-h-[52px] phone:shrink"
+      >
         {state.pending.length > 0 ? (
           <Waiting recorder={recorder} pending={state.pending} onDiscard={(entry) => setDiscarding({ what: "waiting", entry })} />
         ) : null}
