@@ -17,7 +17,7 @@ import {
   type TrackDto,
   type TrackWithGeometryDto,
 } from "@outpost/shared";
-import { CircleAlert, FileUp, Layers, PanelLeftOpen, Radar, Route as RouteIcon, Wrench } from "lucide-react";
+import { CircleAlert, FileUp, Layers, PanelLeftOpen, Radar, Route as RouteIcon } from "lucide-react";
 import { type DragEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -42,7 +42,7 @@ import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { cn, plural } from "@/lib/utils";
 import { LayersSheet } from "./browse/layers-sheet";
-import { LayersButton, NamedMapButton, PhoneMapButtons, WideMapButtons } from "./browse/map-buttons";
+import { LayersButton, NamedMapButton, PhoneMapButtons, WideMapButtons, WideToolsButton } from "./browse/map-buttons";
 import { phonePage, phoneTarget, type StoredTab } from "./browse/sheet-page";
 import { ToolsSheet } from "./browse/tools-sheet";
 import { useBrowse } from "./browse/use-browse";
@@ -62,6 +62,7 @@ import { DirectionsPanel } from "./directions/directions-panel";
 import { DirectionsPicker } from "./directions/picker";
 import { DirectionsBar } from "./directions/route-bar";
 import { DirectionsSheet } from "./directions/route-sheet";
+import { roadLine, useShownLines } from "./directions/shown-line";
 import { type PickerTarget, useDirections } from "./directions/use-directions";
 import { directionsBounds, endsData, whereIAmState } from "./directions/words";
 import { DrawBar, DrawSheet } from "./draw/draw-task";
@@ -124,9 +125,8 @@ import { useReach } from "./reach/reach-tool";
 import { foldRecordingCard, TrackRecording, useRecordTool } from "./recording/record-ui";
 import { useResection } from "./resection/resection-card";
 import { ROAD_ROUTE_SOURCE, shownRouteData } from "./road-route/layers";
-import { pointName } from "./road-route/point-field";
-import type { RoadRouteIntent, ShownRoute } from "./road-route/road-route-panel";
 import { addRoadsLink } from "./road-route/route-needs";
+import { pointName, type RoutePointChoice } from "./road-route/words";
 import { SearchBox } from "./search-box";
 import { DesktopPanel, type Detent, MobileSheet, PANEL_TABS, type PanelTab, PEEK_HEIGHT } from "./side-panel";
 import { TaskFrameProvider } from "./task/frame";
@@ -268,12 +268,9 @@ export default function MapsPage() {
   const [routePreview, setRoutePreview] = useState<TrackWithGeometryDto | null>(null);
   /** The page to print was asked for in the address (/maps?print=1, from the quick search): taken up once the map is drawn. */
   const [printAsked, setPrintAsked] = useState(false);
-  /** The route Directions or a saved road route's page draws, with the leg picked out. */
-  const [roadShown, setRoadShown] = useState<{ route: ShownRoute; selected: number | null } | null>(null);
-  const showRoadRoute = useCallback(
-    (route: ShownRoute | null, selected: number | null) => setRoadShown(route ? { route, selected } : null),
-    [],
-  );
+  /** The lines Directions and a saved road route's page or card draw, each its own (directions/shown-line.ts). */
+  const lines = useShownLines();
+  const showRoadRoute = lines.showSaved;
   const [profilePoint, setProfilePoint] = useState<LatLon | null>(null);
   /** The menu for a point on the map; `keyboard` when it was opened for the centre from the keyboard, which then has it back. */
   const [contextMenu, setContextMenu] = useState<{
@@ -309,7 +306,7 @@ export default function MapsPage() {
     engine,
     home: directionsHome ? { name: directionsHome.name, lat: directionsHome.lat, lon: directionsHome.lon, at: directionsHome.at } : null,
     enabled: true,
-    onShow: showRoadRoute,
+    onShow: lines.showPlanned,
   });
   const phoneDirections = !isDesktop && directions.active;
   /** The task in hand on a phone (task/): its bar at the top in place of the search bar, its sheet at the foot. */
@@ -668,13 +665,17 @@ export default function MapsPage() {
     engine.setOverlay("o-track-ends", data.ends);
   }, [engine, geometries, tracks.data, trackId, reshapingId, routePreview]);
 
+  // A saved route's line while its page or card has it, else Directions' route, or its two ends while it has none.
+  const roadShown = useMemo(
+    () => roadLine({ saved: lines.saved, planned: lines.planned, active: directions.active, points: directions.points }),
+    [lines.saved, lines.planned, directions.active, directions.points],
+  );
   useEffect(() => {
-    // While a route is being planned on a phone its two ends are marked, so that the map says what was asked.
     engine?.setOverlay(
       ROAD_ROUTE_SOURCE,
-      !roadShown && directions.active ? endsData(directions.points) : shownRouteData(roadShown?.route ?? null, roadShown?.selected ?? null),
+      roadShown && "ends" in roadShown ? endsData(roadShown.ends) : shownRouteData(roadShown?.route ?? null, roadShown?.selected ?? null),
     );
-  }, [engine, roadShown, directions.active, directions.points]);
+  }, [engine, roadShown]);
 
   // The middle of the map is marked while the map itself has the keyboard, so "add a point at the centre" can be aimed.
   useEffect(() => {
@@ -1011,7 +1012,7 @@ export default function MapsPage() {
     if (next === "add-place" && isDesktop) toast(`${pressWord()} the map where the place is.`, { id: ADD_PLACE_HINT });
   };
   /** Directions with one end set: from the menu at a point, a found place's card, Nearest. A wide panel is opened for it. */
-  const startRoadRoute = (role: RoadRouteIntent["role"], point: RoadRouteIntent["point"]) => {
+  const startRoadRoute = (role: "from" | "to", point: RoutePointChoice) => {
     setContextMenu(null);
     setPin(null);
     if (tool === "draw") closeDrawing();
@@ -1317,7 +1318,9 @@ export default function MapsPage() {
     });
     // A route found in OpenStreetMap is credited while it is on the map, whatever the map beneath it is.
     const withImagery = [...satellite.credits, ...reference.credits, ...base];
-    return routePreview || roadShown || anyFoundRoute(geometries) ? [...withImagery, ROUTE_CREDIT] : withImagery;
+    return routePreview || (roadShown && !("ends" in roadShown)) || anyFoundRoute(geometries)
+      ? [...withImagery, ROUTE_CREDIT]
+      : withImagery;
   }, [sources.data, hasTiles, hillshade, contours, geometries, routePreview, roadShown, satellite.credits, reference.credits]);
   // Not while a route is being planned: that panel says what it needs itself.
   const firstUse = sources.isSuccess && !hasTiles && !mapDownloading && !firstUseDismissed && !offlineVisible && !directions.active;
@@ -1423,7 +1426,7 @@ export default function MapsPage() {
     page,
     busy: tool !== "browse" || Boolean(pin || moving || draft) || inTask,
     map: { engine, format, markers, tracks, allTracks, detent },
-    ui: { setPanel, setDetent, navigate, raiseSheet, lowerSheet, showSun },
+    ui: { setPanel, setDetent, raiseSheet, lowerSheet, showSun },
     open: { openMarker, editMarker, openTrack, startMove, moveFromList, startRoadRoute, changeTool, hereNow },
     place: { draft, setDraft, savedDraft, saveDraft, saveMarker, deleteMarker },
     route: {
@@ -1687,9 +1690,8 @@ export default function MapsPage() {
    * The Layers and Tools lists: sheets from the foot on a phone, popovers from their named buttons over a wide map. The
    * same lists either way (browse/layers-sheet.tsx, browse/tools-sheet.tsx).
    */
-  const named = (word: "Layers" | "Tools") => (
-    <NamedMapButton icon={word === "Layers" ? <Layers /> : <Wrench />} word={word} data-map-tools={word === "Tools" ? "" : undefined} />
-  );
+  const named = (word: "Layers" | "Tools") =>
+    word === "Layers" ? <NamedMapButton icon={<Layers />} word="Layers" /> : <WideToolsButton tools={tools} />;
   const layersList = (
     <LayersSheet
       at={inTask ? null : browse.layersAt}

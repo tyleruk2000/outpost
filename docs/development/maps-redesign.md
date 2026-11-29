@@ -311,9 +311,25 @@ saved route's page stays, as a saved road route's Details).
   opens the Maps list, as on a phone; the Maps list is where a first visit opens on every
   screen. Quick search's Directions and a `?tab=routes&road=1` link open Directions with its
   picker asking where to, opening the panel if it was hidden.
-- **The old form's code** (`RoadRoutePanel`'s plan view) is no longer reached from the screen;
-  its unit tests still hold the country-needs and crossing words it shares with Directions.
-  Taking it out, with those tests moved to `useDirections`, is left as a follow-up.
+- **The old form's code is gone.** `RoadRoutePanel` is now `SavedRoadRoutePage`
+  (`road-route/saved-route-page.tsx`), a saved route's page and nothing else; `PointField` went
+  with the form, its name for a point kept in `road-route/words.ts`. Its tests of planning, the
+  roads and streets a route needs and the sea crossing now drive Directions.
+- **One line for each owner.** Directions' route and a saved road route's page or card draw
+  their lines apart (`directions/shown-line.ts`): the saved route's while it is open, Directions'
+  again once it is closed, so that the map shows what the panel does.
+- **Where the streets add-on is not installed** the Directions head says, as the old form did,
+  that door to door, walking and cycling come with it, and how to turn it on (or who can).
+- **The picker as a dialog.** Over the whole screen it is modal: Tab goes round inside it and
+  Escape anywhere puts it away. Over the wide panel it is a non-modal dialog beside the map:
+  Escape in it, or a press outside it, puts it away.
+- **The phone model by layout, not width.** A `phone:` variant (`styles/base.css`) matches a
+  phone and the iPad's `data-sheet-side` alike, for what follows the phone's layout (a card's
+  sticky foot, keyboard-only hints, the grey line's key giving way); `maps-wide:` is the rest.
+- **The iPad's camera** keeps the panel's width clear only while the panel is at least half
+  the map's height; lowered, or a task's low sheet, it keeps its height at the foot instead.
+- **Tools in hand.** On a wide screen the Tools button shows the tool in hand by its icon,
+  and says it in its name ("Tools: Measure a distance, in hand").
 
 ## Part 5 — finishing (`outpost-15yj`)
 

@@ -116,7 +116,6 @@ function harness(overrides: Partial<PhoneBrowseInput> = {}) {
       ui: {
         setPanel: calls.setPanel,
         setDetent: calls.setDetent,
-        navigate: vi.fn(),
         raiseSheet: vi.fn(),
         lowerSheet: vi.fn(),
         showSun: vi.fn(),

@@ -280,6 +280,24 @@ for (const setUp of WIDE) {
         await panel.getByRole("radiogroup", { name: "Distances in" }).getByRole("radio", { name: "Miles" }).click();
         await expect(panel.getByRole("heading", { name: /\d mi/ })).toBeVisible({ timeout: 60_000 });
         await panel.getByRole("radiogroup", { name: "Distances in" }).getByRole("radio", { name: "Kilometres" }).click();
+        await expect(panel.getByRole("heading", { name: /\d km/ })).toBeVisible({ timeout: 60_000 });
+
+        // Saved, then opened on its page in Routes: its line is drawn in place of Directions'; back to Routes, the map
+        // draws Directions' route again, as the panel still shows it (the routes' credit is there only while a route is).
+        const routeCredit = page.getByRole("link", { name: "© OpenStreetMap contributors", exact: true });
+        await expect(routeCredit).toBeVisible();
+        await panel.getByRole("button", { name: "Save", exact: true }).click();
+        await expect(panel.getByText(/^Saved as “/)).toBeVisible();
+        await panel.getByRole("button", { name: /^Routes/ }).click();
+        await panel
+          .getByRole("region", { name: "Saved routes" })
+          .getByRole("button", { name: /Leatherhead to Chamonix/ })
+          .click();
+        await expect(panel.getByText(/Kept as it was planned/)).toBeVisible();
+        await panel.getByRole("button", { name: "Routes", exact: true }).click();
+        await expect(panel.getByRole("heading", { name: /\d km/ })).toBeVisible();
+        await expect(routeCredit).toBeVisible();
+        await panel.getByRole("button", { name: "Maps", exact: true }).click();
         // Ended, the rows are there to begin again.
         await panel.getByRole("button", { name: "End directions" }).click();
         await expect(panel.getByRole("button", { name: "To: not chosen. Change" })).toBeVisible();
@@ -290,6 +308,96 @@ for (const setUp of WIDE) {
     });
   });
 }
+
+test.describe("turning an iPad", () => {
+  test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+
+  test("a place being changed and a task in hand survive the turn to the wide layout and back", async ({ page }) => {
+    test.setTimeout(120_000);
+    const maps = await installTestMaps(page);
+    const { marker } = await api(page, "POST", "/api/maps/markers", {
+      name: "Turning hut",
+      isFavorite: true,
+      lat: CENTRE.lat,
+      lon: CENTRE.lon,
+    });
+    try {
+      await page.goto(VIEW);
+      await atRest(page);
+      const dismiss = page.getByRole("button", { name: "Dismiss" });
+      if (await dismiss.isVisible()) await dismiss.tap();
+      // Changed from its card, not saved.
+      const handle = page.locator(MAPS_SHEET).getByRole("button", { name: /^Panel height/ });
+      if (/lowered/.test((await handle.getAttribute("aria-label")) ?? "")) await handle.tap();
+      await page
+        .locator(MAPS_SHEET)
+        .getByRole("button", { name: /^Turning hut/ })
+        .tap();
+      await page
+        .getByRole("region", { name: /Turning hut/ })
+        .getByRole("button", { name: "Edit" })
+        .tap();
+      const name = page.getByRole("textbox", { name: "Name" });
+      await name.fill("Turning hut, renamed");
+      // On its side, 1180 wide: the wide layout, the place's form in the panel with what was typed.
+      await page.setViewportSize({ width: 1180, height: 820 });
+      await expect(page.locator(MAPS_PANEL)).toBeVisible();
+      await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Turning hut, renamed");
+      // Upright again: the place's task with it still.
+      await page.setViewportSize({ width: 820, height: 1180 });
+      await expect(page.locator(MAPS_PANEL)).toHaveCount(0);
+      await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Turning hut, renamed");
+      await page
+        .locator("header[data-task-bar]")
+        .getByRole("button", { name: /^Stop changing/ })
+        .tap();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Discard changes" }).tap();
+
+      // Measuring, with a point: the same measure on its side and upright again.
+      await takeUpTool(page, "Measure a distance");
+      await page.getByRole("button", { name: "Add centre" }).tap();
+      await page.setViewportSize({ width: 1180, height: 820 });
+      const card = page.locator(".outpost-map-card").filter({ has: page.getByRole("heading", { name: "Measure" }) });
+      await expect(card).toContainText("First point set");
+      await page.setViewportSize({ width: 820, height: 1180 });
+      await expect(page.locator("header[data-task-bar]")).toContainText("Measure");
+    } finally {
+      await api(page, "DELETE", `/api/maps/markers/${marker.id}`);
+      await removeTestMaps(page, maps);
+    }
+  });
+});
+
+test.describe("popovers with the largest text", () => {
+  test.use({ viewport: { width: 1024, height: 768 } });
+
+  test("Layers and Tools open wholly on the screen at 1024 by 768", async ({ page }) => {
+    await page.addInitScript(() => {
+      const apply = () => document.documentElement.style.setProperty("font-size", "24px", "important");
+      if (document.documentElement) apply();
+      document.addEventListener("DOMContentLoaded", apply);
+    });
+    const maps = await installTestMaps(page);
+    try {
+      await page.goto(VIEW);
+      await atRest(page);
+      for (const open of [openLayers, openTools]) {
+        const popover = await open(page);
+        const box = (await popover.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.y).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(1024);
+        expect(box.y + box.height).toBeLessThanOrEqual(768);
+        await expect(popover.getByRole("button", { name: "Done" })).toBeInViewport({ ratio: 1 });
+        expect(await wrong(page, '[role="dialog"]'), "the popover").toEqual([]);
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+      }
+    } finally {
+      await removeTestMaps(page, maps);
+    }
+  });
+});
 
 test.describe("links and the kept page on a wide screen", () => {
   test.use({ viewport: { width: 1440, height: 900 } });

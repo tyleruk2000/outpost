@@ -3,13 +3,7 @@
  * door-to-door, walking and cycling routes, reachable areas and building the streets.
  * Query keys start with "streets", which the `streets.changed` event refreshes.
  */
-import type {
-  StreetsReachRequest,
-  StreetsReachResult,
-  StreetsRouteRequest,
-  StreetsRouteResult,
-  StreetsStatusResponse,
-} from "@outpost/shared";
+import type { StreetsReachRequest, StreetsReachResult, StreetsStatusResponse } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
@@ -32,10 +26,6 @@ export const useStreetsStatus = (enabled = true) =>
     staleTime: 30_000,
     enabled,
   });
-
-/** Plans a door-to-door drive, a walk or a ride. One at a time; leaving the panel drops the answer. */
-export const usePlanStreetsRoute = () =>
-  useMutation({ mutationFn: (request: StreetsRouteRequest) => api.post<StreetsRouteResult>("/api/streets/route", request) });
 
 /** The areas reachable from a point; asked again only when the point, the way or the time changes. */
 export function useStreetsReach(request: StreetsReachRequest | null) {

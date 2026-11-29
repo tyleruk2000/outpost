@@ -678,7 +678,7 @@ export function MoveCard({
           <>
             Drag the pin to where the place should be.
             {/* Left out on a phone, where the card shares a small screen with the map and there are no arrow keys. */}
-            <span className="max-md:hidden"> From the keyboard, the arrow keys move it and Shift moves it further.</span>
+            <span className="phone:hidden"> From the keyboard, the arrow keys move it and Shift moves it further.</span>
           </>
         )}
       </p>

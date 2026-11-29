@@ -9,7 +9,7 @@ import { type ReactNode, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { type MapToolsInput, mapTools } from "../map-chrome";
 import { LayersSheet, layerRows } from "./layers-sheet";
-import { buttonsFit, LayersButton, NamedMapButton, PhoneMapButtons, WideMapButtons } from "./map-buttons";
+import { buttonsFit, LayersButton, NamedMapButton, PhoneMapButtons, WideMapButtons, WideToolsButton } from "./map-buttons";
 import { phonePage, phoneTarget } from "./sheet-page";
 import { ToolsSheet, toolRows } from "./tools-sheet";
 
@@ -313,6 +313,18 @@ describe("the named buttons over a wide map", () => {
     // No column of icons, no More.
     expect(screen.queryByRole("button", { name: "More map tools" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Measure a distance" })).toBeNull();
+  });
+
+  it("shows on Tools which tool is in hand, by its icon and in its name", () => {
+    const { rerender } = render(<WideToolsButton tools={mapTools(input())} />);
+    expect(screen.getByRole("button", { name: "Tools" })).not.toHaveAttribute("data-in-hand");
+    rerender(<WideToolsButton tools={mapTools(input({ tool: "measure" }))} />);
+    const button = screen.getByRole("button", { name: "Tools: Measure a distance, in hand" });
+    expect(button).toHaveAttribute("data-in-hand");
+    expect(button).toHaveTextContent("Tools");
+    // A layer switched on is not a tool in hand.
+    rerender(<WideToolsButton tools={mapTools(input({ contours: true }))} />);
+    expect(screen.getByRole("button", { name: "Tools" })).not.toHaveAttribute("data-in-hand");
   });
 
   it("leaves North up out while the map points north", () => {

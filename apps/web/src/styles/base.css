@@ -9,6 +9,26 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/*
+ * Maps' phone model, by layout rather than width: a phone, and an iPad held upright, whose Maps screen has the phone's
+ * bar, map and sheet (its root marked data-sheet-side; features/maps/hooks.ts). `maps-wide` is the rest from 768 px.
+ */
+@custom-variant phone {
+  @media (width < 48rem) {
+    @slot;
+  }
+  &:where([data-sheet-side], [data-sheet-side] *) {
+    @slot;
+  }
+}
+@custom-variant maps-wide {
+  @media (width >= 48rem) {
+    &:not(:where([data-sheet-side], [data-sheet-side] *)) {
+      @slot;
+    }
+  }
+}
+
 @theme inline {
   --color-page: var(--page);
   --color-surface: var(--surface);

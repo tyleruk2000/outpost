@@ -437,6 +437,16 @@ main > .outpost-fill[data-sheet-side] {
   min-height: 0;
   height: auto;
 }
+/* A button in a card over the map may take a second line rather than be wider than the card, as on a phone. */
+[data-sheet-side] .outpost-map-card :is(button, a) {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: start;
+}
+[data-sheet-side] .outpost-map-card {
+  overflow-wrap: anywhere;
+}
 /* The handle's bar in the middle of the handle, beside Nearest and Directions, not under them. */
 [data-sheet-side] .outpost-sheet [data-sheet-peek] > button {
   position: relative;

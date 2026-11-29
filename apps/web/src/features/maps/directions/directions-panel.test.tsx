@@ -173,3 +173,60 @@ describe("Directions at the head of the wide panel", () => {
     expect(onWhole).toHaveBeenCalled();
   });
 });
+
+describe("the picker as a dialog", () => {
+  it("over the panel is not modal: Escape from any of its buttons puts it away, and so does a press outside it", async () => {
+    serve();
+    show();
+    await userEvent.click(within(head()).getByRole("button", { name: /^To: / }));
+    const picker = screen.getByRole("dialog", { name: "Where to?" });
+    expect(picker).not.toHaveAttribute("aria-modal");
+    within(picker).getByRole("button", { name: "Back" }).focus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await userEvent.click(within(head()).getByRole("button", { name: /^To: / }));
+    expect(screen.getByRole("dialog", { name: "Where to?" })).toBeVisible();
+    await userEvent.click(document.body);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("over the whole screen is modal: Tab goes round inside it, and Escape anywhere puts it away", async () => {
+    serve();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <Phone />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    const picker = screen.getByRole("dialog", { name: "Where to?" });
+    expect(picker).toHaveAttribute("aria-modal", "true");
+    for (let step = 0; step < 4; step += 1) {
+      await userEvent.tab();
+      expect(picker).toContainElement(document.activeElement as HTMLElement);
+    }
+    document.body.focus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+function Phone() {
+  const directions = useDirections({ engine, home: HOME, enabled: true, onShow: () => {} });
+  return (
+    <>
+      <button type="button" onClick={() => directions.start({})}>
+        Open directions
+      </button>
+      <DirectionsPicker
+        directions={directions}
+        markers={MARKERS}
+        home={HOME}
+        getCenter={() => ({ lat: 50, lon: 2 })}
+        whereIAm={{ state: "ready" }}
+        onWhereIAm={() => {}}
+      />
+    </>
+  );
+}

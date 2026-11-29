@@ -8,8 +8,10 @@
  */
 import { ArrowUpDown, Circle, Flag, MapPin, Plus, X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
+import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/misc";
+import { useCanChange } from "@/features/access/data";
 import { cn } from "@/lib/utils";
 import type { LatLon } from "../lib/geo";
 import { routePace } from "../road-route/directions";
@@ -159,6 +161,7 @@ export function DirectionsPanel({
           {directions.streetsInstalled ? (
             <Segmented<RouteMode> label="Way of travelling" value={directions.mode} onChange={directions.setMode} options={ROUTE_MODES} />
           ) : null}
+          {directions.streets && !directions.streets.installed ? <StreetsAddOn /> : null}
         </div>
       ) : (
         <p className="px-4 pb-3 text-small text-ink-muted">Choose where to, and the route is planned at once, on this Outpost.</p>
@@ -210,5 +213,27 @@ export function DirectionsPanel({
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * Where the streets add-on is not installed there is one way, a drive, and no choice to show: one line says the other
+ * ways exist and how to turn them on, or who can, as the old form said it.
+ */
+function StreetsAddOn() {
+  const canChange = useCanChange();
+  return (
+    <p className="basis-full text-small text-ink-muted">
+      Door to door, walking and cycling routes come with an optional add-on for the streets.{" "}
+      {canChange === false ? "Whoever looks after this Outpost can turn it on." : null}
+      {canChange === true ? (
+        <Link
+          to="/help/road-routes#h-door-to-door-walking-and-cycling"
+          className="text-primary underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+        >
+          How to turn it on
+        </Link>
+      ) : null}
+    </p>
   );
 }

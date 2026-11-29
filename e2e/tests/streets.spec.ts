@@ -31,6 +31,8 @@ test.describe("street routes", () => {
     const places = await installChannelTrip(page);
     try {
       await openPlanner(page, { from: "Leatherhead", to: "Reims" });
+      await expect(page.getByText(/come with an optional add-on for the streets/)).toBeVisible();
+      await expect(page.getByRole("link", { name: "How to turn it on" })).toBeVisible();
       await expect(page.getByRole("radiogroup", { name: "Way of travelling" })).toHaveCount(0);
       // A drive, planned with no button to press.
       await expect(page.locator(MAPS_PANEL).getByRole("heading", { name: /\d km/ })).toBeVisible({ timeout: 60_000 });

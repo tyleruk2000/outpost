@@ -8,7 +8,7 @@
  */
 import type { MarkerDto, RoadDistanceUnit } from "@outpost/shared";
 import { ArrowLeft, Crosshair, House, LocateFixed, MapPin, Star, X } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { searchRowFocus } from "@/components/ui/input";
@@ -23,6 +23,7 @@ import { buildSearchResults } from "../lib/search";
 import { pointName } from "../road-route/point-field";
 import type { RoutePointChoice } from "../road-route/words";
 import { useBoxOf } from "./over-panel";
+import { usePickerFrame } from "./picker-frame";
 import type { Directions, PickerTarget } from "./use-directions";
 import { distanceFrom, type HomeStart, homeDetail, nearestFirst, pointLabel, samePlace, type WhereIAm } from "./words";
 
@@ -87,6 +88,8 @@ export function DirectionsPicker({
   const [active, setActive] = useState(0);
   const inset = useKeyboardInset(open);
   const box = useBoxOf(over, open);
+  const layerRef = useRef<HTMLDivElement>(null);
+  usePickerFrame(layerRef, open, !over, () => directions.closePicker());
   const query = useDebounced(text.trim(), 180);
   const label = picker ? (picker.adding ? `Stop ${picker.index}` : pointLabel(picker.index, points.length)) : "To";
   const forStart = picker !== null && picker.index === 0 && !picker.adding;
@@ -217,8 +220,9 @@ export function DirectionsPicker({
   const layer = (
     <div
       hidden={!open}
+      ref={layerRef}
       role="dialog"
-      aria-modal="true"
+      aria-modal={over ? undefined : "true"}
       aria-label={label === "To" ? "Where to?" : label === "From" ? "Where from?" : `${label}: where?`}
       style={box}
       className={cn("fixed z-(--z-dialog) flex flex-col bg-page", box ? "border-r border-border shadow-float" : "inset-0")}

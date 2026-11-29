@@ -40,13 +40,19 @@ export function mapPadding(input: Omit<PaddingInput, "engine" | "area"> & { heig
   // the coordinates that have stepped aside for it. The box then has all of the clear map, and the centre its middle.
   const cardless = !isDesktop && printing;
   const foot = cardless ? clear.bottom : clear.held;
-  // At the leading edge, the sheet lies beside the map's centre, not under it: only the readout is at the foot.
+  // At the leading edge the sheet lies beside the map's centre while it is tall: the camera keeps its width clear on the
+  // left. Lowered, or a task's low sheet, it is only a corner at the foot: the camera keeps that height clear instead,
+  // and the map has its whole width.
+  const sideCover = inTask ? taskHeight : detentHeight(detent, height, peekHeight);
+  const sideTall = side && sideCover >= height / 2;
   const under = isDesktop
     ? compact
       ? foot
       : 0
     : side
-      ? clear.bottom
+      ? sideTall
+        ? clear.bottom
+        : Math.max(clear.bottom, sideCover)
       : inTask
         ? taskHeight + clear.bottom
         : detentHeight(detent === "peek" ? "peek" : "half", height, peekHeight) + foot;
@@ -61,7 +67,7 @@ export function mapPadding(input: Omit<PaddingInput, "engine" | "area"> & { heig
   const bottom = Math.max(0, Math.min(sheet, height - top - 96));
   // A phone's and a compact wide screen's camera do not keep the room of the buttons on the right (the centre stays the
   // middle), but a fit does, so a route never ends under them.
-  const left = side ? Math.round(Math.min(SIDE_SHEET_REM * rem, width * SIDE_SHEET_SHARE)) : 0;
+  const left = sideTall ? Math.round(Math.min(SIDE_SHEET_REM * rem, width * SIDE_SHEET_SHARE)) : 0;
   // The column of named buttons on the right is 5.5rem wide, 12 px in from the edge (browse/map-buttons.tsx).
   const padding = { top, right: wide ? Math.round(5.5 * rem) + 20 : 0, bottom, left };
   // The cross that marks the centre is 20 px across: a card at the foot stops 12 px short of it. Beside the sheet a card

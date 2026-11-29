@@ -200,3 +200,22 @@ export function WideMapButtons({
     </div>
   );
 }
+
+/**
+ * Tools on a wide screen, the trigger of its popover: with a tool in hand (Measure, Print, a recording running), the
+ * tool's own icon in place of the spanner and its name said with Tools, as the column of icons showed it while in hand.
+ */
+export function WideToolsButton({ tools, ...props }: Omit<ComponentProps<"button">, "children"> & { tools: MapTool[] }) {
+  const inHand = tools.find((tool) => !tool.layer && !tool.choices && tool.pressed && tool.id !== "locate" && tool.id !== "north");
+  return (
+    <NamedMapButton
+      icon={inHand ? inHand.icon : <Wrench />}
+      word="Tools"
+      data-map-tools=""
+      data-in-hand={inHand ? "" : undefined}
+      aria-label={inHand ? `Tools: ${inHand.label.split(":")[0]}, in hand` : undefined}
+      className="data-[in-hand]:bg-primary-soft data-[in-hand]:text-primary-soft-ink"
+      {...props}
+    />
+  );
+}

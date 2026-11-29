@@ -37,11 +37,11 @@ export const mapCardHeader =
   "sticky -top-3.5 z-[1] -mx-3.5 -mt-3.5 flex items-start justify-between gap-3 rounded-t-panel bg-raised px-3.5 pt-3.5";
 
 /**
- * The row of buttons at the foot of a map card. On a phone the card scrolls in what room the
+ * The row of buttons at the foot of a map card. On a phone (and an iPad held upright) the card scrolls in what room the
  * map leaves it, and this row stays in view at its foot, as the header stays at its head.
  */
 export const mapCardFoot =
-  "flex flex-wrap items-center gap-2 max-md:sticky max-md:-bottom-3.5 max-md:-mx-3.5 max-md:-mb-3.5 max-md:rounded-b-panel max-md:bg-raised max-md:px-3.5 max-md:pt-2 max-md:pb-3.5";
+  "flex flex-wrap items-center gap-2 phone:sticky phone:-bottom-3.5 phone:-mx-3.5 phone:-mb-3.5 phone:rounded-b-panel phone:bg-raised phone:px-3.5 phone:pt-2 phone:pb-3.5";
 
 /**
  * A map button with its name under its icon, 44 px wide in pixels like the icons, as tall as its two lines need so

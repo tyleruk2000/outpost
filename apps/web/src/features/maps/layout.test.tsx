@@ -79,10 +79,19 @@ describe("where the map keeps its centre", () => {
   });
 
   it("beside the sheet, with the largest text, keeps no more than 55% of the map's width for it", () => {
-    expect(mapPadding({ ...base, side: true, rem: 24, width: 664 }).padding.left).toBe(365);
+    expect(mapPadding({ ...base, side: true, rem: 24, width: 664, detent: "full" }).padding.left).toBe(365);
   });
 
-  it("beside the sheet, a task's sheet does not move the centre up", () => {
+  it("beside the sheet lowered, or a task's low sheet, keeps only its height at the foot, not the panel's width", () => {
+    const lowered = mapPadding({ ...base, side: true, detent: "peek" }).padding;
+    expect(lowered.left).toBe(0);
+    expect(lowered.bottom).toBe(98);
+    const low = mapPadding({ ...base, side: true, inTask: true, taskHeight: 300 }).padding;
+    expect(low.left).toBe(0);
+    expect(low.bottom).toBe(300);
+  });
+
+  it("beside the sheet, a tall task's sheet does not move the centre up", () => {
     const { padding } = mapPadding({ ...base, side: true, inTask: true, taskHeight: 500 });
     expect(padding.bottom).toBe(98);
     expect(padding.left).toBe(384);

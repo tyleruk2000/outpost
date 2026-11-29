@@ -58,7 +58,7 @@ export async function setLayer(page: Page, name: string, on: boolean): Promise<v
 
 /** Opens the Tools sheet from the button under the search bar. */
 export async function openTools(page: Page): Promise<Locator> {
-  await page.getByRole("button", { name: "Tools", exact: true }).click();
+  await page.getByRole("button", { name: /^Tools(:|$)/ }).click();
   const sheet = page.getByRole("dialog", { name: "Tools" });
   await expect(sheet).toBeVisible();
   return sheet;

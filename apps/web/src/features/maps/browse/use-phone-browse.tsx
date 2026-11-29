@@ -25,7 +25,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, type NavigateFunction } from "react-router";
+import { Link } from "react-router";
 import { toast } from "sonner";
 import { HeardGroup } from "@/features/heard/heard";
 import { SatellitesLayerPanel, type useSatellitesOnMap } from "@/features/satellites/map";
@@ -48,9 +48,9 @@ import { SunPanel } from "../panels/sun-panel";
 import type { usePointRange } from "../radio/point-range";
 import type { useReach } from "../reach/reach-tool";
 import { useSavedRoadRoutes } from "../road-route/data";
-import { type RoadRouteIntent, RoadRoutePanel, SavedRoutesList, type ShownRoute } from "../road-route/road-route-panel";
-import { addRoadsLink } from "../road-route/route-needs";
+import { SavedRoadRoutePage, SavedRoutesList, type ShownRoute } from "../road-route/saved-route-page";
 import { savedRouteBounds } from "../road-route/street-words";
+import type { RoutePointChoice } from "../road-route/words";
 import type { Detent, PanelTab } from "../side-panel";
 import { PanelLoading } from "../ui";
 import { MapsList, measuredFromOf, routeCountOf } from "./maps-list";
@@ -82,7 +82,6 @@ export interface PhoneBrowseInput {
   ui: {
     setPanel: (next: (current: { open: boolean; tab: StoredTab }) => { open: boolean; tab: StoredTab }) => void;
     setDetent: SetState<Detent>;
-    navigate: NavigateFunction;
     raiseSheet: () => void;
     lowerSheet: () => void;
     showSun: () => void;
@@ -93,7 +92,7 @@ export interface PhoneBrowseInput {
     openTrack: (track: TrackDto, fit?: boolean, focus?: boolean) => void;
     startMove: (marker: MarkerDto, from: "map" | "list") => void;
     moveFromList: (marker: MarkerDto) => void;
-    startRoadRoute: (role: RoadRouteIntent["role"], point: RoadRouteIntent["point"]) => void;
+    startRoadRoute: (role: "from" | "to", point: RoutePointChoice) => void;
     changeTool: (tool: Tool) => void;
     hereNow: () => LatLon | null;
   };
@@ -174,7 +173,7 @@ type SheetFocus = { head: true } | { row: Exclude<SheetPage, "maps"> } | null;
 export function usePhoneBrowse(input: PhoneBrowseInput) {
   const { isDesktop, browse, page } = input;
   const { engine, format, markers, tracks, allTracks, detent } = input.map;
-  const { setPanel, setDetent, navigate, raiseSheet, lowerSheet, showSun } = input.ui;
+  const { setPanel, setDetent, raiseSheet, lowerSheet, showSun } = input.ui;
   const { openMarker, editMarker, openTrack, startMove, moveFromList, startRoadRoute, changeTool, hereNow } = input.open;
   const { draft, setDraft, savedDraft, saveDraft, saveMarker, deleteMarker } = input.place;
   const r = input.route;
@@ -187,7 +186,7 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
     browse,
     input.busy,
     () => {
-      if (!r.phoneSaved && !r.directions.active) r.showRoadRoute(null, null);
+      if (!r.phoneSaved) r.showRoadRoute(null, null);
     },
     (gone) => {
       if (gone.kind === "track") r.setTrackId(null);
@@ -325,25 +324,18 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
       />
     ) : r.phoneSaved ? (
       // A saved road route's page: its directions, Rename, Plan it again (into Directions), Delete.
-      <RoadRoutePanel
+      <SavedRoadRoutePage
         key={r.phoneSaved}
-        savedOnly={{
-          id: r.phoneSaved,
-          renameByName: !isDesktop,
-          onPlanAgain: (points, way) => {
-            r.setPhoneSaved(null);
-            r.directions.startWith(points, way);
-          },
+        id={r.phoneSaved}
+        renameByName={!isDesktop}
+        onPlanAgain={(points, way) => {
+          r.setPhoneSaved(null);
+          r.directions.startWith(points, way);
         }}
         engine={engine}
-        markers={markers.data ?? []}
-        intent={null}
-        onIntentHandled={() => {}}
         onClose={() => r.setPhoneSaved(null)}
         onShow={r.showRoadRoute}
         onNeedMap={() => setDetent((current) => (current === "full" ? "half" : current))}
-        onOpenNetworks={(countries) => navigate(addRoadsLink(countries))}
-        onOpenStreets={(country) => navigate(`/maps/data?streets=1${country ? `&country=${country}` : ""}`)}
       />
     ) : r.finding && isDesktop ? (
       // On a phone Find a route is a task of its own (its field in the bar), drawn by the Maps screen.
