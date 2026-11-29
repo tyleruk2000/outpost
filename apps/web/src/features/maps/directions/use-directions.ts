@@ -24,6 +24,7 @@ import { routeNeeds } from "../road-route/route-needs";
 import { isRouteMode, modeAvailable, type RouteMode, streetsMissFor } from "../road-route/street-words";
 import { useStreetsStatus } from "../road-route/streets-data";
 import { crossingOptions, pointName, type RoutePointChoice } from "../road-route/words";
+import { keepDirections, readKept } from "./kept";
 import { useRecentEnds } from "./recent";
 import {
   type DirectionsRoute,
@@ -197,23 +198,36 @@ export function useDirections({
     inputRef.current?.focus({ preventScroll: true });
   }, []);
 
+  /** Opens Directions: with a point handed in, a new route from it; with none, the one kept for the tab, if any (kept.ts). */
   const start = useCallback(
     (input: DirectionsStart = {}) => {
-      const from = defaultStart({ handed: input.from, here: input.here, home, to: input.to });
+      const kept = input.from || input.to ? null : readKept();
+      const next = kept ? kept.points : [defaultStart({ handed: input.from, here: input.here, home, to: input.to }), input.to ?? null];
+      if (kept) {
+        setMode(kept.mode);
+        setCrossing(kept.crossing);
+      }
       setStartedView(engine?.getView?.() ?? null);
-      setPoints([from, input.to ?? null]);
+      setPoints(next);
       setActive(true);
       setView("route");
       setStep(null);
       setStopped(null);
       setChoosing(null);
       fitted.current = null;
-      if (!input.to) focusPicker({ index: 1, adding: false });
-      else if (!from) focusPicker({ index: 0, adding: false });
+      // The end asked for first, then whichever point is still wanted.
+      const end = next.length - 1;
+      const missing = next[end] ? next.indexOf(null) : end;
+      if (missing >= 0) focusPicker({ index: missing, adding: false });
       else setPicker(null);
     },
-    [home, focusPicker, engine],
+    [home, focusPicker, engine, setMode],
   );
+
+  // Kept for the tab while it is open; closed, it stays kept for the next time it is opened.
+  useEffect(() => {
+    if (active) keepDirections({ points, mode: storedMode, crossing });
+  }, [active, points, storedMode, crossing]);
 
   /** Starts with these points and way of travelling, as a saved route's Plan it again hands them over. */
   const startWith = useCallback(
@@ -236,6 +250,16 @@ export function useDirections({
   useEffect(() => {
     if (waitingHere && (!active || picker?.index !== waitingHere.index || picker.adding !== waitingHere.adding)) setWaitingHere(null);
   }, [waitingHere, active, picker]);
+
+  /** Its own Clear: what was kept is forgotten, and Directions starts afresh (the recent ends stay as they are). */
+  const clear = useCallback(
+    (here: LatLon | null = null) => {
+      keepDirections(null);
+      setCrossing("any");
+      start({ here });
+    },
+    [start],
+  );
 
   const close = useCallback(() => {
     if (key && planning) void client.cancelQueries({ queryKey: ["directions", key] });
@@ -350,6 +374,7 @@ export function useDirections({
     error: ready && stopped !== key && plan.isError ? plan.error : null,
     start,
     startWith,
+    clear,
     close,
     choose,
     openPicker: focusPicker,

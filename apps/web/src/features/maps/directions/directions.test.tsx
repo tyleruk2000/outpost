@@ -248,6 +248,9 @@ function Harness() {
       <button type="button" onClick={() => directions.start({})}>
         Open directions
       </button>
+      <button type="button" onClick={() => directions.start({ to: { name: "Chamonix", lat: 45.92, lon: 6.87, from: "place" } })}>
+        Directions to Chamonix
+      </button>
       {directions.active ? <DirectionsBar directions={directions} /> : null}
       {directions.active ? (
         <div style={{ position: "relative" }}>
@@ -452,6 +455,8 @@ describe("Directions on a phone", () => {
     await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Reims/ }));
     await within(screen.getByRole("region", { name: "Directions" })).findByRole("heading", { name: /\d km/ });
     unmount();
+    // Another tab: the route is kept for its tab only (kept.ts), the recent ends on the device.
+    sessionStorage.clear();
     show();
     await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
     const picker = screen.getByRole("dialog", { name: "Where to?" });
@@ -502,6 +507,61 @@ describe("Directions on a phone", () => {
     await userEvent.click(within(screen.getByRole("dialog", { name: "Where from?" })).getByRole("option", { name: /^Where I am/ }));
     expect(onWhereIAm).toHaveBeenCalledWith({ index: 0, adding: false });
     whereIAm = INSECURE;
+  });
+});
+
+describe("Directions kept for the tab", () => {
+  const KEPT = "outpost.maps.directions.kept";
+
+  it("comes back as it was left, however it was left, its ends and stops, way and options; kept in the tab only", async () => {
+    serve();
+    const { unmount } = show();
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Reims/ }));
+    await within(screen.getByRole("region", { name: "Directions" })).findByRole("heading", { name: /\d km/ });
+    await userEvent.click(screen.getByRole("button", { name: "End directions" }));
+    expect(screen.queryByRole("button", { name: /^To: / })).toBeNull();
+    // Opened again: as it was, planned again from what was kept, no picker asking.
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    expect(screen.getByRole("button", { name: "From: Home. Change" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "To: Reims. Change" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Where to?" })).toBeNull();
+    // A reload (the screen made again in the same tab) keeps them too.
+    unmount();
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    expect(screen.getByRole("button", { name: "To: Reims. Change" })).toBeInTheDocument();
+    // In the tab, not on the device: nothing of it in what lasts, and nothing of it sent but the plan itself.
+    expect(JSON.parse(sessionStorage.getItem(KEPT) ?? "null")).toMatchObject({ points: [{ name: "Home" }, { name: "Reims" }] });
+    expect(Object.keys(localStorage)).not.toContain(KEPT);
+    expect(planned.every((body) => !("kept" in (body as object)))).toBe(true);
+  });
+
+  it("starts afresh with its own Clear, leaving the recent ends as they were", async () => {
+    serve();
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Reims/ }));
+    const sheet = screen.getByRole("region", { name: "Directions" });
+    await within(sheet).findByRole("heading", { name: /\d km/ });
+    await userEvent.click(within(sheet).getByRole("button", { name: "Clear the route" }));
+    // Asked where to again, from home, as a Directions opened for the first time.
+    const picker = screen.getByRole("dialog", { name: "Where to?" });
+    expect(sessionStorage.getItem(KEPT)).toBeNull();
+    expect(within(within(picker).getByRole("region", { name: "Recent" })).getByRole("button", { name: /^Reims/ })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    expect(screen.getByRole("dialog", { name: "Where to?" })).toBeInTheDocument();
+  });
+
+  it("a point handed in starts a new route rather than the one kept", async () => {
+    serve();
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Reims/ }));
+    await userEvent.click(screen.getByRole("button", { name: "End directions" }));
+    await userEvent.click(screen.getByRole("button", { name: "Directions to Chamonix" }));
+    expect(screen.getByRole("button", { name: "To: Chamonix. Change" })).toBeInTheDocument();
   });
 });
 

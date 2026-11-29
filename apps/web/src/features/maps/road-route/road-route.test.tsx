@@ -444,6 +444,8 @@ describe("Directions and the roads a route needs", () => {
     // Over water: the choice is there.
     sea = true;
     cleanup();
+    // In a tab of its own, where no route is kept from the one before (directions/kept.ts).
+    sessionStorage.clear();
     planner();
     await chooseEnds();
     expect(await screen.findByText("Sea crossing")).toBeInTheDocument();

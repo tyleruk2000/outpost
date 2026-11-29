@@ -474,3 +474,11 @@ saved route's page stays, as a saved road route's Details).
   first visit) the household are known, and that stays so (`useOnceTrue` in `hooks.ts`): a
   household switched on another device, which asks every query again, or a reconnect, leaves the
   map, its view, the task in hand and the place being changed as they were.
+- **Directions is kept for the tab** (`directions/kept.ts`), as a route being drawn is: its ends
+  and stops, way of travelling and sea crossing, once an end or a stop is chosen, in
+  sessionStorage only (never on the device for good, never sent to the server). However it is
+  left (✕, Back, a reload, a link to another screen) it comes back as it was when Directions is
+  opened again without a point handed in; a point handed in (a card's Directions, the map's
+  menu, Nearest) starts a new route, and Plan it again replaces it. Its own **Clear** (in the
+  sheet on a phone, beside End directions on a wide screen) forgets it and starts afresh. The
+  recent ends are kept on the device as before and are not touched by either.

@@ -100,7 +100,10 @@ test.describe("Maps on a phone, unsaved work", () => {
     await expect(card).toHaveCount(0);
 
     await page.getByRole("button", { name: "Tools", exact: true }).tap();
-    await page.getByRole("dialog", { name: "Tools" }).getByRole("button", { name: /^Save a place/ }).tap();
+    await page
+      .getByRole("dialog", { name: "Tools" })
+      .getByRole("button", { name: /^Save a place/ })
+      .tap();
     await page.getByRole("button", { name: "Use this point" }).tap();
     await taskBar(page).getByRole("button", { name: "Stop saving a place" }).tap();
     await page.getByRole("alertdialog", { name: "Discard this place?" }).getByRole("button", { name: "Discard place" }).tap();
@@ -121,9 +124,15 @@ test.describe("Maps on a phone, unsaved work", () => {
       const dismiss = page.getByRole("button", { name: "Dismiss" });
       if (await dismiss.isVisible()) await dismiss.tap();
       // A mark on the map's canvas: a map made again has a canvas of its own.
-      await page.locator(".outpost-map canvas").first().evaluate((canvas) => canvas.setAttribute("data-spec", "first"));
+      await page
+        .locator(".outpost-map canvas")
+        .first()
+        .evaluate((canvas) => canvas.setAttribute("data-spec", "first"));
       await page.getByRole("button", { name: "Tools", exact: true }).tap();
-      await page.getByRole("dialog", { name: "Tools" }).getByRole("button", { name: /^Measure a distance/ }).tap();
+      await page
+        .getByRole("dialog", { name: "Tools" })
+        .getByRole("button", { name: /^Measure a distance/ })
+        .tap();
       await expect(taskBar(page).getByRole("heading", { name: /^Measure/ })).toBeVisible();
       await page.getByRole("button", { name: "Add centre" }).tap();
       const before = await page.locator(".outpost-map").getAttribute("data-map-bounds");

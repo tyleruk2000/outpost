@@ -10,6 +10,9 @@ afterEach(() => {
   cleanup();
   // Each test asks the reference collections afresh.
   forgetReferenceSearches();
+  // Each test is a tab of its own: what a screen keeps for the tab (Directions' ends, a route being drawn) is not left
+  // for the next.
+  if (typeof sessionStorage !== "undefined") sessionStorage.clear();
 });
 
 // How long findBy… and waitFor wait for what they wait for. Testing Library's own 1 s is a
