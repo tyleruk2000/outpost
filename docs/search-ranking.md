@@ -46,10 +46,12 @@ little less, and says "on another subject": a radio manual for "car battery flat
 forum for "first aid kit list". Collections for the whole household (preparedness, the
 outdoors, repairs, water) are never another subject.
 
-Some everyday verbs have a medical sense and another: "shock", "dress", "bleed", "set",
-"cut", "broken", "stroke". Whether the question is medical is read from what it names beside
-them, not from the word: "dress a burn", "set a broken bone" and "bleeding wont stop" are,
-"shock the pool", "how to dress for winter" and "bleed the radiator" are not.
+Some words have a medical sense and another. "Bleeding", "shock", "stroke" and "strain" are
+taken as medical unless the question names the other sense: "bleeding gums" and "person in
+shock" are medical, "bleed the radiator", "shock absorber" and "electric shock" are not.
+Everyday verbs such as "cut", "set", "dress", "break" and "drain" count as medical only beside
+the body or a person: "cut my hand on a knife" and "set a broken arm" are, "cut of beef",
+"set the map" and "how to dress for winter" are not.
 
 A few words have a strong other meaning: "CPR" in a railway history, a signal
 "generator", the "stroke" of an engine, a "shock" absorber, "bleeding" brakes. When the

@@ -20,7 +20,7 @@
  *    railway") is taken at its word.
  */
 import { TOPICS } from "../kiwix/routing.ts";
-import { ACTION_WORDS, HOW_MUCH } from "./query.ts";
+import { ACTION_WORDS } from "./query.ts";
 import { stem } from "./stem.ts";
 
 /** The most the favoured-source priors together multiply a score by. */
@@ -54,7 +54,7 @@ export interface IntentQuery {
   ignored: string[];
   /** It asks how to do something or what to do, by the order of its words (query.ts `asksWhatToDo`). */
   practical?: boolean;
-  /** The words as typed, without their other ways of being said: what a word of `EITHER` is read beside. All of `words` when not given. */
+  /** The words as typed, without their other ways of being said: what a word of `LEANS_MEDICAL` or `NEEDS_MEDICAL` is read beside. All of `words` when not given. */
   typed?: string[];
 }
 
@@ -91,34 +91,40 @@ const MEDICAL = stems(
     "recovery position casualty paramedic seizure faint fainting bruise bruised sore swollen swelling",
 );
 /**
- * Words with a medical sense and an everyday one: "shock" a person or a pool, "dress" a burn or for winter, "bleed" a
- * wound or a radiator, a "stroke" or a two-stroke engine, a "cut" or a power cut, "set" a bone or the map. Which is
- * meant is said by what the question names beside them (`readsMedical`), not by the word.
+ * Plainly medical words that also have another sense: a person bleeding or a radiator bled, shock or a shock absorber, a
+ * stroke or a two-stroke engine, a strained muscle or strained pasta. Medical unless the question names the other
+ * sense (`OTHER_SENSES`): a word not listed never turns them off.
  */
-const EITHER = stems("shock dress dressing bleed bleeding stroke cut cuts set broken break strain drain");
-/** The body and people: beside these a word of `EITHER` is in its medical sense ("broken arm", "cut on my hand"). */
-const BODY = stems(
-  "body hand hands arm arms leg legs foot feet head face eye eyes ear ears nose mouth lip lips tooth teeth tongue finger " +
-    "fingers thumb toe toes knee knees ankle ankles wrist elbow shoulder back neck chest skin bone bones hip rib ribs " +
-    "person someone somebody child children baby babies kid kids toddler adult man woman patient casualty victim",
+const LEANS_MEDICAL = stems("bleed bleeding bled shock stroke strain strained");
+/** What names the other sense of a word of `LEANS_MEDICAL`: machines and their parts, electricity, cooking, a pool, paint. */
+const OTHER_SENSES = stems(
+  "absorber absorbers suspension damper dampers strut electric electrical electricity static voltage socket wire wiring " +
+    "radiator radiators brake brakes hydraulic valve screw fluid engine engines piston pistons cylinder motor outboard " +
+    "two four golf swimming swim breaststroke backstroke brush paint ink dye colour color pool chlorine " +
+    "pasta yoghurt yogurt stock soup broth tea juice sieve colander rice vegetables cable rope bolt gauge",
 );
-/** Words that name nothing of their own: how much or how bad, a "not", a contraction's parts ("won", "t"). */
-const NEUTRAL = new Set([
-  ...[...HOW_MUCH].map((word) => stem(word)),
-  ...stems("not no won don can cannot isn doesn didn very really badly bad severe little lot one two three"),
-]);
-const ACTION_STEMS = new Set([...ACTION_WORDS].map((word) => stem(word)));
 /**
- * Medical by its words: a word only medicine uses ("burn", "fever"), or a word of `EITHER` with nothing beside it but
- * the body, a person, another medical word or words that name nothing ("bleeding wont stop", "set a broken bone").
- * "Shock the pool", "how to dress for winter" and "bleed the radiator" name a thing of another kind.
+ * Everyday verbs with a medical sense too: "cut" a hand or the grass, "set" a bone or a table, "dress" a wound or for
+ * winter, "break" an arm or a password, "drain" a blister or a sink. Medical only beside the body, a person or
+ * another medical word (`BODY`, `MEDICAL`): a word not listed never turns them on.
+ */
+const NEEDS_MEDICAL = stems("cut cuts set dress dressing dressed break broken drain");
+/** The body, people and animals that get hurt: beside these a word of `NEEDS_MEDICAL` is in its medical sense. */
+const BODY = stems(
+  "body hand hands arm arms leg legs foot feet head face eye eyes ear ears nose mouth lip lips tooth teeth tongue gum gums " +
+    "finger fingers thumb toe toes knee knees ankle ankles wrist elbow shoulder neck chest skin bone bones hip rib ribs " +
+    "muscle muscles collarbone leg shin heel " +
+    "person someone somebody child children baby babies kid kids toddler adult man woman patient casualty victim " +
+    "son daughter mother father mum mom dad wife husband grandma gran grandad friend dog cat pet",
+);
+/**
+ * Medical by its words: a word only medicine uses ("burn", "fever", "wound"); a word of `LEANS_MEDICAL` unless the
+ * question names its other sense; or a word of `NEEDS_MEDICAL` beside the body or a person.
  */
 function readsMedical(stemmed: string[], typed: string[]): boolean {
-  if (stemmed.some((word) => MEDICAL.has(word) && !EITHER.has(word))) return true;
-  if (!typed.some((word) => EITHER.has(word))) return false;
-  return typed.every(
-    (word) => word.length <= 1 || EITHER.has(word) || BODY.has(word) || MEDICAL.has(word) || NEUTRAL.has(word) || ACTION_STEMS.has(word),
-  );
+  if (stemmed.some((word) => MEDICAL.has(word) && !LEANS_MEDICAL.has(word) && !NEEDS_MEDICAL.has(word))) return true;
+  if (typed.some((word) => LEANS_MEDICAL.has(word)) && !typed.some((word) => OTHER_SENSES.has(word))) return true;
+  return typed.some((word) => NEEDS_MEDICAL.has(word)) && typed.some((word) => BODY.has(word));
 }
 const VEHICLE = stems(
   // Not fuel: "store petrol safely" is about a shed, not a car.
