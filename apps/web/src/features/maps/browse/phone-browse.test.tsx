@@ -9,9 +9,10 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { type ReactNode, useState } from "react";
+import { type ReactElement, type ReactNode, useState } from "react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+import { draftOf, type PlaceDraft } from "../panels/places";
 import { measuredFromOf, routeCountOf } from "./maps-list";
 import { phonePage, type StoredTab } from "./sheet-page";
 import { useBrowse } from "./use-browse";
@@ -154,6 +155,7 @@ function harness(overrides: Partial<PhoneBrowseInput> = {}) {
       sun: { locate: { supported: false, state: "off", fix: null }, toggleLocate: vi.fn(), home: null },
       hand: {
         clearHand: vi.fn(),
+        leave: (then: () => void) => then(),
         setPin: vi.fn(),
         reachable: { start: vi.fn(), stop: vi.fn() },
         pointRange: { start: vi.fn(), stop: vi.fn() },
@@ -197,6 +199,31 @@ describe("browsing on a phone, wired", () => {
     expect(result.current.phone.pickedCard).toBeNull();
     expect(result.current.browse.picked).toBeNull();
     expect(calls.editMarker).toHaveBeenCalledWith(PLACE, false);
+  });
+
+  it("brings back the card a form was opened from only for that form: not for a new place after it was saved", () => {
+    const { wrapper, input } = harness();
+    const NEW: PlaceDraft = { name: "", note: "", color: "teal", icon: "pin", isFavorite: false, lat: 51, lon: -1 };
+    const { result, rerender } = renderHook(
+      ({ draft }) => {
+        const browse = useBrowse();
+        const base = input(false, [PLACE], browse);
+        return { browse, phone: usePhoneBrowse({ ...base, place: { ...base.place, draft } }) };
+      },
+      { wrapper, initialProps: { draft: null as PlaceDraft | null } },
+    );
+    // Card A, Edit: its form.
+    act(() => result.current.browse.pick({ kind: "place", id: "p1" }));
+    const card = result.current.phone.pickedCard as ReactElement<{ actions: { edit: (marker: MarkerDto) => void } }>;
+    act(() => card.props.actions.edit(PLACE));
+    rerender({ draft: draftOf(PLACE) });
+    // Saved (the form goes and A's card comes back, as the Maps screen does), then the card closed.
+    rerender({ draft: null });
+    act(() => result.current.browse.unpick());
+    // Tools, Save a place, Use this point, then the form put away (✕, Discard): no card of A.
+    rerender({ draft: NEW });
+    act(() => result.current.phone.closePlaceForm());
+    expect(result.current.browse.picked).toBeNull();
   });
 
   it("lists saved road routes under Routes on a wide screen too, a row opening the route's page there rather than a card", async () => {

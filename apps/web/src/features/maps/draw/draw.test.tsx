@@ -32,6 +32,7 @@ function Harness({ engine, saveRoute, start, onDrawing }: HarnessProps) {
     setPanel: () => {},
     setDetent: () => {},
     clearHand: () => {},
+    leave: (then: () => void) => then(),
     openTrack: () => {},
   });
   onDrawing(drawing);
@@ -90,6 +91,19 @@ describe("drawing a route on a phone", () => {
     await user.type(field, "Ridge from the car park{Enter}");
     expect(saveRoute.mutate).toHaveBeenCalledWith(
       expect.objectContaining({ name: "Ridge from the car park", points: [expect.anything(), expect.anything()] }),
+      expect.anything(),
+    );
+  });
+
+  it("saves a measured path handed over with Save as a route once it is named in the bar, not only names it", async () => {
+    const user = userEvent.setup();
+    const { saveRoute } = setUp([
+      { lat: 51, lon: -1 },
+      { lat: 51.01, lon: -1 },
+    ]);
+    await user.type(screen.getByRole("textbox", { name: "Name" }), "Ridge walk{Enter}");
+    expect(saveRoute.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Ridge walk", points: [expect.anything(), expect.anything()] }),
       expect.anything(),
     );
   });

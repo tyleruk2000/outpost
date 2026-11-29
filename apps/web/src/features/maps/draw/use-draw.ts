@@ -84,6 +84,7 @@ export function useDraw({
   setPanel,
   setDetent,
   clearHand,
+  leave,
   openTrack,
 }: {
   engine: DrawEngine | null;
@@ -93,6 +94,8 @@ export function useDraw({
   setDetent: (detent: Detent) => void;
   /** Puts down whatever else is in hand: the map's menu, a found point, a place being changed or moved. */
   clearHand: () => void;
+  /** The gate of a place in hand (place/use-place-task.ts): asks first when taking the tool up would lose its changes. */
+  leave: (then: () => void) => unknown;
   /** Shows a route just saved. */
   openTrack: (track: TrackDto, fit?: boolean) => void;
 }) {
@@ -107,41 +110,10 @@ export function useDraw({
   /** On a phone, the bar is the route's name being typed: to rename it, or to name it and then save it. */
   const [naming, setNaming] = useState<"rename" | "save" | null>(null);
   const nameShown = useCallback(() => setNameRequested(false), []);
-  const input = useRef({ setTool, setPanel, setDetent, clearHand, openTrack });
-  input.current = { setTool, setPanel, setDetent, clearHand, openTrack };
+  const input = useRef({ setTool, setPanel, setDetent, clearHand, leave, openTrack });
+  input.current = { setTool, setPanel, setDetent, clearHand, leave, openTrack };
 
   const resetSaveRoute = saveRoute.reset;
-  /**
-   * Takes up the drawing tool: with nothing for a new route, with points to carry on
-   * from (a measured path, a point from the context menu), or with a saved route's line
-   * to change its shape or to start a copy from.
-   */
-  const startDrawing = useCallback(
-    (points: LatLon[] = [], from?: { track: TrackDto; asCopy: boolean; replacesRecording: boolean }) => {
-      input.current.clearHand();
-      resetSaveRoute();
-      const reshaping = from && !from.asCopy ? from.track : undefined;
-      setRouteDraft({
-        trackId: reshaping?.id,
-        name: from ? (from.asCopy ? `${from.track.name} (copy)` : from.track.name) : "",
-        color: from?.track.color ?? "teal",
-        edit: startEdit(points),
-        selected: null,
-        replacesRecording: reshaping ? from?.replacesRecording : undefined,
-      });
-      input.current.setTool("draw");
-      input.current.setPanel({ open: true, tab: "routes" });
-      // On a phone: out of the map's way while points are placed; in view when the next step is a name.
-      const naming = points.length >= 2 && !from;
-      input.current.setDetent(naming ? "half" : "peek");
-      // The button that started this is about to go. Focus moves to where the next step is: the
-      // name for a path that is already there, otherwise the map, where the arrow keys aim and Enter places a point.
-      if (naming) setNameRequested(true);
-      else engine?.focus();
-    },
-    [engine, resetSaveRoute],
-  );
-
   const stopDrawing = useCallback(() => {
     setRouteDraft(null);
     input.current.setTool("browse");
@@ -166,6 +138,41 @@ export function useDraw({
       return undefined;
     },
     [stopDrawing],
+  );
+
+  /**
+   * Takes up the drawing tool: with nothing for a new route, with points to carry on
+   * from (a measured path, a point from the context menu), or with a saved route's line
+   * to change its shape or to start a copy from.
+   */
+  const startDrawing = useCallback(
+    (points: LatLon[] = [], from?: { track: TrackDto; asCopy: boolean; replacesRecording: boolean }) => {
+      const begin = () => {
+        input.current.clearHand();
+        resetSaveRoute();
+        const reshaping = from && !from.asCopy ? from.track : undefined;
+        setRouteDraft({
+          trackId: reshaping?.id,
+          name: from ? (from.asCopy ? `${from.track.name} (copy)` : from.track.name) : "",
+          color: from?.track.color ?? "teal",
+          edit: startEdit(points),
+          selected: null,
+          replacesRecording: reshaping ? from?.replacesRecording : undefined,
+        });
+        input.current.setTool("draw");
+        input.current.setPanel({ open: true, tab: "routes" });
+        // On a phone: out of the map's way while points are placed; in view when the next step is a name.
+        const naming = points.length >= 2 && !from;
+        input.current.setDetent(naming ? "half" : "peek");
+        // The button that started this is about to go. Focus moves to where the next step is: the
+        // name for a path that is already there, otherwise the map, where the arrow keys aim and Enter places a point.
+        if (naming) setNameRequested(true);
+        else engine?.focus();
+      };
+      // Nothing is lost unasked: a place with changes is asked about first, then a route with points not saved.
+      input.current.leave(() => closeDrawing(begin));
+    },
+    [engine, resetSaveRoute, closeDrawing],
   );
 
   const addRoutePoint = useCallback(

@@ -21,6 +21,7 @@ import {
   PenLine,
   Plus,
   Printer,
+  RotateCcw,
   Save,
   Scan,
   X,
@@ -97,9 +98,23 @@ export function DirectionsSheet({
       ) : (
         <div className={cn("scroll-quiet min-h-0 overflow-y-auto", sheetPad)}>
           <SheetBody directions={directions} onOpenNetworks={onOpenNetworks} onOpenStreets={onOpenStreets} />
+          <ClearRoute directions={directions} className="mt-2 -ml-2" />
         </div>
       )}
     </TaskSheet>
+  );
+}
+
+/**
+ * Directions' own Clear: its ends and stops are kept for the tab however it is left (kept.ts), and this starts afresh.
+ * Only once something past the start is chosen; the start alone is what opening it gives anyway.
+ */
+export function ClearRoute({ directions, className }: { directions: Directions; className?: string }) {
+  if (!directions.points.slice(1).some(Boolean)) return null;
+  return (
+    <Button variant="ghost" size="sm" aria-label="Clear the route" className={className} onClick={() => directions.clear()}>
+      <RotateCcw aria-hidden /> Clear
+    </Button>
   );
 }
 

@@ -64,7 +64,7 @@ import { DirectionsPicker } from "./directions/picker";
 import { DirectionsBar } from "./directions/route-bar";
 import { DirectionsSheet } from "./directions/route-sheet";
 import { roadLine, useShownLines } from "./directions/shown-line";
-import { type PickerTarget, useDirections } from "./directions/use-directions";
+import { useDirections } from "./directions/use-directions";
 import { directionsBounds, endsData, whereIAmState } from "./directions/words";
 import { DrawBar, DrawSheet } from "./draw/draw-task";
 import { drawingWasLeft, useDraw } from "./draw/use-draw";
@@ -74,7 +74,7 @@ import { FindRoutePanel } from "./find-route/find-route-panel";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
 import { PREVIEW_TRACK_ID } from "./find-route/words";
 import { useGreyLine } from "./grey-line/grey-line";
-import { isWideNow, setNightShading, useGeolocation, useIsDesktop, useMapTheme, useSheetAtSide, useStoredState } from "./hooks";
+import { setNightShading, useGeolocation, useIsDesktop, useMapTheme, useOnceTrue, useSheetAtSide, useStoredState } from "./hooks";
 import { useSatellite } from "./imagery/use-satellite";
 import { KeepBar, KeepSheet } from "./keep/keep-task";
 import { useKeepMap } from "./keep/use-keep-map";
@@ -113,7 +113,7 @@ import { ImportMapFilesDialog } from "./panels/import-map-files";
 import type { OfflineIntent } from "./panels/offline";
 import { draftOf, type PlaceDraft } from "./panels/places";
 import { SunGlance } from "./panels/sun-glance";
-import { PlaceBar, type PlaceInHand, PlaceLeaveGuard, PlaceSheet } from "./place/place-task";
+import { PlaceBar, type PlaceInHand, PlaceLeaveGuard, PlaceQuestion, PlaceSheet } from "./place/place-task";
 import { usePlaceTask } from "./place/use-place-task";
 import { locatorOf } from "./radio/locator";
 import { readPointRangePath, usePointRange } from "./radio/point-range";
@@ -131,6 +131,7 @@ import { pointName, type RoutePointChoice } from "./road-route/words";
 import { SearchBox } from "./search-box";
 import { DesktopPanel, type Detent, MobileSheet, PANEL_TABS, type PanelTab, PEEK_HEIGHT } from "./side-panel";
 import { TaskFrameProvider } from "./task/frame";
+import { useRemovedElsewhere } from "./task/removed-elsewhere";
 import { phoneTaskOf, pressMovesCross } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
 import { useMapPadding } from "./use-map-padding";
@@ -175,11 +176,6 @@ type MapStatus = "loading" | "ready" | "unsupported" | "failed";
 
 /** The toast that asks for a press on the map while saving a place. */
 const ADD_PLACE_HINT = "add-place-hint";
-/**
- * Where a form opens the sheet on a phone. At half height Plan a route had 74 px for its fields at 390 px (31 at
- * 320) under the tabs, its intro and the Plan route bar, and the keyboard then covered those.
- */
-const FORM_DETENT: Detent = "full";
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLInputElement ||
@@ -288,8 +284,6 @@ export default function MapsPage() {
   /** Maps' Nearest (nearest/nearest.tsx): open, and the kind shown, kept on this device. */
   const [nearestOpen, setNearestOpen] = useState(false);
   const [nearestKind, setNearestKind] = useStoredState<NearestKind>("outpost.maps.nearest.kind", isNearestKind, "hospital");
-  /** The point of a route waiting for the device to say where it is ("Where I am" in the picker). */
-  const [hereFor, setHereFor] = useState<PickerTarget | null>(null);
   const [rotated, setRotated] = useState(false);
   const [loadError, setLoadError] = useState<string>();
 
@@ -306,7 +300,6 @@ export default function MapsPage() {
   const directions = useDirections({
     engine,
     home: directionsHome ? { name: directionsHome.name, lat: directionsHome.lat, lon: directionsHome.lon, at: directionsHome.at } : null,
-    enabled: true,
     onShow: lines.showPlanned,
   });
   const phoneDirections = !isDesktop && directions.active;
@@ -325,7 +318,10 @@ export default function MapsPage() {
     keep: keepMap.active,
     findRoute: finding,
   });
-  const placeTask = usePlaceTask({ engine, phone: !isDesktop, draft, setDraft, moving, setMoving });
+  const savedDraft = draft?.id ? markers.data?.find((marker) => marker.id === draft.id) : undefined;
+  const placeTask = usePlaceTask({ engine, phone: !isDesktop, draft, setDraft, moving, setMoving, saved: savedDraft });
+  /** The one gate for every way of ending the place in hand from outside it (place/use-place-task.ts `leave`). */
+  const { leave } = placeTask;
   const measure = useMeasure({ engine, active: tool === "measure" });
   useHideBottomBar(phoneTask !== null);
   /** Where a task's bar goes, and how tall its sheet is, for the map to keep what the task shows clear of it. */
@@ -386,7 +382,7 @@ export default function MapsPage() {
 
   // The first style needs to know what is installed; wait for that, but not for ever: a failed answer still gets the outline map.
   // A first visit waits for the household too, for its home.
-  const settled = !sources.isPending && !overview.isPending && (startView !== null || !currentHousehold.isPending);
+  const settled = useOnceTrue(!sources.isPending && !overview.isPending && (startView !== null || !currentHousehold.isPending));
   useEffect(() => {
     if (!settled || !container.current) return;
     let cancelled = false;
@@ -485,22 +481,21 @@ export default function MapsPage() {
 
   /** A saved place's form: on a wide screen what opening a place is; on a phone what Edit on its card opens. */
   const editMarker = useCallback(
-    (marker: MarkerDto, fly = true) => {
-      setPin(null);
-      setTrackId(null);
-      setMoving(null);
-      unpick();
-      setDraft(draftOf(marker));
-      showPanel("places");
-      // On a phone the form takes the whole sheet (FORM_DETENT), unless the place was pressed on the map, which is
-      // then still to be seen above it.
-      if (fly) setDetent(FORM_DETENT);
-      if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
-      // On a phone the place is a task whose sheet comes up over the foot of the map: once it has, the place is slid
-      // into the clear map above it if it is under it.
-      if (!isWideNow()) setReveal({ lat: marker.lat, lon: marker.lon });
-    },
-    [engine, showPanel, unpick],
+    (marker: MarkerDto, fly = true) =>
+      leave(() => {
+        setPin(null);
+        setTrackId(null);
+        setMoving(null);
+        unpick();
+        setDraft(draftOf(marker));
+        if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
+        // A wide screen's form is in the panel's Places. On a phone the place is a task with a sheet of its own, the
+        // sheet under it left as it was (deleted, it is not left raised on Places); once the task's sheet is up, the
+        // place is slid into the clear map above it if it is under it.
+        if (isDesktop) showPanel("places");
+        else setReveal({ lat: marker.lat, lon: marker.lon });
+      }),
+    [engine, isDesktop, showPanel, unpick, leave],
   );
 
   /**
@@ -509,56 +504,69 @@ export default function MapsPage() {
    */
   const { pick } = browse;
   const openMarker = useCallback(
-    (marker: MarkerDto, fly = true, focus = false) => {
-      if (isDesktop) return editMarker(marker, fly);
-      setPin(null);
-      setTrackId(null);
-      setMoving(null);
-      setDraft(null);
-      pick({ kind: "place", id: marker.id, focus, back: detent === "peek" ? undefined : detent });
-      setDetent("peek");
-      if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
-    },
-    [engine, isDesktop, editMarker, pick, detent],
+    (marker: MarkerDto, fly = true, focus = false) =>
+      leave(() => {
+        if (isDesktop) return editMarker(marker, fly);
+        setPin(null);
+        setTrackId(null);
+        setMoving(null);
+        setDraft(null);
+        pick({ kind: "place", id: marker.id, focus, back: detent === "peek" ? undefined : detent });
+        setDetent("peek");
+        if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
+      }),
+    [engine, isDesktop, editMarker, pick, detent, leave],
   );
 
   const openTrack = useCallback(
-    (track: TrackDto, fit = true, focus = false) => {
-      setDraft(null);
-      setMoving(null);
-      setPin(null);
-      setTrackId(track.id);
-      setFinding(false);
-      // Opening a route is asking to see it.
-      setHiddenTracks((current) => current.filter((id) => id !== track.id));
-      if (isDesktop) showPanel("routes");
-      else {
-        // On a phone its card takes the sheet's place; Details on it opens the route's page.
-        pick({ kind: "track", id: track.id, focus, back: detent === "peek" ? undefined : detent });
-        setDetent("peek");
-      }
-      if (fit && track.bounds) engine?.fitBounds(track.bounds);
-    },
-    [engine, showPanel, setHiddenTracks, isDesktop, pick, detent],
+    (track: TrackDto, fit = true, focus = false) =>
+      leave(() => {
+        setDraft(null);
+        setMoving(null);
+        setPin(null);
+        setTrackId(track.id);
+        setFinding(false);
+        // Opening a route is asking to see it.
+        setHiddenTracks((current) => current.filter((id) => id !== track.id));
+        if (isDesktop) showPanel("routes");
+        else {
+          // On a phone its card takes the sheet's place; Details on it opens the route's page.
+          pick({ kind: "track", id: track.id, focus, back: detent === "peek" ? undefined : detent });
+          setDetent("peek");
+        }
+        if (fit && track.bounds) engine?.fitBounds(track.bounds);
+      }),
+    [engine, showPanel, setHiddenTracks, isDesktop, pick, detent, leave],
   );
 
   const startPlace = useCallback(
-    (position: LatLon, name = "") => {
-      setPin(null);
-      setTrackId(null);
-      setMoving(null);
-      setContextMenu(null);
-      setTool("browse");
-      setDraft({ name, note: "", color: "teal", icon: "pin", isFavorite: false, lat: position.lat, lon: position.lon });
-      // At half height: the new place is shown on the map above the form (the sheet stands on the keyboard when its name
-      // is typed). The form has the sheet without the tabs.
-      showPanel("places");
-      setReveal(position);
-    },
-    [showPanel],
+    (position: LatLon, name = "") =>
+      leave(() => {
+        setPin(null);
+        setTrackId(null);
+        setMoving(null);
+        setContextMenu(null);
+        setTool("browse");
+        setDraft({ name, note: "", color: "teal", icon: "pin", isFavorite: false, lat: position.lat, lon: position.lon });
+        // At half height: the new place is shown on the map above the form (the sheet stands on the keyboard when its name
+        // is typed). The form has the sheet without the tabs.
+        showPanel("places");
+        setReveal(position);
+      }),
+    [showPanel, leave],
   );
 
   // ── Drawing a route ──
+
+  /** Puts down what is in hand at a point: the menu, a place being changed or moved, a found point, an area being drawn. */
+  const clearHand = () => {
+    setContextMenu(null);
+    setDraft(null);
+    setMoving(null);
+    setPin(null);
+    // The area's box and a route's points both take presses on the map: one at a time.
+    browse.setDrawingArea(false);
+  };
 
   /** Drawing a route, or changing a saved one's shape (draw/use-draw.ts). */
   const drawing = useDraw({
@@ -567,12 +575,8 @@ export default function MapsPage() {
     setTool,
     setPanel,
     setDetent,
-    clearHand: () => {
-      setContextMenu(null);
-      setPin(null);
-      setDraft(null);
-      setMoving(null);
-    },
+    clearHand,
+    leave,
     openTrack,
   });
   const { routeDraft, setRouteDraft, nameRequested, setNameRequested, nameShown, discarding, setDiscarding, lastDiscarding } = drawing;
@@ -592,7 +596,6 @@ export default function MapsPage() {
     }
     // On a phone, places, routes and sun open that page of the sheet, layers and offline the Layers sheet (showPanel).
     if (tab && (PANEL_TABS as readonly string[]).includes(tab)) showPanel(tab as PanelTab);
-    if (tab === "routes" && params.get("road") === "1") setDetent(FORM_DETENT);
     if (params.get("print") === "1") setPrintAsked(true);
     // /maps?offline=region&preset=… opens Offline maps at that region, offline=draw at drawing one, offline=imagery at
     // satellite pictures. Place names and roads for routes are on Map data now: the older links lead there.
@@ -745,19 +748,20 @@ export default function MapsPage() {
    * It starts from a press held on the place, from the map's menu, or from the list.
    */
   const startMove = useCallback(
-    (marker: MarkerDto, from: "map" | "list") => {
-      moveReturnFocus.current = from === "list" && document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      setContextMenu(null);
-      setPin(null);
-      setDraft(null);
-      setMoving({ id: marker.id, lat: marker.lat, lon: marker.lon });
-      if (from === "list") {
-        // The list may be covering the place, or the place may be somewhere else entirely.
-        setDetent("peek");
-        engine?.flyTo({ lat: marker.lat, lon: marker.lon });
-      }
-    },
-    [engine],
+    (marker: MarkerDto, from: "map" | "list") =>
+      leave(() => {
+        moveReturnFocus.current = from === "list" && document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setContextMenu(null);
+        setPin(null);
+        setDraft(null);
+        setMoving({ id: marker.id, lat: marker.lat, lon: marker.lon });
+        if (from === "list") {
+          // The list may be covering the place, or the place may be somewhere else entirely.
+          setDetent("peek");
+          engine?.flyTo({ lat: marker.lat, lon: marker.lon });
+        }
+      }),
+    [engine, leave],
   );
 
   const endMove = useCallback(() => {
@@ -814,10 +818,13 @@ export default function MapsPage() {
     if (engine && movingId && movingReady) engine.focusPin();
   }, [engine, movingId, movingReady]);
 
-  // A place deleted from somewhere else while it was being moved has nothing left to move.
+  // A place deleted from somewhere else while it was being moved has nothing left to move; one being changed, or a route
+  // being reshaped, is kept as a new one (task/removed-elsewhere.ts).
   useEffect(() => {
     if (moving && markers.data && !movingMarker) setMoving(null);
   }, [moving, markers.data, movingMarker]);
+  const deletingHere = deleteMarker.isIdle || deleteMarker.isError ? undefined : deleteMarker.variables;
+  useRemovedElsewhere({ draft, setDraft, markers: markers.data, routeDraft, setRouteDraft, tracks: tracks.data, deletingHere });
 
   // Places can be picked up only while nothing else is in hand: not mid-route, not while another place is open.
   const placesMovable = tool === "browse" && !draft && !moving && !inTask;
@@ -999,9 +1006,13 @@ export default function MapsPage() {
   const startRoadRoute = (role: "from" | "to", point: RoutePointChoice) => {
     setContextMenu(null);
     setPin(null);
-    if (tool === "draw") closeDrawing();
-    if (isDesktop) setPanel((current) => ({ ...current, open: true }));
-    directions.start({ ...(role === "from" ? { from: point } : { to: point }), here: hereNow() });
+    const begin = () => {
+      if (isDesktop) setPanel((current) => ({ ...current, open: true }));
+      directions.start({ ...(role === "from" ? { from: point } : { to: point }), here: hereNow() });
+    };
+    // A route being drawn with points not saved is asked about first; Directions starts only once it is put down.
+    if (tool === "draw") closeDrawing(begin);
+    else begin();
   };
 
   const changeTool = (next: Tool) => {
@@ -1036,20 +1047,18 @@ export default function MapsPage() {
       if (first) engine?.flyTo(fix, Math.max(engine.getZoom(), 14));
     },
     (message) => {
-      setHereFor(null);
+      directions.takeHere(null);
       notify.error(message);
     },
   );
   useEffect(() => {
     engine?.setOverlay("o-location", locationData(locate.fix));
   }, [engine, locate.fix]);
-  // "Where I am" in the picker: the point is taken as soon as the device says where it is.
+  // "Where I am" in the picker: the point is taken as soon as the device says where it is, if it is still wanted then.
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the position arrives for the point waiting
   useEffect(() => {
-    if (!hereFor || !locate.fix) return;
-    directions.choose(hereFor, { name: "Where you are", lat: locate.fix.lat, lon: locate.fix.lon, from: "map" });
-    setHereFor(null);
-  }, [hereFor, locate.fix]);
+    if (directions.findingHere && locate.fix) directions.takeHere(locate.fix);
+  }, [directions.findingHere, locate.fix]);
   /** Where the device is, while it is being followed: the start of Directions before the household's home. */
   const hereNow = () => (locate.state !== "off" && locate.fix ? { lat: locate.fix.lat, lon: locate.fix.lon } : null);
   const toggleLocate = () => {
@@ -1136,10 +1145,9 @@ export default function MapsPage() {
   // "Near home" is the current household's home: its saved place, or where a portable household was last said to be.
   // Every household's home is drawn, labelled with its name (features/households/map.ts).
   useHouseholdsOnMap({ engine });
-  const currentHome = useHome().home;
   const homeMarker = useMemo(
-    () => (currentHome ? { lat: currentHome.lat, lon: currentHome.lon, name: homeLabel(currentHome, Date.now()) } : null),
-    [currentHome],
+    () => (directionsHome ? { lat: directionsHome.lat, lon: directionsHome.lon, name: homeLabel(directionsHome, Date.now()) } : null),
+    [directionsHome],
   );
   const heardTools = useMemo<HeardTools>(
     () => ({
@@ -1152,21 +1160,23 @@ export default function MapsPage() {
         setSightStart([null, { position }]);
         setTool("sight");
       },
-      range: (position, name) => {
-        setDraft(null);
-        setMoving(null);
-        setPin(null);
-        pointRange.start({ position, name });
-        setDetent("peek");
-      },
-      sun: (position, name) => {
-        setDraft(null);
-        setMoving(null);
-        setPin({ title: name, detail: "Heard on the radio", position, sun: true });
-        setDetent("peek");
-      },
+      range: (position, name) =>
+        leave(() => {
+          setDraft(null);
+          setMoving(null);
+          setPin(null);
+          pointRange.start({ position, name });
+          setDetent("peek");
+        }),
+      sun: (position, name) =>
+        leave(() => {
+          setDraft(null);
+          setMoving(null);
+          setPin({ title: name, detail: "Heard on the radio", position, sun: true });
+          setDetent("peek");
+        }),
     }),
-    [pointRange.start, measure.begin],
+    [pointRange.start, measure.begin, leave],
   );
   const heard = useHeardOnMap({
     engine,
@@ -1230,19 +1240,21 @@ export default function MapsPage() {
     // The list it was chosen from has gone: the card it opens has the keyboard.
     if (result.kind === "marker") return openMarker(result.marker, true, true);
     if (result.kind === "track") return openTrack(result.track, true, true);
-    if (!result.position) return;
-    setDraft(null);
-    setMoving(null);
-    setTrackId(null);
-    // The list it was chosen from has gone: the card it opens has the keyboard.
-    setPin({ title: result.title, detail: result.detail, position: result.position, focus: true });
-    setDetent("peek");
-    engine?.flyTo(result.position, result.kind === "place" ? Math.max(engine.getZoom(), 12) : Math.max(engine.getZoom(), 14));
+    const position = result.position;
+    if (!position) return;
+    leave(() => {
+      setDraft(null);
+      setMoving(null);
+      setTrackId(null);
+      // The list it was chosen from has gone: the card it opens has the keyboard.
+      setPin({ title: result.title, detail: result.detail, position, focus: true });
+      setDetent("peek");
+      engine?.flyTo(position, result.kind === "place" ? Math.max(engine.getZoom(), 12) : Math.max(engine.getZoom(), 14));
+    });
   };
 
   // ── Saving places ──
 
-  const savedDraft = draft?.id ? markers.data?.find((marker) => marker.id === draft.id) : undefined;
   const saveDraft = () => {
     if (!draft) return;
     saveMarker.mutate(
@@ -1389,20 +1401,11 @@ export default function MapsPage() {
     placesMovable && contextMenu?.hit?.type === "marker" ? markers.data?.find((marker) => marker.id === contextMenu.hit?.id) : undefined;
 
   /**
-   * On a phone, whether a form has the sheet: Plan a route, a place being added or changed, Find a route. The row of
-   * tabs is put away while it does, so that the form's first line (its way back) and first field are at the top.
+   * On a phone, whether a page that has a way back of its own has the sheet: a saved road route's. (A place, a route
+   * being drawn and Find a route are tasks, with sheets of their own.)
    */
-  const formInSheet =
-    !isDesktop &&
-    ((panel.tab === "places" && draft !== null) || (panel.tab === "routes" && !routeDraft && (finding || phoneSaved !== null)));
+  const formInSheet = !isDesktop && panel.tab === "routes" && phoneSaved !== null;
 
-  /** Puts down what is in hand at a point: the menu, a place being changed or moved, a found point. */
-  const clearHand = () => {
-    setContextMenu(null);
-    setDraft(null);
-    setMoving(null);
-    setPin(null);
-  };
   /** Browsing, wired (browse/use-phone-browse.tsx): the panel's bodies, the phone's sheet, a picked thing's card. */
   const phone = usePhoneBrowse({
     isDesktop,
@@ -1441,7 +1444,7 @@ export default function MapsPage() {
       },
     },
     sun: { locate, toggleLocate, home: directionsHome },
-    hand: { clearHand, setPin, reachable, pointRange },
+    hand: { clearHand, leave, setPin, reachable, pointRange },
   });
 
   /** What finds roads, streets or a turn for Directions, on a phone and in the wide panel alike. */
@@ -1468,34 +1471,26 @@ export default function MapsPage() {
   };
   /**
    * What the panel beside the map holds: Directions at its head and the Maps list under it (or the page it leads to),
-   * or the tool that has taken it over. On a phone, the sheet's Maps list or page.
+   * or Line of sight, which takes it over. On a phone, the sheet's Maps list or page (Line of sight is a task there).
    */
-  const panelBody =
-    tool === "sight" ? (
-      <SightPanel
-        sight={sight}
-        format={format}
-        mapReady={Boolean(engine)}
-        engine={engine}
-        onDone={leaveTool}
-        onOpenOffline={sightOffline}
+  const panelBody = !isDesktop ? (
+    phone.sheetBody
+  ) : tool === "sight" ? (
+    <SightPanel sight={sight} format={format} mapReady={Boolean(engine)} engine={engine} onDone={leaveTool} onOpenOffline={sightOffline} />
+  ) : (
+    <>
+      <DirectionsPanel
+        directions={directions}
+        help={routeHelp}
+        hereNow={hereNow}
+        onWhole={() => {
+          directions.setStep(null);
+          if (directions.result) engine?.fitBounds(directionsBounds(directions.result));
+        }}
       />
-    ) : isDesktop ? (
-      <>
-        <DirectionsPanel
-          directions={directions}
-          help={routeHelp}
-          hereNow={hereNow}
-          onWhole={() => {
-            directions.setStep(null);
-            if (directions.result) engine?.fitBounds(directionsBounds(directions.result));
-          }}
-        />
-        <div className="flex min-h-[18rem] flex-1 flex-col">{phone.sheetBody}</div>
-      </>
-    ) : (
-      phone.sheetBody
-    );
+      <div className="flex min-h-[18rem] flex-1 flex-col">{phone.sheetBody}</div>
+    </>
+  );
 
   /** The card of what is in hand: a tool, a point found, a place being moved. On a phone it takes the sheet's place. */
   const handCard =
@@ -2031,7 +2026,6 @@ export default function MapsPage() {
                 setFinding(false);
                 openTrack(track, false);
               }}
-              onNeedMap={() => {}}
             />
           </TaskFrameProvider>
         ) : phoneTask === "keep" ? (
@@ -2104,7 +2098,7 @@ export default function MapsPage() {
             hidden={docked}
             action={
               // Directions under the thumb whenever the tabs are the sheet's first line: the reason most people open a map.
-              tool === "browse" && !formInSheet && !routeDraft ? (
+              tool === "browse" && !formInSheet ? (
                 <span className="flex min-w-0 flex-wrap justify-end gap-2">
                   {/* The nearest hospital, pharmacy, shelter, water or fuel, without switching a layer on. */}
                   <Button size="sm" onClick={() => setNearestOpen(true)}>
@@ -2116,7 +2110,7 @@ export default function MapsPage() {
                 </span>
               ) : undefined
             }
-            first={tool === "sight" ? "sight" : formInSheet ? "form" : page}
+            first={formInSheet ? "form" : page}
           >
             {panelBody}
           </MobileSheet>
@@ -2138,9 +2132,9 @@ export default function MapsPage() {
         markers={markers.data ?? []}
         home={directions.home}
         getCenter={() => engine?.getCenter() ?? null}
-        whereIAm={whereIAmState({ supported: locate.supported, secure: window.isSecureContext, finding: hereFor !== null })}
+        whereIAm={whereIAmState({ supported: locate.supported, secure: window.isSecureContext, finding: directions.findingHere })}
         onWhereIAm={(target) => {
-          setHereFor(target);
+          directions.waitForHere(target);
           if (locate.state === "off") locate.start();
         }}
       />
@@ -2170,6 +2164,7 @@ export default function MapsPage() {
       {/* A place changed and not saved is not left behind by going to another screen (Back, a link) unasked. A route
           being drawn needs no question: it is kept in the tab and comes back with Maps (use-draw.ts). */}
       <PlaceLeaveGuard draft={draft} saved={savedDraft} />
+      <PlaceQuestion saved={savedDraft} task={placeTask} />
       <ConfirmDialog
         open={discarding !== null}
         onOpenChange={(open) => {

@@ -68,6 +68,31 @@ export function PlaceLeaveGuard({ draft, saved }: { draft: PlaceDraft | null; sa
   );
 }
 
+/**
+ * The question before a place's changes are thrown away, whatever asked: its ✕, Escape or Back, or something from outside
+ * its task going through its gate (`PlaceTask.leave`). On every screen, whether or not the form is in sight.
+ */
+export function PlaceQuestion({ saved, task }: { saved: MarkerDto | undefined; task: PlaceTask }) {
+  return (
+    <ConfirmDialog
+      open={task.asking}
+      onOpenChange={(open) => {
+        if (open) return;
+        task.keepEditing();
+        // Kept: inside this press, the place has its entry in the history again (back/back-stack.ts).
+        keepOpen();
+      }}
+      title={saved ? `Discard the changes to “${saved.name}”?` : "Discard this place?"}
+      description={
+        saved ? "The place stays as it was last saved. The changes you made are lost." : "The place has not been saved and will be lost."
+      }
+      confirmLabel={saved ? "Discard changes" : "Discard place"}
+      cancelLabel="Keep editing"
+      onConfirm={task.discard}
+    />
+  );
+}
+
 export function PlaceBar({ place, task, formId }: { place: PlaceInHand; task: PlaceTask; formId: string }) {
   const { draft, saved } = place;
   // Back is the bar's way out (back/use-back.ts): a change not saved is asked about first, as the close button asks.
@@ -322,25 +347,6 @@ function PlaceForm({ place, draft, task, formId }: { place: PlaceInHand; draft: 
           </Button>
         ) : null}
       </form>
-      <ConfirmDialog
-        open={task.asking}
-        onOpenChange={(open) => {
-          if (open) return;
-          task.setAsking(false);
-          // Kept: inside this press, the place has its entry in the history again (back/back-stack.ts).
-          keepOpen();
-        }}
-        title={saved ? `Discard the changes to “${saved.name}”?` : "Discard this place?"}
-        description={
-          saved ? "The place stays as it was last saved. The changes you made are lost." : "The place has not been saved and will be lost."
-        }
-        confirmLabel={saved ? "Discard changes" : "Discard place"}
-        cancelLabel="Keep editing"
-        onConfirm={() => {
-          task.setAsking(false);
-          place.onClose();
-        }}
-      />
       {saved ? (
         <ConfirmDialog
           open={confirming}

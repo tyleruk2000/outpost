@@ -68,7 +68,7 @@ const onWhole = vi.fn();
 let latest: ReturnType<typeof useDirections> | null = null;
 
 function Harness() {
-  const directions = useDirections({ engine, home: HOME, enabled: true, onShow: () => {} });
+  const directions = useDirections({ engine, home: HOME, onShow: () => {} });
   latest = directions;
   const [panel, setPanel] = useState<HTMLElement | null>(null);
   return (
@@ -235,7 +235,7 @@ describe("the picker as a dialog", () => {
 });
 
 function Phone() {
-  const directions = useDirections({ engine, home: HOME, enabled: true, onShow: () => {} });
+  const directions = useDirections({ engine, home: HOME, onShow: () => {} });
   return (
     <>
       <button type="button" onClick={() => directions.start({})}>

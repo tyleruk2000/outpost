@@ -41,6 +41,20 @@ function Renaming() {
   );
 }
 
+describe("a task's sheet that can be raised", () => {
+  it("has a handle that is a 44 px target, not the 24 px of the bar drawn on it", () => {
+    render(
+      <Frame>
+        <TaskSheet label="Hut" raised={false} onRaise={() => {}}>
+          <p>Name</p>
+        </TaskSheet>
+      </Frame>,
+    );
+    // Laid out by its classes (jsdom draws nothing): at least 2.75rem tall, as the sheet's other targets are.
+    expect(screen.getByRole("button", { name: /^Panel height: half/ }).className).toMatch(/(^|\s)min-h-11(\s|$)/);
+  });
+});
+
 describe("a task's sheet with a phone's keyboard up", () => {
   it("stands on the keyboard and takes what is left above it while a field in it is typed in (the place's Name and Note)", async () => {
     // A stand-in for Safari's keyboard: the visual viewport is 364 px of a 664 px screen; the map area runs 116 to 664.

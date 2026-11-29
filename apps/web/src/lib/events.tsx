@@ -193,7 +193,9 @@ export function EventsProvider({ children, enabled }: { children: ReactNode; ena
     const onEvent = (type: string, event: MessageEvent<string>) => {
       // One current household for the whole Outpost: when it changes, nothing cached is for it any more.
       if (type === "households.changed" && (JSON.parse(event.data) as { data?: { currentChanged?: boolean } }).data?.currentChanged) {
-        void client.resetQueries();
+        // Not the server's own health, which the whole app waits on before drawing anything (app.tsx): reset to
+        // pending, every screen was taken down and made again, Maps with its task in hand. It is not the household's.
+        void client.resetQueries({ predicate: (query) => query.queryKey[0] !== "health" });
         tell(type, JSON.parse(event.data) as { id?: string; data?: unknown });
         return;
       }

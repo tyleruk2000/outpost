@@ -427,6 +427,21 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   wide at 320, 24 px with the largest text).
 - Directions' picker on a phone: **Clear** is a 44 px target, and with the largest text the
   bar grows with its field rather than cutting it and **Back** at the top of the screen.
+- Maps loses nothing unasked (the whole-app review of 29 November 2026): a place being added
+  or changed is asked about (**Keep editing** / **Discard**) before anything from outside it
+  would put it away (a link or quick search to another place, a recording saved, a card
+  opened from a list, the map's menu, Draw taken up); **Where I am** pressed in Directions'
+  picker is forgotten once another point is chosen or the picker is put away; a household
+  switched on another device leaves the map, its view and the task in hand as they were;
+  the card a place's form came from comes back only for that form; and Directions' ends,
+  stops, way of travelling and options are kept for the tab however it is left (closed,
+  Back, a reload, a link away), back when it is opened again, never sent anywhere, with
+  **Clear** to start afresh. A place or a route removed on another device while its form is
+  open is kept as a new one, and a message says so, rather than Save failing every time.
+  Smaller things: Back straight after a tool chosen from Tools puts it down rather than
+  leaving Maps; **Use this point** just after a press takes the point pressed; Measure's
+  **Save as a route** saves once the route is named; a place's raise handle is 44 px; and on
+  a wide screen Directions or an area to keep offline asks first about a route being drawn.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

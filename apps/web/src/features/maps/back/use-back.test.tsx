@@ -7,6 +7,8 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { createBrowserRouter, RouterProvider, useLocation } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
+import { ToolsSheet } from "../browse/tools-sheet";
+import type { MapTool } from "../map-chrome";
 import { useBackLayer, useBackStack } from "./use-back";
 
 function Card({ onClose }: { onClose: () => void }) {
@@ -65,6 +67,48 @@ describe("Back on Maps in the browser's history", () => {
     expect(window.history.state).toMatchObject({ outpostMaps: { depth: 1 } });
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(window.history.state).toMatchObject({ outpostMaps: { depth: 0 } }));
+    router.dispose();
+  });
+});
+
+/** Tools, and the task a row of it takes up: the task's bar registers as Measure's does. */
+function Task({ onClose }: { onClose: () => void }) {
+  useBackLayer("measure", onClose);
+  return <h2>Measure</h2>;
+}
+function MapsWithTools() {
+  useBackStack(true);
+  const [tools, setTools] = useState(false);
+  const [measuring, setMeasuring] = useState(false);
+  const measure: MapTool = { id: "measure", label: "Measure", icon: null, group: "tools", onPress: () => setMeasuring(true) };
+  return (
+    <>
+      <button type="button" onClick={() => setTools(true)}>
+        Tools
+      </button>
+      <ToolsSheet open={tools} onOpenChange={setTools} tools={[measure]} here={{ onReach() {}, onSun() {}, onRange() {} }} />
+      {measuring ? <Task onClose={() => setMeasuring(false)} /> : null}
+    </>
+  );
+}
+
+describe("a tool taken up from the Tools sheet", () => {
+  it("has its entry at once, in the sheet's place: Back straight after puts the tool down and stays on Maps", async () => {
+    window.history.replaceState(null, "", "/maps");
+    const router = createBrowserRouter([{ path: "*", element: <MapsWithTools /> }]);
+    render(<RouterProvider router={router} />);
+    await settle();
+    await userEvent.click(screen.getByRole("button", { name: "Tools" }));
+    await settle();
+    expect(window.history.state).toMatchObject({ outpostMaps: { depth: 1 } });
+    await userEvent.click(screen.getByRole("button", { name: /^Measure a distance/ }));
+    await settle();
+    expect(screen.getByRole("heading", { name: "Measure" })).toBeInTheDocument();
+    // No press since: the entry must be there already.
+    expect(window.history.state).toMatchObject({ outpostMaps: { depth: 1 } });
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Measure" })).toBeNull());
+    expect(window.location.pathname).toBe("/maps");
     router.dispose();
   });
 });

@@ -151,6 +151,8 @@ export interface PhoneBrowseInput {
   hand: {
     /** Puts down what is in hand at a point: the menu, a place being changed or moved, a found point. */
     clearHand: () => void;
+    /** The gate of a place in hand (place/use-place-task.ts): asks first when its changes would be lost. */
+    leave: (then: () => void) => unknown;
     setPin: (pin: { title: string; detail: string; position: LatLon; sun: true }) => void;
     reachable: ReturnType<typeof useReach>;
     pointRange: ReturnType<typeof usePointRange>;
@@ -231,6 +233,13 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
 
   // A place's form opened through Edit on its card: its way back leads to the card again, the sheet below it as it was.
   const editedFromCard = useRef<Picked | null>(null);
+  // Only for that form: once it has gone however it went (saved, deleted, discarded from outside), or another place has
+  // the form, the card it came from is not brought back by the next one.
+  const draftId = draft?.id ?? null;
+  const formOpen = draft !== null;
+  useEffect(() => {
+    if (!formOpen || editedFromCard.current?.id !== draftId) editedFromCard.current = null;
+  }, [formOpen, draftId]);
   const closePlaceForm = () => {
     const back = editedFromCard.current;
     editedFromCard.current = null;
@@ -441,7 +450,9 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
           onDraw={() => {
             browse.setLayersAt(null);
             setDetent("peek");
-            browse.setDrawingArea(true);
+            // A route being drawn takes the same presses: put down first, asked about if it has points not saved.
+            if (r.routeDraft) r.closeDrawing(() => browse.setDrawingArea(true));
+            else browse.setDrawingArea(true);
           }}
         />
       </Suspense>
@@ -498,27 +509,30 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
    * What the menu of a long press does at a point, and the Tools sheet at the centre of the map: sun times there (a pin
    * with them open), an estimated radio range from there, what is reachable from there.
    */
-  const { clearHand, setPin, reachable, pointRange } = input.hand;
+  const { clearHand, leave, setPin, reachable, pointRange } = input.hand;
   const atPoint = {
-    sun: (position: LatLon, detail: string) => {
-      clearHand();
-      setPin({ title: formatDecimal(position.lat, position.lon, 5), detail, position, sun: true });
-      setDetent("peek");
-    },
-    range: (position: LatLon, name?: string) => {
-      clearHand();
-      unpick();
-      reachable.stop();
-      pointRange.start({ position, name });
-      setDetent("peek");
-    },
-    reach: (position: LatLon, name?: string) => {
-      clearHand();
-      unpick();
-      pointRange.stop();
-      reachable.start(position, name ?? null);
-      setDetent("peek");
-    },
+    sun: (position: LatLon, detail: string) =>
+      leave(() => {
+        clearHand();
+        setPin({ title: formatDecimal(position.lat, position.lon, 5), detail, position, sun: true });
+        setDetent("peek");
+      }),
+    range: (position: LatLon, name?: string) =>
+      leave(() => {
+        clearHand();
+        unpick();
+        reachable.stop();
+        pointRange.start({ position, name });
+        setDetent("peek");
+      }),
+    reach: (position: LatLon, name?: string) =>
+      leave(() => {
+        clearHand();
+        unpick();
+        pointRange.stop();
+        reachable.start(position, name ?? null);
+        setDetent("peek");
+      }),
   };
 
   return { bodies, sheetBody, pickedCard, atPoint, measuredFrom, closePlaceForm };

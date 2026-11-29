@@ -24,6 +24,7 @@ import { routeNeeds } from "../road-route/route-needs";
 import { isRouteMode, modeAvailable, type RouteMode, streetsMissFor } from "../road-route/street-words";
 import { useStreetsStatus } from "../road-route/streets-data";
 import { crossingOptions, pointName, type RoutePointChoice } from "../road-route/words";
+import { keepDirections, readKept } from "./kept";
 import { useRecentEnds } from "./recent";
 import {
   type DirectionsRoute,
@@ -55,7 +56,7 @@ export interface PickerTarget {
   adding: boolean;
 }
 
-export type DirectionsMap = Pick<MapEngine, "getCenter" | "fitBounds"> & Partial<Pick<MapEngine, "getView" | "jumpTo">>;
+export type DirectionsMap = Pick<MapEngine, "getCenter" | "fitBounds"> & Partial<Pick<MapEngine, "getView" | "jumpTo" | "settledCenter">>;
 
 /** How a route is started: a point handed in at one end, or nothing (the end is asked). */
 export interface DirectionsStart {
@@ -68,14 +69,11 @@ export interface DirectionsStart {
 export function useDirections({
   engine,
   home,
-  enabled,
   onShow,
 }: {
   engine: DirectionsMap | null;
   /** The current household's home, to start from. */
   home: HomeStart | null;
-  /** False on a wide screen, where the panel's own form plans routes: nothing here asks the server anything. */
-  enabled: boolean;
   /** Draws a route on the map with one leg picked out, or takes it off. */
   onShow: (route: DirectionsRoute | null, selected: number | null) => void;
 }) {
@@ -85,6 +83,8 @@ export function useDirections({
   const [picker, setPicker] = useState<PickerTarget | null>(null);
   const [pickerText, setPickerText] = useState("");
   const [choosing, setChoosing] = useState<PickerTarget | null>(null);
+  /** "Where I am" pressed in the picker: the point waiting for the device to say where it is. */
+  const [waitingHere, setWaitingHere] = useState<PickerTarget | null>(null);
   const [view, setView] = useState<DirectionsView>("route");
   const [step, setStep] = useState<number | null>(null);
   const [crossing, setCrossing] = useState<RoadCrossingChoice>("any");
@@ -103,15 +103,15 @@ export function useDirections({
   const recent = useRecentEnds();
   const { remember } = recent;
 
-  const networks = useRoadNetworks(enabled && active);
-  const streets = useStreetsStatus(enabled && active);
+  const networks = useRoadNetworks(active);
+  const streets = useStreetsStatus(active);
   // Without the streets service there is one way only, whatever was chosen on another installation.
   const streetsInstalled = streets.data?.installed ?? false;
   const mode: RouteMode = streetsInstalled ? storedMode : "drive";
 
   const chosen = points.filter((point): point is RoutePointChoice => point !== null);
   const complete = active && chosen.length === points.length;
-  const coverage = useRoadCoverage(active && enabled ? chosen : []);
+  const coverage = useRoadCoverage(active ? chosen : []);
   const needs = routeNeeds(complete ? coverage.data : undefined);
   const routeCountry = useMemo(() => {
     const code = coverage.data?.points.find((point) => point.country)?.country ?? null;
@@ -119,7 +119,7 @@ export function useDirections({
   }, [coverage.data]);
   const installed = networks.data?.networks ?? [];
   const seaCrossing = (complete && coverage.data?.seaCrossing === true) || crossing !== "any";
-  const crossings = useRoadCrossings(enabled && active && installed.length > 0 && seaCrossing);
+  const crossings = useRoadCrossings(active && installed.length > 0 && seaCrossing);
   const options = useMemo(() => crossingOptions(crossings.data ?? []), [crossings.data]);
   const chosenCrossing: RoadCrossingChoice = seaCrossing && options.some((option) => option.value === crossing) ? crossing : "any";
 
@@ -136,7 +136,7 @@ export function useDirections({
   // A drive waits to know which countries it needs, so that no minute is spent finding out what the coverage says.
   const known = mode !== "drive" || coverage.data !== undefined || coverage.isError;
   const key = complete ? planKey({ mode, units, crossing: chosenCrossing, points: chosen }) : null;
-  const ready = enabled && complete && key !== null && blocked === null && known;
+  const ready = complete && key !== null && blocked === null && known;
 
   const plan = useQuery<DirectionsRoute>({
     queryKey: ["directions", key],
@@ -195,23 +195,36 @@ export function useDirections({
     inputRef.current?.focus({ preventScroll: true });
   }, []);
 
+  /** Opens Directions: with a point handed in, a new route from it; with none, the one kept for the tab, if any (kept.ts). */
   const start = useCallback(
     (input: DirectionsStart = {}) => {
-      const from = defaultStart({ handed: input.from, here: input.here, home, to: input.to });
+      const kept = input.from || input.to ? null : readKept();
+      const next = kept ? kept.points : [defaultStart({ handed: input.from, here: input.here, home, to: input.to }), input.to ?? null];
+      if (kept) {
+        setMode(kept.mode);
+        setCrossing(kept.crossing);
+      }
       setStartedView(engine?.getView?.() ?? null);
-      setPoints([from, input.to ?? null]);
+      setPoints(next);
       setActive(true);
       setView("route");
       setStep(null);
       setStopped(null);
       setChoosing(null);
       fitted.current = null;
-      if (!input.to) focusPicker({ index: 1, adding: false });
-      else if (!from) focusPicker({ index: 0, adding: false });
+      // The end asked for first, then whichever point is still wanted.
+      const end = next.length - 1;
+      const missing = next[end] ? next.indexOf(null) : end;
+      if (missing >= 0) focusPicker({ index: missing, adding: false });
       else setPicker(null);
     },
-    [home, focusPicker, engine],
+    [home, focusPicker, engine, setMode],
   );
+
+  // Kept for the tab while it is open; closed, it stays kept for the next time it is opened.
+  useEffect(() => {
+    if (active) keepDirections({ points, mode: storedMode, crossing });
+  }, [active, points, storedMode, crossing]);
 
   /** Starts with these points and way of travelling, as a saved route's Plan it again hands them over. */
   const startWith = useCallback(
@@ -228,6 +241,21 @@ export function useDirections({
       fitted.current = null;
     },
     [setMode, engine],
+  );
+
+  // Waiting only while the picker is still open on that point: put away, or another point chosen, the answer is not wanted.
+  useEffect(() => {
+    if (waitingHere && (!active || picker?.index !== waitingHere.index || picker.adding !== waitingHere.adding)) setWaitingHere(null);
+  }, [waitingHere, active, picker]);
+
+  /** Its own Clear: what was kept is forgotten, and Directions starts afresh (the recent ends stay as they are). */
+  const clear = useCallback(
+    (here: LatLon | null = null) => {
+      keepDirections(null);
+      setCrossing("any");
+      start({ here });
+    },
+    [start],
   );
 
   const close = useCallback(() => {
@@ -259,6 +287,7 @@ export function useDirections({
       setPoints(next);
       setStep(null);
       setChoosing(null);
+      setWaitingHere(null);
       setStopped(null);
       const missing = next.indexOf(null);
       if (missing >= 0) focusPicker({ index: missing, adding: false });
@@ -296,7 +325,8 @@ export function useDirections({
   }, [ready, plan]);
 
   // Back closes the last of these (back/back-stack.ts): the picker, choosing on the map, a step, a page, Directions.
-  const phone = enabled && active;
+  // Registered on every screen; only a phone's history is kept in step (use-back.ts).
+  const phone = active;
   useBackLayer(phone ? "directions" : null, close);
   useBackLayer(phone && view !== "route" ? `directions:${view}` : null, () => {
     setStep(null);
@@ -342,6 +372,7 @@ export function useDirections({
     error: ready && stopped !== key && plan.isError ? plan.error : null,
     start,
     startWith,
+    clear,
     close,
     choose,
     openPicker: focusPicker,
@@ -355,9 +386,18 @@ export function useDirections({
       if (target.index === 0 && !target.adding && near && engine?.jumpTo) engine.jumpTo(near);
     },
     stopChoosing: () => setChoosing(null),
+    /** "Where I am" pressed for this point: it is taken when the device says where it is, if it is still wanted then. */
+    waitForHere: setWaitingHere,
+    findingHere: waitingHere !== null,
+    /** The device has said where it is (or could not: null): the point waiting for it, if any, is taken. */
+    takeHere: (fix: LatLon | null) => {
+      const target = waitingHere;
+      setWaitingHere(null);
+      if (fix && target && active) choose(target, { name: "Where you are", lat: fix.lat, lon: fix.lon, from: "map" });
+    },
     /** Uses the point under the cross in the middle of the map for the point being chosen. */
     takeCentre: () => {
-      const at = engine?.getCenter();
+      const at = engine ? (engine.settledCenter?.() ?? engine.getCenter()) : null;
       if (choosing && at) choose(choosing, { name: pointName(at), lat: at.lat, lon: at.lon, from: "centre" });
     },
     swap,

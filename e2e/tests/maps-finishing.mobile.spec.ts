@@ -154,6 +154,9 @@ for (const setUp of SET_UPS) {
         // ── Recent ends: under Where I am and Home, each with its way to be removed ──
         await taskBar(page).getByRole("button", { name: "End directions" }).tap();
         await page.getByRole("button", { name: "Directions", exact: true }).tap();
+        // The route is kept for the tab and comes back; its own Clear starts afresh, asking where to.
+        await expect(page.getByRole("button", { name: /^To: Chamonix/ })).toBeVisible();
+        await sheet.getByRole("button", { name: "Clear the route" }).tap();
         const recent = picker.getByRole("region", { name: "Recent" });
         await expect(recent.getByRole("button", { name: /^Chamonix/ })).toBeVisible();
         // Listed there, not again with the saved places.

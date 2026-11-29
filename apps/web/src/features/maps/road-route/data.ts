@@ -4,8 +4,6 @@
  * `roads.changed` event refreshes.
  */
 import type {
-  Bbox,
-  RoadCountriesResponse,
   RoadCoverageResponse,
   RoadCrossingsResponse,
   RoadDistanceUnit,
@@ -36,7 +34,6 @@ export const roadsKeys = {
   crossings: ["roads", "crossings"] as const,
   routes: ["roads", "routes"] as const,
   route: (id: string) => ["roads", "routes", id] as const,
-  countries: (boxes: string) => ["roads", "countries", boxes] as const,
   coverage: (points: string) => ["roads", "coverage", points] as const,
 };
 
@@ -50,18 +47,6 @@ export const useRoadCrossings = (enabled = true) =>
     select: (data) => data.crossings,
     enabled,
   });
-
-/** The countries the installed map regions cover, worked out on this Outpost: offered first when a network is added. */
-export function useRoadCountries(boxes: Bbox[]) {
-  const key = boxes.map((box) => box.map((edge) => edge.toFixed(2)).join(",")).join(";");
-  return useQuery({
-    queryKey: roadsKeys.countries(key),
-    queryFn: () => api.post<RoadCountriesResponse>("/api/roads/countries", { boxes }),
-    select: (data) => data.countries,
-    enabled: boxes.length > 0,
-    staleTime: Number.POSITIVE_INFINITY,
-  });
-}
 
 /**
  * Which countries these points need and where their roads stand, worked out on this Outpost
@@ -126,19 +111,6 @@ export function useInstallRoadNetwork() {
       void client.invalidateQueries({ queryKey: ["downloads"] });
       void client.invalidateQueries({ queryKey: ["jobs"] });
     },
-  });
-}
-
-export function useUpdateRoadNetwork() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => api.post<RoadNetworkInstallResponse>(`/api/roads/networks/${encodeURIComponent(id)}/update`, {}),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: roadsKeys.all });
-      void client.invalidateQueries({ queryKey: ["downloads"] });
-      void client.invalidateQueries({ queryKey: ["jobs"] });
-    },
-    onError: (error) => notify.error(errorMessage(error)),
   });
 }
 

@@ -390,7 +390,8 @@ describe("the answer, repeated titles and whose plans", () => {
     const pages = [ownResult("d1", "Treating water"), ownResult("d2", "Treating a burn")];
     serveSearch(() => ownAnswer(pages, { referenceToCome: false, relaxed: true, everyWord: 0, notInLibrary: ["tetanus"], apart: true }));
     show("/search?q=treating%20tetanus");
-    expect(await screen.findByText(/Nothing in your library mentions “tetanus”/)).toBeInTheDocument();
+    // No reference collection was searched: it is a person's own that does not mention it, as with no results at all.
+    expect(await screen.findByText(/Nothing of your own mentions “tetanus”/)).toBeInTheDocument();
     const apart = screen.getByRole("region", { name: /Not about “tetanus”/ });
     expect(within(apart).getByRole("link", { name: "Treating water" })).toBeInTheDocument();
     expect(screen.queryByText(/showing results with some/)).not.toBeInTheDocument();
@@ -442,9 +443,21 @@ describe("the answer, repeated titles and whose plans", () => {
     );
     show("/search?q=toddler%20dehydrated");
     expect(
-      await screen.findByText(/Nothing in your library mentions “toddler”; showing results with the rest of your words/),
+      await screen.findByText(/Nothing of your own mentions “toddler”; showing results with the rest of your words/),
     ).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /Not about/ })).not.toBeInTheDocument();
+  });
+
+  it("says the library does not mention a word beside results with the rest only once every collection was searched", async () => {
+    const server = serveSearch(() =>
+      ownAnswer([ownResult("d1", "Dehydration")], { relaxed: true, everyWord: 0, notInLibrary: ["toddler"], apart: false }),
+    );
+    show("/search?q=toddler%20dehydrated");
+    expect(await screen.findByText(/Nothing of your own mentions “toddler”; showing results/)).toBeInTheDocument();
+    await waitFor(() => expect(server.reference).toHaveLength(1));
+    await server.send({ type: "start", collections: 2 }, collectionLine("Knots"), collectionLine("Wikivoyage"));
+    await server.end({ searched: 2 });
+    expect(await screen.findByText(/Nothing in your library mentions “toddler”; showing results/)).toBeInTheDocument();
   });
 
   it("shows one answer card above the results, and does not offer its screen again under Go to", async () => {

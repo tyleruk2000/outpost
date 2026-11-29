@@ -292,7 +292,7 @@ const engine = { getCenter: () => ({ lat: 49, lon: 2 }), fitBounds: vi.fn() };
 
 /** Directions as a wide screen has it: the head of the panel, with the picker over it (directions/). */
 function Planner() {
-  const directions = useDirections({ engine, home: null, enabled: true, onShow });
+  const directions = useDirections({ engine, home: null, onShow });
   const [over, setOver] = useState<HTMLElement | null>(null);
   return (
     <>
@@ -444,6 +444,8 @@ describe("Directions and the roads a route needs", () => {
     // Over water: the choice is there.
     sea = true;
     cleanup();
+    // In a tab of its own, where no route is kept from the one before (directions/kept.ts).
+    sessionStorage.clear();
     planner();
     await chooseEnds();
     expect(await screen.findByText("Sea crossing")).toBeInTheDocument();

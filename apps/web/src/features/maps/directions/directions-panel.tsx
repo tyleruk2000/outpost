@@ -17,7 +17,8 @@ import type { LatLon } from "../lib/geo";
 import { routePace } from "../road-route/directions";
 import { streetsPace } from "../road-route/street-directions";
 import { ROUTE_MODES, type RouteMode } from "../road-route/street-words";
-import { ChooseFoot, OptionFields, PrintBody, type RouteHelp, SheetBody, StepsBody } from "./route-sheet";
+import { readKept } from "./kept";
+import { ChooseFoot, ClearRoute, OptionFields, PrintBody, type RouteHelp, SheetBody, StepsBody } from "./route-sheet";
 import { type Directions, MAX_STOPS, type PickerTarget } from "./use-directions";
 import { pointLabel } from "./words";
 
@@ -43,10 +44,12 @@ export function DirectionsPanel({
 
   const open = (target: PickerTarget) => {
     opened.current = target.adding ? count : target.index;
-    // Not begun yet: begun from here or home, as on a phone, and then the point asked for.
+    // Not begun yet: as it was kept for the tab (kept.ts), or begun from here or home, as on a phone, and then the point
+    // asked for.
     if (!active) {
+      const kept = readKept() !== null;
       directions.start({ here: hereNow() });
-      if (target.index === 0) directions.openPicker({ index: 0, adding: false });
+      if (!kept && target.index === 0) directions.openPicker({ index: 0, adding: false });
       return;
     }
     directions.openPicker(target);
@@ -88,9 +91,12 @@ export function DirectionsPanel({
           Directions
         </h2>
         {active ? (
-          <Button variant="ghost" size="sm" onClick={directions.close}>
-            <X aria-hidden /> End directions
-          </Button>
+          <span className="flex flex-wrap justify-end gap-1">
+            <ClearRoute directions={directions} />
+            <Button variant="ghost" size="sm" onClick={directions.close}>
+              <X aria-hidden /> End directions
+            </Button>
+          </span>
         ) : null}
       </div>
       <div className="flex items-center gap-1 px-3 pb-2">

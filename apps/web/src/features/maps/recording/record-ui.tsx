@@ -25,7 +25,7 @@ import { cn, formatDate, formatNumber, plural } from "@/lib/utils";
 import { formatDistance, formatDistanceWithMiles, formatHeight } from "../lib/geo";
 import type { MapEngine } from "../map/engine";
 import type { MapTool } from "../map-chrome";
-import { ColorPicker, ControlButton, ControlGroup, Fact, mapCard, mapCardFoot, mapCardHeader } from "../ui";
+import { ColorPicker, Fact, mapCard, mapCardFoot, mapCardHeader } from "../ui";
 import { useRecorder } from "./browser";
 import { recordingData } from "./overlay";
 import type { PendingSave, Recorder, RecorderSnapshot } from "./recorder";
@@ -129,23 +129,9 @@ function LampDot({ lit }: { lit: boolean }) {
 const PHASE_WORDS = { recording: "Recording", paused: "Paused", stopped: "Recording stopped" } as const;
 
 /**
- * The Record button, for the map's column of tools. It opens what to know before
- * starting; while there is a recording it shows that there is one, and folds or
- * unfolds its card.
+ * Record a track, as an entry in the list the map's tools are drawn from (`mapTools`: the Tools sheet, the wide screen's
+ * popover). It opens what to know before starting; while there is a recording it says so, and folds or unfolds its card.
  */
-export function RecordButton() {
-  const tool = useRecordTool();
-  if (!tool) return null;
-  return (
-    <ControlGroup>
-      <ControlButton label={tool.label} pressed={tool.pressed} onClick={tool.onPress}>
-        {tool.icon}
-      </ControlButton>
-    </ControlGroup>
-  );
-}
-
-/** The same button as an entry in the list the map's controls are drawn from (`mapTools`), so the phone's menu has it too. */
 export function useRecordTool(): (MapTool & { cardOpen: boolean }) | null {
   const { recorder, state } = useRecorder();
   const view = useCardView();
