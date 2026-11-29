@@ -39,6 +39,8 @@ declare module "../../core/context.ts" {
 }
 
 const openFile = promisify(fs.open);
+/** What a copy being moved is called until it is checked: a name only a move makes, so that one left by a stop part way is known for Outpost's own. */
+export const MOVE_PART = ".outpost-move.part";
 
 /** SQLite takes a limited number of values in one statement; a selection can be larger. */
 const ID_BATCH = 400;
@@ -80,9 +82,9 @@ export function registerDocumentMoves(app: FastifyInstance, ctx: AppContext): vo
           done += row.sizeBytes;
           continue;
         }
-        const source = storage.resolve(row.locationId, row.relPath);
-        const destination = storage.resolve(target.id, row.relPath);
-        const partial = `${destination}.part`;
+        const source = await storage.resolveChecked(row.locationId, row.relPath);
+        const destination = await storage.resolveChecked(target.id, row.relPath);
+        const partial = `${destination}${MOVE_PART}`;
         const inTheWay = (relPath: string) =>
           `"${target.name}" already has a file at ${relPath}. Outpost will not overwrite it, so this document was left where it is.`;
         const before = done;
@@ -96,10 +98,17 @@ export function registerDocumentMoves(app: FastifyInstance, ctx: AppContext): vo
           try {
             await fs.promises.mkdir(path.dirname(destination), { recursive: true });
             // Created afresh (O_EXCL): never written through an existing file or a link.
-            fd = await openFile(partial, "wx");
+            fd = await openFile(partial, "wx").catch(async (error: NodeJS.ErrnoException) => {
+              if (error.code !== "EEXIST") throw error;
+              // A name only a move makes: a plain file there is what a move stopped part way (a power cut) left.
+              const left = await fs.promises.lstat(partial);
+              if (!left.isFile()) throw new AppError("conflict", inTheWay(`${row.relPath}${MOVE_PART}`));
+              await fs.promises.unlink(partial);
+              return openFile(partial, "wx");
+            });
           } catch (error) {
             await original.close();
-            if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new AppError("conflict", inTheWay(`${row.relPath}.part`));
+            if ((error as NodeJS.ErrnoException).code === "EEXIST") throw new AppError("conflict", inTheWay(`${row.relPath}${MOVE_PART}`));
             throw error;
           }
           madePartial = true;

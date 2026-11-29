@@ -4,7 +4,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
 
@@ -272,5 +272,26 @@ describe("a symbolic link inside a storage location", () => {
     // The last part of the path is left to the opening of the file, which never follows a link there.
     expect(storage.resolve(id, "escape")).toBe(path.join(usb, "escape"));
     expect(storage.resolve(id, "")).toBe(usb);
+    await expect(storage.resolveChecked(id, "escape/secret.txt")).rejects.toThrow(/symbolic link to a folder outside/);
+  });
+
+  it("on a network share, is checked without holding up the server, where a file is written or moved", async () => {
+    const server = await start("media");
+    const nas = path.join(dir, "media", "nas-share");
+    const elsewhere = path.join(dir, "home-folder");
+    for (const folder of [nas, elsewhere]) fs.mkdirSync(folder, { recursive: true });
+    const id = (await server.api("POST", "/api/storage/locations", { name: "NAS", path: nas, kind: "network" })).body.location.id as string;
+    fs.symlinkSync(elsewhere, path.join(nas, "escape"));
+    const { storage } = server.ctx.services;
+    const lstat = vi.spyOn(fs, "lstatSync");
+    try {
+      // `resolve` looks at nothing on a share, which may have stopped answering.
+      expect(storage.resolve(id, "escape/new.zim")).toBe(path.join(nas, "escape", "new.zim"));
+      expect(lstat).not.toHaveBeenCalled();
+    } finally {
+      lstat.mockRestore();
+    }
+    await expect(storage.resolveChecked(id, "escape/new.zim")).rejects.toThrow(/symbolic link to a folder outside/);
+    expect(await storage.resolveChecked(id, "plain/new.zim")).toBe(path.join(nas, "plain", "new.zim"));
   });
 });

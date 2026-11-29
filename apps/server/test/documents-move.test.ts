@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp, queueWaitingJobs, type TestApp } from "./helpers.ts";
 
 describe("moving documents between storage locations", () => {
@@ -85,14 +85,36 @@ describe("moving documents between storage locations", () => {
     expect(fs.readFileSync(theirs, "utf8")).toBe("Pump manual, 2019 edition.");
     expect(fs.readFileSync(`${path.join(ssd.path, first.relPath)}.part`, "utf8")).toBe("A file of mine that happens to end in .part");
     expect((await app.api("GET", `/api/documents/${pump.id}`)).body.document.locationId).not.toBe(ssd.id);
-    expect((await app.api("GET", `/api/documents/${first.id}`)).body.document.locationId).not.toBe(ssd.id);
-    expect(job.result.moved).toBe(1);
-    expect(job.result.left).toEqual(
-      expect.arrayContaining([
-        { title: pump.title, reason: expect.stringContaining("Manuals/pump.txt") },
-        { title: "Tide tables", reason: expect.stringContaining(`${first.relPath}.part`) },
-      ]),
-    );
+    // The file of the person's that merely ends in ".part" is no concern of a move's: the document beside it moved.
+    expect((await app.api("GET", `/api/documents/${first.id}`)).body.document.locationId).toBe(ssd.id);
+    expect(job.result.moved).toBe(2);
+    expect(job.result.left).toEqual([{ title: pump.title, reason: expect.stringContaining("Manuals/pump.txt") }]);
+  });
+
+  it("clears what a move stopped by a power cut left, and only that", async () => {
+    const destination = path.join(ssd.path, first.relPath);
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    // Half a copy, under the name only a move gives one.
+    fs.writeFileSync(`${destination}.outpost-move.part`, "half a copy");
+    const started = await app.api("POST", "/api/documents/move", { locationId: ssd.id, ids: [first.id] });
+    await app.ctx.jobs.whenIdle();
+    const job = (await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job;
+    expect(job.result).toMatchObject({ moved: 1, left: [] });
+    expect(fs.readFileSync(destination, "utf8")).toContain("Dover");
+    expect(fs.existsSync(`${destination}.outpost-move.part`)).toBe(false);
+  });
+
+  it("moves to a drive that has no hard links, or refuses them in another way", async () => {
+    const link = vi.spyOn(fs.promises, "link").mockRejectedValue(Object.assign(new Error("permission denied"), { code: "EACCES" }));
+    try {
+      const started = await app.api("POST", "/api/documents/move", { locationId: ssd.id, ids: [first.id] });
+      await app.ctx.jobs.whenIdle();
+      const job = (await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job;
+      expect(job.result).toMatchObject({ moved: 1, left: [] });
+      expect(link).toHaveBeenCalled();
+    } finally {
+      link.mockRestore();
+    }
   });
 
   it("does not follow a dangling link at the destination either", async () => {

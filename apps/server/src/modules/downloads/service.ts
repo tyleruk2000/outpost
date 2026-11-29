@@ -1102,7 +1102,7 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
           : storage.getDefault();
       // resolve() refuses anything that would land outside the location ("../x").
       const root = storage.resolve(location.id, "");
-      const finalPath = storage.resolve(location.id, input.relPath);
+      const finalPath = await storage.resolveChecked(location.id, input.relPath);
       if (finalPath === root) throw badRequest("A download needs a file name inside the storage location.");
       const relPath = path.relative(root, finalPath).split(path.sep).join("/");
       const partPath = `${finalPath}${PART_SUFFIX}`;

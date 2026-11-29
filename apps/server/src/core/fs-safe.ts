@@ -129,9 +129,6 @@ export async function entryExists(target: string): Promise<boolean> {
   }
 }
 
-/** Errors a file system gives when it has no hard links (exFAT, FAT, some network shares). */
-const NO_LINKS = new Set(["EPERM", "ENOTSUP", "EOPNOTSUPP", "ENOSYS", "EXDEV", "EMLINK", "EINVAL"]);
-
 /**
  * Puts a finished copy (`from`, usually a ".part") at `to`, never replacing anything already there.
  * Where the file system has hard links this is atomic: the link fails if `to` exists. Elsewhere
@@ -142,8 +139,9 @@ export async function placeWithoutReplacing(from: string, to: string): Promise<v
   try {
     await fs.promises.link(from, to);
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code === "EEXIST" || !code || !NO_LINKS.has(code)) throw error;
+    // Whatever else a drive or share answers to a hard link (EPERM on exFAT, EACCES from some shares, ...),
+    // the copy is put in place by a checked rename instead; a real problem (a missing file, a full disk) fails that too.
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") throw error;
     if (await entryExists(to)) throw Object.assign(new Error(`${to} already exists`), { code: "EEXIST" });
     await fs.promises.rename(from, to);
     return;
