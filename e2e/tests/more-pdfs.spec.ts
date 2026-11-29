@@ -8,10 +8,12 @@
  * typefaces cannot write. The browser draws them as pictures, and the words are kept
  * in the file, unseen, so that the library reads them. Every person here is made up.
  */
+
 import fs from "node:fs";
 import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { keep } from "./map-fixture";
+import { openPanelPage } from "./maps-phone";
 import { pdfWords } from "./pdf";
 
 test.use({ timezoneId: "Europe/London" });
@@ -169,7 +171,7 @@ test.describe("more PDFs made in Outpost, in the library", () => {
     await page.clock.setFixedTime(new Date("2026-06-21T09:00:00Z"));
     await page.goto("/maps?lat=51.48&lon=0&z=9");
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("tab", { name: "Sun" }).click();
+    await openPanelPage(page, "Sun");
     await expect(page.getByRole("heading", { name: "Sun at the centre of the map" })).toBeVisible();
     const time = (label: string) =>
       page

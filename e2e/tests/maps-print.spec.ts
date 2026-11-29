@@ -2,12 +2,13 @@ import fs from "node:fs";
 import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { CENTRE, type InstalledTestMaps, installTestMaps, jpegSize, keep, measurePatch, readPdf, removeTestMaps } from "./map-fixture";
+import { takeUpTool } from "./maps-phone";
 
 /** Opens the map on a position, takes up "Print or save as PDF" and holds the page to a scale. */
 async function layOut(page: Page, at: { lat: number; lon: number }, options: { paper?: string; scale?: string } = {}) {
   await page.goto(`/maps?lat=${at.lat}&lon=${at.lon}&z=12.5`);
   await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
-  await page.getByRole("button", { name: "Print or save as PDF" }).click();
+  await takeUpTool(page, "Print or save as PDF");
   await expect(page.getByRole("heading", { name: "Print or save as PDF" })).toBeVisible();
   if (options.paper) {
     await page.getByRole("combobox", { name: "Paper" }).click();

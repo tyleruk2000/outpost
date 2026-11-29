@@ -78,9 +78,8 @@ export async function referenceLayersFlow(page: Page, testInfo: TestInfo, phone:
     .poll(async () => (await api<{ packs: unknown[] }>(page, "GET", "/api/reference/packs")).packs.length, { timeout: 15_000 })
     .toBe(2);
 
-  // Switched on in the Layers tab (on a phone, the Layers sheet), the shelters are drawn: the map changes where they are.
-  if (phone) await openLayers(page);
-  else await page.getByRole("tab", { name: "Layers" }).click();
+  // Switched on in the Layers sheet (on a wide screen, the Layers popover), the shelters are drawn: the map changes where they are.
+  await openLayers(page);
   const shelters = page.getByRole("switch", { name: "Shelters and assembly points" });
   await expect(shelters).not.toBeChecked();
   const map = page.locator(".outpost-map canvas").first();

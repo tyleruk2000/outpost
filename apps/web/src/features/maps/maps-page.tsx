@@ -944,7 +944,7 @@ export default function MapsPage() {
   // one at the middle of the map.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]')) return;
+      if (event.defaultPrevented || document.querySelector('[role="dialog"]:not([hidden]),[role="alertdialog"],[role="menu"]')) return;
       if (event.key === "Escape") {
         if (moving) {
           event.preventDefault();
@@ -2144,20 +2144,18 @@ export default function MapsPage() {
 
       {/* Mounted before it is wanted, so that it is shown and focused inside the press that asks for it (directions/picker.tsx).
           On a wide screen it lies over the panel, its field where the From and To rows are. */}
-      {!isDesktop || panelBox ? (
-        <DirectionsPicker
-          over={isDesktop ? panelBox : null}
-          directions={directions}
-          markers={markers.data ?? []}
-          home={directions.home}
-          getCenter={() => engine?.getCenter() ?? null}
-          whereIAm={whereIAmState({ supported: locate.supported, secure: window.isSecureContext, finding: hereFor !== null })}
-          onWhereIAm={(target) => {
-            setHereFor(target);
-            if (locate.state === "off") locate.start();
-          }}
-        />
-      ) : null}
+      <DirectionsPicker
+        over={isDesktop ? panelBox : null}
+        directions={directions}
+        markers={markers.data ?? []}
+        home={directions.home}
+        getCenter={() => engine?.getCenter() ?? null}
+        whereIAm={whereIAmState({ supported: locate.supported, secure: window.isSecureContext, finding: hereFor !== null })}
+        onWhereIAm={(target) => {
+          setHereFor(target);
+          if (locate.state === "off") locate.start();
+        }}
+      />
 
       <NearestDialog
         open={nearestOpen}

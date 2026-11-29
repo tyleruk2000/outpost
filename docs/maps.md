@@ -67,10 +67,26 @@ foot. Quick search is the first row of **More** in the bar of screens.
   it again** and **Details**. A place found by search has **Save this place** and
   **Directions to here**. Close the card to have the sheet back.
 
-On a wider screen the panel beside the map has five tabs, **Places**, **Routes**, **Layers**,
-**Offline** and **Sun**, and the map's tools are a column of buttons at its right, named in
-their tooltips. Where the map is too small for the column (large text, a small window), the
-column shows as many as fit and **More** under it lists every tool by name.
+An **iPad held upright** (or any screen 768 to 1023 px wide pressed with a finger) has the
+phone's bar, map and sheet, with the sheet as a panel at the leading edge of the map rather
+than across its foot: the Maps list, a task's sheet or a picked thing's card are there, the
+map beside them. Layers and Tools are the phone's sheets.
+
+On a **wider screen** (a computer, a tablet on its side) the panel beside the map has
+**Directions** at its head: the **From** and **To** rows are always there; press one and the
+same list as on a phone opens over the panel, its field at the top. The route is planned as
+soon as both ends are known, with no button to press, and is edited where it is: its distance
+and time, **Save**, **Print** (the route card, GPX and the plain text, opened under it) and
+**Whole route**, kilometres or miles and the sea crossing, then its steps, each line showing
+that part on the map. **Add a stop** adds one where you want it, ✕ beside a stop takes it out,
+**⇅** swaps the ends and, with the Walking and cycling add-on, **Drive**, **Door to door**,
+**Walk** and **Cycle** change the way; each change plans it again. **End directions** clears it.
+Under Directions the panel is the Maps list (**Places**, **Routes**, **Sun**, favourites), each
+a page with **← Maps**; **Hide this panel** gives the map the room. The map's buttons are one
+column at its right, each with its name under its icon: **Layers** and **Tools** open popovers
+with the same lists as the phone's sheets (Offline maps is a page in Layers), then **Where I
+am**, **North up** while the map is turned, **Zoom in** and **Zoom out**. Links such as
+`/maps?tab=sun` open that page; `?tab=layers` and `?tab=offline` open the Layers popover.
 
 Right-click the map (press and hold on a touch screen) for **Save a place here**, **Measure
 from here**, **Draw a route from here**, **Directions from here**, **Directions to here**,

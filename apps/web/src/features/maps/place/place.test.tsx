@@ -226,6 +226,18 @@ describe("a place as a task on a phone", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("hears Escape with Directions' picker mounted and put away, as it is on every Maps screen", async () => {
+    const onClose = vi.fn();
+    render(
+      <>
+        <div role="dialog" aria-label="Where to?" hidden />
+        <Harness engine={fakeEngine()} start={{ ...draftOf(SAVED), id: undefined, name: "" }} hand={{ onClose }} />
+      </>,
+    );
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("alertdialog", { name: "Discard this place?" })).toBeInTheDocument();
+  });
+
   it("a new place with nothing typed yet is still asked about, as it would be lost", async () => {
     const onClose = vi.fn();
     render(<Harness engine={fakeEngine()} start={{ ...draftOf(SAVED), id: undefined, name: "" }} hand={{ onClose }} />);

@@ -6,8 +6,10 @@
  * values and where they were read are in apps/web/src/features/maps/lib/sun.test.ts),
  * moved onto a London clock.
  */
+
 import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { MAPS_PANEL, openPanelPage } from "./maps-phone";
 
 test.use({ timezoneId: "Europe/London" });
 
@@ -32,13 +34,12 @@ test.describe("sun times for a place", () => {
     await page.close();
   });
 
-  test("the panel's five tabs, Sun among them, share one line", async ({ page }) => {
+  test("the panel has Directions at its head and the Maps list under it, Sun among its rows, with no tab row", async ({ page }) => {
     await page.goto("/maps");
-    const panel = page.getByRole("complementary", { name: /^Places, routes/ });
-    await expect(panel.getByRole("tab", { name: "Sun" })).toBeVisible();
-    const tops = await panel.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => Math.round(tab.getBoundingClientRect().top)));
-    expect(tops).toHaveLength(5);
-    expect(new Set(tops).size, `tabs at ${tops.join(", ")}`).toBe(1);
+    const panel = page.locator(MAPS_PANEL);
+    await expect(panel.getByRole("heading", { name: "Directions", exact: true })).toBeVisible();
+    for (const row of [/^Places/, /^Routes/, /^Sun/]) await expect(panel.getByRole("button", { name: row })).toBeVisible();
+    await expect(panel.getByRole("tab")).toHaveCount(0);
   });
 
   test("a saved place gives its sun times for today, for another date, and in UTC", async ({ page }) => {
@@ -47,7 +48,7 @@ test.describe("sun times for a place", () => {
     made.push(marker.id);
 
     await page.goto("/maps");
-    await page.getByRole("tab", { name: /Places/ }).click();
+    await openPanelPage(page, "Places");
     await page.getByRole("button", { name: /^Greenwich meridian/ }).click();
     await expect(page.getByRole("heading", { name: "Greenwich meridian" })).toBeVisible();
 
@@ -109,7 +110,7 @@ test.describe("sun times for a place", () => {
     made.push(marker.id);
 
     await page.goto("/maps");
-    await page.getByRole("tab", { name: /Places/ }).click();
+    await openPanelPage(page, "Places");
     await page.getByRole("button", { name: /^Tromsø harbour/ }).click();
     const sun = page.getByRole("button", { name: /^Sun/ });
     await expect(sun).toContainText("The sun does not set");

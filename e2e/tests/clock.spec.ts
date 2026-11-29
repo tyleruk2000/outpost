@@ -3,7 +3,9 @@
  * It is kept in the browser, so each test starts from "as this device", and the device
  * here uses the 24-hour clock (see playwright.config.ts).
  */
+
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { openPanelPage } from "./maps-phone";
 
 test.use({ timezoneId: "Europe/London" });
 
@@ -56,7 +58,7 @@ test.describe("the clock", () => {
     // No place is saved: the Sun tab gives the centre of the map.
     await page.goto("/maps?lat=51.48&lon=0&z=9");
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("tab", { name: "Sun" }).click();
+    await openPanelPage(page, "Sun");
     await expect(page.getByText("Sunrise 4:43 am, sunset 9:21 pm", { exact: true })).toBeVisible();
     const row = (label: string) =>
       page

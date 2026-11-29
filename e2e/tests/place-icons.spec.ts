@@ -8,8 +8,10 @@
  * with the place as a plain pin: a place with an icon is a larger disc of its colour with
  * the icon's strokes in white across the middle of it, and a plain pin is neither.
  */
+
 import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { openPanelPage } from "./maps-phone";
 
 const PLACE = { lat: 54.461, lon: -3.184 };
 const VIEW = `/maps?lat=${PLACE.lat}&lon=${PLACE.lon}&z=13`;
@@ -169,9 +171,9 @@ test.describe("icons for saved places", () => {
 
     // ── And brought back from that file, into a map with no places ──
     await api(page, "DELETE", `/api/maps/markers/${saved.id}`);
-    await page.getByRole("tab", { name: /Places/ }).click();
+    await openPanelPage(page, "Places");
     await expect(page.getByRole("heading", { name: "No saved places yet" })).toBeVisible();
-    await page.getByRole("tab", { name: /Routes/ }).click();
+    await openPanelPage(page, "Routes");
     const chooser = page.waitForEvent("filechooser");
     await page
       .getByRole("button", { name: /Import a map file/ })
@@ -184,7 +186,7 @@ test.describe("icons for saved places", () => {
     await expect(dialog.getByText(/1 waypoint from it was saved as places\./)).toBeVisible();
     await dialog.getByRole("button", { name: "Close" }).first().click();
 
-    await page.getByRole("tab", { name: /Places/ }).click();
+    await openPanelPage(page, "Places");
     const back = page.getByRole("button", { name: /^Esk Hause shelter\s*, Shelter or hut/ });
     await expect(back.first()).toBeVisible();
     const [returned] = (await api(page, "GET", "/api/maps/markers")).markers;
@@ -199,7 +201,7 @@ test.describe("icons for saved places", () => {
     const gpx = `<?xml version="1.0"?><gpx version="1.1" creator="e2e" xmlns="http://www.topografix.com/GPX/1/1"><wpt lat="54.47" lon="-3.19"><name>Cache twelve</name><sym>Geocache</sym></wpt><wpt lat="54.48" lon="-3.2"><name>Wasdale Head</name><sym>Campground</sym></wpt></gpx>`;
     await page.goto(VIEW);
     await mapReady(page);
-    await page.getByRole("tab", { name: /Routes/ }).click();
+    await openPanelPage(page, "Routes");
     const chooser = page.waitForEvent("filechooser");
     await page
       .getByRole("button", { name: /Import a map file/ })
@@ -212,7 +214,7 @@ test.describe("icons for saved places", () => {
     await expect(dialog.getByText(/2 waypoints from it were saved as places/)).toBeVisible();
     await dialog.getByRole("button", { name: "Close" }).first().click();
 
-    await page.getByRole("tab", { name: /Places/ }).click();
+    await openPanelPage(page, "Places");
     await expect(page.getByRole("button", { name: /^Wasdale Head\s*, Camp/ }).locator('[data-place-icon="tent"]')).toBeVisible();
     await expect(page.getByRole("button", { name: "Cache twelve", exact: true }).locator('[data-place-icon="pin"]')).toBeVisible();
     const out = await (await page.request.get("/api/maps/export.gpx?markers=1")).text();

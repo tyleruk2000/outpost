@@ -88,3 +88,60 @@ export async function findInLayers(page: Page, words: string): Promise<Locator> 
   await field.fill(words);
   return page.getByRole("list", { name: /^Found in the layers/ });
 }
+
+/** Opens Offline maps, a page of the Layers sheet or popover. */
+export async function openOfflineMaps(page: Page): Promise<Locator> {
+  const layers = await openLayers(page);
+  await layers.getByRole("button", { name: /^Offline maps/ }).click();
+  const offline = page.getByRole("dialog", { name: "Offline maps" });
+  await expect(offline).toBeVisible();
+  return offline;
+}
+
+// ── Wide screens (part 4) ──
+// The Layers and Tools helpers above serve a wide screen too: there the two are named buttons over the map whose
+// popovers are named "Layers" and "Tools" and hold the same lists, with Done at their head.
+
+/** The panel beside the map on a wide screen: Directions at its head, the Maps list under it. */
+export const MAPS_PANEL = 'aside[aria-label="Directions, places and routes"]';
+
+/** Opens one of the Maps list's pages (Places, Routes, Sun) in the wide panel, from wherever the panel is. */
+export async function openPanelPage(page: Page, name: "Places" | "Routes" | "Sun"): Promise<Locator> {
+  const panel = page.locator(MAPS_PANEL);
+  const show = page.getByRole("button", { name: "Show places, routes and offline maps" });
+  if (await show.isVisible()) await show.click();
+  await expect(panel).toBeVisible({ timeout: 15_000 });
+  for (let step = 0; step < 3; step += 1) {
+    if (await panel.getByRole("button", { name: "Sun", exact: true }).isVisible()) break;
+    const back = panel.getByRole("button", { name: "Maps", exact: true });
+    if (await back.isVisible()) {
+      await back.click();
+      break;
+    }
+    const up = panel.getByRole("button", { name: /^(Routes|Places)$/ });
+    if ((await up.count()) === 0 || !(await up.first().isVisible())) break;
+    await up.first().click();
+  }
+  await panel.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+  await expect(panel.getByRole("button", { name: "Maps", exact: true })).toBeVisible();
+  return panel;
+}
+
+/**
+ * Chooses a point of a route in Directions at the head of the wide panel: its row ("From", "To", "Stop 1") opens the
+ * picker over the panel, if it is not open for that point already, and a row of the picker is chosen by its name.
+ */
+export async function chooseEnd(page: Page, label: string, place: string | RegExp, tap = false): Promise<void> {
+  const name = label === "To" ? "Where to?" : label === "From" ? "Where from?" : `${label}: where?`;
+  const picker = page.getByRole("dialog", { name });
+  // The point's row: in the panel's head on a wide screen, in Directions' bar on a phone.
+  const row = page
+    .getByRole("button", { name: new RegExp(`^${literal(label)}: `) })
+    .filter({ visible: true })
+    .first();
+  if (!(await picker.isVisible())) await (tap ? row.tap() : row.click());
+  await expect(picker).toBeVisible();
+  const option = picker.getByRole("option", { name: typeof place === "string" ? new RegExp(`^${literal(place)}`) : place }).first();
+  await (tap ? option.tap() : option.click());
+  await expect(picker).toBeHidden();
+}

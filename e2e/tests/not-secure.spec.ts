@@ -5,9 +5,11 @@
  * screen that uses one of them has its main action pressed: each must say what it needs
  * and where to set it up, and nothing may throw. Run only by the "not-secure desktop" project.
  */
+
 import type { Page } from "@playwright/test";
 import { failing } from "./every-screen";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { openOfflineMaps, openPanelPage, takeUpTool } from "./maps-phone";
 
 const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 /** The test server's own address: the made-up name is known inside the browser only, not to the requests made from here. */
@@ -64,17 +66,18 @@ test.describe("at an address that is not secure", () => {
     await page.goto(`/maps?track=${made.track}`);
     await page.getByRole("button", { name: /^Keep on this / }).click();
     await expect(toast(page, NEEDS_HTTPS)).toBeVisible();
-    await page.getByRole("tab", { name: /Places/ }).click();
+    await openPanelPage(page, "Places");
     await page.getByRole("button", { name: /^Keep on this / }).click();
     await expect(toast(page, NEEDS_HTTPS).nth(1)).toBeVisible();
-    await page.getByRole("tab", { name: "Offline maps" }).click();
+    await openOfflineMaps(page);
     await expect(page.getByText(/^Keeping a map area on this \w+ needs Outpost opened at an HTTPS address/)).toBeVisible();
     await expect(page.getByRole("link", { name: "Settings, HTTPS on your network" })).toHaveAttribute("href", "/settings#https");
 
     // ── Where I am, on the map, and recording a track: both need the device's location.
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Show where I am" }).first().click();
     await expect(page.getByText(/Turn on Settings → HTTPS on your network, then open Outpost at its https address/).first()).toBeVisible();
-    await page.getByRole("button", { name: "Record a track" }).first().click();
+    await takeUpTool(page, "Record a track");
     const record = page.getByRole("region", { name: "Record a track" });
     await expect(record.getByText(/This page was opened over plain HTTP, so it cannot record/)).toBeVisible();
     await expect(record.getByRole("link", { name: "Settings → HTTPS on your network" })).toBeVisible();

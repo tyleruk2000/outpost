@@ -8,14 +8,16 @@ end of the search bar, **Layers** has the map's style, what is shown on it and *
 maps**. Under it, **Tools** names every tool. The sheet's first line has **Nearest** and
 **Directions**; drag it up (or press its handle) for **Places**, **Routes**, **Sun** and your
 favourite places. Anything you press or choose (a saved place, a route, a place found) opens
-its card at the foot, with what you can do with it. On a wider screen the same are in the
-panel beside the map and the buttons at its right.
+its card at the foot, with what you can do with it. An iPad held upright has the same, with the
+sheet at the left of the map. On a wider screen the panel beside the map has **Directions** at
+its head and the same list under it, and the buttons at the map's right are named: **Layers**,
+**Tools**, **Where I am** and the zooms.
 
 ## Before you start: is there a map?
 
 If the map shows only a plain outline of the world, none is installed.
 
-1. Open **Maps → Offline maps** (on a phone, **Layers → Offline maps → All offline maps**)
+1. Open **Maps → Offline maps** (or **Layers → Offline maps → All offline maps** on the map)
    and press **Add a place**. Type a country, a region or a town, tap it on the small map, or choose a suggestion (where the map is now, home, or an
    area you draw).
 2. **Map** (with its hills and towns by name) and **Routes** are ticked. Tick **Nearby
@@ -69,9 +71,10 @@ Print at 100% (not "fit to page") so the scale is right. More in
    place you found), type where to and press it. It starts from home and is planned at once;
    **Steps** lists the main roads and the places on their signs, as you would write them
    down, **Save** keeps it and **Print** makes a card for the car.
-2. On a wider screen, open **Routes** beside the map and press **Directions**, give **From**
-   and **To** (a saved place, a town or coordinates, or **Map centre**) and press **Plan
-   route**. **Save route** keeps it; **Printable route card (PDF)** makes a card for the car.
+2. On a wider screen, **Directions** is at the head of the panel beside the map: press **To**,
+   type where to and press it (then **From** if it asks). It is planned at once and shown
+   under them with its steps; **Save** keeps it and **Print** makes a card for the car. Add a
+   stop, change the way or the units, and it is planned again where it is.
 3. Either way, once both ends are set it names any country on the way that has no roads
    yet, with one button to add them (this needs the internet once).
 

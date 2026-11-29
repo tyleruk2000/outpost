@@ -5,9 +5,11 @@
  * credited to the council that holds its rights. The stand-in's sheet is one strong
  * green (apps/server/test/fixtures/maps/imagery-stand-in.ts), so a pixel says it is there.
  */
+
 import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { centreOf, mapReady, settled } from "./grey-line";
+import { setLayer } from "./maps-phone";
 import { imageryNamed, startAreaPictures } from "./satellite-flow";
 
 /** Inside the stand-in sheet of Christchurch. */
@@ -74,8 +76,7 @@ test.describe("an aerial photograph", () => {
 
     await page.goto(`/maps?lat=${IN_SHEET.lat}&lon=${IN_SHEET.lon}&z=15`);
     await mapReady(page);
-    const button = page.getByRole("button", { name: "Satellite imagery" });
-    await button.click();
+    await setLayer(page, "Satellite imagery", true);
     await settled(page);
     await page.mouse.move(5, 5);
     const centre = await centreOf(page);

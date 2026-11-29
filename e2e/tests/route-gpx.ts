@@ -1,14 +1,14 @@
 /**
  * Plan a walk with a via point, save it, open it again from Saved routes and download it as
- * GPX: on a desktop with the panel's form (clicks), and on an iPhone with Directions' bar,
- * picker and sheet (taps). The walk is answered by the streets stand-in (streets.ts); the
+ * GPX: on a desktop with Directions at the head of the panel (clicks), and on an iPhone with
+ * Directions' bar, picker and sheet (taps). The walk is answered by the streets stand-in (streets.ts); the
  * file is read back and checked.
  */
 import fs from "node:fs";
 import type { Page } from "@playwright/test";
 import { api, expect } from "./fixtures";
-import { MAPS_SHEET, openSheetPage } from "./maps-phone";
-import { choosePlace, useAsHome } from "./road-routes";
+import { chooseEnd, MAPS_PANEL, MAPS_SHEET, openPanelPage, openSheetPage } from "./maps-phone";
+import { useAsHome } from "./road-routes";
 import { installStreets, removeStreets } from "./streets";
 
 // Each project its own names, so desktop and iPhone can run side by side on the one server.
@@ -38,38 +38,36 @@ export async function planSaveReopenAndDownload(page: Page, touch: boolean): Pro
     if (touch) {
       savedId = await planAndSaveOnPhone(page, { from, via, to });
     } else {
-      await press(page.getByRole("button", { name: "Directions", exact: true }).first());
-      await expect(page.getByRole("heading", { name: "Directions", exact: true })).toBeVisible();
-      await press(page.getByRole("radiogroup", { name: "Way of travelling" }).getByRole("radio", { name: "Walk" }));
-      await choosePlace(page, "From", from, touch);
-      await press(page.getByRole("button", { name: "Add a via point" }));
-      await choosePlace(page, "Via 1", via, touch);
-      await choosePlace(page, "To", to, touch);
-      const asked = page.waitForRequest((request) => request.url().endsWith("/api/streets/route"));
-      await press(page.getByRole("button", { name: "Plan route" }));
+      // Directions at the head of the panel: To, then the start it asks for, Walk, and a stop added where the route is.
+      const panel = page.locator(MAPS_PANEL);
+      await chooseEnd(page, "To", to);
+      await chooseEnd(page, "From", from);
+      await press(panel.getByRole("radiogroup", { name: "Way of travelling" }).getByRole("radio", { name: "Walk" }));
+      const asked = page.waitForRequest(
+        (request) => request.url().endsWith("/api/streets/route") && (request.postDataJSON() as { points: unknown[] }).points.length === 3,
+      );
+      await press(panel.getByRole("button", { name: "Add a stop" }));
+      await chooseEnd(page, "Stop 1", via);
+      // No Plan route button: planned as soon as every point is known.
       expect((await asked).postDataJSON()).toMatchObject({ mode: "walk" });
-      await expect(page.getByRole("heading", { name: `${from} to ${to}` })).toBeVisible({ timeout: 30_000 });
-      // The turns are listed, one per line.
-      await expect(page.getByRole("list", { name: "Directions" }).getByText("Turn left onto Church Street (B2450)")).toBeAttached();
+      await expect(panel.getByRole("heading", { name: /\d (km|m)\b/ })).toBeVisible({ timeout: 30_000 });
+      // The turns are listed under the answer, one per line.
+      await expect(panel.getByRole("list", { name: "Directions" }).getByText("Turn left onto Church Street (B2450)")).toBeAttached();
 
-      // Saved under a name of its own.
-      const name = page.getByLabel("Name to save it under");
-      await name.scrollIntoViewIfNeeded();
-      await name.fill(`Box Hill by Mickleham ${tag}`);
+      // Saved with one press under its own name; renamed on its page below.
       const saving = page.waitForResponse(
         (response) => response.url().endsWith("/api/roads/routes") && response.request().method() === "POST",
       );
-      await press(page.getByRole("button", { name: "Save route" }));
+      await press(panel.getByRole("button", { name: "Save", exact: true }));
       savedId = ((await (await saving).json()) as { id: string }).id;
-      await expect(page.getByRole("heading", { name: `Box Hill by Mickleham ${tag}` })).toBeVisible();
-
-      // Back to the form.
-      await press(page.getByRole("button", { name: "Directions", exact: true }).first());
+      await expect(panel.getByText(`Saved as “${from} to ${to}”, with its directions.`)).toBeVisible();
+      await press(panel.getByRole("button", { name: "End directions" }));
     }
     // Opened again from Saved routes: as planned, nothing asked of the streets.
-    const saveName = touch ? `${from} to ${to}` : `Box Hill by Mickleham ${tag}`;
-    // On a phone they are on the Routes page of the sheet, under its list.
+    const saveName = `${from} to ${to}`;
+    // They are on the Routes page, under its list: of the sheet on a phone, of the panel on a wide screen.
     if (touch) await openSheetPage(page, "Routes");
+    else await openPanelPage(page, "Routes");
     const list = page.getByRole("region", { name: "Saved routes" });
     const row = list.getByRole("button", { name: new RegExp(saveName) });
     await expect(row).toContainText("Walk");
@@ -110,8 +108,7 @@ export async function planSaveReopenAndDownload(page: Page, touch: boolean): Pro
     await expect(page.getByText(`Renamed it “Box Hill walk ${tag}”.`)).toBeVisible();
     await press(page.getByRole("button", { name: "Delete" }));
     await press(page.getByRole("alertdialog").getByRole("button", { name: "Delete route" }));
-    // Back where it was opened from: the form on a desktop, the list of routes on a phone.
-    if (!touch) await expect(page.getByRole("heading", { name: "Directions", exact: true })).toBeVisible();
+    // Back where it was opened from: the list of routes.
     await expect(
       page.getByRole("region", { name: "Saved routes" }).getByRole("button", { name: new RegExp(`Box Hill walk ${tag}`) }),
     ).toHaveCount(0);

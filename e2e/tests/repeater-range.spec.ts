@@ -5,6 +5,7 @@
  * each from its own card. See repeater-range.mobile.spec.ts for the terrain and the words.
  */
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { openLayers } from "./maps-phone";
 import { idle, outlineBox, overlaps, ridgesAndRepeater } from "./repeater-range";
 
 test.use({ viewport: { width: 1280, height: 800 } });
@@ -61,7 +62,14 @@ test("two repeaters' ranges at once: each switched in its own card, both kept wi
     place: "Up the valley",
   });
   const section = page.getByRole("region", { name: "Estimated range" });
-  const repeatersButton = page.getByRole("button", { name: "Repeaters", exact: true });
+  // The map's repeaters switched on or off in the Layers popover, which is put away again before the map is looked at.
+  const repeatersButton = {
+    click: async () => {
+      const layers = await openLayers(page);
+      await layers.getByRole("switch", { name: "Repeaters", exact: true }).click();
+      await layers.getByRole("button", { name: "Done" }).click();
+    },
+  };
 
   try {
     // The first, from the switch in its card.

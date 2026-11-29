@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { MAPS_PANEL, openPanelPage } from "./maps-phone";
 
 /** A short walk with climbing in it, as a GPS would record it. */
 function gpx(): Buffer {
@@ -60,7 +61,7 @@ test.describe("maps", () => {
 
   test("imports a GPX route and shows its distance, climb and profile", async ({ page }) => {
     await page.goto("/maps");
-    await page.getByRole("tab", { name: /Routes/ }).click();
+    await openPanelPage(page, "Routes");
     await expect(page.getByText("No routes yet")).toBeVisible();
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "Import a map file" }).click();
@@ -82,13 +83,13 @@ test.describe("maps", () => {
     await expect(page.getByText("40 points")).toBeVisible();
 
     // The waypoint came along as a saved place.
-    await page.getByRole("tab", { name: /Places/ }).click();
+    await openPanelPage(page, "Places");
     await expect(page.getByText("Summit cairn")).toBeVisible();
   });
 
   test("refuses a file that is not GPX and says so", async ({ page }) => {
     await page.goto("/maps");
-    await page.getByRole("tab", { name: /Routes/ }).click();
+    await openPanelPage(page, "Routes");
     const chooser = page.waitForEvent("filechooser");
     await page
       .getByRole("button", { name: /Import a map file/ })
@@ -109,9 +110,9 @@ test.describe("maps", () => {
     const view = { lat: 53.07, lon: -4.07, zoom: 11 };
     await page.goto(`/maps?lat=${view.lat}&lon=${view.lon}&z=${view.zoom}`);
     await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
-    await page.getByRole("tab", { name: /Routes/ }).click();
-    // The Routes tab's own button; the map's tool column has one too.
-    await page.getByLabel("Places, routes and offline maps").getByRole("button", { name: "Draw a route" }).click();
+    await openPanelPage(page, "Routes");
+    // The Routes page's own button; the Tools popover has one too.
+    await page.locator(MAPS_PANEL).getByRole("button", { name: "Draw a route" }).click();
     // Said where drawing starts: what this is, and what it is not.
     await expect(page.getByText(/straight lines between the points you place\. It does not follow paths or roads/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Save route" })).toBeDisabled();

@@ -12,8 +12,8 @@ import { buildArchive } from "../../apps/server/test/fixtures/maps/archive.ts";
 import { type Ground, groundTiles, worldOf } from "../../apps/server/test/fixtures/maps/terrain.ts";
 import { api, expect, watchForErrors } from "./fixtures";
 import { CENTRE, installTestMaps, removeTestMaps } from "./map-fixture";
+import { chooseEnd, MAPS_SHEET } from "./maps-phone";
 import { pdfWords } from "./pdf";
-import { choosePlace } from "./road-routes";
 import { installStreets, removeStreets } from "./streets";
 
 const START = { lat: CENTRE.lat - 0.006, lon: CENTRE.lon };
@@ -151,15 +151,15 @@ export async function walkingRouteOverHills(page: Page, info: TestInfo, press: (
   try {
     await page.goto("/maps?lat=51.28&lon=-0.32&z=12");
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-    await press(page.getByRole("tab", { name: /Routes/ }));
-    // Plan a route is called Directions in the Routes tab (Maps redesign, part 1).
-    await press(page.getByRole("button", { name: "Directions", exact: true }).first());
-    await expect(page.getByRole("heading", { name: "Directions", exact: true })).toBeVisible();
-    await press(page.getByRole("radiogroup", { name: "Way of travelling" }).getByRole("radio", { name: "Walk" }));
+    // Directions: its bar and sheet on a phone, the head of the panel on a wide screen (Maps redesign, parts 1 and 4).
     const tap = info.project.name === "iphone";
-    await choosePlace(page, "From", "Leatherhead", tap);
-    await choosePlace(page, "To", "Box Hill", tap);
-    await press(page.getByRole("button", { name: "Plan route" }));
+    if (tap) await press(page.locator(MAPS_SHEET).getByRole("button", { name: "Directions", exact: true }));
+    await chooseEnd(page, "To", "Box Hill", tap);
+    await chooseEnd(page, "From", "Leatherhead", tap);
+    await press(page.getByRole("radiogroup", { name: "Way of travelling" }).getByRole("radio", { name: "Walk" }));
+    // Planned at once, with no button to press; on a phone the steps are a page of the sheet.
+    await expect(page.getByRole("heading", { name: /\d (km|m)\b/ })).toBeVisible({ timeout: 30_000 });
+    if (tap) await press(page.getByRole("button", { name: "Steps", exact: true }));
     await expect(page.getByRole("list", { name: "Directions" }).getByText("Take the steps").first()).toBeVisible({ timeout: 30_000 });
     // About 180 m up at 4% to the south, and nearly nothing down.
     const climb = page.getByText(/^↑ \d+ m ↓ \d+ m$/);
@@ -176,7 +176,8 @@ export async function walkingRouteOverHills(page: Page, info: TestInfo, press: (
     await picture(page, info, "walk-route-hills");
     if (!card) return;
 
-    await press(page.getByRole("button", { name: "Printable route card (PDF)" }));
+    // The page to print opens with its route card: under the steps on a wide screen, a page of the sheet on a phone.
+    await press(page.getByRole("button", { name: tap ? "Print or copy as text" : "Print", exact: true }));
     const bytes = await saveFrom(page, page.getByTestId("road-route-card").getByRole("link", { name: "Save as PDF" }));
     await info.attach("walk-route-hills.pdf", { body: bytes, contentType: "application/pdf" });
     if (process.env.OUTPOST_E2E_SHOTS)

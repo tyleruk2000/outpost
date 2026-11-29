@@ -7,9 +7,11 @@
  * The clock is held still at noon UTC on the June solstice of 2026, on a device that
  * keeps London time (13:00 there). Only `Date` is held: the map draws as it always does.
  */
+
 import { expect, test, watchForErrors } from "./fixtures";
 import { centreOf, lightnessAt, mapReady, settled } from "./grey-line";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
+import { openLayers, openPanelPage, setLayer, takeUpTool } from "./maps-phone";
 
 test.use({ timezoneId: "Europe/London" });
 
@@ -43,10 +45,13 @@ test.describe("the grey line", () => {
       west: await lightnessAt(page, nightWest),
     };
 
-    const button = page.getByRole("button", { name: "Grey line (day and night)" });
-    await expect(button).toHaveAttribute("aria-pressed", "false");
+    // A switch in the Layers popover.
+    const layers = await openLayers(page);
+    const button = layers.getByRole("switch", { name: "Grey line (day and night)" });
+    await expect(button).toHaveAttribute("aria-checked", "false");
     await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(button).toHaveAttribute("aria-checked", "true");
+    await layers.getByRole("button", { name: "Done" }).click();
     const legend = page.getByRole("region", { name: "Grey line" });
     await expect(legend).toBeVisible();
     // On this device's clock, as the Sun tab has it unless UTC is chosen.
@@ -82,7 +87,11 @@ test.describe("the grey line", () => {
     // Remembered on this device; the moment chosen is not.
     await page.reload();
     await mapReady(page);
-    await expect(page.getByRole("button", { name: "Grey line (day and night)" })).toHaveAttribute("aria-pressed", "true");
+    await expect((await openLayers(page)).getByRole("switch", { name: "Grey line (day and night)" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await page.keyboard.press("Escape");
     await expect(page.getByRole("region", { name: "Grey line" }).locator("[data-grey-line-time]")).toHaveText(
       "Now, 12:00 UTC on Sunday 21 June 2026",
     );
@@ -99,7 +108,7 @@ test.describe("the grey line", () => {
     // Either side of the date line, a few degrees apart: both in the middle of the night at noon UTC.
     const sides = [-60, -20, 20, 60].map((dx) => ({ x: centre.x + dx, y: centre.y + 40 }));
     const before = await Promise.all(sides.map((at) => lightnessAt(page, at)));
-    await page.getByRole("button", { name: "Grey line (day and night)" }).click();
+    await setLayer(page, "Grey line (day and night)", true);
     await settled(page);
     await page.mouse.move(5, 5);
     await expect.poll(async () => before[0]! - (await lightnessAt(page, sides[0]!))).toBeGreaterThan(20);
@@ -119,9 +128,9 @@ test.describe("the grey line", () => {
   test("shares its day with the Sun tab", async ({ page }) => {
     await page.goto("/maps?lat=51.48&lon=0&z=5");
     await mapReady(page);
-    await page.getByRole("button", { name: "Grey line (day and night)" }).click();
+    await setLayer(page, "Grey line (day and night)", true);
     const legend = page.getByRole("region", { name: "Grey line" });
-    await page.getByRole("tab", { name: /Sun/ }).click();
+    await openPanelPage(page, "Sun");
     await page.getByRole("button", { name: "The day after" }).click();
     await expect(legend.locator("[data-grey-line-time]")).toHaveText(/^Not now: drawn for \d\d:00( UTC)? on Monday 22 June 2026$/);
     await page.getByRole("button", { name: "Today", exact: true }).click();
@@ -147,8 +156,8 @@ test.describe("the grey line on a printed page", () => {
     await page.clock.setFixedTime(NOON);
     await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=12.5`);
     await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
-    await page.getByRole("button", { name: "Grey line (day and night)" }).click();
-    await page.getByRole("button", { name: "Print or save as PDF" }).click();
+    await setLayer(page, "Grey line (day and night)", true);
+    await takeUpTool(page, "Print or save as PDF");
     await page.getByRole("button", { name: "Preview the page" }).click();
     const dialog = page.getByRole("dialog", { name: "Print or save as PDF" });
     await expect(dialog.getByRole("checkbox", { name: /Grey line \(day and night\)/ })).toBeChecked();

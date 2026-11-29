@@ -128,7 +128,8 @@ export function RoadRoutePanel({
    * On a phone, where Directions plans routes: the panel shows only this saved route; Back closes it, and Plan it
    * again hands its points to Directions.
    */
-  savedOnly?: { id: string; onPlanAgain: (points: Array<RoutePointChoice | null>, mode: RouteMode) => void };
+  /** A saved route alone, as its page in Routes; `renameByName` false on a wide screen, which keeps the Name field lower down. */
+  savedOnly?: { id: string; onPlanAgain: (points: Array<RoutePointChoice | null>, mode: RouteMode) => void; renameByName?: boolean };
   engine: RoadRouteMap | null;
   markers: readonly MarkerDto[];
   intent: RoadRouteIntent | null;
@@ -323,7 +324,7 @@ export function RoadRoutePanel({
       <SavedRoute
         key={view.id}
         backLabel={savedOnly ? "Routes" : "Directions"}
-        renameByName={Boolean(savedOnly)}
+        renameByName={savedOnly ? savedOnly.renameByName !== false : false}
         id={view.id}
         selected={selected}
         onLeg={(route, index) => ("mode" in route ? streetsLeg(route, index) : fitLeg(route, index))}

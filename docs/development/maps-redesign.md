@@ -254,6 +254,64 @@ straight under the bar, over the map.
   named buttons on the map (icon and word), opening popovers with the same lists as the
   phone's sheets. Every map button has its name beside or under it.
 
+### What part 4 built
+
+Which model a screen has is `hooks.ts`: `useIsDesktop` is true for `MAPS_WIDE` (1024 px and
+up, or 768 px and up with a mouse or no pointer) and `useSheetAtSide` for the rest from 768 px
+(an iPad held upright). The iPad runs the phone's code: the Maps screen marks its root
+`data-sheet-side`, and `maps.css` turns the Maps list (`MobileSheet`), a task's sheet
+(`TaskSheet`), a card in the sheet's place and the Layers and Tools sheets into a 24rem panel
+at the leading edge; the camera's padding, now worked out in `use-map-padding.ts`, keeps that
+width clear on the left instead of the sheet's height at the foot. On a wide screen the panel
+(`DesktopPanel`) holds `directions/directions-panel.tsx` and, under it, the phone's Maps list
+and its pages (`use-phone-browse.tsx`'s `sheetBody`). Directions there uses `useDirections` and
+the phone's picker (`picker.tsx`, laid over the panel with `over`) and the parts of the
+phone's sheet (`route-sheet.tsx`: `SheetBody` in place, `StepsBody`, `PrintBody`,
+`OptionFields`, `ChooseFoot`). The map's buttons are `WideMapButtons` and `NamedMapButton`
+(`browse/map-buttons.tsx`); `MapSheet` with a `trigger` is a popover, so `LayersSheet` and
+`ToolsSheet` are the same lists on every screen. Retired: `PanelTabs`, the column of icons
+(`MapControls`, `MapToolColumn`), `MapMenu` (More), and the old form as a way to plan (its
+saved route's page stays, as a saved road route's Details).
+
+### Rulings made while building part 4
+- **Which screens are an iPad.** 768 to 1023 px wide with a coarse primary pointer. A tablet
+  whose main pointer is a trackpad or a mouse, and any screen from 1024 px, has the wide
+  layout; turning an iPad on its side (1180 px) gives it the wide layout too.
+- **The panel on an iPad stands on the foot of the map**: it is the phone's sheet narrowed to
+  24rem at the leading edge, with its three heights and its handle, not a column the height
+  of the screen. The search bar stands over it; Where I am, Tools, the cards and the readout
+  are in the map beside it. A card that takes the sheet's place takes it there.
+- **The picker of a point** takes the whole screen on an iPad, as on a phone: the keyboard
+  covers half of it and the list needs the height. On a wide screen it lies over the panel,
+  its field where the rows were. Its rows are not changed (part 5 is changing them).
+- **Directions is always at the head** of the wide panel, except while Line of sight has the
+  panel, as it had before. Before anything is chosen its rows say "Not chosen"; pressing one
+  begins Directions from where the device is or home, as on a phone.
+- **In place** there is no Steps or Options button and no step card: the steps and options
+  are under the answer, a line pressed picks out its part on the map and in the list, and
+  **Whole route** shows it all again. The answer's one-line warning is left out there, the
+  steps under it saying it in full. When it was planned and what its time allows for is said
+  over the steps, as the old form said it.
+- **Save** on a wide screen is the phone's one press under the route's own name. The old form's
+  "Name to save it under" is gone; a saved route is renamed on its page in Routes, which keeps
+  its Name field on a wide screen (part 3's ruling).
+- **Saved road routes** are listed in Routes on every screen; on a wide screen a row opens the
+  route's page there (no card, as part 2 ruled for wide screens).
+- **The named buttons** are one column at the map's right, 5.5rem wide, Layers and Tools first
+  and the zooms last. A wide screen whose map is under 30rem wide (the panel open at 1024 px)
+  or too short for the column keeps the phone's furniture and docks cards at the foot, with
+  the same named column; there is no More anywhere.
+- **Draw an area** from Offline maps in the Layers popover puts the popover away and draws the
+  area with its card, as on a phone: a popover goes as the map is pressed.
+- **Links and the kept page.** `?tab=places`, `routes` and `sun` open that page under
+  Directions; `layers` and `offline` open the Layers popover. A kept `layers` or `offline`
+  opens the Maps list, as on a phone; the Maps list is where a first visit opens on every
+  screen. Quick search's Directions and a `?tab=routes&road=1` link open Directions with its
+  picker asking where to, opening the panel if it was hidden.
+- **The old form's code** (`RoadRoutePanel`'s plan view) is no longer reached from the screen;
+  its unit tests still hold the country-needs and crossing words it shares with Directions.
+  Taking it out, with those tests moved to `useDirections`, is left as a follow-up.
+
 ## Part 5 — finishing (`outpost-15yj`)
 
 - **Recent ends**: the last eight ends chosen in Directions, kept on the device, shown in

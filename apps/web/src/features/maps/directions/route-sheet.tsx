@@ -262,7 +262,7 @@ function Summary({
         </h2>
         <p className="text-small text-ink">{how}</p>
         <RouteClimb route={route} />
-        {warnings.length > 0 ? (
+        {warnings.length > 0 && !inPlace ? (
           <p className="mt-1 flex items-start gap-1.5 text-small text-warning">
             <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
             {/* Said in full at the head of the steps; here, that there is something to read before setting off. */}

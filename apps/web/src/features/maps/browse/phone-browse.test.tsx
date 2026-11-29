@@ -79,9 +79,9 @@ describe("the count of routes in the Maps list", () => {
 });
 
 /** The phone's sheet as the screen shows it, its page kept as the screen keeps it (the panel's tab). */
-function PagesScreen({ make }: { make: (browse: ReturnType<typeof useBrowse>) => PhoneBrowseInput }) {
+function PagesScreen({ make, tab = "maps" }: { make: (browse: ReturnType<typeof useBrowse>) => PhoneBrowseInput; tab?: StoredTab }) {
   const browse = useBrowse();
-  const [panel, setPanel] = useState<{ open: boolean; tab: StoredTab }>({ open: true, tab: "maps" });
+  const [panel, setPanel] = useState<{ open: boolean; tab: StoredTab }>({ open: true, tab });
   const base = make(browse);
   const { sheetBody } = usePhoneBrowse({ ...base, page: phonePage(panel.tab), ui: { ...base.ui, setPanel } });
   return <>{sheetBody}</>;
@@ -198,6 +198,31 @@ describe("browsing on a phone, wired", () => {
     expect(result.current.phone.pickedCard).toBeNull();
     expect(result.current.browse.picked).toBeNull();
     expect(calls.editMarker).toHaveBeenCalledWith(PLACE, false);
+  });
+
+  it("lists saved road routes under Routes on a wide screen too, a row opening the route's page there rather than a card", async () => {
+    const setPhoneSaved = vi.fn();
+    const { input } = harness();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } } });
+    client.setQueryData(["roads", "routes"], { routes: [ROAD] });
+    let picked: unknown = "untouched";
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <PagesScreen
+            tab="routes"
+            make={(browse) => {
+              picked = browse.picked;
+              const base = input(true, [PLACE], browse);
+              return { ...base, route: { ...base.route, setPhoneSaved } };
+            }}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: /^Drive/ }));
+    expect(setPhoneSaved).toHaveBeenCalledWith("r1");
+    expect(picked).toBeNull();
   });
 
   it("moves focus to the head of a page opened from the Maps list, and back to its row on the way back", async () => {

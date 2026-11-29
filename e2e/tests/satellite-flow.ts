@@ -8,11 +8,9 @@ import { expect } from "./fixtures";
 
 export async function startAreaPictures(page: Page, name: string, touch = false): Promise<Locator> {
   const press = (target: Locator) => (touch ? target.tap() : target.click());
-  // On a phone Offline maps is a page of the Layers sheet, opened from the end of the search bar.
-  if (touch) {
-    await press(page.getByRole("button", { name: "Layers", exact: true }));
-    await press(page.getByRole("dialog", { name: "Layers" }).getByRole("button", { name: /^Offline maps/ }));
-  } else await press(page.getByRole("tab", { name: "Offline maps" }));
+  // Offline maps is a page of the Layers sheet (a popover on a wide screen), opened from the Layers button.
+  await press(page.getByRole("button", { name: "Layers", exact: true }));
+  await press(page.getByRole("dialog", { name: "Layers" }).getByRole("button", { name: /^Offline maps/ }));
   await press(page.getByRole("button", { name: "Add this view" }));
   const dialog = page.getByRole("dialog", { name: "Add a place" });
   await dialog.getByRole("textbox", { name: "Name" }).fill(name);

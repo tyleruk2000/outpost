@@ -7,8 +7,10 @@
  * camera has made room for the controls. Every check here finds a point on the ground
  * independently (a pin flown to, a right-click) and holds the cross to it.
  */
+
 import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { MAPS_PANEL, openPanelPage } from "./maps-phone";
 
 test.use({ timezoneId: "Europe/London" });
 
@@ -69,7 +71,7 @@ test.describe("the centre of the map", () => {
     await expect(mark(page)).toBeVisible();
 
     // The Sun tab reads the centre whatever the pointer does, says so, and the cross stays.
-    await page.getByRole("tab", { name: "Sun" }).click();
+    await openPanelPage(page, "Sun");
     await expect(page.getByRole("heading", { name: "Sun at the centre of the map" })).toBeVisible();
     await expect(page.getByText("Centre of the map, marked with a cross:")).toBeVisible();
     await expect(page.getByRole("button", { name: "Copy coordinates 51.4800, 0.0000" })).toBeVisible();
@@ -90,7 +92,7 @@ test.describe("the centre of the map", () => {
     expect(Math.abs(after.x - tip.x), "the cross and the pin, across").toBeLessThanOrEqual(1.5);
     expect(Math.abs(after.y - tip.y), "the cross and the pin, down").toBeLessThanOrEqual(1.5);
     // The times are for that point now.
-    await expect(page.getByRole("tabpanel", { name: "Sun" }).getByText(/^Sunrise 04:\d\d, sunset 21:\d\d$/)).toBeAttached();
+    await expect(page.locator(MAPS_PANEL).getByText(/^Sunrise 04:\d\d, sunset 21:\d\d$/)).toBeAttached();
     expect(errors).toEqual([]);
   });
 
@@ -123,8 +125,9 @@ test.describe("the centre of the map", () => {
       const dismiss = page.getByRole("button", { name: "Dismiss" });
       if (await dismiss.isVisible()) await dismiss.click();
       const map = (await page.locator("canvas").first().boundingBox())!;
-      // What lies over the map on a wide screen: 16 px at the top, and the column of controls, 56 px, at the right.
-      const clear = { x: map.x + (map.width - 56) / 2, y: map.y + (16 + map.height) / 2 };
+      // What lies over the map on a wide screen: 16 px at the top, and the column of named buttons (5.5rem, 12 px in,
+      // 8 px clear of it: 108 px) at the right.
+      const clear = { x: map.x + (map.width - 108) / 2, y: map.y + (16 + map.height) / 2 };
       const atRest = async () => {
         await page.mouse.move(40, 400);
         await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 15_000 });
@@ -137,7 +140,7 @@ test.describe("the centre of the map", () => {
       await atRest();
 
       // A place opened after it: its pin is in the middle of the clear part.
-      await page.getByRole("tab", { name: /^Places/ }).click();
+      await openPanelPage(page, "Places");
       await page
         .getByRole("button", { name: /^Fit check place/ })
         .first()
@@ -151,7 +154,7 @@ test.describe("the centre of the map", () => {
         .toBeLessThanOrEqual(2);
 
       // A route fitted after it: the middle of its bounds is the centre of the map, and that is in the middle of the clear part.
-      await page.getByRole("tab", { name: /^Routes/ }).click();
+      await openPanelPage(page, "Routes");
       await page
         .getByRole("button", { name: /^Fit check route/ })
         .first()

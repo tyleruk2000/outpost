@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
 import type { LatLon } from "../lib/geo";
+import { routePace } from "../road-route/directions";
+import { streetsPace } from "../road-route/street-directions";
 import { ROUTE_MODES, type RouteMode } from "../road-route/street-words";
 import { ChooseFoot, OptionFields, PrintBody, type RouteHelp, SheetBody, StepsBody } from "./route-sheet";
 import { type Directions, MAX_STOPS, type PickerTarget } from "./use-directions";
@@ -62,6 +64,18 @@ export function DirectionsPanel({
     (buttons[Math.min(at, buttons.length - 1)] ?? buttons[buttons.length - 1])?.focus();
   }, [pickerOpen]);
 
+  // Opened by a link (quick search's Directions), the picker's field has the keyboard once what was open before (quick
+  // search itself) has given the keyboard back to where it was.
+  const inputRef = directions.inputRef;
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const timer = window.setTimeout(() => {
+      const field = inputRef.current;
+      if (field && document.activeElement !== field && field.getClientRects().length > 0) field.focus({ preventScroll: true });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [pickerOpen, inputRef]);
+
   const stops = count - 2;
   const selectedLeg = directions.step !== null ? (directions.steps[directions.step]?.leg ?? null) : null;
 
@@ -101,13 +115,17 @@ export function DirectionsPanel({
                   className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 px-3 py-1.5 text-left hover:bg-surface focus-visible:-outline-offset-2"
                 >
                   {icon}
-                  <span className="w-9 shrink-0 text-small text-ink-muted" aria-hidden>
-                    {index === 0 ? "From" : index === count - 1 ? "To" : `Stop ${index}`}
-                  </span>
+                  {/* The point's label is drawn, not written: the row's name says it ("From: Reims. Change"), and the words
+                      that show are then a part of that name, as voice control needs (WCAG 2.5.3). */}
+                  <span
+                    aria-hidden
+                    data-label={label}
+                    className="w-12 shrink-0 text-small text-ink-muted before:content-[attr(data-label)]"
+                  />
                   <span
                     className={cn("line-clamp-2 min-w-0 flex-1 text-body break-words", point ? "font-semibold text-ink" : "text-ink-muted")}
                   >
-                    {point ? point.name : index === 0 ? "Where from?" : index === count - 1 ? "Where to?" : "Not chosen"}
+                    {point ? point.name : "Not chosen"}
                   </span>
                 </button>
                 {index > 0 && index < count - 1 ? (
@@ -174,6 +192,8 @@ export function DirectionsPanel({
           {result ? (
             <section aria-label="Steps" className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-border pt-3 pb-4">
               <h3 className="px-4 text-body font-semibold text-ink">Steps</h3>
+              {/* When it was planned and what its time allows for, as the route's own page says it. */}
+              <p className="px-4 text-small text-ink-muted">{"mode" in result ? streetsPace(result) : routePace(result)}</p>
               <StepsBody
                 directions={directions}
                 route={result}

@@ -329,6 +329,7 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
         key={r.phoneSaved}
         savedOnly={{
           id: r.phoneSaved,
+          renameByName: !isDesktop,
           onPlanAgain: (points, way) => {
             r.setPhoneSaved(null);
             r.directions.startWith(points, way);

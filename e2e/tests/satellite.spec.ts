@@ -9,11 +9,13 @@
  * colour (apps/server/test/fixtures/maps/imagery-stand-in.ts), so a pixel says which is
  * showing.
  */
+
 import fs from "node:fs";
 import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { centreOf, mapReady, settled } from "./grey-line";
 import { type InstalledTestMaps, installTestMaps, keep, readPdf, removeTestMaps } from "./map-fixture";
+import { openLayers, openOfflineMaps, setLayer, takeUpTool } from "./maps-phone";
 
 /** Inside the stand-in scene, on open land of the test map. */
 const IN_AREA = { lat: 53.06, lon: -4.09 };
@@ -131,8 +133,7 @@ test.describe("satellite imagery", () => {
   test("an area's picture is added through Add a place: its day picked and its figures read before it is fetched", async ({ page }) => {
     const errors = watchForErrors(page);
     await openAt(page, IN_AREA, 13.5);
-    await page.getByRole("tab", { name: "Offline maps" }).click();
-    await page.getByRole("button", { name: "Add this view" }).click();
+    await (await openOfflineMaps(page)).getByRole("button", { name: "Add this view" }).click();
     const dialog = page.getByRole("dialog", { name: "Add a place" });
     await dialog.getByRole("textbox", { name: "Name" }).fill("Test valley");
     await expect(dialog.getByRole("heading", { name: "What for Test valley?" })).toBeVisible();
@@ -173,9 +174,7 @@ test.describe("satellite imagery", () => {
     const before = await colourAt(page, spot);
     expect(reddish(before)).toBe(false);
 
-    const button = page.getByRole("button", { name: "Satellite imagery" });
-    await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await setLayer(page, "Satellite imagery", true);
     await settled(page);
     await page.mouse.move(5, 5);
     await expect.poll(async () => reddish(await colourAt(page, spot)), { message: "the area's picture" }).toBe(true);
@@ -196,11 +195,12 @@ test.describe("satellite imagery", () => {
     await page.mouse.move(5, 5);
     await expect.poll(async () => bluish(await colourAt(page, await besideCentre(page))), { message: "the world's picture" }).toBe(true);
     // Remembered on this device.
-    await expect(page.getByRole("button", { name: "Satellite imagery" })).toHaveAttribute("aria-pressed", "true");
+    await expect((await openLayers(page)).getByRole("switch", { name: "Satellite imagery" })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Escape");
 
     // Printed: ticked to start with, drawn, and credited on the sheet.
     await openAt(page, IN_AREA, 12.5);
-    await page.getByRole("button", { name: "Print or save as PDF" }).click();
+    await takeUpTool(page, "Print or save as PDF");
     await page.getByRole("combobox", { name: "Scale" }).click();
     await page.getByRole("option", { name: /1:25,000/ }).click();
     await page.getByRole("button", { name: "Preview the page" }).click();
