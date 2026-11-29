@@ -1040,6 +1040,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - On a short laptop window the screen in view is scrolled into the sidebar clear of the
   fade at its foot; it was put just under the fade, dimmed (Games, Garden, Heard on the
   radio at 1280 × 720).
+- The small icon buttons (a PDF's Download original, Details, zoom) draw their icons at
+  the size of the text: at 200% on a phone they were 15 px specks in 88 px boxes.
+- The list of audiobooks, while it loads, holds rows shaped as a book's (icon, title,
+  byline, facts), so nothing jumps when it arrives.
 
 ### Security
 
