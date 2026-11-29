@@ -193,7 +193,14 @@ export function MapDataMenu({
   return (
     <Menu>
       <MenuTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={label} data-pattern="menu" className="max-md:size-11 md:pointer-coarse:size-11">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={label}
+          data-pattern="menu"
+          // In rem, as the button is: in px it stayed 15 px in an 88 px button at 200% text.
+          className="max-md:size-11 md:pointer-coarse:size-11 [&_svg]:size-[0.9375rem]"
+        >
           <Ellipsis />
         </Button>
       </MenuTrigger>
