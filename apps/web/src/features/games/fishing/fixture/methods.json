@@ -1,0 +1,101 @@
+[
+  {
+    "id": "float",
+    "name": "Float fishing",
+    "about": "Fixture text: what float fishing is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "ledger",
+    "name": "Ledger fishing",
+    "about": "Fixture text: what ledger fishing is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "fly",
+    "name": "Fly fishing",
+    "about": "Fixture text: what fly fishing is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "spinning",
+    "name": "Spinning fishing",
+    "about": "Fixture text: what spinning fishing is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "lure",
+    "name": "Lure fishing",
+    "about": "Fixture text: what lure fishing is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "shore",
+    "name": "Shore fishing",
+    "about": "Fixture text: what shore fishing is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "boat",
+    "name": "Boat fishing",
+    "about": "Fixture text: what boat fishing is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "trolling",
+    "name": "Trolling fishing",
+    "about": "Fixture text: what trolling fishing is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "ice",
+    "name": "Ice fishing",
+    "about": "Fixture text: what ice fishing is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  }
+]

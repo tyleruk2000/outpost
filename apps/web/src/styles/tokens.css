@@ -193,6 +193,12 @@
   --game-fish-target: oklch(0.98 0.01 90);
   --game-fish-dusk-wash: oklch(0.55 0.1 40 / 0.18);
   --game-fish-night-wash: oklch(0.25 0.06 270 / 0.45);
+  --game-fish-ice: oklch(0.93 0.02 230);
+  --game-fish-ice-edge: oklch(0.8 0.03 230);
+  --game-fish-sand: oklch(0.84 0.05 85);
+  --game-fish-rock: oklch(0.55 0.02 250);
+  --game-fish-boat: oklch(0.56 0.08 55);
+  --game-fish-lily: oklch(0.52 0.1 140);
   /*
    * Allotment: a kept plot, green in every season. The lawn by season, then its
    * texture (blades, mown stripes, the longer grass of ground still pegged out), the
@@ -479,6 +485,12 @@
   --game-fish-target: oklch(0.95 0.01 90);
   --game-fish-dusk-wash: oklch(0.4 0.1 40 / 0.15);
   --game-fish-night-wash: oklch(0.1 0.04 270 / 0.4);
+  --game-fish-ice: oklch(0.6 0.02 230);
+  --game-fish-ice-edge: oklch(0.48 0.03 230);
+  --game-fish-sand: oklch(0.45 0.04 80);
+  --game-fish-rock: oklch(0.36 0.015 250);
+  --game-fish-boat: oklch(0.42 0.06 55);
+  --game-fish-lily: oklch(0.42 0.08 140);
   --game-grass-spring: oklch(0.52 0.1 135);
   --game-grass-summer: oklch(0.46 0.09 142);
   --game-grass-autumn: oklch(0.5 0.085 126);

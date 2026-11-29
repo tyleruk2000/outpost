@@ -1,0 +1,146 @@
+[
+  {
+    "id": "light-rod",
+    "kind": "rod",
+    "name": "Light rod",
+    "about": "Fixture text: what a light rod is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "medium-rod",
+    "kind": "rod",
+    "name": "Medium rod",
+    "about": "Fixture text: what a medium rod is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "heavy-rod",
+    "kind": "rod",
+    "name": "Heavy rod",
+    "about": "Fixture text: what a heavy rod is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "fly-rod",
+    "kind": "rod",
+    "name": "Fly rod",
+    "about": "Fixture text: what a fly rod is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "sea-rod",
+    "kind": "rod",
+    "name": "Sea rod",
+    "about": "Fixture text: what a sea rod is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "ice-rod",
+    "kind": "rod",
+    "name": "Ice rod",
+    "about": "Fixture text: what a ice rod is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "line",
+    "kind": "line",
+    "name": "Line",
+    "about": "Fixture text: what a line is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "hook",
+    "kind": "hook",
+    "name": "Hook",
+    "about": "Fixture text: what a hook is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "worm",
+    "kind": "bait",
+    "name": "Worm",
+    "about": "Fixture text: what a worm is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "maggot",
+    "kind": "bait",
+    "name": "Maggot",
+    "about": "Fixture text: what a maggot is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "dry-fly",
+    "kind": "fly",
+    "name": "Dry fly",
+    "about": "Fixture text: what a dry fly is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  },
+  {
+    "id": "spinner",
+    "kind": "lure",
+    "name": "Spinner",
+    "about": "Fixture text: what a spinner is and when it is used.",
+    "sources": [
+      {
+        "name": "Test fixture",
+        "id": "fixture"
+      }
+    ]
+  }
+]

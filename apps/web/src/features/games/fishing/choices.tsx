@@ -1,0 +1,229 @@
+/**
+ * Where to fish and with what: the place (a region, fresh water or the sea, a kind of place,
+ * and its number, or simply another place), and the tackle (the kind of fishing, the rod, the
+ * line, the hook and the bait). Everything is there from the start. Beside each choice, what it
+ * is, from the data, and how it plays in the game.
+ */
+import { type FormEvent, memo, useId, useState } from "react";
+import { Disclosure } from "@/components/page";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Segmented, Select } from "@/components/ui/misc";
+import { type FishData, REGION_NAMES, type Region } from "./data";
+import { KIND_NAMES, type Kind, kindsFor, LAND, OCEANS, type Place, type Water, watersFor } from "./place";
+import {
+  baitsFor,
+  HOOKS,
+  LINES_KG,
+  METHOD_NAMES,
+  METHOD_PLAY,
+  METHODS_FOR_KIND,
+  type MethodId,
+  type Rig,
+  rodById,
+  rodsFor,
+} from "./tackle";
+
+const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+const slug = (text: string) =>
+  text
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
+export const hookName = (index: number) => `size ${HOOKS[index]}`;
+
+/** The rig in a line: "Float fishing · medium rod · 4 kg line · size 12 hook · worm". */
+export function rigWords(rig: Rig): string {
+  const rod = rodById(rig.rod)?.name.toLowerCase() ?? rig.rod;
+  return [METHOD_NAMES[rig.method], rod, `${rig.lineKg} kg line`, `${hookName(rig.hook)} hook`, rig.bait].filter(Boolean).join(" · ");
+}
+
+function Learn({ about, play }: { about?: string; play?: string }) {
+  if (!about && !play) return null;
+  return (
+    <Disclosure summary="What is it?">
+      {about ? <p>{about}</p> : null}
+      {play ? <p className="text-ink-muted">In the game: {play}</p> : null}
+    </Disclosure>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-1">
+      <span className="text-small text-ink-muted">{label}</span>
+      {children}
+    </div>
+  );
+}
+
+export const PlaceChooser = memo(function PlaceChooser({
+  place,
+  disabled,
+  onChoose,
+}: {
+  place: Place;
+  disabled: boolean;
+  onChoose: (next: { region: Region; water: Water; kind?: Kind; seed?: number }) => void;
+}) {
+  const id = useId();
+  const [number, setNumber] = useState("");
+  const waters = watersFor(place.region);
+  const go = (event: FormEvent) => {
+    event.preventDefault();
+    const seed = Number(number.trim());
+    if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return;
+    onChoose({ region: place.region, water: place.water, kind: place.kind, seed });
+    setNumber("");
+  };
+  return (
+    <Disclosure summary="Choose the place">
+      <Field label="Region">
+        <Select
+          aria-label="Region"
+          disabled={disabled}
+          value={place.region}
+          onChange={(region) => onChoose({ region, water: watersFor(region).includes(place.water) ? place.water : "sea" })}
+          options={[...LAND, ...OCEANS].map((region) => ({ value: region, label: capital(REGION_NAMES[region]) }))}
+        />
+      </Field>
+      {waters.length > 1 ? (
+        <Field label="Water">
+          <Segmented
+            label="Water"
+            value={place.water}
+            onChange={(water) => !disabled && onChoose({ region: place.region, water })}
+            options={waters.map((water) => ({ value: water, label: water === "fresh" ? "Fresh water" : "The sea" }))}
+          />
+        </Field>
+      ) : null}
+      <Field label="Kind of place">
+        <Select
+          aria-label="Kind of place"
+          disabled={disabled}
+          value={place.kind}
+          onChange={(kind) => onChoose({ region: place.region, water: place.water, kind })}
+          options={kindsFor(place.region, place.water).map((kind) => ({ value: kind, label: capital(KIND_NAMES[kind]) }))}
+        />
+      </Field>
+      <form onSubmit={go} className="grid gap-1">
+        <label htmlFor={`${id}-number`} className="text-small text-ink-muted">
+          A place by its number
+        </label>
+        <div className="flex gap-2">
+          <Input
+            id={`${id}-number`}
+            inputMode="numeric"
+            value={number}
+            disabled={disabled}
+            onChange={(event) => setNumber(event.target.value.replace(/\D/g, ""))}
+            placeholder={String(place.seed)}
+            className="max-w-[12rem]"
+          />
+          <Button type="submit" disabled={disabled || number === ""}>
+            Go there
+          </Button>
+        </div>
+        <span className="text-small text-ink-muted">The same region, water, kind and number always make the same place.</span>
+      </form>
+    </Disclosure>
+  );
+});
+
+export const TackleChooser = memo(function TackleChooser({
+  data,
+  place,
+  rig,
+  disabled,
+  onMethod,
+  onRig,
+}: {
+  data: FishData;
+  place: Place;
+  rig: Rig;
+  disabled: boolean;
+  onMethod: (method: MethodId) => void;
+  onRig: (rig: Rig) => void;
+}) {
+  const rods = rodsFor(rig.method);
+  const baits = baitsFor(data, place, rig.method);
+  const rod = rodById(rig.rod);
+  return (
+    <Disclosure summary="Choose the tackle">
+      {disabled ? <p className="text-ink-muted">The tackle can be changed between casts.</p> : null}
+      <Field label="Kind of fishing">
+        <Select
+          aria-label="Kind of fishing"
+          disabled={disabled}
+          value={rig.method}
+          onChange={onMethod}
+          options={METHODS_FOR_KIND[place.kind].map((method) => ({ value: method, label: METHOD_NAMES[method] }))}
+        />
+      </Field>
+      <Learn about={data.methods.get(rig.method)?.about} play={METHOD_PLAY[rig.method]} />
+      <Field label="Rod">
+        <Select
+          aria-label="Rod"
+          disabled={disabled}
+          value={rig.rod}
+          onChange={(next) => onRig({ ...rig, rod: next })}
+          options={rods.map((each) => ({ value: each.id, label: each.name }))}
+        />
+      </Field>
+      <Learn
+        about={data.tackle.get(rig.rod)?.about}
+        play={
+          rod
+            ? `${rod.reach < 2 ? "It casts to the near and middle spots only. " : ""}${rod.cushion > 1 ? "Its give lets the tension climb more slowly." : rod.cushion < 1 ? "It is stiff: tension climbs faster, but it brings a fish in quicker." : "A rod for most fishing."}`
+            : undefined
+        }
+      />
+      <Field label="Line">
+        <Select
+          aria-label="Line"
+          disabled={disabled}
+          value={String(rig.lineKg)}
+          onChange={(next) => onRig({ ...rig, lineKg: Number(next) })}
+          options={LINES_KG.map((kg) => ({ value: String(kg), label: `${kg} kg breaking strain` }))}
+        />
+      </Field>
+      <Learn
+        about={data.tackle.get("line")?.about}
+        play="A fish heavy for the line pulls harder, and breaks a weak one easily; a line far heavier than the fish puts small fish off."
+      />
+      <Field label="Hook">
+        <Select
+          aria-label="Hook"
+          disabled={disabled}
+          value={String(rig.hook)}
+          onChange={(next) => onRig({ ...rig, hook: Number(next) })}
+          options={HOOKS.map((_, index) => ({ value: String(index), label: capital(hookName(index)) }))}
+        />
+      </Field>
+      <Learn
+        about={data.tackle.get("hook")?.about}
+        play="A hook too big will not go into a small fish's mouth; one much too small for a big fish can pull free."
+      />
+      <Field label={rig.method === "fly" ? "Fly" : rig.method === "spinning" || rig.method === "lure" ? "Lure" : "Bait"}>
+        {baits.length > 0 ? (
+          <Select
+            aria-label="Bait"
+            disabled={disabled}
+            value={rig.bait}
+            onChange={(bait) => onRig({ ...rig, bait })}
+            options={baits.map((each) => ({
+              value: each.bait,
+              label: capital(each.bait),
+              description: each.here > 0 ? `Taken by ${each.here} ${each.here === 1 ? "kind" : "kinds"} here` : "Nothing here takes it",
+            }))}
+          />
+        ) : (
+          <p className="text-small text-ink-muted">No fish in the list are taken this way.</p>
+        )}
+      </Field>
+      <Learn about={data.tackle.get(slug(rig.bait))?.about} />
+    </Disclosure>
+  );
+});

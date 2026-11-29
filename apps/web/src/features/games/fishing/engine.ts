@@ -1,28 +1,26 @@
 /**
  * Fishing, as pure functions with no React, so that the rules can be tested on their own.
  *
- * One round is one fish: choose a spot, hold to charge the cast and let go, wait for the
- * float, strike when it goes under, then play the fish in by holding to reel and easing off
- * when the line is near breaking. `step(round, ms, input)` moves a round on by `ms`
- * milliseconds with the button held or not, and says what happened, for the screen to show
- * and say. Chance comes from a seed carried in the round, so a round replays the same.
+ * One round is one fish: choose a spot, cast, wait for a bite, strike, then play the fish in by
+ * holding to reel and easing off when the line is near breaking. `step(round, ms, input)` moves
+ * a round on by `ms` milliseconds with the button held or not, and says what happened, for the
+ * screen to show and say. Chance comes from a seed carried in the round, so a round replays the
+ * same.
  *
- * What is kept on the device (`Kept`): the catch log, the best fish of all, how many casts
- * have been made (the time of day moves on with them), the spot last chosen, and whether the
- * one line of instruction has been read.
+ * Each kind of fishing is the same loop with its own twist (METHOD_RULES): a float is watched,
+ * a ledgered bait gives knocks on the rod tip after a longer wait, a fly must be cast tidily and
+ * drifts for a while, a lure is wound in at a steady pace and the fish hooks itself, a boat drops
+ * the bait straight down, trolling tows it. Which fish can bite, and how often, is worked out
+ * from the data beforehand (tackle.ts) and handed to the round as its `setup`.
  */
+import type { MethodId, PoolEntry } from "./tackle";
 
-export type Spot = "reeds" | "open" | "deep";
 export type Period = "dawn" | "morning" | "afternoon" | "dusk" | "night";
 export type Phase = "ready" | "charging" | "waiting" | "bite" | "playing" | "landed" | "lost";
-export type LostWhy = "early" | "late" | "snapped" | "slack";
+/** How a round ended without a fish: the first four lose one, the rest only end the cast. */
+export type LostWhy = "early" | "late" | "snapped" | "slack" | "hook" | "heap" | "drifted" | "retrieved" | "nothing";
 
-export const SPOTS: Spot[] = ["reeds", "open", "deep"];
 export const PERIODS: Period[] = ["dawn", "morning", "afternoon", "dusk", "night"];
-
-export const SPOT_NAMES: Record<Spot, string> = { reeds: "By the reeds", open: "Open water", deep: "Deep water" };
-/** Where the float is, in words that follow "the float is …". */
-export const SPOT_WHERE: Record<Spot, string> = { reeds: "by the reeds", open: "in open water", deep: "out over the deep water" };
 export const PERIOD_NAMES: Record<Period, string> = {
   dawn: "Dawn",
   morning: "Morning",
@@ -30,217 +28,57 @@ export const PERIOD_NAMES: Record<Period, string> = {
   dusk: "Dusk",
   night: "Night",
 };
-
-/** Metres from the bank to the float at each spot: the further out, the longer a fish takes to bring in. */
-export const SPOT_METRES: Record<Spot, number> = { reeds: 8, open: 15, deep: 24 };
-/** The power (0 to 1) that makes a tidy cast to each spot. */
-export const SPOT_POWER: Record<Spot, [number, number]> = { reeds: [0.15, 0.45], open: [0.4, 0.7], deep: [0.65, 1] };
 /** How many casts each time of day lasts. */
 export const CASTS_A_PERIOD = 4;
 
-export interface Species {
-  id: string;
-  name: string;
-  /** Least, typical and most weight in grams: most fish are near the typical one. */
-  least: number;
-  typical: number;
-  most: number;
-  /** How hard it fights, 0 to 1, for a fish of its typical weight. */
-  fight: number;
-  /** How often it bites, against the others. */
-  often: number;
-  spots: Record<Spot, number>;
-  periods: Record<Period, number>;
-  /** Where and when it bites, in a few words, for the catch log. */
-  hint: string;
-}
-
-const allDay = (night: number, twilight = 1): Record<Period, number> => ({
-  dawn: twilight,
-  morning: 1,
-  afternoon: 1,
-  dusk: twilight,
-  night,
-});
-
-/**
- * The fish of a lowland lake in Britain. Weights are typical of a stillwater, rounded; the most in
- * the game is a good fish, well short of the records. Where and when each bites follows common
- * angling knowledge, simplified.
- */
-export const SPECIES: Species[] = [
-  {
-    id: "ruffe",
-    name: "Ruffe",
-    least: 15,
-    typical: 45,
-    most: 150,
-    fight: 0.12,
-    often: 9,
-    spots: { reeds: 1, open: 0.6, deep: 0.4 },
-    periods: allDay(0.6),
-    hint: "A small spiny fish that bites anywhere, at any hour.",
-  },
-  {
-    id: "gudgeon",
-    name: "Gudgeon",
-    least: 20,
-    typical: 60,
-    most: 140,
-    fight: 0.12,
-    often: 8,
-    spots: { reeds: 0.8, open: 1, deep: 0 },
-    periods: { dawn: 0.7, morning: 1, afternoon: 1, dusk: 0.5, night: 0.2 },
-    hint: "Grubs about on the shallow bottom by day.",
-  },
-  {
-    id: "roach",
-    name: "Roach",
-    least: 60,
-    typical: 250,
-    most: 1000,
-    fight: 0.22,
-    often: 14,
-    spots: { reeds: 0.8, open: 1, deep: 0.6 },
-    periods: allDay(0.5),
-    hint: "The commonest fish here: anywhere, and least at night.",
-  },
-  {
-    id: "rudd",
-    name: "Rudd",
-    least: 60,
-    typical: 250,
-    most: 900,
-    fight: 0.22,
-    often: 10,
-    spots: { reeds: 1.2, open: 0.6, deep: 0 },
-    periods: { dawn: 0.6, morning: 1, afternoon: 1.2, dusk: 0.8, night: 0.1 },
-    hint: "Red-finned, near the surface by the reeds on a bright day.",
-  },
-  {
-    id: "perch",
-    name: "Perch",
-    least: 60,
-    typical: 300,
-    most: 1800,
-    fight: 0.32,
-    often: 9,
-    spots: { reeds: 1, open: 0.7, deep: 0.6 },
-    periods: { dawn: 1.4, morning: 0.8, afternoon: 0.8, dusk: 1.4, night: 0.3 },
-    hint: "Striped, and hungriest at dawn and dusk.",
-  },
-  {
-    id: "crucian-carp",
-    name: "Crucian carp",
-    least: 150,
-    typical: 500,
-    most: 1500,
-    fight: 0.35,
-    often: 6,
-    spots: { reeds: 1, open: 0.4, deep: 0.1 },
-    periods: allDay(0.4),
-    hint: "A small round carp that stays in the weedy margins.",
-  },
-  {
-    id: "tench",
-    name: "Tench",
-    least: 700,
-    typical: 1800,
-    most: 4500,
-    fight: 0.55,
-    often: 4,
-    spots: { reeds: 1, open: 0.4, deep: 0.2 },
-    periods: { dawn: 2, morning: 0.5, afternoon: 0.3, dusk: 1, night: 0.6 },
-    hint: "Olive green with red eyes; by the reeds, best at first light.",
-  },
-  {
-    id: "bream",
-    name: "Bream",
-    least: 600,
-    typical: 2000,
-    most: 5500,
-    fight: 0.4,
-    often: 5,
-    spots: { reeds: 0.2, open: 1, deep: 1.2 },
-    periods: { dawn: 1, morning: 0.5, afternoon: 0.5, dusk: 1.5, night: 1.5 },
-    hint: "Deep-bodied, in shoals over open and deep water, from dusk.",
-  },
-  {
-    id: "eel",
-    name: "Eel",
-    least: 250,
-    typical: 700,
-    most: 2500,
-    fight: 0.5,
-    often: 3,
-    spots: { reeds: 0.6, open: 0.5, deep: 1 },
-    periods: { dawn: 0.3, morning: 0.1, afternoon: 0.1, dusk: 1, night: 3 },
-    hint: "Feeds in the dark: deep water at night.",
-  },
-  {
-    id: "zander",
-    name: "Zander",
-    least: 800,
-    typical: 2500,
-    most: 7000,
-    fight: 0.6,
-    often: 2,
-    spots: { reeds: 0.1, open: 0.5, deep: 1 },
-    periods: { dawn: 0.5, morning: 0.2, afternoon: 0.2, dusk: 1.5, night: 2 },
-    hint: "A glassy-eyed hunter of the deep water at dusk and night.",
-  },
-  {
-    id: "pike",
-    name: "Pike",
-    least: 1500,
-    typical: 4000,
-    most: 11000,
-    fight: 0.85,
-    often: 2,
-    spots: { reeds: 1, open: 0.6, deep: 0.6 },
-    periods: { dawn: 1.2, morning: 1, afternoon: 1, dusk: 1, night: 0.2 },
-    hint: "Lies in wait by the reeds by day. A long, hard fight.",
-  },
-  {
-    id: "common-carp",
-    name: "Common carp",
-    least: 2000,
-    typical: 5500,
-    most: 14000,
-    fight: 0.9,
-    often: 2,
-    spots: { reeds: 0.5, open: 0.6, deep: 1 },
-    periods: { dawn: 1, morning: 0.6, afternoon: 0.6, dusk: 1.2, night: 1.5 },
-    hint: "Big, strong and wary; deep water, from dusk to dawn.",
-  },
-  {
-    id: "mirror-carp",
-    name: "Mirror carp",
-    least: 2500,
-    typical: 6500,
-    most: 16000,
-    fight: 0.95,
-    often: 0.7,
-    spots: { reeds: 0.4, open: 0.5, deep: 1 },
-    periods: { dawn: 1, morning: 0.6, afternoon: 0.6, dusk: 1.2, night: 1.5 },
-    hint: "The rarest here, with a few big scales like mirrors.",
-  },
+/** The power (0 to 1) that makes a tidy cast to each spot, nearest first. */
+export const SPOT_POWER: Array<[number, number]> = [
+  [0.15, 0.45],
+  [0.4, 0.7],
+  [0.65, 1],
 ];
 
-const BY_ID = new Map(SPECIES.map((species) => [species.id, species]));
-export const speciesById = (id: string): Species | undefined => BY_ID.get(id);
+export interface MethodRules {
+  /** "power": hold and let go; "fly": the same, but an untidy cast lands in a heap; "drop": one press, no cast. */
+  cast: "power" | "fly" | "drop";
+  /** What a bite looks like: the float, the rod tip, a fish rising, a fish hitting a lure, the rod bending over. */
+  signal: "float" | "tip" | "rise" | "take" | "bend";
+  /** The wait for a bite, against float fishing's. */
+  wait: number;
+  windowMs: number;
+  /** Holding while waiting winds the lure in, and a bite comes only at a steady pace. */
+  retrieve?: boolean;
+  /** The fly drifts this long, then the cast is over. */
+  driftMs?: number;
+}
+
+export const METHOD_RULES: Record<MethodId, MethodRules> = {
+  float: { cast: "power", signal: "float", wait: 1, windowMs: 1800 },
+  ledger: { cast: "power", signal: "tip", wait: 1.5, windowMs: 2500 },
+  shore: { cast: "power", signal: "tip", wait: 1.4, windowMs: 2500 },
+  fly: { cast: "fly", signal: "rise", wait: 0.6, windowMs: 1200, driftMs: 9000 },
+  spinning: { cast: "power", signal: "take", wait: 0.7, windowMs: 1500, retrieve: true },
+  lure: { cast: "power", signal: "take", wait: 0.7, windowMs: 1500, retrieve: true },
+  boat: { cast: "drop", signal: "tip", wait: 1.1, windowMs: 2200 },
+  trolling: { cast: "drop", signal: "bend", wait: 1.3, windowMs: 3000 },
+  ice: { cast: "drop", signal: "tip", wait: 0.9, windowMs: 1500 },
+};
 
 /** The wait for a bite and the time to strike. */
 export const BITE = {
-  /** The wait after the float lands, before the multiplier for a tidy cast. */
+  /** The wait after the cast, before a method's own multiplier and a tidy cast's. */
   leastWaitMs: 4000,
   mostWaitMs: 11_000,
   /** A tidy cast brings the fish sooner. */
   tidyWait: 0.7,
-  /** How long the float trembles before it goes under. */
+  /** Fish feed more at dawn and dusk. */
+  twilightWait: 0.85,
+  /** How long the first sign comes before the bite itself. */
   trembleMs: [900, 2000] as [number, number],
-  /** How long the float stays under: strike in this time. */
-  windowMs: 1800,
+  /** A winding pace in this band (the share of the time the button is held) brings a take. */
+  pace: [0.3, 0.8] as [number, number],
+  /** Metres a second a lure comes in while winding. */
+  windMetres: 1.4,
 } as const;
 
 /** A full charge, from nothing, in this long. */
@@ -258,7 +96,7 @@ export const TENSION = {
   slackWarnMs: 1500,
   /**
    * How fast tension climbs a second while reeling against a running fish: a little, and more for each
-   * unit of pull, up to a most that leaves half a second from "near breaking" to broken.
+   * unit of pull, up to a most that leaves about half a second from "near breaking" to broken.
    */
   runRise: [0.1, 0.4] as [number, number],
   mostRise: 0.55,
@@ -271,18 +109,44 @@ export const TENSION = {
   /** Metres a second a running fish takes, against the reel's drag when held, and freely when not. */
   runTakesHeld: 0.35,
   runTakesFree: 1.6,
+  /** A fish this many times heavier than the line's breaking strain can break it even while the line is let out. */
+  overload: 1.5,
+  /** The chance, at each run, that a hook much too small pulls free. */
+  smallHookPulls: 0.25,
 } as const;
+
+/** What the round needs to know of the place and the tackle. */
+export interface Setup {
+  method: MethodId;
+  /** The fish that can bite at each spot, nearest first. */
+  pools: [PoolEntry[], PoolEntry[], PoolEntry[]];
+  /** Metres out to each spot, where a hooked fish starts from. */
+  metres: [number, number, number];
+  lineKg: number;
+  /** The furthest spot the rod reaches. */
+  reach: 0 | 1 | 2;
+  cushion: number;
+  lift: number;
+}
 
 export interface Bite {
   species: string;
-  grams: number;
+  /** Its length in centimetres, or null where the data gives none. */
+  lengthCm: number | null;
+  /** Its weight in grams, or null where the data gives none: then nothing is said of its weight. */
+  grams: number | null;
+  /** A mass for the game's sums only, never shown. */
+  mass: number;
+  smallHook: boolean;
 }
 
 export interface Hooked extends Bite {
-  /** How hard it pulls, from its kind and its size. */
+  /** How hard it pulls, from its size against the line. */
   strength: number;
   /** Metres to the bank. */
   metres: number;
+  /** As far out as it can take the line. */
+  furthest: number;
   /** 1 fresh, 0 worn out. */
   stamina: number;
   /** 0 slack, 1 broken. */
@@ -300,20 +164,28 @@ export interface Hooked extends Bite {
 
 export interface Round {
   phase: Phase;
-  spot: Spot;
+  setup: Setup;
+  /** The spot chosen, 0 nearest; and the one the cast reached. */
+  spot: number;
+  cast: number;
   period: Period;
   /** The generator's state. */
   rng: number;
-  /** Milliseconds since this phase began. */
+  /** Milliseconds since this phase began; while winding a lure, only the time at a steady pace. */
   clock: number;
   /** Whether the button was held at the last step. */
   held: boolean;
   /** The cast's power while charging, 0 to 1. */
   power: number;
   tidy: boolean;
-  /** While waiting: when the float trembles and when it goes under, from the cast. */
+  /** While waiting: when the first sign comes and when the bite. */
   trembleAt: number;
   biteAt: number;
+  /** Milliseconds since the cast, all of them. */
+  since: number;
+  /** While winding a lure: the share of the time held, lately, and metres of line still out. */
+  pace: number;
+  lureMetres: number;
   bite: Bite | null;
   fish: Hooked | null;
   lost: LostWhy | null;
@@ -330,7 +202,7 @@ export interface Input {
 
 export type FishEvent =
   | { type: "charging" }
-  | { type: "cast"; spot: Spot; tidy: boolean }
+  | { type: "cast"; spot: number; tidy: boolean; short: boolean }
   | { type: "tremble" }
   | { type: "bite" }
   | { type: "hooked"; feel: "small" | "good" | "big" }
@@ -338,7 +210,7 @@ export type FishEvent =
   | { type: "warn" }
   | { type: "slack" }
   | { type: "tiring" }
-  | { type: "landed"; species: string; grams: number }
+  | { type: "landed"; bite: Bite }
   | { type: "lost"; why: LostWhy };
 
 // ── Chance ──
@@ -354,32 +226,51 @@ function draw(state: { rng: number }): number {
 
 const between = (state: { rng: number }, least: number, most: number) => least + draw(state) * (most - least);
 
-/** A weight between least and most, most often near the typical one (a triangular spread). */
-function weigh(state: { rng: number }, species: Species): number {
-  const { least, typical, most } = species;
+/** A number between least and most, most often near the usual one (a triangular spread). */
+function triangle(state: { rng: number }, least: number, usual: number, most: number): number {
+  if (most <= least) return least;
   const u = draw(state);
-  const split = (typical - least) / (most - least);
-  const grams =
-    u < split ? least + Math.sqrt(u * (most - least) * (typical - least)) : most - Math.sqrt((1 - u) * (most - least) * (most - typical));
-  return Math.round(Math.min(most, Math.max(least, grams)));
+  const split = (usual - least) / (most - least);
+  const value =
+    u < split ? least + Math.sqrt(u * (most - least) * (usual - least)) : most - Math.sqrt((1 - u) * (most - least) * (most - usual));
+  return Math.min(most, Math.max(least, value));
 }
 
-function pickSpecies(state: { rng: number }, spot: Spot, period: Period): Species {
-  const weights = SPECIES.map((species) => species.often * species.spots[spot] * species.periods[period]);
-  const total = weights.reduce((sum, weight) => sum + weight, 0);
+/** One fish from a pool, by its chance. */
+export function pickFrom(state: { rng: number }, pool: readonly PoolEntry[]): PoolEntry | null {
+  const total = pool.reduce((sum, entry) => sum + entry.chance, 0);
+  if (pool.length === 0 || total <= 0) return null;
   let left = draw(state) * total;
-  for (let index = 0; index < SPECIES.length; index += 1) {
-    left -= weights[index]!;
-    if (left < 0 && weights[index]! > 0) return SPECIES[index]!;
+  for (const entry of pool) {
+    left -= entry.chance;
+    if (left < 0) return entry;
   }
-  return SPECIES.find((_, index) => weights[index]! > 0)!;
+  return pool[pool.length - 1]!;
 }
 
-/** The fish that bites at a spot and time of day, from a seed. */
-export function chooseFish(seed: number, spot: Spot, period: Period): Bite {
-  const state = { rng: seed >>> 0 };
-  const species = pickSpecies(state, spot, period);
-  return { species: species.id, grams: weigh(state, species) };
+/** The size of a fish that bites: near its usual length most often, rarely near the most. */
+export function sizeFish(state: { rng: number }, entry: PoolEntry): Bite {
+  const { lengthCm, weightKg } = entry;
+  let length: number | null = null;
+  let grams: number | null = null;
+  if (lengthCm) {
+    length = Math.round(triangle(state, Math.max(1, lengthCm.common * 0.45), lengthCm.common, lengthCm.max));
+    if (weightKg) {
+      const scaled = weightKg.common * 1000 * (length / lengthCm.common) ** 3;
+      grams = Math.round(Math.min(weightKg.max * 1000, Math.max(1, scaled)));
+    }
+  } else if (weightKg) {
+    grams = Math.round(triangle(state, weightKg.common * 300, weightKg.common * 1000, weightKg.max * 1000));
+  }
+  const mass = grams ?? (length ? 0.0105 * length ** 3 : 500);
+  return { species: entry.id, lengthCm: length, grams, mass, smallHook: entry.smallHook };
+}
+
+/** How hard a fish pulls: more for a heavier fish, and more again on a line weak for its weight. */
+export function strengthOf(mass: number, lineKg: number): number {
+  const size = 0.15 + 0.75 * Math.min(1.4, Math.max(0, (Math.log10(Math.max(1, mass)) - 1.3) / 3.2));
+  const line = Math.min(1.8, Math.max(0.55, (mass / 1000 / lineKg / 0.4) ** 0.35));
+  return size * line;
 }
 
 /** The time of day after so many casts: each lasts a few casts, from dawn round to night and dawn again. */
@@ -389,10 +280,12 @@ export function periodOf(casts: number): Period {
 
 // ── A round ──
 
-export function newRound(seed: number, spot: Spot, period: Period = "morning"): Round {
+export function newRound(seed: number, spot: number, setup: Setup, period: Period = "morning"): Round {
   return {
     phase: "ready",
+    setup,
     spot,
+    cast: spot,
     period,
     rng: seed >>> 0,
     clock: 0,
@@ -401,40 +294,49 @@ export function newRound(seed: number, spot: Spot, period: Period = "morning"): 
     tidy: false,
     trembleAt: 0,
     biteAt: 0,
+    since: 0,
+    pace: 0,
+    lureMetres: 0,
     bite: null,
     fish: null,
     lost: null,
   };
 }
 
-/** Chooses another spot; only before a cast, or once a fish is landed or lost. */
-export function chooseSpot(round: Round, spot: Spot): Round {
-  if (round.phase === "charging" || round.phase === "waiting" || round.phase === "bite" || round.phase === "playing") return round;
+const betweenCasts = (round: Round) => round.phase === "ready" || round.phase === "landed" || round.phase === "lost";
+
+/** Chooses another spot; only between casts. */
+export function chooseSpot(round: Round, spot: number): Round {
+  if (!betweenCasts(round) || spot < 0 || spot > 2) return round;
   return { ...round, spot };
 }
 
-/** How hard a fish pulls: its kind's fight, more for a big one of its kind. */
-export function strengthOf(bite: Bite): number {
-  const species = speciesById(bite.species)!;
-  const size = (bite.grams - species.least) / (species.most - species.least);
-  return species.fight * (0.75 + 0.6 * size);
+/** Takes up another place or other tackle; only between casts. */
+export function withSetup(round: Round, setup: Setup): Round {
+  if (!betweenCasts(round)) return round;
+  return { ...round, setup };
 }
 
-function feelOf(bite: Bite): "small" | "good" | "big" {
-  const strength = strengthOf(bite);
-  return strength < 0.3 ? "small" : strength < 0.65 ? "good" : "big";
+export const rulesOf = (round: Pick<Round, "setup">): MethodRules => METHOD_RULES[round.setup.method];
+
+function feelOf(strength: number): "small" | "good" | "big" {
+  return strength < 0.35 ? "small" : strength < 0.7 ? "good" : "big";
 }
 
-function hook(round: Round): Round {
+function hook(round: Round, events: FishEvent[]): Round {
   const bite = round.bite!;
+  const strength = strengthOf(bite.mass, round.setup.lineKg);
+  const metres = round.setup.metres[round.cast] ?? 10;
+  events.push({ type: "hooked", feel: feelOf(strength) });
   return {
     ...round,
     phase: "playing",
     clock: 0,
     fish: {
       ...bite,
-      strength: strengthOf(bite),
-      metres: SPOT_METRES[round.spot],
+      strength,
+      metres,
+      furthest: metres + 25,
       stamina: 1,
       tension: 0.35,
       running: 0,
@@ -448,25 +350,35 @@ function hook(round: Round): Round {
 }
 
 function cast(round: Round, period: Period, events: FishEvent[]): Round {
-  const [low, high] = SPOT_POWER[round.spot];
-  const tidy = round.power >= low && round.power <= high;
+  const rules = rulesOf(round);
+  const reached = Math.min(round.spot, round.setup.reach);
+  const [low, high] = SPOT_POWER[reached]!;
+  const tidy = rules.cast !== "drop" && round.power >= low && round.power <= high;
   const state = { rng: round.rng };
-  const wait = between(state, BITE.leastWaitMs, BITE.mostWaitMs) * (tidy ? BITE.tidyWait : 1);
+  const twilight = period === "dawn" || period === "dusk" ? BITE.twilightWait : 1;
+  const wait = between(state, BITE.leastWaitMs, BITE.mostWaitMs) * rules.wait * twilight * (tidy ? BITE.tidyWait : 1);
   const tremble = between(state, BITE.trembleMs[0], BITE.trembleMs[1]);
-  events.push({ type: "cast", spot: round.spot, tidy });
-  return {
+  events.push({ type: "cast", spot: reached, tidy, short: reached < round.spot });
+  const next: Round = {
     ...round,
     phase: "waiting",
     period,
+    cast: reached,
     rng: state.rng,
     clock: 0,
+    since: 0,
     tidy,
     biteAt: Math.round(wait),
     trembleAt: Math.round(Math.max(0, wait - tremble)),
+    pace: 0.5,
+    lureMetres: round.setup.metres[reached] ?? 10,
     bite: null,
     fish: null,
     lost: null,
   };
+  // A fly cast let go out of time lands in a heap, and must be made again.
+  if (rules.cast === "fly" && !tidy) return lose(next, "heap", events);
+  return next;
 }
 
 const lose = (round: Round, why: LostWhy, events: FishEvent[]): Round => {
@@ -474,12 +386,44 @@ const lose = (round: Round, why: LostWhy, events: FishEvent[]): Round => {
   return { ...round, phase: "lost", clock: 0, lost: why };
 };
 
+function wait(round: Round, ms: number, holding: boolean, pressed: boolean, events: FishEvent[]): Round {
+  const rules = rulesOf(round);
+  if (pressed && !rules.retrieve) return lose(round, "early", events);
+  let next: Round = { ...round, since: round.since + ms };
+  let counting = true;
+  if (rules.retrieve) {
+    // The share of the time held, over the last second or two.
+    const blend = Math.min(1, ms / 1500);
+    const pace = next.pace + ((holding ? 1 : 0) - next.pace) * blend;
+    const lureMetres = next.lureMetres - (holding ? BITE.windMetres * (ms / 1000) : 0);
+    next = { ...next, pace, lureMetres };
+    if (lureMetres <= 0) return lose(next, "retrieved", events);
+    counting = pace >= BITE.pace[0] && pace <= BITE.pace[1];
+  }
+  if (rules.driftMs && next.since >= rules.driftMs) return lose(next, "drifted", events);
+  if (!counting) return next;
+  const clock = next.clock + ms;
+  if (next.clock < next.trembleAt && clock >= next.trembleAt && next.setup.pools[next.cast]!.length > 0) events.push({ type: "tremble" });
+  if (clock < next.biteAt) return { ...next, clock };
+  const state = { rng: next.rng };
+  const entry = pickFrom(state, next.setup.pools[next.cast]!);
+  // Nothing to bite: a fly drifts on until it is past; anything else lies there in vain.
+  if (!entry) return rules.driftMs ? { ...next, clock } : lose({ ...next, rng: state.rng }, "nothing", events);
+  const bite = sizeFish(state, entry);
+  events.push({ type: "bite" });
+  next = { ...next, phase: "bite", clock: 0, rng: state.rng, bite };
+  // A fish that hits a lure being wound in hooks itself on the tight line.
+  if (rules.retrieve && holding) next = hook(next, events);
+  return next;
+}
+
 /** The fish's half of a moment of the fight, `ms` long: it runs, pulls, tires, and the line answers the reel. */
 function fight(round: Round, ms: number, holding: boolean, events: FishEvent[]): Round {
   const state = { rng: round.rng };
   const fish = { ...round.fish! };
   const seconds = ms / 1000;
   const { strength } = fish;
+  const { cushion, lift } = round.setup;
 
   // A run starts by chance, more often for a strong, fresh fish; a worn-out fish no longer runs.
   if (fish.running <= 0 && fish.stamina > 0.12) {
@@ -488,6 +432,7 @@ function fight(round: Round, ms: number, holding: boolean, events: FishEvent[]):
       fish.running = Math.round(between(state, 900, 1500 + 2200 * strength * fish.stamina));
       fish.surge = between(state, TENSION.surge[0], TENSION.surge[1]);
       events.push({ type: "run" });
+      if (fish.smallHook && draw(state) < TENSION.smallHookPulls) return lose({ ...round, rng: state.rng, fish }, "hook", events);
     }
   }
   const running = fish.running > 0;
@@ -495,25 +440,28 @@ function fight(round: Round, ms: number, holding: boolean, events: FishEvent[]):
 
   if (holding) {
     if (running) {
-      fish.tension += Math.min(TENSION.mostRise, (TENSION.runRise[0] + TENSION.runRise[1] * pull) * fish.surge) * seconds;
+      fish.tension += (Math.min(TENSION.mostRise, (TENSION.runRise[0] + TENSION.runRise[1] * pull) * fish.surge) / cushion) * seconds;
       fish.metres += TENSION.runTakesHeld * pull * seconds;
     } else {
       // Reeling a fish that is not running: the line comes in, held at a tension the fish's weight sets.
       const steady = 0.3 + 0.35 * strength * fish.stamina;
       fish.tension += (steady - fish.tension) * Math.min(1, 1.8 * seconds);
-      fish.metres -= TENSION.reelMetres * (1 - 0.7 * strength * fish.stamina) * seconds;
+      fish.metres -= TENSION.reelMetres * lift * Math.max(0.15, 1 - 0.7 * strength * fish.stamina) * seconds;
     }
   } else if (running) {
-    // Let go while it runs: the line pays out against the drag, and goes neither slack nor tight.
-    const steady = 0.3 + 0.15 * pull;
-    fish.tension += (steady - fish.tension) * Math.min(1, 1.4 * seconds);
+    // Let go while it runs: the line pays out against the drag, and goes neither slack nor tight; unless the fish is
+    // far heavier than the line is strong, when even the drag is too much for it, or the reel has run out of line.
+    const over = Math.max(0, fish.mass / 1000 / round.setup.lineKg - TENSION.overload);
+    const spooled = fish.metres >= fish.furthest - 0.01;
+    const steady = spooled ? 1.2 : 0.3 + 0.15 * pull + 0.3 * over;
+    fish.tension += (steady - fish.tension) * Math.min(1, (spooled ? 0.8 : 1.4) * seconds);
     fish.metres += TENSION.runTakesFree * pull * seconds;
   } else {
     fish.tension -= TENSION.fall * seconds;
   }
   fish.tension = Math.max(0, fish.tension);
   fish.running = Math.max(0, fish.running - ms);
-  fish.metres = Math.min(SPOT_METRES.deep + 12, fish.metres);
+  fish.metres = Math.min(fish.furthest, fish.metres);
 
   // A fish tires by working against the line, and more when it runs.
   const effort = (running ? 0.07 : 0.025) + 0.06 * fish.tension;
@@ -542,7 +490,8 @@ function fight(round: Round, ms: number, holding: boolean, events: FishEvent[]):
   if (fish.tension >= 1) return lose({ ...next, fish: { ...fish, tension: 1 } }, "snapped", events);
   if (fish.slackFor >= TENSION.slackMs) return lose(next, "slack", events);
   if (fish.metres <= 0.5) {
-    events.push({ type: "landed", species: fish.species, grams: fish.grams });
+    const { species, lengthCm, grams, mass, smallHook } = fish;
+    events.push({ type: "landed", bite: { species, lengthCm, grams, mass, smallHook } });
     return { ...next, phase: "landed", clock: 0, fish: { ...fish, metres: 0 } };
   }
   return next;
@@ -550,12 +499,14 @@ function fight(round: Round, ms: number, holding: boolean, events: FishEvent[]):
 
 /**
  * Moves the round on by `ms`. A press (the button going down, or a tap since the last step) casts,
- * strikes or starts the next cast; holding charges the cast and reels; letting go casts and eases off.
+ * strikes or starts the next cast; holding charges the cast, winds a lure and reels; letting go
+ * casts and eases off.
  */
 export function step(round: Round, ms: number, input: Input): { round: Round; events: FishEvent[] } {
   const events: FishEvent[] = [];
   const pressed = (input.holding && !round.held) || input.tapped;
   const released = !input.holding && (round.held || input.tapped);
+  const rules = rulesOf(round);
   let next: Round = { ...round, held: input.holding };
 
   switch (next.phase) {
@@ -565,36 +516,23 @@ export function step(round: Round, ms: number, input: Input): { round: Round; ev
       if (pressed) {
         next = { ...next, phase: "charging", clock: 0, power: 0, bite: null, fish: null, lost: null };
         events.push({ type: "charging" });
-        if (released) next = cast(next, input.period, events);
+        // With no cast to make, a press lets the bait down at once.
+        if (released || rules.cast === "drop") next = cast(next, input.period, events);
       }
       break;
     case "charging":
       if (released) next = cast(next, input.period, events);
       else next = { ...next, clock: next.clock + ms, power: Math.min(1, next.power + ms / CHARGE_MS) };
       break;
-    case "waiting": {
-      if (pressed) {
-        next = lose(next, "early", events);
-        break;
-      }
-      const clock = next.clock + ms;
-      if (next.clock < next.trembleAt && clock >= next.trembleAt) events.push({ type: "tremble" });
-      if (clock >= next.biteAt) {
-        const state = { rng: next.rng };
-        const species = pickSpecies(state, next.spot, next.period);
-        const bite = { species: species.id, grams: weigh(state, species) };
-        events.push({ type: "bite" });
-        next = { ...next, phase: "bite", clock: 0, rng: state.rng, bite };
-      } else next = { ...next, clock };
+    case "waiting":
+      next = wait(next, ms, input.holding, pressed, events);
       break;
-    }
     case "bite":
-      if (pressed) {
-        next = hook(next);
-        events.push({ type: "hooked", feel: feelOf(next.bite!) });
+      if (pressed || (rules.retrieve && input.holding)) {
+        next = hook(next, events);
         // Held on from the strike, the reel turns at once.
         if (input.holding) next = fight(next, ms, true, events);
-      } else if (next.clock + ms > BITE.windowMs) next = lose(next, "late", events);
+      } else if (next.clock + ms > rules.windowMs) next = lose(next, "late", events);
       else next = { ...next, clock: next.clock + ms };
       break;
     case "playing":
@@ -612,7 +550,14 @@ export function tensionWord(tension: number): string {
   return "Near breaking";
 }
 
-// ── Weights ──
+/** The winding pace in a word. */
+export function paceWord(pace: number): string {
+  if (pace < BITE.pace[0]) return "Too slow";
+  if (pace > BITE.pace[1]) return "Too fast";
+  return "Steady";
+}
+
+// ── Sizes in words ──
 
 const GRAMS_AN_OUNCE = 28.349523125;
 
@@ -633,85 +578,10 @@ export function metricWords(grams: number): string {
   return grams < 1000 ? `${grams} g` : `${(grams / 1000).toFixed(2)} kg`;
 }
 
-// ── Kept on this device ──
-
-export interface LogEntry {
-  caught: number;
-  /** The heaviest of the kind, in grams. */
-  best: number;
-}
-
-export interface Kept {
-  version: 1;
-  casts: number;
-  spot: Spot;
-  introSeen: boolean;
-  vibrate: boolean;
-  log: Record<string, LogEntry>;
-  best: Bite | null;
-}
-
-export const SAVE_KEY = "fishing";
-
-export function freshKept(): Kept {
-  return { version: 1, casts: 0, spot: "open", introSeen: false, vibrate: true, log: {}, best: null };
-}
-
-const count = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) < 1e9;
-
-/**
- * What was kept, read field by field: anything damaged is set back to its start, and a damaged
- * line of the log is left out rather than losing the rest. Another version starts afresh.
- */
-export function readKept(value: unknown): Kept {
-  const fresh = freshKept();
-  if (!value || typeof value !== "object") return fresh;
-  const kept = value as Record<string, unknown>;
-  if (kept.version !== 1) return fresh;
-  const log: Record<string, LogEntry> = {};
-  if (kept.log && typeof kept.log === "object") {
-    for (const [id, entry] of Object.entries(kept.log as Record<string, unknown>)) {
-      if (!BY_ID.has(id) || !entry || typeof entry !== "object") continue;
-      const { caught, best } = entry as Record<string, unknown>;
-      if (count(caught) && caught > 0 && count(best)) log[id] = { caught, best };
-    }
-  }
-  const best = kept.best as Record<string, unknown> | null | undefined;
-  const bestOk = !!best && typeof best === "object" && typeof best.species === "string" && !!log[best.species] && count(best.grams);
-  return {
-    version: 1,
-    casts: count(kept.casts) ? kept.casts : 0,
-    spot: SPOTS.includes(kept.spot as Spot) ? (kept.spot as Spot) : fresh.spot,
-    introSeen: typeof kept.introSeen === "boolean" ? kept.introSeen : false,
-    vibrate: typeof kept.vibrate === "boolean" ? kept.vibrate : true,
-    log,
-    best: bestOk ? { species: best.species as string, grams: best.grams as number } : bestOf(log),
-  };
-}
-
-function bestOf(log: Record<string, LogEntry>): Bite | null {
-  let best: Bite | null = null;
-  for (const [species, entry] of Object.entries(log)) if (!best || entry.best > best.grams) best = { species, grams: entry.best };
-  return best;
-}
-
-/** A fish landed: its line of the log, and the best of all. */
-export function recordCatch(
-  kept: Kept,
-  species: string,
-  grams: number,
-): { kept: Kept; first: boolean; speciesBest: boolean; personalBest: boolean } {
-  const before = kept.log[species];
-  const speciesBest = !before || grams > before.best;
-  const personalBest = !kept.best || grams > kept.best.grams;
-  return {
-    kept: {
-      ...kept,
-      log: { ...kept.log, [species]: { caught: (before?.caught ?? 0) + 1, best: Math.max(before?.best ?? 0, grams) } },
-      best: personalBest ? { species, grams } : kept.best,
-    },
-    first: !before,
-    speciesBest,
-    personalBest,
-  };
+/** A fish's size in words, with only what is known: "61 cm, 2 lb 6 oz (1.08 kg)". */
+export function sizeWords(size: { lengthCm: number | null; grams: number | null }): string {
+  const parts: string[] = [];
+  if (size.lengthCm !== null) parts.push(`${size.lengthCm} cm`);
+  if (size.grams !== null) parts.push(`${weightWords(size.grams)} (${metricWords(size.grams)})`);
+  return parts.join(", ");
 }
