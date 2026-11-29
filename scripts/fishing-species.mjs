@@ -29,6 +29,7 @@ const here = path.join(import.meta.dirname, "fishing-species");
 const cacheDir = path.join(here, ".cache");
 const extractFile = path.join(here, "extract.json");
 const overridesFile = path.join(here, "overrides.json");
+const wikipediaFiguresFile = path.join(here, "wikipedia-figures.json");
 const out = path.resolve(import.meta.dirname, "../apps/web/src/features/games/fishing/data/species.json");
 const USER_AGENT = "species-data-builder/1.0 (open data script)";
 const PAUSE_MS = 1200;
@@ -97,7 +98,7 @@ async function get(url, cacheName, accept = "application/json") {
   const cached = path.join(cacheDir, cacheName);
   if (fs.existsSync(cached)) return { status: 200, body: fs.readFileSync(cached, "utf8"), cached: true };
   await sleep(PAUSE_MS);
-  const response = await fetch(url, { headers: { "user-agent": USER_AGENT, accept } });
+  const response = await fetch(url, { headers: { "user-agent": USER_AGENT, accept }, signal: AbortSignal.timeout(60_000) });
   const body = await response.text();
   if (response.status === 200) {
     fs.mkdirSync(path.dirname(cached), { recursive: true });
@@ -334,6 +335,222 @@ async function fetchNoaa(species, overrides) {
   return result;
 }
 
+// ---------- Wikipedia: single measurements only, read as facts ----------
+
+/** The English Wikipedia article for each Wikidata item, from Wikidata's sitelinks. */
+async function wikipediaTitles(qids) {
+  const titles = {};
+  for (let at = 0; at < qids.length; at += 100) {
+    const values = qids
+      .slice(at, at + 100)
+      .map((qid) => `wd:${qid}`)
+      .join(" ");
+    const rows = await sparql(
+      `SELECT ?item ?title WHERE { VALUES ?item { ${values} } ?article schema:about ?item; schema:isPartOf <https://en.wikipedia.org/>; schema:name ?title. }`,
+      `wikidata/enwiki-${at}`,
+    );
+    for (const row of rows) titles[entity(row.item.value)] = row.title.value;
+  }
+  return titles;
+}
+
+/** Wikipedia's API rate-limits anonymous scripts; wait as long as it asks, then try again. */
+async function getWikipedia(url, cacheName) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const cached = path.join(cacheDir, cacheName);
+    if (fs.existsSync(cached)) return JSON.parse(fs.readFileSync(cached, "utf8"));
+    await sleep(PAUSE_MS * 2);
+    let response;
+    let body;
+    try {
+      response = await fetch(url, {
+        headers: { "user-agent": USER_AGENT, accept: "application/json" },
+        signal: AbortSignal.timeout(90_000),
+      });
+      body = await response.text();
+    } catch (error) {
+      log(`Wikipedia request failed (${error.name}); trying again`);
+      continue; // a request that hangs or drops is tried again
+    }
+    if (response.status === 429) {
+      const wait = Math.min(Number(response.headers.get("retry-after") ?? 5), 120);
+      log(`Wikipedia asks us to wait ${wait} s`);
+      await sleep((wait + 1) * 1000 * (attempt + 1));
+      continue;
+    }
+    if (response.status !== 200) fail(`Wikipedia answered ${response.status} for ${cacheName}`);
+    fs.mkdirSync(path.dirname(cached), { recursive: true });
+    fs.writeFileSync(cached, body);
+    return JSON.parse(body);
+  }
+  fail(`Wikipedia kept refusing ${cacheName}; try again later`);
+}
+
+/** Plain text of a wikitext sentence: links unwrapped, {{convert}} kept as "60 cm", other templates dropped. */
+function plainWikitext(text) {
+  let out = text
+    .replace(
+      /\{\{\s*(?:convert|cvt)\s*\|\s*([\d.,]+)\s*\|\s*(?:(?:-|–|to|and)\s*\|\s*([\d.,]+)\s*\|\s*)?([a-z]+)[^{}]*\}\}/gi,
+      (_, a, b, unit) => (b ? `${a}–${b} ${unit}` : `${a} ${unit}`),
+    )
+    .replace(/\[\[(?:[^|\]]*\|)?([^\]]*)\]\]/g, "$1")
+    .replace(/'''?/g, "")
+    .replace(/&nbsp;/g, " ");
+  for (let pass = 0; pass < 4; pass++) out = out.replace(/\{\{[^{}]*\}\}/g, "");
+  return out.replace(/\s+/g, " ").trim();
+}
+
+const SIZE_UNITS = String.raw`(cm|mm|m|in|ft|kg|g|lb|metres|meters|centimetres|centimeters|kilograms|pounds|inches|feet)`;
+
+/**
+ * Sentences of an article that state a size, weight or depth, each with the references cited right
+ * after it. Only these are kept in extract.json; whether one is used is decided by hand in
+ * wikipedia-figures.json.
+ */
+function sizeSentences(wikitext) {
+  const refs = {};
+  for (const m of wikitext.matchAll(/<ref\s+name\s*=\s*"?([^">/]+)"?\s*>([\s\S]*?)<\/ref>/gi)) refs[m[1].trim()] = m[2];
+  // Swap each reference for a marker first, so splitting into sentences stays simple and fast.
+  const cited = [];
+  const body = wikitext
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<ref(?:\s+name\s*=\s*"?([^">/]+)"?)?[^>]*?(?:\/>|>([\s\S]*?)<\/ref>)/gi, (_, name, content) => {
+      const raw = content ?? refs[name?.trim()] ?? `(reference ${name})`;
+      // Keep the citation template's name and its title, author or website, so the source can be named.
+      const template = raw.match(/\{\{\s*([^|}]+)/)?.[1]?.trim();
+      const field = (key) => raw.match(new RegExp(`\\|\\s*${key}\\s*=\\s*([^|}]+)`, "i"))?.[1]?.trim();
+      const named = [
+        template,
+        field("title"),
+        field("last1?") ?? field("author"),
+        field("website") ?? field("journal") ?? field("publisher"),
+      ];
+      const label = named.filter(Boolean).join(" · ") || plainWikitext(raw);
+      cited.push(label.slice(0, 120));
+      return ` ⟦${cited.length - 1}⟧`;
+    });
+  const found = [];
+  for (const part of body.split(/(?<=[.!?](?: ⟦\d+⟧)*)\s+(?=[A-Z[{'])/)) {
+    const citations = [...part.matchAll(/⟦(\d+)⟧/g)].map((m) => cited[Number(m[1])]);
+    const sentence = plainWikitext(part.replace(/ ?⟦\d+⟧/g, ""));
+    if (sentence.length > 400 || sentence.startsWith("|") || sentence.startsWith("{")) continue;
+    if (!new RegExp(String.raw`\d\s*${SIZE_UNITS}\b`).test(sentence)) continue;
+    if (!/maxim|up to|reach|grow|record|largest|length|long|weigh|depth|deep|typical|usual|average|common/i.test(sentence)) continue;
+    // Only the figures and the names of the cited sources are kept, never Wikipedia's wording.
+    const figures = [...sentence.matchAll(new RegExp(String.raw`(\d[\d,]*(?:\.\d+)?)\s*${SIZE_UNITS}`, "g"))].map((m) => `${m[1]} ${m[2]}`);
+    found.push({ figures, citations });
+  }
+  return found.slice(0, 8);
+}
+
+async function fetchWikipedia(wikidata) {
+  const qids = Object.values(wikidata).map((each) => each.qid);
+  const titles = await wikipediaTitles(qids);
+  const result = {};
+  const entries = Object.entries(wikidata).filter(([, each]) => titles[each.qid]);
+  for (let at = 0; at < entries.length; at += 20) {
+    const batch = entries.slice(at, at + 20);
+    const names = batch.map(([, each]) => titles[each.qid]);
+    const url =
+      "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=revisions" +
+      `&rvprop=ids|timestamp|content&rvslots=main&titles=${encodeURIComponent(names.join("|"))}`;
+    const answer = await getWikipedia(url, `wikipedia/batch-${createHash("sha256").update(url).digest("hex").slice(0, 12)}.json`);
+    const pages = Object.fromEntries((answer.query?.pages ?? []).map((page) => [page.title, page]));
+    const renamed = Object.fromEntries((answer.query?.redirects ?? []).map((r) => [r.from, r.to]));
+    const normal = Object.fromEntries((answer.query?.normalized ?? []).map((r) => [r.from, r.to]));
+    for (const [scientific, each] of batch) {
+      let title = titles[each.qid];
+      title = normal[title] ?? title;
+      title = renamed[title] ?? title;
+      let page = pages[title];
+      if (!page?.revisions?.[0]) {
+        // A batch that is too large comes back with some pages left out; ask for those one by one.
+        const one =
+          "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=revisions" +
+          `&rvprop=ids|timestamp|content&rvslots=main&titles=${encodeURIComponent(titles[each.qid])}`;
+        const single = await getWikipedia(one, `wikipedia/page-${slug(scientific)}.json`);
+        page = single.query?.pages?.[0];
+      }
+      const revision = page?.revisions?.[0];
+      if (!revision) continue;
+      result[scientific] = {
+        title: page.title,
+        revid: revision.revid,
+        timestamp: revision.timestamp,
+        sentences: sizeSentences(revision.slots.main.content),
+      };
+    }
+    log(`Wikipedia ${at + 1}–${at + batch.length}`);
+  }
+  return result;
+}
+
+// ---------- Fishes of Australia (Museums Victoria; CC BY 3.0 AU) ----------
+
+/**
+ * Fishes of Australia has no search a script may use (robots.txt disallows /search), so this walks
+ * its classification as its sitemap lists it: family pages, then the genus pages of our genera,
+ * then the species pages of our species. Its robots.txt asks for a second between requests.
+ */
+async function fetchFishesOfAustralia(species) {
+  const base = "https://fishesofaustralia.net.au";
+  const page = (kind, id) => get(`${base}/home/${kind}/${id}`, `foa/${kind}-${id}.html`, "text/html");
+  const sitemap = await get(`${base}/sitemap.xml`, "foa/sitemap.xml", "application/xml");
+  const familyIds = [...new Set([...sitemap.body.matchAll(/\/family\/(\d+)/g)].map((m) => m[1]))];
+  const wantedGenera = new Set(species.map((each) => each.scientific.split(" ")[0]));
+  const wanted = new Set(species.map((each) => each.scientific));
+  const genusIds = new Map();
+  for (const id of familyIds) {
+    const family = await page("family", id);
+    if (family.status !== 200) continue;
+    for (const m of family.body.matchAll(/href="\/home\/genus\/(\d+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+      const genus = cleanText(m[2]).split(/[\s(]/)[0];
+      if (wantedGenera.has(genus)) genusIds.set(m[1], genus);
+    }
+  }
+  log(`Fishes of Australia: ${familyIds.length} families, ${genusIds.size} of our genera`);
+  const speciesIds = {};
+  for (const [id, genusName] of genusIds) {
+    const genus = await page("genus", id);
+    if (genus.status !== 200) continue;
+    for (const m of genus.body.matchAll(/href="\/home\/species\/(\d+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+      const name = `${genusName} ${cleanText(m[2]).split(" ")[0]}`;
+      if (wanted.has(name)) speciesIds[name] ??= m[1];
+    }
+  }
+  const result = {};
+  for (const [scientific, id] of Object.entries(speciesIds)) {
+    const sheet = await page("species", id);
+    if (sheet.status !== 200) continue;
+    const text = cleanText(sheet.body);
+    const facts = text.match(/Quick Facts (.*?) Species Image Gallery/)?.[1] ?? "";
+    // "Quick Facts" is a run of "Label: value" pairs; keep the first of each label (some pages repeat
+    // a label on a later, unrelated value). The build accepts a value only in the expected form.
+    const pairs = {};
+    const labels = [
+      ...facts.matchAll(
+        /(?:^|\s)(CAAB Code|Conservation|Depth|Habitat|Max Size|Max weight|Native|Fishing|Feeding|Aquarium|Danger|Remarks):\s/gi,
+      ),
+    ];
+    labels.forEach((label, index) => {
+      const start = label.index + label[0].length;
+      const end = index + 1 < labels.length ? labels[index + 1].index : facts.length;
+      pairs[label[1].toLowerCase()] ??= facts.slice(start, end).trim();
+    });
+    result[scientific] = {
+      id,
+      size: pairs["max size"] ?? null,
+      weight: pairs["max weight"] ?? null,
+      depth: pairs.depth ?? null,
+      cite: text.match(/Cite this page as: (.*?), accessed/)?.[1]?.trim() ?? null,
+    };
+    log(
+      `Fishes of Australia ${scientific}: ${result[scientific].size ?? "-"} / ${result[scientific].weight ?? "-"} / ${result[scientific].depth ?? "-"}`,
+    );
+  }
+  return result;
+}
+
 // ---------- building ----------
 
 const round = (value, places) => Math.round(value * 10 ** places) / 10 ** places;
@@ -410,9 +627,30 @@ function parseUsgsSize(text) {
   return { max, common, weightMax: kg && !rangeOfKg ? number(kg[1]) : null };
 }
 
+/** Fishes of Australia "Max Size", such as "8 cm TL", "3.65m TL; 350 kg", "72cm TL; commonly 35cm". */
+function parseFoaSize(size, weightText) {
+  if (!size && !weightText) return {};
+  const text = size ?? "";
+  const length = text.match(/^(?:to\s+)?([\d.,]+)\s*(cm|mm|m)\b/i);
+  const usual = text.match(/commonly\s+(?:to\s+)?([\d.,]+)\s*(cm|mm|m)\b/i);
+  const kg = `${text} ${weightText ?? ""}`.match(/(?<![\d.,]\s*(?:-|–|to)\s*)([\d.,]+)\s*kg\b/i);
+  return {
+    max: length ? toCm(number(length[1]), length[2]) : null,
+    common: usual ? toCm(number(usual[1]), usual[2]) : null,
+    weightMax: kg ? number(kg[1]) : null,
+  };
+}
+
+/** Fishes of Australia "Depth", such as "0-50 m", "0-150m (to >1000m)", "0-200+ m", "100-900 metres". */
+function parseFoaDepth(text) {
+  const range = text?.match(/^([\d,]+)\s*(?:-|–)\s*([\d,]+)\+?\s*(?:m|metres)\b/);
+  return range ? { min: number(range[1]), max: number(range[2]) } : null;
+}
+
 function build() {
   const species = readCurated();
   const overrides = readJson(overridesFile, {});
+  const wikipediaFigures = readJson(wikipediaFiguresFile, {});
   const extract = readJson(extractFile, null);
   if (!extract) fail("scripts/fishing-species/extract.json is missing: run `node scripts/fishing-species.mjs fetch` first.");
   const notes = [];
@@ -421,8 +659,10 @@ function build() {
     const wd = extract.wikidata[each.scientific];
     const usgs = extract.usgs[each.scientific];
     const noaa = extract.noaa[each.scientific];
+    const foa = extract.foa?.[each.scientific];
+    const wp = extract.wikipedia?.[each.scientific];
+    const wiki = wikipediaFigures[each.scientific];
     const sources = [];
-    if (wd) sources.push({ name: "Wikidata", id: wd.qid, url: `https://www.wikidata.org/wiki/${wd.qid}` });
 
     const families = wd?.families ?? [];
     const family = override.family ?? (families.length === 1 ? families[0] : null);
@@ -432,60 +672,156 @@ function build() {
     const status = statuses.length === 1 ? statuses[0] : null;
     if (statuses.length > 1) notes.push(`${each.scientific}: several IUCN statuses ${statuses.join(", ")}, left out`);
 
-    // Lengths and weights: NOAA first, then USGS, then a Wikidata statement marked as a maximum.
+    // Lengths, weights and depth. Each field takes the first source in this order that gives it:
+    // NOAA, USGS, Fishes of Australia, a Wikidata statement marked as a maximum, then a figure read
+    // by hand from the species' Wikipedia article (wikipedia-figures.json). `from` records which.
     const length = { common: null, max: null };
     const weight = { common: null, max: null };
+    let depth = null;
+    const from = {};
+    const offer = (figure, part, field, value, source) => {
+      if (figure[part] === null && value) {
+        figure[part] = value;
+        from[field] = source;
+      }
+    };
     // NOAA's "Quick Facts" first, then the size sentences in its "Biology" section.
     const fromNoaa = (field, kind) => {
       const facts = parseNoaaFigure(noaa?.[field], kind);
       const prose = parseNoaaFigure((noaa?.growth ?? []).join(" "), kind);
       return { max: facts.max ?? prose.max, common: facts.common ?? prose.common };
     };
+    // A figure read by hand from a source page where the automatic reading picked the wrong number;
+    // overrides.json quotes the sentence it comes from and names the source.
+    if (override.lengthMax)
+      offer(length, "max", "lengthCm.max", toCm(override.lengthMax.value, override.lengthMax.unit), override.lengthMax.source);
+    if (override.weightMax)
+      offer(weight, "max", "weightKg.max", toKg(override.weightMax.value, override.weightMax.unit), override.weightMax.source);
     const noaaLength = override.dropNoaaLength || !noaa ? {} : fromNoaa("length", "length");
     const noaaWeight = override.dropNoaaWeight || !noaa ? {} : fromNoaa("weight", "weight");
-    if (noaaLength.max) length.max = noaaLength.max;
-    if (noaaLength.common) length.common = noaaLength.common;
-    if (noaaWeight.max) weight.max = noaaWeight.max;
-    if (noaaWeight.common) weight.common = noaaWeight.common;
+    offer(length, "max", "lengthCm.max", noaaLength.max, "noaa");
+    offer(length, "common", "lengthCm.common", noaaLength.common, "noaa");
+    offer(weight, "max", "weightKg.max", noaaWeight.max, "noaa");
+    offer(weight, "common", "weightKg.common", noaaWeight.common, "noaa");
+    const noaaDepth = override.dropNoaaDepth ? null : parseNoaaDepth(noaa?.depth ?? []);
+    if (noaaDepth) {
+      depth = { min: noaaDepth.min, max: noaaDepth.max };
+      from.depthM = "noaa";
+    }
     // A USGS size that USGS itself credits to FishBase is left out: FishBase's data are CC BY-NC.
     const fromFishBase = /froese|fishbase/i.test(usgs?.size ?? "");
     if (fromFishBase) notes.push(`${each.scientific}: USGS size credited to FishBase, left out`);
     if (!override.dropUsgsSize && !fromFishBase) {
       const size = parseUsgsSize(usgs?.size);
-      if (length.max === null && size.max) length.max = size.max;
-      if (length.common === null && size.common) length.common = size.common;
-      if (weight.max === null && size.weightMax) weight.max = size.weightMax;
+      offer(length, "max", "lengthCm.max", size.max, "usgs");
+      offer(length, "common", "lengthCm.common", size.common, "usgs");
+      offer(weight, "max", "weightKg.max", size.weightMax, "usgs");
+    }
+    if (foa && !override.dropFoa) {
+      const size = override.dropFoaSize ? {} : parseFoaSize(foa.size, foa.weight);
+      offer(length, "max", "lengthCm.max", size.max, "foa");
+      offer(length, "common", "lengthCm.common", size.common, "foa");
+      offer(weight, "max", "weightKg.max", size.weightMax, "foa");
+      const range = parseFoaDepth(foa.depth);
+      if (!depth && range) {
+        depth = range;
+        from.depthM = "foa";
+      }
     }
     for (const measure of wd?.measures ?? []) {
       // Only a statement qualified as a maximum, and not marked unconfirmed, says what the figure is.
       if (!measure.qualifiers.includes(MAXIMUM) || measure.qualifiers.includes(UNCONFIRMED) || override.dropWikidataMeasures) continue;
-      if (measure.property === "length" && length.max === null) {
-        const cm = toCm(measure.amount, measure.unit);
-        if (cm) length.max = cm;
+      if (measure.property === "length") offer(length, "max", "lengthCm.max", toCm(measure.amount, measure.unit), "wikidata");
+      if (measure.property === "mass") offer(weight, "max", "weightKg.max", toKg(measure.amount, measure.unit), "wikidata");
+    }
+    if (wiki && wp) {
+      // [value, unit, n]: the figure as the n-th size sentence of the recorded revision gives it.
+      const checked = (entry, field) => {
+        const sentence = wp.sentences[entry.at(-1)];
+        const whole = String(Math.trunc(entry[0]));
+        if (!sentence?.figures.some((figure) => figure.replace(/,/g, "").startsWith(whole))) {
+          fail(
+            `wikipedia-figures.json: ${each.scientific} ${field} ${entry[0]} is not in size sentence ${entry.at(-1)} of revision ${wp.revid}`,
+          );
+        }
+        if (sentence.citations.some((cite) => /fishbase|froese|sealifebase/i.test(cite))) {
+          fail(`wikipedia-figures.json: ${each.scientific} ${field} cites FishBase or SeaLifeBase`);
+        }
+        return entry;
+      };
+      const unitOf = (unit) => ({ ft: "feet", lb: "pounds" })[unit] ?? unit;
+      if (wiki.lengthMax)
+        offer(length, "max", "lengthCm.max", toCm(checked(wiki.lengthMax, "lengthMax")[0], unitOf(wiki.lengthMax[1])), "wikipedia");
+      if (wiki.lengthCommon) {
+        offer(
+          length,
+          "common",
+          "lengthCm.common",
+          toCm(checked(wiki.lengthCommon, "lengthCommon")[0], unitOf(wiki.lengthCommon[1])),
+          "wikipedia",
+        );
       }
-      if (measure.property === "mass" && weight.max === null) {
-        const kg = toKg(measure.amount, measure.unit);
-        if (kg) weight.max = kg;
+      if (wiki.weightMax)
+        offer(weight, "max", "weightKg.max", toKg(checked(wiki.weightMax, "weightMax")[0], unitOf(wiki.weightMax[1])), "wikipedia");
+      if (wiki.depth && !depth) {
+        const [min, max, unit] = checked(wiki.depth.slice(1), "depth") && wiki.depth;
+        const metres = (value) => (value === null ? null : unit === "ft" ? Math.round(value * 0.3048) : value);
+        depth = { min: metres(min), max: metres(max) };
+        from.depthM = "wikipedia";
       }
     }
-    // A figure read by hand from a source page where the automatic reading picked the wrong number;
-    // overrides.json quotes the sentence it comes from.
-    if (override.lengthMax) length.max = toCm(override.lengthMax.value, override.lengthMax.unit);
-    if (override.weightMax) weight.max = toKg(override.weightMax.value, override.weightMax.unit);
-    for (const figure of [length, weight]) {
+    for (const [figure, field] of [
+      [length, "lengthCm"],
+      [weight, "weightKg"],
+    ]) {
       if (figure.common !== null && figure.max !== null && figure.common > figure.max) {
         notes.push(`${each.scientific}: common ${figure.common} above max ${figure.max}, common left out`);
         figure.common = null;
+        delete from[`${field}.common`];
       }
     }
-    const depth = override.dropNoaaDepth ? null : parseNoaaDepth(noaa?.depth ?? []);
 
-    if (noaa) sources.push({ name: "NOAA Fisheries", id: noaa.page, url: `https://www.fisheries.noaa.gov/species/${noaa.page}` });
+    // Each source says which fields it supports, so a reader can see where every number came from.
+    const fieldsFrom = (source) =>
+      Object.entries(from)
+        .filter(([, each]) => each === source)
+        .map(([field]) => field)
+        .sort();
+    if (wd) {
+      const fields = [...(family ? ["family"] : []), ...(status ? ["status"] : []), ...fieldsFrom("wikidata")];
+      sources.push({ name: "Wikidata", id: wd.qid, url: `https://www.wikidata.org/wiki/${wd.qid}`, fields });
+    }
+    if (noaa)
+      sources.push({
+        name: "NOAA Fisheries",
+        id: noaa.page,
+        url: `https://www.fisheries.noaa.gov/species/${noaa.page}`,
+        fields: fieldsFrom("noaa"),
+      });
     if (usgs) {
       sources.push({
         name: "USGS Nonindigenous Aquatic Species",
         id: String(usgs.speciesID),
         url: `https://nas.er.usgs.gov/queries/FactSheet.aspx?speciesID=${usgs.speciesID}`,
+        fields: fieldsFrom("usgs"),
+      });
+    }
+    if (foa && fieldsFrom("foa").length) {
+      sources.push({
+        name: "Fishes of Australia",
+        id: foa.id,
+        url: `https://fishesofaustralia.net.au/home/species/${foa.id}`,
+        fields: fieldsFrom("foa"),
+        credit: `${foa.cite ?? "Fishes of Australia"}, Fishes of Australia, Museums Victoria, CC BY 3.0 AU`,
+      });
+    }
+    if (wp && fieldsFrom("wikipedia").length) {
+      sources.push({
+        name: "Wikipedia (fact only)",
+        id: String(wp.revid),
+        url: `https://en.wikipedia.org/w/index.php?title=${encodeURIComponent(wp.title.replace(/ /g, "_"))}&oldid=${wp.revid}`,
+        fields: fieldsFrom("wikipedia"),
+        credit: `"${wp.title}", English Wikipedia, revision ${wp.revid} of ${wp.timestamp.slice(0, 10)}; figures only, no text`,
       });
     }
     const tidy = (figure, places) =>
@@ -507,7 +843,7 @@ function build() {
       native: each.native,
       lengthCm: tidy(length, 0),
       weightKg: tidy(weight, 1),
-      depthM: depth ? { min: depth.min, max: depth.max } : null,
+      depthM: depth,
       diet: each.diet,
       methods: each.methods,
       baits: each.baits,
@@ -532,7 +868,7 @@ async function fetchAll() {
   const species = readCurated();
   const overrides = readJson(overridesFile, {});
   const only = process.argv[3];
-  const extract = readJson(extractFile, { fetched: {}, wikidata: {}, usgs: {}, noaa: {} });
+  const extract = readJson(extractFile, { fetched: {}, wikidata: {}, usgs: {}, noaa: {}, wikipedia: {} });
   const today = new Date().toISOString().slice(0, 10);
   if (!only || only === "wikidata") {
     extract.wikidata = await fetchWikidata(species, overrides);
@@ -546,8 +882,23 @@ async function fetchAll() {
     extract.noaa = await fetchNoaa(species, overrides);
     extract.fetched.noaa = today;
   }
+  if (!only || only === "foa") {
+    extract.foa = await fetchFishesOfAustralia(species);
+    extract.fetched.foa = today;
+  }
+  if (!only || only === "wikipedia") {
+    extract.wikipedia = await fetchWikipedia(extract.wikidata);
+    extract.fetched.wikipedia = today;
+  }
   const sorted = (record) => Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b)));
-  const compact = { fetched: extract.fetched, wikidata: sorted(extract.wikidata), usgs: sorted(extract.usgs), noaa: sorted(extract.noaa) };
+  const compact = {
+    fetched: extract.fetched,
+    wikidata: sorted(extract.wikidata),
+    usgs: sorted(extract.usgs),
+    noaa: sorted(extract.noaa),
+    foa: sorted(extract.foa ?? {}),
+    wikipedia: sorted(extract.wikipedia ?? {}),
+  };
   fs.writeFileSync(extractFile, `${JSON.stringify(compact, null, 1)}\n`);
   const missing = species.filter((each) => !extract.wikidata[each.scientific]).map((each) => each.scientific);
   log(`Wikidata found ${species.length - missing.length} of ${species.length}${missing.length ? `; missing: ${missing.join(", ")}` : ""}`);

@@ -22,6 +22,7 @@ const REGIONS = [
   "mediterranean",
 ] as const;
 const METHODS = ["fly", "float", "ledger", "spinning", "lure", "shore", "boat", "trolling", "ice", "handline"] as const;
+const SOURCED_FIELDS = ["family", "status", "lengthCm.max", "lengthCm.common", "weightKg.max", "weightKg.common", "depthM"] as const;
 const STATUSES = ["LC", "NT", "VU", "EN", "CR", "DD"] as const;
 const GROUPS = [
   "trout and salmon",
@@ -95,7 +96,20 @@ const Species = z
     baits: list(z.string().min(2)),
     status: z.enum(STATUSES).nullable(),
     about: z.string().min(60).max(600),
-    sources: z.array(z.object({ name: z.string().min(2), id: z.string().min(1), url: z.string().url() }).strict()).min(1),
+    sources: z
+      .array(
+        z
+          .object({
+            name: z.string().min(2),
+            id: z.string().min(1),
+            url: z.string().url(),
+            // Optional and additive: which fields this source supports, and the attribution it asks for.
+            fields: z.array(z.enum(SOURCED_FIELDS)).optional(),
+            credit: z.string().min(10).optional(),
+          })
+          .strict(),
+      )
+      .min(1),
   })
   .strict();
 
@@ -186,7 +200,7 @@ describe("species.json", () => {
   });
 
   it("links every source to Wikidata, NOAA or the USGS", () => {
-    const hosts = ["www.wikidata.org", "www.fisheries.noaa.gov", "nas.er.usgs.gov"];
+    const hosts = ["www.wikidata.org", "www.fisheries.noaa.gov", "nas.er.usgs.gov", "fishesofaustralia.net.au", "en.wikipedia.org"];
     for (const each of parsed) {
       expect(
         each.sources.some((source) => source.name === "Wikidata"),
@@ -220,6 +234,39 @@ describe("species.json", () => {
         parsed.some((each) => each.methods.includes(method)),
         method,
       ).toBe(true);
+  });
+});
+
+describe("provenance", () => {
+  it("names a source for every figure, and every field a source claims is filled", () => {
+    for (const each of parsed) {
+      const claimed = each.sources.flatMap((source) => source.fields ?? []);
+      expect(unique(claimed), `${each.id}: one field claimed by two sources`).toBe(true);
+      const filled = {
+        family: true,
+        status: each.status !== null,
+        "lengthCm.max": each.lengthCm?.max != null,
+        "lengthCm.common": each.lengthCm?.common != null,
+        "weightKg.max": each.weightKg?.max != null,
+        "weightKg.common": each.weightKg?.common != null,
+        depthM: each.depthM !== null,
+      };
+      for (const field of SOURCED_FIELDS.filter((name) => name !== "family")) {
+        expect(claimed.includes(field), `${each.id}: ${field}`).toBe(filled[field]);
+      }
+    }
+  });
+
+  it("credits Fishes of Australia and marks Wikipedia figures as facts only", () => {
+    for (const each of parsed) {
+      for (const source of each.sources) {
+        if (source.name === "Fishes of Australia") expect(source.credit, each.id).toMatch(/CC BY 3\.0 AU/);
+        if (new URL(source.url).host === "en.wikipedia.org") {
+          expect(source.name, each.id).toBe("Wikipedia (fact only)");
+          expect(source.url, each.id).toMatch(/oldid=\d+/);
+        }
+      }
+    }
   });
 });
 
