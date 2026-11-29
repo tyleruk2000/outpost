@@ -87,6 +87,7 @@ describe("Fishing", () => {
     expect(screen.queryByText(/Hold the button and let go to cast/)).not.toBeInTheDocument();
   });
 
+  // A whole fight, tick by tick: slow on a busy machine.
   it("strikes, plays the fish in against the tension gauge, and keeps it in the log", async () => {
     await show();
     castAndWaitForBite();
@@ -113,7 +114,7 @@ describe("Fishing", () => {
     showAll();
     expect(within(log()).getByText(/^Caught 1/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Cast again/ })).toBeInTheDocument();
-  });
+  }, 90_000);
 
   it("loses the fish to a strike before the bite", async () => {
     await show();

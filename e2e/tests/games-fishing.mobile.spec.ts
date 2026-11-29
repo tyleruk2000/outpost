@@ -73,6 +73,9 @@ test.describe("Fishing on a phone", () => {
     // The log is kept in this browser.
     await page.reload();
     await expect(page.getByText(/^1 of \d+ kinds caught, 1 fish in all\.$/)).toBeVisible();
+    // The log of hundreds of kinds, narrowed to those caught.
+    await page.getByRole("combobox", { name: "Show" }).tap();
+    await page.getByRole("option", { name: "Caught", exact: true }).tap();
     const caught = page
       .getByRole("list", { name: "Catch log" })
       .getByRole("button")
