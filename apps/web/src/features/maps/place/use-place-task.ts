@@ -45,7 +45,7 @@ export function usePlaceTask({
   const [more, setMore] = useState(false);
   /**
    * Asking whether to throw away changes before the place is put away: `next` is what was being done when the question
-   * came (the place's own ✕, or something from outside the task: a link, a recording saved, a card opened).
+   * came (the place's own close button, or something from outside the task: a link, a recording saved, a card opened).
    */
   const [asking, setAsking] = useState<{ next: () => void } | null>(null);
   /** Inside Discard's press: what it goes on to do passes every gate, the place being thrown away already. */

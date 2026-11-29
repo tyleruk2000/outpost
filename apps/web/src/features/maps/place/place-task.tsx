@@ -69,7 +69,7 @@ export function PlaceLeaveGuard({ draft, saved }: { draft: PlaceDraft | null; sa
 }
 
 /**
- * The question before a place's changes are thrown away, whatever asked: its ✕, Escape or Back, or something from outside
+ * The question before a place's changes are thrown away, whatever asked: its close button, Escape or Back, or something from outside
  * its task going through its gate (`PlaceTask.leave`). On every screen, whether or not the form is in sight.
  */
 export function PlaceQuestion({ saved, task }: { saved: MarkerDto | undefined; task: PlaceTask }) {
