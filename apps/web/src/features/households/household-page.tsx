@@ -18,12 +18,12 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { LeaveGuard } from "@/components/leave-guard";
 import { EmptyState, ErrorState, Joined, Notice, Page, PageHeader, Rows, Section } from "@/components/page";
+import { SAVE_BAR_ROOM, SaveBar } from "@/components/save-bar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
 import { Badge, Segmented, Select, Skeleton } from "@/components/ui/misc";
-import { SAVE_BAR_ROOM, SaveBar } from "@/features/household-papers/save-bar";
 import { useCatalogue } from "@/features/layers/data";
 import { countryName } from "@/features/maps/lib/search";
 import { errorMessage } from "@/lib/api";
@@ -294,6 +294,7 @@ function PeopleForm({ household, households }: { household: HouseholdDto; househ
         drinking={DEFAULT_HOUSEHOLD.drinkingLitres}
         allUses={DEFAULT_HOUSEHOLD.allUsesLitres}
         listLabel={`People of ${household.name}`}
+        savedBelow
         removeLabel={(label) => `Take ${label} out of ${household.name}`}
         under={(draft) => {
           const person = draft.id ? byId.get(draft.id) : undefined;

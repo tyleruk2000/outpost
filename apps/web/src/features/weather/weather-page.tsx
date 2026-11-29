@@ -115,19 +115,6 @@ function outcomeSentence(outcome: UpdateOutcome): string {
   return `${KIND_WORDS[outcome.kind][0]!.toUpperCase()}${KIND_WORDS[outcome.kind].slice(1)}${outcome.placeName ? ` for ${outcome.placeName}` : ""}: ${outcome.message}`;
 }
 
-/** What a tab that needs a place shows before one is chosen: a panel with nothing in it is a stop for Tab and says nothing. */
-function NeedsPlace({ onChoose }: { onChoose: () => void }) {
-  return (
-    <p className="text-body text-ink-muted">
-      This needs a place.{" "}
-      <Button variant="link" onClick={onChoose}>
-        Choose one under Places
-      </Button>
-      .
-    </p>
-  );
-}
-
 /** The Environment Agency's flood warnings and levels are for England: a place elsewhere is never asked about. */
 function EnglandOnly({ place }: { place: string }) {
   return (
@@ -203,7 +190,6 @@ export default function WeatherPage() {
     if (weather.data.updateOnOpen && kindsFor(weather.data).length > 0) runUpdate(kindsFor(weather.data));
   }, [weather.data]);
 
-  const noPlace = places.length === 0 && view !== "places" && view !== "barometer" && view !== "warnings" && view !== "world";
   const place =
     places.find((candidate) => candidate.id === chosenPlace) ?? places.find((candidate) => candidate.isHome) ?? places[0] ?? null;
   const kept = weather.data?.kept ?? [];
@@ -211,6 +197,68 @@ export default function WeatherPage() {
   const copyOf = <K extends WeatherKind>(kind: K, placeId: string | null) =>
     (kept.find((copy) => copy.kind === kind && copy.placeId === placeId) as KeptCopy<K> | undefined) ?? null;
   const source = (kind: WeatherKind) => weather.data?.sources.find((candidate) => candidate.kind === kind);
+
+  // What a tab that needs a place shows before one is chosen, said once, in that tab: above the tabs as well it was said twice.
+  const needsPlace = (
+    <EmptyState
+      seed={11}
+      title="Choose a place for forecasts"
+      action={
+        // The household's home is the place most want: one press adds it, rather than finding it again under Places.
+        homePlace ? (
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button variant="primary" loading={addPlace.isPending} onClick={() => addPlace.mutate({ markerId: homePlace.id })}>
+              Use {homePlace.name || "home"}
+            </Button>
+            <Button onClick={() => setView("places")}>Choose another place</Button>
+          </div>
+        ) : (
+          <Button variant="primary" onClick={() => setView("places")}>
+            Choose a place
+          </Button>
+        )
+      }
+    >
+      Forecasts are fetched for saved places you choose.{" "}
+      {uk
+        ? "The Met Office's warnings and the barometer need no place."
+        : plan.national
+          ? `${plan.countryName ? `Warnings for ${plan.countryName}` : "National warnings"} and the barometer need no place.`
+          : "The barometer needs no place."}
+    </EmptyState>
+  );
+  // The units are the forecast's and the climate's, so they sit with them rather than above every tab. The climate's
+  // wind is in metres a second, so it has the temperature's only.
+  const units = (withWind: boolean) => (
+    <div className="mb-4 flex flex-wrap items-end gap-3">
+      {withWind ? (
+        <Segmented
+          label="Wind speed in"
+          value={wind}
+          onChange={(next) => {
+            setWindState(next);
+            preference<WindUnit>(WIND_KEY, ["kmh", "mph"], likelyWindUnit())[1](next);
+          }}
+          options={[
+            { value: "kmh", label: "km/h" },
+            { value: "mph", label: "mph" },
+          ]}
+        />
+      ) : null}
+      <Segmented
+        label="Temperature in"
+        value={temp}
+        onChange={(next) => {
+          setTempState(next);
+          preference<TempUnit>(TEMP_KEY, ["c", "f"], likelyTemperatureUnit())[1](next);
+        }}
+        options={[
+          { value: "c", label: "°C" },
+          { value: "f", label: "°F" },
+        ]}
+      />
+    </div>
+  );
 
   return (
     <Page width="wide">
@@ -275,75 +323,20 @@ export default function WeatherPage() {
             ) : null}
           </div>
 
-          {noPlace ? (
-            <EmptyState
-              seed={11}
-              title="Choose a place for forecasts"
-              action={
-                // The household's home is the place most want: one press adds it, rather than finding it again under Places.
-                homePlace ? (
-                  <div className="flex flex-wrap justify-center gap-2">
-                    <Button variant="primary" loading={addPlace.isPending} onClick={() => addPlace.mutate({ markerId: homePlace.id })}>
-                      Use {homePlace.name || "home"}
-                    </Button>
-                    <Button onClick={() => setView("places")}>Choose another place</Button>
-                  </div>
-                ) : (
-                  <Button variant="primary" onClick={() => setView("places")}>
-                    Choose a place
-                  </Button>
-                )
-              }
-            >
-              Forecasts are fetched for saved places you choose.{" "}
-              {uk
-                ? "The Met Office's warnings and the barometer need no place."
-                : plan.national
-                  ? `${plan.countryName ? `Warnings for ${plan.countryName}` : "National warnings"} and the barometer need no place.`
-                  : "The barometer needs no place."}
-            </EmptyState>
+          {places.length > 1 ? (
+            <div className="mb-4 grid w-full gap-1.5 sm:w-64">
+              <span className="text-small font-medium text-ink">Place</span>
+              <Select
+                aria-label="Place"
+                value={place?.id}
+                onChange={setChosenPlace}
+                options={places.map((candidate) => ({
+                  value: candidate.id,
+                  label: candidate.isHome ? `${candidate.name} (home)` : candidate.name,
+                }))}
+              />
+            </div>
           ) : null}
-
-          <div className={`mb-4 flex flex-wrap items-end gap-3${noPlace ? " mt-6" : ""}`}>
-            {places.length > 1 ? (
-              <div className="grid w-full gap-1.5 sm:w-64">
-                <span className="text-small font-medium text-ink">Place</span>
-                <Select
-                  aria-label="Place"
-                  value={place?.id}
-                  onChange={setChosenPlace}
-                  options={places.map((candidate) => ({
-                    value: candidate.id,
-                    label: candidate.isHome ? `${candidate.name} (home)` : candidate.name,
-                  }))}
-                />
-              </div>
-            ) : null}
-            <Segmented
-              label="Wind speed in"
-              value={wind}
-              onChange={(next) => {
-                setWindState(next);
-                preference<WindUnit>(WIND_KEY, ["kmh", "mph"], likelyWindUnit())[1](next);
-              }}
-              options={[
-                { value: "kmh", label: "km/h" },
-                { value: "mph", label: "mph" },
-              ]}
-            />
-            <Segmented
-              label="Temperature in"
-              value={temp}
-              onChange={(next) => {
-                setTempState(next);
-                preference<TempUnit>(TEMP_KEY, ["c", "f"], likelyTemperatureUnit())[1](next);
-              }}
-              options={[
-                { value: "c", label: "°C" },
-                { value: "f", label: "°F" },
-              ]}
-            />
-          </div>
 
           <Tabs value={view} onValueChange={setView}>
             {/* What is opened most first: what the weather will do and what is warned of, then levels and the barometer
@@ -365,14 +358,17 @@ export default function WeatherPage() {
             <TabsContent value="forecast">
               {place ? (
                 copyOf("forecast", place.id) ? (
-                  <ForecastView copy={copyOf("forecast", place.id)!} source={source("forecast")} now={now} wind={wind} temp={temp} />
+                  <>
+                    {units(true)}
+                    <ForecastView copy={copyOf("forecast", place.id)!} source={source("forecast")} now={now} wind={wind} temp={temp} />
+                  </>
                 ) : (
                   <p className="text-body text-ink-muted">
                     No forecast has been fetched for {place.name} yet. Press Update now when there is a connection.
                   </p>
                 )
               ) : (
-                <NeedsPlace onChoose={() => setView("places")} />
+                needsPlace
               )}
             </TabsContent>
             <TabsContent value="warnings">
@@ -408,7 +404,7 @@ export default function WeatherPage() {
               ) : place ? (
                 <FloodView copy={copyOf("flood", place.id)} source={source("flood")} now={now} />
               ) : (
-                <NeedsPlace onChoose={() => setView("places")} />
+                needsPlace
               )}
             </TabsContent>
             <TabsContent value="rivers">
@@ -427,22 +423,25 @@ export default function WeatherPage() {
                   stationId={params.get("station")}
                 />
               ) : (
-                <NeedsPlace onChoose={() => setView("places")} />
+                needsPlace
               )}
             </TabsContent>
             <TabsContent value="climate">
               {place ? (
-                <ClimateView
-                  climate={copyOf("climate", place.id)}
-                  solar={copyOf("solar", place.id)}
-                  sources={weather.data.sources}
-                  now={now}
-                  temp={temp}
-                  fetching={update.isPending}
-                  onFetch={() => runUpdate(["climate", "solar"], [place.id])}
-                />
+                <>
+                  {copyOf("climate", place.id) ? units(false) : null}
+                  <ClimateView
+                    climate={copyOf("climate", place.id)}
+                    solar={copyOf("solar", place.id)}
+                    sources={weather.data.sources}
+                    now={now}
+                    temp={temp}
+                    fetching={update.isPending}
+                    onFetch={() => runUpdate(["climate", "solar"], [place.id])}
+                  />
+                </>
               ) : (
-                <NeedsPlace onChoose={() => setView("places")} />
+                needsPlace
               )}
             </TabsContent>
             <TabsContent value="barometer">

@@ -1031,6 +1031,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   is often not a place's own (Hakodate is nearer Aomori's than Sapporo's).
 - A household's **Country** list puts the country worked out, and any within a few
   kilometres of home, first; they were among 236 in alphabetical order.
+- **Weather and hazards** says once that a place is needed, in the tab that needs one; it
+  was said above the tabs and again under them. The units sit with the forecast (wind and
+  temperature) and the climate (temperature) rather than above every tab, so on a phone
+  the tabs come a row sooner.
+- A household's page draws one hairline between the last person and **Save people**, not
+  two.
 
 ### Security
 

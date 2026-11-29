@@ -13,6 +13,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { LeaveGuard } from "@/components/leave-guard";
 import { EmptyState, ErrorState, Notice, Page, PageHeader, Section } from "@/components/page";
+import { SAVE_BAR_ROOM, SaveBar } from "@/components/save-bar";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
@@ -31,7 +32,6 @@ import { holdOpened, lockSheet, type OpenedSheet, sealSheet, touchOpened, useOpe
 import { EncryptSheetDialog, OpenSheet } from "./medical-lock";
 import { type ContactsNow, contactIdsOf, medicineLeftWords, reach } from "./medical-words";
 import { libraryQuestion, PaperPreview } from "./paper-pdf";
-import { SAVE_BAR_ROOM, SaveBar } from "./save-bar";
 
 const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" });
 
