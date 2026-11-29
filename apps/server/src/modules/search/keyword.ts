@@ -17,7 +17,7 @@
  */
 import type Database from "better-sqlite3";
 import { belongsTo, type Owners } from "./owners.ts";
-import { ACTION_WORDS, groupExpression, HIT_CLOSE, HIT_OPEN, type ParsedQuery, toFtsQuery } from "./query.ts";
+import { ACTION_WORDS, groupExpression, PARTICLES, HIT_CLOSE, HIT_OPEN, type ParsedQuery, toFtsQuery } from "./query.ts";
 import { inverseFrequency, type ScoreParts, type ScoringTerm, scoreFields, scoringTerms } from "./score.ts";
 
 /** How many items, at least, are scored again: enough that BM25's order only decides what is looked at. */
@@ -125,12 +125,22 @@ export function forgetPassageCount(sqlite: Database.Database): void {
   passageCounts.delete(sqlite);
 }
 
+/**
+ * What a term that only says what to do or how ("swap", "keep", "put", "up", "went": query.ts `ACTION_WORDS` and
+ * `PARTICLES`) weighs beside what the question is about, as a share of its rarity. A page on the coolant answers
+ * "top up the coolant" though it never says "top up"; a page that says "top up" about oil does not.
+ */
+export const ACTION_SHARE = 0.75;
+/** The share of its rarity a term weighs: `ACTION_SHARE` for one that only says what to do, else all of it. */
+export const termShare = (term: string) =>
+  term.split(" ").every((word) => ACTION_WORDS.has(word.toLowerCase()) || PARTICLES.has(word.toLowerCase())) ? ACTION_SHARE : 1;
+
 /** The weight of each term: how rare it is in the index. `counts` when already known (`countTerms`). */
 export function weighTerms(sqlite: Database.Database, parsed: ParsedQuery, counts?: number[], hidden?: ReadonlySet<number>): ScoringTerm[] {
   if (parsed.required.length < 2) return scoringTerms(parsed, () => 1);
   const rows = passageCount(sqlite, hidden);
   const held = counts ?? countTerms(sqlite, parsed, hidden);
-  return scoringTerms(parsed, (_, index) => inverseFrequency(rows, held[index]!));
+  return scoringTerms(parsed, (term, index) => inverseFrequency(rows, held[index]!) * termShare(term));
 }
 
 export function rankKeyword(

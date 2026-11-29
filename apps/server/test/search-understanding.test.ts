@@ -365,6 +365,17 @@ describe("other forms of the same word", () => {
     expect(fitness.notInLibrary).toEqual(["exercises"]);
   });
 
+  it("counts what a question is about for more than the words that say what to do", async () => {
+    const test = await app();
+    note(test, "wheel", "Changing a tyre", "Loosen the nuts, jack the car up and swap in the spare wheel.");
+    note(test, "kettle", "Making tea", "Put the kettle on and warm the pot first.");
+    for (let index = 0; index < 6; index += 1) note(test, `other-${index}`, `Garage ${index}`, "The garage door sticks.");
+    // "put" and "spare wheel" are as rare as each other here: the page on the wheel answers it; one on tea, holding
+    // only "put", holds less than half of what matters.
+    const body = await search(test, "put on the spare wheel");
+    expect(ids(body)).toEqual(["wheel"]);
+  });
+
   it("never takes a word for a slip for another word of the same question", async () => {
     const test = await app();
     note(test, "handbook", "Water treatment", "Treat water by boiling it. Treat cloudy water after filtering it.");

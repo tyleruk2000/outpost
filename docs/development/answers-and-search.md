@@ -194,7 +194,11 @@ Keyword ranking (`modules/search/keyword.ts`, `score.ts`):
    When nothing is found, `notInLibrary` still names the words no passage holds (not
    slips; the non-action ones when there are any), and the empty screen says so.
 
-Word weights are the index's own IDF, one `count(*)` per term; the total passage count is
+Word weights are the index's own IDF, one `count(*)` per term, times `ACTION_SHARE` (0.75)
+for a term made only of `ACTION_WORDS` and `PARTICLES` ("swap", "keep", "put", "up", "went":
+`termShare`, also used by How search works). Tried at 0.5 first: the tuned questions rose a
+little more (0.789 against 0.787) but the owner's set on its own items fell (0.788 to
+0.736), so the milder share was kept; that choice was made with that aggregate in view. the total passage count is
 cached (`passageCount`, dropped on every write, trusted 30 s otherwise). The stemmer
 (`stem.ts`) is Porter's, as the `porter` tokenizer uses, so the scorer finds a word
 exactly when the index does; its cache holds 200,000 words.

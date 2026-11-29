@@ -261,6 +261,15 @@ export const ACTION_WORDS: ReadonlySet<string> = new Set(
   ).split(" "),
 );
 
+/**
+ * The small words of a phrasal verb and verbs that say nothing of their own: "top up", "put on", "went out", "work
+ * out", "get going". Kept (the lights going out is not their coming on), but, as `ACTION_WORDS`, they say what is
+ * done, not what about.
+ */
+export const PARTICLES: ReadonlySet<string> = new Set(
+  "up out down over away back off go goes going went gone got getting gets new".split(" "),
+);
+
 /** The words of a question a title would hold: those that matter, without the action words. All of them if none is left. */
 export function titleWords(parsed: ParsedQuery): string[] {
   const words = parsed.required.flatMap((term, index) => (parsed.quoted?.[index] ? [term] : term.split(" ")));

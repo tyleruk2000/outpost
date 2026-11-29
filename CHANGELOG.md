@@ -225,6 +225,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - A verb with a medical and an everyday sense is read by what the question names beside
   it: "shock the pool" and "how to dress for winter" no longer favour medical sources,
   "set a broken bone" now does (29 November 2026).
+- Words that only say what to do ("swap", "keep", "put", "up", "went") count for a little
+  less than what a question is about: "put on the spare wheel" finds the page on changing
+  a tyre before a page that says "put" (29 November 2026).
 - At Larger and Largest text on a desktop, the kinds of result stay tabs, with their
   counts, while they fit on one line; on a phone or an upright tablet they are one
   **Show** drop-down. Why a result is there goes under where it is from when the two do

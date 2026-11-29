@@ -9,8 +9,10 @@ words in its title, how near together they are, whether they stand side by side 
 order typed, and how often they occur. Words held far apart count for less: a passage that
 says "car" at its start and "the battery is flat" at its end is not about a flat car
 battery, and says "All 3 words, far apart". An item is scored by its best passage and shows up
-to three, with the words that matter marked; a PDF opens at that passage's page. The
-exact weights are in [development/answers-and-search.md](development/answers-and-search.md#ranking-weights).
+to three, with the words that matter marked; a PDF opens at that passage's page. Words
+that only say what to do ("swap", "keep", "put", "up") count for a little
+less than what the question is about: a page on the spare wheel answers "put on the spare
+wheel" though it never says "put". The exact weights are in [development/answers-and-search.md](development/answers-and-search.md#ranking-weights).
 
 - **Places and repeaters** whose names match are shown apart, under **Places and
   repeaters**: after the results, or before them when what you typed looks like a name, a
