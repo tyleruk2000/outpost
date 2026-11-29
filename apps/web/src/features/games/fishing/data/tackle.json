@@ -1,146 +1,718 @@
-[
-  {
-    "id": "light-rod",
-    "kind": "rod",
-    "name": "Light rod",
-    "about": "Fixture text: what a light rod is and when it is used.",
-    "sources": [
-      {
-        "name": "Test fixture",
-        "id": "fixture"
-      }
-    ]
-  },
-  {
-    "id": "medium-rod",
-    "kind": "rod",
-    "name": "Medium rod",
-    "about": "Fixture text: what a medium rod is and when it is used.",
-    "sources": [
-      {
-        "name": "Test fixture",
-        "id": "fixture"
-      }
-    ]
-  },
-  {
-    "id": "heavy-rod",
-    "kind": "rod",
-    "name": "Heavy rod",
-    "about": "Fixture text: what a heavy rod is and when it is used.",
-    "sources": [
-      {
-        "name": "Test fixture",
-        "id": "fixture"
-      }
-    ]
-  },
-  {
-    "id": "fly-rod",
-    "kind": "rod",
-    "name": "Fly rod",
-    "about": "Fixture text: what a fly rod is and when it is used.",
-    "sources": [
-      {
-        "name": "Test fixture",
-        "id": "fixture"
-      }
-    ]
-  },
-  {
-    "id": "sea-rod",
-    "kind": "rod",
-    "name": "Sea rod",
-    "about": "Fixture text: what a sea rod is and when it is used.",
-    "sources": [
-      {
-        "name": "Test fixture",
-        "id": "fixture"
-      }
-    ]
-  },
-  {
-    "id": "ice-rod",
-    "kind": "rod",
-    "name": "Ice rod",
-    "about": "Fixture text: what a ice rod is and when it is used.",
-    "sources": [
-      {
-        "name": "Test fixture",
-        "id": "fixture"
-      }
-    ]
-  },
-  {
-    "id": "line",
-    "kind": "line",
-    "name": "Line",
-    "about": "Fixture text: what a line is and when it is used.",
-    "sources": [
-      {
-        "name": "Test fixture",
-        "id": "fixture"
-      }
-    ]
-  },
-  {
-    "id": "hook",
-    "kind": "hook",
-    "name": "Hook",
-    "about": "Fixture text: what a hook is and when it is used.",
-    "sources": [
-      {
-        "name": "Test fixture",
-        "id": "fixture"
-      }
-    ]
-  },
-  {
-    "id": "worm",
-    "kind": "bait",
-    "name": "Worm",
-    "about": "Fixture text: what a worm is and when it is used.",
-    "sources": [
-      {
-        "name": "Test fixture",
-        "id": "fixture"
-      }
-    ]
-  },
-  {
-    "id": "maggot",
-    "kind": "bait",
-    "name": "Maggot",
-    "about": "Fixture text: what a maggot is and when it is used.",
-    "sources": [
-      {
-        "name": "Test fixture",
-        "id": "fixture"
-      }
-    ]
-  },
-  {
-    "id": "dry-fly",
-    "kind": "fly",
-    "name": "Dry fly",
-    "about": "Fixture text: what a dry fly is and when it is used.",
-    "sources": [
-      {
-        "name": "Test fixture",
-        "id": "fixture"
-      }
-    ]
-  },
-  {
-    "id": "spinner",
-    "kind": "lure",
-    "name": "Spinner",
-    "about": "Fixture text: what a spinner is and when it is used.",
-    "sources": [
-      {
-        "name": "Test fixture",
-        "id": "fixture"
-      }
-    ]
-  }
-]
+{
+  "categories": [
+    {
+      "id": "rods",
+      "name": "Rods",
+      "about": "The rod casts the bait, sets the hook and soaks up a fish's runs. Longer rods cast further and control line better; shorter ones are easier in tight places and from boats.",
+      "items": [
+        {
+          "id": "fly-rod",
+          "name": "Fly rod",
+          "what": "A long, light, springy rod made to cast a heavy fly line, which carries an almost weightless fly. Fly rods are rated by line weight: low numbers for small flies and small fish, high numbers for big flies, wind and big fish.",
+          "when": "Fly fishing for trout, grayling and other river fish, and with heavier ratings for salmon, pike, bass and saltwater fish.",
+          "tip": "Match the rod's rating to the line you buy. A middle rating suits most trout fishing."
+        },
+        {
+          "id": "float-rod",
+          "name": "Float rod",
+          "what": "A long, slim rod with a soft tip that protects fine lines and small hooks and helps you mend and control the line on the water.",
+          "when": "Float fishing for roach, rudd, tench, crucian carp, perch and other fish of lakes, canals and rivers.",
+          "tip": "A long rod lets you strike quickly by lifting, which picks line off the water."
+        },
+        {
+          "id": "ledger-rod",
+          "name": "Ledger or feeder rod",
+          "what": "A medium rod with a sensitive quiver tip that bends to show a bite while the bait sits on the bottom. Feeder rods carry a little cage or tube of groundbait next to the hook.",
+          "when": "Bottom fishing for bream, barbel, chub, carp and catfish, especially at range or in flowing water.",
+          "tip": "Set the rod so the tip is slightly bent against the weight. A bite makes it pull round or spring back."
+        },
+        {
+          "id": "carp-rod",
+          "name": "Carp rod",
+          "what": "A long, powerful rod made to cast heavy leads and baits a long way and to cope with big, strong fish. It is usually set on rests with a bite alarm.",
+          "when": "Waiting for carp, catfish and other large fish on the bottom for long spells.",
+          "tip": "Power is not the same as heaviness. Choose a rod that bends nicely with the weights you will use."
+        },
+        {
+          "id": "spinning-rod",
+          "name": "Spinning rod",
+          "what": "A medium-length rod paired with a fixed-spool reel, rated for a range of lure weights. It is the most adaptable rod there is.",
+          "when": "Casting spinners, spoons, plugs and soft lures for perch, trout, pike, bass and saltwater fish such as bass and mackerel.",
+          "tip": "Lure weights printed on the rod are a guide. Lures in the middle of the range cast best."
+        },
+        {
+          "id": "casting-rod",
+          "name": "Baitcasting rod",
+          "what": "A lure rod with its guides on top, made for a multiplier or baitcasting reel. It gives close control of heavier lures and accurate casts.",
+          "when": "Throwing heavier lures at bass, pike, muskellunge and peacock bass, often close to cover.",
+          "tip": "Baitcasting reels can tangle in an overrun. Practise on grass with the brake set high."
+        },
+        {
+          "id": "beach-rod",
+          "name": "Beachcaster",
+          "what": "A long, stiff sea rod for casting heavy leads and bait from beaches and rocks out beyond the breaking waves.",
+          "when": "Shore fishing from sand, shingle and rock for rays, cod, bass, flatfish and smooth-hounds.",
+          "tip": "Distance is not everything. Many fish feed close in, just beyond the surf."
+        },
+        {
+          "id": "boat-rod",
+          "name": "Boat rod",
+          "what": "A short, strong rod for fishing straight down from a boat. It handles heavy weights in strong tides and pulls fish up from deep water.",
+          "when": "Fishing at anchor or drifting over reefs, wrecks and sandbanks, and jigging in deep water.",
+          "tip": "The weight needed to hold the bottom depends on the tide. Bring a range."
+        },
+        {
+          "id": "big-game-rod",
+          "name": "Big-game rod",
+          "what": "A very strong, short rod with roller guides, used with a large reel, a fighting harness and a chair or belt. It is rated by line class.",
+          "when": "Trolling for marlin, tuna, sailfish and big sharks offshore.",
+          "tip": "Big-game fishing is a team effort: the skipper, the crew and the angler work together."
+        },
+        {
+          "id": "ice-rod",
+          "name": "Ice rod",
+          "what": "A very short rod, often less than an arm's length, for fishing straight down through a hole in the ice.",
+          "when": "Ice fishing for perch, walleye, whitefish, char, smelt and crappie.",
+          "tip": "Short rods let you fish close to the hole, inside a shelter."
+        },
+        {
+          "id": "pole",
+          "name": "Pole",
+          "what": "A long rod with no reel and no guides. The line is tied to the tip, often through an elastic shock absorber. Short, simple poles are used in tenkara and many traditional styles.",
+          "when": "Precise float fishing close in for roach, bream and carp, and tenkara fly fishing on mountain streams.",
+          "tip": "With no reel, the elastic does the playing. Choose a grade that suits the size of fish."
+        },
+        {
+          "id": "handline",
+          "name": "Handline",
+          "what": "A line, a weight and a hook, held in the hand or wound on a frame or reel, with no rod at all.",
+          "when": "Fishing from piers, small boats and holes in the ice, and in many traditional fisheries around the world.",
+          "tip": "You feel every bite through your fingers, so keep the line tight."
+        }
+      ]
+    },
+    {
+      "id": "reels",
+      "name": "Reels",
+      "about": "The reel stores the line, lets it out when you cast and when a fish runs, and winds it back in. Its drag is a slipping clutch that gives line before it breaks.",
+      "items": [
+        {
+          "id": "fixed-spool",
+          "name": "Fixed-spool reel",
+          "what": "The spool does not turn as you cast; the line peels off its front. A wire bail winds the line back on.",
+          "when": "The everyday reel for float, ledger, spinning and light sea fishing.",
+          "tip": "Fill the spool to just below its lip. Too little line makes casting short; too much causes tangles."
+        },
+        {
+          "id": "multiplier",
+          "name": "Multiplier or baitcasting reel",
+          "what": "A reel whose spool turns as you cast. It winds powerfully and gives direct contact with the fish.",
+          "when": "Lure fishing with heavier lures, boat fishing, distance beach casting and trolling.",
+          "tip": "Keep a thumb lightly on the spool while casting to stop it overrunning."
+        },
+        {
+          "id": "fly-reel",
+          "name": "Fly reel",
+          "what": "A simple, single-action reel that holds the fly line and backing. In small-stream fishing it mostly stores line; with big fish it needs a smooth drag.",
+          "when": "All fly fishing.",
+          "tip": "Backing under the fly line gives a running fish more room."
+        },
+        {
+          "id": "centrepin",
+          "name": "Centrepin reel",
+          "what": "A free-running drum on a pin. In a river it lets a float travel smoothly downstream at the speed of the current.",
+          "when": "Trotting a float down rivers for chub, barbel, grayling and roach.",
+          "tip": "Control the drum's speed with a finger so the float leads the bait, not the other way round."
+        },
+        {
+          "id": "big-game-reel",
+          "name": "Big-game reel",
+          "what": "A large, strong reel with a lever drag that can be set precisely and holds a lot of heavy line.",
+          "when": "Trolling for billfish, tuna and sharks.",
+          "tip": "Set the drag before the fish strikes, not during the fight."
+        }
+      ]
+    },
+    {
+      "id": "lines",
+      "name": "Lines",
+      "about": "Line is rated by breaking strain: how hard it can be pulled before it snaps when new and knot-free. Knots and wear make it weaker. Lighter line casts further and is less easily seen, but loses more fish to snags and teeth.",
+      "items": [
+        {
+          "id": "line-very-light",
+          "name": "Very light line, under 1 kg (about 2 lb)",
+          "what": "Fine monofilament or fluorocarbon for small hooks and small baits.",
+          "when": "Float and pole fishing for roach, dace, bleak and crucian carp; small-stream trout.",
+          "tip": "Check your knots carefully. A bad knot halves the strength of fine line."
+        },
+        {
+          "id": "line-light",
+          "name": "Light line, about 1 to 3 kg (2 to 6 lb)",
+          "what": "General light line for small and medium fish.",
+          "when": "Float fishing, light ledgering, trout spinning and small lure fishing for perch.",
+          "tip": "Use a slightly lighter hook length than the main line, so a snag breaks off only the hook."
+        },
+        {
+          "id": "line-medium",
+          "name": "Medium line, about 3 to 7 kg (6 to 15 lb)",
+          "what": "Strong all-round line, in monofilament or braid.",
+          "when": "Carp, barbel, pike, bass, and light sea fishing from shore and boat.",
+          "tip": "Braid has almost no stretch and is very thin for its strength. Add a monofilament or fluorocarbon leader to soften it and hide it."
+        },
+        {
+          "id": "line-heavy",
+          "name": "Heavy line, about 7 to 15 kg (15 to 30 lb)",
+          "what": "Thick monofilament or braid for big fish, heavy weights and rough ground.",
+          "when": "Beach casting, boat fishing over reefs and wrecks, catfish, and big lure fish such as muskellunge and giant trevally.",
+          "tip": "Use a casting leader thicker than the main line when you cast heavy weights, to stop the line breaking on the cast."
+        },
+        {
+          "id": "line-very-heavy",
+          "name": "Very heavy line, over 15 kg (30 lb)",
+          "what": "Big-game line, sold by line class.",
+          "when": "Trolling for marlin, tuna and sharks.",
+          "tip": "Heavy line is not a substitute for a well-set drag."
+        },
+        {
+          "id": "fly-line",
+          "name": "Fly line",
+          "what": "A thick, weighted line whose weight carries the fly when you cast. Floating lines stay on top; sinking lines take flies down.",
+          "when": "All fly fishing. A floating line covers most river and lake fishing.",
+          "tip": "The clear leader between the fly line and the fly should taper finer towards the fly."
+        },
+        {
+          "id": "wire-trace",
+          "name": "Wire trace",
+          "what": "A short length of wire or very heavy line between the main line and the hook or lure.",
+          "when": "Any fish with sharp teeth: pike, muskellunge, zander, tigerfish, barracuda, bluefish, sharks and mackerel species.",
+          "tip": "Use a trace for pike whenever you might hook one, even when you are fishing for something else."
+        }
+      ]
+    },
+    {
+      "id": "hooks",
+      "name": "Hooks",
+      "about": "Hook sizes go backwards for small hooks: the bigger the number, the smaller the hook, so a size 20 is tiny and a size 2 is large. Above size 1 the scale turns round: 1/0, 2/0 and up get bigger. Match the hook to the bait and the mouth of the fish, not to its weight.",
+      "items": [
+        {
+          "id": "hook-tiny",
+          "name": "Tiny hooks (sizes 18 to 24)",
+          "what": "Fine wire hooks for single maggots, small dry flies and nymphs.",
+          "when": "Roach, dace, bleak, grayling and trout on tiny flies.",
+          "tip": "Small hooks hold fine, but play the fish gently."
+        },
+        {
+          "id": "hook-small",
+          "name": "Small hooks (sizes 12 to 16)",
+          "what": "Everyday hooks for maggots, casters, sweetcorn and most trout flies.",
+          "when": "Float fishing, light ledgering and fly fishing.",
+          "tip": "A barbless hook is easier to remove and kinder to fish you release."
+        },
+        {
+          "id": "hook-medium",
+          "name": "Medium hooks (sizes 4 to 10)",
+          "what": "Stronger hooks for worms, bread, pellets, boilies and streamers.",
+          "when": "Tench, bream, carp, chub, barbel, perch, and small sea fish such as flatfish and whiting.",
+          "tip": "Leave the point of the hook showing through the bait so it can catch hold."
+        },
+        {
+          "id": "hook-large",
+          "name": "Large hooks (sizes 2 to 3/0)",
+          "what": "Heavy hooks for big baits such as whole worms, crabs, fish strips and dead baits.",
+          "when": "Sea fishing for cod, bass and rays, and freshwater catfish and pike.",
+          "tip": "Circle hooks usually catch in the corner of the mouth, which makes releasing fish easier."
+        },
+        {
+          "id": "hook-big-game",
+          "name": "Big-game hooks (4/0 and bigger)",
+          "what": "Very strong hooks for big live and dead baits and trolling lures.",
+          "when": "Sharks, tuna, marlin, large groupers and big catfish.",
+          "tip": "Keep the point sharp. Big fish have hard mouths."
+        },
+        {
+          "id": "treble-hook",
+          "name": "Treble hooks",
+          "what": "Three hooks joined together, used on plugs, spoons and some dead-bait rigs.",
+          "when": "Lure fishing and pike dead baiting.",
+          "tip": "Flattening the barbs makes trebles much easier to remove."
+        }
+      ]
+    },
+    {
+      "id": "floats",
+      "name": "Floats",
+      "about": "A float holds the bait at a set depth and shows a bite by dipping, lifting or sliding away. Weights on the line, called shot, sink most of the float so only its tip shows.",
+      "items": [
+        {
+          "id": "waggler",
+          "name": "Waggler",
+          "what": "A float fixed to the line by its bottom end only, so the line can sink below the surface wind and drift.",
+          "when": "Lakes, canals and slow rivers.",
+          "tip": "Sink the line after casting by dipping the rod tip under and winding a few turns."
+        },
+        {
+          "id": "stick-float",
+          "name": "Stick float and Avon",
+          "what": "Floats fixed top and bottom so the line can be controlled as the float travels down a river.",
+          "when": "Trotting a bait downstream in flowing water.",
+          "tip": "Hold back gently now and then so the bait rises and drifts ahead of the float, like food carried by the current."
+        },
+        {
+          "id": "pole-float",
+          "name": "Pole float",
+          "what": "A small, sensitive float used on a pole close in, with very fine shotting.",
+          "when": "Precise close-range fishing for roach, bream and carp.",
+          "tip": "Shot the float so only a tiny tip shows."
+        },
+        {
+          "id": "pike-float",
+          "name": "Pike and predator float",
+          "what": "A large, buoyant float that holds up a live or dead bait.",
+          "when": "Float fishing for pike, zander and catfish, and for bass and sea fish with live bait.",
+          "tip": "Strike soon after a run starts so the fish does not swallow the bait deeply."
+        },
+        {
+          "id": "popping-cork",
+          "name": "Popping cork",
+          "what": "A saltwater float that makes a pop on the surface when jerked, sounding like feeding fish.",
+          "when": "Fishing live prawns or soft lures for spotted seatrout and red drum in shallow bays.",
+          "tip": "Pop it, then pause. Most bites come during the pause."
+        },
+        {
+          "id": "bubble-float",
+          "name": "Bubble float",
+          "what": "A clear float that can be part-filled with water to add casting weight.",
+          "when": "Casting flies or light baits on spinning tackle, and for mullet and garfish near the surface.",
+          "tip": "Fill it with more water to cast further."
+        }
+      ]
+    },
+    {
+      "id": "weights",
+      "name": "Weights",
+      "about": "Weights sink the bait, hold it still on the bottom, or cock a float. Use the lightest weight that does the job, so fish feel little resistance. Many anglers now choose non-toxic alternatives to lead.",
+      "items": [
+        {
+          "id": "split-shot",
+          "name": "Split shot",
+          "what": "Small round weights pinched onto the line to set a float and sink the bait.",
+          "when": "Float fishing in fresh water.",
+          "tip": "Spreading the shot lets the bait fall slowly and naturally."
+        },
+        {
+          "id": "ledger-weight",
+          "name": "Ledger weight and feeder",
+          "what": "A weight or a groundbait feeder that slides or is fixed above the hook to hold the bait on the bottom.",
+          "when": "Ledger and feeder fishing in lakes and rivers.",
+          "tip": "In rivers, use just enough weight to hold bottom. Too much and the bait looks unnatural."
+        },
+        {
+          "id": "grip-lead",
+          "name": "Grip lead",
+          "what": "A sea weight with wires that dig into the sand to hold the bait in tide and surf.",
+          "when": "Beach fishing in strong tides.",
+          "tip": "The wires spring free when you pull hard to wind in."
+        },
+        {
+          "id": "boat-weight",
+          "name": "Boat weight",
+          "what": "A heavy weight for taking baits to the bottom in deep water and fast tides.",
+          "when": "Fishing at anchor or drifting over wrecks, reefs and banks.",
+          "tip": "Use a weak link on the weight's line over rough ground so a snag costs only the weight."
+        }
+      ]
+    },
+    {
+      "id": "baits",
+      "name": "Baits",
+      "about": "Natural and made baits. Fresh bait outfishes stale bait almost every time, and a little loose feed thrown in the swim helps draw fish in.",
+      "items": [
+        {
+          "id": "worm",
+          "name": "worm",
+          "what": "Earthworms such as lobworms and redworms.",
+          "when": "Almost every freshwater fish, and some sea fish in estuaries.",
+          "tip": "Worms work best in coloured water after rain."
+        },
+        {
+          "id": "maggot",
+          "name": "maggot",
+          "what": "Fly larvae sold as bait, white or dyed.",
+          "when": "Roach, dace, perch, bream, grayling and most small and medium coarse fish.",
+          "tip": "Hook through the blunt end so the maggot stays alive and wriggles."
+        },
+        {
+          "id": "caster",
+          "name": "caster",
+          "what": "Maggots that have turned into chrysalises, brown and crunchy.",
+          "when": "Roach, bream, chub and tench, often picking out bigger fish than maggots.",
+          "tip": "Fresh casters sink; old ones float."
+        },
+        {
+          "id": "bread",
+          "name": "bread",
+          "what": "Bread flake, crust or paste.",
+          "when": "Roach, rudd, chub, carp, mullet and many sea bream.",
+          "tip": "Floating crust takes surface-feeding carp, chub and rudd."
+        },
+        {
+          "id": "sweetcorn",
+          "name": "sweetcorn",
+          "what": "Tinned or cooked sweetcorn grains.",
+          "when": "Tench, carp, bream and barbel.",
+          "tip": "Its bright colour is easy for fish to find."
+        },
+        {
+          "id": "paste",
+          "name": "paste",
+          "what": "Soft dough baits made from flour, cheese, bread, fishmeal or other mixes, moulded round the hook.",
+          "when": "Carp, chub, catfish, tilapia, and the carps of Asia.",
+          "tip": "Make it firm enough to cast but soft enough to strike through."
+        },
+        {
+          "id": "boilie",
+          "name": "boilie",
+          "what": "Round, boiled baits made from a flavoured paste with a hard skin.",
+          "when": "Carp and other big cyprinids, and sometimes catfish and barbel.",
+          "tip": "Boilies are often fished on a hair rig, a short line that holds the bait beside the hook."
+        },
+        {
+          "id": "pellet",
+          "name": "pellet",
+          "what": "Fish-food pellets, soft or hard.",
+          "when": "Carp, barbel, tench and catfish, especially in waters where pellets are fed.",
+          "tip": "Hard pellets can be mounted on a hair or a bait band."
+        },
+        {
+          "id": "hemp",
+          "name": "hemp",
+          "what": "Cooked hemp seed and other small particle seeds.",
+          "when": "Loose feed for roach, barbel, chub and carp.",
+          "tip": "Hemp holds fish in the swim. Use it as feed with a bigger bait on the hook."
+        },
+        {
+          "id": "luncheon-meat",
+          "name": "luncheon meat",
+          "what": "Cubes of tinned meat.",
+          "when": "Barbel, chub and carp in rivers.",
+          "tip": "Cut cubes to suit the hook size."
+        },
+        {
+          "id": "liver",
+          "name": "liver",
+          "what": "Chicken liver and other strong-smelling offal.",
+          "when": "Catfish and bullheads.",
+          "tip": "It falls off easily. Thread it on and fish it gently."
+        },
+        {
+          "id": "insect",
+          "name": "insect",
+          "what": "Grasshoppers, crickets, beetles and other natural insects.",
+          "when": "Sunfish, trout, chub and archerfish near the surface.",
+          "tip": "Let it drift naturally on the surface, the way a fallen insect would."
+        },
+        {
+          "id": "leech",
+          "name": "leech",
+          "what": "Live leeches sold as bait in North America.",
+          "when": "Walleye, perch and bass.",
+          "tip": "Fish it slowly near the bottom."
+        },
+        {
+          "id": "crayfish",
+          "name": "crayfish",
+          "what": "Small freshwater crayfish, live or as tails.",
+          "when": "Smallmouth bass, rock bass, chub and catfish.",
+          "tip": "Moving live crayfish between waters can spread disease and invasive species. Lures that look like crayfish work well too."
+        },
+        {
+          "id": "fruit",
+          "name": "fruit",
+          "what": "Fruits and seeds that fall from riverside trees.",
+          "when": "Pacu, tambaqui, mahseer, machaca and other fruit-eating fish of tropical rivers.",
+          "tip": "Fish it under trees that are dropping fruit."
+        },
+        {
+          "id": "live-bait",
+          "name": "live bait",
+          "what": "A small live fish, prawn or other animal on the hook.",
+          "when": "Predators of all kinds: pike, bass, snook, tarpon, kingfish, groupers and big sea fish.",
+          "tip": "Use bait caught in the same water. Moving live fish between waters can spread disease and invasive species."
+        },
+        {
+          "id": "dead-bait",
+          "name": "dead bait",
+          "what": "A whole dead fish, such as a sardine, mackerel, smelt or roach.",
+          "when": "Pike, zander, catfish, eels, conger, sharks and big sea fish.",
+          "tip": "Oily sea fish give off a strong scent trail."
+        },
+        {
+          "id": "fish-strip",
+          "name": "fish strip",
+          "what": "A strip or chunk cut from a fish such as mackerel, also called cut bait.",
+          "when": "Almost every sea fish, and freshwater catfish and eels.",
+          "tip": "Cut a thin, tapering strip so it flutters in the current."
+        },
+        {
+          "id": "squid",
+          "name": "squid",
+          "what": "Whole or strips of squid.",
+          "when": "Bream, cod, rays, rockfish, snapper and many reef fish.",
+          "tip": "Squid is tough, so it stays on the hook well."
+        },
+        {
+          "id": "prawn",
+          "name": "prawn",
+          "what": "Prawns or shrimp, live, fresh or frozen.",
+          "when": "Bream, seatrout, snapper, perch, bass, whiting and many estuary fish.",
+          "tip": "A live prawn hooked lightly through the tail stays lively."
+        },
+        {
+          "id": "crab",
+          "name": "crab",
+          "what": "Hard-shelled crabs, whole or halved, and sand crabs.",
+          "when": "Tautog, sheepshead, red drum, wrasse, musselcracker and permit.",
+          "tip": "Small whole crabs work well for fish that crush shells."
+        },
+        {
+          "id": "peeler-crab",
+          "name": "peeler crab",
+          "what": "Shore crabs about to shed their shell, which give off a strong scent.",
+          "when": "Bass, cod, smooth-hounds, flounder and rays.",
+          "tip": "Tie it on with fine elastic thread so it survives the cast."
+        },
+        {
+          "id": "ragworm",
+          "name": "ragworm",
+          "what": "Marine bristle worms dug from mud and stones, called sandworm in America.",
+          "when": "Wrasse, flounder, bream, bass, mullet and most shore fish.",
+          "tip": "Big ragworm can nip with their jaws."
+        },
+        {
+          "id": "lugworm",
+          "name": "lugworm",
+          "what": "Soft worms dug from sandy beaches at low tide.",
+          "when": "Cod, whiting, flatfish and dab from beaches.",
+          "tip": "Look for the coiled casts on the sand to find where to dig."
+        },
+        {
+          "id": "mussel",
+          "name": "mussel",
+          "what": "Mussel meat taken from the shell.",
+          "when": "Haddock, plaice, bream, stumpnose and hottentot.",
+          "tip": "Bind it to the hook with elastic thread."
+        },
+        {
+          "id": "shellfish",
+          "name": "shellfish",
+          "what": "Clams, razor clams, cockles and other shellfish.",
+          "when": "Flounder, winter flounder, tautog, black drum and musselcracker.",
+          "tip": "Razor clam is a good bait after storms, when many wash up."
+        },
+        {
+          "id": "sandeel",
+          "name": "sandeel",
+          "what": "Small, slim, silvery fish of sandy seabeds, used live or dead.",
+          "when": "Bass, pollack, turbot, brill and rays.",
+          "tip": "A live sandeel fished on a long trace over a sandbank is a classic method."
+        },
+        {
+          "id": "seaweed",
+          "name": "seaweed",
+          "what": "Fine green weed or cabbage weed gathered from the rocks.",
+          "when": "Plant-eating sea fish such as luderick, opaleye and mullet.",
+          "tip": "Wind a small bunch round the hook."
+        }
+      ]
+    },
+    {
+      "id": "lures",
+      "name": "Lures",
+      "about": "Artificial lures imitate prey by their movement, flash, sound or vibration. Changing the speed and depth of the retrieve often matters more than the lure itself.",
+      "items": [
+        {
+          "id": "spinner",
+          "name": "spinner",
+          "what": "A metal blade that spins around a wire shaft as it is pulled through the water.",
+          "when": "Trout, perch, pike, salmon and many small predators in rivers and lakes.",
+          "tip": "Wind just fast enough to keep the blade turning."
+        },
+        {
+          "id": "spoon",
+          "name": "spoon",
+          "what": "A curved metal blade that wobbles and flashes like a wounded fish.",
+          "when": "Pike, trout, salmon, asp, tigerfish and many sea fish; small spoons are jigged through the ice.",
+          "tip": "Let it flutter down now and then. Fish often strike as it falls."
+        },
+        {
+          "id": "plug",
+          "name": "plug",
+          "what": "A hard, fish-shaped lure of wood or plastic, often with a lip that makes it dive and wobble. Crankbaits and jerkbaits are kinds of plug.",
+          "when": "Bass, pike, peacock bass, snook, barramundi and many sea predators.",
+          "tip": "The size of the lip sets how deep it dives."
+        },
+        {
+          "id": "soft-plastic",
+          "name": "soft plastic",
+          "what": "Soft rubbery lures shaped like fish, worms, crayfish or prawns, usually on a weighted hook.",
+          "when": "Bass, perch, zander, pollack, flathead, redfish and a huge range of fresh and salt fish.",
+          "tip": "Fish it slowly near the bottom, with small lifts of the rod."
+        },
+        {
+          "id": "jig",
+          "name": "jig",
+          "what": "A hook with a weighted head, dressed with a soft body, hair or feathers.",
+          "when": "Walleye, crappie, bonefish, perch and many sea fish.",
+          "tip": "Most bites come as the jig drops, so watch the line."
+        },
+        {
+          "id": "metal-jig",
+          "name": "metal jig",
+          "what": "A heavy, slim metal lure worked up and down in deep water, or cast far for fast fish.",
+          "when": "Cod, pollack, amberjack, kingfish, tuna and other deep-water and fast-moving fish.",
+          "tip": "Work it with sharp lifts and let it fall back on a tight line."
+        },
+        {
+          "id": "surface-lure",
+          "name": "surface lure",
+          "what": "Poppers, stickbaits and other lures that splash, pop or walk across the surface.",
+          "when": "Bass, pike, peacock bass, giant trevally, bluefish and many other predators.",
+          "tip": "Wait until you feel the fish's weight before you strike."
+        },
+        {
+          "id": "spinnerbait",
+          "name": "spinnerbait",
+          "what": "A wire-armed lure with spinning blades above a weighted, skirted hook.",
+          "when": "Bass, pike and Murray cod around weed and timber.",
+          "tip": "Its shape lets it bump through cover without snagging."
+        },
+        {
+          "id": "feathers",
+          "name": "feathers",
+          "what": "A string of several small hooks dressed with feathers, tinsel or tiny fish skins.",
+          "when": "Mackerel, herring, scad and other shoaling fish.",
+          "tip": "Once you find a shoal, a gentle up-and-down movement is enough."
+        },
+        {
+          "id": "skirted-lure",
+          "name": "skirted lure",
+          "what": "A trolling lure with a hard head and a soft, flowing skirt, pulled behind a moving boat.",
+          "when": "Marlin, tuna, dolphinfish and wahoo.",
+          "tip": "Lures are spaced at different distances behind the boat so they do not tangle."
+        },
+        {
+          "id": "rope-lure",
+          "name": "rope lure",
+          "what": "Frayed nylon rope with no hook, whose fibres tangle in fine teeth.",
+          "when": "Gar, whose bony jaws hooks struggle to grip.",
+          "tip": "Let the fish chew on it before you lift."
+        }
+      ]
+    },
+    {
+      "id": "flies",
+      "name": "Flies",
+      "about": "Flies are hooks dressed with fur, feather and thread to look like insects, small fish or crustaceans. They are cast with a fly line, because they weigh almost nothing.",
+      "items": [
+        {
+          "id": "dry-fly",
+          "name": "dry fly",
+          "what": "A fly that floats on the surface like an adult insect.",
+          "when": "Trout, grayling, dace and other fish rising to a hatch.",
+          "tip": "Watch the water: rings on the surface show where fish are feeding."
+        },
+        {
+          "id": "wet-fly",
+          "name": "wet fly",
+          "what": "A fly fished under the surface, swung across and down the current.",
+          "when": "Trout, sea trout and grayling, often in teams of two or three.",
+          "tip": "Cast across the river and let the current swing the flies round."
+        },
+        {
+          "id": "nymph",
+          "name": "nymph",
+          "what": "A small, often weighted fly that imitates the underwater young of insects.",
+          "when": "Trout, grayling, whitefish and yellowfish, most of the year.",
+          "tip": "Most trout food is taken under the surface. A nymph near the bottom catches fish when nothing is rising."
+        },
+        {
+          "id": "streamer",
+          "name": "streamer",
+          "what": "A long fly that imitates a small fish or leech.",
+          "when": "Big trout, pike, bass, salmon, and many saltwater predators.",
+          "tip": "Strip it back in pulls of varying speed."
+        },
+        {
+          "id": "salmon-fly",
+          "name": "salmon fly",
+          "what": "Traditional patterns and tube flies for salmon and sea-run trout.",
+          "when": "Salmon and sea trout in rivers.",
+          "tip": "Fish it slowly across the current and down the pool, a step at a time."
+        },
+        {
+          "id": "surface-fly",
+          "name": "surface fly",
+          "what": "Poppers, mouse patterns and other flies that wake and splash on the surface.",
+          "when": "Bass, sunfish, taimen, peacock bass and saratoga.",
+          "tip": "A pause after each pop gives the fish time to find it."
+        },
+        {
+          "id": "shrimp-and-crab-fly",
+          "name": "shrimp and crab fly",
+          "what": "Flies that imitate shrimp, prawns and small crabs.",
+          "when": "Bonefish, permit, red drum and golden trevally on shallow flats.",
+          "tip": "Let it sink to the bottom in front of the fish, then strip slowly."
+        },
+        {
+          "id": "weed-fly",
+          "name": "weed fly",
+          "what": "A small, green fly that looks like a strand of algae.",
+          "when": "Milkfish and other plant-eating fish.",
+          "tip": "Put it in front of fish that are feeding at the surface."
+        }
+      ]
+    },
+    {
+      "id": "kit",
+      "name": "Care and safety",
+      "about": "Looking after the fish you catch, and yourself.",
+      "items": [
+        {
+          "id": "landing-net",
+          "name": "Landing net",
+          "what": "A net on a pole for lifting a played fish out of the water.",
+          "when": "Any fish too big to swing in safely.",
+          "tip": "Draw the fish over the sunk net. Do not chase it with the net."
+        },
+        {
+          "id": "unhooking-mat",
+          "name": "Unhooking mat",
+          "what": "A padded mat to lay a fish on while removing the hook.",
+          "when": "Carp, pike, catfish and other large freshwater fish.",
+          "tip": "Wet the mat before the fish goes on it."
+        },
+        {
+          "id": "forceps",
+          "name": "Forceps and disgorger",
+          "what": "Tools for removing hooks quickly, especially from deep in the mouth.",
+          "when": "Always, but especially with toothy fish such as pike.",
+          "tip": "Barbless hooks come out more easily."
+        },
+        {
+          "id": "polarised-glasses",
+          "name": "Polarised glasses",
+          "what": "Glasses that cut the glare from the water so you can see into it.",
+          "when": "Sight fishing for trout, carp, bonefish and redfish, and for spotting weed and snags.",
+          "tip": "They protect your eyes from flying hooks, too."
+        },
+        {
+          "id": "life-jacket",
+          "name": "Life jacket",
+          "what": "A buoyancy aid worn near or on the water.",
+          "when": "Boats, rocks, piers, wading and ice.",
+          "tip": "Check ice thickness with local advice before walking on it."
+        }
+      ]
+    }
+  ]
+}
