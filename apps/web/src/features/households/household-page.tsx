@@ -14,6 +14,7 @@ import {
 } from "@outpost/shared";
 import { ChevronRight, LocateFixed, MapPin, Trash2, UserRoundPlus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { LeaveGuard } from "@/components/leave-guard";
@@ -414,7 +415,7 @@ function Things({ household, current }: { household: HouseholdDto; current: bool
   );
 }
 
-function Remove({ household, last }: { household: HouseholdDto; last: boolean }) {
+function Remove({ household, last, onLeave }: { household: HouseholdDto; last: boolean; onLeave: () => void }) {
   const [holds, setHolds] = useState<HouseholdHolds | null>(null);
   const [asking, setAsking] = useState(false);
   const remove = useDeleteHousehold();
@@ -467,8 +468,10 @@ function Remove({ household, last }: { household: HouseholdDto; last: boolean })
         confirmLabel={`Delete ${household.name}`}
         loading={remove.isPending}
         onConfirm={() => {
-          // Off its page first, so that nothing on it asks for the household once it has gone.
-          setHolds(null);
+          // Off its page first, so that nothing on it asks for the household once it has gone. The move to the list is
+          // drawn when React has time, which can be after the household has gone and every query has been refreshed
+          // (the server's live event): so its parts are put away now, and the list follows.
+          flushSync(onLeave);
           navigate(HOUSEHOLDS_PATH);
           settle(remove, household.id, {
             onSuccess: () => {
@@ -495,8 +498,10 @@ export default function HouseholdPage() {
     if (!ready || !hash) return;
     document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" });
   }, [ready, hash]);
+  // Set as the household is deleted, until the list of households is drawn in its place.
+  const [leaving, setLeaving] = useState(false);
   const back = { to: HOUSEHOLDS_PATH, label: "Households" };
-  if (households.isPending || people.isPending)
+  if (leaving || households.isPending || people.isPending)
     return (
       <Page width="reading">
         <PageHeader back={back} title={<Skeleton className="h-9 w-56" />} />
@@ -563,7 +568,7 @@ export default function HouseholdPage() {
       <PeopleForm key={`people-${household.personIds.join(",")}`} household={household} households={households.data.households} />
       {household.kind === "portable" ? <Positions household={household} /> : null}
       <Things household={household} current={current} />
-      <Remove household={household} last={households.data.households.length <= 1} />
+      <Remove household={household} last={households.data.households.length <= 1} onLeave={() => setLeaving(true)} />
     </Page>
   );
 }

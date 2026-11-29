@@ -2,8 +2,8 @@ import type { HouseholdDto, HouseholdHolds, PersonDto } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactNode } from "react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { lazy, type ReactNode, Suspense } from "react";
+import { createMemoryRouter, MemoryRouter, Route, RouterProvider, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ForHousehold } from "./for-household";
 import { HouseholdHomeLine } from "./home-line";
@@ -275,6 +275,39 @@ describe("a household's page", () => {
     expect(confirm).toHaveTextContent("1 person or pet will be in no household afterwards, with 1 medical sheet kept.");
     await userEvent.click(within(confirm).getByRole("button", { name: "Delete Caravan" }));
     await waitFor(() => expect(server.sent).toContainEqual({ call: "DELETE /api/households/caravan?confirm=true", body: null }));
+  });
+
+  it("is off the household's page before the delete is sent, so that nothing on it asks for the household once it has gone", async () => {
+    const server = serve({ households: [household({}), caravan], people });
+    // The app's own kind of router, whose moves from page to page are a transition: the page being left stays on
+    // screen until the next is ready. Here the list of households is never ready, as on a slow device it is not yet.
+    const NotYet = lazy(() => new Promise<never>(() => {}));
+    const router = createMemoryRouter(
+      [
+        { path: "/prepare/households", element: <NotYet /> },
+        { path: "/prepare/households/:id", element: <HouseholdPage /> },
+      ],
+      { initialEntries: ["/prepare/households/caravan"] },
+    );
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <Suspense fallback={null}>
+          <RouterProvider router={router} />
+        </Suspense>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Delete Caravan" }));
+    const confirm = await screen.findByRole("alertdialog");
+    // What the page shows at the moment the delete goes: a refresh then (the server's live event) would ask for its parts.
+    let shownWhenSent: boolean | undefined;
+    const fetched = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      if (init?.method === "DELETE") shownWhenSent = screen.queryByRole("heading", { name: "Delete this household" }) !== null;
+      return fetched(input, init);
+    });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Delete Caravan" }));
+    await waitFor(() => expect(server.sent).toContainEqual({ call: "DELETE /api/households/caravan?confirm=true", body: null }));
+    expect(shownWhenSent).toBe(false);
   });
 
   it("marks home from this device without going to Maps: a saved place with the home icon, made the home place", async () => {
