@@ -6,8 +6,10 @@
  * values and where they were read are in apps/web/src/features/maps/lib/sun.test.ts),
  * moved onto a London clock.
  */
+
 import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { MAPS_PANEL, openPanelPage } from "./maps-phone";
 
 test.use({ timezoneId: "Europe/London" });
 
@@ -32,13 +34,12 @@ test.describe("sun times for a place", () => {
     await page.close();
   });
 
-  test("the panel's five tabs, Sun among them, share one line", async ({ page }) => {
+  test("the panel has Directions at its head and the Maps list under it, Sun among its rows, with no tab row", async ({ page }) => {
     await page.goto("/maps");
-    const panel = page.getByRole("complementary", { name: /^Places, routes/ });
-    await expect(panel.getByRole("tab", { name: "Sun" })).toBeVisible();
-    const tops = await panel.getByRole("tab").evaluateAll((tabs) => tabs.map((tab) => Math.round(tab.getBoundingClientRect().top)));
-    expect(tops).toHaveLength(5);
-    expect(new Set(tops).size, `tabs at ${tops.join(", ")}`).toBe(1);
+    const panel = page.locator(MAPS_PANEL);
+    await expect(panel.getByRole("heading", { name: "Directions", exact: true })).toBeVisible();
+    for (const row of [/^Places/, /^Routes/, /^Sun/]) await expect(panel.getByRole("button", { name: row })).toBeVisible();
+    await expect(panel.getByRole("tab")).toHaveCount(0);
   });
 
   test("a saved place gives its sun times for today, for another date, and in UTC", async ({ page }) => {
@@ -47,12 +48,12 @@ test.describe("sun times for a place", () => {
     made.push(marker.id);
 
     await page.goto("/maps");
-    await page.getByRole("tab", { name: /Places/ }).click();
+    await openPanelPage(page, "Places");
     await page.getByRole("button", { name: /^Greenwich meridian/ }).click();
     await expect(page.getByRole("heading", { name: "Greenwich meridian" })).toBeVisible();
 
     // Folded, it is one line that already answers the question.
-    const sun = page.getByRole("button", { name: /^Sun/ });
+    const sun = page.locator("button[aria-expanded]").filter({ hasText: /^Sun/ });
     await expect(sun).toHaveAttribute("aria-expanded", "false");
     await expect(sun).toContainText("Sunrise 04:43, sunset 21:21");
 
@@ -109,9 +110,9 @@ test.describe("sun times for a place", () => {
     made.push(marker.id);
 
     await page.goto("/maps");
-    await page.getByRole("tab", { name: /Places/ }).click();
+    await openPanelPage(page, "Places");
     await page.getByRole("button", { name: /^Tromsø harbour/ }).click();
-    const sun = page.getByRole("button", { name: /^Sun/ });
+    const sun = page.locator("button[aria-expanded]").filter({ hasText: /^Sun/ });
     await expect(sun).toContainText("The sun does not set");
     await sun.click();
     await expect(row(page, "Sun")).toHaveText("Does not set on this date (midnight sun)");
@@ -124,7 +125,7 @@ test.describe("sun times for a place", () => {
     await expect(row(page, "First light (civil dawn)")).toHaveText("08:31");
     await expect(row(page, "Last light (civil dusk)")).toHaveText("12:53");
     await expect(row(page, "Day length")).toHaveText("No daylight");
-    await expect(page.getByLabel("Places, routes and offline maps")).not.toContainText(/Invalid|NaN/);
+    await expect(page.locator(MAPS_PANEL)).not.toContainText(/Invalid|NaN/);
     expect(errors).toEqual([]);
   });
 
@@ -139,7 +140,7 @@ test.describe("sun times for a place", () => {
 
     // A pin with its card, the sun times already unfolded.
     await expect(page.getByText("A point chosen on the map")).toBeVisible();
-    await expect(page.getByRole("button", { name: /^Sun/ })).toHaveAttribute("aria-expanded", "true");
+    await expect(page.locator("button[aria-expanded]").filter({ hasText: /^Sun/ })).toHaveAttribute("aria-expanded", "true");
     await expect(row(page, "Sunrise")).toContainText("04:43");
     await expect(row(page, "Sunset")).toContainText("21:21");
     await expect(page.getByRole("button", { name: "Save this place" })).toBeVisible();
@@ -158,7 +159,7 @@ test.describe("sun times for a place", () => {
       await expect(page.getByRole("heading", { name: "Where you are" })).toBeVisible();
       await expect(page.getByText("To within about 12 m")).toBeVisible();
       await expect(page.getByRole("button", { name: "Copy coordinates 51.48000, 0.00000" })).toBeVisible();
-      const sun = page.getByRole("button", { name: /^Sun/ });
+      const sun = page.locator("button[aria-expanded]").filter({ hasText: /^Sun/ });
       await expect(sun).toContainText("Sunrise 04:43, sunset 21:21");
 
       // Put away, it stays away until the position is asked for again.

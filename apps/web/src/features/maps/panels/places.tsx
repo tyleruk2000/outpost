@@ -260,7 +260,7 @@ export function PlaceEditor({
             <p className="text-small text-ink-muted">
               Drag the pin on the map to move it.
               {/* Phones have no Tab key to reach the pin with. */}
-              <span className="max-md:hidden"> From the keyboard, Tab to the pin and use the arrow keys; Shift moves it further.</span>
+              <span className="phone:hidden"> From the keyboard, Tab to the pin and use the arrow keys; Shift moves it further.</span>
             </p>
           ) : null}
         </div>

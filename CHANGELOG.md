@@ -26,8 +26,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   such work while memory is low: less than 1 GB free, or under a container's limit less
   than 35% of it. It waits, with "Waiting for memory: … is running" on **Downloads and
   tasks**, and starts when the other ends or memory comes back, the one that has waited
-  longest first. A note's text is read at once; a walking and cycling build, which runs
-  in its own container, holds nothing back.
+  longest first. A note's text is read at once. A walking and cycling build, which runs
+  in the streets service's own container, counts as such work while the service builds,
+  so that building routes or reading a country file does not start beside it when memory
+  is low.
 - Live updates to the browser over one server-sent-events stream.
 - An orderly stop on SIGTERM or SIGINT: stop accepting, end live streams, give requests
   three seconds, stop jobs so they resume, close the database; exit anyway after eight
@@ -378,9 +380,20 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   steps in the sheet. **Find a route**: the name in the bar with **This map view** /
   **Anywhere** under it; the sheet says first that it asks the internet and whom, then the
   answers and the route chosen. Nothing is asked until **Search**.
+- Maps on an iPad and a wide screen ([maps-redesign.md](docs/development/maps-redesign.md),
+  part 4). An iPad held upright (768 to 1023 px, a finger) has the phone's bar, map and
+  sheet, the sheet a 24rem panel at the leading edge of the map, and every task in that
+  form. A wider screen keeps the panel: **Directions** at its head, the From and To rows
+  always there and the picker over the panel, planned as soon as both ends are known (the
+  old form and its **Plan route** retired) and edited in place, its answer, options, page to
+  print and steps under the rows, stops added and taken out where they are; under it the
+  Maps list in place of the tab row. The map's buttons are one column with their names under
+  their icons (**Layers**, **Tools**, **Where I am**, **North up**, **Zoom in**, **Zoom
+  out**), Layers and Tools opening popovers with the phone's lists, in place of the column
+  of icons and **More**. Saved road routes are listed in **Routes** on every screen.
 - On a phone, Directions' finishing touches
   ([maps-redesign.md](docs/development/maps-redesign.md), part 5): **Recent**, the last eight
-  ends chosen, under Where I am and Home before anything is typed, each with ✕ to remove it;
+  ends chosen, under Where I am and Home before anything is typed, each with ✕ to remove it and **Clear recent** under them;
   kept on the device for each household, never sent anywhere, and a saved place among them
   shown under its name now (left out once deleted). What is found for the end or a stop is
   one list, nearest the start first, a name typed exactly at the top. Save keeps its one
@@ -837,13 +850,24 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 ### Fixed
 
 - Search counts every match, so every page can be reached.
+- With several households, one household's searches no longer change which reference
+  collections another's are asked of first, and the search index's figures count only what
+  the current household can find.
+- With search by meaning on, your own pages no longer rise above better articles in
+  reference collections just for being near the question in meaning: meaning lifts a page
+  only by how much nearer it is than the others found, since reference articles cannot be
+  read by meaning at all.
 - "How to preserve fish" finds the canning guide: "preserve" beside a food also finds
   canning, curing, smoking, salting, drying and pickling it.
 - Which reference collections answered well for which words is remembered across a
   restart, so the likeliest are still asked first; **Erase everything** forgets it.
 - "What to do for a burn" and "treat a burn" put first aid first, not encyclopaedia
   articles named for the injury (or "Ken Burns"): asked what to do about an injury or an
-  illness, an encyclopaedia's article says what it is.
+  illness, an encyclopaedia's article says what it is. The same holds for any question
+  asking how to do something or what to do ("how to change a car battery"): an
+  encyclopaedia's article counts a little less than a manual, a guide or questions and
+  answers ("how to…", "how do I…", "what to do…", "treat a burn"); asked how something
+  works, how long, how much or how many, or for a phrase such as "stop sign", it does not.
 - A whole book found by its words says which chapter matched: a PDF's bookmarks name the
   chapter of each page, scanned pages read by OCR included, and are searched and shown
   as other documents' headings are. A PDF added before gets them with **Read text again**.
@@ -932,6 +956,18 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   being built or waiting says so instead of building them again. A build that cannot start
   (its source file removed meanwhile) says why by name, with **Try again** and **Dismiss**.
   Add a place says before the press whether the build in front is under way or waiting.
+- Walking and cycling builds end truthfully. **Try again** asks the service again (it said
+  the old failure again at once, so "Not enough free space" stayed after space was freed),
+  is refused for places already being built, and a build dismissed and tried again shows
+  if it fails again. A service that is not running is said at once ("The walking and
+  cycling service is not running…", with what to do), also when its container stopped part
+  of the way through a build, which was followed for ever and held the next build three
+  hours. After a power cut a build the service lost as it restarted is asked for again
+  (it ended "lost track"). The service no longer puts new streets in use after a cancel as
+  a build ends, says when the disk filled as the streets were copied in (and removes what
+  was half copied, here and on a USB SSD after a restart), keeps the streets in use
+  answering during a build, and reads a request so that a line break in a name can never
+  be taken as a path or as "remove"; names and paths with one are refused.
 - Storage: Offline maps' figure and the locations' bars agree. Nearby places' records,
   which are in Outpost's database, were counted on the location of the file they were read
   from; they are now under Outpost's own data, and the row says how much of its size the

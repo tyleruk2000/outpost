@@ -1,20 +1,22 @@
 /**
  * Road routes on the Maps screen: the words round the server's lines, the directions as
- * the owner writes them, the condensed plain text, the panel in each of its states, and
+ * the owner writes them, the condensed plain text, Directions with the roads a route needs, and
  * the printed route card.
  */
 import type { RoadCoverageCountry, RoadCoverageResponse, RoadCrossingDto, RoadNetworksResponse, RoadRouteResult } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { contentText } from "@/features/print-kit";
+import { DirectionsPanel } from "../directions/directions-panel";
+import { DirectionsPicker } from "../directions/picker";
+import { useDirections } from "../directions/use-directions";
 import { DirectionsList } from "./directions";
 import { roadRouteData } from "./layers";
 import { PlainTextBox } from "./plain-text";
-import { RoadRoutePanel } from "./road-route-panel";
 import { routeCardDocument } from "./route-card";
 import { routeOverlay } from "./route-map";
 import { addRoadsLink, missingTitle, namesText, progressText } from "./route-needs";
@@ -284,40 +286,70 @@ const markers = [LEATHERHEAD, CHAMONIX].map((marker) => ({
   updatedAt: 0,
 }));
 
-function panel() {
-  const props = {
-    onClose: vi.fn(),
-    onShow: vi.fn(),
-    onNeedMap: vi.fn(),
-    onOpenNetworks: vi.fn(),
-    onOpenStreets: vi.fn(),
-    onIntentHandled: vi.fn(),
-  };
-  const engine = { getCenter: () => ({ lat: 49, lon: 2 }), fitBounds: vi.fn() };
-  show(<RoadRoutePanel engine={engine} markers={markers} intent={null} {...props} />);
-  return { ...props, engine };
+const onShow = vi.fn();
+const onOpenNetworks = vi.fn();
+const engine = { getCenter: () => ({ lat: 49, lon: 2 }), fitBounds: vi.fn() };
+
+/** Directions as a wide screen has it: the head of the panel, with the picker over it (directions/). */
+function Planner() {
+  const directions = useDirections({ engine, home: null, enabled: true, onShow });
+  const [over, setOver] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <aside ref={setOver} aria-label="Panel">
+        <DirectionsPanel
+          directions={directions}
+          help={{ onOpenNetworks, onOpenStreets: () => {}, onFitLine: () => {} }}
+          hereNow={() => null}
+          onWhole={() => {}}
+        />
+      </aside>
+      <DirectionsPicker
+        directions={directions}
+        markers={markers}
+        home={null}
+        getCenter={() => ({ lat: 49, lon: 2 })}
+        whereIAm={{ state: "ready" }}
+        onWhereIAm={() => {}}
+        over={over}
+      />
+    </>
+  );
 }
 
-/** Chooses a saved place for a point, from the list shown before anything is typed. */
-async function choosePlace(label: string, name: string) {
-  await userEvent.click(screen.getByLabelText(label));
-  await userEvent.click(within(screen.getByRole("list", { name: "Saved places" })).getByRole("button", { name: name }));
+function planner() {
+  onShow.mockClear();
+  onOpenNetworks.mockClear();
+  engine.fitBounds.mockClear();
+  show(<Planner />);
 }
 
-describe("the road route panel", () => {
-  it("with no roads kept, still shows the form and says what happens once the ends are chosen", async () => {
+/** Leatherhead to Chamonix: the end first, then the start it asks for. */
+/** A place in the picker: a row of its list, or of Recent once it has been chosen before (part 5). */
+const pickerRow = (dialog: string, name: RegExp) => {
+  const picker = within(screen.getByRole("dialog", { name: dialog }));
+  return picker.queryByRole("option", { name }) ?? picker.getByRole("button", { name });
+};
+
+async function chooseEnds() {
+  await userEvent.click(screen.getByRole("button", { name: /^To: / }));
+  await userEvent.click(pickerRow("Where to?", /^Chamonix/));
+  await userEvent.click(pickerRow("Where from?", /^Leatherhead/));
+}
+
+const head = () => screen.getByRole("region", { name: "Directions" });
+
+describe("Directions and the roads a route needs", () => {
+  it("with no roads kept, is still there and says what happens once the ends are chosen", () => {
     serve({ networks: { networks: [], building: [], credit } });
-    panel();
-    expect(
-      await screen.findByText("Choose where from and where to. Outpost then says which countries' roads it needs."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Plan route" })).toBeEnabled();
-    expect(screen.getByLabelText("From")).toBeInTheDocument();
+    planner();
+    expect(within(head()).getByText(/the route is planned at once/)).toBeInTheDocument();
+    expect(within(head()).getByRole("button", { name: /^From: / })).toBeInTheDocument();
     // No country is offered before the route says which: never the home country.
     expect(screen.queryByRole("button", { name: /^Add roads for/ })).toBeNull();
   });
 
-  it("names the country a route has no roads for before Plan route, and adds exactly that one", async () => {
+  it("names the country a route has no roads for before anything is planned, and adds exactly that one", async () => {
     serve({
       networks: { networks: [network], building: [], credit },
       coverage: () => ({
@@ -326,16 +358,11 @@ describe("the road route panel", () => {
         seaCrossing: true,
       }),
     });
-    const { onOpenNetworks } = panel();
-    await screen.findByRole("button", { name: "Plan route" });
-    await choosePlace("From", "Leatherhead");
-    await choosePlace("To", "Chamonix");
+    planner();
+    await chooseEnds();
     expect(await screen.findByText("France has no roads yet")).toBeInTheDocument();
     expect(screen.getByText("This route runs through France. Great Britain is ready.")).toBeInTheDocument();
     expect(screen.getByText("Asks the size first. Needs a connection once.")).toBeInTheDocument();
-    const plan = screen.getByRole("button", { name: "Plan route" });
-    expect(plan).toBeDisabled();
-    expect(plan).toHaveAccessibleDescription("Add France first");
     await userEvent.click(screen.getByRole("button", { name: "Add roads for France" }));
     expect(onOpenNetworks).toHaveBeenCalledWith(["FR"]);
     expect(sent.filter((each) => each.path === "/api/roads/coverage").at(-1)?.body).toEqual({
@@ -356,17 +383,14 @@ describe("the road route panel", () => {
         seaCrossing: false,
       }),
     });
-    const { onOpenNetworks } = panel();
-    await screen.findByRole("button", { name: "Plan route" });
-    await choosePlace("From", "Leatherhead");
-    await choosePlace("To", "Chamonix");
+    planner();
+    await chooseEnds();
     expect(await screen.findByText("France and Switzerland have no roads yet")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Plan route" })).toHaveAccessibleDescription("Add France and Switzerland first");
     await userEvent.click(screen.getByRole("button", { name: "Add roads for France and Switzerland" }));
     expect(onOpenNetworks).toHaveBeenCalledWith(["FR", "CH"]);
   });
 
-  it("shows a country's roads on their way with real progress, once, then says it is ready and lets the route be planned", async () => {
+  it("shows a country's roads on their way with real progress, once, then says it is ready and plans the route", async () => {
     let state: "downloading" | "ready" = "downloading";
     const downloading = {
       jobId: "d1",
@@ -391,20 +415,17 @@ describe("the road route panel", () => {
         seaCrossing: true,
       }),
     });
-    panel();
-    await screen.findByRole("button", { name: "Plan route" });
-    await choosePlace("From", "Leatherhead");
-    await choosePlace("To", "Chamonix");
+    planner();
+    await chooseEnds();
     expect(await screen.findByText("Downloading 1.2 of 4.9 GB, 18 min left", { exact: false })).toBeInTheDocument();
     // One download, said once, with Offline maps' own progress.
     expect(screen.getAllByText(/Downloading 1\.2 of 4\.9 GB/)).toHaveLength(1);
     expect(screen.getByText("You can leave this screen.")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Progress of Routes for France" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Add roads for/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Plan route" })).toHaveAccessibleDescription("Wait for France");
+    expect(sent.some((each) => each.path === "/api/roads/route")).toBe(false);
     state = "ready";
-    expect(await screen.findByText("France is ready.", {}, { timeout: 4000 })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Plan route" })).toBeEnabled();
+    await waitFor(() => expect(sent.some((each) => each.path === "/api/roads/route")).toBe(true), { timeout: 4000 });
   });
 
   it("asks about a sea crossing only when the route crosses the sea", async () => {
@@ -416,81 +437,63 @@ describe("the road route panel", () => {
         seaCrossing: sea,
       }),
     });
-    const view = panel();
-    await screen.findByRole("button", { name: "Plan route" });
-    expect(screen.queryByText("Crossing the Channel")).toBeNull();
-    await choosePlace("From", "Leatherhead");
-    await choosePlace("To", "Chamonix");
+    planner();
+    await chooseEnds();
     await waitFor(() => expect(sent.some((each) => each.path === "/api/roads/coverage")).toBe(true));
     expect(screen.queryByLabelText("Sea crossing")).toBeNull();
     // Over water: the choice is there.
     sea = true;
     cleanup();
-    void view;
-    panel();
-    await screen.findByRole("button", { name: "Plan route" });
-    await choosePlace("From", "Leatherhead");
-    await choosePlace("To", "Chamonix");
+    planner();
+    await chooseEnds();
     expect(await screen.findByText("Sea crossing")).toBeInTheDocument();
     expect(screen.queryByText("Crossing the Channel")).toBeNull();
   });
 
-  it("asks for a start and an end before planning", async () => {
+  it("asks for the start before planning, where there is none to begin from", async () => {
     serve({});
-    panel();
-    await userEvent.click(await screen.findByRole("button", { name: "Plan route" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Choose a start and an end.");
+    planner();
+    await userEvent.click(screen.getByRole("button", { name: /^To: / }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Chamonix/ }));
+    expect(screen.getByRole("dialog", { name: "Where from?" })).toBeVisible();
     expect(sent.filter((each) => each.path === "/api/roads/route")).toEqual([]);
   });
 
-  it("plans from the points in order, says it is planning, then shows the lines and saves the route", async () => {
-    let answer: (value: unknown) => void = () => {};
+  it("plans from the points in order, with a stop at the middle of the map, shows the lines and saves the route", async () => {
     serve({});
-    vi.stubGlobal(
-      "fetch",
-      ((original) =>
-        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-          if (String(input) === "/api/roads/route") {
-            sent.push({ path: "/api/roads/route", body: JSON.parse(String(init?.body)) });
-            await new Promise((resolve) => (answer = resolve));
-            return new Response(JSON.stringify(CHANNEL_TRIP), { status: 200, headers: { "content-type": "application/json" } });
-          }
-          return original(input, init);
-        }))(globalThis.fetch as typeof fetch),
+    planner();
+    await chooseEnds();
+    await within(head()).findByRole("heading", { name: /\d km/ });
+    await userEvent.click(within(head()).getByRole("button", { name: "Add a stop" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog", { name: "Stop 1: where?" })).getByRole("option", { name: /^Choose on the map/ }),
     );
-    const { onShow, engine } = panel();
-    await screen.findByRole("button", { name: "Plan route" });
-    await choosePlace("From", "Leatherhead");
-    await userEvent.click(screen.getByRole("button", { name: "Add a via point" }));
-    await userEvent.click(screen.getByRole("button", { name: "Via 1: the middle of the map" }));
-    await choosePlace("To", "Chamonix");
-    await userEvent.click(screen.getByRole("button", { name: "Plan route" }));
-    expect(await screen.findByText("Planning the route on the roads kept for routes.")).toBeInTheDocument();
-    expect(sent.find((each) => each.path === "/api/roads/route")?.body).toEqual({
-      points: [
-        { lat: 51.296, lon: -0.33, name: "Leatherhead" },
-        { lat: 49, lon: 2, name: "Point at 49.0000, 2.0000" },
-        { lat: 45.9237, lon: 6.8694, name: "Chamonix" },
-      ],
-      crossing: "any",
-      units: "km",
-    });
-    answer(null);
-    expect(await screen.findByRole("heading", { name: "Leatherhead to Chamonix" })).toBeInTheDocument();
-    for (const title of OWNER_STYLE) expect(screen.getAllByText(title).length).toBeGreaterThan(0);
+    await userEvent.click(within(head()).getByRole("button", { name: "Use this point as the stop" }));
+    await waitFor(() =>
+      expect(sent.filter((each) => each.path === "/api/roads/route").at(-1)?.body).toEqual({
+        points: [
+          { lat: 51.296, lon: -0.33, name: "Leatherhead" },
+          { lat: 49, lon: 2, name: "Point at 49.0000, 2.0000" },
+          { lat: 45.9237, lon: 6.8694, name: "Chamonix" },
+        ],
+        crossing: "any",
+        units: "km",
+      }),
+    );
+    const steps = await within(head()).findByRole("region", { name: "Steps" });
+    for (const title of OWNER_STYLE) expect(within(steps).getAllByText(title).length).toBeGreaterThan(0);
     expect(onShow).toHaveBeenLastCalledWith(CHANNEL_TRIP, null);
     expect(engine.fitBounds).toHaveBeenCalled();
     // A line shows that leg on the map.
-    await userEvent.click(screen.getByRole("button", { name: /M20 - Folkestone/ }));
+    await userEvent.click(within(steps).getByRole("button", { name: /M20 - Folkestone/ }));
     expect(onShow).toHaveBeenLastCalledWith(CHANNEL_TRIP, 1);
-    // Saved under the name given.
-    const name = screen.getByLabelText("Name to save it under");
-    expect(name).toHaveValue("Leatherhead to Chamonix, via Reims");
-    await userEvent.clear(name);
-    await userEvent.type(name, "Alps by the tunnel");
-    await userEvent.click(screen.getByRole("button", { name: "Save route" }));
+    // Saved with one press under the route's own name.
+    await userEvent.click(within(head()).getByRole("button", { name: "Save" }));
     await waitFor(() =>
-      expect(sent.find((each) => each.path === "/api/roads/routes")?.body).toEqual({ name: "Alps by the tunnel", route: CHANNEL_TRIP }),
+      expect(sent.find((each) => each.path === "/api/roads/routes")?.body).toEqual({
+        name: suggestedName(CHANNEL_TRIP),
+        route: CHANNEL_TRIP,
+      }),
     );
   });
 
@@ -504,17 +507,13 @@ describe("the road route panel", () => {
         });
       },
     });
-    const { onOpenNetworks } = panel();
-    await screen.findByRole("button", { name: "Plan route" });
-    await choosePlace("From", "Leatherhead");
-    await choosePlace("To", "Chamonix");
-    await userEvent.click(screen.getByRole("button", { name: "Plan route" }));
-    const notice = await screen.findByRole("alert");
-    expect(notice).toHaveTextContent("The route could not be planned");
-    expect(notice).toHaveTextContent("more than 40 km from any main road kept for France");
-    await userEvent.click(within(notice).getByRole("button", { name: "Add roads for all of France" }));
+    planner();
+    await chooseEnds();
+    expect(await within(head()).findByText("The route could not be planned")).toBeInTheDocument();
+    expect(within(head()).getByText(/more than 40 km from any main road kept for France/)).toBeInTheDocument();
+    await userEvent.click(within(head()).getByRole("button", { name: "Add roads for all of France" }));
     expect(onOpenNetworks).toHaveBeenCalledWith(["FR"]);
-    expect(within(notice).getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    expect(within(head()).getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });
 

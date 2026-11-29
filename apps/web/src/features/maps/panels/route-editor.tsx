@@ -208,7 +208,7 @@ export function RouteEditor({
           >
             <Crosshair /> Add a point at the centre of the map
           </Button>
-          <p className="text-small text-ink-muted max-md:hidden">
+          <p className="text-small text-ink-muted phone:hidden">
             With the keyboard: move the map with the arrow keys, then press <Kbd>Enter</Kbd> to add a point at its centre.
           </p>
         </div>
@@ -256,7 +256,7 @@ export function RouteEditor({
                       {index === 0 ? "Start" : formatDistance(result.legs[index - 1]!.totalMeters)}
                       {index === selected ? <span className="sr-only">, chosen on the map</span> : null}
                     </span>
-                    <span className="shrink-0 font-mono text-micro text-ink-muted max-md:hidden">
+                    <span className="shrink-0 font-mono text-micro text-ink-muted phone:hidden">
                       {point.lat.toFixed(4)}, {point.lon.toFixed(4)}
                     </span>
                   </button>

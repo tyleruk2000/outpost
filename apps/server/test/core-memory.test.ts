@@ -113,7 +113,7 @@ describe("the limits a container sets", () => {
     expect(readMemory(root)).toEqual({ free: 824 * MiB, limit: 1024 * MiB });
   });
 
-  it("leaves the walking and cycling build out of the heavy work: it runs in a container of its own", () => {
+  it("leaves Outpost's walking and cycling task out of the heavy job types: the build runs in the service, counted as outside work", () => {
     expect(HEAVY_JOB_TYPES.has("streets.build")).toBe(false);
   });
 });
@@ -312,6 +312,45 @@ describe("heavy jobs when memory is low", () => {
     gates.get("big")!();
     await until(() => gates.has("pdf"));
     gates.get("pdf")!();
+    await queue.whenIdle(2000);
+    await queue.close();
+  });
+
+  it("counts heavy work running outside Outpost (the streets service's build) like a heavy job", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const free = { bytes: 300 * MiB };
+    const { queue, gates } = setup(free);
+    let building = true;
+    queue.addOutsideWork(() =>
+      building ? [{ id: "streets1", type: "streets.build", title: "Kent: walking and cycling", state: "running" }] : [],
+    );
+    queue.start();
+    const a = queue.enqueue("heavy.a", {}, { title: "Reading France" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(queue.get(a.id)?.state).toBe("queued");
+    expect(queue.get(a.id)?.progressMessage).toBe(
+      "Waiting for memory: “Kent: walking and cycling” is running, and only 300 MB is free. This starts when one of them ends or more is free.",
+    );
+    expect(queue.detail(a.id).waiting.running.map((job) => job.title)).toEqual(["Kent: walking and cycling"]);
+    expect(queue.outsideHeavy().map((job) => job.id)).toEqual(["streets1"]);
+    // The build ends: looked at again, it starts.
+    building = false;
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(queue.get(a.id)?.state).toBe("running");
+    gates.get("a")!();
+    await vi.advanceTimersByTimeAsync(0);
+    await queue.close();
+  });
+
+  it("does not let outside work that cannot be read stop a heavy job starting", async () => {
+    const { queue, gates } = setup({ bytes: 10 * MiB });
+    queue.addOutsideWork(() => {
+      throw new Error("unreadable");
+    });
+    queue.start();
+    queue.enqueue("heavy.a", {}, { title: "Reading France" });
+    await until(() => gates.has("a"));
+    gates.get("a")!();
     await queue.whenIdle(2000);
     await queue.close();
   });

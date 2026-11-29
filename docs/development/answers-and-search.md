@@ -229,8 +229,14 @@ Other sources' results are scored by `rescore` from what they show (title, subti
 snippet). Local sources (places, repeaters) go to `places`, not `results`, unless their
 kind was asked for; `placesFirst` when the query looks like a name, callsign or frequency.
 Meaning is blended by `blendMeaning`: a result found both ways scores
-`1 − (1 − words)(1 − meaningScore × MEANING_LIFT)` (0.5; full weight let own items, which have
-vectors, pass better reference articles, which have none); one found by meaning alone
+`1 − (1 − words)(1 − max(0, meaningScore − typical) × MEANING_LIFT)` (0.5; full weight let own
+items, which have vectors, pass better reference articles, which have none). `typical`
+(`typicalMeaning`) is the median meaning score of the results found both ways: lifted by the whole
+meaning score, every own item rose against every article, which never has a vector, and with the
+built-in model the household questions scored 0.838 against 0.840 by words alone (outpost-0vri.17;
+0.844 lifted from the median). The median is taken among the first `RANKED_AT_LEAST` (20) results
+by their words, and a search always ranks at least that many whatever page is asked for, so the
+pages of a list follow on (two pages of five are the list of ten). One found by meaning alone
 (“Similar in meaning”) must be within `SIMILARITY_WINDOW` (0.2) of the nearest and, beside words
 (`BESIDE_WORDS`), at least `MEANING_FLOOR` (0.3, as for answers) similar, at most `MEANING_ONLY_MOST`
 (8) of them, never a contact; on "By meaning" (`MEANING_ONLY`) none of these apply. When the keyword
@@ -341,6 +347,41 @@ word).
   written after the review, before anything was run), each reported apart. At that point: main
   0.772, first held-out set 0.435, blind-a 0.640, blind-b 0.448 (own items alone: main 0.933,
   held-out 0.832). The web page "How search was tuned" says what happened.
+  With the built-in model present, the held-out questions are also run with search by meaning
+  on, as a household has it, and reported (never asserted). While outpost-0vri.18 was worked on
+  (28 November 2026) the held-out results were looked at one by one, and a rule was tried for
+  some of them (a question's "thing" weighted up when no page holds every word; dropped after
+  review). Eight questions, those looked at most closely or named in notes, were retired from
+  the blind set into `queries.json` as set "retired-blind-28-nov", reported on their own line
+  and left out of what the main measures assert. No gain is claimed for that work. What it
+  found, by kind of failure: most of the gap is the recorded reference collections, which hold
+  little for questions they were not recorded for (own items alone 0.933 against 0.832 then);
+  most of the rest were questions sharing no word with their answers, which words cannot find
+  and meaning partly does. On the 32 left (13 blind-a, 19 blind-b): 0.606, blind-b 0.464, own
+  items alone 0.967; with meaning the same, own items 0.973; the main set 0.774, with meaning
+  0.780. These are higher than before only because the eight retired were among the hardest
+  (0.298 on their own): a selection, not an improvement. The 32 had their results seen in the
+  same work, though nothing was changed for them, so they are no longer blind either: new
+  held-out questions are needed, written by someone who has not seen the rules or the results.
+- `scripts/search-eval/owner-29-nov.json` (set "owner-29-nov"): 23 questions the owner wrote
+  on 29 November 2026, kept exactly as typed ("how do I preserver a fish", "how to navigate
+  with a compose", "how do preserve meat"). Graded as `held-out.json` is (fixture items by id,
+  patterns for the recorded collections), from what the library's items and the recorded
+  collections hold, before any search was run for them; where the library holds nothing that
+  answers one, its `expect` says so (the right behaviour is to say so, or to point to a
+  reference collection). The test reports it on its own lines ("owner-29-nov", and the library's
+  own items alone), with search by meaning too when the built-in model is here, and asserts
+  nothing. It is NEVER to be tuned against: no ranking rule, synonym, word form, spelling rule,
+  stop word, threshold or fixture item may be added or changed with one of these questions in
+  view, and their results are not to be worked through one by one. A question that is must be
+  retired into `queries.json`, as "retired-blind-28-nov" was. First run (measurement only,
+  nothing changed): nDCG@5 0.506, success@3 52%, zero results 9% (main set 0.774); own items
+  alone 0.722; with search by meaning 0.508, own items 0.811. Twelve of the 23 have nothing in
+  the fixture library that answers them (headlights, bump starting, catching fish or animals,
+  curing meat, a solar still, sprains, fitness, exercise, rucking, where to get seeds); for
+  "how do I preserver a fish" the library holds canning only. Note that a question whose only
+  graded results are grade 1 scores 1.00 when those come first ("change headlight", "how to
+  catch animal"): read such a score with its `expect`.
 - `node scripts/search-eval.mjs http://host:8080` runs it against a running Outpost with
   GET requests only and grades by pattern, each set apart as well (a dropped connection is
   asked once more); `--rescore` also orders that server's

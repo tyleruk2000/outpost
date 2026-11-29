@@ -1,0 +1,105 @@
+/** Which model Maps has at a screen's size and pointer (hooks.ts), and where it keeps the map's centre (use-map-padding.ts). */
+import { renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { isWideNow, useIsDesktop, useSheetAtSide } from "./hooks";
+import { mapPadding } from "./use-map-padding";
+
+const original = window.matchMedia;
+afterEach(() => {
+  window.matchMedia = original;
+});
+
+/** A stand-in for the browser's media queries: widths in rem at 16 px, and the primary pointer. */
+function screen(width: number, pointer: "fine" | "coarse" | "none") {
+  const feature = (part: string) => {
+    const [name, value] = part
+      .replace(/[()]/g, "")
+      .split(":")
+      .map((each) => each.trim());
+    const rem = Number.parseFloat(value ?? "0") * 16;
+    if (name === "min-width") return width >= rem;
+    if (name === "max-width") return width <= rem;
+    if (name === "pointer") return pointer === value;
+    throw new Error(`Not understood: ${part}`);
+  };
+  window.matchMedia = ((query: string) => ({
+    matches: query.split(",").some((alternative) => alternative.split(" and ").every((part) => feature(part.trim()))),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  })) as unknown as typeof window.matchMedia;
+}
+
+describe("the model Maps has", () => {
+  it.each([
+    [390, "coarse", false, false],
+    [820, "coarse", false, true],
+    [1023, "coarse", false, true],
+    [820, "fine", true, false],
+    [800, "none", true, false],
+    [1024, "coarse", true, false],
+    [1440, "fine", true, false],
+  ] as const)("at %i px with a %s pointer: wide %s, the sheet at the side %s", (width, pointer, wide, side) => {
+    screen(width, pointer);
+    expect(renderHook(() => useIsDesktop()).result.current).toBe(wide);
+    expect(isWideNow()).toBe(wide);
+    expect(renderHook(() => useSheetAtSide()).result.current).toBe(side);
+  });
+});
+
+describe("where the map keeps its centre", () => {
+  const base = {
+    isDesktop: false,
+    compact: false,
+    side: false,
+    detent: "peek" as const,
+    peekHeight: 82,
+    clear: { top: 66, bottom: 98, held: 98 },
+    printing: false,
+    inTask: false,
+    taskHeight: 0,
+    height: 800,
+    width: 760,
+    rem: 16,
+  };
+
+  it("on a phone keeps the lowered sheet and the readout at the foot, and the centre two fifths down", () => {
+    const { padding, dockRoom } = mapPadding(base);
+    expect(padding.left).toBe(0);
+    expect(padding.bottom).toBeGreaterThan(82 + 98);
+    expect(dockRoom).toBeGreaterThan(0);
+  });
+
+  it("beside the sheet at the leading edge keeps the panel's width on the left, and only the readout at the foot", () => {
+    const { padding, spare, dockRoom } = mapPadding({ ...base, side: true, detent: "full" });
+    expect(padding).toEqual({ top: 66, right: 0, bottom: 98, left: 384 });
+    expect(spare).toBe(0);
+    // A card in the sheet's place has the panel's whole height.
+    expect(dockRoom).toBe(776);
+  });
+
+  it("beside the sheet, with the largest text, keeps no more than 55% of the map's width for it", () => {
+    expect(mapPadding({ ...base, side: true, rem: 24, width: 664, detent: "full" }).padding.left).toBe(365);
+  });
+
+  it("beside the sheet lowered, or a task's low sheet, keeps only its height at the foot, not the panel's width", () => {
+    const lowered = mapPadding({ ...base, side: true, detent: "peek" }).padding;
+    expect(lowered.left).toBe(0);
+    expect(lowered.bottom).toBe(98);
+    const low = mapPadding({ ...base, side: true, inTask: true, taskHeight: 300 }).padding;
+    expect(low.left).toBe(0);
+    expect(low.bottom).toBe(300);
+  });
+
+  it("beside the sheet, a tall task's sheet does not move the centre up", () => {
+    const { padding } = mapPadding({ ...base, side: true, inTask: true, taskHeight: 500 });
+    expect(padding.bottom).toBe(98);
+    expect(padding.left).toBe(384);
+  });
+
+  it("on a wide screen keeps the room of the column of named buttons on the right", () => {
+    const { padding, dockRoom } = mapPadding({ ...base, isDesktop: true });
+    expect(padding).toEqual({ top: 16, right: 108, bottom: 0, left: 0 });
+    expect(dockRoom).toBeUndefined();
+  });
+});

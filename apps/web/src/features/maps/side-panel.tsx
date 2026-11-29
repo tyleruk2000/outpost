@@ -1,77 +1,32 @@
 /**
- * The panel beside the map (desktop), with its five tabs, and the sheet over the map's lower
- * edge (phones), which holds the Maps list and the pages it leads to (browse/maps-list.tsx).
+ * The panel beside the map (wide screens), with Directions at its head and the Maps list under
+ * it, and the sheet over the map's lower edge (phones), which holds the Maps list and the pages
+ * it leads to (browse/maps-list.tsx). On an iPad held upright the sheet is at the leading edge.
  */
 import { PanelLeftClose } from "lucide-react";
-import { type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger, Tooltip } from "@/components/ui/misc";
+import { Tooltip } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
 
+/** What a `?tab=` link names, and what was kept as the panel's tab before the Maps list (browse/sheet-page.ts). */
 export const PANEL_TABS = ["places", "routes", "layers", "offline", "sun"] as const;
 export type PanelTab = (typeof PANEL_TABS)[number];
 
-/**
- * Shorter names shown on the tab, with the full name as its accessible name: five full names
- * do not fit on one line in the side panel or on a 390 px phone, and "Sun" went on a second.
- */
-const SHORT_LABELS: Partial<Record<PanelTab, string>> = { offline: "Offline" };
-
-const TAB_LABELS: Record<PanelTab, string> = { places: "Places", routes: "Routes", layers: "Layers", offline: "Offline maps", sun: "Sun" };
-
-export function PanelTabs({
-  tab,
-  onTabChange,
-  onTabPress,
-  counts,
-  children,
-}: {
-  tab: PanelTab;
-  onTabChange: (tab: PanelTab) => void;
-  /** Any press on a tab, including the one already showing. */
-  onTabPress?: () => void;
-  counts: Partial<Record<PanelTab, number>>;
-  children: Record<PanelTab, ReactNode>;
-}) {
+export function DesktopPanel({ onCollapse, children, ref }: { onCollapse: () => void; children: ReactNode; ref?: Ref<HTMLElement> }) {
   return (
-    <Tabs value={tab} onValueChange={(next) => onTabChange(next as PanelTab)} className="flex min-h-0 flex-1 flex-col">
-      {/* Five names and two counts fit across a 320 px phone at the usual text size, with "Offline maps" written "Offline"
-          (its full name is still its accessible name). Where they do not (larger text, a zoomed page, counts in the
-          hundreds) the row takes a second line: a name that had slid off the edge of a row that scrolls was a tab nobody found.
-          The two lines sit close: each name has its own height to touch, and the map has little enough room there. */}
-      <TabsList className="shrink-0 gap-y-0 px-4 max-[23rem]:gap-x-3 max-[23rem]:px-3">
-        {PANEL_TABS.map((item) => (
-          <TabsTrigger
-            key={item}
-            value={item}
-            onClick={onTabPress}
-            aria-label={SHORT_LABELS[item] ? TAB_LABELS[item] : undefined}
-            className="max-md:min-h-[44px] md:pointer-coarse:min-h-[44px] max-md:min-w-[44px] md:pointer-coarse:min-w-[44px] max-md:justify-center md:pointer-coarse:justify-center"
-          >
-            {SHORT_LABELS[item] ?? TAB_LABELS[item]}
-            {counts[item] ? <span className="tabular text-micro font-normal text-ink-muted">{counts[item]}</span> : null}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      {PANEL_TABS.map((item) => (
-        <TabsContent
-          key={item}
-          value={item}
-          className="flex min-h-0 flex-1 flex-col focus-visible:-outline-offset-2 data-[state=inactive]:hidden"
-        >
-          {/* The tab's name as a heading a screen reader can find, between the screen's h1 and the tab's own h3s. */}
-          <h2 className="sr-only">{TAB_LABELS[item]}</h2>
-          {children[item]}
-        </TabsContent>
-      ))}
-    </Tabs>
-  );
-}
-
-export function DesktopPanel({ onCollapse, children }: { onCollapse: () => void; children: ReactNode }) {
-  return (
-    <aside aria-label="Places, routes and offline maps" className="flex w-[22rem] shrink-0 flex-col border-r border-border bg-page">
+    <aside ref={ref} aria-label="Directions, places and routes" className="flex w-[22rem] shrink-0 flex-col border-r border-border bg-page">
       <div className="flex h-14 shrink-0 items-center justify-between gap-2 pr-2 pl-4">
         <h1 className="font-title text-heading text-ink">Maps</h1>
         {/* The screen under Maps, linked from its own content as every parent screen does. */}
@@ -87,7 +42,8 @@ export function DesktopPanel({ onCollapse, children }: { onCollapse: () => void;
           </Button>
         </Tooltip>
       </div>
-      {children}
+      {/* Directions, then the Maps list: the two scroll as one where a route's steps are long. */}
+      <div className="scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
     </aside>
   );
 }

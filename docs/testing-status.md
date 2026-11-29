@@ -25,6 +25,11 @@ of what each feature does are in its own guide.
   with a stand-in for Docker, not on a Pi. Walking and cycling building on a NAS connected by
   `nas-share.sh` (the streets service may now write there) is untried: the one Pi built its streets
   on its own disk. The scripts' checks run with `deploy/pi/test/scripts.sh`.
+- Walking and cycling builds going wrong (Try again, the service's container stopped mid-build, a
+  power cut with the service restarting, a full disk on the copy back, a cancel as the build ends)
+  are tested against a stand-in for the service and the sidecar script with stand-ins for
+  Valhalla's tools, not on a Pi: the heartbeat's 3 minutes against a real Pi's start-up after a
+  power cut, a real ENOSPC from Docker's volume, and the new image are untried there.
 
 ### Phones and browsers
 

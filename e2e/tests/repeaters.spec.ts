@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { MAPS_PANEL, openLayers, setLayer } from "./maps-phone";
 
 /** A list of made-up stations in the layout of one of the ETCC's files; see apps/server/test/fixtures/repeaters. */
 const LIST = path.join(import.meta.dirname, "../../apps/server/test/fixtures/repeaters/etcc-status.csv");
@@ -120,10 +121,13 @@ test.describe("repeaters", () => {
     const map = page.locator(".outpost-map canvas").first();
     const plain = await map.screenshot();
 
-    const button = page.getByRole("button", { name: "Repeaters", exact: true });
-    await expect(button).toHaveAttribute("aria-pressed", "false");
+    // A switch in the Layers popover.
+    const layers = await openLayers(page);
+    const button = layers.getByRole("switch", { name: "Repeaters", exact: true });
+    await expect(button).toHaveAttribute("aria-checked", "false");
     await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(button).toHaveAttribute("aria-checked", "true");
+    await layers.getByRole("button", { name: "Done" }).click();
     await expect.poll(async () => (await map.screenshot()).equals(plain), { timeout: 10_000 }).toBe(false);
     await idle(page);
 
@@ -156,13 +160,14 @@ test.describe("repeaters", () => {
     // No terrain is installed here, and the check says so rather than calling the path clear.
     await expect(panel.getByText(/terrain/i).first()).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("tab", { name: /Places/ })).toBeVisible();
+    // The panel is Directions and the Maps list again.
+    await expect(page.locator(MAPS_PANEL).getByRole("button", { name: /^Places/ })).toBeVisible();
 
     // Switched off, it is off the next time too.
-    await button.click();
+    await setLayer(page, "Repeaters", false);
     await page.reload();
     await idle(page);
-    await expect(page.getByRole("button", { name: "Repeaters", exact: true })).toHaveAttribute("aria-pressed", "false");
+    await expect((await openLayers(page)).getByRole("switch", { name: "Repeaters", exact: true })).toHaveAttribute("aria-checked", "false");
     expect(errors).toEqual([]);
   });
 

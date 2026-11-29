@@ -193,7 +193,8 @@ function PlaceForm({ place, draft, task, formId }: { place: PlaceInHand; draft: 
   onEscape.current = { changed, close: place.onClose, request: task.requestClose };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector('[role="dialog"],[role="alertdialog"]')) return;
+      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector('[role="dialog"]:not([hidden]),[role="alertdialog"]'))
+        return;
       event.preventDefault();
       onEscape.current.request(onEscape.current.changed, onEscape.current.close);
     };

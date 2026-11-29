@@ -11,8 +11,6 @@ import type {
   RoadNetworkInstallRequest,
   RoadNetworkInstallResponse,
   RoadNetworksResponse,
-  RoadRouteRequest,
-  RoadRouteResult,
   SavedRoadRouteDto,
   SavedRoadRoutesResponse,
   SaveRoadRouteRequest,
@@ -69,10 +67,6 @@ export function useRoadCoverage(points: ReadonlyArray<{ lat: number; lon: number
     refetchInterval: (query) => (query.state.data?.countries.some((country) => country.state === "downloading") ? 2_000 : false),
   });
 }
-
-/** Plans a route. One at a time; leaving the panel drops the answer. */
-export const usePlanRoadRoute = () =>
-  useMutation({ mutationFn: (request: RoadRouteRequest) => api.post<RoadRouteResult>("/api/roads/route", request) });
 
 export const useSavedRoadRoutes = () =>
   useQuery({ queryKey: roadsKeys.routes, queryFn: () => api.get<SavedRoadRoutesResponse>("/api/roads/routes"), select: (d) => d.routes });

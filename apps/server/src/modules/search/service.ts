@@ -561,12 +561,38 @@ export function meaningScore(similarity: number): number {
 export const SAME_MEANING = 0.6;
 
 /**
- * How much meaning lifts a result the words found: half its meaning score. At full weight,
- * the library's own items, which have vectors, rose above better reference articles, which
- * have none (fixture, with reference collections: nDCG@5 0.826 at full weight, 0.838 at half,
+ * How much meaning lifts a result the words found: half of how much its meaning score is above the typical one
+ * (`typicalMeaning`). At full weight, the library's own items, which have vectors, rose above better reference
+ * articles, which have none (fixture, with reference collections: nDCG@5 0.826 at full weight, 0.838 at half,
  * against 0.836 by words alone); among the library's own results half and full did the same.
  */
 export const MEANING_LIFT = 0.5;
+
+/**
+ * The fewest results a search ranks, whatever page is asked for: the words' and meaning's candidates and what meaning
+ * lifts from (`typicalMeaning`) are then the same for the first page of five and the second, and the pages follow on
+ * from each other as the list of ten does. Ranked from the page alone, the second page had another typical result,
+ * so the order of the first changed with it, and a result could be on two pages or on none.
+ */
+export const RANKED_AT_LEAST = 20;
+
+/**
+ * What meaning lifts from: the median meaning score of the results the words found that meaning found too, among the
+ * first `RANKED_AT_LEAST` results by their words. Only the
+ * library's own items have vectors; a reference article never does, so lifted by its whole meaning score every own
+ * item rose against every article, the near and the barely near alike ("Generator manual" above the articles on power
+ * cuts, "Kit list" above those on boiling water: the household questions with meaning 0.838 against 0.840 by words
+ * alone, outpost-0vri.17). Lifted by how much nearer it is than the typical one, an item rises only past the others
+ * meaning can see, and the list as a whole keeps the place the words gave it beside what meaning cannot see, on the
+ * Search screen too, where the reference articles are merged in after. A result less near than the typical one keeps
+ * its words' score: it is never lowered. With a single result found both ways, that one is the typical one.
+ */
+export function typicalMeaning(scores: number[]): number {
+  if (scores.length === 0) return 0;
+  const sorted = [...scores].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
 
 /**
  * The least similarity a result found by meaning alone needs beside results found by words, the same as a passage
@@ -660,8 +686,9 @@ export interface WordsHeld {
 export const resultKey = (result: { kind: string; entityId: string }) => `${result.kind}:${result.entityId}`;
 
 /**
- * Words and meaning on one scale. A result found both ways scores 1 - (1 - words)(1 - meaning
- * × `MEANING_LIFT`): more than by words alone, never above 1. Found by meaning alone ("Similar in meaning"), it
+ * Words and meaning on one scale. A result found both ways scores 1 - (1 - words)(1 - (meaning - typical)
+ * × `MEANING_LIFT`), typical being `typicalMeaning` and the difference never below 0: never less than by words alone,
+ * never above 1. Found by meaning alone ("Similar in meaning"), it
  * scores its meaning, always less than every result holding every word, and is left out when
  * it is more than `SIMILARITY_WINDOW` behind the nearest or less similar than `MEANING_FLOOR`.
  * No floor tells all nonsense from a real question: in a library of 59,000 passages "zzqx flurble"
@@ -686,6 +713,13 @@ export function blendMeaning(
     return held.everyWord.has(key) && near !== undefined && nearEnough(near.score);
   });
   const floor = backed ? alone.floor : Math.max(alone.floor, alone.unanchored);
+  const typical = typicalMeaning(
+    byWords
+      .slice(0, RANKED_AT_LEAST)
+      .map((result) => meaning.get(resultKey(result)))
+      .filter((near): near is SearchResult => near !== undefined)
+      .map((near) => meaningScore(near.score)),
+  );
   const confirmed = new Set<string>();
   const blended = byWords.map((result) => {
     const key = resultKey(result);
@@ -694,7 +728,7 @@ export function blendMeaning(
     meaning.delete(key);
     if (held.otherSense?.has(key)) return { ...result, sources: [...new Set([...result.sources, ...near.sources])] };
     const words = Math.min(1, result.score * weights.keywordWeight);
-    const sense = Math.min(1, meaningScore(near.score) * weights.semanticWeight * MEANING_LIFT);
+    const sense = Math.min(1, Math.max(0, meaningScore(near.score) - typical) * weights.semanticWeight * MEANING_LIFT);
     const same = held.trusted.has(key) && held.everyWord.has(key) && near.score >= SAME_MEANING;
     if (same) confirmed.add(key);
     return {
@@ -722,6 +756,7 @@ export function intentFor(parsed: ParsedQuery): Intent {
   return intentOf({
     words: parsed.required.flatMap((term, index) => [term, ...(parsed.alternatives?.[index] ?? [])]),
     ignored: parsed.ignored ?? [],
+    practical: parsed.practical,
   });
 }
 
@@ -1198,7 +1233,8 @@ export function createSearchService(ctx: AppContext): SearchService {
         const parts = scoreFields(terms, fields);
         if (parts.found === 0 || parts.coverage < RELAXED_COVERAGE) return [];
         if (parts.found === parts.of) everyWord?.add(resultKey(result));
-        const answers = nouns && !(intent && saysWhatItIs(intent, { collection: result.collection, article: result.kind === "reference" }));
+        const answers =
+          nouns && !(intent?.medical && saysWhatItIs(intent, { collection: result.collection, article: result.kind === "reference" }));
         if (answers && titleIsAnswer(result.title, terms, nouns)) {
           // The words it lacks only say what to do ("treat"): scored on the words a title would hold, it holds them all.
           const held = new Set(nouns.map((noun) => noun.toLowerCase()));
@@ -1453,7 +1489,8 @@ export function createSearchService(ctx: AppContext): SearchService {
       const started = performance.now();
       const limit = Math.min(Math.max(params.limit ?? 20, 1), 100);
       const offset = Math.max(params.offset ?? 0, 0);
-      const window = limit + offset;
+      // Ranked from the same results whatever page is asked for (`RANKED_AT_LEAST`), so that pages follow on.
+      const window = Math.max(limit + offset, RANKED_AT_LEAST);
       const q = params.q.trim();
       const warnings: SearchResponse["warnings"] = [];
 
@@ -1741,16 +1778,20 @@ export function createSearchService(ctx: AppContext): SearchService {
     },
 
     stats() {
+      // Only what the current household may find: another household's plans, supplies and sheets are not counted.
+      const household = ctx.services.households.currentId();
       const entities: Record<string, number> = {};
-      for (const row of db
-        .select({ kind: searchEntities.kind, n: sql<number>`count(*)` })
-        .from(searchEntities)
-        .groupBy(searchEntities.kind)
-        .all()) {
-        entities[row.kind] = row.n;
+      for (const row of sqlite
+        .prepare(
+          `SELECT kind, json_extract(meta, '$.household') AS household, json_extract(meta, '$.households') AS households
+           FROM search_entities`,
+        )
+        .all() as Array<{ kind: string; household: unknown; households: unknown }>) {
+        if (!belongsTo({ kind: row.kind, households: householdsOf(row.household, row.households) }, household)) continue;
+        entities[row.kind] = (entities[row.kind] ?? 0) + 1;
       }
       const total = db.select({ n: sql<number>`count(*)` }).from(chunks).get()?.n ?? 0;
-      return { entities, chunks: total };
+      return { entities, chunks: total - unseen().size };
     },
 
     onChunksChanged(listener) {

@@ -277,9 +277,10 @@ was planned in.
 
 ## The web side
 
-`apps/web/src/features/maps/road-route/`: `road-route-panel.tsx` (the Routes tab's **Road
-route**: form, planned route, saved route, saved list), `point-field.tsx` (a point from the
-map's search, saved places or the map centre), `directions.tsx`, `plain-text.tsx`,
+Routes are planned by Directions (`apps/web/src/features/maps/directions/`: `use-directions.ts`,
+its picker, the phone's bar and sheet, and the wide panel's head). In
+`apps/web/src/features/maps/road-route/`: `saved-route-page.tsx` (a saved road route's page in
+Routes, and the list of saved routes), `directions.tsx`, `plain-text.tsx`,
 `layers.ts` (the `o-road-route` overlay), `route-map.ts` and `route-card.ts` (the print-kit card; the
 installed maps are read before the overview is drawn), `words.ts` (start and end lines,
 crossing choices, and `legLines`, which cuts the route's geometry into each leg's part by

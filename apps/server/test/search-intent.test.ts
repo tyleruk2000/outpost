@@ -97,6 +97,79 @@ describe("the kind of question", () => {
     expect(intent("store petrol safely").vehicle).toBe(false);
   });
 
+  // outpost-1cws, as a rule for every subject: asked how to do something, or what to do, an encyclopaedia's article
+  // says what the thing is; a manual, a guide or a questions and answers site says what to do.
+  it("counts an encyclopaedia's article for less than practical guidance when asked how to do something or what to do", () => {
+    const encyclopaedia = (q: string) =>
+      adjustFor(intent(q), { title: "Automotive battery", collection: "Wikipedia", tags: [], article: true });
+    for (const q of [
+      "how to change a car battery",
+      "how do I change a car battery",
+      "what to do when the car battery is flat",
+      "replace the car battery",
+    ]) {
+      expect(intent(q).practical, q).toBe(true);
+      expect(encyclopaedia(q).factor, q).toBeLessThan(1);
+      expect(encyclopaedia(q).notes, q).toContain("says what it is, not what to do");
+      const guide = adjustFor(intent(q), {
+        title: "Replacing a battery",
+        collection: "Motor Vehicle Mechanics Q&A",
+        tags: [],
+        article: true,
+      });
+      expect(guide.factor, q).toBeGreaterThan(encyclopaedia(q).factor);
+    }
+    // Not asking what to do: how something works, how long or how much, or just its name.
+    for (const q of ["how does a car battery work", "how long does a car battery last", "car battery", "replace car battery"]) {
+      expect(intent(q).practical, q).toBe(false);
+      expect(encyclopaedia(q).notes, q).not.toContain("says what it is, not what to do");
+    }
+    // The person's own pages and other kinds of reference collection are never judged so.
+    const own = adjustFor(intent("how to change a car battery"), { title: "Car battery", collection: "Wikipedia", tags: [] });
+    expect(own.notes).not.toContain("says what it is, not what to do");
+  });
+
+  it("knows a question asking how to do something or what to do by the order of its words", () => {
+    const practical = [
+      "how to change a tyre",
+      "How to tie a bowline",
+      "how do I boil water",
+      "how can we keep warm in a power cut",
+      "how should I store petrol",
+      "what to do for a burn",
+      "what to do if the power goes off",
+      "what do I do if a child swallows a battery",
+      "what should we do in a flood",
+      "treat a burn",
+      "change the wiper blades",
+      "fix my bike puncture",
+      "stop the bleeding",
+      "purify the stream water",
+    ];
+    const notPractical = [
+      "how long to boil an egg",
+      "how much to feed a dog",
+      "how many days to cure bacon",
+      "how far to walk in a day",
+      "how often to check tyre pressure",
+      "how old to babysit",
+      "how does a fridge work",
+      "what do bees eat",
+      "what do ticks look like",
+      "what is hypothermia",
+      "stop sign",
+      "use by date",
+      "change management",
+      "make of car",
+      "replace car battery",
+      "burn",
+    ];
+    for (const q of practical) expect(intent(q).practical, q).toBe(true);
+    for (const q of notPractical) expect(intent(q).practical, q).toBe(false);
+    // A title in the shape of a question reads as one: words alone cannot tell them apart.
+    expect(intent("how to train your dragon").practical).toBe(true);
+  });
+
   it("lowers a result plainly in another meaning of a word, unless the question asks for that meaning", () => {
     const railway = {
       title: "Canadian Pacific Railway",

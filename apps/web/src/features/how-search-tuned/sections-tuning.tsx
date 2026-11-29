@@ -476,8 +476,10 @@ export function FormulaSection() {
 }
 
 export function MeaningSection() {
-  const example = { words: 0.7, similarity: 0.55 };
+  const example = { words: 0.7, similarity: 0.55, typicalSimilarity: 0.4 };
   const sense = meaningScore(example.similarity);
+  const typical = meaningScore(example.typicalSimilarity);
+  const lift = (sense - typical) / 2;
   return (
     <Part id="meaning" title="Search by meaning, in depth">
       <Sub id="meaning-embeddings">Embeddings and cosine similarity</Sub>
@@ -550,14 +552,23 @@ export function MeaningSection() {
       <Sub id="meaning-together">How words and meaning are combined</Sub>
       <Prose>
         <p>The similarity becomes a score on the same scale: 0.2 or less earns nothing, 0.7 or more earns the most meaning can, 0.6.</p>
-        <p>A result found by its words and by meaning keeps its words’ score, and meaning fills half of what is left.</p>
+        <p>
+          A result found by its words and by meaning keeps its words’ score. Meaning lifts it by how much nearer it is than the typical
+          result found both ways: the middle one of their meaning scores.
+        </p>
+        <p>
+          Only your own pages have vectors; an article in a reference collection never does. Lifted by its whole meaning score, every page
+          of yours would rise above every article, the barely near as well as the near. Measured from the typical one, meaning only reorders
+          what it can see.
+        </p>
       </Prose>
       <Sum>
-        words 0.70, similarity 0.55 → meaning score 0.6 × (0.55 − 0.2) ÷ 0.5 = {two(sense)} → half of it, {two(sense / 2)} → 1 − (1 − 0.70)
-        × (1 − {two(sense / 2)}) = {three(blended(example.words, example.similarity))}
+        words 0.70, similarity 0.55 → meaning score 0.6 × (0.55 − 0.2) ÷ 0.5 = {two(sense)}; the typical one, similarity 0.40, scores{" "}
+        {two(typical)} → half the difference, {two(lift)} → 1 − (1 − 0.70) × (1 − {two(lift)}) ={" "}
+        {three(blended(example.words, example.similarity, typical))}
       </Sum>
       <Prose>
-        <p>The score can only rise, and never past 1.</p>
+        <p>The score can only rise, and never past 1. A result less near than the typical one keeps its words’ score.</p>
         <p>
           A result found by meaning alone, with none of your words, is marked “Similar in meaning”. Its score is at most {MEANING_CEILING},
           and always just below the lowest result that holds all your words.
@@ -683,6 +694,23 @@ export function LessonsSection() {
           that day: 20 before any of their results were seen (their average was looked at while working, nothing was changed for them), and
           20 written after the review, before anything was run. They are reported apart. Their numbers are the honest ones, and they are
           lower than the main set’s.
+        </p>
+        <p>
+          It happened again later that day. Working on the gap, the held-out results were looked at one question at a time, and a rule was
+          tried for some of them. The review caught it. The rule was dropped, and the eight questions looked at most closely were retired
+          from the held-out set into the main set, on a line of their own. No gain is claimed from that work.
+        </p>
+        <p>
+          The 32 left score higher than the 40 did, but only because the eight retired were among the hardest. And their results were seen
+          too. A held-out set stays honest only while nobody tuning looks at it, so new questions are needed, written by someone who has not
+          seen the rules.
+        </p>
+        <p>
+          On 29 November 2026 the owner wrote 23 such questions, typed as people type, slips included (“how do I preserver a fish”). They
+          were graded from what the library holds before any search was run for them, and are reported on a line of their own. They are
+          never to be tuned against. First run: 0.506 against 0.774 on the main set, 0.722 on the library’s own items alone. A dozen of them
+          ask about things the test library holds nothing on, such as sprains, fitness, trapping or a solar still: there, a low score means
+          missing pages, not bad search.
         </p>
       </Prose>
       <Sub id="lessons-ablation">Ablation: take one change out</Sub>

@@ -30,11 +30,13 @@ const MiB = 1024 * 1024;
  *   can be hundreds of megabytes to read. Text, Markdown, HTML and audio tags are not.
  * - `document.ocr`: a worker with a 1 GB heap, plus decoded pictures of up to 40 MP.
  *
- * Not here: `streets.build`. A Valhalla build runs in the streets service, another
- * container with its own cap, and stops itself below 800 MB available; Outpost's job only
- * watches it. Counted as heavy, it held text extraction, OCR and the semantic index back for
- * the hours a build takes, for memory none of them would have taken from it. What it uses
- * of the computer still shows in the memory available (MemAvailable), which the others read.
+ * Not here: `streets.build`. Outpost's task only follows a Valhalla build, which runs in the
+ * streets service (another container, up to 2.3 GB for Great Britain, stopping itself below
+ * 800 MB available); counted as a heavy job, the task would hold others back while it only
+ * waits its turn. Instead the streets module tells the job runner about the build itself
+ * (`JobQueue.addOutsideWork`) for as long as the service says it is building: then a heavy
+ * job waits beside it when memory is low, as it would beside a heavy job of Outpost's own,
+ * and starts at once when memory is plentiful.
  */
 export const HEAVY_JOB_TYPES: ReadonlySet<string> = new Set([
   "maps.country-file.read",

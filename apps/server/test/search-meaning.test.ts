@@ -1,5 +1,5 @@
 /** How meaning is put on the one scale of the results list (service.ts, `blendMeaning`). */
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   besideWordsFor,
   blendMeaning,
@@ -11,6 +11,7 @@ import {
   type SearchResult,
 } from "../src/modules/search/service.ts";
 import { BUILT_IN_MODEL_ID } from "../src/modules/semantic/built-in-model.ts";
+import { createTestApp, type TestApp } from "./helpers.ts";
 
 const result = (entityId: string, score: number, sources = ["keyword"], why = "All 3 words"): SearchResult => ({
   kind: "note",
@@ -35,11 +36,30 @@ const held = (everyWord: string[], trusted: string[] = []) => ({
 });
 
 describe("meaning in the list of results", () => {
-  it("lifts a result the words found by half its meaning score", () => {
-    const [both] = blendMeaning([result("a", 0.6)], [near("a", 0.7)], weights, held(["a"]));
-    expect(both!.score).toBeCloseTo(1 - 0.4 * (1 - MEANING_CEILING * MEANING_LIFT), 3);
+  it("lifts a result the words found by half of how much nearer in meaning it is than the typical one found both ways", () => {
+    const [both, less] = blendMeaning([result("a", 0.6), result("b", 0.5)], [near("a", 0.7), near("b", 0.4)], weights, held(["a", "b"]));
+    const typical = (meaningScore(0.7) + meaningScore(0.4)) / 2;
+    expect(both!.score).toBeCloseTo(1 - 0.4 * (1 - (MEANING_CEILING - typical) * MEANING_LIFT), 3);
     expect(both!.why).toBe("All 3 words, and by meaning");
     expect(both!.sources).toEqual(["keyword", "semantic"]);
+    // Less near than the typical one: its words' score, never less.
+    expect(less!.score).toBe(0.5);
+  });
+
+  // outpost-0vri.17: a reference article has no vector, so meaning can never lift it. Lifted by its meaning alone,
+  // whatever it was, the library's own results rose above better reference articles ("Generator manual" above
+  // articles on power cuts): meaning orders what it can see among itself, and leaves the rest where the words put them.
+  it("does not lift the library's own results above reference articles for being found by meaning at all", () => {
+    const article = { ...result("article", 0.62), kind: "reference" };
+    const list = blendMeaning(
+      [article, result("own", 0.6), result("other", 0.55)],
+      [near("own", 0.5), near("other", 0.5)],
+      weights,
+      held(["own", "other"]),
+    );
+    expect(list.map((item) => item.entityId)).toEqual(["article", "own", "other"]);
+    const [first] = blendMeaning([article, result("own", 0.6)], [near("own", 0.7)], weights, held(["own"]));
+    expect(first!.entityId).toBe("article");
   });
 
   it("never puts a result found by meaning alone above one holding every word, and says what it is", () => {
@@ -119,5 +139,56 @@ describe("meaning in the list of results", () => {
     expect(loose.map((item) => item.entityId)).toEqual(["forum", "manual"]);
     const partly = blendMeaning([forum, manual], [near("forum", 0.75), near("manual", 0.7)], weights, held(["forum"], ["manual"]));
     expect(partly.map((item) => item.entityId)).toEqual(["forum", "manual"]);
+  });
+});
+
+describe("meaning across pages of results", () => {
+  let app: TestApp | undefined;
+  afterEach(async () => {
+    await app?.close();
+    app = undefined;
+  });
+
+  // What meaning lifts from (`typicalMeaning`) is worked out from the same results whatever page is asked for: from
+  // the page alone, the second page had another typical result, so the first page's order changed with it and a
+  // result could be on two pages or on none.
+  it("lists the same results in the same order, page by page or all at once", async () => {
+    // Pages of a few words each, made the same way every time (a seeded generator), as did go wrong: with two pages
+    // of five, two results changed places between the pages and the list of ten, and in another such library one
+    // result of the ten was on neither page.
+    for (const trial of [3, 14]) {
+      let seed = trial * 7919;
+      const next = (below: number) => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return (seed >>> 8) % below;
+      };
+      const words = ["kettle", "stove", "boil", "water", "tea", "pan", "fire", "camp", "fuel", "cup", "lid", "handle", "shed", "gas"];
+      app = await createTestApp();
+      for (let index = 0; index < 16; index += 1) {
+        const text = Array.from({ length: 3 + next(10) }, () => words[next(words.length)]).join(" ");
+        const title = Array.from({ length: 1 + next(3) }, () => words[next(words.length)]).join(" ");
+        app.ctx.services.search.upsert({
+          kind: "note",
+          entityId: `n${index}`,
+          title,
+          url: `/notes/n${index}`,
+          sections: [{ text: `kettle ${text}` }],
+        });
+      }
+      await app.api("PATCH", "/api/settings", { "search.semantic.enabled": true, "search.semantic.provider": "demo" });
+      expect((await app.api("POST", "/api/semantic/index")).status).toBe(200);
+      await app.ctx.jobs.whenIdle();
+      const page = async (extra: string) => {
+        const { body } = await app!.api("GET", `/api/search?q=kettle+stove+boil&reference=later${extra}`);
+        expect(body.mode).toBe("hybrid");
+        return (body.results as Array<{ entityId: string }>).map((result) => result.entityId);
+      };
+      const all = await page("&limit=10");
+      expect(all.length, `trial ${trial}`).toBeGreaterThan(3);
+      expect([...(await page("&limit=5")), ...(await page("&limit=5&offset=5"))], `trial ${trial}`).toEqual(all);
+      expect(await page("&limit=3"), `trial ${trial}`).toEqual(all.slice(0, 3));
+      await app.close();
+      app = undefined;
+    }
   });
 });

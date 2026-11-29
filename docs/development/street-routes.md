@@ -53,9 +53,9 @@ POST /api/streets/tiles ─▶ tiles.ts: task streets.build writes request.json,
 
 | File | Who writes it | What |
 | --- | --- | --- |
-| `request.json` | Outpost | `{ id, name, extracts: [absolute paths], regions: [StreetsRegion], work? }` to build; `{ id, name, import: path }` to bring in a `.tar`; `{ id, remove: true }` to delete the streets in use. Taken once (renamed `last-request.json`). |
-| `cancel` | Outpost | Stops a build under way. |
-| `status.json` | the service | `{ state: idle \| building \| ready \| failed, id, name, stage, message, startedAt, finishedAt, current }`. `id` is Outpost's task id. |
+| `request.json` | Outpost | `{ id, name, extracts: [absolute paths], regions: [StreetsRegion], work? }` to build; `{ id, name, import: path }` to bring in a `.tar`; `{ id, remove: true }` to delete the streets in use. Taken once (renamed `last-request.json`). `id` is the task's id for its first request and `<task id>~2`, `~3` for each after (Try again, or asked again after the service lost it), skipping any id `status.json` already shows (a failure left by an Outpost from before tries were named). The service refuses a request with a control character in an id, a path or `work` (Outpost refuses such paths first, at the route), answering `failed` with stage `request` under the request's id when it could read that (Outpost says "could not read the request", never a lost build); makes one in `name` a space, counts `remove` only as JSON `true`, and passes the fields to the shell NUL-separated, so a line break in a name cannot become a path or "remove". |
+| `cancel` | Outpost | The id of the request to stop. One naming another id is left over and stops nothing. Looked for before each step, every 5 s during one, and before the swap. |
+| `status.json` | the service | `{ state: idle \| building \| ready \| failed, id, name, stage, message, startedAt, finishedAt, current, heartbeatS }`. `id` is the request's. `heartbeatS` (30): the service touches the file that often for as long as it runs, from a process of its own. |
 | `current/tileset.json` | the service | `{ name, extracts, builtAt, tarBytes, valhalla, regions }`. |
 
 The country files' paths are Outpost's own (`storage.resolve`): the service must mount
@@ -76,24 +76,51 @@ A build asked for while another runs is a `streets.build` task queued behind it 
 queue runs one at a time). Its record names the places asked for; which files, and which
 places of the streets in use are kept beside them, is worked out when it starts. Before
 writing `request.json` it waits, up to three hours, while the service says it is building
-something else (a cancelled build slow to stop, one Outpost did not start), then fails with
-words and can be retried. A request for places already being built or waiting is refused
-(409) rather than queued again.
+something else (a cancelled build slow to stop, one Outpost did not start, an earlier try
+of the same task), then fails with words and can be tried again. A request for places
+already being built or waiting is refused (409) rather than queued again, and so is **Try
+again** (`POST /api/jobs/:id/resume`, through the handler's `beforeResume`) on a failed
+build of such places.
 
 ## The build task
 
-`streets.build` (queue `streets`, one at a time, not paused or retried by itself):
+`streets.build` (queue `streets`, one at a time, not paused or retried by itself). The
+waits below are `streetsTimings` in `tiles.ts`; the tests shorten them.
 
-1. Writes `request.json` (whole, then renamed into place) and waits up to a minute for the
-   service to take it; otherwise it fails saying the service is not running.
+1. Writes `request.json` (whole, then renamed into place), after recording the request's id
+   with the task (`payload.sent`), and waits up to a minute for the service to take it.
+   **Not running.** A service whose `status.json` (with `heartbeatS`) has not been touched
+   for 3 minutes, counted from Outpost's own start at the earliest so that after a power
+   cut the service has as long to come back, is not running: the build fails at once, with
+   no request left, saying "The walking and cycling service is not running, so nothing was
+   built…" and how to start it, then **Try again**. A request not taken within the minute
+   ends the same way, and is taken back. (Only "busy with another build" waits, three hours.)
+   A service older than this Outpost (no `heartbeatS`) saying `building` with its status
+   untouched for 3 hours is taken as not running, with words to rebuild its image, so it
+   neither blocks the next build nor counts as heavy work for ever.
 2. Follows `status.json` every 3 s. Progress is stage `at` of `of`: `merge` (several files
    only), `admins`, `tiles`, `extract`, `swap`; or `import`, `swap`. The message adds the
    time left, from the expected time of the whole build and the measured shares of each
    stage (tiles are 95% of it). Once a stage has run past where the estimate had it end
    (a Pi building Great Britain for over an hour), it says "taking longer than usual"
    instead of counting down.
-3. Ends when `status.json` says `ready` with its id; fails with the service's own
-   sentence when it says `failed`. The streets in use stay until a build has finished.
+3. Ends when `status.json` says `ready` with its request's id; fails with the service's
+   own sentence when it says `failed`. The streets in use stay until a build has finished.
+   It never follows for ever: a service that stops touching its status during the build
+   (its container stopped) ends it, "stopped during the build, and is not running now"; a
+   status that cannot be read for 30 s ends it, saying so. A request taken and then not
+   spoken of for 30 s (the service says idle or ready with no id: it restarted part of the
+   way through and cleaned up) is asked for again under a new id, once the service is not
+   building anything, at most three requests in one run; then it fails with words.
+4. Whatever ends it, `payload.sent` is cleared (in the task and in `onSettled`), so **Try
+   again** asks the service afresh under a new id rather than reading the old failure
+   back; a dismissed build tried again is no longer dismissed. Offline maps shows the build
+   that ended last, by when it ended.
+
+While the service says it is building, the job runner counts that as heavy work running
+(`JobQueue.addOutsideWork`): a heavy job (routes, a country file read) waits beside it when
+memory is low, as beside a heavy job of Outpost's own. `streets.build` itself is not in
+`HEAVY_JOB_TYPES`, so a build waiting its turn holds nothing back.
 
 Each step of a build runs as `nice -n 19 ionice -c 3` (lowest processor priority, idle
 disk class) so that Outpost stays quick while it builds; either is left out where it is
@@ -101,8 +128,20 @@ not installed or the container refuses it (`outpost-valhalla.sh priority` prints
 used, and the service logs it at start). `ionice` only counts with an I/O scheduler that
 honours classes (BFQ); with `mq-deadline` or `none` it changes nothing.
 
-Cancelling writes `cancel` (or removes a request not yet taken). Outpost stopping or
-restarting leaves the build running: the task is queued again and follows it, by its id.
+Cancelling removes a request not yet taken and writes `cancel` with the request's id (so a
+cancel written just as the service takes the request still counts). The service looks
+once more before the swap, so a cancel as a build ends keeps the streets in use; one that
+comes after the swap has begun is too late: the service's last status is `ready` with stage
+`cancel-too-late`, the task waits for that word while the service says `swap` (up to 10
+minutes, never past a service that has stopped), and, cancelled, says so in its result
+(`inUse: true`). Outpost stopping or restarting leaves the build running: the task is
+queued again and follows it, by its request's id. A task from before requests were named
+by try is followed by its own id. The service itself, on starting, removes the work
+folder a restart cut short, here and the `outpost-streets-work/build` named in
+`last-request.json`; a failed copy onto its own volume removes both, before it writes its
+status, so a full disk has room for the status that says so ("The disk ran out of
+space…"). During a build it starts `valhalla_service` again if it stops, so the streets in
+use keep answering.
 
 ### What a build costs
 
@@ -198,7 +237,12 @@ build (under `other`). Live event: `streets.changed`.
 from a real Valhalla serving Great Britain (`test/fixtures/streets/`), and plays the
 service's side of the folder: not installed, words, door to door joined to the road-route
 fixture, streets outside the area built, reach on streets and on main roads, the build
-followed stage by stage, a failure, a cancel, removal and Map data's row.
+followed stage by stage, a failure, a cancel, removal and Map data's row; and what goes
+wrong with a build: Try again after a failure (and after a dismissal), Try again refused
+for places being built, a service not running (at once, and not taking the request), its
+container stopping mid-build, an unreadable status, a power cut with the service losing
+the build or finishing it, a service that keeps losing it, a cancel too late, an older
+Outpost's task, the build counted by the memory gate, and control characters refused.
 `streets-errors.test.ts` uses the same stand-in for what goes wrong: the service installed
 with streets built but nothing listening (every way of travelling and each reachable area
 says it is not answering, `503`, never "add it"), a health check answering 500, something
@@ -208,7 +252,11 @@ it (`502`), an answer that is not JSON, and the service stopping between two que
 `streets-hills.test.ts` re-times walks and rides over made-up terrain (Tobler's rule, the
 bicycle table, gaps in the terrain, noise not counted as climbing).
 `streets-sidecar.test.ts` runs the sidecar script's `priority` with stand-ins for `nice`
-and `ionice` (there, missing, refused). Not covered by a stand-in: a reply slower than the
+and `ionice` (there, missing, refused), and its handling of a request with stand-ins for
+Valhalla's tools on a temporary folder: a build and swap, a line break in a name, control
+characters refused, a request taken back, a cancel for this build and one left over, a
+cancel as the build ends, a full disk on the copy back, clean-up after a restart,
+`valhalla_service` started again mid-build, and the heartbeat. Not covered by a stand-in: a reply slower than the
 20 s and 30 s limits (the limits are fixed, so a test would wait that long). `streets-valhalla.test.ts` starts the real sidecar image with Docker, builds from the
 road-route fixture's country file on a work folder, routes, draws an area and removes the
 streets. It is off unless asked for, and needs Docker and the image built first (the build

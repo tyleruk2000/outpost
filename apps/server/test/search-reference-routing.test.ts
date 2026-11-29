@@ -357,6 +357,26 @@ describe("reference search, routed", () => {
     expect(fourth.ctx.sqlite.prepare("SELECT count(*) AS n FROM library_meta WHERE key = 'search.routes'").get()).toEqual({ n: 0 });
   });
 
+  it("learns which archive answered well in each household apart: one's searches change nothing in another", async () => {
+    const { app, base } = await world(library());
+    const family = (await app.api("POST", "/api/households", { name: "Family" })).body.household;
+    const use = async (id: string) => expect((await app.api("PUT", "/api/households/current", { id })).status).toBe(200);
+    /** Whether Bicycles Q&A is among the archives asked first (before the search widens to the rest). */
+    const askedFirst = async () => {
+      const all = await lines(base, "swing");
+      const widen = all.findIndex((line) => line.type === "widen");
+      return all.slice(0, widen === -1 ? all.length : widen).some((line) => line.type === "collection" && line.title === "Bicycles Q&A");
+    };
+    // In this household, "swing" teaches that Bicycles Q&A answers it, and it is asked first the next time.
+    expect(await askedFirst()).toBe(false);
+    expect(await askedFirst()).toBe(true);
+    // In the other, nothing was learned from it: what this household searched for is its own.
+    await use(family.id);
+    expect(await askedFirst()).toBe(false);
+    await use("household");
+    expect(await askedFirst()).toBe(true);
+  });
+
   it("does not search the rest when the person's own library already holds plenty with every word", async () => {
     const { app, base } = await world(library());
     for (let index = 0; index < 5; index += 1) {

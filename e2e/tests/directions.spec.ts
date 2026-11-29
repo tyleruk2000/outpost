@@ -1,7 +1,8 @@
 /**
- * Directions on a desktop with the keyboard alone: quick search to Directions, then Tab,
- * typing, Tab to a suggestion and Enter, for each end; Plan route; the route; and Save.
- * Nothing is pressed with the mouse and nothing is focused by the test itself.
+ * Directions on a desktop with the keyboard alone: quick search to Directions, whose picker
+ * over the panel has the keyboard; typing and Enter for the end, then for the start it asks
+ * for; the route, planned with no button, takes the keyboard; Tab to Save and Enter. Nothing
+ * is pressed with the mouse and nothing is focused by the test itself.
  */
 import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
@@ -24,7 +25,7 @@ async function tabTo(page: Page, wanted: (element: { tag: string; label: string;
   throw new Error(`${what} was not reached with Tab`);
 }
 
-test("Directions with the keyboard alone: quick search, both ends, plan, save", async ({ page }) => {
+test("Directions with the keyboard alone: quick search, both ends, the route, save", async ({ page }) => {
   test.setTimeout(150_000);
   const errors = watchForErrors(page);
   await page.goto("/");
@@ -40,24 +41,21 @@ test("Directions with the keyboard alone: quick search, both ends, plan, save", 
     await page.keyboard.press("Enter");
     await expect(page.getByRole("heading", { name: "Directions", exact: true })).toBeVisible();
 
-    for (const [label, typed, place] of [
-      ["From", "Leath", "Leatherhead"],
-      ["To", "Reim", "Reims"],
+    // The picker over the panel asks where to, its field with the keyboard; once the end is chosen it asks where from.
+    for (const [label, dialog, typed, place] of [
+      ["To", "Where to?", "Reim", "Reims"],
+      ["From", "Where from?", "Leath", "Leatherhead"],
     ] as const) {
-      await tabTo(page, (element) => element.tag === "input" && element.label === label, `The ${label} field`);
+      const picker = page.getByRole("dialog", { name: dialog });
+      await expect(picker.getByRole("combobox", { name: new RegExp(`^${label}: `) })).toBeFocused();
       await page.keyboard.type(typed, { delay: 30 });
-      await expect(
-        page.getByRole("list", { name: `Places for ${label.toLowerCase()}` }).getByRole("button", { name: new RegExp(place) }),
-      ).toBeVisible();
-      await tabTo(page, (element) => element.tag === "button" && element.text.startsWith(place), `${place} in the list`);
+      await expect(picker.getByRole("option").first()).toContainText(place);
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("button", { name: `Change ${label.toLowerCase()}` })).toBeVisible();
+      await expect(page.getByRole("button", { name: `${label}: ${place}. Change` })).toBeVisible();
     }
-    await tabTo(page, (element) => element.text === "Plan route", "Plan route");
-    await page.keyboard.press("Enter");
-    // The route's title takes the keyboard, so the next Tab is in the route.
-    await expect(page.getByRole("heading", { name: "Leatherhead to Reims" })).toBeFocused({ timeout: 60_000 });
-    await tabTo(page, (element) => element.text === "Save route", "Save route");
+    // The route's totals take the keyboard, so the next Tab is in the route.
+    await expect(page.getByRole("heading", { name: /\d km/ })).toBeFocused({ timeout: 60_000 });
+    await tabTo(page, (element) => element.tag === "button" && element.text === "Save", "Save");
     await page.keyboard.press("Enter");
     await expect.poll(async () => (await api<{ routes: unknown[] }>(page, "GET", "/api/roads/routes")).routes.length).toBe(1);
     expect(errors).toEqual([]);

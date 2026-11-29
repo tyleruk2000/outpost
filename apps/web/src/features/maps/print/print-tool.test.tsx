@@ -1,12 +1,13 @@
 import type { Bbox } from "@outpost/shared";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tooltip } from "radix-ui";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ToolsSheet } from "../browse/tools-sheet";
 import { FALLBACK_THEME } from "../lib/palette";
 import type { StyleInput } from "../lib/style";
 import type { MapEngine } from "../map/engine";
-import { MapControls } from "../map-chrome";
+import { mapTools } from "../map-chrome";
 import { pageGeometry } from "./paper";
 import PrintTool from "./print-tool";
 import { frameOfBox, mercatorX, mercatorY, scaleOfBox } from "./scale";
@@ -173,37 +174,41 @@ describe("laying out a page on the map", () => {
 describe("the print control", () => {
   it("is among the map's tools and says when it is in hand", async () => {
     const onToolChange = vi.fn();
+    // In the Tools list: the sheet on a phone, the popover of the Tools button on a wide screen.
     const controls = (tool: "browse" | "print") => (
       <Tooltip.Provider>
-        <MapControls
-          tool={tool}
-          onToolChange={onToolChange}
-          locatorGrid={false}
-          onLocatorGridChange={() => {}}
-          onZoomIn={() => {}}
-          onZoomOut={() => {}}
-          rotated={false}
-          onResetNorth={() => {}}
-          locate={undefined}
-          onLocate={() => {}}
-          hillshade
-          onHillshadeChange={() => {}}
-          contours={false}
-          contourReach="drawn"
-          onContoursChange={() => {}}
-          disabled={false}
+        <ToolsSheet
+          open
+          onOpenChange={() => {}}
+          here={{ onReach: () => {}, onSun: () => {}, onRange: () => {} }}
+          tools={mapTools({
+            tool,
+            onToolChange,
+            locatorGrid: false,
+            onLocatorGridChange: () => {},
+            rotated: false,
+            onResetNorth: () => {},
+            locate: undefined,
+            onLocate: () => {},
+            hillshade: true,
+            onHillshadeChange: () => {},
+            contours: false,
+            contourReach: "drawn",
+            onContoursChange: () => {},
+            disabled: false,
+          })}
         />
       </Tooltip.Provider>
     );
     const { rerender } = render(controls("browse"));
-    const button = screen.getByRole("button", { name: "Print or save as PDF" });
+    const button = screen.getByRole("button", { name: /^Print or save as PDF/ });
     expect(button).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(button);
-    expect(onToolChange).toHaveBeenLastCalledWith("print");
+    await waitFor(() => expect(onToolChange).toHaveBeenLastCalledWith("print"));
     rerender(controls("print"));
-    expect(screen.getByRole("button", { name: "Print or save as PDF" })).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(screen.getByRole("button", { name: "Print or save as PDF" }));
-    expect(onToolChange).toHaveBeenLastCalledWith("browse");
+    expect(screen.getByRole("button", { name: /^Print or save as PDF/ })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: /^Print or save as PDF/ }));
+    await waitFor(() => expect(onToolChange).toHaveBeenLastCalledWith("browse"));
   });
 });
 

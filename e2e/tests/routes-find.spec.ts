@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { MAPS_PANEL, openPanelPage } from "./maps-phone";
 
 // "Find a route" asks a route source on the internet. Here the source is the suite's own
 // stand-in (see playwright.config.ts and tools/fake-dist.mjs), which answers with a
@@ -9,7 +10,7 @@ test.describe("finding a route", () => {
     const errors = watchForErrors(page);
     await page.goto("/maps?lat=54.49&lon=-3.15&z=11");
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("tab", { name: /Routes/ }).click();
+    await openPanelPage(page, "Routes");
     await page
       .getByRole("button", { name: /^Find a route/ })
       .first()
@@ -23,7 +24,7 @@ test.describe("finding a route", () => {
     await expect(page.getByText(/It needs the internet\. A route you add is kept here and works offline\./)).toBeVisible();
     // The name the server asks for is long and has no spaces: it wraps, and the Search button stays inside the panel.
     const search = (await page.getByRole("button", { name: "Search", exact: true }).boundingBox())!;
-    const panel = (await page.getByRole("complementary", { name: /^Places, routes/ }).boundingBox())!;
+    const panel = (await page.locator(MAPS_PANEL).boundingBox())!;
     expect(search.x + search.width).toBeLessThanOrEqual(panel.x + panel.width - 12);
 
     await page.getByLabel("Name of the route").fill("kestrel");
@@ -51,7 +52,7 @@ test.describe("finding a route", () => {
     // It opens like any other route, and says where it came from.
     await expect(page.getByRole("button", { name: "Export as GPX" }).or(page.getByRole("link", { name: "Export as GPX" }))).toBeVisible();
     await expect(page.getByRole("link", { name: "OpenStreetMap relation 9001" })).toBeVisible();
-    await expect(page.getByRole("tabpanel", { name: "Routes" }).getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible();
+    await expect(page.locator(MAPS_PANEL).getByRole("link", { name: "© OpenStreetMap contributors" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Open Database Licence (ODbL) 1.0" })).toBeVisible();
     await expect(page.getByText("Not known: no terrain installed here")).toBeVisible();
 

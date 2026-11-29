@@ -60,6 +60,11 @@ const statusSchema = z.object({
   startedAt: z.number().nullable().catch(null),
   finishedAt: z.number().nullable().catch(null),
   current: tilesetFileSchema.nullable().catch(null),
+  /**
+   * How often, in seconds, the service touches status.json while it runs: a status untouched
+   * for some minutes is a service that is not running. Null from a service that does not say.
+   */
+  heartbeatS: z.number().int().positive().max(3600).nullable().catch(null),
 });
 export type SidecarStatus = z.infer<typeof statusSchema>;
 
@@ -115,6 +120,8 @@ export interface StreetsConnection {
   installed(): boolean;
   /** What the service last said, checked; null when it has said nothing readable. */
   status(): SidecarStatus | null;
+  /** When status.json was last written or touched (its modification time), or null when it is not there. */
+  touchedAt(): number | null;
   /** True when the service answered `/status` in the last few seconds. Asks only when streets are built. */
   isUp(): Promise<boolean>;
   /** Where streets stand, in one word and plain words. */
@@ -174,6 +181,13 @@ export function createStreetsConnection(options: { url: string; dir: string }): 
     dir,
     installed: () => !badAddress && fs.existsSync(statusFile),
     status,
+    touchedAt() {
+      try {
+        return fs.statSync(statusFile).mtimeMs;
+      } catch {
+        return null;
+      }
+    },
     isUp,
     async describe() {
       if (badAddress) return { state: "problem", message: badAddress };

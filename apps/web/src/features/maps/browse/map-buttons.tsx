@@ -1,10 +1,12 @@
 /**
- * The buttons over the map on a phone while browsing: Layers at the end of the search bar, and
+ * The buttons over the map. On a phone while browsing: Layers at the end of the search bar, and
  * under the bar at the right Where I am, North up (only when the map is turned) and Tools, where
- * the column of icons and its More were. Each says what it is in words or has a tooltip.
+ * the column of icons and its More were. On a wide screen one column at the right, every button
+ * with its name under its icon: Layers and Tools (each opening its popover), Where I am, North up
+ * and the two zooms.
  */
-import { Layers, Wrench } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { Layers, Minus, Plus, Wrench } from "lucide-react";
+import { type ComponentProps, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { type MapTool, ToolButton } from "../map-chrome";
 import { ControlGroup, mapSurface, namedMapButton } from "../ui";
@@ -107,5 +109,113 @@ export function PhoneMapButtons({ tools, onTools, task = false }: { tools: MapTo
         )}
       </div>
     </div>
+  );
+}
+
+/** A map button with its name under its icon: one of the wide screen's column, all of them as wide as the widest name. */
+export function NamedMapButton({
+  icon,
+  word,
+  className,
+  ...props
+}: Omit<ComponentProps<"button">, "children"> & { icon: ReactNode; word: string }) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        namedMapButton,
+        "w-[5.5rem] whitespace-nowrap [&_svg]:size-5 aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-ink disabled:opacity-50",
+        className,
+      )}
+      {...props}
+    >
+      {icon}
+      <span aria-hidden={props["aria-label"] ? true : undefined}>{word}</span>
+    </button>
+  );
+}
+
+/**
+ * The wide screen's buttons over the map, one column at the right: Layers and Tools (their popovers, built with these
+ * buttons as their triggers: `layers`, `tools`), Where I am, North up while the map is turned, and the zooms. Where
+ * the map is short the column scrolls rather than running off its foot.
+ */
+export function WideMapButtons({
+  view,
+  layers,
+  tools,
+  onZoomIn,
+  onZoomOut,
+  disabled,
+  className,
+}: {
+  /** The map's own list (`mapTools`): Where I am and North up are taken from it. */
+  view: MapTool[];
+  layers: ReactNode;
+  tools: ReactNode;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  disabled: boolean;
+  className?: string;
+}) {
+  const locate = view.find((tool) => tool.id === "locate");
+  const north = view.find((tool) => tool.id === "north");
+  return (
+    <div
+      className={cn(
+        "scroll-quiet relative -mx-2 flex max-h-full shrink-0 flex-col items-end gap-2 overflow-y-auto overscroll-contain px-2 pb-1",
+        className,
+      )}
+    >
+      {layers}
+      {tools}
+      {locate ? (
+        // Its name says what pressing it does now ("Show where I am", "Stop showing where I am"); the word is its name.
+        <NamedMapButton
+          icon={locate.icon}
+          word="Where I am"
+          aria-label={locate.label}
+          aria-pressed={locate.pressed}
+          disabled={locate.disabled}
+          onClick={locate.onPress}
+        />
+      ) : null}
+      {north ? <NamedMapButton icon={north.icon} word="North up" onClick={north.onPress} /> : null}
+      <div className={cn(mapSurface, "flex shrink-0 flex-col divide-y divide-border overflow-hidden")}>
+        <NamedMapButton
+          icon={<Plus />}
+          word="Zoom in"
+          disabled={disabled}
+          onClick={onZoomIn}
+          className="rounded-none border-0 shadow-none"
+        />
+        <NamedMapButton
+          icon={<Minus />}
+          word="Zoom out"
+          disabled={disabled}
+          onClick={onZoomOut}
+          className="rounded-none border-0 shadow-none"
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Tools on a wide screen, the trigger of its popover: with a tool in hand (Measure, Print, a recording running), the
+ * tool's own icon in place of the spanner and its name said with Tools, as the column of icons showed it while in hand.
+ */
+export function WideToolsButton({ tools, ...props }: Omit<ComponentProps<"button">, "children"> & { tools: MapTool[] }) {
+  const inHand = tools.find((tool) => !tool.layer && !tool.choices && tool.pressed && tool.id !== "locate" && tool.id !== "north");
+  return (
+    <NamedMapButton
+      icon={inHand ? inHand.icon : <Wrench />}
+      word="Tools"
+      data-map-tools=""
+      data-in-hand={inHand ? "" : undefined}
+      aria-label={inHand ? `Tools: ${inHand.label.split(":")[0]}, in hand` : undefined}
+      className="data-[in-hand]:bg-primary-soft data-[in-hand]:text-primary-soft-ink"
+      {...props}
+    />
   );
 }

@@ -1,0 +1,229 @@
+{
+  "about": "The owner's own questions, typed on 29 November 2026 as a blind evaluation set (set \"owner-29-nov\"), kept exactly as typed, slips and all (\"preserver\", \"compose\", \"how do preserve meat\"): that is how people type. Graded before any search was run for them, from what the fixture library's items say (`grades`, by item id, 0 to 3) and with patterns for the recorded reference collections and any real library (`pi`), as held-out.json is. `expect`: what a person should get when the evaluation library holds nothing that answers the question (\"nothing useful\": the right behaviour is to say so, or to point to a reference collection that would hold it). Reported on their own line, never asserted. NEVER to be tuned against: nothing in ranking, the synonym, word-form or spelling tables, the stop words, any threshold or the fixture library may be changed with one of these questions in view, and their results are not to be looked at one by one while working on search. Anyone who does must retire the question into queries.json, as was done with \"retired-blind-28-nov\".",
+  "queries": [
+    {
+      "q": "how to change car battery",
+      "grades": {
+        "car-maint": 3,
+        "jump-start": 1,
+        "car-wont-start": 1
+      },
+      "pi": ["batter", "\\b(car|vehicle|automotive)", "chang|replac|fit|install|swap|remov|new"],
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "how to reset car battery",
+      "grades": {
+        "car-maint": 2,
+        "car-wont-start": 1,
+        "jump-start": 1
+      },
+      "pi": ["batter", "reset|disconnect|reconnect|terminal"],
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "change headlight",
+      "grades": {},
+      "pi": ["head.?light|head.?lamp", "chang|replac|bulb|fit|swap|remov"],
+      "expect": "nothing useful: the fixture library has nothing on headlights; a motor mechanics reference collection would",
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "bump start car",
+      "grades": {
+        "jump-start": 1,
+        "car-wont-start": 1
+      },
+      "pi": ["bump|push|\\broll|clutch", "start"],
+      "expect": "nothing that answers it: no page on bump (push) starting; jump starting and a car that will not start are on the subject",
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "how to purify water",
+      "grades": {
+        "water-handbook": 3,
+        "kit-list": 1
+      },
+      "pi": ["water", "purif|treat|disinfect|boil|filter|drinking"],
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "how do I preserver a fish",
+      "grades": {
+        "usda-canning-5": 2,
+        "freezer": 1
+      },
+      "pi": [
+        "fish|salmon|trout|mackerel|herring|cod|seafood",
+        "preserv|cann|canned|smok|\\bsalt(ed|ing)?\\b|\\bdried\\b|drying|\\bdry\\b|\\bcur(e|ed|ing)\\b|pickl|freez"
+      ],
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "how to catch a fish",
+      "grades": {},
+      "pi": [
+        "\\bfish(ing|es|ed)?\\b|\\bangl(er|ers|ing)\\b",
+        "catch|caught|\\bangl(er|ing)|\\bhooks?\\b|\\bbait|\\blures?\\b|\\bnets?\\b|\\brods?\\b|\\btrap"
+      ],
+      "expect": "nothing useful: the fixture library has fish only as food to can and to keep in tanks",
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "how do preserve meat",
+      "grades": {
+        "usda-canning-5": 3,
+        "food-storage": 2,
+        "freezer": 1
+      },
+      "pi": [
+        "meat|beef|pork|poultry|chicken|venison|jerky|bacon|\\bham\\b|sausage",
+        "preserv|\\bcann(ed|ing)\\b|smok(ed|ing)\\b|\\bsalt(ed|ing)?\\b|\\bdried\\b|drying|\\bcur(e|ed|ing)\\b|freez|jerky|\\bkeep|\\bstor(e|ed|ing|age)\\b"
+      ],
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "how to cure meat",
+      "grades": {
+        "usda-canning-5": 1
+      },
+      "pi": [
+        "meat|beef|pork|venison|jerky|bacon|\\bham\\b|sausage|charcuterie",
+        "\\bcur(e|ed|ing)\\b|\\bsalt(ed|ing)\\b|smok(ed|ing)\\b|\\bbrin(e|ed|ing)\\b|nitr|corned"
+      ],
+      "expect": "nothing that answers it: no page on curing; the canning guide for meat is on the subject",
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "how to catch animal",
+      "grades": {},
+      "pi": ["trap|snare|catch|hunt", "animal|rabbit|game|squirrel|wildlife|deer|bird"],
+      "expect": "nothing useful: the fixture library has nothing on trapping or hunting",
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "how to navigate with a compose",
+      "grades": {
+        "compass": 3,
+        "map-reading": 2,
+        "no-compass": 1
+      },
+      "pi": ["compass", "navigat|bearing|map|north|direction|orient|read|use"],
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "how to live off less food",
+      "grades": {
+        "food-rationing": 3,
+        "food-storage": 1
+      },
+      "pi": [
+        "\\bfood|\\bmeals?\\b|\\bration|\\beat(ing)?\\b|hunger|starv|\\bdiet\\b|calorie",
+        "\\bration|\\bless\\b|\\blittle\\b|fewer|reduc|surviv|without|\\bfast(ing)?\\b|deficit|restrict"
+      ],
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "how to keep warm",
+      "grades": {
+        "shelter": 2,
+        "first-aid": 2,
+        "winter-driving": 1,
+        "wood-stove": 1,
+        "nursing-book": 1
+      },
+      "pi": [
+        "\\bwarm(th|er|ing)?\\b|\\bcold\\b|hypotherm|\\bwinter\\b|\\bfreez",
+        "\\bkeep|\\bstay|layer|cloth|blanket|insulat|shelter|\\bfire\\b|stove|\\bwarm|sleeping bag"
+      ],
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "how to find shelter",
+      "grades": {
+        "shelter": 3,
+        "storm": 1
+      },
+      "pi": ["shelter", "find|build|make|natural|emergency|cave|tarp|debris|lean.to|snow|survival"],
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "how to build a solar still",
+      "grades": {},
+      "pi": ["solar.?stills?|distil", "solar|\\bsun\\b|desalin|condens|evaporat"],
+      "expect": "nothing useful: the fixture library has water treatment and solar charging, but nothing on a solar still",
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "How to bandage a cut",
+      "grades": {
+        "first-aid": 2,
+        "first-aid-kit": 1
+      },
+      "pi": [
+        "\\bcuts?\\b|\\bwounds?\\b|lacerat|\\bgraze|\\bscrape",
+        "bandag|dressing|plaster|gauze|\\bcover|\\bclean|\\bpads?\\b|press|bleed"
+      ],
+      "sets": ["owner-29-nov"],
+      "not": "power cut|brake"
+    },
+    {
+      "q": "how to fix a sprain",
+      "grades": {},
+      "pi": ["sprain", "treat|\\brice\\b|\\bice\\b|rest|compress|elevat|heal|fix|bandag|support"],
+      "expect": "nothing useful: the first aid manual has no section on sprains",
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "how long after a sprain can I workout again",
+      "grades": {},
+      "pi": ["sprain", "exercis|return|recover|heal|week|sport|workout|train"],
+      "expect": "nothing useful: nothing on sprains or on coming back to exercise",
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "how to stay fit",
+      "grades": {},
+      "pi": ["fitness|exercis|workout|physical activity|\\bfit\\b", "stay|keep|routine|health|strength|cardio|daily|week"],
+      "expect": "nothing useful: the fixture library has nothing on fitness",
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "exercises with no gym",
+      "grades": {},
+      "pi": ["exercis|workout|calisthenic|bodyweight|push.?ups?|squat", "gym|home|bodyweight|without|no equipment|calisthenic"],
+      "expect": "nothing useful: the fixture library has nothing on exercise",
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "rucking 101",
+      "grades": {},
+      "pi": ["ruck", "walk|hik|march|pack|weight|load|carry"],
+      "not": "rugby",
+      "expect": "nothing useful: the fixture library has nothing on rucking (walking with a loaded pack)",
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "How to grow food",
+      "grades": {
+        "potatoes": 2,
+        "fao-aquaponics": 1,
+        "garden-1": 1
+      },
+      "pi": [
+        "\\bgrow(ing|n|s)?\\b|\\bgarden(ing)?\\b|cultivat|\\bcrops?\\b|allotment|aquaponic",
+        "\\bfood|vegetable|\\bcrops?\\b|\\bseeds?\\b|potato|harvest|greenhouse"
+      ],
+      "sets": ["owner-29-nov"]
+    },
+    {
+      "q": "where to find seeds",
+      "grades": {
+        "potatoes": 1
+      },
+      "pi": ["seed", "find|buy|sav(e|ing)|collect|sourc|where|swap|harvest|bank"],
+      "expect": "nothing that answers it: only seed potatoes are mentioned, not where to get seeds",
+      "sets": ["owner-29-nov"]
+    }
+  ]
+}

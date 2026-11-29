@@ -179,7 +179,7 @@ export function GreyLineLegend({
         </Button>
       )}
       {/* On a phone the key gives way to the fields while they are open, so the card stays short. */}
-      <div className={cn(open && "max-md:hidden")}>
+      <div className={cn(open && "phone:hidden")}>
         <Key theme={theme} />
       </div>
       {open ? (

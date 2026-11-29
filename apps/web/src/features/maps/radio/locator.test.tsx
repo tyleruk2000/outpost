@@ -1,11 +1,13 @@
 import type { ParsedCoordinate } from "@outpost/shared";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tooltip } from "radix-ui";
 import { describe, expect, it, vi } from "vitest";
+import { LayerSwitches } from "../browse/layers-sheet";
+import { ToolsSheet } from "../browse/tools-sheet";
 import { formatPosition, isReadoutFormat, locatorLengthFor, READOUT_FORMATS, READOUT_LABELS } from "../lib/coords";
 import { buildSearchResults } from "../lib/search";
-import { ContextMenu, MapControls, MeasureCard, PinCard } from "../map-chrome";
+import { ContextMenu, MeasureCard, mapTools, PinCard } from "../map-chrome";
 import { Locator, locatorOf, PathLocators } from "./locator";
 
 const WIGAN = { lat: 53.5208, lon: -2.625 };
@@ -107,29 +109,33 @@ describe("a locator typed into the map's search", () => {
 });
 
 describe("the radio controls on the map", () => {
-  function controls(overrides: { tool?: "browse" | "sight"; locatorGrid?: boolean } = {}) {
+  function controls(overrides: { tool?: "browse" | "sight"; locatorGrid?: boolean } = {}, list: "layers" | "tools" = "layers") {
     const onToolChange = vi.fn();
     const onLocatorGridChange = vi.fn();
+    const tools = mapTools({
+      tool: overrides.tool ?? "browse",
+      onToolChange,
+      rotated: false,
+      onResetNorth: () => {},
+      locate: undefined,
+      onLocate: () => {},
+      hillshade: undefined,
+      onHillshadeChange: () => {},
+      contours: false,
+      contourReach: "drawn",
+      onContoursChange: () => {},
+      locatorGrid: overrides.locatorGrid ?? false,
+      onLocatorGridChange,
+      disabled: false,
+    });
+    // The grid among the layers' switches, line of sight among the tools: the Layers and Tools lists.
     render(
       <Tooltip.Provider>
-        <MapControls
-          tool={overrides.tool ?? "browse"}
-          onToolChange={onToolChange}
-          onZoomIn={() => {}}
-          onZoomOut={() => {}}
-          rotated={false}
-          onResetNorth={() => {}}
-          locate={undefined}
-          onLocate={() => {}}
-          hillshade={undefined}
-          onHillshadeChange={() => {}}
-          contours={false}
-          contourReach="drawn"
-          onContoursChange={() => {}}
-          locatorGrid={overrides.locatorGrid ?? false}
-          onLocatorGridChange={onLocatorGridChange}
-          disabled={false}
-        />
+        {list === "layers" ? (
+          <LayerSwitches tools={tools} />
+        ) : (
+          <ToolsSheet open onOpenChange={() => {}} tools={tools} here={{ onReach: () => {}, onSun: () => {}, onRange: () => {} }} />
+        )}
       </Tooltip.Provider>,
     );
     return { onToolChange, onLocatorGridChange };
@@ -137,25 +143,27 @@ describe("the radio controls on the map", () => {
 
   it("switch the locator grid on and off, and say which it is", async () => {
     const { onLocatorGridChange } = controls();
-    const grid = screen.getByRole("button", { name: "Maidenhead locator grid" });
-    expect(grid).toHaveAttribute("aria-pressed", "false");
+    const grid = screen.getByRole("switch", { name: "Maidenhead locator grid" });
+    expect(grid).toHaveAttribute("aria-checked", "false");
     await userEvent.click(grid);
     expect(onLocatorGridChange).toHaveBeenCalledWith(true);
   });
 
   it("take up the line-of-sight tool and put it down again", async () => {
-    const taken = controls();
-    await userEvent.click(screen.getByRole("button", { name: "Line of sight between two points" }));
-    expect(taken.onToolChange).toHaveBeenCalledWith("sight");
+    const taken = controls({}, "tools");
+    await userEvent.click(screen.getByRole("button", { name: /^Line of sight/ }));
+    await waitFor(() => expect(taken.onToolChange).toHaveBeenCalledWith("sight"));
   });
 
   it("show the grid and the tool as on when they are", async () => {
-    const { onToolChange, onLocatorGridChange } = controls({ tool: "sight", locatorGrid: true });
-    const tool = screen.getByRole("button", { name: "Line of sight between two points" });
+    const { onToolChange } = controls({ tool: "sight", locatorGrid: true }, "tools");
+    const tool = screen.getByRole("button", { name: /^Line of sight/ });
     expect(tool).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(tool);
-    expect(onToolChange).toHaveBeenCalledWith("browse");
-    await userEvent.click(screen.getByRole("button", { name: "Maidenhead locator grid" }));
+    await waitFor(() => expect(onToolChange).toHaveBeenCalledWith("browse"));
+    cleanup();
+    const { onLocatorGridChange } = controls({ tool: "sight", locatorGrid: true });
+    await userEvent.click(screen.getByRole("switch", { name: "Maidenhead locator grid" }));
     expect(onLocatorGridChange).toHaveBeenCalledWith(false);
   });
 });

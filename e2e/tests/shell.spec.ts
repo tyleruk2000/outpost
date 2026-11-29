@@ -82,12 +82,15 @@ test.describe("the shell", () => {
     await expect(page).toHaveURL(/\/settings#text-size$/);
     await open("supermarket");
     await expect(page).toHaveURL(/\/maps\?tab=layers$/);
-    await expect(page.getByRole("tab", { name: "Layers" })).toHaveAttribute("aria-selected", "true");
-    // A tool of the map, not only its tab: Directions opens in Routes, and the page to print is taken up.
+    // The Layers popover, from the Layers button over the map (part 4: the tab row has gone).
+    await expect(page.getByRole("dialog", { name: "Layers" })).toBeVisible();
+    // A tool of the map, not only a list: Directions asks where to, and the page to print is taken up.
+    await page.keyboard.press("Escape");
     await open("directions");
     await expect(page).toHaveURL(/\/maps\?tab=routes&road=1$/);
-    await expect(page.getByRole("tab", { name: "Routes" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("heading", { name: "Directions", exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Where to?" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await open("print");
     await expect(page).toHaveURL(/\/maps\?print=1$/);
     await expect(page.getByRole("heading", { name: "Print or save as PDF" })).toBeVisible({ timeout: 20_000 });

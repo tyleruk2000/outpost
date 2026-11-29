@@ -152,22 +152,28 @@ Print or Options page, then Directions itself; it leaves Maps only when nothing 
 If the route cannot be planned, the sheet says why, with what puts it right first
 (**Change the end**, or **Add roads for France**) and **Try again**.
 
-### On a tablet or a computer
+An iPad held upright has Directions as a phone has it, with its sheet at the left of the map.
 
-Open **Routes** beside the map and press **Directions** (or type "directions" in the quick
-search). Give a start (**From**) and an end (**To**), and up to ten via points (**Add a via
-point**) in the order you want to pass them. For each, type a saved place, a town (with place
-names installed) or coordinates, choose from your saved places, or press **Map centre**. You
-can also press and hold (right-click) a point on the map and choose **Directions from here**
-or **Directions to here**. Then press **Plan route**. The first route after a while takes
-longest, up to a minute on a small computer, while the routes are read.
+### On a computer or a tablet on its side
 
-The route is drawn on the map: the main roads bold, a crossing dashed. Under it come the
-totals and the directions: the start ("Join the A24"), a line for each road, the crossing
-in a band of its own, each via point as a rule across, and the end ("Leave the N205, then
-local roads"). Choose a line to see that part on the map; **Whole route on the map** shows
-all of it again. Each is joined to the nearest main road; the result
-says how far that is, and warns when it is more than 5 km.
+**Directions** is at the head of the panel beside the map, its **From** and **To** rows
+always there (type "directions" in the quick search to go straight to it). Press **To** and
+the same list as on a phone opens over the panel, with its field at the top: your saved
+places, **Choose on the map**, or a town (with place names installed), coordinates or a grid
+reference typed. With no start yet it then asks where from. You can also right-click a point
+on the map and choose **Directions from here** or **Directions to here**. There is no **Plan
+route** button: the route is planned as soon as both ends are known.
+
+The route is edited where it is. Under the rows: the distance and time, **Save** (under the
+route's own name; rename it on its page in **Routes**), **Print** (the route card, **Save
+GPX** and the plain text, opened under it) and **Whole route**; kilometres or miles and the
+sea crossing; then the steps: the start ("Join the A24"), a line for each road, the crossing
+in a band of its own, each stop as a rule across, and the end ("Leave the N205, then local
+roads"). Choose a line to see that part on the map; **Whole route** shows all of it again.
+**Add a stop** puts up to ten stops in, each with ✕ to take it out; **⇅** swaps the ends; the
+way of travelling is beside **Add a stop** where the Walking and cycling add-on is installed.
+Each change plans the route again. Each point is joined to the nearest main road; the result
+says how far that is, and warns when it is more than 5 km. **End directions** clears it.
 
 **Sea crossing** appears only when the route crosses the sea. Choose **Any** (the
 quickest), or a particular crossing from those in the roads kept: a ferry by name, or
@@ -176,8 +182,8 @@ sides only when the roads on both sides are kept.
 
 ### Which countries a route needs
 
-The form is always there, with or without roads kept. Until From and To are chosen it says
-so: "Choose where from and where to. Outpost then says which countries' roads it needs."
+Directions is always there, with or without roads kept. Until From and To are chosen it says
+so.
 
 Once they are, Outpost works out on this device, from the country outlines it holds, which
 countries the route touches: each point's own, and those the straight line between points
@@ -186,8 +192,7 @@ crosses for more than a corner. Before you press anything it says what is missin
 - **France has no roads yet**: "This route runs through France. Great Britain is
   ready." **Add roads for France** opens **Add a place** for France alone, which asks
   the size first; it needs a connection once. Several are named together ("France and
-  Switzerland have no roads yet") and added with one press. The route waits until then, saying
-  "Add France first".
+  Switzerland have no roads yet") and added with one press. The route waits until then.
 - **Only part of France has roads**: roads are kept for a part of the country and a point
   of the route is outside it. **Add roads for all of France**.
 - **Great Britain and Northern Ireland**: roads kept for England, Scotland and Wales alone
@@ -198,7 +203,7 @@ crosses for more than a corner. Before you press anything it says what is missin
 - **On their way**: while a country's roads download and are built, the panel shows it in
   the words of Offline maps with a bar: "France: Downloading 1.20 of 4.90 GB, 18 minutes left",
   then "Building". You can leave the screen. When they are ready it says "France is
-  ready." and the route is planned (on a wide screen, **Plan route** is enabled).
+  ready." and the route is planned.
 
 The line between points is only a guide: a road may go round a country the line crosses.
 If a route still cannot be planned, the message names the countries, with the same button,

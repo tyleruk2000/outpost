@@ -74,7 +74,15 @@ export interface JobHandler<P = Record<string, unknown>> {
    * job of the type is. Reading the text of a note is not reading a large PDF.
    */
   heavy?(payload: P): boolean;
+  /**
+   * Asked before a job that failed or was paused is queued again (Resume, Try again): throws
+   * an `AppError` to refuse it in words, as when the same work is already under way.
+   */
+  beforeResume?(job: JobRow): void;
 }
+
+/** Heavy work running outside Outpost's own process, as the memory gate counts it. */
+export type OutsideWork = () => JobRef[];
 
 export interface EnqueueOptions {
   title: string;
@@ -163,6 +171,8 @@ export class JobQueue {
   private memoryWaitSince = new Map<string, number>();
   private memoryTimer: NodeJS.Timeout | undefined;
   private readonly memory: MemoryWatch;
+  /** Readers of heavy work done outside Outpost (see `addOutsideWork`). */
+  private readonly outside: OutsideWork[] = [];
   /** Where each running job's progress stood over the last few minutes, for its rate. In memory only. */
   private readonly paces = new Map<string, PacePoint[]>();
   /** `onSettled` hooks under way: a job's work is not over until its hook has finished too. */
@@ -190,6 +200,29 @@ export class JobQueue {
     if (this.handlers.has(type)) throw new Error(`Job type "${type}" is already registered.`);
     this.handlers.set(type, handler as JobHandler<never>);
     if (!this.limits.has(handler.queue)) this.limits.set(handler.queue, 1);
+  }
+
+  /**
+   * Heavy work that runs outside Outpost's own process but on the same computer, such as
+   * the streets service building walking and cycling (another container, 2.3 GB for Great
+   * Britain): the memory gate counts what `read` returns as heavy jobs running, so that a
+   * heavy job does not start beside it while memory is low. Read on every look at memory;
+   * a reader that throws counts as nothing running.
+   */
+  addOutsideWork(read: OutsideWork): void {
+    this.outside.push(read);
+  }
+
+  /** The heavy work running outside Outpost now, as the memory gate sees it. */
+  outsideHeavy(): JobRef[] {
+    return this.outside.flatMap((read) => {
+      try {
+        return read();
+      } catch (error) {
+        this.log.warn({ err: error }, "heavy work outside Outpost could not be read");
+        return [];
+      }
+    });
   }
 
   /** Every job type registered, for the test that each has a name in words. */
@@ -348,6 +381,7 @@ export class JobQueue {
     if (job.state !== "paused" && job.state !== "failed") {
       throw new AppError("conflict", `This job is ${job.state} and cannot be resumed.`);
     }
+    this.handlers.get(job.type)?.beforeResume?.(job);
     this.update(id, { state: "queued", error: null, errorKind: null, runAfter: 0, attempts: 0, interruptions: 0 }, { kind: "resumed" });
     queueMicrotask(() => this.pump());
     return this.require(id);
@@ -409,7 +443,7 @@ export class JobQueue {
       const heavy = [...this.running.entries()]
         .filter(([, run]) => run.heavy)
         .map(([id, run]): JobRef => ({ id, type: run.type, title: run.title, state: "running" }));
-      return { ...none, reason: "memory", running: heavy, memory };
+      return { ...none, reason: "memory", running: [...heavy, ...this.outsideHeavy()], memory };
     }
     return {
       reason: held ? "held" : "turn",
@@ -628,9 +662,10 @@ export class JobQueue {
    * one that has waited longer is starting first. It then stays queued, and its record says
    * why in words, until a job ends or memory is looked at again. With nothing heavy running,
    * the first heavy job always starts: nothing Outpost runs would free memory by waiting.
+   * Heavy work outside Outpost (`addOutsideWork`) counts as running, first.
    */
   private waitForMemory(job: JobRow, now: number): boolean {
-    const heavy = [...this.running.values()].filter((run) => run.heavy);
+    const heavy = [...this.outsideHeavy(), ...[...this.running.values()].filter((run) => run.heavy)];
     if (heavy.length === 0) return false;
     const reading = this.memory.read();
     if (reading.free >= this.memory.low(reading)) return false;

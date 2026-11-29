@@ -398,12 +398,84 @@ body:has(.outpost-fill[data-map-style="night"]) .bg-danger {
 }
 
 /*
- * On a wide screen the column of tools runs down the right of the map, where messages (sonner's toasts) come up: they lay
+ * On a wide screen the column of named buttons runs down the right of the map, where messages (sonner's toasts) come up: they lay
  * over its last buttons, and stayed there while the pointer rested on them. On the Maps screen they come up to its left.
  */
 @media (min-width: 48rem) {
   body:has(.outpost-touch:not([data-compact])) [data-sonner-toaster][data-x-position="right"] {
     /* biome-ignore lint/complexity/noImportantStyles: sonner sets the offset in the element's own style */
-    --offset-right: calc(24px + 2.25rem) !important;
+    --offset-right: calc(24px + 5.5rem) !important;
   }
+}
+
+/*
+ * An iPad held upright (768 to 1023 px with a finger: hooks.ts, `useSheetAtSide`): the phone's bar, map and sheet, the
+ * sheet a 24rem panel at the leading edge of the map rather than across its foot, and a task's sheet the same. The
+ * search bar stands over the panel; the map's buttons, its cards and its readout are in the map beside it. A card
+ * that takes the sheet's place takes it at the leading edge.
+ */
+[data-sheet-side] .outpost-touch {
+  /* 24rem, and never more than 55% of the map: with the largest text the map keeps the rest (use-map-padding.ts). */
+  --side-sheet: min(24rem, 55cqw);
+  container-type: inline-size;
+}
+[data-sheet-side] :is(.outpost-sheet, [data-task-sheet]) {
+  right: auto;
+  width: var(--side-sheet);
+  border-inline-end: 1px solid var(--border);
+  border-start-start-radius: 0;
+}
+/* A notice the app shows above every screen (a clock that is wrong) takes its room from the map, as on a phone, rather
+   than pushing the foot of the sheet below the screen. */
+main:has(> .outpost-fill[data-sheet-side]) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+main > .outpost-fill[data-sheet-side] {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+/* A button in a card over the map may take a second line rather than be wider than the card, as on a phone. */
+[data-sheet-side] .outpost-map-card :is(button, a) {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: start;
+}
+[data-sheet-side] .outpost-map-card {
+  overflow-wrap: anywhere;
+}
+/* The handle's bar in the middle of the handle, beside Nearest and Directions, not under them. */
+[data-sheet-side] .outpost-sheet [data-sheet-peek] > button {
+  position: relative;
+}
+[data-sheet-side] [data-task-sheet]:not([data-full]) {
+  max-height: 100%;
+}
+[data-sheet-side] .outpost-furniture {
+  bottom: 12px;
+  /* Over the panel: the search box's list of results drops over it. The rest of the column is beside the panel. */
+  z-index: 21;
+}
+[data-sheet-side] .outpost-furniture > :first-child {
+  width: calc(var(--side-sheet) - 24px);
+}
+[data-sheet-side] .outpost-furniture:not([data-docked]) > :is(.outpost-furniture-clear, :last-child:not(:first-child)) {
+  margin-inline-start: var(--side-sheet);
+}
+[data-sheet-side] .outpost-furniture[data-docked] > :last-child {
+  align-self: flex-start;
+  width: var(--side-sheet);
+}
+[data-sheet-side] .outpost-furniture-dock > .outpost-map-card {
+  border-inline-end: 1px solid var(--border);
+  border-start-start-radius: 0;
+}
+/* The Layers and Tools sheets rise at the leading edge too, as wide as the panel. */
+body:has([data-sheet-side]) .outpost-map-sheet {
+  right: auto;
+  width: min(24rem, 100vw);
+  border-inline-end: 1px solid var(--border);
 }

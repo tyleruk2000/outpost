@@ -189,6 +189,10 @@ describe("several households", () => {
         relaxed: boolean;
         total: number;
         everyWord: number;
+        facets: Record<string, number>;
+        alsoSearched: string[];
+        notInLibrary: string[];
+        apart: boolean;
       }>("GET", `/api/search?q=${encodeURIComponent(q)}&reference=later`);
       return {
         ids: body.results.map((result) => result.entityId),
@@ -196,6 +200,12 @@ describe("several households", () => {
         relaxed: body.relaxed,
         total: body.total,
         everyWord: body.everyWord,
+        facets: body.facets,
+        // Other ways of saying a word are searched only when the library holds them: none of the other household's count.
+        alsoSearched: body.alsoSearched,
+        // The word is "not in the library" here, as a word no passage holds at all is.
+        notInLibrary: body.notInLibrary.length,
+        apart: body.apart,
       };
     };
     // In B: no offer of the word, and every answer is the one given for a word no passage holds at all.
@@ -209,6 +219,27 @@ describe("several households", () => {
     expect(
       (await app.ctx.services.search.searchPassages({ q: "warfarin plasters", mode: "keyword" })).hits.map((hit) => hit.coverage),
     ).toEqual((await app.ctx.services.search.searchPassages({ q: "qzxqzxqz plasters", mode: "keyword" })).hits.map((hit) => hit.coverage));
+  });
+
+  it("counts in the search index's figures only what the current household may find", async () => {
+    const family = await household({ name: "Family" });
+    await use(family.id);
+    const before = await ok<{ entities: Record<string, number>; chunks: number }>("GET", "/api/search/stats");
+    await use("household");
+    await ok("POST", "/api/emergency-plans", {
+      name: "Meeting at the rendezvous",
+      kind: "other",
+      kindText: "",
+      templateId: null,
+      emergencyNumber: "999",
+      reviewEveryDays: 180,
+      body: emptyPlanBody(),
+    });
+    const home = await ok<{ entities: Record<string, number>; chunks: number }>("GET", "/api/search/stats");
+    expect(home.chunks).toBeGreaterThan(before.chunks);
+    await use(family.id);
+    // The other household's plan changes nothing here.
+    expect(await ok("GET", "/api/search/stats")).toEqual(before);
   });
 
   it("keeps a sheet whose person left every household where it was kept, and the sheets of someone removed with their household", async () => {
@@ -329,5 +360,28 @@ describe.skipIf(!builtInInstallation(defaultModelDir()).installed)("several hous
     expect(app.ctx.services.search.getChunks(passages.hits.map((hit) => hit.chunkId)).map((chunk) => chunk.title)).toEqual([
       "Medical sheet: Cat",
     ]);
+    // With meaning on, what the list says about the words (counts, words searched, words not in the library) is the
+    // same for a word only the other household's sheets hold as for one no passage holds.
+    const about = async (word: string) => {
+      const body = await ok<{
+        facets: Record<string, number>;
+        total: number;
+        everyWord: number;
+        alsoSearched: string[];
+        notInLibrary: string[];
+        didYouMean: unknown;
+        results: Array<{ title: string }>;
+      }>("GET", `/api/search?q=${encodeURIComponent(`${word} blood`)}&reference=later`);
+      expect(body.results.filter((result) => result.title.startsWith("Medical sheet: Home"))).toEqual([]);
+      return {
+        facets: body.facets,
+        total: body.total,
+        everyWord: body.everyWord,
+        alsoSearched: body.alsoSearched,
+        notInLibrary: body.notInLibrary.length,
+        didYouMean: body.didYouMean,
+      };
+    };
+    expect(await about("warfarin")).toEqual(await about("qzxqzxqz"));
   });
 });
