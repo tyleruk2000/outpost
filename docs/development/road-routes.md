@@ -293,7 +293,8 @@ together and then kept or deleted as the person chose (`POST /api/maps/data/add`
 download. A file of the person's own in storage is built from in **Add a place → Routes from
 your own file** (`data-page/own-roads-file.tsx`: location, path, name, country), as
 `POST /api/roads/networks` with `locationId` and `relPath`; the path is resolved inside the
-location and checked with links followed (`resolveFollowingLinks`), and a folder is refused.
+location, opened with links followed and checked on what was opened (`openFollowingLinks`),
+and read through that handle; a folder is refused.
 The file is never moved or deleted.
 Tests: `road-route.test.tsx`, `e2e/tests/road-routes*.spec.ts` (networks built from the
 server fixtures in storage).

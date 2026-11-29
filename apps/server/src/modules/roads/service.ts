@@ -31,6 +31,7 @@ import { PermanentJobError } from "../../core/jobs.ts";
 import { markers, roadNetworks, roadRoutes } from "../../db/schema.ts";
 import type { DownloadRow, Installer } from "../downloads/types.ts";
 import { createRegionIndex } from "../layers/adapters/geofabrik-regions.ts";
+import type { OpenedInLocation } from "../storage/service.ts";
 import { buildNetwork } from "./build.ts";
 import { reachesNorthernIreland } from "./countries.ts";
 import { coverageOf } from "./coverage.ts";
@@ -400,17 +401,22 @@ export function createRoadsService(ctx: AppContext): RoadsService {
   }
 
   /** A person's own file in a storage location: inside it, and through a link only to another location or the storage roots. */
-  async function ownFile(input: Pick<BuildFromFileInput, "locationId" | "relPath">): Promise<string> {
-    const file = await ctx.services.storage.resolveFollowingLinks(input.locationId, input.relPath);
-    const stat = await fs.promises.stat(file).catch(() => null);
-    if (!stat) throw notFound("That file");
-    if (!stat.isFile()) throw badRequest("That is a folder: give the path of the .osm.pbf file in it.");
-    return file;
+  // Opened once and read through what was opened (`readPath`), so a link swapped in at its name is not followed.
+  async function ownFile(input: Pick<BuildFromFileInput, "locationId" | "relPath">): Promise<OpenedInLocation> {
+    const opened = await ctx.services.storage.openFollowingLinks(input.locationId, input.relPath).catch((error: unknown) => {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") throw notFound("That file");
+      throw error;
+    });
+    if (!opened.stat.isFile()) {
+      await opened.close();
+      throw badRequest("That is a folder: give the path of the .osm.pbf file in it.");
+    }
+    return opened;
   }
 
   async function installFile(input: BuildFromFileInput) {
-    // Resolving now says at once if the path is wrong; the job resolves it again.
-    await ownFile(input);
+    // Opening now says at once if the path is wrong; the job opens it again.
+    await (await ownFile(input)).close();
     const job = ctx.jobs.enqueue(BUILD_JOB, input as unknown as Record<string, unknown>, {
       title: `${input.name}: routes`,
       maxAttempts: 1,
@@ -423,10 +429,10 @@ export function createRoadsService(ctx: AppContext): RoadsService {
     signal: AbortSignal,
     progress: (current: number, total: number | null, message: string, unit?: string | null) => void,
   ) {
-    const filePath = await ownFile(input);
-    const bytes = (await fs.promises.stat(filePath)).size;
+    const opened = await ownFile(input);
+    const bytes = opened.stat.size;
     const row = await build({
-      filePath,
+      filePath: opened.readPath,
       regionId: null,
       name: input.name,
       country: input.country,
@@ -436,7 +442,7 @@ export function createRoadsService(ctx: AppContext): RoadsService {
       replaces: input.replaces ? [input.replaces] : [],
       signal,
       progress,
-    });
+    }).finally(() => opened.close());
     return { roadNetworkId: row.id, nodes: row.nodes, edges: row.edges };
   }
 

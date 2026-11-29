@@ -246,4 +246,46 @@ describe("a symbolic link inside a storage location", () => {
     const zim = await server.api("POST", "/api/kiwix/import", { locationId: id, relPath: "escape/secret.txt" });
     expect(zim.status).toBe(403);
   });
+
+  it("is checked on the file opened, so a link swapped in after the check leads nowhere", async () => {
+    const server = await start("media");
+    const usb = path.join(dir, "media", "usb");
+    const elsewhere = path.join(dir, "home-folder");
+    for (const folder of [usb, elsewhere]) fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(elsewhere, "secret.txt"), "private");
+    fs.writeFileSync(path.join(usb, "map.pbf"), "the person's map");
+    const created = await server.api("POST", "/api/storage/locations", { name: "USB", path: usb, kind: "external" });
+    const id = created.body.location.id as string;
+    const storage = server.ctx.services.storage;
+
+    // Checked as a plain file inside the location, then (before it is read) swapped for a link out.
+    const opened = await storage.openFollowingLinks(id, "map.pbf");
+    try {
+      expect(opened.path).toBe(path.join(usb, "map.pbf"));
+      expect(opened.stat.isFile()).toBe(true);
+      fs.renameSync(path.join(usb, "map.pbf"), path.join(usb, "map-kept.pbf"));
+      fs.symlinkSync(path.join(elsewhere, "secret.txt"), path.join(usb, "map.pbf"));
+      // What is read is what was checked, whatever the name now leads to.
+      expect(fs.readFileSync(opened.readPath, "utf8")).toBe("the person's map");
+      expect(await opened.handle.readFile("utf8")).toBe("the person's map");
+    } finally {
+      await opened.close();
+    }
+    // Opened again now, the link out is refused; nothing of the person's was moved or removed by Outpost.
+    await expect(storage.openFollowingLinks(id, "map.pbf")).rejects.toThrow(/symbolic link to a folder outside every storage/);
+    expect(fs.readFileSync(path.join(usb, "map-kept.pbf"), "utf8")).toBe("the person's map");
+    expect(fs.readFileSync(path.join(elsewhere, "secret.txt"), "utf8")).toBe("private");
+    // A folder, opened the same way, is read through what was opened too.
+    fs.mkdirSync(path.join(usb, "library"));
+    fs.writeFileSync(path.join(usb, "library", "book.txt"), "a book");
+    const folder = await storage.openFollowingLinks(id, "library");
+    try {
+      expect(folder.stat.isDirectory()).toBe(true);
+      fs.renameSync(path.join(usb, "library"), path.join(usb, "library-kept"));
+      fs.symlinkSync(elsewhere, path.join(usb, "library"));
+      expect(fs.readdirSync(folder.readPath)).toEqual(["book.txt"]);
+    } finally {
+      await folder.close();
+    }
+  });
 });
