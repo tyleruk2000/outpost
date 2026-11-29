@@ -100,10 +100,14 @@ for (const setUp of IPADS) {
       const handle = sheet.getByRole("button", { name: /^Panel height/ });
       if (/lowered/.test((await handle.getAttribute("aria-label")) ?? "")) await handle.tap();
       await expect(sheet.getByRole("button", { name: /^Places/ })).toBeVisible();
+      // Once it has risen (its height moves for 200 ms): on the foot of the map.
+      await expect
+        .poll(async () => Math.round((await sheet.boundingBox())!.y + (await sheet.boundingBox())!.height))
+        .toBe(Math.round(area.y + area.height));
       const box = (await sheet.boundingBox())!;
       expect(Math.abs(box.x - area.x), "at the leading edge").toBeLessThanOrEqual(1);
-      expect(box.width, "a panel, not across the foot").toBeLessThanOrEqual(Math.min(24 * setUp.root, area.width) + 1);
-      expect(Math.abs(box.y + box.height - (area.y + area.height)), "on the foot of the map").toBeLessThanOrEqual(1);
+      // A panel, not across the foot: 24rem, and never more than 55% of the map, so that the map keeps the rest.
+      expect(box.width, "a panel, not across the foot").toBeLessThanOrEqual(Math.min(24 * setUp.root, area.width * 0.55) + 1);
       // The cross at the centre of the map is beside the panel, not under it.
       const cross = (await page.locator("[data-centre-mark]").boundingBox())!;
       expect(cross.x, "the cross clear of the panel").toBeGreaterThan(box.x + box.width);
@@ -150,7 +154,7 @@ for (const setUp of IPADS) {
         await expect(sheet).toBeVisible();
         const [mapBox, sheetBox] = [(await area())!, (await sheet.boundingBox())!];
         expect(Math.abs(sheetBox.x - mapBox.x), `${task.tool}: at the leading edge`).toBeLessThanOrEqual(1);
-        expect(sheetBox.width, `${task.tool}: a panel`).toBeLessThanOrEqual(Math.min(24 * setUp.root, mapBox.width) + 1);
+        expect(sheetBox.width, `${task.tool}: a panel`).toBeLessThanOrEqual(Math.min(24 * setUp.root, mapBox.width * 0.55) + 1);
         expect(await wrong(page), task.tool).toEqual([]);
         if (task.tool === "Measure a distance") await picture(page, `ipad-task-measure-${tag}`);
         await bar.getByRole("button", { name: task.close }).tap();
@@ -158,7 +162,7 @@ for (const setUp of IPADS) {
       }
 
       // Directions: the picker over the screen, then the route's sheet in the panel's place.
-      await page.locator(MAPS_SHEET).getByRole("button", { name: "Directions", exact: true }).tap();
+      await page.locator(MAPS_SHEET).getByRole("button", { name: "Directions", exact: true }).first().tap();
       await expect(page.getByRole("dialog", { name: "Where to?" })).toBeVisible();
       await page
         .getByRole("dialog", { name: "Where to?" })
@@ -253,7 +257,7 @@ for (const setUp of WIDE) {
         await page.goto("/maps?lat=49&lon=3&z=5");
         await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
         const panel = page.locator(MAPS_PANEL);
-        await chooseEnd(page, "To", "Reims");
+        await chooseEnd(page, "To", "Chamonix");
         await chooseEnd(page, "From", "Leatherhead");
         // The answer under the rows, its steps under it: no second page, no Plan route.
         await expect(panel.getByRole("heading", { name: /\d km/ })).toBeVisible({ timeout: 60_000 });
@@ -267,9 +271,9 @@ for (const setUp of WIDE) {
           (request) => request.url().endsWith("/api/roads/route") && (request.postDataJSON() as { points: unknown[] }).points.length === 3,
         );
         await panel.getByRole("button", { name: "Add a stop" }).click();
-        await chooseEnd(page, "Stop 1", "Chamonix");
+        await chooseEnd(page, "Stop 1", "Reims");
         await planned;
-        await expect(panel.getByRole("button", { name: "Stop 1: Chamonix. Change" })).toBeVisible();
+        await expect(panel.getByRole("button", { name: "Stop 1: Reims. Change" })).toBeVisible();
         await panel.getByRole("button", { name: "Remove stop 1" }).click();
         await expect(panel.getByRole("button", { name: /^Stop 1/ })).toHaveCount(0);
         // The units change it where it is.

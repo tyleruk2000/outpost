@@ -414,11 +414,28 @@ body:has(.outpost-fill[data-map-style="night"]) .bg-danger {
  * search bar stands over the panel; the map's buttons, its cards and its readout are in the map beside it. A card
  * that takes the sheet's place takes it at the leading edge.
  */
+[data-sheet-side] .outpost-touch {
+  /* 24rem, and never more than 55% of the map: with the largest text the map keeps the rest (use-map-padding.ts). */
+  --side-sheet: min(24rem, 55cqw);
+  container-type: inline-size;
+}
 [data-sheet-side] :is(.outpost-sheet, [data-task-sheet]) {
   right: auto;
-  width: min(24rem, 100%);
+  width: var(--side-sheet);
   border-inline-end: 1px solid var(--border);
   border-start-start-radius: 0;
+}
+/* A notice the app shows above every screen (a clock that is wrong) takes its room from the map, as on a phone, rather
+   than pushing the foot of the sheet below the screen. */
+main:has(> .outpost-fill[data-sheet-side]) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+main > .outpost-fill[data-sheet-side] {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
 }
 /* The handle's bar in the middle of the handle, beside Nearest and Directions, not under them. */
 [data-sheet-side] .outpost-sheet [data-sheet-peek] > button {
@@ -433,14 +450,14 @@ body:has(.outpost-fill[data-map-style="night"]) .bg-danger {
   z-index: 21;
 }
 [data-sheet-side] .outpost-furniture > :first-child {
-  width: calc(min(24rem, 100%) - 24px);
+  width: calc(var(--side-sheet) - 24px);
 }
 [data-sheet-side] .outpost-furniture:not([data-docked]) > :is(.outpost-furniture-clear, :last-child:not(:first-child)) {
-  margin-inline-start: 24rem;
+  margin-inline-start: var(--side-sheet);
 }
 [data-sheet-side] .outpost-furniture[data-docked] > :last-child {
   align-self: flex-start;
-  width: min(24rem, 100%);
+  width: var(--side-sheet);
 }
 [data-sheet-side] .outpost-furniture-dock > .outpost-map-card {
   border-inline-end: 1px solid var(--border);

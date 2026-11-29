@@ -280,7 +280,10 @@ saved route's page stays, as a saved road route's Details).
 - **The panel on an iPad stands on the foot of the map**: it is the phone's sheet narrowed to
   24rem at the leading edge, with its three heights and its handle, not a column the height
   of the screen. The search bar stands over it; Where I am, Tools, the cards and the readout
-  are in the map beside it. A card that takes the sheet's place takes it there.
+  are in the map beside it. A card that takes the sheet's place takes it there. With the
+  largest text the panel is never more than 55% of the map's width, so that the map, its
+  readout and credits keep the rest; a notice above the screen (a wrong clock) takes its room
+  from the map, as on a phone, rather than pushing the panel's foot off the screen.
 - **The picker of a point** takes the whole screen on an iPad, as on a phone: the keyboard
   covers half of it and the list needs the height. On a wide screen it lies over the panel,
   its field where the rows were. Its rows are not changed (part 5 is changing them).

@@ -129,7 +129,8 @@ test.describe("street routes", () => {
       const walk = panel.getByRole("list", { name: "Directions" });
       await expect(walk.getByText("Take the steps").first()).toBeVisible({ timeout: 30_000 });
       await expect(walk.getByText("Turn left onto Church Street (B2450)")).toBeVisible();
-      await expect(page.getByText(/walking\./)).toBeVisible();
+      // The answer says how in its line under the totals.
+      await expect(panel.getByText(/^Walking/).first()).toBeVisible();
 
       // Reachable from here, from the menu at a point: 30 minutes' drive, from the streets.
       await page.goto("/maps?lat=51.2965&lon=-0.3303&z=10");

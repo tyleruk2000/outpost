@@ -24,7 +24,7 @@ test.describe("finding a route", () => {
     await expect(page.getByText(/It needs the internet\. A route you add is kept here and works offline\./)).toBeVisible();
     // The name the server asks for is long and has no spaces: it wraps, and the Search button stays inside the panel.
     const search = (await page.getByRole("button", { name: "Search", exact: true }).boundingBox())!;
-    const panel = (await page.getByRole("complementary", { name: /^Places, routes/ }).boundingBox())!;
+    const panel = (await page.locator(MAPS_PANEL).boundingBox())!;
     expect(search.x + search.width).toBeLessThanOrEqual(panel.x + panel.width - 12);
 
     await page.getByLabel("Name of the route").fill("kestrel");

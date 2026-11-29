@@ -11,6 +11,8 @@ import { type Detent, detentHeight } from "./side-panel";
 
 /** The width of the sheet at the leading edge on an iPad held upright, in rem (maps.css, `[data-sheet-side]`). */
 export const SIDE_SHEET_REM = 24;
+/** The most of the map's width it takes, so that with the largest text the map keeps the rest. */
+export const SIDE_SHEET_SHARE = 0.55;
 
 export interface PaddingInput {
   engine: MapEngine | null;
@@ -29,8 +31,8 @@ export interface PaddingInput {
 }
 
 /** The camera's padding and the room of a docked card for a map area `height` px tall (pure, for the tests). */
-export function mapPadding(input: Omit<PaddingInput, "engine" | "area"> & { height: number; rem: number }) {
-  const { isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight, height, rem } = input;
+export function mapPadding(input: Omit<PaddingInput, "engine" | "area"> & { height: number; width: number; rem: number }) {
+  const { isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight, height, width, rem } = input;
   const wide = isDesktop && !compact;
   // On a phone the search box is across the top; what it takes is measured, as larger text makes it taller.
   const top = wide ? 16 : clear.top;
@@ -59,7 +61,7 @@ export function mapPadding(input: Omit<PaddingInput, "engine" | "area"> & { heig
   const bottom = Math.max(0, Math.min(sheet, height - top - 96));
   // A phone's and a compact wide screen's camera do not keep the room of the buttons on the right (the centre stays the
   // middle), but a fit does, so a route never ends under them.
-  const left = side ? Math.round(SIDE_SHEET_REM * rem) : 0;
+  const left = side ? Math.round(Math.min(SIDE_SHEET_REM * rem, width * SIDE_SHEET_SHARE)) : 0;
   // The column of named buttons on the right is 5.5rem wide, 12 px in from the edge (browse/map-buttons.tsx).
   const padding = { top, right: wide ? Math.round(5.5 * rem) + 20 : 0, bottom, left };
   // The cross that marks the centre is 20 px across: a card at the foot stops 12 px short of it. Beside the sheet a card
@@ -76,7 +78,8 @@ export function useMapPadding(input: PaddingInput): number | undefined {
     if (!engine) return;
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const height = area.current?.clientHeight ?? 0;
-    const next = mapPadding({ isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight, height, rem });
+    const width = area.current?.clientWidth ?? 0;
+    const next = mapPadding({ isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight, height, width, rem });
     engine.setPadding(next.padding, next.steady, next.spare, next.fitRight);
     setDockRoom(next.dockRoom);
   }, [engine, area, isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight]);

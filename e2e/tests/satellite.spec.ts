@@ -99,10 +99,12 @@ test.describe("satellite imagery", () => {
   test("with none installed, the button says what to get and where; the world comes after its size is shown", async ({ page }) => {
     const errors = watchForErrors(page);
     await openAt(page, IN_AREA);
-    const button = page.getByRole("button", { name: "Satellite: none downloaded yet" });
-    await expect(button).toBeVisible();
+    // Its switch in the Layers popover keeps its name and says why in its description; pressed, it stays off.
+    const layers = await openLayers(page);
+    const button = layers.getByRole("switch", { name: "Satellite imagery" });
+    await expect(button).toHaveAccessibleDescription("None downloaded yet");
     await button.click();
-    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await expect(button).toHaveAttribute("aria-checked", "false");
     await expect(page.getByText(/No satellite pictures are downloaded yet/)).toBeVisible();
 
     // Added like any other map data: Add a place, the whole world, the Satellite pictures tick.

@@ -59,6 +59,7 @@ describe("where the map keeps its centre", () => {
     inTask: false,
     taskHeight: 0,
     height: 800,
+    width: 760,
     rem: 16,
   };
 
@@ -75,6 +76,10 @@ describe("where the map keeps its centre", () => {
     expect(spare).toBe(0);
     // A card in the sheet's place has the panel's whole height.
     expect(dockRoom).toBe(776);
+  });
+
+  it("beside the sheet, with the largest text, keeps no more than 55% of the map's width for it", () => {
+    expect(mapPadding({ ...base, side: true, rem: 24, width: 664 }).padding.left).toBe(365);
   });
 
   it("beside the sheet, a task's sheet does not move the centre up", () => {
