@@ -460,6 +460,9 @@ const ENTRIES: Entry[] = [
   })),
 ];
 
+/** The single words of the table, as written: words known to be spelt right ("Did you mean" offers nothing for them). */
+export const TABLE_WORDS: ReadonlySet<string> = new Set(ENTRIES.flatMap((entry) => entry.words).filter((word) => !word.includes(" ")));
+
 /** How many entries there are, for the documentation and its tests. */
 export const SYNONYM_ENTRIES = ENTRIES.length + SPELLINGS.length / 2;
 

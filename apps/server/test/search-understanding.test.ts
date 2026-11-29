@@ -376,6 +376,16 @@ describe("other forms of the same word", () => {
     expect(ids(body)).toEqual(["wheel"]);
   });
 
+  it("offers nothing for a word search already knows to be spelt right", async () => {
+    const test = await app();
+    note(test, "a", "Cooling", "Let it cool before you fit the cover.");
+    note(test, "b", "Dough", "Let the dough rise, then fit it to the tin.");
+    note(test, "c", "Fresh fish", "Flush the fish with cold water while it is fresh.");
+    // "get" is one letter from "let", but it is a word ("get", "keep", "put"... query.ts ACTION_WORDS), not a slip.
+    expect((await search(test, "get fit")).didYouMean).toBeNull();
+    expect((await search(test, "kept fresh")).didYouMean).toBeNull();
+  });
+
   it("never takes a word for a slip for another word of the same question", async () => {
     const test = await app();
     note(test, "handbook", "Water treatment", "Treat water by boiling it. Treat cloudy water after filtering it.");

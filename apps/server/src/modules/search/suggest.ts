@@ -11,8 +11,17 @@
  * passages hold. A word must be in at least `MIN_PASSAGES` passages to be offered.
  */
 import type Database from "better-sqlite3";
-import { type ParsedQuery, STOP_WORDS } from "./query.ts";
+import { FORM_WORDS } from "./forms.ts";
+import { ACTION_WORDS, HOW_MUCH, PARTICLES, type ParsedQuery, STOP_WORDS } from "./query.ts";
 import { stem } from "./stem.ts";
+import { TABLE_WORDS } from "./synonyms.ts";
+
+/**
+ * Words search itself names, so known to be spelt right: what to do ("get", "keep", "put"), the small words of a
+ * phrasal verb, words of quantity, irregular forms and the words of the table of other ways of saying things. One of
+ * these is never a slip ("get fit" is not "let fit"), however near a word the library holds.
+ */
+const SPELT_RIGHT: ReadonlySet<string> = new Set([...ACTION_WORDS, ...PARTICLES, ...HOW_MUCH, ...FORM_WORDS, ...TABLE_WORDS]);
 
 /** A word held by fewer passages than this is too rare to suggest (it may be a typing slip itself). */
 export const MIN_PASSAGES = 2;
@@ -82,7 +91,7 @@ export function createSuggester(
    */
   function nearest(typed: string, held: number, besides: readonly string[] = []): string | null {
     const word = normalise(typed);
-    if (word.length < 3 || !/^\p{L}+$/u.test(word)) return null;
+    if (word.length < 3 || !/^\p{L}+$/u.test(word) || SPELT_RIGHT.has(word)) return null;
     const limit = word.length <= 4 ? 1 : 2;
     const own = stem(word);
     const typedAlready = new Set(besides.flatMap((other) => other.split(" ")).map((other) => stem(normalise(other))));

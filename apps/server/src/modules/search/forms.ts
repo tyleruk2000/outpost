@@ -115,6 +115,9 @@ const byWord = new Map<string, string[]>();
 for (const family of FAMILIES) for (const member of family) byWord.set(member, family);
 
 /** The other forms of a word that its stem does not find: "child" → ["children"]. Empty for a word with none. */
+/** Every word of the families above, as written: words known to be spelt right ("Did you mean" offers nothing for them). */
+export const FORM_WORDS: ReadonlySet<string> = new Set(FAMILIES.flat());
+
 export function wordFormsOf(word: string): string[] {
   const lower = word.toLowerCase();
   if (!/^[a-z]+$/.test(lower)) return [];
