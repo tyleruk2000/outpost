@@ -108,12 +108,18 @@ test.describe("an EPUB book", () => {
 
     // ── Read on, reload, and be where you were ──
     const mark = page.getByText("(52)", { exact: false });
-    await mark.scrollIntoViewIfNeeded();
+    // The text is laid out only near the window (content-visibility), so one scroll to a paragraph far below lands where
+    // its height was guessed, short of it: scrolled to again until it is on screen.
+    await expect(async () => {
+      await mark.scrollIntoViewIfNeeded();
+      await expect(mark).toBeInViewport({ timeout: 1_000 });
+    }).toPass();
     await page.getByRole("region", { name: "Text of The Lamp Room" }).hover();
     await page.mouse.wheel(0, 240);
     // Once the reader has moved on, the address no longer names the place the link went to.
     await expect(page).toHaveURL(/\?chapter=2$/);
     expect(await scrolled(page)).toBeGreaterThan(600);
+    await expect(mark).toBeInViewport();
     await expect
       .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("outpost.epub.places") ?? "{}")))
       .toMatchObject({ [id]: { chapter: 2 } });
