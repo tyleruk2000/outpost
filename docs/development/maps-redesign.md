@@ -473,7 +473,9 @@ saved route's page stays, as a saved road route's Details).
 - **The map survives a refetch.** It is made once what is installed, the overview and (on a
   first visit) the household are known, and that stays so (`useOnceTrue` in `hooks.ts`): a
   household switched on another device, which asks every query again, or a reconnect, leaves the
-  map, its view, the task in hand and the place being changed as they were.
+  map, its view, the task in hand and the place being changed as they were. The server's own
+  health, which the whole app waits on before drawing anything, is not asked again by a household
+  switch (`lib/events.tsx`): reset, it took every screen down with it.
 - **Directions is kept for the tab** (`directions/kept.ts`), as a route being drawn is: its ends
   and stops, way of travelling and sea crossing, once an end or a stop is chosen, in
   sessionStorage only (never on the device for good, never sent to the server). However it is

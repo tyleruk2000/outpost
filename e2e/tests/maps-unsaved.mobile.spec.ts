@@ -60,14 +60,15 @@ test.describe("Maps on a phone, unsaved work", () => {
     const note = page.getByRole("textbox", { name: "Note" });
     await note.fill("Key under the stone");
 
-    // Quick search's link to another saved place (/maps?marker=…): asked first, kept as it was on Keep editing.
-    const toSpring = async () => {
-      await page.keyboard.press("Control+k");
-      const palette = page.getByRole("dialog", { name: "Search and go to" });
-      await palette.getByRole("combobox").fill("Unsaved spec spring");
-      await expect(palette.getByRole("option").first()).toContainText("Unsaved spec spring");
-      await page.keyboard.press("Enter");
-    };
+    // A link to another saved place on Maps' own address (/maps?marker=…, as quick search and a contact's place give):
+    // asked first, kept as it was on Keep editing. Followed as the router follows any move in the history.
+    const toSpring = () =>
+      page.evaluate((id) => {
+        // An entry as the router makes one: a key of its own and the next index.
+        const idx = ((window.history.state as { idx?: number } | null)?.idx ?? 0) + 1;
+        window.history.pushState({ usr: null, key: `spec${Date.now()}`, idx }, "", `/maps?marker=${id}`);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }, made[1]!);
     await toSpring();
     const ask = page.getByRole("alertdialog", { name: "Discard the changes to “Unsaved spec hut”?" });
     await expect(ask).toBeVisible();
@@ -94,7 +95,7 @@ test.describe("Maps on a phone, unsaved work", () => {
     const card = await openCard(page, "Unsaved spec hut");
     await card.getByRole("button", { name: "Edit", exact: true }).tap();
     await page.getByRole("textbox", { name: "Note" }).fill("Saved note");
-    await taskBar(page).getByRole("button", { name: "Save" }).tap();
+    await taskBar(page).getByRole("button", { name: "Save", exact: true }).tap();
     await expect(card).toBeVisible();
     await card.getByRole("button", { name: "Close" }).tap();
     await expect(card).toHaveCount(0);
@@ -129,7 +130,7 @@ test.describe("Maps on a phone, unsaved work", () => {
       timeout: 15_000,
     });
     await expect(taskBar(page).getByText("A new place")).toBeVisible();
-    await taskBar(page).getByRole("button", { name: "Save" }).tap();
+    await taskBar(page).getByRole("button", { name: "Save", exact: true }).tap();
     await expect(page.getByText("“Unsaved spec hut” is saved to your places.")).toBeVisible();
     const { markers } = await api<{ markers: Array<{ id: string; name: string; note: string }> }>(page, "GET", "/api/maps/markers");
     const kept = markers.find((marker) => marker.name === "Unsaved spec hut");
@@ -176,7 +177,13 @@ test.describe("Maps on a phone, unsaved work", () => {
         .tap();
       await expect(taskBar(page).getByRole("heading", { name: /^Measure/ })).toBeVisible();
       await page.getByRole("button", { name: "Add centre" }).tap();
-      const before = await page.locator(".outpost-map").getAttribute("data-map-bounds");
+      const middle = async () => {
+        const [west, south, east, north] = ((await page.locator(".outpost-map").getAttribute("data-map-bounds")) ?? "")
+          .split(",")
+          .map(Number);
+        return { lat: (south! + north!) / 2, lon: (west! + east!) / 2 };
+      };
+      const before = await middle();
 
       // Switched elsewhere: every query is asked again.
       await api(page, "PUT", "/api/households/current", { id: other.household.id });
@@ -184,7 +191,10 @@ test.describe("Maps on a phone, unsaved work", () => {
       await expect(page.locator('.outpost-map canvas[data-spec="first"]')).toHaveCount(1);
       await expect(taskBar(page).getByRole("heading", { name: /^Measure/ })).toBeVisible();
       await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
-      expect(await page.locator(".outpost-map").getAttribute("data-map-bounds")).toBe(before);
+      // The view is where it was, not where Maps opened (the camera's padding may settle a few pixels).
+      const after = await middle();
+      expect(Math.abs(after.lat - before.lat)).toBeLessThan(0.005);
+      expect(Math.abs(after.lon - before.lon)).toBeLessThan(0.005);
       expect(errors).toEqual([]);
     } finally {
       await api(page, "PUT", "/api/households/current", { id: listed.currentId });

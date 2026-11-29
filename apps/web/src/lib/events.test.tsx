@@ -68,6 +68,7 @@ function mountReads(queries: Array<[string[], () => Promise<unknown>]>, onData?:
       </EventsProvider>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 function Listening({ heard }: { heard: unknown[] }) {
@@ -184,6 +185,23 @@ describe("live events", () => {
     await act(() => vi.advanceTimersByTimeAsync(10));
     expect(weather).toHaveBeenCalledTimes(2);
     expect(supplies).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the answer the whole app waits on when the household changes: the screens are not taken down and made again", async () => {
+    // The app draws nothing until /api/health has answered; reset to pending, every screen went with it (Maps and the
+    // task in hand among them). The server is the same server whichever household is current.
+    const health = vi.fn(async () => ({ status: "ok" }));
+    const weather = vi.fn(async () => "weather");
+    const client = mountReads([
+      [["health"], health],
+      [["weather", "home"], weather],
+    ]);
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    act(() => FakeEventSource.all[0]!.emit("households.changed", { data: { currentChanged: true } }));
+    expect(client.getQueryState(["health"])?.status).toBe("success");
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    expect(weather).toHaveBeenCalledTimes(2);
+    expect(health).toHaveBeenCalledTimes(1);
   });
 
   it("fetches the lists that depend on a drive only when a drive came or went, not when free space moved", async () => {
