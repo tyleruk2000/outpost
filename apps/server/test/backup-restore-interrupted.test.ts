@@ -197,6 +197,29 @@ describe("a restore interrupted by a power cut", () => {
     expectRestored(data, layout);
   });
 
+  // A folder the backup brought that this machine did not have has nothing set aside to show it was restored.
+  for (const [label, layout] of Object.entries({
+    ...LAYOUTS,
+    "a folder only in the backup beside one on both sides": {
+      current: { attachments: "old" },
+      staged: { attachments: "new", extracted: "new text" },
+      wal: true,
+    },
+  })) {
+    it(`keeps every restored folder in place when its plan is damaged after any step of moving (${label})`, () => {
+      const { changes } = cutAfter(0, () => applyPendingRestore(setUp(layout)));
+      for (let stop = 1; stop < changes; stop += 1) {
+        const data = setUp(layout);
+        cutAfter(stop, () => applyPendingRestore(data));
+        const pending = path.join(data, "restore-pending");
+        if (fs.existsSync(path.join(pending, "outpost.db")) || !fs.existsSync(path.join(pending, "READY"))) continue;
+        fs.writeFileSync(path.join(pending, "PLAN.json"), "{");
+        applyPendingRestore(data);
+        expectRestored(data, layout);
+      }
+    });
+  }
+
   it("does not move the restored database aside when the cut came after it was moved in by an earlier version", () => {
     // What the review found (29 Nov 2026): the old database aside, the restored one in place,
     // the folders and READY not yet dealt with, and no record of the plan.

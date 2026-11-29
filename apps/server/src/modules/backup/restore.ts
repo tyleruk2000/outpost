@@ -150,13 +150,18 @@ export function applyPendingRestore(
     // Every staged restore has a database (staging refuses one without), so it is always
     // in the plan: one staged by an earlier version and stopped after moving it in has
     // no plan, and its database must not then be taken for this machine's old one. So is
-    // a folder already moved in, which is no longer staged but has its old one set aside.
+    // a folder already moved in, which is no longer staged but has its old one set aside, and
+    // one moved in that this machine did not have: the database moves in only once everything
+    // here has stepped aside, so after that a folder in place came from the backup.
     plan = {
       aside: asideName,
       staged: [
         "outpost.db",
         ...RESTORED_FOLDERS.filter(
-          (name) => present(path.join(pending, name)) || (earlier !== undefined && present(path.join(dataDir, earlier, name))),
+          (name) =>
+            present(path.join(pending, name)) ||
+            (earlier !== undefined && present(path.join(dataDir, earlier, name))) ||
+            (begun && present(path.join(dataDir, name))),
         ),
       ],
     };

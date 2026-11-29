@@ -887,6 +887,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   restore now writes down its plan before it moves anything, moves each file only while it
   is still where the plan expects, hands each step to the disk before the next, and is
   marked done only at the end, so the next start finishes it whatever step it stopped at.
+  If that plan is found damaged once moving has begun, a folder the backup brought that
+  this machine did not have (book covers, extracted text) stays in place; it was set aside
+  with the data replaced.
 - Encrypting a medical sheet, or a step or note of an emergency plan, now erases what it
   said from the database file and the search index, as encrypting a page does; before, it
   stayed there and went into every later backup and portable drive. Pages, sheets, plans
