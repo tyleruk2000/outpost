@@ -2,12 +2,76 @@
  * A thing's name at the head of its Details page on a phone, renamed by pressing it: the name
  * becomes one plain field with Save, and Cancel (or Escape) leaves it as it was. The same as
  * renaming in a task's bar (task-bar.tsx `RenameBar`), on the page rather than the spine.
+ * `RenameForm` is the field and its buttons alone, for a name renamed where it is said
+ * (Directions' "Saved as …").
  */
 import { PenLine } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+
+/** One plain field with the name in it, Save and Cancel. Save waits for a name, and for one that is new. */
+export function RenameForm({
+  name,
+  saving = false,
+  maxLength = 200,
+  onSave,
+  onCancel,
+  className,
+}: {
+  name: string;
+  saving?: boolean;
+  maxLength?: number;
+  onSave: (name: string) => void;
+  onCancel: () => void;
+  className?: string;
+}) {
+  const [text, setText] = useState(name);
+  const field = useRef<HTMLInputElement>(null);
+  const id = useId();
+  useEffect(() => {
+    field.current?.focus();
+    field.current?.select();
+  }, []);
+  const trimmed = text.trim();
+  return (
+    <form
+      className={cn("grid gap-2", className)}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (trimmed && trimmed !== name && !saving) onSave(trimmed);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        onCancel();
+      }}
+    >
+      <label htmlFor={id} className="text-small font-medium text-ink">
+        Name
+      </label>
+      <Input
+        ref={field}
+        id={id}
+        value={text}
+        maxLength={maxLength}
+        autoComplete="off"
+        enterKeyHint="done"
+        onChange={(event) => setText(event.target.value)}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" loading={saving} disabled={!trimmed || trimmed === name}>
+          Save
+        </Button>
+        <Button variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
 
 export function NameToRename({
   name,
@@ -24,16 +88,7 @@ export function NameToRename({
   className?: string;
 }) {
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState(name);
-  const field = useRef<HTMLInputElement>(null);
   const back = useRef<HTMLButtonElement>(null);
-  const id = useId();
-  useEffect(() => {
-    if (!editing) return;
-    field.current?.focus();
-    field.current?.select();
-  }, [editing]);
-  const trimmed = text.trim();
   const stop = () => {
     setEditing(false);
     requestAnimationFrame(() => back.current?.focus());
@@ -41,40 +96,14 @@ export function NameToRename({
 
   if (editing) {
     return (
-      <form
-        className={cn("grid gap-2", className)}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (trimmed && trimmed !== name && !saving) onSave(trimmed, stop);
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          stop();
-        }}
-      >
-        <label htmlFor={id} className="text-small font-medium text-ink">
-          Name
-        </label>
-        <Input
-          ref={field}
-          id={id}
-          value={text}
-          maxLength={maxLength}
-          autoComplete="off"
-          enterKeyHint="done"
-          onChange={(event) => setText(event.target.value)}
-        />
-        <div className="flex flex-wrap gap-2">
-          <Button type="submit" variant="primary" loading={saving} disabled={!trimmed || trimmed === name}>
-            Save
-          </Button>
-          <Button variant="ghost" onClick={stop}>
-            Cancel
-          </Button>
-        </div>
-      </form>
+      <RenameForm
+        name={name}
+        saving={saving}
+        maxLength={maxLength}
+        onSave={(wanted) => onSave(wanted, stop)}
+        onCancel={stop}
+        className={className}
+      />
     );
   }
   return (
@@ -85,10 +114,7 @@ export function NameToRename({
         ref={back}
         type="button"
         aria-label={`Rename “${name}”`}
-        onClick={() => {
-          setText(name);
-          setEditing(true);
-        }}
+        onClick={() => setEditing(true)}
         className="-mx-1 inline-flex min-h-11 max-w-full items-center gap-2 rounded-control px-1 text-left hover:bg-surface focus-visible:outline-2 focus-visible:outline-focus"
       >
         <span className="min-w-0 break-words">{name}</span>

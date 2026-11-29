@@ -18,6 +18,7 @@ import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Segmented, Select } from "@/components/ui/misc";
 import { cn } from "@/lib/utils";
+import { useBackLayer } from "../back/use-back";
 import type { ReadoutFormat } from "../lib/coords";
 import type { StyleInput } from "../lib/style";
 import type { MapEngine } from "../map/engine";
@@ -105,6 +106,7 @@ export default function PrintTool({
   /** A task with a bar and a sheet of its own, rather than a card over the map. */
   phone?: boolean;
 }) {
+  useBackLayer(phone ? "task:print" : null, onClose);
   // On a wide screen the box is fitted clear of the card; on a phone the map already keeps clear of the sheet.
   const card = useRef<HTMLDivElement>(null);
   const print = usePrint({ engine, clearBottom: () => (phone ? 20 : (card.current?.offsetHeight ?? 0) + 20) });

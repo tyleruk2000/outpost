@@ -96,9 +96,16 @@ place you found and in the menu a long press opens, and in **Routes**.
 
 - **Where to.** The field is at the top of the screen with its list under it, so the list
   stays above the keyboard. Before you type: **Choose on the map** (move the map until the
-  cross is on the place, then **Use this point as the end**) and your saved places,
-  favourites first, each with its distance. Type a saved place, a town (with place names
-  installed), coordinates or a grid reference. Return chooses the first.
+  cross is on the place, or press the place and the map brings the cross to it, then **Use
+  this point as the end**), **Recent** (the last eight
+  places you chose, newest first; ✕ beside one removes it, **Clear recent** under them all of them) and your saved places,
+  favourites first, each with its distance. Recent places are kept on this device only, for
+  each household, and never sent anywhere; a saved place among them shows under the name it
+  has now, and one you deleted is left out. Type a saved place, a town (with place names
+  installed), coordinates or a grid reference. Your saved places and the places found are one
+  list, the nearest to the start first, with a name typed exactly at the top (so "Reims"
+  is above "Reims-la-Brûlée" however far); a stop is found the same way. Return chooses the
+  first.
 - **Where from.** Your household's home; for a household on the move, where it was last
   put; while the map is following where you are, from there. With no home set, or when the
   end is home itself, it asks where from next, and offers:
@@ -131,12 +138,16 @@ place you found and in the menu a long press opens, and in **Routes**.
     step on the map, then **Next** and **Previous** walk the route one step at a time;
     **All steps** goes back to the list.
   - **Save** keeps the route under its own name ("Home to Reims") with one press, and says
-    so under the buttons. Saved routes are listed in **Routes**; one opened there has
+    so under the buttons; **Rename** beside that line gives it another name (one field and
+    **Save**; **Cancel** keeps it as it is). Saved routes are listed in **Routes**; one opened there has
     **Plan it again**, which brings it back to Directions.
   - **Print** has the printable route card, **Save GPX** (the route as a file for a GPS or
     another app) and the plain text.
   - **Options** has the stops (**Add a stop**, up to ten, each removed with ✕), the way of
     travelling, kilometres or miles, the sea crossing when there is one, and **Save GPX**.
+
+**Back** undoes the last thing opened: the picker, choosing on the map, a step, the Steps,
+Print or Options page, then Directions itself; it leaves Maps only when nothing is open.
 
 If the route cannot be planned, the sheet says why, with what puts it right first
 (**Change the end**, or **Add roads for France**) and **Try again**.

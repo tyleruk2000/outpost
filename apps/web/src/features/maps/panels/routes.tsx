@@ -113,7 +113,7 @@ export function RouteDetail({
         ) : geometry.isError ? (
           <ErrorState error={geometry.error} onRetry={() => geometry.refetch()} />
         ) : (
-          <div className="grid gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
             {profile ? (
               <ElevationProfile profile={profile} color={MARKER_HEX[track.color]} onScrub={onScrub} />
             ) : found && !origin?.drawn ? null : (

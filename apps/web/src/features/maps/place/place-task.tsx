@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/misc";
 import { ShareCodeButton } from "@/features/qr/share-code";
 import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
+import { keepOpen, useBackLayer } from "../back/use-back";
 import { formatPosition, type ReadoutFormat } from "../lib/coords";
 import { formatDistance } from "../lib/geo";
 import { pressWord } from "../lib/press";
@@ -69,6 +70,17 @@ export function PlaceLeaveGuard({ draft, saved }: { draft: PlaceDraft | null; sa
 
 export function PlaceBar({ place, task, formId }: { place: PlaceInHand; task: PlaceTask; formId: string }) {
   const { draft, saved } = place;
+  // Back is the bar's way out (back/use-back.ts): a change not saved is asked about first, as the close button asks.
+  useBackLayer("place", () =>
+    place.moving
+      ? place.onCancelMove()
+      : !draft
+        ? place.onLeave()
+        : task.choosing
+          ? task.keep()
+          : task.requestClose(isDraftChanged(draft, saved), place.onClose),
+  );
+  useBackLayer(draft && task.renaming ? "place:rename" : null, () => task.setRenaming(false));
   if (place.moving) {
     const moved = place.moving.movedMeters >= 1;
     return (
@@ -312,7 +324,12 @@ function PlaceForm({ place, draft, task, formId }: { place: PlaceInHand; draft: 
       </form>
       <ConfirmDialog
         open={task.asking}
-        onOpenChange={(open) => !open && task.setAsking(false)}
+        onOpenChange={(open) => {
+          if (open) return;
+          task.setAsking(false);
+          // Kept: inside this press, the place has its entry in the history again (back/back-stack.ts).
+          keepOpen();
+        }}
         title={saved ? `Discard the changes to “${saved.name}”?` : "Discard this place?"}
         description={
           saved ? "The place stays as it was last saved. The changes you made are lost." : "The place has not been saved and will be lost."

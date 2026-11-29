@@ -38,6 +38,7 @@ const READY: RoadCoverageResponse = {
 let planned: Array<{ points: Array<{ name: string }> }> = [];
 function serve() {
   planned = [];
+  renamed = [];
   const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { "content-type": "application/json" } });
   vi.stubGlobal(
     "fetch",
@@ -47,6 +48,11 @@ function serve() {
       if (path === "/api/roads/networks") return json({ networks: [], building: [], credit: CHANNEL_TRIP.credit });
       if (path === "/api/streets/status") return json({ installed: false });
       if (path === "/api/roads/coverage") return json(READY);
+      if (path === "/api/roads/routes" && init?.method === "POST") return json({ id: "r1", name: body.name, route: body.route });
+      if (path === "/api/roads/routes/r1" && init?.method === "PATCH") {
+        renamed.push(body);
+        return json({ id: "r1", name: body.name, route: CHANNEL_TRIP });
+      }
       if (path === "/api/roads/route") {
         planned.push(body);
         return json({ ...CHANNEL_TRIP, plannedAt: Date.now() + planned.length });
@@ -56,6 +62,7 @@ function serve() {
   );
 }
 
+let renamed: unknown[] = [];
 const engine = { getCenter: () => ({ lat: 50, lon: 2 }), fitBounds: vi.fn(), getView: () => ({ lat: 45.93, lon: 6.86, zoom: 14 }) };
 const onWhole = vi.fn();
 let latest: ReturnType<typeof useDirections> | null = null;
@@ -126,6 +133,21 @@ describe("Directions at the head of the wide panel", () => {
     expect(within(head()).queryByRole("button", { name: "Options" })).toBeNull();
     expect(within(head()).getByRole("radiogroup", { name: "Distances in" })).toBeInTheDocument();
     expect(planned).toHaveLength(1);
+  });
+
+  it("renames a route just saved from its Saved as line, in place of the retired name field", async () => {
+    serve();
+    show();
+    await userEvent.click(within(head()).getByRole("button", { name: /^To: / }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Reims/ }));
+    await within(head()).findByRole("heading", { name: /\d km/ });
+    await userEvent.click(within(head()).getByRole("button", { name: "Save" }));
+    await userEvent.click(await within(head()).findByRole("button", { name: /^Rename “/ }));
+    const field = within(head()).getByRole("textbox", { name: "Name" });
+    await userEvent.clear(field);
+    await userEvent.type(field, "Champagne weekend{Enter}");
+    expect(await within(head()).findByText("Saved as “Champagne weekend”, with its directions.")).toBeInTheDocument();
+    expect(renamed).toEqual([{ name: "Champagne weekend" }]);
   });
 
   it("adds a stop and takes it out where the route is, planning again each time", async () => {

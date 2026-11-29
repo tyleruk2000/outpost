@@ -325,10 +325,16 @@ function planner() {
 }
 
 /** Leatherhead to Chamonix: the end first, then the start it asks for. */
+/** A place in the picker: a row of its list, or of Recent once it has been chosen before (part 5). */
+const pickerRow = (dialog: string, name: RegExp) => {
+  const picker = within(screen.getByRole("dialog", { name: dialog }));
+  return picker.queryByRole("option", { name }) ?? picker.getByRole("button", { name });
+};
+
 async function chooseEnds() {
   await userEvent.click(screen.getByRole("button", { name: /^To: / }));
-  await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Chamonix/ }));
-  await userEvent.click(within(screen.getByRole("dialog", { name: "Where from?" })).getByRole("option", { name: /^Leatherhead/ }));
+  await userEvent.click(pickerRow("Where to?", /^Chamonix/));
+  await userEvent.click(pickerRow("Where from?", /^Leatherhead/));
 }
 
 const head = () => screen.getByRole("region", { name: "Directions" });

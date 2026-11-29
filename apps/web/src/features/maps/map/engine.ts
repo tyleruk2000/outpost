@@ -211,6 +211,10 @@ function supportsWebGL2(): boolean {
   }
 }
 
+/** Two taps closer than this are a double tap (MapLibre zooms on them); a single press waits this long before moving. */
+const DOUBLE_TAP_MS = 500;
+const PRESS_SETTLE_MS = 280;
+
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export class MapEngine {
@@ -640,6 +644,30 @@ export class MapEngine {
   private paddingWith(clearBottom: number) {
     return { ...this.padding, bottom: this.padding.bottom + Math.max(0, clearBottom - this.spare) };
   }
+
+  /**
+   * A press on the map while a point is chosen with the cross: the map is moved so that the cross is on the point
+   * pressed, gliding unless motion is reduced. It is the person's own move (`personmoveend`): MapLibre hands the end of
+   * the move what it is given here, as it hands it the pointer that dragged the map.
+   */
+  moveCrossTo(position: LatLon): void {
+    // A second tap soon after the first is a double tap, which zooms the map: neither moves the cross. A single press
+    // waits that long to be sure, and no longer.
+    const now = Date.now();
+    const second = now - this.lastPress < DOUBLE_TAP_MS;
+    this.lastPress = second ? 0 : now;
+    window.clearTimeout(this.pressMove);
+    if (second) return;
+    this.pressMove = window.setTimeout(() => {
+      if (this.destroyed) return;
+      const center: [number, number] = [position.lon, position.lat];
+      const made = { originalEvent: { type: "press" } };
+      if (prefersReducedMotion()) this.map.jumpTo({ center }, made);
+      else this.map.easeTo({ center, duration: 200 }, made);
+    }, PRESS_SETTLE_MS);
+  }
+  private lastPress = 0;
+  private pressMove: number | undefined;
 
   jumpTo(view: CameraView): void {
     this.map.jumpTo({ center: [view.lon, view.lat], zoom: view.zoom });

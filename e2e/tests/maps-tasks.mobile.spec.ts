@@ -390,10 +390,7 @@ for (const setUp of SET_UPS) {
       await expect(routeName).toBeFocused();
       await routeName.fill("Task spec ridge, renamed");
       await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-      // A fault older than part 3, left to the Details page's own work: the elevation profile drawn under the name reaches
-      // past the page's right edge, by 16 px at 320 and 32 at 390, so the page scrolls sideways a little.
-      const renaming = (await wrong(page)).filter((line) => !/^sideways-scroll: div “Name.*Elevation/.test(line));
-      expect(renaming, "renaming a route on its Details page").toEqual([]);
+      expect(await wrong(page), "renaming a route on its Details page").toEqual([]);
       await shot(page, "rename-details", setUp);
       await page.locator(MAPS_SHEET).getByRole("button", { name: "Save" }).tap();
       await expect(page.getByRole("button", { name: "Rename “Task spec ridge, renamed”" })).toBeVisible();

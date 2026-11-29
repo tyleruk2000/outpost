@@ -154,13 +154,16 @@ export function useDraw({
   latestDraft.current = routeDraft;
   /** Puts the drawing tool down, asking first if that would lose points that have not been saved. */
   const closeDrawing = useCallback(
-    (then?: () => void) => {
+    (then?: () => void): "refused" | undefined => {
       const current = latestDraft.current;
       if (current && hasUnsavedWork(current)) {
-        return setDiscarding({ then, reshaping: current.trackId ? current.name : undefined, points: current.edit.points.length });
+        setDiscarding({ then, reshaping: current.trackId ? current.name : undefined, points: current.edit.points.length });
+        // Asked first: still drawing until the question is answered.
+        return "refused";
       }
       stopDrawing();
       then?.();
+      return undefined;
     },
     [stopDrawing],
   );

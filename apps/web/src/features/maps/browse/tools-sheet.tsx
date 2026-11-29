@@ -7,6 +7,7 @@
  */
 import { Clock, Radio, Sunrise } from "lucide-react";
 import type { ReactNode } from "react";
+import { useBackLayer } from "../back/use-back";
 import type { MapTool } from "../map-chrome";
 import { MapSheet, SheetRow } from "./sheet";
 
@@ -96,6 +97,7 @@ export function ToolsSheet({
   /** On a wide screen, the Tools button over the map: the list is its popover. */
   trigger?: ReactNode;
 }) {
+  useBackLayer(open ? "sheet:tools" : null, () => onOpenChange(false));
   const rows = toolRows(tools, here);
   return (
     <MapSheet open={open} onOpenChange={onOpenChange} title="Tools" trigger={trigger}>

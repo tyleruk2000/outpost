@@ -10,6 +10,7 @@ import { useLayerSearch } from "@/features/layers/data";
 import { ProvenanceMark } from "@/features/layers/marks";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useBackLayer } from "../back/use-back";
 import { formatDistance, type LatLon } from "../lib/geo";
 import { sheetPad, TaskSheet } from "../task/frame";
 import { SuggestBar, SuggestNote, SuggestRow } from "../task/suggest-bar";
@@ -34,6 +35,7 @@ export function FindLayersBar({
   onOpen: (hit: LayerSearchHit) => void;
   onClose: () => void;
 }) {
+  useBackLayer("task:find-layers", onClose);
   const found = useLayerSearch(find.active ? find.text : "", { layers: installed }, near);
   const typed = find.text.trim().length >= 2;
   const hits = found.data?.hits ?? [];

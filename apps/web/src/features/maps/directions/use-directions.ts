@@ -13,6 +13,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { api } from "@/lib/api";
+import { useBackLayer } from "../back/use-back";
 import { useStoredState } from "../hooks";
 import type { LatLon } from "../lib/geo";
 import { countryName } from "../lib/search";
@@ -23,6 +24,7 @@ import { routeNeeds } from "../road-route/route-needs";
 import { isRouteMode, modeAvailable, type RouteMode, streetsMissFor } from "../road-route/street-words";
 import { useStreetsStatus } from "../road-route/streets-data";
 import { crossingOptions, pointName, type RoutePointChoice } from "../road-route/words";
+import { useRecentEnds } from "./recent";
 import {
   type DirectionsRoute,
   defaultStart,
@@ -99,6 +101,9 @@ export function useDirections({
   const [lastPoint, setLastPoint] = useState<LastPoint | null>(() => readStored<LastPoint | null>(LAST_POINT_KEY, isLastPoint, null));
   /** Where the person last was, for the start when the device cannot say (words.ts `lastWhere`). */
   const near = useMemo(() => lastWhere({ started: startedView, lastPoint }), [startedView, lastPoint]);
+  /** The ends last chosen, for the picker before anything is typed (recent.ts). */
+  const recent = useRecentEnds();
+  const { remember } = recent;
 
   const networks = useRoadNetworks(enabled && active);
   const streets = useStreetsStatus(enabled && active);
@@ -239,7 +244,9 @@ export function useDirections({
 
   /** Puts a point in its place, then asks for whichever end is still wanted, or shows the route. */
   const choose = useCallback(
-    (target: PickerTarget, point: RoutePointChoice) => {
+    (target: PickerTarget, chosen: RoutePointChoice & { markerId?: string }) => {
+      const point: RoutePointChoice = { name: chosen.name, lat: chosen.lat, lon: chosen.lon, from: chosen.from };
+      remember(chosen);
       let next = target.adding ? [...points.slice(0, target.index), point, ...points.slice(target.index)] : [...points];
       if (!target.adding) next[target.index] = point;
       // A point from the map or the device is where the person was: the next start on the map opens there.
@@ -259,7 +266,7 @@ export function useDirections({
       if (missing >= 0) focusPicker({ index: missing, adding: false });
       else setPicker(null);
     },
-    [points, focusPicker],
+    [points, focusPicker, remember],
   );
 
   const closePicker = useCallback(() => {
@@ -289,6 +296,17 @@ export function useDirections({
     setStopped(null);
     if (ready) void plan.refetch();
   }, [ready, plan]);
+
+  // Back closes the last of these (back/back-stack.ts): the picker, choosing on the map, a step, a page, Directions.
+  const phone = enabled && active;
+  useBackLayer(phone ? "directions" : null, close);
+  useBackLayer(phone && view !== "route" ? `directions:${view}` : null, () => {
+    setStep(null);
+    setView("route");
+  });
+  useBackLayer(phone && view === "route" && step !== null ? "directions:step" : null, () => setStep(null));
+  useBackLayer(phone && choosing ? "directions:choosing" : null, () => setChoosing(null));
+  useBackLayer(phone && picker ? "directions:picker" : null, closePicker);
 
   return {
     active,
@@ -331,6 +349,7 @@ export function useDirections({
     openPicker: focusPicker,
     closePicker,
     near,
+    recent,
     startChoosing: (target: PickerTarget) => {
       setPicker(null);
       setChoosing(target);

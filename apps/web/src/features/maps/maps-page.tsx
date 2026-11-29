@@ -41,6 +41,7 @@ import { passFromParams, useSatellitesOnMap } from "@/features/satellites/map";
 import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { cn, plural } from "@/lib/utils";
+import { keepOpen, useBackStack } from "./back/use-back";
 import { LayersSheet } from "./browse/layers-sheet";
 import { LayersButton, NamedMapButton, PhoneMapButtons, WideMapButtons, WideToolsButton } from "./browse/map-buttons";
 import { phonePage, phoneTarget, type StoredTab } from "./browse/sheet-page";
@@ -130,7 +131,7 @@ import { pointName, type RoutePointChoice } from "./road-route/words";
 import { SearchBox } from "./search-box";
 import { DesktopPanel, type Detent, MobileSheet, PANEL_TABS, type PanelTab, PEEK_HEIGHT } from "./side-panel";
 import { TaskFrameProvider } from "./task/frame";
-import { phoneTaskOf } from "./task/task";
+import { phoneTaskOf, pressMovesCross } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
 import { useMapPadding } from "./use-map-padding";
 
@@ -309,6 +310,7 @@ export default function MapsPage() {
     onShow: lines.showPlanned,
   });
   const phoneDirections = !isDesktop && directions.active;
+  useBackStack(!isDesktop);
   /** The task in hand on a phone (task/): its bar at the top in place of the search bar, its sheet at the foot. */
   /** Find in layers on a phone (find-layers/): a field in the bar with its rows under it, the record's card in the sheet. */
   const findLayers = useFindInLayers();
@@ -864,36 +866,18 @@ export default function MapsPage() {
 
   // ── What the person does on the map ──
 
-  const latest = useRef({
-    tool,
-    inTask,
-    markers: markers.data,
-    tracks: tracks.data,
-    openMarker,
-    openTrack,
-    startPlace,
-    addRoutePoint,
-    startMove,
-    saveMove,
-  });
-  latest.current = {
-    tool,
-    inTask,
-    markers: markers.data,
-    tracks: tracks.data,
-    openMarker,
-    openTrack,
-    startPlace,
-    addRoutePoint,
-    startMove,
-    saveMove,
-  };
+  const movesCross = pressMovesCross(phoneTask, directions.choosing !== null, placeTask.following);
+  const onMapNow = { tool, inTask, movesCross, markers: markers.data, tracks: tracks.data, openMarker, openTrack };
+  const latest = useRef({ ...onMapNow, startPlace, addRoutePoint, startMove, saveMove });
+  latest.current = { ...onMapNow, startPlace, addRoutePoint, startMove, saveMove };
 
   useEffect(() => {
     if (!engine) return;
     const offClick = engine.on("click", ({ position, hit }) => {
       const now = latest.current;
       setContextMenu(null);
+      // Choosing with the cross (Directions, a place placed or moved), a press brings the cross to the point pressed.
+      if (now.movesCross) return engine.moveCrossTo(position);
       // While a task is in hand on a phone, presses on the map belong to it: they open no card and no form. Directions
       // (the one task with no tool) takes none; the tools take theirs below, or hear them for themselves.
       if (now.inTask && now.tool === "browse") return;
@@ -1615,6 +1599,7 @@ export default function MapsPage() {
         position={locate.fix}
         format={format}
         closeLabel="Hide this card"
+        back={false}
         onSave={() => locate.fix && startPlace({ lat: locate.fix.lat, lon: locate.fix.lon })}
         onClose={() => setHereDismissed(true)}
       />
@@ -1623,6 +1608,7 @@ export default function MapsPage() {
         title="No detailed maps on this device yet"
         onClose={() => setFirstUseDismissed(true)}
         closeLabel="Dismiss"
+        back={false}
         // On the title's line, so that it is in sight however short the card is on a phone (the words under it may
         // scroll). It opens Add a place on Offline maps: where, then what for it, then its size. Nothing starts here.
         action={
@@ -2186,7 +2172,11 @@ export default function MapsPage() {
       <PlaceLeaveGuard draft={draft} saved={savedDraft} />
       <ConfirmDialog
         open={discarding !== null}
-        onOpenChange={(open) => !open && setDiscarding(null)}
+        onOpenChange={(open) => {
+          if (open) return;
+          setDiscarding(null);
+          keepOpen();
+        }}
         title={lastDiscarding.current?.reshaping ? `Discard the changes to “${lastDiscarding.current.reshaping}”?` : "Discard this route?"}
         description={
           lastDiscarding.current?.reshaping

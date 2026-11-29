@@ -18,11 +18,13 @@ import { useDirections } from "./use-directions";
 import {
   defaultStart,
   endsTitle,
+  keepShown,
   LAST_POINT_KEY,
   lastWhere,
   nearestFirst,
   planKey,
   pointLabel,
+  rankFromStart,
   routeSteps,
   routeSummary,
   type WhereIAm,
@@ -108,6 +110,35 @@ describe("the words of Directions", () => {
     expect(nearestFirst(places, null).map((place) => place.name)).toEqual(["C fav", "A near", "B far"]);
   });
 
+  it("ranks what is found for the end by distance from the start, a name typed exactly first, a typed position first of all", () => {
+    const row = (key: string, kind: "coordinate" | "marker" | "place", title: string, distance: number | null) => ({
+      key,
+      kind,
+      title,
+      distance,
+    });
+    const ranked = rankFromStart(
+      [
+        row("coordinate", "coordinate", "51.30000, -0.33000", 900),
+        row("marker-1", "marker", "Reims cathedral", 300_000),
+        row("marker-2", "marker", "Reims far", 900_000),
+        row("place-1", "place", "Reims", 310_000),
+        row("place-2", "place", "Reims-la-Brûlée", 280_000),
+        row("place-3", "place", "Somewhere", null),
+      ],
+      "reims",
+    );
+    expect(ranked.map((result) => result.key)).toEqual(["coordinate", "place-1", "place-2", "marker-1", "marker-2", "place-3"]);
+    // Accents and case aside, "Zurich" is "Zürich" typed exactly.
+    expect(rankFromStart([row("a", "place", "Zürichberg", 1), row("b", "place", "Zürich", 5)], "zurich")[0]?.key).toBe("b");
+  });
+
+  it("keeps rows already shown where they are, and puts rows that come later under them", () => {
+    const row = (key: string) => ({ key });
+    expect(keepShown(["b", "a"], [row("c"), row("a"), row("b"), row("d")]).map((each) => each.key)).toEqual(["b", "a", "c", "d"]);
+    expect(keepShown(["gone", "a"], [row("a"), row("b")]).map((each) => each.key)).toEqual(["a", "b"]);
+  });
+
   it("says in one line why Where I am cannot be used", () => {
     expect(whereIAmState({ supported: true, secure: false, finding: false })).toEqual({
       state: "unavailable",
@@ -121,6 +152,19 @@ describe("the words of Directions", () => {
 
 const marker = (id: string, name: string, lat: number, lon: number): MarkerDto =>
   ({ id, name, note: "", lat, lon, color: "red", icon: "pin", isFavorite: false }) as unknown as MarkerDto;
+const CHARTRES = {
+  id: 1,
+  source: "geonames",
+  name: "Chartres",
+  country: "FR",
+  admin1: null,
+  featureCode: "PPLA2",
+  kindLabel: "Town",
+  lat: 48.45,
+  lon: 1.48,
+  population: 38000,
+  elevation: null,
+};
 const MARKERS = [marker("m1", "Home", 51.3, -0.34), marker("m2", "Reims", 49.27, 4.06), marker("m3", "Chamonix", 45.92, 6.87)];
 const READY: RoadCoverageResponse = {
   points: [{ country: "GB" }, { country: "FR" }],
@@ -133,10 +177,12 @@ const READY: RoadCoverageResponse = {
 
 let planned: unknown[] = [];
 let saved: unknown[] = [];
+let renamed: unknown[] = [];
 /** The server, with the route held until `release` is called when `hold` is set. */
-function serve({ hold = false, streets = false }: { hold?: boolean; streets?: boolean } = {}) {
+function serve({ hold = false, streets = false, found }: { hold?: boolean; streets?: boolean; found?: { after: number } } = {}) {
   planned = [];
   saved = [];
+  renamed = [];
   let release: () => void = () => {};
   const json = (value: unknown) => new Response(JSON.stringify(value), { status: 200, headers: { "content-type": "application/json" } });
   vi.stubGlobal(
@@ -148,6 +194,12 @@ function serve({ hold = false, streets = false }: { hold?: boolean; streets?: bo
       if (path === "/api/streets/status") return json(streets ? STREETS_READY : { installed: false });
       if (path === "/api/streets/route") return json({ ...HILLY_WALK, plannedAt: Date.now() });
       if (path === "/api/roads/coverage") return json(READY);
+      if (path === "/api/maps/places" && found) {
+        // Places found by name come later than the saved places, which are on the device already.
+        await new Promise((resolve) => setTimeout(resolve, found.after));
+        const q = new URL(String(input), "http://x").searchParams.get("q") ?? "";
+        return json({ query: q, coordinate: null, places: q.toLowerCase().startsWith("ch") ? [CHARTRES] : [] });
+      }
       if (path === "/api/roads/routes" && init?.method === "POST") {
         saved.push(body);
         // The second save of the same route is answered with the one already kept, as the server does.
@@ -158,6 +210,10 @@ function serve({ hold = false, streets = false }: { hold?: boolean; streets?: bo
           route: CHANNEL_TRIP,
           ...(saved.length > 1 ? { alreadySaved: true } : {}),
         });
+      }
+      if (path === "/api/roads/routes/r1" && init?.method === "PATCH") {
+        renamed.push(body);
+        return json({ id: "r1", name: body.name, fromTo: "Home to Reims", route: CHANNEL_TRIP });
       }
       if (path === "/api/roads/route") {
         planned.push(body);
@@ -287,6 +343,32 @@ describe("Directions on a phone", () => {
     expect(within(sheet).getByText(/^Saved as “/)).toBeInTheDocument();
   });
 
+  it("renames a route just saved from the line that says it was saved, in one plain field, keeping the one press to save", async () => {
+    serve();
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Reims/ }));
+    const sheet = screen.getByRole("region", { name: "Directions" });
+    await within(sheet).findByRole("heading", { name: /\d km/ });
+    await userEvent.click(within(sheet).getByRole("button", { name: "Save" }));
+    const rename = await within(sheet).findByRole("button", { name: /^Rename “/ });
+    await userEvent.click(rename);
+    const field = within(sheet).getByRole("textbox", { name: "Name" });
+    expect(field).toHaveFocus();
+    await userEvent.clear(field);
+    await userEvent.type(field, "Weekend in Champagne{Enter}");
+    expect(await within(sheet).findByText("Saved as “Weekend in Champagne”, with its directions.")).toBeInTheDocument();
+    expect(renamed).toEqual([{ name: "Weekend in Champagne" }]);
+    expect(saved).toHaveLength(1);
+    // Back on the name's line, the keyboard is on Rename again.
+    await waitFor(() => expect(within(sheet).getByRole("button", { name: "Rename “Weekend in Champagne”" })).toHaveFocus());
+    // Cancel leaves it as it was.
+    await userEvent.click(within(sheet).getByRole("button", { name: "Rename “Weekend in Champagne”" }));
+    await userEvent.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    expect(within(sheet).getByText("Saved as “Weekend in Champagne”, with its directions.")).toBeInTheDocument();
+    expect(renamed).toHaveLength(1);
+  });
+
   it("saving a route that is saved already says so, under the name it has, and does not keep a second", async () => {
     serve();
     show();
@@ -361,6 +443,54 @@ describe("Directions on a phone", () => {
     expect(planned[0]).toMatchObject({ points: [{ lat: 50, lon: 2 }, { name: "Home" }] });
     // The point chosen on the map is kept: next time the map opens there.
     expect(JSON.parse(localStorage.getItem(LAST_POINT_KEY) ?? "null")).toMatchObject({ lat: 50, lon: 2 });
+  });
+
+  it("lists the ends chosen before under Where I am and Home, each one removable, and none twice", async () => {
+    serve();
+    const { unmount } = show();
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Reims/ }));
+    await within(screen.getByRole("region", { name: "Directions" })).findByRole("heading", { name: /\d km/ });
+    unmount();
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    const picker = screen.getByRole("dialog", { name: "Where to?" });
+    const recent = within(picker).getByRole("region", { name: "Recent" });
+    expect(within(recent).getByRole("button", { name: /^Reims/ })).toBeInTheDocument();
+    // Listed among the recent ends, not again with the saved places under them.
+    expect(within(picker).queryByRole("option", { name: /^Reims/ })).toBeNull();
+    expect(within(within(picker).getByRole("listbox", { name: "Saved places for to" })).getAllByRole("option")[0]).toHaveTextContent(
+      "Chamonix",
+    );
+    // The field keeps the keyboard; the row goes, and is said to have gone.
+    await userEvent.click(within(recent).getByRole("button", { name: "Remove “Reims” from recent" }));
+    expect(within(picker).queryByRole("region", { name: "Recent" })).toBeNull();
+    expect(within(picker).getByRole("status")).toHaveTextContent("“Reims” removed from recent.");
+    expect(within(picker).getByRole("option", { name: /^Reims/ })).toBeInTheDocument();
+    // Clear recent takes them all, with no question: they are cheap to make again.
+    await userEvent.click(within(picker).getByRole("option", { name: /^Reims/ }));
+    await userEvent.click(screen.getByRole("button", { name: "To: Reims. Change" }));
+    const again = screen.getByRole("dialog", { name: "Where to?" });
+    await userEvent.click(within(within(again).getByRole("region", { name: "Recent" })).getByRole("button", { name: "Clear recent" }));
+    expect(within(again).queryByRole("region", { name: "Recent" })).toBeNull();
+    expect(within(again).getByRole("status")).toHaveTextContent("Recent places cleared.");
+  });
+
+  it("does not move a row from under the finger: places found later go under it, and Return takes the row in hand", async () => {
+    serve({ found: { after: 400 } });
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    const picker = screen.getByRole("dialog", { name: "Where to?" });
+    await userEvent.type(within(picker).getByRole("combobox"), "Ch");
+    const list = within(picker).getByRole("listbox", { name: "Places for to" });
+    await waitFor(() => expect(within(list).getAllByRole("option")[0]).toHaveTextContent(/^Chamonix/));
+    // Chartres is nearer the start, but it comes after Chamonix was shown first: it goes under it.
+    await waitFor(() => expect(within(list).getByRole("option", { name: /^Chartres/ })).toBeInTheDocument(), { timeout: 3000 });
+    const options = within(list).getAllByRole("option");
+    expect(options[0]).toHaveTextContent(/^Chamonix/);
+    expect(options[1]).toHaveTextContent(/^Chartres/);
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByRole("button", { name: "To: Chamonix. Change" })).toBeInTheDocument();
   });
 
   it("takes where the device is when it can say", async () => {

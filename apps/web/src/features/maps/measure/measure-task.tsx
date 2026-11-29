@@ -7,6 +7,7 @@
 import { Crosshair, PenLine, RadioTower, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { useBackLayer } from "../back/use-back";
 import { formatBearing, formatDistance, formatDistanceWithMiles } from "../lib/geo";
 import { pressWord } from "../lib/press";
 import { PathLocators } from "../radio/locator";
@@ -22,6 +23,7 @@ export function measureDetail(points: number, totalMeters: number): string {
 }
 
 export function MeasureBar({ measure, onClose }: { measure: Measure; onClose: () => void }) {
+  useBackLayer("task:measure", onClose);
   return (
     <TaskBar
       title="Measure"

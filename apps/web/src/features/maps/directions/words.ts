@@ -13,7 +13,7 @@ import {
   roadDurationText,
   type StreetsRouteResult,
 } from "@outpost/shared";
-import { countryName } from "../lib/search";
+import { countryName, fold } from "../lib/search";
 import type { FeatureCollection } from "../map/overlays";
 import { geometryBounds, type RouteMode } from "../road-route/street-words";
 import { legBounds, legLines, type RoutePointChoice, routeBounds } from "../road-route/words";
@@ -236,4 +236,37 @@ export function whereIAmState(input: { supported: boolean; secure: boolean; find
   if (!input.secure) return { state: "unavailable", reason: "Needs Outpost over HTTPS — Settings › HTTPS" };
   if (!input.supported) return { state: "unavailable", reason: "This browser does not share where the device is" };
   return { state: input.finding ? "finding" : "ready" };
+}
+
+/**
+ * What is found for the end or a stop, ranked from the start (part 5): a typed position stays first, then a name typed
+ * exactly, then the rest, saved places and places found alike, nearest the start first. Those with no distance go last.
+ */
+export function rankFromStart<T extends { kind: string; title: string; distance: number | null }>(
+  results: readonly T[],
+  query: string,
+): T[] {
+  const typed = fold(query);
+  const exact = (result: T) => (fold(result.title) === typed ? 0 : 1);
+  return results
+    .map((result, order) => ({ result, order }))
+    .sort(
+      (a, b) =>
+        Number(b.result.kind === "coordinate") - Number(a.result.kind === "coordinate") ||
+        exact(a.result) - exact(b.result) ||
+        (a.result.distance ?? Infinity) - (b.result.distance ?? Infinity) ||
+        a.order - b.order,
+    )
+    .map(({ result }) => result);
+}
+
+/** Rows in the order they were shown (`shown`, by key) where they still are, then those new, in the order given. */
+export function keepShown<T extends { key: string }>(shown: readonly string[], next: readonly T[]): T[] {
+  const byKey = new Map(next.map((row) => [row.key, row]));
+  const kept = shown.flatMap((key) => {
+    const row = byKey.get(key);
+    return row ? [row] : [];
+  });
+  const old = new Set(shown);
+  return [...kept, ...next.filter((row) => !old.has(row.key))];
 }

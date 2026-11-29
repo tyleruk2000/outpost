@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { cn, plural } from "@/lib/utils";
+import { useBackLayer } from "../back/use-back";
 import { formatDistanceWithMiles } from "../lib/geo";
 import { measure } from "../lib/measure";
 import { pressWord } from "../lib/press";
@@ -29,6 +30,9 @@ export function drawDetail(points: number, totalMeters: number): string {
 
 export function DrawBar({ drawing }: { drawing: Drawing }) {
   const draft = drawing.routeDraft;
+  // Back is Stop drawing: points not saved are asked about first.
+  useBackLayer(draft ? "task:draw" : null, () => drawing.closeDrawing());
+  useBackLayer(draft && drawing.naming ? "draw:name" : null, () => drawing.setNaming(null));
   // A path handed over to be named (Measure's Save as a route): the name is asked for in the bar at once, and the
   // request is spent, so it does not pull the keyboard to the name field in Details later.
   const { nameRequested, nameShown, setNaming } = drawing;
@@ -83,6 +87,7 @@ export function DrawSheet({
 }) {
   const [details, setDetails] = useState(false);
   const draft = drawing.routeDraft;
+  useBackLayer(draft && details ? "draw:details" : null, () => setDetails(false));
   if (!draft) return null;
   const { edit } = draft;
   const reshaping = Boolean(draft.trackId);
