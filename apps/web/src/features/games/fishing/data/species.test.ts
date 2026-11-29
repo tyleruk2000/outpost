@@ -1,0 +1,243 @@
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import methods from "./methods.json";
+import species from "./species.json";
+import tackle from "./tackle.json";
+
+// The shared data contract for the fishing game (species.json, methods.json, tackle.json).
+const WATERS = ["fresh", "brackish", "salt"] as const;
+const HABITATS = ["river", "stream", "lake", "pond", "estuary", "shore", "reef", "kelp", "open-sea", "deep", "ice"] as const;
+const REGIONS = [
+  "europe",
+  "north-america",
+  "south-america",
+  "africa",
+  "asia",
+  "oceania",
+  "arctic",
+  "atlantic",
+  "pacific",
+  "indian",
+  "southern",
+  "mediterranean",
+] as const;
+const METHODS = ["fly", "float", "ledger", "spinning", "lure", "shore", "boat", "trolling", "ice", "handline"] as const;
+const STATUSES = ["LC", "NT", "VU", "EN", "CR", "DD"] as const;
+const GROUPS = [
+  "trout and salmon",
+  "grayling and whitefish",
+  "pike",
+  "perch and zander",
+  "carp and minnows",
+  "catfish",
+  "black bass and sunfish",
+  "temperate bass",
+  "Australian perch and cod",
+  "cichlids",
+  "characins",
+  "arowana and bonytongues",
+  "snakeheads",
+  "gar and bowfin",
+  "sturgeon",
+  "eels",
+  "herring and shad",
+  "tarpon and bonefish",
+  "cod and relatives",
+  "flatfish",
+  "sea bream",
+  "groupers and sea perches",
+  "snappers and emperors",
+  "drums and croakers",
+  "jacks and trevallies",
+  "tuna and mackerel",
+  "billfish",
+  "sharks",
+  "rays and skates",
+  "wrasse",
+  "mullet",
+  "barracuda",
+  "rockfish, gurnards and relatives",
+  "other freshwater fish",
+  "other sea fish",
+] as const;
+
+const unique = <T>(values: T[]) => new Set(values).size === values.length;
+const list = <T extends z.ZodType>(item: T) => z.array(item).min(1).refine(unique, "has a repeated value");
+const positive = z.number().positive().nullable();
+const range = z
+  .object({ common: positive, max: positive })
+  .strict()
+  .refine((value) => value.common !== null || value.max !== null, "has neither figure; use null")
+  .refine((value) => value.common === null || value.max === null || value.common <= value.max, "common is above max")
+  .nullable();
+const sentences = (text: string) => text.split(/(?<=[.!?])\s+(?=[A-Z0-9"'])/).filter(Boolean).length;
+
+const Species = z
+  .object({
+    id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    name: z.string().min(2),
+    scientific: z.string().regex(/^[A-Z][a-z]+ [a-z]+$/),
+    family: z.string().regex(/^[A-Z][a-z]+idae$/),
+    group: z.enum(GROUPS),
+    water: list(z.enum(WATERS)),
+    habitats: list(z.enum(HABITATS)),
+    regions: list(z.enum(REGIONS)),
+    native: z.array(z.enum(REGIONS)).refine(unique, "has a repeated value"),
+    lengthCm: range,
+    weightKg: range,
+    depthM: z
+      .object({ min: z.number().nonnegative().nullable(), max: z.number().positive() })
+      .strict()
+      .refine((value) => value.min === null || value.min <= value.max, "min is below max")
+      .nullable(),
+    diet: z.string().min(3),
+    methods: list(z.enum(METHODS)),
+    baits: list(z.string().min(2)),
+    status: z.enum(STATUSES).nullable(),
+    about: z.string().min(60).max(600),
+    sources: z.array(z.object({ name: z.string().min(2), id: z.string().min(1), url: z.string().url() }).strict()).min(1),
+  })
+  .strict();
+
+const Item = z
+  .object({ id: z.string(), name: z.string(), what: z.string().min(10), when: z.string().min(10), tip: z.string().min(10) })
+  .strict();
+const Tackle = z.object({
+  categories: z
+    .array(z.object({ id: z.string(), name: z.string(), about: z.string().min(10), items: z.array(Item).min(1) }).strict())
+    .min(1),
+});
+const Methods = z
+  .object({
+    note: z.string().min(40),
+    methods: z.array(
+      z
+        .object({
+          id: z.enum(METHODS),
+          name: z.string(),
+          water: list(z.enum(WATERS)),
+          what: z.string().min(20),
+          when: z.string().min(20),
+          tip: z.string().min(20),
+          tackle: z.array(z.string()).min(1),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+const all = species as unknown[];
+const parsed = z.array(Species).parse(all);
+const tackleData = Tackle.parse(tackle);
+const methodData = Methods.parse(methods);
+const tackleIds = new Set(tackleData.categories.flatMap((category) => category.items.map((item) => item.id)));
+const baitNames = new Set(
+  tackleData.categories
+    .filter((category) => ["baits", "lures", "flies"].includes(category.id))
+    .flatMap((category) => category.items.map((item) => item.name)),
+);
+
+describe("species.json", () => {
+  it("matches the data contract, field by field", () => {
+    for (const each of all) {
+      const result = Species.safeParse(each);
+      if (!result.success) throw new Error(`${(each as { id?: string }).id}: ${result.error.message}`);
+    }
+  });
+
+  it("has hundreds of species with unique ids and scientific names", () => {
+    expect(parsed.length).toBeGreaterThanOrEqual(400);
+    expect(unique(parsed.map((each) => each.id))).toBe(true);
+    expect(unique(parsed.map((each) => each.scientific))).toBe(true);
+  });
+
+  it("makes each id the slug of the scientific name", () => {
+    for (const each of parsed) expect(each.id).toBe(each.scientific.toLowerCase().replace(/ /g, "-"));
+  });
+
+  it("lists native regions only among the regions where the fish lives", () => {
+    for (const each of parsed) {
+      for (const place of each.native) expect(each.regions, each.id).toContain(place);
+    }
+  });
+
+  it("names only baits, lures and flies that tackle.json explains", () => {
+    for (const each of parsed) {
+      for (const bait of each.baits) expect(baitNames.has(bait), `${each.id}: ${bait}`).toBe(true);
+    }
+  });
+
+  it("writes every about as two to four sentences, without unsourced figures", () => {
+    for (const each of parsed) {
+      expect(each.about.trim(), each.id).not.toBe("");
+      const count = sentences(each.about);
+      expect(count, `${each.id}: ${each.about}`).toBeGreaterThanOrEqual(2);
+      expect(count, `${each.id}: ${each.about}`).toBeLessThanOrEqual(4);
+      expect(each.about, each.id).not.toMatch(/\d/);
+    }
+  });
+
+  it("uses British spelling in the words people read", () => {
+    const american = /\b(color|colored|favorite|gray|harbor|center|behavior|catalog)\b/i;
+    for (const each of parsed) {
+      expect(each.about, each.id).not.toMatch(american);
+      expect(each.diet, each.id).not.toMatch(american);
+    }
+  });
+
+  it("links every source to Wikidata, NOAA or the USGS", () => {
+    const hosts = ["www.wikidata.org", "www.fisheries.noaa.gov", "nas.er.usgs.gov"];
+    for (const each of parsed) {
+      expect(
+        each.sources.some((source) => source.name === "Wikidata"),
+        each.id,
+      ).toBe(true);
+      for (const source of each.sources) expect(hosts, each.id).toContain(new URL(source.url).host);
+    }
+  });
+
+  it("keeps figures within what any fish here could reach", () => {
+    for (const each of parsed) {
+      if (each.lengthCm?.max) expect(each.lengthCm.max, each.id).toBeLessThan(700);
+      if (each.weightKg?.max) expect(each.weightKg.max, each.id).toBeLessThan(1500);
+      if (each.depthM) expect(each.depthM.max, each.id).toBeLessThan(4000);
+    }
+  });
+
+  it("covers every region, habitat and method", () => {
+    for (const place of REGIONS)
+      expect(
+        parsed.some((each) => each.regions.includes(place)),
+        place,
+      ).toBe(true);
+    for (const habitat of HABITATS)
+      expect(
+        parsed.some((each) => each.habitats.includes(habitat)),
+        habitat,
+      ).toBe(true);
+    for (const method of METHODS)
+      expect(
+        parsed.some((each) => each.methods.includes(method)),
+        method,
+      ).toBe(true);
+  });
+});
+
+describe("methods.json and tackle.json", () => {
+  it("explains every method once, and only tackle that exists", () => {
+    expect(methodData.methods.map((method) => method.id).sort()).toEqual([...METHODS].sort());
+    for (const method of methodData.methods) {
+      for (const id of method.tackle) expect(tackleIds.has(id), `${method.id}: ${id}`).toBe(true);
+    }
+  });
+
+  it("gives every tackle item a unique id", () => {
+    const ids = tackleData.categories.flatMap((category) => category.items.map((item) => item.id));
+    expect(unique(ids)).toBe(true);
+  });
+
+  it("mentions local rules, seasons and licences once", () => {
+    const text = JSON.stringify(methods) + JSON.stringify(tackle);
+    expect(text.match(/licences/g)?.length).toBe(1);
+  });
+});

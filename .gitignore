@@ -52,3 +52,6 @@ engines/p533/.upstream/
 engines/p533/.build-*/
 engines/p533/.cache/
 engines/p533/engine/
+
+# Raw responses kept by scripts/fishing-species.mjs fetch
+scripts/fishing-species/.cache/
