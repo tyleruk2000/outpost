@@ -353,6 +353,95 @@ describe("writing a portable drive", () => {
     }
   });
 
+  it("holds no word of what it leaves out, in any table, index or file on the drive", async () => {
+    const { app, drive } = await setup();
+    const { ctx } = app;
+    const now = Date.now();
+    // A contact, left off the drive.
+    const contact = await app.api("POST", "/api/contacts", {
+      name: { prefix: "", given: "Zyxquorvate", additional: "", family: "Flimbertwist", suffix: "" },
+      phones: [{ type: "mobile", value: "07700 900461" }],
+      note: "Glorbaxin allergy",
+    });
+    expect(contact.status).toBe(200);
+    // The collection not chosen ("Whole Wikipedia"), with places, map features and figures read from it.
+    ctx.services.search.upsert({ kind: "collection", entityId: "c-wiki", title: "Whole Wikipedia", url: "/library/collections/c-wiki", sections: [{ text: "Thrumbleweed" }] });
+    ctx.sqlite.prepare("INSERT INTO places (collection_id, name, alt_names, lat, lon) VALUES ('c-wiki', 'Quoxtonbury', 'Quoxtonbury Magna', 1, 2)").run();
+    ctx.sqlite
+      .prepare(
+        `INSERT INTO reference_features (collection_id, provider, source_id, layer, name, alt_names, lat, lon, props, provenance, accuracy, publisher, license, retrieved_at)
+         VALUES ('c-wiki', 'import', 'x1', 'places', 'Plinthwarden', '', 1, 2, '{}', 'user', 'exact', 'Someone', 'CC0', ?)`,
+      )
+      .run(now);
+    ctx.sqlite
+      .prepare(
+        `INSERT INTO country_figures (collection_id, country, indicator, source_title, publisher, notes, retrieved_at)
+         VALUES ('c-wiki', 'GB', 'x', 'Vortlemig report', 'Someone', '', ?)`,
+      )
+      .run(now);
+    // The document left off, with its extracted text and cover.
+    fs.mkdirSync(path.join(ctx.config.dataDir, "extracted"), { recursive: true });
+    fs.writeFileSync(path.join(ctx.config.dataDir, "extracted", "d-tides.json"), JSON.stringify({ sections: [{ text: "Snarbleduck" }] }));
+    fs.writeFileSync(path.join(ctx.config.dataDir, "extracted", "d-tides.ocr.json"), JSON.stringify([{ text: "Snarbleduck" }]));
+    fs.mkdirSync(path.join(ctx.config.dataDir, "covers"), { recursive: true });
+    fs.writeFileSync(path.join(ctx.config.dataDir, "covers", "d-tides.jpg"), "Snarbleduck cover");
+    // An old version of a page that travels, and a conversation; neither goes.
+    const note = (await app.api("POST", "/api/notes", { title: "Shopping", content: { type: "doc", content: [] } })).body.note;
+    ctx.sqlite
+      .prepare("INSERT INTO note_versions (id, note_id, title, content, saved_at) VALUES ('v1', ?, 'Grimblestock', '{\"text\":\"Grimblestock\"}', ?)")
+      .run(note.id, now);
+    ctx.sqlite
+      .prepare("INSERT INTO chat_conversations (id, title, created_at, updated_at) VALUES ('chat1', 'Wobblethorpe', ?, ?)")
+      .run(now, now);
+
+    const started = await app.api("POST", "/api/portable/build", request(drive, { documents: "none", contacts: "none" }));
+    expect(started.status).toBe(200);
+    await ctx.jobs.whenIdle();
+    expect((await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job.state).toBe("succeeded");
+
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.isFile()) files.push(full);
+      }
+    };
+    walk(drive);
+    const markers = [
+      "zyxquorvate",
+      "flimbertwist",
+      "900461",
+      "glorbaxin",
+      "thrumbleweed",
+      "quoxtonbury",
+      "plinthwarden",
+      "vortlemig",
+      "dover",
+      "snarbleduck",
+      "grimblestock",
+      "wobblethorpe",
+    ];
+    const found: string[] = [];
+    for (const file of files) {
+      const bytes = fs.readFileSync(file).toString("latin1").toLowerCase();
+      for (const marker of markers) if (bytes.includes(marker)) found.push(`${marker} in ${path.relative(drive, file)}`);
+    }
+    expect(found).toEqual([]);
+
+    // What it does carry is sound and found.
+    const db = new Database(path.join(drive, "data/outpost.db"), { readonly: false });
+    try {
+      expect(db.pragma("integrity_check", { simple: true })).toBe("ok");
+      for (const index of ["chunks_fts", "chunks_words", "places_fts", "reference_features_fts"])
+        expect(() => db.prepare(`INSERT INTO ${index}(${index}, rank) VALUES ('integrity-check', 1)`).run(), index).not.toThrow();
+      expect(db.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH 'ebb'").get()).toEqual({ n: 1 });
+      expect(db.prepare("SELECT count(*) AS n FROM chunks_words WHERE chunks_words MATCH 'knots'").get()).toEqual({ n: 1 });
+    } finally {
+      db.close();
+    }
+  });
+
   it("copies no document through a link put in its place", async () => {
     const { app, drive, location } = await setup();
     const secret = path.join(app.dir, "not-in-storage.txt");

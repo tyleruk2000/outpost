@@ -33,7 +33,11 @@ installed and no internet needed.
   household board, the setting that shares contacts with phones, and routes
   (add them again under Offline maps on the computer the drive is used with; saved road routes are
   copied, with their directions).
-- The drive's database lists only what was copied, with one location, "This drive". It
+- The drive's database lists only what was copied, with one location, "This drive", and
+  holds no trace of what was left out: the search indexes (and those of places and map
+  layers) are built again from what remains before the file is compacted, so a contact,
+  document or collection left off leaves not even a word in it. Places, map-layer features
+  and country figures read from a collection that is not ticked stay at home with it. It
   also records what every page, document, place and track was when written, so changes
   can be [brought back](#bringing-changes-back-from-a-drive) exactly.
 

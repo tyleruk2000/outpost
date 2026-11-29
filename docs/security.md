@@ -569,7 +569,8 @@ either becomes an empty page that says so. Search snippets reach the browser as 
 Everyone who can open Outpost can read, change, delete and export every contact
 (`GET /api/contacts/export.vcf`); the screen says so. They go into backups (unencrypted
 without a [backup passphrase](#backups-protected-by-a-passphrase)), onto drives unless
-turned off, and into search (and so to an embedding server if one is used), but **not** to a
+turned off (a drive without them holds none of their words: its search indexes are built
+again from what it carries), and into search (and so to an embedding server if one is used), but **not** to a
 language model. A contact's link opens only if `http` or `https`. Erasing removes them all
 and compacts the database.
 

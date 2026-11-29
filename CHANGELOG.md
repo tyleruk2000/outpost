@@ -1136,6 +1136,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - **A symbolic link in a storage root no longer opens the whole disk.** Paths are checked
   as written and again with links followed (on a Mac `/Volumes/Macintosh HD` links to `/`).
 - **Erasing everything clears erased words from the search index's storage.**
+- **A portable drive written without contacts, documents or a collection holds no word
+  of them.** Their rows were deleted, but the search index kept their words (a contact's
+  names and phone number among them) in its own storage, which compacting copied onto the
+  drive. The drive's search indexes are now built again from what it carries, and the
+  places, map-layer features and country figures of a collection left off stay at home.
 - **Another device cannot delete several of a person's own files in one step**, or
   overwrite their own HTTPS key.
 - **Reader pages are framed at a secret per-installation address** (`reader-token`), so
