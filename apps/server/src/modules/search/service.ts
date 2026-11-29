@@ -495,9 +495,11 @@ export interface SearchService {
    * write-ahead log, which still holds the old pages, is folded into the database and
    * emptied. For the save that replaces a page's text with an encrypted copy.
    *
-   * It reaches what `work` itself removes. Text freed by earlier changes may still lie
-   * in unused space until the database is compacted, and the disk underneath is not
-   * touched at all.
+   * It reaches what `work` itself removes, and the pages earlier changes freed: each is
+   * written over with zeros. Space freed inside pages still in use is zeroed as it is
+   * freed (`secure_delete = FAST`, db/client.ts), so nothing of earlier versions lies
+   * there either, except in a database written before that was so, which is compacted
+   * once (household-papers/medical-scrub.ts). The disk underneath is not touched at all.
    */
   scrubbing<T>(work: () => T): T;
 }
@@ -1422,6 +1424,27 @@ export function createSearchService(ctx: AppContext): SearchService {
     return { mode, relaxed: keyword.relaxed, hits };
   }
 
+  /**
+   * Writes zeros over every page on the database's free list. SQLite has no command for it, so
+   * the pages are taken into use by a blob of zeros, which SQLite writes into them, and freed
+   * again (with secure_delete on, which zeros them once more). It writes as much as is free:
+   * mostly little, since freed pages are soon taken back into use.
+   */
+  function eraseFreePages(): void {
+    const free = () => Number(sqlite.pragma("freelist_count", { simple: true }));
+    if (free() === 0) return;
+    const pageSize = Number(sqlite.pragma("page_size", { simple: true }));
+    sqlite.transaction(() => {
+      sqlite.exec("DROP TABLE IF EXISTS outpost_erasing; CREATE TABLE outpost_erasing (zeros BLOB)");
+      const fill = sqlite.prepare("INSERT INTO outpost_erasing (zeros) VALUES (zeroblob(?))");
+      // In parts of up to 64 MB, below SQLite's limit on one value, until nothing is left on the list.
+      for (let left = free(), rounds = 0; left > 0 && rounds < 10_000; left = free(), rounds += 1) {
+        fill.run(Math.min(left * pageSize, 64 * 1024 * 1024));
+      }
+      sqlite.exec("DROP TABLE outpost_erasing");
+    })();
+  }
+
   const service: SearchService = {
     searchPassages,
 
@@ -1473,11 +1496,13 @@ export function createSearchService(ctx: AppContext): SearchService {
       sqlite.pragma("secure_delete = ON");
       indexSecureDelete(true);
       try {
-        return work();
+        const result = work();
+        eraseFreePages();
+        return result;
       } finally {
         // Both are put back: erasing costs more than unlinking, and ordinary edits do not need it.
         indexSecureDelete(false);
-        sqlite.pragma(`secure_delete = ${secureDeleteWas === 1 ? "ON" : "OFF"}`);
+        sqlite.pragma(`secure_delete = ${secureDeleteWas === 1 ? "ON" : secureDeleteWas === 2 ? "FAST" : "OFF"}`);
         try {
           sqlite.pragma("wal_checkpoint(TRUNCATE)");
         } catch (error) {

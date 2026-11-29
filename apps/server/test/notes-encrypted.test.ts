@@ -162,7 +162,8 @@ describe("encrypted pages", () => {
     for (const word of ["zyxquorvate", "zyxquorv", "flimbertwist", "flimbertw"]) expect(onDisk(word), word).toBe(false);
     // The settings it changed to do that are back as they were, the database is sound, and other pages are still found.
     const { sqlite } = app.ctx;
-    expect(sqlite.pragma("secure_delete", { simple: true })).toBe(0);
+    // FAST (2): zeros where that costs nothing more, as the database is always opened.
+    expect(sqlite.pragma("secure_delete", { simple: true })).toBe(2);
     expect(indexErases()).toBe(false);
     expect(sqlite.pragma("integrity_check", { simple: true })).toBe("ok");
     // Checked against the passages too (rank 1): without it, an index out of step with them passes.
@@ -176,7 +177,7 @@ describe("encrypted pages", () => {
     const note = await plainPage();
     await app.api("PATCH", `/api/notes/${note.id}`, { content: doc(p("A newer version.")) });
     expect((await encrypt(note)).status).toBe(409);
-    expect(app.ctx.sqlite.pragma("secure_delete", { simple: true })).toBe(0);
+    expect(app.ctx.sqlite.pragma("secure_delete", { simple: true })).toBe(2);
     expect(indexErases()).toBe(false);
   });
 

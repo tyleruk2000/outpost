@@ -180,6 +180,13 @@ export const TASK_KINDS: Record<string, TaskKind> = {
     unit: "items",
     from: { to: "/storage/manage", label: "Open Manage and clean up" },
   },
+  "medical.scrub": {
+    name: "Erasing what encrypted medical sheets said",
+    about:
+      "Erases, once, the words of medical sheets encrypted before Outpost did so itself, from the search index and the database's free space. The sheets are not changed.",
+    cancel: false,
+    from: { to: "/prepare/medical", label: "Open Medical sheets" },
+  },
   "merge.analyse": {
     name: "Looking for changes on a portable drive",
     about: "Compares what was written on a portable drive with what is here, before anything is brought back.",

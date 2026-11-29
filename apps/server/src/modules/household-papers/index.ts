@@ -18,6 +18,7 @@ import { type CommsService, commsSchema, createCommsService } from "./comms.ts";
 import { createBookFacts } from "./facts.ts";
 import { createFingerprints } from "./fingerprints.ts";
 import { createMedicalService, type MedicalService, sheetSchema } from "./medical.ts";
+import { registerMedicalScrub } from "./medical-scrub.ts";
 
 export interface HouseholdPapersService {
   medical: MedicalService;
@@ -38,6 +39,7 @@ const idParams = z.object({ id: z.string().min(1).max(64) });
 export async function registerHouseholdPapers(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const changed = () => ctx.events.publish({ type: "household-papers.changed" });
   const medical = createMedicalService(ctx, changed);
+  registerMedicalScrub(ctx);
   const comms = createCommsService(ctx, changed);
   const fingerprints = createFingerprints(ctx);
   const binder = createBinderService(ctx, { medical: medical.changedAt, comms: comms.changedAt }, fingerprints, changed);

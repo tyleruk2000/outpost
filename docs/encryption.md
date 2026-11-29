@@ -138,8 +138,11 @@ it from the database file. It does **not** reach, and the dialog says so:
 - backups and portable drives made before now, and a drive's record of changes;
 - exported files, and a copy kept on a phone;
 - an unsaved draft in another tab;
-- freed space in the database until **Storage, Manage and clean up, Compact the
-  database**, and single words left in the search index;
+- in a database first written by an Outpost before 29 November 2026, scraps of earlier
+  versions inside parts of the file still in use, until **Storage, Manage and clean up,
+  Compact the database** (freed space is now written over with zeros whenever something
+  is encrypted, and a page, a medical sheet or a plan step being encrypted is erased
+  from the search index);
 - the disk underneath.
 
 Treat every copy made before now as still holding the text.

@@ -878,6 +878,14 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   restore now writes down its plan before it moves anything, moves each file only while it
   is still where the plan expects, hands each step to the disk before the next, and is
   marked done only at the end, so the next start finishes it whatever step it stopped at.
+- Encrypting a medical sheet, or a step or note of an emergency plan, now erases what it
+  said from the database file and the search index, as encrypting a page does; before, it
+  stayed there and went into every later backup and portable drive. Sheets encrypted
+  earlier are scrubbed once on the first start of this version, without changing them.
+  Encrypting anything also writes zeros over the database's freed space, and space freed
+  inside the database is zeroed as it is freed, so earlier versions of a page do not
+  linger there. In a database from before this version, compact it once (**Storage →
+  Manage and clean up**) to remove what may still be inside parts in use.
 - Search counts every match, so every page can be reached.
 - With several households, one household's searches no longer change which reference
   collections another's are asked of first, and the search index's figures count only what
