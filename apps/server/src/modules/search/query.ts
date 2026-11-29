@@ -278,9 +278,7 @@ export const ACTION_WORDS: ReadonlySet<string> = new Set(
  *
  * Not "back" (the back: "back pain"), "off" (it changes the meaning: "turn off the gas") or "go" (a "go bag").
  */
-export const PARTICLES: ReadonlySet<string> = new Set(
-  "up out down over away goes going went gone got getting gets new".split(" "),
-);
+export const PARTICLES: ReadonlySet<string> = new Set("up out down over away goes going went gone got getting gets new".split(" "));
 
 /** The words of a question a title would hold: those that matter, without the action words. All of them if none is left. */
 export function titleWords(parsed: ParsedQuery): string[] {
