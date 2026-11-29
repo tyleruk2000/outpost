@@ -176,6 +176,7 @@ export function createBookService(
   changed: () => void,
   /** The old household binder's record, which stands in for the book until a book is made. */
   binder: () => BinderStatus = () => ({
+    householdId: ctx.services.households.currentId(),
     made: null,
     changedAt: {} as BinderStatus["changedAt"],
     fingerprints: {} as BinderStatus["fingerprints"],
@@ -222,6 +223,7 @@ export function createBookService(
       const at = now(stored?.answersAt ?? null);
       const binderMade = made ? null : fromBinder();
       return {
+        householdId: rowId(),
         answers: stored ? withDefaults(stored.answers) : { ...DEFAULT_BOOK_ANSWERS },
         answersAt: stored?.answersAt ?? null,
         made: made ?? binderMade?.made ?? null,

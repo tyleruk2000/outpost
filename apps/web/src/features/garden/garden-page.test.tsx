@@ -33,6 +33,7 @@ const sowing: GardenSowing = {
   updatedAt: 1,
 };
 const garden = (over: Partial<GardenResponse> = {}): GardenResponse => ({
+  householdId: "household",
   settings: { lastFrost: null, updatedAt: null },
   sowings: [],
   ...over,

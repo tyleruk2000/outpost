@@ -12,6 +12,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import { forCurrentHousehold } from "../households/opened-for.ts";
 import { type BinderService, createBinderService, madeSchema } from "./binder.ts";
 import { type BookService, bookMadeSchema, bookSchema, createBookService } from "./book.ts";
 import { type CommsService, commsSchema, createCommsService } from "./comms.ts";
@@ -74,7 +75,12 @@ export async function registerHouseholdPapers(app: FastifyInstance, ctx: AppCont
       household: { id: household.id, name: household.name, several: ctx.services.households.list().length > 1 },
     };
   });
-  app.post("/api/medical-sheets", async (request) => ({ sheet: medical.create(sheetSchema.parse(request.body)) }));
+  // A household's papers are changed only for the household the screen was opened for (households/opened-for.ts).
+  const write = (request: { body?: unknown; query?: unknown }) => forCurrentHousehold(ctx, request);
+
+  // A sheet for nobody in particular is kept with the current household. A sheet's own
+  // changes (PUT, DELETE) are of that sheet by its id, wherever it is kept.
+  app.post("/api/medical-sheets", async (request) => ({ sheet: medical.create(sheetSchema.parse(write(request))) }));
   app.get("/api/medical-sheets/:id", async (request) => ({ sheet: medical.get(id(request)) }));
   app.put("/api/medical-sheets/:id", async (request) => ({ sheet: medical.update(id(request), sheetSchema.parse(request.body)) }));
   app.delete("/api/medical-sheets/:id", async (request) => {
@@ -83,16 +89,16 @@ export async function registerHouseholdPapers(app: FastifyInstance, ctx: AppCont
   });
 
   app.get("/api/keeping-in-touch", async () => comms.get());
-  app.put("/api/keeping-in-touch", async (request) => comms.save(commsSchema.parse(request.body)));
+  app.put("/api/keeping-in-touch", async (request) => comms.save(commsSchema.parse(write(request))));
 
   app.get("/api/household-binder", async () => binder.status());
   /** Said by the browser once it has made the binder: a press, never a GET. */
-  app.post("/api/household-binder/made", async (request) => binder.made(madeSchema.parse(request.body)));
+  app.post("/api/household-binder/made", async (request) => binder.made(madeSchema.parse(write(request))));
 
   app.get("/api/household-book", async () => book.get());
-  app.put("/api/household-book", async (request) => book.save(bookSchema.parse(request.body)));
+  app.put("/api/household-book", async (request) => book.save(bookSchema.parse(write(request))));
   /** What the book reads round home, for the answers as saved: read from what is held, nothing fetched. */
   app.get("/api/household-book/facts", async () => bookFacts(book.answers()));
   /** Said by the browser once it has made the book: a press, never a GET. */
-  app.post("/api/household-book/made", async (request) => book.made(bookMadeSchema.parse(request.body)));
+  app.post("/api/household-book/made", async (request) => book.made(bookMadeSchema.parse(write(request))));
 }

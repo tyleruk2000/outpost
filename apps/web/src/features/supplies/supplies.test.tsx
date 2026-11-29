@@ -335,6 +335,7 @@ describe("the Supplies screen", () => {
     show({
       view: "shopping",
       shopping: {
+        householdId: "household",
         lines: [{ id: "l1", source: "worked", itemId: "i1", name: "Baked beans", quantity: 5, unit: "tin", reasons: ["energy"], note: "" }],
         workedOutAt: Date.UTC(2026, 10, 16),
         stale: true,
@@ -352,6 +353,7 @@ describe("the Supplies screen", () => {
     const server = show({
       view: "shopping",
       shopping: {
+        householdId: "household",
         lines: [
           { id: "l1", source: "worked", itemId: "i1", name: "Baked beans", quantity: 5, unit: "tin", reasons: ["energy"], note: "" },
           { id: "l2", source: "own", itemId: null, name: "Matches", quantity: 1, unit: "box", reasons: [], note: "" },
@@ -376,6 +378,7 @@ describe("the Supplies screen", () => {
       items: [item({})],
       view: "shopping",
       shopping: {
+        householdId: "household",
         lines: [{ id: "l1", source: "worked", itemId: "i1", name: "Baked beans", quantity: 5, unit: "tin", reasons: ["energy"], note: "" }],
         workedOutAt: 1,
         stale: false,

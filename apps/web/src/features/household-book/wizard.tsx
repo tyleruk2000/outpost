@@ -37,6 +37,7 @@ import { Checkbox, Segmented, Select } from "@/components/ui/misc";
 import { usePlans } from "@/features/emergency-plans/data";
 import { ageWords, usePaperHousehold, whereWasWords } from "@/features/household-papers/paper-household";
 import { SAVE_BAR_ROOM, SaveBar } from "@/features/household-papers/save-bar";
+import { useOpenedFor } from "@/features/households/household-moved";
 import { usePlans as useRadioPlans } from "@/features/propagation/plans/data";
 import { useSetHousehold } from "@/features/supplies/data";
 import { api, errorMessage } from "@/lib/api";
@@ -53,14 +54,28 @@ interface WizardProps {
   sheets: ReadonlySet<string>;
   saving: boolean;
   /** Saves the answers as a draft; resolves once saved. */
-  save: (answers: BookAnswers) => Promise<void>;
+  save: (answers: BookAnswers, householdId: string | undefined) => Promise<void>;
+  /** The household the answers were read for: every save names it (households/household-moved.tsx). */
+  householdId?: string;
   onDone: () => void;
   startAt?: BookStepId;
 }
 
 const NONE = "__none__";
 
-export function BookWizard({ answers: initial, household, markers, country, sheets, saving, save, onDone, startAt }: WizardProps) {
+export function BookWizard({
+  answers: initial,
+  household,
+  householdId,
+  markers,
+  country,
+  sheets,
+  saving,
+  save,
+  onDone,
+  startAt,
+}: WizardProps) {
+  const { openedFor } = useOpenedFor(householdId);
   const [answers, setAnswers] = useState<BookAnswers>(initial);
   // The answers as last saved: leaving with others asks first (another screen, a reload, closing the tab).
   const [saved, setSaved] = useState<BookAnswers>(initial);
@@ -73,7 +88,7 @@ export function BookWizard({ answers: initial, household, markers, country, shee
   /** Saves the answers, then goes elsewhere in Outpost (to make a plan), to come back after. */
   const leaveFor = async (to: string) => {
     try {
-      await save(answers);
+      await save(answers, openedFor);
     } catch (error) {
       notify.error(errorMessage(error));
       return;
@@ -98,7 +113,7 @@ export function BookWizard({ answers: initial, household, markers, country, shee
 
   const go = async (to: number | "done") => {
     try {
-      await save(answers);
+      await save(answers, openedFor);
     } catch (error) {
       notify.error(errorMessage(error));
       return;
@@ -135,7 +150,7 @@ export function BookWizard({ answers: initial, household, markers, country, shee
       </h2>
 
       {step === "people" ? (
-        <PeopleStep answers={answers} set={set} household={household} sheets={sheets} />
+        <PeopleStep answers={answers} set={set} household={household} householdId={openedFor} sheets={sheets} />
       ) : step === "home" ? (
         <HomeStep answers={answers} set={set} markers={markers} country={country} />
       ) : step === "places" ? (
@@ -185,7 +200,13 @@ function Lead({ children }: { children: ReactNode }) {
 
 const isChild = (member: HouseholdMember) => ["under-1", "1", "2-3", "4-6", "7-10", "11-14"].includes(member.band ?? "");
 
-function PeopleStep({ answers, set, household, sheets }: StepProps & { household: Household | null; sheets: ReadonlySet<string> }) {
+function PeopleStep({
+  answers,
+  set,
+  household,
+  householdId,
+  sheets,
+}: StepProps & { household: Household | null; householdId: string | undefined; sheets: ReadonlySet<string> }) {
   const setHousehold = useSetHousehold();
   const client = useQueryClient();
   const [name, setName] = useState("");
@@ -219,12 +240,15 @@ function PeopleStep({ answers, set, household, sheets }: StepProps & { household
     };
     setHousehold.mutate(
       {
-        daysWanted: household.daysWanted,
-        energyTable: household.energyTable ?? null,
-        drinkingLitres: household.drinkingLitres,
-        allUsesLitres: household.allUsesLitres,
-        waterBasis: household.waterBasis,
-        members: [...household.members, member],
+        input: {
+          daysWanted: household.daysWanted,
+          energyTable: household.energyTable ?? null,
+          drinkingLitres: household.drinkingLitres,
+          allUsesLitres: household.allUsesLitres,
+          waterBasis: household.waterBasis,
+          members: [...household.members, member],
+        },
+        householdId,
       },
       {
         onSuccess: () => {

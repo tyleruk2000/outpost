@@ -18,6 +18,7 @@ import { ChooseName } from "@/features/board/compose";
 import { useBoardSummary, useDeviceName } from "@/features/board/data";
 import { libraryQuestion } from "@/features/household-papers/paper-pdf";
 import { ForHousehold } from "@/features/households/for-household";
+import { useOpenedFor } from "@/features/households/household-moved";
 import { PdfActions } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
@@ -79,8 +80,19 @@ function LineRow({ line, onEdit, onRemove }: { line: EventLogLine; onEdit: () =>
   );
 }
 
-function EditDialog({ line, name, onClose }: { line: EventLogLine | null; name: string; onClose: () => void }) {
-  const edit = useEditLine();
+function EditDialog({
+  line,
+  name,
+  householdId,
+  onClose,
+}: {
+  line: EventLogLine | null;
+  name: string;
+  householdId: string | undefined;
+  onClose: () => void;
+}) {
+  const { openedFor } = useOpenedFor(householdId);
+  const edit = useEditLine(openedFor);
   const [text, setText] = useState(line?.text ?? "");
   const [when, setWhen] = useState(line ? localInput(line.at) : "");
   const [problem, setProblem] = useState<string | null>(null);
@@ -127,8 +139,18 @@ function EditDialog({ line, name, onClose }: { line: EventLogLine | null; name: 
   );
 }
 
-function AddLine({ name, planInUse }: { name: string; planInUse: { id: string; name: string } | null }) {
-  const add = useAddLine();
+function AddLine({
+  name,
+  planInUse,
+  householdId,
+}: {
+  name: string;
+  planInUse: { id: string; name: string } | null;
+  /** The household the log was read for: a line typed here goes to it or nowhere. */
+  householdId: string;
+}) {
+  const { openedFor } = useOpenedFor(householdId);
+  const add = useAddLine(openedFor);
   const [text, setText] = useState("");
   const [earlier, setEarlier] = useState(false);
   const [when, setWhen] = useState(() => localInput(Date.now()));
@@ -211,8 +233,8 @@ export default function LogPage() {
   // The start of the span is fixed when it is chosen, so that the key does not change on every render.
   const [from, setFrom] = useState<number | null>(null);
   const log = useEventLog(from, others);
-  const toNotes = useLogToNotes();
-  const remove = useRemoveLine();
+  const toNotes = useLogToNotes(log.data?.householdId);
+  const remove = useRemoveLine(log.data?.householdId);
   const navigate = useNavigate();
   const [editing, setEditing] = useState<EventLogLine | null>(null);
   const [removing, setRemoving] = useState<EventLogLine | null>(null);
@@ -273,7 +295,7 @@ export default function LogPage() {
         </Section>
       ) : log.data ? (
         <Section title="Add a line">
-          <AddLine name={name} planInUse={log.data.planInUse} />
+          <AddLine name={name} planInUse={log.data.planInUse} householdId={log.data.householdId} />
         </Section>
       ) : null}
 
@@ -357,7 +379,9 @@ export default function LogPage() {
         </Section>
       ) : null}
 
-      {name && editing ? <EditDialog key={editing.id} line={editing} name={name} onClose={() => setEditing(null)} /> : null}
+      {name && editing ? (
+        <EditDialog key={editing.id} line={editing} name={name} householdId={log.data?.householdId} onClose={() => setEditing(null)} />
+      ) : null}
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}

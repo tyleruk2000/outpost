@@ -30,9 +30,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Segmented, Select } from "@/components/ui/misc";
+import { useOpenedFor } from "@/features/households/household-moved";
 import { errorMessage } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
-import { useAddItem, useUpdateItem } from "./data";
+import { useAddItem, useSupplies, useUpdateItem } from "./data";
 import { EnergySource, FoodOffers, filledFrom, noteOf, weightWanted } from "./energy-lookup";
 
 const REMEMBER = "outpost.supplies.last.v1";
@@ -232,8 +233,9 @@ export function ItemDialog({
   /** What the server said when it would not save. */
   const [failure, setFailure] = useState<string | null>(null);
   const [added, setAdded] = useState(0);
-  const add = useAddItem();
-  const update = useUpdateItem();
+  const { openedFor } = useOpenedFor(useSupplies().data?.householdId);
+  const add = useAddItem(openedFor);
+  const update = useUpdateItem(openedFor);
   const nameRef = useRef<HTMLInputElement>(null);
   const dateRef = useRef<HTMLInputElement>(null);
   const moreRef = useRef<HTMLDetailsElement>(null);

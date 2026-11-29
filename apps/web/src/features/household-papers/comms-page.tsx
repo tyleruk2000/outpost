@@ -33,6 +33,7 @@ import { useMarkers, useSupplies } from "@/features/emergency-plans/data";
 import { move, RowTools, removeAt, replaceAt } from "@/features/emergency-plans/list-edit";
 import { ContactPicker } from "@/features/emergency-plans/people-section";
 import { ForHousehold } from "@/features/households/for-household";
+import { HouseholdMovedNotice, householdMoved } from "@/features/households/household-moved";
 import { PdfActions } from "@/features/library/made/pdf-actions";
 import { useMesh } from "@/features/mesh/data";
 import { prepareScreens } from "@/features/prepare/screens";
@@ -408,14 +409,30 @@ export default function CommsPage() {
   const supplies = useSupplies();
   const save = useSaveComms();
   const [draft, setDraft] = useState<CommsPlan | null>(null);
+  // The household the draft was read for: a save names it, so that it is refused, and kept on screen, if
+  // another household has been made current since (households/household-moved.tsx).
+  const [openedFor, setOpenedFor] = useState<string | undefined>(undefined);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [moved, setMoved] = useState<unknown>(null);
   const checkIn = hasCheckIn();
   const data = comms.data;
 
   useEffect(() => {
-    if (data && (!draft || (!dirty && data.plan.updatedAt !== draft.updatedAt))) setDraft(data.plan);
-  }, [data, draft, dirty]);
+    if (!data) return;
+    const otherHousehold = openedFor !== undefined && data.householdId !== openedFor;
+    if (!draft || (!dirty && (otherHousehold || data.plan.updatedAt !== draft.updatedAt))) {
+      setDraft(data.plan);
+      setOpenedFor(data.householdId);
+    }
+  }, [data, draft, dirty, openedFor]);
+  const reopen = () => {
+    if (!data) return;
+    setDraft(data.plan);
+    setOpenedFor(data.householdId);
+    setDirty(false);
+    setMoved(null);
+  };
 
   const members = useMemo(() => (supplies.data?.household.members ?? []).filter((member) => member.kind === "person"), [supplies.data]);
   const change = (patch: Partial<CommsPlan>) => {
@@ -433,19 +450,22 @@ export default function CommsPage() {
   const submit = () => {
     if (!draft) return;
     setError(null);
+    setMoved(null);
     const { updatedAt, ...body } = draft;
     const input: CommsInput = {
       ...body,
       situations: body.situations.map((situation) => ({ ...situation, name: situation.name.trim() || "A situation" })),
       baseUpdatedAt: comms.data?.plan.updatedAt ?? null,
+      householdId: openedFor,
     };
     save.mutate(input, {
       onSuccess: (data) => {
         setDraft(data.plan);
+        setOpenedFor(data.householdId);
         setDirty(false);
         toast("The communication plan is saved.");
       },
-      onError: (failure) => setError(`${errorMessage(failure)} Nothing was saved.`),
+      onError: (failure) => (householdMoved(failure) ? setMoved(failure) : setError(`${errorMessage(failure)} Nothing was saved.`)),
     });
   };
 
@@ -612,13 +632,7 @@ export default function CommsPage() {
               {dirty ? "Changes not saved yet." : draft.updatedAt ? `Saved ${shortDate.format(draft.updatedAt)}.` : ""}
             </span>
             {dirty ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setDraft(data.plan);
-                  setDirty(false);
-                }}
-              >
+              <Button variant="ghost" onClick={reopen}>
                 <Undo2 /> Undo changes
               </Button>
             ) : null}
@@ -628,6 +642,8 @@ export default function CommsPage() {
               {error}
             </Notice>
           ) : null}
+          {/* The page stays while the other household is read, so the draft is kept across a switch back. */}
+          <HouseholdMovedNotice error={moved} onSwitchBack={() => setMoved(null)} onReload={reopen} />
 
           <Section title="Print" description="As saved, a page for each person. A printed copy does not change when the plan does.">
             {make ? (

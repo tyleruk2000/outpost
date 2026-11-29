@@ -20,6 +20,7 @@ import type {
   RoutineChecksResponse,
 } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { forHousehold } from "@/features/households/household-moved";
 import { api } from "@/lib/api";
 
 export const readinessKeys = {
@@ -56,35 +57,40 @@ function useInvalidate() {
   return () => void client.invalidateQueries({ queryKey: readinessKeys.all });
 }
 
-export function useAddLine() {
+// Every change to the log or the checks names the household they were read for (`householdId` in their answers;
+// a dialog or a line being typed keeps the one it opened with): another made current since refuses it.
+
+export function useAddLine(householdId: string | undefined) {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (input: EventLogInput) => api.post<{ line: EventLogLine }>("/api/event-log", input).then((data) => data.line),
+    mutationFn: (input: EventLogInput) =>
+      api.post<{ line: EventLogLine }>("/api/event-log", { ...input, householdId }).then((data) => data.line),
     onSuccess: invalidate,
   });
 }
 
-export function useEditLine() {
+export function useEditLine(householdId: string | undefined) {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: ({ id, ...input }: EventLogEditInput & { id: string }) =>
-      api.patch<{ line: EventLogLine }>(`/api/event-log/${encodeURIComponent(id)}`, input).then((data) => data.line),
+      api.patch<{ line: EventLogLine }>(`/api/event-log/${encodeURIComponent(id)}`, { ...input, householdId }).then((data) => data.line),
     onSettled: invalidate,
   });
 }
 
-export function useRemoveLine() {
+export function useRemoveLine(householdId: string | undefined) {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/api/event-log/${encodeURIComponent(id)}`),
+    mutationFn: (id: string) => api.delete(forHousehold(`/api/event-log/${encodeURIComponent(id)}`, householdId)),
     onSuccess: invalidate,
   });
 }
 
-export function useLogToNotes() {
+export function useLogToNotes(householdId: string | undefined) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { from?: number; others: boolean }) => api.post<EventLogToNotesResponse>("/api/event-log/to-notes", input),
+    mutationFn: (input: { from?: number; others: boolean }) =>
+      api.post<EventLogToNotesResponse>("/api/event-log/to-notes", { ...input, householdId }),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["notes"] }),
   });
 }
@@ -92,27 +98,28 @@ export function useLogToNotes() {
 export const useRoutineChecks = () =>
   useQuery({ queryKey: readinessKeys.checks, queryFn: () => api.get<RoutineChecksResponse>("/api/routine-checks") });
 
-export function useSaveCheck() {
+export function useSaveCheck(householdId: string | undefined) {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: ({ id, input }: { id: string | null; input: RoutineCheckInput }) =>
       (id
-        ? api.put<{ check: RoutineCheck }>(`/api/routine-checks/${encodeURIComponent(id)}`, input)
-        : api.post<{ check: RoutineCheck }>("/api/routine-checks", input)
+        ? api.put<{ check: RoutineCheck }>(`/api/routine-checks/${encodeURIComponent(id)}`, { ...input, householdId })
+        : api.post<{ check: RoutineCheck }>("/api/routine-checks", { ...input, householdId })
       ).then((data) => data.check),
     onSuccess: invalidate,
   });
 }
 
-export function useAddSuggested() {
+export function useAddSuggested(householdId: string | undefined) {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: () => api.post<{ added: RoutineCheck[] }>("/api/routine-checks/suggested").then((data) => data.added),
+    mutationFn: () =>
+      api.post<{ added: RoutineCheck[] }>(forHousehold("/api/routine-checks/suggested", householdId)).then((data) => data.added),
     onSuccess: invalidate,
   });
 }
 
-export function useCheckDone() {
+export function useCheckDone(householdId: string | undefined) {
   const invalidate = useInvalidate();
   return useMutation({
     // The check as the screen showed it goes with it: one marked or changed on another device since is refused.
@@ -121,15 +128,16 @@ export function useCheckDone() {
         by,
         ...(at !== undefined ? { at } : {}),
         baseUpdatedAt,
+        householdId,
       }),
     onSuccess: invalidate,
   });
 }
 
-export function useRemoveCheck() {
+export function useRemoveCheck(householdId: string | undefined) {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/api/routine-checks/${encodeURIComponent(id)}`),
+    mutationFn: (id: string) => api.delete(forHousehold(`/api/routine-checks/${encodeURIComponent(id)}`, householdId)),
     onSuccess: invalidate,
   });
 }

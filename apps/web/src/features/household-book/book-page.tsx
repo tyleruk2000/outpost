@@ -89,10 +89,10 @@ export default function BookPage() {
 
   const from = useMemo(() => ({ what: "the household book", path: "/prepare/book" }), []);
 
-  const saveAnswers = async (next: BookAnswers) => {
+  const saveAnswers = async (next: BookAnswers, householdId: string | undefined) => {
     // The first save takes the paper from the country home is in, where the person has not chosen one.
     const paper = book.data?.answersAt === null && country ? (LETTER_COUNTRIES.has(country) ? "letter" : "a4") : next.paper;
-    await save.mutateAsync({ ...next, paper, baseAnswersAt: book.data?.answersAt ?? null });
+    await save.mutateAsync({ ...next, paper, baseAnswersAt: book.data?.answersAt ?? null, householdId });
     setResult(null);
   };
 
@@ -230,7 +230,13 @@ export default function BookPage() {
         medical: book.data.answers.sections.includes("people"),
       });
       made.mutate(
-        { pages: printed.pages, sections: out.sections, summary: out.summary, fingerprints: book.data.fingerprints },
+        {
+          pages: printed.pages,
+          sections: out.sections,
+          summary: out.summary,
+          fingerprints: book.data.fingerprints,
+          householdId: book.data.householdId,
+        },
         { onError: (error) => notify.error(errorMessage(error)) },
       );
     } catch (error) {
@@ -267,6 +273,7 @@ export default function BookPage() {
         <BookWizard
           answers={answers}
           household={sources.supplies?.household ?? null}
+          householdId={book.data?.householdId}
           markers={sources.markers}
           country={country}
           sheets={new Set(sources.people.filter((person) => person.sheet && person.memberId).map((person) => person.memberId!))}

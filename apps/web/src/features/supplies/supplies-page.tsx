@@ -105,7 +105,11 @@ export default function SuppliesPage() {
             <ShoppingView items={supplies.data.items} />
           </TabsContent>
           <TabsContent value="household">
-            <HouseholdView key={supplies.data.household.updatedAt ?? 0} household={supplies.data.household} />
+            <HouseholdView
+              key={`${supplies.data.householdId}:${supplies.data.household.updatedAt ?? 0}`}
+              household={supplies.data.household}
+              householdId={supplies.data.householdId}
+            />
           </TabsContent>
         </Tabs>
       )}

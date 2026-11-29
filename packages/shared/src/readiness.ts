@@ -34,6 +34,8 @@ export interface EventLogLine {
 }
 
 export interface EventLogResponse {
+  /** The household the log is (the current one): every change made from it names it (`HouseholdWrite`). */
+  householdId: string;
   lines: EventLogLine[];
   /** Entries in the log altogether, whatever is shown. */
   entries: number;
@@ -141,6 +143,8 @@ export interface RoutineCheck {
 }
 
 export interface RoutineChecksResponse {
+  /** The household the checks are (the current one): every change made from them names it (`HouseholdWrite`). */
+  householdId: string;
   checks: RoutineCheck[];
   /** Supplies with a use-by or best-before date within 30 days, or already past: for the check linked to Supplies. */
   expiringSupplies: number;

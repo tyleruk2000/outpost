@@ -298,6 +298,12 @@ export interface EmergencyPlanSummary {
   updatedAt: number;
 }
 
+/** `GET /api/emergency-plans`: the current household's plans. A new plan names `householdId` (`HouseholdWrite`). */
+export interface EmergencyPlansResponse {
+  householdId: string;
+  plans: EmergencyPlanSummary[];
+}
+
 export const emptyPlanBody = (): PlanBody => ({
   steps: [],
   people: [],

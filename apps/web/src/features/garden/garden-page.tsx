@@ -34,6 +34,7 @@ import { Field, Input, Textarea } from "@/components/ui/input";
 import { Select, Skeleton } from "@/components/ui/misc";
 import { ForHousehold } from "@/features/households/for-household";
 import { NoHome, useHome } from "@/features/households/home";
+import { useOpenedFor } from "@/features/households/household-moved";
 import { useCatalogue } from "@/features/layers/data";
 import { errorMessage } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
@@ -116,7 +117,7 @@ function ThisMonth({ month, plan }: { month: CalendarMonth; plan: GardenMonth })
 }
 
 function LastFrost({ value, updatedAt, loading }: { value: string | null; updatedAt: number | null; loading: boolean }) {
-  const save = useSaveLastFrost();
+  const save = useSaveLastFrost(useGarden().data?.householdId);
   const parsed = value ? parseMonthDay(value) : null;
   const [month, setMonth] = useState<string>(parsed ? String(parsed.month) : "5");
   const [day, setDay] = useState<string>(parsed ? String(parsed.day) : "");
@@ -185,7 +186,8 @@ function SowingDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const save = useSaveSowing();
+  const { openedFor } = useOpenedFor(useGarden().data?.householdId);
+  const save = useSaveSowing(openedFor);
   // Only the sowing's fields, and the time it was read: the server refuses anything else,
   // and a sowing changed elsewhere since is not saved over.
   const [input, setInput] = useState<GardenSowingInput>(() => {
@@ -296,7 +298,7 @@ function Record({ sowings }: { sowings: GardenSowing[] }) {
   const [editing, setEditing] = useState<GardenSowing | null>(null);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<GardenSowing | null>(null);
-  const remove = useRemoveSowing();
+  const remove = useRemoveSowing(useGarden().data?.householdId);
   const add = (
     <Button variant="primary" onClick={() => setAdding(true)}>
       <Plus /> Record a sowing

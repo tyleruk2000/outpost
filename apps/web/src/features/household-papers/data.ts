@@ -85,8 +85,14 @@ export const useBinderStatus = () =>
 export function useBinderMade() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (made: { parts: BinderPart[]; contentAt: number; pages: number; fingerprints?: BinderStatus["fingerprints"] }) =>
-      api.post<BinderStatus>("/api/household-binder/made", made),
+    // `householdId`: the household the binder was made from (`BinderStatus.householdId`).
+    mutationFn: (made: {
+      parts: BinderPart[];
+      contentAt: number;
+      pages: number;
+      fingerprints?: BinderStatus["fingerprints"];
+      householdId?: string;
+    }) => api.post<BinderStatus>("/api/household-binder/made", made),
     onSuccess: (data) => client.setQueryData(paperKeys.binder, data),
   });
 }

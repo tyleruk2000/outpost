@@ -25,8 +25,8 @@ export default function SupplyItemPage() {
   const { id = "" } = useParams();
   const item = useSupplyItem(id);
   const supplies = useSupplies();
-  const remove = useRemoveItem();
-  const update = useUpdateItem();
+  const remove = useRemoveItem(supplies.data?.householdId);
+  const update = useUpdateItem(supplies.data?.householdId);
   const navigate = useNavigate();
   const [editing, setEditing] = useState<{ start?: Partial<SupplyItemInput>; copy: boolean } | null>(null);
   const [removing, setRemoving] = useState(false);

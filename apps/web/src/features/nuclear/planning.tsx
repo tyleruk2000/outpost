@@ -25,7 +25,7 @@ import { toast } from "sonner";
 import { EmptyState, ErrorState, Notice, Rows, Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Select, Skeleton } from "@/components/ui/misc";
-import { conflictOf, inputOf, planKeys, useCreatePlan, usePlans } from "@/features/emergency-plans/data";
+import { conflictOf, inputOf, planKeys, useCreatePlan, usePlans, usePlansHouseholdId } from "@/features/emergency-plans/data";
 import { DaysHeld } from "@/features/emergency-plans/supplies-section";
 import { guessEmergencyNumber, planCountry } from "@/features/emergency-plans/words";
 import { useHomeCountry } from "@/features/frequencies/home-country";
@@ -84,7 +84,7 @@ export function PlanningPanel({
   openId: string | null;
 }) {
   const plans = usePlans();
-  const create = useCreatePlan();
+  const create = useCreatePlan(usePlansHouseholdId());
   const navigate = useNavigate();
   const client = useQueryClient();
   const [scenarioId, setScenarioId] = useState<string | null>(null);

@@ -162,8 +162,8 @@ describe("the garden", () => {
     await ok("POST", "/api/garden/sowings", { cropId: "carrots", sownOn: "2026-04-12" });
     const sowingId = (await ok("GET", "/api/garden")).sowings[0].id;
 
-    await berlin();
-    expect(await ok("GET", "/api/garden")).toEqual({ settings: { lastFrost: null, updatedAt: null }, sowings: [] });
+    const second = await berlin();
+    expect(await ok("GET", "/api/garden")).toEqual({ householdId: second.id, settings: { lastFrost: null, updatedAt: null }, sowings: [] });
     await ok("PUT", "/api/garden/settings", { lastFrost: "05-10" });
     expect((await app.api("DELETE", `/api/garden/sowings/${sowingId}`)).status).toBe(404);
 

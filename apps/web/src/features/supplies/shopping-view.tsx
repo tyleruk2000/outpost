@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented, Select, Skeleton } from "@/components/ui/misc";
+import { useOpenedFor } from "@/features/households/household-moved";
 import { PdfActions } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
@@ -40,7 +41,8 @@ function BoughtDialog({ line, model, onClose }: { line: ShoppingLine; model: Sup
   const [location, setLocation] = useState(model?.location ?? "");
   const [category, setCategory] = useState<SupplyCategory>("food");
   const [problem, setProblem] = useState<string | null>(null);
-  const bought = useBought();
+  const { openedFor } = useOpenedFor(useShopping().data?.householdId);
+  const bought = useBought(openedFor);
   const submit = () => {
     const count = Number(quantity);
     if (!(count > 0)) return setProblem("Say how many you bought.");
@@ -131,7 +133,8 @@ function BoughtDialog({ line, model, onClose }: { line: ShoppingLine; model: Sup
 function OwnLine() {
   const [name, setName] = useState("");
   const [quantity, setQuantity] = useState("1");
-  const add = useAddShoppingLine();
+  const { openedFor } = useOpenedFor(useShopping().data?.householdId);
+  const add = useAddShoppingLine(openedFor);
   return (
     <form
       className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end"
@@ -158,9 +161,9 @@ function OwnLine() {
 
 export function ShoppingView({ items }: { items: SupplyItem[] }) {
   const shopping = useShopping();
-  const workOut = useWorkOutShopping();
-  const update = useUpdateShoppingLine();
-  const remove = useRemoveShoppingLine();
+  const workOut = useWorkOutShopping(shopping.data?.householdId);
+  const update = useUpdateShoppingLine(shopping.data?.householdId);
+  const remove = useRemoveShoppingLine(shopping.data?.householdId);
   const [buying, setBuying] = useState<ShoppingLine | null>(null);
   // The new count, said after plus or minus: the figure is in the line's words, which are not read out again by themselves.
   const [said, setSaid] = useState("");

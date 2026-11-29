@@ -19,10 +19,13 @@ import {
   type HouseholdHolds,
   type HouseholdHome,
   type HouseholdKind,
+  type HouseholdMovedDetails,
   type HouseholdPosition,
   type HouseholdsChangedData,
   type HouseholdUpdateInput,
   homePlaceOf,
+  householdMovedMessage,
+  type PeopleLeavingHolds,
   type PersonCreateInput,
   type PersonDto,
   type PersonHolds,
@@ -74,6 +77,13 @@ export interface HouseholdsService {
   /** The current household for the whole Outpost; the first, if the one chosen is gone. */
   current(): HouseholdDto;
   currentId(): string;
+  /**
+   * Refuses (409, `HouseholdMovedDetails`) a write opened for a household that is no
+   * longer current, so that it never lands in the one made current since. Undefined (an
+   * older page, a script) is taken as the current household. `message` words it for a
+   * write that is not a save.
+   */
+  expectCurrent(openedFor: string | undefined, message?: (openedForName: string | null, currentName: string) => string): void;
   setCurrent(id: string): HouseholdDto;
   /** The first household by position: the one the mesh root topic and the allotment game take. */
   first(): HouseholdDto;
@@ -102,8 +112,15 @@ export interface HouseholdsService {
     /** Removes a person from every household; refuses with `PersonHolds` when they have medical sheets and `confirm` is not set. */
     remove(id: string, options: { confirm: boolean }): void;
   };
-  /** Called by supplies after it rewrote the people of the current household: puts them in it, in order. */
-  syncMembers(personIds: string[]): void;
+  /**
+   * Supplies' Household save, inside its transaction: makes `personIds` the current
+   * household's people, in order. One left out leaves it; one then in no household goes
+   * from the People list by `people.remove`'s rules (their medical sheets kept, linked to
+   * nobody, with this household), and while any of those has a sheet the save is refused
+   * (409, `PeopleLeavingHolds`) unless `confirm`. Answers what to publish once the
+   * caller's transaction has committed.
+   */
+  syncMembers(personIds: string[], options: { confirm: boolean }): () => void;
   kept: { count(): HouseholdsKept; eraseAll(): HouseholdsKept };
 }
 
@@ -380,6 +397,20 @@ export function createHouseholdsService(ctx: AppContext): HouseholdsService {
     get: dtoOf,
     current: () => dtoOf(currentIdOf()),
     currentId: currentIdOf,
+    expectCurrent(openedFor, message = householdMovedMessage) {
+      const current = currentIdOf();
+      if (openedFor === undefined || openedFor === current) return;
+      const now = dtoOf(current);
+      const opened = rows().find((row) => row.id === openedFor);
+      const details: HouseholdMovedDetails = {
+        householdMoved: true,
+        openedFor,
+        openedForName: opened?.name ?? null,
+        currentId: now.id,
+        currentName: now.name,
+      };
+      throw conflict(message(details.openedForName, now.name), { ...details });
+    },
     setCurrent(id) {
       rowOf(id);
       const before = currentIdOf();
@@ -670,13 +701,39 @@ export function createHouseholdsService(ctx: AppContext): HouseholdsService {
       },
     },
 
-    syncMembers(personIds) {
+    syncMembers(personIds, { confirm }) {
       const householdId = currentIdOf();
+      const before = personIdsOf(householdId);
+      let sheetsKept = 0;
       sqlite.transaction(() => {
         ensure();
         writePeople(householdId, personIds);
+        const inSome = sqlite.prepare("SELECT 1 FROM household_people WHERE person_id = ?");
+        const leaving = before.filter((id) => !personIds.includes(id) && !inSome.get(id)).map((id) => personOf(id));
+        const withSheets = leaving.filter((person) => person.medicalSheets > 0);
+        if (withSheets.length > 0 && !confirm) {
+          const details: PeopleLeavingHolds = {
+            leaving: withSheets.map((person) => ({ id: person.id, name: person.name, medicalSheets: person.medicalSheets })),
+          };
+          const names = withSheets.map((person) => person.name || "Someone unnamed").join(", ");
+          const sheets = withSheets.reduce((sum, person) => sum + person.medicalSheets, 0);
+          throw conflict(
+            `Leaving ${names} out takes them off the People list, as they are in no other household. Their ${sheets === 1 ? "medical sheet is" : `${sheets} medical sheets are`} kept, linked to nobody, with this household. Say again to save.`,
+            { ...details },
+          );
+        }
+        const unlink = sqlite.prepare("UPDATE medical_sheets SET member_id = NULL, household_id = ? WHERE member_id = ?");
+        for (const person of leaving) {
+          // As people.remove: a sheet is never removed with its person, nor left linked to someone gone.
+          sheetsKept += unlink.run(householdId, person.id).changes;
+          sqlite.prepare("DELETE FROM supply_members WHERE id = ?").run(person.id);
+        }
       })();
-      changed();
+      // Published by the caller once its transaction has committed, so that what is read again on it is what was saved.
+      return () => {
+        changed();
+        if (sheetsKept > 0) ctx.events.publish({ type: "household-papers.changed" });
+      };
     },
 
     kept: {

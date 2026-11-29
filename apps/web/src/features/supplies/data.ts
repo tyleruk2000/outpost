@@ -14,6 +14,7 @@ import {
   type SupplyItemInput,
 } from "@outpost/shared";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { forHousehold } from "@/features/households/household-moved";
 import { api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 
@@ -46,27 +47,32 @@ function useChange<T, R>(run: (input: T) => Promise<R>, options: { quiet?: boole
   });
 }
 
-export const useAddItem = () =>
-  useChange((input: SupplyItemInput) => api.post<{ item: SupplyItem }>("/api/supplies/items", input).then((data) => data.item), {
-    quiet: true,
-  });
-export const useUpdateItem = () =>
+// Every change names the household its screen was read for (`householdId` from `useSupplies`, kept by a form
+// from when it was opened): one made current since on another device refuses it and nothing is saved.
+
+export const useAddItem = (householdId: string | undefined) =>
   useChange(
-    ({ id, input }: { id: string; input: Partial<SupplyItemInput> }) =>
-      api.patch<{ item: SupplyItem }>(`/api/supplies/items/${encodeURIComponent(id)}`, input).then((data) => data.item),
+    (input: SupplyItemInput) => api.post<{ item: SupplyItem }>("/api/supplies/items", { ...input, householdId }).then((data) => data.item),
     { quiet: true },
   );
-export const useRemoveItem = () => useChange((id: string) => api.delete(`/api/supplies/items/${encodeURIComponent(id)}`));
+export const useUpdateItem = (householdId: string | undefined) =>
+  useChange(
+    ({ id, input }: { id: string; input: Partial<SupplyItemInput> }) =>
+      api.patch<{ item: SupplyItem }>(`/api/supplies/items/${encodeURIComponent(id)}`, { ...input, householdId }).then((data) => data.item),
+    { quiet: true },
+  );
+export const useRemoveItem = (householdId: string | undefined) =>
+  useChange((id: string) => api.delete(forHousehold(`/api/supplies/items/${encodeURIComponent(id)}`, householdId)));
 
 /**
  * One press of plus or minus. The list shows the new number at once, before the server
  * answers, so that ten presses in a cupboard are ten steps and not a wait for each.
  */
-export function useAdjust() {
+export function useAdjust(householdId: string | undefined) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, by }: { id: string; by: number }) =>
-      api.post<{ item: SupplyItem }>(`/api/supplies/items/${encodeURIComponent(id)}/adjust`, { by }).then((data) => data.item),
+      api.post<{ item: SupplyItem }>(`/api/supplies/items/${encodeURIComponent(id)}/adjust`, { by, householdId }).then((data) => data.item),
     onMutate: ({ id, by }) => {
       client.setQueryData<SuppliesResponse>(suppliesKeys.stock, (data) =>
         data
@@ -85,28 +91,41 @@ export function useAdjust() {
   });
 }
 
+/**
+ * The household's settings and people. `confirm` lets someone left out go from the People
+ * list with their medical sheets, after the server has said so (409, `PeopleLeavingHolds`).
+ */
 export const useSetHousehold = () =>
-  useChange((input: HouseholdInput) => api.put<{ household: SuppliesResponse["household"] }>("/api/supplies/household", input), {
-    quiet: true,
-  });
+  useChange(
+    ({ input, householdId, confirm }: { input: HouseholdInput; householdId: string | undefined; confirm?: boolean }) =>
+      api.put<{ household: SuppliesResponse["household"] }>(`/api/supplies/household${confirm ? "?confirm=true" : ""}`, {
+        ...input,
+        householdId,
+      }),
+    { quiet: true },
+  );
 
 export const lookupBarcode = (code: string) => api.get<BarcodeLookup>(`/api/supplies/barcodes/${encodeURIComponent(code)}`);
 
-export const useWorkOutShopping = () =>
-  useChange(() => api.post<ShoppingList>("/api/supplies/shopping/work-out", {}, { today: localDay() }));
-export const useAddShoppingLine = () =>
+export const useWorkOutShopping = (householdId: string | undefined) =>
+  useChange(() => api.post<ShoppingList>("/api/supplies/shopping/work-out", { householdId }, { today: localDay() }));
+export const useAddShoppingLine = (householdId: string | undefined) =>
   useChange((input: { name: string; quantity: number | null; unit: string; note: string }) =>
-    api.post<{ line: ShoppingLine }>("/api/supplies/shopping", input),
+    api.post<{ line: ShoppingLine }>("/api/supplies/shopping", { ...input, householdId }),
   );
-export const useUpdateShoppingLine = () =>
+export const useUpdateShoppingLine = (householdId: string | undefined) =>
   useChange(({ id, input }: { id: string; input: Partial<Pick<ShoppingLine, "name" | "quantity" | "unit" | "note">> }) =>
-    api.patch<{ line: ShoppingLine }>(`/api/supplies/shopping/${encodeURIComponent(id)}`, input),
+    api.patch<{ line: ShoppingLine }>(`/api/supplies/shopping/${encodeURIComponent(id)}`, { ...input, householdId }),
   );
-export const useRemoveShoppingLine = () => useChange((id: string) => api.delete(`/api/supplies/shopping/${encodeURIComponent(id)}`));
-export const useBought = () =>
+export const useRemoveShoppingLine = (householdId: string | undefined) =>
+  useChange((id: string) => api.delete(forHousehold(`/api/supplies/shopping/${encodeURIComponent(id)}`, householdId)));
+export const useBought = (householdId: string | undefined) =>
   useChange(
     ({ id, input }: { id: string; input: BoughtInput }) =>
-      api.post<{ item: SupplyItem; line: ShoppingLine | null }>(`/api/supplies/shopping/${encodeURIComponent(id)}/bought`, input),
+      api.post<{ item: SupplyItem; line: ShoppingLine | null }>(`/api/supplies/shopping/${encodeURIComponent(id)}/bought`, {
+        ...input,
+        householdId,
+      }),
     { quiet: true },
   );
 

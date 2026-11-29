@@ -16,9 +16,10 @@ import { useHomeCountry } from "@/features/frequencies/home-country";
 import { BookPlansLine } from "@/features/household-book/book-line";
 import { ForHousehold } from "@/features/households/for-household";
 import { useHome } from "@/features/households/home";
+import { useOpenedFor } from "@/features/households/household-moved";
 import { errorMessage } from "@/lib/api";
 import { formatDate, localId, plural } from "@/lib/utils";
-import { useCreatePlan, usePlans } from "./data";
+import { useCreatePlan, usePlans, usePlansHouseholdId } from "./data";
 import { TemplateLicences, templateSources } from "./licences";
 import { HomeWarningLine } from "./warning-line";
 import { blankPlan, guessEmergencyNumber, planCountry, templatesFor, templatesWhereLine } from "./words";
@@ -74,7 +75,8 @@ function NewPlanDialog({
 }) {
   const [chosen, setChosen] = useState<PlanTemplate | "blank" | null>(start ?? null);
   const [name, setName] = useState(start?.name ?? "");
-  const create = useCreatePlan();
+  const { openedFor } = useOpenedFor(usePlansHouseholdId());
+  const create = useCreatePlan(openedFor);
   const navigate = useNavigate();
   const close = (next: boolean) => {
     if (!next) {
