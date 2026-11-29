@@ -233,6 +233,13 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
 
   // A place's form opened through Edit on its card: its way back leads to the card again, the sheet below it as it was.
   const editedFromCard = useRef<Picked | null>(null);
+  // Only for that form: once it has gone however it went (saved, deleted, discarded from outside), or another place has
+  // the form, the card it came from is not brought back by the next one.
+  const draftId = draft?.id ?? null;
+  const formOpen = draft !== null;
+  useEffect(() => {
+    if (!formOpen || editedFromCard.current?.id !== draftId) editedFromCard.current = null;
+  }, [formOpen, draftId]);
   const closePlaceForm = () => {
     const back = editedFromCard.current;
     editedFromCard.current = null;

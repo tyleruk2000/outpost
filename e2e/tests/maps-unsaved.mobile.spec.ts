@@ -83,6 +83,33 @@ test.describe("Maps on a phone, unsaved work", () => {
     expect(errors).toEqual([]);
   });
 
+  test("a new place put away brings back no card of a place edited and saved before it", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = watchForErrors(page);
+    await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=14`);
+    await atRest(page);
+    const dismiss = page.getByRole("button", { name: "Dismiss" });
+    if (await dismiss.isVisible()) await dismiss.tap();
+
+    const card = await openCard(page, "Unsaved spec hut");
+    await card.getByRole("button", { name: "Edit", exact: true }).tap();
+    await page.getByRole("textbox", { name: "Note" }).fill("Saved note");
+    await taskBar(page).getByRole("button", { name: "Save" }).tap();
+    await expect(card).toBeVisible();
+    await card.getByRole("button", { name: "Close" }).tap();
+    await expect(card).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Tools", exact: true }).tap();
+    await page.getByRole("dialog", { name: "Tools" }).getByRole("button", { name: /^Save a place/ }).tap();
+    await page.getByRole("button", { name: "Use this point" }).tap();
+    await taskBar(page).getByRole("button", { name: "Stop saving a place" }).tap();
+    await page.getByRole("alertdialog", { name: "Discard this place?" }).getByRole("button", { name: "Discard place" }).tap();
+    await expect(taskBar(page)).toHaveCount(0);
+    await page.waitForTimeout(500);
+    await expect(page.getByRole("region", { name: /Unsaved spec hut/ })).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test("the map and the task in hand survive a household switched on another device", async ({ page }) => {
     test.setTimeout(120_000);
     const errors = watchForErrors(page);
