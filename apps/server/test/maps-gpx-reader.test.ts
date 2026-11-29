@@ -438,6 +438,23 @@ describe("reading a GPX file as the server does", () => {
     });
   }
 
+  it("counts the reading's time limit from when its worker has started, not from when it was asked for", async () => {
+    const small = `<gpx><wpt lat="51.5" lon="-0.12"><name>Here</name></wpt></gpx>`;
+    let usage: GpxWorkerUsage | undefined;
+    const began = performance.now();
+    // A limit shorter than starting a worker takes (loading its modules), and far longer than reading one waypoint.
+    const parsed = await parseGpxSafely(small, {
+      timeoutMs: 40,
+      onUsage: (told) => {
+        usage = told;
+      },
+    });
+    const whole = performance.now() - began;
+    expect(parsed.waypoints).toBe(1);
+    // So that the test shows something: the start took longer than the limit given for the reading.
+    expect(whole - usage!.milliseconds).toBeGreaterThan(40);
+  });
+
   it("says why the worker refused a file", async () => {
     await expect(parseGpxSafely("<gpx></gpx>")).rejects.toMatchObject({
       code: "bad_request",
