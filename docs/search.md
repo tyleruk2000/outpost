@@ -122,6 +122,14 @@ word weighed by how rare it is in your library: an item with "bowline" alone can
 every word; results with some of them follow", or "No result has every word; showing
 results with some."
 
+When nothing holds most of the words either, the closest pages still come, under the same
+"No result has every word; showing results with some", as long as most of what the question
+is about is in your library: a page must hold two of its words or more, one of them about
+the subject ("cut wont stop bleeding" finds the first aid manual's page on bleeding). When
+most of the subject is in no passage at all ("how to sharpen an axe" in a library that never
+says "axe"), nothing is shown as if it were the answer, and the screen says so: "Nothing in
+your library mentions “sharpen” or “axe”."
+
 ### What is searched
 
 | Kind | What is indexed |

@@ -30,6 +30,12 @@ const REFINED = 60;
 export const FEW = 5;
 /** The share of the query (weighed by rarity) an item must hold to be added when relaxing. */
 export const RELAXED_COVERAGE = 0.5;
+/**
+ * When nothing holds every word nor `RELAXED_COVERAGE` of them, the share an item must hold to be offered as one of the
+ * best partial matches ("No result has every word; showing results with some"): only while most of what the question
+ * is about is in the library, and only items holding more than one of its words, something it is about among them.
+ */
+export const SOME_WORDS = 0.25;
 
 export interface RankedPassage {
   chunkId: number;
@@ -261,9 +267,13 @@ export function rankKeyword(
   for (const item of strictAll) facets[item.kind] = (facets[item.kind] ?? 0) + 1;
 
   let relaxed = false;
+  /** The best partial matches were offered, without the words no passage holds. */
+  let leaveOutUsed = false;
   let added = 0;
   let notInLibrary: string[] = [];
   let apart = false;
+  /** Terms that are about something, not only what to do ("treating", "store": query.ts `ACTION_WORDS`). */
+  const about = parsed.required.map((term) => term.split(" ").some((word) => !ACTION_WORDS.has(word.toLowerCase())));
   if (strictAll.length < FEW && parsed.required.length > 1) {
     // Words as typed: any one of them matched as a beginning would read every passage of every word
     // it begins ("sand*" with "water": tens of thousands), for items that hold too little anyway.
@@ -277,23 +287,48 @@ export function rankKeyword(
     const lacking = terms.map((_, index) => counts?.[index] === 0 && !options.misspelt?.(index));
     const leaveOut = lacking.some(Boolean) && lacking.filter(Boolean).length * 2 <= terms.length;
     // What is left must still say what the question is about: "treating" alone does not (query.ts `ACTION_WORDS`).
-    const aboutLeft = parsed.required.some(
-      (term, index) => !lacking[index] && term.split(" ").some((word) => !ACTION_WORDS.has(word.toLowerCase())),
-    );
-    const weight = (held: boolean) => terms.reduce((sum, term, index) => sum + (held && leaveOut && lacking[index] ? 0 : term.weight), 0);
-    const share = weight(true) > 0 ? weight(false) / weight(true) : 1;
-    const kept = score(others.slice(0, RESCORE_POOL), false).filter((item) => item.parts.coverage * share >= RELAXED_COVERAGE);
+    const aboutLeft = about.some((isAbout, index) => isAbout && !lacking[index]);
+    const weight = (held: boolean, without: boolean) =>
+      terms.reduce((sum, term, index) => sum + (held && without && lacking[index] ? 0 : term.weight), 0);
+    const shareOf = (without: boolean) => (weight(true, without) > 0 ? weight(false, without) / weight(true, without) : 1);
+    const share = shareOf(leaveOut);
+    const scored = score(others.slice(0, RESCORE_POOL), false);
+    let kept = scored.filter((item) => item.parts.coverage * share >= RELAXED_COVERAGE);
+    // Nothing at all, of any kind: the best partial matches, said to be so, rather than nothing. Only while most of what
+    // the question is about is in the library ("sharpen an axe" in a library holding neither is not answered by a page
+    // that says "sharpen"), and only items that hold something it is about and more than one of its words: one word
+    // alone ("runs" for "kid has the runs") finds pages on anything.
+    const aboutLacking = about.filter((isAbout, index) => isAbout && lacking[index]).length;
+    const aboutCount = about.filter(Boolean).length;
+    if (kept.length === 0 && strictAll.length === 0 && aboutCount > 0 && aboutLacking * 2 <= aboutCount) {
+      const without = shareOf(true);
+      kept = scored.filter(
+        (item) =>
+          item.parts.coverage * without >= SOME_WORDS &&
+          item.parts.found >= 2 &&
+          parsed.required.some((term, index) => about[index] && !lacking[index] && !item.parts.missing?.includes(term)),
+      );
+      if (kept.length > 0) leaveOutUsed = lacking.some(Boolean);
+    }
     for (const item of kept) facets[item.kind] = (facets[item.kind] ?? 0) + 1;
     const shown = kept.filter((item) => wanted(item.kind)).sort(byScore);
     if (shown.length > 0) {
       relaxed = true;
       added = shown.length;
       items.push(...shown);
-      if (leaveOut) {
+      if (leaveOut || leaveOutUsed) {
         notInLibrary = parsed.required.filter((_, index) => lacking[index]);
         apart = !aboutLeft;
       }
     }
+  }
+  if (strictAll.length === 0 && !relaxed) {
+    // Nothing found: the words no passage holds are said, so that the screen can say the library has nothing on them
+    // rather than only that nothing matched. Not a slip for a word it holds: "Did you mean" says that.
+    const held = counts ?? countTerms(sqlite, parsed, options.hidden);
+    const lacking = parsed.required.filter((_, index) => held[index] === 0 && !options.misspelt?.(index));
+    const lackingAbout = lacking.filter((term) => about[parsed.required.indexOf(term)]);
+    notInLibrary = lackingAbout.length > 0 ? lackingAbout : lacking;
   }
   return {
     items,

@@ -337,6 +337,34 @@ describe("other forms of the same word", () => {
     expect(slip.didYouMean?.query).toBe("dehydration storage");
   });
 
+  it("offers the best partial matches, said to be so, when nothing holds every word or most of them", async () => {
+    const test = await app();
+    note(test, "first-aid", "Severe bleeding", "To stop bleeding, press firmly on the wound with a clean pad. Keep pressing.");
+    note(test, "power", "Power cut checklist", "In a power cut, unplug appliances and use torches.");
+    note(test, "car", "Car won't start", "When the car won't start and only clicks, the battery is flat.");
+    note(test, "bus", "Bus stop timetable", "The bus stop by the shop has a timetable.");
+    const body = await search(test, "cut wont stop bleeding");
+    expect(ids(body)[0]).toBe("first-aid");
+    expect(body.relaxed).toBe(true);
+    expect(body.everyWord).toBe(0);
+    // One word alone is no partial match: "cut", "won't" or "stop" find pages on anything.
+    expect(ids(body)).toEqual(["first-aid"]);
+  });
+
+  it("says which words nothing in the library holds when nothing is found, and shows no page for one word of it", async () => {
+    const test = await app();
+    note(test, "flood", "Flood: what to do", "Never walk or drive through flood water.");
+    note(test, "battery", "Changing a car battery", "Lift the old battery out and fit the new one.");
+    note(test, "knots", "Knots", "A long rope and a short one.");
+    const axe = await search(test, "how to sharpen an axe");
+    expect(axe.results).toEqual([]);
+    expect(axe.notInLibrary).toEqual(["sharpen", "axe"]);
+    // Most of what it is about is in no passage: a page holding "walk" or "fit" is not an answer.
+    const fitness = await search(test, "exercises to get fit for a long walk");
+    expect(fitness.results).toEqual([]);
+    expect(fitness.notInLibrary).toEqual(["exercises"]);
+  });
+
   it("never takes a word for a slip for another word of the same question", async () => {
     const test = await app();
     note(test, "handbook", "Water treatment", "Treat water by boiling it. Treat cloudy water after filtering it.");

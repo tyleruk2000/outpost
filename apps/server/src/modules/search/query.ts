@@ -254,7 +254,7 @@ export const ACTION_WORDS: ReadonlySet<string> = new Set(
   (
     "treat treating treatment fix fixing make making change changing store storing stop stopping start starting purify " +
     "filter tie tying charge charging check checking replace replacing repair repairing use using build building cook " +
-    "grow growing clean cleaning remove find get keep cure prevent read boil put last tell need want best good " +
+    "grow growing clean cleaning remove find get keep cure prevent read boil put last tell need want best good longer " +
     "signs sign symptoms way ways much many long term without per day safely safe quickly properly easily correctly " +
     // "Can I take paracetamol and ibuprofen together" is about paracetamol and ibuprofen: a title holds those.
     "take taking together"

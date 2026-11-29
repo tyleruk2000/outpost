@@ -187,7 +187,12 @@ Keyword ranking (`modules/search/keyword.ts`, `score.ts`):
    relaxed pass, never use a prefix.
 4. Fewer than `FEW` (5) strict items: the any-word pass adds items with rarity-weighted
    coverage ≥ `RELAXED_COVERAGE` (0.5), after the strict ones. `everyWord` and
-   `relaxed` tell the page what to say.
+   `relaxed` tell the page what to say. When that adds nothing either and no item holds
+   every word, the best partial matches are added: coverage ≥ `SOME_WORDS` (0.25) without
+   the words no passage holds, at least two terms held, one of them not an `ACTION_WORDS`
+   word; only while at most half of the question's non-action terms are in no passage.
+   When nothing is found, `notInLibrary` still names the words no passage holds (not
+   slips; the non-action ones when there are any), and the empty screen says so.
 
 Word weights are the index's own IDF, one `count(*)` per term; the total passage count is
 cached (`passageCount`, dropped on every write, trusted 30 s otherwise). The stemmer

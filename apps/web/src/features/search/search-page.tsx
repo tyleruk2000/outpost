@@ -837,6 +837,10 @@ export default function SearchPage() {
           ) : data && data.results.length === 0 && data.places.length === 0 && !(referenceBelow && referenceHasSomething) ? (
             <div className="mt-8 max-w-[52ch]">
               <h2 className="font-title text-heading">Nothing matches “{data.query}”</h2>
+              {/* Words no passage holds: the library has nothing on them, which says more than that nothing matched. */}
+              {data.notInLibrary?.length ? (
+                <p className="mt-2 text-body text-ink">Nothing in your library mentions {quoted(data.notInLibrary)}.</p>
+              ) : null}
               {data.didYouMean ? <DidYouMean suggestion={data.didYouMean} to={searchFor(data.didYouMean.query)} /> : null}
               {/* On a narrow column the switch is folded with the results' explanations; with no results it is here. */}
               {narrow && (semanticOffered || mode) ? (

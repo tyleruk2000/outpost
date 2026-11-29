@@ -1086,6 +1086,7 @@ export function createSearchService(ctx: AppContext): SearchService {
         terms: ranking.terms,
         didYouMean,
         held: { everyWord: new Set(), trusted: new Set() },
+        notInLibrary: ranking.notInLibrary,
       };
     }
 

@@ -396,6 +396,13 @@ describe("the answer, repeated titles and whose plans", () => {
     expect(screen.queryByText(/showing results with some/)).not.toBeInTheDocument();
   });
 
+  it("says what the library does not mention when nothing matches", async () => {
+    serveSearch(() => ownAnswer([], { referenceToCome: false, notInLibrary: ["sharpen", "axe"] }));
+    show("/search?q=how%20to%20sharpen%20an%20axe");
+    expect(await screen.findByRole("heading", { name: "Nothing matches “how to sharpen an axe”" })).toBeInTheDocument();
+    expect(screen.getByText("Nothing in your library mentions “sharpen” or “axe”.")).toBeInTheDocument();
+  });
+
   it("says which word was searched without when the rest still says what it is about", async () => {
     serveSearch(() =>
       ownAnswer([ownResult("d1", "Dehydration")], {

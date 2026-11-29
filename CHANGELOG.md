@@ -218,6 +218,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - "Did you mean" never offers another word of the same question: "treat water from a
   stream" is no longer read as "treat water from a treat", and finds what holds the rest
   of it, saying nothing in your library mentions "stream" (29 November 2026).
+- A search that found nothing because no page held most of its words shows the closest
+  pages, holding two of its words or more, under "No result has every word; showing
+  results with some"; and when the library holds nothing on what was asked, the empty
+  screen says which words it never mentions (29 November 2026).
 - At Larger and Largest text on a desktop, the kinds of result stay tabs, with their
   counts, while they fit on one line; on a phone or an upright tablet they are one
   **Show** drop-down. Why a result is there goes under where it is from when the two do
