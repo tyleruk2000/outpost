@@ -68,6 +68,7 @@ describe("Rations", () => {
 
   it("takes the household from Supplies", async () => {
     const data: SuppliesResponse = {
+      householdId: "household",
       items: [],
       locations: [],
       household: {
@@ -116,6 +117,7 @@ describe("Rations", () => {
 
   it("with several households, says the people are the current household's", async () => {
     const data: SuppliesResponse = {
+      householdId: "household",
       items: [],
       locations: [],
       household: {

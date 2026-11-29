@@ -287,7 +287,12 @@
 .outpost-furniture[data-docked] .outpost-readout-row {
   display: none;
 }
-.outpost-furniture-dock > .outpost-map-card {
+/* A recording's card is one of a column of its own (record-ui.tsx), docked whole: edge to edge as the others. */
+.outpost-furniture-dock > [data-recording-cards] {
+  align-items: stretch;
+  gap: 0;
+}
+.outpost-furniture-dock > :is(.outpost-map-card, [data-recording-cards] > .outpost-map-card) {
   max-width: none;
   border-inline: 0;
   border-bottom: 0;

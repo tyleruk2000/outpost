@@ -300,6 +300,16 @@ describe("the list of audiobooks", () => {
     expect(within(row).getByText(/7 chapters, 1 hour 12 minutes/)).toBeInTheDocument();
   });
 
+  it("while loading, holds rows shaped as a book's: its icon, title, byline and facts", () => {
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    renderScreen(<AudiobookList q="" sort="added" />);
+    const loading = screen.getByRole("list", { name: "Loading audiobooks" });
+    const rows = within(loading).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row.querySelectorAll(".skeleton")).toHaveLength(4);
+    vi.unstubAllGlobals();
+  });
+
   it("shows an empty state that leads to the LibriVox shelf", async () => {
     fakeServer({ "GET /api/audiobooks": { audiobooks: [] } });
     renderScreen(<AudiobookList q="" sort="added" />);

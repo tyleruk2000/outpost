@@ -108,6 +108,37 @@ export async function openRegularFile(file: string): Promise<{ handle: fs.promis
   }
 }
 
+/** A path that names an open handle itself (Linux's /proc/self/fd), or null where there is none. */
+export function pathOfHandle(handle: fs.promises.FileHandle): string | null {
+  const named = `/proc/self/fd/${handle.fd}`;
+  return process.platform === "linux" && fs.existsSync(named) ? named : null;
+}
+
+/**
+ * Opens `file` following links, and says where what was opened really is: read from the handle
+ * itself where the system can say (Linux), else the path with links followed, checked to be the
+ * very file or folder opened. So a check made on the answer holds for what is read through the
+ * handle (or through `readPath`, which names the handle), whatever the name leads to later.
+ */
+export async function openFollowingLinks(
+  file: string,
+): Promise<{ handle: fs.promises.FileHandle; stat: fs.Stats; real: string; readPath: string }> {
+  const handle = await fs.promises.open(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
+  try {
+    const stat = await handle.stat();
+    const named = pathOfHandle(handle);
+    if (named) return { handle, stat, real: await fs.promises.readlink(named), readPath: named };
+    const real = await fs.promises.realpath(file);
+    const there = await fs.promises.stat(real);
+    if (there.dev !== stat.dev || there.ino !== stat.ino)
+      throw new AppError("conflict", "This file changed while Outpost was opening it. Try again.");
+    return { handle, stat, real, readPath: real };
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
+}
+
 /** The whole of a file, read as `openRegularFile` reads it. */
 export async function readRegularFile(file: string): Promise<Buffer> {
   const { handle } = await openRegularFile(file);

@@ -996,12 +996,19 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     const body = z
       .object({ locationId: z.string(), relPath: z.string().min(1).max(500), title: z.string().trim().max(200).optional() })
       .parse(request.body);
-    const file = await storage.resolveFollowingLinks(body.locationId, body.relPath);
-    const uuid = await readZimUuid(file);
+    // Opened once and read through what was opened, so a link swapped in at its name is not followed.
+    const opened = await storage.openFollowingLinks(body.locationId, body.relPath);
+    const file = opened.path;
+    let uuid: string | undefined;
+    try {
+      uuid = opened.stat.isFile() ? await readZimUuid(opened.readPath) : undefined;
+    } finally {
+      await opened.close();
+    }
     if (!uuid) throw badRequest("That file is not a ZIM archive.");
     if (zimCollections().some((row) => zimOf(row)?.uuid === uuid))
       throw new AppError("conflict", "That archive is already in your library.");
-    const { size } = await fs.promises.stat(file);
+    const { size } = opened.stat;
     const row = await collections.create({
       kind: "zim",
       title: body.title || path.basename(file, path.extname(file)),

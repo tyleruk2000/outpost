@@ -22,6 +22,7 @@ import {
   type EmergencyPlanInput,
   type EmergencyPlanResponse,
   type EmergencyPlanSummary,
+  type EmergencyPlansResponse,
   emergencyNumberFor,
   isArmoredMessage,
   PLAN_KIND_IDS,
@@ -41,6 +42,7 @@ import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
 import { communicationPlans, documents, emergencyPlans, markers, notes, nuclearScenarios, powerPlans } from "../../db/schema.ts";
+import { forCurrentHousehold } from "../households/opened-for.ts";
 import { indexPlans } from "./search.ts";
 
 /** Every encrypted message anywhere in a plan's body (a step, a note, a person's details). */
@@ -59,6 +61,7 @@ export interface EmergencyPlansService {
   /** The current household's plans. A plan of another household is still answered by `get`, by its id. */
   list(): EmergencyPlanSummary[];
   get(id: string): EmergencyPlanResponse;
+  /** A new plan, in the current household. At most `PLAN_LIMITS.plans` a household. */
   create(input: EmergencyPlanInput): EmergencyPlanResponse;
   /** Replaces the plan. Throws 409 `conflict` when `baseUpdatedAt` is older than the stored plan. */
   update(id: string, input: EmergencyPlanInput, baseUpdatedAt?: number): EmergencyPlanResponse;
@@ -401,15 +404,17 @@ export async function registerEmergencyPlans(app: FastifyInstance, ctx: AppConte
     },
     get: (id) => answer(rowOf(id)),
     create(input) {
-      const count = service.kept.count();
-      if (count >= L.plans) throw conflict(`Outpost keeps up to ${L.plans} emergency plans. Delete one to make another.`);
+      const householdId = ctx.services.households.currentId();
+      // The limit is each household's (docs/development/households.md).
+      const count = sqlite.prepare("SELECT count(*) FROM emergency_plans WHERE household_id = ?").pluck().get(householdId) as number;
+      if (count >= L.plans) throw conflict(`A household keeps up to ${L.plans} emergency plans. Delete one to make another.`);
       const now = Date.now();
       const id = newId();
       ctx.services.households.ensure();
       db.insert(emergencyPlans)
         .values({
           id,
-          householdId: ctx.services.households.currentId(),
+          householdId,
           ...columns(input),
           use: { startedAt: null, ticks: {} },
           reviewedAt: now,
@@ -452,6 +457,7 @@ export async function registerEmergencyPlans(app: FastifyInstance, ctx: AppConte
     },
     copy(id) {
       const { plan } = service.get(id);
+      // Into the current household, whichever household the plan copied is.
       return service.create({
         name: `${plan.name} (copy)`.slice(0, L.name),
         kind: plan.kind,
@@ -542,15 +548,22 @@ export async function registerEmergencyPlans(app: FastifyInstance, ctx: AppConte
   ctx.onClose.push(indexPlans(ctx, () => service.list()));
 
   const id = (request: { params: unknown }) => idParams.parse(request.params).id;
-  app.get("/api/emergency-plans", async () => ({ plans: service.list() }));
+  app.get(
+    "/api/emergency-plans",
+    async (): Promise<EmergencyPlansResponse> => ({
+      householdId: ctx.services.households.currentId(),
+      plans: service.list(),
+    }),
+  );
   /**
    * The number for a new plan that names none: the one listed for the current
    * household's country (its override, else the country its home is in), else none. The
    * screen offers its own first choice too; this is for anything that asks without one.
    */
   const numberHere = () => emergencyNumberFor(ctx.services.households.country()) ?? "";
+  // A new plan is the current household's, so it names the household it was opened for (households/opened-for.ts).
   app.post("/api/emergency-plans", async (request) => {
-    const plan = planSchema.parse(request.body);
+    const plan = planSchema.parse(forCurrentHousehold(ctx, request));
     return service.create({ ...plan, emergencyNumber: plan.emergencyNumber ?? numberHere() });
   });
   app.get("/api/emergency-plans/:id", async (request) => service.get(id(request)));
@@ -564,7 +577,11 @@ export async function registerEmergencyPlans(app: FastifyInstance, ctx: AppConte
     service.remove(id(request));
     return { ok: true };
   });
-  app.post("/api/emergency-plans/:id/copy", async (request) => service.copy(id(request)));
+  // The copy goes into the current household: it names the one the screen showed as current (`?household=`).
+  app.post("/api/emergency-plans/:id/copy", async (request) => {
+    forCurrentHousehold(ctx, request);
+    return service.copy(id(request));
+  });
   app.post("/api/emergency-plans/:id/ticks", async (request) => {
     const { stepId, done } = z.object({ stepId: itemId, done: z.boolean() }).strict().parse(request.body);
     return service.tick(id(request), stepId, done);

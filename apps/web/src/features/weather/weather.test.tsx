@@ -181,6 +181,23 @@ describe("the Weather and hazards screen", () => {
     expect(posted).toEqual([]);
   });
 
+  it("says once that a place is needed, and offers no units before there is anything to show in them", async () => {
+    show({});
+    expect(await screen.findByRole("heading", { name: "Choose a place for forecasts" })).toBeInTheDocument();
+    expect(screen.queryByText(/This needs a place/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Wind speed in" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: "Temperature in" })).not.toBeInTheDocument();
+  });
+
+  it("puts the units with the forecast they change, not above every tab", async () => {
+    show({ places: [home], kept: [forecast(NOW - 5 * 60_000, 48)] });
+    const panel = await screen.findByRole("tabpanel");
+    expect(panel).toContainElement(screen.getByRole("radiogroup", { name: "Wind speed in" }));
+    expect(panel).toContainElement(screen.getByRole("radiogroup", { name: "Temperature in" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Barometer" }));
+    expect(screen.queryByRole("radiogroup", { name: "Wind speed in" })).not.toBeInTheDocument();
+  });
+
   it("fetches once on opening when the tick is on, and only then", async () => {
     const posted = show({ places: [home], updateOnOpen: true, alerts: UK_PLAN });
     await waitFor(() => expect(posted.filter((call) => call.path === "POST /api/weather/update")).toHaveLength(1));

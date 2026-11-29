@@ -31,7 +31,8 @@ const button = cva(
         // An icon button is its size, never capped: `max-w-full` measured against a parent that the button's own negative
         // margin had shrunk cut a 28 px button to 22 (a card's close button pulled into its corner).
         icon: "size-9 max-w-none max-md:size-11 md:pointer-coarse:size-11",
-        "icon-sm": "size-7 max-w-none max-md:size-11 md:pointer-coarse:size-11 [&_svg]:size-[15px]",
+        // Its icon in rem, as the box is: at 15 px it was a speck in a box grown to 88 px with the text at 200% (a PDF's header).
+        "icon-sm": "size-7 max-w-none max-md:size-11 md:pointer-coarse:size-11 [&_svg]:size-[0.9375rem]",
       },
     },
     defaultVariants: { variant: "secondary", size: "md" },

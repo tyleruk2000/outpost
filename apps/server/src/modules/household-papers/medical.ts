@@ -103,6 +103,7 @@ export const sheetSchema = z
     armor: z.string().max(L.armor).optional(),
     baseUpdatedAt: z.number().optional(),
     removeEncryption: z.boolean().optional(),
+    keepWith: z.string().min(1).max(64).optional(),
   })
   .strict()
   .superRefine((input, check) => {
@@ -223,6 +224,19 @@ export function createMedicalService(ctx: AppContext, changed: () => void): Medi
   // A sheet linked to someone in a household goes with them; any other is kept with a household.
   const householdOf = (memberId: string | null, kept: string | null): string | null =>
     inSomeHousehold(memberId) ? null : (kept ?? households().currentId());
+  // A changed sheet is never moved as a side effect: one for nobody in the household stays
+  // where it was kept (with no household, where it is shown: the first), or with the first
+  // household of the person it was linked to, unless the person chose one (`keepWith`).
+  const keptAfterEdit = (input: { memberId: string | null; keepWith?: string }, row: Row): string | null => {
+    if (inSomeHousehold(input.memberId)) return null;
+    if (input.keepWith !== undefined) return households().get(input.keepWith).id;
+    if (row.householdId !== null) return row.householdId;
+    return (
+      households()
+        .list()
+        .find((household) => row.memberId !== null && household.personIds.includes(row.memberId))?.id ?? null
+    );
+  };
 
   // Who is in which household decides where a sheet is found.
   ctx.events.subscribe((event) => {
@@ -277,7 +291,7 @@ export function createMedicalService(ctx: AppContext, changed: () => void): Medi
         db.update(medicalSheets)
           .set({
             ...columns(input),
-            householdId: householdOf(input.memberId, row.householdId),
+            householdId: keptAfterEdit(input, row),
             updatedAt: Math.max(Date.now(), row.updatedAt + 1),
           })
           .where(eq(medicalSheets.id, id))

@@ -31,6 +31,7 @@ import { PermanentJobError } from "../../core/jobs.ts";
 import type { CollectionMeta } from "../../db/schema.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import type { DownloadRow, Installer } from "../downloads/types.ts";
+import type { OpenedInLocation } from "../storage/service.ts";
 import { createBabsAdapter } from "./adapters/babs.ts";
 import { createFloodZonesAdapter } from "./adapters/flood-zones.ts";
 import { createFsaAdapter } from "./adapters/fsa.ts";
@@ -345,6 +346,79 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
       progress,
     });
     return { pack: toPack(collection, packMeta), imported: 0, skipped: 0, duplicates: 0, problems: [] };
+  }
+
+  /** An import from a person's file, opened by `importFile`: everything is read through `opened.readPath`. */
+  async function importOpened(
+    input: ImportInput,
+    opened: OpenedInLocation | undefined,
+    signal: AbortSignal,
+    progress: (current: number, total: number | null, message: string, unit?: string) => void,
+  ) {
+    const stat = opened?.stat;
+    if (!opened || !stat?.isFile()) throw badRequest("There is no file at that place in the storage location.");
+    const extension = path.extname(input.relPath).toLowerCase();
+    const expected: Record<ReferenceImportFormat, string[]> = {
+      "features-csv": [".csv", ".txt"],
+      "historical-csv": [".csv", ".txt"],
+      "country-figures-csv": [".csv", ".txt"],
+      geojson: [".geojson", ".json"],
+      "osm-pbf": [".pbf"],
+      "worldpop-tif": [".tif", ".tiff"],
+    };
+    if (!expected[input.format].includes(extension))
+      throw badRequest(`A ${input.format} import is a ${expected[input.format].join(" or ")} file.`);
+    if (input.format === "worldpop-tif") return importWorldPop(input, opened.readPath, stat.size, signal, progress);
+    const layers: ReferenceLayerId[] =
+      input.format === "historical-csv"
+        ? ["historical"]
+        : input.format === "osm-pbf"
+          ? [
+              "military",
+              "nuclear",
+              "hospitals",
+              "emergency",
+              "shelters",
+              // Routes and rights of way are read too when asked: `options.lines` of "routes", "rights-of-way" or both, by commas.
+              ...(["routes", "rights-of-way"] as const).filter((layer) => (input.options.lines ?? "").split(",").includes(layer)),
+            ]
+          : input.options.layer
+            ? [input.options.layer as ReferenceLayerId]
+            : [];
+    const meta: ReferenceMeta = {
+      provider: input.format === "osm-pbf" ? "osm-extract" : "import",
+      key: `import:${input.locationId}:${input.relPath}`,
+      title: input.title,
+      layers,
+      request: null,
+      countries: input.options.country ? [input.options.country.toUpperCase()] : [],
+      bbox: null,
+      sourceUrl: input.options.sourceUrl || null,
+      format: input.format,
+      options: { ...input.options, ...(input.replaces ? { replaces: input.replaces } : {}) },
+      origin: "import",
+    };
+    const {
+      collection,
+      meta: packMeta,
+      duplicates,
+      skipped,
+      problems,
+    } = await ingest({
+      adapter: "import",
+      owner: `pending:import-${newId()}`,
+      meta,
+      title: input.title,
+      filePath: opened.readPath,
+      locationId: input.locationId,
+      relPath: input.relPath,
+      sizeBytes: stat.size,
+      sha256: null,
+      sourceDate: null,
+      signal,
+      progress,
+    });
+    return { pack: toPack(collection, packMeta), imported: packMeta.records, skipped, duplicates, problems };
   }
 
   /** Reads a file into a pack: the one way every pack is installed. */
@@ -696,71 +770,16 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
     },
 
     async importFile(input, signal, progress) {
-      const filePath = await storage.resolveFollowingLinks(input.locationId, input.relPath);
-      const stat = await fs.promises.stat(filePath).catch(() => undefined);
-      if (!stat?.isFile()) throw badRequest("There is no file at that place in the storage location.");
-      const extension = path.extname(input.relPath).toLowerCase();
-      const expected: Record<ReferenceImportFormat, string[]> = {
-        "features-csv": [".csv", ".txt"],
-        "historical-csv": [".csv", ".txt"],
-        "country-figures-csv": [".csv", ".txt"],
-        geojson: [".geojson", ".json"],
-        "osm-pbf": [".pbf"],
-        "worldpop-tif": [".tif", ".tiff"],
-      };
-      if (!expected[input.format].includes(extension))
-        throw badRequest(`A ${input.format} import is a ${expected[input.format].join(" or ")} file.`);
-      if (input.format === "worldpop-tif") return importWorldPop(input, filePath, stat.size, signal, progress);
-      const layers: ReferenceLayerId[] =
-        input.format === "historical-csv"
-          ? ["historical"]
-          : input.format === "osm-pbf"
-            ? [
-                "military",
-                "nuclear",
-                "hospitals",
-                "emergency",
-                "shelters",
-                // Routes and rights of way are read too when asked: `options.lines` of "routes", "rights-of-way" or both, by commas.
-                ...(["routes", "rights-of-way"] as const).filter((layer) => (input.options.lines ?? "").split(",").includes(layer)),
-              ]
-            : input.options.layer
-              ? [input.options.layer as ReferenceLayerId]
-              : [];
-      const meta: ReferenceMeta = {
-        provider: input.format === "osm-pbf" ? "osm-extract" : "import",
-        key: `import:${input.locationId}:${input.relPath}`,
-        title: input.title,
-        layers,
-        request: null,
-        countries: input.options.country ? [input.options.country.toUpperCase()] : [],
-        bbox: null,
-        sourceUrl: input.options.sourceUrl || null,
-        format: input.format,
-        options: { ...input.options, ...(input.replaces ? { replaces: input.replaces } : {}) },
-        origin: "import",
-      };
-      const {
-        collection,
-        meta: packMeta,
-        duplicates,
-        skipped,
-        problems,
-      } = await ingest({
-        adapter: "import",
-        owner: `pending:import-${newId()}`,
-        meta,
-        title: input.title,
-        filePath,
-        locationId: input.locationId,
-        relPath: input.relPath,
-        sizeBytes: stat.size,
-        sha256: null,
-        sourceDate: null,
-        signal,
-        progress,
+      // Opened once and read through what was opened, so a link swapped in at its name is not followed.
+      const opened = await storage.openFollowingLinks(input.locationId, input.relPath).catch((error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+        throw error;
       });
-      return { pack: toPack(collection, packMeta), imported: packMeta.records, skipped, duplicates, problems };
+      try {
+        return await importOpened(input, opened, signal, progress);
+      } finally {
+        await opened?.close();
+      }
     },
 
     countLayers() {

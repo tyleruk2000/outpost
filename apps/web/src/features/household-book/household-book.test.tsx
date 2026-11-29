@@ -485,6 +485,7 @@ describe("the household's emergency plans in the book", () => {
       }),
     );
     const response = {
+      householdId: "household",
       answers: { ...DEFAULT_BOOK_ANSWERS, planChoice: "some", planIds: [] },
       answersAt: 5,
       made: { madeAt: 1, pages: 30, sections: [], summary: {} },
@@ -503,7 +504,7 @@ describe("the household's emergency plans in the book", () => {
     expect(screen.getByText("This plan is not in the household book.")).toBeTruthy();
     screen.getByRole("button", { name: "Put in the household book" }).click();
     await vi.waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toMatchObject({ planChoice: "some", planIds: ["p2"], baseAnswersAt: 5 });
+    expect(sent[0]).toMatchObject({ planChoice: "some", planIds: ["p2"], baseAnswersAt: 5, householdId: "household" });
   });
 
   it("says a plan is in the book and the book is older than the plans", () => {
@@ -657,9 +658,9 @@ describe("the household book screen", () => {
           new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
         if (pathname === "/api/household-book") return json({ answers: DEFAULT_BOOK_ANSWERS, answersAt: null, made: null });
         if (pathname === "/api/household-book/facts") return json({ ...facts, journeys: [] });
-        if (pathname === "/api/supplies") return json({ items: [], locations: [], household });
+        if (pathname === "/api/supplies") return json({ householdId: "household", items: [], locations: [], household });
         if (pathname === "/api/medical-sheets") return json({ sheets: [], inSearch: false, inTools: false });
-        if (pathname === "/api/emergency-plans") return json({ plans: [] });
+        if (pathname === "/api/emergency-plans") return json({ householdId: "household", plans: [] });
         if (pathname === "/api/maps/markers") return json({ markers: [] });
         if (pathname === "/api/contacts/emergency") return json({ contacts: [] });
         if (pathname === "/api/keeping-in-touch")

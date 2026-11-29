@@ -1072,7 +1072,10 @@ household is current for the whole Outpost; every change publishes `households.c
 ## Supplies
 
 Types: `supplies.ts`, `supplies-energy.ts`. See [supplies.md](supplies.md). Nothing here
-reaches out. Dates are `YYYY-MM-DD`; routes about today take `?today=`.
+reaches out. Dates are `YYYY-MM-DD`; routes about today take `?today=`. Every change
+names the household it was opened for (`householdId`, or `?household=` on a DELETE):
+`409` once another is current, as for every per-household write
+([households](development/households.md#a-household-write-names-its-household)).
 
 | Method and path | Purpose |
 | --- | --- |
@@ -1081,7 +1084,7 @@ reaches out. Dates are `YYYY-MM-DD`; routes about today take `?today=`.
 | `GET /api/supplies/outlook` | For other screens: `SupplyOutlook` (days of food and water, what runs out first, expiring, totals), `missing` (shopping suggestions) and `energy`. |
 | `POST /api/supplies/items`, `GET`, `PATCH`, `DELETE …/:id` | A row: `name`, `category`, `quantity`, optional unit, location, date and kind, energy, litres, minimum, barcode, notes. ≤5,000 rows; figure limits in `SUPPLY_FIGURE_MAX`. |
 | `POST /api/supplies/items/:id/adjust` | `{ by }`, never below nought. |
-| `PUT /api/supplies/household` | `HouseholdInput`: days wanted, water, members (the current household's people). |
+| `PUT /api/supplies/household` | `HouseholdInput`: days wanted, water, members (the current household's people). One left out who would go from the People list with a medical sheet: `409` with `PeopleLeavingHolds` until `?confirm=true`. |
 | `GET /api/supplies/barcodes/:code` | Rows and product for a barcode (matched as GTIN-14). |
 | `GET /api/supplies/shopping`, `POST …/work-out`, `POST`, `PATCH`, `DELETE …/:id` | The shopping list; work it out again (own lines kept); lines. |
 | `POST /api/supplies/shopping/:id/bought` | Adds to stock and takes the line off or lowers it. |

@@ -13,7 +13,7 @@ import type { ContentKind, ContentKindDefaults } from "@outpost/shared";
 import { eq, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, notFound } from "../../core/errors.ts";
-import { isInside, resolveInside } from "../../core/fs-safe.ts";
+import { isInside, openFollowingLinks, resolveInside } from "../../core/fs-safe.ts";
 import { newId } from "../../core/ids.ts";
 import { bookChapters, collections, documents, storageLocations } from "../../db/schema.ts";
 
@@ -192,10 +192,27 @@ export interface StorageService {
    * without holding up the server (`resolve` leaves it out there): for a file Outpost writes or moves.
    */
   resolveChecked(locationId: string, relPath: string): Promise<string>;
+  /**
+   * Opens what a request names in a location (a file or a folder) and checks, as
+   * `resolveFollowingLinks` does, where what was opened really is. Read it through `handle`
+   * or `readPath`, never by `path`: a link swapped in at its name later is not followed.
+   * `path` is its name, for words and records. Close it when done.
+   */
+  openFollowingLinks(locationId: string, relPath: string): Promise<OpenedInLocation>;
   isAvailable(locationId: string): boolean;
   /** Throws `insufficient_space` unless the location has room for `bytes` plus a reserve. */
   assertSpace(locationId: string, bytes: number): Promise<void>;
   usage(): UsageBreakdown[];
+}
+
+export interface OpenedInLocation {
+  /** Its name in the location, as `resolve` gives it. Not to be read by. */
+  path: string;
+  /** A path naming what was opened (Linux), else its path with links followed. */
+  readPath: string;
+  handle: fs.promises.FileHandle;
+  stat: fs.Stats;
+  close(): Promise<void>;
 }
 
 declare module "../../core/context.ts" {
@@ -478,6 +495,22 @@ export function createStorageService(ctx: AppContext): StorageService {
     return ctx.services.settings.get("storage.kindDefaults");
   }
 
+  // Checked with symbolic links followed: a link on a stick or share may lead to another
+  // storage location or elsewhere under the storage roots, as people set up on purpose,
+  // but not to the rest of the computer.
+  async function assertLinkStaysIn(locationId: string, relPath: string, resolved: string, real: string) {
+    const row = get(locationId);
+    if (real === resolved || isInside(await realPathOfAsync(row.path), real)) return;
+    for (const other of db.select({ path: storageLocations.path }).from(storageLocations).all()) {
+      if (isInside(await realPathOfAsync(other.path), real)) return;
+    }
+    for (const root of roots) if (isInside(await realPathOfAsync(root), real)) return;
+    throw new AppError(
+      "forbidden",
+      `"${relPath}" on "${row.name}" leads through a symbolic link to a folder outside every storage location, so Outpost does not follow it.`,
+    );
+  }
+
   const service: StorageService = {
     list,
     get,
@@ -656,20 +689,26 @@ export function createStorageService(ctx: AppContext): StorageService {
 
     async resolveFollowingLinks(locationId, relPath) {
       const resolved = service.resolve(locationId, relPath);
-      const row = get(locationId);
-      // Checked again with symbolic links followed: a link on a stick or share may lead to
-      // another storage location or elsewhere under the storage roots, as people set up
-      // on purpose, but not to the rest of the computer.
-      const real = await realPathOfAsync(resolved);
-      if (real === resolved || isInside(await realPathOfAsync(row.path), real)) return resolved;
-      for (const other of db.select({ path: storageLocations.path }).from(storageLocations).all()) {
-        if (isInside(await realPathOfAsync(other.path), real)) return resolved;
+      await assertLinkStaysIn(locationId, relPath, resolved, await realPathOfAsync(resolved));
+      return resolved;
+    },
+
+    async openFollowingLinks(locationId, relPath) {
+      const resolved = service.resolve(locationId, relPath);
+      const opened = await openFollowingLinks(resolved);
+      try {
+        await assertLinkStaysIn(locationId, relPath, resolved, opened.real);
+      } catch (error) {
+        await opened.handle.close();
+        throw error;
       }
-      for (const root of roots) if (isInside(await realPathOfAsync(root), real)) return resolved;
-      throw new AppError(
-        "forbidden",
-        `"${relPath}" on "${row.name}" leads through a symbolic link to a folder outside every storage location, so Outpost does not follow it.`,
-      );
+      return {
+        path: resolved,
+        readPath: opened.readPath,
+        handle: opened.handle,
+        stat: opened.stat,
+        close: () => opened.handle.close(),
+      };
     },
 
     isAvailable(locationId) {

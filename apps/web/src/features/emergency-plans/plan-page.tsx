@@ -29,6 +29,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Select, Skeleton } from "@/components/ui/misc";
 import { useHomeCountry } from "@/features/frequencies/home-country";
 import { BookPlansLine } from "@/features/household-book/book-line";
+import { useHouseholds } from "@/features/households/use-household";
 import { PlanIllustrations } from "@/features/nuclear/plan-illustrations";
 import { formatDate, formatDateTime, timeAgo } from "@/lib/utils";
 import { conflictOf, inputOf, usePlan, usePlanAction, useRemovePlan, useSavePlan } from "./data";
@@ -249,7 +250,7 @@ export default function EmergencyPlanPage() {
     return fresh.data;
   });
   const reviewed = usePlanAction(id, "reviewed");
-  const copy = usePlanAction(id, "copy");
+  const copy = usePlanAction(id, "copy", useHouseholds().data?.currentId);
   const remove = useRemovePlan();
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState(false);

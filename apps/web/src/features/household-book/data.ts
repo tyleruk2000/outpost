@@ -5,6 +5,7 @@
  */
 import type { BookFacts, BookInput, BookMadeInput, BookResponse } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { HOLD, namedFor, useHeldQuery } from "@/features/households/household-moved";
 import { api } from "@/lib/api";
 
 export const bookKeys = {
@@ -13,7 +14,9 @@ export const bookKeys = {
   facts: ["household-book", "facts"] as const,
 };
 
-export const useBook = () => useQuery({ queryKey: bookKeys.answers, queryFn: () => api.get<BookResponse>("/api/household-book") });
+// Held as it was opened while the questions have answers not saved (households/household-moved.tsx).
+export const useBook = () =>
+  useHeldQuery(HOLD.book, useQuery({ queryKey: bookKeys.answers, queryFn: () => api.get<BookResponse>("/api/household-book") }));
 
 /** What the book reads round home, for the answers as saved. Read when the book is made, not on every keystroke. */
 export const useBookFacts = (enabled: boolean) =>
@@ -22,7 +25,7 @@ export const useBookFacts = (enabled: boolean) =>
 export function useSaveBook() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: BookInput) => api.put<BookResponse>("/api/household-book", input),
+    mutationFn: (input: BookInput) => api.put<BookResponse>("/api/household-book", namedFor(input, input.householdId)),
     onSuccess: (data) => {
       client.setQueryData(bookKeys.answers, data);
       void client.invalidateQueries({ queryKey: bookKeys.facts });
@@ -33,7 +36,7 @@ export function useSaveBook() {
 export function useBookMade() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: BookMadeInput) => api.post<BookResponse>("/api/household-book/made", input),
+    mutationFn: (input: BookMadeInput) => api.post<BookResponse>("/api/household-book/made", namedFor(input, input.householdId)),
     onSuccess: (data) => client.setQueryData(bookKeys.answers, data),
   });
 }

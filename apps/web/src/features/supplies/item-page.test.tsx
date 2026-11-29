@@ -43,7 +43,8 @@ it("says so when “All used up” could not be saved, and still shows the count
         return json({ error: { code: "internal", message: "The database is busy." } }, 500);
       }
       if (pathname === "/api/supplies/items/i1") return json({ item: beans });
-      if (pathname === "/api/supplies") return json({ items: [beans], household: DEFAULT_HOUSEHOLD, locations: ["Pantry"] });
+      if (pathname === "/api/supplies")
+        return json({ householdId: "household", items: [beans], household: DEFAULT_HOUSEHOLD, locations: ["Pantry"] });
       return json({ error: { code: "not_found", message: "No." } }, 404);
     }),
   );
@@ -59,7 +60,7 @@ it("says so when “All used up” could not be saved, and still shows the count
   );
   await userEvent.click(await screen.findByRole("button", { name: "All used up" }));
   await waitFor(() => expect(container.querySelector("[aria-live='assertive']")).toHaveTextContent("The database is busy."));
-  expect(changes).toEqual([{ quantity: 0 }]);
+  expect(changes).toEqual([{ quantity: 0, householdId: "household" }]);
   // Nothing pretends it worked: the button is still there to try again.
   expect(screen.getByRole("button", { name: "All used up" })).toBeEnabled();
 });
@@ -71,7 +72,8 @@ it("moves the focus into the dialog when Change is pressed, without putting it i
       const { pathname } = new URL(String(input), "http://outpost.test");
       const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
       if (pathname === "/api/supplies/items/i1") return json({ item: beans });
-      if (pathname === "/api/supplies") return json({ items: [beans], household: DEFAULT_HOUSEHOLD, locations: ["Pantry"] });
+      if (pathname === "/api/supplies")
+        return json({ householdId: "household", items: [beans], household: DEFAULT_HOUSEHOLD, locations: ["Pantry"] });
       return json({});
     }),
   );

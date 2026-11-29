@@ -4,8 +4,8 @@ Small games for when the internet is out, under **Games** in the navigation, in 
 phone's More sheet and in the quick search. None of them reaches the internet; there is
 no sound.
 
-Quick games first: Chess, Snake, Pairs, Sudoku, Solitaire, Draughts, Peg solitaire and
-Skerry; then the two the household builds over weeks, Allotment and Steading.
+Quick games first: Chess, Snake, Fishing, Pairs, Sudoku, Solitaire, Draughts, Peg
+solitaire and Skerry; then the two the household builds over weeks, Allotment and Steading.
 
 ## What is kept, and where
 
@@ -13,8 +13,8 @@ Skerry; then the two the household builds over weeks, Allotment and Steading.
   **Start again** at the foot of each clears it for everyone, after asking.
 - **Each game's tally** (played, won, best time, fewest moves) is on the server, shared
   by the household. **Clear the tally** under the board forgets it, after asking.
-- **An unfinished game**, Snake's scores and Skerry's progress stay in the browser they
-  are played in, so two people on two devices never overwrite each other. In a private
+- **An unfinished game**, Snake's scores, Skerry's progress and Fishing's catch log stay
+  in the browser they are played in, so two people on two devices never overwrite each other. In a private
   window a game plays the same and is not kept.
 
 Games are in every backup and removed by erase everything.
@@ -335,6 +335,103 @@ field wins.
 Steer with the arrow keys, W A S D, a swipe or the buttons under the field. Four speeds,
 from slow (for small children) to fast. Space or P pauses; it pauses itself when the page
 is hidden.
+
+## Fishing
+
+Fresh water and the sea, anywhere in the world, one fish at a time. The aim is the catch
+log: every kind of fish in the game's list, to be caught at least once.
+
+**Where.** Choose a region (a continent, the Arctic, or an ocean) and fresh water or the
+sea, and a place is made: a lake, pond, river, stream or frozen lake; or a shore, estuary,
+reef, kelp forest, the open sea, deep water offshore or, in the polar seas, sea ice. Each has a name and three spots of
+different depth, weed and current. Its number is shown beside its name and kept in the
+address: the same region, water, kind and number always make the same place, so a place
+can be found again or shared. **Another place** makes a new one. Nothing here is a real
+place. The first place is a lake in the region the device's time zone suggests.
+
+**Which fish.** A fish lives at a place if the list gives it that water, that kind of
+place and that region (for the sea off a continent, the seas along its coasts). It bites
+only on a kind of fishing and a bait the list says take it, on a hook it can take into its
+mouth. Smaller fish bite more often than big ones; a fish away from its native waters, or
+out of its depth at a spot, less often.
+
+**The loop.** One button does everything: hold and let go to cast (a cast let go in the
+marked band is tidy, and a fish comes sooner), press when a fish bites to strike (too soon
+or too late and it is gone), then hold to reel and let go to ease off. The gauge shows the
+line's tension in words: past 80% it is near breaking, at 100% it breaks; left slack for
+3.5 seconds, the fish shakes free. A fish runs now and then, and tires as it fights; a big
+one tires more slowly. Letting go never breaks the line: a running fish then takes line
+instead, and a reel holds 30 m plus 2 m for each kilogram of breaking strain beyond the
+spot, so a fish that runs off all of it is lost.
+
+**By presses alone.** Everything can be played without holding, for a screen reader or a
+switch (a press with no pointer and no key): a press starts the power meter, which swings
+up and back, and the next lets the cast go (the moment it is in the band for a tidy cast
+is said); a press starts or stops a steady wind for a lure, at a pace set with **Wind
+slower** and **Wind faster** or the minus and plus keys; a press strikes; and with a fish
+on, a press starts or stops the reel.
+
+**Pausing** (P, Escape, the Pause button, or leaving the window) gives no free time: a bite
+paused is a bite missed, and a fish paused takes line for a second, as if let go. The game
+moves in steps of 50 ms however slow the device, so a fight is the same on any phone.
+
+**Kinds of fishing**, each the same loop with a twist:
+
+| Kind | Where | The twist |
+| --- | --- | --- |
+| Float fishing | lakes, ponds, rivers, streams, the shore | Watch the float: it trembles, then goes under. |
+| Ledgering, shore casting | lakes, ponds, rivers; the shore, estuaries and reefs | No float: bites come later and are knocks on the rod tip. |
+| Fly fishing | lakes, rivers, streams, estuaries, reefs | Cast in the band or the line lands in a heap; the fly drifts 9 seconds; strike a rise quickly. |
+| Spinning, lure fishing | most places | Wind at a steady pace (holding 30 to 80% of the time, or a steady wind by presses); a fish hits a moving lure and hooks itself. |
+| Boat fishing, ice fishing, handlining | lakes, reefs, the open sea and deep water; frozen lakes and sea ice | One press lets the bait down; no cast. |
+| Trolling | lakes, the open sea | Lures towed behind the boat at the depth chosen; take the rod when it bends over. |
+
+**Tackle.** The rods, lines, hooks, baits, lures and flies are those of the tackle list,
+each with what it is, when it is used and a tip, under **What is it?** beside the choice. In
+the game a float rod reaches the near and middle spots and a pole only the near one, and both
+let the tension climb more slowly; a beachcaster, boat or big-game rod is stiffer but brings a
+fish in quicker. The lines play as 0.8, 2, 5, 11 and 25 kg breaking strain (a fly line as
+3 kg), and for boat fishing and trolling there are big-game lines of the 37 kg and 60 kg
+classes: a fish heavy for the line fights harder, and one heavier than the line is strong
+holds it tight even when worn out, so reeling it in is slow and close to breaking; a line
+far heavier than the fish puts small fish off. The five hooks run from tiny to big-game: a hook more than one size too
+big will not go in a fish's mouth; one two sizes or more too small for it may pull free. The
+bait, lure or fly list shows how many kinds here take each. A starting rig is chosen for each
+place: the first kind of fishing there on which something bites, the list's rod for it, the
+bait the most fish there take, a hook for them, and a line about three times their usual
+weight.
+
+**Sizes.** The size of each fish you catch is the game's own draw within what the sources
+give for the species: near the usual size most often, and where only the biggest known is
+given, well below it (most fish are a fraction of the biggest ever recorded). Where the list
+has no length or no weight for a kind, none is given for the catch, and the log keeps it
+only as a catch. A kind with no sourced size still fights by a size class for its group,
+which is part of the game and never shown.
+
+**The catch log** lists every fish in the list, caught or not, by water, group and region,
+with how far through you are. Each opens a page of what the list says of it: size, water,
+where it lives and is native, depth, diet, how it is caught and on what, its family, its
+IUCN Red List status, and its sources, each with the credit its licence asks for (a link
+that is followed only when pressed). Each figure says which source gives it, and is given
+as "about": sources differ, between standard and total length or a usual fish and a record.
+A fish not yet caught has a hint of where and how.
+A threatened fish (vulnerable, endangered or critically endangered) is said to go straight
+back; every fish in the game is returned. A size or fact the sources do not give is not
+shown. **Reset the log**, after asking, empties it.
+
+Only the catch log is kept, in the browser: how many of each kind, the longest and the
+heaviest, and where, when and how the first was caught. A kind that later leaves the list
+stays in the log. Two tabs fishing at once each add their catches to the log as stored,
+so neither loses a fish; a reset empties it in every tab. The time of day moves on every four casts; dawn and dusk bring bites a
+little sooner. Space, Enter or the picture work as the button; the arrow keys choose the
+spot. Where the device can, it vibrates at a bite.
+
+The descriptions were written for Outpost, and the figures come from the sources named on
+each fish's page. It is a game for learning the idea of fishing and of the fish, not a guide
+to telling fish apart, nor to the rules where you live.
+
+The fish data is in `apps/web/src/features/games/fishing/data/`, with where every field
+came from in its `SOURCES.md`.
 
 ## Skerry
 

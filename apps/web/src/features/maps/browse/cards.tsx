@@ -18,7 +18,7 @@ import { MARKER_HEX } from "../lib/palette";
 import { iconOf, isDrawn, PLACE_ICON_NAMES } from "../lib/place-icons";
 import { trackSummary } from "../lib/tracks";
 import { MapCard } from "../map-chrome";
-import { useSavedRoadRoute } from "../road-route/data";
+import { useRoadUnits, useSavedRoadRoute } from "../road-route/data";
 import { SAVED_KIND } from "../road-route/saved-route-page";
 import { planAgain, type RouteMode } from "../road-route/street-words";
 import type { RoutePointChoice } from "../road-route/words";
@@ -180,6 +180,8 @@ export function SavedRoadRouteCard({
   onClose: () => void;
 }) {
   const saved = useSavedRoadRoute(id);
+  // In the units chosen now, whatever it was planned in (outpost-immx).
+  const units = useRoadUnits();
   const shown = useRef<string | null>(null);
   const show = useRef(onShow);
   show.current = onShow;
@@ -218,7 +220,9 @@ export function SavedRoadRouteCard({
   return (
     <MapCard labelled title={<span className="font-title [overflow-wrap:anywhere]">{route.name}</span>} onClose={onClose}>
       <p className="tabular text-small text-ink-muted">
-        <Joined parts={[route.fromTo || SAVED_KIND[route.mode], roadDistanceText(route.distanceM), roadDurationText(route.durationS)]} />
+        <Joined
+          parts={[route.fromTo || SAVED_KIND[route.mode], roadDistanceText(route.distanceM, units), roadDurationText(route.durationS)]}
+        />
       </p>
       <div className={actionsRow}>
         <Button

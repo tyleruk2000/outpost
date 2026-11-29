@@ -16,6 +16,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Select, Skeleton } from "@/components/ui/misc";
 import { useDeviceName } from "@/features/board/data";
 import { ForHousehold } from "@/features/households/for-household";
+import { HOLD, useHouseholdForm, useOpenedFor } from "@/features/households/household-moved";
 import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { cn, plural } from "@/lib/utils";
@@ -37,23 +38,28 @@ function atOf(day: string): number {
 }
 
 function CheckDialog({ check, onClose }: { check: RoutineCheck | "new"; onClose: () => void }) {
-  const save = useSaveCheck();
+  const { openedFor } = useOpenedFor(useRoutineChecks().data?.householdId);
+  const save = useSaveCheck(openedFor);
   const editing = check === "new" ? null : check;
   const [name, setName] = useState(editing?.name ?? "");
   const [every, setEvery] = useState(String(editing?.everyDays ?? 30));
   const [note, setNote] = useState(editing?.note ?? "");
   const [link, setLink] = useState<CheckLink | "none">(editing?.link ?? "none");
   const deviceName = useDeviceName();
-  const done = useCheckDone();
+  const done = useCheckDone(openedFor);
   // The day it was last done, as the date field holds it; empty for never.
   const [lastDone, setLastDone] = useState(editing?.lastDoneAt ? dayOf(editing.lastDoneAt) : "");
   const lastDoneChanged = editing !== null && lastDone !== (editing.lastDoneAt ? dayOf(editing.lastDoneAt) : "");
   const days = Number(every);
   const valid = name.trim() && Number.isInteger(days) && days >= 1 && days <= 3650;
+  const form = JSON.stringify({ name, every, note, link, lastDone });
+  const [opened] = useState(form);
+  const household = useHouseholdForm({ hold: HOLD.checks, openedFor, dirty: form !== opened, onReload: onClose });
+  const failed = (error: unknown) => (household.refused(error) ? undefined : notify.error(errorMessage(error)));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!valid) return;
+    if (!valid || household.moved) return;
     save.mutate(
       {
         id: editing?.id ?? null,
@@ -75,10 +81,10 @@ function CheckDialog({ check, onClose }: { check: RoutineCheck | "new"; onClose:
               at: lastDone ? atOf(lastDone) : null,
               baseUpdatedAt: saved.updatedAt,
             },
-            { onSuccess: onClose, onError: (error) => notify.error(errorMessage(error)) },
+            { onSuccess: onClose, onError: failed },
           );
         },
-        onError: (error) => notify.error(errorMessage(error)),
+        onError: failed,
       },
     );
   };
@@ -133,12 +139,18 @@ function CheckDialog({ check, onClose }: { check: RoutineCheck | "new"; onClose:
                 />
               )}
             </Field>
+            {household.notice}
           </DialogBody>
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" disabled={!valid} loading={save.isPending || done.isPending}>
+            <Button
+              type="submit"
+              variant="primary"
+              disabled={!valid || household.moved !== null}
+              loading={save.isPending || done.isPending}
+            >
               Save
             </Button>
           </DialogFooter>
@@ -160,7 +172,7 @@ function CheckRow({
   onRemove: () => void;
 }) {
   const name = useDeviceName();
-  const done = useCheckDone();
+  const done = useCheckDone(useRoutineChecks().data?.householdId);
   const now = Date.now();
   const link = check.link ? CHECK_LINKS[check.link] : null;
   const template = check.templateId ? ROUTINE_CHECK_TEMPLATE.find((entry) => entry.id === check.templateId) : undefined;
@@ -255,8 +267,8 @@ function CheckRow({
 
 export default function ChecksPage() {
   const checks = useRoutineChecks();
-  const suggested = useAddSuggested();
-  const remove = useRemoveCheck();
+  const suggested = useAddSuggested(checks.data?.householdId);
+  const remove = useRemoveCheck(checks.data?.householdId);
   const [editing, setEditing] = useState<RoutineCheck | "new" | null>(null);
   const [removing, setRemoving] = useState<RoutineCheck | null>(null);
   const list = checks.data?.checks ?? [];

@@ -33,6 +33,7 @@ import {
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import { forCurrentHousehold } from "../households/opened-for.ts";
 import { contentDisposition } from "../notes/attachments.ts";
 import { previewCsv, toCsv } from "./csv.ts";
 import { findFoods, foodsById } from "./foods.ts";
@@ -99,6 +100,9 @@ const householdSchema = z
   .strict();
 
 const todayQuery = z.object({ today: day.optional() });
+const confirmQuery = z
+  .object({ confirm: z.enum(["true", "false"]).optional() })
+  .transform((query) => ({ confirm: query.confirm === "true" }));
 const shoppingLineSchema = z
   .object({
     name: z.string().trim().min(1, "Say what to buy.").max(SUPPLY_LIMITS.name),
@@ -134,28 +138,42 @@ export async function registerSupplies(app: FastifyInstance, ctx: AppContext): P
 
   app.get(
     "/api/supplies",
-    async (): Promise<SuppliesResponse> => ({ items: service.items(), household: service.household(), locations: service.locations() }),
+    async (): Promise<SuppliesResponse> => ({
+      householdId: ctx.services.households.currentId(),
+      items: service.items(),
+      household: service.household(),
+      locations: service.locations(),
+    }),
   );
 
-  app.post("/api/supplies/items", async (request) => ({ item: service.create(itemSchema.parse(request.body)) }));
+  // Every change here is the current household's, and names the household it was opened for (households/opened-for.ts).
+  const write = (request: { body?: unknown; query?: unknown }) => forCurrentHousehold(ctx, request);
+
+  app.post("/api/supplies/items", async (request) => ({ item: service.create(itemSchema.parse(write(request))) }));
   app.get("/api/supplies/items/:id", async (request) => ({ item: service.item(idParams.parse(request.params).id) }));
   app.patch("/api/supplies/items/:id", async (request) => {
     // Only what the request names changes: zod fills a default in for a field left out, even of a partial object.
-    const given = Object.keys((request.body ?? {}) as object);
-    const parsed = itemSchema.partial().parse(request.body) as Record<string, unknown>;
+    const body = write(request);
+    const given = Object.keys((body ?? {}) as object);
+    const parsed = itemSchema.partial().parse(body) as Record<string, unknown>;
     const changes = Object.fromEntries(Object.entries(parsed).filter(([key]) => given.includes(key)));
     return { item: service.update(idParams.parse(request.params).id, changes) };
   });
   app.post("/api/supplies/items/:id/adjust", async (request) => {
-    const { by } = z.object({ by: z.number().finite().min(-SUPPLY_LIMITS.quantity).max(SUPPLY_LIMITS.quantity) }).parse(request.body);
+    const { by } = z.object({ by: z.number().finite().min(-SUPPLY_LIMITS.quantity).max(SUPPLY_LIMITS.quantity) }).parse(write(request));
     return { item: service.adjust(idParams.parse(request.params).id, by) };
   });
   app.delete("/api/supplies/items/:id", async (request) => {
+    write(request);
     service.remove(idParams.parse(request.params).id);
     return { ok: true };
   });
 
-  app.put("/api/supplies/household", async (request) => ({ household: service.setHousehold(householdSchema.parse(request.body)) }));
+  // One left out who would go from the People list with medical sheets: 409 (`PeopleLeavingHolds`) until `?confirm=true`.
+  app.put("/api/supplies/household", async (request) => {
+    const { confirm } = confirmQuery.parse(request.query);
+    return { household: service.setHousehold(householdSchema.parse(write(request)), { confirm }) };
+  });
 
   app.get("/api/supplies/barcodes/:code", async (request) => {
     const { code } = z.object({ code: z.string().min(1).max(SUPPLY_LIMITS.barcode) }).parse(request.params);
@@ -212,11 +230,15 @@ export async function registerSupplies(app: FastifyInstance, ctx: AppContext): P
   // ── The shopping list ──
 
   app.get("/api/supplies/shopping", async () => service.shopping());
-  app.post("/api/supplies/shopping/work-out", async (request) => service.workOutShopping(todayOf(request.query)));
-  app.post("/api/supplies/shopping", async (request) => ({ line: service.addShoppingLine(shoppingLineSchema.parse(request.body)) }));
+  app.post("/api/supplies/shopping/work-out", async (request) => {
+    write(request);
+    return service.workOutShopping(todayOf(request.query));
+  });
+  app.post("/api/supplies/shopping", async (request) => ({ line: service.addShoppingLine(shoppingLineSchema.parse(write(request))) }));
   app.patch("/api/supplies/shopping/:id", async (request) => {
-    const given = Object.keys((request.body ?? {}) as object);
-    const parsed = shoppingLineSchema.partial().parse(request.body) as Record<string, unknown>;
+    const body = write(request);
+    const given = Object.keys((body ?? {}) as object);
+    const parsed = shoppingLineSchema.partial().parse(body) as Record<string, unknown>;
     return {
       line: service.updateShoppingLine(
         idParams.parse(request.params).id,
@@ -225,11 +247,12 @@ export async function registerSupplies(app: FastifyInstance, ctx: AppContext): P
     };
   });
   app.delete("/api/supplies/shopping/:id", async (request) => {
+    write(request);
     service.removeShoppingLine(idParams.parse(request.params).id);
     return { ok: true };
   });
   app.post("/api/supplies/shopping/:id/bought", async (request) =>
-    service.bought(idParams.parse(request.params).id, boughtSchema.parse(request.body)),
+    service.bought(idParams.parse(request.params).id, boughtSchema.parse(write(request))),
   );
 
   // ── CSV ──
@@ -252,12 +275,18 @@ export async function registerSupplies(app: FastifyInstance, ctx: AppContext): P
 
   app.post("/api/supplies/import/apply", async (request): Promise<ImportResult> => {
     const { rows, householdId } = importSchema.parse(request.body);
+    // The file was read against one household's stock: it lands there or nowhere, never in one made current since.
+    ctx.services.households.expectCurrent(
+      householdId,
+      (_opened, now) =>
+        `Outpost has been set to ${now} since the file was read, so nothing was brought in. Read the file again to bring it into ${now}.`,
+    );
     const chosen = rows.filter((row) => row.action !== "skip") as Array<{
       action: "add" | "update";
       id?: string;
       item: z.infer<typeof itemSchema>;
     }>;
-    const { added, updated } = service.importRows(chosen, householdId);
+    const { added, updated } = service.importRows(chosen);
     return { added, updated, skipped: rows.length - chosen.length };
   });
 }

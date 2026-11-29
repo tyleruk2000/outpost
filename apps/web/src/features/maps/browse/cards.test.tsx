@@ -186,6 +186,20 @@ describe("a saved road route's card", () => {
     expect(onDetails).toHaveBeenCalled();
   });
 
+  it("gives its distance in the units chosen now, whatever it was planned in", async () => {
+    localStorage.setItem("outpost.maps.roadRoute.units", JSON.stringify("miles"));
+    try {
+      render(
+        withQueries(<SavedRoadRouteCard id="r1" onShow={() => {}} onPlanAgain={() => {}} onDetails={() => {}} onClose={() => {}} />, SAVED),
+      );
+      const card = await screen.findByRole("region", { name: /To Reims/ });
+      expect(card).toHaveTextContent(/256 miles/);
+      expect(card).not.toHaveTextContent(/412 km/);
+    } finally {
+      localStorage.removeItem("outpost.maps.roadRoute.units");
+    }
+  });
+
   it("says when the route could not be read", async () => {
     vi.stubGlobal(
       "fetch",

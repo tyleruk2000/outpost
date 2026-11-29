@@ -77,14 +77,20 @@ function show(
       if (pathname === "/api/supplies") {
         if (options.items === "fails") return json({ error: { code: "internal", message: "The database is busy." } }, 500);
         if (options.items === "never") return new Promise<Response>(() => {});
-        return json({ items: options.items ?? [], household: options.household ?? DEFAULT_HOUSEHOLD, locations: ["Pantry"] });
+        return json({
+          householdId: "household",
+          items: options.items ?? [],
+          household: options.household ?? DEFAULT_HOUSEHOLD,
+          locations: ["Pantry"],
+        });
       }
       if (pathname === "/api/households") {
         const names = options.households ?? ["Home"];
         const households = names.map((name, index) => ({ id: index === 0 ? "household" : `h${index}`, name, home: null, country: null }));
         return json({ households, currentId: "household" });
       }
-      if (pathname === "/api/supplies/shopping") return json(options.shopping ?? { lines: [], workedOutAt: null, stale: false });
+      if (pathname === "/api/supplies/shopping")
+        return json(options.shopping ?? { householdId: "household", lines: [], workedOutAt: null, stale: false });
       if (pathname.startsWith("/api/supplies/barcodes/"))
         return json(options.lookup ?? { code: decodeURIComponent(pathname.split("/").pop()!), key: "x", items: [], product: null });
       return json({ error: { code: "not_found", message: "No." } }, 404);
@@ -160,7 +166,9 @@ describe("the Supplies screen", () => {
   it("uses one with one press", async () => {
     const server = show({ items: [item({})] });
     await userEvent.click(await screen.findByRole("button", { name: "Use one tin of Baked beans" }));
-    await waitFor(() => expect(server.posted).toContainEqual({ path: "POST /api/supplies/items/i1/adjust", body: { by: -1 } }));
+    await waitFor(() =>
+      expect(server.posted).toContainEqual({ path: "POST /api/supplies/items/i1/adjust", body: { by: -1, householdId: "household" } }),
+    );
   });
 
   it("says the new count after a press, and keeps minus in the keyboard's reach at nought", async () => {
@@ -335,6 +343,7 @@ describe("the Supplies screen", () => {
     show({
       view: "shopping",
       shopping: {
+        householdId: "household",
         lines: [{ id: "l1", source: "worked", itemId: "i1", name: "Baked beans", quantity: 5, unit: "tin", reasons: ["energy"], note: "" }],
         workedOutAt: Date.UTC(2026, 10, 16),
         stale: true,
@@ -352,6 +361,7 @@ describe("the Supplies screen", () => {
     const server = show({
       view: "shopping",
       shopping: {
+        householdId: "household",
         lines: [
           { id: "l1", source: "worked", itemId: "i1", name: "Baked beans", quantity: 5, unit: "tin", reasons: ["energy"], note: "" },
           { id: "l2", source: "own", itemId: null, name: "Matches", quantity: 1, unit: "box", reasons: [], note: "" },
@@ -361,7 +371,9 @@ describe("the Supplies screen", () => {
       },
     });
     await userEvent.click(await screen.findByRole("button", { name: "One more Baked beans" }));
-    await waitFor(() => expect(server.posted).toContainEqual({ path: "PATCH /api/supplies/shopping/l1", body: { quantity: 6 } }));
+    await waitFor(() =>
+      expect(server.posted).toContainEqual({ path: "PATCH /api/supplies/shopping/l1", body: { quantity: 6, householdId: "household" } }),
+    );
     expect(screen.getByText("6 tins of Baked beans")).toBeInTheDocument();
     const minus = screen.getByRole("button", { name: "One fewer Matches" });
     expect(minus).toHaveAttribute("aria-disabled", "true");
@@ -376,6 +388,7 @@ describe("the Supplies screen", () => {
       items: [item({})],
       view: "shopping",
       shopping: {
+        householdId: "household",
         lines: [{ id: "l1", source: "worked", itemId: "i1", name: "Baked beans", quantity: 5, unit: "tin", reasons: ["energy"], note: "" }],
         workedOutAt: 1,
         stale: false,
@@ -388,7 +401,7 @@ describe("the Supplies screen", () => {
     await waitFor(() =>
       expect(server.posted).toContainEqual({
         path: "POST /api/supplies/shopping/l1/bought",
-        body: { quantity: 5, dateKind: "best-before", date: "2028-03-01", location: "Pantry" },
+        body: { quantity: 5, dateKind: "best-before", date: "2028-03-01", location: "Pantry", householdId: "household" },
       }),
     );
   });

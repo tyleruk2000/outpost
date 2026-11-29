@@ -19,14 +19,14 @@ import { Skeleton } from "@/components/ui/misc";
 import type { MapEngine } from "../map/engine";
 import { downloadText } from "../radio/range-files";
 import { NameToRename } from "../task/name-to-rename";
-import { useDeleteRoadRoute, useRenameRoadRoute, useSavedRoadRoute, useSavedRoadRoutes } from "./data";
+import { useDeleteRoadRoute, useRenameRoadRoute, useRoadUnits, useSavedRoadRoute, useSavedRoadRoutes } from "./data";
 import { DirectionsList, RouteCredit, RouteTotals, RouteWarnings } from "./directions";
 import { PlainTextBox } from "./plain-text";
 import { RouteCardPdf } from "./route-card-pdf";
 import { buildRouteGpx, routeGpxFileName } from "./route-gpx";
 import { DoorToDoorList, StreetLinesList, StreetsCredit, StreetsTotals } from "./street-directions";
 import { geometryBounds, planAgain, type RouteMode, savedRouteBounds } from "./street-words";
-import { legBounds, legLines, type RoutePointChoice, routeBounds } from "./words";
+import { legBounds, legLines, type RoutePointChoice, routeBounds, routeInUnits } from "./words";
 
 export type RoadRouteMap = Pick<MapEngine, "getCenter" | "fitBounds">;
 
@@ -285,6 +285,8 @@ function SavedRoute({
 }) {
   const remove = useDeleteRoadRoute();
   const saved = useSavedRoadRoute(id, remove.isIdle || remove.isError);
+  // Kept as it was planned, and said in the units chosen now (outpost-immx).
+  const units = useRoadUnits();
   const rename = useRenameRoadRoute();
   const [name, setName] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -381,7 +383,7 @@ function SavedRoute({
             </div>
             {"mode" in saved.data.route ? (
               <StreetsBody
-                result={saved.data.route}
+                result={routeInUnits(saved.data.route, units)}
                 name={saved.data.name}
                 selected={selected}
                 onLeg={(index) => onLeg(saved.data.route, index)}
@@ -391,7 +393,7 @@ function SavedRoute({
               />
             ) : (
               <RouteBody
-                route={saved.data.route}
+                route={routeInUnits(saved.data.route, units)}
                 name={saved.data.name}
                 selected={selected}
                 onLeg={(index) => onLeg(saved.data.route, index)}

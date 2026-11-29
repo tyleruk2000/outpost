@@ -149,12 +149,18 @@ export const pageKey = (page: string): string => (/^#[0-9a-f]{6}$/i.test(page) ?
 export const placeImageId = (icon: DrawnIcon, color: MarkerColor, page: string): string =>
   `${PLACE_IMAGE_PREFIX}${icon}-${color}-${pageKey(page)}`;
 
-export function parsePlaceImageId(id: string): { icon: DrawnIcon; color: MarkerColor; page: string } | null {
-  const match = /^place-([a-z-]+)-([a-z]+)-([0-9a-f]{6})$/.exec(id);
+/**
+ * The start of the name of a place's picture as the Night style draws it ("placenight-tent-teal-…"): the same picture
+ * in red, as the style makes every other colour red (map-styles.ts), so that pins do not keep their day colours.
+ */
+export const PLACE_NIGHT_IMAGE_PREFIX = "placenight-";
+
+export function parsePlaceImageId(id: string): { icon: DrawnIcon; color: MarkerColor; page: string; night?: true } | null {
+  const match = /^place(night)?-([a-z-]+)-([a-z]+)-([0-9a-f]{6})$/.exec(id);
   if (!match) return null;
-  const [, icon, color, page] = match as unknown as [string, string, string, string];
+  const [, night, icon, color, page] = match as unknown as [string, string | undefined, string, string, string];
   if (!Object.hasOwn(PLACE_GLYPHS, icon) || !Object.hasOwn(MARKER_HEX, color)) return null;
-  return { icon: icon as DrawnIcon, color: color as MarkerColor, page: `#${page}` };
+  return { icon: icon as DrawnIcon, color: color as MarkerColor, page: `#${page}`, ...(night ? { night: true as const } : {}) };
 }
 
 /** The icon of a place as the pin on the map carries it while the place is being edited or moved; nothing for a plain pin. */

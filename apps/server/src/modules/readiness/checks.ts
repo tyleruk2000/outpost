@@ -105,7 +105,7 @@ export function createRoutineChecksService(ctx: AppContext, changed: () => void)
   return {
     list(now = Date.now()) {
       const rows = db.select().from(routineChecks).where(ours()).orderBy(asc(routineChecks.position), asc(routineChecks.createdAt)).all();
-      return { checks: rows.map((row) => checkDto(row, now)), expiringSupplies: expiringSupplies() };
+      return { householdId: householdId(), checks: rows.map((row) => checkDto(row, now)), expiringSupplies: expiringSupplies() };
     },
 
     create(input) {

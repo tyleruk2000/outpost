@@ -100,7 +100,11 @@ describe("the record of sowings", () => {
   let carrots: GardenSowing;
 
   it("starts empty", async () => {
-    expect(await ok<GardenResponse>("GET", "/api/garden")).toEqual({ settings: { lastFrost: null, updatedAt: null }, sowings: [] });
+    expect(await ok<GardenResponse>("GET", "/api/garden")).toEqual({
+      householdId: "household",
+      settings: { lastFrost: null, updatedAt: null },
+      sowings: [],
+    });
   });
 
   it("keeps a sowing, named after its crop when no name is given", async () => {
@@ -167,6 +171,10 @@ describe("the record of sowings", () => {
   it("is counted and erased with everything else", async () => {
     expect(app.ctx.services.garden.kept.count()).toEqual({ sowings: 1, settings: 1 });
     expect(app.ctx.services.garden.kept.eraseAll()).toEqual({ sowings: 1, settings: 1 });
-    expect(await ok<GardenResponse>("GET", "/api/garden")).toEqual({ settings: { lastFrost: null, updatedAt: null }, sowings: [] });
+    expect(await ok<GardenResponse>("GET", "/api/garden")).toEqual({
+      householdId: "household",
+      settings: { lastFrost: null, updatedAt: null },
+      sowings: [],
+    });
   });
 });

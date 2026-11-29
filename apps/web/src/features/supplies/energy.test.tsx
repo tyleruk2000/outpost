@@ -93,7 +93,12 @@ function show(options: { items?: SupplyItem[]; household?: Household; foods?: "f
         return json({ item: item({ id: url.pathname.split("/").pop() ?? "new", ...body }) });
       }
       if (url.pathname === "/api/supplies")
-        return json({ items: options.items ?? [], household: options.household ?? DEFAULT_HOUSEHOLD, locations: ["Pantry"] });
+        return json({
+          householdId: "household",
+          items: options.items ?? [],
+          household: options.household ?? DEFAULT_HOUSEHOLD,
+          locations: ["Pantry"],
+        });
       if (url.pathname === "/api/supplies/foods") {
         const q = url.searchParams.get("q") ?? "";
         searched.push(q);

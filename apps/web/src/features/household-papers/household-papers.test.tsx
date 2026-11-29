@@ -274,7 +274,7 @@ describe("the household binder", () => {
   const sources: BinderSources = {
     plans: [],
     emergencyContacts: [],
-    comms: { plan: comms, resolved: resolvedComms },
+    comms: { householdId: "household", plan: comms, resolved: resolvedComms },
     people: [{ memberId: "m1", name: "Sam", sheet: sheet() }],
     opened: new Map(),
     contacts: {},

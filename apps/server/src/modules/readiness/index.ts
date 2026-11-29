@@ -11,6 +11,7 @@ import { CHECK_LIMITS, CHECK_LINK_IDS, EVENT_LOG_LIMITS } from "@outpost/shared"
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import { forCurrentHousehold } from "../households/opened-for.ts";
 import { createRoutineChecksService, type RoutineChecksService } from "./checks.ts";
 import { createOfflineDrillService, type OfflineDrillService } from "./drill.ts";
 import { createEventLogService, type EventLogService } from "./log.ts";
@@ -99,25 +100,33 @@ export async function registerReadiness(app: FastifyInstance, ctx: AppContext): 
 
   // ── The log of events ──
   app.get("/api/event-log", async (request) => log.list(logQuery.parse(request.query)));
-  app.post("/api/event-log", async (request) => ({ line: log.add(logBody.parse(request.body)) }));
-  app.patch("/api/event-log/:id", async (request) => ({ line: log.edit(id(request), logEdit.parse(request.body)) }));
+  // The log and the checks are the current household's: every change names the household
+  // it was opened for (households/opened-for.ts). A drill run is kept for the whole Outpost.
+  const write = (request: { body?: unknown; query?: unknown }) => forCurrentHousehold(ctx, request);
+  app.post("/api/event-log", async (request) => ({ line: log.add(logBody.parse(write(request))) }));
+  app.patch("/api/event-log/:id", async (request) => ({ line: log.edit(id(request), logEdit.parse(write(request))) }));
   app.delete("/api/event-log/:id", async (request) => {
+    write(request);
     log.remove(id(request));
     return { ok: true };
   });
   /** Writes the log as shown to a new page in Notes. */
-  app.post("/api/event-log/to-notes", async (request) => log.toNotes(toNotesBody.parse(request.body ?? {})));
+  app.post("/api/event-log/to-notes", async (request) => log.toNotes(toNotesBody.parse(write(request) ?? {})));
 
   // ── Routine checks ──
   app.get("/api/routine-checks", async () => checks.list());
-  app.post("/api/routine-checks", async (request) => ({ check: checks.create(checkBody.parse(request.body)) }));
-  app.post("/api/routine-checks/suggested", async () => ({ added: checks.addSuggested() }));
-  app.put("/api/routine-checks/:id", async (request) => ({ check: checks.update(id(request), checkBody.parse(request.body)) }));
+  app.post("/api/routine-checks", async (request) => ({ check: checks.create(checkBody.parse(write(request))) }));
+  app.post("/api/routine-checks/suggested", async (request) => {
+    write(request);
+    return { added: checks.addSuggested() };
+  });
+  app.put("/api/routine-checks/:id", async (request) => ({ check: checks.update(id(request), checkBody.parse(write(request))) }));
   app.delete("/api/routine-checks/:id", async (request) => {
+    write(request);
     checks.remove(id(request));
     return { ok: true };
   });
-  app.post("/api/routine-checks/:id/done", async (request) => ({ check: checks.done(id(request), doneBody.parse(request.body ?? {})) }));
+  app.post("/api/routine-checks/:id/done", async (request) => ({ check: checks.done(id(request), doneBody.parse(write(request) ?? {})) }));
 
   // ── The offline drill ──
   app.get("/api/offline-drill", async (request) => ({

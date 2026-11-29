@@ -130,6 +130,13 @@ the new model; update DESIGN.md's Layout lines if they name the tab row or the c
 - A typed coordinate stays first in search, ahead of your own places and routes.
 - Draw an area (Layers → Offline maps) closes the Layers sheet and shows a card in the
   sheet's place while the area is drawn on the map.
+- A recording's open card (what to know before starting, or the running figures) takes the
+  sheet's place on a phone, as a card in hand does; folded to its line it stands over the map
+  again and the sheet comes back. Over the map it reached the cross and Tools at 320 px with
+  the largest text (`outpost-qfwg`).
+- On a phone the credits fold to the one word **Credits** wherever their one line would not
+  fit across the map (200% text at 390 px), as they do in a strip of map during a task; they
+  are measured, not guessed from the size of text (`outpost-0p8q`).
 - In little room while browsing, Where I am and North up give way (first to a row, last out
   of sight); Tools never does. During a task they stay whatever the room.
 - Saving a place changed through Edit on its card brings the card back; its form's way

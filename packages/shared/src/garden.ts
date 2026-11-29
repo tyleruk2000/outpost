@@ -491,6 +491,8 @@ export interface GardenSettings {
 
 /** GET /api/garden. */
 export interface GardenResponse {
+  /** The household the garden is (the current one): every change made from it names it (`HouseholdWrite`). */
+  householdId: string;
   settings: GardenSettings;
   sowings: GardenSowing[];
 }

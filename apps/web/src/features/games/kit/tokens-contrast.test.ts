@@ -43,6 +43,20 @@ describe("game colours", () => {
     for (const theme of [0, 1]) expect(ratio(line[theme]!, felt[theme]!)).toBeGreaterThanOrEqual(3);
   });
 
+  it("draws the fishing float and its line at 3:1 or more on the water, in both themes", () => {
+    const water = values("game-fish-water");
+    const deep = values("game-fish-water-deep");
+    const float = values("game-fish-float");
+    const line = values("game-fish-line");
+    for (const each of [water, deep, float, line]) expect(each).toHaveLength(2);
+    for (const theme of [0, 1]) {
+      for (const under of [water[theme]!, deep[theme]!]) {
+        expect(ratio(float[theme]!, under)).toBeGreaterThanOrEqual(3);
+        expect(ratio(line[theme]!, under)).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   it("writes the board's coordinate marks at 4.5:1 or more on the square under them, in both themes", () => {
     const light = values("game-board-light");
     const dark = values("game-board-dark");

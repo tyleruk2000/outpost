@@ -11,6 +11,7 @@ import {
   type Household,
   type HouseholdInput,
   memberNeeds,
+  type PeopleLeavingHolds,
   WATER_FIGURES,
   type WaterBasis,
 } from "@outpost/shared";
@@ -20,14 +21,16 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { LeaveGuard } from "@/components/leave-guard";
 import { Notice, Section } from "@/components/page";
+import { SAVE_BAR_ROOM } from "@/components/save-bar";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/misc";
-import { SAVE_BAR_ROOM } from "@/features/household-papers/save-bar";
+import { HOLD, useHouseholdForm } from "@/features/households/household-moved";
 import { draftToPerson, type MemberDraft, PeopleEditor, readFigure, toDraft } from "@/features/households/people-editor";
 import { useHousehold } from "@/features/households/use-household";
 import { useCatalogue } from "@/features/layers/data";
-import { errorMessage } from "@/lib/api";
+import { ApiError, errorMessage } from "@/lib/api";
 import { formatNumber, plural } from "@/lib/utils";
 import { useSetHousehold } from "./data";
 import { Stepper } from "./item-form";
@@ -56,10 +59,23 @@ export function energyTableLine(
 
 const read = readFigure;
 
+/** The people a save would delete from the People list with their medical sheets (409 `PeopleLeavingHolds`), else null. */
+function peopleLeaving(error: unknown): PeopleLeavingHolds["leaving"] | null {
+  const details =
+    error instanceof ApiError && error.status === 409 ? (error.details as Partial<PeopleLeavingHolds> | undefined) : undefined;
+  return Array.isArray(details?.leaving) ? details.leaving : null;
+}
+
+const sheetsWords = (count: number) => (count === 1 ? "Their medical sheet is" : `Their ${count} medical sheets are`);
+
 /** The energy table as the form holds it: "home" for none chosen, by Home's country. */
 type TableChoice = EnergyTable | "home";
 
-export function HouseholdView({ household }: { household: Household }) {
+/**
+ * `householdId` is the household `household` was read for: the save names it, so that one
+ * made current since on another device refuses it rather than taking these people.
+ */
+export function HouseholdView({ household, householdId }: { household: Household; householdId?: string }) {
   const [days, setDays] = useState(String(household.daysWanted));
   const [tableChoice, setTableChoice] = useState<TableChoice>(household.energyTable ?? "home");
   const homeTable: EnergyTable = household.energyBasis?.table ?? "international";
@@ -75,11 +91,25 @@ export function HouseholdView({ household }: { household: Household }) {
   const [allUses, setAllUses] = useState(String(household.allUsesLitres));
   const [members, setMembers] = useState<MemberDraft[]>(() => household.members.map(toDraft));
   const [problem, setProblem] = useState<string | null>(null);
+  // Asked first: someone left out would go from the People list with their medical sheets.
+  const [leaving, setLeaving] = useState<PeopleLeavingHolds["leaving"] | null>(null);
   const save = useSetHousehold();
   // Changed since it was saved: the form as it is against the form as it came. The view is drawn again after a save.
   const form = JSON.stringify({ days, tableChoice, basis, drinking, allUses, members });
-  const [saved] = useState(form);
+  const [saved] = useState(() =>
+    JSON.stringify({
+      days: String(household.daysWanted),
+      tableChoice: household.energyTable ?? "home",
+      basis: household.waterBasis,
+      drinking: String(household.drinkingLitres),
+      allUses: String(household.allUsesLitres),
+      members: household.members.map(toDraft),
+    }),
+  );
   const dirty = form !== saved;
+  // With changes not saved, the screen stays as it was opened while another household is made current
+  // anywhere; Save waits until the person switches back or opens the current household's.
+  const { moved, refused, notice } = useHouseholdForm({ hold: HOLD.supplies, openedFor: householdId, dirty });
 
   const input = (): HouseholdInput | string => {
     const daysWanted = Number(days);
@@ -117,14 +147,27 @@ export function HouseholdView({ household }: { household: Household }) {
   const kcalTotal = needs ? needs.filter((need) => need.kind === "person").reduce((sum, need) => sum + (need.kcal ?? 0), 0) : 0;
   const waterTotal = needs ? needs.reduce((sum, need) => sum + ((basis === "all" ? need.allUses : need.drinking) ?? 0), 0) : 0;
 
-  const submit = () => {
+  const submit = (confirm = false) => {
+    if (moved) return;
     const value = input();
     if (typeof value === "string") return setProblem(value);
     setProblem(null);
-    save.mutate(value, {
-      onSuccess: () => toast.success("Household saved. The days and the shopping list are worked out for it."),
-      onError: (error) => setProblem(errorMessage(error)),
-    });
+    save.mutate(
+      { input: value, householdId, confirm },
+      {
+        onSuccess: () => {
+          setLeaving(null);
+          toast.success("Household saved. The days and the shopping list are worked out for it.");
+        },
+        onError: (error) => {
+          setLeaving(null);
+          if (refused(error)) return;
+          const holds = peopleLeaving(error);
+          if (holds) return setLeaving(holds);
+          setProblem(errorMessage(error));
+        },
+      },
+    );
   };
 
   return (
@@ -280,7 +323,7 @@ export function HouseholdView({ household }: { household: Household }) {
         data-sticky-bottom
         className="sticky bottom-[var(--mobile-nav-height,calc(3.5rem+env(safe-area-inset-bottom)))] z-(--z-sticky) mt-8 flex flex-wrap items-center gap-3 border-t border-border bg-page py-3 md:bottom-0"
       >
-        <Button type="submit" variant="primary" loading={save.isPending}>
+        <Button type="submit" variant="primary" loading={save.isPending} disabled={moved !== null}>
           Save household
         </Button>
         <Button
@@ -297,7 +340,31 @@ export function HouseholdView({ household }: { household: Household }) {
             {problem}
           </p>
         ) : null}
+        {notice}
       </div>
+      <ConfirmDialog
+        open={leaving !== null}
+        onOpenChange={(open) => (open ? null : setLeaving(null))}
+        title={leaving?.length === 1 ? `Delete ${leaving[0]?.name || "them"} from the People list?` : "Delete them from the People list?"}
+        description={
+          leaving ? (
+            <>
+              <p>
+                {leaving.map((person) => person.name || "Someone unnamed").join(", ")} {leaving.length === 1 ? "is" : "are"} in no other
+                household, so leaving them out deletes them from the People list.
+              </p>
+              <p className="mt-2 font-medium text-danger">
+                {sheetsWords(leaving.reduce((sum, person) => sum + person.medicalSheets, 0))} kept, linked to nobody, under Medical sheets.
+              </p>
+            </>
+          ) : (
+            ""
+          )
+        }
+        confirmLabel="Delete from People and save"
+        loading={save.isPending}
+        onConfirm={() => submit(true)}
+      />
     </form>
   );
 }
