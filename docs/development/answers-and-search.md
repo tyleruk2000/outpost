@@ -391,7 +391,7 @@ word).
   "how do I preserver a fish" the library holds canning only. Note that a question whose only
   graded results are grade 1 scores 1.00 when those come first ("change headlight", "how to
   catch animal"): read such a score with its `expect`.
-- Set "dev-29-nov" in `queries.json`: 39 development questions and 4 the fixture library
+- Set "dev-29-nov" in `queries.json`: 38 development questions (39 at first) and 4 the fixture library
   cannot answer, written on 29 November 2026 from the measurer's kinds of failure in the
   owner's set alone (everyday verbs and colloquial wording, a verb's sense decided by its
   object, ranking, nothing in the library), without its questions or results being seen.
@@ -408,7 +408,15 @@ word).
   0.534), own items 0.722 → 0.788 (0.811 → 0.877). A table of everyday verbs beside
   objects (swap a battery, clean water, keep bread, a dead battery) was tried and dropped:
   it raised the development questions (own items 0.539 → 0.590) and lowered the owner's
-  set (0.532 → 0.519, through reference articles), the mark of fitting.
+  set (0.532 → 0.519, through reference articles), the mark of fitting. **The owner's set
+  was used as a validation signal that day**: that table was dropped, a one-edit-only rule
+  for slips was taken back (0.506 → 0.464), and the action words' share set at 0.75 rather
+  than 0.5 (own items 0.788 against 0.736), each with its aggregate in view. Its 0.506 →
+  0.532 is therefore not a blind result; a blind measure needs fresh questions written by
+  someone who has seen neither the rules nor the results. One development question ("salt
+  and sugar drink for dehydration", written from the fixture's oral rehydration page) was
+  removed after review because it is almost word for word a blind-b question; on the 42
+  left: 0.355, own items 0.550 (with meaning 0.398, own items 0.661).
 - `node scripts/search-eval.mjs http://host:8080` runs it against a running Outpost with
   GET requests only and grades by pattern, each set apart as well (a dropped connection is
   asked once more); `--rescore` also orders that server's

@@ -712,6 +712,12 @@ export function LessonsSection() {
           ask about things the test library holds nothing on, such as sprains, fitness, trapping or a solar still: there, a low score means
           missing pages, not bad search.
         </p>
+        <p>
+          The same day, changes were made from the kinds of failure measured on those questions, never their words, and tried against 43
+          development questions written for those kinds. But two choices were made while watching the owner’s set’s average: a rule that
+          lowered it was taken back, and a weight was set milder because the stronger one lowered it. So the owner’s set was used to check
+          the work, and its rise to 0.532 is not a blind result. Measuring blind again needs fresh questions.
+        </p>
       </Prose>
       <Sub id="lessons-ablation">Ablation: take one change out</Sub>
       <Prose>
