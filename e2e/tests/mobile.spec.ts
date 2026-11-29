@@ -1,5 +1,6 @@
 import { lampRoomBook } from "./epub";
 import { api, clearPages, expect, test, watchForErrors } from "./fixtures";
+import { takeUpTool } from "./maps-phone";
 
 test.describe("on a phone", () => {
   test("uses the bottom bar and the More sheet instead of the sidebar", async ({ page }) => {
@@ -296,7 +297,8 @@ test.describe("on a phone", () => {
     await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
     await page.getByRole("button", { name: "Dismiss" }).click();
 
-    await page.getByRole("button", { name: "Record a track", exact: true }).click();
+    // On a phone the tools are in the Tools sheet (maps-redesign.md, part 1).
+    await takeUpTool(page, "Record a track");
     // What a browser will not do is said before the start, and fits the screen.
     const intro = page.getByRole("region", { name: "Record a track" });
     await expect(intro).toContainText("A recording runs only while this screen is on and Outpost is in front.");
@@ -317,8 +319,17 @@ test.describe("on a phone", () => {
       expect(box.height, name).toBeGreaterThanOrEqual(40);
       expect(box.width, name).toBeGreaterThanOrEqual(40);
     }
-    // The map's own tools are not under the folded card.
-    await expect(page.getByRole("button", { name: "Measure a distance" })).toBeVisible();
+    // The map's own tools are not under the folded card: the button that opens them is in view, clear of it.
+    const tools = page.getByRole("button", { name: /^Tools(:|$)/ });
+    await expect(tools).toBeVisible();
+    const [toolsBox, cardBox] = [(await tools.boundingBox())!, (await card.boundingBox())!];
+    expect(
+      toolsBox.y + toolsBox.height <= cardBox.y ||
+        cardBox.y + cardBox.height <= toolsBox.y ||
+        toolsBox.x + toolsBox.width <= cardBox.x ||
+        cardBox.x + cardBox.width <= toolsBox.x,
+      "the Tools button is clear of the folded card",
+    ).toBe(true);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);
 
