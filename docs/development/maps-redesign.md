@@ -454,3 +454,16 @@ saved route's page stays, as a saved road route's Details).
   its name and Save it in the bar; Back asks; Keep editing; Back asks again; Discard; the card is
   back; Back closes it; Back shows the Maps list; Back leaves Maps. Then open Maps from a link to
   a saved place (the app-wide search) and press Back once: it should leave Maps.
+
+## Rulings made after the whole-app review (29 November 2026)
+
+- **Nothing in hand is ended from outside it unasked.** Whatever would put a place being added or
+  changed away without its own ✕ (a link or quick search to another place or route, a recording
+  saved and its route's card shown, a card opened from Places, Routes, search or Nearest, the map's
+  menu, a tool such as Draw taken up) goes through one gate, the place's `leave`
+  (`place/use-place-task.ts`). With changes not saved it asks the place's own question, **Keep
+  editing** / **Discard**; Discard throws the place away and goes on with what asked, once however
+  many ways in it passes through. With nothing changed it goes on at once. The question is drawn
+  by the Maps screen on every screen, whether or not the form is in sight. Taking up Draw also asks
+  before a route with points not saved is replaced. What only hides the place for a while
+  (Directions over it on a phone) is not asked about: the place is there again after.

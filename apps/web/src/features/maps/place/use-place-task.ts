@@ -8,10 +8,12 @@
  * comes to rest, the place is put at its centre. The map is first brought round so that the cross
  * is on the place as it stands.
  */
+import type { MarkerDto } from "@outpost/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { CloseResult } from "../back/back-stack";
 import type { LatLon } from "../lib/geo";
 import type { MapEngine } from "../map/engine";
-import type { PlaceDraft } from "../panels/places";
+import { isDraftChanged, type PlaceDraft } from "../panels/places";
 
 type PlaceEngine = Pick<MapEngine, "getCenter" | "flyTo" | "on">;
 type Moving = { id: string; lat: number; lon: number };
@@ -25,6 +27,7 @@ export function usePlaceTask({
   setDraft,
   moving,
   setMoving,
+  saved,
 }: {
   engine: PlaceEngine | null;
   /** On a wide screen nothing here is used: the pin is dragged and the form is in the panel. */
@@ -34,12 +37,19 @@ export function usePlaceTask({
   /** A saved place being moved from its card or the map's menu: on a phone, always chosen with the cross. */
   moving: Moving | null;
   setMoving: (next: (current: Moving | null) => Moving | null) => void;
+  /** The place as it is saved, when a saved one is being changed: what "changed" is measured against. */
+  saved?: MarkerDto;
 }) {
   const [choosing, setChoosing] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [more, setMore] = useState(false);
-  /** Asking whether to throw away changes before the place is put away. */
-  const [asking, setAsking] = useState(false);
+  /**
+   * Asking whether to throw away changes before the place is put away: `next` is what was being done when the question
+   * came (the place's own ✕, or something from outside the task: a link, a recording saved, a card opened).
+   */
+  const [asking, setAsking] = useState<{ next: () => void } | null>(null);
+  /** Inside Discard's press: what it goes on to do passes every gate, the place being thrown away already. */
+  const discarding = useRef(false);
   /** The place's form raised to the whole room (the sun times opened, or its handle pressed). */
   const [raised, setRaised] = useState(false);
   /** Where the place was when choosing began: "Keep it where it was" puts it back. */
@@ -52,13 +62,15 @@ export function usePlaceTask({
     setChoosing(false);
     setRenaming(false);
     setMore(false);
-    setAsking(false);
+    setAsking(null);
     setRaised(false);
   }, [open]);
 
   // A phone widened to a wide screen and back does not find the question asked again by itself.
+  const wasPhone = useRef(phone);
   useEffect(() => {
-    if (!phone) setAsking(false);
+    if (wasPhone.current !== phone) setAsking(null);
+    wasPhone.current = phone;
   }, [phone]);
 
   /** Whether the place is where the cross is: while choosing its position, and while a saved place is moved. */
@@ -89,20 +101,49 @@ export function usePlaceTask({
     engine?.flyTo({ lat: draft.lat, lon: draft.lon });
   }, [draft, engine]);
 
+  /** the close button or Escape: put away at once with nothing changed, else asked first. */
+  const requestClose = useCallback((changed: boolean, close: () => void): CloseResult => {
+    if (!changed || discarding.current) {
+      close();
+      return undefined;
+    }
+    setAsking({ next: close });
+    return "refused";
+  }, []);
+  const latest = useRef({ draft, saved });
+  latest.current = { draft, saved };
+
   return {
-    asking,
-    setAsking,
+    asking: asking !== null,
     raised,
     setRaised,
-    /** the close button or Escape: put away at once with nothing changed, else asked first. */
-    requestClose: useCallback((changed: boolean, close: () => void): "refused" | undefined => {
-      if (!changed) {
-        close();
-        return undefined;
+    requestClose,
+    /**
+     * The one gate for whatever would end the place from outside its task (a link, quick search, a recording saved, a
+     * card opened from a list, another thing taken up): with changes not saved it asks first (Keep editing / Discard),
+     * and Discard throws the place away and goes on; with none it goes on at once.
+     */
+    leave: useCallback(
+      (then: () => void): CloseResult => {
+        const { draft: now, saved: was } = latest.current;
+        return requestClose(now !== null && isDraftChanged(now, was), then);
+      },
+      [requestClose],
+    ),
+    /** Keep editing: the question goes, and nothing else. */
+    keepEditing: useCallback(() => setAsking(null), []),
+    /** Discard: the place is thrown away, then what asked goes on. */
+    discard: useCallback(() => {
+      const then = asking?.next;
+      setAsking(null);
+      setDraft(() => null);
+      discarding.current = true;
+      try {
+        then?.();
+      } finally {
+        discarding.current = false;
       }
-      setAsking(true);
-      return "refused";
-    }, []),
+    }, [asking, setDraft]),
     choosing,
     following,
     renaming,

@@ -154,6 +154,7 @@ function harness(overrides: Partial<PhoneBrowseInput> = {}) {
       sun: { locate: { supported: false, state: "off", fix: null }, toggleLocate: vi.fn(), home: null },
       hand: {
         clearHand: vi.fn(),
+        leave: (then: () => void) => then(),
         setPin: vi.fn(),
         reachable: { start: vi.fn(), stop: vi.fn() },
         pointRange: { start: vi.fn(), stop: vi.fn() },

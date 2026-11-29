@@ -11,7 +11,7 @@ import { createMemoryRouter, Link, MemoryRouter, RouterProvider } from "react-ro
 import { describe, expect, it, vi } from "vitest";
 import type { LatLon } from "../lib/geo";
 import { draftOf, type PlaceDraft } from "../panels/places";
-import { PlaceBar, type PlaceInHand, PlaceLeaveGuard, PlaceSheet } from "./place-task";
+import { PlaceBar, type PlaceInHand, PlaceLeaveGuard, PlaceQuestion, PlaceSheet } from "./place-task";
 import { usePlaceTask } from "./use-place-task";
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
@@ -64,14 +64,16 @@ interface HarnessProps {
   saved?: MarkerDto;
   hand: Partial<PlaceInHand>;
   onDraft?: (draft: PlaceDraft | null) => void;
+  /** Something outside the task that would end it (a recording saved, a link to another place), through its gate. */
+  outside?: () => void;
 }
 
-function Harness({ engine, start, saved, hand, onDraft }: HarnessProps) {
+function Harness({ engine, start, saved, hand, onDraft, outside }: HarnessProps) {
   const [draft, setDraft] = useState<PlaceDraft | null>(start);
   const [moving, setMoving] = useState<{ id: string; lat: number; lon: number } | null>(null);
   onDraft?.(draft);
   // biome-ignore lint/suspicious/noExplicitAny: the fake engine has what the hook uses
-  const task = usePlaceTask({ engine: engine as any, phone: true, draft, setDraft, moving, setMoving });
+  const task = usePlaceTask({ engine: engine as any, phone: true, draft, setDraft, moving, setMoving, saved });
   const place: PlaceInHand = {
     adding: start === null,
     draft,
@@ -96,6 +98,24 @@ function Harness({ engine, start, saved, hand, onDraft }: HarnessProps) {
     <>
       <PlaceBar place={place} task={task} formId="place-form" />
       <PlaceSheet place={place} task={task} formId="place-form" />
+      <PlaceQuestion saved={saved} task={task} />
+      {outside ? (
+        <button
+          type="button"
+          // As the Maps screen's ways in do: the gate first, and only then the place put down for what comes next.
+          onClick={() =>
+            task.leave(() =>
+              // A way in that goes through the gate again (openMarker into editMarker) is not asked twice.
+              task.leave(() => {
+                setDraft(null);
+                outside();
+              }),
+            )
+          }
+        >
+          The recording is saved
+        </button>
+      ) : null}
     </>
   );
 }
@@ -224,6 +244,44 @@ describe("a place as a task on a phone", () => {
     await userEvent.keyboard("{Escape}");
     await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard changes" }));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("is not ended from outside its task with changes unsaved: asked first, kept or discarded as answered", async () => {
+    // A phone, a recording running, Save a place, a note typed, then the recording stopped and saved: its route's card
+    // would take the place's. The same for a link to another place (quick search's /maps?marker=…).
+    const outside = vi.fn();
+    let draft: PlaceDraft | null = null;
+    const { unmount } = render(
+      <Harness engine={fakeEngine()} start={draftOf(SAVED)} saved={SAVED} hand={{}} outside={outside} onDraft={(next) => (draft = next)} />,
+    );
+    // Nothing changed: it goes on at once.
+    await userEvent.click(screen.getByRole("button", { name: "The recording is saved" }));
+    expect(outside).toHaveBeenCalledOnce();
+    expect(draft).toBeNull();
+    unmount();
+
+    outside.mockClear();
+    render(
+      <Harness
+        engine={fakeEngine()}
+        start={{ ...draftOf(SAVED), id: undefined, name: "" }}
+        hand={{}}
+        outside={outside}
+        onDraft={(next) => (draft = next)}
+      />,
+    );
+    await userEvent.type(screen.getByRole("textbox", { name: "Note" }), "Water here");
+    await userEvent.click(screen.getByRole("button", { name: "The recording is saved" }));
+    const question = screen.getByRole("alertdialog", { name: "Discard this place?" });
+    await userEvent.click(within(question).getByRole("button", { name: "Keep editing" }));
+    expect(outside).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "Note" })).toHaveValue("Water here");
+    await userEvent.click(screen.getByRole("button", { name: "The recording is saved" }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard place" }));
+    // Asked once, though the way in passed the gate twice.
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(outside).toHaveBeenCalledOnce();
+    expect(draft).toBeNull();
   });
 
   it("hears Escape with Directions' picker mounted and put away, as it is on every Maps screen", async () => {

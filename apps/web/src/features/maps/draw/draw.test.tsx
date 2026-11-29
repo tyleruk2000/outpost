@@ -32,6 +32,7 @@ function Harness({ engine, saveRoute, start, onDrawing }: HarnessProps) {
     setPanel: () => {},
     setDetent: () => {},
     clearHand: () => {},
+    leave: (then: () => void) => then(),
     openTrack: () => {},
   });
   onDrawing(drawing);

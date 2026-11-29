@@ -113,7 +113,7 @@ import { ImportMapFilesDialog } from "./panels/import-map-files";
 import type { OfflineIntent } from "./panels/offline";
 import { draftOf, type PlaceDraft } from "./panels/places";
 import { SunGlance } from "./panels/sun-glance";
-import { PlaceBar, type PlaceInHand, PlaceLeaveGuard, PlaceSheet } from "./place/place-task";
+import { PlaceBar, type PlaceInHand, PlaceLeaveGuard, PlaceQuestion, PlaceSheet } from "./place/place-task";
 import { usePlaceTask } from "./place/use-place-task";
 import { locatorOf } from "./radio/locator";
 import { readPointRangePath, usePointRange } from "./radio/point-range";
@@ -325,7 +325,10 @@ export default function MapsPage() {
     keep: keepMap.active,
     findRoute: finding,
   });
-  const placeTask = usePlaceTask({ engine, phone: !isDesktop, draft, setDraft, moving, setMoving });
+  const savedDraft = draft?.id ? markers.data?.find((marker) => marker.id === draft.id) : undefined;
+  const placeTask = usePlaceTask({ engine, phone: !isDesktop, draft, setDraft, moving, setMoving, saved: savedDraft });
+  /** The one gate for every way of ending the place in hand from outside it (place/use-place-task.ts `leave`). */
+  const { leave } = placeTask;
   const measure = useMeasure({ engine, active: tool === "measure" });
   useHideBottomBar(phoneTask !== null);
   /** Where a task's bar goes, and how tall its sheet is, for the map to keep what the task shows clear of it. */
@@ -485,22 +488,23 @@ export default function MapsPage() {
 
   /** A saved place's form: on a wide screen what opening a place is; on a phone what Edit on its card opens. */
   const editMarker = useCallback(
-    (marker: MarkerDto, fly = true) => {
-      setPin(null);
-      setTrackId(null);
-      setMoving(null);
-      unpick();
-      setDraft(draftOf(marker));
-      showPanel("places");
-      // On a phone the form takes the whole sheet (FORM_DETENT), unless the place was pressed on the map, which is
-      // then still to be seen above it.
-      if (fly) setDetent(FORM_DETENT);
-      if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
-      // On a phone the place is a task whose sheet comes up over the foot of the map: once it has, the place is slid
-      // into the clear map above it if it is under it.
-      if (!isWideNow()) setReveal({ lat: marker.lat, lon: marker.lon });
-    },
-    [engine, showPanel, unpick],
+    (marker: MarkerDto, fly = true) =>
+      leave(() => {
+        setPin(null);
+        setTrackId(null);
+        setMoving(null);
+        unpick();
+        setDraft(draftOf(marker));
+        showPanel("places");
+        // On a phone the form takes the whole sheet (FORM_DETENT), unless the place was pressed on the map, which is
+        // then still to be seen above it.
+        if (fly) setDetent(FORM_DETENT);
+        if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
+        // On a phone the place is a task whose sheet comes up over the foot of the map: once it has, the place is slid
+        // into the clear map above it if it is under it.
+        if (!isWideNow()) setReveal({ lat: marker.lat, lon: marker.lon });
+      }),
+    [engine, showPanel, unpick, leave],
   );
 
   /**
@@ -509,53 +513,56 @@ export default function MapsPage() {
    */
   const { pick } = browse;
   const openMarker = useCallback(
-    (marker: MarkerDto, fly = true, focus = false) => {
-      if (isDesktop) return editMarker(marker, fly);
-      setPin(null);
-      setTrackId(null);
-      setMoving(null);
-      setDraft(null);
-      pick({ kind: "place", id: marker.id, focus, back: detent === "peek" ? undefined : detent });
-      setDetent("peek");
-      if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
-    },
-    [engine, isDesktop, editMarker, pick, detent],
+    (marker: MarkerDto, fly = true, focus = false) =>
+      leave(() => {
+        if (isDesktop) return editMarker(marker, fly);
+        setPin(null);
+        setTrackId(null);
+        setMoving(null);
+        setDraft(null);
+        pick({ kind: "place", id: marker.id, focus, back: detent === "peek" ? undefined : detent });
+        setDetent("peek");
+        if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
+      }),
+    [engine, isDesktop, editMarker, pick, detent, leave],
   );
 
   const openTrack = useCallback(
-    (track: TrackDto, fit = true, focus = false) => {
-      setDraft(null);
-      setMoving(null);
-      setPin(null);
-      setTrackId(track.id);
-      setFinding(false);
-      // Opening a route is asking to see it.
-      setHiddenTracks((current) => current.filter((id) => id !== track.id));
-      if (isDesktop) showPanel("routes");
-      else {
-        // On a phone its card takes the sheet's place; Details on it opens the route's page.
-        pick({ kind: "track", id: track.id, focus, back: detent === "peek" ? undefined : detent });
-        setDetent("peek");
-      }
-      if (fit && track.bounds) engine?.fitBounds(track.bounds);
-    },
-    [engine, showPanel, setHiddenTracks, isDesktop, pick, detent],
+    (track: TrackDto, fit = true, focus = false) =>
+      leave(() => {
+        setDraft(null);
+        setMoving(null);
+        setPin(null);
+        setTrackId(track.id);
+        setFinding(false);
+        // Opening a route is asking to see it.
+        setHiddenTracks((current) => current.filter((id) => id !== track.id));
+        if (isDesktop) showPanel("routes");
+        else {
+          // On a phone its card takes the sheet's place; Details on it opens the route's page.
+          pick({ kind: "track", id: track.id, focus, back: detent === "peek" ? undefined : detent });
+          setDetent("peek");
+        }
+        if (fit && track.bounds) engine?.fitBounds(track.bounds);
+      }),
+    [engine, showPanel, setHiddenTracks, isDesktop, pick, detent, leave],
   );
 
   const startPlace = useCallback(
-    (position: LatLon, name = "") => {
-      setPin(null);
-      setTrackId(null);
-      setMoving(null);
-      setContextMenu(null);
-      setTool("browse");
-      setDraft({ name, note: "", color: "teal", icon: "pin", isFavorite: false, lat: position.lat, lon: position.lon });
-      // At half height: the new place is shown on the map above the form (the sheet stands on the keyboard when its name
-      // is typed). The form has the sheet without the tabs.
-      showPanel("places");
-      setReveal(position);
-    },
-    [showPanel],
+    (position: LatLon, name = "") =>
+      leave(() => {
+        setPin(null);
+        setTrackId(null);
+        setMoving(null);
+        setContextMenu(null);
+        setTool("browse");
+        setDraft({ name, note: "", color: "teal", icon: "pin", isFavorite: false, lat: position.lat, lon: position.lon });
+        // At half height: the new place is shown on the map above the form (the sheet stands on the keyboard when its name
+        // is typed). The form has the sheet without the tabs.
+        showPanel("places");
+        setReveal(position);
+      }),
+    [showPanel, leave],
   );
 
   // ── Drawing a route ──
@@ -573,6 +580,7 @@ export default function MapsPage() {
       setDraft(null);
       setMoving(null);
     },
+    leave,
     openTrack,
   });
   const { routeDraft, setRouteDraft, nameRequested, setNameRequested, nameShown, discarding, setDiscarding, lastDiscarding } = drawing;
@@ -745,19 +753,20 @@ export default function MapsPage() {
    * It starts from a press held on the place, from the map's menu, or from the list.
    */
   const startMove = useCallback(
-    (marker: MarkerDto, from: "map" | "list") => {
-      moveReturnFocus.current = from === "list" && document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      setContextMenu(null);
-      setPin(null);
-      setDraft(null);
-      setMoving({ id: marker.id, lat: marker.lat, lon: marker.lon });
-      if (from === "list") {
-        // The list may be covering the place, or the place may be somewhere else entirely.
-        setDetent("peek");
-        engine?.flyTo({ lat: marker.lat, lon: marker.lon });
-      }
-    },
-    [engine],
+    (marker: MarkerDto, from: "map" | "list") =>
+      leave(() => {
+        moveReturnFocus.current = from === "list" && document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        setContextMenu(null);
+        setPin(null);
+        setDraft(null);
+        setMoving({ id: marker.id, lat: marker.lat, lon: marker.lon });
+        if (from === "list") {
+          // The list may be covering the place, or the place may be somewhere else entirely.
+          setDetent("peek");
+          engine?.flyTo({ lat: marker.lat, lon: marker.lon });
+        }
+      }),
+    [engine, leave],
   );
 
   const endMove = useCallback(() => {
@@ -1152,21 +1161,23 @@ export default function MapsPage() {
         setSightStart([null, { position }]);
         setTool("sight");
       },
-      range: (position, name) => {
-        setDraft(null);
-        setMoving(null);
-        setPin(null);
-        pointRange.start({ position, name });
-        setDetent("peek");
-      },
-      sun: (position, name) => {
-        setDraft(null);
-        setMoving(null);
-        setPin({ title: name, detail: "Heard on the radio", position, sun: true });
-        setDetent("peek");
-      },
+      range: (position, name) =>
+        leave(() => {
+          setDraft(null);
+          setMoving(null);
+          setPin(null);
+          pointRange.start({ position, name });
+          setDetent("peek");
+        }),
+      sun: (position, name) =>
+        leave(() => {
+          setDraft(null);
+          setMoving(null);
+          setPin({ title: name, detail: "Heard on the radio", position, sun: true });
+          setDetent("peek");
+        }),
     }),
-    [pointRange.start, measure.begin],
+    [pointRange.start, measure.begin, leave],
   );
   const heard = useHeardOnMap({
     engine,
@@ -1230,19 +1241,21 @@ export default function MapsPage() {
     // The list it was chosen from has gone: the card it opens has the keyboard.
     if (result.kind === "marker") return openMarker(result.marker, true, true);
     if (result.kind === "track") return openTrack(result.track, true, true);
-    if (!result.position) return;
-    setDraft(null);
-    setMoving(null);
-    setTrackId(null);
-    // The list it was chosen from has gone: the card it opens has the keyboard.
-    setPin({ title: result.title, detail: result.detail, position: result.position, focus: true });
-    setDetent("peek");
-    engine?.flyTo(result.position, result.kind === "place" ? Math.max(engine.getZoom(), 12) : Math.max(engine.getZoom(), 14));
+    const position = result.position;
+    if (!position) return;
+    leave(() => {
+      setDraft(null);
+      setMoving(null);
+      setTrackId(null);
+      // The list it was chosen from has gone: the card it opens has the keyboard.
+      setPin({ title: result.title, detail: result.detail, position, focus: true });
+      setDetent("peek");
+      engine?.flyTo(position, result.kind === "place" ? Math.max(engine.getZoom(), 12) : Math.max(engine.getZoom(), 14));
+    });
   };
 
   // ── Saving places ──
 
-  const savedDraft = draft?.id ? markers.data?.find((marker) => marker.id === draft.id) : undefined;
   const saveDraft = () => {
     if (!draft) return;
     saveMarker.mutate(
@@ -1441,7 +1454,7 @@ export default function MapsPage() {
       },
     },
     sun: { locate, toggleLocate, home: directionsHome },
-    hand: { clearHand, setPin, reachable, pointRange },
+    hand: { clearHand, leave, setPin, reachable, pointRange },
   });
 
   /** What finds roads, streets or a turn for Directions, on a phone and in the wide panel alike. */
@@ -2170,6 +2183,7 @@ export default function MapsPage() {
       {/* A place changed and not saved is not left behind by going to another screen (Back, a link) unasked. A route
           being drawn needs no question: it is kept in the tab and comes back with Maps (use-draw.ts). */}
       <PlaceLeaveGuard draft={draft} saved={savedDraft} />
+      <PlaceQuestion saved={savedDraft} task={placeTask} />
       <ConfirmDialog
         open={discarding !== null}
         onOpenChange={(open) => {
