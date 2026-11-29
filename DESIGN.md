@@ -187,7 +187,11 @@ All three are bundled and served locally. Fixed rem scale, ratio about 1.2:
   named by its own title.
 - Tablet (768 to 1023 px wide): the spine is a rail of icons, and the whole of it opens
   over the page, which dims behind it, when its button is pressed; it closes on the next
-  screen or with Escape. Beside the page at that width it left a map 160 px wide.
+  screen or with Escape. Beside the page at that width it left a map 160 px wide. Maps on a
+  tablet held upright with a finger has the phone's bar, map and sheet, the sheet a 24rem
+  panel at the leading edge of the map; on wider screens its panel has Directions at its head
+  and the Maps list under it, and every button over the map is named under its icon (Layers
+  and Tools open popovers with the phone's lists).
 - Mobile: a spine-coloured top bar and a bottom bar with Home, Library, Maps, Notes
   and More. The More sheet is the sidebar's two parts, each heading's screens folded
   under it until asked for. Maps is the exception: it has no app bar (quick search is

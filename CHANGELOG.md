@@ -380,6 +380,17 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   steps in the sheet. **Find a route**: the name in the bar with **This map view** /
   **Anywhere** under it; the sheet says first that it asks the internet and whom, then the
   answers and the route chosen. Nothing is asked until **Search**.
+- Maps on an iPad and a wide screen ([maps-redesign.md](docs/development/maps-redesign.md),
+  part 4). An iPad held upright (768 to 1023 px, a finger) has the phone's bar, map and
+  sheet, the sheet a 24rem panel at the leading edge of the map, and every task in that
+  form. A wider screen keeps the panel: **Directions** at its head, the From and To rows
+  always there and the picker over the panel, planned as soon as both ends are known (the
+  old form and its **Plan route** retired) and edited in place, its answer, options, page to
+  print and steps under the rows, stops added and taken out where they are; under it the
+  Maps list in place of the tab row. The map's buttons are one column with their names under
+  their icons (**Layers**, **Tools**, **Where I am**, **North up**, **Zoom in**, **Zoom
+  out**), Layers and Tools opening popovers with the phone's lists, in place of the column
+  of icons and **More**. Saved road routes are listed in **Routes** on every screen.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

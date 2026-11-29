@@ -19,7 +19,7 @@ import { iconOf, isDrawn, PLACE_ICON_NAMES } from "../lib/place-icons";
 import { trackSummary } from "../lib/tracks";
 import { MapCard } from "../map-chrome";
 import { useSavedRoadRoute } from "../road-route/data";
-import { SAVED_KIND } from "../road-route/road-route-panel";
+import { SAVED_KIND } from "../road-route/saved-route-page";
 import { planAgain, type RouteMode } from "../road-route/street-words";
 import type { RoutePointChoice } from "../road-route/words";
 import { PlaceMark } from "../ui";

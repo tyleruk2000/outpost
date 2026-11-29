@@ -3,16 +3,13 @@ import {
   Car,
   Compass,
   Crosshair,
-  Ellipsis,
   Grid2x2,
   Grid3x3,
   LocateFixed,
   Magnet,
-  Minus,
   Mountain,
   Palette,
   PenLine,
-  Plus,
   Printer,
   RadioReceiver,
   RadioTower,
@@ -28,18 +25,7 @@ import {
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import {
-  Menu,
-  MenuCheckItem,
-  MenuContent,
-  MenuGroup,
-  MenuItem,
-  MenuLabel,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSeparator,
-  MenuTrigger,
-} from "@/components/ui/menu";
+import { Menu, MenuContent, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/ui/menu";
 import { Spinner, Tooltip } from "@/components/ui/misc";
 import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
@@ -54,7 +40,7 @@ import { canRedo, canUndo, isFull, type RouteEdit } from "./lib/route-edit";
 import { STRAIGHT_LINES } from "./panels/route-editor";
 import { SunSection } from "./panels/sun";
 import { Locator, PathLocators } from "./radio/locator";
-import { ControlButton, ControlGroup, mapCard, mapCardFoot, mapCardHeader, mapSurface, namedMapButton } from "./ui";
+import { ControlButton, mapCard, mapCardFoot, mapCardHeader, mapSurface } from "./ui";
 
 export type Tool = "browse" | "measure" | "add-place" | "draw" | "sight" | "print" | "resection";
 
@@ -399,117 +385,6 @@ export function ToolButton({ tool }: { tool: MapTool }) {
   );
 }
 
-/** The column of controls beside the map on a wide screen: zoom, then the tools in their blocks. */
-export function MapControls({
-  onZoomIn,
-  onZoomOut,
-  className,
-  ...input
-}: MapToolsInput & {
-  onZoomIn: () => void;
-  onZoomOut: () => void;
-  className?: string;
-}) {
-  const tools = mapTools(input);
-  const { disabled } = input;
-  const block = (group: MapTool["group"]) => {
-    const members = tools.filter((tool) => tool.group === group);
-    return members.length > 0 ? (
-      <ControlGroup className="shrink-0">
-        {members.map((tool) => (
-          <ToolButton key={tool.id} tool={tool} />
-        ))}
-      </ControlGroup>
-    ) : null;
-  };
-  return (
-    // On a short window (a laptop's 768 px, less the browser's bars) the column is taller than the map: it scrolls, so that
-    // its last tools are not off the foot of the screen where no pointer can reach them. Its padding keeps the shadows. It
-    // never gives its width to the search box: a box that scrolls may otherwise shrink to nothing (the largest text).
-    <div
-      className={cn(
-        "scroll-quiet relative -mx-2 flex max-h-full shrink-0 flex-col gap-2 overflow-y-auto overscroll-contain px-2 pb-1",
-        className,
-      )}
-    >
-      <ControlGroup className="shrink-0">
-        <ControlButton label="Zoom in" onClick={onZoomIn} disabled={disabled}>
-          <Plus />
-        </ControlButton>
-        <ControlButton label="Zoom out" onClick={onZoomOut} disabled={disabled}>
-          <Minus />
-        </ControlButton>
-      </ControlGroup>
-      {block("view")}
-      {block("record")}
-      {block("tools")}
-      {block("radio")}
-    </div>
-  );
-}
-
-/**
- * Which tools have an icon in the phone's column when there is room for `room` of them: the first
- * ones in the list, except that a tool in hand or a layer switched on keeps its icon, in place of
- * the last that is not, so that what is on can be seen and put down where it was taken up.
- */
-export function shownInColumn(tools: MapTool[], room: number): MapTool[] {
-  if (room >= tools.length) return tools;
-  const kept = tools.slice(0, Math.max(0, room));
-  for (const on of tools.slice(kept.length).filter((tool) => tool.pressed)) {
-    const index = kept.findLastIndex((tool) => !tool.pressed);
-    if (index < 0) break;
-    kept.splice(index, 1);
-    kept.push(on);
-  }
-  return tools.filter((tool) => kept.includes(tool));
-}
-
-/**
- * The same tools on a phone: one column under the end of the search box, holding as many
- * as there is room for, and at its foot a button marked "More" that opens the menu of
- * every tool by name. The column never runs into what is below it (a card, the readout,
- * the sheet). Touch screens zoom by pinching, so there are no zoom buttons here.
- */
-export function MapToolColumn({ tools }: { tools: MapTool[] }) {
-  const area = useRef<HTMLDivElement>(null);
-  const more = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState(tools.length);
-  useLayoutEffect(() => {
-    const element = area.current;
-    // Not laid out (a test without a browser): show them all.
-    if (!element || element.offsetParent === null || typeof ResizeObserver === "undefined") return;
-    const measure = () => {
-      // A button is 44 px under a finger (36 with a mouse, as a compact wide screen has it: measured, not assumed) and a
-      // hairline; the group has a border of its own. Under it, 8 px, then "More".
-      const reserved = (more.current?.offsetHeight ?? 56) + 8;
-      const group = element.firstElementChild === more.current ? null : element.firstElementChild;
-      const each = ((group?.firstElementChild as HTMLElement | null)?.offsetHeight || 44) + 1;
-      setRoom(Math.max(0, Math.floor((element.clientHeight - reserved - 1) / each)));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    if (more.current) observer.observe(more.current);
-    return () => observer.disconnect();
-  }, []);
-  const shown = shownInColumn(tools, room);
-  return (
-    <div ref={area} className="flex min-h-[56px] flex-1 flex-col items-end gap-[8px]">
-      {shown.length > 0 ? (
-        <ControlGroup className="pointer-events-auto shrink-0">
-          {shown.map((tool) => (
-            <ToolButton key={tool.id} tool={tool} />
-          ))}
-        </ControlGroup>
-      ) : null}
-      <div ref={more} className="shrink-0">
-        <MapMenu tools={tools} />
-      </div>
-    </div>
-  );
-}
-
 /** The choices of a tool that has them, as a group in a menu with the tool's name over it. */
 function ChoiceGroup({ tool }: { tool: MapTool }) {
   const heading = tool.label.split(":")[0];
@@ -529,76 +404,6 @@ function ChoiceGroup({ tool }: { tool: MapTool }) {
         ))}
       </MenuRadioGroup>
     </>
-  );
-}
-
-/**
- * Every tool and layer of the map by name, behind the button marked "More" at the foot of
- * the column on a phone. An icon in the column says nothing to a finger that cannot hover
- * over it; this says what each one is, and holds the ones the column has no room for.
- */
-export function MapMenu({ tools }: { tools: MapTool[] }) {
-  const entry = (tool: MapTool) => {
-    const words = (
-      <span className="flex items-center gap-2.5">
-        {tool.icon}
-        {tool.label}
-      </span>
-    );
-    return tool.pressed === undefined ? (
-      <MenuItem key={tool.id} disabled={tool.disabled} onSelect={tool.onPress} className="max-md:min-h-11 md:pointer-coarse:min-h-11">
-        {words}
-      </MenuItem>
-    ) : (
-      <MenuCheckItem
-        key={tool.id}
-        checked={tool.pressed}
-        disabled={tool.disabled}
-        onCheckedChange={tool.onPress}
-        className="max-md:min-h-11 md:pointer-coarse:min-h-11"
-      >
-        {words}
-      </MenuCheckItem>
-    );
-  };
-  const layers = tools.filter((tool) => tool.layer && !tool.choices);
-  const choosers = tools.filter((tool) => tool.choices);
-  return (
-    <Menu>
-      <MenuTrigger asChild>
-        {/* Words as well as an icon: three dots alone at the end of the search box were found only by chance. 44 px
-            wide, in pixels like the icons above it; as tall as its two lines need, so larger text is not cut off. */}
-        {/* The name starts with the word that shows, so that a person who says "More" to a voice control is understood. */}
-        <button type="button" aria-label="More map tools" className={namedMapButton}>
-          <Ellipsis aria-hidden className="size-5" />
-          <span aria-hidden>More</span>
-        </button>
-      </MenuTrigger>
-      {/* As wide as the room to the left of the button at most (the screen less the button, its inset and the gap): on a
-          320 px phone a fixed width ran 33 px off the screen. Worked out from the screen, not from the room the menu
-          library measures, which changed with the width it set and looped. */}
-      <MenuContent
-        side="left"
-        align="end"
-        className="scroll-quiet max-h-(--radix-dropdown-menu-content-available-height) w-[min(19rem,calc(100vw-76px))] overflow-y-auto"
-      >
-        <MenuLabel className="text-ink-muted">Tools</MenuLabel>
-        {tools.filter((tool) => !tool.layer && !tool.choices).map(entry)}
-        {layers.length > 0 ? (
-          <>
-            <MenuSeparator />
-            <MenuLabel className="text-ink-muted">Shown on the map</MenuLabel>
-            {layers.map(entry)}
-          </>
-        ) : null}
-        {choosers.map((tool) => (
-          <MenuGroup key={tool.id}>
-            <MenuSeparator />
-            <ChoiceGroup tool={tool} />
-          </MenuGroup>
-        ))}
-      </MenuContent>
-    </Menu>
   );
 }
 
@@ -873,7 +678,7 @@ export function MoveCard({
           <>
             Drag the pin to where the place should be.
             {/* Left out on a phone, where the card shares a small screen with the map and there are no arrow keys. */}
-            <span className="max-md:hidden"> From the keyboard, the arrow keys move it and Shift moves it further.</span>
+            <span className="phone:hidden"> From the keyboard, the arrow keys move it and Shift moves it further.</span>
           </>
         )}
       </p>

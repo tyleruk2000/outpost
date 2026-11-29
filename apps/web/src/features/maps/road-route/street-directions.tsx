@@ -138,6 +138,17 @@ export function DoorToDoorList({
   );
 }
 
+/** When a walk, a ride or a drive to the door was planned and what its time allows for, in one line. */
+export function streetsPace(result: StreetsRouteResult): string {
+  return `Planned ${formatDate(result.plannedAt)}. ${
+    result.mode === "drive-door"
+      ? "Free-flowing traffic with no stops."
+      : result.hills
+        ? "Hills counted, no stops."
+        : "At an even pace, with no stops."
+  }`;
+}
+
 export function StreetsTotals({ result }: { result: StreetsRouteResult }) {
   const [distance, time] = streetsTotals(result).split(", about ");
   const hills = result.hills ?? null;
@@ -154,14 +165,7 @@ export function StreetsTotals({ result }: { result: StreetsRouteResult }) {
           {steepest ? <span className="text-ink-muted">. {steepest}</span> : null}
         </span>
       ) : null}
-      <span className="block text-small text-ink-muted">
-        Planned {formatDate(result.plannedAt)}.{" "}
-        {result.mode === "drive-door"
-          ? "Free-flowing traffic with no stops."
-          : hills
-            ? "Hills counted, no stops."
-            : "At an even pace, with no stops."}
-      </span>
+      <span className="block text-small text-ink-muted">{streetsPace(result)}</span>
     </p>
   );
 }

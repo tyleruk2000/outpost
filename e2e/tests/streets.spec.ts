@@ -7,15 +7,17 @@
 import type { Page } from "@playwright/test";
 import { accessibilityInBothThemes } from "./a11y";
 import { api, expect, test, watchForErrors } from "./fixtures";
-import { choosePlace, installChannelTrip, removeChannelTrip } from "./road-routes";
+import { chooseEnd, MAPS_PANEL } from "./maps-phone";
+import { installChannelTrip, removeChannelTrip } from "./road-routes";
 import { installStreets, removeStreets } from "./streets";
 
-const openPlanner = async (page: Page, at = "lat=51.2&lon=0.5&z=8") => {
+/** Directions at the head of the panel, with its two ends chosen: the end, then the start it asks for. */
+const openPlanner = async (page: Page, ends: { from: string; to: string }, at = "lat=51.2&lon=0.5&z=8") => {
   await page.goto(`/maps?${at}`);
   await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("tab", { name: /Routes/ }).click();
-  await page.getByRole("button", { name: "Directions", exact: true }).first().click();
-  await expect(page.getByRole("heading", { name: "Directions", exact: true })).toBeVisible();
+  await expect(page.locator(MAPS_PANEL).getByRole("heading", { name: "Directions", exact: true })).toBeVisible();
+  await chooseEnd(page, "To", ends.to);
+  await chooseEnd(page, "From", ends.from);
 };
 
 test.describe("street routes", () => {
@@ -28,10 +30,13 @@ test.describe("street routes", () => {
     await page.goto("/");
     const places = await installChannelTrip(page);
     try {
-      await openPlanner(page);
+      await openPlanner(page, { from: "Leatherhead", to: "Reims" });
       await expect(page.getByText(/come with an optional add-on for the streets/)).toBeVisible();
+      await expect(page.getByRole("link", { name: "How to turn it on" })).toBeVisible();
       await expect(page.getByRole("radiogroup", { name: "Way of travelling" })).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "Plan route" })).toBeVisible();
+      // A drive, planned with no button to press.
+      await expect(page.locator(MAPS_PANEL).getByRole("heading", { name: /\d km/ })).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole("button", { name: "Plan route" })).toHaveCount(0);
 
       // Offline maps offers no walking and cycling, and says once, in one line, that it is not set up and how to add it.
       await page.goto("/maps/data");
@@ -86,9 +91,10 @@ test.describe("street routes", () => {
       await expect(dialog).toBeHidden();
 
       // A way that cannot be used yet says why, with the step that puts it right.
-      await openPlanner(page);
+      await openPlanner(page, { from: "Fetcham", to: "Box Hill" });
       await page.getByRole("radiogroup", { name: "Way of travelling" }).getByRole("radio", { name: "Walk" }).click();
-      await expect(page.getByText("Walking routes need street detail, built once on this device.")).toBeVisible();
+      // With the ends chosen, it names their country.
+      await expect(page.getByText("Walking routes in United Kingdom need street detail, built once on this device.")).toBeVisible();
       await expect(page.getByRole("button", { name: /^Add walking and cycling/ })).toBeVisible();
 
       // Streets for Great Britain ready.
@@ -97,14 +103,12 @@ test.describe("street routes", () => {
       await gb.getByRole("button", { name: /^United Kingdom/ }).click();
       await expect(gb.getByText(/Streets for routes: Great Britain/).first()).toBeVisible();
 
-      await openPlanner(page);
-      const ways = page.getByRole("radiogroup", { name: "Way of travelling" });
+      await openPlanner(page, { from: "Fetcham", to: "Dover door" });
+      const panel = page.locator(MAPS_PANEL);
+      const ways = panel.getByRole("radiogroup", { name: "Way of travelling" });
       await ways.getByRole("radio", { name: "Door to door" }).click();
-      await choosePlace(page, "From", "Fetcham");
-      await choosePlace(page, "To", "Dover door");
-      await page.getByRole("button", { name: "Plan route" }).click();
-      await expect(page.getByRole("heading", { name: "Fetcham to Dover door" })).toBeVisible({ timeout: 60_000 });
-      const directions = page.getByRole("list", { name: "Directions" });
+      const directions = panel.getByRole("list", { name: "Directions" });
+      await expect(directions.getByTestId("door-start")).toBeVisible({ timeout: 60_000 });
       for (const line of ["M25", "M20 - Folkestone", "A20 - Dover"])
         await expect(directions.getByText(line, { exact: true })).toBeVisible();
       const start = directions.getByTestId("door-start");
@@ -114,20 +118,21 @@ test.describe("street routes", () => {
       await expect(start.getByText("Drive north-east on Bell Lane")).toBeVisible();
       await expect(directions.getByTestId("door-end")).toContainText(/to your door/);
       expect(await accessibilityInBothThemes(page, "/maps (door to door)")).toEqual([]);
+      await panel.getByRole("button", { name: "Print", exact: true }).click();
       const text = await page.getByLabel("The route as plain text").inputValue();
       expect(text).toContain("Drive north-east on Bell Lane");
       expect(text).toContain("M20 - Folkestone");
       expect(Math.max(...text.split("\n").map((line) => line.length))).toBeLessThanOrEqual(48);
 
-      // A walk between the same points (the stand-in answers every walk with Leatherhead to Box Hill): a short list of plain turns.
-      await page.getByRole("button", { name: "Change the route" }).click();
+      // A walk between the same points (the stand-in answers every walk with Leatherhead to Box Hill): a short list of plain
+      // turns, planned again where the route is as the way is changed.
       await ways.getByRole("radio", { name: "Walk" }).click();
-      await expect(page.getByText("Dover door")).toBeVisible();
-      await page.getByRole("button", { name: "Plan route" }).click();
-      const walk = page.getByRole("list", { name: "Directions" });
+      await expect(panel.getByRole("button", { name: "To: Dover door. Change" })).toBeVisible();
+      const walk = panel.getByRole("list", { name: "Directions" });
       await expect(walk.getByText("Take the steps").first()).toBeVisible({ timeout: 30_000 });
       await expect(walk.getByText("Turn left onto Church Street (B2450)")).toBeVisible();
-      await expect(page.getByText(/walking\./)).toBeVisible();
+      // The answer says how in its line under the totals.
+      await expect(panel.getByText(/^Walking/).first()).toBeVisible();
 
       // Reachable from here, from the menu at a point: 30 minutes' drive, from the streets.
       await page.goto("/maps?lat=51.2965&lon=-0.3303&z=10");

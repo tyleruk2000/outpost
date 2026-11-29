@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { MAPS_PANEL, openLayers, takeUpTool } from "./maps-phone";
 
 /**
  * Where a position is on screen for a view, worked out independently of the app: the
@@ -32,17 +33,20 @@ test.describe("radio tools on the map", () => {
     const map = page.locator(".outpost-map canvas").first();
     const plain = await map.screenshot();
 
-    // The grid is switched on from the map's controls, changes what is drawn, and is remembered.
-    const grid = page.getByRole("button", { name: "Maidenhead locator grid" });
-    await expect(grid).toHaveAttribute("aria-pressed", "false");
+    // The grid is switched on in the Layers popover, changes what is drawn, and is remembered.
+    const layers = await openLayers(page);
+    const grid = layers.getByRole("switch", { name: "Maidenhead locator grid" });
+    await expect(grid).toHaveAttribute("aria-checked", "false");
     await grid.click();
-    await expect(grid).toHaveAttribute("aria-pressed", "true");
+    await expect(grid).toHaveAttribute("aria-checked", "true");
+    await layers.getByRole("button", { name: "Done" }).click();
     await idle(page);
     await expect.poll(async () => (await map.screenshot()).equals(plain), { timeout: 10_000 }).toBe(false);
     await page.reload();
     await idle(page);
-    await expect(page.getByRole("button", { name: "Maidenhead locator grid" })).toHaveAttribute("aria-pressed", "true");
-    await page.getByRole("button", { name: "Maidenhead locator grid" }).click();
+    await expect((await openLayers(page)).getByRole("switch", { name: "Maidenhead locator grid" })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("dialog", { name: "Layers" }).getByRole("switch", { name: "Maidenhead locator grid" }).click();
+    await page.getByRole("dialog", { name: "Layers" }).getByRole("button", { name: "Done" }).click();
 
     // A locator typed into the search is a position: the middle of its square, and the list says which square.
     await page.getByLabel("Search the map").fill("io83qm");
@@ -87,7 +91,7 @@ test.describe("radio tools on the map", () => {
       const view = { lat: 57.02, lon: -3.45, zoom: 10.3 };
       await page.goto(`/maps?lat=${view.lat}&lon=${view.lon}&z=${view.zoom}`);
       await idle(page);
-      await page.getByRole("button", { name: "Line of sight between two points" }).click();
+      await takeUpTool(page, "Line of sight");
       const panel = page.getByRole("region", { name: "Line of sight" });
       await expect(panel.getByText(/Click or tap the map where the first antenna is/)).toBeVisible();
 
@@ -138,9 +142,9 @@ test.describe("radio tools on the map", () => {
       await page.getByRole("option", { name: /^10 m/ }).click();
       await expect(panel.getByText("In sight, with the Fresnel zone partly blocked")).toBeVisible();
 
-      // Escape puts the tool down, and the panel's tabs are back.
+      // Escape puts the tool down, and the panel's Maps list is back.
       await page.keyboard.press("Escape");
-      await expect(page.getByRole("tab", { name: /Places/ })).toBeVisible();
+      await expect(page.locator(MAPS_PANEL).getByRole("button", { name: /^Places/ })).toBeVisible();
       expect(errors).toEqual([]);
     } finally {
       // Other tests expect no terrain to be installed.

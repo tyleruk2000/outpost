@@ -17,7 +17,7 @@ import {
   type TrackDto,
   type TrackWithGeometryDto,
 } from "@outpost/shared";
-import { CircleAlert, FileUp, PanelLeftOpen, Radar, Route as RouteIcon } from "lucide-react";
+import { CircleAlert, FileUp, Layers, PanelLeftOpen, Radar, Route as RouteIcon } from "lucide-react";
 import { type DragEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -40,11 +40,10 @@ import { type SightStart, useRepeatersOnMap } from "@/features/repeaters/map/use
 import { passFromParams, useSatellitesOnMap } from "@/features/satellites/map";
 import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
-import { useMediaQuery } from "@/lib/use-media-query";
 import { cn, plural } from "@/lib/utils";
 import { LayersSheet } from "./browse/layers-sheet";
-import { LayersButton, PhoneMapButtons } from "./browse/map-buttons";
-import { phonePage, phoneTarget, type StoredTab, wideTab } from "./browse/sheet-page";
+import { LayersButton, NamedMapButton, PhoneMapButtons, WideMapButtons, WideToolsButton } from "./browse/map-buttons";
+import { phonePage, phoneTarget, type StoredTab } from "./browse/sheet-page";
 import { ToolsSheet } from "./browse/tools-sheet";
 import { useBrowse } from "./browse/use-browse";
 import { usePhoneBrowse } from "./browse/use-phone-browse";
@@ -59,9 +58,11 @@ import {
   useTrackGeometries,
   useTracks,
 } from "./data";
+import { DirectionsPanel } from "./directions/directions-panel";
 import { DirectionsPicker } from "./directions/picker";
 import { DirectionsBar } from "./directions/route-bar";
 import { DirectionsSheet } from "./directions/route-sheet";
+import { roadLine, useShownLines } from "./directions/shown-line";
 import { type PickerTarget, useDirections } from "./directions/use-directions";
 import { directionsBounds, endsData, whereIAmState } from "./directions/words";
 import { DrawBar, DrawSheet } from "./draw/draw-task";
@@ -72,7 +73,7 @@ import { FindRoutePanel } from "./find-route/find-route-panel";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
 import { PREVIEW_TRACK_ID } from "./find-route/words";
 import { useGreyLine } from "./grey-line/grey-line";
-import { setNightShading, useGeolocation, useIsDesktop, useMapTheme, useStoredState } from "./hooks";
+import { isWideNow, setNightShading, useGeolocation, useIsDesktop, useMapTheme, useSheetAtSide, useStoredState } from "./hooks";
 import { useSatellite } from "./imagery/use-satellite";
 import { KeepBar, KeepSheet } from "./keep/keep-task";
 import { useKeepMap } from "./keep/use-keep-map";
@@ -101,19 +102,7 @@ import { type CameraView, DEFAULT_VIEW, isCameraView, parseView, readStored, STO
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
 import type { MapEngine, MapHit } from "./map/engine";
 import { coverageData, EMPTY, locationData, markersData, pointData, tracksData } from "./map/overlays";
-import {
-  CONTOUR_NOTES,
-  ContextMenu,
-  DrawCard,
-  MapCard,
-  MapControls,
-  MapToolColumn,
-  MeasureCard,
-  MoveCard,
-  mapTools,
-  PinCard,
-  type Tool,
-} from "./map-chrome";
+import { CONTOUR_NOTES, ContextMenu, DrawCard, MapCard, MeasureCard, MoveCard, mapTools, PinCard, type Tool } from "./map-chrome";
 import { creditsFor, MapFooter } from "./map-footer";
 import { type ClearSpace, MapFurniture } from "./map-furniture";
 import { MeasureBar, MeasureSheet } from "./measure/measure-task";
@@ -136,14 +125,14 @@ import { useReach } from "./reach/reach-tool";
 import { foldRecordingCard, TrackRecording, useRecordTool } from "./recording/record-ui";
 import { useResection } from "./resection/resection-card";
 import { ROAD_ROUTE_SOURCE, shownRouteData } from "./road-route/layers";
-import { pointName } from "./road-route/point-field";
-import type { RoadRouteIntent, ShownRoute } from "./road-route/road-route-panel";
 import { addRoadsLink } from "./road-route/route-needs";
+import { pointName, type RoutePointChoice } from "./road-route/words";
 import { SearchBox } from "./search-box";
-import { DesktopPanel, type Detent, detentHeight, MobileSheet, PANEL_TABS, type PanelTab, PanelTabs, PEEK_HEIGHT } from "./side-panel";
+import { DesktopPanel, type Detent, MobileSheet, PANEL_TABS, type PanelTab, PEEK_HEIGHT } from "./side-panel";
 import { TaskFrameProvider } from "./task/frame";
 import { phoneTaskOf } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
+import { useMapPadding } from "./use-map-padding";
 
 /** "Print or save as PDF", fetched when it is first asked for. */
 const PrintTool = lazy(() => import("./print/print-tool"));
@@ -200,8 +189,8 @@ export default function MapsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const isDesktop = useIsDesktop();
-  /** A finger, not a mouse (a tablet at any width): the map's own controls are 44 px each. */
-  const coarse = useMediaQuery("(pointer: coarse)");
+  /** An iPad held upright: the phone's model, its sheet a panel at the leading edge of the map. */
+  const side = useSheetAtSide();
   const { flavour, theme } = useMapTheme();
 
   const sources = useMapSources();
@@ -228,10 +217,9 @@ export default function MapsPage() {
   const [hiddenTracks, setHiddenTracks] = useStoredState(STORAGE_KEYS.hiddenTracks, isStringArray, []);
   const [panel, setPanel] = useStoredState<PanelState>(STORAGE_KEYS.panel, isPanelState, {
     open: true,
-    tab: isDesktop ? "places" : "maps",
+    tab: "maps",
   });
-  /** The tab the wide panel shows, and on a phone the page of the sheet: the Maps list, Places, Routes or Sun. */
-  const deskTab = wideTab(panel.tab);
+  /** The page of the sheet, or of the wide panel under Directions: the Maps list, Places, Routes or Sun. */
   const page = phonePage(panel.tab);
   /** Browsing on a phone: the Layers and Tools sheets, and the card of a saved place or route that was picked. */
   const browse = useBrowse();
@@ -241,8 +229,6 @@ export default function MapsPage() {
   const [peekHeight, setPeekHeight] = useState(PEEK_HEIGHT);
   /** On a phone: how much of the map the search box and the readout take, as `MapFurniture` measured them. */
   const [clear, setClear] = useState<ClearSpace & { held: number }>({ top: 64, bottom: 98, held: 98 });
-  /** On a phone: from the foot of the map up to just below its centre, the room a card in the sheet's place may take. */
-  const [dockRoom, setDockRoom] = useState<number | undefined>(undefined);
   /**
    * On a wide screen whose map is too narrow (large text on a computer, the panel open on a small laptop) or too short
    * for the column of tools: the phone's layout over the map, with as many tools as fit and the rest under More, and the
@@ -280,17 +266,11 @@ export default function MapsPage() {
   /** "Find a route" is open in the Routes tab; `routePreview` is the route it is showing on the map, if any. */
   const [finding, setFinding] = useState(false);
   const [routePreview, setRoutePreview] = useState<TrackWithGeometryDto | null>(null);
-  /** "Road route" is open in the Routes tab; `roadShown` is the planned route it draws, with the leg picked out. */
-  const [roadRouting, setRoadRouting] = useState(false);
   /** The page to print was asked for in the address (/maps?print=1, from the quick search): taken up once the map is drawn. */
   const [printAsked, setPrintAsked] = useState(false);
-  const [roadIntent, setRoadIntent] = useState<RoadRouteIntent | null>(null);
-  const [roadShown, setRoadShown] = useState<{ route: ShownRoute; selected: number | null } | null>(null);
-  const showRoadRoute = useCallback(
-    (route: ShownRoute | null, selected: number | null) => setRoadShown(route ? { route, selected } : null),
-    [],
-  );
-  const clearRoadIntent = useCallback(() => setRoadIntent(null), []);
+  /** The lines Directions and a saved road route's page or card draw, each its own (directions/shown-line.ts). */
+  const lines = useShownLines();
+  const showRoadRoute = lines.showSaved;
   const [profilePoint, setProfilePoint] = useState<LatLon | null>(null);
   /** The menu for a point on the map; `keyboard` when it was opened for the centre from the keyboard, which then has it back. */
   const [contextMenu, setContextMenu] = useState<{
@@ -325,8 +305,8 @@ export default function MapsPage() {
   const directions = useDirections({
     engine,
     home: directionsHome ? { name: directionsHome.name, lat: directionsHome.lat, lon: directionsHome.lon, at: directionsHome.at } : null,
-    enabled: !isDesktop,
-    onShow: showRoadRoute,
+    enabled: true,
+    onShow: lines.showPlanned,
   });
   const phoneDirections = !isDesktop && directions.active;
   /** The task in hand on a phone (task/): its bar at the top in place of the search bar, its sheet at the foot. */
@@ -348,6 +328,8 @@ export default function MapsPage() {
   useHideBottomBar(phoneTask !== null);
   /** Where a task's bar goes, and how tall its sheet is, for the map to keep what the task shows clear of it. */
   const [taskBar, setTaskBar] = useState<HTMLElement | null>(null);
+  /** The panel beside the map on a wide screen, which the picker of a route's point lies over. */
+  const [panelBox, setPanelBox] = useState<HTMLElement | null>(null);
   const [{ height: taskHeight, full: taskFull }, setTaskSheet] = useState({ height: 0, full: false });
   const inTask = phoneTask !== null;
   useTaskFocus(phoneTask);
@@ -487,16 +469,16 @@ export default function MapsPage() {
 
   // ── Opening things ──
 
-  /** A tab of the wide panel, or on a phone a page of the sheet; Layers and Offline maps are the Layers sheet there. */
+  /** A page of the sheet or the wide panel; Layers and Offline maps are behind the Layers button (a sheet, or a popover). */
   const { setLayersAt } = browse;
   const showPanel = useCallback(
     (tab: StoredTab) => {
-      const target = isDesktop ? null : phoneTarget(tab);
+      const target = phoneTarget(tab);
       if (target && "layers" in target) return setLayersAt(target.layers);
       setPanel({ open: true, tab });
       setDetent((current) => (current === "peek" ? "half" : current));
     },
-    [setPanel, isDesktop, setLayersAt],
+    [setPanel, setLayersAt],
   );
 
   /** A saved place's form: on a wide screen what opening a place is; on a phone what Edit on its card opens. */
@@ -514,7 +496,7 @@ export default function MapsPage() {
       if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
       // On a phone the place is a task whose sheet comes up over the foot of the map: once it has, the place is slid
       // into the clear map above it if it is under it.
-      if (!window.matchMedia("(min-width: 48rem)").matches) setReveal({ lat: marker.lat, lon: marker.lon });
+      if (!isWideNow()) setReveal({ lat: marker.lat, lon: marker.lon });
     },
     [engine, showPanel, unpick],
   );
@@ -602,9 +584,9 @@ export default function MapsPage() {
     const tab = params.get("tab");
     if (tab === "routes" && params.get("road") === "1") {
       setFinding(false);
-      // On a phone, Directions itself; on a wide screen, the form in the panel.
-      if (window.matchMedia("(min-width: 48rem)").matches) setRoadRouting(true);
-      else return directions.start({});
+      // Directions itself: its bar on a phone, the head of the panel on a wide screen.
+      setPanel((current) => ({ ...current, open: true }));
+      return directions.start({});
     }
     // On a phone, places, routes and sun open that page of the sheet, layers and offline the Layers sheet (showPanel).
     if (tab && (PANEL_TABS as readonly string[]).includes(tab)) showPanel(tab as PanelTab);
@@ -615,17 +597,13 @@ export default function MapsPage() {
     const offline = new URLSearchParams(location.search).get("offline");
     if (offline === "places") navigate("/maps/data?names=1", { replace: true });
     else if (offline === "roads") navigate("/maps/data?add=1&kinds=roads", { replace: true });
-    else if (offline === "draw" && !window.matchMedia("(min-width: 48rem)").matches) {
-      // On a phone an area is drawn on the map with its card in the sheet's place, not inside the Layers sheet over it.
+    else if (offline === "draw") {
+      // An area is drawn on the map with its card in the sheet's place, not inside the Layers sheet or popover over it.
       browse.setDrawingArea(true);
       setDetent("peek");
-    } else if (offline === "region" || offline === "draw" || offline === "imagery") {
+    } else if (offline === "region" || offline === "imagery") {
       const preset = new URLSearchParams(location.search).get("preset");
-      setOfflineIntent(
-        offline === "imagery"
-          ? { type: "imagery" }
-          : { type: "add", ...(preset ? { presetId: preset } : {}), ...(offline === "draw" ? { draw: true } : {}) },
-      );
+      setOfflineIntent(offline === "imagery" ? { type: "imagery" } : { type: "add", ...(preset ? { presetId: preset } : {}) });
       showPanel("offline");
     }
   }, [location.key]);
@@ -687,13 +665,17 @@ export default function MapsPage() {
     engine.setOverlay("o-track-ends", data.ends);
   }, [engine, geometries, tracks.data, trackId, reshapingId, routePreview]);
 
+  // A saved route's line while its page or card has it, else Directions' route, or its two ends while it has none.
+  const roadShown = useMemo(
+    () => roadLine({ saved: lines.saved, planned: lines.planned, active: directions.active, points: directions.points }),
+    [lines.saved, lines.planned, directions.active, directions.points],
+  );
   useEffect(() => {
-    // While a route is being planned on a phone its two ends are marked, so that the map says what was asked.
     engine?.setOverlay(
       ROAD_ROUTE_SOURCE,
-      !roadShown && phoneDirections ? endsData(directions.points) : shownRouteData(roadShown?.route ?? null, roadShown?.selected ?? null),
+      roadShown && "ends" in roadShown ? endsData(roadShown.ends) : shownRouteData(roadShown?.route ?? null, roadShown?.selected ?? null),
     );
-  }, [engine, roadShown, phoneDirections, directions.points]);
+  }, [engine, roadShown]);
 
   // The middle of the map is marked while the map itself has the keyboard, so "add a point at the centre" can be aimed.
   useEffect(() => {
@@ -713,7 +695,7 @@ export default function MapsPage() {
     engine?.setOverlay("o-profile", pointData(selectedTrack ? profilePoint : null));
   }, [engine, profilePoint, selectedTrack]);
 
-  const offlineVisible = isDesktop ? panel.tab === "offline" && panel.open : browse.layersAt === "offline" || browse.drawingArea;
+  const offlineVisible = browse.layersAt === "offline" || browse.drawingArea;
   useEffect(() => {
     engine?.setOverlay("o-coverage", offlineVisible ? coverageData(overview.data?.regions ?? []) : EMPTY);
   }, [engine, offlineVisible, overview.data]);
@@ -847,45 +829,9 @@ export default function MapsPage() {
     engine?.setCursor(tool === "browse" || tool === "print" ? "" : "crosshair");
   }, [engine, tool]);
 
-  // "Fit" and "fly" should land in the part of the map that is not under the chrome.
-  useEffect(() => {
-    if (!engine) return;
-    // On a phone the search box is across the top; what it takes is measured, as larger text makes it taller.
-    const top = isDesktop && !compact ? 16 : clear.top;
-    const height = area.current?.clientHeight ?? 0;
-    // On a phone: the sheet (at most half the height, as "full" hides the map anyway) and, above it, the readout
-    // with whatever is written under it (while the sheet is lowered, today's sunrise and sunset) and the credits.
-    // A page being laid out on a phone has the sheet, not a card: no room is kept for a card to come up into, nor for
-    // the coordinates that have stepped aside for it. The box then has all of the clear map, and the centre its middle.
-    const cardless = !isDesktop && tool === "print";
-    const foot = cardless ? clear.bottom : clear.held;
-    // A compact wide screen has no sheet: only the readout at the foot.
-    const under = isDesktop
-      ? compact
-        ? foot
-        : 0
-      : inTask
-        ? taskHeight + clear.bottom
-        : detentHeight(detent === "peek" ? "peek" : "half", height, peekHeight) + foot;
-    // The centre is kept two fifths of the way down the clear part of the map, not half way: a card that comes up
-    // from the foot of it (which may take three fifths, less a margin; see maps.css) then never covers the centre,
-    // and the map does not have to move when a card appears or grows.
-    const fifth = (isDesktop && !compact) || cardless || inTask ? 0 : Math.max(0, height - top - under) * 0.2;
-    const sheet = under + fifth;
-    // Room kept at the foot that nothing lies over: the fifth for a card, and what is held while something is in hand.
-    const spare = fifth + (foot - clear.bottom);
-    // A short screen (a phone on its side) keeps some map clear whatever lies over it.
-    const bottom = Math.max(0, Math.min(sheet, height - top - 96));
-    // A phone's sheet covers the lower part of the map, so there the camera keeps the space all the time and the
-    // centre of the map is in the part that shows. On a wide screen nothing lies over the middle of the map.
-    // The column of map buttons on the right is 44 px wide, 12 px in from the edge: a phone's and a compact wide
-    // screen's camera do not keep that room (the centre stays the middle), but a fit does, so a route never ends under it.
-    const wide = isDesktop && !compact;
-    engine.setPadding({ top, right: wide ? 56 : 0, bottom, left: 0 }, !isDesktop || compact, spare, wide ? 0 : 56);
-    // The cross that marks the centre is 20 px across: a card at the foot stops 12 px short of it.
-    const centre = top + Math.max(0, height - top - bottom) / 2;
-    setDockRoom(isDesktop && !compact ? undefined : Math.max(0, Math.round(height - centre - 22)));
-  }, [engine, isDesktop, compact, detent, peekHeight, clear, tool, inTask, taskHeight]);
+  // "Fit" and "fly" should land in the part of the map that is not under the chrome (use-map-padding.ts).
+  const printing = tool === "print";
+  const dockRoom = useMapPadding({ engine, area, isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight });
 
   // The route of Directions is fitted again into what is left when the sheet under it changes height (the answer
   // comes, the steps are put away), so that it is never under the sheet.
@@ -999,7 +945,7 @@ export default function MapsPage() {
   // one at the middle of the map.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || document.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"]')) return;
+      if (event.defaultPrevented || document.querySelector('[role="dialog"]:not([hidden]),[role="alertdialog"],[role="menu"]')) return;
       if (event.key === "Escape") {
         if (moving) {
           event.preventDefault();
@@ -1059,27 +1005,19 @@ export default function MapsPage() {
     setMoving(null);
     setTool(next);
     // The page's box and the box of a region being downloaded are the same box on the map: one at a time.
-    if (next === "print" && panel.tab === "offline") setPanel((current) => ({ ...current, tab: "places" }));
     if (next === "print") browse.setDrawingArea(false);
     // On a phone the sheet would cover the map being clicked on; a task has a sheet of its own.
     setDetent("peek");
     // On a phone the hint is a card in the sheet's place (below); a message there lay over the sheet's tabs.
     if (next === "add-place" && isDesktop) toast(`${pressWord()} the map where the place is.`, { id: ADD_PLACE_HINT });
   };
-  /** Road route opened in the Routes tab with one end set: from the menu at a point, or a found place's card. */
-  const startRoadRoute = (role: RoadRouteIntent["role"], point: RoadRouteIntent["point"]) => {
+  /** Directions with one end set: from the menu at a point, a found place's card, Nearest. A wide panel is opened for it. */
+  const startRoadRoute = (role: "from" | "to", point: RoutePointChoice) => {
     setContextMenu(null);
     setPin(null);
     if (tool === "draw") closeDrawing();
-    if (!isDesktop) {
-      directions.start({ ...(role === "from" ? { from: point } : { to: point }), here: hereNow() });
-      return;
-    }
-    setFinding(false);
-    setRoadRouting(true);
-    setRoadIntent({ role, point, at: Date.now() });
-    setPanel({ open: true, tab: "routes" });
-    setDetent(FORM_DETENT);
+    if (isDesktop) setPanel((current) => ({ ...current, open: true }));
+    directions.start({ ...(role === "from" ? { from: point } : { to: point }), here: hereNow() });
   };
 
   const changeTool = (next: Tool) => {
@@ -1380,10 +1318,12 @@ export default function MapsPage() {
     });
     // A route found in OpenStreetMap is credited while it is on the map, whatever the map beneath it is.
     const withImagery = [...satellite.credits, ...reference.credits, ...base];
-    return routePreview || roadShown || anyFoundRoute(geometries) ? [...withImagery, ROUTE_CREDIT] : withImagery;
+    return routePreview || (roadShown && !("ends" in roadShown)) || anyFoundRoute(geometries)
+      ? [...withImagery, ROUTE_CREDIT]
+      : withImagery;
   }, [sources.data, hasTiles, hillshade, contours, geometries, routePreview, roadShown, satellite.credits, reference.credits]);
   // Not while a route is being planned: that panel says what it needs itself.
-  const firstUse = sources.isSuccess && !hasTiles && !mapDownloading && !firstUseDismissed && !offlineVisible && !roadRouting;
+  const firstUse = sources.isSuccess && !hasTiles && !mapDownloading && !firstUseDismissed && !offlineVisible && !directions.active;
   const openOffline = (intent: OfflineIntent) => {
     setOfflineIntent(intent);
     showPanel("offline");
@@ -1470,8 +1410,7 @@ export default function MapsPage() {
    */
   const formInSheet =
     !isDesktop &&
-    ((panel.tab === "places" && draft !== null) ||
-      (panel.tab === "routes" && !routeDraft && (roadRouting || finding || phoneSaved !== null)));
+    ((panel.tab === "places" && draft !== null) || (panel.tab === "routes" && !routeDraft && (finding || phoneSaved !== null)));
 
   /** Puts down what is in hand at a point: the menu, a place being changed or moved, a found point. */
   const clearHand = () => {
@@ -1487,12 +1426,12 @@ export default function MapsPage() {
     page,
     busy: tool !== "browse" || Boolean(pin || moving || draft) || inTask,
     map: { engine, format, markers, tracks, allTracks, detent },
-    ui: { setPanel, setDetent, navigate, raiseSheet, lowerSheet, showSun },
+    ui: { setPanel, setDetent, raiseSheet, lowerSheet, showSun },
     open: { openMarker, editMarker, openTrack, startMove, moveFromList, startRoadRoute, changeTool, hereNow },
     place: { draft, setDraft, savedDraft, saveDraft, saveMarker, deleteMarker },
     route: {
       ...{ routeDraft, setRouteDraft, saveRoute, terrainBounds, nameRequested, nameShown, addAtCentre, saveDrawnRoute, closeDrawing },
-      ...{ startDrawing, roadRouting, setRoadRouting, roadIntent, clearRoadIntent, showRoadRoute, phoneSaved, setPhoneSaved, directions },
+      ...{ startDrawing, showRoadRoute, phoneSaved, setPhoneSaved, directions },
       ...{
         finding,
         setFinding,
@@ -1521,19 +1460,13 @@ export default function MapsPage() {
     hand: { clearHand, setPin, reachable, pointRange },
   });
 
-  const tabs = (
-    <PanelTabs
-      tab={deskTab}
-      onTabChange={(tab) => {
-        setPanel({ open: true, tab });
-        if (tab === "offline" && tool === "print") leaveTool();
-      }}
-      onTabPress={() => setDetent((current) => (current === "peek" ? "half" : current))}
-      counts={{ places: markers.data?.length, routes: tracks.data?.length }}
-    >
-      {phone.bodies}
-    </PanelTabs>
-  );
+  /** What finds roads, streets or a turn for Directions, on a phone and in the wide panel alike. */
+  const routeHelp = {
+    onOpenNetworks: (countries?: readonly string[]) => navigate(addRoadsLink(countries)),
+    onOpenStreets: (country?: string | null) => navigate(`/maps/data?streets=1${country ? `&country=${country}` : ""}`),
+    onFitLine: ({ at: [lon, lat] }: { at: [number, number] }) =>
+      engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 }),
+  };
 
   const panelVisible = isDesktop ? panel.open : detent !== "peek";
   // On a phone the sheet would cover the map a point is about to be chosen on, and says the same as the card does.
@@ -1549,7 +1482,10 @@ export default function MapsPage() {
     leaveTool();
     openOffline({ type: "add" });
   };
-  /** What the panel beside the map holds: its three tabs, or the tool that has taken it over. */
+  /**
+   * What the panel beside the map holds: Directions at its head and the Maps list under it (or the page it leads to),
+   * or the tool that has taken it over. On a phone, the sheet's Maps list or page.
+   */
   const panelBody =
     tool === "sight" ? (
       <SightPanel
@@ -1561,7 +1497,18 @@ export default function MapsPage() {
         onOpenOffline={sightOffline}
       />
     ) : isDesktop ? (
-      tabs
+      <>
+        <DirectionsPanel
+          directions={directions}
+          help={routeHelp}
+          hereNow={hereNow}
+          onWhole={() => {
+            directions.setStep(null);
+            if (directions.result) engine?.fitBounds(directionsBounds(directions.result));
+          }}
+        />
+        <div className="flex min-h-[18rem] flex-1 flex-col">{phone.sheetBody}</div>
+      </>
     ) : (
       phone.sheetBody
     );
@@ -1630,7 +1577,7 @@ export default function MapsPage() {
       reachable.card
     ) : pointRange.card ? (
       pointRange.card
-    ) : browse.drawingArea && !isDesktop ? (
+    ) : browse.drawingArea ? (
       <Suspense fallback={null}>
         <DrawAreaCard engine={engine} onDone={() => browse.setDrawingArea(false)} />
       </Suspense>
@@ -1739,10 +1686,38 @@ export default function MapsPage() {
   };
   const tools = mapTools(toolsInput);
 
-  // Whether the wide screen's map is compact (see `compact`): narrower than 30rem, or shorter than its column of tools
-  // (zoom and every tool, about 2.17rem each with the hairlines and the gaps between blocks, or 45 px each under a
-  // finger, where they are 44 px whatever the size of the text) above the line of credits.
-  const toolCount = tools.length + 2;
+  /**
+   * The Layers and Tools lists: sheets from the foot on a phone, popovers from their named buttons over a wide map. The
+   * same lists either way (browse/layers-sheet.tsx, browse/tools-sheet.tsx).
+   */
+  const named = (word: "Layers" | "Tools") =>
+    word === "Layers" ? <NamedMapButton icon={<Layers />} word="Layers" /> : <WideToolsButton tools={tools} />;
+  const layersList = (
+    <LayersSheet
+      at={inTask ? null : browse.layersAt}
+      onAt={browse.setLayersAt}
+      tools={tools}
+      things={phone.bodies.layers}
+      offline={phone.bodies.offline}
+      trigger={isDesktop ? named("Layers") : undefined}
+    />
+  );
+  const toolsList = (
+    <ToolsSheet
+      open={browse.toolsOpen && !inTask}
+      onOpenChange={browse.setToolsOpen}
+      tools={tools}
+      trigger={isDesktop ? named("Tools") : undefined}
+      here={{
+        onReach: () => engine && phone.atPoint.reach(engine.getCenter()),
+        onSun: () => engine && phone.atPoint.sun(engine.getCenter(), "The centre of the map"),
+        onRange: () => engine && phone.atPoint.range(engine.getCenter()),
+      }}
+    />
+  );
+
+  // Whether the wide screen's map is compact (see `compact`): narrower than 30rem, or shorter than its column of named
+  // buttons (six, about 3.6rem each with the gaps) above the line of credits.
   useEffect(() => {
     const element = area.current;
     if (!isDesktop || !element || typeof ResizeObserver === "undefined") {
@@ -1755,14 +1730,14 @@ export default function MapsPage() {
       if (element.clientWidth === 0 || element.clientHeight === 0) return;
       const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       const narrow = element.clientWidth < 30 * rem;
-      const short = element.clientHeight - 3 * rem < toolCount * (coarse ? 45 : 2.17 * rem);
+      const short = element.clientHeight - 3 * rem < 6 * 3.6 * rem;
       setCompact(narrow || short);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [isDesktop, toolCount, coarse]);
+  }, [isDesktop]);
 
   const mapNotice =
     loadError || sources.isError ? (
@@ -1821,17 +1796,23 @@ export default function MapsPage() {
   return (
     <div
       data-map-style={mapStyle}
+      // The sheet at the leading edge (an iPad held upright): maps.css lays it, a task's sheet and the map's furniture out.
+      data-sheet-side={side ? "" : undefined}
       // On a phone Maps has the whole height: no app bar at the top (ownsTopBar in components/shell-bars.ts), the room of
-      // a notch kept in the spine's colour, and the bar of screens at the foot unless a task has put it away.
+      // a notch kept in the spine's colour, and the bar of screens at the foot unless a task has put it away. An iPad
+      // held upright has the phone's model beside the rail of screens, with no bar at the foot.
       className={cn(
-        "outpost-fill relative isolate flex h-dvh overflow-hidden max-md:bg-spine max-md:pt-[env(safe-area-inset-top)]",
-        inTask ? "max-md:flex-col" : "max-md:pb-[var(--mobile-nav-height,calc(3.5rem+env(safe-area-inset-bottom)))]",
+        "outpost-fill relative isolate flex h-dvh overflow-hidden",
+        !isDesktop && "bg-spine pt-[env(safe-area-inset-top)]",
+        inTask ? !isDesktop && "flex-col" : !isDesktop && !side && "pb-[var(--mobile-nav-height,calc(3.5rem+env(safe-area-inset-bottom)))]",
       )}
     >
       {/* The bar of the task in hand on a phone is put here by the task (task/frame.tsx). */}
       {isDesktop ? null : <div ref={setTaskBar} className="contents" />}
       {isDesktop && panel.open ? (
-        <DesktopPanel onCollapse={() => setPanel((current) => ({ ...current, open: false }))}>{panelBody}</DesktopPanel>
+        <DesktopPanel ref={setPanelBox} onCollapse={() => setPanel((current) => ({ ...current, open: false }))}>
+          {panelBody}
+        </DesktopPanel>
       ) : null}
 
       {/* biome-ignore lint/a11y/noStaticElementInteractions: a place to drop files, not a control; the same import is a button in the Routes tab */}
@@ -1875,7 +1856,7 @@ export default function MapsPage() {
         {/* The point "the centre of the map" means, wherever something on screen is reading it: the readout while it
             says "Centre", the Sun tab, and a route drawn from the keyboard, where it is where the next point will go. */}
         {/* Not over a route being read: only while a point of it is chosen on the map, where the cross is the point. */}
-        {engine && (isDesktop || (inTask ? taskCross && !taskFull : detent !== "full")) ? (
+        {engine && (isDesktop || (inTask ? taskCross && (side || !taskFull) : side || detent !== "full")) ? (
           <CentreMark
             engine={engine}
             always={
@@ -1888,7 +1869,7 @@ export default function MapsPage() {
 
         <MapFurniture
           phone={!isDesktop || compact}
-          covered={!isDesktop && (inTask ? taskFull : detent === "full")}
+          covered={!isDesktop && !side && (inTask ? taskFull : detent === "full")}
           docked={docked && !inTask}
           dockRoom={dockRoom}
           onClear={onClear}
@@ -1941,17 +1922,17 @@ export default function MapsPage() {
             )
           }
           tools={
-            isDesktop && !compact ? (
-              <MapControls
-                className="pointer-events-auto ml-auto"
-                {...toolsInput}
+            isDesktop ? (
+              // A wide screen's column of named buttons: Layers, Tools, Where I am, North up, the zooms.
+              <WideMapButtons
+                className={cn("pointer-events-auto ml-auto", compact && "flex-1")}
+                view={tools}
+                layers={layersList}
+                tools={toolsList}
                 onZoomIn={() => engine?.zoomIn()}
                 onZoomOut={() => engine?.zoomOut()}
+                disabled={!engine}
               />
-            ) : compact ? (
-              // A compact wide screen keeps the column of icons with More under it: it has a pointer to hover the icons
-              // with and the panel beside the map, and gets named map buttons of its own in part 4.
-              <MapToolColumn tools={tools} />
             ) : (
               // On a phone: Where I am, North up and Tools; the layers are behind the Layers button at the end of the
               // search bar. While a task is in hand Tools is put away with the search bar.
@@ -1982,7 +1963,7 @@ export default function MapsPage() {
               onFormatChange={setFormat}
               credits={engine ? credits : []}
               // A task's sheet that leaves under 240 px of map: the credits fold to one word, clear of what the task shows.
-              tight={inTask && (area.current?.clientHeight ?? 0) - taskHeight < 240}
+              tight={inTask && !side && (area.current?.clientHeight ?? 0) - taskHeight < 240}
               heights={{ terrain: sources.data?.hasTerrain ?? false, onGetTerrain: () => openOffline({ type: "add" }) }}
               underReadout={
                 engine && (sunLine || isDesktop) ? (
@@ -1999,9 +1980,10 @@ export default function MapsPage() {
               // The same while a page to print is laid out, when the sheet is raised and the box has what map is left:
               // with the coordinates there, the box on a phone in a browser was 55 px across, too small to take hold of.
               className={cn(
-                "w-full max-md:flex-col max-md:flex-nowrap max-md:items-stretch",
+                "w-full",
+                !isDesktop && "flex-col flex-nowrap items-stretch",
                 // A task keeps the map for what it shows: the coordinates and the sun times step aside while it is in hand.
-                (repeaters.ranging || tool === "print" || inTask) && "max-md:[&_.outpost-readout-row]:hidden",
+                !isDesktop && (repeaters.ranging || tool === "print" || inTask) && "[&_.outpost-readout-row]:hidden",
               )}
             />
           }
@@ -2049,15 +2031,7 @@ export default function MapsPage() {
         {phoneDirections ? (
           <TaskFrameProvider value={taskFrame}>
             <DirectionsBar directions={directions} />
-            <DirectionsSheet
-              directions={directions}
-              onOpenNetworks={(countries) => navigate(addRoadsLink(countries))}
-              onOpenStreets={(country) => navigate(`/maps/data?streets=1${country ? `&country=${country}` : ""}`)}
-              onFitLine={(line) => {
-                const [lon, lat] = line.at;
-                engine?.fitBounds([lon - 0.002, lat - 0.0013, lon + 0.002, lat + 0.0013], { maxZoom: 17 });
-              }}
-            />
+            <DirectionsSheet directions={directions} {...routeHelp} />
           </TaskFrameProvider>
         ) : phoneTask === "find-route" ? (
           <TaskFrameProvider value={taskFrame}>
@@ -2165,40 +2139,25 @@ export default function MapsPage() {
 
       {!isDesktop ? (
         <>
-          <LayersSheet
-            at={inTask ? null : browse.layersAt}
-            onAt={browse.setLayersAt}
-            tools={tools}
-            things={phone.bodies.layers}
-            offline={phone.bodies.offline}
-          />
-          <ToolsSheet
-            open={browse.toolsOpen && !inTask}
-            onOpenChange={browse.setToolsOpen}
-            tools={tools}
-            here={{
-              onReach: () => engine && phone.atPoint.reach(engine.getCenter()),
-              onSun: () => engine && phone.atPoint.sun(engine.getCenter(), "The centre of the map"),
-              onRange: () => engine && phone.atPoint.range(engine.getCenter()),
-            }}
-          />
+          {layersList}
+          {toolsList}
         </>
       ) : null}
 
-      {/* Mounted before it is wanted, so that it is shown and focused inside the press that asks for it (directions/picker.tsx). */}
-      {!isDesktop ? (
-        <DirectionsPicker
-          directions={directions}
-          markers={markers.data ?? []}
-          home={directions.home}
-          getCenter={() => engine?.getCenter() ?? null}
-          whereIAm={whereIAmState({ supported: locate.supported, secure: window.isSecureContext, finding: hereFor !== null })}
-          onWhereIAm={(target) => {
-            setHereFor(target);
-            if (locate.state === "off") locate.start();
-          }}
-        />
-      ) : null}
+      {/* Mounted before it is wanted, so that it is shown and focused inside the press that asks for it (directions/picker.tsx).
+          On a wide screen it lies over the panel, its field where the From and To rows are. */}
+      <DirectionsPicker
+        over={isDesktop ? panelBox : null}
+        directions={directions}
+        markers={markers.data ?? []}
+        home={directions.home}
+        getCenter={() => engine?.getCenter() ?? null}
+        whereIAm={whereIAmState({ supported: locate.supported, secure: window.isSecureContext, finding: hereFor !== null })}
+        onWhereIAm={(target) => {
+          setHereFor(target);
+          if (locate.state === "off") locate.start();
+        }}
+      />
 
       <NearestDialog
         open={nearestOpen}

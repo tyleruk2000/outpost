@@ -1,7 +1,7 @@
 /**
- * Browsing on a phone (docs/development/maps-redesign.md, part 2): the sheet at the foot is the
- * Maps list, or one of the three pages it leads to; Layers and Offline maps are behind the
- * Layers button over the map. These are the words for which is which, and for what a `?tab=`
+ * Browsing (docs/development/maps-redesign.md, parts 2 and 4): the sheet at the foot of a phone,
+ * and the panel under Directions on a wide screen, is the Maps list, or one of the three pages it
+ * leads to; Layers and Offline maps are behind the Layers button over the map. These are the words for which is which, and for what a `?tab=`
  * link or the tab kept on the device opens.
  */
 import type { PanelTab } from "../side-panel";
@@ -33,9 +33,4 @@ export function phoneTarget(tab: string | null): PhoneTarget | null {
 export function phonePage(stored: StoredTab): SheetPage {
   const target = phoneTarget(stored);
   return target && "page" in target ? target.page : "maps";
-}
-
-/** The tab the wide panel shows for what is kept: the phone's Maps list is Places there until the panel has a Maps list of its own. */
-export function wideTab(stored: StoredTab): PanelTab {
-  return stored === "maps" ? "places" : stored;
 }

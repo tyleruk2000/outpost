@@ -7,20 +7,23 @@
  */
 import type { RoadCoverageCountry, RoadCoverageResponse, StreetsEstimate, StreetsStatusResponse } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ReactElement } from "react";
+import { type ReactElement, useState } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { contentText } from "@/features/print-kit";
 import { StreetsNotInstalled, WalkDetails, walkCostLine } from "../data-page/streets-build";
+import { DirectionsPanel } from "../directions/directions-panel";
+import { DirectionsPicker } from "../directions/picker";
+import { useDirections } from "../directions/use-directions";
 import { PRINT_OVERLAYS } from "../print/overlays";
 import { reachData, reachSentence, setReachShown } from "../reach/reach-map";
 import { useReach } from "../reach/reach-tool";
 import { streetsRouteData } from "./layers";
-import { RoadRoutePanel } from "./road-route-panel";
 import { routeCardDocument } from "./route-card";
-import { endTurnsTitle, reachTimeText, streetsAsPlainText, turnsSummary } from "./street-words";
+import { SavedRoadRoutePage } from "./saved-route-page";
+import { endTurnsTitle, reachTimeText, streetsAsPlainText, streetsTitle, turnsSummary } from "./street-words";
 import { DOOR_TRIP, HILLY_WALK, NO_STREETS, NOT_INSTALLED, REACH_MAIN_ROADS, READY, WALK } from "./test-streets";
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
@@ -103,31 +106,53 @@ const markers = [
   updatedAt: 0,
 }));
 
-function panel() {
-  const props = {
-    onClose: vi.fn(),
-    onShow: vi.fn(),
-    onNeedMap: vi.fn(),
-    onOpenNetworks: vi.fn(),
-    onOpenStreets: vi.fn(),
-    onIntentHandled: vi.fn(),
-  };
-  const engine = { getCenter: () => ({ lat: 49, lon: 2 }), fitBounds: vi.fn() };
-  show(<RoadRoutePanel engine={engine} markers={markers} intent={null} {...props} />);
-  return { ...props, engine };
+const onShow = vi.fn();
+const onOpenStreets = vi.fn();
+const engine = { getCenter: () => ({ lat: 49, lon: 2 }), fitBounds: vi.fn() };
+
+/** Directions as a wide screen has it: the head of the panel, with the picker over it (directions/). */
+function Planner() {
+  const directions = useDirections({ engine, home: null, enabled: true, onShow });
+  const [over, setOver] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <aside ref={setOver} aria-label="Panel">
+        <DirectionsPanel
+          directions={directions}
+          help={{ onOpenNetworks: () => {}, onOpenStreets, onFitLine: () => {} }}
+          hereNow={() => null}
+          onWhole={() => {}}
+        />
+      </aside>
+      <DirectionsPicker
+        directions={directions}
+        markers={markers}
+        home={null}
+        getCenter={() => ({ lat: 49, lon: 2 })}
+        whereIAm={{ state: "ready" }}
+        onWhereIAm={() => {}}
+        over={over}
+      />
+    </>
+  );
 }
 
-async function choosePlace(label: string, name: string) {
-  await userEvent.click(screen.getByLabelText(label));
-  await userEvent.click(within(screen.getByRole("list", { name: "Saved places" })).getByRole("button", { name }));
+/** Directions from Fetcham to Chamonix: the end first, then the start it asks for. */
+async function planner(way?: string) {
+  onShow.mockClear();
+  onOpenStreets.mockClear();
+  show(<Planner />);
+  await userEvent.click(screen.getByRole("button", { name: /^To: / }));
+  await userEvent.click(within(screen.getByRole("dialog", { name: "Where to?" })).getByRole("option", { name: /^Chamonix/ }));
+  await userEvent.click(within(screen.getByRole("dialog", { name: "Where from?" })).getByRole("option", { name: /^Fetcham/ }));
+  if (way)
+    await userEvent.click(within(await screen.findByRole("radiogroup", { name: "Way of travelling" })).getByRole("radio", { name: way }));
 }
 
 describe("ways of travelling", () => {
   it("offers no choice where the streets service is not installed, and says once how to add it", async () => {
     serve(NOT_INSTALLED);
-    panel();
-    expect(await screen.findByRole("heading", { name: "Directions" })).toBeInTheDocument();
-    await screen.findByRole("button", { name: "Plan route" });
+    await planner();
     expect(await screen.findByText(/come with an optional add-on for the streets/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "How to turn it on" })).toHaveAttribute(
       "href",
@@ -139,17 +164,16 @@ describe("ways of travelling", () => {
 
   it("says in one line why a way cannot be used yet, with the step that puts it right", async () => {
     serve(NO_STREETS);
-    const { onOpenStreets } = panel();
+    await planner();
     const ways = await screen.findByRole("radiogroup", { name: "Way of travelling" });
     for (const name of ["Drive", "Door to door", "Walk", "Cycle"]) expect(within(ways).getByRole("radio", { name })).toBeInTheDocument();
     await userEvent.click(within(ways).getByRole("radio", { name: "Walk" }));
-    expect(screen.getByText("Walking routes need street detail, built once on this device.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Plan route" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Add walking and cycling" }));
+    expect(
+      await screen.findByText(/^Walking routes( in United Kingdom)? need street detail, built once on this device\.$/),
+    ).toBeInTheDocument();
+    expect(sent.filter((each) => each.path === "/api/streets/route")).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: /^Add walking and cycling/ }));
     expect(onOpenStreets).toHaveBeenCalled();
-    // Drive still plans on the main roads, as before.
-    await userEvent.click(within(ways).getByRole("radio", { name: "Drive" }));
-    expect(await screen.findByRole("button", { name: "Plan route" })).toBeInTheDocument();
   });
 
   it("says a build under way, with its step", async () => {
@@ -166,11 +190,8 @@ describe("ways of travelling", () => {
         expectedMs: 3_600_000,
       },
     });
-    panel();
-    await userEvent.click(
-      within(await screen.findByRole("radiogroup", { name: "Way of travelling" })).getByRole("radio", { name: "Cycle" }),
-    );
-    expect(screen.getByText(/Street detail is being built on this device, step 3 of 5/)).toBeInTheDocument();
+    await planner("Cycle");
+    expect(await screen.findByText(/Street detail is being built on this device, step 3 of 5/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "See its progress" })).toBeInTheDocument();
   });
 });
@@ -178,15 +199,9 @@ describe("ways of travelling", () => {
 describe("door to door", () => {
   it("plans with the owner's lines, the turns at each end folded under them", async () => {
     serve(READY, { "/api/streets/route": DOOR_TRIP });
-    const { onShow } = panel();
-    await userEvent.click(
-      within(await screen.findByRole("radiogroup", { name: "Way of travelling" })).getByRole("radio", { name: "Door to door" }),
-    );
-    await choosePlace("From", "Fetcham");
-    await choosePlace("To", "Chamonix");
-    await userEvent.click(screen.getByRole("button", { name: "Plan route" }));
-    expect(await screen.findByRole("heading", { name: "Leatherhead to Chamonix" })).toBeInTheDocument();
-    expect(sent.find((each) => each.path === "/api/streets/route")?.body).toEqual({
+    await planner("Door to door");
+    const directions = await screen.findByRole("list", { name: "Directions" });
+    expect(sent.filter((each) => each.path === "/api/streets/route").at(-1)?.body).toEqual({
       points: [
         { lat: 51.2905, lon: -0.3555, name: "Fetcham" },
         { lat: 45.9237, lon: 6.8694, name: "Chamonix" },
@@ -196,7 +211,6 @@ describe("door to door", () => {
       crossing: "any",
     });
     expect(onShow).toHaveBeenLastCalledWith(DOOR_TRIP, null);
-    const directions = screen.getByRole("list", { name: "Directions" });
     for (const title of ["M25", "M20 - Folkestone", "N205 - Chamonix"])
       expect(within(directions).getAllByText(title).length).toBeGreaterThan(0);
     // The ends, folded: what they are and how many turns.
@@ -208,7 +222,8 @@ describe("door to door", () => {
     expect(start).toHaveAttribute("open");
     expect(within(start).getByRole("button", { name: /Turn left onto Guildford Road \(B2122\)/ })).toBeVisible();
     expect(within(directions).getByTestId("door-end")).toHaveTextContent("From the N205 to your door");
-    // And in the plain text, 48 characters a line at most.
+    // And in the plain text, under Print, 48 characters a line at most.
+    await userEvent.click(screen.getByRole("button", { name: "Print" }));
     const text = (screen.getByLabelText("The route as plain text") as HTMLTextAreaElement).value;
     expect(text).toContain("From your door to the A24 (2 turns, 2.1 km)");
     expect(text).toContain("  Turn left onto Guildford Road (B2122), 800 m");
@@ -239,13 +254,7 @@ describe("door to door", () => {
 describe("a walk", () => {
   it("is a short list of plain turns", async () => {
     serve(READY, { "/api/streets/route": WALK });
-    panel();
-    await userEvent.click(
-      within(await screen.findByRole("radiogroup", { name: "Way of travelling" })).getByRole("radio", { name: "Walk" }),
-    );
-    await choosePlace("From", "Fetcham");
-    await choosePlace("To", "Chamonix");
-    await userEvent.click(screen.getByRole("button", { name: "Plan route" }));
+    await planner("Walk");
     const list = await screen.findByRole("list", { name: "Directions" });
     expect(
       within(list)
@@ -257,7 +266,7 @@ describe("a walk", () => {
       "Continue onto Downs Lane3.2 km",
       "Arrive at the end, on the left",
     ]);
-    expect(screen.getByText(/about 1 h walking|about 1 hour walking/)).toBeInTheDocument();
+    expect(screen.getByText(/^Walking/)).toBeInTheDocument();
     expect(streetsAsPlainText(WALK)).toContain("Continue onto Downs Lane, 3.2 km");
     const card = contentText(routeCardDocument({ route: WALK, name: "Box Hill", paper: "a4", map: null, made: new Date(0) }).content);
     expect(card).toContain("Take the steps");
@@ -265,13 +274,7 @@ describe("a walk", () => {
 
   it("over terrain: the climb and the steepest stretch under the totals, and on the card a profile and each turn's time", async () => {
     serve(READY, { "/api/streets/route": HILLY_WALK });
-    panel();
-    await userEvent.click(
-      within(await screen.findByRole("radiogroup", { name: "Way of travelling" })).getByRole("radio", { name: "Walk" }),
-    );
-    await choosePlace("From", "Fetcham");
-    await choosePlace("To", "Chamonix");
-    await userEvent.click(screen.getByRole("button", { name: "Plan route" }));
+    await planner("Walk");
     expect(await screen.findByText("↑ 310 m ↓ 280 m")).toBeInTheDocument();
     expect(screen.getByText("310 m of climb, 280 m of descent")).toHaveClass("sr-only");
     expect(screen.getByText(/Steepest: 14% uphill for 250 m, 1\.2 km from the start \(Continue onto Downs Lane\)\./)).toBeInTheDocument();
@@ -286,7 +289,7 @@ describe("a walk", () => {
     expect(JSON.stringify(document.content)).toContain("<svg");
   });
 
-  it("saves under a name like a drive, and opens again as planned, with Save GPX", async () => {
+  it("saves under its own name with one press, and opens again on its page as planned, with Save GPX", async () => {
     const saved = {
       id: "r1",
       name: "Fetcham to Chamonix",
@@ -300,26 +303,32 @@ describe("a walk", () => {
       route: WALK,
     };
     serve(READY, { "/api/streets/route": WALK, "POST /api/roads/routes": saved, "/api/roads/routes/r1": saved });
-    panel();
-    await userEvent.click(
-      within(await screen.findByRole("radiogroup", { name: "Way of travelling" })).getByRole("radio", { name: "Walk" }),
-    );
-    await choosePlace("From", "Fetcham");
-    await choosePlace("To", "Chamonix");
-    await userEvent.click(screen.getByRole("button", { name: "Plan route" }));
-    expect(await screen.findByRole("button", { name: "Save GPX" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Name to save it under")).toHaveValue("Leatherhead to Box Hill");
-    await userEvent.click(screen.getByRole("button", { name: "Save route" }));
+    await planner("Walk");
+    await screen.findByRole("list", { name: "Directions" });
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
-      expect(sent.find((each) => each.path === "/api/roads/routes")?.body).toEqual({ name: "Leatherhead to Box Hill", route: WALK }),
+      expect(sent.find((each) => each.path === "/api/roads/routes")?.body).toEqual({ name: streetsTitle(WALK), route: WALK }),
     );
-    // The saved walk: its own directions, the date it was planned, and nothing planned again.
+    // The saved walk's page: its own directions, the date it was planned, and nothing planned again.
+    const asked = sent.filter((each) => each.path === "/api/streets/route").length;
+    cleanup();
+    show(
+      <SavedRoadRoutePage
+        id="r1"
+        engine={engine}
+        onClose={() => {}}
+        onShow={onShow}
+        onNeedMap={() => {}}
+        onPlanAgain={() => {}}
+        renameByName={false}
+      />,
+    );
     expect(await screen.findByRole("heading", { name: "Fetcham to Chamonix" })).toBeInTheDocument();
     expect(screen.getByText("Walk")).toBeInTheDocument();
     expect(screen.getByText(/Kept as it was planned/)).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: "Directions" })).getByText("Take the steps")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save GPX" })).toBeInTheDocument();
-    expect(sent.filter((each) => each.path === "/api/streets/route")).toHaveLength(1);
+    expect(sent.filter((each) => each.path === "/api/streets/route")).toHaveLength(asked);
   });
 });
 

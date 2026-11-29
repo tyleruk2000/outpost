@@ -51,7 +51,7 @@ const isBoolean = (value: unknown): value is boolean => typeof value === "boolea
  * spare and scrolls inside it. On a phone the card itself is given its greatest height and
  * scrolls (see `mapCard`), and a second place to scroll inside it would only be in the way.
  */
-const CONTAINED = "scroll-quiet md:max-h-[min(24rem,max(8rem,calc(100dvh-32rem)))] md:overflow-y-auto md:pr-1";
+const CONTAINED = "scroll-quiet maps-wide:max-h-[min(24rem,max(8rem,calc(100dvh-32rem)))] maps-wide:overflow-y-auto maps-wide:pr-1";
 
 /** The years the method is good for; see `lib/sun`. */
 const FIRST_DATE = "1900-01-01";

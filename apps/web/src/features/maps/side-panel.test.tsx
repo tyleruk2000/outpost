@@ -1,6 +1,9 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { detentHeight, keyboardFit, MobileSheet, nearestDetent, PanelTabs, PEEK_HEIGHT, typingHeight } from "./side-panel";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { describe, expect, it, vi } from "vitest";
+import { TooltipProvider } from "@/components/ui/misc";
+import { DesktopPanel, detentHeight, keyboardFit, MobileSheet, nearestDetent, PEEK_HEIGHT, typingHeight } from "./side-panel";
 
 describe("the sheet with a phone's keyboard up", () => {
   // The map area of an iPhone at 390 by 664: under the 52 px bar, over the 64 px bar of screens.
@@ -73,39 +76,23 @@ describe("the lowered sheet on a phone", () => {
   });
 });
 
-describe("the tab names", () => {
-  it("head the tab shown at level 2, between the screen's h1 and the tab's own h3s", () => {
+describe("the panel beside the map", () => {
+  it("is named, has the screen's title, a way to the offline maps and a way to hide it, and holds no tab row", async () => {
+    const onCollapse = vi.fn();
     render(
-      <PanelTabs tab="sun" onTabChange={() => {}} counts={{}}>
-        {{ places: <p>places</p>, routes: <p>routes</p>, layers: <p>layers</p>, offline: <p>offline</p>, sun: <h3>Sun at the centre</h3> }}
-      </PanelTabs>,
+      <MemoryRouter>
+        <TooltipProvider>
+          <DesktopPanel onCollapse={onCollapse}>
+            <h2>Directions</h2>
+          </DesktopPanel>
+        </TooltipProvider>
+      </MemoryRouter>,
     );
-    const panel = screen.getByRole("tabpanel");
-    expect(panel.querySelector("h2")).toHaveTextContent("Sun");
-    expect(screen.getByRole("heading", { level: 2, name: "Sun" })).toBeInTheDocument();
-  });
-
-  it("take a second line when they do not fit, instead of sliding off the edge of a row that scrolls", () => {
-    render(
-      <PanelTabs tab="places" onTabChange={() => {}} counts={{ places: 128, routes: 14 }}>
-        {{ places: <p>places</p>, routes: <p>routes</p>, layers: <p>layers</p>, offline: <p>offline</p>, sun: <p>sun</p> }}
-      </PanelTabs>,
-    );
-    const list = screen.getByRole("tablist");
-    // The shared TabsList wraps; the panel adds no scrolling of its own.
-    expect(list).toHaveClass("flex-wrap");
-    expect(list).not.toHaveClass("overflow-x-auto");
-    // Named in full ("Offline maps" is written "Offline", with the full name as the tab's name).
-    expect(screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-label") ?? tab.textContent)).toEqual([
-      "Places128",
-      "Routes14",
-      "Layers",
-      "Offline maps",
-      "Sun",
-    ]);
-    // Written short, so that the five fit on one line in the side panel and at 390 px (an iPhone), and the lowered sheet stays one line high.
-    expect(screen.getByRole("tab", { name: "Offline maps" })).toHaveTextContent(/^Offline$/);
-    // Each is tall enough to touch on a phone.
-    for (const tab of screen.getAllByRole("tab")) expect(tab).toHaveClass("max-md:min-h-[44px]", "max-md:min-w-[44px]");
+    const panel = screen.getByRole("complementary", { name: "Directions, places and routes" });
+    expect(screen.getByRole("heading", { level: 1, name: "Maps" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Offline maps" })).toHaveAttribute("href", "/maps/data");
+    expect(panel.querySelector('[role="tablist"]')).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Hide this panel" }));
+    expect(onCollapse).toHaveBeenCalled();
   });
 });

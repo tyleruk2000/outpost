@@ -6,11 +6,12 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setClockChoice } from "@/lib/clock";
 import { ThemeProvider } from "@/lib/theme";
+import { LayerSwitches } from "../browse/layers-sheet";
 import { FALLBACK_THEME } from "../lib/palette";
 import { buildStyle } from "../lib/style";
 import type { MapEngine } from "../map/engine";
 import { overlayLayers, overlaySources } from "../map/overlays";
-import { MapControls } from "../map-chrome";
+import { mapTools } from "../map-chrome";
 import { SunTimes } from "../panels/sun";
 import { graticule } from "../print/graticule";
 import { pageGeometry } from "../print/paper";
@@ -42,25 +43,25 @@ function Screen({ engine, sun = false }: { engine: MapEngine; sun?: boolean }) {
   const greyLine = useGreyLine(engine);
   return (
     <Tooltip.Provider>
-      <MapControls
-        tool="browse"
-        onToolChange={() => {}}
-        onZoomIn={() => {}}
-        onZoomOut={() => {}}
-        rotated={false}
-        onResetNorth={() => {}}
-        locate={undefined}
-        onLocate={() => {}}
-        hillshade={undefined}
-        onHillshadeChange={() => {}}
-        contours={false}
-        contourReach="drawn"
-        onContoursChange={() => {}}
-        locatorGrid={false}
-        onLocatorGridChange={() => {}}
-        greyLine={greyLine.on}
-        onGreyLineChange={greyLine.setOn}
-        disabled={false}
+      <LayerSwitches
+        tools={mapTools({
+          tool: "browse",
+          onToolChange: () => {},
+          rotated: false,
+          onResetNorth: () => {},
+          locate: undefined,
+          onLocate: () => {},
+          hillshade: undefined,
+          onHillshadeChange: () => {},
+          contours: false,
+          contourReach: "drawn",
+          onContoursChange: () => {},
+          locatorGrid: false,
+          onLocatorGridChange: () => {},
+          greyLine: greyLine.on,
+          onGreyLineChange: greyLine.setOn,
+          disabled: false,
+        })}
       />
       {greyLine.legend}
       {sun ? <SunTimes position={{ lat: 51.48, lon: 0 }} zone="UTC" shared /> : null}
@@ -68,7 +69,8 @@ function Screen({ engine, sun = false }: { engine: MapEngine; sun?: boolean }) {
   );
 }
 
-const toggle = () => screen.getByRole("button", { name: "Grey line (day and night)" });
+/** Its switch in the Layers list (the sheet on a phone, the popover on a wide screen). */
+const toggle = () => screen.getByRole("switch", { name: "Grey line (day and night)" });
 const stated = () => document.querySelector("[data-grey-line-time]")?.textContent;
 const shadeCount = (overlays: ReturnType<typeof fakeEngine>["overlays"]) =>
   overlays.get("o-grey-line")?.features.filter((feature) => feature.properties.kind === "shade").length ?? 0;
@@ -89,12 +91,12 @@ describe("the grey line on the Maps screen", () => {
   it("is off to begin with, and a pressed button draws it and says so", () => {
     const { engine, overlays } = fakeEngine();
     render(<Screen engine={engine} />);
-    expect(toggle()).toHaveAttribute("aria-pressed", "false");
+    expect(toggle()).toHaveAttribute("aria-checked", "false");
     expect(shadeCount(overlays)).toBe(0);
     expect(screen.queryByRole("region", { name: "Grey line" })).not.toBeInTheDocument();
 
     fireEvent.click(toggle());
-    expect(toggle()).toHaveAttribute("aria-pressed", "true");
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
     expect(shadeCount(overlays)).toBe(4);
     expect(screen.getByRole("region", { name: "Grey line" })).toBeInTheDocument();
     expect(stated()).toBe("Now, 12:00 UTC on Sunday 21 June 2026");
@@ -113,7 +115,7 @@ describe("the grey line on the Maps screen", () => {
     render(<Screen engine={engine} />);
     toggle().focus();
     await user.keyboard("{Enter}");
-    expect(toggle()).toHaveAttribute("aria-pressed", "true");
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
   });
 
   it("is remembered on this device", () => {
@@ -124,7 +126,7 @@ describe("the grey line on the Maps screen", () => {
     expect(greyLineShown()).toBe(true);
     const second = fakeEngine();
     render(<Screen engine={second.engine} />);
-    expect(toggle()).toHaveAttribute("aria-pressed", "true");
+    expect(toggle()).toHaveAttribute("aria-checked", "true");
     expect(shadeCount(second.overlays)).toBe(4);
   });
 

@@ -1,31 +1,21 @@
 /**
- * The pieces the phone's browsing sheets are made of: a sheet that rises from the foot of the
- * screen as a dialog (Layers, Tools), the "← Maps" head of a page in the sheet, and the 56 px
- * named row those lists are made of.
+ * The pieces the browsing sheets are made of: a sheet that rises from the foot of the screen as
+ * a dialog (Layers, Tools), which on a wide screen is a popover from its named button over the
+ * map with the same list in it; the "← Maps" head of a page in the sheet; and the 56 px named
+ * row those lists are made of.
  */
 import { ArrowLeft, ChevronRight } from "lucide-react";
-import { Dialog as DialogPrimitive } from "radix-ui";
-import { type ComponentProps, type PointerEvent, type ReactNode, type Ref, useEffect, useRef, useState } from "react";
+import { Dialog as DialogPrimitive, Popover as PopoverPrimitive } from "radix-ui";
+import { type ComponentProps, type PointerEvent, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useFocusReturn } from "@/components/ui/dialog";
+import { floating } from "@/components/ui/menu";
 import { cn } from "@/lib/utils";
 
 /** How far the handle is dragged down before letting go closes the sheet. */
 const CLOSE_DRAG = 72;
 
-/**
- * A sheet over the map from the foot of the screen, edge to edge, with all the height there is
- * when its list needs it (DESIGN.md: on a phone a dialog is a sheet from the foot). It closes
- * with Done, with Escape, or by dragging its handle down.
- */
-export function MapSheet({
-  open,
-  onOpenChange,
-  title,
-  back,
-  onCloseAutoFocus,
-  children,
-}: {
+interface MapSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Its name: the dialog's accessible name, written at its head. */
@@ -33,8 +23,76 @@ export function MapSheet({
   /** A page inside the sheet: the way back to its first page, at the leading edge of the head ("← Layers"). */
   back?: { label: string; onBack: () => void; ref?: Ref<HTMLButtonElement> };
   onCloseAutoFocus?: (event: Event) => void;
+  /** On a wide screen, the named button over the map it opens from: the list is a popover beside it, not a sheet. */
+  trigger?: ReactNode;
   children: ReactNode;
-}) {
+}
+
+/**
+ * A sheet over the map from the foot of the screen, edge to edge, with all the height there is
+ * when its list needs it (DESIGN.md: on a phone a dialog is a sheet from the foot). It closes
+ * with Done, with Escape, or by dragging its handle down. With a `trigger` (a wide screen) the
+ * same head and list are a popover from that button.
+ */
+export function MapSheet(props: MapSheetProps) {
+  return props.trigger ? <MapPopover {...props} /> : <FootSheet {...props} />;
+}
+
+/** The head of the sheet or popover: the way back to its first page, its name, and Done. */
+function SheetHead({ back, title, close }: { back: MapSheetProps["back"]; title: ReactNode; close: ReactNode }) {
+  return (
+    <header className="flex min-h-[48px] shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border pr-2 pb-1 pl-4">
+      {back ? (
+        <Button ref={back.ref} variant="ghost" size="sm" onClick={back.onBack} className="-ml-2 min-h-[44px]">
+          <ArrowLeft aria-hidden /> {back.label}
+        </Button>
+      ) : null}
+      {title}
+      {close}
+    </header>
+  );
+}
+
+function MapPopover({ open, onOpenChange, title, back, trigger, children }: MapSheetProps) {
+  const heading = useId();
+  return (
+    <PopoverPrimitive.Root open={open} onOpenChange={onOpenChange}>
+      <PopoverPrimitive.Trigger asChild>{trigger}</PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content
+          side="left"
+          align="start"
+          sideOffset={8}
+          collisionPadding={12}
+          aria-labelledby={heading}
+          className={cn(
+            floating,
+            "outpost-touch flex max-h-(--radix-popover-content-available-height) w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col p-0 focus:outline-none",
+          )}
+        >
+          <SheetHead
+            back={back}
+            title={
+              <h2 id={heading} className={cn("min-w-0 flex-1 font-semibold text-ink", back ? "text-body" : "text-lead")}>
+                {title}
+              </h2>
+            }
+            close={
+              <PopoverPrimitive.Close asChild>
+                <Button variant="ghost" size="sm" className="ml-auto min-h-[44px] font-semibold text-primary">
+                  Done
+                </Button>
+              </PopoverPrimitive.Close>
+            }
+          />
+          <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
+  );
+}
+
+function FootSheet({ open, onOpenChange, title, back, onCloseAutoFocus, children }: MapSheetProps) {
   const focusReturn = useFocusReturn(onCloseAutoFocus);
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null);
@@ -60,7 +118,7 @@ export function MapSheet({
           aria-describedby={undefined}
           onCloseAutoFocus={focusReturn.onCloseAutoFocus}
           className={cn(
-            "outpost-touch fixed inset-x-0 bottom-0 z-(--z-dialog) flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] flex-col",
+            "outpost-touch outpost-map-sheet fixed inset-x-0 bottom-0 z-(--z-dialog) flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] flex-col",
             "rounded-t-[14px] border-t border-border bg-raised pb-[env(safe-area-inset-bottom)] shadow-dialog focus:outline-none data-[state=open]:animate-sheet",
           )}
           style={drag > 0 ? { transform: `translateY(${drag}px)` } : undefined}
@@ -80,21 +138,21 @@ export function MapSheet({
           >
             <span className="h-1 w-10 rounded-full bg-border-strong" />
           </div>
-          <header className="flex min-h-[48px] shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border pr-2 pb-1 pl-4">
-            {back ? (
-              <Button ref={back.ref} variant="ghost" size="sm" onClick={back.onBack} className="-ml-2 min-h-[44px]">
-                <ArrowLeft aria-hidden /> {back.label}
-              </Button>
-            ) : null}
-            <DialogPrimitive.Title className={cn("min-w-0 flex-1 font-semibold text-ink", back ? "text-body" : "text-lead")}>
-              {title}
-            </DialogPrimitive.Title>
-            <DialogPrimitive.Close asChild>
-              <Button variant="ghost" size="sm" className="ml-auto min-h-[44px] font-semibold text-primary">
-                Done
-              </Button>
-            </DialogPrimitive.Close>
-          </header>
+          <SheetHead
+            back={back}
+            title={
+              <DialogPrimitive.Title className={cn("min-w-0 flex-1 font-semibold text-ink", back ? "text-body" : "text-lead")}>
+                {title}
+              </DialogPrimitive.Title>
+            }
+            close={
+              <DialogPrimitive.Close asChild>
+                <Button variant="ghost" size="sm" className="ml-auto min-h-[44px] font-semibold text-primary">
+                  Done
+                </Button>
+              </DialogPrimitive.Close>
+            }
+          />
           <div className="scroll-quiet min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

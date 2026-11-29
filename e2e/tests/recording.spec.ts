@@ -5,9 +5,11 @@
  * as it would over HTTPS. What this cannot show is a real phone outdoors: real GPS
  * noise, a screen that locks, a browser put in the background.
  */
+
 import fs from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
 import { api, expect, test } from "./fixtures";
+import { takeUpTool } from "./maps-phone";
 
 const START = { lat: 54.46, lon: -3.09 };
 /** One step north: 0.0002° of latitude, which is 22.24 m anywhere (6,371,008.8 m × π / 180 × 0.0002). */
@@ -24,7 +26,7 @@ async function openMap(page: Page, context: BrowserContext) {
 }
 
 async function startRecording(page: Page) {
-  await page.getByRole("button", { name: "Record a track", exact: true }).click();
+  await takeUpTool(page, "Record a track");
   await page.getByRole("button", { name: "Start recording" }).click();
   // The first position has arrived and is the first point, before the device is moved anywhere.
   await expect(page.getByRole("region", { name: "Recording", exact: true })).toContainText("Position good to 5 m.");
@@ -102,7 +104,7 @@ test.describe("recording a track", () => {
 
   test("says what a browser will and will not do, before anything is recorded", async ({ page, context }) => {
     await openMap(page, context);
-    await page.getByRole("button", { name: "Record a track", exact: true }).click();
+    await takeUpTool(page, "Record a track");
     const intro = page.getByRole("region", { name: "Record a track" });
     await expect(intro).toContainText("A recording runs only while this screen is on and Outpost is in front.");
     await expect(intro).toContainText("No browser gives a web page positions with the screen locked");

@@ -8,7 +8,7 @@
  */
 import type { MarkerDto, RoadDistanceUnit } from "@outpost/shared";
 import { ArrowLeft, Crosshair, House, LocateFixed, MapPin, Star, X } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { searchRowFocus } from "@/components/ui/input";
@@ -22,6 +22,8 @@ import type { LatLon } from "../lib/geo";
 import { buildSearchResults } from "../lib/search";
 import { pointName } from "../road-route/point-field";
 import type { RoutePointChoice } from "../road-route/words";
+import { useBoxOf } from "./over-panel";
+import { usePickerFrame } from "./picker-frame";
 import type { Directions, PickerTarget } from "./use-directions";
 import { distanceFrom, type HomeStart, homeDetail, nearestFirst, pointLabel, samePlace, type WhereIAm } from "./words";
 
@@ -67,6 +69,7 @@ export function DirectionsPicker({
   getCenter,
   whereIAm,
   onWhereIAm,
+  over = null,
 }: {
   directions: Directions;
   markers: readonly MarkerDto[];
@@ -76,12 +79,17 @@ export function DirectionsPicker({
   whereIAm: WhereIAm;
   /** Takes where the device is for this point, once it is known. */
   onWhereIAm: (target: PickerTarget) => void;
+  /** On a wide screen, the panel the picker lies over (over-panel.ts); else the whole screen. */
+  over?: HTMLElement | null;
 }) {
   const { picker, points, pickerText: text, setPickerText: setText, units } = directions;
   const open = picker !== null;
   const listId = useId();
   const [active, setActive] = useState(0);
   const inset = useKeyboardInset(open);
+  const box = useBoxOf(over, open);
+  const layerRef = useRef<HTMLDivElement>(null);
+  usePickerFrame(layerRef, open, !over, () => directions.closePicker());
   const query = useDebounced(text.trim(), 180);
   const label = picker ? (picker.adding ? `Stop ${picker.index}` : pointLabel(picker.index, points.length)) : "To";
   const forStart = picker !== null && picker.index === 0 && !picker.adding;
@@ -212,10 +220,12 @@ export function DirectionsPicker({
   const layer = (
     <div
       hidden={!open}
+      ref={layerRef}
       role="dialog"
-      aria-modal="true"
+      aria-modal={over ? undefined : "true"}
       aria-label={label === "To" ? "Where to?" : label === "From" ? "Where from?" : `${label}: where?`}
-      className="fixed inset-0 z-(--z-dialog) flex flex-col bg-page md:hidden"
+      style={box}
+      className={cn("fixed z-(--z-dialog) flex flex-col bg-page", box ? "border-r border-border shadow-float" : "inset-0")}
     >
       <div className="shrink-0 bg-spine pt-[env(safe-area-inset-top)] pr-[max(0.5rem,env(safe-area-inset-right))] pl-[max(0.25rem,env(safe-area-inset-left))]">
         <div className="flex h-[60px] items-center gap-1">

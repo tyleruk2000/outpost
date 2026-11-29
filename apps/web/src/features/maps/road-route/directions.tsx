@@ -17,6 +17,13 @@ import { countriesText, endLine, startLine } from "./words";
 const legButton =
   "flex w-full items-start gap-3 px-4 py-2.5 text-left hover:bg-surface focus-visible:-outline-offset-2 aria-pressed:bg-primary-soft max-md:min-h-11 md:pointer-coarse:min-h-11";
 
+/** When a drive was planned and what its time allows for, in one line. */
+export function routePace(route: RoadRouteResult): string {
+  return `Planned ${formatDate(route.plannedAt)}. Free-flowing traffic with no stops${
+    route.summary.crossings.length > 0 ? "; check-in and waiting for the crossing not included" : ""
+  }.`;
+}
+
 /** The totals: distance, time, countries and the crossing, in one sentence. */
 export function RouteTotals({ route }: { route: RoadRouteResult }) {
   const units = route.request.units ?? "km";
@@ -26,10 +33,7 @@ export function RouteTotals({ route }: { route: RoadRouteResult }) {
       <span className="font-semibold">{roadDistanceText(route.summary.distanceM, units)}</span>, about{" "}
       <span className="font-semibold">{roadDurationText(route.summary.durationS)}</span>
       {crossing ? ` with the crossing` : " driving"}, through {countriesText(route.summary.countries)}.
-      <span className="block text-small text-ink-muted">
-        Planned {formatDate(route.plannedAt)}. Free-flowing traffic with no stops
-        {route.summary.crossings.length > 0 ? "; check-in and waiting for the crossing not included" : ""}.
-      </span>
+      <span className="block text-small text-ink-muted">{routePace(route)}</span>
     </p>
   );
 }

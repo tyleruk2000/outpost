@@ -499,7 +499,7 @@ function Running({ recorder, state, folded }: { recorder: Recorder; state: Recor
         <p className="mt-2 text-small text-ink-muted">Nothing is being recorded while paused. Resuming starts a new stretch of the line.</p>
       )}
       {gaps ? <p className="tabular mt-1 text-small text-ink-muted">{gaps}</p> : null}
-      <div className={cn(mapCardFoot, "mt-3 max-md:mt-1")}>
+      <div className={cn(mapCardFoot, "mt-3 phone:mt-1")}>
         {pauseOrResume}
         {stop}
       </div>
@@ -835,10 +835,7 @@ export function TrackRecording({ engine, onShowTrack }: { engine: MapEngine | nu
 
   return (
     <>
-      <div
-        ref={cards}
-        className="pointer-events-none flex w-full flex-col items-center gap-2 empty:hidden max-md:min-h-[52px] max-md:shrink"
-      >
+      <div ref={cards} className="pointer-events-none flex w-full flex-col items-center gap-2 empty:hidden phone:min-h-[52px] phone:shrink">
         {state.pending.length > 0 ? (
           <Waiting recorder={recorder} pending={state.pending} onDiscard={(entry) => setDiscarding({ what: "waiting", entry })} />
         ) : null}

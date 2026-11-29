@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
 import { accessibilityFindings } from "./a11y";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { CENTRE, installTestMaps, removeTestMaps } from "./map-fixture";
-import { openTools } from "./maps-phone";
+import { openLayers, openPanelPage, openTools, takeUpTool } from "./maps-phone";
 
 const VIEW = `/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=12`;
 
@@ -33,7 +33,7 @@ async function sunAndMagneticApart(page: Page) {
 }
 
 test.describe("maps from the keyboard", () => {
-  // Tall enough for the whole column of tools beside the map; shorter, the map takes the phone's layout (below).
+  // Wide enough for the panel and the map beside it, the map's buttons named in one column (part 4).
   test.use({ viewport: { width: 1360, height: 900 } });
   let maps: Awaited<ReturnType<typeof installTestMaps>> | undefined;
   test.beforeEach(async ({ page }) => {
@@ -75,7 +75,7 @@ test.describe("maps from the keyboard", () => {
 
   test("measuring and saving a place take the centre from a button or from Enter, and each point is said", async ({ page }) => {
     await open(page);
-    await page.getByRole("button", { name: "Measure a distance" }).click();
+    await takeUpTool(page, "Measure a distance");
     const card = page.locator(".outpost-map-card").filter({ has: page.getByRole("heading", { name: "Measure" }) });
     const said = card.locator('[aria-live="polite"]').first();
     await expect(said).toContainText("set the first point");
@@ -90,7 +90,7 @@ test.describe("maps from the keyboard", () => {
     await expect(said).toContainText(/\d+(\.\d+)? (m|km)/);
     await page.keyboard.press("Escape");
 
-    await page.getByRole("button", { name: /^Save a place: then/ }).click();
+    await takeUpTool(page, "Save a place");
     await expect(page.locator(".maplibregl-canvas")).toHaveAccessibleName(/Enter saves a place at the centre/);
     await focusOnMap(page);
     await page.keyboard.press("Enter");
@@ -120,8 +120,8 @@ test.describe("maps from the keyboard", () => {
     await page.getByRole("button", { name: "Remove this pin" }).click();
 
     // A recording's card and a tool's card at once: both on the map, below the search box.
-    await page.getByRole("button", { name: "Record a track" }).click();
-    await page.getByRole("button", { name: "Find where you are from bearings" }).click();
+    await takeUpTool(page, "Record a track");
+    await takeUpTool(page, "Find where you are from bearings");
     const searchBox = (await page.getByLabel("Search the map").boundingBox())!;
     for (const name of ["Record a track", "Find where you are from bearings"]) {
       const heading = page.getByRole("heading", { name, level: 2 });
@@ -138,21 +138,24 @@ test.describe("maps from the keyboard", () => {
     await expect(page.getByRole("heading", { name: "Record a track" })).toHaveCount(0);
 
     // Line of sight: its points are a list of terms that holds only terms and definitions.
-    await page.getByRole("button", { name: "Line of sight between two points" }).click();
+    await takeUpTool(page, "Line of sight");
     await page.getByRole("button", { name: "Use the centre of the map" }).click();
     expect(await accessibilityFindings(page, "/maps", "light")).toEqual([]);
   });
 
   test("what takes the place of the button pressed has the keyboard, not the page", async ({ page }) => {
     await open(page);
-    await page.getByRole("tab", { name: /^Offline/ }).click();
-    await page.getByRole("button", { name: "Draw an area" }).press("Enter");
-    await expect(page.getByRole("heading", { name: "Draw an area" })).toBeFocused();
-    await page.getByRole("button", { name: "Stop drawing" }).click();
+    // Offline maps is a page of the Layers popover; Draw an area puts the popover away for its card on the map.
+    const layers = await openLayers(page);
+    await layers.getByRole("button", { name: /^Offline maps/ }).press("Enter");
+    await page.getByRole("dialog", { name: "Offline maps" }).getByRole("button", { name: "Draw an area" }).press("Enter");
+    // The card that takes the place of the popover has the keyboard, named by its heading.
+    await expect(page.getByRole("region", { name: "Draw an area" })).toBeFocused();
+    await page.getByRole("button", { name: "Stop drawing" }).first().click();
     // Keeping the places on this computer: the button is busy a moment, and keeps the keyboard through it.
     const { marker } = await api(page, "POST", "/api/maps/markers", { name: "Kept hut", lat: CENTRE.lat, lon: CENTRE.lon });
     try {
-      await page.getByRole("tab", { name: /^Places/ }).click();
+      await openPanelPage(page, "Places");
       await page.getByRole("button", { name: /^Keep on this/ }).press("Enter");
       await expect(page.getByRole("button", { name: /^Remove from this/ })).toBeFocused();
       await page.keyboard.press("Enter");
@@ -173,14 +176,27 @@ test.describe("the map's layout on a wide screen", () => {
     await removeTestMaps(page, maps);
   });
 
-  test("with room, the whole column of tools; and messages come up clear of it", async ({ page }) => {
+  test("with room, the whole column of named buttons; and messages come up clear of it", async ({ page }) => {
     await open(page);
     await expect(page.locator(".outpost-touch")).not.toHaveAttribute("data-compact");
     await expect(page.getByRole("button", { name: "More map tools" })).toHaveCount(0);
-    const last = page.getByRole("button", { name: "Line of sight between two points" });
-    await expect(last).toBeInViewport({ ratio: 1 });
+    // Every button over the map with its name: Layers, Tools, Where I am, the zooms; no column of icons.
+    for (const [name, word] of [
+      ["Layers", "Layers"],
+      ["Tools", "Tools"],
+      ["Show where I am", "Where I am"],
+      ["Zoom in", "Zoom in"],
+      ["Zoom out", "Zoom out"],
+    ] as const) {
+      const button = page.getByRole("button", { name, exact: true });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      await expect(button).toContainText(word);
+    }
+    await expect(page.getByRole("button", { name: "Measure a distance" })).toHaveCount(0);
     // Satellite with nothing downloaded says what to get, in a message: to the left of the column, not over it.
-    await page.getByRole("button", { name: /^Satellite/ }).click();
+    const layers = await openLayers(page);
+    await layers.getByRole("switch", { name: "Satellite imagery" }).click();
+    await layers.getByRole("button", { name: "Done" }).click();
     const toast = page.locator("[data-sonner-toast]").first();
     await expect(toast).toBeVisible();
     const column = (await page.getByRole("button", { name: "Zoom in" }).boundingBox())!;
@@ -188,14 +204,15 @@ test.describe("the map's layout on a wide screen", () => {
     expect(message.x + message.width).toBeLessThanOrEqual(column.x);
   });
 
-  test("too short for the column, the phone's layout: tools under More, the card in hand docked at the foot", async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 640 });
+  test("too narrow for the wide layout, the phone's: the named buttons, the card in hand docked at the foot", async ({ page }) => {
+    // The panel open beside a 1024 px window leaves a map under 30rem wide.
+    await page.setViewportSize({ width: 1024, height: 768 });
     await open(page);
     await expect(page.locator(".outpost-touch")).toHaveAttribute("data-compact", "");
-    const more = page.getByRole("button", { name: "More map tools" });
-    await expect(more).toBeInViewport({ ratio: 1 });
-    await more.click();
-    await page.getByRole("menuitemcheckbox", { name: "Line of sight between two points" }).click();
+    const tools = page.getByRole("button", { name: "Tools", exact: true });
+    await expect(tools).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "More map tools" })).toHaveCount(0);
+    await takeUpTool(page, "Line of sight");
     const card = page.locator(".outpost-furniture-dock > .outpost-map-card");
     await expect(card.getByRole("heading", { name: "Line of sight" })).toBeVisible();
     // Docked: on the map's foot, across its width.
@@ -213,19 +230,21 @@ test.describe("the map's layout on a wide screen", () => {
     });
     await open(page);
     await expect(page.locator(".outpost-touch")).toHaveAttribute("data-compact", "");
-    await expect(page.getByRole("button", { name: "More map tools" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Tools", exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("button", { name: "Layers", exact: true })).toBeInViewport({ ratio: 1 });
     await expect(page.getByLabel("Search the map")).toBeInViewport({ ratio: 1 });
     await sunAndMagneticApart(page);
   });
 
   test("choosing the night style says it is dim on purpose, and offers the readable one", async ({ page }) => {
     await open(page);
-    await page.getByRole("button", { name: /^Map style/ }).click();
-    await page.getByRole("menuitemradio", { name: "Night (red)" }).click();
+    const layers = await openLayers(page);
+    await layers.getByRole("radio", { name: "Night (red)" }).click();
+    await layers.getByRole("button", { name: "Done" }).click();
     const toast = page.locator("[data-sonner-toast]").filter({ hasText: "dim on purpose" });
     await expect(toast).toContainText("High contrast");
     await toast.getByRole("button", { name: "Use High contrast" }).click();
-    await expect(page.getByRole("button", { name: "Map style: High contrast" })).toBeVisible();
+    await expect((await openLayers(page)).getByRole("radio", { name: "High contrast" })).toBeChecked();
   });
 });
 

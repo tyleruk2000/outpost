@@ -5,6 +5,7 @@
  * Pure, so that it can be checked by hand.
  */
 import {
+  formatDecimal,
   type RoadCrossingChoice,
   type RoadCrossingDto,
   type RoadDistanceUnit,
@@ -13,6 +14,9 @@ import {
   roadDistanceText,
 } from "@outpost/shared";
 import { countryName } from "../lib/search";
+
+/** The name of a point that has none of its own: one chosen on the map, or typed as coordinates. */
+export const pointName = (position: { lat: number; lon: number }) => `Point at ${formatDecimal(position.lat, position.lon, 4)}`;
 
 /** A point of the route as the person chose it. */
 export interface RoutePointChoice {

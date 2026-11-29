@@ -19,11 +19,10 @@ import { countryName } from "../lib/search";
 import { readStored, writeStored } from "../lib/view";
 import type { MapEngine } from "../map/engine";
 import { useRoadCoverage, useRoadCrossings, useRoadNetworks } from "../road-route/data";
-import { pointName } from "../road-route/point-field";
 import { routeNeeds } from "../road-route/route-needs";
 import { isRouteMode, modeAvailable, type RouteMode, streetsMissFor } from "../road-route/street-words";
 import { useStreetsStatus } from "../road-route/streets-data";
-import { crossingOptions, type RoutePointChoice } from "../road-route/words";
+import { crossingOptions, pointName, type RoutePointChoice } from "../road-route/words";
 import {
   type DirectionsRoute,
   defaultStart,
