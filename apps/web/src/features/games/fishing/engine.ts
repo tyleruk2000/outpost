@@ -62,6 +62,7 @@ export const METHOD_RULES: Record<MethodId, MethodRules> = {
   boat: { cast: "drop", signal: "tip", wait: 1.1, windowMs: 2200 },
   trolling: { cast: "drop", signal: "bend", wait: 1.3, windowMs: 3000 },
   ice: { cast: "drop", signal: "tip", wait: 0.9, windowMs: 1500 },
+  handline: { cast: "drop", signal: "tip", wait: 1.1, windowMs: 1800 },
 };
 
 /** The wait for a bite and the time to strike. */
@@ -248,21 +249,33 @@ export function pickFrom(state: { rng: number }, pool: readonly PoolEntry[]): Po
   return pool[pool.length - 1]!;
 }
 
-/** The size of a fish that bites: near its usual length most often, rarely near the most. */
+/**
+ * The size of a fish that bites, near its usual size most often and rarely near the most. A length is
+ * drawn only where the data gives one, and a weight only where it gives one: a fish with no sourced
+ * size is caught with none, and its fight comes from its usual mass, a value for the sums only.
+ */
 export function sizeFish(state: { rng: number }, entry: PoolEntry): Bite {
-  const { lengthCm, weightKg } = entry;
+  const lengthMax = entry.lengthCm?.max ?? null;
+  const lengthUsual = entry.lengthCm?.common ?? null;
+  const weightMax = entry.weightKg?.max ?? null;
+  const weightUsual = entry.weightKg?.common ?? null;
   let length: number | null = null;
   let grams: number | null = null;
-  if (lengthCm) {
-    length = Math.round(triangle(state, Math.max(1, lengthCm.common * 0.45), lengthCm.common, lengthCm.max));
-    if (weightKg) {
-      const scaled = weightKg.common * 1000 * (length / lengthCm.common) ** 3;
-      grams = Math.round(Math.min(weightKg.max * 1000, Math.max(1, scaled)));
-    }
-  } else if (weightKg) {
-    grams = Math.round(triangle(state, weightKg.common * 300, weightKg.common * 1000, weightKg.max * 1000));
+  let share = triangle(state, 0.45, 1, 2.2);
+  if (lengthMax !== null || lengthUsual !== null) {
+    const usual = lengthUsual ?? lengthMax! * 0.55;
+    const most = lengthMax ?? usual * 1.3;
+    length = Math.max(1, Math.round(triangle(state, Math.max(1, usual * 0.45), usual, most)));
+    share = (length / usual) ** 3;
   }
-  const mass = grams ?? (length ? 0.0105 * length ** 3 : 500);
+  if (weightMax !== null || weightUsual !== null) {
+    const usualG = (weightUsual ?? weightMax! * 0.3) * 1000;
+    const mostG = weightMax !== null ? weightMax * 1000 : usualG * 2.5;
+    // Heavier in step with a longer fish; otherwise drawn on its own.
+    const drawn = length !== null ? usualG * share : triangle(state, usualG * 0.3, usualG, mostG);
+    grams = Math.max(1, Math.round(Math.min(mostG, drawn)));
+  }
+  const mass = grams ?? Math.max(1, entry.usualG * share);
   return { species: entry.id, lengthCm: length, grams, mass, smallHook: entry.smallHook };
 }
 

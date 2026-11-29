@@ -5,14 +5,17 @@
  * against the fish's weight decides how hard the fight is; a hook much too small for it can
  * pull free; a rod reaches so far and cushions so much.
  *
- * What a rod, a line or a hook is, in words, comes from `tackle.json`; what each kind of
- * fishing is, from `methods.json`. The numbers here are the game's own.
+ * The rods, lines, hooks and baits are the data's own (`tackle.json`, with what each is and
+ * when it is used); the numbers that make them play differently are the game's, here.
+ *
+ * Where the data gives no size for a fish, its fight comes from a size class for its group: a
+ * value for the game's sums, never shown as a fact.
  */
-import type { FishData, Species } from "./data";
+import type { FishData, Range, Species } from "./data";
 import { METHOD_RULES, type Setup } from "./engine";
 import { type Kind, livesAt, type Place, placeRegions } from "./place";
 
-export type MethodId = "float" | "ledger" | "fly" | "spinning" | "lure" | "shore" | "boat" | "trolling" | "ice";
+export type MethodId = "float" | "ledger" | "fly" | "spinning" | "lure" | "shore" | "boat" | "trolling" | "ice" | "handline";
 
 export const METHOD_NAMES: Record<MethodId, string> = {
   float: "Float fishing",
@@ -20,10 +23,11 @@ export const METHOD_NAMES: Record<MethodId, string> = {
   fly: "Fly fishing",
   spinning: "Spinning",
   lure: "Lure fishing",
-  shore: "Shore casting",
+  shore: "Shore fishing",
   boat: "Boat fishing",
   trolling: "Trolling",
   ice: "Ice fishing",
+  handline: "Handlining",
 };
 
 /** How each kind of fishing plays, in a line: the game's twist on the one loop. */
@@ -37,6 +41,7 @@ export const METHOD_PLAY: Record<MethodId, string> = {
   boat: "From a boat the bait goes straight down: no cast. Watch the rod tip.",
   trolling: "The lures are towed behind the boat at the depth of the spot chosen. When a rod bends over, take it.",
   ice: "The bait goes down through a hole in the ice. Bites are quick: watch the tip.",
+  handline: "The line is let down by hand, with no rod to soften a fish's pull. Watch the line.",
 };
 
 export const METHODS_FOR_KIND: Record<Kind, MethodId[]> = {
@@ -50,16 +55,19 @@ export const METHODS_FOR_KIND: Record<Kind, MethodId[]> = {
   reef: ["boat", "spinning", "lure", "fly"],
   kelp: ["shore", "float", "spinning", "lure"],
   "open-sea": ["trolling", "boat", "lure"],
-  deep: ["boat"],
+  deep: ["boat", "handline"],
 };
 
 export type BaitKind = "fly" | "lure" | "natural";
-const FLY = /\b(fly|flies|nymph|streamer|wet fly|dry fly|buzzer|emerger)\b/i;
-const LURE =
-  /\b(spinner|spoon|plug|soft plastic|jig|popper|crankbait|lure|feather|feathers|shad|jerkbait|spinnerbait|swimbait|minnow plug|pirk|squid jig|metal)\b/i;
+const FLY = /\b(fly|flies|nymph|streamer)\b/i;
+const LURE = /\b(spinner|spoon|plug|soft plastic|jig|lure|feathers?|spinnerbait)\b/i;
 
-/** Whether a bait is a fly, an artificial lure, or something natural. */
-export function baitKind(bait: string): BaitKind {
+/** Whether a bait is a fly, an artificial lure, or something natural: by its category in the tackle, or else by its name. */
+export function baitKind(data: FishData | null, bait: string): BaitKind {
+  const category = data?.tackleByName.get(bait.trim().toLowerCase())?.category;
+  if (category === "flies") return "fly";
+  if (category === "lures") return "lure";
+  if (category === "baits") return "natural";
   if (FLY.test(bait)) return "fly";
   if (LURE.test(bait)) return "lure";
   return "natural";
@@ -68,18 +76,19 @@ export function baitKind(bait: string): BaitKind {
 const METHOD_BAITS: Record<MethodId, BaitKind[]> = {
   float: ["natural"],
   ledger: ["natural"],
-  shore: ["natural"],
+  shore: ["natural", "lure"],
   fly: ["fly"],
   spinning: ["lure"],
   lure: ["lure"],
   boat: ["natural", "lure"],
   trolling: ["lure", "natural"],
   ice: ["lure", "natural"],
+  handline: ["natural", "lure"],
 };
 
 export interface Rod {
+  /** Its id in the tackle data. */
   id: string;
-  name: string;
   methods: MethodId[];
   /** The furthest spot it reaches: 0 near, 1 middle, 2 far. */
   reach: 0 | 1 | 2;
@@ -90,36 +99,39 @@ export interface Rod {
 }
 
 export const RODS: Rod[] = [
-  { id: "light-rod", name: "Light rod", methods: ["float", "ledger", "spinning", "lure"], reach: 1, cushion: 1.2, lift: 0.85 },
-  {
-    id: "medium-rod",
-    name: "Medium rod",
-    methods: ["float", "ledger", "spinning", "lure", "shore", "boat", "trolling"],
-    reach: 2,
-    cushion: 1,
-    lift: 1,
-  },
-  {
-    id: "heavy-rod",
-    name: "Heavy rod",
-    methods: ["ledger", "spinning", "lure", "shore", "boat", "trolling"],
-    reach: 2,
-    cushion: 0.85,
-    lift: 1.3,
-  },
-  { id: "fly-rod", name: "Fly rod", methods: ["fly"], reach: 2, cushion: 1.15, lift: 0.9 },
-  { id: "sea-rod", name: "Sea rod", methods: ["shore", "boat", "trolling"], reach: 2, cushion: 0.9, lift: 1.4 },
-  { id: "ice-rod", name: "Ice rod", methods: ["ice"], reach: 2, cushion: 1.1, lift: 0.9 },
+  { id: "float-rod", methods: ["float"], reach: 1, cushion: 1.2, lift: 0.85 },
+  { id: "pole", methods: ["float"], reach: 0, cushion: 1.3, lift: 0.8 },
+  { id: "ledger-rod", methods: ["ledger", "float"], reach: 2, cushion: 1.05, lift: 1 },
+  { id: "carp-rod", methods: ["ledger", "float"], reach: 2, cushion: 0.95, lift: 1.2 },
+  { id: "spinning-rod", methods: ["spinning", "lure", "shore", "float"], reach: 2, cushion: 1, lift: 1 },
+  { id: "casting-rod", methods: ["lure", "spinning"], reach: 2, cushion: 0.9, lift: 1.2 },
+  { id: "fly-rod", methods: ["fly"], reach: 2, cushion: 1.15, lift: 0.9 },
+  { id: "beach-rod", methods: ["shore"], reach: 2, cushion: 0.85, lift: 1.3 },
+  { id: "boat-rod", methods: ["boat", "trolling"], reach: 2, cushion: 0.85, lift: 1.4 },
+  { id: "big-game-rod", methods: ["trolling", "boat"], reach: 2, cushion: 0.8, lift: 1.6 },
+  { id: "ice-rod", methods: ["ice"], reach: 2, cushion: 1.1, lift: 0.9 },
+  { id: "handline", methods: ["handline", "ice"], reach: 2, cushion: 0.7, lift: 1.1 },
 ];
 export const rodById = (id: string) => RODS.find((rod) => rod.id === id);
+export const rodsFor = (method: MethodId) => RODS.filter((rod) => rod.methods.includes(method));
 
-/** Breaking strains, in kilograms. */
-export const LINES_KG = [1, 2, 3, 4, 6, 8, 10, 15, 20, 30, 50];
+/** The lines, by their ids in the tackle data, with the breaking strain the game gives each. */
+export const LINES: Array<{ id: string; kg: number; methods?: MethodId[] }> = [
+  { id: "line-very-light", kg: 0.8 },
+  { id: "line-light", kg: 2 },
+  { id: "line-medium", kg: 5 },
+  { id: "line-heavy", kg: 11 },
+  { id: "line-very-heavy", kg: 25 },
+  { id: "fly-line", kg: 3, methods: ["fly"] },
+];
+export const linesFor = (method: MethodId) =>
+  LINES.filter((line) => (method === "fly" ? line.methods?.includes("fly") || line.kg <= 5 : !line.methods));
+export const lineKgOf = (id: string) => LINES.find((line) => line.id === id)?.kg ?? 2;
 
-/** Hook sizes from the smallest: the bigger the number, the smaller the hook, then 1/0 and up the other way. */
-export const HOOKS = ["22", "18", "14", "10", "6", "2", "1/0", "3/0", "6/0", "9/0"];
+/** The hooks, smallest first, by their ids in the tackle data. */
+export const HOOKS = ["hook-tiny", "hook-small", "hook-medium", "hook-large", "hook-big-game"];
 /** The fish's usual length in centimetres up to which each hook is the right one. */
-const HOOK_FOR_LENGTH = [8, 14, 22, 32, 45, 65, 90, 130, 180];
+const HOOK_FOR_LENGTH = [12, 30, 60, 120];
 
 /** The hook (an index into HOOKS) that suits a fish of this usual length. */
 export function hookFor(lengthCm: number): number {
@@ -130,24 +142,70 @@ export function hookFor(lengthCm: number): number {
 export interface Rig {
   method: MethodId;
   rod: string;
-  lineKg: number;
+  line: string;
   /** An index into HOOKS. */
   hook: number;
   bait: string;
 }
 
-/** The usual length of a fish for choosing its hook, from its weight where the length is not known. */
-function usualLength(species: Species): number {
-  if (species.lengthCm) return species.lengthCm.common;
-  if (species.weightKg) return Math.cbrt((species.weightKg.common * 1000) / 0.0105);
-  return 30;
+/**
+ * A size class for each group, in grams: what a fish of the group might usually weigh, for the
+ * game's sums when the data gives no size for it. Never shown.
+ */
+const GROUP_GRAMS: Record<string, number> = {
+  "trout and salmon": 1500,
+  "grayling and whitefish": 600,
+  pike: 4000,
+  "perch and zander": 800,
+  "carp and minnows": 800,
+  catfish: 3000,
+  "black bass and sunfish": 700,
+  "temperate bass": 2000,
+  "Australian perch and cod": 3000,
+  cichlids: 600,
+  characins: 800,
+  "arowana and bonytongues": 3000,
+  snakeheads: 2000,
+  "gar and bowfin": 3000,
+  sturgeon: 15000,
+  eels: 1000,
+  "herring and shad": 500,
+  "tarpon and bonefish": 6000,
+  "cod and relatives": 3000,
+  flatfish: 1500,
+  "sea bream": 1000,
+  "groupers and sea perches": 5000,
+  "snappers and emperors": 2500,
+  "drums and croakers": 2000,
+  "jacks and trevallies": 5000,
+  "tuna and mackerel": 8000,
+  billfish: 40000,
+  sharks: 20000,
+  "rays and skates": 8000,
+  wrasse: 800,
+  mullet: 1500,
+  barracuda: 5000,
+  "rockfish, gurnards and relatives": 1000,
+  "other freshwater fish": 800,
+  "other sea fish": 1500,
+};
+
+/** The usual of a range, or a share of the most where only that is known. */
+const usualOf = (range: Range | null, share: number): number | null =>
+  range ? (range.common ?? (range.max !== null ? range.max * share : null)) : null;
+
+/** A fish's usual mass in grams, for the game's sums only: from the data where it has a size, else its group's class. */
+export function usualGrams(species: Species): number {
+  const kg = usualOf(species.weightKg, 0.3);
+  if (kg !== null) return kg * 1000;
+  const cm = usualOf(species.lengthCm, 0.55);
+  if (cm !== null) return 0.0105 * cm ** 3;
+  return GROUP_GRAMS[species.group] ?? 1000;
 }
 
-/** A guess at a fish's usual mass in grams, for the game's sums only: never shown. */
-export function usualGrams(species: Species): number {
-  if (species.weightKg) return species.weightKg.common * 1000;
-  if (species.lengthCm) return 0.0105 * species.lengthCm.common ** 3;
-  return 500;
+/** A fish's usual length for choosing its hook, from the data or from its usual mass. */
+function usualLength(species: Species): number {
+  return usualOf(species.lengthCm, 0.55) ?? Math.cbrt(usualGrams(species) / 0.0105);
 }
 
 const sameBait = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -160,17 +218,16 @@ export function presentAt(data: FishData, place: Place): Species[] {
 /** The baits, lures or flies for a kind of fishing, the ones the most fish here take first. */
 export function baitsFor(data: FishData, place: Place, method: MethodId): Array<{ bait: string; here: number }> {
   const kinds = METHOD_BAITS[method];
-  const present = presentAt(data, place).filter((species) => species.methods.includes(method));
   const counts = new Map<string, { bait: string; here: number }>();
   for (const species of data.species) {
     if (!species.methods.includes(method)) continue;
     for (const bait of species.baits) {
-      if (!kinds.includes(baitKind(bait))) continue;
+      if (!kinds.includes(baitKind(data, bait))) continue;
       const key = bait.trim().toLowerCase();
       if (!counts.has(key)) counts.set(key, { bait: bait.trim(), here: 0 });
     }
   }
-  for (const species of present)
+  for (const species of presentAt(data, place).filter((each) => each.methods.includes(method)))
     for (const bait of new Set(species.baits.map((each) => each.trim().toLowerCase()))) {
       const entry = counts.get(bait);
       if (entry) entry.here += 1;
@@ -178,36 +235,46 @@ export function baitsFor(data: FishData, place: Place, method: MethodId): Array<
   return [...counts.values()].sort((a, b) => b.here - a.here || a.bait.localeCompare(b.bait, "en-GB"));
 }
 
-export const rodsFor = (method: MethodId) => RODS.filter((rod) => rod.methods.includes(method));
-
-/** A sensible rig for a kind of fishing at a place: the bait most fish here take, a hook for them, a line for them. */
+/** A sensible rig for a kind of fishing at a place: the data's rod for it, the bait most fish here take, a hook and a line for them. */
 export function defaultRig(data: FishData, place: Place, method: MethodId): Rig {
-  const rod = rodsFor(method).find((each) => each.id === "medium-rod") ?? rodsFor(method)[0]!;
+  const named = data.methods.get(method)?.tackle ?? [];
+  const rods = rodsFor(method);
+  const rod = rods.find((each) => named.includes(each.id)) ?? rods[0]!;
   const bait = baitsFor(data, place, method)[0]?.bait ?? "";
   const takers = presentAt(data, place).filter(
     (species) => species.methods.includes(method) && species.baits.some((each) => sameBait(each, bait)),
   );
-  const lengths = takers.map(usualLength).sort((a, b) => a - b);
-  const grams = takers.map(usualGrams).sort((a, b) => a - b);
-  const middle = <T>(items: T[], fallback: T) => items[Math.floor(items.length / 2)] ?? fallback;
-  const hook = hookFor(middle(lengths, 30));
+  const middle = (items: number[], fallback: number) => items.sort((a, b) => a - b)[Math.floor(items.length / 2)] ?? fallback;
+  const hook = hookFor(middle(takers.map(usualLength), 30));
   // A line about three times the weight of the usual fish here, so most are fair to land.
-  const want = (middle(grams, 1000) / 1000) * 3;
-  const lineKg = LINES_KG.find((kg) => kg >= want) ?? LINES_KG[LINES_KG.length - 1]!;
-  return { method, rod: rod.id, lineKg, hook, bait };
+  const want = (middle(takers.map(usualGrams), 1000) / 1000) * 3;
+  const lines = linesFor(method);
+  const line =
+    method === "fly" ? lines.find((each) => each.id === "fly-line")! : (lines.find((each) => each.kg >= want) ?? lines[lines.length - 1]!);
+  return { method, rod: rod.id, line: line.id, hook, bait };
+}
+
+/** The kind of fishing to start with at a place: the first of its kinds on which, with the starting rig, something bites. */
+export function startingMethod(data: FishData, place: Place, wanted?: MethodId): MethodId {
+  const methods = METHODS_FOR_KIND[place.kind];
+  if (wanted && methods.includes(wanted)) return wanted;
+  return methods.find((method) => poolFor(data, place, 1, defaultRig(data, place, method)).pool.length > 0) ?? methods[0]!;
 }
 
 export interface PoolEntry {
   id: string;
   /** How often it bites, against the others. */
   chance: number;
-  lengthCm: { common: number; max: number } | null;
-  weightKg: { common: number; max: number } | null;
+  /** The data's sizes, to draw a catch's size from; null where the data has none. */
+  lengthCm: Range | null;
+  weightKg: Range | null;
+  /** A usual mass for the game's sums, from the data or the group's class. */
+  usualG: number;
   /** The hook is much too small for it, and may pull free. */
   smallHook: boolean;
 }
 
-/** Why no fish can bite, in words, or null when some can. */
+/** Why no fish can bite, or null when some can. */
 export type Nothing = "none-here" | "method" | "bait" | "hook";
 
 /** The fish that can bite at a spot with a rig, and how often each, or why none can. */
@@ -216,12 +283,13 @@ export function poolFor(data: FishData, place: Place, spot: number, rig: Rig): {
   if (present.length === 0) return { pool: [], nothing: "none-here" };
   const byMethod = present.filter((species) => species.methods.includes(rig.method));
   if (byMethod.length === 0) return { pool: [], nothing: "method" };
-  // A fly on a float, or a worm trolled as a lure is not, is not how either is fished.
-  if (!METHOD_BAITS[rig.method].includes(baitKind(rig.bait))) return { pool: [], nothing: "bait" };
+  // A fly on a float, or a worm wound in as a lure, is not how either is fished.
+  if (!METHOD_BAITS[rig.method].includes(baitKind(data, rig.bait))) return { pool: [], nothing: "bait" };
   const byBait = byMethod.filter((species) => species.baits.some((each) => sameBait(each, rig.bait)));
   if (byBait.length === 0) return { pool: [], nothing: "bait" };
   const depth = place.spots[spot]?.depthM ?? 2;
   const regions = placeRegions(place);
+  const lineKg = lineKgOf(rig.line);
   const pool: PoolEntry[] = [];
   for (const species of byBait) {
     const ideal = hookFor(usualLength(species));
@@ -231,15 +299,17 @@ export function poolFor(data: FishData, place: Place, spot: number, rig: Rig): {
     // Bigger fish are fewer; a fish away from its home waters fewer still; out of its depth, rarely.
     let chance = 1 / Math.log10(Math.max(10, grams)) ** 1.6;
     if (!species.native.some((region) => regions.includes(region))) chance *= 0.6;
-    if (species.depthM && (depth < species.depthM.min || depth > species.depthM.max)) chance *= 0.15;
+    const { depthM } = species;
+    if (depthM && (depth > depthM.max || (depthM.min !== null && depth < depthM.min))) chance *= 0.15;
     // A line far heavier than the fish puts a small fish off.
-    if (rig.lineKg * 1000 > grams * 30) chance *= 0.5;
+    if (lineKg * 1000 > grams * 30) chance *= 0.5;
     pool.push({
       id: species.id,
       chance,
       lengthCm: species.lengthCm,
       weightKg: species.weightKg,
-      smallHook: rig.hook < ideal - 2,
+      usualG: grams,
+      smallHook: rig.hook < ideal - 1,
     });
   }
   return pool.length === 0 ? { pool, nothing: "hook" } : { pool, nothing: null };
@@ -266,7 +336,7 @@ export function setupFor(data: FishData, place: Place, rig: Rig): { setup: Setup
       method: rig.method,
       pools: pools.map((each) => each.pool) as Setup["pools"],
       metres,
-      lineKg: rig.lineKg,
+      lineKg: lineKgOf(rig.line),
       reach: rod.reach,
       cushion: rod.cushion,
       lift: rod.lift,

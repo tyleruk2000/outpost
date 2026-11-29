@@ -40,6 +40,15 @@ const down = (key = " ") => fireEvent.keyDown(window, { key });
 const up = (key = " ") => fireEvent.keyUp(window, { key });
 const kept = () => JSON.parse(localStorage.getItem("outpost.games.fishing") ?? "{}");
 const log = () => screen.getByRole("list", { name: "Catch log" });
+/** Shows the whole catch log, a page at a time. */
+function showAll() {
+  for (
+    let more = screen.queryByRole("button", { name: /^Show \d+ more/ });
+    more;
+    more = screen.queryByRole("button", { name: /^Show \d+ more/ })
+  )
+    fireEvent.click(more);
+}
 
 /** Casts with a short hold and waits for the float to go under. */
 function castAndWaitForBite() {
@@ -58,7 +67,8 @@ describe("Fishing", () => {
     expect(screen.getByText(/, a lake in Europe · place 42$/)).toBeInTheDocument();
     expect(screen.getByText(/Hold the button and let go to cast/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Cast/ })).toBeInTheDocument();
-    expect(screen.getByText(/^Float fishing · medium rod · \d+ kg line · size \d+ hook · /)).toBeInTheDocument();
+    expect(screen.getByText(/^Float fishing · Float rod · .* line.* · .*hooks.* · \w/)).toBeInTheDocument();
+    showAll();
     expect(within(log()).getAllByRole("listitem")).toHaveLength(species.length);
     expect(screen.getByText(`0 of ${species.length} kinds caught.`)).toBeInTheDocument();
   });
@@ -100,6 +110,7 @@ describe("Fishing", () => {
     const entries = Object.values(kept().entries) as Array<{ caught: number; first: { place: string; method: string } }>;
     expect(entries).toEqual([expect.objectContaining({ caught: 1, first: expect.objectContaining({ method: "float" }) })]);
     expect(screen.getByText(new RegExp(`^1 of ${species.length} kinds caught, 1 fish in all\\.$`))).toBeInTheDocument();
+    showAll();
     expect(within(log()).getByText(/^Caught 1/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Cast again/ })).toBeInTheDocument();
   });
@@ -131,12 +142,13 @@ describe("Fishing", () => {
   });
 
   it("says so where no fish in the list live", async () => {
-    await show("/games/fishing?region=southern&water=sea&kind=deep&place=7");
+    await show("/games/fishing?region=arctic&water=fresh&kind=pond&place=7");
     expect(screen.getByText("No fish in the list live in a place like this. Try another place.")).toBeInTheDocument();
   });
 
   it("opens a fish's page of the field guide, with its conservation status", async () => {
     await show();
+    showAll();
     fireEvent.click(within(log()).getByRole("button", { name: /European eel/ }));
     const page = screen.getByRole("dialog", { name: "European eel" });
     expect(page).toHaveTextContent("Anguilla anguilla");
@@ -161,6 +173,7 @@ describe("Fishing", () => {
     await show();
     // Someone who has caught fish before is not told again what to do.
     expect(screen.queryByText(/Hold the button and let go to cast/)).not.toBeInTheDocument();
+    showAll();
     const roach = within(log()).getByText("Roach").closest("li")!;
     expect(roach).toHaveTextContent("Caught 3 · longest 28 cm · heaviest 10 oz");
     expect(screen.getByText(/^1 kind in your log is not in this list of fish\. It is kept/)).toBeInTheDocument();

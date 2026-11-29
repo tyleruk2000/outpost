@@ -35,9 +35,17 @@ const ROACH: PoolEntry = {
   chance: 1,
   lengthCm: { common: 25, max: 50 },
   weightKg: { common: 0.25, max: 1.8 },
+  usualG: 250,
   smallHook: false,
 };
-const CARP: PoolEntry = { id: "carp", chance: 1, lengthCm: { common: 50, max: 120 }, weightKg: { common: 4, max: 40 }, smallHook: false };
+const CARP: PoolEntry = {
+  id: "carp",
+  chance: 1,
+  lengthCm: { common: 50, max: 120 },
+  weightKg: { common: 4, max: 40 },
+  usualG: 4000,
+  smallHook: false,
+};
 
 function setup(method: MethodId = "float", pool: PoolEntry[] = [ROACH], more: Partial<Setup> = {}): Setup {
   return { method, pools: [pool, pool, pool], metres: [8, 15, 24], lineKg: 4, reach: 2, cushion: 1, lift: 1, ...more };
@@ -328,6 +336,14 @@ describe("sizes", () => {
     expect(noWeight.grams).toBeNull();
     expect(noWeight.mass).toBeGreaterThan(0);
     expect(sizeWords(noWeight)).toMatch(/^\d+ cm$/);
+    // With no sourced size at all, nothing is said of its size, and it still has a mass to fight with.
+    const unknown = sizeFish(state, { ...ROACH, lengthCm: null, weightKg: null, usualG: 3000 });
+    expect(unknown).toMatchObject({ lengthCm: null, grams: null });
+    expect(unknown.mass).toBeGreaterThan(1000);
+    // Only the most known: never longer than it.
+    for (let index = 0; index < 200; index += 1) {
+      expect(sizeFish(state, { ...ROACH, lengthCm: { common: null, max: 40 }, weightKg: null }).lengthCm!).toBeLessThanOrEqual(40);
+    }
     expect(sizeWords({ lengthCm: null, grams: null })).toBe("");
   });
 

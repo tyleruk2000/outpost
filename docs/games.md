@@ -369,18 +369,28 @@ line's tension in words: past 80% it is near breaking, at 100% it breaks; left s
 | Ledgering, shore casting | lakes, ponds, rivers; the shore and estuaries | No float: bites come later and are knocks on the rod tip. |
 | Fly fishing | lakes, rivers, streams, estuaries, reefs | Cast in the band or the line lands in a heap; the fly drifts 9 seconds; strike a rise quickly. |
 | Spinning, lure fishing | most places | Hold and let go to wind at a steady pace (the share of time held, 30 to 80%); a fish hits a moving lure and hooks itself. |
-| Boat fishing, ice fishing | lakes, reefs, the open sea and deep water; frozen lakes | One press lets the bait down; no cast. |
+| Boat fishing, ice fishing, handlining | lakes, reefs, the open sea and deep water; frozen lakes | One press lets the bait down; no cast. |
 | Trolling | lakes, the open sea | Lures towed behind the boat at the depth chosen; take the rod when it bends over. |
 
-**Tackle.** A light rod reaches the near and middle spots only and lets the tension climb
-more slowly; a heavy or sea rod is stiffer but brings a fish in quicker. Line strength is
-from 1 to 50 kg: a fish heavy for the line fights harder, one more than one and a half
-times the breaking strain can break it even while line is let out, and a line far heavier
-than the fish puts small fish off. Hooks are from size 22 (smallest) to 9/0: a hook more
-than a size too big will not go in a fish's mouth; one three sizes too small for it may
-pull free. The bait, lure or fly list shows how many kinds here take each. A starting rig
-is chosen for each place: the bait the most fish there take, a hook for them, and a line
-about three times their usual weight.
+**Tackle.** The rods, lines, hooks, baits, lures and flies are those of the tackle list,
+each with what it is, when it is used and a tip, under **What is it?** beside the choice. In
+the game a float rod reaches the near and middle spots and a pole only the near one, and both
+let the tension climb more slowly; a beachcaster, boat or big-game rod is stiffer but brings a
+fish in quicker. The lines play as 0.8, 2, 5, 11 and 25 kg breaking strain (a fly line as
+3 kg): a fish heavy for the line fights harder, one more than one and a half times the
+breaking strain can break it even while line is let out, and a line far heavier than the fish
+puts small fish off. The five hooks run from tiny to big-game: a hook more than one size too
+big will not go in a fish's mouth; one two sizes or more too small for it may pull free. The
+bait, lure or fly list shows how many kinds here take each. A starting rig is chosen for each
+place: the first kind of fishing there on which something bites, the list's rod for it, the
+bait the most fish there take, a hook for them, and a line about three times their usual
+weight.
+
+**Sizes.** A caught fish's length is drawn from the list's lengths for its kind, and its
+weight from the list's weights, near the usual size most often; where the list has no length
+or no weight for a kind, none is given for the catch, and the log keeps it only as a catch. A
+kind with no sourced size still fights by a size class for its group, which is part of the
+game and never shown.
 
 **The catch log** lists every fish in the list, caught or not, by water, group and region,
 with how far through you are. Each opens a page of what the list says of it: size, water,

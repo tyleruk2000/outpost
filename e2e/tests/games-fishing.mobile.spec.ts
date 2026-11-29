@@ -73,7 +73,10 @@ test.describe("Fishing on a phone", () => {
     // The log is kept in this browser.
     await page.reload();
     await expect(page.getByText(/^1 of \d+ kinds caught, 1 fish in all\.$/)).toBeVisible();
-    const caught = page.getByRole("list", { name: "Catch log" }).getByRole("button").filter({ hasText: /Caught 1/ });
+    const caught = page
+      .getByRole("list", { name: "Catch log" })
+      .getByRole("button")
+      .filter({ hasText: /Caught 1/ });
     await caught.tap();
     await expect(page.getByRole("dialog").getByText(/^Your catches$/)).toBeVisible();
     await expect(page.getByRole("dialog")).toContainText("place 42");

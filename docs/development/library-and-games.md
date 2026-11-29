@@ -30,9 +30,13 @@ Routes are in [api.md](../api.md). This page holds what the guides leave out.
   each kind of fishing is a row of `METHOD_RULES`), places in `place.ts` (from region, water,
   kind and seed), tackle and which fish can bite in `tackle.ts`, the log in `log.ts`
   (`outpost.games.fishing`, version 2; lines for ids gone from the data are kept). The data
-  (`data/*.json`) is a dynamic import, a chunk of its own, checked with zod (`data.ts`):
-  strictly in `data.test.ts`, leniently while playing. `fixture/` holds a small set in the same
-  shape for the rules tests. The tuning is in `engine.test.ts` (simulated players).
+  (`data/*.json`, built by `scripts/fishing-species.mjs`, sources in `data/SOURCES.md`) is a
+  dynamic import, a chunk of its own. It is checked strictly with zod in
+  `data/species.test.ts` (a test-only dependency); while playing, a light reader in `data.ts`
+  leaves out what it cannot use. `world.test.ts` checks the game against it (every bait a fish
+  takes can be chosen, every method and rod is explained). A kind with no sourced size fights
+  by a size class for its group (`GROUP_GRAMS` in `tackle.ts`), never shown. The tuning is in
+  `engine.test.ts` (simulated players).
 
 ## Notes and imports
 

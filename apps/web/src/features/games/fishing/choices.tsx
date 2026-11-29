@@ -14,7 +14,8 @@ import { KIND_NAMES, type Kind, kindsFor, LAND, OCEANS, type Place, type Water, 
 import {
   baitsFor,
   HOOKS,
-  LINES_KG,
+  lineKgOf,
+  linesFor,
   METHOD_NAMES,
   METHOD_PLAY,
   METHODS_FOR_KIND,
@@ -25,26 +26,30 @@ import {
 } from "./tackle";
 
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-const slug = (text: string) =>
-  text
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+/** A tackle item's name from the data, or its id where the data has none. */
+export const tackleName = (data: FishData, id: string) => data.tackle.get(id)?.name ?? id;
 
-export const hookName = (index: number) => `size ${HOOKS[index]}`;
-
-/** The rig in a line: "Float fishing · medium rod · 4 kg line · size 12 hook · worm". */
-export function rigWords(rig: Rig): string {
-  const rod = rodById(rig.rod)?.name.toLowerCase() ?? rig.rod;
-  return [METHOD_NAMES[rig.method], rod, `${rig.lineKg} kg line`, `${hookName(rig.hook)} hook`, rig.bait].filter(Boolean).join(" · ");
+/** The rig in a line: "Float fishing · Float rod · Light line … · Small hooks … · worm". */
+export function rigWords(data: FishData, rig: Rig): string {
+  return [
+    data.methods.get(rig.method)?.name ?? METHOD_NAMES[rig.method],
+    tackleName(data, rig.rod),
+    tackleName(data, rig.line),
+    tackleName(data, HOOKS[rig.hook] ?? ""),
+    rig.bait,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
-function Learn({ about, play }: { about?: string; play?: string }) {
-  if (!about && !play) return null;
+/** What a piece of tackle or a kind of fishing is, when it is used, and a tip: from the data. And how it plays here. */
+function Learn({ item, play }: { item?: { what: string; when: string; tip: string }; play?: string }) {
+  if (!item && !play) return null;
   return (
     <Disclosure summary="What is it?">
-      {about ? <p>{about}</p> : null}
+      {item?.what ? <p>{item.what}</p> : null}
+      {item?.when ? <p>{item.when}</p> : null}
+      {item?.tip ? <p>Tip: {item.tip}</p> : null}
       {play ? <p className="text-ink-muted">In the game: {play}</p> : null}
     </Disclosure>
   );
@@ -159,24 +164,27 @@ export const TackleChooser = memo(function TackleChooser({
           disabled={disabled}
           value={rig.method}
           onChange={onMethod}
-          options={METHODS_FOR_KIND[place.kind].map((method) => ({ value: method, label: METHOD_NAMES[method] }))}
+          options={METHODS_FOR_KIND[place.kind].map((method) => ({
+            value: method,
+            label: data.methods.get(method)?.name ?? METHOD_NAMES[method],
+          }))}
         />
       </Field>
-      <Learn about={data.methods.get(rig.method)?.about} play={METHOD_PLAY[rig.method]} />
+      <Learn item={data.methods.get(rig.method)} play={METHOD_PLAY[rig.method]} />
       <Field label="Rod">
         <Select
           aria-label="Rod"
           disabled={disabled}
           value={rig.rod}
           onChange={(next) => onRig({ ...rig, rod: next })}
-          options={rods.map((each) => ({ value: each.id, label: each.name }))}
+          options={rods.map((each) => ({ value: each.id, label: tackleName(data, each.id) }))}
         />
       </Field>
       <Learn
-        about={data.tackle.get(rig.rod)?.about}
+        item={data.tackle.get(rig.rod)}
         play={
           rod
-            ? `${rod.reach < 2 ? "It casts to the near and middle spots only. " : ""}${rod.cushion > 1 ? "Its give lets the tension climb more slowly." : rod.cushion < 1 ? "It is stiff: tension climbs faster, but it brings a fish in quicker." : "A rod for most fishing."}`
+            ? `${rod.reach === 0 ? "It reaches the near spot only. " : rod.reach === 1 ? "It casts to the near and middle spots only. " : ""}${rod.cushion > 1 ? "Its give lets the tension climb more slowly." : rod.cushion < 1 ? "It is stiff: tension climbs faster, but it brings a fish in quicker." : "A rod for most fishing."}`
             : undefined
         }
       />
@@ -184,14 +192,14 @@ export const TackleChooser = memo(function TackleChooser({
         <Select
           aria-label="Line"
           disabled={disabled}
-          value={String(rig.lineKg)}
-          onChange={(next) => onRig({ ...rig, lineKg: Number(next) })}
-          options={LINES_KG.map((kg) => ({ value: String(kg), label: `${kg} kg breaking strain` }))}
+          value={rig.line}
+          onChange={(line) => onRig({ ...rig, line })}
+          options={linesFor(rig.method).map((line) => ({ value: line.id, label: tackleName(data, line.id) }))}
         />
       </Field>
       <Learn
-        about={data.tackle.get("line")?.about}
-        play="A fish heavy for the line pulls harder, and breaks a weak one easily; a line far heavier than the fish puts small fish off."
+        item={data.tackle.get(rig.line)}
+        play={`The game treats it as ${lineKgOf(rig.line)} kg breaking strain. A fish heavy for the line pulls harder, and breaks a weak one easily; a line far heavier than the fish puts small fish off.`}
       />
       <Field label="Hook">
         <Select
@@ -199,11 +207,11 @@ export const TackleChooser = memo(function TackleChooser({
           disabled={disabled}
           value={String(rig.hook)}
           onChange={(next) => onRig({ ...rig, hook: Number(next) })}
-          options={HOOKS.map((_, index) => ({ value: String(index), label: capital(hookName(index)) }))}
+          options={HOOKS.map((id, index) => ({ value: String(index), label: tackleName(data, id) }))}
         />
       </Field>
       <Learn
-        about={data.tackle.get("hook")?.about}
+        item={data.tackle.get(HOOKS[rig.hook] ?? "")}
         play="A hook too big will not go into a small fish's mouth; one much too small for a big fish can pull free."
       />
       <Field label={rig.method === "fly" ? "Fly" : rig.method === "spinning" || rig.method === "lure" ? "Lure" : "Bait"}>
@@ -223,7 +231,7 @@ export const TackleChooser = memo(function TackleChooser({
           <p className="text-small text-ink-muted">No fish in the list are taken this way.</p>
         )}
       </Field>
-      <Learn about={data.tackle.get(slug(rig.bait))?.about} />
+      <Learn item={data.tackleByName.get(rig.bait.toLowerCase())} />
     </Disclosure>
   );
 });

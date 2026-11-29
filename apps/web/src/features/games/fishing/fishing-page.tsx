@@ -41,7 +41,7 @@ import { PaceGauge, PowerGauge, TensionGauge } from "./gauges";
 import { emptyLog, type Log, readLog, recordCatch, SAVE_KEY, today } from "./log";
 import { homeRegion, type Kind, kindsFor, makePlace, type Place, placeWords, type Water, watersFor } from "./place";
 import { Scene } from "./scene";
-import { defaultRig, METHODS_FOR_KIND, type MethodId, NOTHING_WORDS, type Nothing, type Rig, setupFor } from "./tackle";
+import { defaultRig, type MethodId, NOTHING_WORDS, type Nothing, type Rig, setupFor, startingMethod } from "./tackle";
 import { biteWords, castLabel, FEEL_WORDS, fightWords, INTRO, type Landed, landedWords, lostWords, waitingWords } from "./words";
 
 /** Milliseconds between steps of the game while something is happening. */
@@ -146,13 +146,12 @@ function usePlace(): [Place, (next: { region: Region; water: Water; kind?: Kind;
 
 function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (log: Log) => void }) {
   const [place, choosePlace] = usePlace();
-  const [rig, setRig] = useState<Rig>(() => defaultRig(data, place, METHODS_FOR_KIND[place.kind][0]!));
+  const [rig, setRig] = useState<Rig>(() => defaultRig(data, place, startingMethod(data, place)));
   // Another place keeps the kind of fishing where it can, and starts the tackle afresh for its fish.
   const rigFor = useRef(place);
   if (rigFor.current !== place) {
     rigFor.current = place;
-    const methods = METHODS_FOR_KIND[place.kind];
-    const next = defaultRig(data, place, methods.includes(rig.method) ? rig.method : methods[0]!);
+    const next = defaultRig(data, place, startingMethod(data, place, rig.method));
     if (JSON.stringify(next) !== JSON.stringify(rig)) setRig(next);
   }
   const { setup, nothing } = useMemo(() => setupFor(data, place, rig), [data, place, rig]);
@@ -529,7 +528,7 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
           </div>
           {between && reason ? <Notice tone="warning">{NOTHING_WORDS[reason]}</Notice> : null}
           <div className="grid gap-1">
-            <p className="text-small text-ink">{rigWords(rig)}</p>
+            <p className="text-small text-ink">{rigWords(data, rig)}</p>
             <TackleChooser data={data} place={place} rig={rig} disabled={!between} onMethod={onMethod} onRig={setRig} />
             <PlaceChooser place={place} disabled={!between} onChoose={choosePlace} />
           </div>

@@ -1,15 +1,14 @@
 /**
  * The fish, the kinds of fishing and the tackle, as data: `data/species.json`, `data/methods.json`
  * and `data/tackle.json`, sourced as `data/SOURCES.md` says. The game never states a fact about a
- * fish that is not in the data; a field the data has as null is not shown.
+ * fish that is not in the data; a figure the data has as null is not shown.
  *
  * The data is loaded only when the game opens (a dynamic import, so it is a chunk of its own and
- * never in the app's first download), and checked against the schemas here. A test checks the
- * shipped files strictly; while playing, an entry that does not fit is left out rather than
- * breaking the game.
+ * never in the app's first download). The shipped files are checked strictly against the contract
+ * in `data/species.test.ts`; while playing, a light reader here leaves out an entry it cannot use
+ * rather than breaking the game.
  */
 import { useCallback, useEffect, useState } from "react";
-import * as z from "zod/mini";
 
 export const REGIONS = [
   "europe",
@@ -34,82 +33,188 @@ export type Habitat = (typeof HABITATS)[number];
 export type WaterKind = (typeof WATERS)[number];
 export type Status = (typeof STATUSES)[number];
 
-const text = z.string().check(z.minLength(1));
-const positive = z.number().check(z.positive());
-const range = z.object({ common: positive, max: positive }).check(z.refine((value) => value.common <= value.max, "common over max"));
-const source = z.object({ name: text, id: z.optional(z.string()), url: z.optional(z.string()) });
+/** A usual and a most figure; either may be unknown. */
+export interface Range {
+  common: number | null;
+  max: number | null;
+}
 
-export const speciesSchema = z.object({
-  id: z.string().check(z.regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)),
-  name: text,
-  scientific: text,
-  family: text,
-  group: text,
-  water: z.array(z.enum(WATERS)).check(z.minLength(1)),
-  habitats: z.array(z.enum(HABITATS)).check(z.minLength(1)),
-  regions: z.array(z.enum(REGIONS)).check(z.minLength(1)),
-  native: z.array(z.enum(REGIONS)),
-  lengthCm: z.nullable(range),
-  weightKg: z.nullable(range),
-  depthM: z.nullable(
-    z
-      .object({ min: z.number().check(z.gte(0)), max: z.number().check(z.gte(0)) })
-      .check(z.refine((value) => value.min <= value.max, "min over max")),
-  ),
-  diet: z.nullable(z.string()),
-  methods: z.array(text),
-  baits: z.array(text),
-  status: z.nullable(z.enum(STATUSES)),
-  about: text,
-  sources: z.array(source).check(z.minLength(1)),
-});
+export interface Source {
+  name: string;
+  id?: string;
+  url?: string;
+}
 
-export const methodSchema = z.object({ id: text, name: text, about: text, sources: z.optional(z.array(source)) });
-export const tackleSchema = z.object({ id: text, kind: text, name: text, about: text, sources: z.optional(z.array(source)) });
+export interface Species {
+  id: string;
+  name: string;
+  scientific: string;
+  family: string;
+  group: string;
+  water: WaterKind[];
+  habitats: Habitat[];
+  regions: Region[];
+  native: Region[];
+  lengthCm: Range | null;
+  weightKg: Range | null;
+  depthM: { min: number | null; max: number } | null;
+  diet: string | null;
+  methods: string[];
+  baits: string[];
+  status: Status | null;
+  about: string;
+  sources: Source[];
+}
 
-export type Species = z.infer<typeof speciesSchema>;
-export type MethodInfo = z.infer<typeof methodSchema>;
-export type TackleInfo = z.infer<typeof tackleSchema>;
+export interface MethodInfo {
+  id: string;
+  name: string;
+  what: string;
+  when: string;
+  tip: string;
+  /** Ids of the tackle it uses. */
+  tackle: string[];
+}
+
+export interface TackleItem {
+  id: string;
+  name: string;
+  what: string;
+  when: string;
+  tip: string;
+  /** The category it is in: rods, lines, hooks, baits, lures, flies … */
+  category: string;
+}
 
 export interface FishData {
   species: Species[];
   byId: Map<string, Species>;
   methods: Map<string, MethodInfo>;
-  tackle: Map<string, TackleInfo>;
-  /** Entries left out because they did not fit the schema. */
+  /** A word on fishing rules, shown with the methods. */
+  note: string;
+  tackle: Map<string, TackleItem>;
+  /** Tackle by its name in lower case: a species' baits are named as the tackle is. */
+  tackleByName: Map<string, TackleItem>;
+  categories: Array<{ id: string; name: string; about: string }>;
+  /** Entries left out because they could not be read. */
   dropped: number;
 }
 
-/** Each entry of a list that fits, and how many did not. A list that is not a list is empty. */
-function fitting<T>(schema: z.ZodMiniType<T>, raw: unknown): { items: T[]; dropped: number } {
-  if (!Array.isArray(raw)) return { items: [], dropped: 1 };
-  const items: T[] = [];
-  let dropped = 0;
-  for (const entry of raw) {
-    const parsed = schema.safeParse(entry);
-    if (parsed.success) items.push(parsed.data);
-    else dropped += 1;
-  }
-  return { items, dropped };
+// ── A light reader ──
+
+const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
+const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value : null);
+const number = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null);
+const words = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((each): each is string => typeof each === "string" && each !== "") : [];
+const among = <T extends string>(value: unknown, allowed: readonly T[]): T[] =>
+  words(value).filter((each): each is T => allowed.includes(each as T));
+
+function range(value: unknown): Range | null {
+  if (!isObject(value)) return null;
+  const common = number(value.common);
+  const max = number(value.max);
+  if (common === null && max === null) return null;
+  // A usual figure above the most is not to be trusted: keep the most only.
+  return common !== null && max !== null && common > max ? { common: null, max } : { common, max };
+}
+
+function readSpecies(raw: unknown): Species | null {
+  if (!isObject(raw)) return null;
+  const id = text(raw.id);
+  const name = text(raw.name);
+  const about = text(raw.about);
+  if (!id || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || !name || !about) return null;
+  const water = among(raw.water, WATERS);
+  const habitats = among(raw.habitats, HABITATS);
+  const regions = among(raw.regions, REGIONS);
+  if (water.length === 0 || habitats.length === 0 || regions.length === 0) return null;
+  const depth = isObject(raw.depthM) ? raw.depthM : null;
+  const depthMax = depth ? number(depth.max) : null;
+  return {
+    id,
+    name,
+    scientific: text(raw.scientific) ?? "",
+    family: text(raw.family) ?? "",
+    group: text(raw.group) ?? "other fish",
+    water,
+    habitats,
+    regions,
+    native: among(raw.native, REGIONS),
+    lengthCm: range(raw.lengthCm),
+    weightKg: range(raw.weightKg),
+    depthM: depth && depthMax !== null ? { min: typeof depth.min === "number" && depth.min >= 0 ? depth.min : null, max: depthMax } : null,
+    diet: text(raw.diet),
+    methods: words(raw.methods),
+    baits: words(raw.baits),
+    status: STATUSES.includes(raw.status as Status) ? (raw.status as Status) : null,
+    about,
+    sources: (Array.isArray(raw.sources) ? raw.sources : []).flatMap((source) =>
+      isObject(source) && text(source.name)
+        ? [{ name: source.name as string, id: text(source.id) ?? undefined, url: text(source.url) ?? undefined }]
+        : [],
+    ),
+  };
 }
 
 export function parseFishData(raw: { species: unknown; methods: unknown; tackle: unknown }): FishData {
-  const species = fitting(speciesSchema, raw.species);
-  const methods = fitting(methodSchema, raw.methods);
-  const tackle = fitting(tackleSchema, raw.tackle);
-  // One entry for each id: a repeat is left out, so the log has one line for each kind.
+  let dropped = 0;
   const byId = new Map<string, Species>();
-  let repeats = 0;
-  for (const fish of species.items) {
-    if (byId.has(fish.id)) repeats += 1;
-    else byId.set(fish.id, fish);
+  for (const entry of Array.isArray(raw.species) ? raw.species : []) {
+    const species = readSpecies(entry);
+    // One entry for each id: a repeat is left out, so the log has one line for each kind.
+    if (!species || byId.has(species.id)) dropped += 1;
+    else byId.set(species.id, species);
+  }
+  const methods = new Map<string, MethodInfo>();
+  const methodList = isObject(raw.methods) && Array.isArray(raw.methods.methods) ? raw.methods.methods : [];
+  for (const entry of methodList) {
+    if (!isObject(entry) || !text(entry.id) || !text(entry.name)) {
+      dropped += 1;
+      continue;
+    }
+    methods.set(entry.id as string, {
+      id: entry.id as string,
+      name: entry.name as string,
+      what: text(entry.what) ?? "",
+      when: text(entry.when) ?? "",
+      tip: text(entry.tip) ?? "",
+      tackle: words(entry.tackle),
+    });
+  }
+  const tackle = new Map<string, TackleItem>();
+  const categories: FishData["categories"] = [];
+  const categoryList = isObject(raw.tackle) && Array.isArray(raw.tackle.categories) ? raw.tackle.categories : [];
+  for (const category of categoryList) {
+    if (!isObject(category) || !text(category.id) || !Array.isArray(category.items)) {
+      dropped += 1;
+      continue;
+    }
+    categories.push({ id: category.id as string, name: text(category.name) ?? "", about: text(category.about) ?? "" });
+    for (const item of category.items) {
+      if (!isObject(item) || !text(item.id) || !text(item.name)) {
+        dropped += 1;
+        continue;
+      }
+      tackle.set(item.id as string, {
+        id: item.id as string,
+        name: item.name as string,
+        what: text(item.what) ?? "",
+        when: text(item.when) ?? "",
+        tip: text(item.tip) ?? "",
+        category: category.id as string,
+      });
+    }
   }
   return {
     species: [...byId.values()].sort((a, b) => a.name.localeCompare(b.name, "en-GB")),
     byId,
-    methods: new Map(methods.items.map((method) => [method.id, method])),
-    tackle: new Map(tackle.items.map((item) => [item.id, item])),
-    dropped: species.dropped + methods.dropped + tackle.dropped + repeats,
+    methods,
+    note: isObject(raw.methods) ? (text(raw.methods.note) ?? "") : "",
+    tackle,
+    tackleByName: new Map([...tackle.values()].map((item) => [item.name.toLowerCase(), item])),
+    categories,
+    dropped,
   };
 }
 

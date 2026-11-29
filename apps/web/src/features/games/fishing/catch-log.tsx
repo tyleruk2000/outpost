@@ -14,6 +14,7 @@ import {
   HABITAT_NAMES,
   isThreatened,
   listWords,
+  type Range,
   REGION_NAMES,
   REGIONS,
   type Region,
@@ -230,11 +231,13 @@ const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1
 function SpeciesPage({ data, species, entry }: { data: FishData; species: Species; entry: LogEntry | undefined }) {
   const introduced = species.regions.filter((region) => !species.native.includes(region));
   const size: string[] = [];
-  if (species.lengthCm) size.push(`usually ${species.lengthCm.common} cm long, up to ${species.lengthCm.max} cm`);
-  if (species.weightKg)
-    size.push(
-      `usually ${metricWords(Math.round(species.weightKg.common * 1000))}, up to ${metricWords(Math.round(species.weightKg.max * 1000))}`,
-    );
+  const said = (range: Range | null, words: (value: number) => string) => {
+    if (!range) return;
+    const parts = [range.common !== null ? `usually ${words(range.common)}` : "", range.max !== null ? `up to ${words(range.max)}` : ""];
+    size.push(parts.filter(Boolean).join(", "));
+  };
+  said(species.lengthCm, (cm) => `${cm} cm long`);
+  said(species.weightKg, (kg) => metricWords(Math.round(kg * 1000)));
   const facts: Array<[string, string]> = [];
   if (size.length > 0) facts.push(["Size", capital(size.join("; "))]);
   facts.push(["Water", capital(listWords(species.water.map((each) => WATER_NAMES[each])))]);
@@ -243,7 +246,11 @@ function SpeciesPage({ data, species, entry }: { data: FishData; species: Specie
     "Found in",
     `${capital(listWords(species.native.map((each) => REGION_NAMES[each])))}${introduced.length > 0 ? `; brought to ${listWords(introduced.map((each) => REGION_NAMES[each]))}` : ""}`,
   ]);
-  if (species.depthM) facts.push(["Depth", `${species.depthM.min} to ${species.depthM.max} m`]);
+  if (species.depthM)
+    facts.push([
+      "Depth",
+      species.depthM.min !== null ? `${species.depthM.min} to ${species.depthM.max} m` : `down to ${species.depthM.max} m`,
+    ]);
   if (species.diet) facts.push(["Eats", capital(species.diet)]);
   if (species.methods.length > 0)
     facts.push(["Caught by", capital(listWords(species.methods.map((each) => methodName(data, each).toLowerCase())))]);
