@@ -337,6 +337,17 @@ describe("other forms of the same word", () => {
     expect(slip.didYouMean?.query).toBe("dehydration storage");
   });
 
+  it("never takes a word for a slip for another word of the same question", async () => {
+    const test = await app();
+    note(test, "handbook", "Water treatment", "Treat water by boiling it. Treat cloudy water after filtering it.");
+    note(test, "tablets", "Treatment tablets", "Treat a litre with one tablet.");
+    // "stream" is two edits from "treat", but "treat" is typed already: nobody means "treat water from a treat".
+    const body = await search(test, "treat water from a stream");
+    expect(body.didYouMean).toBeNull();
+    expect(ids(body)[0]).toBe("handbook");
+    expect(body.notInLibrary).toEqual(["stream"]);
+  });
+
   it("never takes pages holding only the action word for the answer when the subject is in no passage", async () => {
     const test = await app();
     note(test, "water", "Treating water", "Treat water by boiling it for a minute. Store it in clean containers.");

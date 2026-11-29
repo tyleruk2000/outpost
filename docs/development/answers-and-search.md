@@ -125,7 +125,7 @@ manuals, guides); together at most × 1.3, applied so a high score rises by less
 
 "Did you mean": a word in no passage (or, when nothing holds every word, in one or two) is
 matched to the nearest library word within edit distance 2 (1 for four letters or fewer),
-same first letter preferred, then the commoner, unless a word one key-slip away at the start (every other first letter, 52 whole-word lookups) is held by 20 times as many passages ("vattery" → battery, not vatter); lookups that SQLite reports as malformed give no suggestion rather than an error; never a stop word, the word in at least
+same first letter preferred, then the commoner, never a word the question already holds (by stem: "stream" in "treat water from a stream" is not taken for "treat"), unless a word one key-slip away at the start (every other first letter, 52 whole-word lookups) is held by 20 times as many passages ("vattery" → battery, not vatter); lookups that SQLite reports as malformed give no suggestion rather than an error; never a stop word, the word in at least
 two passages; offered while fewer than five results come back (meaning-only results not
 counted). The relaxed pass adds items whose IDF-weighted coverage is at least 0.5.
 

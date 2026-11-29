@@ -75,12 +75,17 @@ export function createSuggester(
     return vocabulary;
   };
 
-  /** The nearest word the library holds to `typed`, or null. `held` is how many passages hold `typed` itself. */
-  function nearest(typed: string, held: number): string | null {
+  /**
+   * The nearest word the library holds to `typed`, or null. `held` is how many passages hold `typed` itself. `besides`
+   * are the question's other words: none of them is what a slip meant ("stream" in "treat water from a stream" is two
+   * edits from "treat", but nobody means "treat water from a treat").
+   */
+  function nearest(typed: string, held: number, besides: readonly string[] = []): string | null {
     const word = normalise(typed);
     if (word.length < 3 || !/^\p{L}+$/u.test(word)) return null;
     const limit = word.length <= 4 ? 1 : 2;
     const own = stem(word);
+    const typedAlready = new Set(besides.flatMap((other) => other.split(" ")).map((other) => stem(normalise(other))));
     type Candidate = { term: string; distance: number; doc: number; sameStart: boolean };
     let best: Candidate | null = null;
     /** The best word starting with another letter: a slip of the first key ("vattery" for "battery"). */
@@ -91,7 +96,7 @@ export function createSuggester(
       if (row.doc < MIN_PASSAGES || Math.abs(row.term.length - word.length) > limit || row.term === word) return;
       // A small word ("and" for "sand") says nothing about what was looked for.
       if (row.term.length < 3 || STOP_WORDS.has(row.term)) return;
-      if (stem(row.term) === own) return;
+      if (stem(row.term) === own || typedAlready.has(stem(row.term))) return;
       const distance = editDistance(word, row.term, limit);
       if (distance > limit) return;
       if (held > 0 && (distance > 1 || row.doc < Math.max(10, held * COMMONER))) return;
@@ -139,7 +144,7 @@ export function createSuggester(
       if (parsed.quoted?.[index] || parsed.joined?.[index] || term.includes(" ") || STOP_WORDS.has(term.toLowerCase())) return;
       const held = counts[index] ?? 0;
       if (held > 0 && !(nothingFound && held <= RARE_PASSAGES)) return;
-      const word = safely(() => nearest(term, held), failed);
+      const word = safely(() => nearest(term, held, parsed.required), failed);
       if (word) changes.push({ typed: term, word });
     });
     if (changes.length === 0) return null;
@@ -166,7 +171,7 @@ export function createSuggester(
 
   return {
     suggest,
-    nearest: (typed: string, held: number) => safely(() => nearest(typed, held), failed),
+    nearest: (typed: string, held: number, besides?: readonly string[]) => safely(() => nearest(typed, held, besides), failed),
     holds: (word: string) => {
       try {
         return holds(word);
