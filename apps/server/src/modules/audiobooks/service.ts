@@ -118,7 +118,7 @@ export function createAudiobooksService(ctx: AppContext): AudiobooksService {
     if (!storage.isAvailable(payload.locationId)) {
       throw new PermanentJobError(`"${storage.get(payload.locationId).name}" is not connected, so the audiobook could not be added.`);
     }
-    const staging = storage.resolve(payload.locationId, payload.staging);
+    const staging = await storage.resolveChecked(payload.locationId, payload.staging);
     let bookFolder: string | undefined;
     try {
       const leftOut: AudiobookAddResult["leftOut"] = [];
@@ -179,7 +179,7 @@ export function createAudiobooksService(ctx: AppContext): AudiobooksService {
 
       progress(`Filing ${ordered.length} chapters`);
       const relPath = await freeFolder(payload.locationId, facts.title);
-      bookFolder = storage.resolve(payload.locationId, relPath);
+      bookFolder = await storage.resolveChecked(payload.locationId, relPath);
       await fs.promises.mkdir(path.dirname(bookFolder), { recursive: true });
       // Not recursive: the folder must be new, so nothing already there is written into.
       await fs.promises.mkdir(bookFolder);
@@ -246,7 +246,8 @@ export function createAudiobooksService(ctx: AppContext): AudiobooksService {
     const cutoff = Date.now() - STALE_STAGING_MS;
     for (const location of storage.list()) {
       if (location.status !== "available") continue;
-      const dir = path.join(location.path, INCOMING_DIR);
+      const dir = await storage.resolveChecked(location.id, INCOMING_DIR).catch(() => null);
+      if (!dir) continue;
       for (const name of await fs.promises.readdir(dir).catch(() => [] as string[])) {
         if (!name.startsWith("audiobook-")) continue;
         const stat = await fs.promises.stat(path.join(dir, name)).catch(() => undefined);

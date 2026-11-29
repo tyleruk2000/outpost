@@ -140,7 +140,10 @@ it from the database file. It does **not** reach, and the dialog says so:
 - an unsaved draft in another tab;
 - freed space in the database, for a while, when there is a lot of it: it is written over
   with zeros by a task on **Downloads and tasks** ("Erasing freed space in the database"),
-  which runs beside everything else; a small amount is erased at once;
+  which runs beside everything else; a small amount is erased at once. If erasing fails
+  (the disk full, say) or Outpost stops part-way, it is tried again a quarter of an hour
+  later and at every start until it has finished, and the page or sheet says erasing is
+  still going on until then; a save that could not erase at once is still saved;
 - in a database first written by an Outpost before 29 November 2026, scraps of earlier
   versions inside parts of the file still in use, until **Storage, Manage and clean up,
   Compact the database**. (Earlier wordings are not left in the search index: what can be

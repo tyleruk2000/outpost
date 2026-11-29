@@ -887,6 +887,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   restore now writes down its plan before it moves anything, moves each file only while it
   is still where the plan expects, hands each step to the disk before the next, and is
   marked done only at the end, so the next start finishes it whatever step it stopped at.
+  If that plan is found damaged once moving has begun, a folder the backup brought that
+  this machine did not have (book covers, extracted text) stays in place; it was set aside
+  with the data replaced.
 - Encrypting a medical sheet, or a step or note of an emergency plan, now erases what it
   said from the database file and the search index, as encrypting a page does; before, it
   stayed there and went into every later backup and portable drive. Pages, sheets, plans
@@ -912,6 +915,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - A file in a storage location is never read or written through a folder on its way that
   is a symbolic link leading out of every location (one put on a drive or share, say);
   before, only a link at the file's own name was refused.
+  Wherever Outpost writes or deletes, this is now checked on a network share too (it was
+  left out there, but for downloads and moving documents), and so is the last part of the
+  path: the streets work folder, for one, was written into wherever a link at its name led.
+  On a share the check gives up after a few seconds rather than wait on one that stopped.
 - A guide or chapter opened at a heading no longer pulls the text back to it, while the
   page settles, after it is scrolled by find in page, a screen reader or the book reader.
 - Deleting a household no longer asks the server for that household's places once it
@@ -1140,6 +1147,28 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - **A symbolic link in a storage root no longer opens the whole disk.** Paths are checked
   as written and again with links followed (on a Mac `/Volumes/Macintosh HD` links to `/`).
 - **Erasing everything clears erased words from the search index's storage.**
+- **What a person searches for no longer goes into the log.** At the default level each
+  request was logged with its whole address, so every search's words, the place of every
+  map tile and the names of backups landed in standard output and `docker compose logs`.
+  A request is now logged by its method and the route it reached.
+- **Erasing freed space after an encrypting save is tried until it has finished.** With
+  the disk full it failed once and was never tried again, and Outpost then said nothing
+  was left to erase; a stop at its last step left its table of zeros behind, so that
+  **Reclaim** found no unused space. It is now tried again a quarter of an hour later and
+  at the next start, the table left behind is removed at start, and "still erasing" is
+  said until an erase has finished. A save whose erasing at once did not fit on the disk
+  answered with an error although the page was saved encrypted; it now answers that it was
+  saved, and the erasing is left to the task.
+- **A drive updated without its contacts or documents no longer keeps them in its earlier
+  copy.** An update kept the drive's old data on it as `data-before-update-…`, contacts and
+  all. The update now says so before it starts and removes that copy when it leaves off
+  contacts or documents the drive carried (a choice, **Remove the earlier copy**), and the
+  last step lists the earlier copies on the drive with their dates and **Remove**.
+- **A portable drive written without contacts, documents or a collection holds no word
+  of them.** Their rows were deleted, but the search index kept their words (a contact's
+  names and phone number among them) in its own storage, which compacting copied onto the
+  drive. The drive's search indexes are now built again from what it carries, and the
+  places, map-layer features and country figures of a collection left off stay at home.
 - **Another device cannot delete several of a person's own files in one step**, or
   overwrite their own HTTPS key.
 - **Reader pages are framed at a secret per-installation address** (`reader-token`), so

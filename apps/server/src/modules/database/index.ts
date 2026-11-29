@@ -34,7 +34,7 @@ import { endWhenLoaded, SQLITE_LOADED } from "../../core/sqlite-worker.ts";
 import { assertBackupRight, backupRight } from "../backup/right.ts";
 import { SPACE_RESERVE_BYTES } from "../storage/service.ts";
 import type { WorkerTask } from "./database.worker.ts";
-import type { EraseResult } from "./erase.ts";
+import { ERASING_TABLE, type EraseResult } from "./erase.ts";
 import { hasDbstat } from "./inspect.ts";
 
 const QUEUE = "database";
@@ -44,6 +44,14 @@ export const VACUUM_JOB = "database.vacuum";
 export const REBUILD_SEARCH_JOB = "database.rebuild-search";
 export const ERASE_JOB = "database.erase";
 const ERASE_SUBJECT = "database-erase";
+/**
+ * In `library_meta` from when erasing freed space is asked for until an erase has finished:
+ * a failed one (the disk full) or a stop part-way leaves it set, so the erase is tried again
+ * on the next start and `erasing()` goes on saying so meanwhile.
+ */
+const ERASE_OWED_KEY = "database.eraseOwed";
+/** How long after an erase failed it is tried again while the server runs. */
+const ERASE_RETRY_MS = 15 * 60_000;
 
 interface ErasePayload extends Record<string, unknown> {
   mergeIndex: boolean;
@@ -79,8 +87,10 @@ export interface DatabaseService {
    * run in the worker; one already waiting that does as much is returned instead.
    */
   erase(options: { mergeIndex: boolean; title?: string; once?: string }): JobRow;
-  /** Whether erasing is queued or under way. */
+  /** Whether erasing is queued or under way, or was asked for and has not yet finished. */
   erasing(): boolean;
+  /** Tests make an erase fail before it starts, as a full disk does. */
+  setBeforeErase(hook: (() => void) | undefined): void;
   /** Rewrites a copy of the database (a backup's snapshot) without its unused space, in the worker. */
   compactCopy(file: string): Promise<void>;
 }
@@ -178,6 +188,10 @@ export async function registerDatabase(app: FastifyInstance, ctx: AppContext): P
 
   let space = measureSpace;
   let beforeVacuum: (() => Promise<void>) | undefined;
+  let beforeErase: (() => void) | undefined;
+  /** Erasing was asked for and its record could not be written (the disk full): kept here until an erase finishes. */
+  let eraseOwedHere = false;
+  let eraseRetry: NodeJS.Timeout | undefined;
   let contents: DatabaseContents | null = null;
   let measuring: Promise<void> | null = null;
   let vacuuming = false;
@@ -429,7 +443,21 @@ export async function registerDatabase(app: FastifyInstance, ctx: AppContext): P
   ctx.onClose.push(() => {
     closed = true;
     stopMeasuring.abort();
+    if (eraseRetry) clearTimeout(eraseRetry);
   });
+
+  const eraseOwed = () => {
+    if (eraseOwedHere) return true;
+    try {
+      return metaOf(ERASE_OWED_KEY) !== null;
+    } catch {
+      return false;
+    }
+  };
+  const eraseJobActive = (except?: string) =>
+    ctx.jobs
+      .findBySubject(ERASE_SUBJECT)
+      .some((job) => job.id !== except && (job.state === "queued" || job.state === "running" || job.state === "paused"));
 
   ctx.services.database = {
     busy: () => (vacuuming || ctx.jobs.holding ? BUSY : null),
@@ -453,6 +481,16 @@ export async function registerDatabase(app: FastifyInstance, ctx: AppContext): P
       drainWait = ms ?? DRAIN_WAIT_MS;
     },
     erase({ mergeIndex, title, once }) {
+      if (!once) {
+        // Noted first: with the disk full the job may not be written, and the note says erasing is still owed.
+        eraseOwedHere = true;
+        try {
+          setMeta(ERASE_OWED_KEY, String(Date.now()));
+          eraseOwedHere = false;
+        } catch (error) {
+          ctx.log.warn({ err: error }, "could not note that freed space is still to be erased; it is kept in memory");
+        }
+      }
       const waiting = ctx.jobs
         .findBySubject(ERASE_SUBJECT)
         .find(
@@ -466,8 +504,10 @@ export async function registerDatabase(app: FastifyInstance, ctx: AppContext): P
         { title: title ?? "Erasing freed space in the database", subject: ERASE_SUBJECT },
       );
     },
-    erasing: () =>
-      ctx.jobs.findBySubject(ERASE_SUBJECT).some((job) => job.state === "queued" || job.state === "running" || job.state === "paused"),
+    erasing: () => eraseJobActive() || eraseOwed(),
+    setBeforeErase(hook) {
+      beforeErase = hook;
+    },
     async compactCopy(copy) {
       await runInWorker({ task: "vacuum", file: copy });
     },
@@ -482,6 +522,7 @@ export async function registerDatabase(app: FastifyInstance, ctx: AppContext): P
         const tries = Number(metaOf(`${once}.attempts`) ?? 0) + 1;
         setMeta(`${once}.attempts`, String(tries));
       }
+      beforeErase?.();
       run.progress({ message: run.payload.mergeIndex ? "Merging the search index and erasing freed space" : "Erasing freed space" });
       const result = await runInWorker<EraseResult>({ task: "erase", file, mergeIndex: run.payload.mergeIndex });
       if (once) setMeta(once, "1");
@@ -493,7 +534,41 @@ export async function registerDatabase(app: FastifyInstance, ctx: AppContext): P
           : "Freed space in the database was written over with zeros. Something was reading the database, so the last of the old pages leave its write-ahead log a little later.",
       };
     },
+    onSettled(job) {
+      if (job.state === "succeeded") {
+        // Every free page is zeros now; what was asked for later is still waiting, and keeps it owed.
+        if (!eraseJobActive(job.id)) {
+          eraseOwedHere = false;
+          ctx.sqlite.prepare("DELETE FROM library_meta WHERE key = ?").run(ERASE_OWED_KEY);
+        }
+        return;
+      }
+      if (job.state !== "failed" || closed || !eraseOwed() || eraseRetry) return;
+      // Failed (the disk full, say): still owed, so tried again in a while, and at the next start.
+      eraseRetry = setTimeout(() => {
+        eraseRetry = undefined;
+        if (closed || eraseJobActive() || !eraseOwed()) return;
+        try {
+          ctx.services.database.erase({ mergeIndex: false });
+        } catch (error) {
+          ctx.log.warn({ err: error }, "erasing freed space could not be queued again");
+        }
+      }, ERASE_RETRY_MS);
+      eraseRetry.unref();
+    },
   });
+
+  // At start: a stop part-way through an erase leaves its table of zeros, which holds the free
+  // pages it had reached (so that Reclaim finds no unused space), and the rest not yet erased.
+  // The table goes, and an erase that did not finish is queued again.
+  const leftover = ctx.sqlite
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (?, 'outpost_erasing_now')")
+    .pluck()
+    .all(ERASING_TABLE) as string[];
+  for (const name of leftover) ctx.sqlite.exec(`DROP TABLE IF EXISTS "${name}"`);
+  if ((leftover.length > 0 || eraseOwed()) && !eraseJobActive()) {
+    ctx.services.database.erase({ mergeIndex: false, title: "Erasing freed space in the database, carried on" });
+  }
 
   // ── Routes ──
 

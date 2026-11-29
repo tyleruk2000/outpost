@@ -445,7 +445,8 @@ docker compose logs -f kiwix
 ```
 
 One JSON object per line; set `OUTPOST_LOG_LEVEL` in the `environment:` block of
-`compose.yaml`.
+`compose.yaml`. A request is logged by its route, without what was searched for
+([what the log holds](security.md#what-the-log-holds)).
 
 ## Stopping and removing
 

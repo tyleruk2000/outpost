@@ -542,7 +542,13 @@ inside the roots is checked as written and again with links followed (on a Mac
 another place under the roots, never elsewhere. Nor is a file in a location read or
 written through a folder on the way that is a link leading out of every location and root
 (one planted on a drive, say): the path to it is refused. A file a person keeps is opened
-without following a link at its own name.
+without following a link at its own name. Wherever Outpost writes or deletes in a location
+(downloads, uploads, imports, collections and documents removed with their files, backups,
+exports, map, layer, audiobook and streets work folders), the same check is made on a
+network share too, and on the last part of the path: a folder or file there that is a link
+must lead to a location or under the roots. On a share it is made off the server's thread
+and given up after a few seconds ("… is not answering"), so a share that has stopped holds
+up only what asked.
 
 ### Archives
 
@@ -569,7 +575,8 @@ either becomes an empty page that says so. Search snippets reach the browser as 
 Everyone who can open Outpost can read, change, delete and export every contact
 (`GET /api/contacts/export.vcf`); the screen says so. They go into backups (unencrypted
 without a [backup passphrase](#backups-protected-by-a-passphrase)), onto drives unless
-turned off, and into search (and so to an embedding server if one is used), but **not** to a
+turned off (a drive without them holds none of their words: its search indexes are built
+again from what it carries), and into search (and so to an embedding server if one is used), but **not** to a
 language model. A contact's link opens only if `http` or `https`. Erasing removes them all
 and compacts the database.
 
@@ -841,6 +848,14 @@ an action is "offered here because", they name the rule ("connected from its own
 192.168.1.232", "from its loopback address", "Outpost is not open to the network"); a phone
 that sees its own address there has found a set-up the rule does not fit
 ([reverse proxies](deployment.md#behind-a-reverse-proxy)).
+
+### What the log holds
+
+The server's log (standard output; `docker compose logs`) names each request by its method
+and the route it reached, such as `GET /api/maps/tiles/:z/:x/:file`, never by the address as
+sent: what a person searched for, the place a map tile shows and the names of their files
+are not written to it, at any level. A request that reaches no route is logged by its path
+without the query. A network scan logs counts, not names or addresses.
 
 ### No telemetry
 

@@ -487,7 +487,8 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
       let fileName = safeFileName(staged.originalName, fallbackName);
       if (!fileName.toLowerCase().endsWith(`.${staged.format.ext}`)) fileName = fallbackName;
       const relPath = staged.keepAt ?? `documents/${id}/${fileName}`;
-      const finalPath = storage.resolve(location.id, relPath);
+      // Kept where it is, the file is the person's and is checked by its name as it is recorded; anything else is written here.
+      const finalPath = staged.keepAt ? storage.resolve(location.id, relPath) : await storage.resolveChecked(location.id, relPath);
       const folder = path.dirname(finalPath);
       const now = Date.now();
       if (!staged.keepAt) await fs.promises.mkdir(folder, { recursive: true });
@@ -607,12 +608,12 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
       }
 
       if (!input.inPlace) {
-        const incoming = path.join(location.path, INCOMING_DIR);
+        const incoming = await storage.resolveChecked(location.id, INCOMING_DIR);
         await fs.promises.mkdir(incoming, { recursive: true });
         sameDrive = (await fs.promises.stat(incoming)).dev === stat.dev;
         if (!(input.move && sameDrive)) {
           await storage.assertSpace(location.id, stat.size);
-          partPath = await newPartPath(location.path);
+          partPath = await newPartPath(incoming);
           try {
             await pipeline(handle.createReadStream({ start: 0, autoClose: false }), fs.createWriteStream(partPath));
             const after = await handle.stat({ bigint: true });
@@ -839,7 +840,8 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
     const cutoff = Date.now() - STALE_PART_MS;
     for (const location of storage.list()) {
       if (location.status !== "available") continue;
-      const dir = path.join(location.path, INCOMING_DIR);
+      const dir = await storage.resolveChecked(location.id, INCOMING_DIR).catch(() => null);
+      if (!dir) continue;
       for (const name of await fs.promises.readdir(dir).catch(() => [] as string[])) {
         if (!name.endsWith(".part")) continue;
         const file = path.join(dir, name);
@@ -1000,14 +1002,15 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
         if (job.state === "queued" || job.state === "running" || job.state === "paused") ctx.jobs.cancel(job.id);
       }
       if (!options.forget) {
+        // Never deleted through a link that leads out of the storage locations.
+        const file = await storage.resolveChecked(location.id, row.relPath);
+        // Only the folder Outpost made for this document goes with it. A file that
+        // was relocated somewhere else leaves its surroundings alone.
+        const ownFolder = `documents/${row.id}`;
+        const folder = row.relPath.startsWith(`${ownFolder}/`) ? await storage.resolveChecked(location.id, ownFolder) : null;
         try {
-          await fs.promises.rm(resolveInside(location.path, row.relPath), { force: true });
-          // Only the folder Outpost made for this document goes with it. A file that
-          // was relocated somewhere else leaves its surroundings alone.
-          const ownFolder = `documents/${row.id}`;
-          if (row.relPath.startsWith(`${ownFolder}/`)) {
-            await fs.promises.rm(resolveInside(location.path, ownFolder), { recursive: true, force: true });
-          }
+          await fs.promises.rm(file, { force: true });
+          if (folder) await fs.promises.rm(folder, { recursive: true, force: true });
         } catch (error) {
           throw new AppError(
             "storage_unavailable",

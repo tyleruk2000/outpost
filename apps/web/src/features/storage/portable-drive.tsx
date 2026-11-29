@@ -185,6 +185,8 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
   const [takeContacts, setTakeContacts] = useState(true);
   const [collectionIds, setCollectionIds] = useState<string[]>([]);
   const [replaceExisting, setReplaceExisting] = useState(false);
+  /** Undefined until the person chooses: then the server's default (remove when this write leaves off what the drive carried). */
+  const [removeEarlier, setRemoveEarlier] = useState<boolean>();
   const [jobId, setJobId] = useState<string>();
 
   const collections = useQuery({ queryKey: ["collections", "all"], queryFn: () => api.get<CollectionsResponse>("/api/collections") });
@@ -206,8 +208,9 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
       contacts: takeContacts ? "all" : "none",
       reader: takesReference,
       replaceExisting,
+      ...(removeEarlier === undefined ? {} : { earlierCopy: removeEarlier ? ("remove" as const) : ("keep" as const) }),
     }),
-    [folder.path, platforms, collectionIds, allDocuments, takeContacts, takesReference, replaceExisting],
+    [folder.path, platforms, collectionIds, allDocuments, takeContacts, takesReference, replaceExisting, removeEarlier],
   );
 
   const plan = useQuery({
@@ -221,6 +224,12 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
   const start = useMutation({
     mutationFn: () => api.post<{ job: JobDto }>("/api/portable/build", request),
     onSuccess: (data) => setJobId(data.job.id),
+  });
+
+  const client = useQueryClient();
+  const removeCopy = useMutation({
+    mutationFn: (name: string) => api.post("/api/portable/earlier-copies/remove", { targetPath: request.targetPath, name }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["portable", "plan"] }),
   });
 
   const job = usePortableJob(jobId);
@@ -491,6 +500,54 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
                     </span>
                   </span>
                 </label>
+              ) : null}
+              {data.target.isOutpostDrive ? (
+                <label htmlFor="remove-earlier" className="flex cursor-pointer items-start gap-3 rounded-panel border border-border p-3.5">
+                  <Checkbox
+                    id="remove-earlier"
+                    checked={removeEarlier ?? data.earlierCopies.removeByDefault}
+                    onCheckedChange={(value) => setRemoveEarlier(value === true)}
+                    aria-labelledby="remove-earlier-title"
+                    className="mt-0.5"
+                  />
+                  <span className="min-w-0 text-small text-ink">
+                    <span id="remove-earlier-title" className="font-medium">
+                      Remove the earlier copy
+                    </span>
+                    <span className="mt-0.5 block text-ink-muted">
+                      The copy of the drive’s data kept on the drive still holds everything that was on it before
+                      {data.earlierCopies.leftOff.length > 0
+                        ? `, the ${data.earlierCopies.leftOff.join(" and ")} this write leaves off among it`
+                        : ""}
+                      . Removed once the new copy is in place, with any earlier copies before it; anything written on the drive and not yet
+                      brought back goes with it.
+                    </span>
+                  </span>
+                </label>
+              ) : null}
+              {data.earlierCopies.copies.length > 0 ? (
+                <div data-testid="earlier-copies">
+                  <p className="text-small font-medium text-ink">Earlier copies on this drive</p>
+                  <ul className="mt-1 divide-y divide-border">
+                    {data.earlierCopies.copies.map((copy) => (
+                      <li key={copy.name} className="flex items-center justify-between gap-3 py-2 text-small">
+                        <span className="min-w-0 text-ink">
+                          Kept {formatDate(Date.parse(copy.savedAt))}
+                          <span className="block truncate font-mono text-[0.8125rem] text-ink-muted">{copy.name}</span>
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          loading={removeCopy.isPending && removeCopy.variables === copy.name}
+                          onClick={() => removeCopy.mutate(copy.name)}
+                        >
+                          Remove
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                  {removeCopy.isError ? <Notice tone="danger">{errorMessage(removeCopy.error)}</Notice> : null}
+                </div>
               ) : null}
               {start.isError ? <Notice tone="danger">{errorMessage(start.error)}</Notice> : null}
             </>

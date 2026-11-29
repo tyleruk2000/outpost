@@ -30,7 +30,10 @@ export interface DriveContents {
   contacts?: boolean;
 }
 
-export function prepareDriveDatabase(file: string, contents: DriveContents): { collections: number; documents: number; notes: number } {
+export function prepareDriveDatabase(
+  file: string,
+  contents: DriveContents,
+): { collections: number; documents: number; notes: number; contacts: number } {
   const db = new Database(file);
   try {
     db.pragma("journal_mode = DELETE");
@@ -53,6 +56,8 @@ export function prepareDriveDatabase(file: string, contents: DriveContents): { c
           AND entity_id NOT IN (SELECT id FROM document_highlights WHERE document_id IN (SELECT id FROM keep_documents));
         DELETE FROM documents WHERE id NOT IN (SELECT id FROM keep_documents);
         DELETE FROM places WHERE collection_id NOT IN (SELECT id FROM keep_collections);
+        DELETE FROM reference_features WHERE collection_id NOT IN (SELECT id FROM keep_collections);
+        DELETE FROM country_figures WHERE collection_id NOT IN (SELECT id FROM keep_collections);
         DELETE FROM collections WHERE id NOT IN (SELECT id FROM keep_collections);
         DELETE FROM downloads;
         DELETE FROM jobs;
@@ -93,11 +98,25 @@ export function prepareDriveDatabase(file: string, contents: DriveContents): { c
          VALUES (?, ?, ?, 'external', 1, 'available', ?, ?)`,
       ).run(contents.locationId, contents.locationName, contents.locationPath, now, now);
       writeBaseline(db, { madeFrom: contents.madeFrom, writtenAt: now });
+
+      // A full-text index keeps the words of a deleted row in its own tables until its
+      // segments are merged, and VACUUM copies those tables as they are: a contact left
+      // off would still be on the drive, name and number. Built again from the rows that
+      // remain, each index holds only their words. (Rebuilt, not erased with the index's
+      // secure-delete, which breaks the index in SQLite 3.54; see migration 0049.)
+      for (const index of ["chunks_fts", "chunks_words", "places_fts", "reference_features_fts"]) {
+        db.exec(`INSERT INTO ${index}(${index}) VALUES ('rebuild')`);
+      }
     });
     apply();
 
     const count = (table: string) => (db.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
-    const summary = { collections: count("collections"), documents: count("documents"), notes: count("notes") };
+    const summary = {
+      collections: count("collections"),
+      documents: count("documents"),
+      notes: count("notes"),
+      contacts: count("contacts"),
+    };
     db.exec("VACUUM");
     return summary;
   } finally {

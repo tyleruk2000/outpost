@@ -18,7 +18,7 @@ import { AppError, badRequest } from "../../core/errors.ts";
 import type { LocationRow } from "../storage/service.ts";
 import { displayName } from "./file-types.ts";
 import { type CommitOptions, cleanTags, type DocumentsService } from "./service.ts";
-import { discardPart, type StagedFile, stageStream } from "./staging.ts";
+import { discardPart, INCOMING_DIR, type StagedFile, stageStream } from "./staging.ts";
 
 const MAX_FILES_PER_REQUEST = 200;
 const fieldNames = new Set(["category", "tags", "locationId", "allowDuplicate", "title", "source"]);
@@ -93,6 +93,7 @@ export async function receiveUpload(request: FastifyRequest, ctx: AppContext, se
 
   const received: Received[] = [];
   let location: LocationRow | undefined;
+  let incoming: string | undefined;
   let finished = false;
   try {
     const parts = request.parts({
@@ -113,6 +114,7 @@ export async function receiveUpload(request: FastifyRequest, ctx: AppContext, se
 
       if (!location) {
         location = service.uploadLocation(fields.locationId || undefined);
+        incoming = await ctx.services.storage.resolveChecked(location.id, INCOMING_DIR);
         // The request is a little larger than the files in it, so this errs on the safe side.
         const declared = Number(request.headers["content-length"]);
         if (Number.isFinite(declared) && declared > 0) await ctx.services.storage.assertSpace(location.id, declared);
@@ -120,7 +122,13 @@ export async function receiveUpload(request: FastifyRequest, ctx: AppContext, se
       const originalName = displayName(part.filename);
       const body = resumable(part.file);
       try {
-        const staged = await stageStream(body.chunks, { location, originalName, maxBytes, wasTruncated: () => part.file.truncated });
+        const staged = await stageStream(body.chunks, {
+          location,
+          incoming: incoming!,
+          originalName,
+          maxBytes,
+          wasTruncated: () => part.file.truncated,
+        });
         received.push({ originalName, staged });
       } catch (error) {
         received.push({ originalName, refusal: refusalOf(error) });

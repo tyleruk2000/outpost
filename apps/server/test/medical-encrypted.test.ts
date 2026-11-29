@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { emptyPlanBody, encryptedNoteDoc, PLAN_PHASES } from "@outpost/shared";
 import Database from "better-sqlite3";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
 
@@ -258,5 +258,106 @@ describe("sheets encrypted before that", () => {
     app = await createTestApp({}, undefined, { voacapData: false });
     await app.ctx.jobs.whenIdle();
     expect(((await ok("GET", "/api/jobs?types=database.erase")).jobs as unknown[]).length).toBe(0);
+  });
+});
+
+describe("erasing that does not finish", () => {
+  const plainPage = async () => {
+    for (let index = 0; index < 4; index += 1) await ok("POST", "/api/notes", page(`Other ${index}`));
+    const { note } = await ok("POST", "/api/notes", {
+      title: "Key",
+      content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `zyxquorvate ${FILLER}` }] }] },
+    });
+    return note as { id: string; updatedAt: number };
+  };
+  const encrypt = (note: { id: string; updatedAt: number }) =>
+    app!.api("PATCH", `/api/notes/${note.id}`, { baseUpdatedAt: note.updatedAt, content: encryptedNoteDoc(ARMOR) });
+  /** Freed space holding a word, as a pack deleted earlier leaves it. */
+  const freedSpace = (bytes: number) => {
+    const { sqlite } = app!.ctx;
+    sqlite.exec("CREATE TABLE junk (b BLOB)");
+    sqlite.prepare("INSERT INTO junk VALUES (?)").run(Buffer.from("flimbertwist ".repeat(Math.ceil(bytes / 13))));
+    sqlite.exec("DROP TABLE junk");
+  };
+  const eraseJobs = () => app!.ctx.sqlite.prepare("SELECT state FROM jobs WHERE type = 'database.erase' ORDER BY created_at").pluck().all();
+
+  it("is said to be going on until it has finished, and is tried again on the next start", async () => {
+    const dir = tempDir("erase-retry-");
+    app = await createTestApp({}, dir, { voacapData: false });
+    const note = await plainPage();
+    freedSpace(2 * 1024 * 1024);
+    app.ctx.services.search.setEraseInlineBytes(256 * 1024);
+    app.ctx.services.database.setBeforeErase(() => {
+      throw new Error("database or disk is full");
+    });
+    expect((await encrypt(note)).status).toBe(200);
+    await app.ctx.jobs.whenIdle();
+    expect(eraseJobs()).toEqual(["failed"]);
+    expect(app.ctx.services.search.erasePending()).toBe(true);
+    expect(app.ctx.services.database.erasing()).toBe(true);
+    await app.close();
+
+    app = await createTestApp({}, dir, { voacapData: false });
+    expect(app.ctx.services.database.erasing()).toBe(true);
+    await app.ctx.jobs.whenIdle();
+    expect(eraseJobs()).toEqual(["failed", "succeeded"]);
+    expect(app.ctx.services.database.erasing()).toBe(false);
+    expect(leftOnDisk()).toEqual([]);
+
+    // Done once, it is not queued again.
+    await app.close();
+    app = await createTestApp({}, dir, { voacapData: false });
+    await app.ctx.jobs.whenIdle();
+    expect(eraseJobs()).toEqual(["failed", "succeeded"]);
+  });
+
+  it("left part-way, with the table of zeros still there, is cleared and carried on at the next start", async () => {
+    const dir = tempDir("erase-leftover-");
+    app = await createTestApp({}, dir, { voacapData: false });
+    await plainPage();
+    freedSpace(2 * 1024 * 1024);
+    // As a stop part-way through the worker's erase leaves it: some free pages taken by zeros, the rest not yet.
+    app.ctx.sqlite.exec("CREATE TABLE outpost_erasing (zeros BLOB)");
+    app.ctx.sqlite.prepare("INSERT INTO outpost_erasing VALUES (zeroblob(?))").run(1024 * 1024);
+    await app.close();
+
+    app = await createTestApp({}, dir, { voacapData: false });
+    expect(app.ctx.sqlite.prepare("SELECT count(*) FROM sqlite_master WHERE name LIKE 'outpost_erasing%'").pluck().get()).toBe(0);
+    expect(app.ctx.services.database.erasing()).toBe(true);
+    await app.ctx.jobs.whenIdle();
+    expect(eraseJobs()).toEqual(["succeeded"]);
+    expect(app.ctx.services.database.erasing()).toBe(false);
+    expect(leftOnDisk(["flimbertwist"])).toEqual([]);
+    expect(app.ctx.sqlite.pragma("integrity_check", { simple: true })).toBe("ok");
+  });
+
+  it("at once, when the disk is full, still answers that the page was saved, and leaves the erasing to a job", async () => {
+    app = await createTestApp({}, undefined, { voacapData: false });
+    const note = await plainPage();
+    freedSpace(512 * 1024);
+    const { sqlite } = app.ctx;
+    // The zeros written over the free pages at once do not fit, as on a full disk.
+    const prepare = sqlite.prepare.bind(sqlite);
+    const full = vi.spyOn(sqlite, "prepare").mockImplementation(((source: string) => {
+      const statement = prepare(source);
+      if (!source.includes("INSERT INTO outpost_erasing_now")) return statement;
+      return new Proxy(statement, {
+        get: (target, key) =>
+          key === "run"
+            ? () => {
+                throw Object.assign(new Error("database or disk is full"), { code: "SQLITE_FULL" });
+              }
+            : Reflect.get(target, key, target),
+      });
+    }) as typeof sqlite.prepare);
+    const saved = await encrypt(note);
+    full.mockRestore();
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(JSON.stringify((await ok("GET", `/api/notes/${note.id}`)).note.content)).toContain("BEGIN PGP MESSAGE");
+    expect(app.ctx.services.search.erasePending()).toBe(true);
+    await app.ctx.jobs.whenIdle();
+    expect(eraseJobs()).toEqual(["succeeded"]);
+    expect(app.ctx.services.search.erasePending()).toBe(false);
+    expect(leftOnDisk()).toEqual([]);
   });
 });

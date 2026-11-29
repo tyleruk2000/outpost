@@ -24,6 +24,21 @@ export interface PortableRequest {
   reader?: boolean;
   /** Must be true to update a folder that is already an Outpost drive. */
   replaceExisting?: boolean;
+  /**
+   * Updating a drive: whether Outpost's earlier copies of the drive's data (the
+   * `data-before-update-…` folders, the one this update makes included) are removed once the
+   * new data is in place. Left out, they are removed when this write leaves off contacts or
+   * documents the drive carried (`PortablePlan.earlierCopies.removeByDefault`), kept otherwise.
+   */
+  earlierCopy?: "remove" | "keep";
+}
+
+/** One earlier copy of a drive's data that Outpost kept on the drive when it updated it. */
+export interface PortableEarlierCopy {
+  /** Its folder on the drive, `data-before-update-<date and time>`. */
+  name: string;
+  /** When it was set aside (ISO, UTC). */
+  savedAt: string;
 }
 
 export interface PortablePlan {
@@ -43,6 +58,13 @@ export interface PortablePlan {
   bytesToWrite: number;
   enoughSpace: boolean;
   needsConnection: boolean;
+  /** For a drive being updated: the earlier copies on it, and what this write leaves off that the drive carries. */
+  earlierCopies: {
+    copies: PortableEarlierCopy[];
+    /** What the drive carries now that this write leaves off: "contacts", "documents". */
+    leftOff: Array<"contacts" | "documents">;
+    removeByDefault: boolean;
+  };
   /** Things that stop the drive being written. */
   problems: string[];
   /** Things worth knowing that do not stop it. */

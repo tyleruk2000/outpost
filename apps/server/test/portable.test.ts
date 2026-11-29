@@ -353,6 +353,190 @@ describe("writing a portable drive", () => {
     }
   });
 
+  it("holds no word of what it leaves out, in any table, index or file on the drive", async () => {
+    const { app, drive } = await setup();
+    const { ctx } = app;
+    const now = Date.now();
+    // A contact, left off the drive.
+    const contact = await app.api("POST", "/api/contacts", {
+      name: { prefix: "", given: "Zyxquorvate", additional: "", family: "Flimbertwist", suffix: "" },
+      phones: [{ type: "mobile", value: "07700 900461" }],
+      note: "Glorbaxin allergy",
+    });
+    expect(contact.status).toBe(200);
+    // The collection not chosen ("Whole Wikipedia"), with places, map features and figures read from it.
+    ctx.services.search.upsert({
+      kind: "collection",
+      entityId: "c-wiki",
+      title: "Whole Wikipedia",
+      url: "/library/collections/c-wiki",
+      sections: [{ text: "Thrumbleweed" }],
+    });
+    ctx.sqlite
+      .prepare("INSERT INTO places (collection_id, name, alt_names, lat, lon) VALUES ('c-wiki', 'Quoxtonbury', 'Quoxtonbury Magna', 1, 2)")
+      .run();
+    ctx.sqlite
+      .prepare(
+        `INSERT INTO reference_features (collection_id, provider, source_id, layer, name, alt_names, lat, lon, props, provenance, accuracy, publisher, license, retrieved_at)
+         VALUES ('c-wiki', 'import', 'x1', 'places', 'Plinthwarden', '', 1, 2, '{}', 'user', 'exact', 'Someone', 'CC0', ?)`,
+      )
+      .run(now);
+    ctx.sqlite
+      .prepare(
+        `INSERT INTO country_figures (collection_id, country, indicator, source_title, publisher, notes, retrieved_at)
+         VALUES ('c-wiki', 'GB', 'x', 'Vortlemig report', 'Someone', '', ?)`,
+      )
+      .run(now);
+    // The document left off, with its extracted text and cover.
+    fs.mkdirSync(path.join(ctx.config.dataDir, "extracted"), { recursive: true });
+    fs.writeFileSync(path.join(ctx.config.dataDir, "extracted", "d-tides.json"), JSON.stringify({ sections: [{ text: "Snarbleduck" }] }));
+    fs.writeFileSync(path.join(ctx.config.dataDir, "extracted", "d-tides.ocr.json"), JSON.stringify([{ text: "Snarbleduck" }]));
+    fs.mkdirSync(path.join(ctx.config.dataDir, "covers"), { recursive: true });
+    fs.writeFileSync(path.join(ctx.config.dataDir, "covers", "d-tides.jpg"), "Snarbleduck cover");
+    // An old version of a page that travels, and a conversation; neither goes.
+    const note = (await app.api("POST", "/api/notes", { title: "Shopping", content: { type: "doc", content: [] } })).body.note;
+    ctx.sqlite
+      .prepare(
+        "INSERT INTO note_versions (id, note_id, title, content, saved_at) VALUES ('v1', ?, 'Grimblestock', '{\"text\":\"Grimblestock\"}', ?)",
+      )
+      .run(note.id, now);
+    ctx.sqlite
+      .prepare("INSERT INTO chat_conversations (id, title, created_at, updated_at) VALUES ('chat1', 'Wobblethorpe', ?, ?)")
+      .run(now, now);
+
+    const started = await app.api("POST", "/api/portable/build", request(drive, { documents: "none", contacts: "none" }));
+    expect(started.status).toBe(200);
+    await ctx.jobs.whenIdle();
+    expect((await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job.state).toBe("succeeded");
+
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.isFile()) files.push(full);
+      }
+    };
+    walk(drive);
+    const markers = [
+      "zyxquorvate",
+      "flimbertwist",
+      "900461",
+      "glorbaxin",
+      "thrumbleweed",
+      "quoxtonbury",
+      "plinthwarden",
+      "vortlemig",
+      "dover",
+      "snarbleduck",
+      "grimblestock",
+      "wobblethorpe",
+    ];
+    const found: string[] = [];
+    for (const file of files) {
+      const bytes = fs.readFileSync(file).toString("latin1").toLowerCase();
+      for (const marker of markers) if (bytes.includes(marker)) found.push(`${marker} in ${path.relative(drive, file)}`);
+    }
+    expect(found).toEqual([]);
+
+    // What it does carry is sound and found.
+    const db = new Database(path.join(drive, "data/outpost.db"), { readonly: false });
+    try {
+      expect(db.pragma("integrity_check", { simple: true })).toBe("ok");
+      for (const index of ["chunks_fts", "chunks_words", "places_fts", "reference_features_fts"])
+        expect(() => db.prepare(`INSERT INTO ${index}(${index}, rank) VALUES ('integrity-check', 1)`).run(), index).not.toThrow();
+      expect(db.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH 'ebb'").get()).toEqual({ n: 1 });
+      expect(db.prepare("SELECT count(*) AS n FROM chunks_words WHERE chunks_words MATCH 'knots'").get()).toEqual({ n: 1 });
+    } finally {
+      db.close();
+    }
+  });
+
+  describe("updated without what it carried before", () => {
+    const filesUnder = (dir: string, found: string[] = []) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) filesUnder(full, found);
+        else if (entry.isFile()) found.push(full);
+      }
+      return found;
+    };
+    const holding = (drive: string, words: string[]) =>
+      filesUnder(drive).flatMap((file) => {
+        const text = fs.readFileSync(file).toString("latin1").toLowerCase();
+        return words.filter((word) => text.includes(word)).map((word) => `${word} in ${path.relative(drive, file)}`);
+      });
+    const withContact = async (app: TestApp) =>
+      expect(
+        (
+          await app.api("POST", "/api/contacts", {
+            name: { prefix: "", given: "Zyxquorvate", additional: "", family: "Flimbertwist", suffix: "" },
+            phones: [{ type: "mobile", value: "07700 900461" }],
+          })
+        ).status,
+      ).toBe(200);
+    const build = async (app: TestApp, body: Record<string, unknown>) => {
+      const started = await app.api("POST", "/api/portable/build", body);
+      expect(started.status, JSON.stringify(started.body)).toBe(200);
+      await app.ctx.jobs.whenIdle();
+      const job = (await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job;
+      expect(job.state, job.error).toBe("succeeded");
+      return job;
+    };
+
+    it("says so before it starts, removes the earlier copy that still holds them, and touches nothing else", async () => {
+      const { app, drive } = await setup();
+      await withContact(app);
+      await build(app, request(drive));
+      expect(holding(drive, ["flimbertwist"])).not.toEqual([]);
+      // Things of the person's own on the drive, and a link named as an earlier copy would be.
+      const outside = path.join(app.dir, "outside");
+      fs.mkdirSync(outside);
+      fs.writeFileSync(path.join(outside, "keep.txt"), "Flimbertwist's own file");
+      fs.writeFileSync(path.join(drive, "my-list.txt"), "flimbertwist shopping");
+      fs.mkdirSync(path.join(drive, "data-before-update-mine"));
+      fs.writeFileSync(path.join(drive, "data-before-update-mine", "x.txt"), "mine");
+      fs.symlinkSync(outside, path.join(drive, "data-before-update-2020-01-01-00-00-00"));
+
+      const update = request(drive, { contacts: "none", replaceExisting: true });
+      const plan = (await app.api("POST", "/api/portable/plan", update)).body;
+      expect(plan.earlierCopies).toEqual({ copies: [], leftOff: ["contacts"], removeByDefault: true });
+      expect(plan.warnings.join(" ")).toContain("the earlier copy of the drive's data kept on the drive still holds them");
+      const job = await build(app, update);
+      expect(job.result.removedEarlier).toHaveLength(1);
+
+      expect(fs.readdirSync(drive).filter((name) => /^data-before-update-\d/.test(name))).toEqual([
+        "data-before-update-2020-01-01-00-00-00",
+      ]);
+      const hits = holding(drive, ["zyxquorvate", "flimbertwist", "900461"]).filter((hit) => !hit.endsWith("my-list.txt"));
+      expect(hits).toEqual([]);
+      expect(fs.readFileSync(path.join(drive, "my-list.txt"), "utf8")).toBe("flimbertwist shopping");
+      expect(fs.readFileSync(path.join(drive, "data-before-update-mine", "x.txt"), "utf8")).toBe("mine");
+      expect(fs.readFileSync(path.join(outside, "keep.txt"), "utf8")).toBe("Flimbertwist's own file");
+    });
+
+    it("keeps the earlier copy when asked, shows it with its date, and removes it from the drive's screen", async () => {
+      const { app, drive } = await setup();
+      await withContact(app);
+      await build(app, request(drive));
+      await build(app, request(drive, { contacts: "none", replaceExisting: true, earlierCopy: "keep" }));
+      const plan = (await app.api("POST", "/api/portable/plan", request(drive, { replaceExisting: true }))).body;
+      expect(plan.earlierCopies.copies).toHaveLength(1);
+      expect(plan.earlierCopies.removeByDefault).toBe(false);
+      const [copy] = plan.earlierCopies.copies;
+      expect(Number.isNaN(Date.parse(copy.savedAt))).toBe(false);
+      expect(holding(drive, ["flimbertwist"])).not.toEqual([]);
+
+      const refused = await app.api("POST", "/api/portable/earlier-copies/remove", { targetPath: drive, name: "library" });
+      expect(refused.status).toBe(400);
+      expect(fs.existsSync(path.join(drive, "library"))).toBe(true);
+      const removed = await app.api("POST", "/api/portable/earlier-copies/remove", { targetPath: drive, name: copy.name });
+      expect(removed.status).toBe(200);
+      expect(removed.body.earlierCopies).toEqual([]);
+      expect(holding(drive, ["zyxquorvate", "flimbertwist", "900461"])).toEqual([]);
+    });
+  });
+
   it("copies no document through a link put in its place", async () => {
     const { app, drive, location } = await setup();
     const secret = path.join(app.dir, "not-in-storage.txt");

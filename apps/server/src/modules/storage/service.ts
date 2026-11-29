@@ -189,7 +189,10 @@ export interface StorageService {
   resolveFollowingLinks(locationId: string, relPath: string): Promise<string>;
   /**
    * `resolve`, with the check of folders on the way that are links made on a network share too,
-   * without holding up the server (`resolve` leaves it out there): for a file Outpost writes or moves.
+   * without holding up the server (`resolve` leaves it out there), and of the last part: a folder
+   * or file at the name that is a link must lead to a location or under the roots. For every path
+   * Outpost writes into, moves or deletes. Gives up with `storage_unavailable` after
+   * `storageProbeTimeoutMs` when the disk does not answer.
    */
   resolveChecked(locationId: string, relPath: string): Promise<string>;
   /**
@@ -681,10 +684,41 @@ export function createStorageService(ctx: AppContext): StorageService {
     async resolveChecked(locationId, relPath) {
       const resolved = service.resolve(locationId, relPath);
       const row = get(locationId);
-      if (row.kind !== "network" || !(await passesThroughLinkAsync(row.path, resolved))) return resolved;
-      const real = await realPathOfAsync(path.dirname(resolved));
-      for (const place of placesAmong(row.path)) if (isInside(await realPathOfAsync(place), real)) return resolved;
-      throw linkLeadsOut(relPath, row.name);
+      const leadsHere = async (target: string) => {
+        const real = await realPathOfAsync(target);
+        for (const place of placesAmong(row.path)) if (isInside(await realPathOfAsync(place), real)) return true;
+        return false;
+      };
+      const check = async () => {
+        // The folders on the way: `resolve` has looked at them already, except on a share.
+        if (row.kind === "network" && (await passesThroughLinkAsync(row.path, resolved)) && !(await leadsHere(path.dirname(resolved))))
+          throw linkLeadsOut(relPath, row.name);
+        // And the last part: a folder or file that is a link is written into, or deleted, where it leads.
+        if (resolved !== row.path && (await fs.promises.lstat(resolved).catch(() => undefined))?.isSymbolicLink()) {
+          // Read as written: a link to something not there yet is judged by where it points.
+          const to = await fs.promises.readlink(resolved).catch(() => null);
+          if (to === null || !(await leadsHere(path.resolve(path.dirname(resolved), to)))) throw linkLeadsOut(relPath, row.name);
+        }
+        return resolved;
+      };
+      // A share or disk that has stopped answering holds up only what asked, and for a few seconds at most.
+      let timer: NodeJS.Timeout | undefined;
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(
+              new AppError("storage_unavailable", `"${row.name}" is not answering, so nothing was written there. Try again in a moment.`, {
+                locationId,
+              }),
+            ),
+          config.storageProbeTimeoutMs,
+        );
+      });
+      try {
+        return await Promise.race([check(), late]);
+      } finally {
+        clearTimeout(timer);
+      }
     },
 
     async resolveFollowingLinks(locationId, relPath) {

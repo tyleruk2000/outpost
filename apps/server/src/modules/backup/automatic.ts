@@ -383,7 +383,7 @@ export function registerAutomaticBackups(
     const settings = readSettings();
     if (!settings.locationId) throw new PermanentJobError("Automatic backups were switched off before this backup started.");
     const location = await connectedLocation(settings.locationId);
-    const folder = storage.resolve(location.id, BACKUP_FOLDER);
+    const folder = await storage.resolveChecked(location.id, BACKUP_FOLDER);
     await ensureFolder(folder, location);
     await clearStaleParts(folder);
     await storage.assertSpace(location.id, await estimate());
@@ -673,7 +673,9 @@ export function registerAutomaticBackups(
   /** The path of a stored backup named in a request. Only a name Outpost gives its backups is accepted. */
   async function storedFile(name: string): Promise<{ folder: string; file: string; stat: fs.Stats }> {
     if (!isBackupName(name)) throw notFound("That backup");
-    const folder = backupFolder();
+    // Read, tested and deleted from here: the folder is checked, as where backups are written, link and all.
+    backupFolder();
+    const folder = await storage.resolveChecked(readSettings().locationId!, BACKUP_FOLDER);
     const file = resolveInside(folder, name);
     const stat = await fs.promises.lstat(file).catch(() => undefined);
     if (!stat?.isFile()) throw notFound("That backup");

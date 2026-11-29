@@ -14,6 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
+import type { PortableEarlierCopy } from "@outpost/shared";
 import { inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -66,6 +67,8 @@ const requestSchema = z.object({
   reader: z.boolean().default(false),
   /** Required when the folder is already an Outpost drive: its notes and index will be replaced. */
   replaceExisting: z.boolean().default(false),
+  /** Outpost's earlier copies of the drive's data, once the new is in place: left out, decided as `earlierDefault` says. */
+  earlierCopy: z.enum(["remove", "keep"]).optional(),
 });
 export type PortableRequest = z.infer<typeof requestSchema>;
 
@@ -78,7 +81,36 @@ interface DriveManifest {
   updatedAt: string;
   platforms: PortablePlatform[];
   locationId: string;
-  contents: { collections: number; documents: number; notes: number; bytes: number };
+  /** `contacts` is left out by drives written before it was recorded. */
+  contents: { collections: number; documents: number; notes: number; contacts?: number; bytes: number };
+}
+
+/** Outpost's own earlier copy of a drive's data, set aside by an update: only these are ever removed. */
+const EARLIER_COPY = /^data-before-update-(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})$/;
+
+/** The earlier copies in a drive's folder, oldest first: real folders by that exact name, never a link or a file. */
+async function earlierCopiesIn(target: string): Promise<PortableEarlierCopy[]> {
+  const entries = await fs.promises.readdir(target, { withFileTypes: true }).catch(() => [] as fs.Dirent[]);
+  const copies: PortableEarlierCopy[] = [];
+  for (const entry of entries) {
+    const match = EARLIER_COPY.exec(entry.name);
+    if (!match || !entry.isDirectory()) continue;
+    const [, y, mo, d, h, mi, s] = match;
+    copies.push({ name: entry.name, savedAt: `${y}-${mo}-${d}T${h}:${mi}:${s}.000Z` });
+  }
+  return copies.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * What the drive carries now that this write leaves off. A drive written before contacts
+ * were counted may hold them, so it is taken to.
+ */
+function leftOffBy(manifest: DriveManifest | undefined, request: PortableRequest): Array<"contacts" | "documents"> {
+  if (!manifest) return [];
+  const left: Array<"contacts" | "documents"> = [];
+  if (request.contacts === "none" && (manifest.contents.contacts ?? 1) > 0) left.push("contacts");
+  if (request.documents === "none" && manifest.contents.documents > 0) left.push("documents");
+  return left;
 }
 
 interface FileCopy {
@@ -113,6 +145,7 @@ export interface PortablePlan {
   bytesToWrite: number;
   enoughSpace: boolean;
   needsConnection: boolean;
+  earlierCopies: { copies: PortableEarlierCopy[]; leftOff: Array<"contacts" | "documents">; removeByDefault: boolean };
   problems: string[];
   warnings: string[];
 }
@@ -203,6 +236,21 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     if (manifest && !request.replaceExisting) {
       warnings.push(
         "This folder is already an Outpost drive. Updating it replaces the notes and library index on the drive with this Outpost's. What the drive holds now is kept in a dated folder on the drive.",
+      );
+    }
+    const earlier = await earlierCopiesIn(target);
+    const leftOff = leftOffBy(manifest, request);
+    const removeEarlier = request.earlierCopy ? request.earlierCopy === "remove" : leftOff.length > 0;
+    if (manifest) {
+      const what = leftOff.join(" and ");
+      warnings.push(
+        leftOff.length > 0
+          ? removeEarlier
+            ? `This write leaves off the ${what}, but the earlier copy of the drive's data kept on the drive still holds them. It is removed once the new copy is in place, with any earlier copies before it, so anything written on the drive since it was last written and not yet brought back goes with it.`
+            : `This write leaves off the ${what}, but the earlier copy of the drive's data kept on the drive still holds them, and is kept: anyone with the drive can read them there. Choose "Remove the earlier copy" to take them off.`
+          : removeEarlier
+            ? "The earlier copy of the drive's data, which still holds everything that was on it before, is removed once the new copy is in place, with any earlier copies before it."
+            : "What the drive holds now is kept on the drive in a dated folder, with everything that was on it, until it is removed.",
       );
     }
 
@@ -353,6 +401,9 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       documentBytes,
       problems,
       warnings,
+      earlier,
+      leftOff,
+      removeEarlier,
       appBytes: appFiles.reduce((sum, file) => sum + file.bytes, 0),
     };
   }
@@ -397,6 +448,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       bytesToWrite,
       enoughSpace,
       needsConnection: missingRuntimes.length > 0 || missingReader.length > 0,
+      earlierCopies: { copies: gathered.earlier, leftOff: gathered.leftOff, removeByDefault: gathered.leftOff.length > 0 },
       problems: gathered.problems,
       warnings: [...new Set(gathered.warnings)],
     };
@@ -541,6 +593,16 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         await fs.promises.rename(dataDir, path.join(target, `data-before-update-${stamp}`));
       }
       await fs.promises.rename(incoming, dataDir);
+      // Asked for before it started (the plan said so): Outpost's own earlier copies go, now that the new one is in place.
+      // Only folders by their exact name, made by an update; nothing else on the drive is touched.
+      const removedEarlier: string[] = [];
+      if (gathered.removeEarlier) {
+        for (const copy of await earlierCopiesIn(target)) {
+          step("Removing the earlier copy of the drive's data");
+          await fs.promises.rm(path.join(target, copy.name), { recursive: true, force: true });
+          removedEarlier.push(copy.name);
+        }
+      }
 
       // 5. Launchers, notes for the person holding the drive, and the manifest last:
       //    its presence is what marks the drive as complete.
@@ -576,7 +638,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       await fs.promises.writeFile(path.join(target, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
       progress({ current: total, total, message: "Drive is ready" });
       ctx.events.publish({ type: "portable.changed" });
-      return { target, ...summary, platforms, bytes: total };
+      return { target, ...summary, platforms, bytes: total, removedEarlier };
     },
   });
 
@@ -644,6 +706,20 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       subject: "portable",
     });
     return { job: toJobDto(job) };
+  });
+
+  // The drive's screen: an earlier copy of its data, removed when the person asks.
+  app.post("/api/portable/earlier-copies/remove", async (request) => {
+    const body = z.object({ targetPath: z.string().min(1).max(1000), name: z.string().max(100) }).parse(request.body);
+    const target = resolveTarget(body.targetPath);
+    if (!(await readManifest(target))) throw badRequest("That folder is not an Outpost drive.");
+    if (jobs.list({ states: ["queued", "running"], types: ["portable.build"], limit: 1 }).length > 0) {
+      throw conflict("A drive is being written. Wait for it to finish, then remove the earlier copy.");
+    }
+    const copy = (await earlierCopiesIn(target)).find((item) => item.name === body.name);
+    if (!copy) throw badRequest("That is not an earlier copy Outpost kept on this drive, so it was left alone.");
+    await fs.promises.rm(path.join(target, copy.name), { recursive: true, force: true });
+    return { removed: copy.name, earlierCopies: await earlierCopiesIn(target) };
   });
 
   app.post("/api/portable/runtimes", async (request) => {

@@ -269,7 +269,7 @@ export function createBooksService(ctx: AppContext): BooksService {
         await collections.remove(row.id, { deleteFiles: false }).catch(() => undefined);
         // The folder Outpost made for the book, if nothing is left in it. `rmdir` refuses anything else.
         if (storage.isAvailable(row.locationId))
-          await fs.promises.rmdir(storage.resolve(row.locationId, row.relPath)).catch(() => undefined);
+          await fs.promises.rmdir(await storage.resolveChecked(row.locationId, row.relPath)).catch(() => undefined);
         continue;
       }
       const recorded = (row.meta.book as { chapters?: unknown }).chapters;

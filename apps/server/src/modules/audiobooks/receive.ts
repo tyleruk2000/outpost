@@ -137,7 +137,7 @@ export async function receiveAudiobook(request: FastifyRequest, ctx: AppContext)
         // Room for the upload, and for unpacking a zip beside it.
         if (Number.isFinite(declared) && declared > 0) await storage.assertSpace(location.id, declared * 2);
         staging = `${INCOMING_DIR}/audiobook-${randomBytes(12).toString("hex")}`;
-        stagingPath = storage.resolve(location.id, staging);
+        stagingPath = await storage.resolveChecked(location.id, staging);
         await fs.promises.mkdir(stagingPath, { recursive: true });
       }
       const name = displayName(part.filename);

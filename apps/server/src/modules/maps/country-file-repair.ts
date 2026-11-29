@@ -319,13 +319,13 @@ export function createCountryFileRepair(ctx: AppContext, client: HttpClient) {
       if (!row) throw new PermanentJobError("The source file has been removed, so there is nothing to repair.");
       // Started again by a restart, not by a press: nothing is asked of Geofabrik; the file is put back as it was.
       if (job.progressMessage === "Resuming after restart") {
-        if (storage.isAvailable(row.locationId)) await restoreFromUndo(storage.resolve(row.locationId, row.relPath));
+        if (storage.isAvailable(row.locationId)) await restoreFromUndo(await storage.resolveChecked(row.locationId, row.relPath));
         throw new PermanentJobError("Outpost stopped while the repair was under way, so it was not finished: press Repair again.");
       }
       const meta = (row.meta as { countryFile?: { sourceUrl?: string; md5?: string | null } }).countryFile;
       if (!meta?.sourceUrl || !meta.md5)
         throw new PermanentJobError("Outpost does not have Geofabrik's checksum for this file, so it cannot repair it. Download it again.");
-      const filePath = storage.resolve(row.locationId, row.relPath);
+      const filePath = await storage.resolveChecked(row.locationId, row.relPath);
       if (!fs.existsSync(filePath)) throw new PermanentJobError("The source file is missing from its storage location. Download it again.");
       try {
         const result = await repairCountryFile({
@@ -364,7 +364,7 @@ export function createCountryFileRepair(ctx: AppContext, client: HttpClient) {
       }
       for (const row of rows) {
         try {
-          if (await restoreFromUndo(storage.resolve(row.locationId, row.relPath)))
+          if (await restoreFromUndo(await storage.resolveChecked(row.locationId, row.relPath)))
             ctx.log.info({ collection: row.id }, "A source file's unfinished repair was put back as it was");
         } catch (error) {
           ctx.log.warn({ err: error, collection: row.id }, "A source file's unfinished repair could not be put back");

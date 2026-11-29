@@ -33,7 +33,11 @@ installed and no internet needed.
   household board, the setting that shares contacts with phones, and routes
   (add them again under Offline maps on the computer the drive is used with; saved road routes are
   copied, with their directions).
-- The drive's database lists only what was copied, with one location, "This drive". It
+- The drive's database lists only what was copied, with one location, "This drive", and
+  holds no trace of what was left out: the search indexes (and those of places and map
+  layers) are built again from what remains before the file is compacted, so a contact,
+  document or collection left off leaves not even a word in it. Places, map-layer features
+  and country figures read from a collection that is not ticked stay at home with it. It
   also records what every page, document, place and track was when written, so changes
   can be [brought back](#bringing-changes-back-from-a-drive) exactly.
 
@@ -113,6 +117,15 @@ app and `data` are replaced; the old `data` is kept as
 `data-before-update-<date and time>` (its changes can still be brought back); files
 already there are not copied again; collections no longer included are left in
 `library` for you to delete.
+
+That earlier copy still holds everything that was on the drive before, contacts and
+documents included. Before it starts, the update says so, and offers **Remove the earlier
+copy**: ticked when this write leaves off contacts or documents the drive carried, so
+that a drive written without them really is without them; unticked otherwise. Removing it
+also removes any earlier copies before it, and anything written on the drive and not yet
+brought back goes with them. The last step of the update lists the earlier copies on the
+drive, each with its date and **Remove**. Only folders by exactly that name, which Outpost
+made, are ever removed; nothing else on the drive is touched.
 
 ## Bringing changes back from a drive
 

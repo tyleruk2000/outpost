@@ -562,8 +562,8 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
         error: null,
         errorKind: null,
       });
-      const finalPath = storage.resolve(row.locationId, row.relPath);
-      const partPath = `${finalPath}${PART_SUFFIX}`;
+      const finalPath = await storage.resolveChecked(row.locationId, row.relPath);
+      const partPath = await storage.resolveChecked(row.locationId, `${row.relPath}${PART_SUFFIX}`);
       await fs.promises.mkdir(path.dirname(finalPath), { recursive: true });
       const partSize = await fileSize(partPath);
       let file: { sizeBytes: number; sha256: string };
@@ -1226,7 +1226,7 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
       // no longer want it. A completed download's file is a collection now: never touched.
       const shared = othersAt(row.locationId, row.relPath, id, [...ACTIVE_STATES, "failed", "cancelled"]).length > 0;
       if (row.state !== "completed" && !shared && storage.isAvailable(row.locationId)) {
-        await fs.promises.rm(`${storage.resolve(row.locationId, row.relPath)}${PART_SUFFIX}`, { force: true });
+        await fs.promises.rm(await storage.resolveChecked(row.locationId, `${row.relPath}${PART_SUFFIX}`), { force: true });
       }
       db.delete(downloads).where(eq(downloads.id, id)).run();
       written.delete(id);
