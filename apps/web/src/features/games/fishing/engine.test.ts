@@ -12,9 +12,12 @@ import {
   METHOD_RULES,
   newRound,
   type Period,
+  pauseRound,
   periodOf,
+  powerAt,
   type Round,
   type Setup,
+  SPOT_POWER,
   sizeFish,
   sizeWords,
   step,
@@ -114,7 +117,7 @@ describe("the cast", () => {
   it("charges while held and casts on release, a tidy cast when the power suits the spot", () => {
     let round = step(newRound(1, 2, setup()), 0, hold).round;
     expect(round.phase).toBe("charging");
-    round = run(round, 1000, hold).round;
+    round = run(round, 1300, hold).round;
     expect(round.power).toBeGreaterThan(0.6);
     const { round: cast, events } = run(round, TICK, idle);
     expect(cast.phase).toBe("waiting");
@@ -360,5 +363,119 @@ describe("sizes", () => {
     const seen = Array.from({ length: 20 }, (_, casts) => periodOf(casts));
     expect(new Set(seen)).toEqual(new Set(["dawn", "morning", "afternoon", "dusk", "night"]));
     expect(periodOf(20)).toBe(periodOf(0));
+  });
+});
+
+describe("fairness", () => {
+  it("plays the same whatever the frame rate: one long step is the same as five short ones", () => {
+    for (const [seed, input] of [
+      [11, hold],
+      [12, idle],
+      [13, { ...hold, holding: false }],
+    ] as const) {
+      const start = hooked(seed, bite("carp", 6000, 60), setup("float", [CARP], { lineKg: 6 }), 2);
+      let fine = start;
+      const fineEvents: FishEvent[] = [];
+      for (let index = 0; index < 5; index += 1) {
+        const next = step(fine, 50, input);
+        fine = next.round;
+        fineEvents.push(...next.events);
+      }
+      const coarse = step(start, 250, input);
+      expect(coarse.round).toEqual(fine);
+      expect(coarse.events).toEqual(fineEvents);
+    }
+  });
+
+  it("never breaks the line while it is let go: a run then only takes line", () => {
+    const giant: PoolEntry = { ...CARP, id: "giant", weightKg: { common: null, max: 300 }, lengthCm: null, usualG: 45_000 };
+    for (let seed = 1; seed <= 40; seed += 1) {
+      let round = hooked(seed, bite("giant", 150_000, 250), setup("trolling", [giant], { lineKg: 60 }), 1);
+      // Reel only while the fish is not running, and never past "tight": let go at every run.
+      for (let ms = 0; ms < 300_000 && round.phase === "playing"; ms += TICK) {
+        const fish = round.fish!;
+        round = step(round, TICK, { ...idle, holding: fish.running <= 0 && fish.tension < 0.6 }).round;
+      }
+      expect(round.lost, `seed ${seed}`).not.toBe("snapped");
+    }
+  });
+
+  it("lets a fish too big for the gear run off all the line, if it is only ever let go", () => {
+    let round = hooked(3, bite("carp", 40_000, 120), setup("float", [CARP], { lineKg: 2 }), 1);
+    for (let ms = 0; ms < 300_000 && round.phase === "playing"; ms += TICK) {
+      const fish = round.fish!;
+      round = step(round, TICK, { ...idle, holding: fish.running <= 0 && fish.tension < 0.3 }).round;
+    }
+    expect(["spooled", "slack"]).toContain(round.lost);
+  });
+
+  it("gives no free time for a pause: a bite paused is missed, a fish paused takes line", () => {
+    expect(pauseRound(toBite(5), "morning").round.lost).toBe("paused");
+    const fish = hooked(5, bite("carp", 6000, 60), setup("float", [CARP], { lineKg: 10 }), 1);
+    const paused = pauseRound({ ...fish, fish: { ...fish.fish!, running: 2000, tension: 0.6 } }, "morning").round;
+    expect(paused.fish!.metres).toBeGreaterThan(fish.fish!.metres);
+    expect(paused.held).toBe(false);
+    // A cast half charged is put down.
+    expect(pauseRound(run(step(newRound(1, 1, setup()), 0, hold).round, 300, hold).round, "morning").round.phase).toBe("ready");
+  });
+});
+
+describe("by presses alone", () => {
+  it("swings the power meter up and back, so a moment missed comes round again", () => {
+    expect(powerAt(0)).toBe(0);
+    expect(powerAt(800)).toBeCloseTo(0.5);
+    expect(powerAt(1600)).toBeCloseTo(1);
+    expect(powerAt(2400)).toBeCloseTo(0.5);
+    expect(powerAt(3200)).toBeCloseTo(0);
+  });
+
+  /**
+   * A player who never holds: each press turns the button on or off, as a screen reader or a switch does. It
+   * starts the power meter and lets it go in the band, strikes at a bite, winds a lure steadily, and reels on
+   * and off by the gauge.
+   */
+  function byPresses(method: MethodId, seed: number): Round {
+    let round = newRound(seed, 1, setup(method, [ROACH], { metres: [12, 20, 30] }));
+    let on = false;
+    let wind: number | null = null;
+    let tapped = false;
+    for (let ms = 0; ms < 180_000; ms += TICK) {
+      const rules = METHOD_RULES[method];
+      if (round.phase === "ready" || round.phase === "lost") {
+        if (rules.cast === "drop") tapped = true;
+        else on = true;
+      } else if (round.phase === "charging") {
+        const [low, high] = SPOT_POWER[1]!;
+        if (round.power > low + 0.05 && round.power < high - 0.05) on = false;
+      } else if (round.phase === "waiting" && rules.retrieve) wind = 0.55;
+      else if (round.phase === "bite" && round.clock >= 300) tapped = true;
+      else if (round.phase === "playing") {
+        wind = null;
+        const tension = round.fish!.tension;
+        if (on && tension >= 0.8) on = false;
+        else if (!on && tension < 0.5) on = true;
+      } else if (round.phase === "landed") return round;
+      round = step(round, TICK, { holding: on, tapped, period: "morning", wind }).round;
+      tapped = false;
+    }
+    return round;
+  }
+
+  for (const method of Object.keys(METHOD_RULES) as MethodId[]) {
+    it(`lands a fish by ${method} without ever holding the button`, () => {
+      const landed = [1, 2, 3, 4, 5].filter((seed) => byPresses(method, seed).phase === "landed").length;
+      expect(landed).toBeGreaterThanOrEqual(4);
+    });
+  }
+});
+
+describe("sizes of the biggest fish", () => {
+  it("draws a weight known only by its most well below it, most of the time", () => {
+    const state = { rng: 21 };
+    const giant: PoolEntry = { ...CARP, weightKg: { common: null, max: 900 }, lengthCm: null, usualG: 135_000 };
+    const grams = Array.from({ length: 2000 }, () => sizeFish(state, giant).grams!).sort((a, b) => a - b);
+    expect(grams[1000]!).toBeLessThan(900_000 * 0.25);
+    expect(grams[1999]!).toBeLessThanOrEqual(900_000);
+    expect(grams.filter((each) => each > 900_000 * 0.8).length / 2000).toBeLessThan(0.08);
   });
 });

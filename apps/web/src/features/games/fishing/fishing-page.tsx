@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Segmented, Skeleton, Switch } from "@/components/ui/misc";
 import { usePageVisible } from "@/lib/page-visible";
 import { cn, plural } from "@/lib/utils";
-import { readDeviceSave, useDeviceSave } from "../kit/device-save";
+import { readDeviceSave, writeDeviceSave } from "../kit/device-save";
 import { boardSurface, GameAbout, GameFrame } from "../kit/frame";
 import { newSeed } from "../kit/rng";
 import { CatchLog } from "./catch-log";
@@ -30,15 +30,17 @@ import {
   newRound,
   PERIOD_NAMES,
   type Phase,
+  pauseRound,
   periodOf,
   type Round,
   rulesOf,
+  SPOT_POWER,
   step,
   TENSION,
   withSetup,
 } from "./engine";
-import { PaceGauge, PowerGauge, TensionGauge } from "./gauges";
-import { emptyLog, type Log, readLog, recordCatch, SAVE_KEY, today } from "./log";
+import { PaceGauge, PowerGauge, TensionGauge, windWords } from "./gauges";
+import { type Catch, CatchStore, type Log, type Recorded, SAVE_KEY, today } from "./log";
 import { homeRegion, type Kind, kindsFor, makePlace, type Place, placeWords, type Water, watersFor } from "./place";
 import { Scene } from "./scene";
 import { defaultRig, type MethodId, NOTHING_WORDS, type Nothing, type Rig, setupFor, startingMethod } from "./tackle";
@@ -82,8 +84,7 @@ const anything = (value: unknown): value is unknown => value !== undefined;
 
 export default function FishingPage() {
   const { data, error, retry } = useFishData();
-  const [log, setLog] = useState<Log>(() => readLog(readDeviceSave(SAVE_KEY, anything)));
-  useDeviceSave(SAVE_KEY, log);
+  const { log, record, reset } = useCatchLog();
   if (error) {
     return (
       <GameFrame title="Fishing">
@@ -104,7 +105,7 @@ export default function FishingPage() {
       </GameFrame>
     );
   }
-  return <AtTheWater data={data} log={log} setLog={setLog} />;
+  return <AtTheWater data={data} log={log} record={record} reset={reset} />;
 }
 
 /** The place from the address, or the first one: a lake in the home region. */
@@ -144,7 +145,58 @@ function usePlace(): [Place, (next: { region: Region; water: Water; kind?: Kind;
   return [place, choose];
 }
 
-function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (log: Log) => void }) {
+/**
+ * The catch log, kept in this browser: each catch added to the log as stored at that moment, and a
+ * log another tab writes taken up, so two tabs fishing at once both keep every fish.
+ */
+function useCatchLog(): { log: Log; record: (bite: Catch["bite"], where: Catch["where"]) => Recorded; reset: () => void } {
+  const [store] = useState(
+    () =>
+      new CatchStore({
+        read: () => readDeviceSave(SAVE_KEY, anything),
+        write: (log) => {
+          writeDeviceSave(SAVE_KEY, log);
+        },
+      }),
+  );
+  const [log, setLog] = useState<Log>(store.log);
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== `outpost.games.${SAVE_KEY}` && event.key !== null) return;
+      let value: unknown = null;
+      try {
+        value = event.newValue === null ? null : JSON.parse(event.newValue);
+      } catch {
+        return;
+      }
+      setLog(store.taken(value));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [store]);
+  const record = useCallback(
+    (bite: Catch["bite"], where: Catch["where"]) => {
+      const result = store.record(bite, where);
+      setLog(store.log);
+      return result;
+    },
+    [store],
+  );
+  const reset = useCallback(() => setLog(store.reset()), [store]);
+  return { log, record, reset };
+}
+
+function AtTheWater({
+  data,
+  log,
+  record,
+  reset,
+}: {
+  data: FishData;
+  log: Log;
+  record: (bite: Catch["bite"], where: Catch["where"]) => Recorded;
+  reset: () => void;
+}) {
   const [place, choosePlace] = usePlace();
   const [rig, setRig] = useState<Rig>(() => defaultRig(data, place, startingMethod(data, place)));
   // Another place keeps the kind of fishing where it can, and starts the tackle afresh for its fish.
@@ -158,8 +210,6 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
   const nothingRef = useRef(nothing);
   nothingRef.current = nothing;
 
-  const logRef = useRef(log);
-  logRef.current = log;
   const placeRef = useRef(place);
   placeRef.current = place;
   const rigRef = useRef(rig);
@@ -186,6 +236,11 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
   const vibrateRef = useRef(true);
   vibrateRef.current = vibrate;
   const holding = useRef(false);
+  /** A steady wind, on and off by presses, at a speed set by the slower and faster buttons or the minus and plus keys. */
+  const windOn = useRef(false);
+  const windSpeed = useRef(0.55);
+  const [wind, setWind] = useState(0.55);
+  const playArea = useRef<HTMLDivElement>(null);
   const tapped = useRef(false);
   const last = useRef(Date.now());
   const mainButton = useRef<HTMLButtonElement>(null);
@@ -234,14 +289,12 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
           sayPolite("It's tiring: reel it in.");
           break;
         case "landed": {
-          const result = recordCatch(logRef.current, event.bite, {
+          const result = record(event.bite, {
             place: placeRef.current,
             method: rigRef.current.method,
             bait: rigRef.current.bait,
             on: today(),
           });
-          logRef.current = result.log;
-          setLog(result.log);
           const kinds = data.species.filter((species) => result.log.entries[species.id]).length;
           const info: Landed = { bite: event.bite, first: result.first, best: result.best, kinds, of: data.species.length };
           setLanded(info);
@@ -253,7 +306,7 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
           break;
       }
     },
-    [data, sayPolite, sayUrgent, setLog],
+    [data, sayPolite, sayUrgent, record],
   );
 
   /** Moves the game on to now, with the button as it is, and acts on what happened. */
@@ -261,29 +314,42 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
     const now = Date.now();
     const ms = Math.max(0, Math.min(250, now - last.current));
     last.current = now;
-    const input = { holding: holding.current, tapped: tapped.current, period: periodOf(castsRef.current) };
+    const input = {
+      holding: holding.current,
+      tapped: tapped.current,
+      period: periodOf(castsRef.current),
+      wind: windOn.current ? windSpeed.current : null,
+    };
     tapped.current = false;
-    const { round: next, events } = step(roundRef.current!, ms, input);
+    const before = roundRef.current!;
+    const { round: next, events } = step(before, ms, input);
     roundRef.current = next;
     setRound(next);
     for (const event of events) handle(event, next);
-  }, [handle]);
+    // While a cast is charged, the moment the power comes into the band for a tidy cast is said.
+    if (next.phase === "charging" && rulesOf(next).cast !== "drop") {
+      const band = SPOT_POWER[Math.min(next.spot, next.setup.reach)]!;
+      const inBand = (power: number) => power >= band[0] && power <= band[1];
+      if (inBand(next.power) && !(before.phase === "charging" && inBand(before.power))) sayUrgent("Now: just right to cast.");
+    }
+    if (next.phase !== "waiting") windOn.current = false;
+  }, [handle, sayUrgent]);
 
   const pause = useCallback(
     (why: string) => {
-      const current = roundRef.current!;
-      if (pausedRef.current || !ACTIVE.includes(current.phase)) return;
-      pausedRef.current = true;
+      if (pausedRef.current || !ACTIVE.includes(roundRef.current!.phase)) return;
       holding.current = false;
-      // A cast half charged is put down: it is made again from the start.
-      const next: Round =
-        current.phase === "charging" ? { ...current, phase: "ready", power: 0, held: false } : { ...current, held: false };
+      // A pause is no free time: a bite paused is missed, and a fish paused takes line as if let go (pauseRound).
+      const { round: next, events } = pauseRound(roundRef.current!, periodOf(castsRef.current));
       roundRef.current = next;
       setRound(next);
+      for (const event of events) handle(event, next);
+      if (!ACTIVE.includes(next.phase)) return;
+      pausedRef.current = true;
       setPaused(true);
       sayPolite(why);
     },
-    [sayPolite],
+    [sayPolite, handle],
   );
 
   const carryOn = useCallback(() => {
@@ -293,6 +359,13 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
     setPaused(false);
     sayPolite("Going on.");
   }, [sayPolite]);
+
+  // On a phone, the play area is brought between the bars when a cast goes out and when a fish is on.
+  const inView = round.phase === "waiting" || round.phase === "playing";
+  useEffect(() => {
+    if (!inView || typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 767px)").matches) return;
+    playArea.current?.scrollIntoView?.({ block: "end", behavior: calm ? "auto" : "smooth" });
+  }, [inView, calm]);
 
   // ── The clock: a step every tick while something is happening, not while paused or hidden ──
   const active = ACTIVE.includes(round.phase);
@@ -329,17 +402,36 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
     advance();
   }, [advance]);
 
-  /** A press with nothing held down (a screen reader's): a tap, or while a fish is on or a lure wound, holding on or off. */
+  /**
+   * A press with nothing held down (a screen reader's, or a switch's): every part of the game works by
+   * presses alone. A cast starts the power meter at one press and is let go at the next; a lure is wound
+   * at a steady pace, on and off; a fish is reeled, on and off; anything else is a tap.
+   */
   const toggle = useCallback(() => {
     if (pausedRef.current) {
       carryOn();
       return;
     }
     const current = roundRef.current!;
-    if (current.phase === "playing" || (current.phase === "waiting" && rulesOf(current).retrieve)) holding.current = !holding.current;
-    else tapped.current = true;
+    const rules = rulesOf(current);
+    const between = current.phase === "ready" || current.phase === "landed" || current.phase === "lost";
+    if (current.phase === "playing" || current.phase === "charging" || (between && rules.cast !== "drop"))
+      holding.current = !holding.current;
+    else if (current.phase === "waiting" && rules.retrieve) {
+      windOn.current = !windOn.current;
+      sayPolite(windOn.current ? `Winding steadily, ${windWords(windSpeed.current)}.` : "Stopped winding.");
+    } else tapped.current = true;
     advance();
-  }, [advance, carryOn]);
+  }, [advance, carryOn, sayPolite]);
+
+  const changeWind = useCallback(
+    (by: number) => {
+      windSpeed.current = Math.round(Math.max(0.1, Math.min(1, windSpeed.current + by)) * 100) / 100;
+      setWind(windSpeed.current);
+      sayPolite(`Winding ${windWords(windSpeed.current)}.`);
+    },
+    [sayPolite],
+  );
 
   const chooseSpotNow = useCallback((spot: number) => {
     const next = chooseSpot(roundRef.current!, spot);
@@ -362,6 +454,13 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
         event.preventDefault();
         if (pausedRef.current) carryOn();
         else pause("Paused.");
+      } else if (
+        (event.key === "-" || event.key === "+" || event.key === "=") &&
+        roundRef.current!.phase === "waiting" &&
+        rulesOf(roundRef.current!).retrieve
+      ) {
+        event.preventDefault();
+        changeWind(event.key === "-" ? -0.15 : 0.15);
       } else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
         const further = event.key === "ArrowRight" || event.key === "ArrowUp";
         event.preventDefault();
@@ -380,7 +479,7 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
     };
-  }, [press, release, pause, carryOn, chooseSpotNow]);
+  }, [press, release, pause, carryOn, chooseSpotNow, changeWind]);
 
   const pointer = {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
@@ -396,10 +495,10 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
 
   const onMethod = useCallback((method: MethodId) => setRig(defaultRig(data, place, method)), [data, place]);
   const resetLog = useCallback(() => {
-    setLog(emptyLog());
+    reset();
     setLanded(null);
     sayPolite("The catch log is empty again.");
-  }, [setLog, sayPolite]);
+  }, [reset, sayPolite]);
 
   // ── Words ──
   const { phase } = round;
@@ -423,8 +522,8 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
           ? "Let go to cast"
           : phase === "waiting"
             ? rules.retrieve
-              ? round.held
-                ? "Winding: let go to pause"
+              ? round.held || windOn.current
+                ? "Winding: let go to stop"
                 : "Hold to wind"
               : "Strike"
             : phase === "bite"
@@ -465,7 +564,10 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
     >
       {intro ? <p className="mb-4 max-w-[70ch] text-ink">{INTRO}</p> : null}
       <div className="grid gap-x-10 gap-y-4 md:grid-cols-[minmax(0,36rem)_minmax(15rem,1fr)] md:items-start">
-        <div className="grid gap-3">
+        {/* The play area: the picture, what is happening, the gauge and the button, together. On a phone the picture
+            is shorter while a cast is out, and the area is brought into view between the bars, so nothing has to be
+            scrolled to while a fish is on. */}
+        <div ref={playArea} className="grid gap-3 scroll-mt-16 scroll-mb-[calc(var(--mobile-nav-height,0px)+0.5rem)]">
           <div
             data-fishing-keys
             role="img"
@@ -473,6 +575,7 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
             {...pointer}
             className={cn(
               "relative aspect-[5/3] w-full touch-none overflow-hidden rounded-panel border border-border-strong",
+              (active || paused) && "max-md:aspect-auto max-md:h-[min(50vw,22dvh)]",
               boardSurface,
             )}
           >
@@ -481,6 +584,30 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
               {PERIOD_NAMES[period]}
             </span>
           </div>
+          <p id="fishing-status" data-testid="fishing-status" className="text-lead font-medium text-ink">
+            {status}
+          </p>
+          {phase === "charging" && !paused ? <PowerGauge power={round.power} spot={Math.min(round.spot, setup.reach)} /> : null}
+          {phase === "waiting" && rules.retrieve && !paused ? (
+            <div className="grid gap-2">
+              <PaceGauge pace={round.pace} />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="secondary" size="sm" onClick={() => changeWind(-0.15)}>
+                  Wind slower
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => changeWind(0.15)}>
+                  Wind faster
+                </Button>
+                <span className="text-small text-ink-muted">Steady wind: {windWords(wind)}</span>
+              </div>
+            </div>
+          ) : null}
+          {phase === "playing" && round.fish ? (
+            <TensionGauge
+              tension={round.fish.tension}
+              more={`${Math.max(0, Math.round(round.fish.metres))} m out · ${round.fish.stamina < 0.3 ? "tiring" : "fresh"}`}
+            />
+          ) : null}
           <button
             ref={mainButton}
             type="button"
@@ -503,19 +630,6 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
         </div>
 
         <div className="grid min-w-0 content-start gap-4">
-          <p id="fishing-status" data-testid="fishing-status" className="text-lead font-medium text-ink">
-            {status}
-          </p>
-          {phase === "charging" && !paused ? <PowerGauge power={round.power} spot={Math.min(round.spot, setup.reach)} /> : null}
-          {phase === "waiting" && rules.retrieve && !paused ? <PaceGauge pace={round.pace} /> : null}
-          {phase === "playing" && round.fish ? (
-            <div className="grid gap-2">
-              <TensionGauge tension={round.fish.tension} />
-              <p className="tabular text-small text-ink-muted">
-                {Math.max(0, Math.round(round.fish.metres))} m out · {round.fish.stamina < 0.3 ? "the fish is tiring" : "the fish is fresh"}
-              </p>
-            </div>
-          ) : null}
           <div className="grid gap-1.5">
             <span className="text-small text-ink-muted">{rig.method === "trolling" ? "Depth to troll" : "Where to fish"}</span>
             <Segmented
@@ -565,25 +679,34 @@ function AtTheWater({ data, log, setLog }: { data: FishData; log: Log; setLog: (
         </p>
         <p>
           Each kind of fishing plays the same way with its own twist. Float fishing: watch the float. Ledgering and shore casting: the bait
-          is on the bottom and bites, slower to come, are felt on the rod tip. Fly fishing: cast in time or the line lands in a heap; the
-          fly drifts, and a rising fish must be struck quickly. Spinning and lure fishing: hold and let go to wind the lure in at a steady
-          pace; a fish hits a moving lure and hooks itself. From a boat or through the ice, one press lets the bait down; trolling tows
-          lures behind the boat at the depth chosen.
+          is on the bottom and bites, slower to come, are felt on the rod tip. Fly fishing: let the cast go while the power meter is in the
+          marked band, or the line lands in a heap; the fly drifts, and a rising fish must be struck quickly. Spinning and lure fishing:
+          wind the lure in at a steady pace; a fish hits a moving lure and hooks itself. From a boat or through the ice, one press lets the
+          bait down; trolling tows lures behind the boat at the depth chosen.
         </p>
         <p>
           A fish bites only on a kind of fishing and a bait that take it, on a hook it can take into its mouth. A fish heavy for the line
-          fights harder and breaks a weak line easily; a hook much too small for a big fish can pull free. Strike too soon or too late and
-          it is gone. With a fish on, hold to reel and let go to ease off: past {Math.round(TENSION.warn * 100)}% the line is near breaking,
-          and at 100% it breaks; left slack for {Math.round(TENSION.slackMs / 1000)} seconds, the fish shakes free.
+          fights harder; a hook much too small for a big fish can pull free. Strike too soon or too late and it is gone. With a fish on,
+          hold to reel and let go to ease off: past {Math.round(TENSION.warn * 100)}% the line is near breaking, and at 100% it breaks.
+          Letting go is always safe from a break, but a running fish takes line, and a reel holds only so much: heavier line holds more.
+          Left slack for {Math.round(TENSION.slackMs / 1000)} seconds, the fish shakes free. The biggest fish want big-game line, and a long
+          fight.
         </p>
         <p>
-          Every fish landed goes back in the water. The catch log lists every fish, caught or not, with what is known of each, from the
-          sources it names; a size or a fact the sources do not give is not shown. Threatened fish are marked, and said to go straight back.
+          Every fish landed goes back in the water. The catch log lists every fish, caught or not, with what the sources it names say of
+          each; what they do not give is not shown. The size of each fish you catch is the game&apos;s own draw within what the sources give
+          for the species; for a species with no sourced size, no size is given. Threatened fish are marked, and said to go straight back.
         </p>
         <p>
-          The arrow keys choose the spot; P or Escape pauses. A press from a screen reader that cannot hold turns the reel on and off. The
-          game pauses when the window loses the focus or the page is hidden. There is no sound; where the device can, it vibrates at a bite,
-          unless that is turned off. With reduced motion asked for, nothing bobs or shakes.
+          Everything can be played with presses alone, for a screen reader or a switch: a press starts the power meter and the next lets the
+          cast go (the moment it is in the band is said); a press starts or stops a steady wind, with Wind slower and Wind faster, or the
+          minus and plus keys, to set its pace; a press strikes; and with a fish on, a press starts or stops the reel. Holding works too,
+          with the button, Space or Enter, or the picture. The arrow keys choose the spot.
+        </p>
+        <p>
+          P or Escape pauses, and the game pauses when the window loses the focus or the page is hidden. A pause gives no free time: a bite
+          paused is a bite missed, and a fish paused takes line for a second, as if let go. There is no sound; where the device can, it
+          vibrates at a bite, unless that is turned off. With reduced motion asked for, nothing bobs or shakes.
         </p>
         <p>Only the catch log is kept, in this browser, and sent nowhere. Reset the log clears it, after asking.</p>
       </GameAbout>
@@ -607,7 +730,7 @@ function statusWords(round: Round, place: Place, landed: Landed | null, data: Fi
         ? `Choose a spot, then press the button to ${castLabel(round.setup.method).toLowerCase()}.`
         : "Choose a spot, then hold the button and let go to cast.";
     case "charging":
-      return `Power ${Math.round(round.power * 100)}%: let go to cast.`;
+      return `Power ${Math.round(round.power * 100)}%: let go, or press again, to cast.`;
     case "waiting":
       return waitingWords(round, place);
     case "bite":

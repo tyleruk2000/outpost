@@ -28,6 +28,8 @@ const FRESH_KINDS: Kind[] = ["lake", "river", "pond", "stream"];
 const SEA_KINDS: Kind[] = ["shore", "estuary", "reef", "kelp", "open-sea", "deep"];
 /** Where lakes freeze over in winter, so that fishing through the ice is there to be had. */
 const ICE_REGIONS: Region[] = ["arctic", "europe", "north-america", "asia"];
+/** Where the sea freezes: the polar seas, and the lands along the Arctic Ocean. */
+const SEA_ICE_REGIONS: Region[] = ["arctic", "southern", "europe", "north-america", "asia"];
 
 export const KIND_NAMES: Record<Kind, string> = {
   lake: "a lake",
@@ -43,6 +45,11 @@ export const KIND_NAMES: Record<Kind, string> = {
   deep: "deep water offshore",
 };
 
+/** A place's kind in words: frozen water is a frozen lake in fresh water and sea ice in the sea. */
+export function kindName(place: Pick<Place, "kind" | "water">): string {
+  return place.kind === "ice" && place.water === "sea" ? "sea ice" : KIND_NAMES[place.kind];
+}
+
 /** The waters a region has: an ocean has only the sea. */
 export function watersFor(region: Region): Water[] {
   return isOcean(region) ? ["sea"] : ["fresh", "sea"];
@@ -50,7 +57,7 @@ export function watersFor(region: Region): Water[] {
 
 /** The kinds of place a region and water can have. */
 export function kindsFor(region: Region, water: Water): Kind[] {
-  if (water === "sea") return SEA_KINDS;
+  if (water === "sea") return SEA_ICE_REGIONS.includes(region) ? [...SEA_KINDS, "ice"] : SEA_KINDS;
   return ICE_REGIONS.includes(region) ? [...FRESH_KINDS, "ice"] : FRESH_KINDS;
 }
 
@@ -266,7 +273,7 @@ const LAST: Record<Kind, string[]> = {
 
 /** A place's name, its kind and region: "Heron Mere, a lake in Europe". */
 export function placeWords(place: Place): string {
-  return `${place.name}, ${KIND_NAMES[place.kind]} in ${REGION_NAMES[place.region]}`;
+  return `${place.name}, ${kindName(place)} in ${REGION_NAMES[place.region]}`;
 }
 
 /** A place from its region, water and seed. Without a kind, the seed chooses one the region and water have. */
@@ -275,7 +282,8 @@ export function makePlace(seed: number, region: Region, water: Water, kind?: Kin
   const kinds = kindsFor(region, isOcean(region) ? "sea" : water);
   const chosen: Kind = kind && kinds.includes(kind) ? kind : pick(random, kinds);
   const first = pick(random, water === "sea" || isOcean(region) ? FIRST_SEA : FIRST_FRESH);
-  const name = `${first} ${pick(random, LAST[chosen])}`;
+  const sea = water === "sea" || isOcean(region);
+  const name = `${first} ${pick(random, chosen === "ice" && sea ? ["Sound", "Bay", "Floe"] : LAST[chosen])}`;
   const spots = PLANS[chosen].map((plan) => ({
     name: pick(random, plan.names),
     depthM: Math.round(within(random, plan.depth) * 10) / 10,

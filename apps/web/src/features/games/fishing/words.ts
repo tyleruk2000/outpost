@@ -29,7 +29,7 @@ export function waitingWords(round: Round, place: Place): string {
     case "rise":
       return `${where}: ${sign ? "a swirl by the fly. Be ready." : "the fly is drifting. Strike when a fish rises."}`;
     case "take":
-      return `${where}: wind the lure in by holding and letting go, at a steady pace. Pace: ${paceWord(round.pace).toLowerCase()}. ${Math.max(0, Math.round(round.lureMetres))} m of line out.`;
+      return `${where}: wind the lure in at a steady pace, by holding and letting go, or press for a steady wind. Pace: ${paceWord(round.pace).toLowerCase()}. ${Math.max(0, Math.round(round.lureMetres))} m out.`;
     case "bend":
       return `${where}: ${sign ? "a rod tip nods behind the boat. Be ready." : "the lures are out behind the boat. Wait for a rod to bend over."}`;
   }
@@ -57,7 +57,7 @@ export function fightWords(round: Round): string {
   if (fish.running > 0) return "It's running: ease off.";
   if (fish.slackFor >= TENSION.slackWarnMs) return "The line is slack: hold to reel.";
   if (fish.stamina < 0.3) return "It's tiring: reel it in.";
-  return "Fish on! Hold to reel, and let go when the line is near breaking.";
+  return "Fish on! Hold to reel; let go near breaking.";
 }
 
 export function lostWords(why: LostWhy, nothing: Nothing | null): string {
@@ -70,6 +70,10 @@ export function lostWords(why: LostWhy, nothing: Nothing | null): string {
       return "The line broke. Let go sooner when it is near breaking, or try a stronger line.";
     case "slack":
       return "The line went slack and the fish shook free. Keep the line tight.";
+    case "spooled":
+      return "The fish ran off all the line on the reel. Reel in between its runs, or use gear that holds more line.";
+    case "paused":
+      return "Paused at a bite: the fish did not wait.";
     case "hook":
       return "The hook pulled free: it was too small for this fish.";
     case "heap":

@@ -119,12 +119,15 @@ export function Segmented<T extends string>({
   options,
   label,
   className,
+  disabled,
 }: {
   value: T;
   onChange: (value: T) => void;
   options: Array<{ value: T; label: ReactNode; icon?: ReactNode }>;
   label: string;
   className?: string;
+  /** Every choice greyed out and out of reach, as a control is while it cannot be used. */
+  disabled?: boolean;
 }) {
   // It is announced as a group of radio buttons, where an arrow key chooses as it moves: the arrows move the focus
   // (Radix's roving focus, a moment after the key), and the choice follows the focus they moved.
@@ -132,6 +135,7 @@ export function Segmented<T extends string>({
   return (
     <TogglePrimitive.Root
       type="single"
+      disabled={disabled}
       value={value}
       onValueChange={(next) => next && onChange(next as T)}
       onKeyDownCapture={(event) => {
@@ -151,7 +155,7 @@ export function Segmented<T extends string>({
             if (option.value !== value) onChange(option.value);
           }}
           // Grows to fill its line once the choices wrap, so a choice left alone on a line is not a stray box.
-          className="flex h-8 grow items-center justify-center gap-1.5 rounded-[3px] px-3 text-small font-medium text-ink-muted transition-colors hover:text-ink data-[state=on]:bg-page data-[state=on]:text-ink data-[state=on]:shadow-[0_0_0_1px_var(--border-strong)] max-md:h-11 max-md:min-w-11 md:pointer-coarse:h-11 md:pointer-coarse:min-w-11 [&_svg]:size-4"
+          className="flex h-8 grow items-center justify-center gap-1.5 rounded-[3px] px-3 text-small font-medium text-ink-muted transition-colors hover:text-ink disabled:opacity-50 disabled:hover:text-ink-muted data-[state=on]:bg-page data-[state=on]:text-ink data-[state=on]:shadow-[0_0_0_1px_var(--border-strong)] max-md:h-11 max-md:min-w-11 md:pointer-coarse:h-11 md:pointer-coarse:min-w-11 [&_svg]:size-4"
         >
           {option.icon}
           {option.label}

@@ -10,10 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Segmented, Select } from "@/components/ui/misc";
 import { type FishData, REGION_NAMES, type Region } from "./data";
-import { KIND_NAMES, type Kind, kindsFor, LAND, OCEANS, type Place, type Water, watersFor } from "./place";
+import { type Kind, kindName, kindsFor, LAND, OCEANS, type Place, type Water, watersFor } from "./place";
 import {
   baitsFor,
   HOOKS,
+  LINES,
   lineKgOf,
   linesFor,
   METHOD_NAMES,
@@ -27,7 +28,7 @@ import {
 
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 /** A tackle item's name from the data, or its id where the data has none. */
-export const tackleName = (data: FishData, id: string) => data.tackle.get(id)?.name ?? id;
+export const tackleName = (data: FishData, id: string) => data.tackle.get(id)?.name ?? LINES.find((line) => line.id === id)?.name ?? id;
 
 /** The rig in a line: "Float fishing · Float rod · Light line … · Small hooks … · worm". */
 export function rigWords(data: FishData, rig: Rig): string {
@@ -85,6 +86,7 @@ export const PlaceChooser = memo(function PlaceChooser({
   };
   return (
     <Disclosure summary="Choose the place">
+      {disabled ? <p className="text-ink-muted">The place can be changed between casts.</p> : null}
       <Field label="Region">
         <Select
           aria-label="Region"
@@ -99,6 +101,7 @@ export const PlaceChooser = memo(function PlaceChooser({
           <Segmented
             label="Water"
             value={place.water}
+            disabled={disabled}
             onChange={(water) => !disabled && onChoose({ region: place.region, water })}
             options={waters.map((water) => ({ value: water, label: water === "fresh" ? "Fresh water" : "The sea" }))}
           />
@@ -110,7 +113,10 @@ export const PlaceChooser = memo(function PlaceChooser({
           disabled={disabled}
           value={place.kind}
           onChange={(kind) => onChoose({ region: place.region, water: place.water, kind })}
-          options={kindsFor(place.region, place.water).map((kind) => ({ value: kind, label: capital(KIND_NAMES[kind]) }))}
+          options={kindsFor(place.region, place.water).map((kind) => ({
+            value: kind,
+            label: capital(kindName({ kind, water: place.water })),
+          }))}
         />
       </Field>
       <form onSubmit={go} className="grid gap-1">
@@ -198,7 +204,7 @@ export const TackleChooser = memo(function TackleChooser({
         />
       </Field>
       <Learn
-        item={data.tackle.get(rig.line)}
+        item={data.tackle.get(LINES.find((line) => line.id === rig.line)?.about ?? rig.line)}
         play={`The game treats it as ${lineKgOf(rig.line)} kg breaking strain. A fish heavy for the line pulls harder, and breaks a weak one easily; a line far heavier than the fish puts small fish off.`}
       />
       <Field label="Hook">

@@ -12,7 +12,7 @@
  * value for the game's sums, never shown as a fact.
  */
 import type { FishData, Range, Species } from "./data";
-import { METHOD_RULES, type Setup } from "./engine";
+import { gramsForLength, MAX_ONLY_LENGTH, MAX_ONLY_WEIGHT, METHOD_RULES, type Setup } from "./engine";
 import { type Kind, livesAt, type Place, placeRegions } from "./place";
 
 export type MethodId = "float" | "ledger" | "fly" | "spinning" | "lure" | "shore" | "boat" | "trolling" | "ice" | "handline";
@@ -49,10 +49,11 @@ export const METHODS_FOR_KIND: Record<Kind, MethodId[]> = {
   pond: ["float", "ledger", "lure"],
   river: ["float", "ledger", "fly", "spinning", "lure"],
   stream: ["fly", "float", "spinning"],
-  ice: ["ice"],
+  ice: ["ice", "handline"],
   estuary: ["shore", "float", "ledger", "spinning", "lure", "fly"],
   shore: ["shore", "float", "spinning", "lure"],
-  reef: ["boat", "spinning", "lure", "fly"],
+  // A reef is fished from a boat over it, or from the rocks beside it with bait on the bottom.
+  reef: ["boat", "shore", "ledger", "spinning", "lure", "fly"],
   kelp: ["shore", "float", "spinning", "lure"],
   "open-sea": ["trolling", "boat", "lure"],
   deep: ["boat", "handline"],
@@ -115,17 +116,24 @@ export const RODS: Rod[] = [
 export const rodById = (id: string) => RODS.find((rod) => rod.id === id);
 export const rodsFor = (method: MethodId) => RODS.filter((rod) => rod.methods.includes(method));
 
-/** The lines, by their ids in the tackle data, with the breaking strain the game gives each. */
-export const LINES: Array<{ id: string; kg: number; methods?: MethodId[] }> = [
+/**
+ * The lines, with the breaking strain the game gives each. Most are the tackle data's own; the two
+ * big-game line classes are named here and explained by the data's very heavy line (`about`).
+ */
+export const LINES: Array<{ id: string; kg: number; methods?: MethodId[]; name?: string; about?: string }> = [
   { id: "line-very-light", kg: 0.8 },
   { id: "line-light", kg: 2 },
   { id: "line-medium", kg: 5 },
   { id: "line-heavy", kg: 11 },
   { id: "line-very-heavy", kg: 25 },
+  { id: "line-class-37", kg: 37, methods: ["boat", "trolling"], name: "Big-game line, 37 kg class (80 lb)", about: "line-very-heavy" },
+  { id: "line-class-60", kg: 60, methods: ["boat", "trolling"], name: "Big-game line, 60 kg class (130 lb)", about: "line-very-heavy" },
   { id: "fly-line", kg: 3, methods: ["fly"] },
 ];
 export const linesFor = (method: MethodId) =>
-  LINES.filter((line) => (method === "fly" ? line.methods?.includes("fly") || line.kg <= 5 : !line.methods));
+  LINES.filter((line) =>
+    method === "fly" ? line.methods?.includes("fly") || (!line.methods && line.kg <= 5) : !line.methods || line.methods.includes(method),
+  );
 export const lineKgOf = (id: string) => LINES.find((line) => line.id === id)?.kg ?? 2;
 
 /** The hooks, smallest first, by their ids in the tackle data. */
@@ -196,16 +204,16 @@ const usualOf = (range: Range | null, share: number): number | null =>
 
 /** A fish's usual mass in grams, for the game's sums only: from the data where it has a size, else its group's class. */
 export function usualGrams(species: Species): number {
-  const kg = usualOf(species.weightKg, 0.3);
+  const kg = usualOf(species.weightKg, MAX_ONLY_WEIGHT);
   if (kg !== null) return kg * 1000;
-  const cm = usualOf(species.lengthCm, 0.55);
-  if (cm !== null) return 0.0105 * cm ** 3;
+  const cm = usualOf(species.lengthCm, MAX_ONLY_LENGTH);
+  if (cm !== null) return gramsForLength(cm);
   return GROUP_GRAMS[species.group] ?? 1000;
 }
 
 /** A fish's usual length for choosing its hook, from the data or from its usual mass. */
 function usualLength(species: Species): number {
-  return usualOf(species.lengthCm, 0.55) ?? Math.cbrt(usualGrams(species) / 0.0105);
+  return usualOf(species.lengthCm, MAX_ONLY_LENGTH) ?? Math.cbrt(usualGrams(species) / 0.008);
 }
 
 const sameBait = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();

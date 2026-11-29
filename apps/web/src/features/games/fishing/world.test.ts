@@ -9,8 +9,8 @@ import { parseFishData } from "./data";
 import methods from "./data/methods.json";
 import species from "./data/species.json";
 import tackle from "./data/tackle.json";
-import { METHOD_RULES } from "./engine";
-import { emptyLog, readLog, recordCatch } from "./log";
+import { METHOD_RULES, newRound, type Round, type Setup, sizeFish, step } from "./engine";
+import { addCatches, CatchStore, emptyLog, type Log, readLog, recordCatch } from "./log";
 import { homeRegion, kindsFor, LAND, livesAt, makePlace, OCEANS, placeRegions, watersFor } from "./place";
 import {
   baitKind,
@@ -19,12 +19,14 @@ import {
   HOOKS,
   hookFor,
   LINES,
+  linesFor,
   METHOD_NAMES,
   METHODS_FOR_KIND,
   type MethodId,
   poolFor,
   presentAt,
   RODS,
+  rodsFor,
   startingMethod,
   usualGrams,
 } from "./tackle";
@@ -52,7 +54,7 @@ describe("the fish data, as the game reads it", () => {
       expect(data.methods.get(method)?.what, method).toBeTruthy();
       expect(METHOD_RULES[method], method).toBeDefined();
     }
-    for (const id of [...RODS.map((rod) => rod.id), ...LINES.map((line) => line.id), ...HOOKS])
+    for (const id of [...RODS.map((rod) => rod.id), ...LINES.map((line) => line.about ?? line.id), ...HOOKS])
       expect(data.tackle.get(id)?.what, id).toBeTruthy();
   });
 
@@ -222,5 +224,153 @@ describe("the catch log", () => {
       },
     });
     expect(Object.keys(damaged.entries).sort()).toEqual(["gone-fish", "ok"]);
+  });
+});
+
+describe("every fish in the list", () => {
+  it("can bite somewhere: a place, a kind of fishing, a bait, a hook and a spot where it is in the pool", () => {
+    const reached = new Set<string>();
+    for (const region of [...LAND, ...OCEANS])
+      for (const water of watersFor(region))
+        for (const kind of kindsFor(region, water)) {
+          const place = makePlace(12345, region, water, kind);
+          if (!data.species.some((each) => livesAt(each, place))) continue;
+          for (const method of METHODS_FOR_KIND[kind])
+            for (const { bait } of baitsFor(data, place, method))
+              for (let hook = 0; hook < HOOKS.length; hook += 1)
+                for (let spot = 0; spot < 3; spot += 1)
+                  for (const entry of poolFor(data, place, spot, { method, rod: "", line: "line-medium", hook, bait }).pool)
+                    reached.add(entry.id);
+        }
+    expect(data.species.filter((each) => !reached.has(each.id)).map((each) => each.id)).toEqual([]);
+  });
+
+  it("can be landed by a careful player with the right tackle, the giants after a long fight", () => {
+    const TICK = 50;
+    const careful = (round: Round) => {
+      let current = round;
+      let holding = true;
+      let noticed = 0;
+      let ms = 0;
+      while (current.phase === "playing" && ms < 600_000) {
+        const tension = current.fish!.tension;
+        const want: boolean = holding ? tension < 0.82 : tension < 0.55;
+        if (want !== holding) {
+          noticed += TICK;
+          if (noticed >= 300) {
+            holding = want;
+            noticed = 0;
+          }
+        } else noticed = 0;
+        current = step(current, TICK, { holding, tapped: false, period: "morning" }).round;
+        ms += TICK;
+      }
+      return { landed: current.phase === "landed", ms };
+    };
+    const rows: Array<{ id: string; rate: number; ms: number; grams: number }> = [];
+    for (const each of data.species) {
+      const entry = {
+        id: each.id,
+        chance: 1,
+        lengthCm: each.lengthCm,
+        weightKg: each.weightKg,
+        usualG: usualGrams(each),
+        smallHook: false,
+      };
+      let best = { rate: 0, ms: 0 };
+      for (const method of each.methods.filter((one): one is MethodId => one in METHOD_RULES)) {
+        // The right tackle: the heaviest line the kind of fishing takes, on its strongest rod.
+        const line = linesFor(method).reduce((a, b) => (b.kg > a.kg ? b : a));
+        const rod = rodsFor(method).reduce((a, b) => (b.lift > a.lift ? b : a));
+        const setup: Setup = {
+          method,
+          pools: [[entry], [entry], [entry]],
+          metres: [10, 20, 30],
+          lineKg: line.kg,
+          reach: 2,
+          cushion: rod.cushion,
+          lift: rod.lift,
+        };
+        const times: number[] = [];
+        const N = 16;
+        for (let seed = 1; seed <= N; seed += 1) {
+          const bite = sizeFish({ rng: seed * 7 + 1 }, entry);
+          const struck = step({ ...newRound(seed * 9973, 1, setup), phase: "bite", bite, clock: 0 }, 0, {
+            holding: false,
+            tapped: true,
+            period: "morning",
+          }).round;
+          const result = careful(struck);
+          if (result.landed) times.push(result.ms);
+        }
+        const rate = times.length / N;
+        if (rate > best.rate) best = { rate, ms: times.sort((a, b) => a - b)[Math.floor(times.length / 2)]! };
+      }
+      rows.push({ id: each.id, rate: best.rate, ms: best.ms, grams: usualGrams(each) });
+    }
+    expect(rows.filter((row) => row.rate < 0.25).map((row) => `${row.id} ${row.rate}`)).toEqual([]);
+    const median = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]!;
+    const heaviest = [...rows].sort((a, b) => b.grams - a.grams).slice(0, 10);
+    expect(median(heaviest.map((row) => row.ms))).toBeGreaterThan(1.3 * median(rows.map((row) => row.ms)));
+  }, 600_000);
+});
+
+describe("two tabs fishing at once", () => {
+  /** One browser's storage, shared by the tabs, and a clock. */
+  function browser() {
+    let stored: string | null = null;
+    let now = 1_000;
+    const storage = {
+      read: () => (stored === null ? null : JSON.parse(stored)),
+      write: (log: Log) => {
+        stored = JSON.stringify(log);
+      },
+    };
+    return { storage, tick: () => (now += 10), now: () => now, raw: () => stored };
+  }
+  const place = makePlace(42, "europe", "fresh", "lake");
+  const where = { place, method: "float", bait: "worm", on: "2026-11-29" };
+  const roach = (lengthCm: number) => ({ species: "rutilus-rutilus", lengthCm, grams: null, mass: 300, smallHook: false });
+  const perch = { species: "perca-fluviatilis", lengthCm: 20, grams: null, mass: 150, smallHook: false };
+
+  it("keeps every catch from both, adding counts and keeping the bests and the earliest first catch", () => {
+    const shared = browser();
+    const one = new CatchStore(shared.storage, () => shared.tick());
+    const two = new CatchStore(shared.storage, () => shared.tick());
+    one.record(roach(20), where);
+    // The second tab has not seen the first tab's catch; its own is added to it, not written over it.
+    two.record(roach(30), { ...where, on: "2026-11-30" });
+    two.record(perch, where);
+    one.record(roach(25), where);
+    const log = readLog(JSON.parse(shared.raw()!));
+    expect(log.entries["rutilus-rutilus"]).toMatchObject({ caught: 3, longestCm: 30, first: { on: "2026-11-29" } });
+    expect(log.entries["perca-fluviatilis"]).toMatchObject({ caught: 1 });
+    // A tab told of the other's write shows the whole log.
+    expect(one.taken(JSON.parse(shared.raw()!)).entries["perca-fluviatilis"]).toBeDefined();
+  });
+
+  it("lets a reset win everywhere: a catch made before it is not brought back by the other tab", () => {
+    const shared = browser();
+    const one = new CatchStore(shared.storage, () => shared.tick());
+    const two = new CatchStore(shared.storage, () => shared.tick());
+    one.record(roach(20), where);
+    two.record(perch, where);
+    one.reset();
+    expect(readLog(JSON.parse(shared.raw()!)).entries).toEqual({});
+    // The other tab, which still shows the old log, catches again: only the new catch is kept.
+    two.record(roach(22), where);
+    const log = readLog(JSON.parse(shared.raw()!));
+    expect(Object.keys(log.entries)).toEqual(["rutilus-rutilus"]);
+    expect(log.entries["rutilus-rutilus"]!.caught).toBe(1);
+    // And a catch made before the reset, still waiting, is left out.
+    expect(addCatches(log, [{ bite: perch, where, at: log.epoch - 1 }]).entries["perca-fluviatilis"]).toBeUndefined();
+  });
+
+  it("keeps its own log when storage cannot be read", () => {
+    const store = new CatchStore({ read: () => null, write: () => {} });
+    store.record(roach(20), where);
+    store.record(roach(21), where);
+    expect(store.log.entries["rutilus-rutilus"]!.caught).toBe(2);
+    expect(emptyLog().epoch).toBe(0);
   });
 });

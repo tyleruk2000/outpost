@@ -9,12 +9,14 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadFishData } from "./data";
 import species from "./data/species.json";
 import FishingPage, { TICK_MS } from "./fishing-page";
 
 beforeEach(() => {
   localStorage.clear();
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+  // A fixed clock: time moves only when the test moves it.
+  vi.useFakeTimers({ now: new Date("2026-11-29T10:00:00Z") });
   vi.spyOn(Math, "random").mockReturnValue(0.42);
 });
 afterEach(() => {
@@ -30,7 +32,11 @@ async function show(at = LAKE) {
       <FishingPage />
     </MemoryRouter>,
   );
-  await screen.findByTestId("fishing-status");
+  // The fish data is a chunk of its own, loaded with the game: wait for it, with the clock still.
+  await act(async () => {
+    await loadFishData();
+  });
+  screen.getByTestId("fishing-status");
 }
 
 const status = () => screen.getByTestId("fishing-status");
@@ -185,6 +191,57 @@ describe("Fishing", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Reset the log" }));
     expect(screen.getByText(`0 of ${species.length} kinds caught.`)).toBeInTheDocument();
     wait(500);
-    expect(kept()).toEqual({ version: 2, entries: {} });
+    expect(kept()).toMatchObject({ version: 2, entries: {} });
+    expect(kept().epoch).toBeGreaterThan(0);
+  });
+
+  it("casts, strikes and reels by presses alone, as a screen reader does", async () => {
+    await show();
+    const button = () => screen.getByRole("button", { name: /^(Cast|Let go to cast|Strike|Strike now|Hold to reel|Reeling)/ });
+    // A click with no pointer and no key is a screen reader's: one starts the power meter, the next lets the cast go.
+    fireEvent.click(button(), { detail: 0 });
+    expect(status()).toHaveTextContent(/^Power \d+%: let go, or press again, to cast\.$/);
+    wait(900);
+    expect(said()).toMatch(/Now: just right to cast\./);
+    fireEvent.click(button(), { detail: 0 });
+    expect(status()).toHaveTextContent(/the float is out/);
+    for (let ms = 0; ms < 30_000 && !/It.s under/.test(status().textContent ?? ""); ms += TICK_MS) wait(TICK_MS);
+    fireEvent.click(button(), { detail: 0 });
+    // The fish is on; a press starts the reel, and another stops it.
+    expect(screen.getByRole("meter", { name: "Line tension" })).toBeInTheDocument();
+    fireEvent.click(button(), { detail: 0 });
+    expect(screen.getByRole("button", { name: /^Reeling/ })).toBeInTheDocument();
+    fireEvent.click(button(), { detail: 0 });
+    expect(screen.getByRole("button", { name: /^Hold to reel/ })).toBeInTheDocument();
+  });
+
+  it("winds a lure steadily by a press, at a pace set with the buttons", async () => {
+    await show("/games/fishing?region=north-america&water=fresh&kind=lake&place=42");
+    fireEvent.click(screen.getByText("Choose the tackle"));
+    // Spinning, chosen from the kinds of fishing here.
+    const kind = screen.getByRole("combobox", { name: "Kind of fishing" });
+    fireEvent.keyDown(kind, { key: "Enter" });
+    fireEvent.click(screen.getByRole("option", { name: "Spinning" }));
+    down();
+    wait(900);
+    up();
+    expect(status()).toHaveTextContent(/wind the lure in/);
+    fireEvent.click(screen.getByRole("button", { name: "Hold to wind" }), { detail: 0 });
+    expect(said()).toMatch(/Winding steadily, steady \(55%\)\./);
+    fireEvent.click(screen.getByRole("button", { name: "Wind faster" }));
+    expect(screen.getByText("Steady wind: steady (70%)")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "-" });
+    expect(screen.getByText("Steady wind: steady (55%)")).toBeInTheDocument();
+  });
+
+  it("takes up a catch another tab wrote, and keeps it with this tab's own", async () => {
+    await show();
+    const first = { on: "2026-11-29", place: "Heron Mere", region: "europe", kind: "lake", seed: 42, method: "float", bait: "worm" };
+    const other = { version: 2, epoch: 0, entries: { "rutilus-rutilus": { caught: 2, longestCm: 25, heaviestG: null, first } } };
+    localStorage.setItem("outpost.games.fishing", JSON.stringify(other));
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "outpost.games.fishing", newValue: JSON.stringify(other) }));
+    });
+    expect(screen.getByText(`1 of ${species.length} kinds caught, 2 fish in all.`)).toBeInTheDocument();
   });
 });

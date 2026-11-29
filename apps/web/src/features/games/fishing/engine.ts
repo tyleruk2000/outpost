@@ -18,7 +18,7 @@ import type { MethodId, PoolEntry } from "./tackle";
 export type Period = "dawn" | "morning" | "afternoon" | "dusk" | "night";
 export type Phase = "ready" | "charging" | "waiting" | "bite" | "playing" | "landed" | "lost";
 /** How a round ended without a fish: the first four lose one, the rest only end the cast. */
-export type LostWhy = "early" | "late" | "snapped" | "slack" | "hook" | "heap" | "drifted" | "retrieved" | "nothing";
+export type LostWhy = "early" | "late" | "snapped" | "spooled" | "slack" | "hook" | "heap" | "drifted" | "retrieved" | "nothing" | "paused";
 
 export const PERIODS: Period[] = ["dawn", "morning", "afternoon", "dusk", "night"];
 export const PERIOD_NAMES: Record<Period, string> = {
@@ -82,8 +82,17 @@ export const BITE = {
   windMetres: 1.4,
 } as const;
 
-/** A full charge, from nothing, in this long. */
-export const CHARGE_MS = 1400;
+/** The power meter climbs from nothing to full in this long, then falls back, and climbs again. */
+export const CHARGE_MS = 1600;
+
+/** The power after charging so long: up and down, so a moment missed comes round again. */
+export function powerAt(chargedMs: number): number {
+  const phase = (chargedMs / CHARGE_MS) % 2;
+  return phase <= 1 ? phase : 2 - phase;
+}
+
+/** The longest step taken at once: a longer moment is taken in steps this long, so play is the same at any frame rate. */
+export const SUB_STEP_MS = 50;
 
 /** The line while a fish is played. */
 export const TENSION = {
@@ -97,10 +106,11 @@ export const TENSION = {
   slackWarnMs: 1500,
   /**
    * How fast tension climbs a second while reeling against a running fish: a little, and more for each
-   * unit of pull, up to a most that leaves about half a second from "near breaking" to broken.
+   * unit of pull, up to a most (after the rod's give) that leaves at least 0.4 seconds from "near
+   * breaking" to broken.
    */
   runRise: [0.1, 0.4] as [number, number],
-  mostRise: 0.55,
+  mostRise: 0.5,
   /** The least and most of a run's surge. */
   surge: [0.5, 1.15] as [number, number],
   /** How fast the line pays out (tension falls) a second once reeling stops. */
@@ -110,8 +120,8 @@ export const TENSION = {
   /** Metres a second a running fish takes, against the reel's drag when held, and freely when not. */
   runTakesHeld: 0.35,
   runTakesFree: 1.6,
-  /** A fish this many times heavier than the line's breaking strain can break it even while the line is let out. */
-  overload: 1.5,
+  /** Metres of line on the reel beyond the spot, and more for each kilogram of breaking strain (heavier gear holds more). */
+  spool: [30, 2] as [number, number],
   /** The chance, at each run, that a hook much too small pulls free. */
   smallHookPulls: 0.25,
 } as const;
@@ -199,6 +209,11 @@ export interface Input {
   tapped: boolean;
   /** The time of day now, taken up by the next cast. */
   period: Period;
+  /**
+   * Winding a lure at a steady pace (0 to 1, the share of full speed) instead of by holding and letting
+   * go: for a player who toggles rather than holds. Null, or absent, winds by holding.
+   */
+  wind?: number | null;
 }
 
 export type FishEvent =
@@ -249,6 +264,16 @@ export function pickFrom(state: { rng: number }, pool: readonly PoolEntry[]): Po
   return pool[pool.length - 1]!;
 }
 
+/** Where only the most weight is known, a fish's usual weight is this share of it (the middle of the skewed draw below). */
+export const MAX_ONLY_WEIGHT = 0.15;
+/** Where only the most length is known, a fish's usual length is this share of it (the middle of the skewed draw below). */
+export const MAX_ONLY_LENGTH = 0.45;
+
+/** A mass for a length, for the game's sums only (never shown): a slim fish's, as the long fish with no weight are mostly slim. */
+export function gramsForLength(lengthCm: number): number {
+  return 0.008 * lengthCm ** 3;
+}
+
 /**
  * The size of a fish that bites, near its usual size most often and rarely near the most. A length is
  * drawn only where the data gives one, and a weight only where it gives one: a fish with no sourced
@@ -263,19 +288,29 @@ export function sizeFish(state: { rng: number }, entry: PoolEntry): Bite {
   let grams: number | null = null;
   let share = triangle(state, 0.45, 1, 2.2);
   if (lengthMax !== null || lengthUsual !== null) {
-    const usual = lengthUsual ?? lengthMax! * 0.55;
+    const usual = lengthUsual ?? lengthMax! * MAX_ONLY_LENGTH;
     const most = lengthMax ?? usual * 1.3;
-    length = Math.max(1, Math.round(triangle(state, Math.max(1, usual * 0.45), usual, most)));
+    // Near the usual length most often; where only the most is known, skewed well below it.
+    length = Math.max(
+      1,
+      Math.round(lengthUsual !== null ? triangle(state, Math.max(1, usual * 0.45), usual, most) : most * (0.25 + 0.75 * draw(state) ** 2)),
+    );
     share = (length / usual) ** 3;
   }
   if (weightMax !== null || weightUsual !== null) {
-    const usualG = (weightUsual ?? weightMax! * 0.3) * 1000;
+    const usualG = (weightUsual ?? weightMax! * MAX_ONLY_WEIGHT) * 1000;
     const mostG = weightMax !== null ? weightMax * 1000 : usualG * 2.5;
-    // Heavier in step with a longer fish; otherwise drawn on its own.
-    const drawn = length !== null ? usualG * share : triangle(state, usualG * 0.3, usualG, mostG);
+    // Heavier in step with a longer fish; otherwise drawn on its own, and where only the most is known,
+    // skewed well below it: most fish are a fraction of the biggest ever weighed.
+    const drawn =
+      length !== null
+        ? usualG * share
+        : weightUsual !== null
+          ? triangle(state, usualG * 0.3, usualG, mostG)
+          : mostG * (0.05 + 0.95 * draw(state) ** 3.5);
     grams = Math.max(1, Math.round(Math.min(mostG, drawn)));
   }
-  const mass = grams ?? Math.max(1, entry.usualG * share);
+  const mass = grams ?? Math.max(1, length !== null ? gramsForLength(length) : entry.usualG * share);
   return { species: entry.id, lengthCm: length, grams, mass, smallHook: entry.smallHook };
 }
 
@@ -349,7 +384,7 @@ function hook(round: Round, events: FishEvent[]): Round {
       ...bite,
       strength,
       metres,
-      furthest: metres + 25,
+      furthest: metres + TENSION.spool[0] + TENSION.spool[1] * round.setup.lineKg,
       stamina: 1,
       tension: 0.35,
       running: 0,
@@ -399,16 +434,17 @@ const lose = (round: Round, why: LostWhy, events: FishEvent[]): Round => {
   return { ...round, phase: "lost", clock: 0, lost: why };
 };
 
-function wait(round: Round, ms: number, holding: boolean, pressed: boolean, events: FishEvent[]): Round {
+function wait(round: Round, ms: number, holding: boolean, pressed: boolean, events: FishEvent[], wind: number | null = null): Round {
   const rules = rulesOf(round);
   if (pressed && !rules.retrieve) return lose(round, "early", events);
   let next: Round = { ...round, since: round.since + ms };
   let counting = true;
   if (rules.retrieve) {
-    // The share of the time held, over the last second or two.
+    // The share of the time held, over the last second or two; or the steady pace chosen.
     const blend = Math.min(1, ms / 1500);
-    const pace = next.pace + ((holding ? 1 : 0) - next.pace) * blend;
-    const lureMetres = next.lureMetres - (holding ? BITE.windMetres * (ms / 1000) : 0);
+    const winding = wind ?? (holding ? 1 : 0);
+    const pace = next.pace + (winding - next.pace) * blend;
+    const lureMetres = next.lureMetres - BITE.windMetres * winding * (ms / 1000);
     next = { ...next, pace, lureMetres };
     if (lureMetres <= 0) return lose(next, "retrieved", events);
     counting = pace >= BITE.pace[0] && pace <= BITE.pace[1];
@@ -426,7 +462,7 @@ function wait(round: Round, ms: number, holding: boolean, pressed: boolean, even
   events.push({ type: "bite" });
   next = { ...next, phase: "bite", clock: 0, rng: state.rng, bite };
   // A fish that hits a lure being wound in hooks itself on the tight line.
-  if (rules.retrieve && holding) next = hook(next, events);
+  if (rules.retrieve && (holding || (wind ?? 0) > 0)) next = hook(next, events);
   return next;
 }
 
@@ -450,24 +486,25 @@ function fight(round: Round, ms: number, holding: boolean, events: FishEvent[]):
   }
   const running = fish.running > 0;
   const pull = strength * (0.55 + 0.75 * fish.stamina);
+  // A fish heavier than the line is strong is a load on it even worn out: reeling it holds the line tighter, and slower.
+  const over = Math.max(0, fish.mass / 1000 / round.setup.lineKg - 1);
+  const dead = 0.3 * Math.sqrt(over);
 
   if (holding) {
     if (running) {
-      fish.tension += (Math.min(TENSION.mostRise, (TENSION.runRise[0] + TENSION.runRise[1] * pull) * fish.surge) / cushion) * seconds;
+      fish.tension += Math.min(TENSION.mostRise, ((TENSION.runRise[0] + TENSION.runRise[1] * pull) * fish.surge) / cushion) * seconds;
       fish.metres += TENSION.runTakesHeld * pull * seconds;
     } else {
       // Reeling a fish that is not running: the line comes in, held at a tension the fish's weight sets.
-      const steady = 0.3 + 0.35 * strength * fish.stamina;
+      const steady = 0.3 + 0.4 * strength * fish.stamina + dead;
       fish.tension += (steady - fish.tension) * Math.min(1, 1.8 * seconds);
-      fish.metres -= TENSION.reelMetres * lift * Math.max(0.15, 1 - 0.7 * strength * fish.stamina) * seconds;
+      fish.metres -= ((TENSION.reelMetres * lift * Math.max(0.15, 1 - 0.7 * strength * fish.stamina)) / (1 + 0.5 * over)) * seconds;
     }
   } else if (running) {
-    // Let go while it runs: the line pays out against the drag, and goes neither slack nor tight; unless the fish is
-    // far heavier than the line is strong, when even the drag is too much for it, or the reel has run out of line.
-    const over = Math.max(0, fish.mass / 1000 / round.setup.lineKg - TENSION.overload);
-    const spooled = fish.metres >= fish.furthest - 0.01;
-    const steady = spooled ? 1.2 : 0.3 + 0.15 * pull + 0.3 * over;
-    fish.tension += (steady - fish.tension) * Math.min(1, (spooled ? 0.8 : 1.4) * seconds);
+    // Let go while it runs: the line pays out against the drag, and goes neither slack nor tight. That is
+    // always safe, but the fish takes line, and a reel has only so much.
+    const steady = 0.3 + 0.15 * Math.min(1, pull);
+    fish.tension += (steady - fish.tension) * Math.min(1, 1.4 * seconds);
     fish.metres += TENSION.runTakesFree * pull * seconds;
   } else {
     fish.tension -= TENSION.fall * seconds;
@@ -478,7 +515,9 @@ function fight(round: Round, ms: number, holding: boolean, events: FishEvent[]):
 
   // A fish tires by working against the line, and more when it runs.
   const effort = (running ? 0.07 : 0.025) + 0.06 * fish.tension;
-  fish.stamina = Math.max(0, fish.stamina - (effort / (0.6 + strength)) * seconds);
+  // A big fish has more in it: it tires more slowly.
+  const endurance = 0.6 + strength + Math.log10(1 + fish.mass / 1000);
+  fish.stamina = Math.max(0, fish.stamina - (effort / endurance) * seconds);
   if (!fish.tiredSaid && fish.stamina < 0.3) {
     fish.tiredSaid = true;
     events.push({ type: "tiring" });
@@ -501,6 +540,7 @@ function fight(round: Round, ms: number, holding: boolean, events: FishEvent[]):
 
   const next: Round = { ...round, rng: state.rng, clock: round.clock + ms, fish };
   if (fish.tension >= 1) return lose({ ...next, fish: { ...fish, tension: 1 } }, "snapped", events);
+  if (fish.metres >= fish.furthest && running) return lose(next, "spooled", events);
   if (fish.slackFor >= TENSION.slackMs) return lose(next, "slack", events);
   if (fish.metres <= 0.5) {
     const { species, lengthCm, grams, mass, smallHook } = fish;
@@ -513,13 +553,28 @@ function fight(round: Round, ms: number, holding: boolean, events: FishEvent[]):
 /**
  * Moves the round on by `ms`. A press (the button going down, or a tap since the last step) casts,
  * strikes or starts the next cast; holding charges the cast, winds a lure and reels; letting go
- * casts and eases off.
+ * casts and eases off. A long moment is taken in steps of SUB_STEP_MS, so that a slow device plays
+ * the same as a quick one; a press or a release counts at its start.
  */
 export function step(round: Round, ms: number, input: Input): { round: Round; events: FishEvent[] } {
   const events: FishEvent[] = [];
+  let next = round;
+  let left = Math.max(0, ms);
+  let first = true;
+  do {
+    const part = Math.min(SUB_STEP_MS, left);
+    next = stepOnce(next, part, first ? input : { ...input, tapped: false }, events);
+    left -= part;
+    first = false;
+  } while (left > 0);
+  return { round: next, events };
+}
+
+function stepOnce(round: Round, ms: number, input: Input, events: FishEvent[]): Round {
   const pressed = (input.holding && !round.held) || input.tapped;
   const released = !input.holding && (round.held || input.tapped);
   const rules = rulesOf(round);
+  const wind = input.wind ?? null;
   let next: Round = { ...round, held: input.holding };
 
   switch (next.phase) {
@@ -535,13 +590,13 @@ export function step(round: Round, ms: number, input: Input): { round: Round; ev
       break;
     case "charging":
       if (released) next = cast(next, input.period, events);
-      else next = { ...next, clock: next.clock + ms, power: Math.min(1, next.power + ms / CHARGE_MS) };
+      else next = { ...next, clock: next.clock + ms, power: powerAt(next.clock + ms) };
       break;
     case "waiting":
-      next = wait(next, ms, input.holding, pressed, events);
+      next = wait(next, ms, input.holding, pressed, events, wind);
       break;
     case "bite":
-      if (pressed || (rules.retrieve && input.holding)) {
+      if (pressed || (rules.retrieve && (input.holding || (wind ?? 0) > 0))) {
         next = hook(next, events);
         // Held on from the strike, the reel turns at once.
         if (input.holding) next = fight(next, ms, true, events);
@@ -552,7 +607,21 @@ export function step(round: Round, ms: number, input: Input): { round: Round; ev
       next = fight(next, ms, input.holding, events);
       break;
   }
-  return { round: next, events };
+  return next;
+}
+
+/**
+ * The round paused: a bite paused is a bite missed (the fish does not wait); a fish paused mid-fight
+ * takes line for a second as if let go, so a pause is no free rest for the line. Anything else stops as it is.
+ */
+export function pauseRound(round: Round, period: Period): { round: Round; events: FishEvent[] } {
+  if (round.phase === "bite") {
+    const events: FishEvent[] = [];
+    return { round: lose({ ...round, held: false }, "paused", events), events };
+  }
+  if (round.phase === "playing") return step({ ...round, held: false }, 1000, { holding: false, tapped: false, period });
+  if (round.phase === "charging") return { round: { ...round, phase: "ready", power: 0, held: false }, events: [] };
+  return { round: { ...round, held: false }, events: [] };
 }
 
 /** The tension in a word, for the gauge and for a screen reader. */

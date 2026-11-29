@@ -14,6 +14,7 @@ function Gauge({
   mark,
   markLabel,
   danger,
+  more,
 }: {
   name: string;
   value: number;
@@ -21,12 +22,17 @@ function Gauge({
   mark: [number, number];
   markLabel: string;
   danger?: boolean;
+  /** A little more, after the name: "12 m out · fresh". */
+  more?: string;
 }) {
   const percent = Math.round(Math.max(0, Math.min(1, value)) * 100);
   return (
     <div className="grid gap-1">
       <div className="flex items-baseline justify-between gap-3 text-small">
-        <span className="text-ink-muted">{name}</span>
+        <span className="text-ink-muted">
+          {name}
+          {more ? <span className="tabular"> · {more}</span> : null}
+        </span>
         <span className="tabular font-medium text-ink">
           {words}, {percent}%
         </span>
@@ -68,7 +74,7 @@ function Gauge({
   );
 }
 
-export function TensionGauge({ tension }: { tension: number }) {
+export function TensionGauge({ tension, more }: { tension: number; more?: string }) {
   return (
     <Gauge
       name="Line tension"
@@ -77,6 +83,7 @@ export function TensionGauge({ tension }: { tension: number }) {
       mark={[TENSION.warn, 1]}
       markLabel="Near breaking past here"
       danger
+      more={more}
     />
   );
 }
@@ -97,4 +104,9 @@ export function PowerGauge({ power, spot }: { power: number; spot: number }) {
 
 export function PaceGauge({ pace }: { pace: number }) {
   return <Gauge name="Winding pace" value={pace} words={paceWord(pace)} mark={[...BITE.pace]} markLabel="Steady" />;
+}
+
+/** A steady winding speed in words: "steady (55%)". */
+export function windWords(speed: number): string {
+  return `${paceWord(speed).toLowerCase()} (${Math.round(speed * 100)}%)`;
 }
