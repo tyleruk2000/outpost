@@ -912,6 +912,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   On a touch screen it opens on the list as before, the keyboard only once the find field is
   tapped. Built on the popover and cmdk list the app already uses (`SearchSelect`,
   `CountrySelect`); no new dependency.
+- Drop-downs and text fields are both set at 16 px across the app: a drop-down and its list
+  were 14 px beside 16 px fields, and a few fields (paths, feeds, coordinates) were 14 px on a
+  wide screen. The shared `Input`, `Textarea` and `Select` keep it, whatever class a screen
+  gives them.
 
 ### Fixed
 

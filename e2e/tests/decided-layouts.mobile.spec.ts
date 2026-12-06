@@ -164,6 +164,54 @@ test.describe("A country field on a phone", () => {
   });
 });
 
+test.describe("Form controls' text", () => {
+  // The densest forms: the calculators, a contact, the HF planner, Settings, the filters of Frequencies.
+  const FORMS = [
+    "/tools/power",
+    "/tools/building",
+    "/tools/rations",
+    "/tools/water",
+    "/tools/radio",
+    "/contacts/new",
+    "/radio/propagation",
+    "/settings",
+    "/radio/frequencies",
+    "/radio/licences",
+  ];
+  for (const width of [320, 1280]) {
+    test(`is never under 16 px in a field or a drop-down, and no form runs past the screen, at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of FORMS) {
+        await page.goto(path);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await page.waitForTimeout(300);
+        const found = await page.evaluate(() => {
+          const controls = [
+            ...document.querySelectorAll<HTMLElement>(
+              "input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=hidden]), textarea, select, button[role=combobox]",
+            ),
+          ].filter((element) => element.getClientRects().length > 0);
+          return {
+            count: controls.length,
+            small: controls
+              .filter((element) => Number.parseFloat(getComputedStyle(element).fontSize) < 16)
+              .map(
+                (element) =>
+                  `${element.tagName} ${element.getAttribute("aria-label") ?? element.id}: ${getComputedStyle(element).fontSize}`,
+              ),
+            past: controls
+              .filter((element) => element.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+              .map((element) => `${element.tagName} ${element.getAttribute("aria-label") ?? element.id}`),
+          };
+        });
+        expect(found.small, path).toEqual([]);
+        expect(found.past, path).toEqual([]);
+        expect(await overflow(page), path).toBeLessThanOrEqual(1);
+      }
+    });
+  }
+});
+
 test.describe("How search works at 200% text on a phone", () => {
   test("cuts no label of a figure at the drawing's edge", async ({ page }) => {
     await page.addInitScript(() => {

@@ -69,6 +69,9 @@ and at 200% text, before calling it done. Screenshot it and look.
 - One `Field` per control; the label says what to type, the hint says why or in what
   form, the error says what is wrong and how to put it right ("Enter a frequency in
   MHz, such as 145.500").
+- Fields and drop-downs are all 16 px (`text-body`): the shared `Input`, `Textarea`,
+  `Select` and `SearchSelect` keep it, and a class that would set one smaller is dropped.
+  A choice among many (a country) is a `SearchSelect`, found by typing.
 - Mark the few optional fields `optional`; nothing is marked required.
 - Check on leaving a field or on sending, not on each key; clear an error as soon as
   the value is right.

@@ -13,6 +13,7 @@ import {
 } from "radix-ui";
 import { type ComponentProps, type ReactNode, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { bodySized } from "./input";
 import { floating } from "./menu";
 
 // ── Tooltip ────────────────────────────────────────────────────────────────
@@ -273,8 +274,8 @@ export function Select<T extends string>({
         aria-label={props["aria-label"]}
         aria-describedby={props["aria-describedby"]}
         className={cn(
-          "flex h-9 w-full items-center justify-between gap-2 rounded-control border border-border-strong bg-page px-3 text-left text-small text-ink transition-colors hover:border-ink-faint focus-visible:border-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 data-placeholder:text-ink-faint max-md:h-11 md:pointer-coarse:h-11",
-          className,
+          "flex h-9 w-full items-center justify-between gap-2 rounded-control border border-border-strong bg-page px-3 text-left text-body text-ink transition-colors hover:border-ink-faint focus-visible:border-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 data-placeholder:text-ink-faint max-md:h-11 md:pointer-coarse:h-11",
+          bodySized(className),
         )}
       >
         <span className="truncate">
@@ -292,7 +293,7 @@ export function Select<T extends string>({
           onCloseAutoFocus={props.onCloseAutoFocus}
           className={cn(
             floating,
-            "max-h-(--radix-select-content-available-height) w-(--radix-select-trigger-width) min-w-(--radix-select-trigger-width) overflow-hidden p-0",
+            "max-h-(--radix-select-content-available-height) text-body w-(--radix-select-trigger-width) min-w-(--radix-select-trigger-width) overflow-hidden p-0",
           )}
         >
           <SelectPrimitive.Viewport className="p-1">
