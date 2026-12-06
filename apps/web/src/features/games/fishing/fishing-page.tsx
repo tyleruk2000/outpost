@@ -55,6 +55,7 @@ import { type Catch, CatchStore, type Log, type Recorded, SAVE_KEY, today } from
 import { homeRegion, type Kind, kindsFor, makePlace, type Place, placeWords, type Water, watersFor } from "./place";
 import {
   addRod,
+  canBringIn,
   chooseRod,
   handOf,
   MOST_RODS,
@@ -1492,15 +1493,17 @@ function AtTheWater({
                   </Button>
                 ) : null}
                 {many ? (
-                  <Button size="sm" variant="ghost" disabled={phase === "playing" || phase === "charging"} onClick={removeRodNow}>
+                  <Button size="sm" variant="ghost" disabled={!canBringIn(round)} onClick={removeRodNow}>
                     Bring rod {rods.hand + 1} in
                   </Button>
                 ) : null}
               </div>
               <span className="text-small text-ink-muted">
-                {many
-                  ? "One fish is played at a time. Left and right arrow keys choose the rod."
-                  : "Up to three rods can be out at once, each with its own spot and tackle."}
+                {many && phase === "bite"
+                  ? `A fish is on rod ${rods.hand + 1}: strike it, or wait for it to let go, before bringing the rod in.`
+                  : many
+                    ? "One fish is played at a time. Left and right arrow keys choose the rod."
+                    : "Up to three rods can be out at once, each with its own spot and tackle."}
               </span>
             </div>
           ) : null}

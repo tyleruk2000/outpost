@@ -486,6 +486,11 @@ describe("Fishing sessions", () => {
     expect(rods()[biting]).toHaveAttribute("aria-pressed", "true");
     expect(rods()[biting]).toHaveAccessibleName(/fish on, in hand$/);
     expect(screen.getByRole("button", { name: new RegExp(`^Strike now \\(rod ${biting + 1}\\)`) })).toBeInTheDocument();
+    // A rod with a fish on is not brought in, and the reason is said.
+    expect(screen.getByRole("button", { name: `Bring rod ${biting + 1} in` })).toBeDisabled();
+    expect(
+      screen.getByText(`A fish is on rod ${biting + 1}: strike it, or wait for it to let go, before bringing the rod in.`),
+    ).toBeInTheDocument();
     // Kept, every rod with its own tackle, through a reload.
     await reload();
     expect(rods()).toHaveLength(3);

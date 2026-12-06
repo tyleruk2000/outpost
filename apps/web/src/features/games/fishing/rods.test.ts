@@ -148,6 +148,14 @@ describe("several rods", () => {
     expect(state.added).toBe(3);
   });
 
+  it("is not brought in with a fish biting on it: the fish is struck or let go first", () => {
+    let state = threeOut(5, "unhurried");
+    const last = Math.max(...state.rods.map((round) => round.biteAt));
+    state = settleRods(state, last + 1000).state;
+    expect(state.rods.every((round) => round.phase === "bite")).toBe(true);
+    for (const index of [0, 1, 2]) expect(removeRod(state, index)).toBe(state);
+  });
+
   it("runs every rod on together over a long absence, the same as tick by tick", () => {
     const start = threeOut(9, "unhurried");
     const at = Math.max(...start.rods.map((round) => round.biteAt)) + 20_000;

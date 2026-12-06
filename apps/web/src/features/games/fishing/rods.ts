@@ -64,10 +64,13 @@ export function addRod(state: Rods, seed: number, setup: Setup): Rods {
   return { rods: [...state.rods, round], hand: state.rods.length, added: added + 1 };
 }
 
-/** Brings a rod in and puts it away: never the last, nor one with a fish on or a cast being made. */
+/** Whether a rod can be brought in: not with a fish biting or on, nor with a cast being made. */
+export const canBringIn = (round: Round): boolean => round.phase !== "playing" && round.phase !== "charging" && round.phase !== "bite";
+
+/** Brings a rod in and puts it away: never the last, nor one with a fish biting or on, or a cast being made. */
 export function removeRod(state: Rods, index: number): Rods {
   const round = state.rods[index];
-  if (!round || state.rods.length <= 1 || round.phase === "playing" || round.phase === "charging") return state;
+  if (!round || state.rods.length <= 1 || !canBringIn(round)) return state;
   const rods = state.rods.filter((_, each) => each !== index);
   const hand = state.hand === index ? Math.min(index, rods.length - 1) : state.hand > index ? state.hand - 1 : state.hand;
   return { ...state, rods, hand };
