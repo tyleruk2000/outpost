@@ -11,8 +11,9 @@ import {
   ToggleGroup as TogglePrimitive,
   Tooltip as TooltipPrimitive,
 } from "radix-ui";
-import { type ComponentProps, type ReactNode, useRef } from "react";
+import { type ComponentProps, type ReactNode, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { bodySized } from "./input";
 import { floating } from "./menu";
 
 // ── Tooltip ────────────────────────────────────────────────────────────────
@@ -106,6 +107,35 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
       )}
       {...props}
     />
+  );
+}
+
+/**
+ * On a phone, a row of many tabs as one labelled drop-down ("View") that shows the open tab's name, so that the
+ * names do not wrap to rows and rows above the content. Give the `TabsList` beside it `max-md:hidden`: the picker
+ * is the phone's (under 768 px), the row the wider screens'. The choices are the tabs, in the same order and words.
+ */
+export function TabsPicker<T extends string>({
+  label = "View",
+  value,
+  onValueChange,
+  options,
+  className,
+}: {
+  label?: string;
+  value: T;
+  onValueChange: (value: T) => void;
+  options: Array<{ value: T; label: string }>;
+  className?: string;
+}) {
+  const id = useId();
+  return (
+    <div data-tabs-picker className={cn("grid grid-cols-[minmax(0,1fr)] gap-1.5 md:hidden", className)}>
+      <label htmlFor={id} className="text-small font-medium text-ink">
+        {label}
+      </label>
+      <Select<T> id={id} value={value} onChange={onValueChange} options={options} />
+    </div>
   );
 }
 
@@ -203,14 +233,40 @@ export function Select<T extends string>({
 }: {
   value: T | undefined;
   onChange: (value: T) => void;
-  options: Array<{ value: T; label: ReactNode; description?: ReactNode; disabled?: boolean }>;
+  /** `group`: options that follow one another with the same group are listed under its name. */
+  options: Array<{ value: T; label: ReactNode; description?: ReactNode; disabled?: boolean; group?: string }>;
   placeholder?: string;
   className?: string;
   id?: string;
   "aria-label"?: string;
   "aria-describedby"?: string;
   disabled?: boolean;
+  /** When the list closes, before the focus goes back to the drop-down: `preventDefault()` to put it elsewhere. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
+  const item = (option: (typeof options)[number]) => (
+    <SelectPrimitive.Item
+      key={option.value}
+      value={option.value}
+      disabled={option.disabled}
+      className="relative flex cursor-default items-start gap-2 rounded-[4px] py-1.5 pr-8 pl-2.5 outline-none select-none data-highlighted:bg-surface-strong data-disabled:opacity-45 max-md:min-h-11 max-md:py-2.5 md:pointer-coarse:min-h-11 md:pointer-coarse:py-2.5"
+    >
+      <div className="min-w-0">
+        <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
+        {option.description ? <div className="text-micro text-ink-muted">{option.description}</div> : null}
+      </div>
+      <SelectPrimitive.ItemIndicator className="absolute top-2 right-2.5 max-md:top-3 md:pointer-coarse:top-3">
+        <Check className="size-4 text-primary" />
+      </SelectPrimitive.ItemIndicator>
+    </SelectPrimitive.Item>
+  );
+  // Runs of options with the same group, in order; an option with none is a run of its own.
+  const runs: Array<{ group?: string; options: typeof options }> = [];
+  for (const option of options) {
+    const last = runs[runs.length - 1];
+    if (last && option.group !== undefined && last.group === option.group) last.options.push(option);
+    else runs.push({ group: option.group, options: [option] });
+  }
   return (
     <SelectPrimitive.Root value={value} onValueChange={(next) => onChange(next as T)} disabled={props.disabled}>
       <SelectPrimitive.Trigger
@@ -218,8 +274,8 @@ export function Select<T extends string>({
         aria-label={props["aria-label"]}
         aria-describedby={props["aria-describedby"]}
         className={cn(
-          "flex h-9 w-full items-center justify-between gap-2 rounded-control border border-border-strong bg-page px-3 text-left text-small text-ink transition-colors hover:border-ink-faint focus-visible:border-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 data-placeholder:text-ink-faint max-md:h-11 md:pointer-coarse:h-11",
-          className,
+          "flex h-9 w-full items-center justify-between gap-2 rounded-control border border-border-strong bg-page px-3 text-left text-body text-ink transition-colors hover:border-ink-faint focus-visible:border-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:opacity-60 data-placeholder:text-ink-faint max-md:h-11 md:pointer-coarse:h-11",
+          bodySized(className),
         )}
       >
         <span className="truncate">
@@ -234,28 +290,23 @@ export function Select<T extends string>({
           position="popper"
           sideOffset={6}
           collisionPadding={8}
+          onCloseAutoFocus={props.onCloseAutoFocus}
           className={cn(
             floating,
-            "max-h-(--radix-select-content-available-height) w-(--radix-select-trigger-width) min-w-(--radix-select-trigger-width) overflow-hidden p-0",
+            "max-h-(--radix-select-content-available-height) text-body w-(--radix-select-trigger-width) min-w-(--radix-select-trigger-width) overflow-hidden p-0",
           )}
         >
           <SelectPrimitive.Viewport className="p-1">
-            {options.map((option) => (
-              <SelectPrimitive.Item
-                key={option.value}
-                value={option.value}
-                disabled={option.disabled}
-                className="relative flex cursor-default items-start gap-2 rounded-[4px] py-1.5 pr-8 pl-2.5 outline-none select-none data-highlighted:bg-surface-strong data-disabled:opacity-45 max-md:min-h-11 max-md:py-2.5 md:pointer-coarse:min-h-11 md:pointer-coarse:py-2.5"
-              >
-                <div className="min-w-0">
-                  <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
-                  {option.description ? <div className="text-micro text-ink-muted">{option.description}</div> : null}
-                </div>
-                <SelectPrimitive.ItemIndicator className="absolute top-2 right-2.5 max-md:top-3 md:pointer-coarse:top-3">
-                  <Check className="size-4 text-primary" />
-                </SelectPrimitive.ItemIndicator>
-              </SelectPrimitive.Item>
-            ))}
+            {runs.map((run) =>
+              run.group === undefined ? (
+                run.options.map(item)
+              ) : (
+                <SelectPrimitive.Group key={`group-${run.group}`}>
+                  <SelectPrimitive.Label className="px-2.5 pt-2 pb-1 text-small text-ink-muted">{run.group}</SelectPrimitive.Label>
+                  {run.options.map(item)}
+                </SelectPrimitive.Group>
+              ),
+            )}
           </SelectPrimitive.Viewport>
         </SelectPrimitive.Content>
       </SelectPrimitive.Portal>

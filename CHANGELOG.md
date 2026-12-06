@@ -909,6 +909,44 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   holes: polygons in KML, a closed track segment per ring in GPX), not only the outline. They
   are made when a download is pressed, in a worker that can be cancelled, and kept to a
   sensible size: nothing under a hectare, edges within 5 m, at most 20,000 corners.
+- **Weather and hazards** on a phone: the ten tab names, which wrapped to four rows, are one
+  **View** drop-down that names the open tab (`TabsPicker`). The same tabs in the same order;
+  an address with `?view=` still opens its tab; wider screens keep the row.
+- **Settings** on a phone: the list of sections, about 530 px of links, is one **Go to
+  section** drop-down by group at the top; choosing moves to the section and puts the focus
+  on its heading, as a link to it does (Back returns). Wider screens keep the list.
+- **How search works** at 200% text: the target length, the ceiling of "The first mention
+  counts most" and the names of pages and headings over a document's passages ("Page 2")
+  are measured at the text size in use. A name that would be cut at the drawing's edge is
+  written above it or in its legend instead.
+- Radio on a phone: the 24-hour tables (a communication plan compared by ratio, the second
+  model's open-or-shut grid) are lists, a row for each hour with every band in it, and
+  Morse's prosigns and the element-by-element echo table a row for each character or element,
+  with nothing to scroll sideways. Wider screens keep the tables. On an hour chart the name
+  of a level ("SSB voice needs 45 dB") moves clear of the lines, or under the chart where
+  no place in it is clear.
+- **Explore** with no home set: "Suggested for where you live" is one line with a link to
+  set a home (or where a moving household is, or a household's home place), so the
+  collections start on the first screen of a phone.
+- **Solitaire**, draw three on a phone: each card under the top of the waste shows its rank
+  with a small suit mark under it, in the strip the next card leaves (it showed the rank
+  only, its suit under the next card).
+- Wherever a country is chosen (a household's country, the country for national warnings,
+  Frequencies' country or region, Licences, the reference layers' filter) the drop-down can
+  be typed into to find one: names starting with what is typed first, then names holding
+  it, ignoring accents, and two-letter codes ("UK", "DE"). The likely countries stay first.
+  Opened by a finger it opens on the list as before, the focus on the list and the keyboard
+  only once the find field is tapped; opened any other way (a tablet's keyboard too) the
+  focus is in the find field and the letters typed add up. The focus stays inside until it
+  closes, then goes back to the field, and the list scrolls inside the map's Layers sheet.
+  Built on the popover and cmdk list the app already uses (`SearchSelect`, `CountrySelect`);
+  no new dependency.
+- Drop-downs and text fields are both set at 16 px across the app: a drop-down and its list
+  were 14 px beside 16 px fields, and a few fields (paths, feeds, coordinates) were 14 px on a
+  wide screen. The shared `Input`, `Textarea`, `Select` and `SearchSelect` keep it, whatever
+  class a screen gives them, and the find fields of the pop-up pickers (an antenna, a
+  satellite, a page of notes, a contact's linked page, a page's icon) are 16 px on a wide
+  screen too. A pasted certificate keeps each line whole and scrolls sideways.
 
 ### Fixed
 

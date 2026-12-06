@@ -391,7 +391,7 @@ function AddKeyForm({ shelf, onDone, onCancel }: { shelf: Shelf; onDone(): void;
               rows={7}
               spellCheck={false}
               placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----"
-              className="font-mono text-[0.8125rem] leading-5 max-md:text-body md:pointer-coarse:text-body"
+              className="font-mono leading-5"
             />
           )}
         </Field>

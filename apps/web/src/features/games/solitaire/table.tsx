@@ -350,7 +350,7 @@ export function Table({
                   </button>
                 ) : (
                   <span key={shown} aria-hidden data-card={shown} data-from-stock="" className={cn(card, "overflow-hidden")} style={style}>
-                    <CardFace card={shown} layout={layout} />
+                    <CardFace card={shown} layout={layout} shown={draw === 3 && layout.compact ? layout.wasteOffset : undefined} />
                   </span>
                 );
               })

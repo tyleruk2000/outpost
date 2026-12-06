@@ -13,12 +13,24 @@ const control =
  */
 export const searchRowFocus = "has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-focus has-[input:focus-visible]:ring-inset";
 
+/**
+ * A field's text is the body size, 16 px, at every width, as a drop-down's is (owner's decision, 6 December 2026): a
+ * screen's own class may change the face (`font-mono`) or anything else, but not set the text smaller. Under 16 px
+ * the field read as lesser beside a drop-down, and a phone's browser zooms the page when it is tapped.
+ */
+export function bodySized(className: string | undefined): string | undefined {
+  return className
+    ?.split(/\s+/)
+    .filter((token) => !/^([a-z-]+:)*text-(small|micro|\[\d+(\.\d+)?(px|rem)\])$/.test(token))
+    .join(" ");
+}
+
 export function Input({ className, ref, ...props }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
-  return <input ref={ref} className={cn(control, "h-9 max-md:h-11 md:pointer-coarse:h-11", className)} {...props} />;
+  return <input ref={ref} className={cn(control, "h-9 max-md:h-11 md:pointer-coarse:h-11", bodySized(className))} {...props} />;
 }
 
 export function Textarea({ className, ref, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { ref?: Ref<HTMLTextAreaElement> }) {
-  return <textarea ref={ref} className={cn(control, "min-h-20 py-2 leading-6", className)} {...props} />;
+  return <textarea ref={ref} className={cn(control, "min-h-20 py-2 leading-6", bodySized(className))} {...props} />;
 }
 
 /**

@@ -203,7 +203,7 @@ export function DynamicSecurity({ saved, disabled, rootTopic }: { saved: boolean
                   value={password}
                   autoComplete="off"
                   spellCheck={false}
-                  className="min-w-[10rem] flex-1 font-mono text-small"
+                  className="min-w-[10rem] flex-1 font-mono"
                   onChange={(event) => setPassword(event.target.value)}
                 />
                 <Button onClick={() => setPassword(suggestPassword())}>Suggest one</Button>

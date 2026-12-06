@@ -386,6 +386,25 @@ describe("a plan", () => {
     expect(screen.getByText("Every figure is the engine's monthly median for that path.")).toBeInTheDocument();
   });
 
+  it("on a phone lists the window's hours by ratio, a row each with every band, instead of a table to scroll sideways", async () => {
+    show("/radio/plans/p1", {
+      matrix: matrixOf({ mode: { ...matrixOf().mode, id: "digital", label: "Another narrowband digital mode", requiredSnrDbHz: null } }),
+    });
+    const list = (await screen.findAllByText(/^Two-way median signal-to-noise ratio in 1 Hz/)).find((node) => node.tagName === "H4")!;
+    const section = list.closest("section")!;
+    expect(section).toHaveAttribute("data-hour-list");
+    expect(section).toHaveClass("md:hidden");
+    expect(screen.getByRole("region", { name: "Two-way signal-to-noise ratio at each hour" })).toHaveClass("max-md:hidden");
+    // 08:00 to 12:00: one row an hour, both bands in each.
+    const rows = within(section).getAllByRole("listitem");
+    expect(rows.map((row) => row.firstElementChild?.textContent)).toEqual(["08:00", "09:00", "10:00", "11:00", "12:00"]);
+    expect(
+      within(rows[0]!)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["80 m", "40 m"]);
+  });
+
   it("shows nothing for a plan that has not been worked out as it stands, until the engine is asked", async () => {
     const server = show("/radio/plans/p1", { plan: planOf({ workedOut: false }) });
     expect(

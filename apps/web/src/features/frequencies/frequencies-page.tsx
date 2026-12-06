@@ -42,6 +42,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Badge, Select, Skeleton } from "@/components/ui/misc";
+import { SearchSelect } from "@/components/ui/search-select";
 import { FirstUseGuide } from "@/features/help/first-use";
 import { useHome } from "@/features/households/home";
 import { PdfActions } from "@/features/library/made/pdf-actions";
@@ -491,7 +492,9 @@ export default function FrequenciesPage() {
             </Field>
             <Field label="Country or region" className={cn("max-sm:col-span-2", folded)}>
               {(ids) => (
-                <Select
+                <SearchSelect
+                  findLabel="Find a country or region"
+                  noneFound={(typed) => `No country or region here is called “${typed}”.`}
                   {...ids}
                   value={place ?? ANY}
                   onChange={(value) => change("place", value)}
@@ -500,6 +503,7 @@ export default function FrequenciesPage() {
                     ...places.map((item) => ({
                       value: item.code,
                       label: item.code === home ? `${item.name} (home)` : item.name,
+                      keywords: [item.code],
                     })),
                   ]}
                 />

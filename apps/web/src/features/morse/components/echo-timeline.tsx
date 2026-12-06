@@ -212,7 +212,31 @@ export function EchoTimeline({ tracks, analysis }: { tracks: TimelineTracks; ana
 
       <details className="text-small">
         <summary className="flex min-h-11 cursor-pointer items-center font-medium text-primary md:min-h-0">Element by element</summary>
-        <ScrollBox label="Each element played and keyed" className="mt-2 overflow-x-auto">
+        {/* On a phone a row for each element, what was played over what was keyed: a list, not a table to scroll sideways. */}
+        <ol aria-label="Each element played and keyed" className="tabular mt-2 border-t border-border md:hidden">
+          {rows.map((r) => (
+            <li
+              key={r.index}
+              className={cn(
+                "grid grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 border-b border-border py-1.5",
+                active !== null && rows[active] === r && "bg-surface-strong",
+              )}
+            >
+              <span className="font-medium text-ink">{r.index}</span>
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-ink">
+                <dt className="text-ink-muted">Played</dt>
+                <dd>
+                  {element(r.playedElement)} {r.playedMs !== null ? ms(r.playedMs) : null}, gap after {ms(r.playedGapMs)}
+                </dd>
+                <dt className="text-ink-muted">You keyed</dt>
+                <dd>
+                  {element(r.keyedElement)} {r.keyedMs !== null ? ms(r.keyedMs) : null}, your gap {ms(r.keyedGapMs)}
+                </dd>
+              </dl>
+            </li>
+          ))}
+        </ol>
+        <ScrollBox label="Each element played and keyed" className="mt-2 overflow-x-auto max-md:hidden">
           <table className="tabular w-full min-w-[24rem] text-left">
             <caption className="sr-only">Each element played and keyed, with the gap after it</caption>
             <thead className="text-ink-muted">

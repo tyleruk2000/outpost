@@ -1,10 +1,11 @@
 import { ArrowLeft, ChevronRight } from "lucide-react";
-import { type ComponentProps, Fragment, type MouseEvent, type ReactNode } from "react";
+import { type ComponentProps, Fragment, type MouseEvent, type ReactNode, useId, useRef, useState } from "react";
 import { Link, useInRouterContext, useLocation } from "react-router";
 import { cn } from "@/lib/utils";
 import { Contour } from "./contour";
 import { allNav } from "./nav";
 import { ScreensUnder } from "./screens-under";
+import { Select } from "./ui/misc";
 
 /** Standard screen frame: a width, consistent gutters, and room for the mobile bar. */
 export function Page({ width = "wide", className, ...props }: ComponentProps<"div"> & { width?: "reading" | "wide" | "full" }) {
@@ -288,6 +289,7 @@ export function JumpLinks({
   items = [],
   groups,
   onJump,
+  picker,
   className,
 }: {
   label: string;
@@ -298,9 +300,41 @@ export function JumpLinks({
    */
   groups?: { id: string; label: string; items: { id: string; label: ReactNode }[] }[];
   /** Instead of following the link: a screen whose address the router owns moves to the section itself. */
-  onJump?: (id: string, event: MouseEvent<HTMLAnchorElement>) => void;
+  onJump?: (id: string, event?: MouseEvent<HTMLAnchorElement>) => void;
+  /**
+   * The name of one drop-down ("Go to section") that stands for the list on a phone, where a list of many sections
+   * was a screen and more of links. Choosing moves to the section and puts the focus on its heading.
+   */
+  picker?: string;
   className?: string;
 }) {
+  const pickerId = useId();
+  const jumping = useRef<string | null>(null);
+  const [chosen, setChosen] = useState("");
+  const all = groups
+    ? groups.flatMap((group) => group.items.map((item) => ({ value: item.id, label: item.label, group: group.label })))
+    : items.map((item) => ({ value: item.id, label: item.label }));
+  // After the list has closed, which would put the focus back on the drop-down: to the section, its heading focused.
+  const land = (event: Event) => {
+    const id = jumping.current;
+    jumping.current = null;
+    setChosen("");
+    const section = id ? document.getElementById(id) : null;
+    if (!id || !section) return;
+    event.preventDefault();
+    const heading = document.getElementById(`${id}-title`) ?? section.querySelector<HTMLElement>("h1, h2, h3, h4") ?? section;
+    if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+    if (onJump) {
+      // The screen moves to the section itself, as when one of its links is pressed.
+      onJump(id);
+    } else {
+      // As a link to the section does: a new entry in the history (Back returns), the router told of the new address
+      // (a screen that keeps the section in view while those above it load, as Settings does, does so), and the scroll.
+      window.location.hash = id;
+      section.scrollIntoView?.({ block: "start" });
+    }
+    heading.focus({ preventScroll: true });
+  };
   const links = (list: { id: string; label: ReactNode }[], labelledBy?: string) => (
     <ul aria-labelledby={labelledBy} className={cn("flex flex-wrap gap-x-5 text-small", !groups && "gap-y-1")}>
       {list.map((item) => (
@@ -317,8 +351,8 @@ export function JumpLinks({
       ))}
     </ul>
   );
-  return (
-    <nav aria-label={label} className={cn("-mt-4 mb-6", className)}>
+  const nav = (
+    <nav aria-label={label} className={cn("-mt-4 mb-6", picker && "max-md:hidden", className)}>
       {groups ? (
         <ul className="grid gap-y-2 sm:gap-y-0.5">
           {groups.map((group) => (
@@ -334,6 +368,28 @@ export function JumpLinks({
         links(items)
       )}
     </nav>
+  );
+  if (!picker) return nav;
+  return (
+    <>
+      <div data-jump-picker className={cn("-mt-2 mb-6 grid grid-cols-[minmax(0,1fr)] gap-1.5 md:hidden", className)}>
+        <label htmlFor={pickerId} className="text-small font-medium text-ink">
+          {picker}
+        </label>
+        <Select
+          id={pickerId}
+          value={chosen}
+          placeholder="Choose a section"
+          onChange={(id) => {
+            jumping.current = id;
+            setChosen(id);
+          }}
+          onCloseAutoFocus={land}
+          options={all}
+        />
+      </div>
+      {nav}
+    </>
   );
 }
 

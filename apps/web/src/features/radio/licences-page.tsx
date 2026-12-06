@@ -17,7 +17,7 @@ import {
 import { Link, useSearchParams } from "react-router";
 import { Disclosure, EmptyState, Notice, Page, PageHeader, Rows, Section } from "@/components/page";
 import { Field } from "@/components/ui/input";
-import { Select } from "@/components/ui/misc";
+import { CountrySelect } from "@/components/ui/search-select";
 import { Table, TableHead, Td, Th, Tr } from "@/components/ui/table";
 import { useHome } from "@/features/households/home";
 import { LicenceLine, useRadioLicence } from "./licence";
@@ -174,7 +174,7 @@ export default function LicencesPage() {
   const chosen = params.get("country") ?? (home && rulesFor(home) ? home : null);
   const rules = rulesFor(chosen);
   const notRead = RADIO_RULES_NOT_READ.find((entry) => entry.country === (chosen ?? home));
-  const options = RADIO_RULES.map((item) => ({ value: item.country, label: placeName(item.country) }));
+  const options = RADIO_RULES.map((item) => ({ value: item.country, label: placeName(item.country), keywords: [item.country] }));
 
   return (
     <Page width="wide">
@@ -186,7 +186,7 @@ export default function LicencesPage() {
 
       <Field label="Country" className="mb-2 max-w-sm">
         {(ids) => (
-          <Select
+          <CountrySelect
             id={ids.id}
             value={rules?.country}
             placeholder="Choose a country"

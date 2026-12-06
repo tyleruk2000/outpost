@@ -26,6 +26,7 @@ const files = sources(SRC).map((file) => ({ file: path.relative(SRC, file), text
  */
 const RINGED_BY_WRAPPER: Record<string, string> = {
   "components/command-palette.tsx": "searchRowFocus",
+  "components/ui/search-select.tsx": "searchRowFocus",
   "features/imports/parent-picker.tsx": "searchRowFocus",
   "features/contacts/contact-editor.tsx": "searchRowFocus",
   "features/notes/move-dialog.tsx": "searchRowFocus",

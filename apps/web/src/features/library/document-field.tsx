@@ -126,14 +126,14 @@ export function SavedField({
     <div className="grid gap-1.5">
       <FieldLabel htmlFor={id} label={label} status={save.status} />
       {multiline ? (
-        <Textarea {...shared} rows={3} onChange={(event) => setDraft(event.target.value)} className="leading-[1.45] md:text-small" />
+        <Textarea {...shared} rows={3} onChange={(event) => setDraft(event.target.value)} className="leading-[1.45]" />
       ) : (
         <>
           <Input
             {...shared}
             list={suggestions?.length ? `${id}-list` : undefined}
             onChange={(event) => setDraft(event.target.value)}
-            className="md:text-small [&::-webkit-calendar-picker-indicator]:hidden!"
+            className="[&::-webkit-calendar-picker-indicator]:hidden!"
           />
           {suggestions?.length ? (
             <datalist id={`${id}-list`}>

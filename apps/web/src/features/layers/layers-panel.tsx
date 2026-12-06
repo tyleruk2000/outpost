@@ -21,6 +21,7 @@ import { Link } from "react-router";
 import { ErrorState } from "@/components/page";
 import { Input } from "@/components/ui/input";
 import { Select, Skeleton, Switch } from "@/components/ui/misc";
+import { CountrySelect } from "@/components/ui/search-select";
 import { useHomeCountry } from "@/features/frequencies/home-country";
 import { useHome } from "@/features/households/home";
 import { addLayerLink, addLayerText, COUNTRY_LAYERS, WORLD_LAYERS } from "@/features/maps/data-page/nearby-kinds";
@@ -342,11 +343,14 @@ export function LayersPanel({
       {shown.length > 0 ? (
         <section className="grid gap-2 px-4 pt-3" aria-label="Filters">
           <h3 className="text-body font-semibold text-ink">Show only</h3>
-          <Select
+          <CountrySelect
             aria-label="Country"
             value={choice.country ?? ALL}
             onChange={(value) => set({ country: select(value) })}
-            options={[{ value: ALL, label: "Every country" }, ...countries.map((code) => ({ value: code, label: countryName(code) }))]}
+            options={[
+              { value: ALL, label: "Every country" },
+              ...countries.map((code) => ({ value: code, label: countryName(code), keywords: [code] })),
+            ]}
           />
           <Select
             aria-label="Source"

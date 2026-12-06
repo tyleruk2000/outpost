@@ -269,7 +269,7 @@ export function RecoveryTab({ place, zone }: { place: ChosenPlace | null; zone: 
         items={SECTIONS.map((section) => ({ id: section.id, label: section.title }))}
         // The tabs own the address: move to the part, and put focus on its heading, without changing it.
         onJump={(id, event) => {
-          event.preventDefault();
+          event?.preventDefault();
           document.getElementById(id)?.scrollIntoView({ block: "start" });
           document.getElementById(`${id}-title`)?.focus({ preventScroll: true });
         }}
