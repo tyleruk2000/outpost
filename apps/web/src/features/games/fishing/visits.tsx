@@ -5,7 +5,7 @@
  */
 import { memo, useEffect, useId, useState } from "react";
 import { Link } from "react-router";
-import { Section } from "@/components/page";
+import { EmptyState, Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/misc";
@@ -73,9 +73,9 @@ export const PastVisits = memo(function PastVisits({
       }
     >
       {list.length === 0 ? (
-        <p className="border-y border-border py-4 text-ink-muted">
-          No visits yet. Each time you start fishing at a place, the visit is kept here with what you caught.
-        </p>
+        <EmptyState title="No visits yet" compact level={3}>
+          Each time you start fishing at a place, the visit is kept here with what you caught.
+        </EmptyState>
       ) : (
         <ul aria-label="Past visits" className="divide-y divide-border border-y border-border">
           {list.slice(0, limit).map((visit) => (
