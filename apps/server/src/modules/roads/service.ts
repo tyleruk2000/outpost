@@ -8,6 +8,7 @@
  * presses for: planning a route reads only what is installed.
  */
 import fs from "node:fs";
+import { Worker } from "node:worker_threads";
 import type {
   RoadBuildingPhase,
   RoadCoverageResponse,
@@ -28,6 +29,7 @@ import { resolveInside } from "../../core/fs-safe.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
+import { workerUrl } from "../../core/paths.ts";
 import { markers, roadNetworks, roadRoutes } from "../../db/schema.ts";
 import { createRegionIndex } from "../layers/adapters/geofabrik-regions.ts";
 import type { OpenedInLocation } from "../storage/service.ts";
@@ -41,6 +43,8 @@ import { isReachCells, type ReachCells, reachCellsOf } from "./reach-cells.ts";
 import { releaseWorkspace } from "./route.ts";
 
 export const BUILD_JOB = "roads.build";
+/** Once after an update: where older networks' roads are, read from their files (`recordNorthernIreland`). */
+export const REACH_JOB = "roads.reach";
 /** The graph is let go after this long unused, so a Pi at rest holds no road network in memory. */
 const IDLE_RELEASE_MS = 30 * 60_000;
 
@@ -107,7 +111,9 @@ export interface RoadsService {
   /** For tests and measurements: the graph as loaded now. */
   loadGraph(): Promise<Graph>;
   /** Works out, from each network's own file, whether its roads reach Northern Ireland, for those built before that was recorded. Returns how many. */
-  recordNorthernIreland(): Promise<number>;
+  recordNorthernIreland(signal?: AbortSignal): Promise<number>;
+  /** Queues the once-only task that records where older networks' roads are (REACH_JOB), when one needs it. */
+  recordReachIfNeeded(): void;
   close(): void;
 }
 
@@ -415,27 +421,57 @@ export function createRoadsService(ctx: AppContext): RoadsService {
   const phaseOf = (state: string, downloading: boolean): RoadBuildingPhase =>
     state === "failed" ? "failed" : state === "queued" || state === "paused" ? "waiting" : downloading ? "downloading" : "building";
 
+  /** One network's file read in a worker (reach.worker.ts): whether it reaches Northern Ireland, and where its roads are. */
+  function readInWorker(file: string, signal: AbortSignal): Promise<{ northernIreland: boolean; reach: ReachCells | null }> {
+    return new Promise((resolve, reject) => {
+      if (signal.aborted) {
+        reject(new Error("Stopped"));
+        return;
+      }
+      const worker = new Worker(workerUrl(new URL("./reach.worker.ts", import.meta.url), "reach"), { workerData: { file } });
+      let settled = false;
+      const settle = (finish: () => void) => {
+        if (settled) return;
+        settled = true;
+        signal.removeEventListener("abort", stop);
+        void worker.terminate();
+        finish();
+      };
+      const stop = () => settle(() => reject(new Error("Stopped")));
+      signal.addEventListener("abort", stop, { once: true });
+      worker.on("message", (message: { ok: true; northernIreland: boolean; reach: ReachCells | null } | { ok: false; message: string }) =>
+        settle(() =>
+          message.ok ? resolve({ northernIreland: message.northernIreland, reach: message.reach }) : reject(new Error(message.message)),
+        ),
+      );
+      worker.once("error", (error) => settle(() => reject(error)));
+      worker.once("exit", (code) => settle(() => reject(new Error(`Reading a road network stopped unexpectedly (${code}).`))));
+    });
+  }
+
+  const unrecorded = (row: NetworkRow) => typeof row.stats?.northernIreland !== "boolean" || row.stats.reach === undefined;
+
   /**
-   * Once, for networks built before their build recorded it: read each one's file and keep in its stats whether it
-   * reaches Northern Ireland and where its roads are (reach-cells.ts).
+   * Once, for networks built before their build recorded it: read each one's file, in a worker, and keep in its stats
+   * whether it reaches Northern Ireland and where its roads are (reach-cells.ts). Until then a point's country is the
+   * outlines' answer. Runs as a task (REACH_JOB) after an update; returns how many networks it recorded.
    */
-  async function recordNorthernIreland(): Promise<number> {
+  async function recordNorthernIreland(signal: AbortSignal = new AbortController().signal): Promise<number> {
     let done = 0;
     for (const row of rows()) {
-      if (typeof row.stats?.northernIreland === "boolean" && row.stats.reach !== undefined) continue;
-      let reaches: boolean;
-      let reach: ReachCells | null;
+      if (!unrecorded(row)) continue;
+      signal.throwIfAborted();
+      let found: { northernIreland: boolean; reach: ReachCells | null };
       try {
-        const data = await readNetworkFile(resolveInside(ctx.config.dataDir, row.relPath));
-        reaches = reachesNorthernIreland(data.nodeLat, data.nodeLon);
-        reach = reachCellsOf(data);
+        found = await readInWorker(resolveInside(ctx.config.dataDir, row.relPath), signal);
       } catch (error) {
-        ctx.log.warn({ err: error, network: row.id }, "A road network could not be read to see whether it reaches Northern Ireland");
+        if (signal.aborted) throw error;
+        ctx.log.warn({ err: error, network: row.id }, "A road network could not be read to see where its roads are");
         continue;
       }
       ctx.db
         .update(roadNetworks)
-        .set({ stats: { ...(row.stats ?? {}), northernIreland: reaches, reach } })
+        .set({ stats: { ...(row.stats ?? {}), northernIreland: found.northernIreland, reach: found.reach } })
         .where(eq(roadNetworks.id, row.id))
         .run();
       done += 1;
@@ -443,18 +479,26 @@ export function createRoadsService(ctx: AppContext): RoadsService {
     if (done > 0) changed();
     return done;
   }
-  // Soon after start, in the background: a file read per older network, once.
-  let recording: NodeJS.Timeout | null = setTimeout(() => {
-    recording = null;
-    void recordNorthernIreland().catch((error) =>
-      ctx.log.warn({ err: error }, "Road networks could not be looked at for Northern Ireland"),
-    );
-  }, 5_000);
-  recording.unref();
 
+  /** Queues the once-only task that records older networks' roads, when one needs it and none is waiting. */
+  function recordReachIfNeeded(): void {
+    if (!rows().some(unrecorded)) return;
+    if (ctx.jobs.findBySubject(REACH_JOB).some((job) => ["queued", "running", "paused"].includes(job.state))) return;
+    ctx.jobs.enqueue(REACH_JOB, {}, { title: "Finding where each road network's roads are", subject: REACH_JOB });
+  }
+
+  /** Each network's cells, kept while they stay the same, so they are decoded once (reach-cells.ts caches by object). */
+  const reachCache = new Map<string, ReachCells>();
   /** Each network with where its roads are, from its stats (kept on the server: the browser is not sent the cells). */
   function withReach(networks: RoadNetworkDto[]) {
-    const reachOf = new Map(rows().map((row) => [row.id, isReachCells(row.stats?.reach) ? row.stats.reach : null]));
+    const reachOf = new Map<string, ReachCells | null>();
+    for (const row of rows()) {
+      const found = isReachCells(row.stats?.reach) ? row.stats.reach : null;
+      const cached = reachCache.get(row.id);
+      if (!found) reachCache.delete(row.id);
+      else if (!cached || cached.bits !== found.bits) reachCache.set(row.id, found);
+      reachOf.set(row.id, found ? reachCache.get(row.id)! : null);
+    }
     return networks.map((network) => ({ ...network, cells: reachOf.get(network.id) ?? null }));
   }
 
@@ -687,9 +731,9 @@ export function createRoadsService(ctx: AppContext): RoadsService {
       return saved;
     },
     recordNorthernIreland,
+    recordReachIfNeeded,
     close() {
       if (idle) clearTimeout(idle);
-      if (recording) clearTimeout(recording);
       forget();
     },
   };

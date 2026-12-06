@@ -3,13 +3,13 @@
  * from its junctions and the shape of its roads when it is built (and once, from its file,
  * for a network built before). Kept in the network's stats.
  *
- * A point belongs to whichever file actually holds it. The country outlines Outpost carries
- * (layers/borders.ts) are for when no file is there to ask: a provider draws its extracts its
- * own way, and an enclave (Baarle-Hertog, Belgian, inside the Netherlands) or an area the
- * outlines give one country while the provider's extract for another holds its roads
- * (Geofabrik's Ukraine holds Crimea's) would otherwise send a person to download a file that
- * does not have the roads. Outpost says nothing about where borders are: it finds the file
- * with the data.
+ * A point belongs to the file that actually holds it, where the country outlines Outpost
+ * carries (layers/borders.ts) and a provider's extract differ: an enclave the simplified
+ * outlines give the country round it, or an area the outlines give one country while a kept
+ * extract for another holds its roads. Outpost says nothing about where borders are: it finds
+ * the file with the data. The outlines' answer stands unless a kept file of that country exists
+ * and does not hold the point while another's does; a country with no kept file stays the
+ * answer, so a person is told what to add.
  */
 import type { RoadNetworkData } from "./build.ts";
 
@@ -24,10 +24,10 @@ export interface ReachCells {
   bits: string;
 }
 
-/** About 5 km a side: a point within a cell of a road is held. */
-const FINEST_STEP = 0.05;
-/** A grid of at most this many cells (128 kB of bits), however large the region. */
-const MOST_CELLS = 1 << 20;
+/** About 1 km a side: a point in a cell a road passes through is held. */
+const FINEST_STEP = 0.01;
+/** A grid of at most this many cells (256 kB of bits), however large the region: Belgium's is about 1 km, France's about 1.2 km. */
+const MOST_CELLS = 1 << 21;
 
 type Shapes = Pick<RoadNetworkData, "nodeLat" | "nodeLon" | "edgeFrom" | "edgeTo" | "shapeStart" | "shape" | "edgeCrossing">;
 
@@ -112,15 +112,18 @@ export function isReachCells(value: unknown): value is ReachCells {
   );
 }
 
-/** Whether a network's roads pass through the point's cell or one next to it. */
-export function reachHolds(cells: ReachCells, lat: number, lon: number): boolean {
+/**
+ * Whether a network's roads pass through the point's own cell (`around` 0), or one within
+ * `around` cells of it (how near a route's point must be to roads to be reached by them).
+ */
+export function reachHolds(cells: ReachCells, lat: number, lon: number, around = 0): boolean {
   const col = Math.floor((lon - cells.west) / cells.step);
   const row = Math.floor((lat - cells.south) / cells.step);
-  if (col < -1 || row < -1 || col > cells.cols || row > cells.rows) return false;
+  if (col < -around || row < -around || col >= cells.cols + around || row >= cells.rows + around) return false;
   const bits = bitsOf(cells);
-  for (let r = row - 1; r <= row + 1; r += 1) {
+  for (let r = row - around; r <= row + around; r += 1) {
     if (r < 0 || r >= cells.rows) continue;
-    for (let c = col - 1; c <= col + 1; c += 1) {
+    for (let c = col - around; c <= col + around; c += 1) {
       if (c < 0 || c >= cells.cols) continue;
       const at = r * cells.cols + c;
       if ((bits[at >> 3]! >> (at & 7)) & 1) return true;
@@ -136,15 +139,16 @@ export interface FileReach {
 }
 
 /**
- * The country whose file holds a point: the outlines' answer when one of that country's files
- * holds it (or no file says where its roads are); else the country of a file that does hold
- * it; else the outlines' answer, as before (a country with no file yet).
+ * The country whose kept file holds a point. The outlines' answer (`lookedUp`) stands when:
+ * the point is at sea by them; that country has no kept file (it is the one to add); one of
+ * its files holds the point, or cannot say where its roads are. Only when its files exist and
+ * none holds the point's own cell while another country's does is that other country given.
  */
 export function countryByFiles(lat: number, lon: number, lookedUp: string | null, files: readonly FileReach[]): string | null {
-  const holding = files.filter((file) => file.country && file.cells && reachHolds(file.cells, lat, lon));
-  if (holding.length === 0) return lookedUp;
-  if (lookedUp && holding.some((file) => file.country === lookedUp)) return lookedUp;
-  // A file that cannot say where its roads are may hold the point too: then the outlines are not overruled.
-  if (lookedUp && files.some((file) => file.country === lookedUp && !file.cells)) return lookedUp;
-  return holding[0]!.country;
+  if (!lookedUp) return lookedUp;
+  const own = files.filter((file) => file.country === lookedUp);
+  if (own.length === 0) return lookedUp;
+  if (own.some((file) => !file.cells || reachHolds(file.cells, lat, lon))) return lookedUp;
+  const other = files.find((file) => file.country && file.country !== lookedUp && file.cells && reachHolds(file.cells, lat, lon));
+  return other?.country ?? lookedUp;
 }

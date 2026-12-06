@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { countriesInBoxes } from "./countries.ts";
 import { clearOldRoadDownloads } from "./old-downloads.ts";
-import { BUILD_JOB, type BuildFromFileInput, createRoadsService, type RoadsService } from "./service.ts";
+import { BUILD_JOB, type BuildFromFileInput, createRoadsService, REACH_JOB, type RoadsService } from "./service.ts";
 
 declare module "../../core/context.ts" {
   interface Services {
@@ -144,6 +144,12 @@ export async function registerRoads(app: FastifyInstance, ctx: AppContext): Prom
         progress({ current, total, message, stage: message, ...(unit === undefined ? {} : { unit }) }),
       ),
   });
+  // Once after an update, away from the server's thread and waiting for memory like any heavy task.
+  ctx.jobs.register<Record<string, never>>(REACH_JOB, {
+    queue: "import",
+    run: async ({ signal }) => ({ networks: await service.recordNorthernIreland(signal) }),
+  });
+  service.recordReachIfNeeded();
   ctx.onClose.push(async () => {
     service.close();
   });

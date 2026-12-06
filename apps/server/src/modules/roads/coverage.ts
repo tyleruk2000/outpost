@@ -19,6 +19,8 @@ import { countryByFiles, type ReachCells, reachHolds } from "./reach-cells.ts";
 const STEP_M = 5_000;
 /** At most this many samples a line, so a line across a continent stays quick. */
 const MOST_SAMPLES = 600;
+/** How near a route's point must be to a network's roads, in its cells (about 1 km each), to be reached by them. */
+const NEAR_CELLS = 5;
 /** How far a point may lie outside a network's box, in degrees, and still count as in it (outlines are a few km out). */
 const BOX_SLACK = 0.15;
 
@@ -148,7 +150,7 @@ export function coverageOf(
       (s) =>
         s.segment === -1 &&
         s.country === code &&
-        !covering(s).some((n) => (n.cells ? reachHolds(n.cells, s.lat, s.lon) : !n.bbox || inBox(n.bbox, s.lat, s.lon))),
+        !covering(s).some((n) => (n.cells ? reachHolds(n.cells, s.lat, s.lon, NEAR_CELLS) : !n.bbox || inBox(n.bbox, s.lat, s.lon))),
     );
     if (outside) return { ...base, state: "part", parts: kept.map((n) => n.name), progress: failed };
     // The United Kingdom's roads kept for Great Britain alone, and no point of the route in Northern Ireland: say Great Britain.

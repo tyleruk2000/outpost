@@ -265,6 +265,14 @@ export const TASK_KINDS: Record<string, TaskKind> = {
     retry: true,
     from: { to: "/maps/data", label: "Open Offline maps" },
   },
+  "roads.reach": {
+    name: "Finding where routes' roads are",
+    about:
+      "Once after an update: reads each road network built before it to note where its roads are, so a route's points are matched to the file that holds them.",
+    pause: "restarts",
+    retry: true,
+    from: { to: "/maps/data", label: "Open Offline maps" },
+  },
   "streets.build": {
     name: "Building walking and cycling",
     about:

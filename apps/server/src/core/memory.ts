@@ -25,6 +25,7 @@ const MiB = 1024 * 1024;
  * - `maps.country-file.read`, `layers.import`: the PBF reader's memory grows with what
  *   matched; Ohio's nearby places took 650 MB.
  * - `roads.build`: Great Britain 367 MB at most on a Pi, France 852 MB.
+ * - `roads.reach`: reads a built network's file whole, in a worker (France's is a few hundred MB).
  * - `semantic.index`: the built-in model, about 430 MiB seen once, worker heap 512 MB.
  * - `document.extract`: a worker with a 1 GB heap (384 MB for a Word document); heavy only
  *   for a PDF, an EPUB or a Word document, which can be hundreds of megabytes to read. A Word
@@ -45,6 +46,7 @@ export const HEAVY_JOB_TYPES: ReadonlySet<string> = new Set([
   "maps.country-file.read",
   "layers.import",
   "roads.build",
+  "roads.reach",
   "semantic.index",
   "document.extract",
   "document.ocr",
