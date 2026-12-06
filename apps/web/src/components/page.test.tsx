@@ -101,11 +101,37 @@ describe("JumpLinks", () => {
     expect(picker).toHaveTextContent("Choose a section");
     await userEvent.click(picker);
     expect(screen.getByRole("group", { name: "Keeping it safe" })).toContainElement(screen.getByRole("option", { name: "Updates" }));
+    const before = window.history.length;
     await userEvent.click(screen.getByRole("option", { name: "Backup" }));
     await waitFor(() => expect(screen.getByRole("heading", { name: "Backup" })).toHaveFocus());
+    // As a link to the section does: the address names it, in a new entry of the history, so Back returns.
     expect(window.location.hash).toBe("#backup");
+    expect(window.history.length).toBe(before + 1);
     // Ready for the next jump: it does not go on naming a section the person may have scrolled away from.
     expect(screen.getByRole("combobox", { name: "Go to section" })).toHaveTextContent("Choose a section");
+  });
+
+  it("hands the jump to a screen that moves to its sections itself, from the drop-down as from a link", async () => {
+    window.location.hash = "";
+    const jumped: string[] = [];
+    render(
+      <>
+        <JumpLinks
+          label="Calculators"
+          picker="Go to section"
+          items={[{ id: "bleach", label: "Bleach" }]}
+          onJump={(id) => jumped.push(id)}
+        />
+        <section id="bleach">
+          <h2 id="bleach-title">Bleach</h2>
+        </section>
+      </>,
+    );
+    await userEvent.click(screen.getByRole("combobox", { name: "Go to section" }));
+    await userEvent.click(screen.getByRole("option", { name: "Bleach" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Bleach" })).toHaveFocus());
+    expect(jumped).toEqual(["bleach"]);
+    expect(window.location.hash).toBe("");
   });
 });
 

@@ -3,7 +3,10 @@
  * grid of hours becomes on a phone, and that the wider screen keeps what it had.
  */
 import type { Page } from "@playwright/test";
-import { expect, test, watchForErrors } from "./fixtures";
+import { api, expect, test, watchForErrors } from "./fixtures";
+import { backToOneHousehold } from "./households";
+import { openLayers } from "./maps-phone";
+import { removeReferencePacks } from "./reference-layers";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -87,15 +90,24 @@ test.describe("Radio's charts on a phone", () => {
   });
 });
 
+/** A household of this test's own, with no home place, made the current one; `backToOneHousehold` puts things back. */
+async function householdWithNoHome(page: Page, name: string): Promise<string> {
+  await page.goto("/");
+  const { household } = await api<{ household: { id: string } }>(page, "POST", "/api/households", { name, kind: "fixed" });
+  await api(page, "PUT", "/api/households/current", { id: household.id });
+  return household.id;
+}
+
 test.describe("Explore on a phone with no home set", () => {
+  test.afterEach(async ({ page }) => backToOneHousehold(page));
+
   test("says so in one line with a link to set one, and the first collection is on the first screen", async ({ page }) => {
+    await householdWithNoHome(page, "E2E Cottage");
     await page.goto("/explore");
     await expect(page.getByRole("heading", { level: 1, name: "Explore" })).toBeVisible();
     const line = page.getByTestId("suggested-no-home");
-    await expect(line.or(page.getByRole("heading", { name: /^Suggested for / }))).toBeVisible();
-    // Another test on this server may have set a home; then there is no line to measure.
-    test.skip(!(await line.isVisible()), "a home is set on this server");
-    await expect(line.getByRole("link", { name: "Set a home" })).toBeVisible();
+    await expect(line).toHaveText("Suggestions for where you live need E2E Cottage's home place. Choose one");
+    await expect(line.getByRole("link", { name: "Choose one" })).toHaveAttribute("href", "/prepare/households");
     const lineHeight = await line.evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
     expect((await line.boundingBox())!.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
     const first = page.getByRole("heading", { level: 2, name: "Wikipedia and encyclopedias" });
@@ -113,6 +125,12 @@ test.describe("Solitaire's draw three on a phone", () => {
       await page.locator("[data-stock]").tap();
       const under = page.locator("[data-drop='waste'] span[data-card]");
       await expect(under).toHaveCount(2);
+      // The three slide out from the stock: measured once they have come to rest.
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll("[data-drop='waste'] [data-card]")].every(
+          (element) => element.getAnimations({ subtree: true }).length === 0,
+        ),
+      );
       const cards = await page.locator("[data-drop='waste'] [data-card]").evaluateAll((elements) =>
         elements.map((element) => {
           const box = element.getBoundingClientRect();
@@ -164,6 +182,95 @@ test.describe("A country field on a phone", () => {
   });
 });
 
+test.describe("The country field with every country", () => {
+  test.afterEach(async ({ page }) => backToOneHousehold(page));
+
+  test("on a household's form finds one of two hundred by typing, and the likely ones come first", async ({ page }) => {
+    const id = await householdWithNoHome(page, "E2E Country");
+    await page.goto(`/prepare/households/${id}`);
+    const field = page.getByRole("combobox", { name: "Country" });
+    await field.tap();
+    const list = page.getByRole("listbox");
+    await expect(list).toBeFocused();
+    expect(await list.getByRole("option").count()).toBeGreaterThan(200);
+    await expect(list.getByRole("option").first()).toHaveText(/^As worked out/);
+    const find = page.getByRole("combobox", { name: "Find a country" });
+    await find.tap();
+    await find.fill("zimb");
+    await expect(list.getByRole("option")).toHaveText(["Zimbabwe"]);
+    await list.getByRole("option", { name: "Zimbabwe" }).tap();
+    await expect(field).toHaveText("Zimbabwe");
+    await expect(field).toBeFocused();
+  });
+});
+
+test.describe("The country field in the map's Layers sheet", () => {
+  test.afterEach(async ({ page }) => removeReferencePacks(page));
+
+  test("scrolls inside the sheet to a country far down the list, and chooses it", async ({ page }) => {
+    // Thirty packs of made-up records, each a record in another country, so that the filter lists thirty countries.
+    const codes = ["AD", "AE", "AF", "AG", "AL", "AM", "AO", "AR", "AT", "AU", "AZ", "BA", "BB", "BD", "BE"];
+    codes.push("BF", "BG", "BH", "BI", "BJ", "BN", "BO", "BR", "BS", "BT", "BW", "BY", "BZ", "CA", "ZW");
+    const csv = [
+      "record_id,name,latitude,longitude,location_text,country,period,record_type,document_title,document_publisher,document_date,archive_ref,classification,target_category,evidence_quality,geographic_precision,citations,document_url,library_document_id,publisher,license,notes",
+      "E2E-C-CODE,Made-up record CODE,54.515,-3.06,,CODE,1960,assessment,A made-up paper,A made-up archive,1960,REF 1,Declassified,Test,Stated,About 5 km,p. 4,,,The tests,Made up for the tests,",
+    ].join("\n");
+    await page.goto("/");
+    for (const code of codes) {
+      const sent = await page.request.post("/api/reference/imports", {
+        headers: { "X-Outpost-Request": "1" },
+        multipart: {
+          format: "historical-csv",
+          title: `Made-up history ${code}`,
+          options: JSON.stringify({ country: code }),
+          file: { name: "historical.csv", mimeType: "text/csv", buffer: Buffer.from(csv.replaceAll("CODE", code)) },
+        },
+      });
+      expect(sent.ok()).toBe(true);
+    }
+    await expect
+      .poll(async () => (await api<{ packs: unknown[] }>(page, "GET", "/api/reference/packs")).packs.length, { timeout: 60_000 })
+      .toBeGreaterThanOrEqual(codes.length);
+
+    await page.goto("/maps?lat=54.52&lon=-3.05&z=11");
+    const sheet = await openLayers(page);
+    const historical = sheet.getByRole("switch", { name: "Historical records" });
+    if ((await historical.getAttribute("aria-checked")) !== "true") await historical.tap();
+    const field = sheet.getByRole("combobox", { name: "Country" });
+    await field.scrollIntoViewIfNeeded();
+    await field.tap();
+    const list = page.getByRole("listbox");
+    await expect(list).toBeVisible();
+    const far = list.getByRole("option", { name: "Zimbabwe" });
+    await expect(far).toHaveCount(1);
+    // Dragged by a finger over the list (a touch scroll gesture): the sheet's scroll lock must not hold it still.
+    const box = (await list.boundingBox())!;
+    const touch = await page.context().newCDPSession(page);
+    const inList = () =>
+      far.evaluate((option) => {
+        const shown = option.closest("[role=listbox]")!.getBoundingClientRect();
+        const own = option.getBoundingClientRect();
+        return own.top >= shown.top && own.bottom <= shown.bottom;
+      });
+    const x = box.x + box.width / 2;
+    for (let turn = 0; turn < 20 && !(await inList()); turn += 1) {
+      // A finger put down low on the list and drawn up it, in steps.
+      const from = box.y + box.height * 0.8;
+      const to = box.y + box.height * 0.3;
+      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: from }] });
+      for (let step = 1; step <= 10; step += 1)
+        await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: from + ((to - from) * step) / 10 }] });
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(100);
+    }
+    expect(await inList()).toBe(true);
+    expect(await list.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+    await expect(far).toBeInViewport();
+    await far.tap();
+    await expect(field).toHaveText("Zimbabwe");
+  });
+});
+
 test.describe("Form controls' text", () => {
   // The densest forms: the calculators, a contact, the HF planner, Settings, the filters of Frequencies.
   const FORMS = [
@@ -185,32 +292,46 @@ test.describe("Form controls' text", () => {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await page.waitForTimeout(300);
-        const found = await page.evaluate(() => {
-          const controls = [
-            ...document.querySelectorAll<HTMLElement>(
-              "input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=hidden]), textarea, select, button[role=combobox]",
-            ),
-          ].filter((element) => element.getClientRects().length > 0);
-          return {
-            count: controls.length,
-            small: controls
-              .filter((element) => Number.parseFloat(getComputedStyle(element).fontSize) < 16)
-              .map(
-                (element) =>
-                  `${element.tagName} ${element.getAttribute("aria-label") ?? element.id}: ${getComputedStyle(element).fontSize}`,
-              ),
-            past: controls
-              .filter((element) => element.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
-              .map((element) => `${element.tagName} ${element.getAttribute("aria-label") ?? element.id}`),
-          };
-        });
+        const found = await measureControls(page);
         expect(found.small, path).toEqual([]);
         expect(found.past, path).toEqual([]);
         expect(await overflow(page), path).toBeLessThanOrEqual(1);
       }
+      // The find fields of the pop-up pickers: an antenna on the HF planner, a page of notes linked to a contact.
+      for (const [path, opener] of [
+        ["/radio/propagation", page.locator("button[aria-haspopup=listbox]").first()],
+        ["/contacts/new", page.getByRole("button", { name: "Link a page" })],
+      ] as const) {
+        await page.goto(path);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await opener.click();
+        const find = page.locator("[data-radix-popper-content-wrapper] input").first();
+        await expect(find).toBeVisible();
+        expect(await find.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize)), path).toBeGreaterThanOrEqual(16);
+        expect((await measureControls(page)).small, path).toEqual([]);
+        await page.keyboard.press("Escape");
+      }
     });
   }
 });
+
+/** The form controls on the page drawn under 16 px, and those that run past the screen's right edge. */
+function measureControls(page: Page) {
+  return page.evaluate(() => {
+    const controls = [
+      ...document.querySelectorAll<HTMLElement>(
+        "input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=hidden]), textarea, select, button[role=combobox], button[aria-haspopup=listbox]",
+      ),
+    ].filter((element) => element.getClientRects().length > 0);
+    const name = (element: HTMLElement) => `${element.tagName} ${element.getAttribute("aria-label") ?? element.id}`;
+    return {
+      small: controls
+        .filter((element) => Number.parseFloat(getComputedStyle(element).fontSize) < 16)
+        .map((element) => `${name(element)}: ${getComputedStyle(element).fontSize}`),
+      past: controls.filter((element) => element.getBoundingClientRect().right > document.documentElement.clientWidth + 1).map(name),
+    };
+  });
+}
 
 test.describe("How search works at 200% text on a phone", () => {
   test("cuts no label of a figure at the drawing's edge", async ({ page }) => {

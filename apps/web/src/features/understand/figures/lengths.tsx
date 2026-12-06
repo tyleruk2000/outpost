@@ -3,7 +3,7 @@ import { useWidth } from "@/lib/use-width";
 import { formatNumber, plural } from "@/lib/utils";
 import { COLOR } from "../charts/colors";
 import { AxisNote, HiddenTable } from "../charts/figure";
-import { remPx, textFits } from "../charts/measure";
+import { textFits, useRemPx } from "../charts/measure";
 import { Tip, TipBody, useTip } from "../charts/tip";
 import { formatShare, linear, niceTicks } from "../lib/scale";
 import { readLengths } from "../lib/text";
@@ -30,6 +30,7 @@ const MARGIN = { top: 26, right: 22, bottom: 30, left: 40 };
 export function LengthHistogram({ overview }: { overview: ExplainOverview }) {
   const [ref, width] = useWidth(720);
   const tip = useTip();
+  const rem = useRemPx();
   const buckets = overview.chunkLengths;
   const target = overview.settings.chunkSize;
   const step = buckets[0] ? buckets[0].to - buckets[0].from : 100;
@@ -42,7 +43,7 @@ export function LengthHistogram({ overview }: { overview: ExplainOverview }) {
   // The target's name beside its line where it fits whole at the text size in use, with room above the columns
   // for its height; where it does not (a phone at 200% text), above the drawing, in words that say which line it is.
   const targetText = `Target size: ${formatNumber(target)} characters`;
-  const labelPx = 0.75 * remPx();
+  const labelPx = 0.75 * rem;
   const labelInside = textFits(targetText, (labelLeft ? targetX : width - targetX) - 8, labelPx, 500);
   const margin = { ...MARGIN, top: labelInside ? Math.max(MARGIN.top, Math.ceil(labelPx) + 14) : MARGIN.top };
   const height = HEIGHT - MARGIN.top + margin.top;
@@ -51,7 +52,7 @@ export function LengthHistogram({ overview }: { overview: ExplainOverview }) {
   const bar = Math.max(2, Math.min(24, band - 2));
   const total = buckets.reduce((sum, bucket) => sum + bucket.count, 0);
   // Label as many band edges as fit without touching.
-  const every = Math.max(1, Math.ceil((46 * remPx()) / 16 / Math.max(1, band)));
+  const every = Math.max(1, Math.ceil((46 * rem) / 16 / Math.max(1, band)));
   const edges = Array.from({ length: Math.round(last / step) + 1 }, (_, index) => index * step).filter((_, index) => index % every === 0);
 
   return (

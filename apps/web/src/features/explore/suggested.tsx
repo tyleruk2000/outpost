@@ -10,7 +10,7 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
-import { HomeAsOf, useHome } from "@/features/households/home";
+import { HomeAsOf, takesHomeIcon, useHome } from "@/features/households/home";
 import { useCatalogue } from "@/features/layers/data";
 import { useMapOverview, useMapRegions } from "@/features/maps/data";
 import { type Suggestions, suggestionsFor } from "./suggestions";
@@ -47,20 +47,28 @@ export function SuggestedForHome({
   pending: boolean;
   onDownload: (entry: CatalogEntryDto) => void;
 }) {
-  const { home } = useHome();
+  const { home, household, households } = useHome();
   if (pending) return <Skeleton className="mb-6 h-24" />;
   if (!suggestions) return null;
   // With no home there is nothing to suggest: one line, not a section above the collections (on a phone it put the
   // first collection a screen and a half down).
-  if (suggestions.state === "no-home")
+  if (suggestions.state === "no-home") {
+    // What is missing, in words for the household's case, as `NoHome` says it at length elsewhere.
+    const [words, action] =
+      household?.kind === "portable"
+        ? [`Suggestions follow where ${household.name} is, which has not been set.`, "Set where it is"]
+        : household && !takesHomeIcon(household, households)
+          ? [`Suggestions for where you live need ${household.name}'s home place.`, "Choose one"]
+          : ["Suggestions for where you live need a home.", "Set a home"];
     return (
       <p data-testid="suggested-no-home" className="mb-6 text-small text-ink-muted">
-        Suggestions for where you live need a home.{" "}
+        {words}{" "}
         <Link to="/prepare/households" className="text-primary underline underline-offset-2">
-          Set a home
+          {action}
         </Link>
       </p>
     );
+  }
   if (suggestions.state === "no-country")
     return (
       <section aria-labelledby="suggested-title" className="mb-6">

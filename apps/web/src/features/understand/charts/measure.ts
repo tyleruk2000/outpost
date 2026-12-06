@@ -3,6 +3,7 @@
  * use CSS ellipsis, so labels inside drawings are cut to length here. Where measuring
  * is not possible (in tests), an average glyph width is used instead.
  */
+import { useEffect, useState } from "react";
 import { fitText } from "../lib/scale";
 
 let context: CanvasRenderingContext2D | null | undefined;
@@ -29,6 +30,32 @@ export function remPx(): number {
   if (typeof document === "undefined") return 16;
   const size = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
   return Number.isFinite(size) && size > 0 ? size : 16;
+}
+
+/**
+ * `remPx()`, kept up to date for a drawing that measures its labels: it is read again when the text size changes
+ * (Settings → Appearance sets the root's size; the browser's own setting fires a resize) and when the fonts have
+ * loaded, which changes how wide every label measures.
+ */
+export function useRemPx(): number {
+  const [state, setState] = useState(() => ({ rem: remPx(), fonts: 0 }));
+  useEffect(() => {
+    const again = () => setState((last) => ({ rem: remPx(), fonts: last.fonts + 1 }));
+    const root = new MutationObserver(again);
+    root.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class", "data-text-size"] });
+    window.addEventListener("resize", again);
+    const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+    fonts?.addEventListener?.("loadingdone", again);
+    let live = true;
+    fonts?.ready?.then(() => live && again());
+    return () => {
+      live = false;
+      root.disconnect();
+      window.removeEventListener("resize", again);
+      fonts?.removeEventListener?.("loadingdone", again);
+    };
+  }, []);
+  return state.rem;
 }
 
 /** Whether `text` fits whole in `width` pixels at the given size and weight. */

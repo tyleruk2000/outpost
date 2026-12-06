@@ -80,7 +80,7 @@ export function SatellitePicker({
           id={id}
           aria-haspopup="listbox"
           aria-expanded={open}
-          className="flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-control border border-border-strong bg-page px-3 text-left text-small text-ink transition-colors hover:border-ink-faint focus-visible:border-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus max-md:h-11 max-md:text-body md:pointer-coarse:h-11"
+          className="flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-control border border-border-strong bg-page px-3 text-left text-body text-ink transition-colors hover:border-ink-faint focus-visible:border-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus max-md:h-11 md:pointer-coarse:h-11"
         >
           <span className={cn("min-w-0 truncate", !chosen && "text-ink-faint")}>
             {chosen ? `${chosen.name} · ${chosen.noradId}` : placeholder}
@@ -107,7 +107,7 @@ export function SatellitePicker({
                 pick(shown[0]!.value);
               }
             }}
-            className="h-10 w-full bg-transparent text-small text-ink placeholder:text-ink-faint focus:outline-none max-md:h-11 max-md:text-body"
+            className="h-10 w-full bg-transparent text-body text-ink placeholder:text-ink-faint focus:outline-none max-md:h-11"
           />
         </div>
         <div

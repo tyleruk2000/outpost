@@ -4,7 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { download, entry, fakeServer, installBrowserStubs, location, renderScreen } from "../downloads/test-support";
-import { oneHouseholdOf } from "../households/test-support";
+import { household, households, oneHouseholdOf } from "../households/test-support";
 import ExplorePage from "./explore-page";
 
 beforeAll(installBrowserStubs);
@@ -100,6 +100,23 @@ describe("Explore", () => {
     expect(line).toHaveTextContent("Suggestions for where you live need a home.");
     expect(within(line).getByRole("link", { name: "Set a home" })).toHaveAttribute("href", "/prepare/households");
     expect(screen.queryByRole("heading", { name: "Suggested for where you live" })).not.toBeInTheDocument();
+  });
+
+  it("says in the same one line what is missing for a household that moves, or one that has no home place of its own", async () => {
+    serve({ "GET /api/households": households([household({ id: "h1", name: "The caravan", kind: "portable" })]) });
+    const first = renderScreen(<ExplorePage />, "/explore");
+    const moving = await screen.findByTestId("suggested-no-home");
+    expect(moving).toHaveTextContent("Suggestions follow where The caravan is, which has not been set.");
+    expect(within(moving).getByRole("link", { name: "Set where it is" })).toHaveAttribute("href", "/prepare/households");
+    first.unmount();
+
+    serve({
+      "GET /api/households": households([household({ id: "h1", name: "Home" }), household({ id: "h2", name: "The cottage" })], "h2"),
+    });
+    renderScreen(<ExplorePage />, "/explore");
+    const second = await screen.findByTestId("suggested-no-home");
+    expect(second).toHaveTextContent("Suggestions for where you live need The cottage's home place.");
+    expect(within(second).getByRole("link", { name: "Choose one" })).toHaveAttribute("href", "/prepare/households");
   });
 
   it("filters as the person types and can clear the filter again", async () => {

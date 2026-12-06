@@ -34,7 +34,7 @@ export function ToolScreen({
         items={calculators.map((calculator) => ({ id: calculator.id, label: calculator.title }))}
         onJump={(id, event) => {
           // The app's router owns the address; move to the section without changing it.
-          event.preventDefault();
+          event?.preventDefault();
           document.getElementById(id)?.scrollIntoView({ block: "start" });
           document.getElementById(`${id}-title`)?.focus({ preventScroll: true });
         }}

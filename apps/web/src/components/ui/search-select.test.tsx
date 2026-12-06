@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -93,11 +93,68 @@ describe("SearchSelect", () => {
     expect(within(screen.getByRole("listbox")).getAllByRole("option")[0]).toHaveTextContent("Niger");
   });
 
-  it("says so when nothing is called what was typed", async () => {
+  it("says so when nothing is called what was typed, in a live region that was there before the words", async () => {
     render(<Country />);
     await userEvent.click(screen.getByRole("combobox", { name: "Country" }));
+    const status = screen.getByRole("status");
+    expect(status).toBeEmptyDOMElement();
     await userEvent.type(screen.getByRole("combobox", { name: "Find a country" }), "atlantis");
-    expect(screen.getByText("No country is called “atlantis”.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toBe(status);
+    expect(status).toHaveTextContent("No country is called “atlantis”.");
     expect(screen.queryAllByRole("option")).toHaveLength(0);
+  });
+
+  it("opened by a letter on a hardware keyboard, puts every letter typed after it into the find box", async () => {
+    render(<Country />);
+    screen.getByRole("combobox", { name: "Country" }).focus();
+    await userEvent.keyboard("ger");
+    const find = screen.getByRole("combobox", { name: "Find a country" });
+    expect(find).toHaveFocus();
+    expect(find).toHaveValue("ger");
+    expect(within(screen.getByRole("listbox")).getAllByRole("option")[0]).toHaveTextContent("Germany");
+  });
+
+  it("opened by touch, puts the focus on the list, not the find box, so no on-screen keyboard rises", async () => {
+    render(<Country />);
+    const field = screen.getByRole("combobox", { name: "Country" });
+    fireEvent.pointerDown(field, { pointerType: "touch" });
+    fireEvent.click(field);
+    const list = await screen.findByRole("listbox");
+    await waitFor(() => expect(list).toHaveFocus());
+    expect(screen.getByRole("combobox", { name: "Find a country" })).not.toHaveFocus();
+    // A keyboard joined to the tablet still works from there: the arrows move through the countries.
+    await userEvent.keyboard("{ArrowDown}");
+    expect(within(list).getByRole("option", { name: "Belgium" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("opened from the keyboard, moves through the countries with the arrows; Escape closes and gives the focus back", async () => {
+    const changed = vi.fn();
+    render(<Country onChange={changed} />);
+    const field = screen.getByRole("combobox", { name: "Country" });
+    field.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    const find = screen.getByRole("combobox", { name: "Find a country" });
+    await waitFor(() => expect(find).toHaveFocus());
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    expect(screen.getByRole("option", { name: "Algeria" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    expect(changed).not.toHaveBeenCalled();
+    await waitFor(() => expect(field).toHaveFocus());
+  });
+
+  it("keeps its text the body size whatever class a screen gives it", () => {
+    render(
+      <SearchSelect
+        aria-label="Band"
+        className="text-small"
+        value="a"
+        onChange={() => {}}
+        options={[{ value: "a", label: "40 m" }]}
+        findLabel="Find"
+        noneFound={() => ""}
+      />,
+    );
+    expect(screen.getByRole("combobox", { name: "Band" })).not.toHaveClass("text-small");
   });
 });

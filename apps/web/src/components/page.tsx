@@ -300,7 +300,7 @@ export function JumpLinks({
    */
   groups?: { id: string; label: string; items: { id: string; label: ReactNode }[] }[];
   /** Instead of following the link: a screen whose address the router owns moves to the section itself. */
-  onJump?: (id: string, event: MouseEvent<HTMLAnchorElement>) => void;
+  onJump?: (id: string, event?: MouseEvent<HTMLAnchorElement>) => void;
   /**
    * The name of one drop-down ("Go to section") that stands for the list on a phone, where a list of many sections
    * was a screen and more of links. Choosing moves to the section and puts the focus on its heading.
@@ -322,10 +322,17 @@ export function JumpLinks({
     const section = id ? document.getElementById(id) : null;
     if (!id || !section) return;
     event.preventDefault();
-    window.history.replaceState(window.history.state, "", `#${id}`);
     const heading = document.getElementById(`${id}-title`) ?? section.querySelector<HTMLElement>("h1, h2, h3, h4") ?? section;
     if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
-    section.scrollIntoView?.({ block: "start" });
+    if (onJump) {
+      // The screen moves to the section itself, as when one of its links is pressed.
+      onJump(id);
+    } else {
+      // As a link to the section does: a new entry in the history (Back returns), the router told of the new address
+      // (a screen that keeps the section in view while those above it load, as Settings does, does so), and the scroll.
+      window.location.hash = id;
+      section.scrollIntoView?.({ block: "start" });
+    }
     heading.focus({ preventScroll: true });
   };
   const links = (list: { id: string; label: ReactNode }[], labelledBy?: string) => (

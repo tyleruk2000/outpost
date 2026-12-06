@@ -9,7 +9,7 @@ import { useWidth } from "@/lib/use-width";
 import { formatNumber, plural } from "@/lib/utils";
 import { COLOR } from "../charts/colors";
 import { HiddenTable, Legend } from "../charts/figure";
-import { fitLabel, remPx } from "../charts/measure";
+import { fitLabel, useRemPx } from "../charts/measure";
 import type { ChunksResponse } from "../data";
 import { extents, layoutRibbon, placeLabel, splitOverlap, stepIndex } from "../lib/ribbon";
 import { approxTokens } from "../lib/text";
@@ -158,7 +158,7 @@ export function DocumentRibbon({ data, demonstration }: { data: ChunksResponse; 
 
   // The names of pages and headings ("Page 2") are measured at the text size in use, and given the room above each
   // row and the room between them that size needs: at 200% text they were measured at their size at 100% and cut.
-  const rem = remPx();
+  const rem = useRemPx();
   const labelPx = 0.6875 * rem;
   const labelRoom = Math.max(16, Math.ceil(labelPx) + 5);
   const rowHeight = labelRoom + LANE * 2 + LANE_GAP + ROW_GAP;

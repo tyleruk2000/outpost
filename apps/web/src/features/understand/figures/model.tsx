@@ -85,7 +85,7 @@ export function CitationChecker({ trace }: { trace: ExplainResponse }) {
         onChange={(event) => setAnswer(event.target.value)}
         rows={4}
         spellCheck={false}
-        className="mt-2 max-w-[46rem] text-small"
+        className="mt-2 max-w-[46rem]"
         placeholder="Paste text containing markers such as [1] and [2]"
       />
       {has ? (

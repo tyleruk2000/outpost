@@ -249,7 +249,7 @@ function PasswordField({
               autoComplete="new-password"
               spellCheck={false}
               onChange={(event) => onChange(event.target.value)}
-              className={cn("min-w-[12rem] flex-1", shown && "font-mono text-small")}
+              className={cn("min-w-[12rem] flex-1", shown && "font-mono")}
             />
             <Button
               onClick={() => {
@@ -295,7 +295,7 @@ function TextField({
           spellCheck={false}
           autoComplete="off"
           onChange={(event) => onChange(event.target.value)}
-          className={cn(monoText && "font-mono text-small", inputMode === "numeric" && "tabular")}
+          className={cn(monoText && "font-mono", inputMode === "numeric" && "tabular")}
         />
       )}
     </Field>
@@ -656,7 +656,10 @@ function TlsFields({ tls, onTls, ca, onCa }: { tls: boolean; onTls: (on: boolean
               spellCheck={false}
               placeholder="-----BEGIN CERTIFICATE-----"
               onChange={(event) => onCa(event.target.value)}
-              className="font-mono text-[0.8125rem]"
+              // Pasted machine text at the fields' 16 px: each of its 64-character lines kept whole, the box scrolling
+              // sideways where they are wider than it, rather than wrapped into lines that no longer match the file.
+              wrap="off"
+              className="overflow-x-auto font-mono whitespace-pre"
             />
           )}
         </Field>

@@ -1,5 +1,5 @@
 import type { ExplainOverview } from "@outpost/shared";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LengthHistogram } from "../figures/lengths";
 import { SaturationCurve } from "../figures/words";
@@ -36,6 +36,15 @@ describe("labels in the figures of How search works", () => {
     at(310, 32);
     const { container } = render(<SaturationCurve />);
     expect(svgText(container)).not.toContain("Ceiling: 2.2, never reached");
+    expect(screen.getByText("Ceiling: 2.2, never reached")).toBeInTheDocument();
+  });
+
+  it("measures again when the text size is changed with the figure on screen", async () => {
+    at(310, 16);
+    const { container } = render(<SaturationCurve />);
+    expect(svgText(container)).toContain("Ceiling: 2.2, never reached");
+    document.documentElement.style.fontSize = "32px";
+    await waitFor(() => expect(svgText(container)).not.toContain("Ceiling: 2.2, never reached"));
     expect(screen.getByText("Ceiling: 2.2, never reached")).toBeInTheDocument();
   });
 

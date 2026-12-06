@@ -8,7 +8,7 @@ import { useWidth } from "@/lib/use-width";
 import { clamp, linear } from "../lib/scale";
 import { COLOR } from "./colors";
 import { HiddenTable, Legend } from "./figure";
-import { remPx, textFits } from "./measure";
+import { textFits, useRemPx } from "./measure";
 import { Tip, TipBody, useTip } from "./tip";
 
 export interface LineSeries {
@@ -52,12 +52,13 @@ export function LinePlot({
 }) {
   const [ref, width] = useWidth(640);
   const tip = useTip();
+  const rem = useRemPx();
   const [at, setAt] = useState<number | null>(null);
   const narrow = width < 480;
   const labelled = !narrow && series.some((item) => item.endLabel);
   // The reference's name sits on its line where it fits whole at the text size in use; where it does not (a phone at
   // 200% text) it is named in the legend instead, not cut at the drawing's edge.
-  const referencePx = 0.75 * remPx();
+  const referencePx = 0.75 * rem;
   const referenceInside = reference ? textFits(reference.label, width - 44 - (labelled ? endLabelRoom : 14) - 8, referencePx, 500) : false;
   const margin = {
     top: referenceInside ? Math.max(18, Math.ceil(referencePx) + 4) : 18,
