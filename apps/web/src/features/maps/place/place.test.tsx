@@ -175,6 +175,21 @@ function Maps() {
   );
 }
 
+/** Maps with a saved place being moved with the cross, and a link to another screen. */
+function MovingMaps({ phone }: { phone: boolean }) {
+  const [moving, setMoving] = useState({ id: SAVED.id, lat: 51, lon: -1 });
+  return (
+    <>
+      <h1>Maps</h1>
+      <button type="button" onClick={() => setMoving((current) => ({ ...current, lat: 51.01 }))}>
+        Move it
+      </button>
+      <Link to="/settings/appearance">Settings → Appearance</Link>
+      <PlaceLeaveGuard draft={null} saved={SAVED} moving={moving} phone={phone} />
+    </>
+  );
+}
+
 describe("a place as a task on a phone", () => {
   it("before a point is chosen: the place is where the cross is, or where the map is pressed", async () => {
     const onUseCentre = vi.fn();
@@ -440,5 +455,43 @@ describe("leaving Maps with a place changed", () => {
     await act(() => router.navigate(-1));
     await userEvent.click(await screen.findByRole("button", { name: "Leave without saving" }));
     expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+  });
+
+  it("asks before another screen with a saved place moved with the cross on a phone and not saved", async () => {
+    const router = createMemoryRouter(
+      [
+        { path: "/maps", element: <MovingMaps phone /> },
+        { path: "/settings/appearance", element: <h1>Appearance</h1> },
+      ],
+      { initialEntries: ["/maps"] },
+    );
+    render(<RouterProvider router={router} />);
+    await userEvent.click(screen.getByRole("button", { name: "Move it" }));
+    await userEvent.click(screen.getByRole("link", { name: "Settings → Appearance" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
+    expect(ask).toHaveTextContent("The changes to “Hut” are not saved yet.");
+    await userEvent.click(within(ask).getByRole("button", { name: "Leave without saving" }));
+    expect(await screen.findByRole("heading", { name: "Appearance" })).toBeInTheDocument();
+  });
+
+  it("goes at once with a place taken up to be moved and not moved, or moved on a wide screen, as the gate does", async () => {
+    for (const [phone, move] of [
+      [true, false],
+      [false, true],
+    ]) {
+      const router = createMemoryRouter(
+        [
+          { path: "/maps", element: <MovingMaps phone={phone} /> },
+          { path: "/settings/appearance", element: <h1>Appearance</h1> },
+        ],
+        { initialEntries: ["/maps"] },
+      );
+      const { unmount } = render(<RouterProvider router={router} />);
+      if (move) await userEvent.click(screen.getByRole("button", { name: "Move it" }));
+      await userEvent.click(screen.getByRole("link", { name: "Settings → Appearance" }));
+      expect(await screen.findByRole("heading", { name: "Appearance" })).toBeInTheDocument();
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      unmount();
+    }
   });
 });

@@ -18,6 +18,14 @@ import { isDraftChanged, type PlaceDraft } from "../panels/places";
 type PlaceEngine = Pick<MapEngine, "getCenter" | "flyTo" | "on"> & Partial<Pick<MapEngine, "settledCenter">>;
 type Moving = { id: string; lat: number; lon: number };
 
+/**
+ * A saved place moved with the cross on a phone (1 m or more from where it is saved) and not saved: a change, asked about
+ * before anything drops it. A wide screen's pin is not: it is moved by dragging, not with the cross.
+ */
+export function isMoveUnsaved(phone: boolean, moving: Moving | null | undefined, saved: MarkerDto | undefined): boolean {
+  return Boolean(phone && moving && saved && haversineMeters(saved.lat, saved.lon, moving.lat, moving.lon) >= 1);
+}
+
 const rounded = (position: LatLon) => ({ lat: Number(position.lat.toFixed(6)), lon: Number(position.lon.toFixed(6)) });
 
 export function usePlaceTask({
@@ -127,8 +135,7 @@ export function usePlaceTask({
     leave: useCallback(
       (then: () => void): CloseResult => {
         const { draft: now, saved: was, moving: move, phone: onPhone } = latest.current;
-        const moved = Boolean(onPhone && move && was && haversineMeters(was.lat, was.lon, move.lat, move.lon) >= 1);
-        return requestClose((now !== null && isDraftChanged(now, was)) || moved, then);
+        return requestClose((now !== null && isDraftChanged(now, was)) || isMoveUnsaved(onPhone, move, was), then);
       },
       [requestClose],
     ),

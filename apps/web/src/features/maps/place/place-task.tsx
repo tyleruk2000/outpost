@@ -29,7 +29,7 @@ import { Locator } from "../radio/locator";
 import { sheetPad, TaskSheet } from "../task/frame";
 import { barAction, RenameBar, TaskBar } from "../task/task-bar";
 import { ColorPicker, IconPicker } from "../ui";
-import type { PlaceTask } from "./use-place-task";
+import { isMoveUnsaved, type PlaceTask } from "./use-place-task";
 
 /** What the Maps screen hands the task: the place in hand and what is done with it. */
 export interface PlaceInHand {
@@ -58,11 +58,24 @@ export interface PlaceInHand {
 
 const CROSS = "Move the map until the cross is on it";
 
-/** Asks before Maps is left (Back, a link to another screen, a reload) with a place changed and not saved. */
-export function PlaceLeaveGuard({ draft, saved }: { draft: PlaceDraft | null; saved: MarkerDto | undefined }) {
+/**
+ * Asks before Maps is left (Back, a link to another screen, a reload) with a place changed and not saved, a saved place
+ * moved with the cross on a phone included, as its gate (`PlaceTask.leave`) asks.
+ */
+export function PlaceLeaveGuard({
+  draft,
+  saved,
+  moving = null,
+  phone = false,
+}: {
+  draft: PlaceDraft | null;
+  saved: MarkerDto | undefined;
+  moving?: { id: string; lat: number; lon: number } | null;
+  phone?: boolean;
+}) {
   return (
     <LeaveGuard
-      when={draft !== null && isDraftChanged(draft, saved)}
+      when={(draft !== null && isDraftChanged(draft, saved)) || isMoveUnsaved(phone, moving, saved)}
       what={saved ? `the changes to “${saved.name}”` : "the details of the new place"}
     />
   );

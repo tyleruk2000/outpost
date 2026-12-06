@@ -2161,7 +2161,7 @@ export default function MapsPage() {
 
       {/* A place changed and not saved is not left behind by going to another screen (Back, a link) unasked. A route
           being drawn needs no question: it is kept in the tab and comes back with Maps (use-draw.ts). */}
-      <PlaceLeaveGuard draft={draft} saved={savedDraft} />
+      <PlaceLeaveGuard draft={draft} saved={savedDraft ?? movingMarker} moving={moving} phone={!isDesktop} />
       <PlaceQuestion saved={savedDraft ?? movingMarker} task={placeTask} />
       <ConfirmDialog
         open={discarding !== null}
