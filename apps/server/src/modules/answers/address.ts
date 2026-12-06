@@ -31,8 +31,10 @@
  */
 import dns from "node:dns";
 import net from "node:net";
+import os from "node:os";
 import type { ModelServerPlace, SettingRight } from "@outpost/shared";
 import { AppError } from "../../core/errors.ts";
+import { isNeverContacted } from "../../core/http.ts";
 import { heldToComputerRefusal } from "../../core/setting-right.ts";
 
 export interface ModelServerAddress {
@@ -57,20 +59,12 @@ privateRanges.addSubnet("100.64.0.0", 10, "ipv4");
 privateRanges.addSubnet("fc00::", 7, "ipv6");
 privateRanges.addSubnet("fe80::", 10, "ipv6");
 
-const linkLocal = new net.BlockList();
-linkLocal.addSubnet("169.254.0.0", 16, "ipv4");
-linkLocal.addSubnet("fe80::", 10, "ipv6");
-// Where cloud machines keep their own settings, outside the link-local range.
-linkLocal.addAddress("fd00:ec2::254", "ipv6");
-linkLocal.addAddress("100.100.100.200", "ipv4");
-const SETTINGS_NAMES = new Set(["metadata", "metadata.google.internal", "metadata.goog", "instance-data", "instance-data.ec2.internal"]);
-
 /** "0.0.0.0" and "::" are where a server listens; asked for, they reach this computer. */
 const unspecified = new net.BlockList();
 unspecified.addSubnet("0.0.0.0", 8, "ipv4");
 unspecified.addAddress("::", "ipv6");
 
-const bare = (hostname: string) => {
+export const bare = (hostname: string) => {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
   return /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(host)?.[1] ?? host;
 };
@@ -79,13 +73,10 @@ const inList = (list: net.BlockList, address: string) => {
   return family !== 0 && list.check(address, family === 4 ? "ipv4" : "ipv6");
 };
 
-/** Whether a host, spelt or looked up, is one Outpost never sends a request to. */
-function isNeverUsed(hostname: string): boolean {
-  const host = bare(hostname);
-  return inList(linkLocal, host) || SETTINGS_NAMES.has(host);
-}
+/** Whether a host, spelt or looked up, is one Outpost never sends a request to (core/http.ts). */
+export const isNeverUsed = (hostname: string): boolean => isNeverContacted(bare(hostname));
 
-const neverUsed = (host: string) =>
+export const neverUsed = (host: string) =>
   `Outpost does not send requests to ${host}: it is a link-local address, or one where a machine keeps its own settings, and no model server is found there. Use the address of the model server on this computer or on your network.`;
 
 /** Where a host is, from its spelling alone. Names are never looked up. */
@@ -142,26 +133,108 @@ export function placeRefusal(address: ModelServerAddress, allowRemote: boolean):
   return !allowRemote && address.place === "elsewhere" ? notYourNetwork(address.host) : null;
 }
 
-type Lookup = (hostname: string) => Promise<Array<{ address: string }>>;
+export type Lookup = (hostname: string) => Promise<Array<{ address: string }>>;
 const systemLookup: Lookup = (hostname) => dns.promises.lookup(hostname, { all: true });
+let resolver: Lookup = systemLookup;
+
+/** How names are looked up for model servers. Tests give their own, so that nothing is looked up on a real network. */
+export function setModelServerResolver(next: Lookup | undefined): void {
+  resolver = next ?? systemLookup;
+}
+export const modelServerResolver = (): Lookup => resolver;
+
+/** How long a look-up may take before Outpost carries on without its answer: a quiet network must not hold a save. */
+export const LOOKUP_LIMIT_MS = 2000;
+
+/** The addresses a name leads to, or none when it cannot be looked up in time. */
+async function lookUp(hostname: string, lookup: Lookup): Promise<string[]> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<Array<{ address: string }>>((resolve) => {
+    timer = setTimeout(() => resolve([]), LOOKUP_LIMIT_MS);
+  });
+  try {
+    const found = await Promise.race([lookup(hostname).catch(() => []), late]);
+    return found.map((entry) => bare(entry.address));
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * Called just before every request to the model server. Throws when the address is on
  * the internet and that has not been allowed, looking a name up so that the answer does
  * not depend on how it is spelt. A name that cannot be looked up is left for the request
- * itself to report as unreachable.
+ * itself to report as unreachable. The request itself is checked again on the address it
+ * connects to (connect.ts).
  */
-export async function assertOwnNetwork(address: ModelServerAddress, allowRemote: boolean, lookup: Lookup = systemLookup): Promise<void> {
-  const hostname = new URL(address.base).hostname.replace(/^\[|\]$/g, "");
+export async function assertOwnNetwork(address: ModelServerAddress, allowRemote: boolean, lookup: Lookup = resolver): Promise<void> {
+  const hostname = bare(new URL(address.base).hostname);
   if (isNeverUsed(hostname)) throw new AppError("forbidden", neverUsed(address.host));
   const refusal = placeRefusal(address, allowRemote);
   if (refusal) throw new AppError("forbidden", refusal);
   if (net.isIP(hostname)) return;
-  const found = await lookup(hostname).catch(() => []);
+  const found = await lookUp(hostname, lookup);
   // Looked up even where the internet is allowed: a name may lead to a link-local address.
-  if (found.some((entry) => isNeverUsed(entry.address))) throw new AppError("forbidden", neverUsed(address.host));
-  if (!allowRemote && found.some((entry) => placeOf(entry.address) === "elsewhere"))
-    throw new AppError("forbidden", notYourNetwork(address.host));
+  if (found.some(isNeverUsed)) throw new AppError("forbidden", neverUsed(address.host));
+  if (!allowRemote && found.some((entry) => placeOf(entry) === "elsewhere")) throw new AppError("forbidden", notYourNetwork(address.host));
+}
+
+/**
+ * The services Outpost runs beside it, which only it is meant to reach: kiwix-serve and
+ * the streets service, named in its configuration (in Docker, `http://kiwix:8080` and
+ * `http://valhalla:8002`, reachable only from Outpost's container). They count as this
+ * computer, by name and by the addresses their names lead to.
+ */
+const services = new Set<string>();
+const SERVICES_KNOWN_FOR_MS = 60_000;
+let knownServices: { at: number; lookup: Lookup; addresses: Set<string> } | undefined;
+export function addThisComputersServices(urls: ReadonlyArray<string | undefined>): void {
+  for (const url of urls) {
+    if (!url) continue;
+    try {
+      const host = bare(new URL(url).hostname);
+      if (services.has(host)) continue;
+      services.add(host);
+      knownServices = undefined;
+    } catch {
+      // Not an address; nothing to add.
+    }
+  }
+}
+
+/** This computer's own name, which some systems give a loopback address of its own (127.0.1.1). */
+const ownNames = (): string[] => {
+  const name = os.hostname().toLowerCase();
+  return [name, `${name}.local`];
+};
+
+/** Whether a host is this computer by its spelling alone: loopback, 0.0.0.0, Docker's name for it, its own name, or a service beside Outpost. */
+export function spelledHere(hostname: string): boolean {
+  const host = bare(hostname);
+  return placeOf(host) === "this-computer" || inList(unspecified, host) || services.has(host) || ownNames().includes(host);
+}
+
+/** The addresses the services beside Outpost are at, looked up at most once a minute. */
+async function serviceAddresses(lookup: Lookup): Promise<Set<string>> {
+  if (knownServices && knownServices.lookup === lookup && Date.now() - knownServices.at < SERVICES_KNOWN_FOR_MS) {
+    return knownServices.addresses;
+  }
+  const addresses = new Set<string>();
+  for (const name of services) {
+    if (net.isIP(name)) addresses.add(name);
+    else for (const address of await lookUp(name, lookup)) addresses.add(address);
+  }
+  knownServices = { at: Date.now(), lookup, addresses };
+  return addresses;
+}
+
+/** Whether an address that was connected to, or looked up, is this computer or a service beside Outpost. */
+export async function addressesHere(addresses: readonly string[], lookup: Lookup = resolver): Promise<boolean[]> {
+  const plain = addresses.map(bare);
+  const local = plain.map((address) => inList(loopback, address) || inList(unspecified, address));
+  if (local.every(Boolean) || services.size === 0) return local;
+  const known = await serviceAddresses(lookup);
+  return plain.map((address, index) => local[index]! || known.has(address));
 }
 
 /** Where a model server usually listens on this computer: Ollama, LM Studio and llama.cpp's server, under /v1. */
@@ -171,13 +244,21 @@ export const USUAL_MODEL_SERVERS: readonly string[] = USUAL_HOSTS.flatMap((host)
 
 /**
  * Whether setting this address is held to the computer Outpost runs on: it is on this
- * computer (by its spelling, or a name that leads there), and it is not where a model
- * server usually listens nor one of `usual` (the addresses whoever starts Outpost listed).
- * A device on the network could otherwise have Outpost send requests to programs on this
- * computer that answer only to it. An address that cannot be read is left to the
- * setting's own check.
+ * computer (by its spelling, or a name or address that leads there, a service beside
+ * Outpost included), and it is not where a model server usually listens nor one of `usual`
+ * (the addresses whoever starts Outpost listed). A device on the network could otherwise
+ * have Outpost send requests to programs on this computer that answer only to it.
+ *
+ * Nothing is looked up where the answer cannot change the outcome: an address that cannot
+ * be read is left to the setting's own check, and a name on the internet is never
+ * contacted unless `allowRemote`.
  */
-export async function heldToThisComputer(value: string, usual: readonly string[], lookup: Lookup = systemLookup): Promise<boolean> {
+export async function heldToThisComputer(
+  value: string,
+  usual: readonly string[],
+  allowRemote: boolean,
+  lookup: Lookup = resolver,
+): Promise<boolean> {
   let address: ModelServerAddress;
   try {
     address = parseModelServerAddress(value);
@@ -186,11 +267,11 @@ export async function heldToThisComputer(value: string, usual: readonly string[]
   }
   if (USUAL_MODEL_SERVERS.includes(address.base) || usual.includes(address.base)) return false;
   const host = bare(new URL(address.base).hostname);
-  const here = (candidate: string) => placeOf(candidate) === "this-computer" || inList(unspecified, bare(candidate));
-  if (here(host)) return true;
-  if (net.isIP(host)) return false;
-  const found = await lookup(host).catch(() => []);
-  return found.some((entry) => here(entry.address));
+  if (spelledHere(host)) return true;
+  if (net.isIP(host)) return (await addressesHere([host], lookup))[0]!;
+  if (!allowRemote && address.place === "elsewhere") return false;
+  const found = await lookUp(host, lookup);
+  return found.length > 0 && (await addressesHere(found, lookup)).some(Boolean);
 }
 
 const SERVER_NAMES: Record<string, string> = {
@@ -198,28 +279,36 @@ const SERVER_NAMES: Record<string, string> = {
   "search.semantic.endpoint": "The embedding server's address",
 };
 
+/** Whether an address is at one of the usual hosts and ports, with another path. */
+const usualButForPath = (address: ModelServerAddress) => {
+  const origin = new URL(address.base).origin;
+  return USUAL_MODEL_SERVERS.some((usual) => new URL(usual).origin === origin);
+};
+
 /**
  * Throws when a settings change sets a model or embedding server's address that is held to
  * this computer (`heldToThisComputer`) and the request may not change such a setting
- * (`core/setting-right.ts`). A value the same as the one saved is not a change.
+ * (`core/setting-right.ts`). A value the same as the one saved is not a change, and nothing
+ * is looked up for a request that may change it anyway.
  */
 export async function assertMaySetServers(
   patch: Record<string, unknown>,
   saved: (key: string) => unknown,
   usual: readonly string[],
   right: () => SettingRight,
-  lookup: Lookup = systemLookup,
+  allowRemote: boolean,
+  lookup: Lookup = resolver,
 ): Promise<void> {
   for (const [key, name] of Object.entries(SERVER_NAMES)) {
     const value = patch[key];
     if (typeof value !== "string" || value.trim() === saved(key)) continue;
-    if (!(await heldToThisComputer(value, usual, lookup))) continue;
     const allowed = right();
-    if (allowed.allowed) continue;
-    throw heldToComputerRefusal(
-      `${name}, ${parseModelServerAddress(value).host}, is on this computer but not where a model server usually listens (Ollama on port 11434, LM Studio on 1234, llama.cpp on 9931, each ending in /v1). An address like that can only be set`,
-      "other programs on that computer may answer only to it",
-      allowed.inContainer,
-    );
+    if (allowed.allowed) return;
+    if (!(await heldToThisComputer(value, usual, allowRemote, lookup))) continue;
+    const address = parseModelServerAddress(value);
+    const lead = usualButForPath(address)
+      ? `${name}, ${address.base}, is on this computer at a model server's usual port but does not end in /v1, as such an address does (for example http://127.0.0.1:11434/v1). Any other address on this computer can only be set`
+      : `${name}, ${address.host}, is on this computer but not where a model server usually listens (Ollama on port 11434, LM Studio on 1234, llama.cpp on 9931, each ending in /v1). An address like that can only be set`;
+    throw heldToComputerRefusal(lead, "other programs on that computer may answer only to it", allowed.inContainer);
   }
 }

@@ -705,6 +705,7 @@ Booleans accept `1`, `true`, `yes` or `on`. Described above:
 | `OUTPOST_ALLOW_REMOTE_CLOCK`, `OUTPOST_METRICS` | `false` | See [device.md](device.md#the-servers-clock). |
 | `OUTPOST_FORGET_PIN`, `OUTPOST_NETWORK_SCAN_LOCAL_ONLY` | `false` | See [security.md](security.md#the-household-pin). |
 | `OUTPOST_ALLOW_REMOTE_MODEL_SERVER` | `false` | See [ai.md](ai.md). |
+| `OUTPOST_OLLAMA_ADDRESSES` | Ollama's two defaults | Where **Look for Ollama on this computer** looks, comma separated. These addresses may also be set as the model or embedding server from any device ([ai.md](ai.md#which-addresses-are-contacted)). |
 | `OUTPOST_LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
 | `OUTPOST_SUPERVISED` | `true` in Docker | Outpost may exit after a restore for its supervisor to restart it. With plain `docker run`, add `--restart unless-stopped` or set it `false`. |
 

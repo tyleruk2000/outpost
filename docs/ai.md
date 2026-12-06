@@ -155,10 +155,17 @@ address ([security.md](security.md#the-threat-model-in-plain-words)), with two l
   usually listens: port 11434 (Ollama), 1234 (LM Studio) or 9931 (llama.cpp), at
   `127.0.0.1`, `localhost`, `[::1]` or `host.docker.internal`, ending in `/v1`, or an
   address listed in `OUTPOST_OLLAMA_ADDRESSES`. Any other address on this computer (another
-  port, another path, `0.0.0.0`, or a name that leads to this computer) can be set only at
-  the computer itself, or from every device when Outpost is started with
-  `OUTPOST_ALLOW_REMOTE_SETTINGS=true`, because other programs on it may answer only to it.
-  Settings says so under the address. An address saved earlier keeps working.
+  port, another path, `0.0.0.0`, this computer's own name, or a name that leads to this
+  computer) can be set only at the computer itself, or from every device when Outpost is
+  started with `OUTPOST_ALLOW_REMOTE_SETTINGS=true`, because other programs on it may answer
+  only to it. In Docker the services Outpost runs beside it (`kiwix` and `valhalla` in
+  `compose.yaml`, or whatever `OUTPOST_KIWIX_URL` and `OUTPOST_VALHALLA_URL` name) count as
+  this computer, by name and by address. Settings says so under the address. An address
+  saved earlier keeps working.
+- **Each request is held to the same rules on the address it connects to.** A name saved
+  as a machine on your network that comes to lead to this computer, or to one of those
+  services, is not connected to; enter an address on this computer as `127.0.0.1` or
+  `localhost`.
 - **Link-local addresses** (`169.254.x.x`, `fe80::`) and the names cloud machines keep their
   own settings at are never used, typed or looked up, whatever the start-up options.
 

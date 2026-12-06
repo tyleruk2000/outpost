@@ -126,7 +126,12 @@ describe("network guards", () => {
   it("refuses them even when downloads from private addresses are allowed", async () => {
     const client = createHttpClient({ allowPrivate: true });
     try {
-      for (const url of ["http://169.254.169.254/latest", "http://[fe80::1]/", "http://metadata.google.internal/", "http://[::ffff:a9fe:a9fe]/"]) {
+      for (const url of [
+        "http://169.254.169.254/latest",
+        "http://[fe80::1]/",
+        "http://metadata.google.internal/",
+        "http://[::ffff:a9fe:a9fe]/",
+      ]) {
         await expect(client.fetch(url), url).rejects.toThrow(/not a public address|not an address Outpost/);
       }
     } finally {

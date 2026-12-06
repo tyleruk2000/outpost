@@ -194,6 +194,7 @@ export async function registerSystem(app: FastifyInstance, ctx: AppContext): Pro
       (key) => settings.all()[key as keyof Settings],
       ctx.config.ollamaAddresses.map((address) => parseModelServerAddress(address).base),
       () => settingRight(request, ctx.config),
+      ctx.config.allowRemoteModelServer,
     );
     return { settings: settings.update(body as Partial<Settings>) };
   });

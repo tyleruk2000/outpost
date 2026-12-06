@@ -689,9 +689,13 @@ Anyone who can open Outpost can still point it at a server of their own, but not
 port on the server itself: from another device, an address on this computer is accepted
 only where a model server usually listens (ports 11434, 1234 and 9931 under `/v1`, and
 `OUTPOST_OLLAMA_ADDRESSES`); any other is set at the computer, or with
-`OUTPOST_ALLOW_REMOTE_SETTINGS` ([ai.md](ai.md#which-addresses-are-contacted)). Link-local
-and cloud-settings addresses are refused outright, as typed and as looked up before each
-request.
+`OUTPOST_ALLOW_REMOTE_SETTINGS` ([ai.md](ai.md#which-addresses-are-contacted)). In Docker,
+where no request comes from the computer itself, that means the option; the services
+beside Outpost (kiwix-serve and the streets service, by their names in its configuration
+and the addresses those lead to) count as this computer too. Each request is checked
+again on the address it actually connects to: never a link-local or cloud-settings
+address, and never this computer or those services unless the saved address is itself on
+this computer.
 
 **Nothing of an answer is kept**: not in the database, a file or the log.
 

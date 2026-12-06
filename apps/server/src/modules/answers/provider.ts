@@ -40,6 +40,7 @@ import type { AnswerFailure, AnswerTestFailure, AnswerTestResult } from "@outpos
 import { AppError } from "../../core/errors.ts";
 import type { GenerationRequest, GenerationStep, ModelProvider, ToolCallRequest } from "../retrieval/types.ts";
 import type { ModelServerAddress } from "./address.ts";
+import { modelServerFetch } from "./connect.ts";
 
 export interface ModelTimeouts {
   /** How long to wait for the first sign of life. A small machine reads the whole prompt before it writes a word. */
@@ -234,9 +235,10 @@ export function openAiChatProvider(
   const { base, host } = address;
   const chatUrl = `${base}/chat/completions`;
   // The one way out of this module to the network.
+  const send = modelServerFetch(address);
   const fetch: typeof globalThis.fetch = async (input, init) => {
     await guard();
-    return globalThis.fetch(input, init);
+    return send(input, init);
   };
 
   const unreachable = () =>

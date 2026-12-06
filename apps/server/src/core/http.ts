@@ -107,7 +107,10 @@ const NEVER_NAMES = new Set(["metadata", "metadata.google.internal", "metadata.g
  * carries it) or by name. Nothing a person would fetch or run a model on is there.
  */
 export function isNeverContacted(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  const host = hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "");
   if (NEVER_NAMES.has(host)) return true;
   const family = net.isIP(host);
   if (family === 4) return neverRanges.check(host, "ipv4");

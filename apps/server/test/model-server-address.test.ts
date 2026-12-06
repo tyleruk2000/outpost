@@ -7,14 +7,50 @@
  * computer itself, as the other settings that reach into it are (core/setting-right.ts).
  * Link-local addresses are never used. Nothing here contacts a model server.
  */
-import { afterEach, describe, expect, it } from "vitest";
-import { assertOwnNetwork, heldToThisComputer, parseModelServerAddress } from "../src/modules/answers/address.ts";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  addThisComputersServices,
+  assertOwnNetwork,
+  heldToThisComputer,
+  LOOKUP_LIMIT_MS,
+  parseModelServerAddress,
+  setModelServerResolver,
+} from "../src/modules/answers/address.ts";
+import { modelServerFetch } from "../src/modules/answers/connect.ts";
+import { openAiChatProvider } from "../src/modules/answers/provider.ts";
+import { demoProvider, providerFromSettings } from "../src/modules/semantic/providers.ts";
+import type { Settings } from "../src/modules/settings/service.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
 const cleanups: Array<() => Promise<void> | void> = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
+
+/** Every name these tests use, answered here: nothing is looked up on a real network. */
+const answers: Record<string, string[]> = {
+  localhost: ["127.0.0.1"],
+  valhalla: ["172.18.0.5"],
+  kiwix: ["172.18.0.4"],
+  "maps.lan": ["172.18.0.5"],
+  "loops.lan": ["127.0.0.1"],
+  "cloud.lan": ["169.254.169.254"],
+  "desktop.lan": ["192.168.1.40"],
+};
+const looked: string[] = [];
+const resolver = async (hostname: string) => {
+  looked.push(hostname);
+  const found = answers[hostname.toLowerCase()];
+  if (!found) throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${hostname}`), { code: "ENOTFOUND" });
+  return found.map((address) => ({ address }));
+};
+beforeEach(() => {
+  looked.length = 0;
+  setModelServerResolver(resolver);
+});
+afterEach(() => setModelServerResolver(undefined));
 
 const phone = { remoteAddress: "192.168.1.20" };
 const lan = { OUTPOST_LAN_ACCESS: "true", OUTPOST_HOST: "0.0.0.0" };
@@ -84,13 +120,14 @@ describe("an address on this computer", () => {
     const usual = [] as string[];
     for (const held of [
       "http://127.0.0.1:8002/v1",
+      "http://127.0.0.1:11434/v1/chat",
       "http://localhost:6379",
       "http://[::1]:9000/v1",
       "http://127.0.0.1:11434/api",
       "http://0.0.0.0:8002/v1",
       "http://host.docker.internal:5432/v1",
     ]) {
-      expect(await heldToThisComputer(held, usual, lookup), held).toBe(true);
+      expect(await heldToThisComputer(held, usual, false, lookup), held).toBe(true);
     }
     for (const free of [
       "http://127.0.0.1:11434/v1",
@@ -101,12 +138,12 @@ describe("an address on this computer", () => {
       "http://192.168.1.40:8000/v1",
       "http://desktop.lan:8000/v1",
     ]) {
-      expect(await heldToThisComputer(free, usual, lookup), free).toBe(false);
+      expect(await heldToThisComputer(free, usual, false, lookup), free).toBe(false);
     }
     // A name that leads back to this computer is held as its address would be.
-    expect(await heldToThisComputer("http://loops-back.example:8002/v1", usual, lookup)).toBe(true);
+    expect(await heldToThisComputer("http://loops-back.example:8002/v1", usual, true, lookup)).toBe(true);
     // An address whoever starts Outpost listed (OUTPOST_OLLAMA_ADDRESSES) is one of the usual ones.
-    expect(await heldToThisComputer("http://127.0.0.1:8002/v1", ["http://127.0.0.1:8002/v1"], lookup)).toBe(false);
+    expect(await heldToThisComputer("http://127.0.0.1:8002/v1", ["http://127.0.0.1:8002/v1"], false, lookup)).toBe(false);
   });
 
   it("is refused from another device, saying why and what allows it", async () => {
@@ -154,5 +191,105 @@ describe("an address on this computer", () => {
     for (const key of KEYS) {
       expect((await outpost.api("PATCH", "/api/settings", { [key]: "http://127.0.0.1:8002/v1" }, phone)).status, key).toBe(200);
     }
+  });
+});
+
+describe("the services Outpost runs beside it", () => {
+  it("are this computer, by their names and by the addresses those names lead to", async () => {
+    // In Docker, compose.yaml puts kiwix-serve and the streets service beside Outpost under these names.
+    addThisComputersServices(["http://kiwix:8080", "http://valhalla:8002", undefined]);
+    for (const held of [
+      "http://kiwix:8080/v1",
+      "http://valhalla:8002",
+      "http://KIWIX:8080/v1",
+      "http://172.18.0.4:8080/v1",
+      "http://maps.lan:8002/v1",
+    ]) {
+      expect(await heldToThisComputer(held, [], false), held).toBe(true);
+    }
+    for (const free of ["http://desktop.lan:8000/v1", "http://192.168.1.40:8000/v1"]) {
+      expect(await heldToThisComputer(free, [], false), free).toBe(false);
+    }
+  });
+
+  it("are refused from another device as the model or embedding server", async () => {
+    // The streets service's address is in every configuration (OUTPOST_VALHALLA_URL).
+    const outpost = await app();
+    for (const key of KEYS) {
+      for (const held of ["http://valhalla:8002/v1", "http://172.18.0.5:8002/v1"]) {
+        const refused = await outpost.api("PATCH", "/api/settings", { [key]: held }, phone);
+        expect(refused.status, `${key} ${held}`).toBe(403);
+        expect(refused.body.error.message).toMatch(/is on this computer/);
+      }
+      expect((await outpost.api("PATCH", "/api/settings", { [key]: "http://192.168.1.40:8000/v1" }, phone)).status).toBe(200);
+    }
+  });
+});
+
+describe("what is looked up when an address is saved", () => {
+  it("nothing, when the device may set any address", async () => {
+    const outpost = await app();
+    looked.length = 0;
+    expect((await outpost.api("PATCH", "/api/settings", { "answers.endpoint": "http://desktop.lan:8000/v1" })).status).toBe(200);
+    expect(looked).toEqual([]);
+  });
+
+  it("nothing, for a name on the internet that would not be contacted anyway", async () => {
+    const outpost = await app();
+    looked.length = 0;
+    expect((await outpost.api("PATCH", "/api/settings", { "answers.endpoint": "https://models.example.com/v1" }, phone)).status).toBe(200);
+    expect(looked).toEqual([]);
+  });
+
+  it("gives up on a name that is not answered in time, rather than holding the save", async () => {
+    setModelServerResolver(() => new Promise(() => {}));
+    const started = Date.now();
+    expect(await heldToThisComputer("http://quiet.lan:8000/v1", [], false)).toBe(false);
+    expect(Date.now() - started).toBeLessThan(LOOKUP_LIMIT_MS + 1000);
+  });
+
+  it("says an address on this computer at a model server's port must end in /v1", async () => {
+    const outpost = await app();
+    const refused = await outpost.api("PATCH", "/api/settings", { "answers.endpoint": "http://127.0.0.1:11434/api" }, phone);
+    expect(refused.status).toBe(403);
+    expect(refused.body.error.message).toMatch(/does not end in \/v1/);
+  });
+});
+
+describe("the address actually connected to", () => {
+  async function server() {
+    const seen: string[] = [];
+    const listening = http.createServer((request, response) => {
+      seen.push(request.url ?? "");
+      response.setHeader("content-type", "application/json");
+      response.end(JSON.stringify({ data: [{ id: "stand-in" }] }));
+    });
+    await new Promise<void>((resolve) => listening.listen(0, "127.0.0.1", resolve));
+    cleanups.push(() => new Promise<void>((resolve) => listening.close(() => resolve())));
+    return { port: (listening.address() as AddressInfo).port, seen };
+  }
+
+  it("is refused when a name leads to this computer and the saved address is not on it, or leads to a link-local address", async () => {
+    const { port, seen } = await server();
+    const at = (host: string) => modelServerFetch(parseModelServerAddress(`http://${host}:${port}/v1`))(`http://${host}:${port}/v1/models`);
+    await expect(at("loops.lan")).rejects.toThrow(/leads to this computer/);
+    await expect(at("cloud.lan")).rejects.toThrow(/link-local/);
+    // Saved as this computer, it is used as before.
+    expect((await at("localhost")).status).toBe(200);
+    expect(seen).toEqual(["/v1/models"]);
+  });
+
+  it("is the check every request to the model and embedding servers goes through", async () => {
+    const { port, seen } = await server();
+    const chat = openAiChatProvider(parseModelServerAddress(`http://loops.lan:${port}/v1`), "stand-in");
+    await expect(chat.listModels()).rejects.toThrow(/leads to this computer/);
+    const settings = {
+      "search.semantic.provider": "openai-compatible",
+      "search.semantic.model": "m",
+      "search.semantic.endpoint": `http://loops.lan:${port}/v1`,
+    } as Settings;
+    const embeddings = providerFromSettings(settings, demoProvider())!;
+    await expect(embeddings.embed(["boil water"], "passage")).rejects.toThrow(/leads to this computer/);
+    expect(seen).toEqual([]);
   });
 });
