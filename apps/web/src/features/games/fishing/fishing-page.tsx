@@ -1101,7 +1101,7 @@ function AtTheWater({
     }
     visits.set(visits.store.end(offered.id));
     if (stored) clearDeviceSave(SESSION_KEY);
-    sayPolite("Packed up. The visit is kept under Past visits.");
+    sayPolite(offered.casts > 0 ? "Packed up. The visit is kept under Past visits." : "Packed up.");
   }, [me, offer, sayPolite, visits]);
 
   /** Another place: the visit here is packed up first. */
@@ -1126,7 +1126,14 @@ function AtTheWater({
       setGoingTo(null);
       const state = rodsRef.current!;
       // A cast or a fight begun while asking: nothing is packed up mid-fight.
-      if (state.rods.some((round) => round.phase === "playing" || round.phase === "charging")) return;
+      if (state.rods.some((round) => round.phase === "playing")) {
+        sayPolite("Not gone: a fish is on the line here. Go back once it is landed or lost.");
+        return;
+      }
+      if (state.rods.some((round) => round.phase === "charging")) {
+        sayPolite("Not gone: a cast was begun here. Go back once it is out.");
+        return;
+      }
       goTo({
         region: visit.place.region as Region,
         water: visit.place.water as Water,
@@ -1134,7 +1141,7 @@ function AtTheWater({
         seed: visit.place.seed,
       });
     },
-    [goTo],
+    [goTo, sayPolite],
   );
 
   // ── The one button ──
@@ -1678,7 +1685,7 @@ function AtTheWater({
         onRemove={removeVisit}
         onAskReset={() => setAsking(true)}
       />
-      <GoThereDialog to={goingTo} here={place.name} onCancel={() => setGoingTo(null)} onGo={goBackNow} />
+      <GoThereDialog to={goingTo} here={place.name} kept={begun.current} onCancel={() => setGoingTo(null)} onGo={goBackNow} />
       <ResetDialog open={asking} onOpenChange={setAsking} log={log} visits={visits.visits} onReset={reset} />
 
       <GameAbout>

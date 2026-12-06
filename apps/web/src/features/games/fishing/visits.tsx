@@ -156,11 +156,14 @@ export const PastVisits = memo(function PastVisits({
 export function GoThereDialog({
   to,
   here,
+  kept,
   onCancel,
   onGo,
 }: {
   to: Visit | null;
   here: string;
+  /** Whether the visit here is kept under Past visits (it has had a cast): a visit with none is not. */
+  kept: boolean;
   onCancel: () => void;
   onGo: (visit: Visit) => void;
 }) {
@@ -173,7 +176,9 @@ export function GoThereDialog({
       title="Pack up here and go there?"
       description={
         to
-          ? `Your rods are out at ${here}. Going to ${to.place.name}, place ${to.place.seed}, packs them up; the visit is kept under Past visits.`
+          ? `Your rods are out at ${here}. Going to ${to.place.name}, place ${to.place.seed}, packs them up; ${
+              kept ? "the visit is kept under Past visits." : "nothing has been cast here, so no visit is kept."
+            }`
           : ""
       }
       cancelLabel="Keep fishing here"

@@ -717,13 +717,25 @@ describe("Fishing sessions", () => {
     const goBack = () => screen.getByRole("link", { name: /^Go back to .*, place 42$/ });
     fireEvent.click(goBack());
     const ask = screen.getByRole("alertdialog", { name: "Pack up here and go there?" });
+    // Nothing cast here yet: no visit is kept, and the question does not say one is.
+    expect(ask).toHaveTextContent(/nothing has been cast here, so no visit is kept/);
+    expect(ask).not.toHaveTextContent(/kept under Past visits/);
     fireEvent.click(within(ask).getByRole("button", { name: "Keep fishing here" }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(screen.getByText(/ · place 43 · Quick$/)).toBeInTheDocument();
-    // Mid-fight, Go back cannot be pressed at all.
+    // A fish struck while the question is open: nothing is packed up mid-fight, and that is said.
     castAndWaitForBite();
+    fireEvent.click(goBack());
+    expect(screen.getByRole("alertdialog", { name: "Pack up here and go there?" })).toHaveTextContent(/kept under Past visits/);
     down();
-    expect(screen.getByRole("meter", { name: "Line tension" })).toBeInTheDocument();
+    // (The page behind the open question is hidden from the accessibility tree: the status says the fish is on.)
+    expect(status()).toHaveTextContent(/^Fish on!/);
+    fireEvent.click(
+      within(screen.getByRole("alertdialog", { name: "Pack up here and go there?" })).getByRole("button", { name: "Pack up and go" }),
+    );
+    expect(screen.getByText(/ · place 43 · Quick$/)).toBeInTheDocument();
+    expect(said()).toMatch(/Not gone: a fish is on the line here\. Go back once it is landed or lost\./);
+    // Mid-fight, Go back cannot be pressed at all.
     expect(screen.queryByRole("link", { name: /^Go back to .*, place 42$/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Go back to .*, place 42$/ })).toBeDisabled();
     up();
