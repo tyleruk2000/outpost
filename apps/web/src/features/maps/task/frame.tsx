@@ -129,6 +129,8 @@ export function TaskSheet({
       className={cn(
         "absolute inset-x-0 bottom-0 z-20 flex flex-col border-t border-border bg-page",
         whole ? "top-0" : cn(low ? "max-h-[45%]" : "max-h-[70%]", "rounded-t-[14px] shadow-float"),
+        // Under a handle, what follows starts at the handle's lower half, not 12 px further down: the sheet no taller for it.
+        onRaise && "[&>button+*]:pt-0",
         className,
       )}
     >

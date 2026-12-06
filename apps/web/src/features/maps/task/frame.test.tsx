@@ -55,6 +55,20 @@ describe("a task's sheet that can be raised", () => {
     expect(handle.className).toMatch(/(^|\s)min-h-11(\s|$)/);
     // Over nothing the sheet holds: laid over the top of the form, it took the presses meant for what scrolled under it.
     expect(handle.className).not.toMatch(/(^|\s)-m[ty]?b?-/);
+    // And no taller for it: what follows the handle loses its own top padding (sheetPad's 12 px), as the handle's
+    // lower half is that room already.
+    expect(screen.getByRole("region", { name: "Hut" }).className).toMatch(/(^|\s)\[&>button\+\*\]:pt-0(\s|$)/);
+  });
+
+  it("keeps the top padding of what it holds when it has no handle", () => {
+    render(
+      <Frame>
+        <TaskSheet label="Hut">
+          <p>Name</p>
+        </TaskSheet>
+      </Frame>,
+    );
+    expect(screen.getByRole("region", { name: "Hut" }).className).not.toMatch(/pt-0/);
   });
 });
 
