@@ -22,7 +22,7 @@
     "e2e": "pnpm --filter @outpost/e2e test"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
+    "@biomejs/biome": "^2.6.9",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2"
   },
