@@ -70,6 +70,21 @@ export const NETWORK_BLOCK_BYTES = 1024 * 1024;
 /** How much is let through per request to the speed limiter. */
 const THROTTLE_SLICE_BYTES = 16 * 1024;
 
+/**
+ * The most a file may be, given the size its catalogue states: exactly that where the size is exact, a tenth more
+ * (and a megabyte) where it is an estimate, as the fetcher already allows a stated size when the server says none.
+ */
+export function mostBytes(stated: number, exact: boolean): number {
+  return exact ? stated : Math.ceil(stated * 1.1) + 1024 * 1024;
+}
+
+const megabytes = (bytes: number) => `${Math.max(1, Math.round(bytes / 1_000_000)).toLocaleString("en-GB")} MB`;
+
+/** Said when a server offers or sends more than the download may be. */
+function tooLarge(offered: number, cap: number): string {
+  return `The server offered or sent ${megabytes(offered)}, more than this download can be (${megabytes(cap)} at most). It was stopped: the file is not the one expected.`;
+}
+
 function sameHost(a: string, b: string): boolean {
   return new URL(a).host.toLowerCase() === new URL(b).host.toLowerCase();
 }
@@ -171,6 +186,14 @@ async function attempt(client: HttpClient, context: FetchContext, stated: number
     total = contentLength(response.headers);
   }
 
+  // The most this download may be, whatever the server says: a server that offers more is refused before a byte is
+  // written, so a wrong or hostile one cannot fill the storage by claiming a large file.
+  const cap = context.maxBytes ?? null;
+  if (cap !== null && total !== null && total > cap) {
+    await response.body?.cancel();
+    throw new PermanentJobError(tooLarge(total, cap), "too_large");
+  }
+
   const viaMirror = !sameHost(download.url, url);
   context.remember({
     etag: viaMirror ? null : response.headers.get("etag"),
@@ -184,7 +207,8 @@ async function attempt(client: HttpClient, context: FetchContext, stated: number
   context.written.cutTo(received);
   // What the server says is exact. What the download stated (a catalogue's size) may be a little out, so it is given room.
   // With neither, there is still a ceiling, so a server that never stops cannot fill the storage.
-  const limit = total ?? (stated === null ? unstatedMax : Math.ceil(stated * 1.1) + 1024 * 1024);
+  const natural = total ?? (stated === null ? unstatedMax : Math.ceil(stated * 1.1) + 1024 * 1024);
+  const limit = cap === null ? natural : Math.min(natural, cap);
   // A server that says no length leaves the size in the row as it was: written over with
   // "unknown", the stated size was gone by the next attempt, which then took anything.
   const known = total ?? undefined;
@@ -202,6 +226,10 @@ async function attempt(client: HttpClient, context: FetchContext, stated: number
             const slice = chunk.subarray(offset, offset + THROTTLE_SLICE_BYTES);
             // Stopped as soon as more arrives than the server said, or, when it said nothing, than the download stated.
             if (limit !== null && received + slice.length > limit) {
+              // Past the most it may be, with no length from the server (or none it kept to): stopped, not tried again.
+              if (cap !== null && total === null && limit === cap) {
+                throw new PermanentJobError(tooLarge(received + slice.length, cap), "too_large");
+              }
               if (total === null && stated === null) {
                 throw new PermanentJobError(
                   `This download states no size and has gone past ${Math.round(unstatedMax / 1024 ** 3)} GB, the most Outpost takes from a file of unknown size. It was stopped.`,

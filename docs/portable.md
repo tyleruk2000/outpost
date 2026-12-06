@@ -25,8 +25,9 @@ installed and no internet needed.
   progress, power plans, every household with its people (the drive screen names them), supplies, weather places and barometer readings, emergency
   plans, nuclear scenarios, reference layers, network devices, games, and PGP keys (a
   private key only in its passphrase-protected form).
-- **Your choice:** all documents or none (books from Calibre with their covers), contacts (on by default), and the collections
-  and maps you tick.
+- **Your choice:** all documents or none (books from Calibre with their covers), contacts (on by default), the collections
+  and maps you tick, and catalogue items not held at home, downloaded straight onto the
+  drive ([getting things for the drive only](#getting-things-for-the-drive-only)).
 - **Never copied:** the mesh radio set-up and radios heard, the MCP switch, Heard on the
   radio's receivers and what they heard, download history, jobs, earlier versions of
   pages, import and merge records, network shares, [Chat](ai.md#chat) conversations, the
@@ -58,9 +59,65 @@ first with `node scripts/build-app.mjs`.
 1. **Where.** An empty folder, a new one, or an existing Outpost drive to update.
    Outpost writes only there, and refuses a folder with other files, Outpost's own
    data, or one overlapping a storage location.
-2. **What to take.** The kinds of computer to start on, documents or not, and which
-   collections and maps.
-3. **Check and write.** It shows what will be written, the free space and any warnings.
+2. **What to take.** The kinds of computer to start on, documents or not, contacts or
+   not, and which collections and maps. With contacts left off it says so: **plans are
+   included as written, with any names and numbers typed into them** (a name or number in
+   an emergency plan's own text travels with the plan).
+3. **Also get for this drive.** Catalogue items that are not held at home, grouped and
+   sized as in Explore: see [below](#getting-things-for-the-drive-only).
+4. **Check and write.** It shows what will be written, the free space and any warnings.
+
+### Getting things for the drive only
+
+The third step lists Explore's reference collections (ZIM) and files (PDF, EPUB, HTML,
+Markdown and others) that this Outpost does not hold. What you tick is downloaded
+straight onto the drive while it is written, and nothing of it is kept here: it works
+when home has no room for it at all.
+
+- **Only when you press Write.** Nothing is asked of the internet before then; sizes are
+  the catalogue's as last refreshed ("about" where only estimated). Downloads go through
+  the same fetcher as Explore's (the first request to the catalogue's hosts, each
+  redirect only to a public address) and are checked against the catalogue's checksum
+  where it gives one, and against what was written to the drive as it arrived. An item
+  whose catalogue entry has no checksum is named before you write: it is taken as it
+  arrives. See [security.md](security.md#downloads-the-ssrf-guard).
+- **Space and file size.** The total is shown and the drive's free space checked before
+  writing starts; a size not known until the download starts is said, and checked then.
+  No item may be larger than the catalogue says (a tenth more where its size is an
+  estimate; with no size, more than the drive can spare): a server that offers or sends
+  more is stopped and the part removed. Where the drive is seen to be FAT32, an item of
+  4 GB or more is refused before starting; where the format cannot be told, it is a
+  warning. A drive that fills up anyway says so, and keeps what it held.
+- **Where it goes.** Into `library/collections/zim` or `library/collections/files` on
+  the drive. The partial file (`<name>.part`, with a small `<name>.fetch.json` beside it)
+  is on the drive too, never on this computer. A file already on the drive is never
+  replaced: the download takes another name. `library/.outpost-fetched.json` lists what
+  was got, so a later update knows.
+- **On the drive.** Each item is recorded as installed in the drive's database only, with
+  its search entry, before the drive's indexes are rebuilt. A reference collection is
+  read by the drive's reader; a file becomes a document in the drive's library the first
+  time the drive's Outpost starts, which reads its text then.
+- **Under Downloads and tasks** the write shows each item as it downloads. It can be
+  paused or cancelled; a lost connection is tried again from where it stopped; after a
+  restart it carries on. If the drive is pulled out, plug it back in and choose **Try
+  again** (or write the drive again): downloads continue from the partial files. An item
+  that still fails is named, with the reason, and the drive is finished without it.
+  A partial download of something no longer ticked is removed when the drive is next
+  written.
+- **Updating** the drive offers the step again, with what was got before ticked and kept
+  as it is. Unticked, it stays in `library` but leaves the drive's library index.
+- **Bringing changes back** lists these under "Downloaded on the drive", not copied
+  unless ticked, like anything downloaded on the drive itself.
+- **Licences.** As for copied collections: Outpost gets what you tick without checking
+  licences, and names the items whose catalogue entry notes conditions.
+
+**Not offered yet:** map regions, terrain, imagery, place names, map layers and road and
+street files. They are not catalogue entries but cut from remote archives and queries by
+Offline maps, and their indexes (place names, reference features, the road graph) can
+only be built in this Outpost's own database for now; a drive leaves road networks
+behind in any case. Get them on the drive's own Outpost when it has a connection. Items
+that ship with Outpost are not listed: the drive adds them from Explore with no
+connection. Language models are not in the catalogue.
 
 Writing runs as a task under **Downloads and tasks**; you can close the window. An interrupted
 write continues where it stopped; `outpost-portable.json` is written last. Eject the

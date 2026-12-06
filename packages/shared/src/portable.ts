@@ -31,6 +31,80 @@ export interface PortableRequest {
    * documents the drive carried (`PortablePlan.earlierCopies.removeByDefault`), kept otherwise.
    */
   earlierCopy?: "remove" | "keep";
+  /**
+   * Catalogue entries not held at home to download straight onto the drive while it is
+   * written ("Also get for this drive"). Nothing of them is kept at home.
+   */
+  fetchEntryIds?: string[];
+}
+
+/** What a catalogue entry fetched for a drive is, in the wizard's words. */
+export type PortableFetchKind = "reference" | "document";
+
+/** One catalogue entry the wizard offers to download straight onto a drive. */
+export interface PortableFetchableEntry {
+  id: string;
+  name: string;
+  publisher: string;
+  kind: PortableFetchKind;
+  /** The catalogue's format: "zim", "pdf", "epub", "html", "markdown", "other". */
+  format: string;
+  /** Exact when the catalogue has resolved it, else the manifest's estimate; null when neither is known. */
+  sizeBytes: number | null;
+  sizeIsEstimate: boolean;
+  license: string;
+  licenseNote: string | null;
+}
+
+/** Catalogue entries not held at home, grouped as Explore groups them. */
+export interface PortableFetchable {
+  groups: Array<{ slug: string; label: string; entries: PortableFetchableEntry[] }>;
+  /** Kinds of thing that cannot be fetched for a drive yet, and why, in plain words. */
+  notOffered: string[];
+  /** Entries not held here that their source did not have when the catalogue was last refreshed: not offered. */
+  unavailable: number;
+}
+
+/** An item fetched for a drive by an earlier write, recorded on the drive itself. */
+export interface PortableFetchedOnDrive {
+  entryId: string;
+  title: string;
+  sizeBytes: number;
+  kind: PortableFetchKind;
+}
+
+/** `GET /api/portable/inspect`. */
+export interface PortableInspection {
+  path: string;
+  /** The drive's manifest, or null when the folder is not an Outpost drive. */
+  drive: Record<string, unknown> | null;
+  /** What earlier writes fetched straight onto this drive and is still there. */
+  fetched: PortableFetchedOnDrive[];
+}
+
+/** How one ticked catalogue entry stands, before writing. */
+export interface PortablePlanFetch {
+  entryId: string;
+  title: string;
+  kind: PortableFetchKind;
+  /** Size as the catalogue knows it; null when it is not known until the download starts. */
+  bytes: number | null;
+  sizeIsEstimate: boolean;
+  /** Fetched by an earlier write and still on the drive: kept, not downloaded again. */
+  alreadyOnDrive: boolean;
+  /** Bytes already on the drive from an interrupted download, which continues from there. */
+  partialBytes: number;
+  license: string;
+  licenseNote: string | null;
+}
+
+/** How one ticked catalogue entry came out, in a finished write's result (`fetched`). */
+export interface PortableFetchOutcome {
+  entryId: string;
+  title: string;
+  state: "fetched" | "kept" | "failed";
+  bytes: number;
+  error?: string;
 }
 
 /** One earlier copy of a drive's data that Outpost kept on the drive when it updated it. */
@@ -55,6 +129,10 @@ export interface PortablePlan {
   reader: Array<{ platform: PortablePlatform; label: string; supported: boolean; cached: boolean }>;
   collections: Array<{ id: string; title: string; kind: string; bytes: number; available: boolean; alreadyOnDrive: boolean }>;
   documents: { count: number; bytes: number };
+  /** Catalogue entries to download straight onto the drive. */
+  fetch: PortablePlanFetch[];
+  /** "fat" where the drive's file system was seen to be FAT (no file of 4 GB or more); null when it could not be told. */
+  fileSystem: "fat" | null;
   bytesToWrite: number;
   enoughSpace: boolean;
   needsConnection: boolean;

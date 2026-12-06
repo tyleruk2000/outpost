@@ -212,8 +212,12 @@ export const TASK_KINDS: Record<string, TaskKind> = {
   },
   "portable.build": {
     name: "Writing a portable drive",
-    about: "Copies Outpost, its programs and the chosen library onto a drive that runs on another computer.",
+    about:
+      "Copies Outpost, its programs and the chosen library onto a drive that runs on another computer, and downloads onto it what was chosen to get for it.",
     unit: "bytes",
+    // Writing again skips what is already on the drive, and a download continues from its partial file there.
+    pause: "resumes",
+    retry: true,
     from: { to: "/storage", label: "Open Storage" },
   },
   "portable.runtimes": {

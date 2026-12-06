@@ -326,8 +326,30 @@ Only `http` and `https`, no credentials in addresses, at most eight redirects.
 Integrity comes from the publisher's checksum: a Kiwix download without a SHA-256 is
 refused, and a mismatch is deleted. Files are written as `.part`, renamed only when
 verified, and never overwrite. A download stops once more arrives than stated (plus a
-tenth and 1 MB) or at 8 GB with no size. There is no overall time limit; a connection
-silent for 60 seconds is retried.
+tenth and 1 MB) or at 8 GB with no size. A catalogue download is also held to the
+catalogue's size whatever the server says: a server that declares more (than the size, or
+a tenth and 1 MB more where the size is only an estimate) is refused before a byte is
+written, and a body that runs past it is stopped; neither is tried again. When a server
+says a file is larger than was known, the location's free space is checked again. There is
+no overall time limit; a connection silent for 60 seconds is retried.
+
+**Getting catalogue items for a portable drive**
+([portable.md](portable.md#getting-things-for-the-drive-only)) goes through the same
+client and rules: the first request only to the manifests' hosts, every later redirect hop
+only to a public address (not to those hosts: Kiwix serves from many mirrors). It may take
+no more than the catalogue's size, exact where the size is the file's own (an `http` entry
+with a SHA-256, or the size Kiwix gives with its checksum), a tenth and 1 MB more where it
+is an estimate, and, with no size, no more than the drive can spare (and under 4 GB on a
+FAT32 drive). A refused, full or too-large download's partial file is deleted; a lost
+connection keeps it to continue. **What is checked:** the SHA-256 where the catalogue gives
+one (Kiwix entries always), and what the drive gives back against what was written to it.
+**What is not:** an `http` entry with no SHA-256 in its manifest is accepted as it arrives;
+the plan names every such ticked item before Write. Every path on the drive is resolved
+with its links followed and must stay inside the drive's folder before anything is made or
+written there; Outpost's own small files (the list of what was got, notes beside partial
+files, launchers, README, manifest) are written under new, unguessable names that are
+never opened through a link, then renamed into place, so a link left at a name is replaced,
+never followed.
 
 **Saving a link or a web page**
 ([notes-and-imports.md](notes-and-imports.md#saving-a-web-page)) fetches from a host no

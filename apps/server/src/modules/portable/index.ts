@@ -11,23 +11,55 @@
  * already an Outpost drive. The data the drive held before an update is kept on the
  * drive, never discarded.
  */
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import type { PortableEarlierCopy } from "@outpost/shared";
+import {
+  CATALOG_CATEGORIES,
+  type PortableEarlierCopy,
+  type PortableFetchable,
+  type PortableFetchOutcome,
+  type PortableInspection,
+  type PortablePlanFetch,
+} from "@outpost/shared";
 import { inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict } from "../../core/errors.ts";
-import { isInside, openRegularFile, resolveInside, sizeOnDisk } from "../../core/fs-safe.ts";
+import {
+  CREATE_NEW_NO_FOLLOW,
+  isInside,
+  openRegularFile,
+  readRegularFile,
+  resolveInside,
+  resolveInsideReal,
+  sizeOnDisk,
+  writeOwnFile,
+} from "../../core/fs-safe.ts";
 import { createHttpClient, type HttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
-import { PermanentJobError, toJobDto } from "../../core/jobs.ts";
+import { type JobRun, PermanentJobError, toJobDto } from "../../core/jobs.ts";
+import { RateLimiter } from "../../core/throttle.ts";
 import { collections, documents } from "../../db/schema.ts";
 import { isInsideRoots, SPACE_RESERVE_BYTES } from "../storage/service.ts";
 import { VERSION } from "../system/index.ts";
 import { prepareDriveDatabase } from "./database.ts";
+import {
+  classifyFetchFailure,
+  FAT32_LIMIT,
+  fetchOne,
+  fileSystemOf,
+  isFetchable,
+  kindOfEntry,
+  locateOnDrive,
+  NOT_OFFERED,
+  partialsOnDrive,
+  readFetchRecord,
+  removePartial,
+  writeFetchRecord,
+} from "./fetch.ts";
 import {
   currentPlatform,
   linuxLauncher,
@@ -51,8 +83,24 @@ import {
 
 const MANIFEST = "outpost-portable.json";
 const LOCATION_MARKER = ".outpost-location.json";
-/** FAT32 cannot hold a file of 4 GiB or more; many USB sticks ship formatted that way. */
-const FAT32_LIMIT = 4 * 1024 ** 3 - 1;
+/**
+ * Put in a new drive's folder when writing starts and taken away when it ends: a folder
+ * holding it and nothing but Outpost's own names is a write that stopped part-way, and
+ * carries on, where any other folder with files in it is refused.
+ */
+const WRITING_MARKER = ".outpost-writing.json";
+const OWN_NAMES = new Set([
+  "app",
+  "runtime",
+  "library",
+  "data",
+  "data-incoming",
+  "README.txt",
+  "Start Outpost.command",
+  "Start Outpost.bat",
+  "start-outpost.sh",
+  MANIFEST,
+]);
 /** Rough size of one downloaded runtime, for space planning before it is cached. */
 const RUNTIME_ESTIMATE_BYTES = 120 * 1024 * 1024;
 
@@ -69,6 +117,8 @@ const requestSchema = z.object({
   replaceExisting: z.boolean().default(false),
   /** Outpost's earlier copies of the drive's data, once the new is in place: left out, decided as `earlierDefault` says. */
   earlierCopy: z.enum(["remove", "keep"]).optional(),
+  /** Catalogue entries not held at home, downloaded straight onto the drive (`fetch.ts`). */
+  fetchEntryIds: z.array(z.string().min(1).max(120)).max(500).default([]),
 });
 export type PortableRequest = z.infer<typeof requestSchema>;
 
@@ -141,6 +191,8 @@ export interface PortablePlan {
   reader: Array<{ platform: PortablePlatform; label: string; supported: boolean; cached: boolean }>;
   collections: Array<{ id: string; title: string; kind: string; bytes: number; available: boolean; alreadyOnDrive: boolean }>;
   documents: { count: number; bytes: number };
+  fetch: PortablePlanFetch[];
+  fileSystem: "fat" | null;
   /** Bytes that still have to be written, after skipping what is already on the drive. */
   bytesToWrite: number;
   enoughSpace: boolean;
@@ -148,6 +200,22 @@ export interface PortablePlan {
   earlierCopies: { copies: PortableEarlierCopy[]; leftOff: Array<"contacts" | "documents">; removeByDefault: boolean };
   problems: string[];
   warnings: string[];
+}
+
+/**
+ * Copies a program onto the drive: to a new file under an unguessable name, made exclusively
+ * (so never through a link), then put in place.
+ */
+async function copyIntoPlace(from: string, to: string, mode: number): Promise<void> {
+  const temporary = path.join(path.dirname(to), `.${path.basename(to)}.${randomUUID()}.tmp`);
+  try {
+    await fs.promises.copyFile(from, temporary, fs.constants.COPYFILE_EXCL);
+    await fs.promises.chmod(temporary, mode).catch(() => undefined);
+    await fs.promises.rename(temporary, to);
+  } catch (error) {
+    await fs.promises.rm(temporary, { force: true }).catch(() => undefined);
+    throw error;
+  }
 }
 
 async function readManifest(target: string): Promise<DriveManifest | undefined> {
@@ -228,7 +296,12 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     const manifest = await readManifest(target);
     const existing = await fs.promises.readdir(target).catch(() => undefined);
     const exists = existing !== undefined;
-    if (exists && !manifest && existing.filter((name) => !name.startsWith(".")).length > 0) {
+    // A new drive whose writing stopped part-way (a restart, the drive pulled out) holds only Outpost's own names.
+    const resuming =
+      !manifest &&
+      Boolean((await fs.promises.lstat(path.join(target, WRITING_MARKER)).catch(() => undefined))?.isFile()) &&
+      (existing ?? []).every((name) => name.startsWith(".") || OWN_NAMES.has(name));
+    if (exists && !manifest && !resuming && existing.filter((name) => !name.startsWith(".")).length > 0) {
       problems.push(
         "That folder already has files in it that are not an Outpost drive. Choose an empty folder, or make a new one, so nothing of yours is mixed up or overwritten.",
       );
@@ -261,6 +334,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       (stats) => ({ freeBytes: stats.bavail * stats.bsize, totalBytes: stats.blocks * stats.bsize }),
       () => ({ freeBytes: null, totalBytes: null }),
     );
+    const fileSystem = await fileSystemOf(target);
 
     const copies: FileCopy[] = [];
 
@@ -330,7 +404,12 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
           copies.push(...mine);
           includedCollectionIds.push(row.id);
           for (const file of files) {
-            if (file.bytes > FAT32_LIMIT)
+            if (file.bytes <= FAT32_LIMIT) continue;
+            if (fileSystem === "fat")
+              problems.push(
+                `"${row.title}" is 4 GB or larger, and this drive is formatted as FAT32, which cannot hold a file that large. Untick it, or reformat the drive as exFAT.`,
+              );
+            else
               warnings.push(
                 `"${row.title}" is larger than 4 GB. If the drive is formatted as FAT32 it cannot hold it; exFAT, NTFS, APFS and ext4 can.`,
               );
@@ -387,11 +466,89 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       }
     }
 
+    // Catalogue entries to download straight onto the drive. Nothing here asks the network:
+    // sizes are the catalogue's, as last refreshed.
+    const library = path.join(target, "library");
+    const record = await readFetchRecord(library);
+    const partials = await partialsOnDrive(library);
+    const located = new Map<string, string>();
+    for (const item of record) {
+      const at = await locateOnDrive(library, item);
+      if (at) located.set(item.entryId, at);
+    }
+    const catalog = ctx.services.catalog;
+    const listed = request.fetchEntryIds.length
+      ? new Map(catalog.list({ adopt: false }).entries.map((entry) => [entry.id, entry]))
+      : new Map();
+    const fetchPlan: PortablePlanFetch[] = [];
+    const noted: string[] = [];
+    /** Entries whose catalogue gives no checksum: taken as they arrive. */
+    const unchecked: string[] = [];
+    for (const entryId of new Set(request.fetchEntryIds)) {
+      const entry = catalog.getEntry(entryId);
+      const dto = listed.get(entryId);
+      if (!entry || !dto) {
+        problems.push("One of the catalogue items chosen to get for the drive is no longer in the catalogue. Go back and choose again.");
+        continue;
+      }
+      if (!isFetchable(entry)) {
+        problems.push(`"${entry.name}" ships with Outpost, so there is nothing to download. Add it on the drive from Explore.`);
+        continue;
+      }
+      const onDrive = located.has(entryId);
+      if (!onDrive && ctx.services.collections.list({ catalogEntryId: entryId }).length > 0) {
+        problems.push(`"${entry.name}" is already here at home. Tick it under collections and maps to copy it instead.`);
+        continue;
+      }
+      const bytes = onDrive ? (record.find((item) => item.entryId === entryId)?.sizeBytes ?? dto.sizeBytes) : dto.sizeBytes;
+      if (!onDrive && bytes !== null && bytes > FAT32_LIMIT) {
+        if (fileSystem === "fat")
+          problems.push(
+            `"${entry.name}" is 4 GB or larger, and this drive is formatted as FAT32, which cannot hold a file that large. Untick it, or reformat the drive as exFAT.`,
+          );
+        else
+          warnings.push(
+            `"${entry.name}" is larger than 4 GB. If the drive is formatted as FAT32 it cannot hold it; exFAT, NTFS, APFS and ext4 can.`,
+          );
+      }
+      if (!onDrive && dto.availability === "unavailable")
+        warnings.push(`"${entry.name}" was not available from its source when the catalogue was last refreshed: ${dto.unavailableReason}`);
+      if (entry.licenseNote) noted.push(entry.name);
+      if (!onDrive && entry.source.type === "http" && !entry.source.sha256) unchecked.push(entry.name);
+      fetchPlan.push({
+        entryId,
+        title: entry.name,
+        kind: kindOfEntry(entry),
+        bytes,
+        sizeIsEstimate: !onDrive && dto.sizeIsEstimate,
+        alreadyOnDrive: onDrive,
+        partialBytes: onDrive ? 0 : (partials.get(entryId)?.bytes ?? 0),
+        license: entry.license,
+        licenseNote: entry.licenseNote ?? null,
+      });
+    }
+    if (unchecked.length > 0) {
+      warnings.push(
+        `The catalogue gives no checksum for ${unchecked.map((name) => `"${name}"`).join(", ")}, so ${unchecked.length === 1 ? "it is" : "they are"} taken as ${unchecked.length === 1 ? "it arrives" : "they arrive"}, checked only for size and against what was written to the drive.`,
+      );
+    }
+    if (noted.length > 0) {
+      warnings.push(
+        `Outpost gets what you tick without checking licences. The catalogue notes conditions for ${noted.map((name) => `"${name}"`).join(", ")}: check them before you pass the drive on.`,
+      );
+    }
+
     return {
       target,
       manifest,
       exists,
       space,
+      fileSystem,
+      library,
+      record,
+      located,
+      partials,
+      fetchPlan,
       copies,
       runtimes,
       reader,
@@ -423,9 +580,22 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       );
     }
     const runtimeBytes = gathered.runtimes.length * RUNTIME_ESTIMATE_BYTES;
-    const bytesToWrite = pending + databaseBytes + runtimeBytes;
+    const toFetch = gathered.fetchPlan.filter((item) => !item.alreadyOnDrive);
+    const fetchBytes = toFetch.reduce((sum, item) => sum + Math.max(0, (item.bytes ?? 0) - item.partialBytes), 0);
+    const bytesToWrite = pending + databaseBytes + runtimeBytes + fetchBytes;
     const enoughSpace = gathered.space.freeBytes === null || gathered.space.freeBytes >= bytesToWrite + SPACE_RESERVE_BYTES;
     if (!enoughSpace) gathered.problems.push("The drive does not have enough free space for this selection.");
+    const unsized = toFetch.filter((item) => item.bytes === null);
+    if (unsized.length > 0) {
+      gathered.warnings.push(
+        `The size of ${unsized.map((item) => `"${item.title}"`).join(", ")} is not known until the download starts, so it is not counted above. The drive's free space is checked again then.`,
+      );
+    }
+    if (toFetch.length > 0) {
+      gathered.warnings.push(
+        `${toFetch.length === 1 ? "The catalogue item" : `The ${toFetch.length} catalogue items`} to get for this drive ${toFetch.length === 1 ? "is" : "are"} downloaded from ${toFetch.length === 1 ? "its publisher" : "their publishers"} straight onto the drive while it is written, and not kept here. This step needs a connection.`,
+      );
+    }
     if (missingRuntimes.length > 0) {
       gathered.warnings.push(
         `The programs that run Outpost on ${missingRuntimes.map((runtime) => runtime.label).join(", ")} will be downloaded from nodejs.org (about 50 MB each) and kept for next time. This step needs a connection.`,
@@ -445,202 +615,324 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       reader: gathered.reader,
       collections: gathered.collectionPlan,
       documents: { count: gathered.includedDocumentIds.length, bytes: gathered.documentBytes },
+      fetch: gathered.fetchPlan,
+      fileSystem: gathered.fileSystem,
       bytesToWrite,
       enoughSpace,
-      needsConnection: missingRuntimes.length > 0 || missingReader.length > 0,
+      needsConnection: missingRuntimes.length > 0 || missingReader.length > 0 || toFetch.length > 0,
       earlierCopies: { copies: gathered.earlier, leftOff: gathered.leftOff, removeByDefault: gathered.leftOff.length > 0 },
       problems: gathered.problems,
       warnings: [...new Set(gathered.warnings)],
     };
   }
 
+  const buildRunning = () => jobs.list({ states: ["queued", "running"], types: ["portable.build"], limit: 1 }).length > 0;
+
   jobs.register<PortableRequest>("portable.build", {
     queue: "transfer",
-    async run({ payload, signal, progress }) {
-      const request = requestSchema.parse(payload);
-      const gathered = await gather(request);
-      if (gathered.problems.length > 0) throw new PermanentJobError(gathered.problems[0]!);
-      if (gathered.manifest && !request.replaceExisting) {
-        throw new PermanentJobError(
-          "This folder is already an Outpost drive. Confirm that its notes and index may be replaced, then try again.",
-        );
+    beforeResume() {
+      if (buildRunning()) {
+        throw conflict("A drive is already being written. Wait for it to finish, or cancel it on the Downloads and tasks screen.");
       }
-      const { target } = gathered;
-      const total = gathered.copies.reduce((sum, copy) => sum + copy.bytes, 0);
-      let done = 0;
-      const step = (message: string) => progress({ current: done, total, message });
-
-      await fs.promises.mkdir(path.join(target, "library"), { recursive: true });
-      await fs.promises.rm(path.join(target, "data-incoming"), { recursive: true, force: true });
-
-      // 1. Runtimes: the only step that may need the network, so it goes first.
-      for (const { platform, label } of gathered.runtimes) {
-        signal.throwIfAborted();
-        step(`Getting the program that runs Outpost on ${label}`);
-        const source = await ensureRuntime({
-          dataDir: config.dataDir,
-          version: nodeVersion,
-          platform,
-          http: client(),
-          distBase: config.nodeDistUrl,
-          signal,
-        }).catch((error) => {
-          throw error instanceof AppError ? new PermanentJobError(error.message) : error;
-        });
-        const destination = path.join(target, "runtime", platform, binaryName(platform));
-        await fs.promises.mkdir(path.dirname(destination), { recursive: true });
-        if (!(await isCurrent({ from: source, to: destination, bytes: 0, label }))) {
-          await fs.promises.copyFile(source, destination);
-          await fs.promises.chmod(destination, 0o755).catch(() => {});
-        }
-      }
-
-      for (const item of gathered.reader) {
-        if (!item.supported) continue;
-        signal.throwIfAborted();
-        step(`Getting the reader for reference collections on ${item.label}`);
-        const source = await ensureKiwix({
-          dataDir: config.dataDir,
-          platform: item.platform,
-          http: client(),
-          distBase: config.kiwixDistUrl,
-          signal,
-        }).catch((error) => {
-          throw error instanceof AppError ? new PermanentJobError(error.message) : error;
-        });
-        const destination = path.join(target, "runtime", item.platform, "kiwix-serve");
-        await fs.promises.mkdir(path.dirname(destination), { recursive: true });
-        if (!(await isCurrent({ from: source, to: destination, bytes: 0, label: item.label }))) {
-          await fs.promises.copyFile(source, destination);
-          await fs.promises.chmod(destination, 0o755).catch(() => {});
-        }
-      }
-
-      // 2. Files: the app, then content. Each is written to a temporary name and
-      //    renamed, so an interrupted copy never leaves a half file under its real name.
-      for (const copy of gathered.copies) {
-        signal.throwIfAborted();
-        if (await isCurrent(copy)) {
-          done += copy.bytes;
-          continue;
-        }
-        step(`Copying ${copy.label}`);
-        await fs.promises.mkdir(path.dirname(copy.to), { recursive: true });
-        const partial = `${copy.to}.part`;
-        const before = done;
-        try {
-          await pipeline(
-            copy.ownFile
-              ? (await openRegularFile(copy.from)).handle.createReadStream({ highWaterMark: 1024 * 1024 })
-              : fs.createReadStream(copy.from, { highWaterMark: 1024 * 1024 }),
-            async function* (source) {
-              for await (const chunk of source) {
-                done += (chunk as Buffer).length;
-                progress({ current: done, total, message: `Copying ${copy.label}` });
-                yield chunk;
-              }
-            },
-            fs.createWriteStream(partial),
-            { signal },
-          );
-          await fs.promises.rename(partial, copy.to);
-        } catch (error) {
-          await fs.promises.rm(partial, { force: true });
-          done = before;
-          const code = (error as NodeJS.ErrnoException).code;
-          if (code === "EFBIG")
-            throw new PermanentJobError(`"${copy.label}" is too large for this drive's format. Reformat the drive as exFAT and try again.`);
-          if (code === "ENOSPC") throw new PermanentJobError("The drive is full. Free some space or choose less to take with you.");
-          if (copy.ownFile && error instanceof AppError)
-            throw new PermanentJobError(`"${copy.label}" was not copied. ${error.message}`, error.code);
-          throw error;
-        }
-      }
-
-      // 3. The database, narrowed to what is on the drive.
-      signal.throwIfAborted();
-      step("Writing notes and the library index");
-      const markerFile = path.join(target, "library", LOCATION_MARKER);
-      let locationId: string;
+    },
+    async run(run) {
       try {
-        locationId = (JSON.parse(await fs.promises.readFile(markerFile, "utf8")) as { id: string }).id;
-      } catch {
-        locationId = newId();
-        await fs.promises.writeFile(
-          markerFile,
-          `${JSON.stringify({ id: locationId, name: "This drive", createdAt: Date.now() }, null, 2)}\n`,
-        );
-      }
-      const incoming = path.join(target, "data-incoming");
-      await fs.promises.mkdir(incoming, { recursive: true });
-      const stagedDb = path.join(incoming, "outpost.db");
-      await fs.promises.rm(stagedDb, { force: true });
-      await ctx.sqlite.backup(stagedDb);
-      const summary = prepareDriveDatabase(stagedDb, {
-        locationId,
-        locationName: "This drive",
-        locationPath: path.join(target, "library"),
-        collectionIds: gathered.includedCollectionIds,
-        documentIds: gathered.includedDocumentIds,
-        madeFrom: libraryId(),
-        contacts: request.contacts !== "none",
-      });
-
-      // 4. Swap the data folder in. Whatever the drive held is kept beside it.
-      const dataDir = path.join(target, "data");
-      if (fs.existsSync(dataDir)) {
-        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-        await fs.promises.rename(dataDir, path.join(target, `data-before-update-${stamp}`));
-      }
-      await fs.promises.rename(incoming, dataDir);
-      // Asked for before it started (the plan said so): Outpost's own earlier copies go, now that the new one is in place.
-      // Only folders by their exact name, made by an update; nothing else on the drive is touched.
-      const removedEarlier: string[] = [];
-      if (gathered.removeEarlier) {
-        for (const copy of await earlierCopiesIn(target)) {
-          step("Removing the earlier copy of the drive's data");
-          await fs.promises.rm(path.join(target, copy.name), { recursive: true, force: true });
-          removedEarlier.push(copy.name);
+        return await build(run);
+      } catch (error) {
+        // A drive pulled out mid-write: say so, rather than whatever the file system said about it.
+        const target = path.resolve(String((run.payload as { targetPath?: unknown }).targetPath ?? ""));
+        if (!run.signal.aborted && !(error instanceof PermanentJobError) && !fs.existsSync(target)) {
+          throw new PermanentJobError(
+            "The drive was disconnected while it was being written. What was written is kept on it: plug it back in, then choose Try again under Downloads and tasks, or write the drive again. Downloads continue from where they stopped.",
+            "storage_unavailable",
+          );
         }
+        // A full drive, or a file its format cannot hold, in words, and not tried again: trying again cannot help.
+        // The half-made data folder goes (it is Outpost's own); the drive's data, if it had any, is untouched.
+        const code = (error as NodeJS.ErrnoException).code;
+        if (!run.signal.aborted && (code === "ENOSPC" || code === "EFBIG")) {
+          await fs.promises.rm(path.join(target, "data-incoming"), { recursive: true, force: true }).catch(() => undefined);
+          throw new PermanentJobError(
+            code === "ENOSPC"
+              ? "The drive is full. What it held before is as it was; free some space on it or choose less, then write the drive again."
+              : "The drive's format cannot hold a file this large. Reformat the drive as exFAT, then write it again.",
+            code === "ENOSPC" ? "insufficient_space" : "too_large",
+          );
+        }
+        throw error;
       }
-
-      // 5. Launchers, notes for the person holding the drive, and the manifest last:
-      //    its presence is what marks the drive as complete.
-      const now = new Date().toISOString();
-      const hasKiwix = gathered.runtimes.some(({ platform }) =>
-        fs.existsSync(path.join(target, "runtime", platform, platform.startsWith("win-") ? "kiwix-serve.exe" : "kiwix-serve")),
-      );
-      const mac = path.join(target, "Start Outpost.command");
-      const linux = path.join(target, "start-outpost.sh");
-      await fs.promises.writeFile(mac, macLauncher, { mode: 0o755 });
-      await fs.promises.writeFile(linux, linuxLauncher, { mode: 0o755 });
-      await fs.promises.chmod(mac, 0o755).catch(() => {});
-      await fs.promises.chmod(linux, 0o755).catch(() => {});
-      await fs.promises.writeFile(path.join(target, "Start Outpost.bat"), windowsLauncher);
-      const platforms = PORTABLE_PLATFORMS.filter((platform) =>
-        fs.existsSync(path.join(target, "runtime", platform, binaryName(platform))),
-      );
-      await fs.promises.writeFile(
-        path.join(target, "README.txt"),
-        readme({ version: VERSION, createdAt: now.slice(0, 10), platforms, hasKiwix }),
-      );
-      const manifest: DriveManifest = {
-        format: "outpost-portable",
-        version: 1,
-        appVersion: VERSION,
-        nodeVersion,
-        createdAt: gathered.manifest?.createdAt ?? now,
-        updatedAt: now,
-        platforms,
-        locationId,
-        contents: { ...summary, bytes: total },
-      };
-      await fs.promises.writeFile(path.join(target, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
-      progress({ current: total, total, message: "Drive is ready" });
-      ctx.events.publish({ type: "portable.changed" });
-      return { target, ...summary, platforms, bytes: total, removedEarlier };
     },
   });
+
+  async function build({ payload, signal, progress, job, log }: JobRun<PortableRequest>): Promise<Record<string, unknown>> {
+    const request = requestSchema.parse(payload);
+    const gathered = await gather(request);
+    if (gathered.problems.length > 0) throw new PermanentJobError(gathered.problems[0]!);
+    if (gathered.manifest && !request.replaceExisting) {
+      throw new PermanentJobError(
+        "This folder is already an Outpost drive. Confirm that its notes and index may be replaced, then try again.",
+      );
+    }
+    const { target } = gathered;
+    const toFetch = gathered.fetchPlan.filter((item) => !item.alreadyOnDrive);
+    const total = gathered.copies.reduce((sum, copy) => sum + copy.bytes, 0) + toFetch.reduce((sum, item) => sum + (item.bytes ?? 0), 0);
+    let done = 0;
+    const step = (message: string) => progress({ current: done, total, message });
+
+    await fs.promises.mkdir(target, { recursive: true });
+    /**
+     * A place in the drive's folder, resolved before anything is made or written there: the folders on the way with
+     * their links followed and held inside the drive, the last name as it is (a link left at it is replaced by a
+     * write, never followed).
+     */
+    const onDrive = (...parts: string[]) => {
+      const relative = path.join(...parts);
+      return path.join(resolveInsideReal(target, path.dirname(relative)), path.basename(relative));
+    };
+    if (!gathered.manifest) await writeOwnFile(onDrive(WRITING_MARKER), `${JSON.stringify({ startedAt: Date.now() })}\n`);
+    await fs.promises.mkdir(onDrive("library"), { recursive: true });
+    await fs.promises.rm(path.join(target, "data-incoming"), { recursive: true, force: true });
+
+    // 1. Runtimes: the only step that may need the network, so it goes first.
+    for (const { platform, label } of gathered.runtimes) {
+      signal.throwIfAborted();
+      step(`Getting the program that runs Outpost on ${label}`);
+      const source = await ensureRuntime({
+        dataDir: config.dataDir,
+        version: nodeVersion,
+        platform,
+        http: client(),
+        distBase: config.nodeDistUrl,
+        signal,
+      }).catch((error) => {
+        throw error instanceof AppError ? new PermanentJobError(error.message) : error;
+      });
+      const destination = onDrive("runtime", platform, binaryName(platform));
+      await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+      if (!(await isCurrent({ from: source, to: destination, bytes: 0, label }))) await copyIntoPlace(source, destination, 0o755);
+    }
+
+    for (const item of gathered.reader) {
+      if (!item.supported) continue;
+      signal.throwIfAborted();
+      step(`Getting the reader for reference collections on ${item.label}`);
+      const source = await ensureKiwix({
+        dataDir: config.dataDir,
+        platform: item.platform,
+        http: client(),
+        distBase: config.kiwixDistUrl,
+        signal,
+      }).catch((error) => {
+        throw error instanceof AppError ? new PermanentJobError(error.message) : error;
+      });
+      const destination = onDrive("runtime", item.platform, "kiwix-serve");
+      await fs.promises.mkdir(path.dirname(destination), { recursive: true });
+      if (!(await isCurrent({ from: source, to: destination, bytes: 0, label: item.label })))
+        await copyIntoPlace(source, destination, 0o755);
+    }
+
+    // 2. Files: the app, then content. Each is written to a temporary name and
+    //    renamed, so an interrupted copy never leaves a half file under its real name.
+    for (const copy of gathered.copies) {
+      signal.throwIfAborted();
+      if (await isCurrent(copy)) {
+        done += copy.bytes;
+        continue;
+      }
+      step(`Copying ${copy.label}`);
+      const to = onDrive(path.relative(target, copy.to));
+      await fs.promises.mkdir(path.dirname(to), { recursive: true });
+      const partial = `${to}.part`;
+      // Never written through a link put at the temporary name: anything there (Outpost's own, from an earlier try) goes first.
+      await fs.promises.rm(partial, { force: true });
+      const before = done;
+      try {
+        await pipeline(
+          copy.ownFile
+            ? (await openRegularFile(copy.from)).handle.createReadStream({ highWaterMark: 1024 * 1024 })
+            : fs.createReadStream(copy.from, { highWaterMark: 1024 * 1024 }),
+          async function* (source) {
+            for await (const chunk of source) {
+              done += (chunk as Buffer).length;
+              progress({ current: done, total, message: `Copying ${copy.label}` });
+              yield chunk;
+            }
+          },
+          (await fs.promises.open(partial, CREATE_NEW_NO_FOLLOW, 0o644)).createWriteStream(),
+          { signal },
+        );
+        await fs.promises.rename(partial, to);
+      } catch (error) {
+        await fs.promises.rm(partial, { force: true });
+        done = before;
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "EFBIG")
+          throw new PermanentJobError(`"${copy.label}" is too large for this drive's format. Reformat the drive as exFAT and try again.`);
+        if (code === "ENOSPC") throw new PermanentJobError("The drive is full. Free some space or choose less to take with you.");
+        if (copy.ownFile && error instanceof AppError)
+          throw new PermanentJobError(`"${copy.label}" was not copied. ${error.message}`, error.code);
+        throw error;
+      }
+    }
+
+    // 3. Catalogue entries got for the drive: downloaded straight onto it (`fetch.ts`). One that
+    //    fails is reported, and the drive is made from the rest.
+    const { library } = gathered;
+    const wanted = new Set(gathered.fetchPlan.map((item) => item.entryId));
+    // Partial downloads of what is no longer ticked are Outpost's own, and only take room.
+    for (const [entryId, partial] of gathered.partials) {
+      if (!wanted.has(entryId) || gathered.located.has(entryId)) await removePartial(library, partial.relPath);
+    }
+    const record = new Map(gathered.record.map((item) => [item.entryId, item]));
+    const outcomes: PortableFetchOutcome[] = [];
+    const lastAttempt = job.attempts >= job.maxAttempts;
+    const limiter = new RateLimiter();
+    limiter.setLimit(ctx.services.settings.get("downloads.rateLimitKbps") * 1000);
+    for (const item of gathered.fetchPlan) {
+      if (item.alreadyOnDrive) {
+        outcomes.push({ entryId: item.entryId, title: item.title, state: "kept", bytes: item.bytes ?? 0 });
+        continue;
+      }
+      signal.throwIfAborted();
+      const entry = ctx.services.catalog.getEntry(item.entryId)!;
+      const before = done;
+      progress({ current: done, total, message: `Downloading ${item.title}`, stage: `Downloading ${item.title}` });
+      try {
+        const fetched = await fetchOne({
+          library,
+          entry,
+          resolve: () => ctx.services.catalog.resolveForDownload(entry.id, { record: false }),
+          client: client(),
+          allowedHosts: ctx.services.catalog.allowedHosts(),
+          fileSystem: gathered.fileSystem,
+          signal,
+          throttle: (bytes) => limiter.take(bytes, signal),
+          progress: (received, _total, message) => progress({ current: before + received, total, message }),
+        });
+        record.set(fetched.entryId, fetched);
+        await writeFetchRecord(library, [...record.values()]);
+        gathered.located.set(fetched.entryId, fetched.relPath);
+        done = before + fetched.sizeBytes;
+        outcomes.push({ entryId: item.entryId, title: item.title, state: "fetched", bytes: fetched.sizeBytes });
+      } catch (error) {
+        if (signal.aborted || !fs.existsSync(target)) throw error;
+        const failure = classifyFetchFailure(error);
+        if (failure.kind === "retry" && !lastAttempt) throw failure.error;
+        const message =
+          failure.kind === "item"
+            ? failure.message
+            : "The connection kept failing. What was downloaded is kept on the drive: write the drive again to continue from there.";
+        log.warn({ entry: item.entryId, err: error }, "a catalogue item could not be got for a portable drive");
+        progress({ stage: `Could not get ${item.title}: ${message}` });
+        outcomes.push({ entryId: item.entryId, title: item.title, state: "failed", bytes: 0, error: message });
+        done = before + (item.bytes ?? 0);
+      }
+    }
+
+    // 4. The database, narrowed to what is on the drive.
+    signal.throwIfAborted();
+    step("Writing notes and the library index");
+    // Room for the database first: a drive filled by what was got for it says so, and keeps what it held.
+    const databaseBytes = await sizeOnDisk(path.join(config.dataDir, "outpost.db"));
+    const freeNow = await fs.promises.statfs(target).then(
+      (stats) => stats.bavail * stats.bsize,
+      () => null,
+    );
+    if (freeNow !== null && freeNow < databaseBytes + 16 * 1024 * 1024) throw Object.assign(new Error("no room"), { code: "ENOSPC" });
+    const markerFile = onDrive("library", LOCATION_MARKER);
+    let locationId: string;
+    try {
+      const marker = JSON.parse((await readRegularFile(markerFile)).toString("utf8")) as { id?: unknown };
+      if (typeof marker.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(marker.id)) throw new Error("not ours");
+      locationId = marker.id;
+    } catch {
+      locationId = newId();
+      await writeOwnFile(markerFile, `${JSON.stringify({ id: locationId, name: "This drive", createdAt: Date.now() }, null, 2)}\n`);
+    }
+    const incoming = onDrive("data-incoming");
+    await fs.promises.mkdir(incoming, { recursive: true });
+    const stagedDb = path.join(incoming, "outpost.db");
+    await fs.promises.rm(stagedDb, { force: true });
+    await ctx.sqlite.backup(stagedDb);
+    const summary = prepareDriveDatabase(stagedDb, {
+      locationId,
+      locationName: "This drive",
+      locationPath: path.join(target, "library"),
+      collectionIds: gathered.includedCollectionIds,
+      documentIds: gathered.includedDocumentIds,
+      madeFrom: libraryId(),
+      contacts: request.contacts !== "none",
+      // What was got for the drive, where it is on the drive now; and the list of it brought up to date.
+      fetched: [...wanted].flatMap((entryId) => {
+        const item = record.get(entryId);
+        const at = gathered.located.get(entryId);
+        return item && at ? [{ ...item, at }] : [];
+      }),
+      chunk: { size: ctx.services.settings.get("indexing.chunkSize"), overlap: ctx.services.settings.get("indexing.chunkOverlap") },
+    });
+    await writeFetchRecord(
+      library,
+      [...record.values()].flatMap((item) => {
+        const at = gathered.located.get(item.entryId);
+        return at ? [{ ...item, relPath: at }] : [];
+      }),
+    );
+
+    // 5. Swap the data folder in. Whatever the drive held is kept beside it.
+    const dataDir = path.join(target, "data");
+    if (fs.existsSync(dataDir)) {
+      // Named for the second it was set aside; two updates within one second take the next free second.
+      let at = Date.now();
+      const named = () => path.join(target, `data-before-update-${new Date(at).toISOString().slice(0, 19).replace(/[:T]/g, "-")}`);
+      while (fs.existsSync(named())) at += 1000;
+      await fs.promises.rename(dataDir, named());
+    }
+    await fs.promises.rename(incoming, dataDir);
+    // Asked for before it started (the plan said so): Outpost's own earlier copies go, now that the new one is in place.
+    // Only folders by their exact name, made by an update; nothing else on the drive is touched.
+    const removedEarlier: string[] = [];
+    if (gathered.removeEarlier) {
+      for (const copy of await earlierCopiesIn(target)) {
+        step("Removing the earlier copy of the drive's data");
+        await fs.promises.rm(path.join(target, copy.name), { recursive: true, force: true });
+        removedEarlier.push(copy.name);
+      }
+    }
+
+    // 6. Launchers, notes for the person holding the drive, and the manifest last:
+    //    its presence is what marks the drive as complete.
+    const now = new Date().toISOString();
+    const hasKiwix = gathered.runtimes.some(({ platform }) =>
+      fs.existsSync(path.join(target, "runtime", platform, platform.startsWith("win-") ? "kiwix-serve.exe" : "kiwix-serve")),
+    );
+    // Each written whole under a new name and put in place: never through a link someone left at the name.
+    await writeOwnFile(onDrive("Start Outpost.command"), macLauncher, 0o755);
+    await writeOwnFile(onDrive("start-outpost.sh"), linuxLauncher, 0o755);
+    await writeOwnFile(onDrive("Start Outpost.bat"), windowsLauncher);
+    const platforms = PORTABLE_PLATFORMS.filter((platform) => fs.existsSync(path.join(target, "runtime", platform, binaryName(platform))));
+    await writeOwnFile(onDrive("README.txt"), readme({ version: VERSION, createdAt: now.slice(0, 10), platforms, hasKiwix }));
+    const manifest: DriveManifest = {
+      format: "outpost-portable",
+      version: 1,
+      appVersion: VERSION,
+      nodeVersion,
+      createdAt: gathered.manifest?.createdAt ?? now,
+      updatedAt: now,
+      platforms,
+      locationId,
+      contents: { ...summary, bytes: total },
+    };
+    await writeOwnFile(onDrive(MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
+    await fs.promises.rm(path.join(target, WRITING_MARKER), { force: true });
+    const failed = outcomes.filter((item) => item.state === "failed");
+    progress({
+      current: total,
+      total,
+      message: failed.length > 0 ? `Drive is ready, without ${failed.map((item) => item.title).join(", ")}` : "Drive is ready",
+    });
+    ctx.events.publish({ type: "portable.changed" });
+    return { target, ...summary, platforms, bytes: total, removedEarlier, fetched: outcomes };
+  }
 
   jobs.register<{ platforms: PortablePlatform[] }>("portable.runtimes", {
     queue: "download",
@@ -682,7 +974,61 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
   app.get<{ Querystring: { path?: string } }>("/api/portable/inspect", async (request) => {
     if (!request.query.path) throw badRequest("Say which folder to look at with ?path=.");
     const target = resolveTarget(request.query.path);
-    return { path: target, drive: (await readManifest(target)) ?? null };
+    const drive = (await readManifest(target)) ?? null;
+    const library = path.join(target, "library");
+    // What earlier writes got for this drive and is still there: the wizard ticks it again.
+    const fetched: PortableInspection["fetched"] = [];
+    if (drive) {
+      for (const item of await readFetchRecord(library)) {
+        if (await locateOnDrive(library, item))
+          fetched.push({
+            entryId: item.entryId,
+            title: item.title,
+            sizeBytes: item.sizeBytes,
+            kind: item.kind === "zim" ? "reference" : "document",
+          });
+      }
+    }
+    return { path: target, drive: drive as unknown as Record<string, unknown> | null, fetched } satisfies PortableInspection;
+  });
+
+  // "Also get for this drive": catalogue entries not held at home, grouped as Explore groups them. Reads no network.
+  app.get("/api/portable/fetchable", async (): Promise<PortableFetchable> => {
+    const { catalog, collections: installed } = ctx.services;
+    const atHome = new Set(installed.list().map((row) => row.catalogEntryId));
+    const groups = new Map<string, PortableFetchable["groups"][number]>();
+    let unavailable = 0;
+    for (const dto of catalog.list({ adopt: false }).entries) {
+      const entry = catalog.getEntry(dto.id);
+      if (!entry || !isFetchable(entry) || atHome.has(dto.id)) continue;
+      // Not what is on its way home, nor what its source no longer has.
+      if (dto.status !== "not_installed" && dto.status !== "failed") continue;
+      if (dto.availability === "unavailable") {
+        unavailable += 1;
+        continue;
+      }
+      const label = CATALOG_CATEGORIES.find((category) => category.slug === dto.category)?.label ?? dto.category;
+      const group = groups.get(dto.category) ?? { slug: dto.category, label, entries: [] };
+      group.entries.push({
+        id: dto.id,
+        name: dto.name,
+        publisher: dto.publisher,
+        kind: kindOfEntry(dto),
+        format: dto.format,
+        sizeBytes: dto.sizeBytes,
+        sizeIsEstimate: dto.sizeIsEstimate,
+        license: dto.license,
+        licenseNote: dto.licenseNote ?? null,
+      });
+      groups.set(dto.category, group);
+    }
+    // In Explore's order of categories.
+    const order: string[] = CATALOG_CATEGORIES.map((category) => category.slug);
+    return {
+      groups: [...groups.values()].sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug)),
+      notOffered: NOT_OFFERED,
+      unavailable,
+    };
   });
 
   app.post("/api/portable/plan", async (request) => {
@@ -698,12 +1044,15 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         needsConfirmation: true,
       });
     }
-    if (jobs.list({ states: ["queued", "running"], types: ["portable.build"], limit: 1 }).length > 0) {
+    if (buildRunning()) {
       throw conflict("A drive is already being written. Wait for it to finish, or cancel it on the Downloads and tasks screen.");
     }
     const job = jobs.enqueue("portable.build", body, {
       title: `Write portable drive to ${path.basename(current.target.path)}`,
       subject: "portable",
+      // A download to the drive that loses its connection is tried again, from where it stopped; on the last
+      // attempt it is reported and the drive is finished without it.
+      maxAttempts: current.fetch.some((item) => !item.alreadyOnDrive) ? 3 : 1,
     });
     return { job: toJobDto(job) };
   });
