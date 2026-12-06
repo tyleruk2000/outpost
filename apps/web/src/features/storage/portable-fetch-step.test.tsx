@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ContactsChoice, fetchSummary } from "./portable-drive";
+import { ContactsChoice, FetchLicenceNotes, fetchSummary } from "./portable-drive";
 import { emptyWords, FetchStep, fat32Words, totalWords } from "./portable-fetch-step";
 
 const GB = 1_000_000_000;
@@ -340,6 +340,41 @@ describe("the last step's line for it", () => {
         ],
       }),
     ).toBe("1 to download, 2.00 GB; 1.00 GB already downloaded; 1 kept from before");
+  });
+});
+
+describe("the last step's notes on licences", () => {
+  const item = (change: Partial<PortablePlanFetch>): PortablePlanFetch => ({
+    entryId: "a",
+    title: "A",
+    kind: "document",
+    bytes: GB,
+    sizeIsEstimate: false,
+    alreadyOnDrive: false,
+    partialBytes: 0,
+    license: "See source",
+    licenseNote: null,
+    ...change,
+  });
+
+  it("names each item with a note on its licence, with the note", () => {
+    render(
+      <FetchLicenceNotes
+        fetch={[
+          item({ entryId: "a", title: "Flying handbook", licenseNote: "Images may remain under their owners' copyright." }),
+          item({ entryId: "b", title: "Plain one" }),
+        ]}
+      />,
+    );
+    const notes = screen.getByTestId("fetch-licence-notes");
+    expect(notes).toHaveTextContent("Notes on licences");
+    expect(notes).toHaveTextContent("Flying handbook: Images may remain under their owners' copyright.");
+    expect(notes).not.toHaveTextContent("Plain one");
+  });
+
+  it("says nothing when no item has one", () => {
+    render(<FetchLicenceNotes fetch={[item({})]} />);
+    expect(screen.queryByTestId("fetch-licence-notes")).not.toBeInTheDocument();
   });
 });
 

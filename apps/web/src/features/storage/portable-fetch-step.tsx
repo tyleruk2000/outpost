@@ -125,6 +125,12 @@ export function FetchStep({
         Things from the catalogue that are not here. They are downloaded straight onto the drive while it is written, and nothing of them is
         kept on this computer. This needs a connection.
       </p>
+      {targetPath && onDrive.isPending ? (
+        // Until it is known, going on would leave what an earlier write got out of the drive's library.
+        <p className="mt-3 text-small text-ink-muted" aria-busy data-testid="reading-drive">
+          Reading what this drive already holds…
+        </p>
+      ) : null}
 
       {fetchable.isPending ? (
         <div className="mt-3 grid gap-2" aria-busy>

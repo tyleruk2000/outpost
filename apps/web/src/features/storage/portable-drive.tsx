@@ -151,6 +151,24 @@ export function fetchSummary(plan: Pick<PortablePlan, "fetch">): string {
   return parts.join("; ");
 }
 
+/** The notes on licences of the catalogue items got for the drive, each under its title, for the last step. */
+export function FetchLicenceNotes({ fetch }: { fetch: PortablePlan["fetch"] }) {
+  const noted = fetch.filter((item) => item.licenseNote);
+  if (noted.length === 0) return null;
+  return (
+    <div data-testid="fetch-licence-notes">
+      <p className="text-small font-medium text-ink">Notes on licences</p>
+      <ul className="mt-1 grid gap-1 text-small text-ink-muted">
+        {noted.map((item) => (
+          <li key={item.entryId}>
+            <span className="font-medium text-ink">{item.title}</span>: {item.licenseNote}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** What a finished write could not get, each with its reason. Nothing is said when everything came. */
 function FetchOutcomes({ outcomes }: { outcomes: PortableFetchOutcome[] }) {
   const failed = outcomes.filter((item) => item.state === "failed");
@@ -526,6 +544,7 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
                 <Fact label="Still to write" value={formatBytes(data.bytesToWrite)} strong />
                 <Fact label="Free on the drive" value={formatBytes(data.target.freeBytes)} />
               </dl>
+              <FetchLicenceNotes fetch={data.fetch} />
               {data.problems.map((problem) => (
                 <Notice key={problem} tone="danger" icon={<CircleAlert />}>
                   {problem}
