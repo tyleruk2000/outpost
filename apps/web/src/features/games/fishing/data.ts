@@ -102,6 +102,28 @@ export interface TackleItem {
   category: string;
 }
 
+/** A safety note on eating a fish: why it is not eaten, or eaten with care. */
+export type FoodNote = "pufferfish" | "ciguatera" | "mercury" | "threatened";
+export const FOOD_NOTES: readonly FoodNote[] = ["pufferfish", "ciguatera", "mercury", "threatened"];
+
+/**
+ * A fish as food (`data/food.json`): kcal per 100 g of raw flesh from USDA FoodData Central where it lists the
+ * species, matched by scientific name; and whether it is eaten, which is judgement (SOURCES.md).
+ */
+export interface FoodFacts {
+  food: {
+    kcal: number;
+    fdcId: number;
+    description: string;
+    /** "exact": the same scientific name; "synonym": a former name or spelling; "shared": an entry for this species and others. */
+    match: "exact" | "synonym" | "shared";
+    /** The scientific name FoodData Central lists it under. */
+    listedAs: string;
+  } | null;
+  eat: "yes" | "seldom" | "no";
+  notes: FoodNote[];
+}
+
 export interface FishData {
   species: Species[];
   byId: Map<string, Species>;
@@ -112,8 +134,43 @@ export interface FishData {
   /** Tackle by its name in lower case: a species' baits are named as the tackle is. */
   tackleByName: Map<string, TackleItem>;
   categories: Array<{ id: string; name: string; about: string }>;
+  /** Food facts by species id; a species with none has no entry. */
+  food: Map<string, FoodFacts>;
+  /** Where the kcal figures are from. */
+  foodSource: { name: string; url: string; licence: string; dataset: string } | null;
   /** Entries left out because they could not be read. */
   dropped: number;
+}
+
+function readFood(raw: unknown): { food: Map<string, FoodFacts>; source: FishData["foodSource"] } {
+  const food = new Map<string, FoodFacts>();
+  if (!isObject(raw) || !isObject(raw.species)) return { food, source: null };
+  const source =
+    isObject(raw.source) && text(raw.source.name) && text(raw.source.url)
+      ? {
+          name: raw.source.name as string,
+          url: raw.source.url as string,
+          licence: text(raw.source.licence) ?? "",
+          dataset: text(raw.source.dataset) ?? "",
+        }
+      : null;
+  for (const [id, entry] of Object.entries(raw.species)) {
+    if (!isObject(entry) || !["yes", "seldom", "no"].includes(entry.eat as string)) continue;
+    const notes = among(entry.notes, FOOD_NOTES);
+    let facts: FoodFacts["food"] = null;
+    const figure = entry.food;
+    if (isObject(figure) && number(figure.kcal) !== null && number(figure.fdcId) !== null && text(figure.description) && source) {
+      facts = {
+        kcal: figure.kcal as number,
+        fdcId: figure.fdcId as number,
+        description: figure.description as string,
+        match: figure.match === "synonym" || figure.match === "shared" ? figure.match : "exact",
+        listedAs: text(figure.listedAs) ?? "",
+      };
+    }
+    food.set(id, { food: facts, eat: entry.eat as FoodFacts["eat"], notes });
+  }
+  return { food, source };
 }
 
 // ── A light reader ──
@@ -181,7 +238,7 @@ function readSpecies(raw: unknown): Species | null {
   };
 }
 
-export function parseFishData(raw: { species: unknown; methods: unknown; tackle: unknown }): FishData {
+export function parseFishData(raw: { species: unknown; methods: unknown; tackle: unknown; food?: unknown }): FishData {
   let dropped = 0;
   const byId = new Map<string, Species>();
   for (const entry of Array.isArray(raw.species) ? raw.species : []) {
@@ -240,6 +297,7 @@ export function parseFishData(raw: { species: unknown; methods: unknown; tackle:
     tackle,
     tackleByName: new Map([...tackle.values()].map((item) => [item.name.toLowerCase(), item])),
     categories,
+    ...(({ food, source }) => ({ food, foodSource: source }))(readFood(raw.food)),
     dropped,
   };
 }
@@ -248,8 +306,15 @@ let loading: Promise<FishData> | null = null;
 
 /** The data, fetched once with the game. */
 export function loadFishData(): Promise<FishData> {
-  loading ??= Promise.all([import("./data/species.json"), import("./data/methods.json"), import("./data/tackle.json")])
-    .then(([species, methods, tackle]) => parseFishData({ species: species.default, methods: methods.default, tackle: tackle.default }))
+  loading ??= Promise.all([
+    import("./data/species.json"),
+    import("./data/methods.json"),
+    import("./data/tackle.json"),
+    import("./data/food.json"),
+  ])
+    .then(([species, methods, tackle, food]) =>
+      parseFishData({ species: species.default, methods: methods.default, tackle: tackle.default, food: food.default }),
+    )
     .catch((error: unknown) => {
       loading = null;
       throw error;

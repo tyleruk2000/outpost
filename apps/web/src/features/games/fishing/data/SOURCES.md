@@ -124,6 +124,26 @@ sizes are given as broad, usual ranges, not rules. Nothing in them is taken from
 they contain no records and no legal rules; `methods.json` says once, plainly, that real fishing
 has local rules, seasons and licences, and that the game teaches the idea, not the law.
 
+## food.json: fish as food
+
+Generated, without the network, by `node scripts/fishing-food.mjs build` from
+`scripts/fishing-species/usda-extract.json` (committed), `scripts/fishing-species/usda-synonyms.json`
+and `species.json`. `node scripts/fishing-food.mjs fetch` downloads the source again.
+
+| Field | How it is made |
+| --- | --- |
+| `food.kcal` | **Sourced.** Energy (nutrient 208, kcal) per 100 g of the raw food, from [USDA FoodData Central](https://fdc.nal.usda.gov/), SR Legacy, April 2018 release, read from its bulk JSON download (fetched 6 December 2026; the API needs a key, so it was not used). FoodData Central is a US government work, public domain (CC0 1.0). Only the category "Finfish and Shellfish Products" is read. Rounded to the whole kcal. |
+| `food.fdcId`, `food.description` | The FoodData Central entry the figure is from, shown on the fish's page with a link that is followed only when pressed. |
+| `food.match`, `food.listedAs` | How the species was matched, by scientific name only, and the name the entry gives. `exact`: the same binomial (a subspecies counts only if it is the species' own form, so the Pacific herring entry is not used for the Atlantic herring). `synonym`: a former name or misspelling listed, with its reason, in `usda-synonyms.json` (10 names, such as *Salmo gairdneri* for the rainbow trout). `shared`: one entry for two species (Atlantic and Pacific halibut; white and yellow perch; black sea bass and Japanese sea bass), so the figure is the same for both. Where several raw entries match, wild is taken before farmed. No match → `null`, never estimated. |
+| `eat` | **Judgement**, set conservatively: `no` ("Do not eat") for any species the IUCN counts as threatened (vulnerable, endangered or critically endangered: a conservation reason, not a safety one), for pufferfish (Tetraodontidae, Diodontidae) and for barracudas of reefs (ciguatera); otherwise `yes` ("Eaten") if FoodData Central lists it as food or its group is widely eaten, and `seldom` ("Not usually eaten") for the groups tarpon and bonefish, gar and bowfin, wrasse, and other freshwater and sea fish. |
+| `notes` | **Judgement**, general knowledge: `ciguatera` for reef-living groupers, snappers, jacks, emperors, moray eels and barracudas; `mercury` for sharks, swordfish, marlins and sailfish, tilefish, orange roughy, king mackerel and bigeye tuna (the fish named in United States FDA and EPA advice as highest in mercury); `threatened` and `pufferfish` as above. |
+
+A fish marked "Do not eat" shows no kcal figure. Nothing in play depends on this file, and no total
+is ever made for a catch.
+
+Coverage (build of 6 December 2026): kcal for 55 of 481 species (40 by the same name, 9 by a former
+name or spelling, 6 from entries shared by two species); eaten 348, not usually eaten 63, do not eat 70.
+
 ## Known weak spots
 
 - Figures are best for fish of United States and Australian waters. Fresh-water fish of Africa,

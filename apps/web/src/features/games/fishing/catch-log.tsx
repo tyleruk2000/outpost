@@ -11,6 +11,8 @@ import { Segmented, Select } from "@/components/ui/misc";
 import { formatNumber, plural } from "@/lib/utils";
 import {
   type FishData,
+  type FoodFacts,
+  type FoodNote,
   HABITAT_NAMES,
   isThreatened,
   listWords,
@@ -217,6 +219,63 @@ export const CatchLog = memo(function CatchLog({ data, log, onAskReset }: { data
 
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
+const EAT_WORDS: Record<FoodFacts["eat"], string> = { yes: "Eaten.", seldom: "Not usually eaten.", no: "Do not eat." };
+export const FOOD_NOTE_WORDS: Record<FoodNote, string> = {
+  pufferfish: "Pufferfish hold a poison (tetrodotoxin) that cooking does not destroy, and that can kill.",
+  ciguatera:
+    "Large reef predators can carry ciguatera, a poison from reef algae that cooking does not destroy; local advice says which places and sizes to avoid.",
+  mercury:
+    "A big, long-lived predator builds up mercury: health advice in many countries limits how often to eat it, especially for children and in pregnancy.",
+  threatened: "It is threatened (IUCN Red List): one to put back, not to take.",
+};
+
+/**
+ * A fish as food: whether it is eaten, with a plain safety note where there is one, and kcal per 100 g of raw
+ * flesh from USDA FoodData Central where it lists the species (with the entry and how it was matched). No figure
+ * for a fish that is not to be eaten, none estimated, and never a total for a catch.
+ */
+function AsFood({ data, species, online }: { data: FishData; species: Species; online: boolean }) {
+  const facts = data.food.get(species.id);
+  if (!facts) return null;
+  const figure = facts.eat === "no" ? null : facts.food;
+  const source = data.foodSource;
+  return (
+    <div className="border-t border-border pt-3 text-small" data-testid="fishing-food">
+      <h3 className="mb-1 font-medium text-ink">As food</h3>
+      <p className="text-ink">
+        <span className="font-medium">{EAT_WORDS[facts.eat]}</span>
+        {facts.notes.map((note) => ` ${FOOD_NOTE_WORDS[note]}`).join("")}
+      </p>
+      {figure && source ? (
+        <p className="mt-1 text-ink">
+          About {figure.kcal} kcal per 100 g of raw flesh ({source.name}: &ldquo;{figure.description}&rdquo;,{" "}
+          {online ? (
+            <a
+              href={`https://fdc.nal.usda.gov/food-details/${figure.fdcId}/nutrients`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary underline underline-offset-2"
+            >
+              FDC {figure.fdcId}
+            </a>
+          ) : (
+            `FDC ${figure.fdcId}`
+          )}
+          {figure.match === "synonym"
+            ? `, listed under the older name ${figure.listedAs}`
+            : figure.match === "shared"
+              ? `, an entry shared with other fish: ${figure.listedAs}`
+              : ""}
+          ).
+        </p>
+      ) : null}
+      <p className="mt-1 text-ink-muted">
+        Whether a fish is eaten is a judgement for this game, not advice: local rules and health advice come first.
+      </p>
+    </div>
+  );
+}
+
 /** One page of the field guide: what the data says of a kind, and your catches of it. */
 function SpeciesPage({ data, species, entry }: { data: FishData; species: Species; entry: LogEntry | undefined }) {
   const online = typeof navigator === "undefined" || navigator.onLine !== false;
@@ -269,6 +328,7 @@ function SpeciesPage({ data, species, entry }: { data: FishData; species: Specie
             </div>
           ))}
         </dl>
+        <AsFood data={data} species={species} online={online} />
         <div className="border-t border-border pt-3 text-small">
           <h3 className="mb-1 font-medium text-ink">When it bites, in this game</h3>
           <ul className="grid list-disc gap-1 pl-5 text-ink">
@@ -310,6 +370,11 @@ function SpeciesPage({ data, species, entry }: { data: FishData; species: Specie
                 </li>
               );
             })}
+            {data.food.get(species.id)?.food && data.food.get(species.id)?.eat !== "no" && data.foodSource ? (
+              <li>
+                {data.foodSource.name} ({data.foodSource.dataset}). {data.foodSource.licence}
+              </li>
+            ) : null}
           </ul>
         </div>
       </DialogBody>

@@ -485,4 +485,28 @@ describe("Fishing, for learning", () => {
     expect(page).toHaveTextContent(/bites come a little sooner at dawn and dusk/);
     expect(page).toHaveTextContent(/It bites most at spots between 9 and 152 m deep/);
   });
+
+  it("says on a fish's page whether it is eaten, with kcal from USDA FoodData Central where it lists the fish", async () => {
+    await show();
+    showAll();
+    fireEvent.click(within(log()).getByText("Pike", { exact: true }).closest("button")!);
+    const pike = within(screen.getByRole("dialog", { name: "Pike" })).getByTestId("fishing-food");
+    expect(pike).toHaveTextContent(/^As foodEaten\./);
+    expect(pike).toHaveTextContent(
+      /About 88 kcal per 100 g of raw flesh \(USDA FoodData Central: “Fish, pike, northern, raw”, FDC \d+\)\./,
+    );
+    expect(within(pike).getByRole("link", { name: /^FDC \d+$/ })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^https:\/\/fdc\.nal\.usda\.gov\/food-details\/\d+\/nutrients$/),
+    );
+    expect(screen.getByRole("dialog", { name: "Pike" })).toHaveTextContent(
+      /USDA FoodData Central \(USDA FoodData Central, SR Legacy.*\)\. Public domain/,
+    );
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Pike" }), { key: "Escape" });
+    // A threatened fish: not to be eaten, with no figure.
+    fireEvent.click(within(log()).getByRole("button", { name: /^European eel/ }));
+    const eel = within(screen.getByRole("dialog", { name: "European eel" })).getByTestId("fishing-food");
+    expect(eel).toHaveTextContent("Do not eat. It is threatened (IUCN Red List): one to put back, not to take.");
+    expect(eel).not.toHaveTextContent(/kcal/);
+  });
 });

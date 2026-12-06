@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import food from "./food.json";
 import methods from "./methods.json";
 import species from "./species.json";
 import tackle from "./tackle.json";
@@ -295,5 +296,66 @@ describe("methods.json and tackle.json", () => {
   it("mentions local rules, seasons and licences once", () => {
     const text = JSON.stringify(methods) + JSON.stringify(tackle);
     expect(text.match(/licences/g)?.length).toBe(1);
+  });
+});
+
+const Food = z
+  .object({
+    source: z
+      .object({
+        name: z.literal("USDA FoodData Central"),
+        dataset: z.string().min(10),
+        fetched: z.string(),
+        licence: z.string().min(10),
+        url: z.string().url(),
+      })
+      .strict(),
+    covered: z.number().int(),
+    species: z.record(
+      z.string(),
+      z
+        .object({
+          food: z
+            .object({
+              kcal: z.number().int().min(20).max(400),
+              fdcId: z.number().int().positive(),
+              description: z.string().regex(/^(Fish|Crustaceans|Mollusks), .*\braw\b/),
+              match: z.enum(["exact", "synonym", "shared"]),
+              listedAs: z.string().min(5),
+            })
+            .strict()
+            .nullable(),
+          eat: z.enum(["yes", "seldom", "no"]),
+          notes: z.array(z.enum(["pufferfish", "ciguatera", "mercury", "threatened"])),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+describe("food.json", () => {
+  const foodData = Food.parse(food);
+  const entries = Object.entries(foodData.species);
+
+  it("has a line for every species, and a figure only with its USDA entry and how it was matched", () => {
+    expect(entries.map(([id]) => id).sort()).toEqual(parsed.map((each) => each.id).sort());
+    const withFigure = entries.filter(([, entry]) => entry.food !== null);
+    expect(withFigure.length).toBe(foodData.covered);
+    // About 55 of the 481 are in FoodData Central's SR Legacy by scientific name.
+    expect(withFigure.length).toBeGreaterThan(40);
+    for (const [id, entry] of withFigure) {
+      const scientific = parsed.find((each) => each.id === id)!.scientific;
+      // An exact match names the species, a shared entry names it among others; a synonym is checked in usda-synonyms.json.
+      if (entry.food!.match === "exact") expect(entry.food!.listedAs.startsWith(scientific), id).toBe(true);
+      if (entry.food!.match === "shared") expect(entry.food!.listedAs, id).toContain(scientific.split(" ")[1]!);
+    }
+  });
+
+  it("gives every fish not to be eaten its reason, and marks every threatened fish", () => {
+    for (const [id, entry] of entries) {
+      if (entry.eat === "no") expect(entry.notes.length, id).toBeGreaterThan(0);
+      const status = parsed.find((each) => each.id === id)!.status;
+      if (status === "VU" || status === "EN" || status === "CR") expect(entry).toMatchObject({ eat: "no", notes: ["threatened"] });
+    }
   });
 });
