@@ -224,7 +224,7 @@ export function RepeaterFormDialog({
         inputMode={props.inputMode}
         autoComplete="off"
         spellCheck={false}
-        className={props.mono ? "tabular font-mono text-small" : undefined}
+        className={props.mono ? "tabular font-mono" : undefined}
       />
     );
 

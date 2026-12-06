@@ -29,6 +29,7 @@ import {
 import { CircleAlert, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge, Select } from "@/components/ui/misc";
+import { CountrySelect } from "@/components/ui/search-select";
 import { NoHome } from "@/features/households/home";
 import { formatDateTime, formatNumber, plural } from "@/lib/utils";
 import { AgeLine, Credit } from "./age-line";
@@ -142,14 +143,18 @@ function CountryChoice({ plan }: { plan: AlertsPlan }) {
   return (
     <div className="grid max-w-sm grid-cols-[minmax(0,1fr)] gap-1.5">
       <span className="text-small font-medium text-ink">Country for national warnings</span>
-      <Select
+      <CountrySelect
         aria-label="Country for national warnings"
         value={plan.chosenCountry ?? "home"}
         onChange={(code) => set.mutate(code === "home" ? "" : code)}
         disabled={set.isPending}
         options={[
           { value: "home", label: plan.homeCountryName ? `Home's country (${plan.homeCountryName})` : "Home's country" },
-          ...ALERT_COUNTRIES.map((country) => ({ value: country.code, label: title(country.name.replace(/^the /, "")) })),
+          ...ALERT_COUNTRIES.map((country) => ({
+            value: country.code,
+            label: title(country.name.replace(/^the /, "")),
+            keywords: [country.code],
+          })),
         ]}
       />
       <span className="text-small text-ink-muted">Choose one near a border, where Home's position may be read as the wrong country.</span>

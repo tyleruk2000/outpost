@@ -22,7 +22,7 @@ import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, Notice, Page, PageHeader } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { Checkbox, Segmented, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/misc";
+import { Checkbox, Segmented, Select, Skeleton, Tabs, TabsContent, TabsList, TabsPicker, TabsTrigger } from "@/components/ui/misc";
 import { AprsWeather } from "@/features/heard/aprs-weather";
 import { useHome } from "@/features/households/home";
 import { errorMessage } from "@/lib/api";
@@ -181,6 +181,25 @@ export default function WeatherPage() {
   const liveKinds = kindsFor(weather.data);
   const uk = plan.country === "GB";
   const ukPlace = places.some((candidate) => candidate.country === "GB");
+  // What is opened most first: what the weather will do and what is warned of, then levels and the barometer read on
+  // the day; the climate of the months, the places and the sources after. Flood and river levels are the Environment
+  // Agency's, for England: offered where a place in the list is in the UK.
+  const tabs: Array<{ value: View; label: string }> = [
+    { value: "forecast", label: "Forecast" },
+    { value: "warnings", label: "Warnings" },
+    { value: "world", label: "Worldwide" },
+    ...(ukPlace
+      ? [
+          { value: "flood" as const, label: "Flood" },
+          { value: "rivers" as const, label: "River and sea levels" },
+        ]
+      : []),
+    { value: "barometer", label: "Barometer" },
+    { value: "heard", label: "Heard on the radio" },
+    { value: "climate", label: "Climate" },
+    { value: "places", label: "Places" },
+    { value: "kept", label: "Kept and sources" },
+  ];
 
   // The one fetch not from a button: with the tick on, opening this screen is the press. Once per visit.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, when the cache has first arrived
@@ -339,21 +358,15 @@ export default function WeatherPage() {
           ) : null}
 
           <Tabs value={view} onValueChange={setView}>
-            {/* What is opened most first: what the weather will do and what is warned of, then levels and the barometer
-                read on the day; the climate of the months, the places and the sources after. On a phone the names wrap
-                to two lines, and the first holds the first three or four. */}
-            <TabsList className="mb-6" aria-label="Weather and hazards">
-              <TabsTrigger value="forecast">Forecast</TabsTrigger>
-              <TabsTrigger value="warnings">Warnings</TabsTrigger>
-              <TabsTrigger value="world">Worldwide</TabsTrigger>
-              {/* The Environment Agency's, for England: shown where a place in the list is in the UK. */}
-              {ukPlace ? <TabsTrigger value="flood">Flood</TabsTrigger> : null}
-              {ukPlace ? <TabsTrigger value="rivers">River and sea levels</TabsTrigger> : null}
-              <TabsTrigger value="barometer">Barometer</TabsTrigger>
-              <TabsTrigger value="heard">Heard on the radio</TabsTrigger>
-              <TabsTrigger value="climate">Climate</TabsTrigger>
-              <TabsTrigger value="places">Places</TabsTrigger>
-              <TabsTrigger value="kept">Kept and sources</TabsTrigger>
+            {/* On a phone the ten names wrapped to four rows above the content: there they are one View picker, which
+                names the open tab. The same tabs in the same order; the wider screens keep the row. */}
+            <TabsPicker<View> className="mb-6" value={view} onValueChange={setView} options={tabs} />
+            <TabsList className="mb-6 max-md:hidden" aria-label="Weather and hazards">
+              {tabs.map((tab) => (
+                <TabsTrigger key={tab.value} value={tab.value}>
+                  {tab.label}
+                </TabsTrigger>
+              ))}
             </TabsList>
             <TabsContent value="forecast">
               {place ? (

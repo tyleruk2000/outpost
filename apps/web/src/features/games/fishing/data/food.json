@@ -1,0 +1,2753 @@
+{
+  "source": {
+    "name": "USDA FoodData Central",
+    "dataset": "USDA FoodData Central, SR Legacy (April 2018 release), bulk JSON download",
+    "fetched": "2026-12-06",
+    "licence": "Public domain (CC0 1.0), US Department of Agriculture, Agricultural Research Service",
+    "url": "https://fdc.nal.usda.gov/"
+  },
+  "covered": 56,
+  "species": {
+    "hepsetus-odoe": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "clarias-gariepinus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "hoplias-aimara": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "gadus-chalcogrammus": {
+      "food": {
+        "kcal": 76,
+        "fdcId": 173725,
+        "description": "Fish, pollock, Alaska, raw",
+        "match": "synonym",
+        "listedAs": "Theragra chalcogramma (Pallas)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "thunnus-alalunga": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "atractosteus-spatula": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["roe", "parasites"]
+    },
+    "seriola-rivoliana": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "lophius-americanus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "anguilla-rostrata": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "alosa-sapidissima": {
+      "food": {
+        "kcal": 197,
+        "fdcId": 173696,
+        "description": "Fish, shad, american, raw",
+        "match": "exact",
+        "listedAs": "Alosa sapidissima (Wilson)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "silurus-asotus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "esox-reichertii": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "lophius-piscatorius": {
+      "food": {
+        "kcal": 76,
+        "fdcId": 173676,
+        "description": "Fish, monkfish, raw",
+        "match": "exact",
+        "listedAs": "Lophius piscatorius L."
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "arapaima-gigas": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "salvelinus-alpinus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "coregonus-autumnalis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "thymallus-arcticus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "leuciscus-aspius": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "thunnus-thynnus": {
+      "food": {
+        "kcal": 144,
+        "fdcId": 173706,
+        "description": "Fish, tuna, fresh, bluefin, raw",
+        "match": "exact",
+        "listedAs": "Thunnus thynnus (L.)"
+      },
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "sarda-sarda": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "scomber-colias": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "gadus-morhua": {
+      "food": {
+        "kcal": 82,
+        "fdcId": 171955,
+        "description": "Fish, cod, Atlantic, raw",
+        "match": "exact",
+        "listedAs": "Gadus morhua (L.)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "micropogonias-undulatus": {
+      "food": {
+        "kcal": 104,
+        "fdcId": 174192,
+        "description": "Fish, croaker, Atlantic, raw",
+        "match": "exact",
+        "listedAs": "Micropogonias undulatus (L.)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "epinephelus-itajara": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "hippoglossus-hippoglossus": {
+      "food": {
+        "kcal": 91,
+        "fdcId": 174200,
+        "description": "Fish, halibut, Atlantic and Pacific, raw",
+        "match": "shared",
+        "listedAs": "Hippoglossus hippoglossus (L.) and H. stenolepis Schmidt"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "clupea-harengus": {
+      "food": {
+        "kcal": 158,
+        "fdcId": 175116,
+        "description": "Fish, herring, Atlantic, raw",
+        "match": "exact",
+        "listedAs": "Clupea harengus harengus (L.)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "trachurus-trachurus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "scomber-scombrus": {
+      "food": {
+        "kcal": 205,
+        "fdcId": 175119,
+        "description": "Fish, mackerel, Atlantic, raw",
+        "match": "exact",
+        "listedAs": "Scomber scombrus L."
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "salmo-salar": {
+      "food": {
+        "kcal": 142,
+        "fdcId": 173686,
+        "description": "Fish, salmon, Atlantic, wild, raw",
+        "match": "exact",
+        "listedAs": "Salmo salar L."
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "chaetodipterus-faber": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "scomberomorus-maculatus": {
+      "food": {
+        "kcal": 139,
+        "fdcId": 173673,
+        "description": "Fish, mackerel, spanish, raw",
+        "match": "synonym",
+        "listedAs": "Scombermorus maculatus (Mitchill)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "anarhichas-lupus": {
+      "food": {
+        "kcal": 96,
+        "fdcId": 175162,
+        "description": "Fish, wolffish, Atlantic, raw",
+        "match": "exact",
+        "listedAs": "Anarhichas lupus (L.)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "chrysophrys-auratus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "macquaria-novemaculeata": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "plecoglossus-altivelis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "pagothenia-borchgrevinki": {
+      "food": null,
+      "eat": null,
+      "notes": []
+    },
+    "labrus-bergylta": {
+      "food": null,
+      "eat": null,
+      "notes": []
+    },
+    "toxotes-jaculatrix": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "caranx-ruber": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "barbus-barbus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["roe", "parasites"]
+    },
+    "lates-calcarifer": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "oplegnathus-fasciatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "paralabrax-nebulifer": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "pseudoplatystoma-fasciatum": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "amphistichus-argenteus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "platycephalus-indicus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "caranx-sexfasciatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "thunnus-obesus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "hypophthalmichthys-nobilis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "ictiobus-cyprinellus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "acanthopagrus-butcheri": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "ameiurus-melas": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "mylopharyngodon-piceus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "pomoxis-nigromaculatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "pogonias-cromis": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "mycteroperca-bonaci": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "istiompax-indica": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "cymatoceps-nasutus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "sebastes-melanops": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "scorpaena-porcus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "centropristis-striata": {
+      "food": {
+        "kcal": 97,
+        "fdcId": 175142,
+        "description": "Fish, sea bass, mixed species, raw",
+        "match": "shared",
+        "listedAs": "Centropristes striata L. and Lateolabrax japonicus (Cuvier)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "spondyliosoma-cantharus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "thunnus-atlanticus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "acanthopagrus-schlegelii": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "pagellus-bogaraveo": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "diplodus-capensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "carcharhinus-limbatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "alburnus-alburnus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["parasites"]
+    },
+    "raja-brachyura": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "ictalurus-furcatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "parapercis-colias": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "makaira-nigricans": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "sebastes-mystinus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "caranx-crysos": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "prionace-glauca": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "caranx-melampygus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "pomatomus-saltatrix": {
+      "food": {
+        "kcal": 124,
+        "fdcId": 171949,
+        "description": "Fish, bluefish, raw",
+        "match": "exact",
+        "listedAs": "Pomatomus saltatrix (L.)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "lepomis-macrochirus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "boops-boops": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "albula-vulpes": {
+      "food": null,
+      "eat": null,
+      "notes": []
+    },
+    "amia-calva": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["parasites"]
+    },
+    "scophthalmus-rhombus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "salvelinus-fontinalis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "ameiurus-nebulosus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "sciaena-umbra": {
+      "food": null,
+      "eat": null,
+      "notes": []
+    },
+    "salmo-trutta": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "carcharhinus-leucas": {
+      "food": null,
+      "eat": null,
+      "notes": ["mercury", "parasites"]
+    },
+    "salvelinus-confluentus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "lota-lota": {
+      "food": {
+        "kcal": 90,
+        "fdcId": 171950,
+        "description": "Fish, burbot, raw",
+        "match": "exact",
+        "listedAs": "Lota lota (L.)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "cichla-ocellaris": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "scorpaenichthys-marmoratus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["roe"]
+    },
+    "menticirrhus-undulatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "paralichthys-californicus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "semicossyphus-pulcher": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "sebastes-pinniger": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "labeo-catla": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "esox-niger": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "ictalurus-punctatus": {
+      "food": {
+        "kcal": 95,
+        "fdcId": 174186,
+        "description": "Fish, catfish, channel, wild, raw",
+        "match": "exact",
+        "listedAs": "Ictalurus punctatus (Rafinesque)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "oncorhynchus-masou": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "oncorhynchus-tshawytscha": {
+      "food": {
+        "kcal": 179,
+        "fdcId": 173688,
+        "description": "Fish, salmon, chinook, raw",
+        "match": "exact",
+        "listedAs": "Oncorhynchus tshawytscha (Walbaum)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "squalius-cephalus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["parasites"]
+    },
+    "oncorhynchus-keta": {
+      "food": {
+        "kcal": 120,
+        "fdcId": 173689,
+        "description": "Fish, salmon, chum, raw",
+        "match": "exact",
+        "listedAs": "Oncorhynchus keta (Walbaum)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "coregonus-artedi": {
+      "food": {
+        "kcal": 98,
+        "fdcId": 171953,
+        "description": "Fish, cisco, raw",
+        "match": "exact",
+        "listedAs": "Coregonus artedi Lesueur"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "chitala-ornata": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "pollachius-virens": {
+      "food": {
+        "kcal": 92,
+        "fdcId": 175129,
+        "description": "Fish, pollock, Atlantic, raw",
+        "match": "exact",
+        "listedAs": "Pollachius virens L."
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "rachycentron-canadum": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "oncorhynchus-kisutch": {
+      "food": {
+        "kcal": 146,
+        "fdcId": 175136,
+        "description": "Fish, salmon, coho, wild, raw",
+        "match": "exact",
+        "listedAs": "Oncorhynchus kisutch (Walbaum)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "serranus-cabrilla": {
+      "food": null,
+      "eat": null,
+      "notes": []
+    },
+    "abramis-brama": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "cyprinus-carpio": {
+      "food": {
+        "kcal": 127,
+        "fdcId": 171952,
+        "description": "Fish, carp, raw",
+        "match": "exact",
+        "listedAs": "Cyprinus carpio (L.)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "dentex-dentex": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "myliobatis-aquila": {
+      "food": null,
+      "eat": null,
+      "notes": []
+    },
+    "pagellus-erythrinus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "dipturus-batis": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "mustelus-mustelus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "centropomus-undecimalis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "solea-solea": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "dasyatis-pastinaca": {
+      "food": null,
+      "eat": null,
+      "notes": []
+    },
+    "alopias-vulpinus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "diplodus-vulgaris": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "coregonus-lavaretus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "conger-conger": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "sebastes-caurinus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "symphodus-melops": {
+      "food": null,
+      "eat": "seldom",
+      "notes": []
+    },
+    "mormyrops-anguilloides": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "semotilus-atromaculatus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["parasites"]
+    },
+    "percichthys-trucha": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "caranx-hippos": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "carassius-carassius": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "lutjanus-cyanopterus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "leucoraja-naevus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "labrus-mixtus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": []
+    },
+    "tautogolabrus-adspersus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": []
+    },
+    "prochilodus-lineatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "oncorhynchus-clarkii": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "limanda-limanda": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "leuciscus-leuciscus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["parasites"]
+    },
+    "tor-khudree": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "rhaphiodon-vulpinus": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "gymnosarda-unicolor": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "salvelinus-malma": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "coryphaena-hippurus": {
+      "food": {
+        "kcal": 85,
+        "fdcId": 171959,
+        "description": "Fish, mahimahi, raw",
+        "match": "exact",
+        "listedAs": "Coryphaena hippurus (L.)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "brachyplatystoma-rousseauxii": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "platycephalus-fuscus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "epinephelus-marginatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "argyrosomus-japonicus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "mustelus-canis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "sarda-chiliensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "tandanus-tandanus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "lutjanus-sebae": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "macquaria-colonorum": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "sphyraena-sphyraena": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "anguilla-anguilla": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "merluccius-merluccius": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "dicentrarchus-labrax": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "osmerus-eperlanus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "sebastiscus-marmoratus": {
+      "food": null,
+      "eat": null,
+      "notes": []
+    },
+    "hexagrammos-otakii": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "pylodictis-olivaris": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "mugil-cephalus": {
+      "food": {
+        "kcal": 117,
+        "fdcId": 175123,
+        "description": "Fish, mullet, striped, raw",
+        "match": "exact",
+        "listedAs": "Mugil cephalus L."
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "trachinotus-carolinus": {
+      "food": {
+        "kcal": 164,
+        "fdcId": 173682,
+        "description": "Fish, pompano, florida, raw",
+        "match": "exact",
+        "listedAs": "Trachinotus carolinus (L.)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "platichthys-flesus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "eleutheronema-tetradactylum": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "aplodinotus-grunniens": {
+      "food": {
+        "kcal": 119,
+        "fdcId": 171960,
+        "description": "Fish, drum, freshwater, raw",
+        "match": "exact",
+        "listedAs": "Aplodinotus grunniens Rafinesque"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "bagre-marinus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "mycteroperca-microlepis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "belone-belone": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "atractoscion-aequidens": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "polydactylus-quadrifilis": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "catlocarpio-siamensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "boulengerochromis-microlepis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "osphronemus-goramy": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "epinephelus-lanceolatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "channa-micropeltes": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "caranx-ignobilis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "sparus-aurata": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "salminus-brasiliensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "chelon-auratus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "tor-putitora": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "macquaria-ambigua": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "sebastes-norvegicus": {
+      "food": {
+        "kcal": 79,
+        "fdcId": 175125,
+        "description": "Fish, ocean perch, Atlantic, raw",
+        "match": "synonym",
+        "listedAs": "Sebastes marinus L."
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "notemigonus-crysoleucas": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["parasites"]
+    },
+    "gnathanodon-speciosus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "oncorhynchus-aguabonita": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "hiodon-alosoides": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "carassius-auratus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["parasites"]
+    },
+    "hydrocynus-goliath": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "bagarius-yarrelli": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "ctenopharyngodon-idella": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "thymallus-thymallus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "sphyraena-barracuda": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "channa-marulius": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "seriola-dumerili": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "trachinus-draco": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "aprion-virescens": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "lepomis-cyanellus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "reinhardtius-hippoglossoides": {
+      "food": {
+        "kcal": 186,
+        "fdcId": 171965,
+        "description": "Fish, halibut, Greenland, raw",
+        "match": "exact",
+        "listedAs": "Reinhardtius hippoglossoides (Walbaum)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "eutrigla-gurnardus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "lutjanus-griseus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "balistes-capriscus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "gobio-gobio": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "scleropages-jardinii": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "melanogrammus-aeglefinus": {
+      "food": {
+        "kcal": 74,
+        "fdcId": 171964,
+        "description": "Fish, haddock, raw",
+        "match": "exact",
+        "listedAs": "Melanogrammus aeglefinus (L.)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "hampala-macrolepidota": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "polyprion-oxygeneios": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "ariopsis-felis": {
+      "food": null,
+      "eat": "seldom",
+      "notes": []
+    },
+    "lachnolaimus-maximus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "pachymetopon-blochii": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "hucho-hucho": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "luciobarbus-bocagei": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "leuciscus-idus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "stenodus-leucichthys": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "rastrelliger-kanagurta": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "megalops-cyprinoides": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "parachromis-managuensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "seriola-quinqueradiata": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "tribolodon-hakonensis": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "trachurus-japonicus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "lateolabrax-japonicus": {
+      "food": {
+        "kcal": 97,
+        "fdcId": 175142,
+        "description": "Fish, sea bass, mixed species, raw",
+        "match": "shared",
+        "listedAs": "Centropristes striata L. and Lateolabrax japonicus (Cuvier)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "sillago-japonica": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "hypomesus-nipponensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "zungaro-zungaro": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "zeus-faber": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "lutjanus-johnii": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "arripis-trutta": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "euthynnus-affinis": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "paralabrax-clathratus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "hexagrammos-decagrammus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "sillaginodes-punctatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "scomberomorus-cavalla": {
+      "food": {
+        "kcal": 105,
+        "fdcId": 175122,
+        "description": "Fish, mackerel, king, raw",
+        "match": "synonym",
+        "listedAs": "Scombermorus cavalla (Cuvier)"
+      },
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "polydactylus-macrochir": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "elops-saurus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": []
+    },
+    "acipenser-fulvescens": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "salvelinus-namaycush": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "coregonus-clupeaformis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "lutjanus-synagris": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "micropterus-salmoides": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "labeobarbus-kimberleyensis": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "girella-punctata": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "labeobarbus-marequensis": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "lichia-amia": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "negaprion-brevirostris": {
+      "food": null,
+      "eat": null,
+      "notes": ["mercury"]
+    },
+    "microstomus-kitt": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "brachymystax-lenok": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "plectropomus-leopardus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "triakis-semifasciata": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "echiichthys-vipera": {
+      "food": null,
+      "eat": null,
+      "notes": []
+    },
+    "molva-molva": {
+      "food": {
+        "kcal": 87,
+        "fdcId": 173670,
+        "description": "Fish, ling, raw",
+        "match": "exact",
+        "listedAs": "Molva molva (L.)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "ophiodon-elongatus": {
+      "food": {
+        "kcal": 85,
+        "fdcId": 173671,
+        "description": "Fish, lingcod, raw",
+        "match": "exact",
+        "listedAs": "Ophiodon elongatus Girard"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "euthynnus-alletteratus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "lepomis-megalotis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "lepisosteus-osseus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["roe", "parasites"]
+    },
+    "thunnus-tonggol": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "girella-tricuspidata": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "brycon-guatemalensis": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "macquaria-australasica": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "lutjanus-malabaricus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "tor-tambroides": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "siniperca-chuatsi": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "lutjanus-argentimaculatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "salmo-marmoratus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "protopterus-aethiopicus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "notothenia-rossii": {
+      "food": null,
+      "eat": null,
+      "notes": []
+    },
+    "brycon-amazonicus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "argyrosomus-regius": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "muraena-helena": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "pangasianodon-gigas": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "chanos-chanos": {
+      "food": {
+        "kcal": 148,
+        "fdcId": 173675,
+        "description": "Fish, milkfish, raw",
+        "match": "exact",
+        "listedAs": "Chanos chanos (Forskaal)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "phoxinus-phoxinus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["parasites"]
+    },
+    "hiodon-tergisus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["parasites"]
+    },
+    "prosopium-williamsoni": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "oreochromis-mossambicus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "maccullochella-peelii": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "esox-masquinongy": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "lutjanus-analis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "scomberomorus-commerson": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "chondrostoma-nasus": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "serranochromis-robustus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "anguilla-dieffenbachii": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "lates-niloticus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "oreochromis-niloticus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "ptychocheilus-oregonensis": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["parasites"]
+    },
+    "prionotus-carolinus": {
+      "food": null,
+      "eat": null,
+      "notes": []
+    },
+    "channa-argus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "scyliorhinus-stellaris": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "paralichthys-olivaceus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "girella-nigricans": {
+      "food": null,
+      "eat": null,
+      "notes": []
+    },
+    "epinephelus-coioides": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "cichla-orinocensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "astronotus-ocellatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "sphyraena-argentea": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "thunnus-orientalis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "scomber-japonicus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "gadus-macrocephalus": {
+      "food": {
+        "kcal": 69,
+        "fdcId": 174191,
+        "description": "Fish, cod, Pacific, raw (may have been previously frozen)",
+        "match": "exact",
+        "listedAs": "Gadus macrocephalus Tilesius"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "hippoglossus-stenolepis": {
+      "food": {
+        "kcal": 91,
+        "fdcId": 174200,
+        "description": "Fish, halibut, Atlantic and Pacific, raw",
+        "match": "shared",
+        "listedAs": "Hippoglossus hippoglossus (L.) and H. stenolepis Schmidt"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "clupea-pallasii": {
+      "food": {
+        "kcal": 195,
+        "fdcId": 173669,
+        "description": "Fish, herring, Pacific, raw",
+        "match": "synonym",
+        "listedAs": "Clupea harengus pallasi Valenciennes"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "scomberomorus-sierra": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "squalus-suckleyi": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "piaractus-mesopotamicus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "opsariichthys-platypus": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "lutjanus-goldiei": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "eleginops-maclovinus": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "hydrolycus-scomberoides": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "odontesthes-bonariensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "perca-fluviatilis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "trachinotus-falcatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "esox-lucius": {
+      "food": {
+        "kcal": 88,
+        "fdcId": 173680,
+        "description": "Fish, pike, northern, raw",
+        "match": "exact",
+        "listedAs": "Esox lucius L."
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "boulengerella-cuvieri": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "lagodon-rhomboides": {
+      "food": null,
+      "eat": "seldom",
+      "notes": []
+    },
+    "oncorhynchus-gorbuscha": {
+      "food": {
+        "kcal": 127,
+        "fdcId": 175138,
+        "description": "Fish, salmon, pink, raw",
+        "match": "exact",
+        "listedAs": "Oncorhynchus gorbuscha (Walbaum)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "brachyplatystoma-filamentosum": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "piaractus-brachypomus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "pleuronectes-platessa": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "boreogadus-saida": {
+      "food": null,
+      "eat": "seldom",
+      "notes": []
+    },
+    "pollachius-pollachius": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "trachinotus-ovatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "trisopterus-minutus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": []
+    },
+    "lamna-nasus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "trisopterus-luscus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "carassius-gibelio": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "elagatis-bipinnulata": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "osmerus-mordax": {
+      "food": {
+        "kcal": 97,
+        "fdcId": 175146,
+        "description": "Fish, smelt, rainbow, raw",
+        "match": "exact",
+        "listedAs": "Osmerus mordax (Mitchill)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "oncorhynchus-mykiss": {
+      "food": {
+        "kcal": 119,
+        "fdcId": 175154,
+        "description": "Fish, trout, rainbow, wild, raw",
+        "match": "synonym",
+        "listedAs": "Salmo gairdneri Richardson"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "sciaenops-ocellatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "epinephelus-morio": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "chelidonichthys-cuculus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "pagrus-pagrus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "scorpaena-scrofa": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "pagrus-major": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "lutjanus-campechanus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "petrus-rupestris": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "pygocentrus-nattereri": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "lepomis-auritus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "coptodon-rendalli": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "lepomis-microlophus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "serrasalmus-rhombeus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "esox-americanus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["parasites"]
+    },
+    "phractocephalus-hemioliopterus": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "labeobarbus-altianalis": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "gadopsis-marmoratus": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "rutilus-rutilus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "ambloplites-rupestris": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "labeo-rohita": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "chrysoblephus-laticeps": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "nematistius-pectoralis": {
+      "food": null,
+      "eat": "seldom",
+      "notes": []
+    },
+    "albula-glossodonta": {
+      "food": null,
+      "eat": null,
+      "notes": []
+    },
+    "scardinius-erythrophthalmus": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "gymnocephalus-cernua": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["parasites"]
+    },
+    "anoplopoma-fimbria": {
+      "food": {
+        "kcal": 195,
+        "fdcId": 175134,
+        "description": "Fish, sablefish, raw",
+        "match": "exact",
+        "listedAs": "Anoplopoma fimbria (Pallas)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "oblada-melanura": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "istiophorus-platypterus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "parahucho-perryi": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "sarpa-salpa": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "seriola-hippos": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "lithognathus-mormyrus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "sillago-ciliata": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "carcharhinus-plumbeus": {
+      "food": null,
+      "eat": null,
+      "notes": ["mercury"]
+    },
+    "sander-canadensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "stenotomus-chrysops": {
+      "food": {
+        "kcal": 105,
+        "fdcId": 175141,
+        "description": "Fish, scup, raw",
+        "match": "exact",
+        "listedAs": "Stenotomus chrysops L."
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "bagrus-docmak": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "toxotes-chatareus": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "diplodus-puntazzo": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "archosargus-probatocephalus": {
+      "food": {
+        "kcal": 108,
+        "fdcId": 175144,
+        "description": "Fish, sheepshead, raw",
+        "match": "exact",
+        "listedAs": "Archosargus probatocephalus (Walbaum)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "umbrina-cirrosa": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "micropterus-cataractae": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "anguilla-australis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "isurus-oxyrinchus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "moxostoma-macrolepidotum": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "myoxocephalus-scorpius": {
+      "food": null,
+      "eat": "seldom",
+      "notes": []
+    },
+    "osteoglossum-bicirrhosum": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "barbonymus-gonionotus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "blicca-bjoerkna": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "merluccius-bilinearis": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "bidyanus-bidyanus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "pseudocaranx-georgianus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "katsuwonus-pelamis": {
+      "food": {
+        "kcal": 103,
+        "fdcId": 175156,
+        "description": "Fish, tuna, fresh, skipjack, raw",
+        "match": "synonym",
+        "listedAs": "Euthynnus pelamis (L.)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "raja-microocellata": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "scyliorhinus-canicula": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "micropterus-dolomieu": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "labeobarbus-aeneus": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "thyrsites-atun": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "schizothorax-richardsonii": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "oncorhynchus-nerka": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "hephaestus-fuliginosus": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "plagioscion-squamosissimus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "thunnus-maccoyii": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "paralichthys-lethostigma": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "menticirrhus-americanus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "scleropages-leichardti": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "lethrinus-nebulosus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "leiopotherapon-unicolor": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "cichla-temensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "leiostomus-xanthurus": {
+      "food": {
+        "kcal": 123,
+        "fdcId": 173700,
+        "description": "Fish, spot, raw",
+        "match": "synonym",
+        "listedAs": "Leiostomus xanthuras Lacepede"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "micropterus-punctulatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "lepisosteus-oculatus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["roe", "parasites"]
+    },
+    "pomadasys-commersonnii": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "pimelodus-maculatus": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "dicentrarchus-punctatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "cynoscion-nebulosus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "pseudoplatystoma-corruscans": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "squalus-acanthias": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "platichthys-stellatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "mustelus-asterias": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "morone-saxatilis": {
+      "food": {
+        "kcal": 97,
+        "fdcId": 171948,
+        "description": "Fish, bass, striped, raw",
+        "match": "exact",
+        "listedAs": "Morone saxatilis (Walbaum)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "pangasianodon-hypophthalmus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "kajikia-audax": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "mullus-surmuletus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "channa-striata": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "cynoscion-guatucupa": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "paralichthys-dentatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "xiphias-gladius": {
+      "food": {
+        "kcal": 144,
+        "fdcId": 173703,
+        "description": "Fish, swordfish, raw",
+        "match": "exact",
+        "listedAs": "Xiphias gladius L."
+      },
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "hucho-taimen": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "scomberoides-commersonnianus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "colossoma-macropomum": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "megalops-atlanticus": {
+      "food": null,
+      "eat": "seldom",
+      "notes": ["parasites"]
+    },
+    "tautoga-onitis": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "tinca-tinca": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "chelon-labrosus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "chelon-ramada": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "serranochromis-angusticeps": {
+      "food": null,
+      "eat": null,
+      "notes": ["parasites"]
+    },
+    "raja-clavata": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "oreochromis-andersonii": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "galeocerdo-cuvier": {
+      "food": null,
+      "eat": null,
+      "notes": ["mercury"]
+    },
+    "pseudoplatystoma-tigrinum": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "hydrocynus-vittatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "otolithes-ruber": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "lopholatilus-chamaeleonticeps": {
+      "food": {
+        "kcal": 96,
+        "fdcId": 173705,
+        "description": "Fish, tilefish, raw",
+        "match": "exact",
+        "listedAs": "Lopholatilus chamaeleonticeps Goode and Bean"
+      },
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "galeorhinus-galeus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "culter-alburnus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "megalaspis-cordyla": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "hoplias-malabaricus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "maccullochella-macquariensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "chelidonichthys-lucerna": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "scophthalmus-maximus": {
+      "food": {
+        "kcal": 95,
+        "fdcId": 173710,
+        "description": "Fish, turbot, european, raw",
+        "match": "exact",
+        "listedAs": "Scophthalmus maximus (L.)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "brosme-brosme": {
+      "food": {
+        "kcal": 87,
+        "fdcId": 171958,
+        "description": "Fish, cusk, raw",
+        "match": "exact",
+        "listedAs": "Brosme brosme (Muller)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "lutjanus-bohar": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["ciguatera"]
+    },
+    "raja-undulata": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "coregonus-albula": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "sebastes-miniatus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "rhomboplites-aurorubens": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "vimba-vimba": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "sander-volgensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "heterobranchus-longifilis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "acanthocybium-solandri": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "wallago-attu": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "sander-vitreus": {
+      "food": {
+        "kcal": 93,
+        "fdcId": 175128,
+        "description": "Fish, pike, walleye, raw",
+        "match": "synonym",
+        "listedAs": "Stizostedion vitreum vitreum (Mitchill)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "lepomis-gulosus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "cynoscion-regalis": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "silurus-glanis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "glaucosoma-hebraicum": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "morone-chrysops": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "pomoxis-annularis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "epinephelus-aeneus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "haemulon-plumierii": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "kajikia-albida": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["mercury"]
+    },
+    "sparodon-durbanensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "morone-americana": {
+      "food": {
+        "kcal": 91,
+        "fdcId": 173678,
+        "description": "Fish, perch, mixed species, raw",
+        "match": "shared",
+        "listedAs": "Morone americana Gmelin and Perca flavescens (Mitchill)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "diplodus-sargus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "atractoscion-nobilis": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "lithognathus-lithognathus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "rhabdosargus-globiceps": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "acipenser-transmontanus": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "catostomus-commersonii": {
+      "food": {
+        "kcal": 92,
+        "fdcId": 175150,
+        "description": "Fish, sucker, white, raw",
+        "match": "synonym",
+        "listedAs": "Catostomus commersoni (Lacepede)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "salvelinus-leucomaenis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "micropogonias-furnieri": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "merlangius-merlangus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "pseudopleuronectes-americanus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "parachromis-dovii": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "polyprion-americanus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "megalobrama-amblycephala": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "morone-mississippiensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "ameiurus-natalis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "perca-flavescens": {
+      "food": {
+        "kcal": 91,
+        "fdcId": 173678,
+        "description": "Fish, perch, mixed species, raw",
+        "match": "shared",
+        "listedAs": "Morone americana Gmelin and Perca flavescens (Mitchill)"
+      },
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "sebastes-ruberrimus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "acanthopagrus-australis": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "thunnus-albacares": {
+      "food": {
+        "kcal": 109,
+        "fdcId": 175159,
+        "description": "Fish, tuna, fresh, yellowfin, raw",
+        "match": "exact",
+        "listedAs": "Thunnus albacares (Bonnaterre)"
+      },
+      "eat": "yes",
+      "notes": []
+    },
+    "sphyraena-viridensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "seriola-lalandi": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "sebastes-flavidus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "ocyurus-chrysurus": {
+      "food": null,
+      "eat": "yes",
+      "notes": []
+    },
+    "sander-lucioperca": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    }
+  }
+}

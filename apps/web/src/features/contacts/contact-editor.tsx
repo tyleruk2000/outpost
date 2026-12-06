@@ -238,7 +238,7 @@ function PagesInput({ pages, onChange }: { pages: ContactPageLink[]; onChange: (
                 enterKeyHint="search"
                 autoCapitalize="none"
                 placeholder="Find a page"
-                className="h-10 min-w-0 flex-1 bg-transparent text-small text-ink placeholder:text-ink-faint focus:outline-none max-md:h-11 max-md:text-body md:pointer-coarse:h-11 md:pointer-coarse:text-body"
+                className="h-10 min-w-0 flex-1 bg-transparent text-body text-ink placeholder:text-ink-faint focus:outline-none max-md:h-11 md:pointer-coarse:h-11"
               />
             </div>
             <Command.List className="scroll-quiet max-h-[min(45dvh,18rem)] overflow-y-auto p-1.5">

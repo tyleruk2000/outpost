@@ -690,7 +690,7 @@ function CarryInDialog({
             onChange={(event) => setText(event.target.value)}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "chess-paste-error" : undefined}
-            className="w-full rounded-control border border-border-strong bg-page px-3 py-2 font-mono text-small text-ink"
+            className="w-full rounded-control border border-border-strong bg-page px-3 py-2 font-mono text-body text-ink"
           />
           {error ? (
             <p id="chess-paste-error" className="text-small text-danger">

@@ -219,6 +219,25 @@ describe("comparing with a second model", () => {
     expect(within(grid).getAllByText("−8.0 to −4.0 dB").length).toBe(1 + HF_BANDS.length);
   });
 
+  it("on a phone lists the hours, a row each with every band's mark, instead of the table of 24 columns", async () => {
+    show(status(true), () => new Response(JSON.stringify(comparison()), { headers: { "content-type": "application/json" } }));
+    fireEvent.click(await screen.findByRole("button", { name: "Compare with a second model (ITU P.533)" }));
+    const list = await screen.findByRole("list", { name: /^Open or shut by hour/ });
+    expect(list.closest("[data-hour-list]")).toHaveClass("md:hidden");
+    expect(screen.getByRole("table", { name: /Open or shut by hour/ }).parentElement).toHaveClass("max-md:hidden");
+    const rows = within(list)
+      .getAllByRole("listitem")
+      .filter((item) => item.parentElement === list);
+    expect(rows).toHaveLength(comparison().hours.length);
+    // Each row is one hour, its button choosing it, and every band in it.
+    const first = rows[0]!;
+    expect(within(first).getByRole("button", { name: /UTC$/ })).toBeInTheDocument();
+    expect(within(first).getAllByRole("listitem")).toHaveLength(comparison().rows.length);
+    // The hour chosen for the screen (12:00 here) is the one pressed.
+    expect(within(rows[11]!).getByRole("button", { name: "12:00 UTC" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(rows[5]!).getByRole("button")).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("says P.533 gave no answer when it fails, and that the VOACAP prediction is not affected", async () => {
     show(
       status(true),

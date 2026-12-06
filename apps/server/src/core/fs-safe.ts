@@ -3,6 +3,7 @@
  * reads or writes on behalf of a request goes through `resolveInside`, so a crafted
  * name can never reach outside the directory it was meant for.
  */
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { AppError } from "./errors.ts";
@@ -135,6 +136,33 @@ export async function openFollowingLinks(
     return { handle, stat, real, readPath: real };
   } catch (error) {
     await handle.close();
+    throw error;
+  }
+}
+
+/** Flags for creating a file that must be new: never an existing one, never through a link put at its name. */
+export const CREATE_NEW_NO_FOLLOW = fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | (fs.constants.O_NOFOLLOW ?? 0);
+
+/**
+ * Writes Outpost's own small file (a note, a launcher, a manifest) whole, where something
+ * else may have been put in the folder: the content goes to a new file under an unguessable
+ * name, created exclusively and never through a link, which then takes the name. A link at
+ * the name itself is replaced, not followed. The temporary file is removed if anything fails.
+ * Resolve the folder (`resolveInsideReal`) before calling.
+ */
+export async function writeOwnFile(file: string, data: string | Uint8Array, mode = 0o644): Promise<void> {
+  const temporary = path.join(path.dirname(file), `.${path.basename(file).slice(0, 80)}.${randomUUID()}.tmp`);
+  let handle: fs.promises.FileHandle | undefined;
+  try {
+    handle = await fs.promises.open(temporary, CREATE_NEW_NO_FOLLOW, mode);
+    await handle.writeFile(data);
+    await handle.close();
+    handle = undefined;
+    await fs.promises.chmod(temporary, mode).catch(() => undefined);
+    await fs.promises.rename(temporary, file);
+  } catch (error) {
+    await handle?.close().catch(() => undefined);
+    await fs.promises.rm(temporary, { force: true }).catch(() => undefined);
     throw error;
   }
 }

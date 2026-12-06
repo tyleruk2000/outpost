@@ -102,7 +102,7 @@ export function TagEditor({
           aria-invalid={save.status === "error" ? true : undefined}
           autoComplete="off"
           autoCapitalize="none"
-          className="h-7 min-w-24 flex-1 bg-transparent px-1.5 text-body text-ink placeholder:text-ink-faint focus:outline-none max-md:h-9 md:text-small [&::-webkit-calendar-picker-indicator]:hidden!"
+          className="h-7 min-w-24 flex-1 bg-transparent px-1.5 text-body text-ink placeholder:text-ink-faint focus:outline-none max-md:h-9 [&::-webkit-calendar-picker-indicator]:hidden!"
         />
         {offered.length > 0 ? (
           <datalist id={`${id}-list`}>

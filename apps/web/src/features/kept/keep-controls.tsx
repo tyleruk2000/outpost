@@ -520,7 +520,7 @@ export function KeepAreaSection({ engine }: { engine: MapEngine | null }) {
                 maxLength={80}
                 placeholder="A name for this area"
                 aria-label="A name for this area"
-                className="text-small"
+                className=""
               />
               <div className="flex flex-wrap gap-2">
                 <Button

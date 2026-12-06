@@ -414,6 +414,80 @@ export interface LineSeries {
 }
 
 /**
+ * Where the name of a level line ("SSB voice needs 45 dB") goes so that no line of figures runs through it: above or
+ * below the level, at its right end or its left, the first of those that is clear by a few pixels. Null where none
+ * is: the name is then given under the chart, beside the other names, rather than drawn over a line.
+ */
+export function placeLevelLabel({
+  series,
+  levelY,
+  x,
+  y,
+  left,
+  right,
+  labelWidth,
+  labelHeight = 11,
+  ceiling,
+  floor,
+}: {
+  series: Array<Array<number | null>>;
+  /** The level's height in the drawing, in pixels from the top. */
+  levelY: number;
+  /** An hour, 1 to 24, across the drawing; a value up it. */
+  x: (hour: number) => number;
+  y: (value: number) => number;
+  /** The drawing's edges, left and right, in pixels. */
+  left: number;
+  right: number;
+  labelWidth: number;
+  labelHeight?: number;
+  /** The top and foot of the plotting area: a name stays between them. */
+  ceiling: number;
+  floor: number;
+}): { x: number; y: number; anchor: "start" | "end" } | null {
+  const gap = 3;
+  const candidates = [
+    { at: "end" as const, above: true },
+    { at: "end" as const, above: false },
+    { at: "start" as const, above: true },
+    { at: "start" as const, above: false },
+  ].map((candidate) => {
+    const from = candidate.at === "end" ? right - labelWidth : left + 4;
+    const to = from + labelWidth;
+    // The baseline: above the level by 5 px, or under it by the label's height and 4 px.
+    const baseline = candidate.above ? levelY - 5 : levelY + labelHeight + 4;
+    return { ...candidate, from, to, top: baseline - labelHeight, bottom: baseline + 2, baseline };
+  });
+  // Where each line is at a pixel across: straight between the hours, as it is drawn.
+  const at = (values: Array<number | null>, px: number): number | null => {
+    for (let hour = 1; hour < 24; hour += 1) {
+      const a = values[hour - 1];
+      const b = values[hour];
+      const x0 = x(hour);
+      const x1 = x(hour + 1);
+      if (px < x0 || px > x1) continue;
+      if (a === null || a === undefined || b === null || b === undefined) return null;
+      return y(a) + ((y(b) - y(a)) * (px - x0)) / Math.max(1e-9, x1 - x0);
+    }
+    return null;
+  };
+  const clear = candidates.find(
+    (box) =>
+      box.top >= ceiling - 2 &&
+      box.bottom <= floor &&
+      series.every((values) => {
+        for (let px = box.from - gap; px <= box.to + gap; px += 2) {
+          const line = at(values, px);
+          if (line !== null && line >= box.top - gap && line <= box.bottom + gap) return false;
+        }
+        return true;
+      }),
+  );
+  if (!clear) return null;
+  return { x: clear.at === "end" ? right : left + 4, y: clear.baseline, anchor: clear.at };
+}
+
+/**
  * One to four quantities on one scale through the 24 hours. A band may be drawn round
  * the first line (the span between a bad day and a good one) and a level marked across
  * the chart (what a mode needs).
@@ -489,6 +563,22 @@ export function HourLines({
       "Z"
     : "";
 
+  // The level's name clear of every line: at 390 px, at its old place at the right end, a real prediction's line ran
+  // through "SSB voice needs 45 dB" at 15:00. Where no place is clear, it is named under the chart instead.
+  const levelPlace = level
+    ? placeLevelLabel({
+        series: series.map((item) => item.values),
+        levelY: y(level.value),
+        x,
+        y,
+        left,
+        right: width - right,
+        labelWidth: Math.ceil(level.label.length * 6.3),
+        ceiling: top,
+        floor: height - bottom,
+      })
+    : null;
+
   const shown = hover ?? hour;
   const hourAt = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -547,14 +637,17 @@ export function HourLines({
                 strokeWidth={1.5}
                 strokeDasharray="5 4"
               />
-              <text
-                x={width - right}
-                y={y(level.value) - 5}
-                textAnchor="end"
-                className="tabular fill-ink-muted stroke-page text-[11px] [paint-order:stroke] [stroke-width:3px]"
-              >
-                {level.label}
-              </text>
+              {levelPlace ? (
+                <text
+                  data-level-label
+                  x={levelPlace.x}
+                  y={levelPlace.y}
+                  textAnchor={levelPlace.anchor}
+                  className="tabular fill-ink-muted stroke-page text-[11px] [paint-order:stroke] [stroke-width:3px]"
+                >
+                  {level.label}
+                </text>
+              ) : null}
             </g>
           ) : null}
           {series.map((item) => (
@@ -597,7 +690,7 @@ export function HourLines({
           {readout}
         </p>
       </section>
-      {series.length > 1 || band ? (
+      {series.length > 1 || band || (level && !levelPlace) ? (
         <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-muted" aria-label="What the lines are">
           {series.map((item) => (
             <li key={item.label} className="flex items-center gap-1.5">
@@ -620,6 +713,14 @@ export function HourLines({
             <li className="flex items-center gap-1.5">
               <span aria-hidden className="h-2.5 w-[18px] rounded-[2px]" style={{ background: series[0]!.color, opacity: 0.2 }} />
               {band.label}
+            </li>
+          ) : null}
+          {level && !levelPlace ? (
+            <li data-level-label className="flex items-center gap-1.5">
+              <svg aria-hidden width="18" height="10" viewBox="0 0 18 10" className="shrink-0">
+                <line x1="1" x2="17" y1="5" y2="5" strokeWidth="1.5" strokeDasharray="5 3" className="stroke-ink-muted" />
+              </svg>
+              {level.label}
             </li>
           ) : null}
         </ul>

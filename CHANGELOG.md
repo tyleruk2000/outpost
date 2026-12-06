@@ -559,6 +559,20 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   baits that change what bites and how it fights; a tension gauge in words; and a catch log
   of every fish in the list, with a page of sourced facts for each. Only the log is kept,
   in the browser; Reset the log clears it after asking.
+- Fishing, 6 December 2026: a visit to a place is a session, and arriving asks "How long have
+  you got?": Quick, Unhurried (waits of a few minutes) or Patient (tens of minutes to hours),
+  the last choice first, shown beside the place's name, until **Pack up**. At the long paces a
+  still bait waits on the wall clock through a hidden tab, a locked phone or a reload, and on
+  return a fish is on and waiting, or it went with the bait, said kindly. Up to three rods out
+  at once, chosen with a row of buttons or the arrow keys, one fish played at a time. **Calm
+  fights**, a setting, makes striking and playing gentler. **Past visits** (place, pace, date
+  and catches, the last 100) are now kept beside the catch log, and **Reset…** offers either or
+  both. For learning: when to use each kind of fishing and piece of tackle, why fish hold at
+  each spot, when each fish bites in the game, whether it is eaten (with plain safety notes)
+  and its kcal per 100 g from USDA FoodData Central for 56 species, with conservation said
+  apart, and a button to search this Outpost's library for it. One tab fishes a visit at a
+  time, and a fish is never counted twice. No notifications, as a locked phone cannot be woken without a
+  push service.
 
 #### Frequencies to listen to (Radio)
 
@@ -648,6 +662,17 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   launchers for macOS, Windows and Linux, a narrowed database and chosen content; the
   collection reader for macOS and Linux; updated in place. Books from Calibre keep their
   covers on the drive.
+- **Also get for this drive**: a wizard step listing catalogue items not held at home
+  (reference collections and files), grouped and sized as in Explore. Ticked items are
+  downloaded straight onto the drive while it is written, resumably from a partial file
+  on the drive, and recorded only in the drive's database; home keeps nothing of them.
+  The drive's free space and FAT32's 4 GB limit are checked first; one item failing
+  leaves the rest of the drive usable; an update keeps what was got before.
+- A catalogue download, at home or for a drive, is held to the catalogue's size: a server
+  that offers or sends more is stopped, and free space is checked again when a server says
+  a file is larger than was known.
+- With contacts left off, the wizard says that plans are included as written, with any
+  names and numbers typed into them.
 - **Storage → Bring back changes from a drive**: a preview by kind, conflicts kept both
   ways unless chosen, nothing removed at home unless ticked, as a stoppable, undoable
   job that only reads the drive. A drive records what each item was when written.
@@ -913,6 +938,44 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   holes: polygons in KML, a closed track segment per ring in GPX), not only the outline. They
   are made when a download is pressed, in a worker that can be cancelled, and kept to a
   sensible size: nothing under a hectare, edges within 5 m, at most 20,000 corners.
+- **Weather and hazards** on a phone: the ten tab names, which wrapped to four rows, are one
+  **View** drop-down that names the open tab (`TabsPicker`). The same tabs in the same order;
+  an address with `?view=` still opens its tab; wider screens keep the row.
+- **Settings** on a phone: the list of sections, about 530 px of links, is one **Go to
+  section** drop-down by group at the top; choosing moves to the section and puts the focus
+  on its heading, as a link to it does (Back returns). Wider screens keep the list.
+- **How search works** at 200% text: the target length, the ceiling of "The first mention
+  counts most" and the names of pages and headings over a document's passages ("Page 2")
+  are measured at the text size in use. A name that would be cut at the drawing's edge is
+  written above it or in its legend instead.
+- Radio on a phone: the 24-hour tables (a communication plan compared by ratio, the second
+  model's open-or-shut grid) are lists, a row for each hour with every band in it, and
+  Morse's prosigns and the element-by-element echo table a row for each character or element,
+  with nothing to scroll sideways. Wider screens keep the tables. On an hour chart the name
+  of a level ("SSB voice needs 45 dB") moves clear of the lines, or under the chart where
+  no place in it is clear.
+- **Explore** with no home set: "Suggested for where you live" is one line with a link to
+  set a home (or where a moving household is, or a household's home place), so the
+  collections start on the first screen of a phone.
+- **Solitaire**, draw three on a phone: each card under the top of the waste shows its rank
+  with a small suit mark under it, in the strip the next card leaves (it showed the rank
+  only, its suit under the next card).
+- Wherever a country is chosen (a household's country, the country for national warnings,
+  Frequencies' country or region, Licences, the reference layers' filter) the drop-down can
+  be typed into to find one: names starting with what is typed first, then names holding
+  it, ignoring accents, and two-letter codes ("UK", "DE"). The likely countries stay first.
+  Opened by a finger it opens on the list as before, the focus on the list and the keyboard
+  only once the find field is tapped; opened any other way (a tablet's keyboard too) the
+  focus is in the find field and the letters typed add up. The focus stays inside until it
+  closes, then goes back to the field, and the list scrolls inside the map's Layers sheet.
+  Built on the popover and cmdk list the app already uses (`SearchSelect`, `CountrySelect`);
+  no new dependency.
+- Drop-downs and text fields are both set at 16 px across the app: a drop-down and its list
+  were 14 px beside 16 px fields, and a few fields (paths, feeds, coordinates) were 14 px on a
+  wide screen. The shared `Input`, `Textarea`, `Select` and `SearchSelect` keep it, whatever
+  class a screen gives them, and the find fields of the pop-up pickers (an antenna, a
+  satellite, a page of notes, a contact's linked page, a page's icon) are 16 px on a wide
+  screen too. A pasted certificate keeps each line whole and scrolls sideways.
 
 ### Fixed
 

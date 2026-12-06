@@ -24,6 +24,18 @@ describe("Code chart", () => {
     expect(within(section("Prosigns")).getByRole("rowheader", { name: "SK" }).parentElement).toHaveTextContent("End of contact");
   });
 
+  it("on a phone lists the prosigns, a row each with its code and meaning, instead of a table that scrolls sideways", () => {
+    render(<CodeChartTab />);
+    const list = screen.getByRole("list", { name: "Prosigns" });
+    expect(list).toHaveClass("md:hidden");
+    expect(screen.getByRole("region", { name: "Table of prosigns" })).toHaveClass("max-md:hidden");
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(MORSE_PROSIGNS.length);
+    const sk = rows.find((row) => within(row).queryByText("SK"))!;
+    expect(sk).toHaveTextContent("End of contact");
+    expect(within(sk).getByText(/^(dit|dah)( (dit|dah))*$/)).toHaveClass("sr-only");
+  });
+
   it("states the timing rule and where the code and the timing come from", () => {
     render(<CodeChartTab />);
     expect(screen.getByText(/one dit lasts 1\.2 ÷ wpm seconds \(1200 ÷ wpm milliseconds\)/)).toHaveTextContent("PARIS standard");

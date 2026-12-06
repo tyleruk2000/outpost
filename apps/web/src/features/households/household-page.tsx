@@ -24,7 +24,8 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
-import { Badge, Segmented, Select, Skeleton } from "@/components/ui/misc";
+import { Badge, Segmented, Skeleton } from "@/components/ui/misc";
+import { CountrySelect } from "@/components/ui/search-select";
 import { useCatalogue } from "@/features/layers/data";
 import { countryName } from "@/features/maps/lib/search";
 import { errorMessage } from "@/lib/api";
@@ -208,13 +209,17 @@ function DetailsForm({ household }: { household: HouseholdDto }) {
           }
         >
           {(ids) => (
-            <Select<string>
+            <CountrySelect<string>
               {...ids}
               value={country}
               onChange={setCountry}
               options={[
                 { value: WORKED_OUT, label: workedOut ? `As worked out (${countryName(workedOut) ?? workedOut})` : "As worked out" },
-                ...countryChoices(countries, workedOut, near).map((entry) => ({ value: entry.code, label: entry.name })),
+                ...countryChoices(countries, workedOut, near).map((entry) => ({
+                  value: entry.code,
+                  label: entry.name,
+                  keywords: [entry.code],
+                })),
                 // A choice made earlier stays shown, even while the list of countries is loading.
                 ...(household.countryOverride && !countries.some((entry) => entry.code === household.countryOverride)
                   ? [{ value: household.countryOverride, label: countryName(household.countryOverride) ?? household.countryOverride }]

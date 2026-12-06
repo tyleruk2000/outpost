@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import edibility from "../../../../../../../scripts/fishing-species/edibility.json";
+import food from "./food.json";
 import methods from "./methods.json";
 import species from "./species.json";
 import tackle from "./tackle.json";
@@ -114,7 +116,15 @@ const Species = z
   .strict();
 
 const Item = z
-  .object({ id: z.string(), name: z.string(), what: z.string().min(10), when: z.string().min(10), tip: z.string().min(10) })
+  .object({
+    id: z.string(),
+    name: z.string(),
+    what: z.string().min(10),
+    when: z.string().min(10),
+    // When and why it is really used, in a line or two that reads in under ten seconds.
+    why: z.string().min(20).max(220),
+    tip: z.string().min(10),
+  })
   .strict();
 const Tackle = z.object({
   categories: z
@@ -132,6 +142,7 @@ const Methods = z
           water: list(z.enum(WATERS)),
           what: z.string().min(20),
           when: z.string().min(20),
+          why: z.string().min(20).max(220),
           tip: z.string().min(20),
           tackle: z.array(z.string()).min(1),
         })
@@ -286,5 +297,127 @@ describe("methods.json and tackle.json", () => {
   it("mentions local rules, seasons and licences once", () => {
     const text = JSON.stringify(methods) + JSON.stringify(tackle);
     expect(text.match(/licences/g)?.length).toBe(1);
+  });
+});
+
+const Food = z
+  .object({
+    source: z
+      .object({
+        name: z.literal("USDA FoodData Central"),
+        dataset: z.string().min(10),
+        fetched: z.string(),
+        licence: z.string().min(10),
+        url: z.string().url(),
+      })
+      .strict(),
+    covered: z.number().int(),
+    species: z.record(
+      z.string(),
+      z
+        .object({
+          food: z
+            .object({
+              kcal: z.number().int().min(20).max(400),
+              fdcId: z.number().int().positive(),
+              description: z.string().regex(/^(Fish|Crustaceans|Mollusks), .*\braw\b/),
+              match: z.enum(["exact", "synonym", "shared"]),
+              listedAs: z.string().min(5),
+            })
+            .strict()
+            .nullable(),
+          eat: z.enum(["yes", "seldom"]).nullable(),
+          notes: z.array(z.enum(["ciguatera", "mercury", "roe", "parasites"])),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+describe("food.json", () => {
+  const foodData = Food.parse(food);
+  const entries = Object.entries(foodData.species);
+
+  it("has a line for every species, and a figure only with its USDA entry and how it was matched", () => {
+    expect(entries.map(([id]) => id).sort()).toEqual(parsed.map((each) => each.id).sort());
+    const withFigure = entries.filter(([, entry]) => entry.food !== null);
+    expect(withFigure.length).toBe(foodData.covered);
+    // About 55 of the 481 are in FoodData Central's SR Legacy by scientific name.
+    expect(withFigure.length).toBeGreaterThan(40);
+    for (const [id, entry] of withFigure) {
+      const scientific = parsed.find((each) => each.id === id)!.scientific;
+      // An exact match names the species, a shared entry names it among others; a synonym is checked in usda-synonyms.json.
+      if (entry.food!.match === "exact") expect(entry.food!.listedAs.startsWith(scientific), id).toBe(true);
+      if (entry.food!.match === "shared") expect(entry.food!.listedAs, id).toContain(scientific.split(" ")[1]!);
+    }
+  });
+
+  const byName = (name: string) => {
+    const found = parsed.find((each) => each.name === name);
+    expect(found, name).toBeDefined();
+    return foodData.species[found!.id]!;
+  };
+
+  it("says whether a fish is eaten apart from its conservation status, and keeps the kcal of a threatened fish", () => {
+    // Commonly eaten, whatever their IUCN status.
+    for (const name of [
+      "Atlantic cod",
+      "Haddock",
+      "Bluefish",
+      "Red snapper",
+      "Gag",
+      "Red grouper",
+      "Winter flounder",
+      "Weakfish",
+      "Tautog",
+      "Atlantic horse mackerel",
+      "Striped catfish",
+      "Mozambique tilapia",
+      "Southern bluefin tuna",
+      "Bigeye tuna",
+      "Barramundi",
+      "Nile perch",
+      "John Dory",
+      "Striped red mullet",
+      "Ayu",
+      "Mandarin fish",
+      "King George whiting",
+      "Hāpuku",
+      "Blue cod",
+      "West Australian dhufish",
+      "Cobia",
+      "Japanese sillago",
+      "Pejerrey",
+      "Garfish",
+      "European smelt",
+    ])
+      expect(byName(name).eat, name).toBe("yes");
+    expect(byName("Atlantic cod").food?.kcal).toBe(82);
+    expect(byName("Tilefish").food?.kcal).toBe(96);
+  });
+
+  it("gives the safety notes to the fish they are for", () => {
+    for (const name of ["Gag", "Red grouper", "Great barracuda", "Giant trevally"]) expect(byName(name).notes, name).toContain("ciguatera");
+    for (const name of ["Atlantic bluefin tuna", "Pacific bluefin tuna", "Albacore", "Tilefish", "Bigeye tuna", "Swordfish", "Blue shark"])
+      expect(byName(name).notes, name).toContain("mercury");
+    for (const name of ["Pike", "Perch", "Walleye", "Common carp", "Atlantic salmon"])
+      expect(byName(name).notes, name).toContain("parasites");
+    expect(byName("Barbel").notes).toContain("roe");
+    // A small sea bass is not a reef grouper.
+    expect(byName("Black sea bass").notes).not.toContain("ciguatera");
+    expect(byName("Pacific herring").food?.match).toBe("synonym");
+  });
+
+  it("names in its judgement only species and groups that are in the data", () => {
+    const names = new Set(parsed.map((each) => each.name));
+    const groups = new Set<string>(parsed.map((each) => each.group));
+    for (const name of Object.keys(edibility.species)) expect(names.has(name), name).toBe(true);
+    for (const group of Object.keys(edibility.groups)) expect(groups.has(group), group).toBe(true);
+    for (const [note, list] of Object.entries(edibility.notes))
+      for (const entry of list as string[]) {
+        if (entry === "@fresh") continue;
+        if (entry.startsWith("@")) expect(groups.has(entry.slice(1)), `${note}: ${entry}`).toBe(true);
+        else expect(names.has(entry), `${note}: ${entry}`).toBe(true);
+      }
   });
 });

@@ -3,7 +3,7 @@ import { Check, Copy, Eye, EyeOff } from "lucide-react";
 import { type ReactNode, type Ref, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/misc";
+import { Checkbox, Switch } from "@/components/ui/misc";
 import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 
@@ -152,5 +152,52 @@ export function StepLine({ step, of, label }: { step: number; of: number; label:
       </span>
       <span className="font-semibold text-ink">{label}</span>
     </p>
+  );
+}
+
+/** One thing to tick in a list: the whole row is the target, and the box takes its name from the title alone. */
+export function CheckRow({
+  id,
+  checked,
+  disabled,
+  onChange,
+  title,
+  detail,
+  trailing,
+}: {
+  id: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+  title: string;
+  detail?: string;
+  trailing?: string;
+}) {
+  return (
+    <li>
+      {/* The whole row is the target. The checkbox takes its name from the title alone. */}
+      <label htmlFor={id} className={cn("flex min-h-11 items-start gap-3 py-2.5", disabled ? "cursor-default" : "cursor-pointer")}>
+        <Checkbox
+          id={id}
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={(value) => onChange(value === true)}
+          aria-labelledby={`${id}-title`}
+          aria-describedby={detail || trailing ? `${id}-more` : undefined}
+          className="mt-0.5"
+        />
+        <span className={cn("min-w-0 flex-1 md:flex md:items-baseline md:justify-between md:gap-4", disabled && "opacity-55")}>
+          <span id={`${id}-title`} className="block text-small font-medium text-ink">
+            {title}
+          </span>
+          {detail || trailing ? (
+            <span id={`${id}-more`} className="block text-small text-ink-muted md:shrink-0 md:text-right">
+              {detail ? <span className="block">{detail}</span> : null}
+              {trailing ? <span className="tabular block">{trailing}</span> : null}
+            </span>
+          ) : null}
+        </span>
+      </label>
+    </li>
   );
 }

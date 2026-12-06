@@ -127,7 +127,7 @@ function CourtMark({ peaks, width }: { peaks: number; width: number }) {
 }
 
 /** The face of a card, filling the button it is drawn in. */
-export function CardFace({ card, layout }: { card: Card; layout: Layout }) {
+export function CardFace({ card, layout, shown }: { card: Card; layout: Layout; shown?: number }) {
   const suit = suitOf(card);
   const rank = rankOf(card);
   const { width, height, corner, upOffset, compact } = layout;
@@ -135,15 +135,37 @@ export function CardFace({ card, layout }: { card: Card; layout: Layout }) {
   // The space under the corner: what a fanned card hides.
   const bodyTop = upOffset;
   const bodyHeight = height - bodyTop - Math.round(height * 0.08);
+  // A card of the waste with the next lying over all of it but a strip `shown` px wide (draw three on a phone): the
+  // rank with a small suit under it, both inside the strip, so that the suit is read by its shape and not only its
+  // colour. Side by side, the suit was under the next card.
+  const strip = shown !== undefined && shown < width;
+  const pad = Math.round(width * 0.07);
   return (
     <span className={cn("absolute inset-0 block", isRed(suit) ? "text-game-suit-red" : "text-game-suit-black")}>
-      <span
-        className="absolute top-0 left-0 flex items-center font-bold leading-none tracking-[-0.04em]"
-        style={{ fontSize: corner, gap: Math.max(1, Math.round(corner * 0.12)), paddingLeft: Math.round(width * 0.07), height: upOffset }}
-      >
-        {RANK_LETTERS[rank]}
-        <Pip suit={suit} size={Math.round(corner * 0.78)} />
-      </span>
+      {strip ? (
+        <span
+          data-strip-corner
+          className="absolute top-0 left-0 flex flex-col items-center font-bold leading-none tracking-[-0.06em]"
+          style={{
+            // Inside the card's border, and clear of the next card's.
+            width: shown - 2,
+            paddingTop: Math.round(corner * 0.25),
+            gap: Math.max(2, Math.round(corner * 0.18)),
+            fontSize: Math.min(corner, Math.floor(shown / 1.25)),
+          }}
+        >
+          {RANK_LETTERS[rank]}
+          <Pip suit={suit} size={Math.max(9, Math.min(Math.round(corner * 0.7), shown - 6))} />
+        </span>
+      ) : (
+        <span
+          className="absolute top-0 left-0 flex items-center font-bold leading-none tracking-[-0.04em]"
+          style={{ fontSize: corner, gap: Math.max(1, Math.round(corner * 0.12)), paddingLeft: pad, height: upOffset }}
+        >
+          {RANK_LETTERS[rank]}
+          <Pip suit={suit} size={Math.round(corner * 0.78)} />
+        </span>
+      )}
       <span className="absolute inset-x-0 block" style={{ top: bodyTop, height: bodyHeight }}>
         {court ? (
           <span

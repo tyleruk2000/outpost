@@ -9,16 +9,14 @@ import { useWidth } from "@/lib/use-width";
 import { formatNumber, plural } from "@/lib/utils";
 import { COLOR } from "../charts/colors";
 import { HiddenTable, Legend } from "../charts/figure";
-import { fitLabel } from "../charts/measure";
+import { fitLabel, useRemPx } from "../charts/measure";
 import type { ChunksResponse } from "../data";
 import { extents, layoutRibbon, placeLabel, splitOverlap, stepIndex } from "../lib/ribbon";
 import { approxTokens } from "../lib/text";
 
-const LABEL_ROOM = 16;
 const LANE = 14;
 const LANE_GAP = 2;
 const ROW_GAP = 10;
-const ROW = LABEL_ROOM + LANE * 2 + LANE_GAP + ROW_GAP;
 
 export const entityKey = (entity: { kind: string; entityId: string }) => `${entity.kind}:${entity.entityId}`;
 
@@ -158,11 +156,21 @@ export function DocumentRibbon({ data, demonstration }: { data: ChunksResponse; 
     setHovered(null);
   }, [entityId]);
 
-  const layout = useMemo(() => layoutRibbon(chunks, { width, chunkSize, maxRows: width < 480 ? 16 : 12 }), [chunks, width, chunkSize]);
+  // The names of pages and headings ("Page 2") are measured at the text size in use, and given the room above each
+  // row and the room between them that size needs: at 200% text they were measured at their size at 100% and cut.
+  const rem = useRemPx();
+  const labelPx = 0.6875 * rem;
+  const labelRoom = Math.max(16, Math.ceil(labelPx) + 5);
+  const rowHeight = labelRoom + LANE * 2 + LANE_GAP + ROW_GAP;
+  const labelWidth = Math.round((84 * rem) / 16);
+  const layout = useMemo(
+    () => layoutRibbon(chunks, { width, chunkSize, maxRows: width < 480 ? 16 : 12, labelWidth }),
+    [chunks, width, chunkSize, labelWidth],
+  );
   const shown = Math.min(chunks.length - 1, hovered ?? selected);
   const active = Math.min(chunks.length - 1, selected);
-  const rowTop = (row: number) => row * ROW;
-  const laneY = (row: number, lane: number) => rowTop(row) + LABEL_ROOM + lane * (LANE + LANE_GAP);
+  const rowTop = (row: number) => row * rowHeight;
+  const laneY = (row: number, lane: number) => rowTop(row) + labelRoom + lane * (LANE + LANE_GAP);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const next = stepIndex(active, event.key, chunks.length);
@@ -186,7 +194,7 @@ export function DocumentRibbon({ data, demonstration }: { data: ChunksResponse; 
       <div ref={ref}>
         <svg
           width={width}
-          height={Math.max(ROW, layout.rows * ROW - ROW_GAP)}
+          height={Math.max(rowHeight, layout.rows * rowHeight - ROW_GAP)}
           // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: an SVG list of passages; arrow keys move the selection
           role="listbox"
           tabIndex={0}
@@ -231,7 +239,7 @@ export function DocumentRibbon({ data, demonstration }: { data: ChunksResponse; 
                   <rect
                     key={`hit-${piece.row}-${piece.x}`}
                     x={piece.x}
-                    y={rowTop(piece.row) + LABEL_ROOM - 2}
+                    y={rowTop(piece.row) + labelRoom - 2}
                     width={Math.max(6, piece.width)}
                     height={LANE * 2 + LANE_GAP + 4}
                     fill="transparent"
@@ -280,13 +288,13 @@ export function DocumentRibbon({ data, demonstration }: { data: ChunksResponse; 
                   x1={boundary.x + 0.5}
                   x2={boundary.x + 0.5}
                   y1={rowTop(boundary.row) + 3}
-                  y2={rowTop(boundary.row) + LABEL_ROOM + LANE * 2 + LANE_GAP}
+                  y2={rowTop(boundary.row) + labelRoom + LANE * 2 + LANE_GAP}
                   stroke={COLOR.axis}
                   strokeWidth={1}
                 />
                 {boundary.showLabel ? (
-                  <text x={boundary.x + 4} y={rowTop(boundary.row) + 11} className="fill-ink-muted text-[0.6875rem]">
-                    {fitLabel(boundary.label, room, 11)}
+                  <text x={boundary.x + 4} y={rowTop(boundary.row) + labelRoom - 5} className="fill-ink-muted text-[0.6875rem]">
+                    {fitLabel(boundary.label, room, labelPx)}
                   </text>
                 ) : null}
               </g>

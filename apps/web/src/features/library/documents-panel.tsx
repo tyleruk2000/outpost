@@ -137,7 +137,7 @@ function NameFilter({ value, onChange }: { value: string; onChange: (value: stri
         autoCapitalize="none"
         placeholder="Filter by name"
         aria-label="Filter documents by name"
-        className="pr-11 pl-9 text-body md:h-8 md:pr-9 md:pointer-fine:text-small md:pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
+        className="pr-11 pl-9 text-body md:pr-9 md:pointer-coarse:h-11 [&::-webkit-search-cancel-button]:hidden"
       />
       {draft ? (
         <button

@@ -3,6 +3,7 @@ import { useWidth } from "@/lib/use-width";
 import { formatNumber, plural } from "@/lib/utils";
 import { COLOR } from "../charts/colors";
 import { AxisNote, HiddenTable } from "../charts/figure";
+import { textFits, useRemPx } from "../charts/measure";
 import { Tip, TipBody, useTip } from "../charts/tip";
 import { formatShare, linear, niceTicks } from "../lib/scale";
 import { readLengths } from "../lib/text";
@@ -29,6 +30,7 @@ const MARGIN = { top: 26, right: 22, bottom: 30, left: 40 };
 export function LengthHistogram({ overview }: { overview: ExplainOverview }) {
   const [ref, width] = useWidth(720);
   const tip = useTip();
+  const rem = useRemPx();
   const buckets = overview.chunkLengths;
   const target = overview.settings.chunkSize;
   const step = buckets[0] ? buckets[0].to - buckets[0].from : 100;
@@ -36,20 +38,28 @@ export function LengthHistogram({ overview }: { overview: ExplainOverview }) {
   const top = Math.max(1, ...buckets.map((bucket) => bucket.count));
   const yTicks = niceTicks(0, top, 3);
   const x = linear([0, last], [MARGIN.left, width - MARGIN.right]);
-  const y = linear([0, yTicks[yTicks.length - 1] ?? top], [HEIGHT - MARGIN.bottom, MARGIN.top]);
+  const targetX = x(target);
+  const labelLeft = targetX > width * 0.5;
+  // The target's name beside its line where it fits whole at the text size in use, with room above the columns
+  // for its height; where it does not (a phone at 200% text), above the drawing, in words that say which line it is.
+  const targetText = `Target size: ${formatNumber(target)} characters`;
+  const labelPx = 0.75 * rem;
+  const labelInside = textFits(targetText, (labelLeft ? targetX : width - targetX) - 8, labelPx, 500);
+  const margin = { ...MARGIN, top: labelInside ? Math.max(MARGIN.top, Math.ceil(labelPx) + 14) : MARGIN.top };
+  const height = HEIGHT - MARGIN.top + margin.top;
+  const y = linear([0, yTicks[yTicks.length - 1] ?? top], [height - margin.bottom, margin.top]);
   const band = x(step) - x(0);
   const bar = Math.max(2, Math.min(24, band - 2));
   const total = buckets.reduce((sum, bucket) => sum + bucket.count, 0);
   // Label as many band edges as fit without touching.
-  const every = Math.max(1, Math.ceil(46 / Math.max(1, band)));
+  const every = Math.max(1, Math.ceil((46 * rem) / 16 / Math.max(1, band)));
   const edges = Array.from({ length: Math.round(last / step) + 1 }, (_, index) => index * step).filter((_, index) => index % every === 0);
-  const targetX = x(target);
-  const labelLeft = targetX > width * 0.5;
 
   return (
     <div ref={tip.boxRef} className="relative">
+      {labelInside ? null : <p className="tabular mb-1 text-small font-medium text-ink">{targetText}: the upright line.</p>}
       <div ref={ref}>
-        <svg width={width} height={HEIGHT} aria-label="Passage lengths. A column for each band of lengths." className="block max-w-full">
+        <svg width={width} height={height} aria-label="Passage lengths. A column for each band of lengths." className="block max-w-full">
           {yTicks.map((tick) => (
             <g key={tick}>
               <line
@@ -69,7 +79,7 @@ export function LengthHistogram({ overview }: { overview: ExplainOverview }) {
             <text
               key={edge}
               x={x(edge)}
-              y={HEIGHT - MARGIN.bottom + 16}
+              y={height - MARGIN.bottom + 16}
               textAnchor="middle"
               className="tabular fill-ink-muted text-[0.6875rem]"
             >
@@ -99,20 +109,22 @@ export function LengthHistogram({ overview }: { overview: ExplainOverview }) {
                   </TipBody>,
                 )}
               >
-                <rect x={centre - band / 2} y={MARGIN.top} width={band} height={HEIGHT - MARGIN.top - MARGIN.bottom} fill="transparent" />
+                <rect x={centre - band / 2} y={margin.top} width={band} height={height - margin.top - margin.bottom} fill="transparent" />
                 <path d={shape} fill={COLOR.axis} />
               </g>
             );
           })}
-          <line x1={targetX} x2={targetX} y1={MARGIN.top - 6} y2={y(0)} stroke={COLOR.ink} strokeWidth={1} />
-          <text
-            x={labelLeft ? targetX - 6 : targetX + 6}
-            y={MARGIN.top - 12}
-            textAnchor={labelLeft ? "end" : "start"}
-            className="tabular fill-ink text-[0.75rem] font-medium"
-          >
-            Target size: {formatNumber(target)} characters
-          </text>
+          <line x1={targetX} x2={targetX} y1={margin.top - 6} y2={y(0)} stroke={COLOR.ink} strokeWidth={1} />
+          {labelInside ? (
+            <text
+              x={labelLeft ? targetX - 6 : targetX + 6}
+              y={margin.top - 12}
+              textAnchor={labelLeft ? "end" : "start"}
+              className="tabular fill-ink text-[0.75rem] font-medium"
+            >
+              {targetText}
+            </text>
+          ) : null}
         </svg>
       </div>
       <div className="flex justify-between gap-4" style={{ paddingLeft: MARGIN.left }}>

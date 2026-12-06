@@ -14,7 +14,8 @@ apps/web/src/
   styles/prose.css       reading and writing surfaces (.prose)
   components/ui/         controls: button, input, dialog, menu, tabs, select, switch, checkbox,
                          radio, progress, badge, tooltip, popover, segmented, skeleton, kbd,
-                         table (Table, TableHead, Tr, Th, Td)
+                         table (Table, TableHead, Tr, Th, Td), search-select (SearchSelect:
+                         a drop-down found by typing; CountrySelect wherever a country is chosen)
   components/page.tsx    Page, PageHeader, Section, EmptyState, Notice, Rows, ErrorState,
                          BackLink, Joined, JumpLinks, Disclosure
   components/save-bar.tsx SaveBar and SAVE_BAR_ROOM: Save at the foot of a long form
@@ -193,7 +194,8 @@ places still to fix.
   **page** what is written there, never "a note".
 - **Dates** "17 Nov 2026" through `formatDate`; editions keep the publisher's form.
 - **Facts on one line** joined by " · " (`Joined`).
-- **Sections.** `Tabs` when one shows at a time; `JumpLinks` when all show.
+- **Sections.** `Tabs` when one shows at a time; `JumpLinks` when all show. Tabs too many for
+  two rows on a phone are a `TabsPicker` ("View") there, the `TabsList` `max-md:hidden`.
 - **Radios** are round marks with a dot; touch targets grow invisibly.
 - **Toasts** are words without an icon; errors through `notify.error`. Set once on the
   `Toaster`.

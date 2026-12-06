@@ -8,6 +8,7 @@ import { useWidth } from "@/lib/use-width";
 import { clamp, linear } from "../lib/scale";
 import { COLOR } from "./colors";
 import { HiddenTable, Legend } from "./figure";
+import { textFits, useRemPx } from "./measure";
 import { Tip, TipBody, useTip } from "./tip";
 
 export interface LineSeries {
@@ -51,10 +52,20 @@ export function LinePlot({
 }) {
   const [ref, width] = useWidth(640);
   const tip = useTip();
+  const rem = useRemPx();
   const [at, setAt] = useState<number | null>(null);
   const narrow = width < 480;
   const labelled = !narrow && series.some((item) => item.endLabel);
-  const margin = { top: 18, right: labelled ? endLabelRoom : 14, bottom: 30, left: 44 };
+  // The reference's name sits on its line where it fits whole at the text size in use; where it does not (a phone at
+  // 200% text) it is named in the legend instead, not cut at the drawing's edge.
+  const referencePx = 0.75 * rem;
+  const referenceInside = reference ? textFits(reference.label, width - 44 - (labelled ? endLabelRoom : 14) - 8, referencePx, 500) : false;
+  const margin = {
+    top: referenceInside ? Math.max(18, Math.ceil(referencePx) + 4) : 18,
+    right: labelled ? endLabelRoom : 14,
+    bottom: 30,
+    left: 44,
+  };
   const count = Math.max(...series.map((item) => item.values.length));
   const xEnd = xStart + count - 1;
   const x = linear([xStart, xEnd], [margin.left, width - margin.right]);
@@ -105,8 +116,14 @@ export function LinePlot({
 
   return (
     <div ref={tip.boxRef} className="relative">
-      {series.length > 1 ? (
-        <Legend className="mb-2" items={series.map((item) => ({ label: item.label, color: item.color, swatch: "line" as const }))} />
+      {series.length > 1 || (reference && !referenceInside) ? (
+        <Legend
+          className="mb-2"
+          items={[
+            ...series.map((item) => ({ label: item.label, color: item.color, swatch: "line" as const })),
+            ...(reference && !referenceInside ? [{ label: reference.label, color: COLOR.ink, swatch: "line" as const }] : []),
+          ]}
+        />
       ) : null}
       <div ref={ref}>
         <svg
@@ -162,9 +179,11 @@ export function LinePlot({
                 stroke={COLOR.ink}
                 strokeWidth={1}
               />
-              <text x={margin.left + 6} y={y(reference.value) - 6} className="fill-ink text-[0.75rem] font-medium">
-                {reference.label}
-              </text>
+              {referenceInside ? (
+                <text x={margin.left + 6} y={y(reference.value) - 6} className="fill-ink text-[0.75rem] font-medium">
+                  {reference.label}
+                </text>
+              ) : null}
             </>
           ) : null}
           {at !== null ? <line x1={x(at)} x2={x(at)} y1={margin.top} y2={y(yTicks[0] ?? 0)} stroke={COLOR.axis} strokeWidth={1} /> : null}

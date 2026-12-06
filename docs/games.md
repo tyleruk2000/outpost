@@ -13,9 +13,10 @@ solitaire and Skerry; then the two the household builds over weeks, Allotment an
   **Start again** at the foot of each clears it for everyone, after asking.
 - **Each game's tally** (played, won, best time, fewest moves) is on the server, shared
   by the household. **Clear the tally** under the board forgets it, after asking.
-- **An unfinished game**, Snake's scores, Skerry's progress and Fishing's catch log stay
-  in the browser they are played in, so two people on two devices never overwrite each other. In a private
-  window a game plays the same and is not kept.
+- **An unfinished game**, Snake's scores, Skerry's progress and Fishing's catch log, past
+  visits, visit in progress and two settings stay in the browser they are played in, so two
+  people on two devices never overwrite each other. In a private window a game plays the same
+  and is not kept.
 
 Games are in every backup and removed by erase everything.
 
@@ -339,7 +340,44 @@ is hidden.
 ## Fishing
 
 Fresh water and the sea, anywhere in the world, one fish at a time. The aim is the catch
-log: every kind of fish in the game's list, to be caught at least once.
+log: every kind of fish in the game's list, to be caught at least once. It is meant to be
+relaxing: no timers that nag, no scores, streaks or daily goals, and nothing lost but the fish.
+
+**A visit and its pace.** A visit to one place is a session. Arriving asks one thing, **How
+long have you got?**: **Quick** (bites in seconds, as the game always was), **Unhurried**
+(waits of a few minutes) or **Patient** (tens of minutes to hours). The pace chosen last is
+offered first, so one press (or Space) still starts fishing; it is shown beside the place's
+name and stays for the visit. **Pack up** ends the visit, and so does going to another place;
+the next visit can be at another pace. There is no general pace setting.
+
+At Unhurried and Patient a bait left still (float, ledger, shore, boat, trolling, ice and
+handline) waits on the wall clock: the cast time and the drawn bite time are kept on the
+device, so the wait goes on with the page hidden, the phone locked or the page reloaded, and
+ends the same. The fish is drawn at the cast, and the wait is longer for a rarer fish (up to
+two and a half times), for a ledgered bait, in the afternoon and most at night, and shorter at
+dawn and dusk (the time of day is the clock's at these paces); none is longer than four hours.
+When a fish takes the bait it waits for the strike, about 3 minutes Unhurried and 20 minutes
+Patient: come back in time and it is still on, said as "While you were away"; later, it has
+gone with the bait, said kindly. A press while the bait waits loses nothing. A lure or a fly
+is fished, not left, so at these paces its waits are only 1.6 or 2.4 times Quick's, and more
+casts come back empty; it pauses as at Quick. While the page is open a bite vibrates the
+device (where it can). There are no notifications: on a phone a page cannot raise one while
+locked without a push service, which Outpost does not use. The long waits are an impression
+of real fishing, not sourced figures.
+
+**Several rods.** **Add a rod** puts out up to three, each with its own spot and tackle (a new
+rod starts as the one in hand). One rod is in hand: the button, the spot and the tackle act on
+it, and a row of buttons (Rod 1, Rod 2, Rod 3, each with its state in words: waiting, a knock,
+fish on, playing, bait gone) or the left and right arrow keys choose it; up and down choose
+the spot. One fish is played at a time: a bite on another rod meanwhile waits if it can (at a
+long pace, minutes) and otherwise lets go, said plainly. A rod that bites while the one in
+hand is idle comes to hand. **Bring rod 2 in** puts one away. What several rods say at once
+is said together, not one over the other. Each rod's chance comes from the visit's seed.
+
+**Calm fights**, a setting kept on the device, gives two and a half times as long to strike,
+tension that climbs at a little over half the rate, twice as long before a slack line loses
+the fish, and a small hook that seldom pulls free. Before any pace has been chosen, it offers
+Unhurried first. Either way, common fish are easy, and the challenge is in the big and rare.
 
 **Where.** Choose a region (a continent, the Arctic, or an ocean) and fresh water or the
 sea, and a place is made: a lake, pond, river, stream or frozen lake; or a shore, estuary,
@@ -372,8 +410,13 @@ slower** and **Wind faster** or the minus and plus keys; a press strikes; and wi
 on, a press starts or stops the reel.
 
 **Pausing** (P, Escape, the Pause button, or leaving the window) gives no free time: a bite
-paused is a bite missed, and a fish paused takes line for a second, as if let go. The game
-moves in steps of 50 ms however slow the device, so a fight is the same on any phone.
+paused is a bite missed, and a fish paused takes line for a second, as if let go. A still bait
+at Unhurried or Patient is not paused: it is on the wall clock. The game moves in steps of 50 ms
+however slow the device, so a fight is the same on any phone.
+
+**Reading the water.** Beside the spot, a line on why fish would hold there, from its weed,
+current and depth, and the fish the rules make likeliest there with the tackle chosen; it says
+when some that take the bait are out of their depth and so bite rarely.
 
 **Kinds of fishing**, each the same loop with a twist:
 
@@ -387,7 +430,8 @@ moves in steps of 50 ms however slow the device, so a fight is the same on any p
 | Trolling | lakes, the open sea | Lures towed behind the boat at the depth chosen; take the rod when it bends over. |
 
 **Tackle.** The rods, lines, hooks, baits, lures and flies are those of the tackle list,
-each with what it is, when it is used and a tip, under **What is it?** beside the choice. In
+each with what it is, what it is used for, when and why it is the right choice, and a tip,
+under **What is it?** beside the choice; each kind of fishing has the same. In
 the game a float rod reaches the near and middle spots and a pole only the near one, and both
 let the tension climb more slowly; a beachcaster, boat or big-game rod is stiffer but brings a
 fish in quicker. The lines play as 0.8, 2, 5, 11 and 25 kg breaking strain (a fly line as
@@ -414,24 +458,52 @@ where it lives and is native, depth, diet, how it is caught and on what, its fam
 IUCN Red List status, and its sources, each with the credit its licence asks for (a link
 that is followed only when pressed). Each figure says which source gives it, and is given
 as "about": sources differ, between standard and total length or a usual fish and a record.
-A fish not yet caught has a hint of where and how.
-A threatened fish (vulnerable, endangered or critically endangered) is said to go straight
-back; every fish in the game is returned. A size or fact the sources do not give is not
-shown. **Reset the log**, after asking, empties it.
+A fish not yet caught has a hint of where and how. **When it bites, in this game** says only
+what the rules do: sooner at dawn and dusk (as for every fish), at the depth its sources give,
+less often where people brought it, and less often for a big fish. **As food** says whether
+it is commonly eaten or not usually eaten (or nothing, where that is not sure), with plain safety
+notes that each say what the caution is and defer to local health advice: ciguatera in named reef
+predators, mercury in big predators (sharks, swordfish, marlins, tilefish, king mackerel and the
+big tunas), parasites if eaten raw or undercooked (fish of fresh water, and trout and salmon), and
+poisonous roe (barbel, gars, cabezon). Conservation is said apart, from the IUCN status: a
+threatened fish's page says many places limit or ban taking it, and to check the local rules. For
+the 56 species USDA FoodData Central lists by scientific name it gives the kcal per 100 g of raw
+flesh, with the entry it is from, whatever the fish's status; never a figure for a catch. These
+are judgement, said so in the data's SOURCES.md. **What your library has on …** searches this
+Outpost's own library when pressed, and lists up to three documents, notes or reference articles,
+with a link to search for more; nothing is asked of it until then, and nothing of the internet.
 
-Only the catch log is kept, in the browser: how many of each kind, the longest and the
-heaviest, and where, when and how the first was caught. A kind that later leaves the list
-stays in the log. Two tabs fishing at once each add their catches to the log as stored,
-so neither loses a fish; a reset empties it in every tab. The time of day moves on every four casts; dawn and dusk bring bites a
-little sooner. Space, Enter or the picture work as the button; the arrow keys choose the
-spot. Where the device can, it vibrates at a bite.
+**Past visits** lists each visit with a cast, newest first: the place and its number, the pace,
+the dates and times, and what was caught (each fish's kind and size). **Go back** opens the place again;
+**Remove** takes one visit away for good. The last 100 are kept, those with nothing caught
+dropped first.
+
+**What is kept**, in the browser only:
+
+- the catch log: how many of each kind, the longest and the heaviest, and where, when and how
+  the first was caught (a kind that later leaves the list stays in it);
+- past visits, as above;
+- while a visit lasts, its rods, their tackle and their rounds with the drawn bite times, and
+  when they were last brought up to date, and which tab holds it, so that a wait survives a
+  reload; cleared on Pack up;
+- two settings: calm fights, and the pace chosen last.
+
+**Reset…** (under the catch log or past visits) offers the catch log, the past visits or both,
+after asking. One tab fishes a visit at a time: a second tab says the visit is open in another
+tab and offers **Fish here instead**, which takes it over; the first then lets go of it. Each fish
+landed is known by its visit and its cast, so it is never counted twice, in the log or a visit. A
+visit packed up or removed is final in every tab, and a reset empties the log or the visits in
+every tab: a change from a tab that had not yet seen it is not made (a count of resets decides,
+not the clock). A damaged line or visit is left out rather than losing the rest. At Quick the time of day moves on every four casts; dawn and dusk
+bring bites a little sooner. Space, Enter or the picture work as the button; the arrow keys
+choose the spot.
 
 The descriptions were written for Outpost, and the figures come from the sources named on
 each fish's page. It is a game for learning the idea of fishing and of the fish, not a guide
 to telling fish apart, nor to the rules where you live.
 
 The fish data is in `apps/web/src/features/games/fishing/data/`, with where every field
-came from in its `SOURCES.md`.
+came from in its `SOURCES.md`; the food facts are built by `node scripts/fishing-food.mjs`.
 
 ## Skerry
 
