@@ -131,6 +131,37 @@ describe("right-to-left paragraphs across the page", () => {
     expect(lines.flat().some((item) => item.text.includes("5.432,1"))).toBe(false);
   }, 60_000);
 
+  it("break a word wider than the measure where the measure ends", () => {
+    const text = "aa bbbbbbbbbbbbbbbbbbbb cc";
+    const measure = (start: number, end: number) => {
+      const piece = text.slice(start, end);
+      return { width: piece.length, trailing: piece.length - piece.trimEnd().length };
+    };
+    // 8 points across: "aa ", then the long word in pieces of 8, its last piece with "cc".
+    expect(lineStarts(text, 8, measure, 0)).toEqual([0, 3, 11, 19]);
+  });
+
+  it("print a long address in a right-to-left paragraph within the measure, its lines in order", async () => {
+    const address = `https://example.org/${"a".repeat(160)}`;
+    const doc = book([para(`${numbered(6)} ${address} ${numbered(3)}`)]);
+    const made = await renderPdf(doc);
+    const lines = await pageLines(made.bytes);
+    for (const line of lines)
+      expect(Math.max(...line.map((item) => item.right))).toBeLessThanOrEqual(PRINT_PAPERS.a4.width - PRINT_MARGINS[2] + 0.5);
+  }, 60_000);
+
+  it("leave a document with no right-to-left words exactly as it was", async () => {
+    const doc = book([
+      para(`${"A paragraph across the page, long enough to wrap onto more lines than one. ".repeat(6)}`),
+      para("Names: Αθήνα, Москва, 東京, and **bold** words."),
+      dataTable(["Name", "Notes"], [["Ελένη", "A note"]]),
+    ]);
+    const plain = withFallbacks(doc);
+    const withRtl = withFallbacks(doc, await loadRightToLeft(new Set(["NotoSansArabic", "NotoSansHebrew"])));
+    expect(JSON.stringify(withRtl.doc)).toBe(JSON.stringify(plain.doc));
+    expect(withRtl.fonts).toEqual(plain.fonts);
+  });
+
   it("leave a passage in a table cell ordered as one line, as before", async () => {
     const doc = book([dataTable(["Name", "Notes"], [["فاطمة", numbered(40)]])]);
     const ordered = withFallbacks(doc, await loadRightToLeft(withFallbacks(doc).fonts));

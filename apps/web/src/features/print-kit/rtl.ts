@@ -128,16 +128,29 @@ export async function loadRightToLeft(fallbacks: ReadonlySet<FallbackFont>): Pro
    * The width pdfmake will give some words in a font, as pdfkit measures them: laid out by fontkit a space at a
    * time (pdfkit's EmbeddedFont.layout), the glyphs' advances added up and scaled to the size.
    */
+  const widths = new Map<Font, Map<string, number>>();
   const measure = (text: string, font: FallbackFont | undefined, bold: boolean, size: number) => {
     const found = faces.get(font ? (bold ? `${font} bold` : font) : bold ? "bold" : "regular");
     if (!found) return Number.NaN;
+    let cache = widths.get(found);
+    if (!cache || cache.size > 50_000) {
+      cache = new Map();
+      widths.set(found, cache);
+    }
     let width = 0;
     let last = 0;
     let index = 0;
     while (index <= text.length) {
       if ((index === text.length && last < index) || text.charAt(index) === " " || text.charAt(index) === "\t") {
         const chunk = text.slice(last, ++index);
-        for (const position of found.layout(chunk).positions) width += position.xAdvance;
+        // Each piece is laid out once, as pdfkit caches it: breaking a paragraph asks for the same words many times.
+        let advance = cache.get(chunk);
+        if (advance === undefined) {
+          advance = 0;
+          for (const position of found.layout(chunk).positions) advance += position.xAdvance;
+          cache.set(chunk, advance);
+        }
+        width += advance;
         last = index;
       } else index += 1;
     }

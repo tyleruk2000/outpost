@@ -26,10 +26,25 @@ export function lineStarts(text: string, width: number, measure: (start: number,
   let lineWidth = 0;
   let empty = true;
   for (let found = breaker.nextBreak(); found; found = breaker.nextBreak()) {
-    const piece = measure(last, found.position);
+    let piece = measure(last, found.position);
     if (!empty && lineWidth + piece.width - piece.trailing > width - slack) {
       starts.push(last);
       lineWidth = 0;
+    }
+    // A word wider than the whole measure (a long address) is broken where the measure ends, a character at a time,
+    // as pdfmake would otherwise do after the lines were ordered.
+    while (piece.width - piece.trailing > width - slack && found.position - last > 1) {
+      let cut = last + 1;
+      for (let next = cut + 1; next < found.position; next += 1) {
+        if (/[\udc00-\udfff]/.test(text[next]!)) continue;
+        if (measure(last, next).width > width - slack) break;
+        cut = next;
+      }
+      if (cut >= found.position) break;
+      starts.push(cut);
+      lineWidth = 0;
+      last = cut;
+      piece = measure(last, found.position);
     }
     lineWidth += piece.width;
     empty = false;
