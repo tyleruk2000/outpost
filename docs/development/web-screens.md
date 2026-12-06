@@ -14,7 +14,8 @@ apps/web/src/
   styles/prose.css       reading and writing surfaces (.prose)
   components/ui/         controls: button, input, dialog, menu, tabs, select, switch, checkbox,
                          radio, progress, badge, tooltip, popover, segmented, skeleton, kbd,
-                         table (Table, TableHead, Tr, Th, Td)
+                         table (Table, TableHead, Tr, Th, Td), search-select (SearchSelect:
+                         a drop-down found by typing; CountrySelect wherever a country is chosen)
   components/page.tsx    Page, PageHeader, Section, EmptyState, Notice, Rows, ErrorState,
                          BackLink, Joined, JumpLinks, Disclosure
   components/save-bar.tsx SaveBar and SAVE_BAR_ROOM: Save at the foot of a long form

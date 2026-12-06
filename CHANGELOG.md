@@ -905,6 +905,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - **Solitaire**, draw three on a phone: each card under the top of the waste shows its rank
   with a small suit mark under it, in the strip the next card leaves (it showed the rank
   only, its suit under the next card).
+- Wherever a country is chosen (a household's country, the country for national warnings,
+  Frequencies' country or region, Licences, the reference layers' filter) the drop-down can
+  be typed into to find one: names starting with what is typed first, then names holding
+  it, ignoring accents, and two-letter codes ("UK", "DE"). The likely countries stay first.
+  On a touch screen it opens on the list as before, the keyboard only once the find field is
+  tapped. Built on the popover and cmdk list the app already uses (`SearchSelect`,
+  `CountrySelect`); no new dependency.
 
 ### Fixed
 

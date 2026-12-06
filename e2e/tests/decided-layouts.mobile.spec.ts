@@ -136,6 +136,34 @@ test.describe("Solitaire's draw three on a phone", () => {
   }
 });
 
+test.describe("A country field on a phone", () => {
+  test("opens on the list without the keyboard, finds by typing once the field is tapped, and chooses with a tap", async ({ page }) => {
+    const errors = watchForErrors(page);
+    await page.goto("/radio/licences");
+    const field = page.getByRole("combobox", { name: "Country" });
+    await field.tap();
+    const list = page.getByRole("listbox");
+    await expect(list).toBeVisible();
+    const find = page.getByRole("combobox", { name: "Find a country" });
+    // As the drop-down it replaced: a list to scroll, the keyboard not over half of it until asked for.
+    await expect(find).not.toBeFocused();
+    const first = list.getByRole("option").first();
+    expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await find.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(16);
+    await find.tap();
+    await expect(find).toBeFocused();
+    await find.fill("uni");
+    const names = await list.getByRole("option").allTextContents();
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names) expect(name.toLowerCase()).toContain("uni");
+    await list.getByRole("option").first().tap();
+    await expect(list).toBeHidden();
+    await expect(field).toHaveText(names[0]!);
+    expect(await overflow(page)).toBeLessThanOrEqual(1);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("How search works at 200% text on a phone", () => {
   test("cuts no label of a figure at the drawing's edge", async ({ page }) => {
     await page.addInitScript(() => {
