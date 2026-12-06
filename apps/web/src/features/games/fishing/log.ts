@@ -186,8 +186,13 @@ export class CatchStore {
   /** The log as last read or written, without this tab's unwritten catches. */
   private base: Log;
   log: Log;
-  /** Some of this tab's catches could not be written: they are shown, and written with the next. */
+  /** Some of this tab's catches, or its reset, could not be written: they are shown, and written with the next. */
   unsaved = false;
+  /**
+   * A reset made here that could not yet be written: until it is, the log as stored is taken to be this tab's empty
+   * one (so catches made since count, rather than being left out as made before a reset), and the next write writes it.
+   */
+  private resetting = false;
 
   constructor(storage: LogStorage, now: () => number = Date.now) {
     this.storage = storage;
@@ -198,6 +203,7 @@ export class CatchStore {
 
   /** The log as stored now; storage that cannot be read (a private window, blocked site data) leaves this tab's own. */
   private stored(): Log {
+    if (this.resetting) return this.base;
     const raw = this.storage.read();
     return raw === null || raw === undefined ? this.base : readLog(raw);
   }
@@ -235,17 +241,22 @@ export class CatchStore {
     this.log = merged;
     if (!this.storage.write(merged)) {
       this.base = stored;
-      this.unsaved = this.pending.length > 0;
+      this.unsaved = this.resetting || this.pending.length > 0;
       return;
     }
     this.pending = [];
     this.base = merged;
     this.unsaved = false;
+    this.resetting = false;
   }
 
   /** Another tab wrote the log: this tab shows it, with its own unwritten catches on top. */
   taken(value: unknown): Log {
-    this.base = readLog(value);
+    const log = readLog(value);
+    // A log from before this tab's own unwritten reset is not taken up over it.
+    if (this.resetting && log.generation < this.base.generation) return this.log;
+    this.resetting = false;
+    this.base = log;
     this.log = addCatches(this.base, this.pending);
     return this.log;
   }
@@ -256,13 +267,14 @@ export class CatchStore {
     this.pending = [];
     this.log = emptyLog(this.now(), Math.max(stored.generation, this.log.generation) + 1);
     this.base = this.log;
-    this.unsaved = !this.storage.write(this.log);
+    this.resetting = !this.storage.write(this.log);
+    this.unsaved = this.resetting;
     return this.log;
   }
 
   /** Tries again to write catches that could not be written; says whether any are still unwritten. */
   retry(): boolean {
-    if (this.pending.length > 0) this.flush();
+    if (this.resetting || this.pending.length > 0) this.flush();
     return this.unsaved;
   }
 }

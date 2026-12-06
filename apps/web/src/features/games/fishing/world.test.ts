@@ -539,6 +539,57 @@ describe("two tabs fishing at once", () => {
     expect(log.entries["perca-fluviatilis"]!.caught).toBe(1);
   });
 
+  it("keeps a reset it could not write, and writes it on, never counting its own later catches as dropped", () => {
+    let stored: string | null = null;
+    let full = false;
+    const storage = {
+      read: () => (stored === null ? null : JSON.parse(stored)),
+      write: (log: Log) => {
+        if (full) return false;
+        stored = JSON.stringify(log);
+        return true;
+      },
+    };
+    const store = new CatchStore(storage, () => 5);
+    store.record(perch, where, "v:1");
+    full = true;
+    store.reset();
+    expect(store.unsaved).toBe(true);
+    expect(store.log.entries).toEqual({});
+    // Still unwritten: a catch here is this tab's, on its own reset log, not one from before a reset elsewhere.
+    expect(store.record(roach(20), where, "v:2")).toMatchObject({ first: true, dropped: false });
+    expect(store.unsaved).toBe(true);
+    expect(readLog(JSON.parse(stored!)).entries["perca-fluviatilis"]).toBeDefined();
+    // Once storage takes writes again, a retry writes the reset with the catch made since.
+    full = false;
+    expect(store.retry()).toBe(false);
+    const log = readLog(JSON.parse(stored!));
+    expect(log.entries["perca-fluviatilis"]).toBeUndefined();
+    expect(log.entries["rutilus-rutilus"]!.caught).toBe(1);
+    expect(store.record(roach(21), where, "v:3")).toMatchObject({ dropped: false });
+    expect(readLog(JSON.parse(stored!)).entries["rutilus-rutilus"]!.caught).toBe(2);
+  });
+
+  it("writes a reset it could not write on a retry, even with no catch since", () => {
+    let stored: string | null = null;
+    let full = false;
+    const storage = {
+      read: () => (stored === null ? null : JSON.parse(stored)),
+      write: (log: Log) => {
+        if (full) return false;
+        stored = JSON.stringify(log);
+        return true;
+      },
+    };
+    const store = new CatchStore(storage, () => 5);
+    store.record(perch, where, "v:1");
+    full = true;
+    store.reset();
+    full = false;
+    expect(store.retry()).toBe(false);
+    expect(readLog(JSON.parse(stored!)).entries).toEqual({});
+  });
+
   it("keeps its own log when storage cannot be read", () => {
     const store = new CatchStore({ read: () => null, write: () => true });
     store.record(roach(20), where);
