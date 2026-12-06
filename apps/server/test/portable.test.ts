@@ -581,6 +581,24 @@ describe("writing a portable drive", () => {
     expect((await app.api("POST", "/api/portable/plan", request(drive))).status).toBe(200);
   });
 
+  it("writes a drive whose data folder holds a file of the lock's name that is not a lock, and keeps that file", async () => {
+    const { app, drive } = await setup();
+    const build = async (body: Record<string, unknown>) => {
+      const started = await app.api("POST", "/api/portable/build", body);
+      expect(started.status, JSON.stringify(started.body)).toBe(200);
+      await app.ctx.jobs.whenIdle();
+      const job = (await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job;
+      expect(job.state, job.error).toBe("succeeded");
+    };
+    await build(request(drive));
+    fs.writeFileSync(path.join(drive, "data", "instance.lock"), "kept as it was\n");
+    await build(request(drive, { replaceExisting: true }));
+    const aside = fs.readdirSync(drive).filter((name) => name.startsWith("data-before-update-"));
+    expect(aside).toHaveLength(1);
+    expect(fs.readFileSync(path.join(drive, aside[0] as string, "instance.lock"), "utf8")).toBe("kept as it was\n");
+    expect(fs.existsSync(path.join(drive, "data", "instance.lock"))).toBe(false);
+  });
+
   it("refuses a second drive while one is waiting to be written, however much other work has been queued since", async () => {
     const { app, drive } = await setup();
     queueWaitingJobs(app, "portable.build", 1);

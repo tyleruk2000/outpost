@@ -85,11 +85,46 @@ const replacedByNonFile = () =>
   new AppError("conflict", "This file has been replaced by something that is not a file, so Outpost will not open it.");
 
 /**
+ * Files no route may open: the data folder's lock and its notes (core/instance-lock.ts), by
+ * real path. On Linux and macOS, opening the lock file anywhere in the process and closing it
+ * again would let go of the lock. Kept here, where every open of a person's file passes.
+ */
+const neverOpened = new Set<string>();
+
+export function keepFromOpening(files: readonly string[]): void {
+  for (const file of files) neverOpened.add(realOrResolved(file));
+}
+
+export function allowOpening(files: readonly string[]): void {
+  for (const file of files) neverOpened.delete(realOrResolved(file));
+}
+
+function realOrResolved(file: string): string {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    // Not there (yet): by its folder's real path, as it will be.
+    try {
+      return path.join(fs.realpathSync(path.dirname(file)), path.basename(file));
+    } catch {
+      return path.resolve(file);
+    }
+  }
+}
+
+function assertMayOpen(file: string): void {
+  if (neverOpened.size > 0 && neverOpened.has(realOrResolved(file))) {
+    throw new AppError("forbidden", "That is the lock Outpost keeps on its data folder while it runs, so it is not opened.");
+  }
+}
+
+/**
  * Opens a file that a document, kept where a person put it, is recorded at: by its own name,
  * not through a link, and only if it is a regular file. Everything is then read through the
  * handle, so what was checked is what is read. A missing file throws its own error (ENOENT).
  */
 export async function openRegularFile(file: string): Promise<{ handle: fs.promises.FileHandle; stat: fs.Stats }> {
+  assertMayOpen(file);
   let handle: fs.promises.FileHandle;
   try {
     handle = await fs.promises.open(file, READ_NO_FOLLOW);
@@ -124,6 +159,7 @@ export function pathOfHandle(handle: fs.promises.FileHandle): string | null {
 export async function openFollowingLinks(
   file: string,
 ): Promise<{ handle: fs.promises.FileHandle; stat: fs.Stats; real: string; readPath: string }> {
+  assertMayOpen(file);
   const handle = await fs.promises.open(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
   try {
     const stat = await handle.stat();
@@ -149,18 +185,22 @@ export const CREATE_NEW_NO_FOLLOW = fs.constants.O_WRONLY | fs.constants.O_CREAT
  * name, created exclusively and never through a link, which then takes the name. A link at
  * the name itself is replaced, not followed. The temporary file is removed if anything fails.
  * Resolve the folder (`resolveInsideReal`) before calling.
+ *
+ * With `mode`, the file has exactly that mode, whatever the umask; without, it has what the
+ * umask leaves of read and write for all (0644 under the usual umask, 0600 under a strict one).
  */
-export async function writeOwnFile(file: string, data: string | Uint8Array, mode = 0o644): Promise<void> {
+export async function writeOwnFile(file: string, data: string | Uint8Array, mode?: number): Promise<void> {
   const temporary = temporaryFor(file);
   let handle: fs.promises.FileHandle | undefined;
   try {
-    handle = await fs.promises.open(temporary, CREATE_NEW_NO_FOLLOW, mode);
+    handle = await fs.promises.open(temporary, CREATE_NEW_NO_FOLLOW, mode ?? 0o666);
     await handle.writeFile(data);
     // On the disk before it takes the name, so a power cut leaves the old file or the whole new one.
     await handle.sync().catch(ignoreUnsupportedSync);
     await handle.close();
     handle = undefined;
-    await fs.promises.chmod(temporary, mode).catch(() => undefined);
+    // A file system without modes (FAT, some shares) keeps what it has.
+    if (mode !== undefined) await fs.promises.chmod(temporary, mode).catch(() => undefined);
     await fs.promises.rename(temporary, file);
     await syncFolder(path.dirname(file));
   } catch (error) {
@@ -174,11 +214,11 @@ export async function writeOwnFile(file: string, data: string | Uint8Array, mode
  * `writeOwnFile` for a caller that cannot wait (start-up, a synchronous reader making what it
  * reads): the same temporary name, flush, mode, rename and folder flush.
  */
-export function writeOwnFileSync(file: string, data: string | Uint8Array, mode = 0o644): void {
+export function writeOwnFileSync(file: string, data: string | Uint8Array, mode?: number): void {
   const temporary = temporaryFor(file);
   let fd: number | undefined;
   try {
-    fd = fs.openSync(temporary, CREATE_NEW_NO_FOLLOW, mode);
+    fd = fs.openSync(temporary, CREATE_NEW_NO_FOLLOW, mode ?? 0o666);
     fs.writeFileSync(fd, data);
     try {
       fs.fsyncSync(fd);
@@ -188,10 +228,12 @@ export function writeOwnFileSync(file: string, data: string | Uint8Array, mode =
     fs.closeSync(fd);
     fd = undefined;
     // The mode asked for, whatever the process's umask took off it.
-    try {
-      fs.chmodSync(temporary, mode);
-    } catch {
-      // A file system without modes (FAT, some shares).
+    if (mode !== undefined) {
+      try {
+        fs.chmodSync(temporary, mode);
+      } catch {
+        // A file system without modes (FAT, some shares).
+      }
     }
     fs.renameSync(temporary, file);
     syncFolderSync(path.dirname(file));
@@ -298,6 +340,33 @@ export async function readRegularFile(file: string, maxBytes: number): Promise<B
     return buffer.subarray(0, length);
   } finally {
     await handle.close();
+  }
+}
+
+/**
+ * The whole of a small file of Outpost's own, read at once without waiting: by its own name,
+ * not through a link, only if it is a regular file (never a pipe, which would hold the read),
+ * and refused, unread past the limit, when it is over `maxBytes`. Throws when it cannot.
+ */
+export function readSmallRegularFileSync(file: string, maxBytes: number): Buffer {
+  const fd = fs.openSync(file, READ_NO_FOLLOW);
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile()) throw replacedByNonFile();
+    const tooLarge = () => new AppError("too_large", `${path.basename(file)} is too large to be Outpost's own file, so it was not read.`);
+    if (stat.size > maxBytes) throw tooLarge();
+    // To one byte past the limit, whatever the size said: a file can grow.
+    const buffer = Buffer.alloc(maxBytes + 1);
+    let length = 0;
+    for (;;) {
+      const bytesRead = fs.readSync(fd, buffer, length, buffer.length - length, length);
+      if (bytesRead === 0) break;
+      length += bytesRead;
+      if (length > maxBytes) throw tooLarge();
+    }
+    return buffer.subarray(0, length);
+  } finally {
+    fs.closeSync(fd);
   }
 }
 

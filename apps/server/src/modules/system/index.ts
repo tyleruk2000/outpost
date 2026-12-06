@@ -8,6 +8,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { notFound } from "../../core/errors.ts";
+import { CHALLENGE } from "../../core/instance-lock.ts";
 import { toJobDetail, toJobDto } from "../../core/jobs.ts";
 import { isBundled } from "../../core/paths.ts";
 import { settingRight } from "../../core/setting-right.ts";
@@ -68,7 +69,18 @@ export async function registerSystem(app: FastifyInstance, ctx: AppContext): Pro
     }
   }
 
-  app.get("/api/health", async () => ({ status: "ok", version: VERSION, web: servedWebBuild() }));
+  // With a challenge, also the proof that this is the server holding its data folder, for a
+  // second start of Outpost on the same computer to check before it opens this address.
+  const HealthQuery = z.object({ challenge: z.string().regex(CHALLENGE).optional() });
+  app.get("/api/health", async (request) => {
+    const { challenge } = HealthQuery.parse(request.query);
+    return {
+      status: "ok",
+      version: VERSION,
+      web: servedWebBuild(),
+      ...(challenge ? { proof: ctx.instance.prove(challenge) } : {}),
+    };
+  });
 
   app.get("/api/system", async () => {
     const memory = process.memoryUsage();

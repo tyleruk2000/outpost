@@ -20,14 +20,18 @@
  * Network shares, and some container bind mounts, may not pass a lock on to other computers
  * or containers; the data folder belongs on a local disk (docs/deployment.md).
  *
- * Beside it, `instance.json` says how the running one is getting on: "starting" from the
- * moment it has the lock, then the address it answers at. A second start reads it only while
- * the lock is held by another process, to name that one, wait for it, or open it.
+ * Beside it, `instance.json` (the owner's alone) says how the running one is getting on:
+ * "starting" from the moment it has the lock, then the address it answers at, and a token
+ * made fresh for the run. A second start reads it only while the lock is held by another
+ * process, to name that one, wait for it, or open it, and opens it only once the server at
+ * that address proves it knows the token (`/api/health?challenge=`).
  */
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { writeOwnFileSync } from "./fs-safe.ts";
+import { AppError } from "./errors.ts";
+import { allowOpening, keepFromOpening, readSmallRegularFileSync, writeOwnFileSync } from "./fs-safe.ts";
 
 export const LOCK_FILE = "instance.lock";
 export const INSTANCE_FILE = "instance.json";
@@ -42,7 +46,23 @@ export interface InstanceRecord {
   state: "starting" | "ready";
   /** Checked and rewritten (`safeAddress`), or null. */
   address: string | null;
+  /**
+   * A secret made fresh by each run and kept only here (the file is the owner's alone), so a
+   * second start can ask the server at `address` to prove it is the one holding the folder
+   * (`proofFor`). Never sent anywhere itself.
+   */
+  token: string | null;
 }
+
+const TOKEN = /^[0-9a-f]{64}$/;
+
+/** What the Outpost holding the folder answers a second start's challenge with: shows it knows the token, gives the token away to nobody. */
+export function proofFor(token: string, challenge: string): string {
+  return createHmac("sha256", token).update(`outpost-instance:${challenge}`).digest("hex");
+}
+
+/** A challenge a health check takes: hex, of a length worth proving against. */
+export const CHALLENGE = /^[0-9a-f]{32,128}$/;
 
 /** Thrown when another Outpost holds the data folder. */
 export class AlreadyRunning extends Error {
@@ -70,6 +90,8 @@ function alreadyRunningMessage(dataDir: string, address: string | null): string 
 export interface InstanceLock {
   /** Records where this server answers, for a second start. Never throws: a full disk only costs the second start the address. */
   noteAddress(address: string): void;
+  /** The answer to a second start's challenge (`proofFor` with this run's token). */
+  prove(challenge: string): string;
   /** Lets go of the folder. Safe to call more than once; never throws. */
   release(): void;
 }
@@ -93,14 +115,32 @@ export function safeAddress(raw: unknown): string | null {
   return `${url.protocol}//${url.host}`;
 }
 
-/** What instance.json says, checked; null when there is none or it cannot be read. */
+/**
+ * The address a server listening on `host` and `port` is reached at in a browser on this
+ * computer: localhost for every address, an IPv6 address in brackets.
+ */
+export function serverAddress(host: string, port: number): string {
+  if (host === "0.0.0.0" || host === "::") return `http://localhost:${port}`;
+  return host.includes(":") ? `http://[${host}]:${port}` : `http://${host}:${port}`;
+}
+
+/** The most instance.json is read to: what Outpost writes there is well under it. */
+const RECORD_LIMIT = 4096;
+
+/**
+ * What instance.json says, checked; null when there is none or it cannot be read: also when it
+ * is a link, not a regular file, or larger than Outpost ever writes it.
+ */
 export function readInstanceRecord(dataDir: string): InstanceRecord | null {
   try {
-    const raw = JSON.parse(fs.readFileSync(path.join(dataDir, INSTANCE_FILE), "utf8")) as Record<string, unknown>;
+    const text = readSmallRegularFileSync(path.join(dataDir, INSTANCE_FILE), RECORD_LIMIT).toString("utf8");
+    const raw = JSON.parse(text) as Record<string, unknown>;
+    if (!raw || typeof raw !== "object") return null;
     return {
       pid: Number.isSafeInteger(raw.pid) && (raw.pid as number) > 0 ? (raw.pid as number) : null,
       state: raw.state === "ready" ? "ready" : "starting",
       address: safeAddress(raw.address),
+      token: typeof raw.token === "string" && TOKEN.test(raw.token) ? raw.token : null,
     };
   } catch {
     return null;
@@ -124,27 +164,32 @@ export function takeInstanceLock(dataDir: string, warn: (message: string) => voi
 
   const held = db;
   const infoFile = path.join(dataDir, INSTANCE_FILE);
+  const ownFiles = [...INSTANCE_FILES].map((name) => path.join(dataDir, name));
+  keepFromOpening(ownFiles);
   const write = (record: InstanceRecord) => {
     try {
-      writeOwnFileSync(infoFile, `${JSON.stringify(record)}\n`);
+      writeOwnFileSync(infoFile, `${JSON.stringify(record)}\n`, 0o600);
     } catch (error) {
       warn(
         `Outpost could not note in ${infoFile} that it is running (${(error as Error).message}); a second start will not be able to name it.`,
       );
     }
   };
+  const token = randomBytes(32).toString("hex");
   // What an earlier run said is not true of this one.
-  write({ pid: process.pid, state: "starting", address: null });
+  write({ pid: process.pid, state: "starting", address: null, token });
   let released = false;
 
   return {
     noteAddress(address) {
       if (released) return;
-      write({ pid: process.pid, state: "ready", address: safeAddress(address) });
+      write({ pid: process.pid, state: "ready", address: safeAddress(address), token });
     },
+    prove: (challenge) => proofFor(token, challenge),
     release() {
       if (released) return;
       released = true;
+      allowOpening(ownFiles);
       try {
         fs.rmSync(infoFile, { force: true });
       } catch (error) {
@@ -165,10 +210,30 @@ const isBusy = (error: unknown) => /^SQLITE_BUSY/.test(String((error as { code?:
  * Whether another Outpost holds the data folder `dataDir` now (a portable drive's, before
  * building onto it or merging from it). Takes the lock for a moment and gives it back. Never
  * for this process's own data folder: closing the handle would let go of this process's lock.
+ *
+ * Only a regular file named `instance.lock` can be an Outpost's lock. Anything else of that
+ * name (a link, a folder, a pipe) is not opened, and a regular file that is not a lock (not
+ * an SQLite file) is closed again untouched: both mean no Outpost holds the folder, and
+ * building or merging goes ahead. A build sets the drive's whole data folder aside, that
+ * file with it, and never writes over it. Anything else that stops the check is reported
+ * as such, never taken for an answer.
  */
 export function folderInUse(dataDir: string): boolean {
   const file = path.join(dataDir, LOCK_FILE);
-  if (!fs.existsSync(file)) return false;
+  const unclear = (error: unknown) =>
+    new AppError(
+      "storage_unavailable",
+      `Outpost could not tell whether another Outpost is using ${dataDir} (${(error as Error).message}). Check the drive, then try again.`,
+    );
+  let stat: fs.Stats;
+  try {
+    stat = fs.lstatSync(file);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return false;
+    throw unclear(error);
+  }
+  if (!stat.isFile()) return false;
   let db: InstanceType<typeof Database> | undefined;
   try {
     db = new Database(file, { timeout: 0, fileMustExist: true });
@@ -177,7 +242,8 @@ export function folderInUse(dataDir: string): boolean {
     return false;
   } catch (error) {
     if (isBusy(error)) return true;
-    throw error;
+    if (String((error as { code?: unknown }).code) === "SQLITE_NOTADB") return false;
+    throw unclear(error);
   } finally {
     db?.close();
   }
@@ -203,23 +269,23 @@ export function driveRunning(dataDir: string, ownDataDir: string): boolean {
 /** What building onto, or merging from, a drive whose own Outpost is running is refused with. */
 export const DRIVE_RUNNING_MESSAGE = "Outpost is running from this drive. Stop it there first (close its window), then try again.";
 
-/** True when a process of that number is running (one we may not signal is running too). */
-export function processAlive(pid: number): boolean {
+/**
+ * Whether the Outpost holding the folder answers at `address`, asked once with a short limit:
+ * it must answer a fresh challenge with the proof only the holder of `token` can give, so
+ * whatever else may have taken that address is never opened as Outpost.
+ */
+export async function answersAt(address: string, token: string | null, timeoutMs = 1000): Promise<boolean> {
+  if (!token) return false;
+  const challenge = randomBytes(16).toString("hex");
   try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-}
-
-/** Whether an Outpost answers at `address`, asked once with a short limit. */
-export async function answersAt(address: string, timeoutMs = 1000): Promise<boolean> {
-  try {
-    const response = await fetch(`${address}/api/health`, { signal: AbortSignal.timeout(timeoutMs), redirect: "error" });
+    const response = await fetch(`${address}/api/health?challenge=${challenge}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: "error",
+    });
     if (!response.ok) return false;
-    const body = (await response.json()) as { status?: unknown };
-    return body.status === "ok";
+    const body = (await response.json()) as { status?: unknown; proof?: unknown };
+    if (body.status !== "ok" || typeof body.proof !== "string" || !TOKEN.test(body.proof)) return false;
+    return timingSafeEqual(Buffer.from(body.proof, "hex"), Buffer.from(proofFor(token, challenge), "hex"));
   } catch {
     return false;
   }
@@ -233,8 +299,8 @@ export interface SecondStartOptions {
   pollMs?: number;
   /** Opens the computer's browser; given an address `safeAddress` made. */
   open(address: string): Promise<void>;
-  answers?: (address: string) => Promise<boolean>;
-  alive?: (pid: number) => boolean;
+  /** Whether the holder of `token` answers at `address` (`answersAt`). */
+  answers?: (address: string, token: string | null) => Promise<boolean>;
 }
 
 export interface SecondStart {
@@ -246,14 +312,25 @@ export interface SecondStart {
 }
 
 /**
- * What a second start does once it finds the folder taken: names the one running, waits a
- * while for one still starting, opens it when asked to, and says what can be cleared when the
- * lock is held by nothing that runs (a file system that keeps locks as files). Never deletes
- * anything itself.
+ * What to say when the lock is held but no Outpost answers for it. A held lock means some
+ * process holds it now, here or (through a shared folder) in another container or on another
+ * computer, where this one cannot see whether it runs; so nothing is said to be safe to delete.
+ */
+function heldLines(dataDir: string): string[] {
+  return [
+    `Outpost cannot start: another process still holds the lock on its data folder (${dataDir}).`,
+    "It may be Outpost running in another container, or on another computer that uses the same folder. Stop that one, then start Outpost again.",
+    "Only if you are sure nothing else uses this folder: restarting this computer (or disconnecting the drive and connecting it again) clears a lock left behind.",
+  ];
+}
+
+/**
+ * What a second start does once it finds the folder taken: waits a while for one still
+ * starting, opens it when asked to and it answers, and otherwise says that another process
+ * holds the folder and how to stop it. Never deletes anything.
  */
 export async function secondStart(refused: AlreadyRunning, options: SecondStartOptions): Promise<SecondStart> {
   const answers = options.answers ?? answersAt;
-  const alive = options.alive ?? processAlive;
   const pollMs = options.pollMs ?? 500;
   let record = refused.record;
   if (options.openWanted && !record?.address) {
@@ -261,42 +338,24 @@ export async function secondStart(refused: AlreadyRunning, options: SecondStartO
     while (Date.now() < until && !record?.address) {
       await new Promise((resolve) => setTimeout(resolve, pollMs));
       record = readInstanceRecord(refused.dataDir) ?? record;
-      if (record?.pid && !alive(record.pid)) break;
     }
   }
   const address = record?.address ?? null;
-  const pidGone = record?.pid ? !alive(record.pid) : false;
-  const answering = address ? await answers(address) : false;
-
-  if (pidGone && !answering) {
-    const lock = path.join(refused.dataDir, LOCK_FILE);
-    const info = path.join(refused.dataDir, INSTANCE_FILE);
-    return {
-      lines: [
-        `Outpost cannot start: its data folder (${refused.dataDir}) looks in use, but the Outpost that used it (process ${record?.pid}) is no longer running.`,
-        `If no other Outpost uses this folder, delete ${lock} and ${info}, then start Outpost again.`,
-      ],
-      exitCode: 1,
-      opened: null,
-    };
-  }
-  if (address && answering) {
+  if (address && (await answers(address, record?.token ?? null))) {
     const lines = [alreadyRunningMessage(refused.dataDir, address)];
     if (!options.openWanted) return { lines, exitCode: 1, opened: null };
     await options.open(address);
     return { lines: [...lines, "Opening it in your browser."], exitCode: 0, opened: address };
   }
   if (address) {
+    const [first = "", ...rest] = heldLines(refused.dataDir);
     return {
-      lines: [
-        alreadyRunningMessage(refused.dataDir, address),
-        `It did not answer at ${address} just now. If it has stopped responding, close its window or stop it, then start Outpost again.`,
-      ],
+      lines: [first, `It noted ${address} as its address, but no Outpost holding this folder answered there just now.`, ...rest],
       exitCode: 1,
       opened: null,
     };
   }
-  if (options.openWanted) {
+  if (options.openWanted && record?.state === "starting") {
     // The other one was started the same way, and opens the browser itself once it is ready.
     return {
       lines: [
@@ -306,5 +365,5 @@ export async function secondStart(refused: AlreadyRunning, options: SecondStartO
       opened: null,
     };
   }
-  return { lines: [refused.message], exitCode: 1, opened: null };
+  return { lines: heldLines(refused.dataDir), exitCode: 1, opened: null };
 }

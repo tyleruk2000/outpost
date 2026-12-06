@@ -166,13 +166,17 @@ when it is ready.
 
 Outpost holds the drive's data folder with a lock the computer keeps for it while it runs.
 Keep the drive plugged into the computer that runs it: opened over a network share, the
-lock may not be seen by the other computer. If Outpost ever says the folder looks in use
-but the Outpost that used it is no longer running, it names the two files to delete; it
-never deletes them itself.
+lock may not be seen by the other computer. If Outpost says another process still holds
+the data folder, an Outpost is using it somewhere, perhaps on another computer the drive
+is shared with: stop that one. Only when you are sure nothing else uses the drive,
+restarting the computer, or unplugging the drive and plugging it in again, clears a lock
+left behind.
 
 While Outpost runs from a drive, the Outpost at home will not write a new copy onto it
 or read it to bring changes back: it says "Outpost is running from this drive". Stop the
-one on the drive first.
+one on the drive first. Only a lock a running Outpost holds counts: anything else named
+`instance.lock` in the drive's data folder stops neither, and a new copy sets it aside,
+untouched, with the rest of the earlier data folder.
 On a computer the drive was not made for, the launcher says so.
 
 Search by meaning works from the drive on every platform with no connection. Settings
