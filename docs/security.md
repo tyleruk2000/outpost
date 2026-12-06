@@ -682,7 +682,13 @@ up before every request and refused if any address is public;
 embedding server (`search.semantic.endpoint`), which receives every passage when an index
 is built. Only `http`/`https`, no credentials, no redirects, one answer at a time, closed
 when the reader leaves, off by default. Settings says in words where the address is.
-Anyone who can open Outpost can still point it at a server of their own.
+Anyone who can open Outpost can still point it at a server of their own, but not at any
+port on the server itself: from another device, an address on this computer is accepted
+only where a model server usually listens (ports 11434, 1234 and 9931 under `/v1`, and
+`OUTPOST_OLLAMA_ADDRESSES`); any other is set at the computer, or with
+`OUTPOST_ALLOW_REMOTE_SETTINGS` ([ai.md](ai.md#which-addresses-are-contacted)). Link-local
+and cloud-settings addresses are refused outright, as typed and as looked up before each
+request.
 
 **Nothing of an answer is kept**: not in the database, a file or the log.
 

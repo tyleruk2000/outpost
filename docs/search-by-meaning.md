@@ -55,7 +55,9 @@ For a larger or multilingual model. Any server with the OpenAI embeddings format
 **Every passage is sent to it, contacts included**: names, phone numbers, addresses,
 callsigns and notes, as well as your documents. So it must be on this computer or a
 private network; a public address is refused unless Outpost was started with
-`OUTPOST_ALLOW_REMOTE_MODEL_SERVER=true`.
+`OUTPOST_ALLOW_REMOTE_MODEL_SERVER=true`. Its address follows the same rules as the model
+server's ([ai.md](ai.md#which-addresses-are-contacted)): on this computer, another device
+may set only where a model server usually listens.
 
 With Ollama: `ollama pull nomic-embed-text`, then under **More options**:
 

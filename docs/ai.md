@@ -149,7 +149,18 @@ Only the address a person typed; redirects are not followed. Settings says wheth
 "this computer", "a machine on your network", or "an address that is not on this computer
 or your home network". That last kind is refused, unless Outpost is started with
 `OUTPOST_ALLOW_REMOTE_MODEL_SERVER=true`. Anyone who can open Outpost can change the
-address ([security.md](security.md#the-threat-model-in-plain-words)).
+address ([security.md](security.md#the-threat-model-in-plain-words)), with two limits:
+
+- **On this computer**, an address is accepted from every device only where a model server
+  usually listens: port 11434 (Ollama), 1234 (LM Studio) or 9931 (llama.cpp), at
+  `127.0.0.1`, `localhost`, `[::1]` or `host.docker.internal`, ending in `/v1`, or an
+  address listed in `OUTPOST_OLLAMA_ADDRESSES`. Any other address on this computer (another
+  port, another path, `0.0.0.0`, or a name that leads to this computer) can be set only at
+  the computer itself, or from every device when Outpost is started with
+  `OUTPOST_ALLOW_REMOTE_SETTINGS=true`, because other programs on it may answer only to it.
+  Settings says so under the address. An address saved earlier keeps working.
+- **Link-local addresses** (`169.254.x.x`, `fe80::`) and the names cloud machines keep their
+  own settings at are never used, typed or looked up, whatever the start-up options.
 
 ## What is kept
 

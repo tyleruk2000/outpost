@@ -17,7 +17,13 @@
  *  - no user name or password in the address (it would end up in messages and logs);
  *  - no query string or fragment;
  *  - redirects are refused, so the server that was named cannot hand the question on
- *    to one that was not.
+ *    to one that was not;
+ *  - never a link-local address (169.254.0.0/16, fe80::/10) or a name a cloud machine
+ *    keeps its own settings at, spelt or looked up: no model server is found there;
+ *  - an address on this computer other than where a model server usually listens is set
+ *    only at this computer, or with OUTPOST_ALLOW_REMOTE_SETTINGS (`heldToThisComputer`,
+ *    checked by the settings route), because other programs on this computer may answer
+ *    only to it.
  *
  * And the address is described back to the person in plain words (this computer, your
  * network, somewhere else), so that pointing it somewhere else is something they can
@@ -25,8 +31,9 @@
  */
 import dns from "node:dns";
 import net from "node:net";
-import type { ModelServerPlace } from "@outpost/shared";
+import type { ModelServerPlace, SettingRight } from "@outpost/shared";
 import { AppError } from "../../core/errors.ts";
+import { heldToComputerRefusal } from "../../core/setting-right.ts";
 
 export interface ModelServerAddress {
   /** Where requests go: scheme, host, port and path, without a trailing slash. Ends in `/v1` for the usual servers. */
@@ -49,6 +56,37 @@ privateRanges.addSubnet("169.254.0.0", 16, "ipv4");
 privateRanges.addSubnet("100.64.0.0", 10, "ipv4");
 privateRanges.addSubnet("fc00::", 7, "ipv6");
 privateRanges.addSubnet("fe80::", 10, "ipv6");
+
+const linkLocal = new net.BlockList();
+linkLocal.addSubnet("169.254.0.0", 16, "ipv4");
+linkLocal.addSubnet("fe80::", 10, "ipv6");
+// Where cloud machines keep their own settings, outside the link-local range.
+linkLocal.addAddress("fd00:ec2::254", "ipv6");
+linkLocal.addAddress("100.100.100.200", "ipv4");
+const SETTINGS_NAMES = new Set(["metadata", "metadata.google.internal", "metadata.goog", "instance-data", "instance-data.ec2.internal"]);
+
+/** "0.0.0.0" and "::" are where a server listens; asked for, they reach this computer. */
+const unspecified = new net.BlockList();
+unspecified.addSubnet("0.0.0.0", 8, "ipv4");
+unspecified.addAddress("::", "ipv6");
+
+const bare = (hostname: string) => {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(host)?.[1] ?? host;
+};
+const inList = (list: net.BlockList, address: string) => {
+  const family = net.isIP(address);
+  return family !== 0 && list.check(address, family === 4 ? "ipv4" : "ipv6");
+};
+
+/** Whether a host, spelt or looked up, is one Outpost never sends a request to. */
+function isNeverUsed(hostname: string): boolean {
+  const host = bare(hostname);
+  return inList(linkLocal, host) || SETTINGS_NAMES.has(host);
+}
+
+const neverUsed = (host: string) =>
+  `Outpost does not send requests to ${host}: it is a link-local address, or one where a machine keeps its own settings, and no model server is found there. Use the address of the model server on this computer or on your network.`;
 
 /** Where a host is, from its spelling alone. Names are never looked up. */
 export function placeOf(hostname: string): ModelServerPlace {
@@ -90,6 +128,7 @@ export function parseModelServerAddress(value: string): ModelServerAddress {
   // Ollama, llama.cpp and LM Studio all serve the OpenAI-compatible API under /v1; an
   // address typed without a path means that.
   const path = url.pathname.replace(/\/+$/, "") || "/v1";
+  if (isNeverUsed(url.hostname)) throw new AppError("bad_request", neverUsed(url.host));
   return { base: `${url.origin}${path}`, host: url.host, place: placeOf(url.hostname) };
 }
 
@@ -113,11 +152,74 @@ const systemLookup: Lookup = (hostname) => dns.promises.lookup(hostname, { all: 
  * itself to report as unreachable.
  */
 export async function assertOwnNetwork(address: ModelServerAddress, allowRemote: boolean, lookup: Lookup = systemLookup): Promise<void> {
-  if (allowRemote) return;
+  const hostname = new URL(address.base).hostname.replace(/^\[|\]$/g, "");
+  if (isNeverUsed(hostname)) throw new AppError("forbidden", neverUsed(address.host));
   const refusal = placeRefusal(address, allowRemote);
   if (refusal) throw new AppError("forbidden", refusal);
-  const hostname = new URL(address.base).hostname.replace(/^\[|\]$/g, "");
   if (net.isIP(hostname)) return;
   const found = await lookup(hostname).catch(() => []);
-  if (found.some((entry) => placeOf(entry.address) === "elsewhere")) throw new AppError("forbidden", notYourNetwork(address.host));
+  // Looked up even where the internet is allowed: a name may lead to a link-local address.
+  if (found.some((entry) => isNeverUsed(entry.address))) throw new AppError("forbidden", neverUsed(address.host));
+  if (!allowRemote && found.some((entry) => placeOf(entry.address) === "elsewhere"))
+    throw new AppError("forbidden", notYourNetwork(address.host));
+}
+
+/** Where a model server usually listens on this computer: Ollama, LM Studio and llama.cpp's server, under /v1. */
+const USUAL_PORTS = ["11434", "1234", "9931"];
+const USUAL_HOSTS = ["127.0.0.1", "localhost", "[::1]", "host.docker.internal"];
+export const USUAL_MODEL_SERVERS: readonly string[] = USUAL_HOSTS.flatMap((host) => USUAL_PORTS.map((port) => `http://${host}:${port}/v1`));
+
+/**
+ * Whether setting this address is held to the computer Outpost runs on: it is on this
+ * computer (by its spelling, or a name that leads there), and it is not where a model
+ * server usually listens nor one of `usual` (the addresses whoever starts Outpost listed).
+ * A device on the network could otherwise have Outpost send requests to programs on this
+ * computer that answer only to it. An address that cannot be read is left to the
+ * setting's own check.
+ */
+export async function heldToThisComputer(value: string, usual: readonly string[], lookup: Lookup = systemLookup): Promise<boolean> {
+  let address: ModelServerAddress;
+  try {
+    address = parseModelServerAddress(value);
+  } catch {
+    return false;
+  }
+  if (USUAL_MODEL_SERVERS.includes(address.base) || usual.includes(address.base)) return false;
+  const host = bare(new URL(address.base).hostname);
+  const here = (candidate: string) => placeOf(candidate) === "this-computer" || inList(unspecified, bare(candidate));
+  if (here(host)) return true;
+  if (net.isIP(host)) return false;
+  const found = await lookup(host).catch(() => []);
+  return found.some((entry) => here(entry.address));
+}
+
+const SERVER_NAMES: Record<string, string> = {
+  "answers.endpoint": "The model server's address",
+  "search.semantic.endpoint": "The embedding server's address",
+};
+
+/**
+ * Throws when a settings change sets a model or embedding server's address that is held to
+ * this computer (`heldToThisComputer`) and the request may not change such a setting
+ * (`core/setting-right.ts`). A value the same as the one saved is not a change.
+ */
+export async function assertMaySetServers(
+  patch: Record<string, unknown>,
+  saved: (key: string) => unknown,
+  usual: readonly string[],
+  right: () => SettingRight,
+  lookup: Lookup = systemLookup,
+): Promise<void> {
+  for (const [key, name] of Object.entries(SERVER_NAMES)) {
+    const value = patch[key];
+    if (typeof value !== "string" || value.trim() === saved(key)) continue;
+    if (!(await heldToThisComputer(value, usual, lookup))) continue;
+    const allowed = right();
+    if (allowed.allowed) continue;
+    throw heldToComputerRefusal(
+      `${name}, ${parseModelServerAddress(value).host}, is on this computer but not where a model server usually listens (Ollama on port 11434, LM Studio on 1234, llama.cpp on 9931, each ending in /v1). An address like that can only be set`,
+      "other programs on that computer may answer only to it",
+      allowed.inContainer,
+    );
+  }
 }

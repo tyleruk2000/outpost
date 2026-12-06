@@ -4,6 +4,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { type SettingFailure, SettingFailureContext } from "./parts";
 import { indexCost, indexStage, SemanticSection, secondsLeft, timeLeft } from "./semantic-section";
 
 const MODEL_ID = "built-in:all-MiniLM-L6-v2-q8-245889ee";
@@ -95,13 +96,15 @@ function serve(first: SemanticStatus, next: SemanticStatus = first) {
   );
 }
 
-function show(current: Settings) {
+function show(current: Settings, failure: SettingFailure | null = null) {
   const saved: Array<[string, unknown]> = [];
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <SemanticSection settings={current} disabled={false} save={(key, value) => saved.push([key, value])} />
+        <SettingFailureContext.Provider value={failure}>
+          <SemanticSection settings={current} disabled={false} save={(key, value) => saved.push([key, value])} />
+        </SettingFailureContext.Provider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -445,6 +448,18 @@ describe("search by meaning in Settings: more options", () => {
     // The built-in model's vectors are kept, and say how much room they take.
     const kept = screen.getByText(MODEL_ID).closest("li");
     expect(kept).toHaveTextContent("5,045 passages, 10.9 MB");
+  });
+
+  it("says under the server's address why it was refused", async () => {
+    serve(status({ provider: "openai-compatible", modelId: "openai-compatible:nomic-embed-text", ready: true }));
+    const refusal = "The embedding server's address, 127.0.0.1:8002, is on this computer but not where a model server usually listens.";
+    show(settings({ "search.semantic.provider": "openai-compatible", "search.semantic.model": "nomic-embed-text" }), {
+      key: "search.semantic.endpoint",
+      message: refusal,
+    });
+    await userEvent.click(await screen.findByText("More options"));
+    await screen.findByLabelText("Server address");
+    expect(screen.getByText(refusal)).toBeVisible();
   });
 
   it("says that vectors from an earlier built-in model are not used and need building again", async () => {

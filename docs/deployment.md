@@ -701,7 +701,7 @@ Booleans accept `1`, `true`, `yes` or `on`. Described above:
 | `OUTPOST_DOWNLOAD_HOSTS` | | Extra hosts catalogue downloads may use. |
 | `OUTPOST_ALLOW_PRIVATE_DOWNLOADS` | `false` | Let downloads reach private addresses, for a mirror at home. |
 | `OUTPOST_ALLOW_REMOTE_ERASE` | `false` | Let any device erase everything, restore or delete backups, keep fewer, set the backup passphrase (over `https`), install updates, and replace the HTTPS authority ([security.md](security.md#erasing-everything)). |
-| `OUTPOST_ALLOW_REMOTE_SETTINGS` | `false` | Let any device change Settings → Mesh radio and whether other programs may use Outpost's tools. |
+| `OUTPOST_ALLOW_REMOTE_SETTINGS` | `false` | Let any device change Settings → Mesh radio, whether other programs may use Outpost's tools, and a model or embedding server address on this computer other than the usual ones ([ai.md](ai.md#which-addresses-are-contacted)). |
 | `OUTPOST_ALLOW_REMOTE_CLOCK`, `OUTPOST_METRICS` | `false` | See [device.md](device.md#the-servers-clock). |
 | `OUTPOST_FORGET_PIN`, `OUTPOST_NETWORK_SCAN_LOCAL_ONLY` | `false` | See [security.md](security.md#the-household-pin). |
 | `OUTPOST_ALLOW_REMOTE_MODEL_SERVER` | `false` | See [ai.md](ai.md). |

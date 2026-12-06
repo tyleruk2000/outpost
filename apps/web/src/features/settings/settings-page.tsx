@@ -1,6 +1,6 @@
 import { formatBytes, type Settings } from "@outpost/shared";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import { Link, useLocation } from "react-router";
 import { settingsGroups, settingsSections } from "@/components/nav";
 import { ErrorState, JumpLinks, Page, PageHeader } from "@/components/page";
@@ -13,6 +13,7 @@ import { ReceiversSettingsSection } from "@/features/heard/receivers-section";
 import { GuidesLine } from "@/features/help/guides-line";
 import { MeshSettingsSection } from "@/features/mesh/mesh-settings-section";
 import { RadioLicenceSettingsSection } from "@/features/radio/licence-settings-section";
+import { errorMessage } from "@/lib/api";
 import { useClockStyle } from "@/lib/clock";
 import { useSettings, useSystem, useUpdateSettings } from "@/lib/queries";
 import { useTheme } from "@/lib/theme";
@@ -23,7 +24,7 @@ import { ClockSetting } from "./clock-setting";
 import { ExportSection } from "./export-section";
 import { HeightSetting } from "./height-setting";
 import { HttpsSection } from "./https-section";
-import { NumberSetting, SettingRow, SettingsSection, TextSetting } from "./parts";
+import { NumberSetting, SettingFailureContext, SettingRow, SettingsSection, TextSetting } from "./parts";
 import { FACE_OPTIONS, SPACING_OPTIONS } from "./reading-text";
 import { SemanticSection } from "./semantic-section";
 import { TextSizeSetting } from "./text-size-setting";
@@ -84,6 +85,9 @@ export default function SettingsPage() {
   useClockStyle();
   const disabled = update.isPending;
   const save = <K extends keyof Settings>(key: K, value: Settings[K]) => update.mutate({ [key]: value } as Partial<Settings>);
+  // The setting the server last refused, for a refusal that is said under the setting itself (SettingRefused).
+  const refusedKey = update.isError && update.variables ? Object.keys(update.variables)[0] : undefined;
+  const failure = useMemo(() => (refusedKey ? { key: refusedKey, message: errorMessage(update.error) } : null), [refusedKey, update.error]);
   const s = settings.data;
   const info = system.data;
 
@@ -142,299 +146,301 @@ export default function SettingsPage() {
   );
 
   return (
-    <Page>
-      <PageHeader
-        title="Settings"
-        under="/settings"
-        description={
-          <>
-            The defaults suit most households. Worth doing early: a{" "}
-            <a href="#backup" className="text-primary underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
-              backup
-            </a>
-            , kept somewhere other than this device.
-          </>
-        }
-      />
-      <JumpLinks label="Sections of Settings" picker="Go to section" groups={GROUPS} className="mb-8" />
-
-      <SettingsSection id="appearance" title="Appearance" description="Saved in this browser, so each device can have its own.">
-        <SettingRow
-          label="Theme"
-          control={
-            <Segmented
-              label="Theme"
-              value={theme}
-              onChange={setTheme}
-              options={[
-                { value: "system", label: "System", icon: <Monitor /> },
-                { value: "light", label: "Light", icon: <Sun /> },
-                { value: "dark", label: "Dark", icon: <Moon /> },
-              ]}
-            />
+    <SettingFailureContext.Provider value={failure}>
+      <Page>
+        <PageHeader
+          title="Settings"
+          under="/settings"
+          description={
+            <>
+              The defaults suit most households. Worth doing early: a{" "}
+              <a href="#backup" className="text-primary underline decoration-1 underline-offset-[0.2em] hover:decoration-2">
+                backup
+              </a>
+              , kept somewhere other than this device.
+            </>
           }
         />
-        <SettingRow
-          label="Reading typeface"
-          hint="Used for pages and document text."
-          control={<Segmented label="Reading typeface" value={reading} onChange={setReading} options={FACE_OPTIONS} />}
-        />
-        <TextSizeSetting />
-        <SettingRow
-          label="Reading spacing"
-          hint="Room between lines, words and paragraphs in pages and document text. Also under Text in a reader."
-          control={<Segmented label="Reading spacing" value={spacing} onChange={setSpacing} options={SPACING_OPTIONS} />}
-        />
-        <ClockSetting />
-        <HeightSetting />
-      </SettingsSection>
+        <JumpLinks label="Sections of Settings" picker="Go to section" groups={GROUPS} className="mb-8" />
 
-      {settings.isPending ? (
-        <div className="grid gap-4 border-t border-border py-8" aria-busy>
-          <Skeleton className="h-10" />
-          <Skeleton className="h-10" />
-          <Skeleton className="h-10" />
-        </div>
-      ) : settings.isError || !s ? (
-        <>
-          <ErrorState error={settings.error} onRetry={() => settings.refetch()} />
-          {accessSection}
-        </>
-      ) : (
-        <>
-          <SettingsSection id="search" title="Search">
-            <SettingRow
-              label="Search inside reference collections"
-              hint="Includes articles from installed collections such as Wikipedia in results. Turn off to search only your own documents and pages."
-              control={
-                <Switch
-                  checked={s["search.includeReference"]}
-                  disabled={disabled}
-                  onCheckedChange={(value) => save("search.includeReference", value)}
-                  aria-label="Search inside reference collections"
-                />
-              }
-            />
-          </SettingsSection>
-
-          <SemanticSection settings={s} disabled={disabled} save={save} />
-
-          <AnswersSection settings={s} disabled={disabled} save={save} />
-          <ToolsSection settings={s} disabled={disabled} save={save} />
-
-          <BackupSection />
-          <ExportSection />
-          {accessSection}
-
-          <HttpsSection settings={s} disabled={disabled} save={save} />
-
-          <UpdateSection />
-
-          <BoardSettingsSection settings={s} save={save} />
-          <MeshSettingsSection />
-          <RadioLicenceSettingsSection settings={s} disabled={disabled} save={save} />
-          <ReceiversSettingsSection />
-
-          <SettingsSection id="downloads" title="Downloads" description="How hard Outpost works when fetching collections and maps.">
-            <SettingRow
-              htmlFor="dl-concurrency"
-              label="Downloads at once"
-              hint="More is faster on a good connection. On a Raspberry Pi or a slow link, 1 or 2 keeps things responsive."
-              control={
-                <NumberSetting
-                  id="dl-concurrency"
-                  value={s["downloads.concurrency"]}
-                  min={1}
-                  max={8}
-                  disabled={disabled}
-                  onSave={(value) => save("downloads.concurrency", value)}
-                />
-              }
-            />
-            <SettingRow
-              htmlFor="dl-attempts"
-              label="Attempts before giving up"
-              hint="Failed downloads wait longer between each attempt, and resume from where they stopped."
-              control={
-                <NumberSetting
-                  id="dl-attempts"
-                  value={s["downloads.maxAttempts"]}
-                  min={1}
-                  max={20}
-                  disabled={disabled}
-                  onSave={(value) => save("downloads.maxAttempts", value)}
-                />
-              }
-            />
-          </SettingsSection>
-
-          <SettingsSection
-            id="indexing"
-            title="Reading documents"
-            description="Text is pulled out of documents so they can be searched. Changes apply to documents added or re-read from now on."
-          >
-            <SettingRow
-              htmlFor="ix-concurrency"
-              label="Documents processed at once"
-              hint="Each one uses a processor core and some memory while it runs."
-              control={
-                <NumberSetting
-                  id="ix-concurrency"
-                  value={s["indexing.concurrency"]}
-                  min={1}
-                  max={8}
-                  disabled={disabled}
-                  onSave={(value) => save("indexing.concurrency", value)}
-                />
-              }
-            />
-            <SettingRow
-              htmlFor="ix-pages"
-              label="Most pages read from one PDF"
-              hint="Very long PDFs are read up to this page. Use 0 for no limit."
-              control={
-                <NumberSetting
-                  id="ix-pages"
-                  value={s["indexing.maxPdfPages"]}
-                  min={0}
-                  max={100000}
-                  disabled={disabled}
-                  onSave={(value) => save("indexing.maxPdfPages", value)}
-                  unit="pages"
-                />
-              }
-            />
-            <SettingRow
-              label="Read text from scans automatically"
-              hint="New scanned documents and images are read by OCR as soon as they are added. Reading runs on this device, one document at a time; it is slow, and it makes mistakes. When this is off, each such document offers it instead."
-              control={
-                <Switch
-                  checked={s["ocr.auto"]}
-                  disabled={disabled}
-                  onCheckedChange={(value) => save("ocr.auto", value)}
-                  aria-label="Read text from scans automatically"
-                />
-              }
-            />
-            <SettingRow
-              htmlFor="ix-chunk"
-              label="Passage length"
-              hint="Text is split into passages of about this size for search results and for answers written from your library."
-              control={
-                <NumberSetting
-                  id="ix-chunk"
-                  value={s["indexing.chunkSize"]}
-                  min={300}
-                  max={4000}
-                  disabled={disabled}
-                  onSave={(value) => save("indexing.chunkSize", value)}
-                  unit="characters"
-                />
-              }
-            />
-            <SettingRow
-              htmlFor="ix-overlap"
-              label="Passage overlap"
-              hint="How much neighbouring passages share, so a sentence across a boundary is still found whole."
-              control={
-                <NumberSetting
-                  id="ix-overlap"
-                  value={s["indexing.chunkOverlap"]}
-                  min={0}
-                  max={800}
-                  disabled={disabled}
-                  onSave={(value) => save("indexing.chunkOverlap", value)}
-                  unit="characters"
-                />
-              }
-            />
-          </SettingsSection>
-
-          <SettingsSection
-            id="maps"
-            title="Maps"
-            description={
-              <>
-                Where maps are fetched from when a place is added. The defaults suit almost everyone. Places are added, updated and removed
-                under{" "}
-                <Link to="/maps/data" className="text-primary underline decoration-1 underline-offset-2">
-                  Offline maps
-                </Link>
-                .
-              </>
+        <SettingsSection id="appearance" title="Appearance" description="Saved in this browser, so each device can have its own.">
+          <SettingRow
+            label="Theme"
+            control={
+              <Segmented
+                label="Theme"
+                value={theme}
+                onChange={setTheme}
+                options={[
+                  { value: "system", label: "System", icon: <Monitor /> },
+                  { value: "light", label: "Light", icon: <Sun /> },
+                  { value: "dark", label: "Dark", icon: <Moon /> },
+                ]}
+              />
             }
-          >
-            <SettingRow
-              htmlFor="maps-source"
-              label="Map source"
-              hint="Address of a planet archive in PMTiles form. Leave empty to use the newest Protomaps build of OpenStreetMap."
-              control={
-                <TextSetting
-                  id="maps-source"
-                  value={s["maps.tileSource"]}
-                  disabled={disabled}
-                  onSave={(value) => save("maps.tileSource", value)}
-                  placeholder="Newest Protomaps build"
-                  mono
-                />
-              }
-            />
-            <SettingRow
-              htmlFor="maps-terrain"
-              label="Hills source"
-              hint="Where a map's hills and heights come from when a place is added."
-              control={
-                <TextSetting
-                  id="maps-terrain"
-                  value={s["maps.terrainSource"]}
-                  disabled={disabled}
-                  onSave={(value) => save("maps.terrainSource", value)}
-                  mono
-                />
-              }
-            />
-          </SettingsSection>
-        </>
-      )}
+          />
+          <SettingRow
+            label="Reading typeface"
+            hint="Used for pages and document text."
+            control={<Segmented label="Reading typeface" value={reading} onChange={setReading} options={FACE_OPTIONS} />}
+          />
+          <TextSizeSetting />
+          <SettingRow
+            label="Reading spacing"
+            hint="Room between lines, words and paragraphs in pages and document text. Also under Text in a reader."
+            control={<Segmented label="Reading spacing" value={spacing} onChange={setSpacing} options={SPACING_OPTIONS} />}
+          />
+          <ClockSetting />
+          <HeightSetting />
+        </SettingsSection>
 
-      <SettingsSection id="about" title="This installation" description="What Outpost is using on this device right now.">
-        {info ? (
-          <dl>
-            <Fact label="Version" value={`${info.version}${info.portable ? ", portable" : ""}`} />
-            <Fact label="Running on" value={`${info.platform}, Node ${info.node.replace(/^v/, "")}`} />
-            <Fact
-              label="Memory used by Outpost"
-              value={`${formatBytes(info.resources.processRssBytes)} of ${formatBytes(info.resources.systemTotalBytes)}`}
-            />
-            <Fact
-              label="Processor load (1 min)"
-              value={`${info.resources.loadAverage[0]?.toFixed(2)} across ${plural(info.resources.cpuCount, "core")}`}
-            />
-            <Fact label="Database size" value={formatBytes(info.resources.databaseBytes)} />
-            <Fact
-              label="Background work"
-              value={
-                Object.keys(info.queues).length === 0
-                  ? "Nothing waiting"
-                  : Object.entries(info.queues)
-                      .map(([queue, counts]) => queueText(queue, counts))
-                      .join("; ")
-              }
-            />
-          </dl>
-        ) : (
-          <div className="grid gap-2" aria-busy>
-            <Skeleton />
-            <Skeleton />
-            <Skeleton />
+        {settings.isPending ? (
+          <div className="grid gap-4 border-t border-border py-8" aria-busy>
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
           </div>
+        ) : settings.isError || !s ? (
+          <>
+            <ErrorState error={settings.error} onRetry={() => settings.refetch()} />
+            {accessSection}
+          </>
+        ) : (
+          <>
+            <SettingsSection id="search" title="Search">
+              <SettingRow
+                label="Search inside reference collections"
+                hint="Includes articles from installed collections such as Wikipedia in results. Turn off to search only your own documents and pages."
+                control={
+                  <Switch
+                    checked={s["search.includeReference"]}
+                    disabled={disabled}
+                    onCheckedChange={(value) => save("search.includeReference", value)}
+                    aria-label="Search inside reference collections"
+                  />
+                }
+              />
+            </SettingsSection>
+
+            <SemanticSection settings={s} disabled={disabled} save={save} />
+
+            <AnswersSection settings={s} disabled={disabled} save={save} />
+            <ToolsSection settings={s} disabled={disabled} save={save} />
+
+            <BackupSection />
+            <ExportSection />
+            {accessSection}
+
+            <HttpsSection settings={s} disabled={disabled} save={save} />
+
+            <UpdateSection />
+
+            <BoardSettingsSection settings={s} save={save} />
+            <MeshSettingsSection />
+            <RadioLicenceSettingsSection settings={s} disabled={disabled} save={save} />
+            <ReceiversSettingsSection />
+
+            <SettingsSection id="downloads" title="Downloads" description="How hard Outpost works when fetching collections and maps.">
+              <SettingRow
+                htmlFor="dl-concurrency"
+                label="Downloads at once"
+                hint="More is faster on a good connection. On a Raspberry Pi or a slow link, 1 or 2 keeps things responsive."
+                control={
+                  <NumberSetting
+                    id="dl-concurrency"
+                    value={s["downloads.concurrency"]}
+                    min={1}
+                    max={8}
+                    disabled={disabled}
+                    onSave={(value) => save("downloads.concurrency", value)}
+                  />
+                }
+              />
+              <SettingRow
+                htmlFor="dl-attempts"
+                label="Attempts before giving up"
+                hint="Failed downloads wait longer between each attempt, and resume from where they stopped."
+                control={
+                  <NumberSetting
+                    id="dl-attempts"
+                    value={s["downloads.maxAttempts"]}
+                    min={1}
+                    max={20}
+                    disabled={disabled}
+                    onSave={(value) => save("downloads.maxAttempts", value)}
+                  />
+                }
+              />
+            </SettingsSection>
+
+            <SettingsSection
+              id="indexing"
+              title="Reading documents"
+              description="Text is pulled out of documents so they can be searched. Changes apply to documents added or re-read from now on."
+            >
+              <SettingRow
+                htmlFor="ix-concurrency"
+                label="Documents processed at once"
+                hint="Each one uses a processor core and some memory while it runs."
+                control={
+                  <NumberSetting
+                    id="ix-concurrency"
+                    value={s["indexing.concurrency"]}
+                    min={1}
+                    max={8}
+                    disabled={disabled}
+                    onSave={(value) => save("indexing.concurrency", value)}
+                  />
+                }
+              />
+              <SettingRow
+                htmlFor="ix-pages"
+                label="Most pages read from one PDF"
+                hint="Very long PDFs are read up to this page. Use 0 for no limit."
+                control={
+                  <NumberSetting
+                    id="ix-pages"
+                    value={s["indexing.maxPdfPages"]}
+                    min={0}
+                    max={100000}
+                    disabled={disabled}
+                    onSave={(value) => save("indexing.maxPdfPages", value)}
+                    unit="pages"
+                  />
+                }
+              />
+              <SettingRow
+                label="Read text from scans automatically"
+                hint="New scanned documents and images are read by OCR as soon as they are added. Reading runs on this device, one document at a time; it is slow, and it makes mistakes. When this is off, each such document offers it instead."
+                control={
+                  <Switch
+                    checked={s["ocr.auto"]}
+                    disabled={disabled}
+                    onCheckedChange={(value) => save("ocr.auto", value)}
+                    aria-label="Read text from scans automatically"
+                  />
+                }
+              />
+              <SettingRow
+                htmlFor="ix-chunk"
+                label="Passage length"
+                hint="Text is split into passages of about this size for search results and for answers written from your library."
+                control={
+                  <NumberSetting
+                    id="ix-chunk"
+                    value={s["indexing.chunkSize"]}
+                    min={300}
+                    max={4000}
+                    disabled={disabled}
+                    onSave={(value) => save("indexing.chunkSize", value)}
+                    unit="characters"
+                  />
+                }
+              />
+              <SettingRow
+                htmlFor="ix-overlap"
+                label="Passage overlap"
+                hint="How much neighbouring passages share, so a sentence across a boundary is still found whole."
+                control={
+                  <NumberSetting
+                    id="ix-overlap"
+                    value={s["indexing.chunkOverlap"]}
+                    min={0}
+                    max={800}
+                    disabled={disabled}
+                    onSave={(value) => save("indexing.chunkOverlap", value)}
+                    unit="characters"
+                  />
+                }
+              />
+            </SettingsSection>
+
+            <SettingsSection
+              id="maps"
+              title="Maps"
+              description={
+                <>
+                  Where maps are fetched from when a place is added. The defaults suit almost everyone. Places are added, updated and
+                  removed under{" "}
+                  <Link to="/maps/data" className="text-primary underline decoration-1 underline-offset-2">
+                    Offline maps
+                  </Link>
+                  .
+                </>
+              }
+            >
+              <SettingRow
+                htmlFor="maps-source"
+                label="Map source"
+                hint="Address of a planet archive in PMTiles form. Leave empty to use the newest Protomaps build of OpenStreetMap."
+                control={
+                  <TextSetting
+                    id="maps-source"
+                    value={s["maps.tileSource"]}
+                    disabled={disabled}
+                    onSave={(value) => save("maps.tileSource", value)}
+                    placeholder="Newest Protomaps build"
+                    mono
+                  />
+                }
+              />
+              <SettingRow
+                htmlFor="maps-terrain"
+                label="Hills source"
+                hint="Where a map's hills and heights come from when a place is added."
+                control={
+                  <TextSetting
+                    id="maps-terrain"
+                    value={s["maps.terrainSource"]}
+                    disabled={disabled}
+                    onSave={(value) => save("maps.terrainSource", value)}
+                    mono
+                  />
+                }
+              />
+            </SettingsSection>
+          </>
         )}
-        <p className="text-small text-ink-muted">
-          Outpost sends no telemetry, and reaches the internet only when you press something that says it will: a download, a refresh of the
-          catalogue or the weather, and the like.
-        </p>
-        <GuidesLine />
-      </SettingsSection>
-    </Page>
+
+        <SettingsSection id="about" title="This installation" description="What Outpost is using on this device right now.">
+          {info ? (
+            <dl>
+              <Fact label="Version" value={`${info.version}${info.portable ? ", portable" : ""}`} />
+              <Fact label="Running on" value={`${info.platform}, Node ${info.node.replace(/^v/, "")}`} />
+              <Fact
+                label="Memory used by Outpost"
+                value={`${formatBytes(info.resources.processRssBytes)} of ${formatBytes(info.resources.systemTotalBytes)}`}
+              />
+              <Fact
+                label="Processor load (1 min)"
+                value={`${info.resources.loadAverage[0]?.toFixed(2)} across ${plural(info.resources.cpuCount, "core")}`}
+              />
+              <Fact label="Database size" value={formatBytes(info.resources.databaseBytes)} />
+              <Fact
+                label="Background work"
+                value={
+                  Object.keys(info.queues).length === 0
+                    ? "Nothing waiting"
+                    : Object.entries(info.queues)
+                        .map(([queue, counts]) => queueText(queue, counts))
+                        .join("; ")
+                }
+              />
+            </dl>
+          ) : (
+            <div className="grid gap-2" aria-busy>
+              <Skeleton />
+              <Skeleton />
+              <Skeleton />
+            </div>
+          )}
+          <p className="text-small text-ink-muted">
+            Outpost sends no telemetry, and reaches the internet only when you press something that says it will: a download, a refresh of
+            the catalogue or the weather, and the like.
+          </p>
+          <GuidesLine />
+        </SettingsSection>
+      </Page>
+    </SettingFailureContext.Provider>
   );
 }

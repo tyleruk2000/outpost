@@ -37,11 +37,16 @@ export function settingRight(
  * add. Same words as the screen's notice, so a person who meets either learns what to do.
  */
 export function settingRefusal(what: string, because: string, inContainer: boolean): AppError {
+  return heldToComputerRefusal(`${what} can only be changed`, because, inContainer);
+}
+
+/** The same, for a sentence that does not begin "… can only be changed": `lead` says what can only be done. */
+export function heldToComputerRefusal(lead: string, because: string, inContainer: boolean): AppError {
   const where = inContainer
     ? "Outpost runs in a container, where no request looks as if it comes from the computer itself"
     : "this device is not the computer Outpost runs on";
   return new AppError(
     "forbidden",
-    `${what} can only be changed at the computer Outpost runs on, because ${because}, and ${where}. To allow it from every device, add ${REMOTE_SETTINGS_OPTION}=true to Outpost's .env file and restart Outpost (in Docker: sudo docker compose up -d).`,
+    `${lead} at the computer Outpost runs on, because ${because}, and ${where}. To allow it from every device, add ${REMOTE_SETTINGS_OPTION}=true to Outpost's .env file and restart Outpost (in Docker: sudo docker compose up -d).`,
   );
 }

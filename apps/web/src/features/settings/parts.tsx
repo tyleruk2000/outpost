@@ -1,7 +1,8 @@
 import { SETUP_GUIDE_PATH } from "@outpost/shared";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, CircleAlert } from "lucide-react";
 import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
+import { Notice } from "@/components/page";
 import { Input } from "@/components/ui/input";
 
 export function SettingsSection({
@@ -34,6 +35,28 @@ export function SettingsSection({
         <div className="grid max-w-[40rem] grid-cols-[minmax(0,1fr)] gap-5">{children}</div>
       </div>
     </section>
+  );
+}
+
+/** The setting the server last refused to save, and the server's words for why. The settings screen provides it. */
+export interface SettingFailure {
+  key: string;
+  message: string;
+}
+export const SettingFailureContext = createContext<SettingFailure | null>(null);
+
+/**
+ * Why the server refused this setting, said under it in the server's own words, for a
+ * refusal a person needs to read and act on (an address held to the computer Outpost runs
+ * on). Nothing while it was saved, or while another setting was the one refused.
+ */
+export function SettingRefused({ setting }: { setting: string }) {
+  const failure = useContext(SettingFailureContext);
+  if (failure?.key !== setting) return null;
+  return (
+    <Notice tone="danger" icon={<CircleAlert aria-hidden />}>
+      {failure.message}
+    </Notice>
   );
 }
 

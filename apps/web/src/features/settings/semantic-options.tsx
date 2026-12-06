@@ -17,7 +17,7 @@ import { Progress, Segmented } from "@/components/ui/misc";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { formatNumber, plural } from "@/lib/utils";
-import { NumberSetting, SettingRow, TextSetting } from "./parts";
+import { NumberSetting, SettingRefused, SettingRow, TextSetting } from "./parts";
 
 /**
  * Seconds the built-in model takes for every thousand passages on a recent laptop,
@@ -174,6 +174,7 @@ export function SemanticOptions({
               />
             }
           />
+          <SettingRefused setting="search.semantic.endpoint" />
           <SettingRow
             htmlFor="semantic-model"
             label="Model"

@@ -11,6 +11,20 @@ import { settings as settingsTable } from "../../db/schema.ts";
 import { parseModelServerAddress } from "../answers/address.ts";
 import { parseName, splitNames } from "../https/names.ts";
 
+/** A model or embedding server's address, read by the same rules (answers/address.ts). */
+const modelServerAddress = () =>
+  z
+    .string()
+    .max(500)
+    .superRefine((value, issue) => {
+      try {
+        parseModelServerAddress(value);
+      } catch (error) {
+        issue.addIssue({ code: "custom", message: error instanceof Error ? error.message : "That is not an address." });
+      }
+    })
+    .default("http://127.0.0.1:11434/v1");
+
 export const settingsSchema = z.object({
   /** How many downloads run at once. */
   "downloads.concurrency": z.number().int().min(1).max(8).default(2),
@@ -48,7 +62,7 @@ export const settingsSchema = z.object({
   "search.semantic.provider": z.enum(["none", "built-in", "openai-compatible", "demo"]).default("built-in"),
   /** The name a local embedding server knows its model by. The built-in model does not use it. */
   "search.semantic.model": z.string().max(200).default("Xenova/all-MiniLM-L6-v2"),
-  "search.semantic.endpoint": z.string().max(500).default("http://127.0.0.1:11434/v1"),
+  "search.semantic.endpoint": modelServerAddress(),
   "search.semantic.batchSize": z.number().int().min(1).max(256).default(16),
   /** Reciprocal rank fusion constant; larger values flatten the difference between ranks. */
   "search.hybrid.rrfK": z.number().int().min(1).max(1000).default(60),
@@ -63,17 +77,7 @@ export const settingsSchema = z.object({
    * Where the model server is: any OpenAI-compatible chat server (Ollama, llama.cpp,
    * LM Studio). The question and the passages found for it are sent here and nowhere else.
    */
-  "answers.endpoint": z
-    .string()
-    .max(500)
-    .superRefine((value, issue) => {
-      try {
-        parseModelServerAddress(value);
-      } catch (error) {
-        issue.addIssue({ code: "custom", message: error instanceof Error ? error.message : "That is not an address." });
-      }
-    })
-    .default("http://127.0.0.1:11434/v1"),
+  "answers.endpoint": modelServerAddress(),
   /** The model's name as the server knows it. Empty until the person chooses one. */
   "answers.model": z.string().max(200).default(""),
   /** How freely the model words things. Kept low: an answer should stay close to its sources. */
