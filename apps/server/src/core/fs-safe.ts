@@ -250,6 +250,35 @@ export function ownTemporaryFor(name: string): string | null {
   return OWN_TEMPORARY.exec(name)?.[1] ?? null;
 }
 
+/**
+ * Removes what a write cut short by a power cut left in `folder`: regular files with
+ * `writeOwnFile`'s temporary name, and only those for one of `names`, the files Outpost
+ * writes there. Nothing else is touched. For Outpost's own folders, at start; best effort.
+ */
+export function removeOwnTemporaries(folder: string, names: readonly string[]): string[] {
+  const wanted = new Set(names.map((name) => name.slice(0, 80)));
+  const removed: string[] = [];
+  let entries: string[];
+  try {
+    entries = fs.readdirSync(folder);
+  } catch {
+    return removed;
+  }
+  for (const entry of entries) {
+    const of = ownTemporaryFor(entry);
+    if (!of || !wanted.has(of)) continue;
+    const full = path.join(folder, entry);
+    try {
+      if (!fs.lstatSync(full).isFile()) continue;
+      fs.rmSync(full);
+      removed.push(full);
+    } catch {
+      // Gone already, or not ours to remove after all.
+    }
+  }
+  return removed;
+}
+
 /** The whole of a small file, read as `openRegularFile` reads it; refused, unread, when it is over `maxBytes`. */
 export async function readRegularFile(file: string, maxBytes: number): Promise<Buffer> {
   const { handle, stat } = await openRegularFile(file);

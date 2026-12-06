@@ -4,7 +4,7 @@ import "./core/v8-flags.ts";
 import { type BuiltApp, buildApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { watchForFaults } from "./core/faults.ts";
-import { AlreadyRunning } from "./core/instance-lock.ts";
+import { AlreadyRunning, secondStart } from "./core/instance-lock.ts";
 import { closeThenExit } from "./core/stop.ts";
 
 /** Opens `address` in the computer's browser. Best effort: a machine without a desktop simply does not open one. */
@@ -28,14 +28,10 @@ try {
 } catch (error) {
   if (!(error instanceof AlreadyRunning)) throw error;
   // Another Outpost has this data folder (core/instance-lock.ts). Nothing here was opened or changed.
-  console.error(`\n  ${error.message}\n`);
-  // Started from a portable drive's launcher a second time: the person wanted Outpost open, and it is.
-  if (process.env.OUTPOST_OPEN_BROWSER === "true" && error.address) {
-    console.error("  Opening it in your browser.\n");
-    await openBrowser(error.address);
-    process.exit(0);
-  }
-  process.exit(1);
+  // Started from a portable drive's launcher a second time, the person wanted Outpost open: it is opened, or is opening.
+  const outcome = await secondStart(error, { openWanted: process.env.OUTPOST_OPEN_BROWSER === "true", open: openBrowser });
+  console.error(`\n${outcome.lines.map((line) => `  ${line}`).join("\n")}\n`);
+  process.exit(outcome.exitCode);
 }
 const { app, instance } = built;
 watchForFaults(app);

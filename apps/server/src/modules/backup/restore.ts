@@ -17,6 +17,7 @@ import type yauzl from "yauzl";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict } from "../../core/errors.ts";
 import { resolveInside } from "../../core/fs-safe.ts";
+import { isInstanceFile } from "../../core/instance-lock.ts";
 import { type BackupManifest, crcCheck, entryStream, migrationCount, openBackup, parseManifest } from "./archive.ts";
 import { readProtection, settleStagedProtection } from "./protection.ts";
 import { BackupDamaged, BackupLocked } from "./sealed.ts";
@@ -75,6 +76,8 @@ function syncPath(file: string): void {
 /** Every file under a folder, then the folders themselves, deepest first. */
 async function syncTree(folder: string): Promise<void> {
   for (const entry of await fs.promises.readdir(folder, { withFileTypes: true })) {
+    // The lock is never opened: closing it would let go of it (core/instance-lock.ts).
+    if (isInstanceFile(entry.name)) continue;
     const full = path.join(folder, entry.name);
     if (entry.isDirectory()) await syncTree(full);
     else if (entry.isFile()) syncPath(full);

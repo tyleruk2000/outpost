@@ -13,8 +13,9 @@ import { registerJsonCompression } from "./core/compress.ts";
 import type { AppContext, Services } from "./core/context.ts";
 import { AppError } from "./core/errors.ts";
 import { EventBus } from "./core/events.ts";
+import { removeOwnTemporaries } from "./core/fs-safe.ts";
 import { registerRequestGuard } from "./core/guard.ts";
-import { type InstanceLock, takeInstanceLock } from "./core/instance-lock.ts";
+import { INSTANCE_FILE, type InstanceLock, takeInstanceLock } from "./core/instance-lock.ts";
 import { JobQueue } from "./core/jobs.ts";
 import { registerReaderLocale } from "./core/locale.ts";
 import { isBundled } from "./core/paths.ts";
@@ -88,13 +89,24 @@ export interface BuiltApp {
   instance: InstanceLock;
 }
 
+/** The small files Outpost writes with `writeOwnFile` in its data folder, by folder, whose interrupted writes are cleared at start. */
+const OWN_STATE_FILES: ReadonlyArray<[string, string[]]> = [
+  ["", [INSTANCE_FILE, "reader-token"]],
+  ["update", ["last.json", "pending.json", "request"]],
+  ["propagation", ["solar-cycle.json", "solar-cycle.info.json"]],
+];
+
 /** Throws `AlreadyRunning` (core/instance-lock.ts) when another Outpost has the data folder. */
 export async function buildApp(config: Config): Promise<BuiltApp> {
   fs.mkdirSync(config.dataDir, { recursive: true });
   // Before anything reads or changes the folder: a restore that is waiting, migrations, the jobs left running.
-  const instance = takeInstanceLock(config.dataDir);
+  // The log is made with the app, after the lock: until then a warning goes to the console.
+  let warn: (message: string) => void = (message) => console.warn(message);
+  const instance = takeInstanceLock(config.dataDir, (message) => warn(message));
   try {
-    return await assemble(config, instance);
+    const built = await assemble(config, instance);
+    warn = (message) => built.app.log.warn(message);
+    return built;
   } catch (error) {
     instance.release();
     throw error;
@@ -122,6 +134,11 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
     routerOptions: { maxParamLength: 2000 },
   });
 
+  // What a write of Outpost's own small files left half-done when the power went (core/fs-safe.ts).
+  for (const [folder, names] of OWN_STATE_FILES) {
+    for (const file of removeOwnTemporaries(path.join(config.dataDir, folder), names))
+      app.log.info({ file }, "removed a file left by an interrupted write");
+  }
   applyPendingRestore(config.dataDir, (message) => app.log.warn(message));
   const { sqlite, db } = openDatabase(path.join(config.dataDir, "outpost.db"));
   const events = new EventBus();
