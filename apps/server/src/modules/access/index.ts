@@ -70,6 +70,22 @@ export const UNLOCKED_TO_READ = new Set<string>(["/api/backup/download", "/api/b
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
+/** PINs waiting to be checked at most, and from one address or device; past this a PIN is refused unchecked, and not counted. */
+const MOST_WAITING = 16;
+const MOST_WAITING_EACH = 2;
+const BUSY_SECONDS = 5;
+/**
+ * Wrong PINs for unlocking from all addresses together: thirty, then one a minute. However
+ * many addresses take part, 10,000 four-digit PINs then still take about a week, as they
+ * do from one address.
+ */
+const OVERALL_BURST = 30;
+const OVERALL_PER_MINUTE = 1;
+const OVERALL = "all";
+/** An address that gave the right PIN within this long is not held to the network's ceiling. */
+const RIGHT_LATELY_MS = 30 * 24 * 60 * 60 * 1000;
+const RIGHT_LATELY_ADDRESSES = 200;
+
 const pin = z.string().regex(PIN_PATTERN, "A PIN is 4 to 12 digits.");
 const setBody = z.object({ pin, current: z.string().max(64).optional() }).strict();
 const unlockBody = z.object({ pin: z.string().max(64) }).strict();
@@ -101,7 +117,11 @@ function setCookie(request: FastifyRequest, reply: FastifyReply, token: string |
 export async function registerAccess(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const access = createAccessService(ctx);
   ctx.services.access = access;
-  const attempts = createAttemptLimit();
+  // The rules are in docs/security.md.
+  const byAddress = createAttemptLimit();
+  /** Changing or removing the PIN, by the unlocked device's token hash: at most a few hundred devices. */
+  const byDeviceCount = createAttemptLimit();
+  const overall = createAttemptLimit({ burst: OVERALL_BURST, perMinute: OVERALL_PER_MINUTE, addresses: 1 });
 
   // ── The one check, for every route ──
 
@@ -128,21 +148,113 @@ export async function registerAccess(app: FastifyInstance, ctx: AppContext): Pro
     throw new AppError("locked", LOCKED_MESSAGE);
   });
 
-  /** Checks a PIN typed on this device, counting wrong ones by address. */
-  async function checked(request: FastifyRequest, reply: FastifyReply, candidate: string): Promise<void> {
-    const key = limitKey(request.socket.remoteAddress ?? "");
-    const wait = attempts.wait(key);
-    if (wait > 0) {
+  // PINs are checked one at a time, and setting, changing or removing the PIN waits its
+  // turn with them, so that no check runs against a PIN that is being replaced.
+  let turn: Promise<unknown> = Promise.resolve();
+  let waiting = 0;
+  /** PINs waiting, by the address or device they are counted for. */
+  const waitingFor = new Map<string, number>();
+
+  /**
+   * Addresses (by `limitKey`) that gave the right PIN in the last 30 days, newest last,
+   * the newest 200 only. Kept in memory. Nobody is on it without having typed the PIN.
+   */
+  const rightAt = new Map<string, number>();
+  const rightLately = (address: string, now = Date.now()) => {
+    const at = rightAt.get(address);
+    return at !== undefined && now - at < RIGHT_LATELY_MS;
+  };
+  function rememberRight(address: string, now = Date.now()): void {
+    rightAt.delete(address);
+    rightAt.set(address, now);
+    while (rightAt.size > RIGHT_LATELY_ADDRESSES) rightAt.delete(rightAt.keys().next().value!);
+  }
+  function inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const next = turn.then(work);
+    turn = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
+  }
+
+  /**
+   * Runs `work` once the PIN typed is found right, or `open` if by then there is no PIN.
+   *
+   * A try is taken before the PIN is checked and given back if it was right, so tries sent
+   * at once count as tries sent one after another. Unlocking is counted by address and,
+   * all addresses together, against the network's ceiling. Changing or removing the PIN
+   * (`byDevice`), which only an unlocked device may do, is counted by that device instead,
+   * so neither a shared count nor the ceiling stops a device that is already unlocked.
+   */
+  async function withPin<T>(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    candidate: string,
+    byDevice: boolean,
+    work: () => T | Promise<T>,
+    open: () => T | Promise<T>,
+  ): Promise<T> {
+    const refuse = (wait: number, message: string): never => {
       reply.header("Retry-After", String(wait));
-      throw new AppError(
-        "too_many",
-        `Too many wrong PINs from this device. Try again in ${wait < 90 ? `${wait} seconds` : `${Math.ceil(wait / 60)} minutes`}.`,
-        { retryAfter: wait },
-      );
+      throw new AppError("too_many", message, { retryAfter: wait });
+    };
+    const inWords = (wait: number) => (wait < 90 ? `${wait} seconds` : `${Math.ceil(wait / 60)} minutes`);
+    const fromDevice = (wait: number) => `Too many wrong PINs from this device. Try again in ${inWords(wait)}.`;
+    const onNetwork = (wait: number) =>
+      `Too many wrong PINs on this network. Try again in ${inWords(wait)}. A device that is already unlocked can still make changes.`;
+
+    const giveBack: Array<() => void> = [];
+    const address = limitKey(request.socket.remoteAddress ?? "");
+    const device = byDevice ? access.deviceOf(cookieOf(request)) : null;
+    let waitKey: string;
+    if (device) {
+      const taken = byDeviceCount.take(device.hash);
+      if (taken.wait > 0) refuse(taken.wait, fromDevice(taken.wait));
+      giveBack.push(() => byDeviceCount.refund(taken.key));
+      waitKey = `device ${taken.key}`;
+    } else {
+      // An address that has given the right PIN lately is held to its own count only.
+      const known = rightLately(address);
+      const ceiling = known ? 0 : overall.wait(OVERALL);
+      if (ceiling > 0) refuse(ceiling, onNetwork(ceiling));
+      const taken = byAddress.take(address);
+      if (taken.wait > 0) refuse(taken.wait, taken.shared ? onNetwork(taken.wait) : fromDevice(taken.wait));
+      giveBack.push(() => byAddress.refund(taken.key));
+      if (!known) {
+        const all = overall.take(OVERALL);
+        giveBack.push(() => overall.refund(all.key));
+      }
+      waitKey = `address ${taken.key}`;
     }
-    if (!(await access.check(candidate))) {
-      attempts.failed(key);
-      throw new AppError("forbidden", "That is not the household PIN.", { wrongPin: true });
+    const refund = () => {
+      for (const back of giveBack) back();
+    };
+
+    const mine = waitingFor.get(waitKey) ?? 0;
+    if (waiting >= MOST_WAITING || mine >= MOST_WAITING_EACH) {
+      // Not checked, so not counted.
+      refund();
+      refuse(BUSY_SECONDS, "Outpost is busy checking PINs. Try again in a few seconds.");
+    }
+    waiting += 1;
+    waitingFor.set(waitKey, mine + 1);
+    try {
+      return await inTurn(async () => {
+        if (!access.pinOn()) {
+          refund();
+          return open();
+        }
+        if (!(await access.check(candidate))) throw new AppError("forbidden", "That is not the household PIN.", { wrongPin: true });
+        refund();
+        rememberRight(address);
+        return work();
+      });
+    } finally {
+      waiting -= 1;
+      const left = (waitingFor.get(waitKey) ?? 1) - 1;
+      if (left > 0) waitingFor.set(waitKey, left);
+      else waitingFor.delete(waitKey);
     }
   }
 
@@ -157,12 +269,20 @@ export async function registerAccess(app: FastifyInstance, ctx: AppContext): Pro
   app.post("/api/access/unlock", async (request, reply) => {
     const body = unlockBody.parse(request.body ?? {});
     if (!access.pinOn()) return answer(request);
-    await checked(request, reply, body.pin);
-    // A device unlocked again gets a new token; the old one goes.
-    access.lock(cookieOf(request));
-    const token = access.unlock();
-    setCookie(request, reply, token);
-    return answer(request, token);
+    return withPin(
+      request,
+      reply,
+      body.pin,
+      false,
+      () => {
+        // A device unlocked again gets a new token; the old one goes.
+        access.lock(cookieOf(request));
+        const token = access.unlock();
+        setCookie(request, reply, token);
+        return answer(request, token);
+      },
+      () => answer(request),
+    );
   });
 
   app.post("/api/access/lock", async (request, reply) => {
@@ -174,26 +294,42 @@ export async function registerAccess(app: FastifyInstance, ctx: AppContext): Pro
   /** Sets a PIN where there is none, or changes it on an unlocked device that knows the one in use. */
   app.post("/api/access/pin", async (request, reply) => {
     const body = setBody.parse(request.body ?? {});
-    if (access.pinOn()) {
-      if (body.current === undefined) throw badRequest("Enter the PIN in use now to change it.");
-      await checked(request, reply, body.current);
+    const set = async () => {
+      await access.setPin(body.pin);
+      // Every other device is locked by a new PIN; this one, whose person has just typed it, is not.
+      const token = access.unlock();
+      setCookie(request, reply, token);
+      ctx.log.info("The household PIN was set; every other device is locked until it is entered there.");
+      return answer(request, token);
+    };
+    if (!access.pinOn()) {
+      // Set in turn, so that it does not replace a PIN set by another device meanwhile.
+      const done = await inTurn(async () => (access.pinOn() ? null : await set()));
+      if (done) {
+        rememberRight(limitKey(request.socket.remoteAddress ?? ""));
+        return done;
+      }
     }
-    await access.setPin(body.pin);
-    // Every other device is locked by a new PIN; this one, whose person has just typed it, is not.
-    const token = access.unlock();
-    setCookie(request, reply, token);
-    ctx.log.info("The household PIN was set; every other device is locked until it is entered there.");
-    return answer(request, token);
+    if (body.current === undefined) throw badRequest("Enter the PIN in use now to change it.");
+    return withPin(request, reply, body.current, true, set, set);
   });
 
   app.post("/api/access/remove", async (request, reply) => {
     const body = removeBody.parse(request.body ?? {});
     if (!access.pinOn()) return answer(request);
-    await checked(request, reply, body.current);
-    access.removePin();
-    setCookie(request, reply, null);
-    ctx.log.info("The household PIN was removed; every device may change things again.");
-    return answer(request, null);
+    return withPin(
+      request,
+      reply,
+      body.current,
+      true,
+      () => {
+        access.removePin();
+        setCookie(request, reply, null);
+        ctx.log.info("The household PIN was removed; every device may change things again.");
+        return answer(request, null);
+      },
+      () => answer(request),
+    );
   });
 
   app.post("/api/access/lock-others", async (request) => {

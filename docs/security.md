@@ -80,7 +80,22 @@ that browser for a year of disuse or until **Lock this device**.
   few question-only `POST`s (an answer, a download size, a prediction) are open to guests.
 - Any device may set a PIN while there is none. Changing or removing it needs an unlocked
   device and the PIN. A new PIN, or **Lock every other device**, locks the rest.
-- Wrong PINs per address (IPv6 per /64): five, then one a minute. 4 to 12 digits.
+- Wrong PINs when unlocking, per address (IPv6 per /64): five, then one a minute; and
+  from all addresses together, thirty, then one a minute. 4 to 12 digits. While the
+  thirty are spent, every device not yet unlocked is told "Too many wrong PINs on this
+  network" and waits, the right PIN included; devices already unlocked carry on as
+  before, and can still change or remove the PIN or **Lock every other device**. An
+  address that gave the right PIN in the last 30 days (the newest 200 are remembered, in
+  memory) is not held to the thirty, only to its own five-then-one-a-minute, so a
+  household device locked by a new PIN or by **Lock every other device** can still unlock.
+- Wrong PINs when changing or removing the PIN are counted by the unlocked device (five,
+  then one a minute), not by address and not against the thirty.
+- A try is counted before the PIN is checked (and given back if it was right), and PINs
+  are checked one at a time, so PINs sent at once count the same as PINs sent one after
+  another. At most 16 wait to be checked, and two from one address or device; more are
+  refused uncounted ("Outpost is busy checking PINs"). Up to 1,000 addresses are counted
+  each; beyond that, while all of those still owe a wait, the rest share one count. The
+  counts are kept in memory: a restart starts them again.
 - Stored as a salted scrypt hash; unlocked devices as the SHA-256 of a token in an
   `HttpOnly`, `SameSite=Strict` cookie (`Secure` over HTTPS). Neither is put in a backup,
   automatic or downloaded, nor on a portable drive; restore keeps this installation's and
@@ -96,9 +111,8 @@ file, and it hides nothing.
 How hard it is to guess:
 
 - **Asking Outpost:** four digits take about a week from one address (five tries, then one
-  a minute: 10,000 minutes). Each address has its own count (IPv6 by /64), so a device that
-  can use many addresses on your network is quicker. Six digits take about two years from
-  one address.
+  a minute: 10,000 minutes), and about as long from any number of addresses, which share
+  the thirty-then-one-a-minute for the whole network. Six digits take about two years.
 - **With a copy of the database:** anyone holding the data directory, a copy of
   `outpost.db`, or a backup made by an Outpost before 29 November 2026 (those held the hash)
   can try PINs on their own computer, without Outpost's limit. One computer core tries about
@@ -930,8 +944,19 @@ use this.**
   arguments). If you ask, it is remembered in your login Keychain as "Outpost network
   share", and read there by the helper when reconnecting.
 - **Wrong passwords are held back**: after five for one user on one server, tries are
-  refused for a minute, doubling to an hour, counted by the server's address. This stops
-  guessing through Outpost and locking you out of the NAS.
+  refused for a minute, doubling to an hour. This stops guessing through Outpost and
+  locking you out of the NAS. The server is counted by the address Outpost connects to,
+  written one way (IPv6 in full, an IPv4 address inside IPv6 as IPv4, no interface), so
+  another name or spelling for it is the same server; the user by the account the name
+  stands for (any case or letter width, `name@domain` as `name`, trailing dots dropped),
+  which can only count more tries together, never fewer. A try is counted when it is
+  sent, so tries sent at once count as tries sent one after another; while one is still
+  unanswered, another that could not be spared is asked to wait five seconds. Up to 500
+  users on servers are counted each, and one still held back, or wrong within the last
+  hour, is never forgotten to make room. Beyond that, further users on a server share one
+  count for that server (up to 64 servers, then one for the rest), which only a wait
+  lifts: a right password for one user does not clear it. A user who has given the right
+  password on a server in the last 30 days (the newest 200) is always counted on their own.
 - **A sign-in is checked, never borrowed**: Outpost checks the password itself and makes
   macOS sign in afresh, because macOS otherwise reuses an existing sign-in.
 - **Listing shares** uses Outpost's own SMB client on the checked address (only an NTLMv2
