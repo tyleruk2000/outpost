@@ -936,9 +936,12 @@ use this.**
 - **Wrong passwords are held back**: after five for one user on one server, tries are
   refused for a minute, doubling to an hour, counted by the server's address. This stops
   guessing through Outpost and locking you out of the NAS. A try is counted when it is
-  sent, so tries sent at once count as tries sent one after another. Up to 500 users on
-  servers are counted each, and one still held back, or wrong within the last hour, is never
-  forgotten to make room; beyond that the rest share one count.
+  sent, so tries sent at once count as tries sent one after another; while one is still
+  unanswered, another that could not be spared is asked to wait five seconds. Up to 500
+  users on servers are counted each, and one still held back, or wrong within the last
+  hour, is never forgotten to make room. Beyond that, further users on a server share one
+  count for that server (up to 64 servers, then one for the rest), which only a wait
+  lifts: a right password for one user does not clear it.
 - **A sign-in is checked, never borrowed**: Outpost checks the password itself and makes
   macOS sign in afresh, because macOS otherwise reuses an existing sign-in.
 - **Listing shares** uses Outpost's own SMB client on the checked address (only an NTLMv2

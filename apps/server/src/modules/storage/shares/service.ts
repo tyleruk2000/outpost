@@ -184,17 +184,18 @@ export function createSharesService(ctx: AppContext, overrides: Partial<SharesDe
   // a server's shares and connecting one of them draw on the same five tries.
   // The rules are in guesses.ts.
   const guesses = createGuessLimit();
-  // Keyed by the address the server resolved to, so that another name for the same server is not five more tries.
-  const guessKeyFor = (address: string, port: number, userName: string) => `${address.toLowerCase()}:${port}/${userName.toLowerCase()}`;
-
-  /** Takes a try at this user's password, or refuses without reaching the server while their tries are held back. */
-  function takeGuess(guessKey: string): GuessTry {
-    const guess = guesses.take(guessKey);
+  /**
+   * Takes a try at this user's password, or refuses without reaching the server while their
+   * tries are held back. Counted by the address the server resolved to, so that another
+   * name for the same server is not five more tries.
+   */
+  function takeGuess(address: string, port: number, userName: string): GuessTry {
+    const guess = guesses.take(`${address.toLowerCase()}:${port}`, userName.toLowerCase());
     if (guess.wait === 0) return guess;
-    throw new AppError("forbidden", `Too many wrong passwords for this user on this server. Try again in ${guess.wait} seconds.`, {
-      reason: "wrong_password",
-      retryAfterSeconds: guess.wait,
-    });
+    const message = guess.busy
+      ? `A password for this user on this server is being checked. Try again in ${guess.wait} seconds.`
+      : `Too many wrong passwords for this user on this server. Try again in ${guess.wait} seconds.`;
+    throw new AppError("forbidden", message, { reason: "wrong_password", retryAfterSeconds: guess.wait });
   }
 
   // One mount or unmount at a time: they change the same rows and the same folders.
@@ -447,8 +448,7 @@ export function createSharesService(ctx: AppContext, overrides: Partial<SharesDe
       return fail("server_not_found", `${where} could not be reached. Check that it is switched on and on the same network as this Mac.`);
     }
     // Finding the server is not a try at its password; what follows is.
-    const guessKey = guessKeyFor(address, target.port, target.userName);
-    const guess = password !== undefined ? takeGuess(guessKey) : undefined;
+    const guess = password !== undefined ? takeGuess(address, target.port, target.userName) : undefined;
     let verdict: GuessOutcome = "unknown";
     let outcome: Awaited<ReturnType<typeof mountShare>>;
     try {
@@ -626,8 +626,7 @@ export function createSharesService(ctx: AppContext, overrides: Partial<SharesDe
       const where = formatShareServer(host, port === DEFAULT_PORT ? null : port);
       const { address } = await reach(host, port);
       // Looking with a typed password is a try at that password like any other.
-      const guessKey = guessKeyFor(address, port, userName);
-      const guess = guest ? undefined : takeGuess(guessKey);
+      const guess = guest ? undefined : takeGuess(address, port, userName);
 
       let outcome: Awaited<ReturnType<ShareLister>> | undefined;
       try {

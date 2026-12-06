@@ -7,21 +7,28 @@
  * one after another: while some are unanswered, only as many more go ahead as could be
  * wrong without passing the five, and once five have been, only one at a time.
  *
- * In memory only. At most `most` users-on-a-server are remembered; one is forgotten only
+ * In memory only, and bounded. At most `most` users are remembered; one is forgotten only
  * when nothing is waiting on it and its last wrong try is longer ago than the longest
  * wait, when forgetting it costs nothing. While every one remembered is still in use,
- * further ones share a single count.
+ * further users on a server share one count for that server. A shared count is never
+ * forgiven by a right password (that was some other user's), and a right password on one
+ * server does nothing to another's. At most `servers` shared counts are kept; past that,
+ * one more is shared by all.
  */
 
 export const FREE_GUESSES = 5;
 const FIRST_WAIT_MS = 60_000;
 const LONGEST_WAIT_MS = 3_600_000;
+/** How long a try is told to wait while another for the same user is still unanswered. */
+const BUSY_SECONDS = 5;
 
 export type GuessOutcome = "wrong" | "right" | "unknown";
 
 export interface GuessTry {
   /** Seconds to wait before another try; 0 when this one was taken. */
   wait: number;
+  /** True when the wait is only for tries still unanswered, not for wrong ones. */
+  busy: boolean;
   /** Says how the try went: once, and only for a try that was taken. */
   settle(outcome: GuessOutcome, now?: number): void;
 }
@@ -36,39 +43,47 @@ interface Entry {
 }
 
 const waitAfter = (count: number) => Math.min(FIRST_WAIT_MS * 2 ** (count - FREE_GUESSES), LONGEST_WAIT_MS);
+const refused = (wait: number, busy: boolean): GuessTry => ({ wait, busy, settle: () => {} });
 
-export function createGuessLimit(options: { most?: number } = {}) {
+export function createGuessLimit(options: { most?: number; servers?: number } = {}) {
   const most = options.most ?? 500;
-  /** The key of the shared count. No server and user key has a space in it. */
-  const SHARED = "(shared count)";
-  const entries = new Map<string, Entry>();
-  const kept = () => entries.size - (entries.has(SHARED) ? 1 : 0);
-  const idle = (entry: Entry) => entry.open === 0 && entry.count === 0 && entry.blockedUntil === 0;
+  const mostServers = options.servers ?? 64;
+  const users = new Map<string, Entry>();
+  const shared = new Map<string, Entry>();
+  /** The count shared by every server past `mostServers`. */
+  const LAST = "*";
 
-  function countedAs(key: string, now: number): string {
-    if (entries.has(key) || kept() < most) return key;
-    for (const [other, entry] of entries) {
-      if (other !== SHARED && entry.open === 0 && entry.blockedUntil <= now && now - entry.lastWrongAt >= LONGEST_WAIT_MS) {
-        entries.delete(other);
-      }
-    }
-    return kept() < most ? key : SHARED;
+  const forgettable = (entry: Entry, now: number) =>
+    entry.open === 0 && entry.blockedUntil <= now && now - entry.lastWrongAt >= LONGEST_WAIT_MS;
+  function makeRoom(table: Map<string, Entry>, now: number): void {
+    for (const [key, entry] of table) if (key !== LAST && forgettable(entry, now)) table.delete(key);
+  }
+
+  /** The table and key a try for this user on this server is counted under. */
+  function countedAs(server: string, user: string, now: number): { table: Map<string, Entry>; key: string; isShared: boolean } {
+    const key = `${server}/${user}`;
+    if (users.has(key) || users.size < most) return { table: users, key, isShared: false };
+    makeRoom(users, now);
+    if (users.size < most) return { table: users, key, isShared: false };
+    if (shared.has(server) || shared.size - (shared.has(LAST) ? 1 : 0) < mostServers) return { table: shared, key: server, isShared: true };
+    makeRoom(shared, now);
+    const fits = shared.size - (shared.has(LAST) ? 1 : 0) < mostServers;
+    return { table: shared, key: fits ? server : LAST, isShared: true };
   }
 
   return {
-    take(key: string, now = Date.now()): GuessTry {
-      const counted = countedAs(key, now);
-      const entry = entries.get(counted) ?? { count: 0, blockedUntil: 0, open: 0, lastWrongAt: 0 };
-      if (entry.blockedUntil > now) return { wait: Math.ceil((entry.blockedUntil - now) / 1000), settle: () => {} };
+    take(server: string, user: string, now = Date.now()): GuessTry {
+      const { table, key, isShared } = countedAs(server, user, now);
+      const entry = table.get(key) ?? { count: 0, blockedUntil: 0, open: 0, lastWrongAt: 0 };
+      if (entry.blockedUntil > now) return refused(Math.ceil((entry.blockedUntil - now) / 1000), false);
       // Were every unanswered try wrong, this many more could go ahead without a wait.
-      if (entry.open > 0 && entry.open >= Math.max(1, FREE_GUESSES - entry.count)) {
-        return { wait: Math.ceil(waitAfter(Math.max(FREE_GUESSES, entry.count + entry.open)) / 1000), settle: () => {} };
-      }
+      if (entry.open > 0 && entry.open >= Math.max(1, FREE_GUESSES - entry.count)) return refused(BUSY_SECONDS, true);
       entry.open += 1;
-      entries.set(counted, entry);
+      table.set(key, entry);
       let settled = false;
       return {
         wait: 0,
+        busy: false,
         settle(outcome, at = Date.now()) {
           if (settled) return;
           settled = true;
@@ -77,18 +92,19 @@ export function createGuessLimit(options: { most?: number } = {}) {
             entry.count += 1;
             entry.lastWrongAt = at;
             if (entry.count >= FREE_GUESSES) entry.blockedUntil = Math.max(entry.blockedUntil, at + waitAfter(entry.count));
-          } else if (outcome === "right") {
+          } else if (outcome === "right" && !isShared) {
             // The password was right: earlier misses are forgiven.
             entry.count = 0;
             entry.blockedUntil = 0;
           }
-          if (idle(entry) && entries.get(counted) === entry) entries.delete(counted);
+          const idle = entry.open === 0 && entry.count === 0 && entry.blockedUntil === 0;
+          if (idle && table.get(key) === entry) table.delete(key);
         },
       };
     },
     /** How many counts are kept. */
     size(): number {
-      return entries.size;
+      return users.size + shared.size;
     },
   };
 }

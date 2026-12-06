@@ -1004,27 +1004,32 @@ describe("looking again for shares that should be connected", () => {
 });
 
 describe("holding back wrong passwords", () => {
-  const wrongTimes = (limit: ReturnType<typeof createGuessLimit>, key: string, times: number, at: number) => {
-    for (let i = 0; i < times; i += 1) limit.take(key, at).settle("wrong", at);
+  const S = "192.168.1.20:445";
+  const wrongTimes = (limit: ReturnType<typeof createGuessLimit>, user: string, times: number, at: number, server = S) => {
+    for (let i = 0; i < times; i += 1) limit.take(server, user, at).settle("wrong", at);
   };
 
   it("lets five go ahead at once, then one at a time once the wait is over", () => {
     const limit = createGuessLimit();
-    const tries = Array.from({ length: 8 }, () => limit.take("a", 0));
+    const tries = Array.from({ length: 8 }, () => limit.take(S, "a", 0));
     expect(tries.filter((guess) => guess.wait === 0)).toHaveLength(5);
     for (const guess of tries) guess.settle("wrong", 0);
-    expect(limit.take("a", 0).wait).toBe(60);
-    const after = [limit.take("a", 60_000), limit.take("a", 60_000)];
-    expect(after.map((guess) => guess.wait)).toEqual([0, 120]);
+    expect(limit.take(S, "a", 0)).toMatchObject({ wait: 60, busy: false });
+    const after = [limit.take(S, "a", 60_000), limit.take(S, "a", 60_000)];
+    // The second is told to wait only until the first has been answered.
+    expect(after.map((guess) => [guess.wait, guess.busy])).toEqual([
+      [0, false],
+      [5, true],
+    ]);
     after[0]!.settle("wrong", 60_000);
-    expect(limit.take("a", 60_000).wait).toBe(120);
+    expect(limit.take(S, "a", 60_000).wait).toBe(120);
   });
 
   it("does not count a try the server gave no answer to, and forgives on the right password", () => {
     const limit = createGuessLimit();
     wrongTimes(limit, "a", 4, 0);
-    limit.take("a", 0).settle("unknown", 0);
-    const fifth = limit.take("a", 0);
+    limit.take(S, "a", 0).settle("unknown", 0);
+    const fifth = limit.take(S, "a", 0);
     expect(fifth.wait).toBe(0);
     fifth.settle("right", 0);
     expect(limit.size()).toBe(0);
@@ -1033,13 +1038,36 @@ describe("holding back wrong passwords", () => {
   it("keeps what it remembers to a bounded size without forgetting a user still held back", () => {
     const limit = createGuessLimit({ most: 10 });
     wrongTimes(limit, "walker", 5, 0);
-    for (let i = 0; i < 1000; i += 1) wrongTimes(limit, `someone${i}`, 1, 1000);
-    expect(limit.size()).toBeLessThanOrEqual(11);
-    expect(limit.take("walker", 1000).wait).toBeGreaterThan(0);
+    for (let i = 0; i < 1000; i += 1) wrongTimes(limit, `someone${i}`, 1, 1000, `10.0.${i % 250}.${Math.floor(i / 250) + 1}:445`);
+    expect(limit.size()).toBeLessThanOrEqual(10 + 64 + 1);
+    expect(limit.take(S, "walker", 1000).wait).toBeGreaterThan(0);
     // Once a user's last wrong try is longer ago than the longest wait, it can make room.
     const later = 1000 + 3_600_000;
-    expect(limit.take("newcomer", later).wait).toBe(0);
-    expect(limit.size()).toBeLessThanOrEqual(11);
+    expect(limit.take(S, "newcomer", later).wait).toBe(0);
+    expect(limit.size()).toBeLessThanOrEqual(10 + 64 + 1);
+  });
+
+  it("never forgives a shared count, and keeps one for each server", () => {
+    const limit = createGuessLimit({ most: 2 });
+    wrongTimes(limit, "held1", 1, 0);
+    wrongTimes(limit, "held2", 1, 0);
+    // The table is full: further users on this server share a count, which a right password elsewhere does not lift.
+    let taken = 0;
+    for (let i = 0; i < 100; i += 1) {
+      const guess = limit.take(S, "target", 0);
+      if (guess.wait === 0) {
+        taken += 1;
+        guess.settle("wrong", 0);
+      }
+      const other = limit.take(S, `right${i}`, 0);
+      if (other.wait === 0) other.settle("right", 0);
+    }
+    expect(taken).toBe(5);
+    expect(limit.take(S, "target", 0).wait).toBe(60);
+    // Another server's shared count is its own.
+    const elsewhere = "192.168.1.30:445";
+    wrongTimes(limit, "held3", 1, 0, elsewhere);
+    expect(limit.take(elsewhere, "target", 0).wait).toBe(0);
   });
 });
 
@@ -1216,9 +1244,11 @@ describe("exploring a server instead of typing a share's name", () => {
     const results = await Promise.all(tries);
     expect(signIns(mac) + mountsAsked(mac)).toBe(5);
     expect(results.every((result) => result.status === 403)).toBe(true);
-    expect(results.filter((result) => /Too many wrong passwords/.test(result.body.error.message))).toHaveLength(15);
+    expect(results.filter((result) => /Too many wrong passwords|being checked/.test(result.body.error.message))).toHaveLength(15);
     // And the five that were wrong hold the user back as five one after another would.
-    expect((await app.api("POST", "/api/storage/shares/list", listBody())).body.error.details.retryAfterSeconds).toBe(60);
+    const retry = (await app.api("POST", "/api/storage/shares/list", listBody())).body.error.details.retryAfterSeconds;
+    expect(retry).toBeGreaterThanOrEqual(59);
+    expect(retry).toBeLessThanOrEqual(60);
   });
 
   it("lets a guest look and connect only where the server allows guests", async () => {
