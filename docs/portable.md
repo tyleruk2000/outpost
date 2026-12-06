@@ -158,6 +158,21 @@ connection. Mirrors: `OUTPOST_NODE_DIST_URL`, `OUTPOST_KIWIX_DIST_URL`.
 A terminal window stays open while Outpost runs and the browser opens
 <http://localhost:8080>. If 8080 is taken, it tries the next twenty ports and opens the
 one it got (or set `OUTPOST_PORT`). Close the window or press Ctrl+C before unplugging.
+Started a second time while it runs, the launcher opens the one already running in the
+browser instead of starting another, and its window closes. If the first is still starting
+(a slow drive can take a minute), the second waits for it; if it is still not ready, the
+second says "Outpost is starting in the other window" and the first opens the browser
+when it is ready.
+
+Outpost holds the drive's data folder with a lock the computer keeps for it while it runs.
+Keep the drive plugged into the computer that runs it: opened over a network share, the
+lock may not be seen by the other computer. If Outpost ever says the folder looks in use
+but the Outpost that used it is no longer running, it names the two files to delete; it
+never deletes them itself.
+
+While Outpost runs from a drive, the Outpost at home will not write a new copy onto it
+or read it to bring changes back: it says "Outpost is running from this drive". Stop the
+one on the drive first.
 On a computer the drive was not made for, the launcher says so.
 
 Search by meaning works from the drive on every platform with no connection. Settings

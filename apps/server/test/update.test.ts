@@ -170,6 +170,19 @@ describe("updating from a release file", () => {
     expect(after.lastResult).toMatchObject({ outcome: "ok", release: NEXT, message: `Outpost ${NEXT} started healthy` });
     expect(after.waiting).toBeNull();
     expect(after.staged).toBeNull();
+    // Reading the status changes nothing on disk: the answer is filed at the next start or change.
+    expect(fs.existsSync(path.join(w.update, "pending.json"))).toBe(true);
+    expect(fs.existsSync(path.join(w.update, "result"))).toBe(true);
+    expect(fs.existsSync(path.join(w.update, "last.json"))).toBe(false);
+    expect(fs.existsSync(path.join(w.update, "staged"))).toBe(true);
+    const nothingStaged = await w.app.api("POST", "/api/update/apply");
+    expect(nothingStaged.status).toBe(409);
+    expect(nothingStaged.body.error.message).toMatch(/No release has been checked/);
+    expect(fs.existsSync(path.join(w.update, "pending.json"))).toBe(false);
+    expect(fs.existsSync(path.join(w.update, "result"))).toBe(false);
+    expect(JSON.parse(fs.readFileSync(path.join(w.update, "last.json"), "utf8"))).toMatchObject({ outcome: "ok", release: NEXT });
+    expect(fs.existsSync(path.join(w.update, "staged"))).toBe(false);
+    expect((await w.status()).lastResult).toMatchObject({ outcome: "ok", release: NEXT });
   });
 
   it("after a roll-back keeps the release, and stages the backup made before it when asked", async () => {

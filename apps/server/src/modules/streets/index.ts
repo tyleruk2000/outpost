@@ -571,6 +571,7 @@ export async function registerStreets(app: FastifyInstance, ctx: AppContext): Pr
   ctx.jobs.register<StreetsBuildPayload>(STREETS_BUILD_JOB, {
     // A queue of its own: a build holds it for up to an hour, and nothing else waits behind it.
     queue: "streets",
+    access: "anyone",
     run: ({ job, payload, signal, progress }) => service.tiles.runJob({ jobId: job.id, payload, signal, progress }),
     onSettled: (job) => service.tiles.settled(job),
     beforeResume: (job) => service.tiles.beforeResume(job),

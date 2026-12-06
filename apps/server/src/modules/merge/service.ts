@@ -28,7 +28,9 @@ import { formatBytes } from "@outpost/shared";
 import { desc, eq } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, messageOf, notFound } from "../../core/errors.ts";
+import { resolveInside } from "../../core/fs-safe.ts";
 import { newId } from "../../core/ids.ts";
+import { DRIVE_RUNNING_MESSAGE, driveRunning } from "../../core/instance-lock.ts";
 import { PermanentJobError, StoppedWithResult } from "../../core/jobs.ts";
 import { driveMergeActions, driveMerges } from "../../db/schema.ts";
 import { applyMerge, driveIsThere, type MergeRow, undoMerge } from "./apply.ts";
@@ -217,6 +219,7 @@ export function createMergeService(ctx: AppContext): MergeService {
 
   jobs.register<{ mergeId: string }>(ANALYSE_JOB, {
     queue: "import",
+    access: "anyone",
     async run({ payload, signal, progress }) {
       const row = find(payload.mergeId);
       if (row?.state !== "analysing") return { skipped: true };
@@ -226,6 +229,8 @@ export function createMergeService(ctx: AppContext): MergeService {
         if (inspection.drive.id !== row.driveId)
           throw new PermanentJobError("A different drive is in that folder now. Start again from Storage.");
         sourceFolderOf(inspection, row.sourceFolder);
+        if (driveRunning(resolveInside(row.drivePath, row.sourceFolder), config.dataDir))
+          throw new PermanentJobError(DRIVE_RUNNING_MESSAGE);
 
         progress({ current: 0, total: null, message: "Copying the drive’s notes database to read it" });
         const file = await stageDatabase({
@@ -373,6 +378,7 @@ export function createMergeService(ctx: AppContext): MergeService {
 
   jobs.register<{ mergeId: string }>(APPLY_JOB, {
     queue: "import",
+    access: "anyone",
     async run({ payload, signal, progress }) {
       const row = find(payload.mergeId);
       if (row?.state !== "merging" || !row.analysis) return { skipped: true };
@@ -592,6 +598,8 @@ export function createMergeService(ctx: AppContext): MergeService {
       const inspection = await inspectDrive(config, input.path);
       if (!inspection.drive) throw badRequest(inspection.problem ?? "That folder is not an Outpost drive.");
       const source = sourceFolderOf(inspection, input.source);
+      // Its database is read while it may be written: not while the drive's own Outpost runs.
+      if (driveRunning(resolveInside(inspection.path, source.folder), config.dataDir)) throw conflict(DRIVE_RUNNING_MESSAGE);
       const busy = db
         .select()
         .from(driveMerges)

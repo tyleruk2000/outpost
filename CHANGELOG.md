@@ -21,6 +21,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   orderly stop nor a power cut uses up one of a job's attempts; a job that was running
   when the server died three times in a row is not started again, with a note to resume
   it, so that one which takes the server down cannot do so on every start.
+- Pausing, resuming or cancelling a task follows the rule for starting it: a task that
+  only the computer Outpost runs on may start (erasing everything, deleting several of
+  your own files at once, fetching or installing an update, reclaiming space in the
+  database, including a clean-up's compacting step, and a scan of the network when it
+  is kept to that computer) can only be
+  paused, resumed or cancelled there, with the same message.
 - Work that needs a lot of memory (reading a country file or nearby places, building
   routes, search by meaning, reading a PDF or an EPUB, OCR) does not start beside other
   such work while memory is low: less than 1 GB free, or under a container's limit less
@@ -30,6 +36,18 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   in the streets service's own container, counts as such work while the service builds,
   so that building routes or reading a country file does not start beside it when memory
   is low.
+- One Outpost to a data folder: a second server started on a folder in use stops before
+  it opens anything there, with "Outpost is already running with this data folder" and
+  the address of the one running, and a non-zero exit. A portable drive's launcher
+  started twice opens the running one in the browser instead, once it answers; while the
+  first is still starting it waits for it, then says "Outpost is starting in the other
+  window". The lock is the operating system's and goes with the process, so a crash or
+  power cut does not leave Outpost refusing to start; where a file system keeps a lock
+  behind all the same, Outpost names the files to delete and deletes nothing.
+- Small files of Outpost's own (the record of the last update, the reference reader's
+  token, the downloaded solar-cycle table, the VOACAP coefficients' record) are written
+  under a temporary name, handed to the disk and renamed into place, so a power cut
+  leaves the old file or the new, never part of one.
 - Live updates to the browser over one server-sent-events stream.
 - An orderly stop on SIGTERM or SIGINT: stop accepting, end live streams, give requests
   three seconds, stop jobs so they resume, close the database; exit anyway after eight

@@ -120,6 +120,7 @@ export async function registerExportAll(app: FastifyInstance, ctx: AppContext): 
 
   ctx.jobs.register<RunPayload>(EXPORT_JOB, {
     queue: QUEUE,
+    access: "anyone",
     async run(run) {
       const { destination, include } = run.payload;
       const now = Date.now();

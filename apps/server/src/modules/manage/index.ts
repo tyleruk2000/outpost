@@ -9,19 +9,16 @@
  * set OUTPOST_ALLOW_REMOTE_ERASE.
  */
 import { type CleanupStatus, ERASE_CONFIRMATION, type ManageMoveResponse } from "@outpost/shared";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, messageOf } from "../../core/errors.ts";
 import { type JobRow, toJobDto } from "../../core/jobs.ts";
-import { localBy } from "../../core/local.ts";
-import { createCleanup, MANAGE_QUEUE } from "./cleanup.ts";
+import { createCleanup, DERIVED_JOB, ERASE_JOB, eraseRight, MANAGE_QUEUE, REMOVE_JOB } from "./cleanup.ts";
 import { createInventory } from "./inventory.ts";
 import { createLeftovers } from "./leftovers.ts";
 import { createSurveyor } from "./survey.ts";
 import { createUsage } from "./usage.ts";
-
-const ERASE_OPTION = "OUTPOST_ALLOW_REMOTE_ERASE";
 
 const keys = z
   .array(
@@ -56,15 +53,6 @@ export async function registerManage(app: FastifyInstance, ctx: AppContext): Pro
   });
   ctx.onClose.push(unsubscribe);
 
-  /** Whether this request may erase everything, and on what grounds. */
-  function eraseRight(request: FastifyRequest): CleanupStatus["erase"] {
-    if (ctx.config.allowRemoteErase) return { allowed: true, reason: "option", option: ERASE_OPTION };
-    const by = localBy(request, ctx.config);
-    return by
-      ? { allowed: true, reason: "local", option: ERASE_OPTION, localBy: by }
-      : { allowed: false, reason: "remote", option: ERASE_OPTION };
-  }
-
   // ── What is taking the space ──
 
   app.get("/api/manage/usage", async () => {
@@ -94,17 +82,8 @@ export async function registerManage(app: FastifyInstance, ctx: AppContext): Pro
       .object({ keys, files: z.enum(["delete", "keep"]).default("delete"), disconnected })
       .strict()
       .parse(request.body);
-    // A person's own files cannot be fetched again. Deleting several in one step is
-    // erasing, held to the same rule: another device may delete them one at a time.
-    if (body.files === "delete" && !eraseRight(request).allowed) {
-      const own = inventory.pick(body.keys).entries.filter((entry) => entry.item.origin === "own");
-      if (own.length > 1) {
-        throw new AppError(
-          "forbidden",
-          `Deleting several of your own files at once can only be done on the computer Outpost runs on. From this device, remove them one at a time, or start Outpost with ${ERASE_OPTION}=true.`,
-        );
-      }
-    }
+    // Several of the person's own files deleted in one step are held to the rule for erasing (the job's `access`).
+    ctx.jobs.assertMay(REMOVE_JOB, { scope: "items", ...body }, request);
     return { job: toJobDto(cleanup.startRemove({ scope: "items", ...body })) };
   });
 
@@ -194,7 +173,7 @@ export async function registerManage(app: FastifyInstance, ctx: AppContext): Pro
   app.get("/api/manage/cleanup", async (request): Promise<CleanupStatus> => {
     const { active, last } = cleanup.jobs();
     return {
-      erase: eraseRight(request),
+      erase: eraseRight(request, ctx),
       derived: cleanup.derivedStatus(),
       active: active ? toJobDto(active) : null,
       last: last ? toJobDto(last) : null,
@@ -218,17 +197,14 @@ export async function registerManage(app: FastifyInstance, ctx: AppContext): Pro
       .parse(request.body);
     // Compacting last, so that it gives back what the other steps freed.
     const order = ["vectors", "text", "compact"] as const;
-    return { job: toJobDto(cleanup.startDerived(order.filter((step) => body.steps.includes(step)))) };
+    const steps = order.filter((step) => body.steps.includes(step));
+    ctx.jobs.assertMay(DERIVED_JOB, { steps }, request);
+    return { job: toJobDto(cleanup.startDerived(steps)) };
   });
 
   app.post("/api/manage/cleanup/everything", async (request) => {
     // Before anything else, including reading what was sent: where the request came from.
-    if (!eraseRight(request).allowed) {
-      throw new AppError(
-        "forbidden",
-        `Erasing everything can only be started on the computer Outpost runs on. To allow it from other devices, start Outpost with ${ERASE_OPTION}=true.`,
-      );
-    }
+    ctx.jobs.assertMay(ERASE_JOB, {}, request);
     const body = z
       .object({ confirm: z.string().max(100) })
       .strict()

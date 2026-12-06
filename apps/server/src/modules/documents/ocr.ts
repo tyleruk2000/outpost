@@ -275,6 +275,7 @@ export function createDocumentOcr(ctx: AppContext, hooks: OcrHooks): DocumentOcr
 
   ctx.jobs.register<OcrPayload>(OCR_JOB, {
     queue: OCR_QUEUE,
+    access: "anyone",
 
     async run({ payload, signal, progress }) {
       const id = payload.documentId;

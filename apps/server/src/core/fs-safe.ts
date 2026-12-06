@@ -151,7 +151,7 @@ export const CREATE_NEW_NO_FOLLOW = fs.constants.O_WRONLY | fs.constants.O_CREAT
  * Resolve the folder (`resolveInsideReal`) before calling.
  */
 export async function writeOwnFile(file: string, data: string | Uint8Array, mode = 0o644): Promise<void> {
-  const temporary = path.join(path.dirname(file), `.${path.basename(file).slice(0, 80)}.${randomUUID()}.tmp`);
+  const temporary = temporaryFor(file);
   let handle: fs.promises.FileHandle | undefined;
   try {
     handle = await fs.promises.open(temporary, CREATE_NEW_NO_FOLLOW, mode);
@@ -168,6 +168,43 @@ export async function writeOwnFile(file: string, data: string | Uint8Array, mode
     await fs.promises.rm(temporary, { force: true }).catch(() => undefined);
     throw error;
   }
+}
+
+/**
+ * `writeOwnFile` for a caller that cannot wait (start-up, a synchronous reader making what it
+ * reads): the same temporary name, flush, mode, rename and folder flush.
+ */
+export function writeOwnFileSync(file: string, data: string | Uint8Array, mode = 0o644): void {
+  const temporary = temporaryFor(file);
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(temporary, CREATE_NEW_NO_FOLLOW, mode);
+    fs.writeFileSync(fd, data);
+    try {
+      fs.fsyncSync(fd);
+    } catch (error) {
+      ignoreUnsupportedSync(error as NodeJS.ErrnoException);
+    }
+    fs.closeSync(fd);
+    fd = undefined;
+    // The mode asked for, whatever the process's umask took off it.
+    try {
+      fs.chmodSync(temporary, mode);
+    } catch {
+      // A file system without modes (FAT, some shares).
+    }
+    fs.renameSync(temporary, file);
+    syncFolderSync(path.dirname(file));
+  } catch (error) {
+    if (fd !== undefined) fs.closeSync(fd);
+    fs.rmSync(temporary, { force: true });
+    throw error;
+  }
+}
+
+/** The temporary name both write under, beside the file: `.<name>.<uuid>.tmp` (see `ownTemporaryFor`). */
+function temporaryFor(file: string): string {
+  return path.join(path.dirname(file), `.${path.basename(file).slice(0, 80)}.${randomUUID()}.tmp`);
 }
 
 /** Some file systems (network shares, a few drive formats) cannot be asked to flush: that is not a failure. */
@@ -188,6 +225,19 @@ async function syncFolder(folder: string): Promise<void> {
   }
 }
 
+/** `syncFolder`, waiting for the disk: the same rule, nothing when the folder cannot be opened or flushed. */
+function syncFolderSync(folder: string): void {
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(folder, fs.constants.O_RDONLY);
+    fs.fsyncSync(fd);
+  } catch {
+    // As in syncFolder.
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
 /** The temporary name `writeOwnFile` (and the portable drive's `copyIntoPlace`) writes under: `.<name>.<uuid>.tmp`. */
 const OWN_TEMPORARY = /^\.(.+)\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/;
 
@@ -198,6 +248,35 @@ const OWN_TEMPORARY = /^\.(.+)\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
  */
 export function ownTemporaryFor(name: string): string | null {
   return OWN_TEMPORARY.exec(name)?.[1] ?? null;
+}
+
+/**
+ * Removes what a write cut short by a power cut left in `folder`: regular files with
+ * `writeOwnFile`'s temporary name, and only those for one of `names`, the files Outpost
+ * writes there. Nothing else is touched. For Outpost's own folders, at start; best effort.
+ */
+export function removeOwnTemporaries(folder: string, names: readonly string[]): string[] {
+  const wanted = new Set(names.map((name) => name.slice(0, 80)));
+  const removed: string[] = [];
+  let entries: string[];
+  try {
+    entries = fs.readdirSync(folder);
+  } catch {
+    return removed;
+  }
+  for (const entry of entries) {
+    const of = ownTemporaryFor(entry);
+    if (!of || !wanted.has(of)) continue;
+    const full = path.join(folder, entry);
+    try {
+      if (!fs.lstatSync(full).isFile()) continue;
+      fs.rmSync(full);
+      removed.push(full);
+    } catch {
+      // Gone already, or not ours to remove after all.
+    }
+  }
+  return removed;
 }
 
 /** The whole of a small file, read as `openRegularFile` reads it; refused, unread, when it is over `maxBytes`. */

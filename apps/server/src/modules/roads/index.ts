@@ -162,6 +162,7 @@ export async function registerRoads(app: FastifyInstance, ctx: AppContext): Prom
   }
   ctx.jobs.register<BuildFromFileInput>(BUILD_JOB, {
     queue: "import",
+    access: "anyone",
     run: ({ payload, signal, progress }) =>
       // Each pass is a stage of its own in the task's history, and says what it counts.
       service.runBuildJob(payload, signal, (current, total, message, unit) =>
@@ -171,6 +172,7 @@ export async function registerRoads(app: FastifyInstance, ctx: AppContext): Prom
   // Once after an update, away from the server's thread and waiting for memory like any heavy task.
   ctx.jobs.register<Record<string, never>>(REACH_JOB, {
     queue: "import",
+    access: "anyone",
     run: async ({ signal }) => ({ networks: await service.recordNorthernIreland(signal) }),
   });
   service.recordReachIfNeeded();

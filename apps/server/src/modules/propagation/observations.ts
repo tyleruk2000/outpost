@@ -838,6 +838,7 @@ export async function registerObservations(
 
   ctx.jobs.register<{ importId: string; fileName: string }>(ADIF_IMPORT_JOB, {
     queue: "import",
+    access: "anyone",
     async run({ payload, signal, progress }) {
       const bytes = files.get(payload.importId);
       if (!bytes) {

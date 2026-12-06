@@ -229,6 +229,7 @@ export async function registerWebPages(app: FastifyInstance, ctx: AppContext): P
   ctx.jobs.setConcurrency(QUEUE, 1);
   ctx.jobs.register<SavePayload>(SAVE_WEB_PAGE_JOB, {
     queue: QUEUE,
+    access: "anyone",
     async run({ job, payload, signal, progress }): Promise<Record<string, unknown>> {
       let looked = recall(payload.previewId, payload.url);
       if (!looked) {

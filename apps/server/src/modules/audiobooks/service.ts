@@ -235,6 +235,7 @@ export function createAudiobooksService(ctx: AppContext): AudiobooksService {
 
   ctx.jobs.register<AddPayload>(ADD_JOB, {
     queue: "audiobooks",
+    access: "anyone",
     async run({ payload, signal, progress }) {
       const result = await runAdd(payload, signal, (message) => progress({ message }));
       return { ...result };

@@ -17,6 +17,7 @@ import { jobEvents, jobSamples, jobs } from "../db/schema.ts";
 import { AppError, classifyNetworkError, messageOf, networkSentence } from "./errors.ts";
 import type { EventBus } from "./events.ts";
 import { newId } from "./ids.ts";
+import type { RequestOrigin } from "./local.ts";
 import { HEAVY_JOB_TYPES, lowMemoryBytes, MEMORY_RECHECK_MS, type MemoryReading, megabytes, memorySource } from "./memory.ts";
 
 /** How a queued job waiting for memory begins its message; the message is cleared when it starts. */
@@ -64,8 +65,19 @@ export interface JobRun<P> {
   log: FastifyBaseLogger;
 }
 
+/**
+ * Who may start a job of a type, and so pause, resume or cancel one through the API.
+ * "anyone": every device that may use Outpost. Otherwise a check that throws an `AppError`
+ * ("forbidden"), saying why and what to do, when the request may not start a job of this
+ * type with this payload. The route that starts the job asks it too (`JobQueue.assertMay`),
+ * so starting a job and acting on one later follow one rule.
+ */
+export type JobAccess<P> = "anyone" | ((origin: RequestOrigin, payload: P) => void);
+
 export interface JobHandler<P = Record<string, unknown>> {
   queue: string;
+  /** Required, so that every new type says who may start it and act on it. */
+  access: JobAccess<P>;
   run(run: JobRun<P>): Promise<Record<string, unknown> | undefined>;
   /** Called once when a job reaches a final state, including after the last retry. */
   onSettled?(job: JobRow): void | Promise<void>;
@@ -223,6 +235,16 @@ export class JobQueue {
         return [];
       }
     });
+  }
+
+  /**
+   * Throws, as the route that starts it would, when `origin` may not start a job of `type`
+   * with `payload`. Pausing, resuming and cancelling a job through the API ask the same.
+   * A type nothing registers any more cannot run, and is open to cancelling.
+   */
+  assertMay(type: string, payload: unknown, origin: RequestOrigin): void {
+    const access = this.handlers.get(type)?.access;
+    if (typeof access === "function") (access as (origin: RequestOrigin, payload: unknown) => void)(origin, payload);
   }
 
   /** Every job type registered, for the test that each has a name in words. */

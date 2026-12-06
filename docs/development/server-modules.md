@@ -47,7 +47,7 @@ it. Clean up with `ctx.onClose.push(fn)`.
 | Files in a location | `ctx.services.storage.resolve(locationId, relPath)`, `getDefault()`, `assertSpace()` |
 | Safe paths and names | `resolveInside`, `safeFileName` (`core/fs-safe.ts`) |
 | Hashing | `sha256File` (`core/hashing.ts`) |
-| Long work | `ctx.jobs.register(type, { queue, run })`, `ctx.jobs.enqueue(type, payload, { title })` |
+| Long work | `ctx.jobs.register(type, { queue, access, run })`, `ctx.jobs.enqueue(type, payload, { title })` |
 | Your own jobs | `ctx.jobs.list({ states, types: [MY_JOB] })`, always with `types`, or newer jobs of other kinds hide yours |
 | A fetcher for the download manager | `downloads.registerFetcher`; report what you write through `context.written` (`core/written.ts`: `append`, `cutTo`, `run().place`) so damaged parts are fetched again |
 | Yielding in long work | `await yieldToEventLoop()` (`core/event-loop.ts`) between batches |
@@ -72,6 +72,11 @@ when it counts something and `stage` when it moves on to a step a person would n
 and records each stage in its history (`job_samples`, `job_events`, bounded and kept a
 week). A new job type needs an entry in `TASK_KINDS` (`packages/shared/src/tasks.ts`):
 its name in words, what it does, and whether it can be paused, cancelled or retried.
+Every type declares `access`, who may start one and so pause, resume or cancel one through
+`/api/jobs/:id/:action`: `"anyone"`, or a check `(origin, payload)` (the request's `RequestOrigin`) that throws a
+`forbidden` `AppError` in words. A route that starts a job of a held-back type asks the
+same check with `ctx.jobs.assertMay(type, payload, request)` rather than one of its own,
+so the two cannot drift; `test/job-access.test.ts` lists the types held back.
 Throw `PermanentJobError` for what
 retrying cannot fix, and `StoppedWithResult` when cancelled part-way through work that
 cannot be undone, with an account of what was done.
@@ -136,7 +141,11 @@ A module with tens of thousands of small things (repeaters) registers its own so
 7. **No accounts, no roles.** `core/guard.ts` holds every request to the Host check, and
    every non-`GET`/`HEAD`/`OPTIONS` request under `/api/` to the header and same-origin
    rule. So a `GET` must never change anything, and a route outside `/api/` (`/dav/`,
-   `/metrics`) must change nothing by any method. The routes that ask where a request came
+   `/metrics`) must change nothing by any method. A status that depends on something
+   outside the database (the update service's answer) is read on `GET` and filed at start
+   and on the next change. The one write on any request is the household PIN's note of
+   when an unlocked device was last seen, at most hourly (`modules/access/service.ts`):
+   it only keeps a device still in use from expiring. The routes that ask where a request came
    from (erasing, restoring and deleting backups, keeping fewer, reclaiming the database,
    replacing or deleting HTTPS certificates, uploading a key, setting the clock) use
    `isLocalRequest`; that is not a permission, and nothing else should lean on it

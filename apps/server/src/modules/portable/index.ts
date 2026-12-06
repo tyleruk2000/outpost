@@ -41,6 +41,7 @@ import {
 } from "../../core/fs-safe.ts";
 import { createHttpClient, type HttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
+import { DRIVE_RUNNING_MESSAGE, driveRunning } from "../../core/instance-lock.ts";
 import { type JobRun, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { RateLimiter } from "../../core/throttle.ts";
 import { collections, documents } from "../../db/schema.ts";
@@ -424,6 +425,8 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         throw badRequest(`That folder overlaps the storage location "${location.name}". Choose a separate folder on the drive.`);
       }
     }
+    // The drive's own Outpost holds its data folder while it runs; writing the drive under it would corrupt both.
+    if (driveRunning(path.join(target, "data"), config.dataDir)) throw conflict(DRIVE_RUNNING_MESSAGE);
     return target;
   }
 
@@ -773,6 +776,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
 
   jobs.register<PortableRequest>("portable.build", {
     queue: "transfer",
+    access: "anyone",
     beforeResume() {
       if (buildRunning()) {
         throw conflict("A drive is already being written. Wait for it to finish, or cancel it on the Downloads and tasks screen.");
@@ -1135,6 +1139,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
 
   jobs.register<{ platforms: PortablePlatform[] }>("portable.runtimes", {
     queue: "download",
+    access: "anyone",
     async run({ payload, signal, progress }) {
       let index = 0;
       for (const platform of payload.platforms) {

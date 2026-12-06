@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { sha256File } from "../../core/hashing.ts";
+import { isInstanceFile } from "../../core/instance-lock.ts";
 import { syncedWriteStream } from "../../core/synced-write.ts";
 
 export interface TreeDigest {
@@ -43,6 +44,8 @@ export class UnsupportedEntryError extends Error {
 async function walk(root: string, rel: string, files: TreeFile[], folders: string[]): Promise<void> {
   const entries = await fs.promises.readdir(path.join(root, rel), { withFileTypes: true });
   for (const entry of entries) {
+    // A folder that holds an Outpost data folder: its lock is never opened (core/instance-lock.ts).
+    if (isInstanceFile(entry.name)) continue;
     const child = rel ? `${rel}/${entry.name}` : entry.name;
     if (entry.isDirectory()) {
       folders.push(child);

@@ -152,6 +152,7 @@ export async function registerSemantic(app: FastifyInstance, ctx: AppContext): P
   // ── Index build ──
   jobs.register<{ modelId: string }>("semantic.index", {
     queue: "index",
+    access: "anyone",
     async run({ payload, signal, progress }) {
       const provider = currentProvider();
       if (!provider || provider.modelId !== payload.modelId) {

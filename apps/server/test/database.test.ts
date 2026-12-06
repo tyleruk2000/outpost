@@ -472,6 +472,7 @@ describe("changes under way when space is reclaimed", () => {
     let ranAt = 0;
     app.ctx.jobs.register("test.other", {
       queue: "test-other",
+      access: "anyone",
       run: async () => {
         ranAt = Date.now();
         return {};

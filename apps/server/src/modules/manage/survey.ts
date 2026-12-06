@@ -18,6 +18,7 @@ import { inArray } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { yieldToEventLoop } from "../../core/event-loop.ts";
 import { isInside } from "../../core/fs-safe.ts";
+import { isInstanceFile } from "../../core/instance-lock.ts";
 import { documents as documentsTable, downloads as downloadsTable, jobs as jobsTable } from "../../db/schema.ts";
 import { OUTPOST_FOLDERS } from "./inventory.ts";
 
@@ -107,6 +108,7 @@ async function measure(target: string, signal: AbortSignal): Promise<number> {
   while (pending.length > 0) {
     signal.throwIfAborted();
     const current = pending.pop()!;
+    if (isInstanceFile(path.basename(current))) continue;
     const stat = await fs.promises.lstat(current).catch(() => undefined);
     if (!stat) continue;
     if (stat.isDirectory()) {
@@ -246,6 +248,8 @@ export function createSurveyor(ctx: AppContext): Surveyor {
     const content = [...config.storageRoots, ...storage.list().map((location) => location.path)];
     const now = Date.now();
     for (const name of await fs.promises.readdir(config.dataDir).catch(() => [] as string[])) {
+      // The lock's own files are never opened, nor counted (core/instance-lock.ts).
+      if (isInstanceFile(name)) continue;
       const full = path.join(config.dataDir, name);
       if (content.some((folder) => isInside(full, folder) || isInside(folder, full))) continue;
       // The database is measured where it is asked for: it changes too fast for a cache.

@@ -20,6 +20,7 @@ import {
   type CleanupPlan,
   type CleanupResult,
   type CleanupScope,
+  type CleanupStatus,
   type DerivedStep,
   formatBytes,
   type ManagedKind,
@@ -31,6 +32,7 @@ import { eq, ne, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, messageOf } from "../../core/errors.ts";
 import { type JobRow, type JobRun, StoppedWithResult } from "../../core/jobs.ts";
+import { localBy, type RequestOrigin } from "../../core/local.ts";
 import {
   attachments as attachmentsTable,
   calibreImports,
@@ -45,6 +47,7 @@ import {
   pgpKeys,
   settings as settingsTable,
 } from "../../db/schema.ts";
+import { VACUUM_JOB } from "../database/index.ts";
 import { type Entry, fileOf, type Inventory } from "./inventory.ts";
 import { foresee, type RemovePolicy, removeEntry } from "./remove.ts";
 import type { Surveyor } from "./survey.ts";
@@ -54,6 +57,16 @@ export const DERIVED_JOB = "manage.derived";
 export const ERASE_JOB = "manage.erase";
 export const MANAGE_QUEUE = "manage";
 const MANAGE_JOBS = [REMOVE_JOB, DERIVED_JOB, ERASE_JOB];
+export const ERASE_OPTION = "OUTPOST_ALLOW_REMOTE_ERASE";
+
+/** Whether this request may erase everything, and on what grounds. */
+export function eraseRight(origin: RequestOrigin, ctx: AppContext): CleanupStatus["erase"] {
+  if (ctx.config.allowRemoteErase) return { allowed: true, reason: "option", option: ERASE_OPTION };
+  const by = localBy(origin, ctx.config);
+  return by
+    ? { allowed: true, reason: "local", option: ERASE_OPTION, localBy: by }
+    : { allowed: false, reason: "remote", option: ERASE_OPTION };
+}
 const SUBJECT = "manage";
 
 /** How many files a plan or a result names one by one; the rest are counted. */
@@ -378,6 +391,18 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
 
   ctx.jobs.register<RemovePayload>(REMOVE_JOB, {
     queue: MANAGE_QUEUE,
+    // A person's own files cannot be fetched again. Deleting several in one step is
+    // erasing, held to the same rule: another device may delete them one at a time.
+    access(origin, payload) {
+      if (payload.files === "keep" || payload.scope !== "items" || eraseRight(origin, ctx).allowed) return;
+      const own = inventory.pick(Array.isArray(payload.keys) ? payload.keys : []).entries.filter((entry) => entry.item.origin === "own");
+      if (own.length > 1) {
+        throw new AppError(
+          "forbidden",
+          `Deleting several of your own files at once can only be done on the computer Outpost runs on. From this device, remove them one at a time, or start Outpost with ${ERASE_OPTION}=true.`,
+        );
+      }
+    },
     async run(run) {
       const request: RemoveRequest = run.payload;
       const result = emptyResult(request.scope);
@@ -450,6 +475,11 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
 
   ctx.jobs.register<DerivedPayload>(DERIVED_JOB, {
     queue: MANAGE_QUEUE,
+    // Compacting is the database's own "reclaim unused space" (VACUUM), held to that job's rule;
+    // clearing and rebuilding search data is open to every device.
+    access(origin, payload) {
+      if (Array.isArray(payload.steps) && payload.steps.includes("compact")) ctx.jobs.assertMay(VACUUM_JOB, {}, origin);
+    },
     async run(run) {
       const result = emptyResult("derived");
       result.steps = [];
@@ -706,6 +736,13 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
 
   ctx.jobs.register<Record<string, unknown>>(ERASE_JOB, {
     queue: MANAGE_QUEUE,
+    access(origin) {
+      if (eraseRight(origin, ctx).allowed) return;
+      throw new AppError(
+        "forbidden",
+        `Erasing everything can only be started on the computer Outpost runs on. To allow it from other devices, start Outpost with ${ERASE_OPTION}=true.`,
+      );
+    },
     async run(run) {
       const result = emptyResult("everything");
       try {

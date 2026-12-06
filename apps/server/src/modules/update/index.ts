@@ -41,7 +41,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, messageOf, networkSentence } from "../../core/errors.ts";
-import { resolveInside } from "../../core/fs-safe.ts";
+import { resolveInside, writeOwnFile, writeOwnFileSync } from "../../core/fs-safe.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { type JobRow, PermanentJobError, toJobDto } from "../../core/jobs.ts";
@@ -79,7 +79,10 @@ interface Pending {
 export interface UpdateService {
   /** Replaceable in tests. */
   deps: { inContainer: boolean; platform: string; key: () => PublicKey | null };
-  /** Reads the host service's answer, if one has come. Run at start and on each status. */
+  /**
+   * Files the host service's answer, if one has come: records it in last.json and clears
+   * what was waiting for it. Run at start and before each change; the status only reads it.
+   */
   settle(): void;
 }
 
@@ -136,33 +139,38 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
       return null;
     }
   };
-  const writeJson = async (file: string, value: unknown) => {
-    await fs.promises.writeFile(`${file}.tmp`, JSON.stringify(value, null, 2));
-    await fs.promises.rename(`${file}.tmp`, file);
-  };
+  const writeJson = (file: string, value: unknown) => writeOwnFile(file, JSON.stringify(value, null, 2));
 
   const readStaged = () => readJson<StagedRelease>(path.join(staged, "staged.json"));
 
-  function settle(): void {
+  /** The host service's answer to the update handed to it, when one has come. Reads only. */
+  function answer(): UpdateResult | null {
     const pending = readJson<Pending>(path.join(root, "pending.json"));
-    if (!pending) return;
+    if (!pending) return null;
     let line = "";
+    let at = 0;
     try {
       const stat = fs.lstatSync(path.join(root, "result"));
       if (stat.isFile() && stat.size < 4096) line = fs.readFileSync(path.join(root, "result"), "utf8").trim();
+      at = Math.round(stat.mtimeMs);
     } catch {
-      return;
+      return null;
     }
     const [id, outcome, release, ...words] = line.split(" ");
-    if (id !== pending.id || !["ok", "rolled-back", "failed"].includes(outcome ?? "")) return;
-    const result: UpdateResult = {
-      at: Date.now(),
+    if (id !== pending.id || !["ok", "rolled-back", "failed"].includes(outcome ?? "")) return null;
+    return {
+      at,
       outcome: outcome as UpdateResult["outcome"],
       release: release && release !== "-" ? release : pending.release,
       message: words.join(" ").slice(0, 500) || (outcome === "ok" ? `Outpost ${pending.release} started healthy.` : ""),
       backupName: pending.backupName,
     };
-    fs.writeFileSync(path.join(root, "last.json"), JSON.stringify(result, null, 2));
+  }
+
+  function settle(): void {
+    const result = answer();
+    if (!result) return;
+    writeOwnFileSync(path.join(root, "last.json"), JSON.stringify(result, null, 2));
     fs.rmSync(path.join(root, "pending.json"), { force: true });
     fs.rmSync(path.join(root, "result"), { force: true });
     // Installed: the copy kept for installing is not needed. Not installed: it stays, to try again or remove.
@@ -179,18 +187,19 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
       .at(-1);
   }
 
+  /** What the Update screen shows. Changes nothing: an answer not yet filed is shown as it will be once it is. */
   function status(request: FastifyRequest): UpdateStatus {
-    settle();
     const job = active();
+    const answered = answer();
     return {
       current: VERSION,
       install: install(),
       keyed: service.deps.key() !== null,
       checkUrl: ctx.config.updateUrl,
       latest,
-      staged: readStaged(),
-      lastResult: readJson<UpdateResult>(path.join(root, "last.json")),
-      waiting: waitingFor(),
+      staged: answered?.outcome === "ok" ? null : readStaged(),
+      lastResult: answered ?? readJson<UpdateResult>(path.join(root, "last.json")),
+      waiting: answered ? null : waitingFor(),
       active: job ? toJobDto(job) : null,
       right: backupRight(request, ctx),
     };
@@ -273,6 +282,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
 
   ctx.jobs.register<PreparePayload>(UPDATE_PREPARE_JOB, {
     queue: QUEUE,
+    access: (origin) => assertBackupRight(origin, ctx, "Updating Outpost"),
     async run(run) {
       const payload = run.payload;
       await fs.promises.mkdir(incoming, { recursive: true });
@@ -337,6 +347,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
 
   ctx.jobs.register<{ release: string }>(UPDATE_APPLY_JOB, {
     queue: QUEUE,
+    access: (origin) => assertBackupRight(origin, ctx, "Updating Outpost"),
     async run(run) {
       const record = readStaged();
       if (!record || record.release !== run.payload.release)
@@ -356,8 +367,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
       await writeJson(path.join(root, "pending.json"), pending);
       await fs.promises.rm(path.join(root, "result"), { force: true });
       // Written under another name and renamed, so that the service never reads half a line.
-      await fs.promises.writeFile(path.join(root, "request.tmp"), `${id} ${record.release}\n`);
-      await fs.promises.rename(path.join(root, "request.tmp"), path.join(root, "request"));
+      await writeOwnFile(path.join(root, "request"), `${id} ${record.release}\n`);
       changed();
       // The service now loads the image and replaces this container; the job's part is done.
       return { release: record.release, backupName };
@@ -386,7 +396,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
 
   /** Fetches the release the last check found, then checks and keeps it. */
   app.post("/api/update/download", async (request) => {
-    assertBackupRight(request, ctx, "Updating Outpost");
+    ctx.jobs.assertMay(UPDATE_PREPARE_JOB, {}, request);
     requireKey();
     if (active()) throw conflict("An update is already being fetched or installed.");
     const signal = AbortSignal.timeout(30_000);
@@ -412,7 +422,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
       bodyLimit: MAX_IMAGE_BYTES + MAX_SMALL * 4,
       // Refused before the body is read: the server does not receive a file it will not use.
       onRequest: async (request) => {
-        assertBackupRight(request, ctx, "Updating Outpost");
+        ctx.jobs.assertMay(UPDATE_PREPARE_JOB, {}, request);
         requireKey();
         if ((request.headers["content-type"] ?? "") !== "application/vnd.outpost.update")
           throw new AppError("unsupported", "Send the release file with Content-Type application/vnd.outpost.update.");
@@ -458,7 +468,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
 
   const fromStorageBody = z.object({ locationId: z.string().min(1).max(100), relPath: z.string().min(1).max(1000) }).strict();
   app.post("/api/update/from-storage", async (request) => {
-    assertBackupRight(request, ctx, "Updating Outpost");
+    ctx.jobs.assertMay(UPDATE_PREPARE_JOB, {}, request);
     requireKey();
     const body = fromStorageBody.parse(request.body);
     if (!body.relPath.endsWith(RELEASE_FILE_EXTENSION)) throw badRequest(`A release file's name ends ${RELEASE_FILE_EXTENSION}.`);
@@ -473,7 +483,8 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
   });
 
   app.post("/api/update/apply", async (request) => {
-    assertBackupRight(request, ctx, "Updating Outpost");
+    ctx.jobs.assertMay(UPDATE_APPLY_JOB, {}, request);
+    settle();
     const record = readStaged();
     if (!record) throw conflict("No release has been checked and kept to install.");
     if (install() !== "docker-helper")
@@ -494,6 +505,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
   /** Removes the release kept for installing (Outpost's own files in its data directory, nothing else). */
   app.delete("/api/update/staged", async (request) => {
     assertBackupRight(request, ctx, "Updating Outpost");
+    settle();
     if (waitingFor()) throw conflict("The update service is installing it now.");
     await fs.promises.rm(staged, { recursive: true, force: true });
     changed();
@@ -505,6 +517,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
   app.post("/api/update/restore-before", async (request) => {
     assertBackupRight(request, ctx, "Restoring a backup");
     const { passphrase } = restoreBody.parse(request.body ?? {});
+    settle();
     const last = readJson<UpdateResult>(path.join(root, "last.json"));
     if (!last?.backupName) throw conflict("No backup was made before an update here.");
     const file = resolveInside(root, last.backupName);

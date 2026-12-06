@@ -98,6 +98,7 @@ export function registerRestoreTest(
 
   ctx.jobs.register<{ name: string; protected: boolean; token: string }>(RESTORE_TEST_JOB, {
     queue: "backup",
+    access: "anyone",
     async run(run) {
       const started = Date.now();
       const { name } = run.payload;

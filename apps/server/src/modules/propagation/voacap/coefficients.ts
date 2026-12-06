@@ -21,6 +21,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { writeOwnFileSync } from "../../../core/fs-safe.ts";
 import { appRoot } from "../../../core/paths.ts";
 import { EngineUnavailable } from "../engine.ts";
 
@@ -194,7 +195,7 @@ export function updateInstalledInfo(dataDir: string, patch: Partial<InstalledInf
   const dir = workingCopyDir(dataDir);
   const known = readInstalledInfo(dir);
   if (!known) return;
-  fs.writeFileSync(path.join(dir, INFO), `${JSON.stringify({ ...known, ...patch }, null, 2)}\n`);
+  writeOwnFileSync(path.join(dir, INFO), `${JSON.stringify({ ...known, ...patch }, null, 2)}\n`);
 }
 
 export function removeWorkingCopy(dataDir: string): void {

@@ -192,6 +192,7 @@ export function registerArchiveAdding(app: FastifyInstance, ctx: AppContext, opt
 
   ctx.jobs.register<Payload>(ARCHIVE_ADD_JOB, {
     queue: ARCHIVE_ADD_QUEUE,
+    access: "anyone",
     async run({ job, payload, signal, progress, log }) {
       const row = collections.get(payload.collectionId);
       if (row?.kind !== "zim") throw new PermanentJobError("The collection was removed before its documents had been added.", "not_found");

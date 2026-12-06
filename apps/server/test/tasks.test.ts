@@ -40,6 +40,7 @@ describe("what a job records as it goes", () => {
     const steps = 1000;
     queue.register<Record<string, never>>("count", {
       queue: "work",
+      access: "anyone",
       async run({ progress }) {
         for (let done = 0; done <= steps; done += 1) {
           vi.advanceTimersByTime(3_000);
@@ -71,6 +72,7 @@ describe("what a job records as it goes", () => {
     let attempt = 0;
     queue.register<Record<string, never>>("staged", {
       queue: "work",
+      access: "anyone",
       async run({ progress }) {
         attempt += 1;
         if (attempt === 1) throw new Error("The disk was busy");
@@ -105,6 +107,7 @@ describe("what a job records as it goes", () => {
     const { queue } = queueOn();
     queue.register<Record<string, never>>("fails", {
       queue: "work",
+      access: "anyone",
       run: async () => {
         throw new Error("No room on the drive");
       },
@@ -124,6 +127,7 @@ describe("what a job records as it goes", () => {
     const { queue } = queueOn();
     queue.register<Record<string, never>>("chatty", {
       queue: "work",
+      access: "anyone",
       async run({ progress }) {
         for (let stage = 0; stage < MAX_JOB_EVENTS + 50; stage += 1) {
           progress({ stage: `Stage ${stage}` });
@@ -153,6 +157,7 @@ describe("what a job records as it goes", () => {
     const { queue, db } = queueOn();
     queue.register<Record<string, never>>("short", {
       queue: "work",
+      access: "anyone",
       run: async ({ progress }) => {
         progress({ current: 1, total: 1 });
         return {};
@@ -171,7 +176,7 @@ describe("what a job records as it goes", () => {
 
     // The next start looks; so does each job that ends, once an hour.
     const again = new JobQueue(db.db, new EventBus(), log);
-    again.register<Record<string, never>>("short", { queue: "work", run: async () => ({}) });
+    again.register<Record<string, never>>("short", { queue: "work", access: "anyone", run: async () => ({}) });
     again.start();
     expect(again.detail(old.id)).toMatchObject({ samples: [], events: [] });
     expect(again.detail(recent.id).samples.length).toBeGreaterThan(0);
@@ -205,6 +210,7 @@ describe("a running job's rate", () => {
     let release: () => void = () => {};
     queue.register<Record<string, never>>("steady", {
       queue: "work",
+      access: "anyone",
       async run({ progress }) {
         for (let second = 0; second <= 20; second += 1) {
           progress({ current: second * 10, total: 1000, unit: "passages" });
@@ -242,6 +248,7 @@ describe("what a waiting job is waiting for", () => {
     let release: () => void = () => {};
     queue.register<Record<string, never>>("long", {
       queue: "work",
+      access: "anyone",
       run: () => new Promise((resolve) => (release = () => resolve({}))),
     });
     queue.start();
@@ -278,6 +285,7 @@ describe("what a waiting job is waiting for", () => {
     const { queue } = queueOn();
     queue.register<Record<string, never>>("flaky", {
       queue: "work",
+      access: "anyone",
       run: async () => {
         throw new Error("Busy");
       },
@@ -315,6 +323,7 @@ describe("the jobs API", () => {
     apps.push(app);
     app.ctx.jobs.register<Record<string, never>>("test.count", {
       queue: "test",
+      access: "anyone",
       async run({ progress }) {
         for (let done = 0; done <= 5; done += 1) {
           progress({ current: done, total: 5, unit: "pages" });

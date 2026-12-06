@@ -1,0 +1,312 @@
+/**
+ * One Outpost to a data folder: a second server started on a folder in use stops before
+ * it opens the database, names the one already running, and leaves its work alone. A
+ * lock left by a process that died does not stop the next start.
+ */
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  AlreadyRunning,
+  INSTANCE_FILE,
+  LOCK_FILE,
+  readInstanceRecord,
+  safeAddress,
+  secondStart,
+  takeInstanceLock,
+} from "../src/core/instance-lock.ts";
+import { createTestApp, type TestApp } from "./helpers.ts";
+import { tempDir } from "./temp.ts";
+
+const apps: TestApp[] = [];
+const children: ChildProcess[] = [];
+
+afterEach(async () => {
+  for (const child of children.splice(0)) child.kill("SIGKILL");
+  for (const app of apps.splice(0)) await app.close();
+});
+
+const LOCK_MODULE = path.join(import.meta.dirname, "../src/core/instance-lock.ts");
+
+/**
+ * Another process holding the lock on `dataDir`, as a running Outpost would. It notes
+ * `address` at once, or after `laterMs` (still starting until then), or never when null.
+ */
+async function holder(dataDir: string, address: string | null = "http://localhost:8123", laterMs = 0): Promise<ChildProcess> {
+  const note = address === null ? "" : `setTimeout(() => lock.noteAddress(${JSON.stringify(address)}), ${laterMs});`;
+  const script = `import { takeInstanceLock } from ${JSON.stringify(LOCK_MODULE)};
+const lock = takeInstanceLock(${JSON.stringify(dataDir)});
+${laterMs === 0 && address !== null ? `lock.noteAddress(${JSON.stringify(address)});` : note}
+process.stdout.write("locked\\n");
+setInterval(() => {}, 1000);`;
+  const child = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: ["ignore", "pipe", "inherit"] });
+  children.push(child);
+  await new Promise<void>((resolve, reject) => {
+    child.stdout?.on("data", (chunk: Buffer) => {
+      if (chunk.toString().includes("locked")) resolve();
+    });
+    child.on("exit", (code) => reject(new Error(`the holder exited with ${code}`)));
+  });
+  return child;
+}
+
+describe("one Outpost to a data folder", () => {
+  it("refuses a second server on the same folder before it touches the first one's jobs", async () => {
+    const first = await createTestApp({ OUTPOST_LOG_LEVEL: "silent" });
+    apps.push(first);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    first.ctx.jobs.register("test.slow", {
+      queue: "test",
+      access: "anyone",
+      async run() {
+        await gate;
+        return {};
+      },
+    });
+    const job = first.ctx.jobs.enqueue("test.slow", {}, { title: "Slow" });
+    await expect.poll(() => first.ctx.jobs.get(job.id)?.state).toBe("running");
+
+    const second = createTestApp({ OUTPOST_LOG_LEVEL: "silent" }, first.dir);
+    await expect(second).rejects.toBeInstanceOf(AlreadyRunning);
+    await expect(second).rejects.toThrow(/Outpost is already running with this data folder/);
+
+    const row = first.ctx.jobs.get(job.id);
+    expect(row?.state).toBe("running");
+    expect(row?.interruptions).toBe(0);
+    expect(row?.progressMessage).toBeNull();
+    release();
+    await expect.poll(() => first.ctx.jobs.get(job.id)?.state).toBe("succeeded");
+  });
+
+  it("starts on the folder once the first has stopped", async () => {
+    const first = await createTestApp({ OUTPOST_LOG_LEVEL: "silent" });
+    await first.close();
+    const again = await createTestApp({ OUTPOST_LOG_LEVEL: "silent" }, first.dir);
+    apps.push(again);
+    expect((await again.api("GET", "/api/health")).status).toBe(200);
+  });
+
+  it("is refused while another process holds the folder, naming where that one answers", async () => {
+    const dir = tempDir("outpost-lock-");
+    const dataDir = path.join(dir, "data");
+    fs.mkdirSync(dataDir, { recursive: true });
+    await holder(dataDir);
+    let refused: unknown;
+    try {
+      takeInstanceLock(dataDir);
+    } catch (error) {
+      refused = error;
+    }
+    expect(refused).toBeInstanceOf(AlreadyRunning);
+    expect((refused as AlreadyRunning).address).toBe("http://localhost:8123");
+    expect((refused as Error).message).toMatch(/already running with this data folder.*http:\/\/localhost:8123/s);
+    // Nothing of the database was opened or made.
+    expect(fs.existsSync(path.join(dataDir, "outpost.db"))).toBe(false);
+  });
+
+  it("takes over a lock left by a process that was killed", async () => {
+    const dir = tempDir("outpost-lock-");
+    const dataDir = path.join(dir, "data");
+    fs.mkdirSync(dataDir, { recursive: true });
+    const child = await holder(dataDir);
+    const gone = new Promise((resolve) => child.on("exit", resolve));
+    child.kill("SIGKILL");
+    await gone;
+    const app = await createTestApp({ OUTPOST_LOG_LEVEL: "silent" }, dir);
+    apps.push(app);
+    expect((await app.api("GET", "/api/health")).status).toBe(200);
+  });
+});
+
+/** Whether another process finds `dataDir` taken, asked from a fresh process. */
+function takenFromOutside(dataDir: string): boolean {
+  const script = `import { folderInUse } from ${JSON.stringify(LOCK_MODULE)};
+process.stdout.write(folderInUse(${JSON.stringify(dataDir)}) ? "taken" : "free");`;
+  const run = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8" });
+  if (run.status !== 0) throw new Error(run.stderr);
+  return run.stdout === "taken";
+}
+
+function freshDataDir(): string {
+  const dataDir = path.join(tempDir("outpost-lock-"), "data");
+  fs.mkdirSync(dataDir, { recursive: true });
+  return dataDir;
+}
+
+/** A stand-in for a running Outpost's health check. */
+async function healthServer(): Promise<{ url: string; close(): Promise<void> }> {
+  const server = http.createServer((request, response) => {
+    if (request.url === "/api/health") response.writeHead(200, { "content-type": "application/json" }).end('{"status":"ok"}');
+    else response.writeHead(404).end();
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  return { url: `http://127.0.0.1:${port}`, close: () => new Promise((resolve) => server.close(() => resolve())) };
+}
+
+const refusal = (dataDir: string): AlreadyRunning => {
+  try {
+    takeInstanceLock(dataDir).release();
+  } catch (error) {
+    if (error instanceof AlreadyRunning) return error;
+    throw error;
+  }
+  throw new Error("the folder was not taken");
+};
+
+describe("what the running one says of itself", () => {
+  it("says it is starting once it has the folder, where it answers once it does, and clears it when it stops", () => {
+    const dataDir = freshDataDir();
+    const lock = takeInstanceLock(dataDir);
+    expect(readInstanceRecord(dataDir)).toEqual({ pid: process.pid, state: "starting", address: null });
+    lock.noteAddress("http://localhost:8080");
+    expect(readInstanceRecord(dataDir)).toEqual({ pid: process.pid, state: "ready", address: "http://localhost:8080" });
+    lock.release();
+    expect(fs.existsSync(path.join(dataDir, INSTANCE_FILE))).toBe(false);
+    lock.release();
+  });
+
+  it("carries on when it cannot write or remove that note", () => {
+    const dataDir = freshDataDir();
+    const warnings: string[] = [];
+    const lock = takeInstanceLock(dataDir, (message) => warnings.push(message));
+    // Something in the way of the note, that cannot be replaced or removed as a file.
+    fs.rmSync(path.join(dataDir, INSTANCE_FILE));
+    fs.mkdirSync(path.join(dataDir, INSTANCE_FILE, "in-the-way"), { recursive: true });
+    expect(() => lock.noteAddress("http://localhost:8080")).not.toThrow();
+    expect(() => lock.release()).not.toThrow();
+    expect(warnings.length).toBe(2);
+    expect(takenFromOutside(dataDir)).toBe(false);
+  });
+
+  it("reads back only a plain address", () => {
+    expect(safeAddress("http://localhost:8080")).toBe("http://localhost:8080");
+    expect(safeAddress("https://192.168.1.20:8443/")).toBe("https://192.168.1.20:8443");
+    expect(safeAddress("http://[::1]:8080")).toBe("http://[::1]:8080");
+    for (const bad of [
+      "file:///etc/passwd",
+      "http://a@localhost:8080",
+      "http://localhost:8080/x",
+      "http://localhost:8080?a=1",
+      "http://localhost:8080/#a",
+      "javascript:alert(1)",
+      "http://localhost:8080 & calc",
+      8080,
+      null,
+    ]) {
+      expect(safeAddress(bad), String(bad)).toBeNull();
+    }
+  });
+});
+
+describe("a second start", () => {
+  const opened: string[] = [];
+  const open = async (address: string) => {
+    opened.push(address);
+  };
+  afterEach(() => {
+    opened.length = 0;
+  });
+
+  it("opens the running one when its launcher asks for the browser, and leaves with success", async () => {
+    const dataDir = freshDataDir();
+    const health = await healthServer();
+    await holder(dataDir, health.url);
+    const outcome = await secondStart(refusal(dataDir), { openWanted: true, open });
+    expect(outcome).toMatchObject({ exitCode: 0, opened: health.url });
+    expect(outcome.lines.join(" ")).toMatch(/already running with this data folder.*Opening it in your browser/s);
+    expect(opened).toEqual([health.url]);
+    await health.close();
+  });
+
+  it("names the running one and fails, when no browser was asked for", async () => {
+    const dataDir = freshDataDir();
+    const health = await healthServer();
+    await holder(dataDir, health.url);
+    const outcome = await secondStart(refusal(dataDir), { openWanted: false, open });
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.lines[0]).toContain(health.url);
+    expect(opened).toEqual([]);
+    await health.close();
+  });
+
+  it("waits for one still starting, then opens it", async () => {
+    const dataDir = freshDataDir();
+    const health = await healthServer();
+    await holder(dataDir, health.url, 400);
+    const outcome = await secondStart(refusal(dataDir), { openWanted: true, open, waitMs: 10_000, pollMs: 100 });
+    expect(outcome).toMatchObject({ exitCode: 0, opened: health.url });
+    await health.close();
+  });
+
+  it("says the other is starting when it has not said where it answers in time", async () => {
+    const dataDir = freshDataDir();
+    await holder(dataDir, null);
+    const outcome = await secondStart(refusal(dataDir), { openWanted: true, open, waitMs: 300, pollMs: 100 });
+    expect(outcome).toMatchObject({ exitCode: 0, opened: null });
+    expect(outcome.lines[0]).toMatch(/Outpost is starting in the other window/);
+    expect(opened).toEqual([]);
+  });
+
+  it("does not open an address where nothing answers", async () => {
+    const dataDir = freshDataDir();
+    const health = await healthServer();
+    await health.close();
+    await holder(dataDir, health.url);
+    const outcome = await secondStart(refusal(dataDir), { openWanted: true, open });
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.lines.join(" ")).toMatch(/did not answer/);
+    expect(opened).toEqual([]);
+  });
+
+  it("names what can be deleted when the lock is held by nothing that runs, and deletes nothing", async () => {
+    const dataDir = freshDataDir();
+    const refused = new AlreadyRunning(dataDir, { pid: 999_999, state: "ready", address: "http://127.0.0.1:9" });
+    fs.writeFileSync(path.join(dataDir, LOCK_FILE), "");
+    const outcome = await secondStart(refused, { openWanted: true, open, alive: () => false, answers: async () => false });
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.lines.join(" ")).toMatch(/is no longer running/);
+    expect(outcome.lines.join(" ")).toContain(path.join(dataDir, LOCK_FILE));
+    expect(outcome.lines.join(" ")).toContain(path.join(dataDir, INSTANCE_FILE));
+    expect(fs.existsSync(path.join(dataDir, LOCK_FILE))).toBe(true);
+    expect(opened).toEqual([]);
+  });
+});
+
+describe("the lock while Outpost works", () => {
+  it("is kept through a survey of the data folder", async () => {
+    const app = await createTestApp({ OUTPOST_LOG_LEVEL: "silent" });
+    apps.push(app);
+    const dataDir = app.ctx.config.dataDir;
+    expect(takenFromOutside(dataDir)).toBe(true);
+    expect((await app.api("POST", "/api/manage/measure")).status).toBe(200);
+    expect((await app.api("GET", "/api/manage/usage")).status).toBe(200);
+    expect(takenFromOutside(dataDir)).toBe(true);
+    // Why the walks skip it: opening the file in this process and closing it again lets go of the lock.
+    fs.closeSync(fs.openSync(path.join(dataDir, LOCK_FILE), "r"));
+    if (process.platform !== "win32") expect(takenFromOutside(dataDir)).toBe(false);
+  });
+
+  it("clears what an interrupted write of its own files left, and nothing else", async () => {
+    const dir = tempDir("outpost-lock-");
+    const update = path.join(dir, "data", "update");
+    fs.mkdirSync(update, { recursive: true });
+    const leftover = ".last.json.0f8fad5b-d9cb-469f-a165-70867728950e.tmp";
+    const notOurs = ".notes.txt.0f8fad5b-d9cb-469f-a165-70867728950e.tmp";
+    const folder = ".pending.json.1f8fad5b-d9cb-469f-a165-70867728950e.tmp";
+    fs.writeFileSync(path.join(update, leftover), "{");
+    fs.writeFileSync(path.join(update, notOurs), "kept");
+    fs.mkdirSync(path.join(update, folder));
+    const app = await createTestApp({ OUTPOST_LOG_LEVEL: "silent" }, dir);
+    apps.push(app);
+    expect(fs.existsSync(path.join(update, leftover))).toBe(false);
+    expect(fs.existsSync(path.join(update, notOurs))).toBe(true);
+    expect(fs.existsSync(path.join(update, folder))).toBe(true);
+  });
+});

@@ -24,7 +24,7 @@ describe("the job runner", () => {
   it("sets no timer while there is nothing to do", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearTimeout", "clearInterval"] });
     const { queue } = queueOn();
-    queue.register("noop", { queue: "work", run: async () => ({}) });
+    queue.register("noop", { queue: "work", access: "anyone", run: async () => ({}) });
     queue.start();
     expect(vi.getTimerCount()).toBe(0);
     queue.enqueue("noop", {}, { title: "Nothing much" });
@@ -38,7 +38,7 @@ describe("the job runner", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearTimeout", "clearInterval", "Date"] });
     const { queue, db } = queueOn();
     const ran = vi.fn(async () => ({}));
-    queue.register("later", { queue: "work", run: ran });
+    queue.register("later", { queue: "work", access: "anyone", run: ran });
     const job = queue.enqueue("later", {}, { title: "Later", paused: true });
     // As a previous process would have left it: queued, to run in ten seconds.
     db.db
@@ -61,11 +61,12 @@ describe("the job runner", () => {
     const { queue } = queueOn();
     queue.register("bad", {
       queue: "work",
+      access: "anyone",
       run: () => {
         throw "not even an Error";
       },
     });
-    queue.register("good", { queue: "work", run: async () => ({ ok: true }) });
+    queue.register("good", { queue: "work", access: "anyone", run: async () => ({ ok: true }) });
     queue.start();
     const bad = queue.enqueue("bad", {}, { title: "Bad" });
     const good = queue.enqueue("good", {}, { title: "Good" });
@@ -84,7 +85,7 @@ describe("the job runner", () => {
     const db = openDatabase(":memory:");
     open.push(db.sqlite);
     const queue = new JobQueue(db.db, new EventBus(), watched);
-    queue.register("work", { queue: "work", run: async () => ({ ok: true }) });
+    queue.register("work", { queue: "work", access: "anyone", run: async () => ({ ok: true }) });
     // The database refuses to write how the first job ended, and then how its failure ended
     // (as a full disk would), and then works again.
     const writes = queue as unknown as { update(id: string, patch: { state?: string }): void };
@@ -117,6 +118,7 @@ describe("the job runner", () => {
     let late: ((update: { current: number }) => void) | undefined;
     queue.register("quick", {
       queue: "work",
+      access: "anyone",
       run: async (run) => {
         late = run.progress;
         return {};
@@ -137,6 +139,7 @@ describe("the job runner", () => {
     let most = 0;
     queue.register("same", {
       queue: "work",
+      access: "anyone",
       run: async () => {
         running += 1;
         most = Math.max(most, running);
@@ -164,6 +167,7 @@ describe("the job runner", () => {
     });
     before.register("long", {
       queue: "work",
+      access: "anyone",
       run: ({ signal }) =>
         new Promise((_resolve, reject) => {
           started();
@@ -178,7 +182,7 @@ describe("the job runner", () => {
     expect(before.get(job.id)).toMatchObject({ state: "queued", attempts: 0, interruptions: 0 });
 
     const after = new JobQueue(shared.db, new EventBus(), log);
-    after.register("long", { queue: "work", run: async ({ job: row }) => ({ resumedFrom: row.progressMessage }) });
+    after.register("long", { queue: "work", access: "anyone", run: async ({ job: row }) => ({ resumedFrom: row.progressMessage }) });
     after.start();
     await after.whenIdle(2000);
     // Being stopped by a restart is not a failed attempt: the job is still on its first.
@@ -199,6 +203,7 @@ describe("the job runner", () => {
       });
       runner.register("build", {
         queue: "work",
+        access: "anyone",
         run: ({ signal }) =>
           new Promise((_resolve, reject) => {
             started();
@@ -218,6 +223,7 @@ describe("the job runner", () => {
     let runs = 0;
     last.register("build", {
       queue: "work",
+      access: "anyone",
       run: async () => {
         runs += 1;
         if (runs < 3) throw new Error("not yet");
@@ -243,6 +249,7 @@ describe("the job runner", () => {
       });
       runner.register("long", {
         queue: "work",
+        access: "anyone",
         run: () =>
           new Promise(() => {
             started();
@@ -264,7 +271,11 @@ describe("the job runner", () => {
       const id = (await dieDuring(shared, { maxAttempts: 1 }))!;
       await dieDuring(shared);
       const after = new JobQueue(shared.db, new EventBus(), log);
-      after.register("long", { queue: "work", run: async ({ job }) => ({ attempts: job.attempts, interruptions: job.interruptions }) });
+      after.register("long", {
+        queue: "work",
+        access: "anyone",
+        run: async ({ job }) => ({ attempts: job.attempts, interruptions: job.interruptions }),
+      });
       after.start();
       await after.whenIdle(2000);
       // Shown as its first attempt of one, with the two power cuts counted apart; finishing clears them.
@@ -285,7 +296,7 @@ describe("the job runner", () => {
       const settled: string[] = [];
       const after = new JobQueue(shared.db, new EventBus(), log);
       const ran = vi.fn(async () => ({}));
-      after.register("long", { queue: "work", run: ran, onSettled: (job) => void settled.push(job.state) });
+      after.register("long", { queue: "work", access: "anyone", run: ran, onSettled: (job) => void settled.push(job.state) });
       after.start();
       await after.whenIdle(2000);
       expect(ran).not.toHaveBeenCalled();
@@ -306,6 +317,7 @@ describe("the job runner", () => {
       const after = new JobQueue(shared.db, new EventBus(), log);
       after.register("long", {
         queue: "work",
+        access: "anyone",
         run: async () => {
           throw new Error("not this time");
         },

@@ -196,6 +196,7 @@ export function registerEngineBuild(ctx: AppContext): EngineBuild {
 
   ctx.jobs.register(BUILD_JOB, {
     queue: BUILD_QUEUE,
+    access: "anyone",
     async run({ signal, progress }) {
       const list = manifest();
       const offer = buildOffer(list);
