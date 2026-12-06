@@ -281,9 +281,12 @@ Pages from ZIM archives are served through `/kiwix/open/…` with a policy conta
 `sandbox` **without** `allow-same-origin` and `default-src` limited to Outpost. A page runs
 in an origin of its own: it cannot read Outpost's storage or API, make a changing request
 Outpost accepts, or load anything from the internet. Only a book's pages and icon can be
-reached. A small script of Outpost's at the top of each page reports which page is shown,
-its links, and when a video ended; it listens for nothing, and the reader checks every
-field and acts only on a press.
+reached. Pages may be framed only by Outpost itself (`frame-ancestors 'self'` and the
+address the request was made to), so another site cannot show them in a frame of its own.
+A small script of Outpost's at the top of each page reports which page is shown, its
+links, and when a video ended, only to a window at the page's own origin; it listens for
+nothing, and the reader takes a report only from the frame it made (whose origin is
+`null`), checks every field and acts only on a press.
 
 **Archives that are small web apps.** A sandboxed page (origin `null`) is refused its own
 archive's module scripts, fonts and data unless the server allows them. Allowing that at

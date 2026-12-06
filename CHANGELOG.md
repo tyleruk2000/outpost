@@ -1308,6 +1308,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   overwrite their own HTTPS key.
 - **Reader pages are framed at a secret per-installation address** (`reader-token`), so
   web-app archives work without letting other sites read the library.
+- **Reference pages can be framed only by Outpost itself**, and their reports of the page
+  on show go only to Outpost's reader, at whatever address Outpost is opened by.
 - **Quick search failing to load no longer blanks the app.**
 - **A search-by-meaning import refuses a line over 1 MB.**
 - **The MCP endpoint is switched on only at the computer Outpost runs on**, compares the
