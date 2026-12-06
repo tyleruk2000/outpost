@@ -10,9 +10,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FOOD_NOTE_WORDS } from "./catch-log";
 import { loadFishData } from "./data";
+import food from "./data/food.json";
 import species from "./data/species.json";
-import FishingPage, { TICK_MS } from "./fishing-page";
+import FishingPage, { newPageLoad, TICK_MS } from "./fishing-page";
+import { LEASE_MS } from "./session";
 
 beforeEach(() => {
   localStorage.clear();
@@ -72,8 +75,30 @@ const keptSession = () => JSON.parse(localStorage.getItem("outpost.games.fishing
 const keptVisits = () => JSON.parse(localStorage.getItem("outpost.games.fishing-visits") ?? "null");
 /** The page closed and opened again, at the same address. */
 async function reload(at = LAKE) {
+  // The page goes, as a reload makes it go, and the next load has a name of its own.
+  act(() => {
+    window.dispatchEvent(new Event("pagehide"));
+  });
   cleanup();
+  newPageLoad();
   await show(at);
+}
+/** The page brought back from the browser's back-forward cache, as it was when it went. */
+function broughtBack() {
+  const event = new Event("pageshow");
+  Object.defineProperty(event, "persisted", { value: true });
+  act(() => {
+    window.dispatchEvent(event);
+  });
+}
+/** Another tab writes the visit in progress, and this tab is told, as a storage event tells it. */
+function otherTabWrites(value: unknown) {
+  const text = value === null ? null : JSON.stringify(value);
+  if (text === null) localStorage.removeItem("outpost.games.fishing-session");
+  else localStorage.setItem("outpost.games.fishing-session", text);
+  act(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key: "outpost.games.fishing-session", newValue: text }));
+  });
 }
 
 const status = () => screen.getByTestId("fishing-status");
@@ -101,6 +126,24 @@ function castAndWaitForBite() {
   expect(status()).toHaveTextContent(/the float is out/);
   for (let ms = 0; ms < 20_000 && !/It.s under/.test(status().textContent ?? ""); ms += TICK_MS) wait(TICK_MS);
   expect(status()).toHaveTextContent("It's under! Strike now.");
+}
+
+/** Strikes the fish on and plays it in against the tension gauge, until it is landed or lost. */
+function strikeAndPlay() {
+  down();
+  let holding = true;
+  for (let ms = 0; ms < 120_000 && screen.queryByRole("meter", { name: "Line tension" }); ms += TICK_MS) {
+    const tension = Number(screen.getByRole("meter", { name: "Line tension" }).getAttribute("aria-valuenow"));
+    if (holding && tension >= 80) {
+      up();
+      holding = false;
+    } else if (!holding && tension < 55) {
+      down();
+      holding = true;
+    }
+    wait(TICK_MS);
+  }
+  if (holding) up();
 }
 
 describe("Fishing", () => {
@@ -139,20 +182,7 @@ describe("Fishing", () => {
     await show();
     begin();
     castAndWaitForBite();
-    down();
-    let holding = true;
-    for (let ms = 0; ms < 120_000 && screen.queryByRole("meter", { name: "Line tension" }); ms += TICK_MS) {
-      const tension = Number(screen.getByRole("meter", { name: "Line tension" }).getAttribute("aria-valuenow"));
-      if (holding && tension >= 80) {
-        up();
-        holding = false;
-      } else if (!holding && tension < 55) {
-        down();
-        holding = true;
-      }
-      wait(TICK_MS);
-    }
-    if (holding) up();
+    strikeAndPlay();
     expect(status()).toHaveTextContent(/^Landed: /);
     expect(status()).toHaveTextContent(`A new kind for your log: 1 of ${species.length}.`);
     wait(500);
@@ -389,6 +419,9 @@ describe("Fishing sessions", () => {
     expect(
       screen.getByText(/A fish took the bait, waited a while, and went off with it\. No matter: cast again when you are ready\./),
     ).toBeInTheDocument();
+    // Only that it went: not, in the same breath, that it is still on.
+    expect(screen.queryByText(/still on/)).not.toBeInTheDocument();
+    expect(said()).not.toMatch(/still on/);
     expect(status()).toHaveTextContent(/went off with it/);
     expect(screen.getByRole("button", { name: /^Cast again/ })).toBeInTheDocument();
   });
@@ -477,10 +510,35 @@ describe("Fishing sessions", () => {
     expect(rods()[biting]).toHaveAttribute("aria-pressed", "true");
     expect(rods()[biting]).toHaveAccessibleName(/fish on, in hand$/);
     expect(screen.getByRole("button", { name: new RegExp(`^Strike now \\(rod ${biting + 1}\\)`) })).toBeInTheDocument();
+    // A rod with a fish on is not brought in, and the reason is said.
+    expect(screen.getByRole("button", { name: `Bring rod ${biting + 1} in` })).toBeDisabled();
+    expect(
+      screen.getByText(`A fish is on rod ${biting + 1}: strike it, or wait for it to let go, before bringing the rod in.`),
+    ).toBeInTheDocument();
     // Kept, every rod with its own tackle, through a reload.
     await reload();
     expect(rods()).toHaveLength(3);
   });
+
+  // Two whole fights, tick by tick: slow on a busy machine.
+  it("keeps the first fish of a rod brought in and put out again as a fish of its own", async () => {
+    await show();
+    begin("quick");
+    fireEvent.click(screen.getByRole("button", { name: "Add a rod" }));
+    castAndWaitForBite();
+    strikeAndPlay();
+    expect(status()).toHaveTextContent(/^Landed: /);
+    fireEvent.click(screen.getByRole("button", { name: "Bring rod 2 in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a rod" }));
+    castAndWaitForBite();
+    strikeAndPlay();
+    expect(status()).toHaveTextContent(/^Landed: /);
+    expect(said()).not.toMatch(/already landed in another tab/);
+    wait(500);
+    const caught = (Object.values(kept().entries) as Array<{ caught: number }>).reduce((sum, entry) => sum + entry.caught, 0);
+    expect(caught).toBe(2);
+    expect(keptVisits().visits[0].catches).toHaveLength(2);
+  }, 90_000);
 
   it("has calm fights as a setting kept on this device, which suggests Unhurried first", async () => {
     await show();
@@ -521,6 +579,274 @@ describe("Fishing sessions", () => {
     expect(keptSession()).toBeNull();
   });
 
+  it("does not take a duplicated tab for the tab it was copied from, and lets go of the visit when the page goes", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    // The page goes (a reload, the tab closed): the hold is let go at once, so the next page load takes the visit up.
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(keptSession().owner).toBe("");
+    // "Duplicate tab" copies the tab's session storage: a copy of the old way of naming a tab is no claim to the visit.
+    const held = { ...keptSession(), owner: "tab-copied", beat: Date.now() };
+    cleanup();
+    sessionStorage.setItem("outpost.games.fishing-tab", "tab-copied");
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(held));
+    await show();
+    expect(screen.getByText(/is open in another tab\. One tab fishes it at a time\./)).toBeInTheDocument();
+    expect(keptSession().owner).toBe("tab-copied");
+    sessionStorage.clear();
+  });
+
+  it("takes the visit up again after a real reload: a new name for the page, and no false hold elsewhere", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    const id = keptSession().id;
+    await reload();
+    expect(screen.queryByText(/is open in another tab/)).not.toBeInTheDocument();
+    expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
+    wait(10_000);
+    expect(keptSession()).toMatchObject({ id, owner: expect.stringMatching(/^tab-/) });
+  });
+
+  it("brought back from the back-forward cache, never writes its older visit over what another tab fished since", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    // While this page sat in the cache, another tab took the visit up, cast again, and was closed.
+    const since = { ...keptSession(), casts: 7, savedAt: Date.now() + 5_000, owner: "", beat: 0, rev: (keptSession().rev ?? 0) + 3 };
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(since));
+    broughtBack();
+    wait(10_000);
+    expect(keptSession().casts).toBe(7);
+    // Said as the notice says it: left in another tab, not open in one.
+    expect(said()).toMatch(/This visit was left in another tab\./);
+    expect(said()).not.toMatch(/now open in another tab/);
+    // It is offered, to be carried on here from where the other tab left it.
+    fireEvent.click(screen.getByRole("button", { name: "Fish here instead" }));
+    expect(keptSession()).toMatchObject({ casts: 7, owner: expect.stringMatching(/^tab-/) });
+  });
+
+  it("never takes over a visit another tab is fishing by a key press", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    const held = { ...keptSession(), owner: "tab-elsewhere", beat: Date.now() };
+    cleanup();
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(held));
+    newPageLoad();
+    await show();
+    expect(screen.getByText(/\), is open in another tab\./)).toBeInTheDocument();
+    down();
+    up();
+    down("Enter");
+    up("Enter");
+    expect(keptSession()).toMatchObject({ id: held.id, owner: "tab-elsewhere" });
+    expect(screen.getByText(/\), is open in another tab\./)).toBeInTheDocument();
+  });
+
+  it("offers a visit left by a tab that closed, or whose hold ran out, rather than starting afresh over it", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    const held = { ...keptSession(), owner: "tab-elsewhere", beat: Date.now() };
+    cleanup();
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(held));
+    newPageLoad();
+    await show();
+    expect(screen.getByText(/\), is open in another tab\./)).toBeInTheDocument();
+    // The other tab closes: the visit is offered here, not lost under a new one.
+    otherTabWrites({ ...held, owner: "", beat: 0 });
+    expect(screen.queryByRole("group", { name: "How long have you got?" })).not.toBeInTheDocument();
+    expect(screen.getByText(/\), was left in another tab\./)).toBeInTheDocument();
+    down();
+    up();
+    expect(keptSession()).toMatchObject({ id: held.id, owner: "" });
+    fireEvent.click(screen.getByRole("button", { name: "Fish here instead" }));
+    expect(keptSession()).toMatchObject({ id: held.id, owner: expect.stringMatching(/^tab-/) });
+    expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
+
+    // A hold that runs out (the other tab crashed) is offered the same way once it has run out, without a reload.
+    const crashed = { ...keptSession(), owner: "tab-crashed", beat: Date.now() };
+    cleanup();
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(crashed));
+    newPageLoad();
+    await show();
+    expect(screen.getByText(/\), is open in another tab\./)).toBeInTheDocument();
+    wait(LEASE_MS + 1_000);
+    expect(screen.getByText(/\), was left in another tab\./)).toBeInTheDocument();
+    // Or packed up from here, and kept under Past visits.
+    fireEvent.click(screen.getByRole("button", { name: "Pack it up" }));
+    expect(keptSession()).toBeNull();
+    expect(keptVisits().visits[0]).toMatchObject({ id: held.id, endedAt: expect.any(Number) });
+    expect(screen.getByRole("group", { name: "How long have you got?" })).toBeInTheDocument();
+  });
+
+  it("carries on fishing a visit taken back up at its place, though the tab that crashed never let go of it", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    wait(1000);
+    const crashed = { ...keptSession(), owner: "tab-crashed", beat: Date.now() - 60_000 };
+    cleanup();
+    newPageLoad();
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(crashed));
+    await show("/games/fishing?region=europe&water=fresh&kind=lake&place=43");
+    fireEvent.click(screen.getByRole("button", { name: "Go back there" }));
+    wait(6000);
+    expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
+    expect(status()).not.toHaveTextContent(/another tab/);
+    expect(keptSession().owner).not.toBe("tab-crashed");
+    expect(keptSession().rev).toBeGreaterThan(crashed.rev);
+  });
+
+  it("goes on fishing when a late event brings another tab's older write, its own being the one stored", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    wait(1000);
+    const mine = keptSession();
+    // Both tabs claimed at nearly the same moment: the other wrote first, this tab after it, and the event for the
+    // other's earlier write arrives only now.
+    const theirs = { ...mine, owner: "tab-x", beat: Date.now(), rev: mine.rev };
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "outpost.games.fishing-session", newValue: JSON.stringify(theirs) }));
+    });
+    expect(status()).not.toHaveTextContent(/another tab/);
+    expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
+    wait(6000);
+    expect(keptSession().owner).toBe(mine.owner);
+    expect(keptSession().rev).toBeGreaterThan(mine.rev);
+  });
+
+  it("never writes its visit over a newer one another tab started while this one slept", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    const mine = keptSession().id;
+    // While this tab was frozen, another started a visit of its own and has since let go of it (closed, or its hold ran out).
+    const newer = { ...keptSession(), id: "newer-visit", owner: "", beat: 0, startedAt: Date.now() };
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(newer));
+    wait(10_000);
+    expect(keptSession().id).toBe("newer-visit");
+    expect(keptSession().owner).toBe("");
+    expect(said()).toMatch(/Another tab has started a visit since/);
+    // An old hold of another tab on the same visit, run out, is no leave to write either.
+    cleanup();
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify({ ...newer, id: mine, owner: "" }));
+    await show();
+    expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
+    const stale = { ...keptSession(), owner: "tab-other", beat: Date.now() - 60_000 };
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(stale));
+    wait(10_000);
+    expect(keptSession().owner).toBe("tab-other");
+  });
+
+  it("asks before Go back packs up the visit in progress, and offers no Go back mid-fight", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    fireEvent.click(screen.getByRole("button", { name: "Pack up" }));
+    await reload("/games/fishing?region=europe&water=fresh&kind=lake&place=43");
+    begin("quick");
+    const goBack = () => screen.getByRole("link", { name: /^Go back to .*, place 42$/ });
+    fireEvent.click(goBack());
+    const ask = screen.getByRole("alertdialog", { name: "Pack up here and go there?" });
+    // Nothing cast here yet: no visit is kept, and the question does not say one is.
+    expect(ask).toHaveTextContent(/nothing has been cast here, so no visit is kept/);
+    expect(ask).not.toHaveTextContent(/kept under Past visits/);
+    fireEvent.click(within(ask).getByRole("button", { name: "Keep fishing here" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByText(/ · place 43 · Quick$/)).toBeInTheDocument();
+    // A fish struck while the question is open: nothing is packed up mid-fight, and that is said.
+    castAndWaitForBite();
+    fireEvent.click(goBack());
+    expect(screen.getByRole("alertdialog", { name: "Pack up here and go there?" })).toHaveTextContent(/kept under Past visits/);
+    down();
+    // (The page behind the open question is hidden from the accessibility tree: the status says the fish is on.)
+    expect(status()).toHaveTextContent(/^Fish on!/);
+    fireEvent.click(
+      within(screen.getByRole("alertdialog", { name: "Pack up here and go there?" })).getByRole("button", { name: "Pack up and go" }),
+    );
+    expect(screen.getByText(/ · place 43 · Quick$/)).toBeInTheDocument();
+    expect(said()).toMatch(/Not gone: a fish is on the line here\. Go back once it is landed or lost\./);
+    // Mid-fight, Go back cannot be pressed at all.
+    expect(screen.queryByRole("link", { name: /^Go back to .*, place 42$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Go back to .*, place 42$/ })).toBeDisabled();
+    up();
+    for (let ms = 0; ms < 60_000 && screen.queryByRole("meter", { name: "Line tension" }); ms += TICK_MS) wait(TICK_MS);
+    // Asked, and said yes: packed up here, and there.
+    fireEvent.click(goBack());
+    fireEvent.click(
+      within(screen.getByRole("alertdialog", { name: "Pack up here and go there?" })).getByRole("button", { name: "Pack up and go" }),
+    );
+    expect(screen.queryByText(/ · place 43 · Quick$/)).not.toBeInTheDocument();
+    expect(status()).toHaveTextContent("How long have you got?");
+    begin("quick");
+    expect(screen.getByText(/, a lake in Europe · place 42 · Quick$/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pack up" }));
+    expect(keptSession()).toBeNull();
+    expect(keptVisits().visits.every((visit: { endedAt: number | null }) => visit.endedAt !== null)).toBe(true);
+  });
+
+  it("says plainly when nothing can be saved on this device, and stops saying so once it can", async () => {
+    await show();
+    begin("unhurried");
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+    });
+    cast();
+    expect(screen.getByText(/cannot be saved on this device just now/)).toBeInTheDocument();
+    // Not taken for the visit packed up in another tab: still fishing here.
+    wait(10_000);
+    expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
+    expect(said()).not.toMatch(/packed up in another tab/);
+    setItem.mockRestore();
+    wait(10_000);
+    expect(screen.queryByText(/cannot be saved on this device just now/)).not.toBeInTheDocument();
+    expect(keptSession().owner).not.toBe("");
+  });
+
+  // Two whole fights: slow on a busy machine.
+  it("tries an unsaved catch again on its own, with no visit held, and as the page goes", async () => {
+    const real = Storage.prototype.setItem;
+    let full = true;
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key: string, value: string) {
+      if (full && key === "outpost.games.fishing") throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      real.call(this, key, value);
+    });
+    await show();
+    begin();
+    castAndWaitForBite();
+    strikeAndPlay();
+    expect(status()).toHaveTextContent(/^Landed: /);
+    expect(kept().entries ?? {}).toEqual({});
+    // No visit is held now, so no hold is renewed: the log tries again by itself.
+    fireEvent.click(screen.getByRole("button", { name: "Pack up" }));
+    full = false;
+    wait(10_000);
+    expect(Object.values(kept().entries)).toEqual([expect.objectContaining({ caught: 1 })]);
+    // Unsaved again, and the page goes before any timer: written as it goes.
+    full = true;
+    begin();
+    castAndWaitForBite();
+    strikeAndPlay();
+    expect(status()).toHaveTextContent(/^Landed: /);
+    expect(screen.getByText(/cannot be saved on this device just now/)).toBeInTheDocument();
+    full = false;
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    const caught = (Object.values(kept().entries) as Array<{ caught: number }>).reduce((sum, each) => sum + each.caught, 0);
+    expect(caught).toBe(2);
+    setItem.mockRestore();
+  }, 90_000);
+
   it("gives the dates of a visit that ran over days", async () => {
     const startedAt = new Date("2026-11-27T18:30:00Z").getTime();
     const place = { name: "Heron Mere", region: "europe", water: "fresh", kind: "lake", seed: 42 };
@@ -549,6 +875,10 @@ describe("Fishing sessions", () => {
     await show();
     expect(screen.getByText(/is open in another tab\. One tab fishes it at a time\./)).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "How long have you got?" })).not.toBeInTheDocument();
+    // The visit the other tab fishes cannot be removed from here.
+    const row = within(screen.getByRole("list", { name: "Past visits" })).getAllByRole("listitem")[0]!;
+    expect(row).toHaveTextContent(/ · now, in another tab/);
+    expect(within(row).queryByRole("button", { name: /^Remove the visit/ })).not.toBeInTheDocument();
     // The other tab stops beating: after a while, the visit is free to take up here.
     cleanup();
     vi.setSystemTime(Date.now() + 60_000);
@@ -597,6 +927,17 @@ describe("Fishing, for learning", () => {
       /USDA FoodData Central \(USDA FoodData Central, SR Legacy.*\)\. Public domain/,
     );
     fireEvent.keyDown(screen.getByRole("dialog", { name: "Pike" }), { key: "Escape" });
+    // A name USDA lists a fish under is said for what it is: an older name, or a misspelling, never one for the other.
+    fireEvent.click(within(log()).getByRole("button", { name: /^Rainbow trout/ }));
+    expect(within(screen.getByRole("dialog", { name: "Rainbow trout" })).getByTestId("fishing-food")).toHaveTextContent(
+      /, listed under the older name Salmo gairdneri/,
+    );
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Rainbow trout" }), { key: "Escape" });
+    fireEvent.click(within(log()).getByRole("button", { name: /^King mackerel/ }));
+    const king = within(screen.getByRole("dialog", { name: "King mackerel" })).getByTestId("fishing-food");
+    expect(king).toHaveTextContent(/, listed under a misspelling of its name, Scombermorus cavalla/);
+    expect(king).not.toHaveTextContent(/older name/);
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "King mackerel" }), { key: "Escape" });
     // A critically endangered fish is still said to be eaten: its conservation is said on its own.
     fireEvent.click(within(log()).getByRole("button", { name: /^European eel/ }));
     const eel = within(screen.getByRole("dialog", { name: "European eel" })).getByTestId("fishing-food");
@@ -605,6 +946,29 @@ describe("Fishing, for learning", () => {
     expect(screen.getByRole("dialog", { name: "European eel" })).toHaveTextContent(/many places limit or ban taking it/);
     // Opening fish pages asks nothing of anyone: the library is searched only when asked.
     expect(searches).toEqual([]);
+  });
+
+  it("says wherever it shows a fish as food that its safety notes are not a complete list, even with no note", async () => {
+    await show();
+    showAll();
+    const standing = "These safety notes are not a complete list, so check local advice before eating a fish you have caught.";
+    const none = "No note here does not mean a fish is safe to eat, so check local advice before eating a fish you have caught.";
+    // Atlantic cod has no note: a line says so plainly, and the line for a fish with notes is not there.
+    expect(food.species["gadus-morhua"].notes).toEqual([]);
+    expect(food.species["esox-lucius"].notes.length).toBeGreaterThan(0);
+    for (const [name, line, not] of [
+      ["Pike", standing, none],
+      ["Atlantic cod", none, standing],
+    ] as const) {
+      fireEvent.click(within(log()).getByText(name, { exact: true }).closest("button")!);
+      const shown = within(screen.getByRole("dialog", { name })).getByTestId("fishing-food");
+      expect(within(shown).getByText(line)).toBeInTheDocument();
+      expect(within(shown).queryByText(not)).not.toBeInTheDocument();
+      fireEvent.keyDown(screen.getByRole("dialog", { name }), { key: "Escape" });
+    }
+    // Ciguatera is said no more strongly than the sources: some reef and coastal predators, not all large ones.
+    expect(FOOD_NOTE_WORDS.ciguatera).toMatch(/^Some reef and coastal predators can carry ciguatera/);
+    expect(FOOD_NOTE_WORDS.ciguatera).not.toMatch(/Large reef predators/);
   });
 
   it("links a fish's page to what this Outpost's library holds on it", async () => {
@@ -633,6 +997,43 @@ describe("Fishing, for learning", () => {
     expect(within(library).getByRole("link", { name: "Search the library for “Pike”" })).toHaveAttribute("href", "/search?q=Pike");
     expect(searches.some((url) => /[?&]q=Pike(&|$)/.test(url))).toBe(true);
     expect(searches.every((url) => url.startsWith("/api/search?"))).toBe(true);
+    // Only reading matter is asked for, so places on the map never crowd it out of the few results asked for.
+    const asked = new URLSearchParams(searches[0]!.split("?")[1]);
+    expect(asked.get("kinds")?.split(",").sort()).toEqual(["catalog", "collection", "document", "note", "reference"]);
+  });
+
+  it("says when the library could not be searched, and searches again when asked", async () => {
+    await show();
+    let fail = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        searches.push(String(url));
+        if (fail) return Promise.resolve(new Response("{}", { status: 500, headers: { "content-type": "application/json" } }));
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ results: [{ kind: "note", entityId: "3", title: "Pike cakes", subtitle: null, url: "/notes/3" }] }),
+            {
+              headers: { "content-type": "application/json" },
+            },
+          ),
+        );
+      }),
+    );
+    showAll();
+    fireEvent.click(within(log()).getByText("Pike", { exact: true }).closest("button")!);
+    fireEvent.click(screen.getByRole("button", { name: "What your library has on Pike" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    const library = () => within(screen.getByRole("dialog", { name: "Pike" })).getByTestId("fishing-library");
+    expect(library()).toHaveTextContent("The library could not be searched just now.");
+    fail = false;
+    fireEvent.click(within(library()).getByRole("button", { name: "Try again" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(within(library()).getByRole("link", { name: "Pike cakes" })).toHaveAttribute("href", "/notes/3");
   });
 
   it("says plainly when the library has nothing on a fish, once asked", async () => {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import edibility from "../../../../../../../scripts/fishing-species/edibility.json";
+import usdaSynonyms from "../../../../../../../scripts/fishing-species/usda-synonyms.json";
 import food from "./food.json";
 import methods from "./methods.json";
+import sourcesText from "./SOURCES.md?raw";
 import species from "./species.json";
 import tackle from "./tackle.json";
 
@@ -323,8 +325,11 @@ const Food = z
               description: z.string().regex(/^(Fish|Crustaceans|Mollusks), .*\braw\b/),
               match: z.enum(["exact", "synonym", "shared"]),
               listedAs: z.string().min(5),
+              /** For a synonym: whether USDA lists it under a former name (or rank, or spelling) or a misspelling. */
+              synonym: z.enum(["former", "misspelling"]).nullable(),
             })
             .strict()
+            .refine((value) => (value.match === "synonym") === (value.synonym !== null), "a synonym match says which kind")
             .nullable(),
           eat: z.enum(["yes", "seldom"]).nullable(),
           notes: z.array(z.enum(["ciguatera", "mercury", "roe", "parasites"])),
@@ -408,6 +413,91 @@ describe("food.json", () => {
     expect(byName("Pacific herring").food?.match).toBe("synonym");
   });
 
+  it("tells a former name from a misspelling of one", () => {
+    for (const [name, entry] of Object.entries(usdaSynonyms.synonyms))
+      expect((entry as { kind?: string }).kind, name).toMatch(/^(former|misspelling)$/);
+    expect(byName("Rainbow trout").food?.synonym).toBe("former");
+    expect(byName("Pacific herring").food?.synonym).toBe("former");
+    expect(byName("King mackerel").food?.synonym).toBe("misspelling");
+    expect(byName("Spot").food?.synonym).toBe("misspelling");
+    expect(byName("Atlantic cod").food?.synonym).toBeNull();
+  });
+
+  /** The species an entry of a note's rule in edibility.json covers: a name, "@<group>", "@fresh", "genus:<Genus>" or "family:<Family>". */
+  const coveredBy = (entry: string) => {
+    if (entry === "@fresh") return parsed.filter((each) => each.water.includes("fresh"));
+    if (entry.startsWith("@")) return parsed.filter((each) => each.group === entry.slice(1));
+    if (entry.startsWith("genus:")) return parsed.filter((each) => each.scientific.split(" ")[0] === entry.slice(6));
+    if (entry.startsWith("family:")) return parsed.filter((each) => each.family === entry.slice(7));
+    return parsed.filter((each) => each.name === entry);
+  };
+
+  it("gives each safety note to every species its rule covers, by genus, family or group as well as by name", () => {
+    for (const [note, entries] of Object.entries(edibility.notes))
+      for (const entry of entries as string[]) {
+        const covered = coveredBy(entry);
+        expect(covered.length, `${note}: ${entry} covers no species`).toBeGreaterThan(0);
+        for (const each of covered) expect(foodData.species[each.id]!.notes, `${note}: ${each.name} (${entry})`).toContain(note);
+      }
+  });
+
+  it("gives each safety note to every genus, family and species its written rule in SOURCES.md names", () => {
+    for (const note of ["ciguatera", "mercury", "roe", "parasites"]) {
+      const rule = sourcesText.split("\n").find((line) => line.startsWith(`- \`${note}\``));
+      expect(rule, `SOURCES.md has no rule for ${note}`).toBeDefined();
+      const names = [...rule!.matchAll(/\*([A-Z][a-z]+(?: [a-z]+)?)\*/g)].map(([, name]) => name!);
+      // Every rule but the parasites one (by water and group, checked below) names its taxa in italics: a rule that
+      // yields none has lost its names, or its italics, and would check nothing.
+      if (note === "parasites") expect(names, note).toEqual([]);
+      else expect(names.length, `${note}: the rule in SOURCES.md names no genus, family or species in italics`).toBeGreaterThan(0);
+      for (const name of names) {
+        const covered = name!.includes(" ")
+          ? parsed.filter((each) => each.scientific === name)
+          : name!.endsWith("idae")
+            ? parsed.filter((each) => each.family === name)
+            : parsed.filter((each) => each.scientific.split(" ")[0] === name);
+        expect(covered.length, `${note}: ${name} is named in SOURCES.md but is not in the data`).toBeGreaterThan(0);
+        for (const each of covered) expect(foodData.species[each.id]!.notes, `${note}: ${each.name} (${name})`).toContain(note);
+      }
+    }
+  });
+
+  it("gives the parasites note, by its written rule, to every fish of fresh water and every trout and salmon", () => {
+    const rule = sourcesText.split("\n").find((line) => line.startsWith("- `parasites`"))!;
+    expect(rule).toMatch(/every fish of fresh water and every fish of the group `trout and salmon`/);
+    const covered = parsed.filter((each) => each.water.includes("fresh") || each.group === "trout and salmon");
+    expect(covered.length).toBeGreaterThan(100);
+    for (const each of covered) expect(foodData.species[each.id]!.notes, each.name).toContain("parasites");
+    // And to nothing else: a sea fish of another group has no parasites note.
+    for (const each of parsed.filter((one) => !covered.includes(one)))
+      expect(foodData.species[each.id]!.notes, each.name).not.toContain("parasites");
+  });
+
+  it("says in edibility.json that only whether a fish is eaten is unsourced judgement, not the safety notes", () => {
+    const about = edibility.about;
+    expect(about).toMatch(/`eaten` is judgement from general knowledge, set conservatively and not sourced/);
+    const notesSentence = about.split(/(?<=\.) /).find((sentence) => sentence.includes("safety notes"))!;
+    expect(notesSentence).not.toMatch(/not sourced/);
+    expect(notesSentence).toMatch(/SOURCES\.md/);
+  });
+
+  it("misses no grouper, amberjack, trevally or Spanish mackerel the ciguatera rule covers", () => {
+    for (const name of [
+      "Dusky grouper",
+      "White grouper",
+      "Narrow-barred Spanish mackerel",
+      "King mackerel",
+      "Yellowtail amberjack",
+      "Samsonfish",
+      "Japanese amberjack",
+      "Golden trevally",
+      "Blue runner",
+      "Rainbow runner",
+      "Grey snapper",
+    ])
+      expect(byName(name).notes, name).toContain("ciguatera");
+  });
+
   it("names in its judgement only species and groups that are in the data", () => {
     const names = new Set(parsed.map((each) => each.name));
     const groups = new Set<string>(parsed.map((each) => each.group));
@@ -416,7 +506,9 @@ describe("food.json", () => {
     for (const [note, list] of Object.entries(edibility.notes))
       for (const entry of list as string[]) {
         if (entry === "@fresh") continue;
-        if (entry.startsWith("@")) expect(groups.has(entry.slice(1)), `${note}: ${entry}`).toBe(true);
+        if (entry.startsWith("genus:") || entry.startsWith("family:"))
+          expect(coveredBy(entry).length, `${note}: ${entry}`).toBeGreaterThan(0);
+        else if (entry.startsWith("@")) expect(groups.has(entry.slice(1)), `${note}: ${entry}`).toBe(true);
         else expect(names.has(entry), `${note}: ${entry}`).toBe(true);
       }
   });

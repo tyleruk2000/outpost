@@ -1,48 +1,59 @@
 {
-  "about": "Scientific names in USDA FoodData Central (SR Legacy) that are a former name or a misspelling of a name in species.json. Each maps the USDA binomial, in lower case, to ours, with the reason. A food matched this way is recorded as match \"synonym\" with the name USDA lists it under.",
+  "about": "Scientific names in USDA FoodData Central (SR Legacy) that are a former name or a misspelling of a name in species.json. Each maps the USDA binomial, in lower case, to ours, with its kind (\"former\": a former name, rank or spelling; \"misspelling\": a name misspelt in FoodData Central), shown as such on the fish's page, and the reason. A food matched this way is recorded as match \"synonym\" with the name USDA lists it under.",
   "synonyms": {
     "salmo gairdneri": {
       "name": "oncorhynchus mykiss",
+      "kind": "former",
       "reason": "Former name of the rainbow trout, moved to Oncorhynchus in 1989."
     },
     "stizostedion vitreum": {
       "name": "sander vitreus",
+      "kind": "former",
       "reason": "Former name of the walleye; Stizostedion is now Sander."
     },
     "theragra chalcogramma": {
       "name": "gadus chalcogrammus",
+      "kind": "former",
       "reason": "Former name of the Alaska pollock, now placed in Gadus."
     },
     "euthynnus pelamis": {
       "name": "katsuwonus pelamis",
+      "kind": "former",
       "reason": "Former name of the skipjack tuna."
     },
     "sebastes marinus": {
       "name": "sebastes norvegicus",
+      "kind": "former",
       "reason": "Former name of the golden redfish (ocean perch)."
     },
     "leiostomus xanthuras": {
       "name": "leiostomus xanthurus",
+      "kind": "misspelling",
       "reason": "Misspelling of the spot's species name."
     },
     "catostomus commersoni": {
       "name": "catostomus commersonii",
+      "kind": "former",
       "reason": "Older spelling of the white sucker's species name."
     },
     "scombermorus cavalla": {
       "name": "scomberomorus cavalla",
+      "kind": "misspelling",
       "reason": "Misspelling of the genus of the king mackerel."
     },
     "scombermorus maculatus": {
       "name": "scomberomorus maculatus",
+      "kind": "misspelling",
       "reason": "Misspelling of the genus of the Atlantic Spanish mackerel."
     },
     "centropristes striata": {
       "name": "centropristis striata",
+      "kind": "misspelling",
       "reason": "Misspelling of the genus of the black sea bass."
     },
     "clupea harengus pallasi": {
       "name": "clupea pallasii",
+      "kind": "former",
       "reason": "The Pacific herring, once ranked as a subspecies of the Atlantic herring and now its own species, Clupea pallasii."
     }
   }

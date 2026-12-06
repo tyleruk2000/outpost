@@ -134,18 +134,29 @@ function readVisit(value: unknown): Visit | null {
   };
 }
 
-/** Keeps the newest MOST_VISITS: when there are more, visits with nothing caught go first, the oldest first. */
-function trim(visits: Visit[]): Visit[] {
+/**
+ * Keeps MOST_VISITS: when there are more, visits with nothing caught go first, the oldest first, then the oldest. The
+ * newest, and any being fished (`keep`: those a change was just made to), are never dropped, even with nothing caught.
+ */
+function trim(visits: Visit[], keep: ReadonlySet<string> = new Set()): Visit[] {
   const sorted = [...visits].sort((a, b) => b.startedAt - a.startedAt);
   let over = sorted.length - MOST_VISITS;
   if (over <= 0) return sorted;
+  const kept = new Set(keep);
+  kept.add(sorted[0]!.id);
   const drop = new Set<string>();
   for (let index = sorted.length - 1; index >= 0 && over > 0; index -= 1)
-    if (sorted[index]!.catches.length === 0) {
+    if (sorted[index]!.catches.length === 0 && !kept.has(sorted[index]!.id)) {
       drop.add(sorted[index]!.id);
       over -= 1;
     }
-  return sorted.filter((visit) => !drop.has(visit.id)).slice(0, MOST_VISITS);
+  for (let index = sorted.length - 1; index >= 0 && over > 0; index -= 1) {
+    const id = sorted[index]!.id;
+    if (drop.has(id) || kept.has(id)) continue;
+    drop.add(id);
+    over -= 1;
+  }
+  return sorted.filter((visit) => !drop.has(visit.id));
 }
 
 /** The list as kept, visit by visit: a damaged visit is left out, and anything else is an empty list. */
@@ -187,6 +198,8 @@ const sameCatch = (a: VisitCatch, b: VisitCatch) => (a.key && b.key ? a.key === 
 export function applyVisitChanges(list: Visits, changes: readonly VisitChange[]): Visits {
   let visits = list.visits;
   let removed = list.removed;
+  /** The visits being fished: those begun or caught on in these changes, never trimmed away. */
+  const fished = new Set<string>();
   for (const change of changes) {
     if (change.generation !== list.generation) continue;
     const id = change.type === "begin" || change.type === "catch" ? change.visit.id : change.id;
@@ -204,6 +217,7 @@ export function applyVisitChanges(list: Visits, changes: readonly VisitChange[])
       continue;
     }
     if (found && found.endedAt !== null) continue;
+    fished.add(id);
     const base: Visit = found ?? { ...change.visit, endedAt: null, catches: [] };
     const next =
       change.type === "catch" && !base.catches.some((each) => sameCatch(each, change.catch))
@@ -211,35 +225,59 @@ export function applyVisitChanges(list: Visits, changes: readonly VisitChange[])
         : base;
     visits = found ? visits.map((visit, each) => (each === index ? next : visit)) : [next, ...visits];
   }
-  return { ...list, removed, visits: trim(visits) };
+  return { ...list, removed, visits: trim(visits, fished) };
 }
 
 export interface VisitStorage {
   read(): unknown;
-  write(visits: Visits): void;
+  /** Says false when it could not write. */
+  write(visits: Visits): boolean;
 }
 
 /**
  * One tab's hold on the past visits, as CatchStore is on the log: each change is made to the list as
- * stored at that moment and written at once; a list another tab wrote is taken up as it is.
+ * stored at that moment and written at once; a list another tab wrote is taken up with this tab's
+ * unwritten changes on top. A change that could not be written (storage full or blocked) is kept
+ * (`unsaved`) and written with the next, so a later change never writes over it.
  */
 export class VisitStore {
   private storage: VisitStorage;
   private now: () => number;
+  private pending: VisitChange[] = [];
+  /** The list as last read or written, without this tab's unwritten changes. */
+  private base: Visits;
   visits: Visits;
+  /** Some of this tab's changes, or its reset, could not be written: they are shown, and written with the next. */
+  unsaved = false;
+  /**
+   * A reset made here that could not yet be written: until it is, the list as stored is taken to be this tab's empty
+   * one, so the next write writes the reset with any change made since, and never undoes it.
+   */
+  private resetting = false;
 
   constructor(storage: VisitStorage, now: () => number = Date.now) {
     this.storage = storage;
     this.now = now;
-    this.visits = readVisits(storage.read());
+    this.base = readVisits(storage.read());
+    this.visits = this.base;
   }
 
-  private change(change: VisitChange): Visits {
-    const raw = this.storage.read();
-    // Storage that cannot be read leaves this tab's own list to change.
-    const stored = raw === null || raw === undefined ? this.visits : readVisits(raw);
-    this.visits = applyVisitChanges(stored, [change]);
-    this.storage.write(this.visits);
+  private change(change: VisitChange | null): Visits {
+    const raw = this.resetting ? null : this.storage.read();
+    // Storage that cannot be read, or an unwritten reset of this tab's, leaves this tab's own list to change. (Changes
+    // another tab wrote meanwhile are written over: they came after Reset was pressed here.)
+    const stored = raw === null || raw === undefined ? this.base : readVisits(raw);
+    if (change) this.pending.push(change);
+    this.visits = applyVisitChanges(stored, this.pending);
+    if (!this.storage.write(this.visits)) {
+      this.base = stored;
+      this.unsaved = true;
+    } else {
+      this.base = this.visits;
+      this.pending = [];
+      this.unsaved = false;
+      this.resetting = false;
+    }
     return this.visits;
   }
 
@@ -273,7 +311,12 @@ export class VisitStore {
 
   /** Another tab wrote the list. */
   taken(value: unknown): Visits {
-    this.visits = readVisits(value);
+    const visits = readVisits(value);
+    // A list from before this tab's own unwritten reset is not taken up over it.
+    if (this.resetting && visits.generation < this.base.generation) return this.visits;
+    this.resetting = false;
+    this.base = visits;
+    this.visits = applyVisitChanges(this.base, this.pending);
     return this.visits;
   }
 
@@ -283,8 +326,16 @@ export class VisitStore {
     const stored = raw === null || raw === undefined ? this.visits : readVisits(raw);
     const removed = [...stored.removed, ...stored.visits.map((visit) => visit.id)].slice(-MOST_REMOVED);
     this.visits = emptyVisits(this.now(), Math.max(stored.generation, this.visits.generation) + 1, removed);
-    this.storage.write(this.visits);
+    this.base = this.visits;
+    this.pending = [];
+    this.resetting = !this.storage.write(this.visits);
+    this.unsaved = this.resetting;
     return this.visits;
+  }
+
+  /** Tries again to write changes that could not be written. */
+  retry(): Visits {
+    return this.resetting || this.pending.length > 0 ? this.change(null) : this.visits;
   }
 }
 
@@ -316,6 +367,8 @@ export interface SavedSession {
   hand: number;
   /** Casts made, for the time of day at Quick. */
   casts: number;
+  /** How many rods have been put out on the visit, ever (Rods.added). */
+  added: number;
   rods: SavedRod[];
   /**
    * The tab that holds the visit, and when it last said so: one tab at a time fishes a visit. Another tab that finds
@@ -323,7 +376,15 @@ export interface SavedSession {
    */
   owner: string;
   beat: number;
+  /**
+   * How many times it has been written, by any tab: a tab writes on only over the revision it last wrote or took up,
+   * so a tab that slept (or came back from the back-forward cache) never writes its older visit over a newer one.
+   */
+  rev: number;
 }
+
+/** Rods out at most before `added` was kept: an older save's rods were numbered below this. */
+const MOST_RODS_EVER_NUMBERED = 3;
 
 /** A hold on the visit in progress not renewed for this long has been let go (the tab closed, or the phone slept). */
 export const LEASE_MS = 15_000;
@@ -443,6 +504,11 @@ export function readSession(value: unknown): SavedSession | null {
   const hand =
     Number.isInteger(value.hand) && (value.hand as number) >= 0 && (value.hand as number) < rods.length ? (value.hand as number) : 0;
   const casts = Number.isInteger(value.casts) && (value.casts as number) >= 0 ? (value.casts as number) : 0;
+  // Saves from before the count was kept numbered a new rod by the rods out, never above two: they go on from three.
+  const added =
+    Number.isInteger(value.added) && (value.added as number) >= rods.length && (value.added as number) < 1e6
+      ? (value.added as number)
+      : MOST_RODS_EVER_NUMBERED;
   return {
     version: 1,
     id: value.id,
@@ -453,9 +519,11 @@ export function readSession(value: unknown): SavedSession | null {
     savedAt: value.savedAt,
     hand,
     casts,
+    added,
     rods,
     owner: isWord(value.owner, 64) ? value.owner : "",
     beat: isTime(value.beat) ? value.beat : 0,
+    rev: Number.isInteger(value.rev) && (value.rev as number) >= 0 ? (value.rev as number) : 0,
   };
 }
 

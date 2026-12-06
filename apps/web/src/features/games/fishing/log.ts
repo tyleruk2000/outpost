@@ -167,60 +167,99 @@ export function addCatches(log: Log, catches: readonly Catch[]): Log {
   return next;
 }
 
-/** Where the log is kept: in the game, this browser's storage; in tests, anything. */
+/** Where the log is kept: in the game, this browser's storage; in tests, anything. `write` says false when it could not. */
 export interface LogStorage {
   read(): unknown;
-  write(log: Log): void;
+  write(log: Log): boolean;
 }
 
 /**
  * One tab's hold on the catch log. A catch is added to the log as stored at that moment, then
  * written; a log another tab wrote is taken up (`taken`) with this tab's unwritten catches on top.
- * A reset writes an empty log of a new epoch.
+ * A catch that could not be written (storage full or blocked) stays unwritten (`unsaved`) and is
+ * written with the next, so a later catch never writes over it. A reset writes an empty log of a new epoch.
  */
 export class CatchStore {
   private pending: Catch[] = [];
   private storage: LogStorage;
   private now: () => number;
+  /** The log as last read or written, without this tab's unwritten catches. */
+  private base: Log;
   log: Log;
+  /** Some of this tab's catches, or its reset, could not be written: they are shown, and written with the next. */
+  unsaved = false;
+  /**
+   * A reset made here that could not yet be written: until it is, the log as stored is taken to be this tab's empty
+   * one (so catches made since count, rather than being left out as made before a reset), and the next write writes it.
+   */
+  private resetting = false;
 
   constructor(storage: LogStorage, now: () => number = Date.now) {
     this.storage = storage;
     this.now = now;
-    this.log = readLog(storage.read());
+    this.base = readLog(storage.read());
+    this.log = this.base;
+  }
+
+  /** The log as stored now; storage that cannot be read (a private window, blocked site data) leaves this tab's own. */
+  private stored(): Log {
+    // An unwritten reset of this tab's: its own empty log stands for what is stored. A retry then writes it over any
+    // catches another tab wrote meanwhile; acceptable, as they were made after Reset was pressed here.
+    if (this.resetting) return this.base;
+    const raw = this.storage.read();
+    return raw === null || raw === undefined ? this.base : readLog(raw);
   }
 
   /**
    * A fish landed: what it means for the log, as this tab sees it, and the log written with it. A catch whose key is
-   * already in the log (the same cast landed in another tab) changes nothing, and is said so (`repeat`).
+   * already in the log (the same cast landed in another tab) changes nothing, and is said so (`repeat`). A catch made
+   * before this tab saw a reset in another tab is left out (`dropped`), and is never a first or a best.
    */
-  record(bite: Bite, where: Catch["where"], key: string | null = null): Recorded & { repeat: boolean } {
-    const raw = this.storage.read();
-    const stored = raw === null || raw === undefined ? this.log : readLog(raw);
+  record(bite: Bite, where: Catch["where"], key: string | null = null): Recorded & { repeat: boolean; dropped: boolean } {
+    const stored = this.stored();
     if (key && (stored.keys.includes(key) || this.log.keys.includes(key))) {
+      this.base = stored;
+      this.log = addCatches(stored, this.pending);
+      return { log: this.log, first: false, best: false, repeat: true, dropped: false };
+    }
+    if (stored.generation !== this.log.generation) {
+      // Reset in another tab since this tab last looked: this catch, and any unwritten, belong to the log before it.
+      this.base = stored;
+      this.pending = [];
+      this.unsaved = false;
       this.log = stored;
-      return { log: stored, first: false, best: false, repeat: true };
+      return { log: stored, first: false, best: false, repeat: false, dropped: true };
     }
     const result = recordCatch(this.log, bite, where);
     this.pending.push({ bite, where, at: this.now(), generation: this.log.generation, key });
     this.flush();
-    return { ...result, log: this.log, repeat: false };
+    return { ...result, log: this.log, repeat: false, dropped: false };
   }
 
-  /** Writes this tab's catches into the log as stored now. */
+  /** Writes this tab's catches into the log as stored now; any that cannot be written are kept for the next write. */
   flush(): void {
-    const raw = this.storage.read();
-    // Storage that cannot be read (a private window, blocked site data) leaves this tab's own log to add to.
-    const stored = raw === null || raw === undefined ? this.log : readLog(raw);
+    const stored = this.stored();
     const merged = addCatches(stored, this.pending);
-    this.pending = [];
-    this.storage.write(merged);
     this.log = merged;
+    if (!this.storage.write(merged)) {
+      this.base = stored;
+      this.unsaved = this.resetting || this.pending.length > 0;
+      return;
+    }
+    this.pending = [];
+    this.base = merged;
+    this.unsaved = false;
+    this.resetting = false;
   }
 
   /** Another tab wrote the log: this tab shows it, with its own unwritten catches on top. */
   taken(value: unknown): Log {
-    this.log = addCatches(readLog(value), this.pending);
+    const log = readLog(value);
+    // A log from before this tab's own unwritten reset is not taken up over it.
+    if (this.resetting && log.generation < this.base.generation) return this.log;
+    this.resetting = false;
+    this.base = log;
+    this.log = addCatches(this.base, this.pending);
     return this.log;
   }
 
@@ -229,7 +268,15 @@ export class CatchStore {
     const stored = readLog(this.storage.read());
     this.pending = [];
     this.log = emptyLog(this.now(), Math.max(stored.generation, this.log.generation) + 1);
-    this.storage.write(this.log);
+    this.base = this.log;
+    this.resetting = !this.storage.write(this.log);
+    this.unsaved = this.resetting;
     return this.log;
+  }
+
+  /** Tries again to write catches that could not be written; says whether any are still unwritten. */
+  retry(): boolean {
+    if (this.resetting || this.pending.length > 0) this.flush();
+    return this.unsaved;
   }
 }

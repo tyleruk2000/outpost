@@ -47,6 +47,9 @@ export const PastVisits = memo(function PastVisits({
   data,
   visits,
   current,
+  inProgress,
+  busy,
+  onGoBack,
   onRemove,
   onAskReset,
 }: {
@@ -54,6 +57,15 @@ export const PastVisits = memo(function PastVisits({
   visits: Visits;
   /** The visit in progress, marked as now. */
   current: string | null;
+  /**
+   * Visits in progress but not fished here: one another tab holds, and one whose rods are still out at another place.
+   * Neither can be removed from here.
+   */
+  inProgress: { otherTab: string | null; elsewhere: string | null };
+  /** A cast being made or a fish being played: no visit can be gone back to. */
+  busy: boolean;
+  /** Going back to a visit's place: true when it was taken in hand here (asked first), so the link is not followed. */
+  onGoBack: (visit: Visit) => boolean;
   onRemove: (id: string) => void;
   onAskReset: () => void;
 }) {
@@ -88,19 +100,35 @@ export const PastVisits = memo(function PastVisits({
                   {PACE_NAMES[visit.pace]} · {dayWords(visit.startedAt)}, {timeWords(visit.startedAt)}
                   {visit.id === current
                     ? " · now"
-                    : visit.endedAt
-                      ? ` to ${dayWords(visit.endedAt) === dayWords(visit.startedAt) ? "" : `${dayWords(visit.endedAt)}, `}${timeWords(visit.endedAt)}`
-                      : ""}
+                    : visit.id === inProgress.otherTab
+                      ? " · now, in another tab"
+                      : visit.id === inProgress.elsewhere
+                        ? " · rods still out"
+                        : visit.endedAt
+                          ? ` to ${dayWords(visit.endedAt) === dayWords(visit.startedAt) ? "" : `${dayWords(visit.endedAt)}, `}${timeWords(visit.endedAt)}`
+                          : ""}
                 </span>
                 <span className="text-small text-ink-muted">{caughtWords(data, visit)}</span>
               </div>
               <div className="flex gap-2">
-                <Button asChild variant="secondary" size="sm">
-                  <Link to={visitHref(visit)} aria-label={`Go back to ${visit.place.name}, place ${visit.place.seed}`}>
+                {busy ? (
+                  <Button variant="secondary" size="sm" disabled aria-label={`Go back to ${visit.place.name}, place ${visit.place.seed}`}>
                     Go back
-                  </Link>
-                </Button>
-                {visit.id === current ? null : (
+                  </Button>
+                ) : (
+                  <Button asChild variant="secondary" size="sm">
+                    <Link
+                      to={visitHref(visit)}
+                      aria-label={`Go back to ${visit.place.name}, place ${visit.place.seed}`}
+                      onClick={(event) => {
+                        if (onGoBack(visit)) event.preventDefault();
+                      }}
+                    >
+                      Go back
+                    </Link>
+                  </Button>
+                )}
+                {visit.id === current || visit.id === inProgress.otherTab || visit.id === inProgress.elsewhere ? null : (
                   <Button
                     variant="ghost"
                     size="sm"
@@ -123,6 +151,45 @@ export const PastVisits = memo(function PastVisits({
     </Section>
   );
 });
+
+/** Asked before going back to a past visit's place packs up the visit in progress here. */
+export function GoThereDialog({
+  to,
+  here,
+  kept,
+  onCancel,
+  onGo,
+}: {
+  to: Visit | null;
+  here: string;
+  /** Whether the visit here is kept under Past visits (it has had a cast): a visit with none is not. */
+  kept: boolean;
+  onCancel: () => void;
+  onGo: (visit: Visit) => void;
+}) {
+  return (
+    <ConfirmDialog
+      open={to !== null}
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+      title="Pack up here and go there?"
+      description={
+        to
+          ? `Your rods are out at ${here}. Going to ${to.place.name}, place ${to.place.seed}, packs them up; ${
+              kept ? "the visit is kept under Past visits." : "nothing has been cast here, so no visit is kept."
+            }`
+          : ""
+      }
+      cancelLabel="Keep fishing here"
+      confirmLabel="Pack up and go"
+      confirmVariant="primary"
+      onConfirm={() => {
+        if (to) onGo(to);
+      }}
+    />
+  );
+}
 
 /** The one Reset: the catch log, the past visits, or both, after asking. */
 export function ResetDialog({

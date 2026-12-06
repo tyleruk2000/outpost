@@ -37,6 +37,7 @@ function browser() {
       read: () => (stored === null ? null : JSON.parse(stored)),
       write: (visits: Visits) => {
         stored = JSON.stringify(visits);
+        return true;
       },
     },
     tick: () => (now += 10),
@@ -119,6 +120,64 @@ describe("past visits", () => {
     expect(readVisits(shared.raw()).visits).toEqual([]);
   });
 
+  it("keep a change that could not be written, and write it with the next, never losing it", () => {
+    let stored: string | null = null;
+    let full = true;
+    const storage = {
+      read: () => (stored === null ? null : JSON.parse(stored)),
+      write: (visits: Visits) => {
+        if (full) return false;
+        stored = JSON.stringify(visits);
+        return true;
+      },
+    };
+    stored = JSON.stringify(emptyVisits());
+    let now = 100;
+    const store = new VisitStore(storage, () => (now += 10));
+    store.begin(visit("x1", 100));
+    store.caught(visit("x1", 100), roach, "x1:1");
+    expect(store.unsaved).toBe(true);
+    expect(store.visits.visits[0]!.catches).toHaveLength(1);
+    full = false;
+    store.caught(visit("x1", 100), roach, "x1:2");
+    expect(store.unsaved).toBe(false);
+    expect(readVisits(JSON.parse(stored!)).visits[0]!.catches.map((each) => each.key)).toEqual(["x1:1", "x1:2"]);
+  });
+
+  it("keep a reset that could not be written, write it on a retry or with the next change, and never undo it", () => {
+    let stored: string | null = null;
+    let full = false;
+    const storage = {
+      read: () => (stored === null ? null : JSON.parse(stored)),
+      write: (visits: Visits) => {
+        if (full) return false;
+        stored = JSON.stringify(visits);
+        return true;
+      },
+    };
+    let now = 100;
+    const store = new VisitStore(storage, () => (now += 10));
+    store.begin(visit("x1", 100));
+    full = true;
+    store.reset();
+    expect(store.unsaved).toBe(true);
+    expect(store.visits.visits).toEqual([]);
+    // A retry with nothing else pending writes the reset.
+    full = false;
+    store.retry();
+    expect(store.unsaved).toBe(false);
+    expect(readVisits(JSON.parse(stored!)).visits).toEqual([]);
+    // Unwritten again, then a change: written with the reset, which it does not undo, and is itself kept.
+    store.begin(visit("x2", 200));
+    full = true;
+    store.reset();
+    store.begin(visit("x3", 300));
+    full = false;
+    store.caught(visit("x3", 300), roach, "x3:1");
+    expect(store.unsaved).toBe(false);
+    expect(readVisits(JSON.parse(stored!)).visits.map((each) => [each.id, each.catches.length])).toEqual([["x3", 1]]);
+  });
+
   it("keep what comes after a reset even when the clock is then set back", () => {
     const shared = browser();
     let now = 1_700_000_000_000;
@@ -151,6 +210,27 @@ describe("past visits", () => {
     expect(list.visits.some((each) => each.id === "v6")).toBe(false);
     list = applyVisitChanges(list, [{ type: "remove", at: 999, generation: 0, id: "v50" }]);
     expect(list.visits.some((each) => each.id === "v50")).toBe(false);
+  });
+
+  it("never drop the newest visit, or the one being fished, to keep a hundred, even with nothing caught yet", () => {
+    let list = emptyVisits();
+    const fish = (id: string, at: number) => ({
+      type: "catch" as const,
+      at,
+      generation: 0,
+      visit: visit(id, at),
+      catch: { at, ...roach, key: `${id}:1` },
+    });
+    for (let index = 1; index <= MOST_VISITS; index += 1) list = applyVisitChanges(list, [fish(`v${index}`, index)]);
+    // A hundred with fish; a new visit begins, nothing caught yet: it is kept, and the oldest goes.
+    list = applyVisitChanges(list, [{ type: "begin", at: 1000, generation: 0, visit: visit("now", 1000) }]);
+    expect(list.visits).toHaveLength(MOST_VISITS);
+    expect(list.visits[0]!.id).toBe("now");
+    expect(list.visits.some((each) => each.id === "v1")).toBe(false);
+    // A visit begun in one tab that is older than one begun since in another is kept too while it is fished.
+    list = applyVisitChanges(list, [{ type: "begin", at: 1001, generation: 0, visit: visit("older", 500) }]);
+    expect(list.visits.some((each) => each.id === "older")).toBe(true);
+    expect(list.visits).toHaveLength(MOST_VISITS);
   });
 
   it("leave out a damaged visit or catch, and read anything else as no visits", () => {
@@ -207,9 +287,11 @@ describe("the visit in progress", () => {
       savedAt: 2_000,
       hand: 0,
       casts: 1,
+      added: 2,
       rods: [saveRod(rig, round)],
       owner: "tab-a",
       beat: 2_000,
+      rev: 4,
     };
   }
 
@@ -236,6 +318,16 @@ describe("the visit in progress", () => {
     ).toBeNull();
     expect(readSession("rubbish")).toBeNull();
     expect(readSession(null)).toBeNull();
+  });
+
+  it("keeps how many rods were ever put out on the visit, and reads an older save as past every number used", () => {
+    const session = kept();
+    expect(readSession(JSON.parse(JSON.stringify(session)))!.added).toBe(2);
+    const { added: _added, ...older } = session;
+    // Before the count was kept, a rod's number was at most two: an older save goes on from three, so no seed comes again.
+    expect(readSession(JSON.parse(JSON.stringify(older)))!.added).toBe(3);
+    expect(readSession({ ...session, added: 0 })!.added).toBe(3);
+    expect(readSession({ ...session, added: "many" })!.added).toBe(3);
   });
 });
 

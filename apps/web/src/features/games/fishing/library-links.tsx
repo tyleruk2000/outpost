@@ -19,9 +19,11 @@ const SHOWN = 3;
 export function LibraryLinks({ species }: { species: Species }) {
   const name = species.name;
   const [asked, setAsked] = useState(false);
-  const { data, isPending, isError } = useQuery({
+  const { data, isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ["search", "fishing", name],
-    queryFn: ({ signal }) => api.get<{ results: SearchResult[] }>("/api/search", { q: name, mode: "keyword", limit: 8 }, signal),
+    // Only reading matter is asked for (`kinds`), so places on the map cannot crowd it out of the few results asked for.
+    queryFn: ({ signal }) =>
+      api.get<{ results: SearchResult[] }>("/api/search", { q: name, mode: "keyword", kinds: [...READING].join(","), limit: 8 }, signal),
     enabled: asked,
     staleTime: 5 * 60_000,
     retry: false,
@@ -39,9 +41,14 @@ export function LibraryLinks({ species }: { species: Species }) {
           Looking in this Outpost&apos;s library…
         </p>
       ) : isError ? (
-        <p className="text-ink-muted" role="status">
-          The library could not be searched just now.
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-ink-muted" role="status">
+            The library could not be searched just now.
+          </p>
+          <Button variant="secondary" size="sm" loading={isFetching} onClick={() => void refetch()}>
+            Try again
+          </Button>
+        </div>
       ) : results.length === 0 ? (
         <p className="text-ink-muted" role="status">
           Nothing in this Outpost&apos;s library mentions &ldquo;{name}&rdquo;.

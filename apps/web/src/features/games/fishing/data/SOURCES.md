@@ -136,14 +136,47 @@ Generated, without the network, by `node scripts/fishing-food.mjs build` from
 | `food.fdcId`, `food.description` | The FoodData Central entry the figure is from, shown on the fish's page with a link that is followed only when pressed. |
 | `food.match`, `food.listedAs` | How the species was matched, by scientific name only, and the name the entry gives. `exact`: the same binomial (a subspecies counts only if it is the species' own form, so the Pacific herring entry is not used for the Atlantic herring). `synonym`: a former name or misspelling listed, with its reason, in `usda-synonyms.json` (11 names, such as *Salmo gairdneri* for the rainbow trout). `shared`: one entry for two species (Atlantic and Pacific halibut; white and yellow perch; black sea bass and Japanese sea bass), so the figure is the same for both. Where several raw entries match, wild is taken before farmed. No match → `null`, never estimated. |
 | `eat` | **Judgement**, from general knowledge, written in `scripts/fishing-species/edibility.json`: `yes` ("Eaten") where the fish is commonly eaten somewhere it is caught, `seldom` ("Not usually eaten") where it mostly is not, and `null` where we are not sure, when the page says nothing. A usual answer for each group, with the exceptions named species by species after going through all 481. It is about eating only: never about safety (the notes) or conservation (the IUCN status, said on its own line of the page as "many places limit or ban taking it; check the local rules"). |
-| `notes` | **Judgement**, general knowledge, each saying what the caution is and deferring to local health advice: `ciguatera` for named reef predators (groupers of *Epinephelus*, *Mycteroperca* and *Plectropomus*, reef snappers, amberjacks, trevallies, the great barracuda, the spangled emperor and the hogfish; not the small sea basses that share the family Serranidae); `mercury` for sharks, swordfish, marlins and sailfish, tilefish, king mackerel and the big tunas (bigeye, Atlantic, Pacific and southern bluefin, albacore), after United States FDA and EPA advice; `parasites` if eaten raw or undercooked, for every fish of fresh water and the trout and salmon; `roe` (a natural toxin) for barbel, the gars and the cabezon, whose eggs are poisonous: the only note that says something is not eaten. Every species and group named is checked to be in `species.json`. |
+| `notes` | Each says what the caution is and defers to local health advice. Given by the rules below, which `edibility.json` writes as entries: a rule that names a genus, family or group is applied to every species of ours in it by the build (`genus:`, `family:`, `@group`), never species by species, so none in it can be missed. `species.test.ts` checks that every species each entry covers, and every genus, family and species named in italics in the rules below, carries its note. |
+
+### The safety notes
+
+These are not a complete list of hazards, and the page says so wherever it shows them: no note does not
+mean a fish is safe to eat.
+
+- `ciguatera` (some reef and coastal predators can carry ciguatera): from US FDA Table 3-2 [1], every species of the genera it marks for ciguatera fish poisoning (CFP) as a whole, which are among ours the groupers *Epinephelus*, *Mycteroperca* and *Plectropomus*, the emperors *Lethrinus*, the jacks and trevallies *Caranx* and the jobfish *Aprion*; from the same table, the species *Sphyraena barracuda*, *Lachnolaimus maximus*, *Elagatis bipinnulata*, *Scomberomorus cavalla*, *Scomberomorus commerson*, *Lutjanus bohar*, *Lutjanus cyanopterus*, *Lutjanus griseus*, *Lutjanus sebae*, *Ocyurus chrysurus* (where FDA says the toxin was found in its research but not tied to illness), *Seriola dumerili* and *Seriola rivoliana*; *Seriola lalandi* (yellowtail kingfish) from the Queensland Government [2] and Japan's Ministry of Health, Labour and Welfare [3]; and, as this project's own judgement kept from the first pass, the rest of the amberjacks (*Seriola*), the golden trevally (*Gnathanodon speciosus*, a "trevally" of Queensland's list [2]) and the mutton snapper (*Lutjanus analis*). Not the small sea basses of the grouper family.
+- `mercury` (a big, long-lived predator holds more mercury): after the United States FDA and EPA advice on eating fish, every shark and every billfish (swordfish, marlins and sailfish: the groups `sharks` and `billfish`), the tilefish *Lopholatilus chamaeleonticeps*, the king mackerel *Scomberomorus cavalla*, and the big tunas *Thunnus obesus*, *Thunnus thynnus*, *Thunnus orientalis*, *Thunnus maccoyii* and *Thunnus alalunga*.
+- `roe` (its eggs are poisonous, cooked or not; the only note that says something is not eaten): judgement, general knowledge, for the barbel *Barbus barbus*, every gar (*Lepisosteidae*) and the cabezon *Scorpaenichthys marmoratus*.
+- `parasites` (if eaten raw or undercooked): judgement, general knowledge, for every fish of fresh water and every fish of the group `trout and salmon`.
+
+Sources for the notes, each read on 6 December 2026 with a plain user agent; only which species they
+name is used, and no wording is copied:
+
+1. US Food and Drug Administration, *Fish and Fishery Products Hazards and Controls Guidance*, June 2022
+   edition, Chapter 3, Table 3-2, "Potential vertebrate species-related hazards", natural toxin column
+   (https://www.fda.gov/media/80748/download). A US federal government work.
+2. Queensland Government, "Naturally occurring seafood toxins" (last updated 9 June 2021), which names
+   coral trout, Spanish mackerel, red emperor, wrasse, coral cod, surgeonfish, trevally and yellowtail
+   kingfish as fish that can carry ciguatera
+   (https://www.qld.gov.au/health/staying-healthy/food-pantry/food-safety-for-consumers/food-warnings-and-advice/seafood/naturally-occurring-seafood-toxins).
+3. Ministry of Health, Labour and Welfare, Japan, 自然毒のリスクプロファイル: 魚類: シガテラ毒 (natural toxin
+   risk profile: fish: ciguatera), which names *Seriola lalandi* among the species that cause it in Japan
+   (https://www.mhlw.go.jp/stf/seisakunitsuite/bunya/kenkou_iryou/shokuhin/syokuchu/poison/animal_det_02.html).
+
+Left without a note because no source above or other authority read says it for them, though some
+may well carry a hazard: the dogtooth tuna (FDA lists it with no natural toxin), the Mediterranean
+moray (FDA marks it as ichthyohaemotoxic, a toxin in the blood, not ciguatera, and its ciguatera risk
+differs by region), the silver trevally (*Pseudocaranx georgianus*, a fish of temperate New Zealand and
+southern Australian waters: the "trevally" of Queensland's list [2] is read, as this project's own judgement,
+as the tropical reef trevallies of Queensland's waters, which takes in the golden trevally but not this one;
+no source read names it), the other snappers (*Lutjanus*) and Spanish mackerels, the
+roe of the snow trout and of the Iberian barbel, and the other barracudas.
 
 A kcal figure is shown wherever FoodData Central has one, whatever the fish's conservation status.
 Nothing in play depends on this file, and no total is ever made for a catch.
 
 Coverage (build of 6 December 2026): kcal for 56 of 481 species (40 by the same name, 10 by a former
 name, rank or spelling, 6 from entries shared by two species); eaten 407, not usually eaten 25, not said 49;
-notes: parasites 225, mercury 31, ciguatera 22, roe 5.
+notes: parasites 225, mercury 31, ciguatera 34, roe 5.
 
 ## Known weak spots
 

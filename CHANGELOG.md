@@ -577,6 +577,16 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   apart, and a button to search this Outpost's library for it. One tab fishes a visit at a
   time, and a fish is never counted twice. No notifications, as a locked phone cannot be woken without a
   push service.
+- Fishing: a fish's page always says that its safety notes are not a complete list, or, for a
+  fish with none, that no note does not mean it is safe to eat, so check local advice before
+  eating a fish you have caught. The notes are given by genus and family as their sources
+  (US FDA, the Queensland Government, Japan's health ministry) name them, and listed with those
+  sources.
+- Fishing: **Go back** to a past visit's place while a visit is in progress asks first ("Pack up
+  here and go there?"), and says whether the visit here is kept; it cannot be pressed mid-fight.
+- Fishing: when the catch log, past visits or the visit in progress cannot be saved on this
+  device (storage full or blocked), the page says so, keeps them, and tries again until they are
+  saved.
 
 #### Frequencies to listen to (Radio)
 
