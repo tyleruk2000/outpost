@@ -103,16 +103,17 @@ test.describe("on a phone", () => {
         "Radio",
         "/radio",
         [
+          // In the order the Radio screen lists them.
+          ["Frequencies to listen to", "/radio/frequencies"],
+          ["Heard on the radio", "/radio/heard"],
+          ["Satellites", "/radio/satellites"],
+          ["Licences and band plans", "/radio/licences"],
+          ["Morse trainer", "/radio/morse"],
+          ["Repeaters", "/radio/repeaters"],
           ["HF propagation", "/radio/propagation"],
           ["HF coverage", "/radio/coverage"],
           ["Communication plans", "/radio/plans"],
           ["Contact log", "/radio/log"],
-          ["Repeaters", "/radio/repeaters"],
-          ["Morse trainer", "/radio/morse"],
-          ["Frequencies to listen to", "/radio/frequencies"],
-          ["Satellites", "/radio/satellites"],
-          ["Licences and band plans", "/radio/licences"],
-          ["Heard on the radio", "/radio/heard"],
         ],
       ],
       [

@@ -201,6 +201,22 @@ describe("browsing on a phone, wired", () => {
     expect(calls.editMarker).toHaveBeenCalledWith(PLACE, false);
   });
 
+  it("shows a place being saved or changed in the wide panel's Places when the screen widens, rather than out of sight", () => {
+    const { wrapper, input, calls } = harness();
+    const { rerender } = renderHook(
+      ({ wide }) => {
+        const browse = useBrowse();
+        const base = input(wide, [PLACE], browse);
+        return usePhoneBrowse({ ...base, place: { ...base.place, draft: { ...draftOf(PLACE), note: "Typed" } } });
+      },
+      { wrapper, initialProps: { wide: false } },
+    );
+    expect(calls.setPanel).not.toHaveBeenCalled();
+    rerender({ wide: true });
+    const update = calls.setPanel.mock.calls.at(-1)?.[0] as (current: { open: boolean; tab: string }) => unknown;
+    expect(update({ open: false, tab: "maps" })).toEqual({ open: true, tab: "places" });
+  });
+
   it("brings back the card a form was opened from only for that form: not for a new place after it was saved", () => {
     const { wrapper, input } = harness();
     const NEW: PlaceDraft = { name: "", note: "", color: "teal", icon: "pin", isFavorite: false, lat: 51, lon: -1 };

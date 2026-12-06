@@ -105,7 +105,13 @@ export function DirectionsPicker({
   const box = useBoxOf(over, open);
   const layerRef = useRef<HTMLDivElement>(null);
   usePickerFrame(layerRef, open, !over, () => directions.closePicker());
-  const query = useDebounced(text.trim(), 180);
+  /**
+   * The words typed, as they are: the saved places for them are listed at once, so that the list in sight is always the
+   * one for the words in the field (a row pressed straight after the last key is the row it says). Only the question to
+   * the server for places found waits until typing pauses (`query`).
+   */
+  const typed = text.trim();
+  const query = useDebounced(typed, 180);
   const label = picker ? (picker.adding ? `Stop ${picker.index}` : pointLabel(picker.index, points.length)) : "To";
   const forStart = picker !== null && picker.index === 0 && !picker.adding;
   // Distances are from the start. For the start itself they are from where the person last was (the map's view when
@@ -120,15 +126,15 @@ export function DirectionsPicker({
   /** The ends last chosen, under Where I am and Home until something is typed: saved places as they are now. */
   const recentEnds = directions.recent.ends;
   const recents = useMemo<RecentEnd[]>(
-    () => (open && query.length < 2 ? recentRows(recentEnds, { markers, home }) : []),
-    [open, query, recentEnds, markers, home],
+    () => (open && typed.length < 2 ? recentRows(recentEnds, { markers, home }) : []),
+    [open, typed, recentEnds, markers, home],
   );
   const [removed, setRemoved] = useState("");
   // biome-ignore lint/correctness/useExhaustiveDependencies: what was said last time is not said again on opening
   useEffect(() => setRemoved(""), [open]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the first row is in hand again whenever the words change
-  useEffect(() => setActiveKey(null), [query]);
+  useEffect(() => setActiveKey(null), [typed]);
 
   const rows = useMemo<Row[]>(() => {
     if (!picker) return [];
@@ -155,7 +161,7 @@ export function DirectionsPicker({
           },
         ]
       : [];
-    if (query.length < 2) {
+    if (typed.length < 2) {
       const homeRow: Row[] =
         home && !markers.some((marker) => samePlace(marker, home))
           ? [
@@ -192,20 +198,20 @@ export function DirectionsPicker({
       return [onMap, ...here, ...homeRow, ...saved];
     }
     const results = buildSearchResults({
-      query,
-      coordinate: search.data && search.data.query === query ? search.data.coordinate : null,
+      query: typed,
+      coordinate: search.data && search.data.query === typed ? search.data.coordinate : null,
       otherReadings: search.data?.otherReadings,
       // Only the answer for these words: places found for the words before would be swapped out under the finger.
-      places: search.data && search.data.query === query ? search.data.places : [],
+      places: search.data && search.data.query === typed ? search.data.places : [],
       markers: [...markers],
       tracks: [],
       center: from,
     }).filter((result) => result.position !== null);
     // For the end and the stops, saved places and places found are one list, nearest the start first (exact names first).
-    const ranked = forStart ? results : rankFromStart(results, query);
+    const ranked = forStart ? results : rankFromStart(results, typed);
     // Places found arrive after the saved places: those already shown keep their places, the new ones go under them.
-    const ordered = shown.current.query === query ? keepShown(shown.current.keys, ranked) : ranked;
-    shown.current = { query, keys: ordered.map((result) => result.key) };
+    const ordered = shown.current.query === typed ? keepShown(shown.current.keys, ranked) : ranked;
+    shown.current = { query: typed, keys: ordered.map((result) => result.key) };
     const found = ordered.slice(0, MAX_LISTED).map(
       (result): Row => ({
         key: result.key,
@@ -232,16 +238,17 @@ export function DirectionsPicker({
       }),
     );
     return [...found, onMap];
-  }, [picker, query, search.data, markers, home, from, units, directions, forStart, whereIAm, onWhereIAm, recents]);
+  }, [picker, typed, search.data, markers, home, from, units, directions, forStart, whereIAm, onWhereIAm, recents]);
 
-  const searching = query.length >= 2 && search.isFetching;
-  const failed = query.length >= 2 && search.isError && rows.length <= 1;
-  const nothing = query.length >= 2 && !search.isFetching && !search.isError && rows.length <= 1;
+  // Still looking while the words typed have not been asked about yet, as while their answer is on its way.
+  const searching = typed.length >= 2 && (typed !== query || search.isFetching);
+  const failed = typed.length >= 2 && !searching && search.isError && rows.length <= 1;
+  const nothing = typed.length >= 2 && !searching && !search.isError && rows.length <= 1;
 
   const at = activeKey === null ? -1 : rows.findIndex((row) => row.key === activeKey);
   const active = Math.max(0, at);
   /** A row is in hand: the first once something is typed, or the one the arrows moved to. */
-  const highlighted = query.length >= 2 || at >= 0;
+  const highlighted = typed.length >= 2 || at >= 0;
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
@@ -274,7 +281,7 @@ export function DirectionsPicker({
         row.disabled ? "cursor-default" : "cursor-pointer hover:bg-surface active:bg-surface-strong",
         index === active && highlighted && "bg-surface-strong",
         // Choose on the map, before anything is typed, is the large first row: the answer to "where am I" at http.
-        row.action && (query.length < 2 && forStart ? "min-h-16 bg-surface" : "min-h-12"),
+        row.action && (typed.length < 2 && forStart ? "min-h-16 bg-surface" : "min-h-12"),
       )}
     >
       {row.icon}

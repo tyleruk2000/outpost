@@ -498,6 +498,20 @@ describe("Directions on a phone", () => {
     expect(await screen.findByRole("button", { name: "To: Chamonix. Change" })).toBeInTheDocument();
   });
 
+  it("lists the saved places for the words typed at once, not the list from before them while the search waits", async () => {
+    serve({ found: { after: 400 } });
+    show();
+    await userEvent.click(screen.getByRole("button", { name: "Open directions" }));
+    const picker = screen.getByRole("dialog", { name: "Where to?" });
+    await userEvent.type(within(picker).getByRole("combobox"), "Reim");
+    // Straight after the last key, before the places found are asked for: a row pressed now is the row it says.
+    const options = within(picker).getAllByRole("option");
+    expect(options[0]).toHaveTextContent(/^Reims/);
+    expect(within(picker).queryByRole("option", { name: /^Chamonix/ })).toBeNull();
+    await userEvent.click(options[0]!);
+    expect(await screen.findByRole("button", { name: "To: Reims. Change" })).toBeInTheDocument();
+  });
+
   it("takes where the device is when it can say", async () => {
     whereIAm = { state: "ready" };
     serve();

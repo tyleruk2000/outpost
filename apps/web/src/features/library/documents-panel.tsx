@@ -297,6 +297,13 @@ export default function DocumentsPanel() {
   // Type and Sort rows, so that on a small phone the button and the address are in view together) and the screen
   // is scrolled to start at the row.
   const toolbarRef = useRef<HTMLDivElement>(null);
+  // Opened on its own in an empty library, the panel stays there: saving the first page fills the library, and a panel
+  // moved to the toolbar would be a new one, its "Saved" and link lost. Pinned that way only: under the buttons, it goes
+  // on its own when the library empties (the toolbar is gone with it), rather than out of sight.
+  const openedEmpty = useRef<boolean | null>(null);
+  if (!savingPage || !facets.data) openedEmpty.current = null;
+  else if (openedEmpty.current === null) openedEmpty.current = libraryEmpty;
+  const pageAlone = savingPage && (libraryEmpty || openedEmpty.current === true);
   const savePageButton = (
     <Button aria-expanded={savingPage} onClick={() => setSavingPage(!savingPage)}>
       <Globe /> Save a web page
@@ -329,7 +336,7 @@ export default function DocumentsPanel() {
               {savePageButton}
               {addButton}
             </div>
-            {savingPage ? (
+            {savingPage && !pageAlone ? (
               <SaveWebPagePanel onClose={() => setSavingPage(false)} opener={toolbarRef} className="mt-1 basis-full md:order-last" />
             ) : null}
             {/* The filters wrap onto a second line rather than scrolling sideways: Type, Category and Tag together are wider
@@ -390,7 +397,7 @@ export default function DocumentsPanel() {
         </>
       )}
 
-      {savingPage && libraryEmpty ? <SaveWebPagePanel onClose={() => setSavingPage(false)} className="mb-6" /> : null}
+      {pageAlone ? <SaveWebPagePanel onClose={() => setSavingPage(false)} className="mb-6" /> : null}
 
       <UploadTray
         items={uploads}

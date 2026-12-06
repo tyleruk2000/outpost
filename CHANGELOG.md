@@ -440,8 +440,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   open is kept as a new one, and a message says so, rather than Save failing every time.
   Smaller things: Back straight after a tool chosen from Tools puts it down rather than
   leaving Maps; **Use this point** just after a press takes the point pressed; Measure's
-  **Save as a route** saves once the route is named; a place's raise handle is 44 px; and on
+  **Save as a route** saves once the route is named; a place's raise handle is 44 px, its sheet no taller for it; and on
   a wide screen Directions or an area to keep offline asks first about a route being drawn.
+  A saved place moved with the cross on a phone and not saved is asked about too before a
+  link, a saved recording, another screen or a reload takes its place; **Use this point** while the map is still
+  gliding to a press takes the point pressed; and a place's form in hand when a phone's
+  screen widens is shown in the wide panel's Places.
 - Place names, roads and postcodes for Great Britain from OS Open Names (OGL), on a
   press, with postcode search however typed.
 - The height of the ground under the pointer or at the centre (`GET /api/maps/height`),

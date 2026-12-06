@@ -122,5 +122,9 @@ describe("the credits under a map", () => {
     const measure = document.querySelector("[data-credits-measure]")!;
     expect(measure.closest("[aria-hidden=true]")).not.toBeNull();
     expect(measure.querySelectorAll("a, button")).toHaveLength(0);
+    // Its line is read from its scroll width, the measure itself no wider than nothing: an unseen line of words laid out
+    // past the edge of the map reached past the right of a 320 px screen (the nuclear map at 150% text).
+    expect(measure.className).toMatch(/(^|\s)w-0(\s|$)/);
+    expect(measure.className).toMatch(/(^|\s)overflow-hidden(\s|$)/);
   });
 });

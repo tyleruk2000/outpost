@@ -95,7 +95,8 @@ for (const size of ["24px", "32px"]) {
         ["/radio/propagation", () => page.getByRole("button", { name: /choose on the map/ }).first()],
         ["/radio/coverage", () => page.getByRole("link", { name: "One path, in the planner" })],
         [`/radio/plans/${plan.id}`, () => page.getByText(/share of days$/).first()],
-        ["/radio/repeaters", () => page.getByRole("button", { name: /Import the file from/ }).first()],
+        // Get a list folds its countries on a phone with no home to go by: its heading is what is in sight once it is read.
+        ["/radio/repeaters", () => page.getByRole("group", { name: "The north" })],
         ["/radio/morse?tab=receive", () => page.getByRole("group", { name: "Koch lesson" })],
         ["/radio/morse?tab=send", () => page.getByRole("group", { name: "Keyer speed" })],
         // With no radio licence set in Settings, the callsign is one to practise with.

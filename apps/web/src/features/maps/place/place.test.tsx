@@ -120,6 +120,35 @@ function Harness({ engine, start, saved, hand, onDraft, outside }: HarnessProps)
   );
 }
 
+/** A saved place being moved with the cross; `outside` is what would take its place, through its gate. */
+function Moving({ phone, outside }: { phone: boolean; outside: () => void }) {
+  const [draft, setDraft] = useState<PlaceDraft | null>(null);
+  const [moving, setMoving] = useState<{ id: string; lat: number; lon: number } | null>({ id: SAVED.id, lat: 51, lon: -1 });
+  // As the Maps screen hands it in: the place being moved as it is saved.
+  // biome-ignore lint/suspicious/noExplicitAny: the fake engine has what the hook uses
+  const task = usePlaceTask({ engine: fakeEngine() as any, phone, draft, setDraft, moving, setMoving, saved: SAVED });
+  return (
+    <>
+      <p>{moving ? `Moving to ${moving.lat}` : "Not moving"}</p>
+      <button type="button" onClick={() => setMoving((current) => (current ? { ...current, lat: 51.01 } : current))}>
+        Move it
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          task.leave(() => {
+            setMoving(null);
+            outside();
+          })
+        }
+      >
+        The recording is saved
+      </button>
+      <PlaceQuestion saved={SAVED} task={task} />
+    </>
+  );
+}
+
 function Widening({ phone }: { phone: boolean }) {
   const [draft, setDraft] = useState<PlaceDraft | null>({ ...draftOf(SAVED), note: "Changed" });
   const [moving, setMoving] = useState<{ id: string; lat: number; lon: number } | null>(null);
@@ -142,6 +171,21 @@ function Maps() {
       </button>
       <Link to="/settings/appearance">Settings → Appearance</Link>
       <PlaceLeaveGuard draft={draft} saved={SAVED} />
+    </>
+  );
+}
+
+/** Maps with a saved place being moved with the cross, and a link to another screen. */
+function MovingMaps({ phone }: { phone: boolean }) {
+  const [moving, setMoving] = useState({ id: SAVED.id, lat: 51, lon: -1 });
+  return (
+    <>
+      <h1>Maps</h1>
+      <button type="button" onClick={() => setMoving((current) => ({ ...current, lat: 51.01 }))}>
+        Move it
+      </button>
+      <Link to="/settings/appearance">Settings → Appearance</Link>
+      <PlaceLeaveGuard draft={null} saved={SAVED} moving={moving} phone={phone} />
     </>
   );
 }
@@ -284,6 +328,28 @@ describe("a place as a task on a phone", () => {
     expect(draft).toBeNull();
   });
 
+  it("asks the same of a saved place moved with the cross on a phone and not saved: a move is a change too", async () => {
+    const outside = vi.fn();
+    const { unmount } = render(<Moving phone outside={outside} />);
+    // Not moved yet: nothing to lose.
+    await userEvent.click(screen.getByRole("button", { name: "The recording is saved" }));
+    expect(outside).toHaveBeenCalledOnce();
+    unmount();
+
+    outside.mockClear();
+    render(<Moving phone outside={outside} />);
+    await userEvent.click(screen.getByRole("button", { name: "Move it" }));
+    await userEvent.click(screen.getByRole("button", { name: "The recording is saved" }));
+    const question = screen.getByRole("alertdialog", { name: "Discard the changes to “Hut”?" });
+    await userEvent.click(within(question).getByRole("button", { name: "Keep editing" }));
+    expect(outside).not.toHaveBeenCalled();
+    expect(screen.getByText("Moving to 51.01")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "The recording is saved" }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard changes" }));
+    expect(outside).toHaveBeenCalledOnce();
+    expect(screen.getByText("Not moving")).toBeInTheDocument();
+  });
+
   it("hears Escape with Directions' picker mounted and put away, as it is on every Maps screen", async () => {
     const onClose = vi.fn();
     render(
@@ -389,5 +455,44 @@ describe("leaving Maps with a place changed", () => {
     await act(() => router.navigate(-1));
     await userEvent.click(await screen.findByRole("button", { name: "Leave without saving" }));
     expect(await screen.findByRole("heading", { name: "Home" })).toBeInTheDocument();
+  });
+
+  it("asks before another screen with a saved place moved with the cross on a phone and not saved", async () => {
+    const router = createMemoryRouter(
+      [
+        { path: "/maps", element: <MovingMaps phone /> },
+        { path: "/settings/appearance", element: <h1>Appearance</h1> },
+      ],
+      { initialEntries: ["/maps"] },
+    );
+    render(<RouterProvider router={router} />);
+    await userEvent.click(screen.getByRole("button", { name: "Move it" }));
+    await userEvent.click(screen.getByRole("link", { name: "Settings → Appearance" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
+    expect(ask).toHaveTextContent("The changes to “Hut” are not saved yet.");
+    await userEvent.click(within(ask).getByRole("button", { name: "Leave without saving" }));
+    expect(await screen.findByRole("heading", { name: "Appearance" })).toBeInTheDocument();
+  });
+
+  it("goes at once with a place taken up to be moved and not moved, or moved on a wide screen, as the gate does", async () => {
+    const cases: [phone: boolean, move: boolean][] = [
+      [true, false],
+      [false, true],
+    ];
+    for (const [phone, move] of cases) {
+      const router = createMemoryRouter(
+        [
+          { path: "/maps", element: <MovingMaps phone={phone} /> },
+          { path: "/settings/appearance", element: <h1>Appearance</h1> },
+        ],
+        { initialEntries: ["/maps"] },
+      );
+      const { unmount } = render(<RouterProvider router={router} />);
+      if (move) await userEvent.click(screen.getByRole("button", { name: "Move it" }));
+      await userEvent.click(screen.getByRole("link", { name: "Settings → Appearance" }));
+      expect(await screen.findByRole("heading", { name: "Appearance" })).toBeInTheDocument();
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      unmount();
+    }
   });
 });

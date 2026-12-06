@@ -12,7 +12,7 @@ const { MapEngine } = await import("./engine");
 
 function engineWith(reduced: boolean) {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: reduced && query.includes("reduce"), media: query }));
-  const map = { easeTo: vi.fn(), jumpTo: vi.fn() };
+  const map = { easeTo: vi.fn(), jumpTo: vi.fn(), once: vi.fn() };
   const engine = Object.create(MapEngine.prototype) as InstanceType<typeof MapEngine>;
   Object.assign(engine, { map });
   return { engine, map };
@@ -78,6 +78,34 @@ describe("pressing the map to move the cross", () => {
     // With nothing waiting, it is the centre as it is.
     expect(engine.settledCenter()).toEqual({ lat: 45.9, lon: expect.closeTo(6.87, 6) });
     expect(map.jumpTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes the point pressed while the map is still gliding there, not a centre on the way", () => {
+    vi.useFakeTimers();
+    const { engine, map } = engineWith(false);
+    let centre = { lng: 6.8, lat: 45.8 };
+    const ended: (() => void)[] = [];
+    Object.assign(map, {
+      getCenter: () => centre,
+      once: (_name: "moveend", handler: () => void) => ended.push(handler),
+      easeTo: vi.fn(() => {
+        // Part of the way there when Use this point is pressed.
+        centre = { lng: 6.83, lat: 45.85 };
+      }),
+      jumpTo: vi.fn(({ center }: { center: [number, number] }) => {
+        centre = { lng: center[0], lat: center[1] };
+      }),
+    });
+    engine.moveCrossTo({ lat: 45.9, lon: 6.87 });
+    vi.advanceTimersByTime(300);
+    expect(map.easeTo).toHaveBeenCalled();
+    expect(engine.settledCenter()).toEqual({ lat: 45.9, lon: expect.closeTo(6.87, 6) });
+    // A glide that has ended (or a drag stopped it) leaves the centre to be taken as it is.
+    engine.moveCrossTo({ lat: 45.9, lon: 6.87 });
+    vi.advanceTimersByTime(1000);
+    for (const handler of ended.splice(0)) handler();
+    centre = { lng: 6.7, lat: 45.7 };
+    expect(engine.settledCenter()).toEqual({ lat: 45.7, lon: expect.closeTo(6.7, 6) });
   });
 
   it("is what a press does while Directions or a place is choosing with the cross, and only then", () => {

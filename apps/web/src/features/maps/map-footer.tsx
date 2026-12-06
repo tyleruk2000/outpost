@@ -331,7 +331,9 @@ function CreditsMeasure({ credits, measure }: { credits: Credit[]; measure: RefO
   const words = lead.parts.map((part) => part.text).join("") + (credits.length > 1 ? ` · ${credits.length - 1} more` : "");
   return (
     <span aria-hidden className="pointer-events-none invisible absolute right-0 bottom-0 h-0 w-0 overflow-hidden">
-      <span ref={measure} data-credits-measure="" className="inline-block px-1.5 text-micro leading-snug whitespace-nowrap">
+      {/* No wider than nothing, its line read from its scroll width: laid out at its own width it reached past the right
+          of a narrow screen, unseen. */}
+      <span ref={measure} data-credits-measure="" className="block w-0 overflow-hidden px-1.5 text-micro leading-snug whitespace-nowrap">
         {words}
       </span>
     </span>

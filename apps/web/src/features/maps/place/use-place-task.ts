@@ -8,7 +8,7 @@
  * comes to rest, the place is put at its centre. The map is first brought round so that the cross
  * is on the place as it stands.
  */
-import type { MarkerDto } from "@outpost/shared";
+import { haversineMeters, type MarkerDto } from "@outpost/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CloseResult } from "../back/back-stack";
 import type { LatLon } from "../lib/geo";
@@ -17,6 +17,14 @@ import { isDraftChanged, type PlaceDraft } from "../panels/places";
 
 type PlaceEngine = Pick<MapEngine, "getCenter" | "flyTo" | "on"> & Partial<Pick<MapEngine, "settledCenter">>;
 type Moving = { id: string; lat: number; lon: number };
+
+/**
+ * A saved place moved with the cross on a phone (1 m or more from where it is saved) and not saved: a change, asked about
+ * before anything drops it. A wide screen's pin is not: it is moved by dragging, not with the cross.
+ */
+export function isMoveUnsaved(phone: boolean, moving: Moving | null | undefined, saved: MarkerDto | undefined): boolean {
+  return Boolean(phone && moving && saved && haversineMeters(saved.lat, saved.lon, moving.lat, moving.lon) >= 1);
+}
 
 const rounded = (position: LatLon) => ({ lat: Number(position.lat.toFixed(6)), lon: Number(position.lon.toFixed(6)) });
 
@@ -37,7 +45,7 @@ export function usePlaceTask({
   /** A saved place being moved from its card or the map's menu: on a phone, always chosen with the cross. */
   moving: Moving | null;
   setMoving: (next: (current: Moving | null) => Moving | null) => void;
-  /** The place as it is saved, when a saved one is being changed: what "changed" is measured against. */
+  /** The place as it is saved, when a saved one is being changed or moved: what "changed" is measured against. */
   saved?: MarkerDto;
 }) {
   const [choosing, setChoosing] = useState(false);
@@ -110,8 +118,8 @@ export function usePlaceTask({
     setAsking({ next: close });
     return "refused";
   }, []);
-  const latest = useRef({ draft, saved });
-  latest.current = { draft, saved };
+  const latest = useRef({ draft, saved, moving, phone });
+  latest.current = { draft, saved, moving, phone };
 
   return {
     asking: asking !== null,
@@ -121,12 +129,13 @@ export function usePlaceTask({
     /**
      * The one gate for whatever would end the place from outside its task (a link, quick search, a recording saved, a
      * card opened from a list, another thing taken up): with changes not saved it asks first (Keep editing / Discard),
-     * and Discard throws the place away and goes on; with none it goes on at once.
+     * and Discard throws the place away and goes on; with none it goes on at once. A saved place moved with the cross on
+     * a phone and not saved is a change too: its own way out keeps the move in its form, so nothing else may drop it.
      */
     leave: useCallback(
       (then: () => void): CloseResult => {
-        const { draft: now, saved: was } = latest.current;
-        return requestClose(now !== null && isDraftChanged(now, was), then);
+        const { draft: now, saved: was, moving: move, phone: onPhone } = latest.current;
+        return requestClose((now !== null && isDraftChanged(now, was)) || isMoveUnsaved(onPhone, move, was), then);
       },
       [requestClose],
     ),
@@ -137,13 +146,14 @@ export function usePlaceTask({
       const then = asking?.next;
       setAsking(null);
       setDraft(() => null);
+      setMoving(() => null);
       discarding.current = true;
       try {
         then?.();
       } finally {
         discarding.current = false;
       }
-    }, [asking, setDraft]),
+    }, [asking, setDraft, setMoving]),
     choosing,
     following,
     renaming,

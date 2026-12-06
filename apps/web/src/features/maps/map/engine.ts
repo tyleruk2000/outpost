@@ -665,26 +665,34 @@ export class MapEngine {
       if (this.destroyed) return;
       const center: [number, number] = [position.lon, position.lat];
       const made = { originalEvent: { type: "press" } };
-      if (prefersReducedMotion()) this.map.jumpTo({ center }, made);
-      else this.map.easeTo({ center, duration: 200 }, made);
+      if (prefersReducedMotion()) return this.map.jumpTo({ center }, made);
+      this.map.easeTo({ center, duration: 200 }, made);
+      // Still on its way there while it glides (until it ends, or is stopped by a drag): Use this point then takes where
+      // it is going, not a centre on the way.
+      this.gliding = position;
+      this.map.once("moveend", () => {
+        if (this.gliding === position) this.gliding = null;
+      });
     }, PRESS_SETTLE_MS);
   }
   private lastPress = 0;
   private pressMove: number | undefined;
   /** Where a press waiting to move the cross will bring it. */
   private pressTarget: LatLon | null = null;
+  /** Where the glide of a press is taking the cross, while it lasts. */
+  private gliding: LatLon | null = null;
 
   /**
    * The point under the cross, for "Use this point": a press still waiting to move the cross there (`moveCrossTo`) is
-   * carried out at once first, so that a press and then Use this point straight after takes the point pressed.
+   * carried out at once first, and one gliding there is brought to its end, so that a press and then Use this point straight
+   * after takes the point pressed.
    */
   settledCenter(): LatLon {
-    const target = this.pressTarget;
-    if (target) {
-      window.clearTimeout(this.pressMove);
-      this.pressTarget = null;
-      this.map.jumpTo({ center: [target.lon, target.lat] }, { originalEvent: { type: "press" } });
-    }
+    const target = this.pressTarget ?? this.gliding;
+    window.clearTimeout(this.pressMove);
+    this.pressTarget = null;
+    this.gliding = null;
+    if (target) this.map.jumpTo({ center: [target.lon, target.lat] }, { originalEvent: { type: "press" } });
     return this.getCenter();
   }
 
