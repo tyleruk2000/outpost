@@ -32,7 +32,7 @@ import { usePageVisible } from "@/lib/page-visible";
 import { cn, formatDate, plural } from "@/lib/utils";
 import { FolderPicker, type PickedFolder } from "./folder-picker";
 import { CheckRow, dialogColumn, phoneSheet, phoneSheetFooter, SwitchRow } from "./parts";
-import { FetchStep, useDriveFetched } from "./portable-fetch-step";
+import { FetchStep, fat32Words, totalWords, useDriveFetched } from "./portable-fetch-step";
 
 const steps = ["Where", "What to take", "Also get for this drive", "Check and write"] as const;
 const CHECK = steps.length - 1;
@@ -137,12 +137,14 @@ export function ContactsChoice({ count, take, onChange }: { count: number; take:
 export function fetchSummary(plan: Pick<PortablePlan, "fetch">): string {
   const toGet = plan.fetch.filter((item) => !item.alreadyOnDrive);
   const kept = plan.fetch.length - toGet.length;
-  const bytes = toGet.reduce((sum, item) => sum + Math.max(0, (item.bytes ?? 0) - item.partialBytes), 0);
   const partial = toGet.reduce((sum, item) => sum + item.partialBytes, 0);
   const parts: string[] = [];
   if (toGet.length > 0) {
-    const unsure = toGet.some((item) => item.bytes === null || item.sizeIsEstimate);
-    parts.push(`${toGet.length} to download, ${unsure ? "about " : ""}${formatBytes(bytes)}`);
+    const left = toGet.map((item) => ({
+      bytes: item.bytes === null ? null : Math.max(0, item.bytes - item.partialBytes),
+      sizeIsEstimate: item.sizeIsEstimate,
+    }));
+    parts.push(`${toGet.length} to download, ${totalWords(left)}`);
   }
   if (partial > 0) parts.push(`${formatBytes(partial)} already downloaded`);
   if (kept > 0) parts.push(`${kept} kept from before`);
@@ -190,7 +192,7 @@ function Fact({ label, value, strong, path }: { label: string; value: string; st
   );
 }
 
-function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose: () => void; startAt?: string }) {
+export function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose: () => void; startAt?: string }) {
   const [step, setStep] = useState(0);
   const [folder, setFolder] = useState<PickedFolder>({ path: undefined, writable: false });
   const [platforms, setPlatforms] = useState<PortablePlatform[]>(() => (status.thisComputer ? [status.thisComputer] : ["win-x64"]));
@@ -199,12 +201,15 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
   const [collectionIds, setCollectionIds] = useState<string[]>([]);
   /** Catalogue items not held here, to download straight onto the drive. */
   const [fetchEntryIds, setFetchEntryIds] = useState<string[]>([]);
+  /** The drive whose earlier fetches have been ticked: once for each drive, and after that the person decides. */
+  const [tickedFor, setTickedFor] = useState<string>();
   /** Going on although what the drive already holds could not be read. */
   const [earlierLeftOut, setEarlierLeftOut] = useState(false);
   // Another drive: its own choice, from nothing.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset whenever the folder changes
   useEffect(() => {
     setFetchEntryIds([]);
+    setTickedFor(undefined);
     setEarlierLeftOut(false);
   }, [folder.path]);
   const [replaceExisting, setReplaceExisting] = useState(false);
@@ -227,6 +232,14 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
     enabled: step >= 2,
   });
   const fetchedBefore = useDriveFetched(step >= 2 ? folder.path : undefined);
+  // What an earlier write got for this drive is ticked here, not by the step that shows it, so that it
+  // is in the plan however soon the person goes on, and ticked only once however often they come back.
+  useEffect(() => {
+    if (!fetchedBefore.data || !folder.path || tickedFor === folder.path) return;
+    setTickedFor(folder.path);
+    const earlier = fetchedBefore.data.fetched.map((item) => item.entryId);
+    if (earlier.length > 0) setFetchEntryIds((list) => [...new Set([...list, ...earlier])]);
+  }, [fetchedBefore.data, folder.path, tickedFor]);
   const referenceToGet = new Set([
     ...(fetchable.data?.groups ?? []).flatMap((group) =>
       group.entries.filter((entry) => entry.kind === "reference").map((entry) => entry.id),
@@ -277,6 +290,8 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
   const data = plan.data;
   // Until what the drive already holds is known (or the person chose to go on without it), an update would drop it.
   const earlierUnread = fetchedBefore.isError && !earlierLeftOut;
+  // Nor can the step be left while the drive is still being asked.
+  const earlierPending = Boolean(folder.path) && (fetchedBefore.isPending || (fetchedBefore.isSuccess && tickedFor !== folder.path));
   const blocked = !data || data.problems.length > 0 || (data.target.isOutpostDrive && !replaceExisting) || earlierUnread;
 
   // ── While writing, and afterwards ──
@@ -521,6 +536,16 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
                   {warning}
                 </Notice>
               ))}
+              {data.fileSystem === "fat"
+                ? fat32Words(
+                    data.fetch.filter((item) => !item.alreadyOnDrive).map((item) => ({ name: item.title, bytes: item.bytes })),
+                    true,
+                  ).map((line) => (
+                    <Notice key={line} tone="warning" icon={<TriangleAlert />}>
+                      {line}
+                    </Notice>
+                  ))
+                : null}
               {data.target.isOutpostDrive ? (
                 <label
                   htmlFor="replace-existing"
@@ -606,7 +631,9 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
         {step < CHECK ? (
           <Button
             variant="primary"
-            disabled={step === 0 ? !folder.path || !folder.writable : platforms.length === 0 || (step === 2 && earlierUnread)}
+            disabled={
+              step === 0 ? !folder.path || !folder.writable : platforms.length === 0 || (step === 2 && (earlierUnread || earlierPending))
+            }
             onClick={() => setStep(step + 1)}
           >
             Continue

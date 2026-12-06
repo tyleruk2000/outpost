@@ -220,16 +220,19 @@ const BREAKABLE_KEYS = new Set([
  * the paragraph's levels (order.ts `visualLines`), so a wrapped passage reads its lines in
  * order. A paragraph that reads right to left is set against the right edge. Null for anything
  * else, which is handled as before: one that fits on one line, one with styles the kit does not
- * measure (italics), or one whose fonts are not loaded.
+ * measure (italics, or a style the document defines), or one whose fonts are not loaded.
  */
 function brokenParagraph(
   record: Record<string, unknown>,
   width: number,
   rtl: RightToLeft,
-  defaults: { fontSize: number; font: string | undefined },
+  defaults: { fontSize: number; font: string | undefined; styles: Record<string, unknown> },
 ): { node: Record<string, unknown>; fonts: FallbackFont[] } | null {
   const { measure, lineStarts } = rtl;
   if (!measure || !lineStarts || Object.keys(record).some((key) => !BREAKABLE_KEYS.has(key))) return null;
+  // A style the document defines may change the size, font or spacing, and the kit measures at the default style.
+  const named = Array.isArray(record.style) ? record.style : record.style === undefined ? [] : [record.style];
+  if (named.some((name) => typeof name !== "string" || Object.hasOwn(defaults.styles, name))) return null;
   if (record.font !== undefined && record.font !== defaults.font) return null;
   if (record.alignment !== undefined && record.alignment !== "left" && record.alignment !== "right") return null;
   // Words as `rich` gives them: a string, runs, or one run holding runs ({ text: [...] }).
@@ -385,6 +388,7 @@ export function withFallbacks(doc: TDocumentDefinitions, rtl?: RightToLeft): { d
   const defaults = {
     fontSize: typeof style.fontSize === "number" ? style.fontSize : 12,
     font: typeof style.font === "string" ? style.font : undefined,
+    styles: (doc.styles ?? {}) as Record<string, unknown>,
   };
   // `width` is the measure a block runs across when it is a paragraph across the page (not in a table, a column or a
   // list, whose width only pdfmake works out); undefined otherwise.

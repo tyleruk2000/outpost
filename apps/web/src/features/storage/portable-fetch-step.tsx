@@ -2,17 +2,16 @@
  * "Also get for this drive": catalogue items that are not held here, downloaded
  * straight onto the drive while it is written and never kept on this computer. Grouped
  * and sized as Explore shows them. What an earlier write got for the drive comes first,
- * ticked, so that updating the drive keeps it.
+ * ticked (by the wizard, once for each drive), so that updating the drive keeps it.
  */
 import { formatBytes, type PortableFetchable, type PortableFetchableEntry, type PortableInspection } from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
-import { useEffect, useRef } from "react";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { api, errorMessage } from "@/lib/api";
-import { plural } from "@/lib/utils";
+import { formatNumber, plural } from "@/lib/utils";
 import { CheckRow } from "./parts";
 
 /** FAT32 holds no file of 4 GB or more. */
@@ -22,6 +21,44 @@ const FAT32_LIMIT = 4 * 1024 ** 3 - 1;
 export function sizeWords(entry: { sizeBytes: number | null; sizeIsEstimate: boolean }): string {
   if (entry.sizeBytes === null) return "Size not known";
   return entry.sizeIsEstimate ? `About ${formatBytes(entry.sizeBytes)}` : formatBytes(entry.sizeBytes);
+}
+
+/**
+ * A total of sizes: only the known ones are added, "about" when one of those is the catalogue's
+ * estimate, and the rest counted as of unknown size rather than as nothing.
+ */
+export function totalWords(sizes: Array<{ bytes: number | null; sizeIsEstimate: boolean }>): string {
+  const known = sizes.filter((size): size is { bytes: number; sizeIsEstimate: boolean } => size.bytes !== null);
+  const unknown = sizes.length - known.length;
+  if (known.length === 0) return unknown === 1 ? "size not known" : "sizes not known";
+  const sum = known.reduce((total, size) => total + size.bytes, 0);
+  const words = `${known.some((size) => size.sizeIsEstimate) ? "about " : ""}${formatBytes(sum)}`;
+  return unknown > 0 ? `${words} and ${formatNumber(unknown)} of unknown size` : words;
+}
+
+/**
+ * What a FAT32 drive may not hold, in plain words: anything 4 GB or larger, and anything whose
+ * size nobody knows. On a drive seen to be FAT32 (`fat`), only the unknown ones: the plan already
+ * stops what is too large.
+ */
+export function fat32Words(items: Array<{ name: string; bytes: number | null }>, fat: boolean): string[] {
+  const names = (list: typeof items) => list.map((item) => `“${item.name}”`).join(", ");
+  const large = items.filter((item) => item.bytes !== null && item.bytes > FAT32_LIMIT);
+  const unknown = items.filter((item) => item.bytes === null);
+  const lines: string[] = [];
+  if (!fat && large.length > 0)
+    lines.push(
+      `${names(large)} ${large.length === 1 ? "is" : "are"} 4 GB or larger: a drive formatted as FAT32 cannot hold ${large.length === 1 ? "it" : "them"}. exFAT can.`,
+    );
+  if (unknown.length > 0) {
+    const they = unknown.length === 1 ? "it" : "they";
+    lines.push(
+      fat
+        ? `Size not known for ${names(unknown)}: ${they} may not fit this drive, which is formatted as FAT32 and holds no file of 4 GB or more.`
+        : `Size not known for ${names(unknown)}: ${they} may not fit a drive formatted as FAT32, which holds no file of 4 GB or more.`,
+    );
+  }
+  return lines;
 }
 
 /** What has been got for the drive before, and is still on it: kept by an update unless unticked. */
@@ -65,15 +102,6 @@ export function FetchStep({
   });
   const onDrive = useDriveFetched(targetPath);
 
-  // What an earlier write got is ticked once for each drive, when it is first known; after that the person decides.
-  const seededFor = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!onDrive.data || seededFor.current === targetPath) return;
-    seededFor.current = targetPath;
-    const earlier = onDrive.data.fetched.map((item) => item.entryId);
-    if (earlier.length > 0) onChange([...new Set([...chosen, ...earlier])]);
-  }, [onDrive.data, chosen, onChange, targetPath]);
-
   const toggle = (id: string, on: boolean) => onChange(on ? [...new Set([...chosen, id])] : chosen.filter((item) => item !== id));
   const already = onDrive.data?.fetched ?? [];
   const alreadyIds = new Set(already.map((item) => item.entryId));
@@ -85,8 +113,10 @@ export function FetchStep({
     const entry = entries.get(id);
     return entry ? [entry] : [];
   });
-  const total = toGet.reduce((sum, entry) => sum + (entry.sizeBytes ?? 0), 0);
-  const large = toGet.filter((entry) => (entry.sizeBytes ?? 0) > FAT32_LIMIT);
+  const fat32 = fat32Words(
+    toGet.map((entry) => ({ name: entry.name, bytes: entry.sizeBytes })),
+    false,
+  );
 
   return (
     <fieldset>
@@ -173,6 +203,7 @@ export function FetchStep({
                       title={entry.name}
                       detail={`${entry.publisher}, ${entry.license}`}
                       trailing={sizeWords(entry)}
+                      note={entry.licenseNote ?? undefined}
                     />
                   ))}
                 </ul>
@@ -183,17 +214,19 @@ export function FetchStep({
           <p className="tabular mt-3 text-small text-ink" aria-live="polite" data-testid="fetch-total">
             {toGet.length === 0
               ? "Nothing chosen to download."
-              : `To download: ${plural(toGet.length, "item")}, ${formatBytes(total)}${toGet.some((entry) => entry.sizeBytes === null || entry.sizeIsEstimate) ? " or so" : ""}. The drive's free space is checked on the next step.`}
+              : `To download: ${plural(toGet.length, "item")}, ${totalWords(toGet.map((entry) => ({ bytes: entry.sizeBytes, sizeIsEstimate: entry.sizeIsEstimate })))}. The drive's free space is checked on the next step.`}
           </p>
-          {large.length > 0 ? (
-            <p className="mt-2 text-small text-ink-muted">
-              {large.map((entry) => `“${entry.name}”`).join(", ")} {large.length === 1 ? "is" : "are"} 4 GB or larger: a drive formatted as
-              FAT32 cannot hold {large.length === 1 ? "it" : "them"}. exFAT can.
+          {fat32.map((line) => (
+            <p key={line} className="mt-2 text-small text-ink-muted">
+              {line}
             </p>
-          ) : null}
+          ))}
           <p className="mt-2 text-small text-ink-muted">
-            Outpost gets what you tick without checking licences, and a few catalogue items may be kept but not passed on. Check before you
-            hand the drive to someone else.
+            Outpost gets what you tick without checking licences, and a few catalogue items may be kept but not passed on.
+            {groups.some((group) => group.entries.some((entry) => entry.licenseNote))
+              ? " Read the notes on licences above, and check"
+              : " Check"}{" "}
+            before you hand the drive to someone else.
           </p>
           {fetchable.data?.notOffered.map((line) => (
             <p key={line} className="mt-2 text-small text-ink-muted">

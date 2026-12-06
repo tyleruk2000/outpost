@@ -1,6 +1,6 @@
 import type { KeptCopy, PressureReading, ReadingImportResult, WeatherPlace, WeatherResponse, WeatherSourceInfo } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -215,6 +215,18 @@ describe("the Weather and hazards screen", () => {
     await userEvent.click(screen.getByRole("option", { name: "Barometer" }));
     expect(screen.getByRole("tab", { name: "Barometer" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("combobox", { name: "View" })).toHaveTextContent("Barometer");
+  });
+
+  it("opens the forecast for a link to flood or river levels where no place is in the UK, naming it in the View picker", async () => {
+    const abroad = { ...home, country: "DE", region: null };
+    for (const asked of ["?view=flood", "?view=rivers"]) {
+      show({ places: [abroad], kept: [forecast(NOW - 5 * 60_000, 48)] }, asked);
+      const picker = await screen.findByRole("combobox", { name: "View" });
+      expect(picker).toHaveTextContent("Forecast");
+      expect(screen.getByRole("tab", { name: "Forecast" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.queryByRole("tab", { name: "Flood" })).not.toBeInTheDocument();
+      cleanup();
+    }
   });
 
   it("fetches once on opening when the tick is on, and only then", async () => {

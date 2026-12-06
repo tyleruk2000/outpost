@@ -128,7 +128,7 @@ function EnglandOnly({ place }: { place: string }) {
 export default function WeatherPage() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("view");
-  const view: View = VIEWS.includes(asked as View) ? (asked as View) : "forecast";
+  const askedView: View = VIEWS.includes(asked as View) ? (asked as View) : "forecast";
   const weather = useWeather();
   const update = useUpdate();
   const addPlace = useAddPlace();
@@ -200,6 +200,8 @@ export default function WeatherPage() {
     { value: "places", label: "Places" },
     { value: "kept", label: "Kept and sources" },
   ];
+  // A view not offered here (flood or river levels with no place in the UK) opens the forecast, which the picker can name.
+  const view: View = tabs.some((tab) => tab.value === askedView) ? askedView : "forecast";
 
   // The one fetch not from a button: with the tick on, opening this screen is the press. Once per visit.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, when the cache has first arrived

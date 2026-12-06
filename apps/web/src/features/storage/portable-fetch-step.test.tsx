@@ -1,11 +1,11 @@
-import type { PortableFetchable, PortableInspection } from "@outpost/shared";
+import type { PortableFetchable, PortableInspection, PortablePlanFetch } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ContactsChoice, fetchSummary } from "./portable-drive";
-import { emptyWords, FetchStep } from "./portable-fetch-step";
+import { emptyWords, FetchStep, fat32Words, totalWords } from "./portable-fetch-step";
 
 const GB = 1_000_000_000;
 
@@ -73,8 +73,8 @@ function serve(answers: { fetchable?: PortableFetchable | number; inspection?: P
 }
 
 const chosenNow: { ids: string[] } = { ids: [] };
-function Harness({ targetPath = "/storage/usb/Outpost" }: { targetPath?: string }) {
-  const [chosen, setChosen] = useState<string[]>([]);
+function Harness({ targetPath = "/storage/usb/Outpost", initial = [] }: { targetPath?: string; initial?: string[] }) {
+  const [chosen, setChosen] = useState<string[]>(initial);
   chosenNow.ids = chosen;
   const [leftOut, setLeftOut] = useState(false);
   return (
@@ -88,11 +88,11 @@ function Harness({ targetPath = "/storage/usb/Outpost" }: { targetPath?: string 
   );
 }
 
-function show() {
+function show(initial: string[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <Harness />
+      <Harness initial={initial} />
     </QueryClientProvider>,
   );
 }
@@ -110,7 +110,7 @@ describe("Also get for this drive", () => {
     expect(screen.getByText("Map regions are not offered.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "WikiMed" }));
     expect(chosenNow.ids).toEqual(["wikimed"]);
-    expect(screen.getByTestId("fetch-total")).toHaveTextContent("To download: 1 item, 1.20 GB or so.");
+    expect(screen.getByTestId("fetch-total")).toHaveTextContent("To download: 1 item, about 1.20 GB.");
     await userEvent.click(screen.getByRole("checkbox", { name: "Complete guide to home canning" }));
     expect(screen.getByText(/is 4 GB or larger: a drive formatted as FAT32 cannot hold it/)).toBeInTheDocument();
     expect(screen.getByText(/without checking licences/)).toBeInTheDocument();
@@ -144,7 +144,7 @@ describe("Also get for this drive", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
-  it("keeps what an earlier write got for the drive, ticked", async () => {
+  it("shows what an earlier write got for the drive first, kept while ticked", async () => {
     serve({
       inspection: {
         path: "/storage/usb/Outpost",
@@ -152,16 +152,165 @@ describe("Also get for this drive", () => {
         fetched: [{ entryId: "wikimed", title: "WikiMed", sizeBytes: 1.1 * GB, kind: "reference" }],
       },
     });
-    show();
+    // The wizard ticks it (see portable-drive.test.tsx); the step shows it.
+    show(["wikimed"]);
     expect(await screen.findByText("Already on this drive")).toBeInTheDocument();
     expect(await screen.findByRole("checkbox", { name: "WikiMed" })).toBeChecked();
-    expect(chosenNow.ids).toEqual(["wikimed"]);
+    expect(screen.getByText("Kept")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "WikiMed" }));
+    expect(chosenNow.ids).toEqual([]);
+    expect(screen.getByText("Left on the drive, not in its library")).toBeInTheDocument();
     // Not offered twice.
     expect(screen.queryByText("Medicine and first aid")).not.toBeInTheDocument();
   });
 });
 
+describe("adding up sizes", () => {
+  const known = (bytes: number, sizeIsEstimate = false) => ({ bytes, sizeIsEstimate });
+  const unknown = { bytes: null, sizeIsEstimate: false };
+
+  it("totals only the sizes it knows, and says how many it does not", () => {
+    expect(totalWords([known(GB), known(GB)])).toBe("2.00 GB");
+    expect(totalWords([known(GB, true), known(GB)])).toBe("about 2.00 GB");
+    expect(totalWords([known(GB), unknown])).toBe("1.00 GB and 1 of unknown size");
+    expect(totalWords([known(GB, true), unknown, unknown])).toBe("about 1.00 GB and 2 of unknown size");
+  });
+
+  it("says the size is not known when none is, never 0 bytes", () => {
+    expect(totalWords([unknown])).toBe("size not known");
+    expect(totalWords([unknown, unknown])).toBe("sizes not known");
+  });
+
+  it("says so in the step's total", async () => {
+    serve({
+      fetchable: catalogue({
+        groups: [
+          {
+            slug: "maps",
+            label: "Guides",
+            entries: [
+              {
+                id: "guide",
+                name: "Field guide",
+                publisher: "Somebody",
+                kind: "document",
+                format: "pdf",
+                sizeBytes: null,
+                sizeIsEstimate: false,
+                license: "CC BY 4.0",
+                licenseNote: null,
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    show();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Field guide" }));
+    expect(screen.getByTestId("fetch-total")).toHaveTextContent("To download: 1 item, size not known.");
+  });
+});
+
+describe("licences", () => {
+  it("shows an item's note on its licence in its row", async () => {
+    const note = "Kept for personal use only; not to be passed on.";
+    const base = catalogue();
+    serve({
+      fetchable: catalogue({
+        groups: [base.groups[0]!, { ...base.groups[1]!, entries: [{ ...base.groups[1]!.entries[0]!, licenseNote: note }] }],
+      }),
+    });
+    show();
+    const box = await screen.findByRole("checkbox", { name: "Complete guide to home canning" });
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(box).toHaveAccessibleDescription(expect.stringContaining(note));
+    // Only where there is one.
+    expect(screen.getByRole("checkbox", { name: "WikiMed" })).not.toHaveAccessibleDescription(expect.stringContaining(note));
+  });
+});
+
+describe("what FAT32 cannot hold", () => {
+  it("names what is 4 GB or larger, and what has no known size, on a drive whose format is not known", () => {
+    expect(fat32Words([{ name: "Big", bytes: 5 * GB }], false)).toEqual([
+      "“Big” is 4 GB or larger: a drive formatted as FAT32 cannot hold it. exFAT can.",
+    ]);
+    expect(
+      fat32Words(
+        [
+          { name: "A", bytes: null },
+          { name: "B", bytes: null },
+          { name: "Small", bytes: GB },
+        ],
+        false,
+      ),
+    ).toEqual(["Size not known for “A”, “B”: they may not fit a drive formatted as FAT32, which holds no file of 4 GB or more."]);
+    expect(fat32Words([{ name: "Small", bytes: GB }], false)).toEqual([]);
+  });
+
+  it("on a FAT32 drive, names only what has no known size (the plan stops what is too large)", () => {
+    expect(
+      fat32Words(
+        [
+          { name: "A", bytes: null },
+          { name: "Big", bytes: 5 * GB },
+        ],
+        true,
+      ),
+    ).toEqual(["Size not known for “A”: it may not fit this drive, which is formatted as FAT32 and holds no file of 4 GB or more."]);
+  });
+
+  it("says so in the step", async () => {
+    serve({
+      fetchable: catalogue({
+        groups: [
+          {
+            slug: "guides",
+            label: "Guides",
+            entries: [
+              {
+                id: "guide",
+                name: "Field guide",
+                publisher: "Somebody",
+                kind: "document",
+                format: "pdf",
+                sizeBytes: null,
+                sizeIsEstimate: false,
+                license: "CC BY 4.0",
+                licenseNote: null,
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    show();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Field guide" }));
+    expect(screen.getByText(/Size not known for “Field guide”: it may not fit a drive formatted as FAT32/)).toBeInTheDocument();
+  });
+});
+
 describe("the last step's line for it", () => {
+  const item = (change: Partial<PortablePlanFetch>): PortablePlanFetch => ({
+    entryId: "a",
+    title: "A",
+    kind: "document",
+    bytes: GB,
+    sizeIsEstimate: false,
+    alreadyOnDrive: false,
+    partialBytes: 0,
+    license: "x",
+    licenseNote: null,
+    ...change,
+  });
+
+  it("does not count a size nobody knows as nothing", () => {
+    expect(fetchSummary({ fetch: [item({ bytes: null })] })).toBe("1 to download, size not known");
+    expect(fetchSummary({ fetch: [item({ entryId: "a" }), item({ entryId: "b", bytes: null })] })).toBe(
+      "2 to download, 1.00 GB and 1 of unknown size",
+    );
+    expect(fetchSummary({ fetch: [item({ sizeIsEstimate: true })] })).toBe("1 to download, about 1.00 GB");
+  });
+
   it("counts what is downloaded, what continues and what is kept", () => {
     expect(
       fetchSummary({
