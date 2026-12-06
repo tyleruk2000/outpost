@@ -80,7 +80,11 @@ that browser for a year of disuse or until **Lock this device**.
   few question-only `POST`s (an answer, a download size, a prediction) are open to guests.
 - Any device may set a PIN while there is none. Changing or removing it needs an unlocked
   device and the PIN. A new PIN, or **Lock every other device**, locks the rest.
-- Wrong PINs per address (IPv6 per /64): five, then one a minute. 4 to 12 digits.
+- Wrong PINs per address (IPv6 per /64): five, then one a minute. 4 to 12 digits. A try
+  is counted before the PIN is checked (and given back if it was right), and PINs are
+  checked one at a time, so PINs sent at once count the same as PINs sent one after
+  another; past 16 waiting, more are refused uncounted. Up to 1,000 addresses are
+  counted each; beyond that, while all of those still owe a wait, the rest share one count.
 - Stored as a salted scrypt hash; unlocked devices as the SHA-256 of a token in an
   `HttpOnly`, `SameSite=Strict` cookie (`Secure` over HTTPS). Neither is put in a backup,
   automatic or downloaded, nor on a portable drive; restore keeps this installation's and

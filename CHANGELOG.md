@@ -1034,6 +1034,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   PIN does and does not protect, and how long a PIN takes to guess each way.
 - With a household PIN set, a device that is not unlocked can no longer record that the
   binder was made, which decided what the binder says has changed since.
+- A household PIN typed to unlock, change or remove the PIN is counted against its
+  address before it is checked, and PINs are checked one at a time, so PINs sent at once
+  are held to the same five-then-one-a-minute as PINs sent one after another. While many
+  are waiting to be checked, more are refused uncounted ("Outpost is busy checking PINs").
 - A file in a storage location is never read or written through a folder on its way that
   is a symbolic link leading out of every location (one put on a drive or share, say);
   before, only a link at the file's own name was refused.
