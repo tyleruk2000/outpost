@@ -567,7 +567,9 @@ export async function registerSemantic(app: FastifyInstance, ctx: AppContext): P
       yield `${JSON.stringify({ format: PASSAGES_FORMAT, version: 1, modelId, passages: total, exportedAt: new Date().toISOString() })}\n`;
       for (const row of rows) yield `${JSON.stringify({ h: row.h, t: passageInput(row) })}\n`;
     }
-    reply.header("Content-Type", "application/gzip").header("Content-Disposition", 'attachment; filename="outpost-passages.jsonl.gz"');
+    reply
+      .header("Content-Type", "application/gzip")
+      .header("Content-Disposition", contentDisposition("attachment", "outpost-passages.jsonl.gz"));
     return reply.send(pipeline(Readable.from(lines()), createGzip(), () => undefined));
   });
 

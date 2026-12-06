@@ -48,6 +48,11 @@ publishers, so think before passing them on. Outpost copies what you tick withou
 checking licences, and a few catalogue entries may be kept but not passed on: see
 [how the catalogue treats licences](sources.md#how-the-catalogue-treats-licences).
 
+If your backups are [protected with a passphrase](storage.md#protecting-backups-with-a-passphrase),
+a drive carries the backup key wrapped under that passphrase, as every protected backup file
+does, so backups made from the drive are protected too. Choose a strong backup passphrase
+and do not use it anywhere else.
+
 ## Making a drive
 
 The drive's folder must be inside a storage root (in Docker, mounted under `/storage`:
