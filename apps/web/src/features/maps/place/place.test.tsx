@@ -475,10 +475,11 @@ describe("leaving Maps with a place changed", () => {
   });
 
   it("goes at once with a place taken up to be moved and not moved, or moved on a wide screen, as the gate does", async () => {
-    for (const [phone, move] of [
+    const cases: [phone: boolean, move: boolean][] = [
       [true, false],
       [false, true],
-    ]) {
+    ];
+    for (const [phone, move] of cases) {
       const router = createMemoryRouter(
         [
           { path: "/maps", element: <MovingMaps phone={phone} /> },
