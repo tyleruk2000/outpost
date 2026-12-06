@@ -139,9 +139,8 @@ export async function inspectDrive(config: Config, input: string): Promise<Drive
   let manifest: DriveManifest;
   try {
     // At its own name, never through a link put there since it was looked at.
-    const bytes = await readRegularFile(path.join(target, MANIFEST));
-    if (bytes.length > MAX_MANIFEST_BYTES) throw new Error("too large");
-    manifest = JSON.parse(bytes.toString("utf8")) as DriveManifest;
+    const bytes = await readRegularFile(path.join(target, MANIFEST), MAX_MANIFEST_BYTES);
+    manifest = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")) as DriveManifest;
   } catch {
     return none("This folder's description of itself could not be read. The drive may be damaged.");
   }

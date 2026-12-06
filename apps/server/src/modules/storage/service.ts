@@ -257,9 +257,9 @@ const MAX_MARKER_BYTES = 64 * 1024;
  */
 async function readMarker(dir: string): Promise<Marker | undefined> {
   try {
-    const bytes = await readRegularFile(path.join(dir, MARKER));
-    if (bytes.length > MAX_MARKER_BYTES) return undefined;
-    const parsed = JSON.parse(bytes.toString("utf8")) as Marker;
+    const bytes = await readRegularFile(path.join(dir, MARKER), MAX_MARKER_BYTES);
+    // A marker saved again by a text editor may start with a byte order mark: still Outpost's.
+    const parsed = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")) as Marker;
     return parsed !== null && typeof parsed === "object" && typeof parsed.id === "string" ? parsed : undefined;
   } catch {
     return undefined;
@@ -276,13 +276,25 @@ async function assertMarkerNameFree(dir: string): Promise<void> {
     if (error.code === "ENOENT") return undefined;
     throw new AppError("storage_unavailable", `That folder could not be read: ${error.message}`);
   });
-  if (!stat || stat.isFile()) return;
+  if (!stat) return;
+  if (stat.isSymbolicLink())
+    throw conflict(
+      `That folder has a link named ${MARKER}, where Outpost keeps its own file. Outpost does not follow it or replace it. Remove the link, or choose another folder.`,
+    );
+  if (!stat.isFile()) throw notAFileAtMarker();
+  // A file is there. Taken up only when it reads as Outpost's own marker; anything else is left exactly as it is.
+  if (await readMarker(dir)) return;
   throw conflict(
-    stat.isSymbolicLink()
-      ? `That folder has a link named ${MARKER}, where Outpost keeps its own file. Outpost does not follow it or replace it. Remove the link, or choose another folder.`
-      : `That folder has something named ${MARKER} that is not a file, where Outpost keeps its own file. Outpost leaves it alone. Remove or rename it, or choose another folder.`,
+    stat.size === 0
+      ? `That folder has an empty file named ${MARKER}. It is probably Outpost's own marker, cut short when the drive was unplugged or the power went while it was being written. Outpost does not guess: delete the empty file and add the folder again, or choose another folder.`
+      : `That folder has a file named ${MARKER} that Outpost cannot read as its own. Outpost leaves it as it is. Rename it, or choose another folder.`,
   );
 }
+
+const notAFileAtMarker = () =>
+  conflict(
+    `That folder has something named ${MARKER} that is not a file, where Outpost keeps its own file. Outpost leaves it alone. Remove or rename it, or choose another folder.`,
+  );
 
 /**
  * Something that is the same for one marker file however it is reached, and different
@@ -588,7 +600,11 @@ export function createStorageService(ctx: AppContext): StorageService {
         }
         const marker: Marker = { id, name: input.name, createdAt: now };
         // Whole or not at all, under a new name first: never through a link, never half written.
-        await writeOwnFile(path.join(target, MARKER), `${JSON.stringify(marker, null, 2)}\n`);
+        await writeOwnFile(path.join(target, MARKER), `${JSON.stringify(marker, null, 2)}\n`).catch((error: NodeJS.ErrnoException) => {
+          // Something else took the name as the marker was being put in place (a folder made there just then).
+          if (error.code === "EISDIR" || error.code === "ENOTEMPTY" || error.code === "EEXIST") throw notAFileAtMarker();
+          throw error;
+        });
       }
 
       const space = await capacity(target);

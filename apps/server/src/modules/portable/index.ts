@@ -88,6 +88,8 @@ const MANIFEST = "outpost-portable.json";
 const LOCATION_MARKER = ".outpost-location.json";
 /** The most a drive's manifest is read to: Outpost's own is a few kilobytes. */
 const MAX_MANIFEST_BYTES = 256 * 1024;
+/** The most the drive's library marker is read to: Outpost's own is well under a kilobyte. */
+const MAX_MARKER_BYTES = 64 * 1024;
 /**
  * Put in a new drive's folder when writing starts and taken away when it ends: a folder
  * holding it and nothing but Outpost's own names is a write that stopped part-way, and
@@ -248,7 +250,7 @@ async function markerIdOf(target: string): Promise<string | null> {
   for (let tries = 1; ; tries += 1) {
     let bytes: Buffer;
     try {
-      bytes = await readRegularFile(file);
+      bytes = await readRegularFile(file, MAX_MARKER_BYTES);
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       // Not there, or not a regular file Outpost wrote (a link, a folder, a pipe): no marker.
@@ -262,7 +264,7 @@ async function markerIdOf(target: string): Promise<string | null> {
       continue;
     }
     try {
-      const marker = JSON.parse(bytes.toString("utf8")) as { id?: unknown };
+      const marker = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")) as { id?: unknown };
       return typeof marker.id === "string" && MARKER_ID.test(marker.id) ? marker.id : null;
     } catch {
       return null;
@@ -354,9 +356,9 @@ async function removeOwnTemporaries(target: string): Promise<void> {
 /** The drive's manifest, read as a regular file at its own name (never through a link); undefined when it is not Outpost's. */
 async function readManifest(target: string): Promise<DriveManifest | undefined> {
   try {
-    const bytes = await readRegularFile(path.join(target, MANIFEST));
-    if (bytes.length > MAX_MANIFEST_BYTES) return undefined;
-    const parsed = JSON.parse(bytes.toString("utf8")) as DriveManifest | null;
+    const bytes = await readRegularFile(path.join(target, MANIFEST), MAX_MANIFEST_BYTES);
+    // Saved again by a text editor, it may start with a byte order mark.
+    const parsed = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")) as DriveManifest | null;
     return parsed !== null && typeof parsed === "object" && parsed.format === "outpost-portable" ? parsed : undefined;
   } catch {
     return undefined;

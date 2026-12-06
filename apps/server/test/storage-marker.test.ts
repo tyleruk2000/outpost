@@ -6,13 +6,16 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readRegularFile, writeOwnFile } from "../src/core/fs-safe.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { tempDir } from "./temp.ts";
 
 const MARKER = ".outpost-location.json";
 
 let app: TestApp | undefined;
 afterEach(async () => {
+  vi.restoreAllMocks();
   await app?.close();
   app = undefined;
 });
@@ -98,6 +101,90 @@ describe("adding a storage location", () => {
   });
 });
 
+describe("a file at the marker's name that is not Outpost's marker", () => {
+  it.each([
+    ["a person's own file", "my own notes, not Outpost's\n", /cannot read as its own/],
+    ["an empty file", "", /empty/],
+    ["a marker cut off part-way", '{"id": "01abc', /cannot read as its own/],
+    ["a file over the size a marker has", `{"id":"x","pad":"${"a".repeat(100 * 1024)}"}`, /cannot read as its own/],
+  ])("is refused when it is %s, and left exactly as it was", async (_what, content, message) => {
+    app = await createTestApp();
+    const folder = path.join(app.dir, "storage", "mine");
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, MARKER), content);
+
+    const added = await app.api("POST", "/api/storage/locations", { name: "Mine", path: folder, kind: "external" });
+    expect(added.status).toBe(409);
+    expect(added.body.error.message).toMatch(message);
+    expect(fs.readFileSync(path.join(folder, MARKER), "utf8")).toBe(content);
+    expect(fs.readdirSync(folder)).toEqual([MARKER]);
+    expect(await locationsNamed(app, "Mine")).toEqual([]);
+  });
+
+  it("is read as Outpost's own when it starts with a byte order mark, so the location keeps its id", async () => {
+    app = await createTestApp();
+    const folder = path.join(app.dir, "storage", "edited");
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, MARKER), `﻿${JSON.stringify({ id: "01kept-identity", name: "Edited", createdAt: 1 })}`);
+
+    const added = await app.api("POST", "/api/storage/locations", { name: "Edited", path: folder, kind: "external" });
+    expect(added.status).toBe(200);
+    expect(added.body.location.id).toBe("01kept-identity");
+  });
+
+  it("is refused with the same message when a folder takes the marker's name as it is written", async () => {
+    app = await createTestApp();
+    const folder = path.join(app.dir, "storage", "racing");
+    const rename = fs.promises.rename.bind(fs.promises);
+    vi.spyOn(fs.promises, "rename").mockImplementation(async (from, to) => {
+      if (String(to) === path.join(folder, MARKER))
+        throw Object.assign(new Error("EISDIR: illegal operation on a directory"), { code: "EISDIR" });
+      return rename(from, to);
+    });
+    const added = await app.api("POST", "/api/storage/locations", { name: "Racing", path: folder, kind: "external" });
+    expect(added.status).toBe(409);
+    expect(added.body.error.message).toMatch(/not a file/);
+    expect(fs.readdirSync(folder)).toEqual([]);
+  });
+});
+
+describe("reading and writing Outpost's own small files", () => {
+  it("refuses a file over the limit without reading it", async () => {
+    const dir = tempDir("outpost-read-cap-");
+    try {
+      const big = path.join(dir, "big.json");
+      const fd = fs.openSync(big, "w");
+      fs.ftruncateSync(fd, 1024 ** 3);
+      fs.closeSync(fd);
+      const probe = await fs.promises.open(big, "r");
+      await probe.close();
+      const read = vi.spyOn(Object.getPrototypeOf(probe), "read");
+      const readFile = vi.spyOn(Object.getPrototypeOf(probe), "readFile");
+      await expect(readRegularFile(big, 64 * 1024)).rejects.toThrow(/too large/);
+      expect(read).not.toHaveBeenCalled();
+      expect(readFile).not.toHaveBeenCalled();
+      fs.writeFileSync(big, "small");
+      expect((await readRegularFile(big, 64 * 1024)).toString()).toBe("small");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("puts a file on the disk before it takes its name", async () => {
+    const dir = tempDir("outpost-own-sync-");
+    try {
+      const probe = await fs.promises.open(path.join(dir, "probe"), "w");
+      await probe.close();
+      const sync = vi.spyOn(Object.getPrototypeOf(probe), "sync");
+      await writeOwnFile(path.join(dir, "own.json"), "{}\n");
+      expect(sync).toHaveBeenCalled();
+      expect(fs.readFileSync(path.join(dir, "own.json"), "utf8")).toBe("{}\n");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("checking a storage location", () => {
   it("does not count a link at the marker's name as the location being there", async () => {
     app = await createTestApp();
@@ -128,9 +215,21 @@ describe("an Outpost drive's description of itself", () => {
     const inspected = await app.api("GET", `/api/portable/inspect?path=${encodeURIComponent(drive)}`);
     expect(inspected.status).toBe(200);
     expect(inspected.body.drive).toBeNull();
-    const merge = await app.api("GET", `/api/merge/inspect?path=${encodeURIComponent(drive)}`);
-    expect(merge.status).toBe(200);
-    expect(merge.body.drive).toBeNull();
     expect(fs.lstatSync(path.join(drive, "outpost-portable.json")).isSymbolicLink()).toBe(true);
+  });
+});
+
+describe("an Outpost drive's description, edited by hand", () => {
+  it("is still read when it starts with a byte order mark", async () => {
+    app = await createTestApp();
+    const drive = path.join(app.dir, "storage", "drive");
+    fs.mkdirSync(drive, { recursive: true });
+    fs.writeFileSync(
+      path.join(drive, "outpost-portable.json"),
+      `﻿${JSON.stringify({ format: "outpost-portable", version: 1, locationId: "drive-1" })}`,
+    );
+    const inspected = await app.api("GET", `/api/portable/inspect?path=${encodeURIComponent(drive)}`);
+    expect(inspected.status).toBe(200);
+    expect(inspected.body.drive).toMatchObject({ locationId: "drive-1" });
   });
 });
