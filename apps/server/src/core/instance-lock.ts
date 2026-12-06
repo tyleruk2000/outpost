@@ -27,6 +27,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
+import { AppError } from "./errors.ts";
 import { allowOpening, keepFromOpening, writeOwnFileSync } from "./fs-safe.ts";
 
 export const LOCK_FILE = "instance.lock";
@@ -168,10 +169,30 @@ const isBusy = (error: unknown) => /^SQLITE_BUSY/.test(String((error as { code?:
  * Whether another Outpost holds the data folder `dataDir` now (a portable drive's, before
  * building onto it or merging from it). Takes the lock for a moment and gives it back. Never
  * for this process's own data folder: closing the handle would let go of this process's lock.
+ *
+ * Only a regular file named `instance.lock` can be an Outpost's lock. Anything else of that
+ * name (a link, a folder, a pipe) is not opened, and a regular file that is not a lock (not
+ * an SQLite file) is closed again untouched: both mean no Outpost holds the folder, and
+ * building or merging goes ahead. A build sets the drive's whole data folder aside, that
+ * file with it, and never writes over it. Anything else that stops the check is reported
+ * as such, never taken for an answer.
  */
 export function folderInUse(dataDir: string): boolean {
   const file = path.join(dataDir, LOCK_FILE);
-  if (!fs.existsSync(file)) return false;
+  const unclear = (error: unknown) =>
+    new AppError(
+      "storage_unavailable",
+      `Outpost could not tell whether another Outpost is using ${dataDir} (${(error as Error).message}). Check the drive, then try again.`,
+    );
+  let stat: fs.Stats;
+  try {
+    stat = fs.lstatSync(file);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return false;
+    throw unclear(error);
+  }
+  if (!stat.isFile()) return false;
   let db: InstanceType<typeof Database> | undefined;
   try {
     db = new Database(file, { timeout: 0, fileMustExist: true });
@@ -180,7 +201,8 @@ export function folderInUse(dataDir: string): boolean {
     return false;
   } catch (error) {
     if (isBusy(error)) return true;
-    throw error;
+    if (String((error as { code?: unknown }).code) === "SQLITE_NOTADB") return false;
+    throw unclear(error);
   } finally {
     db?.close();
   }

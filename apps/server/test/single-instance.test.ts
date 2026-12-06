@@ -11,6 +11,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   AlreadyRunning,
+  folderInUse,
   INSTANCE_FILE,
   LOCK_FILE,
   readInstanceRecord,
@@ -286,6 +287,40 @@ describe("a second start", () => {
     const outcome = await secondStart(new AlreadyRunning(dataDir, null), { openWanted: false, open });
     expect(outcome.exitCode).toBe(1);
     expect(outcome.lines.join(" ")).toMatch(/another process still holds.*another container, or on another computer/s);
+  });
+});
+
+describe("whether another Outpost holds a drive's data folder", () => {
+  it("is so only for a lock another process holds", async () => {
+    const dataDir = freshDataDir();
+    expect(folderInUse(dataDir)).toBe(false);
+    expect(folderInUse(path.join(dataDir, "not-there"))).toBe(false);
+    const child = await holder(dataDir);
+    expect(folderInUse(dataDir)).toBe(true);
+    child.kill("SIGKILL");
+    await new Promise((resolve) => child.once("exit", resolve));
+    expect(folderInUse(dataDir)).toBe(false);
+  });
+
+  it("counts anything else of the lock's name as not in use, and opens no link, folder or pipe", async () => {
+    const held = freshDataDir();
+    await holder(held);
+    const cases: Array<[string, (file: string) => void]> = [
+      ["a link to a held lock", (file) => fs.symlinkSync(path.join(held, LOCK_FILE), file)],
+      ["a folder", (file) => fs.mkdirSync(file)],
+      ["a file that is not a lock", (file) => fs.writeFileSync(file, "not a database, just a note\n".repeat(20))],
+      ["an empty file", (file) => fs.writeFileSync(file, "")],
+    ];
+    if (process.platform !== "win32") {
+      cases.push(["a pipe", (file) => expect(spawnSync("mkfifo", [file]).status).toBe(0)]);
+    }
+    for (const [what, make] of cases) {
+      const dataDir = freshDataDir();
+      make(path.join(dataDir, LOCK_FILE));
+      expect(folderInUse(dataDir), what).toBe(false);
+    }
+    // The held lock the link pointed at is still held.
+    expect(takenFromOutside(held)).toBe(true);
   });
 });
 

@@ -174,7 +174,9 @@ left behind.
 
 While Outpost runs from a drive, the Outpost at home will not write a new copy onto it
 or read it to bring changes back: it says "Outpost is running from this drive". Stop the
-one on the drive first.
+one on the drive first. Only a lock a running Outpost holds counts: anything else named
+`instance.lock` in the drive's data folder stops neither, and a new copy sets it aside,
+untouched, with the rest of the earlier data folder.
 On a computer the drive was not made for, the launcher says so.
 
 Search by meaning works from the drive on every platform with no connection. Settings
