@@ -763,6 +763,40 @@ describe("Fishing, for learning", () => {
     expect(within(library).getByRole("link", { name: "Search the library for “Pike”" })).toHaveAttribute("href", "/search?q=Pike");
     expect(searches.some((url) => /[?&]q=Pike(&|$)/.test(url))).toBe(true);
     expect(searches.every((url) => url.startsWith("/api/search?"))).toBe(true);
+    // Only reading matter is asked for, so places on the map never crowd it out of the few results asked for.
+    const asked = new URLSearchParams(searches[0]!.split("?")[1]);
+    expect(asked.get("kinds")?.split(",").sort()).toEqual(["catalog", "collection", "document", "note", "reference"]);
+  });
+
+  it("says when the library could not be searched, and searches again when asked", async () => {
+    await show();
+    let fail = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        searches.push(String(url));
+        if (fail) return Promise.resolve(new Response("{}", { status: 500, headers: { "content-type": "application/json" } }));
+        return Promise.resolve(
+          new Response(JSON.stringify({ results: [{ kind: "note", entityId: "3", title: "Pike cakes", subtitle: null, url: "/notes/3" }] }), {
+            headers: { "content-type": "application/json" },
+          }),
+        );
+      }),
+    );
+    showAll();
+    fireEvent.click(within(log()).getByText("Pike", { exact: true }).closest("button")!);
+    fireEvent.click(screen.getByRole("button", { name: "What your library has on Pike" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    const library = () => within(screen.getByRole("dialog", { name: "Pike" })).getByTestId("fishing-library");
+    expect(library()).toHaveTextContent("The library could not be searched just now.");
+    fail = false;
+    fireEvent.click(within(library()).getByRole("button", { name: "Try again" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(within(library()).getByRole("link", { name: "Pike cakes" })).toHaveAttribute("href", "/notes/3");
   });
 
   it("says plainly when the library has nothing on a fish, once asked", async () => {
