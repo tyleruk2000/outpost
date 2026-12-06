@@ -828,6 +828,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Changed
 
+- **The old way of installing a region's roads is gone**: routes come only from a country's
+  source file. On the first start after updating, a road download made the old way that
+  never finished is cleared with its partial file (add the region's routes again under Map
+  data); a finished one stays in the history. Kept files are never removed.
+
 - **At rest Outpost costs close to nothing**: no fixed-tick timers on the server but a
   few outside checks; one shared keep-alive for live streams; missing drives looked for
   every ten minutes or on **Check drives**; backups sleep until due.

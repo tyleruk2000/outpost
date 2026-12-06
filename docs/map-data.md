@@ -129,6 +129,12 @@ The total under the ticks says what happens to the file either way. With the fil
 adding routes or nearby places reads it again with no download (**Build from the kept
 file**).
 
+Versions before source files downloaded a region's roads on their own. On the first start
+after updating, any such download still unfinished (waiting, paused, failed or cancelled)
+is cleared, with its partial file; add that region's routes again here. One that finished
+stays in the download history, and its routes keep working. A file you asked to keep is
+never removed.
+
 ### Updating
 
 Something over twelve months old says **Over a year old**; sets made once and never revised

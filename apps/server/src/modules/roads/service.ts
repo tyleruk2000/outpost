@@ -29,7 +29,6 @@ import { createHttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
 import { markers, roadNetworks, roadRoutes } from "../../db/schema.ts";
-import type { DownloadRow, Installer } from "../downloads/types.ts";
 import { createRegionIndex } from "../layers/adapters/geofabrik-regions.ts";
 import type { OpenedInLocation } from "../storage/service.ts";
 import { buildNetwork } from "./build.ts";
@@ -46,17 +45,6 @@ const IDLE_RELEASE_MS = 30 * 60_000;
 
 type NetworkRow = typeof roadNetworks.$inferSelect;
 type RouteRow = typeof roadRoutes.$inferSelect;
-
-/** What a road-network download carries in its `meta`. */
-export interface RoadsDownloadMeta {
-  regionId: string;
-  name: string;
-  country: string | null;
-  keepExtract: boolean;
-  sourceUrl: string;
-}
-
-export const isRoadsDownload = (download: DownloadRow) => typeof (download.meta as { roads?: unknown }).roads === "object";
 
 export interface BuildFromFileInput {
   locationId: string;
@@ -105,7 +93,6 @@ export interface RoadsService {
   deleteRoute(id: string): void;
   /** Every saved route and network, for "erase everything". Returns how many saved routes there were. */
   eraseAll(): Promise<number>;
-  installer: Installer;
   runBuildJob(
     input: BuildFromFileInput,
     signal: AbortSignal,
@@ -330,38 +317,6 @@ export function createRoadsService(ctx: AppContext): RoadsService {
     });
   }
 
-  const installer: Installer = async ({ download, filePath, sizeBytes, signal, progress }) => {
-    const meta = (download.meta as { roads?: RoadsDownloadMeta }).roads;
-    if (!meta) throw new PermanentJobError("Outpost does not know which routes this download is for.");
-    const replaces = rows()
-      .filter((r) => r.regionId === meta.regionId)
-      .map((r) => r.id);
-    let fileBytes = sizeBytes;
-    const row = await build({
-      filePath,
-      regionId: meta.regionId,
-      name: meta.name,
-      country: meta.country,
-      source: meta.sourceUrl,
-      extract: meta.keepExtract
-        ? { kept: true, locationId: download.locationId, relPath: download.relPath, bytes: sizeBytes }
-        : { kept: false, locationId: null, relPath: null, bytes: sizeBytes },
-      replaces,
-      signal,
-      // A download counts bytes: while the junctions are sorted (counted in ways) the file has been read to its end.
-      progress: (current, total, message, unit) => {
-        if (unit === "ways") progress(fileBytes, fileBytes, message);
-        else {
-          if (unit === "bytes" && total) fileBytes = total;
-          progress(current, total, message);
-        }
-      },
-    });
-    // The extract was fetched for this network alone: unless asked to keep it, it goes once read.
-    if (!meta.keepExtract) await fs.promises.rm(filePath, { force: true });
-    return { meta: { roadNetworkId: row.id } };
-  };
-
   async function installRegion(input: { regionId: string; keepExtract?: boolean; locationId?: string }) {
     // One country file serves the roads and the places: a kept one is read again, otherwise it is downloaded once.
     const added = await ctx.services.countryFiles.add({
@@ -488,7 +443,6 @@ export function createRoadsService(ctx: AppContext): RoadsService {
 
   function list(): RoadNetworksResponse {
     const jobs = ctx.jobs.list({ states: ["queued", "running", "paused"], types: [BUILD_JOB] });
-    const downloads = ctx.services.downloads.unfinished().filter(isRoadsDownload);
     const fromCountryFiles = ctx.services.countryFiles.pending().filter((entry) => entry.roads);
     const credit = roadCredit(rows().map((r) => ({ id: r.id, name: networkName(r), country: r.country, dataDate: r.dataDate })));
     const progressOf = (id: string) => {
@@ -509,20 +463,6 @@ export function createRoadsService(ctx: AppContext): RoadsService {
           regionId: null,
           phase: phaseOf(job.state, false),
           error: null,
-        };
-      }),
-      ...downloads.map((d) => {
-        const meta = (d.meta as { roads: RoadsDownloadMeta }).roads;
-        return {
-          jobId: d.id,
-          name: meta.name,
-          state: d.state,
-          message: null,
-          country: meta.country,
-          regionId: meta.regionId,
-          phase: phaseOf(d.state, d.state === "running" || d.state === "verifying"),
-          ...progressOf(d.id),
-          error: d.error ?? null,
         };
       }),
       ...fromCountryFiles.map((entry) => ({
@@ -572,7 +512,6 @@ export function createRoadsService(ctx: AppContext): RoadsService {
   const savedDto = (row: RouteRow): SavedRoadRouteDto => ({ ...summaryOf(row), route: row.route as unknown as SavedRouteResult });
 
   return {
-    installer,
     runBuildJob,
     loadGraph,
     list,

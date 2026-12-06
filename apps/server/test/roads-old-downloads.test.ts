@@ -1,0 +1,123 @@
+/**
+ * Road downloads started by earlier versions (`meta.roads`, installed by the roads module's own installer) are
+ * converted or cleared once, on the first start of a version without that installer.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { downloads } from "../src/db/schema.ts";
+import { DOWNLOAD_JOB } from "../src/modules/downloads/service.ts";
+import { OLD_ROAD_DOWNLOADS_KEY } from "../src/modules/roads/old-downloads.ts";
+import { createTestApp, queueWaitingJobs, type TestApp } from "./helpers.ts";
+import { tempDir } from "./temp.ts";
+
+let app: TestApp | undefined;
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+});
+
+type State = "queued" | "running" | "paused" | "verifying" | "completed" | "failed" | "cancelled";
+
+describe("road downloads from earlier versions", () => {
+  it("are converted when finished and cleared when not, once, leaving every kept file in place", async () => {
+    const dir = tempDir("roads-old-downloads-");
+    app = await createTestApp({}, dir, { voacapData: false });
+    const locationId = app.ctx.services.storage.getDefault().id;
+    const root = app.ctx.services.storage.getDefault().path;
+    const put = (relPath: string, bytes = "pbf") => {
+      fs.mkdirSync(path.dirname(path.join(root, relPath)), { recursive: true });
+      fs.writeFileSync(path.join(root, relPath), bytes);
+    };
+    const roads = (regionId: string, keepExtract: boolean) => ({
+      roads: {
+        regionId,
+        name: regionId,
+        country: null,
+        keepExtract,
+        sourceUrl: `https://download.geofabrik.de/${regionId}-latest.osm.pbf`,
+      },
+    });
+    const [waitingJob] = queueWaitingJobs(app, DOWNLOAD_JOB, 1);
+    let n = 0;
+    const row = (id: string, state: State, meta: Record<string, unknown>, jobId: string | null = null) => {
+      n += 1;
+      return {
+        id,
+        jobId,
+        kind: "dataset" as const,
+        title: `Roads ${id}`,
+        url: "https://download.geofabrik.de/x.osm.pbf",
+        locationId,
+        relPath: `collections/roads/${id}.osm.pbf`,
+        state,
+        meta,
+        createdAt: 1_000 + n,
+        updatedAt: 1_000 + n,
+        finishedAt: state === "completed" || state === "failed" || state === "cancelled" ? 2_000 + n : null,
+      };
+    };
+    app.ctx.db
+      .insert(downloads)
+      .values([
+        // Half way, its job waiting: the job is cancelled and its partial file, Outpost's own, removed.
+        row("halfway", "queued", roads("europe/malta", false), waitingJob!),
+        row("paused", "paused", roads("europe/andorra", true)),
+        // Failed as it was read: the extract was fetched only to be read and deleted, so it goes too.
+        row("unread", "failed", roads("europe/monaco", false)),
+        // Failed as it was read, but the person asked to keep the extract: it stays.
+        row("unreadkept", "failed", roads("europe/liechtenstein", true)),
+        row("stopped", "cancelled", roads("europe/san-marino", false)),
+        // Finished: its network is installed, and its kept extract is the person's.
+        row("done", "completed", { ...roads("europe/luxembourg", true), roadNetworkId: "net-1" }),
+        // Not an old road download (Ordnance Survey names say whether they hold roads with a flag): left alone.
+        row("other", "failed", { dataset: "os-open-names", roads: true }),
+      ])
+      .run();
+    put("collections/roads/halfway.osm.pbf.part");
+    put("collections/roads/paused.osm.pbf.part");
+    put("collections/roads/unread.osm.pbf");
+    put("collections/roads/unreadkept.osm.pbf");
+    put("collections/roads/stopped.osm.pbf.part");
+    put("collections/roads/done.osm.pbf");
+    put("collections/roads/other.osm.pbf.part");
+    // As an earlier version left it: no record of this clean-up.
+    app.ctx.sqlite.prepare("DELETE FROM library_meta WHERE key = ?").run(OLD_ROAD_DOWNLOADS_KEY);
+    await app.close();
+
+    app = await createTestApp({}, dir, { voacapData: false });
+    const left = app.ctx.db.select().from(downloads).all();
+    expect(left.map((download) => download.id).sort()).toEqual(["done", "other"]);
+    const done = left.find((download) => download.id === "done")!;
+    // Converted: still in the history, as a finished download that no longer claims to be an old-style one.
+    expect(done).toMatchObject({ state: "completed", meta: { roadNetworkId: "net-1" } });
+    expect(done.meta).not.toHaveProperty("roads");
+    expect(app.ctx.jobs.get(waitingJob!)?.state).toBe("cancelled");
+
+    const onDisk = fs.readdirSync(path.join(root, "collections/roads")).sort();
+    expect(onDisk).toEqual(["done.osm.pbf", "other.osm.pbf.part", "unreadkept.osm.pbf"]);
+    expect(app.ctx.services.roads.list().building).toEqual([]);
+    expect(app.ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = ?").pluck().get(OLD_ROAD_DOWNLOADS_KEY)).toBe("1");
+
+    // Once: a download that looks old-style after this is not looked at again.
+    app.ctx.db
+      .insert(downloads)
+      .values(row("later", "failed", roads("europe/malta", false)))
+      .run();
+    await app.close();
+    app = await createTestApp({}, dir, { voacapData: false });
+    expect(
+      app.ctx.db
+        .select()
+        .from(downloads)
+        .all()
+        .map((download) => download.id)
+        .sort(),
+    ).toEqual(["done", "later", "other"]);
+  });
+
+  it("is recorded as done on a new installation, with nothing to do", async () => {
+    app = await createTestApp({}, undefined, { voacapData: false });
+    expect(app.ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = ?").pluck().get(OLD_ROAD_DOWNLOADS_KEY)).toBe("1");
+  });
+});

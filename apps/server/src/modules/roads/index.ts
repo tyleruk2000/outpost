@@ -6,7 +6,8 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { countriesInBoxes } from "./countries.ts";
-import { BUILD_JOB, type BuildFromFileInput, createRoadsService, isRoadsDownload, type RoadsService } from "./service.ts";
+import { clearOldRoadDownloads } from "./old-downloads.ts";
+import { BUILD_JOB, type BuildFromFileInput, createRoadsService, type RoadsService } from "./service.ts";
 
 declare module "../../core/context.ts" {
   interface Services {
@@ -131,7 +132,10 @@ const savedRouteSchema = z.object({
 export async function registerRoads(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const service = createRoadsService(ctx);
   ctx.services.roads = service;
-  ctx.services.downloads.registerInstaller("dataset", service.installer, isRoadsDownload);
+  // Road downloads of the kind earlier versions made are converted or cleared, once, before any task runs.
+  await clearOldRoadDownloads(ctx).catch((error: unknown) =>
+    ctx.log.warn({ err: error }, "Road downloads from an earlier version could not be cleared; this is tried again at the next start"),
+  );
   ctx.jobs.register<BuildFromFileInput>(BUILD_JOB, {
     queue: "import",
     run: ({ payload, signal, progress }) =>
