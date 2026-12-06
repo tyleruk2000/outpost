@@ -186,14 +186,14 @@ export const CREATE_NEW_NO_FOLLOW = fs.constants.O_WRONLY | fs.constants.O_CREAT
  * the name itself is replaced, not followed. The temporary file is removed if anything fails.
  * Resolve the folder (`resolveInsideReal`) before calling.
  *
- * With `mode`, the file has exactly that mode, whatever the umask; without, it has what the
- * umask leaves of read and write for all (0644 under the usual umask, 0600 under a strict one).
+ * With `mode`, the file has exactly that mode, whatever the umask; without, it has 0644 as
+ * the umask narrows it (0644 under the usual umask, 0600 under a strict one, never wider).
  */
 export async function writeOwnFile(file: string, data: string | Uint8Array, mode?: number): Promise<void> {
   const temporary = temporaryFor(file);
   let handle: fs.promises.FileHandle | undefined;
   try {
-    handle = await fs.promises.open(temporary, CREATE_NEW_NO_FOLLOW, mode ?? 0o666);
+    handle = await fs.promises.open(temporary, CREATE_NEW_NO_FOLLOW, mode ?? 0o644);
     await handle.writeFile(data);
     // On the disk before it takes the name, so a power cut leaves the old file or the whole new one.
     await handle.sync().catch(ignoreUnsupportedSync);
@@ -218,7 +218,7 @@ export function writeOwnFileSync(file: string, data: string | Uint8Array, mode?:
   const temporary = temporaryFor(file);
   let fd: number | undefined;
   try {
-    fd = fs.openSync(temporary, CREATE_NEW_NO_FOLLOW, mode ?? 0o666);
+    fd = fs.openSync(temporary, CREATE_NEW_NO_FOLLOW, mode ?? 0o644);
     fs.writeFileSync(fd, data);
     try {
       fs.fsyncSync(fd);
