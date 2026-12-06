@@ -104,6 +104,38 @@ test.describe("Explore on a phone with no home set", () => {
   });
 });
 
+test.describe("Solitaire's draw three on a phone", () => {
+  for (const width of [390, 320]) {
+    test(`shows the rank and a suit mark of each card under the top of the waste at ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/games/solitaire");
+      await page.getByRole("radio", { name: "Draw three" }).tap();
+      await page.locator("[data-stock]").tap();
+      const under = page.locator("[data-drop='waste'] span[data-card]");
+      await expect(under).toHaveCount(2);
+      const cards = await page.locator("[data-drop='waste'] [data-card]").evaluateAll((elements) =>
+        elements.map((element) => {
+          const box = element.getBoundingClientRect();
+          const corner = element.querySelector("[data-strip-corner]");
+          const mark = corner?.querySelector("svg")?.getBoundingClientRect();
+          return {
+            left: box.left,
+            mark: mark ? { left: mark.left, right: mark.right, width: mark.width } : null,
+            rank: corner?.textContent,
+          };
+        }),
+      );
+      for (let index = 0; index < 2; index += 1) {
+        const card = cards[index]!;
+        expect(card.rank, `card ${index}`).toBeTruthy();
+        expect(card.mark?.width ?? 0, `card ${index}`).toBeGreaterThanOrEqual(8);
+        // The suit mark lies in the strip the next card leaves uncovered.
+        expect(card.mark!.right, `card ${index}`).toBeLessThanOrEqual(cards[index + 1]!.left + 0.5);
+      }
+    });
+  }
+});
+
 test.describe("How search works at 200% text on a phone", () => {
   test("cuts no label of a figure at the drawing's edge", async ({ page }) => {
     await page.addInitScript(() => {

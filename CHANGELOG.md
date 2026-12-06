@@ -902,6 +902,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   no place in it is clear.
 - **Explore** with no home set: "Suggested for where you live" is one line with a link to
   set a home, so the collections start on the first screen of a phone.
+- **Solitaire**, draw three on a phone: each card under the top of the waste shows its rank
+  with a small suit mark under it, in the strip the next card leaves (it showed the rank
+  only, its suit under the next card).
 
 ### Fixed
 
