@@ -10,7 +10,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PermanentJobError } from "../src/core/jobs.ts";
-import { inLibrary } from "../src/modules/portable/fetch.ts";
+import { inLibrary, writeFetchRecord } from "../src/modules/portable/fetch.ts";
 import { cachePath } from "../src/modules/portable/runtimes.ts";
 import { type FileServer, startFileServer, waitFor } from "./fixtures/downloads/file-server.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
@@ -442,6 +442,14 @@ describe("getting catalogue items for a drive", () => {
     expect(thrown).toBeDefined();
     expect(thrown).not.toBeInstanceOf(PermanentJobError);
     expect(thrown?.code).toBe("ENOENT");
+  });
+
+  it("writes its list of what was got only into a library that is there, never making the folders on the way", async () => {
+    const { drive } = await setup();
+    // The drive's folder is there, its library not (a mount point left behind, say).
+    fs.mkdirSync(drive);
+    await expect(writeFetchRecord(path.join(drive, "library"), [])).rejects.toMatchObject({ code: "ENOENT" });
+    expect(fs.readdirSync(drive)).toEqual([]);
   });
 
   describe("swapped for another folder while the write is under way", () => {

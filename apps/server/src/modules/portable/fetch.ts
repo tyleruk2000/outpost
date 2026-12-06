@@ -198,8 +198,8 @@ export async function readFetchRecord(library: string): Promise<FetchedItem[]> {
   return parsed.success ? parsed.data.items : [];
 }
 
+/** Writes the list into the drive's library, which the write has made: never makes it, nor a folder above it. */
 export async function writeFetchRecord(library: string, items: FetchedItem[]): Promise<void> {
-  await fs.promises.mkdir(inLibrary(library, ""), { recursive: true });
   await writeOwnJson(fileInLibrary(library, FETCH_RECORD), { format: "outpost-drive-fetched", items });
 }
 
@@ -585,12 +585,15 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
         repairs += 1;
         await fs.promises.truncate(partPath, damagedAt);
         record.cutTo(damagedAt);
+        checkedAt = Math.min(checkedAt, damagedAt);
         continue;
       }
       if (state.sha256 && sha256 !== state.sha256) {
         // No part of a file that failed its check is trusted: from the first byte, once more.
         await fs.promises.rm(partPath, { force: true });
         record.clear();
+        // Counted again from the first byte, so the drive is still checked as it streams.
+        checkedAt = 0;
         if (refetches >= MAX_CHECKSUM_REFETCHES) {
           await removePartial(library, relPath);
           throw new PermanentJobError(
