@@ -369,7 +369,9 @@ describe("the reader proxy", () => {
     };
     const { runInNewContext } = await import("node:vm");
     runInNewContext(script!, { ...stub, window: stub });
-    expect(sent).toEqual([{ message: expect.objectContaining({ type: "outpost:reader", title: "Bowline" }), target: "http://192.168.1.20:8080" }]);
+    expect(sent).toEqual([
+      { message: expect.objectContaining({ type: "outpost:reader", title: "Bowline" }), target: "http://192.168.1.20:8080" },
+    ]);
   });
 
   it("lets a page read its own archive's files only at the secret address the reader frames it at", async () => {

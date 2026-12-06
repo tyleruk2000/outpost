@@ -168,7 +168,14 @@ test.describe("a collection that is a list of documents", () => {
     );
     await page.goto("http://elsewhere.test/");
     // The browser refuses to show it there, and puts its own error page in the frame.
-    await expect.poll(() => page.frames().find((frame) => frame !== page.mainFrame())?.url()).toMatch(/^chrome-error:/);
+    await expect
+      .poll(() =>
+        page
+          .frames()
+          .find((frame) => frame !== page.mainFrame())
+          ?.url(),
+      )
+      .toMatch(/^chrome-error:/);
     await expect(page.frameLocator("iframe").getByRole("heading", { name: "Where to start" })).toHaveCount(0);
 
     // In Outpost's own reader the same page shows, and tells the reader what it links to.
