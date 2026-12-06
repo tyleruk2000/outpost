@@ -325,7 +325,9 @@ Outpost cannot be tricked into fetching inside your network:
    actually connected to. Loopback, private, link-local and reserved ranges are blocked.
 
 Only `http` and `https`, no credentials in addresses, at most eight redirects.
-`OUTPOST_ALLOW_PRIVATE_DOWNLOADS=true` turns rule 2 off for a mirror on your network.
+`OUTPOST_ALLOW_PRIVATE_DOWNLOADS=true` turns rule 2 off for a mirror on your network,
+except that link-local addresses and the addresses and names cloud machines keep their own
+settings at are still refused, for downloads and for saving web pages alike.
 
 Integrity comes from the publisher's checksum: a Kiwix download without a SHA-256 is
 refused, and a mismatch is deleted. Files are written as `.part`, renamed only when

@@ -8,7 +8,7 @@
  * as written, so that the person is told why before anything is fetched.
  */
 import { AppError, badRequest } from "../../core/errors.ts";
-import { isPublicAddress } from "../../core/http.ts";
+import { isNeverContacted, isPublicAddress } from "../../core/http.ts";
 
 const MAX_ADDRESS_LENGTH = 2000;
 
@@ -59,6 +59,10 @@ export function parsePageAddress(raw: string, options: { allowPrivate: boolean }
     throw badRequest("That is not a web address. It should look like https://example.org/a-page.");
   }
   if (!options.allowPrivate && isPrivateLiteral(host)) throw new AppError("forbidden", PRIVATE_ADDRESS);
+  // Never, even where this server may fetch from its own network: no web page is kept there.
+  if (isNeverContacted(host)) {
+    throw new AppError("forbidden", "Outpost does not fetch from a link-local address, or from where a machine keeps its own settings.");
+  }
   url.hash = "";
   return { url: url.toString(), host };
 }

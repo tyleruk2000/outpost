@@ -1314,6 +1314,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   is set at that computer, or from every device with `OUTPOST_ALLOW_REMOTE_SETTINGS=true`,
   and Settings says why under the address. Link-local addresses are never used. The
   embedding server's address is now checked as strictly as the model server's.
+- **Downloads and saved web pages never reach a link-local address**, nor where a cloud
+  machine keeps its own settings, even with `OUTPOST_ALLOW_PRIVATE_DOWNLOADS=true`.
 - **Reference pages can be framed only by Outpost itself**, and their reports of the page
   on show go only to Outpost's reader, at whatever address Outpost is opened by.
 - **Quick search failing to load no longer blanks the app.**

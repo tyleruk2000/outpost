@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.ts";
 import { resolveInside, safeFileName } from "../src/core/fs-safe.ts";
 import { isAllowedHost } from "../src/core/guard.ts";
-import { isPublicAddress } from "../src/core/http.ts";
+import { createHttpClient, isNeverContacted, isPublicAddress } from "../src/core/http.ts";
 import { retryDelayMs } from "../src/core/jobs.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
@@ -100,6 +100,37 @@ describe("network guards", () => {
     }
     for (const address of ["1.1.1.1", "93.184.216.34", "2606:4700:4700::1111", "::ffff:1.1.1.1", "::ffff:101:101", "::ffff:0:1.1.1.1"]) {
       expect(isPublicAddress(address), address).toBe(true);
+    }
+  });
+
+  it("never contacts link-local addresses or where cloud machines keep their settings, written any way", () => {
+    for (const host of [
+      "169.254.169.254",
+      "169.254.1.1",
+      "fe80::1",
+      "[fe80::1]",
+      "::ffff:169.254.169.254",
+      "::ffff:a9fe:a9fe",
+      "fd00:ec2::254",
+      "100.100.100.200",
+      "metadata.google.internal",
+      "METADATA",
+    ]) {
+      expect(isNeverContacted(host), host).toBe(true);
+    }
+    for (const host of ["127.0.0.1", "192.168.1.10", "100.100.4.2", "fd12::1", "example.org", "nas"]) {
+      expect(isNeverContacted(host), host).toBe(false);
+    }
+  });
+
+  it("refuses them even when downloads from private addresses are allowed", async () => {
+    const client = createHttpClient({ allowPrivate: true });
+    try {
+      for (const url of ["http://169.254.169.254/latest", "http://[fe80::1]/", "http://metadata.google.internal/", "http://[::ffff:a9fe:a9fe]/"]) {
+        await expect(client.fetch(url), url).rejects.toThrow(/not a public address|not an address Outpost/);
+      }
+    } finally {
+      await client.close();
     }
   });
 
