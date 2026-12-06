@@ -6,6 +6,7 @@
  * when the window loses the focus, a place with no fish said so, and the log reset after asking.
  * The clock is faked and the seed fixed.
  */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,15 +23,32 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  searched = [];
+  searches.length = 0;
 });
 
 const LAKE = "/games/fishing?region=europe&water=fresh&kind=lake&place=42";
 
+/** What this Outpost's search answers: nothing, unless a test says otherwise. */
+let searched: Array<{ kind: string; entityId: string; title: string; subtitle: string | null; url: string }> = [];
+const searches: string[] = [];
+
 async function show(at = LAKE) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string) => {
+      searches.push(String(url));
+      return Promise.resolve(new Response(JSON.stringify({ results: searched }), { headers: { "content-type": "application/json" } }));
+    }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <MemoryRouter initialEntries={[at]}>
-      <FishingPage />
-    </MemoryRouter>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[at]}>
+        <FishingPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
   // The fish data is a chunk of its own, loaded with the game: wait for it, with the clock still.
   await act(async () => {
@@ -508,5 +526,34 @@ describe("Fishing, for learning", () => {
     const eel = within(screen.getByRole("dialog", { name: "European eel" })).getByTestId("fishing-food");
     expect(eel).toHaveTextContent("Do not eat. It is threatened (IUCN Red List): one to put back, not to take.");
     expect(eel).not.toHaveTextContent(/kcal/);
+    // The library holds nothing on it here: nothing is said, and only this Outpost was asked.
+    expect(screen.queryByTestId("fishing-library")).not.toBeInTheDocument();
+    expect(searches.length).toBeGreaterThan(0);
+    expect(searches.every((url) => url.startsWith("/api/search?"))).toBe(true);
+  });
+
+  it("links a fish's page to what this Outpost's library holds on it", async () => {
+    searched = [
+      {
+        kind: "document",
+        entityId: "7",
+        title: "Salting and drying fish",
+        subtitle: "Food preserving handbook",
+        url: "/library/documents/7",
+      },
+      { kind: "marker", entityId: "9", title: "Pike pool", subtitle: null, url: "/map?marker=9" },
+    ];
+    await show();
+    showAll();
+    fireEvent.click(within(log()).getByText("Pike", { exact: true }).closest("button")!);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    const library = within(screen.getByRole("dialog", { name: "Pike" })).getByTestId("fishing-library");
+    expect(within(library).getByRole("link", { name: "Salting and drying fish" })).toHaveAttribute("href", "/library/documents/7");
+    // A place on the map is not reading matter.
+    expect(within(library).queryByText("Pike pool")).not.toBeInTheDocument();
+    expect(within(library).getByRole("link", { name: "Search the library for “Pike”" })).toHaveAttribute("href", "/search?q=Pike");
+    expect(searches.some((url) => /[?&]q=Pike(&|$)/.test(url))).toBe(true);
   });
 });
