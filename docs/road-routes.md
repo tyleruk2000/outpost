@@ -185,9 +185,17 @@ sides only when the roads on both sides are kept.
 Directions is always there, with or without roads kept. Until From and To are chosen it says
 so.
 
-Once they are, Outpost works out on this device, from the country outlines it holds, which
-countries the route touches: each point's own, and those the straight line between points
-crosses for more than a corner. Before you press anything it says what is missing:
+Once they are, Outpost works out on this device which countries' roads the route needs:
+each point's own, and those the straight line between points crosses for more than a corner.
+A point counts for the roads kept that actually hold it: each network records, as it is
+built, where its roads are (a grid of cells about 5 km a side). Only where no kept roads
+hold a point does Outpost go by the country outlines it carries. So an enclave such as
+Baarle-Hertog is covered by Belgium's roads, and Simferopol by Geofabrik's Ukraine file,
+which holds Crimea's roads, even though the simplified outlines would name another country.
+Outpost makes no statement about borders: it finds the file with the data. **Map data**'s
+search for a point names the country of the file that holds it in the same way. Networks
+built before this have their roads' cells worked out once from their files, soon after
+start. Before you press anything it says what is missing:
 
 - **France has no roads yet**: "This route runs through France. Great Britain is
   ready." **Add roads for France** opens **Add a place** for France alone, which asks

@@ -891,13 +891,17 @@ export function createMapDataWhere(
       return null;
     };
 
+    // The country whose kept roads hold the point, before the outlines (an enclave, or an area a provider's file for
+    // another country holds): the file with the data is the one to add to (roads/reach-cells.ts).
+    const fileCountryAt = (lat: number, lon: number) => ctx.services.roads?.countryAt(lat, lon) ?? countryLookup(lat, lon, null);
+
     for (const code of (query.countries ?? "").split(",").filter(Boolean)) {
       const found = countryResult(code.toUpperCase());
       if (found) push(found);
     }
 
     if (query.lat !== undefined && query.lon !== undefined) {
-      const code = countryLookup(query.lat, query.lon, null);
+      const code = fileCountryAt(query.lat, query.lon);
       const part = code ? partAt(query.lat, query.lon, code) : null;
       const found = code ? countryResult(code, part) : null;
       if (found) push({ ...found, partBbox: code ? partBoxOf(part, code) : null });
@@ -960,7 +964,7 @@ export function createMapDataWhere(
           towns = [];
         }
         for (const town of towns) {
-          const code = (town.country ?? countryLookup(town.lat, town.lon, null))?.toUpperCase();
+          const code = (town.country ?? fileCountryAt(town.lat, town.lon))?.toUpperCase();
           const country = code ? countryOf(code) : undefined;
           if (!country) continue;
           const part = partAt(town.lat, town.lon, country.code, town);

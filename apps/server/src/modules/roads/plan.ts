@@ -20,7 +20,7 @@ import { COUNTRIES, countryOf } from "../layers/countries.ts";
 import { OSM_CREDIT } from "../maps/route-finder/sources.ts";
 import { simplifyIndices } from "./build.ts";
 import { countryOfPoint, inNorthernIreland } from "./countries.ts";
-import { countriesInOrder, missingCountry, samplesAlong } from "./coverage.ts";
+import { type CountryAt, countriesInOrder, missingCountry, samplesAlong } from "./coverage.ts";
 import { buildDirections, type CountryLookup } from "./directions.ts";
 import { edgeShape, type Graph, type GraphNetwork } from "./graph.ts";
 import { chooseJoins, crossingFilter, quickestPath, SNAP_WITHIN_M, type SnapCandidate, type Step, snapCandidates } from "./route.ts";
@@ -103,6 +103,8 @@ export function planRoute(
     now?: number;
     /** Geofabrik's id for a whole country, where its list is kept: given with a missing country. */
     regionOf?: (code: string) => string | null;
+    /** Which country's roads a point needs (coverage.ts `countryAmong`); the outlines alone when not given. */
+    countryAt?: CountryAt;
   },
 ): RoadRouteResult {
   const { crossing, units } = options;
@@ -111,7 +113,7 @@ export function planRoute(
   const installed = new Set(graph.networks.map((n) => n.country).filter((c): c is string => Boolean(c)));
   // The countries the route needs and has no roads for: the points' own and those the straight lines between them cross.
   const missingAlong = (): RoadMissingCountry[] =>
-    countriesInOrder(samplesAlong(points).samples)
+    countriesInOrder(samplesAlong(points, options.countryAt).samples)
       .filter((code) => !installed.has(code))
       .map((code) => missingCountry(code, regionOf));
   const refuse = (message: string, problem: RoadRouteProblem): never => {

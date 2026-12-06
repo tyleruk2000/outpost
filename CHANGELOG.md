@@ -828,6 +828,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Changed
 
+- **A point belongs to the file that holds it** (owner's decision, 6 December): which
+  country's roads a route needs, and which country Map data names for a point, go by where
+  the kept road networks' own roads are (recorded as each is built, worked out once for
+  older ones) before the country outlines. Baarle-Hertog is covered by Belgium's roads and
+  Simferopol by Geofabrik's Ukraine file; Outpost says nothing about borders.
+
 - **The old way of installing a region's roads is gone**: routes come only from a country's
   source file. On the first start after updating, a road download made the old way that
   never finished is cleared with its partial file (add the region's routes again under Map
