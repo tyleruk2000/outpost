@@ -9,6 +9,8 @@ import net from "node:net";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PermanentJobError } from "../src/core/jobs.ts";
+import { inLibrary } from "../src/modules/portable/fetch.ts";
 import { cachePath } from "../src/modules/portable/runtimes.ts";
 import { type FileServer, startFileServer, waitFor } from "./fixtures/downloads/file-server.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
@@ -426,6 +428,20 @@ describe("getting catalogue items for a drive", () => {
     expect(failed.state).toBe("failed");
     expect(failed.error).toMatch(/no longer the drive this write started on/);
     expect(fs.existsSync(drive)).toBe(false);
+  });
+
+  it("takes a drive's folder that has gone for a drive pulled out, not for a link", async () => {
+    const { drive } = await setup();
+    const thrown = (() => {
+      try {
+        inLibrary(path.join(drive, "library"), "collections/files");
+      } catch (error) {
+        return error as NodeJS.ErrnoException;
+      }
+    })();
+    expect(thrown).toBeDefined();
+    expect(thrown).not.toBeInstanceOf(PermanentJobError);
+    expect(thrown?.code).toBe("ENOENT");
   });
 
   describe("swapped for another folder while the write is under way", () => {
