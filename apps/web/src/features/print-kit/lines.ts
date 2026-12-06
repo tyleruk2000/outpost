@@ -19,6 +19,15 @@ export interface Segment {
  * points) rather than late: should pdfmake measure a line a hair wider than this did, it
  * would wrap the line again, and its last word would stand on a line of its own.
  */
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** Where each whole character of `text[start, end)` ends, the first always counted even if it alone is too wide. */
+function graphemeEnds(text: string, start: number, end: number): number[] {
+  const ends: number[] = [];
+  for (const { index, segment } of graphemes.segment(text.slice(start, end))) ends.push(start + index + segment.length);
+  return ends;
+}
+
 export function lineStarts(text: string, width: number, measure: (start: number, end: number) => Segment, slack = 0.5): number[] {
   const starts = [0];
   const breaker = new LineBreaker(text);
@@ -34,12 +43,17 @@ export function lineStarts(text: string, width: number, measure: (start: number,
     // A word wider than the whole measure (a long address) is broken where the measure ends, a character at a time,
     // as pdfmake would otherwise do after the lines were ordered.
     while (piece.width - piece.trailing > width - slack && found.position - last > 1) {
-      let cut = last + 1;
-      for (let next = cut + 1; next < found.position; next += 1) {
-        if (/[\udc00-\udfff]/.test(text[next]!)) continue;
-        if (measure(last, next).width > width - slack) break;
-        cut = next;
+      // Cut only between whole characters as a reader sees them (a letter with its marks, a surrogate pair), as far
+      // along as fits: found by halving, so a long word costs a few measures a line, not one a character.
+      const bounds = graphemeEnds(text, last, found.position);
+      let low = 0;
+      let high = bounds.length - 1;
+      while (low < high) {
+        const middle = (low + high + 1) >> 1;
+        if (measure(last, bounds[middle]!).width <= width - slack) low = middle;
+        else high = middle - 1;
       }
+      const cut = bounds[low]!;
       if (cut >= found.position) break;
       starts.push(cut);
       lineWidth = 0;

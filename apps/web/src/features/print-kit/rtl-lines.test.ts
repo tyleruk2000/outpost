@@ -141,6 +141,22 @@ describe("right-to-left paragraphs across the page", () => {
     expect(lineStarts(text, 8, measure, 0)).toEqual([0, 3, 11, 19]);
   });
 
+  it("break a long word with few measures, and never inside a letter with its marks", () => {
+    // Each "é" here is "e" and a combining accent: two code units, one letter.
+    const word = "é".repeat(200);
+    const text = `aa ${word}`;
+    let measures = 0;
+    const measure = (start: number, end: number) => {
+      measures += 1;
+      return { width: [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text.slice(start, end))].length, trailing: 0 };
+    };
+    const starts = lineStarts(text, 10, measure, 0);
+    // 200 letters, ten to a line, after "aa ".
+    expect(starts).toHaveLength(21);
+    for (const start of starts) expect(text[start]).not.toBe("́");
+    expect(measures).toBeLessThan(400);
+  });
+
   it("print a long address in a right-to-left paragraph within the measure, its lines in order", async () => {
     const address = `https://example.org/${"a".repeat(160)}`;
     const doc = book([para(`${numbered(6)} ${address} ${numbered(3)}`)]);
