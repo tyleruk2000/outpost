@@ -63,10 +63,10 @@ This folder holds the results of a whole-codebase audit carried out at the owner
 | **All** | **1** | **15** | **34** | **36** | **86** |
 
 **Security and reliability.** A security and reliability audit was carried out with the
-others. It found 1 Critical, 3 High, 2 Medium and 5 Low findings. Because this repository is
-public and those findings are not yet fixed, the report and its details are held privately by
-the owner until they are fixed, and they have no beads here. They are not part of the plan
-below; the owner will schedule them separately.
+others. It found 1 Critical, 3 High, 2 Medium and 5 Low findings. They were fixed on 6 December
+2026, each with tests and an independent review; the CHANGELOG and `docs/security.md` describe
+how Outpost behaves now. The report itself is held by the owner and is not part of the plan
+below.
 
 ## Top findings
 
@@ -289,7 +289,7 @@ must record its baseline before the first extraction. AR-9 is easier after AR-4 
 ### Findings with no bead
 
 - **TM-18**: the report recommends leaving server test isolation as it is.
-- **SR-1 to SR-11**: held privately by the owner until fixed (see above).
+- **SR-1 to SR-11**: fixed on 6 December 2026 (see above); the report is held by the owner.
 - Informational notes in the reports ("Not covered", "Looked at and found sound", "Possible
   simplification, not a finding" such as `node:sqlite`) are not findings.
 
