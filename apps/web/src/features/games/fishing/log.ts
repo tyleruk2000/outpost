@@ -203,6 +203,8 @@ export class CatchStore {
 
   /** The log as stored now; storage that cannot be read (a private window, blocked site data) leaves this tab's own. */
   private stored(): Log {
+    // An unwritten reset of this tab's: its own empty log stands for what is stored. A retry then writes it over any
+    // catches another tab wrote meanwhile; acceptable, as they were made after Reset was pressed here.
     if (this.resetting) return this.base;
     const raw = this.storage.read();
     return raw === null || raw === undefined ? this.base : readLog(raw);
