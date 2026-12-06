@@ -187,9 +187,9 @@ describe("right-to-left paragraphs across the page", () => {
     expect(JSON.stringify(withFallbacks(listed, await loadRightToLeft(withFallbacks(listed).fonts)).doc.content)).not.toContain('"\\n"');
     // A style the document does not define changes nothing, so the paragraph is still broken here.
     const undefinedStyle = book([{ text: numbered(70), style: "plain" }]);
-    expect(
-      JSON.stringify(withFallbacks(undefinedStyle, await loadRightToLeft(withFallbacks(undefinedStyle).fonts)).doc.content),
-    ).toContain('"\\n"');
+    expect(JSON.stringify(withFallbacks(undefinedStyle, await loadRightToLeft(withFallbacks(undefinedStyle).fonts)).doc.content)).toContain(
+      '"\\n"',
+    );
   });
 
   it("leave a passage in a table cell ordered as one line, as before", async () => {
