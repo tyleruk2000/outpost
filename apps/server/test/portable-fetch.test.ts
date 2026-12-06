@@ -667,7 +667,11 @@ describe("what a server cannot do to a drive", () => {
     onFat32();
     const job = await build(app, request(drive, { fetchEntryIds: ["test.vast"] }));
     expect(job.state, job.error).toBe("succeeded");
-    expect(job.result.fetched[0]).toMatchObject({ state: "failed", error: expect.stringMatching(/4,295 MB at most/) });
+    expect(job.result.fetched[0]).toMatchObject({
+      state: "failed",
+      error: expect.stringMatching(/formatted as FAT32, which cannot hold a file that large/),
+    });
+    expect(job.result.fetched[0].error).not.toMatch(/not the one expected/);
     expect(filesUnder(path.join(drive, "library")).filter((file) => file.includes("vast"))).toEqual([]);
   });
 

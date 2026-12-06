@@ -467,6 +467,13 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
   let maxBytes = size !== null ? mostBytes(size, resolution.sizeExact === true) : (spare ?? undefined);
   if (spare !== null && maxBytes !== undefined) maxBytes = Math.min(maxBytes, spare);
   if (options.fileSystem === "fat") maxBytes = Math.min(maxBytes ?? FAT32_LIMIT, FAT32_LIMIT);
+  // When the limit that holds the file is FAT32's own, a file past it is too large for the drive, not the wrong file.
+  const heldByFat32 = options.fileSystem === "fat" && maxBytes === FAT32_LIMIT;
+  const tooLargeForFat32 = () =>
+    new PermanentJobError(
+      `"${entry.name}" is 4 GB or larger, and this drive is formatted as FAT32, which cannot hold a file that large. Reformat the drive as exFAT to take it.`,
+      "too_large",
+    );
   await writeOwnJson(sidecarPath, state);
 
   const fetcher = createHttpFetcher(options.client);
@@ -512,6 +519,7 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
       // what was written of it only takes room, so it goes. A lost connection keeps it, to carry on from.
       const code = (error as NodeJS.ErrnoException).code;
       if (code === "ENOSPC" || code === "EFBIG" || error instanceof PermanentJobError) await removePartial(library, relPath);
+      if (heldByFat32 && error instanceof PermanentJobError && error.kind === "too_large") throw tooLargeForFat32();
       throw error;
     });
     await saving;
