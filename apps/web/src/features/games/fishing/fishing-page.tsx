@@ -74,6 +74,7 @@ import {
   BEAT_MS,
   catchKey,
   heldElsewhere,
+  LEASE_MS,
   newVisitId,
   PREFS_KEY,
   type Prefs,
@@ -155,12 +156,18 @@ const anything = (value: unknown): value is unknown => value !== undefined;
  * never share a name and fish one visit at once. A reload is a new name: the page that goes lets go of its hold on the
  * visit as it goes (pagehide, or leaving the screen), so the reload takes the visit up again.
  */
-const PAGE_ID = `tab-${
-  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-    ? crypto.randomUUID().slice(0, 13)
-    : Math.floor(Math.random() * 36 ** 8).toString(36)
-}`;
-const tabId = (): string => PAGE_ID;
+const freshPageId = () =>
+  `tab-${
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID().slice(0, 13)
+      : Math.floor(Math.random() * 36 ** 8).toString(36)
+  }`;
+let pageId = freshPageId();
+const tabId = (): string => pageId;
+/** A new page load, with a name of its own: what a reload is. For tests, which load the page again in one document. */
+export function newPageLoad(): void {
+  pageId = freshPageId();
+}
 
 /** Whether a round needs the quick clock: something happening that is not a still bait waiting on the wall clock. */
 const needsTicks = (round: Round) =>
@@ -354,8 +361,15 @@ function AtTheWater({
   const { log, record } = catchLog;
   const [me] = useState(tabId);
   const [kept] = useState(() => readSession(readDeviceSave(SESSION_KEY, anything)));
-  /** The visit in progress is held by another tab (still beating): offered to be taken over, never fished twice. */
+  /**
+   * A visit in progress here that this tab does not fish: held by another tab (still beating), or left by one (closed,
+   * or its hold run out) while this tab was looking. Offered to be fished here, never fished twice nor started over.
+   */
   const [otherTab, setOtherTab] = useState<SavedSession | null>(() => (kept && heldElsewhere(kept, me, Date.now()) ? kept : null));
+  const otherTabRef = useRef(otherTab);
+  otherTabRef.current = otherTab;
+  /** Whether the visit offered is still held by the other tab, or was left by it. */
+  const [offerHeld, setOfferHeld] = useState(otherTab !== null);
   const [place, choosePlace] = usePlace(otherTab ? null : (kept?.place ?? null));
   /** A visit in progress at another place than this one: offered, and packed up only if fishing starts here. */
   const [elsewhere, setElsewhere] = useState<SavedSession | null>(() => (kept && !otherTab && !sessionAt(kept, place) ? kept : null));
@@ -364,6 +378,10 @@ function AtTheWater({
   const resumed = kept && !otherTab && sessionAt(kept, place) ? kept : null;
   /** Whether this tab has written the visit in progress: if it is then gone, another tab packed it up. */
   const wrote = useRef(false);
+  /** The revision of the visit this tab last wrote or took up: it writes on only over that one. */
+  const lastRev = useRef(resumed?.rev ?? 0);
+  /** A visit taken up on opening, not yet written as this tab's. */
+  const claimOnOpen = useRef(resumed !== null);
   /** Whether the visit has been entered in past visits: at its first cast, so a visit with no cast is not kept. */
   const begun = useRef((resumed?.casts ?? 0) > 0);
   /** The visit in progress could not be written on this device at its last write. */
@@ -421,6 +439,7 @@ function AtTheWater({
       };
       wallRef.current = back.savedAt;
       castsRef.current = back.casts;
+      lastRev.current = back.rev;
       begun.current = back.casts > 0;
       // Taken up by going there: its first write here claims it, as at a reload.
       wrote.current = false;
@@ -495,20 +514,23 @@ function AtTheWater({
   /**
    * Writes the visit in progress, as it stands, so a reload finds it. "let-go": the page is going, so it is written as
    * held by no tab, and the next page load (a reload) takes it up at once. "claim": a visit just started here, written
-   * whatever is kept (the one other way to take a visit over is "Fish here instead", which writes it itself).
+   * over whatever is kept unless another tab holds it (the other way to take a visit over is "Fish here instead",
+   * which writes it itself). "check": only looks, as a page brought back from the back-forward cache does first.
    */
   const keep = useCallback(
-    (how: "beat" | "let-go" | "claim" = "beat") => {
+    (asked: "beat" | "let-go" | "claim" | "check" = "beat") => {
       const live = sessionRef.current;
       if (!live) return;
-      // One tab holds the visit: if another has taken it over, packed it up, or started another since (while this tab
-      // slept in the background), this one lets go and writes nothing.
+      // A visit taken up on opening (left by a tab that closed, or whose hold ran out): its first write claims it.
+      const how = claimOnOpen.current && asked !== "let-go" ? "claim" : asked;
+      // One tab holds the visit: if another holds it, packed it up, started another since, or wrote it since (while
+      // this tab slept in the background or sat in the back-forward cache), this one lets go and writes nothing.
       const stored = readSession(readDeviceSave(SESSION_KEY, anything));
+      if (stored && heldElsewhere(stored, me, Date.now())) {
+        dropRef.current("taken", stored);
+        return;
+      }
       if (how !== "claim") {
-        if (stored && heldElsewhere(stored, me, Date.now())) {
-          dropRef.current("taken", stored);
-          return;
-        }
         if (!stored && wrote.current) {
           dropRef.current("packed", null);
           return;
@@ -517,13 +539,15 @@ function AtTheWater({
           dropRef.current("replaced", stored);
           return;
         }
-        // Once written here, a hold of another tab's, even one run out, is that tab's: taken back only by asking.
-        if (stored && wrote.current && stored.owner !== me && stored.owner !== "") {
+        // Another tab's hold, even one run out, or a write this tab did not make: no longer this tab's to write.
+        if (stored && ((stored.owner !== "" && stored.owner !== me) || stored.rev !== lastRev.current)) {
           dropRef.current("taken", stored);
           return;
         }
       }
+      if (how === "check") return;
       const letGoOfIt = how === "let-go";
+      const rev = Math.max(stored?.rev ?? 0, lastRev.current) + 1;
       const state = rodsRef.current!;
       keptAt.current = Date.now();
       const saved: SavedSession = {
@@ -540,6 +564,7 @@ function AtTheWater({
         rods: state.rods.map((round, index) => saveRod(rigsRef.current[index] ?? rigsRef.current[0]!, round)),
         owner: letGoOfIt ? "" : me,
         beat: letGoOfIt ? 0 : Date.now(),
+        rev,
       };
       // A write that fails (storage full or blocked) is said, and is no sign that this tab has the visit kept: a later
       // read that finds nothing is then not taken for the visit packed up in another tab.
@@ -547,7 +572,9 @@ function AtTheWater({
       setSessionUnsaved(!written);
       if (!written) return;
       wrote.current = true;
+      lastRev.current = rev;
       renamedFrom.current = null;
+      claimOnOpen.current = false;
     },
     [me],
   );
@@ -817,12 +844,17 @@ function AtTheWater({
   }, [pause, keep]);
   // Leaving the screen lets go of the visit too: another tab, or this screen opened again, takes it up at once.
   useEffect(() => () => keep("let-go"), [keep]);
+  // A visit taken up on opening is claimed at once, whatever writes first.
+  useEffect(() => {
+    if (claimOnOpen.current) keep("claim");
+  }, [keep]);
 
   // ── Starting and ending a visit ──
   const order = paceOrder(prefs);
   const start = useCallback(
     (pace: Pace) => {
-      if (sessionRef.current) return;
+      // Never by a key press over a visit another tab holds or left: that is taken up only with Fish here instead.
+      if (sessionRef.current || otherTabRef.current) return;
       const other = elsewhereRef.current;
       if (other) {
         visits.set(visits.store.end(other.id));
@@ -886,16 +918,36 @@ function AtTheWater({
     sayPolite(begun.current ? "Packed up. The visit is kept under Past visits." : "Packed up.");
   }, [letGo, sayPolite, visits]);
 
+  /**
+   * Offers the visit kept by another tab, as it now stands: one held, or left at this place, to be fished here ("Fish
+   * here instead"); one left at another place, to go to. Nothing kept: nothing offered.
+   */
+  const offer = useCallback(
+    (other: SavedSession | null) => {
+      if (!other) {
+        setOtherTab(null);
+        setElsewhere(null);
+        return;
+      }
+      const held = heldElsewhere(other, me, Date.now());
+      if (held || sessionAt(other, placeRef.current)) {
+        setOtherTab(other);
+        setOfferHeld(held);
+        setElsewhere(null);
+      } else {
+        setOtherTab(null);
+        setElsewhere(other);
+      }
+    },
+    [me],
+  );
+
   // Another tab took the visit over, packed it up, or started another since: this one lets go of it and says so,
   // writing nothing. A visit another tab started is offered as any kept visit is: to fish here, or to go to.
   dropRef.current = (why, other) => {
     if (!sessionRef.current) return;
     letGo();
-    if (why === "taken") setOtherTab(other);
-    if (why === "replaced" && other) {
-      if (heldElsewhere(other, me, Date.now()) || sessionAt(other, placeRef.current)) setOtherTab(other);
-      else setElsewhere(other);
-    }
+    offer(other);
     sayPolite(
       why === "taken"
         ? "This visit is now open in another tab."
@@ -914,12 +966,39 @@ function AtTheWater({
       if (sessionRef.current) {
         if (!other) dropRef.current("packed", null);
         else if (other.id !== sessionRef.current.id && other.id !== renamedFrom.current) dropRef.current("replaced", other);
-        else if (other.owner !== me) dropRef.current("taken", other);
-      } else setOtherTab(other && heldElsewhere(other, me, Date.now()) ? other : null);
+        else if (other.owner !== me || other.rev !== lastRev.current) dropRef.current("taken", other);
+      } else if (other && (heldElsewhere(other, me, Date.now()) || otherTabRef.current?.id === other.id)) offer(other);
+      else if (!other) offer(null);
+      // A visit another tab began while this one was not fishing, and has let go of: offered as any kept visit is.
+      else if (!otherTabRef.current) offer(other);
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [me]);
+  }, [me, offer]);
+
+  // A hold offered here runs out if the other tab stops saying it still has it (it crashed, or slept): then the visit
+  // is offered as left, without waiting for a reload.
+  const heldUntil = otherTab && offerHeld ? otherTab.beat + LEASE_MS : null;
+  useEffect(() => {
+    if (heldUntil === null) return;
+    const timer = window.setTimeout(
+      () => {
+        const stored = readSession(readDeviceSave(SESSION_KEY, anything));
+        if (!sessionRef.current) offer(stored);
+      },
+      Math.max(0, heldUntil - Date.now()) + 100,
+    );
+    return () => window.clearTimeout(timer);
+  }, [heldUntil, offer]);
+
+  // A page brought back from the back-forward cache looks before it writes: another tab may have fished the visit since.
+  useEffect(() => {
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) keep("check");
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, [keep]);
 
   // While a visit is held here, the hold is renewed now and then, so another tab knows it is still in use; and
   // catches or visits that could not be written are tried again.
@@ -955,12 +1034,13 @@ function AtTheWater({
 
   /** Takes over the visit another tab holds: written as held here first, then fished here. */
   const fishHere = useCallback(() => {
-    const other = readSession(readDeviceSave(SESSION_KEY, anything));
+    const stored = readSession(readDeviceSave(SESSION_KEY, anything));
     setOtherTab(null);
-    if (!other) return;
-    const now = Date.now();
-    writeDeviceSave(SESSION_KEY, { ...other, owner: me, beat: now });
+    if (!stored) return;
+    const other: SavedSession = { ...stored, owner: me, beat: Date.now(), rev: stored.rev + 1 };
+    writeDeviceSave(SESSION_KEY, other);
     wrote.current = true;
+    lastRev.current = other.rev;
     if (sessionAt(other, placeRef.current)) {
       const nextRigs = other.rods.map((rod) => rod.rig);
       rodsRef.current = {
@@ -990,6 +1070,22 @@ function AtTheWater({
     }
     sayPolite("Fishing this visit here now.");
   }, [choosePlace, data, me, sayPolite]);
+
+  /** Packs up a visit another tab left (closed, or its hold run out): kept under Past visits, and fishing starts afresh. */
+  const packUpLeft = useCallback(() => {
+    const offered = otherTabRef.current;
+    setOtherTab(null);
+    if (!offered) return;
+    const stored = readSession(readDeviceSave(SESSION_KEY, anything));
+    // Only a visit still left as offered: one another tab has taken up since is that tab's.
+    if (stored && (stored.id !== offered.id || heldElsewhere(stored, me, Date.now()))) {
+      offer(stored);
+      return;
+    }
+    visits.set(visits.store.end(offered.id));
+    if (stored) clearDeviceSave(SESSION_KEY);
+    sayPolite("Packed up. The visit is kept under Past visits.");
+  }, [me, offer, sayPolite, visits]);
 
   /** Another place: the visit here is packed up first. */
   const goTo = useCallback(
@@ -1242,7 +1338,9 @@ function AtTheWater({
   const castsLeft = CASTS_A_PERIOD - (casts % CASTS_A_PERIOD);
   const reason = nothing[round.spot] ?? null;
   const status = otherTab
-    ? "This visit is open in another tab."
+    ? offerHeld
+      ? "This visit is open in another tab."
+      : "This visit was left in another tab."
     : !session
       ? "How long have you got? Choose a pace to start fishing here."
       : paused
@@ -1312,12 +1410,21 @@ function AtTheWater({
         <Notice
           className="mb-4"
           action={
-            <Button size="sm" variant="secondary" onClick={fishHere}>
-              Fish here instead
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" onClick={fishHere}>
+                Fish here instead
+              </Button>
+              {offerHeld ? null : (
+                <Button size="sm" variant="secondary" onClick={packUpLeft}>
+                  Pack it up
+                </Button>
+              )}
+            </div>
           }
         >
-          This visit, at {otherTab.place.name} ({PACE_NAMES[otherTab.pace]}), is open in another tab. One tab fishes it at a time.
+          {offerHeld
+            ? `This visit, at ${otherTab.place.name} (${PACE_NAMES[otherTab.pace]}), is open in another tab. One tab fishes it at a time.`
+            : `This visit, at ${otherTab.place.name} (${PACE_NAMES[otherTab.pace]}), was left in another tab. Fish it here, or pack it up to start afresh.`}
         </Notice>
       ) : null}
       {elsewhere && !session ? (

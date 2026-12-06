@@ -364,6 +364,11 @@ export interface SavedSession {
    */
   owner: string;
   beat: number;
+  /**
+   * How many times it has been written, by any tab: a tab writes on only over the revision it last wrote or took up,
+   * so a tab that slept (or came back from the back-forward cache) never writes its older visit over a newer one.
+   */
+  rev: number;
 }
 
 /** Rods out at most before `added` was kept: an older save's rods were numbered below this. */
@@ -506,6 +511,7 @@ export function readSession(value: unknown): SavedSession | null {
     rods,
     owner: isWord(value.owner, 64) ? value.owner : "",
     beat: isTime(value.beat) ? value.beat : 0,
+    rev: Number.isInteger(value.rev) && (value.rev as number) >= 0 ? (value.rev as number) : 0,
   };
 }
 

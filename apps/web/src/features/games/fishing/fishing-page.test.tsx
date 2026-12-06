@@ -13,7 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadFishData } from "./data";
 import food from "./data/food.json";
 import species from "./data/species.json";
-import FishingPage, { TICK_MS } from "./fishing-page";
+import FishingPage, { newPageLoad, TICK_MS } from "./fishing-page";
+import { LEASE_MS } from "./session";
 
 beforeEach(() => {
   localStorage.clear();
@@ -73,8 +74,30 @@ const keptSession = () => JSON.parse(localStorage.getItem("outpost.games.fishing
 const keptVisits = () => JSON.parse(localStorage.getItem("outpost.games.fishing-visits") ?? "null");
 /** The page closed and opened again, at the same address. */
 async function reload(at = LAKE) {
+  // The page goes, as a reload makes it go, and the next load has a name of its own.
+  act(() => {
+    window.dispatchEvent(new Event("pagehide"));
+  });
   cleanup();
+  newPageLoad();
   await show(at);
+}
+/** The page brought back from the browser's back-forward cache, as it was when it went. */
+function broughtBack() {
+  const event = new Event("pageshow");
+  Object.defineProperty(event, "persisted", { value: true });
+  act(() => {
+    window.dispatchEvent(event);
+  });
+}
+/** Another tab writes the visit in progress, and this tab is told, as a storage event tells it. */
+function otherTabWrites(value: unknown) {
+  const text = value === null ? null : JSON.stringify(value);
+  if (text === null) localStorage.removeItem("outpost.games.fishing-session");
+  else localStorage.setItem("outpost.games.fishing-session", text);
+  act(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key: "outpost.games.fishing-session", newValue: text }));
+  });
 }
 
 const status = () => screen.getByTestId("fishing-status");
@@ -573,6 +596,91 @@ describe("Fishing sessions", () => {
     expect(screen.getByText(/is open in another tab\. One tab fishes it at a time\./)).toBeInTheDocument();
     expect(keptSession().owner).toBe("tab-copied");
     sessionStorage.clear();
+  });
+
+  it("takes the visit up again after a real reload: a new name for the page, and no false hold elsewhere", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    const id = keptSession().id;
+    await reload();
+    expect(screen.queryByText(/is open in another tab/)).not.toBeInTheDocument();
+    expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
+    wait(10_000);
+    expect(keptSession()).toMatchObject({ id, owner: expect.stringMatching(/^tab-/) });
+  });
+
+  it("brought back from the back-forward cache, never writes its older visit over what another tab fished since", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    // While this page sat in the cache, another tab took the visit up, cast again, and was closed.
+    const since = { ...keptSession(), casts: 7, savedAt: Date.now() + 5_000, owner: "", beat: 0, rev: (keptSession().rev ?? 0) + 3 };
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(since));
+    broughtBack();
+    wait(10_000);
+    expect(keptSession().casts).toBe(7);
+    // It is offered, to be carried on here from where the other tab left it.
+    fireEvent.click(screen.getByRole("button", { name: "Fish here instead" }));
+    expect(keptSession()).toMatchObject({ casts: 7, owner: expect.stringMatching(/^tab-/) });
+  });
+
+  it("never takes over a visit another tab is fishing by a key press", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    const held = { ...keptSession(), owner: "tab-elsewhere", beat: Date.now() };
+    cleanup();
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(held));
+    newPageLoad();
+    await show();
+    expect(screen.getByText(/\), is open in another tab\./)).toBeInTheDocument();
+    down();
+    up();
+    down("Enter");
+    up("Enter");
+    expect(keptSession()).toMatchObject({ id: held.id, owner: "tab-elsewhere" });
+    expect(screen.getByText(/\), is open in another tab\./)).toBeInTheDocument();
+  });
+
+  it("offers a visit left by a tab that closed, or whose hold ran out, rather than starting afresh over it", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    const held = { ...keptSession(), owner: "tab-elsewhere", beat: Date.now() };
+    cleanup();
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(held));
+    newPageLoad();
+    await show();
+    expect(screen.getByText(/\), is open in another tab\./)).toBeInTheDocument();
+    // The other tab closes: the visit is offered here, not lost under a new one.
+    otherTabWrites({ ...held, owner: "", beat: 0 });
+    expect(screen.queryByRole("group", { name: "How long have you got?" })).not.toBeInTheDocument();
+    expect(screen.getByText(/\), was left in another tab\./)).toBeInTheDocument();
+    down();
+    up();
+    expect(keptSession()).toMatchObject({ id: held.id, owner: "" });
+    fireEvent.click(screen.getByRole("button", { name: "Fish here instead" }));
+    expect(keptSession()).toMatchObject({ id: held.id, owner: expect.stringMatching(/^tab-/) });
+    expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
+
+    // A hold that runs out (the other tab crashed) is offered the same way once it has run out, without a reload.
+    const crashed = { ...keptSession(), owner: "tab-crashed", beat: Date.now() };
+    cleanup();
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(crashed));
+    newPageLoad();
+    await show();
+    expect(screen.getByText(/\), is open in another tab\./)).toBeInTheDocument();
+    wait(LEASE_MS + 1_000);
+    expect(screen.getByText(/\), was left in another tab\./)).toBeInTheDocument();
+    // Or packed up from here, and kept under Past visits.
+    fireEvent.click(screen.getByRole("button", { name: "Pack it up" }));
+    expect(keptSession()).toBeNull();
+    expect(keptVisits().visits[0]).toMatchObject({ id: held.id, endedAt: expect.any(Number) });
+    expect(screen.getByRole("group", { name: "How long have you got?" })).toBeInTheDocument();
   });
 
   it("never writes its visit over a newer one another tab started while this one slept", async () => {

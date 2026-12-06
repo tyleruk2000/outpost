@@ -257,6 +257,7 @@ describe("the visit in progress", () => {
       rods: [saveRod(rig, round)],
       owner: "tab-a",
       beat: 2_000,
+      rev: 4,
     };
   }
 
