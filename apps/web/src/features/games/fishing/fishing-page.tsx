@@ -399,6 +399,8 @@ function AtTheWater({
   const wrote = useRef(false);
   /** The revision of the visit this tab last wrote or took up: it writes on only over that one. */
   const lastRev = useRef(resumed?.rev ?? 0);
+  /** The page is going (pagehide came, and no pageshow since): it writes only as letting go of the visit. */
+  const going = useRef(false);
   /** A visit taken up on opening, not yet written as this tab's. */
   const claimOnOpen = useRef(resumed !== null);
   /** Whether the visit has been entered in past visits: at its first cast, so a visit with no cast is not kept. */
@@ -542,8 +544,11 @@ function AtTheWater({
     (asked: "beat" | "let-go" | "claim" | "check" = "beat") => {
       const live = sessionRef.current;
       if (!live) return;
+      // The page is going (after pagehide, a browser still hides and blurs it, and the game pauses and writes): every
+      // write until it is shown again lets go, so the next load, a reload of this tab, takes the visit up at once.
+      const wanted = going.current && asked !== "check" ? "let-go" : asked;
       // A visit taken up on opening (left by a tab that closed, or whose hold ran out): its first write claims it.
-      const how = claimOnOpen.current && asked !== "let-go" ? "claim" : asked;
+      const how = claimOnOpen.current && wanted !== "let-go" ? "claim" : wanted;
       // One tab holds the visit: if another holds it, packed it up, started another since, or wrote it since (while
       // this tab slept in the background or sat in the back-forward cache), this one lets go and writes nothing.
       const stored = readSession(readDeviceSave(SESSION_KEY, anything));
@@ -855,7 +860,10 @@ function AtTheWater({
   }, [visible, pause]);
   useEffect(() => {
     const onBlur = () => pause("Paused while the window was in the background.");
-    const onHide = () => keep("let-go");
+    const onHide = () => {
+      going.current = true;
+      keep("let-go");
+    };
     window.addEventListener("blur", onBlur);
     window.addEventListener("pagehide", onHide);
     return () => {
@@ -1020,6 +1028,7 @@ function AtTheWater({
   // A page brought back from the back-forward cache looks before it writes: another tab may have fished the visit since.
   useEffect(() => {
     const onShow = (event: PageTransitionEvent) => {
+      going.current = false;
       if (event.persisted) keep("check");
     };
     window.addEventListener("pageshow", onShow);

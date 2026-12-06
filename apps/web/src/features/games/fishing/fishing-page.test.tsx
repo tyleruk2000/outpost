@@ -74,11 +74,25 @@ const paces = () =>
 const keptSession = () => JSON.parse(localStorage.getItem("outpost.games.fishing-session") ?? "null");
 const keptVisits = () => JSON.parse(localStorage.getItem("outpost.games.fishing-visits") ?? "null");
 /** The page closed and opened again, at the same address. */
-async function reload(at = LAKE) {
-  // The page goes, as a reload makes it go, and the next load has a name of its own.
+/**
+ * The page goes as a real browser makes it go on a reload or a navigation: pagehide first, and only then the page
+ * hidden (visibilitychange) and the window blurred, with the page still mounted and its handlers still running.
+ */
+function pageGoes() {
   act(() => {
     window.dispatchEvent(new Event("pagehide"));
   });
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("blur"));
+  });
+  wait(200);
+  visibility.mockRestore();
+}
+async function reload(at = LAKE) {
+  // The page goes, as a reload makes it go, and the next load has a name of its own.
+  pageGoes();
   cleanup();
   newPageLoad();
   await show(at);
@@ -604,6 +618,9 @@ describe("Fishing sessions", () => {
     begin("unhurried");
     cast();
     const id = keptSession().id;
+    // As it goes, it lets go, and nothing it does after pagehide (paused as it is hidden and blurred) takes the hold back.
+    pageGoes();
+    expect(keptSession()).toMatchObject({ id, owner: "", beat: 0 });
     await reload();
     expect(screen.queryByText(/is open in another tab/)).not.toBeInTheDocument();
     expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
