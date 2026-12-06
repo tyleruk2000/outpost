@@ -43,13 +43,17 @@ export function rigWords(data: FishData, rig: Rig): string {
     .join(" · ");
 }
 
-/** What a piece of tackle or a kind of fishing is, when it is used, and a tip: from the data. And how it plays here. */
-function Learn({ item, play }: { item?: { what: string; when: string; tip: string }; play?: string }) {
+/**
+ * What a piece of tackle or a kind of fishing is, what it is used for, when and why it is the right choice,
+ * and a tip: from the data. And how it plays here.
+ */
+function Learn({ item, play }: { item?: { what: string; when: string; why: string; tip: string }; play?: string }) {
   if (!item && !play) return null;
   return (
     <Disclosure summary="What is it?">
       {item?.what ? <p>{item.what}</p> : null}
       {item?.when ? <p>{item.when}</p> : null}
+      {item?.why ? <p>When to use it: {item.why}</p> : null}
       {item?.tip ? <p>Tip: {item.tip}</p> : null}
       {play ? <p className="text-ink-muted">In the game: {play}</p> : null}
     </Disclosure>

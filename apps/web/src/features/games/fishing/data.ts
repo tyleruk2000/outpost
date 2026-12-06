@@ -83,6 +83,8 @@ export interface MethodInfo {
   name: string;
   what: string;
   when: string;
+  /** When and why it is really used: the conditions that call for it. */
+  why: string;
   tip: string;
   /** Ids of the tackle it uses. */
   tackle: string[];
@@ -93,6 +95,8 @@ export interface TackleItem {
   name: string;
   what: string;
   when: string;
+  /** When and why it is really used. */
+  why: string;
   tip: string;
   /** The category it is in: rods, lines, hooks, baits, lures, flies … */
   category: string;
@@ -198,6 +202,7 @@ export function parseFishData(raw: { species: unknown; methods: unknown; tackle:
       name: entry.name as string,
       what: text(entry.what) ?? "",
       when: text(entry.when) ?? "",
+      why: text(entry.why) ?? "",
       tip: text(entry.tip) ?? "",
       tackle: words(entry.tackle),
     });
@@ -221,6 +226,7 @@ export function parseFishData(raw: { species: unknown; methods: unknown; tackle:
         name: item.name as string,
         what: text(item.what) ?? "",
         when: text(item.when) ?? "",
+        why: text(item.why) ?? "",
         tip: text(item.tip) ?? "",
         category: category.id as string,
       });

@@ -24,6 +24,7 @@ import {
   WATER_NAMES,
 } from "./data";
 import { metricWords, weightWords } from "./engine";
+import { whenWords } from "./learn";
 import type { Log, LogEntry } from "./log";
 import { KIND_NAMES } from "./place";
 import { FishMark } from "./scene";
@@ -268,6 +269,14 @@ function SpeciesPage({ data, species, entry }: { data: FishData; species: Specie
             </div>
           ))}
         </dl>
+        <div className="border-t border-border pt-3 text-small">
+          <h3 className="mb-1 font-medium text-ink">When it bites, in this game</h3>
+          <ul className="grid list-disc gap-1 pl-5 text-ink">
+            {whenWords(species).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
         <div className="border-t border-border pt-3 text-small">
           <h3 className="mb-1 font-medium text-ink">Your catches</h3>
           {entry ? (

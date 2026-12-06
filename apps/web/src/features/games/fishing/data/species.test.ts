@@ -114,7 +114,15 @@ const Species = z
   .strict();
 
 const Item = z
-  .object({ id: z.string(), name: z.string(), what: z.string().min(10), when: z.string().min(10), tip: z.string().min(10) })
+  .object({
+    id: z.string(),
+    name: z.string(),
+    what: z.string().min(10),
+    when: z.string().min(10),
+    // When and why it is really used, in a line or two that reads in under ten seconds.
+    why: z.string().min(20).max(220),
+    tip: z.string().min(10),
+  })
   .strict();
 const Tackle = z.object({
   categories: z
@@ -132,6 +140,7 @@ const Methods = z
           water: list(z.enum(WATERS)),
           what: z.string().min(20),
           when: z.string().min(20),
+          why: z.string().min(20).max(220),
           tip: z.string().min(20),
           tackle: z.array(z.string()).min(1),
         })

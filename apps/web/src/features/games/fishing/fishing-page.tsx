@@ -50,6 +50,7 @@ import {
   TENSION,
 } from "./engine";
 import { PaceGauge, PowerGauge, TensionGauge, windWords } from "./gauges";
+import { spotLikely, spotReason } from "./learn";
 import { type Catch, CatchStore, type Log, type Recorded, SAVE_KEY, today } from "./log";
 import { homeRegion, type Kind, kindsFor, makePlace, type Place, placeWords, type Water, watersFor } from "./place";
 import {
@@ -1201,6 +1202,12 @@ function AtTheWater({
             <span className="text-small text-ink-muted">
               {spotWords(place, round.spot)} {many ? "Up and down arrow keys choose the spot." : "The arrow keys choose too."}
             </span>
+            {place.spots[round.spot] ? (
+              <p className="text-small text-ink" data-testid="fishing-spot-reason">
+                {spotReason(place.spots[round.spot]!, place.kind)}{" "}
+                {spotLikely(data, place.spots[round.spot]!, setup.pools[round.spot] ?? [])}
+              </p>
+            ) : null}
           </div>
           {between && reason ? <Notice tone="warning">{NOTHING_WORDS[reason]}</Notice> : null}
           <div className="grid gap-1">

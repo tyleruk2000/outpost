@@ -10,6 +10,7 @@
           "name": "Fly rod",
           "what": "A long, light, springy rod made to cast a heavy fly line, which carries an almost weightless fly. Fly rods are rated by line weight: low numbers for small flies and small fish, high numbers for big flies, wind and big fish.",
           "when": "Fly fishing for trout, grayling and other river fish, and with heavier ratings for salmon, pike, bass and saltwater fish.",
+          "why": "Needed for fly fishing because only a springy rod can throw a fly line, which carries the near-weightless fly.",
           "tip": "Match the rod's rating to the line you buy. A middle rating suits most trout fishing."
         },
         {
@@ -17,6 +18,7 @@
           "name": "Float rod",
           "what": "A long, slim rod with a soft tip that protects fine lines and small hooks and helps you mend and control the line on the water.",
           "when": "Float fishing for roach, rudd, tench, crucian carp, perch and other fish of lakes, canals and rivers.",
+          "why": "Its length helps control the line between rod and float and pick it up quickly on the strike.",
           "tip": "A long rod lets you strike quickly by lifting, which picks line off the water."
         },
         {
@@ -24,6 +26,7 @@
           "name": "Ledger or feeder rod",
           "what": "A medium rod with a sensitive quiver tip that bends to show a bite while the bait sits on the bottom. Feeder rods carry a little cage or tube of groundbait next to the hook.",
           "when": "Bottom fishing for bream, barbel, chub, carp and catfish, especially at range or in flowing water.",
+          "why": "Its soft tip shows bites when there is no float, and it is stiff enough to cast a weight or feeder a long way.",
           "tip": "Set the rod so the tip is slightly bent against the weight. A bite makes it pull round or spring back."
         },
         {
@@ -31,6 +34,7 @@
           "name": "Carp rod",
           "what": "A long, powerful rod made to cast heavy leads and baits a long way and to cope with big, strong fish. It is usually set on rests with a bite alarm.",
           "when": "Waiting for carp, catfish and other large fish on the bottom for long spells.",
+          "why": "Built for long casts and heavy fish, set on rests with the line watched by a bite alarm while you wait.",
           "tip": "Power is not the same as heaviness. Choose a rod that bends nicely with the weights you will use."
         },
         {
@@ -38,6 +42,7 @@
           "name": "Spinning rod",
           "what": "A medium-length rod paired with a fixed-spool reel, rated for a range of lure weights. It is the most adaptable rod there is.",
           "when": "Casting spinners, spoons, plugs and soft lures for perch, trout, pike, bass and saltwater fish such as bass and mackerel.",
+          "why": "A general rod for casting light to middling lures and baits; the first rod many anglers own.",
           "tip": "Lure weights printed on the rod are a guide. Lures in the middle of the range cast best."
         },
         {
@@ -45,6 +50,7 @@
           "name": "Baitcasting rod",
           "what": "A lure rod with its guides on top, made for a multiplier or baitcasting reel. It gives close control of heavier lures and accurate casts.",
           "when": "Throwing heavier lures at bass, pike, muskellunge and peacock bass, often close to cover.",
+          "why": "Used with heavier lures thrown accurately at cover, where a stiff rod helps pull a fish away from snags.",
           "tip": "Baitcasting reels can tangle in an overrun. Practise on grass with the brake set high."
         },
         {
@@ -52,6 +58,7 @@
           "name": "Beachcaster",
           "what": "A long, stiff sea rod for casting heavy leads and bait from beaches and rocks out beyond the breaking waves.",
           "when": "Shore fishing from sand, shingle and rock for rays, cod, bass, flatfish and smooth-hounds.",
+          "why": "Its length and stiffness cast a heavy lead beyond the breakers and hold the line up out of the surf.",
           "tip": "Distance is not everything. Many fish feed close in, just beyond the surf."
         },
         {
@@ -59,6 +66,7 @@
           "name": "Boat rod",
           "what": "A short, strong rod for fishing straight down from a boat. It handles heavy weights in strong tides and pulls fish up from deep water.",
           "when": "Fishing at anchor or drifting over reefs, wrecks and sandbanks, and jigging in deep water.",
+          "why": "Short and strong, as there is no casting to do and it must lift heavy weights and fish from deep water.",
           "tip": "The weight needed to hold the bottom depends on the tide. Bring a range."
         },
         {
@@ -66,6 +74,7 @@
           "name": "Big-game rod",
           "what": "A very strong, short rod with roller guides, used with a large reel, a fighting harness and a chair or belt. It is rated by line class.",
           "when": "Trolling for marlin, tuna, sailfish and big sharks offshore.",
+          "why": "Made for very large, fast fish fought from a boat, often from a seat with a harness.",
           "tip": "Big-game fishing is a team effort: the skipper, the crew and the angler work together."
         },
         {
@@ -73,6 +82,7 @@
           "name": "Ice rod",
           "what": "A very short rod, often less than an arm's length, for fishing straight down through a hole in the ice.",
           "when": "Ice fishing for perch, walleye, whitefish, char, smelt and crappie.",
+          "why": "Short, as you sit or stand over a small hole, and sensitive, as bites in cold water are gentle.",
           "tip": "Short rods let you fish close to the hole, inside a shelter."
         },
         {
@@ -80,6 +90,7 @@
           "name": "Pole",
           "what": "A long rod with no reel and no guides. The line is tied to the tip, often through an elastic shock absorber. Short, simple poles are used in tenkara and many traditional styles.",
           "when": "Precise float fishing close in for roach, bream and carp, and tenkara fly fishing on mountain streams.",
+          "why": "Used where fish are close in and bites are delicate: it puts a float exactly over the same spot every time.",
           "tip": "With no reel, the elastic does the playing. Choose a grade that suits the size of fish."
         },
         {
@@ -87,6 +98,7 @@
           "name": "Handline",
           "what": "A line, a weight and a hook, held in the hand or wound on a frame or reel, with no rod at all.",
           "when": "Fishing from piers, small boats and holes in the ice, and in many traditional fisheries around the world.",
+          "why": "Used where a rod would be a nuisance or cannot be had; good for feeling the bottom straight below.",
           "tip": "You feel every bite through your fingers, so keep the line tight."
         }
       ]
@@ -101,6 +113,7 @@
           "name": "Fixed-spool reel",
           "what": "The spool does not turn as you cast; the line peels off its front. A wire bail winds the line back on.",
           "when": "The everyday reel for float, ledger, spinning and light sea fishing.",
+          "why": "The easiest reel to cast with, so it suits most light and middling fishing and beginners.",
           "tip": "Fill the spool to just below its lip. Too little line makes casting short; too much causes tangles."
         },
         {
@@ -108,6 +121,7 @@
           "name": "Multiplier or baitcasting reel",
           "what": "A reel whose spool turns as you cast. It winds powerfully and gives direct contact with the fish.",
           "when": "Lure fishing with heavier lures, boat fishing, distance beach casting and trolling.",
+          "why": "Chosen when line must be wound in under a heavy load, or a heavy lead cast a long way by someone practised.",
           "tip": "Keep a thumb lightly on the spool while casting to stop it overrunning."
         },
         {
@@ -115,6 +129,7 @@
           "name": "Fly reel",
           "what": "A simple, single-action reel that holds the fly line and backing. In small-stream fishing it mostly stores line; with big fish it needs a smooth drag.",
           "when": "All fly fishing.",
+          "why": "Mostly holds the line; it matters most when a big fish runs and the drag slows it down.",
           "tip": "Backing under the fly line gives a running fish more room."
         },
         {
@@ -122,6 +137,7 @@
           "name": "Centrepin reel",
           "what": "A free-running drum on a pin. In a river it lets a float travel smoothly downstream at the speed of the current.",
           "when": "Trotting a float down rivers for chub, barbel, grayling and roach.",
+          "why": "Used for trotting because the line peels off freely as the float runs down the current.",
           "tip": "Control the drum's speed with a finger so the float leads the bait, not the other way round."
         },
         {
@@ -129,6 +145,7 @@
           "name": "Big-game reel",
           "what": "A large, strong reel with a lever drag that can be set precisely and holds a lot of heavy line.",
           "when": "Trolling for billfish, tuna and sharks.",
+          "why": "Needed to hold hundreds of metres of strong line and a smooth, strong drag for fish that run a long way.",
           "tip": "Set the drag before the fish strikes, not during the fight."
         }
       ]
@@ -143,6 +160,7 @@
           "name": "Very light line, under 1 kg (about 2 lb)",
           "what": "Fine monofilament or fluorocarbon for small hooks and small baits.",
           "when": "Float and pole fishing for roach, dace, bleak and crucian carp; small-stream trout.",
+          "why": "Used in clear, calm water for small, wary fish, where thicker line would be seen.",
           "tip": "Check your knots carefully. A bad knot halves the strength of fine line."
         },
         {
@@ -150,6 +168,7 @@
           "name": "Light line, about 1 to 3 kg (2 to 6 lb)",
           "what": "General light line for small and medium fish.",
           "when": "Float fishing, light ledgering, trout spinning and small lure fishing for perch.",
+          "why": "A good everyday choice for small and middling fish in fresh water.",
           "tip": "Use a slightly lighter hook length than the main line, so a snag breaks off only the hook."
         },
         {
@@ -157,6 +176,7 @@
           "name": "Medium line, about 3 to 7 kg (6 to 15 lb)",
           "what": "Strong all-round line, in monofilament or braid.",
           "when": "Carp, barbel, pike, bass, and light sea fishing from shore and boat.",
+          "why": "Used for bigger fish, or where weed and snags need a stronger line.",
           "tip": "Braid has almost no stretch and is very thin for its strength. Add a monofilament or fluorocarbon leader to soften it and hide it."
         },
         {
@@ -164,6 +184,7 @@
           "name": "Heavy line, about 7 to 15 kg (15 to 30 lb)",
           "what": "Thick monofilament or braid for big fish, heavy weights and rough ground.",
           "when": "Beach casting, boat fishing over reefs and wrecks, catfish, and big lure fish such as muskellunge and giant trevally.",
+          "why": "Used where there are rocks, wrecks or big fish, and for casting heavy leads that would snap lighter line.",
           "tip": "Use a casting leader thicker than the main line when you cast heavy weights, to stop the line breaking on the cast."
         },
         {
@@ -171,6 +192,7 @@
           "name": "Very heavy line, over 15 kg (30 lb)",
           "what": "Big-game line, sold by line class.",
           "when": "Trolling for marlin, tuna and sharks.",
+          "why": "Only for very big fish, fished from boats or strong shore positions.",
           "tip": "Heavy line is not a substitute for a well-set drag."
         },
         {
@@ -178,6 +200,7 @@
           "name": "Fly line",
           "what": "A thick, weighted line whose weight carries the fly when you cast. Floating lines stay on top; sinking lines take flies down.",
           "when": "All fly fishing. A floating line covers most river and lake fishing.",
+          "why": "A floating line suits most fishing; sinking lines are used to fish deeper, in cold water or for fish lying low.",
           "tip": "The clear leader between the fly line and the fly should taper finer towards the fly."
         },
         {
@@ -185,6 +208,7 @@
           "name": "Wire trace",
           "what": "A short length of wire or very heavy line between the main line and the hook or lure.",
           "when": "Any fish with sharp teeth: pike, muskellunge, zander, tigerfish, barracuda, bluefish, sharks and mackerel species.",
+          "why": "Used wherever a fish with sharp teeth might take the bait, so it is not lost with a hook left in its mouth.",
           "tip": "Use a trace for pike whenever you might hook one, even when you are fishing for something else."
         }
       ]
@@ -199,6 +223,7 @@
           "name": "Tiny hooks (sizes 18 to 24)",
           "what": "Fine wire hooks for single maggots, small dry flies and nymphs.",
           "when": "Roach, dace, bleak, grayling and trout on tiny flies.",
+          "why": "Used for small baits and flies and for wary fish in clear water.",
           "tip": "Small hooks hold fine, but play the fish gently."
         },
         {
@@ -206,6 +231,7 @@
           "name": "Small hooks (sizes 12 to 16)",
           "what": "Everyday hooks for maggots, casters, sweetcorn and most trout flies.",
           "when": "Float fishing, light ledgering and fly fishing.",
+          "why": "The usual hooks for maggots, casters and small flies.",
           "tip": "A barbless hook is easier to remove and kinder to fish you release."
         },
         {
@@ -213,6 +239,7 @@
           "name": "Medium hooks (sizes 4 to 10)",
           "what": "Stronger hooks for worms, bread, pellets, boilies and streamers.",
           "when": "Tench, bream, carp, chub, barbel, perch, and small sea fish such as flatfish and whiting.",
+          "why": "Used with larger baits such as worms, sweetcorn and pellets.",
           "tip": "Leave the point of the hook showing through the bait so it can catch hold."
         },
         {
@@ -220,6 +247,7 @@
           "name": "Large hooks (sizes 2 to 3/0)",
           "what": "Heavy hooks for big baits such as whole worms, crabs, fish strips and dead baits.",
           "when": "Sea fishing for cod, bass and rays, and freshwater catfish and pike.",
+          "why": "Used with big baits for big fish, and where a strong hook is needed.",
           "tip": "Circle hooks usually catch in the corner of the mouth, which makes releasing fish easier."
         },
         {
@@ -227,6 +255,7 @@
           "name": "Big-game hooks (4/0 and bigger)",
           "what": "Very strong hooks for big live and dead baits and trolling lures.",
           "when": "Sharks, tuna, marlin, large groupers and big catfish.",
+          "why": "Only for very big fish and very big baits.",
           "tip": "Keep the point sharp. Big fish have hard mouths."
         },
         {
@@ -234,6 +263,7 @@
           "name": "Treble hooks",
           "what": "Three hooks joined together, used on plugs, spoons and some dead-bait rigs.",
           "when": "Lure fishing and pike dead baiting.",
+          "why": "Used on lures and some dead-bait rigs to give more chance of a hold; many anglers flatten the barbs so fish are unhooked quickly.",
           "tip": "Flattening the barbs makes trebles much easier to remove."
         }
       ]
@@ -248,6 +278,7 @@
           "name": "Waggler",
           "what": "A float fixed to the line by its bottom end only, so the line can sink below the surface wind and drift.",
           "when": "Lakes, canals and slow rivers.",
+          "why": "Chosen for still or slow water, and in wind, as it is fixed at the bottom and the line can be sunk under the surface drift.",
           "tip": "Sink the line after casting by dipping the rod tip under and winding a few turns."
         },
         {
@@ -255,6 +286,7 @@
           "name": "Stick float and Avon",
           "what": "Floats fixed top and bottom so the line can be controlled as the float travels down a river.",
           "when": "Trotting a bait downstream in flowing water.",
+          "why": "Chosen for running water, where the float is let down the current at its pace with the bait close to the bottom.",
           "tip": "Hold back gently now and then so the bait rises and drifts ahead of the float, like food carried by the current."
         },
         {
@@ -262,6 +294,7 @@
           "name": "Pole float",
           "what": "A small, sensitive float used on a pole close in, with very fine shotting.",
           "when": "Precise close-range fishing for roach, bream and carp.",
+          "why": "Used on a pole close in, where the line is held almost straight above the float.",
           "tip": "Shot the float so only a tiny tip shows."
         },
         {
@@ -269,6 +302,7 @@
           "name": "Pike and predator float",
           "what": "A large, buoyant float that holds up a live or dead bait.",
           "when": "Float fishing for pike, zander and catfish, and for bass and sea fish with live bait.",
+          "why": "A big float that a large bait cannot drag under, used for predators.",
           "tip": "Strike soon after a run starts so the fish does not swallow the bait deeply."
         },
         {
@@ -276,6 +310,7 @@
           "name": "Popping cork",
           "what": "A saltwater float that makes a pop on the surface when jerked, sounding like feeding fish.",
           "when": "Fishing live prawns or soft lures for spotted seatrout and red drum in shallow bays.",
+          "why": "Chosen in shallow salt water, where its pop and splash draws predators to the bait beneath.",
           "tip": "Pop it, then pause. Most bites come during the pause."
         },
         {
@@ -283,6 +318,7 @@
           "name": "Bubble float",
           "what": "A clear float that can be part-filled with water to add casting weight.",
           "when": "Casting flies or light baits on spinning tackle, and for mullet and garfish near the surface.",
+          "why": "Used to cast something light a long way, or to fish it right at the surface.",
           "tip": "Fill it with more water to cast further."
         }
       ]
@@ -297,6 +333,7 @@
           "name": "Split shot",
           "what": "Small round weights pinched onto the line to set a float and sink the bait.",
           "when": "Float fishing in fresh water.",
+          "why": "Used to sink the bait and set the float at the right height in the water.",
           "tip": "Spreading the shot lets the bait fall slowly and naturally."
         },
         {
@@ -304,6 +341,7 @@
           "name": "Ledger weight and feeder",
           "what": "A weight or a groundbait feeder that slides or is fixed above the hook to hold the bait on the bottom.",
           "when": "Ledger and feeder fishing in lakes and rivers.",
+          "why": "Chosen when fish are on the bottom and the bait must stay put; a feeder adds loose feed around the hook.",
           "tip": "In rivers, use just enough weight to hold bottom. Too much and the bait looks unnatural."
         },
         {
@@ -311,6 +349,7 @@
           "name": "Grip lead",
           "what": "A sea weight with wires that dig into the sand to hold the bait in tide and surf.",
           "when": "Beach fishing in strong tides.",
+          "why": "Used when the tide runs hard, so the bait is not swept along the beach.",
           "tip": "The wires spring free when you pull hard to wind in."
         },
         {
@@ -318,6 +357,7 @@
           "name": "Boat weight",
           "what": "A heavy weight for taking baits to the bottom in deep water and fast tides.",
           "when": "Fishing at anchor or drifting over wrecks, reefs and banks.",
+          "why": "Used to get a bait down quickly in deep or fast water from a boat.",
           "tip": "Use a weak link on the weight's line over rough ground so a snag costs only the weight."
         }
       ]
@@ -332,6 +372,7 @@
           "name": "worm",
           "what": "Earthworms such as lobworms and redworms.",
           "when": "Almost every freshwater fish, and some sea fish in estuaries.",
+          "why": "A natural food nearly every fish takes, and a good bait in coloured water after rain.",
           "tip": "Worms work best in coloured water after rain."
         },
         {
@@ -339,6 +380,7 @@
           "name": "maggot",
           "what": "Fly larvae sold as bait, white or dyed.",
           "when": "Roach, dace, perch, bream, grayling and most small and medium coarse fish.",
+          "why": "Used for small and middling fish; loose fed a few at a time, it keeps a shoal feeding.",
           "tip": "Hook through the blunt end so the maggot stays alive and wriggles."
         },
         {
@@ -346,6 +388,7 @@
           "name": "caster",
           "what": "Maggots that have turned into chrysalises, brown and crunchy.",
           "when": "Roach, bream, chub and tench, often picking out bigger fish than maggots.",
+          "why": "Chosen to pick out the bigger fish of a shoal, as small fish take it less readily than maggots.",
           "tip": "Fresh casters sink; old ones float."
         },
         {
@@ -353,6 +396,7 @@
           "name": "bread",
           "what": "Bread flake, crust or paste.",
           "when": "Roach, rudd, chub, carp, mullet and many sea bream.",
+          "why": "Cheap and easy, good on the surface or on the bottom, and easily seen in coloured water.",
           "tip": "Floating crust takes surface-feeding carp, chub and rudd."
         },
         {
@@ -360,6 +404,7 @@
           "name": "sweetcorn",
           "what": "Tinned or cooked sweetcorn grains.",
           "when": "Tench, carp, bream and barbel.",
+          "why": "Bright and easy to use, good for tench, carp and bream in still water.",
           "tip": "Its bright colour is easy for fish to find."
         },
         {
@@ -367,6 +412,7 @@
           "name": "paste",
           "what": "Soft dough baits made from flour, cheese, bread, fishmeal or other mixes, moulded round the hook.",
           "when": "Carp, chub, catfish, tilapia, and the carps of Asia.",
+          "why": "Moulded round the hook, it lets off scent and suits fish that feed by smell.",
           "tip": "Make it firm enough to cast but soft enough to strike through."
         },
         {
@@ -374,6 +420,7 @@
           "name": "boilie",
           "what": "Round, boiled baits made from a flavoured paste with a hard skin.",
           "when": "Carp and other big cyprinids, and sometimes catfish and barbel.",
+          "why": "Its hard skin resists small fish, so it is chosen when waiting for big carp.",
           "tip": "Boilies are often fished on a hair rig, a short line that holds the bait beside the hook."
         },
         {
@@ -381,6 +428,7 @@
           "name": "pellet",
           "what": "Fish-food pellets, soft or hard.",
           "when": "Carp, barbel, tench and catfish, especially in waters where pellets are fed.",
+          "why": "Chosen where fish are used to pellets thrown in as feed, as in many fisheries.",
           "tip": "Hard pellets can be mounted on a hair or a bait band."
         },
         {
@@ -388,6 +436,7 @@
           "name": "hemp",
           "what": "Cooked hemp seed and other small particle seeds.",
           "when": "Loose feed for roach, barbel, chub and carp.",
+          "why": "Used as loose feed to hold fish in one place, rather than on the hook.",
           "tip": "Hemp holds fish in the swim. Use it as feed with a bigger bait on the hook."
         },
         {
@@ -395,6 +444,7 @@
           "name": "luncheon meat",
           "what": "Cubes of tinned meat.",
           "when": "Barbel, chub and carp in rivers.",
+          "why": "A big, scented bait for chub and barbel in rivers, especially when the water is up and coloured.",
           "tip": "Cut cubes to suit the hook size."
         },
         {
@@ -402,6 +452,7 @@
           "name": "liver",
           "what": "Chicken liver and other strong-smelling offal.",
           "when": "Catfish and bullheads.",
+          "why": "Its strong smell draws catfish in murky water.",
           "tip": "It falls off easily. Thread it on and fish it gently."
         },
         {
@@ -409,6 +460,7 @@
           "name": "insect",
           "what": "Grasshoppers, crickets, beetles and other natural insects.",
           "when": "Sunfish, trout, chub and archerfish near the surface.",
+          "why": "Used where fish take insects from the surface, as in summer.",
           "tip": "Let it drift naturally on the surface, the way a fallen insect would."
         },
         {
@@ -416,6 +468,7 @@
           "name": "leech",
           "what": "Live leeches sold as bait in North America.",
           "when": "Walleye, perch and bass.",
+          "why": "A lively natural bait for predators in lakes, often in summer.",
           "tip": "Fish it slowly near the bottom."
         },
         {
@@ -423,6 +476,7 @@
           "name": "crayfish",
           "what": "Small freshwater crayfish, live or as tails.",
           "when": "Smallmouth bass, rock bass, chub and catfish.",
+          "why": "A natural food for many river and lake predators, fished near rocks where they live.",
           "tip": "Moving live crayfish between waters can spread disease and invasive species. Lures that look like crayfish work well too."
         },
         {
@@ -430,6 +484,7 @@
           "name": "fruit",
           "what": "Fruits and seeds that fall from riverside trees.",
           "when": "Pacu, tambaqui, mahseer, machaca and other fruit-eating fish of tropical rivers.",
+          "why": "Used in tropical rivers where fruit falls from the trees and fish feed on it.",
           "tip": "Fish it under trees that are dropping fruit."
         },
         {
@@ -437,6 +492,7 @@
           "name": "live bait",
           "what": "A small live fish, prawn or other animal on the hook.",
           "when": "Predators of all kinds: pike, bass, snook, tarpon, kingfish, groupers and big sea fish.",
+          "why": "Chosen for predators that hunt small fish; check local rules first, as it is banned or limited in many places.",
           "tip": "Use bait caught in the same water. Moving live fish between waters can spread disease and invasive species."
         },
         {
@@ -444,6 +500,7 @@
           "name": "dead bait",
           "what": "A whole dead fish, such as a sardine, mackerel, smelt or roach.",
           "when": "Pike, zander, catfish, eels, conger, sharks and big sea fish.",
+          "why": "Used for predators and scavengers that find food by smell, especially in cold water when they move less.",
           "tip": "Oily sea fish give off a strong scent trail."
         },
         {
@@ -451,6 +508,7 @@
           "name": "fish strip",
           "what": "A strip or chunk cut from a fish such as mackerel, also called cut bait.",
           "when": "Almost every sea fish, and freshwater catfish and eels.",
+          "why": "A tough, scented bait that stays on the hook in current and among small fish.",
           "tip": "Cut a thin, tapering strip so it flutters in the current."
         },
         {
@@ -458,6 +516,7 @@
           "name": "squid",
           "what": "Whole or strips of squid.",
           "when": "Bream, cod, rays, rockfish, snapper and many reef fish.",
+          "why": "Tough and long-lasting on the hook, so it suits reefs and places with many small fish.",
           "tip": "Squid is tough, so it stays on the hook well."
         },
         {
@@ -465,6 +524,7 @@
           "name": "prawn",
           "what": "Prawns or shrimp, live, fresh or frozen.",
           "when": "Bream, seatrout, snapper, perch, bass, whiting and many estuary fish.",
+          "why": "A natural food in estuaries and on reefs that many fish cannot resist.",
           "tip": "A live prawn hooked lightly through the tail stays lively."
         },
         {
@@ -472,6 +532,7 @@
           "name": "crab",
           "what": "Hard-shelled crabs, whole or halved, and sand crabs.",
           "when": "Tautog, sheepshead, red drum, wrasse, musselcracker and permit.",
+          "why": "Used for fish that feed on crabs among rocks and piers, and tough enough to resist small fish.",
           "tip": "Small whole crabs work well for fish that crush shells."
         },
         {
@@ -479,6 +540,7 @@
           "name": "peeler crab",
           "what": "Shore crabs about to shed their shell, which give off a strong scent.",
           "when": "Bass, cod, smooth-hounds, flounder and rays.",
+          "why": "A crab about to shed its shell, whose smell is strongest; a top bait in spring and early summer.",
           "tip": "Tie it on with fine elastic thread so it survives the cast."
         },
         {
@@ -486,6 +548,7 @@
           "name": "ragworm",
           "what": "Marine bristle worms dug from mud and stones, called sandworm in America.",
           "when": "Wrasse, flounder, bream, bass, mullet and most shore fish.",
+          "why": "A lively, scented worm for estuaries and rocky shores.",
           "tip": "Big ragworm can nip with their jaws."
         },
         {
@@ -493,6 +556,7 @@
           "name": "lugworm",
           "what": "Soft worms dug from sandy beaches at low tide.",
           "when": "Cod, whiting, flatfish and dab from beaches.",
+          "why": "The classic beach bait, best in winter for cod and whiting.",
           "tip": "Look for the coiled casts on the sand to find where to dig."
         },
         {
@@ -500,6 +564,7 @@
           "name": "mussel",
           "what": "Mussel meat taken from the shell.",
           "when": "Haddock, plaice, bream, stumpnose and hottentot.",
+          "why": "Used where fish feed on shellfish beds, and after rough weather when shellfish are broken open.",
           "tip": "Bind it to the hook with elastic thread."
         },
         {
@@ -507,6 +572,7 @@
           "name": "shellfish",
           "what": "Clams, razor clams, cockles and other shellfish.",
           "when": "Flounder, winter flounder, tautog, black drum and musselcracker.",
+          "why": "Used for fish that crunch shellfish, around rocks, piers and mussel beds.",
           "tip": "Razor clam is a good bait after storms, when many wash up."
         },
         {
@@ -514,6 +580,7 @@
           "name": "sandeel",
           "what": "Small, slim, silvery fish of sandy seabeds, used live or dead.",
           "when": "Bass, pollack, turbot, brill and rays.",
+          "why": "A natural food for many sea predators; chosen when they are feeding on sandeel shoals.",
           "tip": "A live sandeel fished on a long trace over a sandbank is a classic method."
         },
         {
@@ -521,6 +588,7 @@
           "name": "seaweed",
           "what": "Fine green weed or cabbage weed gathered from the rocks.",
           "when": "Plant-eating sea fish such as luderick, opaleye and mullet.",
+          "why": "Used for the few sea fish that graze on weed, near rocks and estuaries.",
           "tip": "Wind a small bunch round the hook."
         }
       ]
@@ -535,6 +603,7 @@
           "name": "spinner",
           "what": "A metal blade that spins around a wire shaft as it is pulled through the water.",
           "when": "Trout, perch, pike, salmon and many small predators in rivers and lakes.",
+          "why": "Its flash and beat attract fish in rivers and lakes, even where the water is a little coloured.",
           "tip": "Wind just fast enough to keep the blade turning."
         },
         {
@@ -542,6 +611,7 @@
           "name": "spoon",
           "what": "A curved metal blade that wobbles and flashes like a wounded fish.",
           "when": "Pike, trout, salmon, asp, tigerfish and many sea fish; small spoons are jigged through the ice.",
+          "why": "A heavy lure that casts far and wobbles; good on windy days and in deep water.",
           "tip": "Let it flutter down now and then. Fish often strike as it falls."
         },
         {
@@ -549,6 +619,7 @@
           "name": "plug",
           "what": "A hard, fish-shaped lure of wood or plastic, often with a lip that makes it dive and wobble. Crankbaits and jerkbaits are kinds of plug.",
           "when": "Bass, pike, peacock bass, snook, barramundi and many sea predators.",
+          "why": "Imitates a small fish; chosen to fish a set depth and to match what predators are feeding on.",
           "tip": "The size of the lip sets how deep it dives."
         },
         {
@@ -556,6 +627,7 @@
           "name": "soft plastic",
           "what": "Soft rubbery lures shaped like fish, worms, crayfish or prawns, usually on a weighted hook.",
           "when": "Bass, perch, zander, pollack, flathead, redfish and a huge range of fresh and salt fish.",
+          "why": "Fished slowly near the bottom or through weed when predators will not chase.",
           "tip": "Fish it slowly near the bottom, with small lifts of the rod."
         },
         {
@@ -563,6 +635,7 @@
           "name": "jig",
           "what": "A hook with a weighted head, dressed with a soft body, hair or feathers.",
           "when": "Walleye, crappie, bonefish, perch and many sea fish.",
+          "why": "Used to fish right on the bottom, lifted and dropped, where many fish feed.",
           "tip": "Most bites come as the jig drops, so watch the line."
         },
         {
@@ -570,6 +643,7 @@
           "name": "metal jig",
           "what": "A heavy, slim metal lure worked up and down in deep water, or cast far for fast fish.",
           "when": "Cod, pollack, amberjack, kingfish, tuna and other deep-water and fast-moving fish.",
+          "why": "Used to reach deep water fast, and for fast fish feeding near the surface.",
           "tip": "Work it with sharp lifts and let it fall back on a tight line."
         },
         {
@@ -577,6 +651,7 @@
           "name": "surface lure",
           "what": "Poppers, stickbaits and other lures that splash, pop or walk across the surface.",
           "when": "Bass, pike, peacock bass, giant trevally, bluefish and many other predators.",
+          "why": "Used in calm, warm conditions, often at dawn and dusk, when predators look up for prey.",
           "tip": "Wait until you feel the fish's weight before you strike."
         },
         {
@@ -584,6 +659,7 @@
           "name": "spinnerbait",
           "what": "A wire-armed lure with spinning blades above a weighted, skirted hook.",
           "when": "Bass, pike and Murray cod around weed and timber.",
+          "why": "Chosen for weedy or snaggy water, as its wire arm helps it slide past obstacles.",
           "tip": "Its shape lets it bump through cover without snagging."
         },
         {
@@ -591,6 +667,7 @@
           "name": "feathers",
           "what": "A string of several small hooks dressed with feathers, tinsel or tiny fish skins.",
           "when": "Mackerel, herring, scad and other shoaling fish.",
+          "why": "Used to catch shoaling fish several at a time, for bait or the table.",
           "tip": "Once you find a shoal, a gentle up-and-down movement is enough."
         },
         {
@@ -598,6 +675,7 @@
           "name": "skirted lure",
           "what": "A trolling lure with a hard head and a soft, flowing skirt, pulled behind a moving boat.",
           "when": "Marlin, tuna, dolphinfish and wahoo.",
+          "why": "Towed behind a boat in open sea for fast, roaming fish.",
           "tip": "Lures are spaced at different distances behind the boat so they do not tangle."
         },
         {
@@ -605,6 +683,7 @@
           "name": "rope lure",
           "what": "Frayed nylon rope with no hook, whose fibres tangle in fine teeth.",
           "when": "Gar, whose bony jaws hooks struggle to grip.",
+          "why": "Used only for gar, whose teeth tangle in the fibres.",
           "tip": "Let the fish chew on it before you lift."
         }
       ]
@@ -619,6 +698,7 @@
           "name": "dry fly",
           "what": "A fly that floats on the surface like an adult insect.",
           "when": "Trout, grayling, dace and other fish rising to a hatch.",
+          "why": "Chosen when fish are rising to take insects from the surface.",
           "tip": "Watch the water: rings on the surface show where fish are feeding."
         },
         {
@@ -626,6 +706,7 @@
           "name": "wet fly",
           "what": "A fly fished under the surface, swung across and down the current.",
           "when": "Trout, sea trout and grayling, often in teams of two or three.",
+          "why": "Chosen when fish feed just under the surface, or on hatching insects.",
           "tip": "Cast across the river and let the current swing the flies round."
         },
         {
@@ -633,6 +714,7 @@
           "name": "nymph",
           "what": "A small, often weighted fly that imitates the underwater young of insects.",
           "when": "Trout, grayling, whitefish and yellowfish, most of the year.",
+          "why": "Chosen most of the year, as fish feed mostly underwater on insect larvae near the bottom.",
           "tip": "Most trout food is taken under the surface. A nymph near the bottom catches fish when nothing is rising."
         },
         {
@@ -640,6 +722,7 @@
           "name": "streamer",
           "what": "A long fly that imitates a small fish or leech.",
           "when": "Big trout, pike, bass, salmon, and many saltwater predators.",
+          "why": "Chosen for bigger fish that hunt small fish, or in coloured water.",
           "tip": "Strip it back in pulls of varying speed."
         },
         {
@@ -647,6 +730,7 @@
           "name": "salmon fly",
           "what": "Traditional patterns and tube flies for salmon and sea-run trout.",
           "when": "Salmon and sea trout in rivers.",
+          "why": "Used when salmon return to rivers to spawn; they hardly feed, so the fly works on instinct.",
           "tip": "Fish it slowly across the current and down the pool, a step at a time."
         },
         {
@@ -654,6 +738,7 @@
           "name": "surface fly",
           "what": "Poppers, mouse patterns and other flies that wake and splash on the surface.",
           "when": "Bass, sunfish, taimen, peacock bass and saratoga.",
+          "why": "Used in calm, warm water for fish that take food from the surface.",
           "tip": "A pause after each pop gives the fish time to find it."
         },
         {
@@ -661,6 +746,7 @@
           "name": "shrimp and crab fly",
           "what": "Flies that imitate shrimp, prawns and small crabs.",
           "when": "Bonefish, permit, red drum and golden trevally on shallow flats.",
+          "why": "Used on shallow flats where fish hunt shrimp and crabs in clear water.",
           "tip": "Let it sink to the bottom in front of the fish, then strip slowly."
         },
         {
@@ -668,6 +754,7 @@
           "name": "weed fly",
           "what": "A small, green fly that looks like a strand of algae.",
           "when": "Milkfish and other plant-eating fish.",
+          "why": "Used for plant-eating fish, matching the weed they graze.",
           "tip": "Put it in front of fish that are feeding at the surface."
         }
       ]
@@ -682,6 +769,7 @@
           "name": "Landing net",
           "what": "A net on a pole for lifting a played fish out of the water.",
           "when": "Any fish too big to swing in safely.",
+          "why": "Used to lift a fish out without the line taking its weight, which is safer for the fish and the line.",
           "tip": "Draw the fish over the sunk net. Do not chase it with the net."
         },
         {
@@ -689,6 +777,7 @@
           "name": "Unhooking mat",
           "what": "A padded mat to lay a fish on while removing the hook.",
           "when": "Carp, pike, catfish and other large freshwater fish.",
+          "why": "Used to protect a big fish's body and slime when it is unhooked on the bank.",
           "tip": "Wet the mat before the fish goes on it."
         },
         {
@@ -696,6 +785,7 @@
           "name": "Forceps and disgorger",
           "what": "Tools for removing hooks quickly, especially from deep in the mouth.",
           "when": "Always, but especially with toothy fish such as pike.",
+          "why": "Used to remove a hook quickly and gently, especially from deep in a fish's mouth.",
           "tip": "Barbless hooks come out more easily."
         },
         {
@@ -703,6 +793,7 @@
           "name": "Polarised glasses",
           "what": "Glasses that cut the glare from the water so you can see into it.",
           "when": "Sight fishing for trout, carp, bonefish and redfish, and for spotting weed and snags.",
+          "why": "Used to see into the water and spot fish and snags, and to protect the eyes from hooks.",
           "tip": "They protect your eyes from flying hooks, too."
         },
         {
@@ -710,6 +801,7 @@
           "name": "Life jacket",
           "what": "A buoyancy aid worn near or on the water.",
           "when": "Boats, rocks, piers, wading and ice.",
+          "why": "Worn whenever there is a risk of falling in: from boats, rocks, piers, wading or on ice.",
           "tip": "Check ice thickness with local advice before walking on it."
         }
       ]

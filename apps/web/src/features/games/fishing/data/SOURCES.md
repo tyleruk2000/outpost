@@ -118,7 +118,8 @@ are corrected in `overrides.json`.
 ## methods.json and tackle.json
 
 General angling knowledge, written in our own words and kept conservative: what each kind of
-fishing or piece of tackle is, when it is used, and a tip for a beginner. Line strengths and hook
+fishing or piece of tackle is, what it is used for (`when`), when and why it is the right choice
+in a line of at most about thirty words (`why`, shown as "When to use it"), and a tip for a beginner. Line strengths and hook
 sizes are given as broad, usual ranges, not rules. Nothing in them is taken from a source, and
 they contain no records and no legal rules; `methods.json` says once, plainly, that real fishing
 has local rules, seasons and licences, and that the game teaches the idea, not the law.

@@ -462,3 +462,27 @@ describe("Fishing sessions", () => {
     expect(keptSession().rods[0].round.calm).toBe(true);
   });
 });
+
+describe("Fishing, for learning", () => {
+  it("says when each kind of fishing and piece of tackle is used, and why fish hold at the spot", async () => {
+    await show();
+    fireEvent.click(screen.getByText("Choose the tackle"));
+    const panels = screen.getAllByText("What is it?");
+    fireEvent.click(panels[0]!);
+    expect(screen.getByText(/^When to use it: Chosen for fish feeding off the bottom or in mid-water/)).toBeInTheDocument();
+    // The middle spot of a lake has some weed: the reason says so, and the likeliest fish with this tackle are named.
+    expect(screen.getByTestId("fishing-spot-reason")).toHaveTextContent(
+      /^Patches of weed hold insects.* With this tackle, the likeliest here: /,
+    );
+  });
+
+  it("says on a fish's page when it bites in this game, by what the rules do", async () => {
+    await show();
+    showAll();
+    fireEvent.click(within(log()).getByRole("button", { name: /^Atlantic cod/ }));
+    const page = screen.getByRole("dialog", { name: "Atlantic cod" });
+    expect(within(page).getByRole("heading", { name: "When it bites, in this game" })).toBeInTheDocument();
+    expect(page).toHaveTextContent(/bites come a little sooner at dawn and dusk/);
+    expect(page).toHaveTextContent(/It bites most at spots between 9 and 152 m deep/);
+  });
+});

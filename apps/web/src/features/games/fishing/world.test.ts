@@ -10,6 +10,7 @@ import methods from "./data/methods.json";
 import species from "./data/species.json";
 import tackle from "./data/tackle.json";
 import { METHOD_RULES, newRound, PACE, PACES, type Round, type Setup, settle, sizeFish, step } from "./engine";
+import { shareOf, spotLikely, spotReason, whenWords } from "./learn";
 import { addCatches, CatchStore, emptyLog, type Log, readLog, recordCatch } from "./log";
 import { homeRegion, kindsFor, LAND, livesAt, makePlace, OCEANS, placeRegions, watersFor } from "./place";
 import {
@@ -56,6 +57,14 @@ describe("the fish data, as the game reads it", () => {
     }
     for (const id of [...RODS.map((rod) => rod.id), ...LINES.map((line) => line.about ?? line.id), ...HOOKS])
       expect(data.tackle.get(id)?.what, id).toBeTruthy();
+  });
+
+  it("says when and why every kind of fishing and every piece of tackle is really used, in a line or two", () => {
+    for (const item of [...data.methods.values(), ...data.tackle.values()]) {
+      expect(item.why.length, item.id).toBeGreaterThan(20);
+      // Read in under ten seconds: about thirty words at most.
+      expect(item.why.split(/\s+/).length, item.id).toBeLessThanOrEqual(32);
+    }
   });
 
   it("offers every bait a fish takes, with the kinds of fishing that take it", () => {
@@ -356,6 +365,56 @@ describe("every fish in the list", () => {
         else expect(bitten.bite?.species, `${each.id} ${pace}`).toBe(each.id);
         expect(cast.biteAt).toBeLessThanOrEqual(PACE.mostWaitMs);
       }
+    }
+  });
+});
+
+describe("reading the water and when a fish bites", () => {
+  it("gives every spot of every kind of place a reason that fits its weed, current and depth", () => {
+    for (const region of [...LAND, ...OCEANS])
+      for (const water of watersFor(region))
+        for (const kind of kindsFor(region, water))
+          for (const seed of [1, 2, 3]) {
+            const place = makePlace(seed, region, water, kind);
+            for (const spot of place.spots) {
+              const reason = spotReason(spot, place.kind);
+              if (spot.weed === "thick") expect(reason).toMatch(/weed/i);
+              else if (spot.current === "strong") expect(reason).toMatch(/current/i);
+              else if (spot.depthM >= 8) expect(reason).toMatch(/deep/i);
+              else if (spot.depthM < 2 && spot.weed === "none" && spot.current === "still") expect(reason).toMatch(/shallow/i);
+            }
+          }
+  });
+
+  it("names the fish the rules make likeliest at a spot, and says when some are out of their depth", () => {
+    const lake = makePlace(1, "europe", "fresh", "lake");
+    const rig = defaultRig(data, lake, "float");
+    for (let spot = 0; spot < 3; spot += 1) {
+      const { pool } = poolFor(data, lake, spot, rig);
+      const top = [...pool].sort((a, b) => b.chance - a.chance)[0]!;
+      const line = spotLikely(data, lake.spots[spot]!, pool);
+      expect(line).toContain(fish(top.id).name.toLowerCase());
+      const deep = pool.filter((entry) => {
+        const depth = fish(entry.id).depthM;
+        return depth && (lake.spots[spot]!.depthM > depth.max || (depth.min !== null && lake.spots[spot]!.depthM < depth.min));
+      });
+      if (deep.length > 0) expect(line).toMatch(/at other depths, so bites? rarely here/);
+      expect(shareOf(pool, top.id)).toBeGreaterThan(0);
+    }
+    expect(spotLikely(data, lake.spots[0], [])).toBe("");
+  });
+
+  it("says when a fish bites only what the rules do", () => {
+    const cod = whenWords(fish("gadus-morhua"));
+    expect(cod[0]).toMatch(/dawn and dusk/);
+    expect(cod.join(" ")).toContain(`between ${fish("gadus-morhua").depthM!.min} and ${fish("gadus-morhua").depthM!.max} m`);
+    // A fish brought by people elsewhere bites less there; a fish with no sourced depth has no depth line.
+    const carp = whenWords(fish("cyprinus-carpio"));
+    expect(carp.join(" ")).toMatch(/Where people brought it/);
+    for (const each of data.species) {
+      const words = whenWords(each).join(" ");
+      if (!each.depthM) expect(words).not.toMatch(/deep, the depth its sources give/);
+      expect(words).not.toMatch(/spring|summer|autumn|winter|season/i);
     }
   });
 });
