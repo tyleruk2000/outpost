@@ -24,7 +24,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - Pausing, resuming or cancelling a task follows the rule for starting it: a task that
   only the computer Outpost runs on may start (erasing everything, deleting several of
   your own files at once, fetching or installing an update, reclaiming space in the
-  database, and a scan of the network when it is kept to that computer) can only be
+  database, including a clean-up's compacting step, and a scan of the network when it
+  is kept to that computer) can only be
   paused, resumed or cancelled there, with the same message.
 - Work that needs a lot of memory (reading a country file or nearby places, building
   routes, search by meaning, reading a PDF or an EPUB, OCR) does not start beside other

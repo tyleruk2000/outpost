@@ -877,9 +877,11 @@ rootless container network): make it send `X-Forwarded-For`, or start Outpost wi
 `KUBERNETES_SERVICE_HOST`, or engine paths in `/proc/self/cgroup` or `/proc/self/mountinfo`)
 only loopback and LAN-access-off count; so in Docker with LAN access on, erasing needs
 `OUTPOST_ALLOW_REMOTE_ERASE=true`. The same rule guards the HTTPS key upload and the backup
-passphrase. A task started under it (erasing, installing an update, reclaiming space) is
-held to it again when it is paused, resumed or cancelled: each job type declares who may
-start it, and the jobs routes ask the same.
+passphrase. A task started under it (erasing everything, deleting several of your own
+files at once, fetching or installing an update, reclaiming space in the database,
+including the compacting step of a clean-up) is held to it again when it is paused,
+resumed or cancelled: each job type declares who may start it, and the jobs routes ask
+the same.
 
 It is not authentication: anyone at the computer can erase. Where Settings and Storage say
 an action is "offered here because", they name the rule ("connected from its own address

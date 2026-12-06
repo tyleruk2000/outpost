@@ -169,6 +169,10 @@ Keep the drive plugged into the computer that runs it: opened over a network sha
 lock may not be seen by the other computer. If Outpost ever says the folder looks in use
 but the Outpost that used it is no longer running, it names the two files to delete; it
 never deletes them itself.
+
+While Outpost runs from a drive, the Outpost at home will not write a new copy onto it
+or read it to bring changes back: it says "Outpost is running from this drive". Stop the
+one on the drive first.
 On a computer the drive was not made for, the launcher says so.
 
 Search by meaning works from the drive on every platform with no connection. Settings

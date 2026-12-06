@@ -73,7 +73,7 @@ and records each stage in its history (`job_samples`, `job_events`, bounded and 
 week). A new job type needs an entry in `TASK_KINDS` (`packages/shared/src/tasks.ts`):
 its name in words, what it does, and whether it can be paused, cancelled or retried.
 Every type declares `access`, who may start one and so pause, resume or cancel one through
-`/api/jobs/:id/:action`: `"anyone"`, or a check `(request, payload)` that throws a
+`/api/jobs/:id/:action`: `"anyone"`, or a check `(origin, payload)` (the request's `RequestOrigin`) that throws a
 `forbidden` `AppError` in words. A route that starts a job of a held-back type asks the
 same check with `ctx.jobs.assertMay(type, payload, request)` rather than one of its own,
 so the two cannot drift; `test/job-access.test.ts` lists the types held back.
