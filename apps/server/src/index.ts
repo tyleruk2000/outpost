@@ -4,7 +4,7 @@ import "./core/v8-flags.ts";
 import { type BuiltApp, buildApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { watchForFaults } from "./core/faults.ts";
-import { AlreadyRunning, secondStart } from "./core/instance-lock.ts";
+import { AlreadyRunning, secondStart, serverAddress } from "./core/instance-lock.ts";
 import { closeThenExit } from "./core/stop.ts";
 
 /** Opens `address` in the computer's browser. Best effort: a machine without a desktop simply does not open one. */
@@ -58,8 +58,7 @@ for (let attempt = 0; ; attempt += 1) {
   }
 }
 
-const shown = config.host === "0.0.0.0" || config.host === "::" ? "localhost" : config.host;
-const address = `http://${shown}:${port}`;
+const address = serverAddress(config.host, port);
 instance.noteAddress(address);
 app.log.info(`Outpost is ready at ${address}`);
 if (config.portable) console.log(`\n  Outpost is ready: ${address}\n`);

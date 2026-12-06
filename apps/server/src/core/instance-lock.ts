@@ -94,6 +94,15 @@ export function safeAddress(raw: unknown): string | null {
   return `${url.protocol}//${url.host}`;
 }
 
+/**
+ * The address a server listening on `host` and `port` is reached at in a browser on this
+ * computer: localhost for every address, an IPv6 address in brackets.
+ */
+export function serverAddress(host: string, port: number): string {
+  if (host === "0.0.0.0" || host === "::") return `http://localhost:${port}`;
+  return host.includes(":") ? `http://[${host}]:${port}` : `http://${host}:${port}`;
+}
+
 /** What instance.json says, checked; null when there is none or it cannot be read. */
 export function readInstanceRecord(dataDir: string): InstanceRecord | null {
   try {

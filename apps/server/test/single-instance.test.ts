@@ -17,6 +17,7 @@ import {
   readInstanceRecord,
   safeAddress,
   secondStart,
+  serverAddress,
   takeInstanceLock,
 } from "../src/core/instance-lock.ts";
 import { storageLocations } from "../src/db/schema.ts";
@@ -186,6 +187,22 @@ describe("what the running one says of itself", () => {
     expect(() => lock.release()).not.toThrow();
     expect(warnings.length).toBe(2);
     expect(takenFromOutside(dataDir)).toBe(false);
+  });
+
+  it("writes the address it listens at so that it reads back, an IPv6 one in brackets", () => {
+    expect(serverAddress("0.0.0.0", 8080)).toBe("http://localhost:8080");
+    expect(serverAddress("::", 8080)).toBe("http://localhost:8080");
+    expect(serverAddress("127.0.0.1", 8081)).toBe("http://127.0.0.1:8081");
+    expect(serverAddress("::1", 8080)).toBe("http://[::1]:8080");
+    for (const host of ["0.0.0.0", "::", "127.0.0.1", "::1", "outpost.local"]) {
+      const address = serverAddress(host, 8080);
+      expect(safeAddress(address), host).toBe(address);
+    }
+    const dataDir = freshDataDir();
+    const lock = takeInstanceLock(dataDir);
+    lock.noteAddress(serverAddress("::1", 8080));
+    expect(readInstanceRecord(dataDir)?.address).toBe("http://[::1]:8080");
+    lock.release();
   });
 
   it("reads back only a plain address", () => {
