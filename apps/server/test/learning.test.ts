@@ -223,7 +223,7 @@ describe("removing", () => {
 });
 
 describe("the reader's proxy", () => {
-  it("adds only messages up to the reader, with the sandbox and policy exactly as before", async () => {
+  it("adds only messages up to the reader, with the sandbox and policy as the reader sets them", async () => {
     const response = await app.app.inject({
       method: "GET",
       url: `/kiwix/open/content/${COURSE_BOOK}/topics/fractions`,
@@ -231,7 +231,7 @@ describe("the reader's proxy", () => {
     });
     expect(response.statusCode).toBe(200);
     expect(response.headers["content-security-policy"]).toBe(
-      "default-src 'self' http://localhost data: blob: 'unsafe-inline' 'unsafe-eval'; sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads",
+      "default-src 'self' http://localhost data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'; sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads",
     );
     expect(response.headers["referrer-policy"]).toBe("no-referrer");
     expect(response.headers["x-content-type-options"]).toBe("nosniff");
