@@ -117,7 +117,7 @@ describe("a location that stops answering", () => {
     let hanging = true;
     const spy = vi.spyOn(fs.promises, "open").mockImplementation(((file: fs.PathLike, ...rest: unknown[]) => {
       if (hanging && String(file).startsWith(folder)) {
-        return new Promise((resolve, reject) => {
+        return new Promise<unknown>((resolve, reject) => {
           waiting.push(() => (real as (...args: unknown[]) => Promise<unknown>)(file, ...rest).then(resolve, reject));
         });
       }

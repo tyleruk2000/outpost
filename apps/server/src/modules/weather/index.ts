@@ -38,6 +38,7 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { badRequest } from "../../core/errors.ts";
 import { createHttpClient } from "../../core/http.ts";
+import { contentDisposition } from "../documents/http.ts";
 import { isTimeZone, writeReadingsCsv } from "./csv.ts";
 import { PLACES_FILE_MAX_BYTES, readPlacesFile } from "./places-file.ts";
 import { createWeatherService, type WeatherService } from "./service.ts";
@@ -312,7 +313,7 @@ export async function registerWeather(app: FastifyInstance, ctx: AppContext): Pr
         : `barometer-readings-${day(chosen[0]!.takenAt)}-to-${day(chosen.at(-1)!.takenAt)}.csv`;
     return reply
       .header("Content-Type", "text/csv; charset=utf-8")
-      .header("Content-Disposition", `attachment; filename="${name}"`)
+      .header("Content-Disposition", contentDisposition("attachment", name))
       .header("X-Content-Type-Options", "nosniff")
       .header("Content-Security-Policy", "sandbox; default-src 'none'")
       .send(writeReadingsCsv(chosen));

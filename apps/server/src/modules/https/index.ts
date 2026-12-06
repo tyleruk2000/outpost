@@ -37,6 +37,7 @@ import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, forbidden, notFound } from "../../core/errors.ts";
 import { localBy } from "../../core/local.ts";
 import { registerMultipart } from "../../core/multipart.ts";
+import { contentDisposition } from "../documents/http.ts";
 import { MOST_FILE_BYTES } from "./own.ts";
 import { createHttpsService } from "./service.ts";
 
@@ -86,7 +87,7 @@ export async function registerHttps(app: FastifyInstance, ctx: AppContext): Prom
     if (format === "pem") {
       return reply
         .header("Content-Type", "application/x-pem-file")
-        .header("Content-Disposition", `attachment; filename="${name}.pem"`)
+        .header("Content-Disposition", contentDisposition("attachment", `${name}.pem`))
         .send(certificate.pem);
     }
     return reply.header("Content-Type", "application/x-x509-ca-cert").send(certificate.der);

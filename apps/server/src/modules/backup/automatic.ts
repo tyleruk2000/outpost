@@ -49,6 +49,7 @@ import { resolveInside, sizeOnDisk } from "../../core/fs-safe.ts";
 import { type JobRow, type JobRun, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { syncedWriteStream } from "../../core/synced-write.ts";
 import { settings as settingsTable } from "../../db/schema.ts";
+import { contentDisposition } from "../documents/http.ts";
 import type { LocationRow } from "../storage/service.ts";
 import { DATA_FOLDERS, startBackup, verifyBackupFile } from "./archive.ts";
 import { assertPassphraseRight, PROTECTED_TYPE, type ProtectionService, passphraseField, readProtection } from "./protection.ts";
@@ -709,7 +710,7 @@ export function registerAutomaticBackups(
     reply
       .header("Content-Type", request.params.name.endsWith(".enc") ? PROTECTED_TYPE : "application/zip")
       .header("Content-Length", stat.size)
-      .header("Content-Disposition", `attachment; filename="${request.params.name}"`);
+      .header("Content-Disposition", contentDisposition("attachment", request.params.name));
     return reply.send(fs.createReadStream(file));
   });
 

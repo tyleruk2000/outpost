@@ -18,6 +18,7 @@ import { AppError, badRequest, conflict, notFound } from "../../core/errors.ts";
 import { pathExists, placeWithoutReplacing, safeFileName } from "../../core/fs-safe.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
+import { contentDisposition } from "../documents/http.ts";
 import { TEMPLATES } from "./adapters/imports.ts";
 import { PROVIDERS } from "./providers.ts";
 import { createQueryFetcher, QUERY_FETCHER } from "./query-fetcher.ts";
@@ -320,7 +321,7 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
     const columns = TEMPLATES[format]!;
     return reply
       .header("Content-Type", "text/csv; charset=utf-8")
-      .header("Content-Disposition", `attachment; filename="outpost-${format}.csv"`)
+      .header("Content-Disposition", contentDisposition("attachment", `outpost-${format}.csv`))
       .header("X-Content-Type-Options", "nosniff")
       .send(`${columns.join(",")}\n`);
   });

@@ -29,6 +29,7 @@ import { AppError, conflict, notFound } from "../../core/errors.ts";
 import { entryExists, placeWithoutReplacing, resolveInside } from "../../core/fs-safe.ts";
 import { type JobRow, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { VERSION } from "../../core/version.ts";
+import { contentDisposition } from "../documents/http.ts";
 import { addEntry } from "../notes/export.ts";
 import { SECTIONS } from "./sections.ts";
 
@@ -243,7 +244,7 @@ export async function registerExportAll(app: FastifyInstance, ctx: AppContext): 
     reply
       .header("Content-Type", "application/zip")
       .header("Content-Length", stat.size)
-      .header("Content-Disposition", `attachment; filename="${result.name}"`);
+      .header("Content-Disposition", contentDisposition("attachment", result.name));
     return reply.send(fs.createReadStream(file));
   });
 

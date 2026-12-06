@@ -28,6 +28,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
 import { closeThenExit } from "../../core/stop.ts";
+import { contentDisposition } from "../documents/http.ts";
 import { startBackup } from "./archive.ts";
 import { registerAutomaticBackups } from "./automatic.ts";
 import { assertPassphraseRight, PROTECTED_TYPE, passphraseFromHeader, registerProtection } from "./protection.ts";
@@ -104,7 +105,7 @@ export async function registerBackup(app: FastifyInstance, ctx: AppContext): Pro
     });
     reply
       .header("Content-Type", fileKey ? PROTECTED_TYPE : "application/zip")
-      .header("Content-Disposition", `attachment; filename="${name}"`);
+      .header("Content-Disposition", contentDisposition("attachment", name));
     return reply.send(counted);
   });
 

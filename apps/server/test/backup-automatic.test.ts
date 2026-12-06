@@ -617,7 +617,7 @@ describe("restoring from the list", () => {
       headers: { host: "localhost" },
     });
     expect(download.statusCode).toBe(200);
-    expect(download.headers["content-disposition"]).toBe(`attachment; filename="${backup!.name}"`);
+    expect(download.headers["content-disposition"]).toBe(`attachment; filename="${backup!.name}"; filename*=UTF-8''${backup!.name}`);
     expect(download.rawPayload.length).toBe(backup!.sizeBytes);
 
     const staged = await w.app.api("POST", `/api/backup/stored/${backup!.name}/restore`);

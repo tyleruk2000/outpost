@@ -1115,7 +1115,7 @@ describe("HTTPS with a certificate of your own", () => {
     expect(der.headers["content-disposition"]).toBeUndefined();
     expect(new X509Certificate(der.rawPayload).fingerprint256).toBe(house.root.certificate.fingerprint256);
     const pem = await w.app.api("GET", "/api/https/own-root.pem");
-    expect(pem.headers["content-disposition"]).toBe('attachment; filename="own-root.pem"');
+    expect(pem.headers["content-disposition"]).toBe(`attachment; filename="own-root.pem"; filename*=UTF-8''own-root.pem`);
     expect(pem.body).toBe(house.root.pem);
     // Outpost's own authority has the same two addresses.
     expect((await w.app.api("GET", "/api/https/outpost-authority.pem")).status).toBe(404);
