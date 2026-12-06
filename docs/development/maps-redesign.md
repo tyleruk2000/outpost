@@ -501,3 +501,7 @@ saved route's page stays, as a saved road route's Details).
   named in the bar. A place's raise handle is a 44 px target. On a wide screen, Directions from a
   found point, or an area drawn to keep offline, asks first about a route being drawn and starts
   only once it is put down; an area and a route are never drawn at once.
+- **The picker's list is always for the words in its field** (`outpost-o6y1`). The saved places for the words typed
+  are listed as each key is pressed; only the question to the server for places found waits for a pause in typing, and
+  its answer goes under them as before. It had waited too, so for a fifth of a second after the last key the list in
+  sight was the one from before the words (every saved place), and a row pressed then moved from under the finger.
