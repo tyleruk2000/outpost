@@ -26,9 +26,11 @@ const MiB = 1024 * 1024;
  *   matched; Ohio's nearby places took 650 MB.
  * - `roads.build`: Great Britain 367 MB at most on a Pi, France 852 MB.
  * - `semantic.index`: the built-in model, about 430 MiB seen once, worker heap 512 MB.
- * - `document.extract`: a worker with a 1 GB heap; heavy only for a PDF, an EPUB or a Word
- *   document, which can be hundreds of megabytes to read (a Word document's XML, up to
- *   64 MB, is held by mammoth as a tree several times that). Text, Markdown, HTML and audio tags are not.
+ * - `document.extract`: a worker with a 1 GB heap (384 MB for a Word document); heavy only
+ *   for a PDF, an EPUB or a Word document, which can be hundreds of megabytes to read. A Word
+ *   document is held under about 300 MB by its own limits (extract-docx.ts: mammoth only up
+ *   to 512 kB of XML a part, 191 MB measured at that; larger ones read a piece at a time,
+ *   about 150 MB at most). Text, Markdown, HTML and audio tags are not heavy.
  * - `document.ocr`: a worker with a 1 GB heap, plus decoded pictures of up to 40 MP.
  *
  * Not here: `streets.build`. Outpost's task only follows a Valhalla build, which runs in the

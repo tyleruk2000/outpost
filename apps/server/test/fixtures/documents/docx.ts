@@ -26,8 +26,8 @@ const DOCUMENT_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/picture.png"/>
 </Relationships>`;
 
-const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:styles ${W}>
+const styles = (extra = "") => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles ${W}>${extra}
   <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style>
   <w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/></w:style>
   <w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/></w:style>
@@ -88,6 +88,8 @@ export interface DocxOptions {
   author?: string;
   /** Extra entries, added after the document's own. */
   extra?: Array<{ name: string; content: string | Buffer }>;
+  /** More style definitions. */
+  styles?: string;
   /** Replaces word/document.xml with this content as it is (not wrapped). */
   documentXml?: string | Buffer;
 }
@@ -98,7 +100,7 @@ export function buildDocx(options: DocxOptions = {}): Promise<Buffer> {
     { name: "_rels/.rels", content: PACKAGE_RELS },
     { name: "docProps/core.xml", content: core(options.title ?? "Water notes", options.author ?? "Ada Moss") },
     { name: "word/_rels/document.xml.rels", content: DOCUMENT_RELS },
-    { name: "word/styles.xml", content: STYLES },
+    { name: "word/styles.xml", content: styles(options.styles) },
     { name: "word/numbering.xml", content: NUMBERING },
     { name: "word/media/picture.png", content: Buffer.alloc(64, 1) },
     { name: "word/document.xml", content: options.documentXml ?? documentXml(options.body ?? WATER_BODY) },

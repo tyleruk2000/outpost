@@ -755,9 +755,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - **Import from Calibre** under Library: copy the books or use them in place; the Calibre
   folder is only read. Search and the library's list find a book by its series.
 - **Word documents** (.docx) in the library: words, headings, lists and tables read for
-  search and shown as text, pictures left out, read with mammoth 1.13.0 (BSD-2-Clause)
-  through Outpost's own zip reader, which stops a part past 32 MB or all parts past
-  64 MB unpacked, so a zip bomb ends with a message. A damaged file says so plainly.
+  search and shown as text, pictures left out; hidden, deleted and moved-away text and
+  comments are not read. A document of up to 512 kB of XML a part is read with mammoth
+  1.13.0 (BSD-2-Clause), measured at under 200 MB at that size; a larger one is read by
+  Outpost itself a piece at a time (about 150 MB at most), as text with its headings, a
+  table a row to a line, and the first 4 million characters kept. The archive is read only
+  through Outpost's own zip reader, each part's size taken from a budget before it is read,
+  so a zip bomb is read in bounded memory or refused. A damaged file says so plainly.
   Calibre books with only a .docx are now brought in.
 
 #### Catalogue additions (17 November 2026)

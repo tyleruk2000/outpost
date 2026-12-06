@@ -25,6 +25,8 @@ export interface ZipReader {
   sizeOf(name: string): number | undefined;
   /** Reads one entry. Throws when it is larger than `maxBytes` or the budget is spent. */
   read(name: string, maxBytes: number): Promise<Buffer>;
+  /** Reads one entry a piece at a time; `onChunk` returning false stops early. Resolves to the bytes read. */
+  stream(name: string, maxBytes: number, onChunk: (chunk: Buffer) => boolean | undefined): Promise<number>;
   close(): void;
 }
 
@@ -103,40 +105,74 @@ async function readerOf(zip: yauzl.ZipFile, totalBudget: number): Promise<ZipRea
   }
   let remaining = totalBudget;
 
-  function read(name: string, maxBytes: number): Promise<Buffer> {
+  /**
+   * Reads an entry a piece at a time, handing each piece to `onChunk` (which may say `false` to stop there).
+   * The size the archive declares is taken from the budget before the first byte is read, so reads running at
+   * once cannot together pass it, and no more than that size is accepted (yauzl checks the bytes against it too).
+   */
+  function stream(name: string, maxBytes: number, onChunk: (chunk: Buffer) => boolean | undefined): Promise<number> {
     const entry = entries.get(name);
     if (!entry) return Promise.reject(new ExtractionError(`The archive has no file named "${name}".`));
     if (entry.isEncrypted()) return Promise.reject(new ExtractionError(`"${name}" is encrypted.`));
-    const limit = Math.min(maxBytes, remaining);
-    if (entry.uncompressedSize > limit) {
+    const reserved = entry.uncompressedSize;
+    if (reserved > Math.min(maxBytes, remaining)) {
       return Promise.reject(new ExtractionError(`"${path.posix.basename(name)}" is too large to read.`));
     }
+    remaining -= reserved;
     return new Promise((resolve, reject) => {
-      zip.openReadStream(entry, (error, stream) => {
-        if (error || !stream) {
+      zip.openReadStream(entry, (error, readStream) => {
+        if (error || !readStream) {
           reject(new ExtractionError(`"${name}" could not be read from the archive.`));
           return;
         }
-        const parts: Buffer[] = [];
         let size = 0;
-        stream.on("data", (chunk: Buffer) => {
+        let done = false;
+        const finish = (outcome: () => void) => {
+          if (done) return;
+          done = true;
+          outcome();
+        };
+        readStream.on("data", (chunk: Buffer) => {
+          if (done) return;
           size += chunk.length;
-          // The declared size was checked above, but only the bytes that actually
-          // arrive can be trusted.
-          if (size > limit) {
-            stream.destroy();
-            reject(new ExtractionError(`"${path.posix.basename(name)}" is too large to read.`));
+          // Only the bytes that actually arrive can be trusted.
+          if (size > reserved) {
+            readStream.destroy();
+            finish(() => reject(new ExtractionError(`"${path.posix.basename(name)}" is too large to read.`)));
             return;
           }
-          parts.push(chunk);
+          let more: boolean | undefined;
+          try {
+            more = onChunk(chunk);
+          } catch (failure) {
+            readStream.destroy();
+            finish(() => reject(failure));
+            return;
+          }
+          if (more === false) {
+            readStream.destroy();
+            finish(() => resolve(size));
+          }
         });
-        stream.on("error", () => reject(new ExtractionError(`"${name}" is damaged and could not be read.`)));
-        stream.on("end", () => {
-          remaining -= size;
-          resolve(Buffer.concat(parts));
-        });
+        readStream.on("error", () => finish(() => reject(new ExtractionError(`"${name}" is damaged and could not be read.`))));
+        readStream.on("end", () =>
+          finish(() => {
+            // What was taken from the budget and not used goes back.
+            remaining += reserved - size;
+            resolve(size);
+          }),
+        );
       });
     });
+  }
+
+  async function read(name: string, maxBytes: number): Promise<Buffer> {
+    const parts: Buffer[] = [];
+    await stream(name, maxBytes, (chunk) => {
+      parts.push(chunk);
+      return undefined;
+    });
+    return Buffer.concat(parts);
   }
 
   return {
@@ -144,6 +180,7 @@ async function readerOf(zip: yauzl.ZipFile, totalBudget: number): Promise<ZipRea
     names: () => [...entries.keys()],
     sizeOf: (name) => entries.get(name)?.uncompressedSize,
     read,
+    stream,
     close: () => zip.close(),
   };
 }

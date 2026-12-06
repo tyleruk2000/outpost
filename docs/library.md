@@ -15,14 +15,18 @@ zoom.
 ## Word documents
 
 A Word document (.docx) is kept as it is and read for search: its words, headings, lists
-and tables. Outpost shows the text it read, under the document's headings; pictures,
-page layout and tracked changes are left out, and **Download the original** gives back
-the file itself to open in a word processor. The older Word format (.doc) is not read;
-save it again as .docx. Reading is bounded: a document's text and formatting may unpack
-to at most 32 MB a part and 64 MB in all, so a damaged or hostile file built to fill
-memory stops with a message instead. It is read by
-[mammoth](https://github.com/mwilliamson/mammoth.js) (BSD licence), inside Outpost, with
-no connection to anything.
+and tables, and its footnotes. Outpost shows the text it read, under the document's headings;
+pictures, page layout, comments, hidden text and deleted tracked changes are left out, and
+**Download the original** gives back the file itself to open in a word processor. The older
+Word format (.doc) is not read; save it again as .docx.
+
+A small document (up to 512 kB of text and formatting in a part) is read with
+[mammoth](https://github.com/mwilliamson/mammoth.js) (BSD licence). A larger one, such as a
+long report or a book, is read by Outpost itself a piece at a time: it comes through as
+text with its headings, list items as lines, and each table row as one line with its cells
+side by side (tables are flattened), and its note says so. The first 4 million characters
+are kept. Either way the reading stays under about 300 MB of memory, and a damaged or
+hostile file built to fill memory stops with a message instead. Nothing is fetched.
 
 ## Suggested for where you live
 
