@@ -389,7 +389,11 @@ function AtTheWater({
   const rodsRef = useRef<Rods | null>(null);
   if (rodsRef.current === null) {
     rodsRef.current = resumed
-      ? { rods: resumed.rods.map((rod, index) => restoreRound(rod.round, setups[index]!.setup)), hand: resumed.hand }
+      ? {
+          rods: resumed.rods.map((rod, index) => restoreRound(rod.round, setups[index]!.setup)),
+          hand: resumed.hand,
+          added: resumed.added,
+        }
       : startRods(newSeed(), 1, setups[0]!.setup, "morning", "quick");
   }
   const [rods, setRods] = useState<Rods>(rodsRef.current);
@@ -405,6 +409,7 @@ function AtTheWater({
       rodsRef.current = {
         rods: back.rods.map((rod, index) => restoreRound(rod.round, setupFor(data, place, nextRigs[index]!).setup)),
         hand: back.hand,
+        added: back.added,
       };
       wallRef.current = back.savedAt;
       castsRef.current = back.casts;
@@ -504,6 +509,7 @@ function AtTheWater({
       savedAt: wallRef.current,
       hand: state.hand,
       casts: castsRef.current,
+      added: state.added,
       rods: state.rods.map((round, index) => saveRod(rigsRef.current[index] ?? rigsRef.current[0]!, round)),
       owner: me,
       beat: Date.now(),
@@ -897,6 +903,7 @@ function AtTheWater({
       rodsRef.current = {
         rods: other.rods.map((rod, index) => restoreRound(rod.round, setupFor(data, placeRef.current, nextRigs[index]!).setup)),
         hand: other.hand,
+        added: other.added,
       };
       wallRef.current = other.savedAt;
       castsRef.current = other.casts;

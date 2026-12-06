@@ -136,6 +136,18 @@ describe("several rods", () => {
     expect(removeRod(away, 0)).toBe(away);
   });
 
+  it("gives a rod brought in and put out again a chance of its own, so its first fish is not one landed before", () => {
+    let state = startRods(7, 1, setup(), "morning", "quick");
+    state = addRod(state, 7, setup());
+    const before = stepRods(state, 0, tap).state.rods[1]!;
+    state = removeRod(state, 1);
+    state = addRod(state, 7, setup());
+    const again = stepRods(state, 0, tap).state.rods[1]!;
+    expect(again.castKey).not.toBe(before.castKey);
+    expect(again.biteAt === before.biteAt && again.rng === before.rng).toBe(false);
+    expect(state.added).toBe(3);
+  });
+
   it("runs every rod on together over a long absence, the same as tick by tick", () => {
     const start = threeOut(9, "unhurried");
     const at = Math.max(...start.rods.map((round) => round.biteAt)) + 20_000;

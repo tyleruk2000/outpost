@@ -1,7 +1,7 @@
 /**
  * Up to three rods out at once, as pure functions over the one-rod rules (engine.ts). Each rod is
  * a round of its own, with its own spot, tackle and chance (a seed made from the session's seed
- * and the rod's number), so its wait is its own. One rod is in hand: the button, the spot and the
+ * and how many rods had been put out before it), so its wait is its own. One rod is in hand: the button, the spot and the
  * tackle act on it, and only it is pressed. The others sit: a still bait waits, and bites; a lure
  * not wound and a fly not watched come to nothing.
  *
@@ -29,6 +29,11 @@ export interface Rods {
   rods: Round[];
   /** The rod in hand, an index into `rods`. */
   hand: number;
+  /**
+   * How many rods have been put out on the visit, ever: the number of the next rod's seed. Not the count of rods
+   * out, so a rod brought in and put out again draws a chance of its own and its first fish is not one landed before.
+   */
+  added: number;
 }
 
 /** Something that happened on a rod: a round's own event, or the hand going to it. */
@@ -43,7 +48,7 @@ export function rodSeed(seed: number, index: number): number {
 }
 
 export function startRods(seed: number, spot: number, setup: Setup, period: Period, pace: Pace): Rods {
-  return { rods: [newRound(rodSeed(seed, 0), spot, setup, period, pace)], hand: 0 };
+  return { rods: [newRound(rodSeed(seed, 0), spot, setup, period, pace)], hand: 0, added: 1 };
 }
 
 const between = (round: Round) => round.phase === "ready" || round.phase === "landed" || round.phase === "lost";
@@ -54,8 +59,9 @@ const busy = (round: Round) => round.phase === "charging" || round.phase === "pl
 export function addRod(state: Rods, seed: number, setup: Setup): Rods {
   const hand = state.rods[state.hand]!;
   if (state.rods.length >= MOST_RODS || busy(hand)) return state;
-  const round = newRound(rodSeed(seed, state.rods.length), hand.spot, setup, hand.period, hand.tempo);
-  return { rods: [...state.rods, round], hand: state.rods.length };
+  const added = Math.max(state.added, state.rods.length);
+  const round = newRound(rodSeed(seed, added), hand.spot, setup, hand.period, hand.tempo);
+  return { rods: [...state.rods, round], hand: state.rods.length, added: added + 1 };
 }
 
 /** Brings a rod in and puts it away: never the last, nor one with a fish on or a cast being made. */
@@ -64,7 +70,7 @@ export function removeRod(state: Rods, index: number): Rods {
   if (!round || state.rods.length <= 1 || round.phase === "playing" || round.phase === "charging") return state;
   const rods = state.rods.filter((_, each) => each !== index);
   const hand = state.hand === index ? Math.min(index, rods.length - 1) : state.hand > index ? state.hand - 1 : state.hand;
-  return { rods, hand };
+  return { ...state, rods, hand };
 }
 
 /** Takes another rod in hand: not while the one in hand is casting, playing a fish or winding. */

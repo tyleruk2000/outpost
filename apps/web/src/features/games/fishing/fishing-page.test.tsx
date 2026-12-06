@@ -104,6 +104,24 @@ function castAndWaitForBite() {
   expect(status()).toHaveTextContent("It's under! Strike now.");
 }
 
+/** Strikes the fish on and plays it in against the tension gauge, until it is landed or lost. */
+function strikeAndPlay() {
+  down();
+  let holding = true;
+  for (let ms = 0; ms < 120_000 && screen.queryByRole("meter", { name: "Line tension" }); ms += TICK_MS) {
+    const tension = Number(screen.getByRole("meter", { name: "Line tension" }).getAttribute("aria-valuenow"));
+    if (holding && tension >= 80) {
+      up();
+      holding = false;
+    } else if (!holding && tension < 55) {
+      down();
+      holding = true;
+    }
+    wait(TICK_MS);
+  }
+  if (holding) up();
+}
+
 describe("Fishing", () => {
   it("opens on the place in the address, says what to do the first time, and lists every fish in the log", async () => {
     await show();
@@ -140,20 +158,7 @@ describe("Fishing", () => {
     await show();
     begin();
     castAndWaitForBite();
-    down();
-    let holding = true;
-    for (let ms = 0; ms < 120_000 && screen.queryByRole("meter", { name: "Line tension" }); ms += TICK_MS) {
-      const tension = Number(screen.getByRole("meter", { name: "Line tension" }).getAttribute("aria-valuenow"));
-      if (holding && tension >= 80) {
-        up();
-        holding = false;
-      } else if (!holding && tension < 55) {
-        down();
-        holding = true;
-      }
-      wait(TICK_MS);
-    }
-    if (holding) up();
+    strikeAndPlay();
     expect(status()).toHaveTextContent(/^Landed: /);
     expect(status()).toHaveTextContent(`A new kind for your log: 1 of ${species.length}.`);
     wait(500);
@@ -482,6 +487,26 @@ describe("Fishing sessions", () => {
     await reload();
     expect(rods()).toHaveLength(3);
   });
+
+  // Two whole fights, tick by tick: slow on a busy machine.
+  it("keeps the first fish of a rod brought in and put out again as a fish of its own", async () => {
+    await show();
+    begin("quick");
+    fireEvent.click(screen.getByRole("button", { name: "Add a rod" }));
+    castAndWaitForBite();
+    strikeAndPlay();
+    expect(status()).toHaveTextContent(/^Landed: /);
+    fireEvent.click(screen.getByRole("button", { name: "Bring rod 2 in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a rod" }));
+    castAndWaitForBite();
+    strikeAndPlay();
+    expect(status()).toHaveTextContent(/^Landed: /);
+    expect(said()).not.toMatch(/already landed in another tab/);
+    wait(500);
+    const caught = (Object.values(kept().entries) as Array<{ caught: number }>).reduce((sum, entry) => sum + entry.caught, 0);
+    expect(caught).toBe(2);
+    expect(keptVisits().visits[0].catches).toHaveLength(2);
+  }, 90_000);
 
   it("has calm fights as a setting kept on this device, which suggests Unhurried first", async () => {
     await show();

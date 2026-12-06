@@ -316,6 +316,8 @@ export interface SavedSession {
   hand: number;
   /** Casts made, for the time of day at Quick. */
   casts: number;
+  /** How many rods have been put out on the visit, ever (Rods.added). */
+  added: number;
   rods: SavedRod[];
   /**
    * The tab that holds the visit, and when it last said so: one tab at a time fishes a visit. Another tab that finds
@@ -324,6 +326,9 @@ export interface SavedSession {
   owner: string;
   beat: number;
 }
+
+/** Rods out at most before `added` was kept: an older save's rods were numbered below this. */
+const MOST_RODS_EVER_NUMBERED = 3;
 
 /** A hold on the visit in progress not renewed for this long has been let go (the tab closed, or the phone slept). */
 export const LEASE_MS = 15_000;
@@ -443,6 +448,11 @@ export function readSession(value: unknown): SavedSession | null {
   const hand =
     Number.isInteger(value.hand) && (value.hand as number) >= 0 && (value.hand as number) < rods.length ? (value.hand as number) : 0;
   const casts = Number.isInteger(value.casts) && (value.casts as number) >= 0 ? (value.casts as number) : 0;
+  // Saves from before the count was kept numbered a new rod by the rods out, never above two: they go on from three.
+  const added =
+    Number.isInteger(value.added) && (value.added as number) >= rods.length && (value.added as number) < 1e6
+      ? (value.added as number)
+      : MOST_RODS_EVER_NUMBERED;
   return {
     version: 1,
     id: value.id,
@@ -453,6 +463,7 @@ export function readSession(value: unknown): SavedSession | null {
     savedAt: value.savedAt,
     hand,
     casts,
+    added,
     rods,
     owner: isWord(value.owner, 64) ? value.owner : "",
     beat: isTime(value.beat) ? value.beat : 0,

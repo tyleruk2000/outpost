@@ -207,6 +207,7 @@ describe("the visit in progress", () => {
       savedAt: 2_000,
       hand: 0,
       casts: 1,
+      added: 2,
       rods: [saveRod(rig, round)],
       owner: "tab-a",
       beat: 2_000,
@@ -236,6 +237,16 @@ describe("the visit in progress", () => {
     ).toBeNull();
     expect(readSession("rubbish")).toBeNull();
     expect(readSession(null)).toBeNull();
+  });
+
+  it("keeps how many rods were ever put out on the visit, and reads an older save as past every number used", () => {
+    const session = kept();
+    expect(readSession(JSON.parse(JSON.stringify(session)))!.added).toBe(2);
+    const { added: _added, ...older } = session;
+    // Before the count was kept, a rod's number was at most two: an older save goes on from three, so no seed comes again.
+    expect(readSession(JSON.parse(JSON.stringify(older)))!.added).toBe(3);
+    expect(readSession({ ...session, added: 0 })!.added).toBe(3);
+    expect(readSession({ ...session, added: "many" })!.added).toBe(3);
   });
 });
 
