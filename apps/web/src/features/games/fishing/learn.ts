@@ -36,7 +36,7 @@ export function spotLikely(data: FishData, spot: PlaceSpot, pool: readonly PoolE
   const top = [...pool]
     .sort((a, b) => b.chance - a.chance)
     .slice(0, 2)
-    .map((entry) => data.byId.get(entry.id)?.name.toLowerCase())
+    .map((entry) => data.byId.get(entry.id)?.name)
     .filter((name): name is string => !!name);
   const outOfDepth = pool.filter((entry) => {
     const depth = data.byId.get(entry.id)?.depthM;

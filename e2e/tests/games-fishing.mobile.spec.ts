@@ -196,6 +196,30 @@ test.describe("Fishing on a phone", () => {
       await expect(rods.nth(rod)).toHaveAccessibleName(new RegExp(`^Rod ${rod + 1}, float fishing: waiting`));
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+    // Come back to a fish on, strike it, and play it: the rods, the gauge and the button are all in view, between the bars.
+    await timePasses(page, (await biteIn(page)) + 30_000);
+    await page.goto("/games/fishing?region=europe&water=fresh&kind=lake&place=42");
+    await expect(status(page)).toHaveText(/a fish is on\. Strike when you are ready\./);
+    await button.focus();
+    await page.keyboard.down(" ");
+    const meter = page.getByRole("meter", { name: "Line tension" });
+    await expect(meter).toBeVisible();
+    await page.keyboard.up(" ");
+    await page.waitForTimeout(700);
+    await expect(meter).toBeVisible();
+    const top = (await page.locator("header").first().boundingBox())!;
+    const nav = (await page.getByRole("navigation", { name: "Main" }).boundingBox())!;
+    for (const [name, locator] of [
+      ["rods", page.getByRole("group", { name: "Rods" })],
+      ["gauge", meter],
+      ["button", button],
+    ] as const) {
+      const box = (await locator.boundingBox())!;
+      expect(box.y, `${name} below the top bar`).toBeGreaterThanOrEqual(top.y + top.height - 1);
+      expect(box.y + box.height, `${name} above the bottom bar`).toBeLessThanOrEqual(nav.y + 1);
+    }
+    await page.screenshot({ path: test.info().outputPath("three-rods-fight-320-largest.png") });
     expect(errors).toEqual([]);
   });
 

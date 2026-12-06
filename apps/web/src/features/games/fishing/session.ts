@@ -52,6 +52,8 @@ export interface VisitCatch {
   species: string;
   lengthCm: number | null;
   grams: number | null;
+  /** The visit and the cast it came from, so the same fish is never kept twice; null for one kept before keys. */
+  key: string | null;
 }
 
 export interface Visit {
@@ -66,13 +68,25 @@ export interface Visit {
 
 export interface Visits {
   version: 1;
-  /** When the list was last reset, or 0. */
+  /** When the list was last reset, or 0: for showing only. */
   epoch: number;
+  /** How many times it has been reset, a count that does not depend on the clock: a change from a tab that had not seen the latest reset is not made. */
+  generation: number;
+  /** Visits removed, or reset away: final, so another tab's later change cannot bring one back. */
+  removed: string[];
   /** Newest first. */
   visits: Visit[];
 }
 
-export const emptyVisits = (epoch = 0): Visits => ({ version: 1, epoch, visits: [] });
+const MOST_REMOVED = 500;
+
+export const emptyVisits = (epoch = 0, generation = 0, removed: string[] = []): Visits => ({
+  version: 1,
+  epoch,
+  generation,
+  removed,
+  visits: [],
+});
 
 export const visitPlace = (place: Place): VisitPlace => ({
   name: place.name,
@@ -95,10 +109,13 @@ function readPlace(value: unknown): VisitPlace | null {
   };
 }
 
+const KEY = /^[\w:.-]{1,100}$/;
+
 function readCatch(value: unknown): VisitCatch | null {
   if (!isObject(value) || !isTime(value.at) || !isWord(value.species) || !ID.test(value.species)) return null;
   if (!isSize(value.lengthCm) || !isSize(value.grams)) return null;
-  return { at: value.at, species: value.species, lengthCm: value.lengthCm, grams: value.grams };
+  const key = typeof value.key === "string" && KEY.test(value.key) ? value.key : null;
+  return { at: value.at, species: value.species, lengthCm: value.lengthCm, grams: value.grams, key };
 }
 
 function readVisit(value: unknown): Visit | null {
@@ -117,43 +134,68 @@ function readVisit(value: unknown): Visit | null {
   };
 }
 
+/** Keeps the newest MOST_VISITS: when there are more, visits with nothing caught go first, the oldest first. */
+function trim(visits: Visit[]): Visit[] {
+  const sorted = [...visits].sort((a, b) => b.startedAt - a.startedAt);
+  let over = sorted.length - MOST_VISITS;
+  if (over <= 0) return sorted;
+  const drop = new Set<string>();
+  for (let index = sorted.length - 1; index >= 0 && over > 0; index -= 1)
+    if (sorted[index]!.catches.length === 0) {
+      drop.add(sorted[index]!.id);
+      over -= 1;
+    }
+  return sorted.filter((visit) => !drop.has(visit.id)).slice(0, MOST_VISITS);
+}
+
 /** The list as kept, visit by visit: a damaged visit is left out, and anything else is an empty list. */
 export function readVisits(value: unknown): Visits {
   const visits = emptyVisits();
   if (!isObject(value) || value.version !== 1 || !Array.isArray(value.visits)) return visits;
   if (isTime(value.epoch)) visits.epoch = value.epoch;
-  const seen = new Set<string>();
+  visits.generation =
+    Number.isInteger(value.generation) && (value.generation as number) >= 0 ? (value.generation as number) : visits.epoch > 0 ? 1 : 0;
+  if (Array.isArray(value.removed)) visits.removed = value.removed.filter((id): id is string => isWord(id, 64)).slice(-MOST_REMOVED);
+  const seen = new Set<string>(visits.removed);
   for (const raw of value.visits) {
     const visit = readVisit(raw);
     if (!visit || seen.has(visit.id)) continue;
     seen.add(visit.id);
     visits.visits.push(visit);
   }
-  visits.visits.sort((a, b) => b.startedAt - a.startedAt);
-  visits.visits = visits.visits.slice(0, MOST_VISITS);
+  visits.visits = trim(visits.visits);
   return visits;
 }
 
-/** A change to the list, with when it was made: a visit begun, a fish caught on it, it packed up, or it removed. */
+/**
+ * A change to the list: a visit begun, a fish caught on it, it packed up, or it removed; with when it was made
+ * and the list's generation the tab knew.
+ */
 export type VisitChange =
-  | { type: "begin"; at: number; visit: Omit<Visit, "catches" | "endedAt"> }
-  | { type: "catch"; at: number; visit: Omit<Visit, "catches" | "endedAt">; catch: VisitCatch }
-  | { type: "end"; at: number; id: string }
-  | { type: "remove"; at: number; id: string };
+  | { type: "begin"; at: number; generation: number; visit: Omit<Visit, "catches" | "endedAt"> }
+  | { type: "catch"; at: number; generation: number; visit: Omit<Visit, "catches" | "endedAt">; catch: VisitCatch }
+  | { type: "end"; at: number; generation: number; id: string }
+  | { type: "remove"; at: number; generation: number; id: string };
 
-const sameCatch = (a: VisitCatch, b: VisitCatch) => a.at === b.at && a.species === b.species;
+/** The same fish: by its key (visit and cast) where it has one, else by when it was landed. */
+const sameCatch = (a: VisitCatch, b: VisitCatch) => (a.key && b.key ? a.key === b.key : a.at === b.at && a.species === b.species);
 
-/** Makes the changes to a list, leaving out any made before its last reset. */
+/**
+ * Makes the changes to a list. A change from a generation before its last reset is not made; a visit removed is
+ * not brought back; a visit packed up takes no more fish; and a fish already on a visit is not added again.
+ */
 export function applyVisitChanges(list: Visits, changes: readonly VisitChange[]): Visits {
   let visits = list.visits;
+  let removed = list.removed;
   for (const change of changes) {
-    if (change.at < list.epoch) continue;
-    const index = visits.findIndex(
-      (visit) => visit.id === (change.type === "begin" || change.type === "catch" ? change.visit.id : change.id),
-    );
+    if (change.generation !== list.generation) continue;
+    const id = change.type === "begin" || change.type === "catch" ? change.visit.id : change.id;
+    if (removed.includes(id)) continue;
+    const index = visits.findIndex((visit) => visit.id === id);
     const found = index === -1 ? null : visits[index]!;
     if (change.type === "remove") {
       if (found) visits = visits.filter((_, each) => each !== index);
+      removed = [...removed, id].slice(-MOST_REMOVED);
       continue;
     }
     if (change.type === "end") {
@@ -161,6 +203,7 @@ export function applyVisitChanges(list: Visits, changes: readonly VisitChange[])
         visits = visits.map((visit, each) => (each === index ? { ...visit, endedAt: change.at } : visit));
       continue;
     }
+    if (found && found.endedAt !== null) continue;
     const base: Visit = found ?? { ...change.visit, endedAt: null, catches: [] };
     const next =
       change.type === "catch" && !base.catches.some((each) => sameCatch(each, change.catch))
@@ -168,8 +211,7 @@ export function applyVisitChanges(list: Visits, changes: readonly VisitChange[])
         : base;
     visits = found ? visits.map((visit, each) => (each === index ? next : visit)) : [next, ...visits];
   }
-  const sorted = [...visits].sort((a, b) => b.startedAt - a.startedAt).slice(0, MOST_VISITS);
-  return { ...list, visits: sorted };
+  return { ...list, removed, visits: trim(visits) };
 }
 
 export interface VisitStorage {
@@ -201,21 +243,32 @@ export class VisitStore {
     return this.visits;
   }
 
-  begin(visit: Omit<Visit, "catches" | "endedAt">): Visits {
-    return this.change({ type: "begin", at: this.now(), visit });
+  /** The generation this tab knows: the change it makes counts only if no reset came since. */
+  get generation(): number {
+    return this.visits.generation;
   }
 
-  caught(visit: Omit<Visit, "catches" | "endedAt">, bite: Pick<Bite, "species" | "lengthCm" | "grams">): Visits {
+  begin(visit: Omit<Visit, "catches" | "endedAt">): Visits {
+    return this.change({ type: "begin", at: this.now(), generation: this.generation, visit });
+  }
+
+  caught(visit: Omit<Visit, "catches" | "endedAt">, bite: Pick<Bite, "species" | "lengthCm" | "grams">, key: string | null = null): Visits {
     const at = this.now();
-    return this.change({ type: "catch", at, visit, catch: { at, species: bite.species, lengthCm: bite.lengthCm, grams: bite.grams } });
+    return this.change({
+      type: "catch",
+      at,
+      generation: this.generation,
+      visit,
+      catch: { at, species: bite.species, lengthCm: bite.lengthCm, grams: bite.grams, key },
+    });
   }
 
   end(id: string): Visits {
-    return this.change({ type: "end", at: this.now(), id });
+    return this.change({ type: "end", at: this.now(), generation: this.generation, id });
   }
 
   remove(id: string): Visits {
-    return this.change({ type: "remove", at: this.now(), id });
+    return this.change({ type: "remove", at: this.now(), generation: this.generation, id });
   }
 
   /** Another tab wrote the list. */
@@ -224,10 +277,12 @@ export class VisitStore {
     return this.visits;
   }
 
-  /** Empties the list, here and in every tab. */
+  /** Empties the list, here and in every tab: every visit in it, the one in progress too, is final. */
   reset(): Visits {
-    const epoch = Math.max(this.now(), readVisits(this.storage.read()).epoch + 1);
-    this.visits = emptyVisits(epoch);
+    const raw = this.storage.read();
+    const stored = raw === null || raw === undefined ? this.visits : readVisits(raw);
+    const removed = [...stored.removed, ...stored.visits.map((visit) => visit.id)].slice(-MOST_REMOVED);
+    this.visits = emptyVisits(this.now(), Math.max(stored.generation, this.visits.generation) + 1, removed);
     this.storage.write(this.visits);
     return this.visits;
   }
@@ -262,7 +317,25 @@ export interface SavedSession {
   /** Casts made, for the time of day at Quick. */
   casts: number;
   rods: SavedRod[];
+  /**
+   * The tab that holds the visit, and when it last said so: one tab at a time fishes a visit. Another tab that finds
+   * it held, and the hold not yet stale (LEASE_MS), offers to take it over instead of fishing it too.
+   */
+  owner: string;
+  beat: number;
 }
+
+/** A hold on the visit in progress not renewed for this long has been let go (the tab closed, or the phone slept). */
+export const LEASE_MS = 15_000;
+/** How often the tab that holds the visit says it still does. */
+export const BEAT_MS = 5_000;
+
+/** Whether another tab holds the visit, by its last word. */
+export const heldElsewhere = (session: Pick<SavedSession, "owner" | "beat">, me: string, now: number): boolean =>
+  session.owner !== me && session.owner !== "" && now - session.beat < LEASE_MS;
+
+/** The key a fish landed is known by: its visit and its cast. */
+export const catchKey = (visitId: string, castKey: number): string => `${visitId}:${castKey}`;
 
 const PHASES: Phase[] = ["ready", "charging", "waiting", "bite", "playing", "landed", "lost"];
 const LOST = [
@@ -349,6 +422,7 @@ function readSavedRound(value: unknown): Omit<Round, "setup"> | null {
     tempo: value.tempo,
     calm: value.calm === true,
     coming,
+    castKey: isNumber(value.castKey) ? (value.castKey as number) >>> 0 : 0,
   };
 }
 
@@ -380,6 +454,8 @@ export function readSession(value: unknown): SavedSession | null {
     hand,
     casts,
     rods,
+    owner: isWord(value.owner, 64) ? value.owner : "",
+    beat: isTime(value.beat) ? value.beat : 0,
   };
 }
 

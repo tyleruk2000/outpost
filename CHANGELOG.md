@@ -569,8 +569,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   and catches, the last 100) are now kept beside the catch log, and **Reset…** offers either or
   both. For learning: when to use each kind of fishing and piece of tackle, why fish hold at
   each spot, when each fish bites in the game, whether it is eaten (with plain safety notes)
-  and its kcal per 100 g from USDA FoodData Central for 55 species, and links to what this
-  Outpost's library holds on it. No notifications, as a locked phone cannot be woken without a
+  and its kcal per 100 g from USDA FoodData Central for 56 species, with conservation said
+  apart, and a button to search this Outpost's library for it. One tab fishes a visit at a
+  time, and a fish is never counted twice. No notifications, as a locked phone cannot be woken without a
   push service.
 
 #### Frequencies to listen to (Radio)

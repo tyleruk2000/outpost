@@ -393,7 +393,7 @@ describe("reading the water and when a fish bites", () => {
       const { pool } = poolFor(data, lake, spot, rig);
       const top = [...pool].sort((a, b) => b.chance - a.chance)[0]!;
       const line = spotLikely(data, lake.spots[spot]!, pool);
-      expect(line).toContain(fish(top.id).name.toLowerCase());
+      expect(line).toContain(fish(top.id).name);
       const deep = pool.filter((entry) => {
         const depth = fish(entry.id).depthM;
         return depth && (lake.spots[spot]!.depthM > depth.max || (depth.min !== null && lake.spots[spot]!.depthM < depth.min));
@@ -461,13 +461,42 @@ describe("two tabs fishing at once", () => {
     two.record(perch, where);
     one.reset();
     expect(readLog(JSON.parse(shared.raw()!)).entries).toEqual({});
-    // The other tab, which still shows the old log, catches again: only the new catch is kept.
+    // The other tab, which has not yet seen the reset, catches: that catch does not undo the reset.
+    two.record(perch, where);
+    expect(readLog(JSON.parse(shared.raw()!)).entries).toEqual({});
+    // Once it has the new log, its catches count.
+    two.taken(JSON.parse(shared.raw()!));
     two.record(roach(22), where);
     const log = readLog(JSON.parse(shared.raw()!));
     expect(Object.keys(log.entries)).toEqual(["rutilus-rutilus"]);
     expect(log.entries["rutilus-rutilus"]!.caught).toBe(1);
-    // And a catch made before the reset, still waiting, is left out.
-    expect(addCatches(log, [{ bite: perch, where, at: log.epoch - 1 }]).entries["perca-fluviatilis"]).toBeUndefined();
+    // A catch of a generation before the reset is left out, whatever its time.
+    expect(
+      addCatches(log, [{ bite: perch, where, at: 1e13, generation: log.generation - 1, key: null }]).entries["perca-fluviatilis"],
+    ).toBeUndefined();
+  });
+
+  it("counts the same cast once when two tabs land it", () => {
+    const shared = browser();
+    const one = new CatchStore(shared.storage, () => shared.tick());
+    const two = new CatchStore(shared.storage, () => shared.tick());
+    expect(one.record(roach(20), where, "visit-1:777")).toMatchObject({ first: true, repeat: false });
+    expect(two.record(roach(20), where, "visit-1:777")).toMatchObject({ first: false, repeat: true });
+    expect(readLog(JSON.parse(shared.raw()!)).entries["rutilus-rutilus"]!.caught).toBe(1);
+    // Another cast of the same visit is another fish.
+    two.record(roach(21), where, "visit-1:778");
+    expect(readLog(JSON.parse(shared.raw()!)).entries["rutilus-rutilus"]!.caught).toBe(2);
+  });
+
+  it("keeps catches after a reset even if the clock is then set back", () => {
+    const shared = browser();
+    let now = 1_700_000_000_000;
+    const store = new CatchStore(shared.storage, () => now);
+    store.record(roach(20), where);
+    store.reset();
+    now -= 3_600_000;
+    store.record(roach(21), where, "v:1");
+    expect(readLog(JSON.parse(shared.raw()!)).entries["rutilus-rutilus"]!.caught).toBe(1);
   });
 
   it("keeps its own log when storage cannot be read", () => {

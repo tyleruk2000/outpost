@@ -231,6 +231,9 @@ describe("Fishing", () => {
     );
     await show();
     begin();
+    // A visit is kept from its first cast.
+    down();
+    up();
     // Someone who has caught fish before is not told again what to do.
     expect(screen.queryByText(/Hold the button and let go to cast/)).not.toBeInTheDocument();
     showAll();
@@ -255,7 +258,7 @@ describe("Fishing", () => {
     const again = screen.getByRole("alertdialog", { name: "Reset what is kept?" });
     fireEvent.click(within(again).getByRole("checkbox", { name: /The catch log/ }));
     fireEvent.click(within(again).getByRole("button", { name: "Reset" }));
-    expect(keptVisits().epoch).toBeGreaterThan(0);
+    expect(keptVisits().generation).toBeGreaterThan(0);
   });
 
   it("casts, strikes and reels by presses alone, as a screen reader does", async () => {
@@ -405,7 +408,12 @@ describe("Fishing sessions", () => {
 
   it("keeps past visits, offers to go back to one, and removes one", async () => {
     await show();
+    // An arrival with nothing cast is not kept.
     begin("unhurried");
+    fireEvent.click(screen.getByRole("button", { name: "Pack up" }));
+    expect(screen.getByText(/No visits yet/)).toBeInTheDocument();
+    begin("unhurried");
+    cast();
     fireEvent.click(screen.getByRole("button", { name: "Pack up" }));
     const list = screen.getByRole("list", { name: "Past visits" });
     const row = within(list).getAllByRole("listitem")[0]!;
@@ -429,8 +437,11 @@ describe("Fishing sessions", () => {
     await reload("/games/fishing?region=europe&water=fresh&kind=lake&place=43");
     expect(screen.getByText(/Your rods are still out at .* \(Patient\)\. Starting here packs up there\./)).toBeInTheDocument();
     begin("quick");
+    // The visit there is packed up; the one here is kept from its first cast.
+    expect(keptVisits().visits).toHaveLength(1);
+    expect(keptVisits().visits[0].endedAt).toEqual(expect.any(Number));
+    cast();
     expect(keptVisits().visits).toHaveLength(2);
-    expect(keptVisits().visits[1].endedAt).toEqual(expect.any(Number));
     expect(keptSession().place.seed).toBe(43);
   });
 
@@ -480,6 +491,69 @@ describe("Fishing sessions", () => {
     begin();
     cast();
     expect(keptSession().rods[0].round.calm).toBe(true);
+  });
+
+  it("fishes a visit in one tab at a time: another tab that takes it over, or packs it up, has it", async () => {
+    await show();
+    begin("patient");
+    cast();
+    // Another tab takes the visit over: this one lets go, and writes nothing more.
+    const taken = { ...keptSession(), owner: "tab-elsewhere", beat: Date.now() };
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(taken));
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "outpost.games.fishing-session", newValue: JSON.stringify(taken) }));
+    });
+    expect(status()).toHaveTextContent("This visit is open in another tab.");
+    expect(screen.queryByRole("group", { name: "How long have you got?" })).not.toBeInTheDocument();
+    wait(10_000);
+    expect(keptSession().owner).toBe("tab-elsewhere");
+    // Taken back here.
+    fireEvent.click(screen.getByRole("button", { name: "Fish here instead" }));
+    expect(screen.getByText(/ · place 42 · Patient$/)).toBeInTheDocument();
+    expect(keptSession().owner).not.toBe("tab-elsewhere");
+    // Packed up in another tab: this one lets go, and does not write it back.
+    localStorage.removeItem("outpost.games.fishing-session");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "outpost.games.fishing-session", newValue: null }));
+    });
+    expect(said()).toMatch(/packed up in another tab/);
+    wait(10_000);
+    expect(keptSession()).toBeNull();
+  });
+
+  it("gives the dates of a visit that ran over days", async () => {
+    const startedAt = new Date("2026-11-27T18:30:00Z").getTime();
+    const place = { name: "Heron Mere", region: "europe", water: "fresh", kind: "lake", seed: 42 };
+    localStorage.setItem(
+      "outpost.games.fishing-visits",
+      JSON.stringify({
+        version: 1,
+        epoch: 0,
+        generation: 0,
+        removed: [],
+        visits: [{ id: "v1", place, pace: "patient", startedAt, endedAt: startedAt + 26 * 3_600_000, catches: [] }],
+      }),
+    );
+    await show();
+    const row = within(screen.getByRole("list", { name: "Past visits" })).getAllByRole("listitem")[0]!;
+    expect(row).toHaveTextContent(/Patient · 27 November 2026, \d\d:\d\d to 28 November 2026, \d\d:\d\d/);
+  });
+
+  it("opens on a visit held in another tab with an offer to fish it here, not a second copy", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    const held = { ...keptSession(), owner: "tab-elsewhere", beat: Date.now() };
+    cleanup();
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(held));
+    await show();
+    expect(screen.getByText(/is open in another tab\. One tab fishes it at a time\./)).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "How long have you got?" })).not.toBeInTheDocument();
+    // The other tab stops beating: after a while, the visit is free to take up here.
+    cleanup();
+    vi.setSystemTime(Date.now() + 60_000);
+    await show();
+    expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
   });
 });
 

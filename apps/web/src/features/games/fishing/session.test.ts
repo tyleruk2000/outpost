@@ -58,7 +58,7 @@ describe("past visits", () => {
       place: { name: place.name, region: "europe", kind: "lake", seed: 42 },
       pace: "patient",
       endedAt: expect.any(Number),
-      catches: [{ species: "rutilus-rutilus", lengthCm: 24, grams: 220, at: expect.any(Number) }],
+      catches: [{ species: "rutilus-rutilus", lengthCm: 24, grams: 220, at: expect.any(Number), key: null }],
     });
     expect(kept.visits[0]!.endedAt).toBeNull();
     expect(readVisits(JSON.parse(JSON.stringify(kept)))).toEqual(kept);
@@ -79,29 +79,84 @@ describe("past visits", () => {
     ]);
     one.reset();
     expect(readVisits(shared.raw()).visits).toEqual([]);
-    // A change made before the reset, still on its way, is left out.
-    const epoch = readVisits(shared.raw()).epoch;
-    expect(applyVisitChanges(readVisits(shared.raw()), [{ type: "begin", at: epoch - 1, visit: visit("c", 1) }]).visits).toEqual([]);
-    // The other tab carries on fishing: only what comes after the reset is kept.
+    // A change made by a tab that had not seen the reset is left out, whatever its time.
+    expect(applyVisitChanges(readVisits(shared.raw()), [{ type: "begin", at: 1e13, generation: 0, visit: visit("c", 1) }]).visits).toEqual(
+      [],
+    );
+    // The other tab, still on the old list, carries on: nothing comes back, and once it has the new list a visit
+    // that was reset away stays away.
     two.caught(visit("b", 150), roach);
-    expect(readVisits(shared.raw()).visits.map((each) => [each.id, each.catches.length])).toEqual([["b", 1]]);
+    expect(readVisits(shared.raw()).visits).toEqual([]);
+    two.taken(shared.raw());
+    two.caught(visit("b", 150), roach);
+    expect(readVisits(shared.raw()).visits).toEqual([]);
+    // A new visit after the reset is kept.
+    two.caught(visit("d", 400), roach);
+    expect(readVisits(shared.raw()).visits.map((each) => each.id)).toEqual(["d"]);
   });
 
-  it("keep at most a hundred, the oldest dropped, and let one be removed", () => {
+  it("keep the same fish once when two tabs land the same cast", () => {
+    const shared = browser();
+    const one = new VisitStore(shared.storage, shared.tick);
+    const two = new VisitStore(shared.storage, shared.tick);
+    one.begin(visit("x1", 100));
+    one.caught(visit("x1", 100), roach, "x1:12345");
+    two.caught(visit("x1", 100), roach, "x1:12345");
+    expect(readVisits(shared.raw()).visits[0]!.catches).toHaveLength(1);
+  });
+
+  it("make a packed-up or removed visit final for every tab", () => {
+    const shared = browser();
+    const one = new VisitStore(shared.storage, shared.tick);
+    const two = new VisitStore(shared.storage, shared.tick);
+    one.begin(visit("x1", 100));
+    one.end("x1");
+    two.caught(visit("x1", 100), roach, "x1:1");
+    expect(readVisits(shared.raw()).visits[0]).toMatchObject({ id: "x1", catches: [], endedAt: expect.any(Number) });
+    one.remove("x1");
+    two.caught(visit("x1", 100), roach, "x1:2");
+    two.begin(visit("x1", 100));
+    expect(readVisits(shared.raw()).visits).toEqual([]);
+  });
+
+  it("keep what comes after a reset even when the clock is then set back", () => {
+    const shared = browser();
+    let now = 1_700_000_000_000;
+    const one = new VisitStore(shared.storage, () => now);
+    one.begin(visit("x1", now));
+    one.reset();
+    now -= 3_600_000;
+    one.begin(visit("x2", now));
+    one.caught(visit("x2", now), roach, "x2:1");
+    expect(readVisits(shared.raw()).visits.map((each) => [each.id, each.catches.length])).toEqual([["x2", 1]]);
+  });
+
+  it("keep at most a hundred, those with nothing caught dropped first, then the oldest, and let one be removed", () => {
     let list = emptyVisits();
+    const fish = (id: string, at: number) => ({
+      type: "catch" as const,
+      at,
+      generation: 0,
+      visit: visit(id, at),
+      catch: { at, ...roach, key: `${id}:1` },
+    });
+    // The oldest five caught a fish; the rest are empty.
     for (let index = 1; index <= MOST_VISITS + 5; index += 1)
-      list = applyVisitChanges(list, [{ type: "begin", at: index, visit: visit(`v${index}`, index) }]);
+      list = applyVisitChanges(list, [
+        index <= 5 ? fish(`v${index}`, index) : { type: "begin", at: index, generation: 0, visit: visit(`v${index}`, index) },
+      ]);
     expect(list.visits).toHaveLength(MOST_VISITS);
     expect(list.visits[0]!.id).toBe(`v${MOST_VISITS + 5}`);
-    expect(list.visits.some((each) => each.id === "v1")).toBe(false);
-    list = applyVisitChanges(list, [{ type: "remove", at: 999, id: "v50" }]);
+    expect(list.visits.some((each) => each.id === "v1")).toBe(true);
+    expect(list.visits.some((each) => each.id === "v6")).toBe(false);
+    list = applyVisitChanges(list, [{ type: "remove", at: 999, generation: 0, id: "v50" }]);
     expect(list.visits.some((each) => each.id === "v50")).toBe(false);
   });
 
   it("leave out a damaged visit or catch, and read anything else as no visits", () => {
     const good = applyVisitChanges(emptyVisits(), [
-      { type: "begin", at: 5, visit: visit("good", 5) },
-      { type: "catch", at: 6, visit: visit("good", 5), catch: { at: 6, ...roach } },
+      { type: "begin", at: 5, generation: 0, visit: visit("good", 5) },
+      { type: "catch", at: 6, generation: 0, visit: visit("good", 5), catch: { at: 6, ...roach, key: null } },
     ]).visits[0]!;
     const read = readVisits({
       version: 1,
@@ -153,6 +208,8 @@ describe("the visit in progress", () => {
       hand: 0,
       casts: 1,
       rods: [saveRod(rig, round)],
+      owner: "tab-a",
+      beat: 2_000,
     };
   }
 

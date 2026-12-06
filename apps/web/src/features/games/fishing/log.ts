@@ -5,8 +5,10 @@
  * and only not shown.
  *
  * Two tabs may fish at once, so a catch is never written as a whole copy of one tab's log over the
- * other's: each catch is added to the log as it is stored at that moment (`CatchStore`). A reset
- * starts a new epoch, the time it was made; a catch made before it is not added after it, in any tab.
+ * other's: each catch is added to the log as it is stored at that moment (`CatchStore`). Each catch has
+ * a key (its visit and its cast), and the log keeps the recent keys, so a fish is never counted twice,
+ * even when two copies of the same cast land it. A reset starts a new generation, a count that does not
+ * depend on the clock: a catch made by a tab that had not yet seen the reset is not added after it.
  */
 import type { Bite } from "./engine";
 import type { Place } from "./place";
@@ -34,12 +36,19 @@ export interface LogEntry {
 
 export interface Log {
   version: 2;
-  /** When the log was last reset (milliseconds since 1970), or 0. */
+  /** When the log was last reset (milliseconds since 1970), or 0: for showing only. */
   epoch: number;
+  /** How many times it has been reset: what decides whether a catch from another tab still counts. */
+  generation: number;
+  /** The keys of the latest catches, at most MOST_KEYS: one already here is not counted again. */
+  keys: string[];
   entries: Record<string, LogEntry>;
 }
 
-export const emptyLog = (epoch = 0): Log => ({ version: 2, epoch, entries: {} });
+const MOST_KEYS = 2000;
+const KEY = /^[\w:.-]{1,100}$/;
+
+export const emptyLog = (epoch = 0, generation = 0): Log => ({ version: 2, epoch, generation, keys: [], entries: {} });
 
 const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) > 0 && (value as number) < 1e9;
 const isSize = (value: unknown): value is number | null =>
@@ -75,6 +84,11 @@ export function readLog(value: unknown): Log {
   const kept = value as Record<string, unknown>;
   if (kept.version !== 2 || !kept.entries || typeof kept.entries !== "object") return log;
   if (typeof kept.epoch === "number" && Number.isFinite(kept.epoch) && kept.epoch > 0) log.epoch = kept.epoch;
+  // A log from before generations were kept: reset once if it had been reset at all.
+  log.generation =
+    Number.isInteger(kept.generation) && (kept.generation as number) >= 0 ? (kept.generation as number) : log.epoch > 0 ? 1 : 0;
+  if (Array.isArray(kept.keys))
+    log.keys = kept.keys.filter((key): key is string => typeof key === "string" && KEY.test(key)).slice(-MOST_KEYS);
   for (const [id, raw] of Object.entries(kept.entries as Record<string, unknown>)) {
     if (!ID.test(id) || !raw || typeof raw !== "object") continue;
     const entry = raw as Record<string, unknown>;
@@ -131,17 +145,25 @@ export function today(now = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-/** A catch waiting to be added to the stored log, with when it was made. */
+/** A catch waiting to be added to the stored log: when it was made, the log's generation the tab knew, and its key. */
 export interface Catch {
   bite: Bite;
   where: { place: Place; method: string; bait: string; on: string };
   at: number;
+  generation: number;
+  /** The visit and the cast it came from; none for a catch that cannot be told apart. */
+  key: string | null;
 }
 
-/** Adds catches to a log, leaving out any made before its last reset. */
+/** Adds catches to a log, leaving out any made in a generation before its last reset, and any already counted. */
 export function addCatches(log: Log, catches: readonly Catch[]): Log {
   let next = log;
-  for (const each of catches) if (each.at >= log.epoch) next = recordCatch(next, each.bite, each.where).log;
+  for (const each of catches) {
+    if (each.generation !== log.generation) continue;
+    if (each.key && next.keys.includes(each.key)) continue;
+    next = recordCatch(next, each.bite, each.where).log;
+    if (each.key) next = { ...next, keys: [...next.keys, each.key].slice(-MOST_KEYS) };
+  }
   return next;
 }
 
@@ -168,12 +190,21 @@ export class CatchStore {
     this.log = readLog(storage.read());
   }
 
-  /** A fish landed: what it means for the log, as this tab sees it, and the log written with it. */
-  record(bite: Bite, where: Catch["where"]): Recorded {
+  /**
+   * A fish landed: what it means for the log, as this tab sees it, and the log written with it. A catch whose key is
+   * already in the log (the same cast landed in another tab) changes nothing, and is said so (`repeat`).
+   */
+  record(bite: Bite, where: Catch["where"], key: string | null = null): Recorded & { repeat: boolean } {
+    const raw = this.storage.read();
+    const stored = raw === null || raw === undefined ? this.log : readLog(raw);
+    if (key && (stored.keys.includes(key) || this.log.keys.includes(key))) {
+      this.log = stored;
+      return { log: stored, first: false, best: false, repeat: true };
+    }
     const result = recordCatch(this.log, bite, where);
-    this.pending.push({ bite, where, at: this.now() });
+    this.pending.push({ bite, where, at: this.now(), generation: this.log.generation, key });
     this.flush();
-    return { ...result, log: this.log };
+    return { ...result, log: this.log, repeat: false };
   }
 
   /** Writes this tab's catches into the log as stored now. */
@@ -195,9 +226,9 @@ export class CatchStore {
 
   /** Empties the log, here and, through storage, in every tab. */
   reset(): Log {
-    const epoch = Math.max(this.now(), readLog(this.storage.read()).epoch + 1);
+    const stored = readLog(this.storage.read());
     this.pending = [];
-    this.log = emptyLog(epoch);
+    this.log = emptyLog(this.now(), Math.max(stored.generation, this.log.generation) + 1);
     this.storage.write(this.log);
     return this.log;
   }

@@ -86,7 +86,11 @@ export const PastVisits = memo(function PastVisits({
                 </span>
                 <span className="text-small text-ink">
                   {PACE_NAMES[visit.pace]} · {dayWords(visit.startedAt)}, {timeWords(visit.startedAt)}
-                  {visit.id === current ? " · now" : visit.endedAt ? ` to ${timeWords(visit.endedAt)}` : ""}
+                  {visit.id === current
+                    ? " · now"
+                    : visit.endedAt
+                      ? ` to ${dayWords(visit.endedAt) === dayWords(visit.startedAt) ? "" : `${dayWords(visit.endedAt)}, `}${timeWords(visit.endedAt)}`
+                      : ""}
                 </span>
                 <span className="text-small text-ink-muted">{caughtWords(data, visit)}</span>
               </div>

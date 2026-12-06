@@ -70,6 +70,9 @@ import {
 } from "./rods";
 import { Scene } from "./scene";
 import {
+  BEAT_MS,
+  catchKey,
+  heldElsewhere,
   newVisitId,
   PREFS_KEY,
   type Prefs,
@@ -145,6 +148,19 @@ function useSaying(): [string, (words: string) => void] {
 }
 
 const anything = (value: unknown): value is unknown => value !== undefined;
+
+/** This tab, by a name kept for the tab's life (so a reload is still this tab), or a fresh one where that cannot be kept. */
+function tabId(): string {
+  const fresh = `tab-${Math.floor(Math.random() * 36 ** 8).toString(36)}`;
+  try {
+    const kept = sessionStorage.getItem("outpost.games.fishing-tab");
+    if (kept) return kept;
+    sessionStorage.setItem("outpost.games.fishing-tab", fresh);
+  } catch {
+    // No session storage: this page load is the tab.
+  }
+  return fresh;
+}
 
 /** Whether a round needs the quick clock: something happening that is not a still bait waiting on the wall clock. */
 const needsTicks = (round: Round) =>
@@ -230,7 +246,7 @@ function storageValue(event: StorageEvent, key: string): unknown {
 
 interface CatchLogApi {
   log: Log;
-  record: (bite: Catch["bite"], where: Catch["where"]) => Recorded;
+  record: (bite: Catch["bite"], where: Catch["where"], key: string | null) => Recorded & { repeat: boolean };
   reset: () => void;
 }
 
@@ -258,8 +274,8 @@ function useCatchLog(): CatchLogApi {
     return () => window.removeEventListener("storage", onStorage);
   }, [store]);
   const record = useCallback(
-    (bite: Catch["bite"], where: Catch["where"]) => {
-      const result = store.record(bite, where);
+    (bite: Catch["bite"], where: Catch["where"], key: string | null) => {
+      const result = store.record(bite, where, key);
       setLog(store.log);
       return result;
     },
@@ -332,13 +348,22 @@ function AtTheWater({
   setPrefs: (next: Prefs) => void;
 }) {
   const { log, record } = catchLog;
+  const [me] = useState(tabId);
   const [kept] = useState(() => readSession(readDeviceSave(SESSION_KEY, anything)));
-  const [place, choosePlace] = usePlace(kept?.place ?? null);
+  /** The visit in progress is held by another tab (still beating): offered to be taken over, never fished twice. */
+  const [otherTab, setOtherTab] = useState<SavedSession | null>(() => (kept && heldElsewhere(kept, me, Date.now()) ? kept : null));
+  const [place, choosePlace] = usePlace(otherTab ? null : (kept?.place ?? null));
   /** A visit in progress at another place than this one: offered, and packed up only if fishing starts here. */
-  const [elsewhere, setElsewhere] = useState<SavedSession | null>(() => (kept && !sessionAt(kept, place) ? kept : null));
+  const [elsewhere, setElsewhere] = useState<SavedSession | null>(() => (kept && !otherTab && !sessionAt(kept, place) ? kept : null));
   const elsewhereRef = useRef(elsewhere);
   elsewhereRef.current = elsewhere;
-  const resumed = kept && sessionAt(kept, place) ? kept : null;
+  const resumed = kept && !otherTab && sessionAt(kept, place) ? kept : null;
+  /** Whether this tab has written the visit in progress: if it is then gone, another tab packed it up. */
+  const wrote = useRef(false);
+  /** Whether the visit has been entered in past visits: at its first cast, so a visit with no cast is not kept. */
+  const begun = useRef((resumed?.casts ?? 0) > 0);
+  /** Lets go of the visit here, writing nothing: another tab has it, or packed it up. */
+  const dropRef = useRef<(why: "taken" | "packed" | "reset", other: SavedSession | null) => void>(() => {});
 
   const [session, setSession] = useState<Live | null>(() => (resumed ? liveOf(resumed) : null));
   const sessionRef = useRef(session);
@@ -383,6 +408,8 @@ function AtTheWater({
       };
       wallRef.current = back.savedAt;
       castsRef.current = back.casts;
+      begun.current = back.casts > 0;
+      wrote.current = true;
       restoring.current = true;
       setRigs(nextRigs);
       setSession(liveOf(back));
@@ -397,6 +424,8 @@ function AtTheWater({
       setSession(null);
       sessionRef.current = null;
       castsRef.current = 0;
+      begun.current = false;
+      wrote.current = false;
       setCasts(0);
     }
     setRods(rodsRef.current);
@@ -453,6 +482,16 @@ function AtTheWater({
   const keep = useCallback(() => {
     const live = sessionRef.current;
     if (!live) return;
+    // One tab holds the visit: if another has taken it over, or packed it up, this one lets go and writes nothing.
+    const stored = readSession(readDeviceSave(SESSION_KEY, anything));
+    if (stored && heldElsewhere(stored, me, Date.now())) {
+      dropRef.current("taken", stored);
+      return;
+    }
+    if (!stored && wrote.current) {
+      dropRef.current("packed", null);
+      return;
+    }
     const state = rodsRef.current!;
     keptAt.current = Date.now();
     const saved: SavedSession = {
@@ -466,9 +505,12 @@ function AtTheWater({
       hand: state.hand,
       casts: castsRef.current,
       rods: state.rods.map((round, index) => saveRod(rigsRef.current[index] ?? rigsRef.current[0]!, round)),
+      owner: me,
+      beat: Date.now(),
     };
     writeDeviceSave(SESSION_KEY, saved);
-  }, []);
+    wrote.current = true;
+  }, [me]);
 
   const periodNow = useCallback(
     (): Period =>
@@ -492,14 +534,21 @@ function AtTheWater({
         case "hand":
           said.polite.push(`${name} is in your hand.`);
           break;
-        case "cast":
+        case "cast": {
           setLanded(null);
           castsRef.current += 1;
           setCasts(castsRef.current);
+          // The visit goes into past visits at its first cast: an arrival with nothing cast is not kept.
+          const live = sessionRef.current;
+          if (live && !begun.current) {
+            begun.current = true;
+            visits.set(visits.store.begin(visitOf(live)));
+          }
           said.polite.push(
             `${event.short ? "The rod does not reach so far. " : ""}${event.tidy ? "A tidy cast. " : ""}${spotName}. ${rulesOf(round).retrieve ? "Hold and let go to wind the lure in at a steady pace." : "Wait for a bite."}`,
           );
           break;
+        }
         case "check":
           said.polite.push("Nothing yet: the bait is still out.");
           break;
@@ -540,9 +589,15 @@ function AtTheWater({
           break;
         case "landed": {
           const rig = rigsRef.current[rod] ?? rigsRef.current[0]!;
-          const result = record(event.bite, { place: placeRef.current, method: rig.method, bait: rig.bait, on: today() });
           const live = sessionRef.current;
-          if (live) visits.set(visits.store.caught(visitOf(live), event.bite));
+          // Known by its visit and its cast: the same fish landed in another tab is not counted again.
+          const key = live ? catchKey(live.id, round.castKey) : null;
+          const result = record(event.bite, { place: placeRef.current, method: rig.method, bait: rig.bait, on: today() }, key);
+          if (live) visits.set(visits.store.caught(visitOf(live), event.bite, key));
+          if (result.repeat) {
+            said.urgent.push("This fish was already landed in another tab, and is in the log once.");
+            break;
+          }
           const kinds = data.species.filter((species) => result.log.entries[species.id]).length;
           const info: Landed = { bite: event.bite, first: result.first, best: result.best, kinds, of: data.species.length };
           setLanded(info);
@@ -569,6 +624,8 @@ function AtTheWater({
       rodsRef.current = state;
       setRods(state);
       const said = { polite: [] as string[], urgent: [] as string[] };
+      // Only the latest time away is told.
+      if (awayEvents.length > 0) setWelcome(null);
       for (const each of awayEvents) handle(each, state, true, said);
       for (const each of events) handle(each, state, false, said);
       // Several rods may have news at once: said together, not one over the other.
@@ -676,7 +733,7 @@ function AtTheWater({
   // On a phone, the play area is brought between the bars when a cast goes out and when a fish is on.
   // The bottom of the area (the button) is put just above the bottom bar, after the layout has settled.
   const hand = handOf(rods);
-  const inView = hand.phase === "waiting" || hand.phase === "playing" ? hand.phase : null;
+  const inView = hand.phase === "waiting" || hand.phase === "bite" || hand.phase === "playing" ? hand.phase : null;
   useEffect(() => {
     if (!inView || typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 767px)").matches) return;
     const frame = window.requestAnimationFrame(() => {
@@ -739,7 +796,8 @@ function AtTheWater({
       setRods(state);
       setLanded(null);
       setWelcome(null);
-      visits.set(visits.store.begin(visitOf(live)));
+      begun.current = false;
+      wrote.current = false;
       setPrefs({ ...prefsRef.current, lastPace: pace });
       keep();
       sayPolite(
@@ -747,15 +805,13 @@ function AtTheWater({
       );
       window.requestAnimationFrame(() => mainButton.current?.focus({ preventScroll: true }));
     },
-    [data, keep, periodNow, sayPolite, setPrefs, visitOf, visits],
+    [data, keep, periodNow, sayPolite, setPrefs, visits],
   );
 
-  const packUp = useCallback(() => {
-    const live = sessionRef.current;
+  /** Ends the visit here, writing nothing more of it. */
+  const letGo = useCallback(() => {
     const state = rodsRef.current!;
-    if (!live || state.rods.some((round) => round.phase === "playing" || round.phase === "charging")) return;
-    visits.set(visits.store.end(live.id));
-    clearDeviceSave(SESSION_KEY);
+    wrote.current = false;
     const rig = rigsRef.current[state.hand] ?? rigsRef.current[0]!;
     const next = startRods(newSeed(), handOf(state).spot, setupFor(data, placeRef.current, rig).setup, periodNow(), "quick");
     sessionRef.current = null;
@@ -770,8 +826,100 @@ function AtTheWater({
     setPaused(false);
     setLanded(null);
     setWelcome(null);
-    sayPolite("Packed up. The visit is kept under Past visits.");
-  }, [data, periodNow, sayPolite, visits]);
+  }, [data, periodNow]);
+
+  const packUp = useCallback(() => {
+    const live = sessionRef.current;
+    const state = rodsRef.current!;
+    if (!live || state.rods.some((round) => round.phase === "playing" || round.phase === "charging")) return;
+    visits.set(visits.store.end(live.id));
+    clearDeviceSave(SESSION_KEY);
+    letGo();
+    sayPolite(begun.current ? "Packed up. The visit is kept under Past visits." : "Packed up.");
+  }, [letGo, sayPolite, visits]);
+
+  // Another tab took the visit over, or packed it up: this one lets go of it and says so, writing nothing.
+  dropRef.current = (why, other) => {
+    if (!sessionRef.current) return;
+    letGo();
+    if (why === "taken") setOtherTab(other);
+    sayPolite(why === "taken" ? "This visit is now open in another tab." : "This visit was packed up in another tab.");
+  };
+
+  // What another tab does to the visit in progress is followed here at once.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      const value = storageValue(event, SESSION_KEY);
+      if (value === undefined) return;
+      const other = readSession(value);
+      if (sessionRef.current) {
+        if (!other) dropRef.current("packed", null);
+        else if (other.owner !== me) dropRef.current("taken", other);
+      } else setOtherTab(other && heldElsewhere(other, me, Date.now()) ? other : null);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [me]);
+
+  // While a visit is held here, the hold is renewed now and then, so another tab knows it is still in use.
+  useEffect(() => {
+    if (!session) return;
+    const timer = window.setInterval(() => keep(), BEAT_MS);
+    return () => window.clearInterval(timer);
+  }, [session, keep]);
+
+  // Past visits reset (here or in another tab): every visit then in the list is final, so the visit in progress goes on
+  // as a new visit, entered at its next cast.
+  const generation = visits.visits.generation;
+  const seenGeneration = useRef(generation);
+  useEffect(() => {
+    if (generation === seenGeneration.current) return;
+    seenGeneration.current = generation;
+    const live = sessionRef.current;
+    if (!live) return;
+    const renewed = { ...live, id: newVisitId(), startedAt: Date.now() };
+    sessionRef.current = renewed;
+    setSession(renewed);
+    begun.current = false;
+    keep();
+  }, [generation, keep]);
+
+  /** Takes over the visit another tab holds: written as held here first, then fished here. */
+  const fishHere = useCallback(() => {
+    const other = readSession(readDeviceSave(SESSION_KEY, anything));
+    setOtherTab(null);
+    if (!other) return;
+    const now = Date.now();
+    writeDeviceSave(SESSION_KEY, { ...other, owner: me, beat: now });
+    wrote.current = true;
+    if (sessionAt(other, placeRef.current)) {
+      const nextRigs = other.rods.map((rod) => rod.rig);
+      rodsRef.current = {
+        rods: other.rods.map((rod, index) => restoreRound(rod.round, setupFor(data, placeRef.current, nextRigs[index]!).setup)),
+        hand: other.hand,
+      };
+      wallRef.current = other.savedAt;
+      castsRef.current = other.casts;
+      begun.current = other.casts > 0;
+      restoring.current = true;
+      rigsRef.current = nextRigs;
+      setRigs(nextRigs);
+      sessionRef.current = liveOf(other);
+      setSession(liveOf(other));
+      setCasts(other.casts);
+      setRods(rodsRef.current);
+    } else {
+      elsewhereRef.current = other;
+      setElsewhere(other);
+      choosePlace({
+        region: other.place.region as Region,
+        water: other.place.water as Water,
+        kind: other.place.kind as Kind,
+        seed: other.place.seed,
+      });
+    }
+    sayPolite("Fishing this visit here now.");
+  }, [choosePlace, data, me, sayPolite]);
 
   /** Another place: the visit here is packed up first. */
   const goTo = useCallback(
@@ -968,10 +1116,8 @@ function AtTheWater({
     (what: { log: boolean; visits: boolean }) => {
       if (what.log) catchLog.reset();
       if (what.visits) {
+        // The visit in progress carries on as a new visit (the effect on the generation above).
         visits.set(visits.store.reset());
-        // The visit in progress carries on, and is kept again from now.
-        const live = sessionRef.current;
-        if (live) visits.set(visits.store.begin(visitOf(live)));
       }
       setLanded(null);
       sayPolite(
@@ -982,7 +1128,7 @@ function AtTheWater({
             : "Past visits are empty again.",
       );
     },
-    [catchLog, visits, visitOf, sayPolite],
+    [catchLog, visits, sayPolite],
   );
   const removeVisit = useCallback((id: string) => visits.set(visits.store.remove(id)), [visits]);
 
@@ -1001,11 +1147,13 @@ function AtTheWater({
   const period = active ? round.period : long ? periodAt(new Date().getHours()) : periodOf(casts);
   const castsLeft = CASTS_A_PERIOD - (casts % CASTS_A_PERIOD);
   const reason = nothing[round.spot] ?? null;
-  const status = !session
-    ? "How long have you got? Choose a pace to start fishing here."
-    : paused
-      ? "Paused. Press Carry on, Space or the button to go on."
-      : statusWords(round, place, landed, data, nothing[round.cast] ?? null);
+  const status = otherTab
+    ? "This visit is open in another tab."
+    : !session
+      ? "How long have you got? Choose a pace to start fishing here."
+      : paused
+        ? "Paused. Press Carry on, Space or the button to go on."
+        : statusWords(round, place, landed, data, nothing[round.cast] ?? null);
   const label = paused
     ? "Carry on"
     : phase === "ready"
@@ -1066,6 +1214,18 @@ function AtTheWater({
       }
     >
       {intro ? <p className="mb-4 max-w-[70ch] text-ink">{INTRO}</p> : null}
+      {otherTab && !session ? (
+        <Notice
+          className="mb-4"
+          action={
+            <Button size="sm" variant="secondary" onClick={fishHere}>
+              Fish here instead
+            </Button>
+          }
+        >
+          This visit, at {otherTab.place.name} ({PACE_NAMES[otherTab.pace]}), is open in another tab. One tab fishes it at a time.
+        </Notice>
+      ) : null}
       {elsewhere && !session ? (
         <Notice
           className="mb-4"
@@ -1163,7 +1323,7 @@ function AtTheWater({
               <span className="text-lead">{many ? `${label} (rod ${rods.hand + 1})` : label}</span>
               {hint ? <span className="text-small opacity-90">{hint}</span> : null}
             </button>
-          ) : (
+          ) : otherTab ? null : (
             <fieldset className="grid min-w-0 gap-2">
               <legend className="sr-only">How long have you got?</legend>
               {order.map((pace, index) => (
@@ -1351,10 +1511,13 @@ function AtTheWater({
           nothing bobs or shakes.
         </p>
         <p>
-          Kept in this browser, and sent nowhere: the catch log; past visits (the last 100: each one&apos;s place and number, pace, date and
-          time, and the kind and size of each fish caught on it); while a visit lasts, its rods, their tackle and their drawn bite times, so
-          it survives a reload, cleared when you pack up; and two settings, calm fights and the pace chosen last. Reset… clears the log, the
-          past visits or both, after asking; Remove takes away one visit.
+          Kept in this browser only: the catch log; past visits (the last 100, those with nothing caught dropped first: each one&apos;s
+          place and number, pace, dates and times, and the kind and size of each fish caught on it), each kept from its first cast; while a
+          visit lasts, its rods, their tackle and their drawn bite times, and which tab holds it, so it survives a reload, cleared when you
+          pack up; and two settings, calm fights and the pace chosen last. One tab fishes a visit at a time: another tab offers to fish it
+          there instead. Reset… clears the log, the past visits or both, after asking, in every tab; Remove takes away one visit for good.
+          The game asks nothing of anyone, with one exception you choose: on a fish&apos;s page, &ldquo;What your library has on&rdquo;
+          searches this Outpost&apos;s own library, and nothing beyond it.
         </p>
       </GameAbout>
     </GameFrame>

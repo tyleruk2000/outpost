@@ -461,34 +461,40 @@ as "about": sources differ, between standard and total length or a usual fish an
 A fish not yet caught has a hint of where and how. **When it bites, in this game** says only
 what the rules do: sooner at dawn and dusk (as for every fish), at the depth its sources give,
 less often where people brought it, and less often for a big fish. **As food** says whether
-it is eaten, not usually eaten, or not to be eaten, with a plain note for pufferfish,
-ciguatera in reef predators, mercury in big predators and threatened fish (judgement, set
-conservatively), and for the 55 species USDA FoodData Central lists by scientific name the kcal
-per 100 g of raw flesh, with the entry it is from; never a figure for a catch. **In this
-Outpost's library** lists up to three documents, notes or reference articles this Outpost's own
-search finds by the fish's name, with a link to search for more; nothing is asked of the
-internet, and when the library has nothing, nothing is shown.
-A threatened fish (vulnerable, endangered or critically endangered) is said to go straight
-back; every fish in the game is returned. A size or fact the sources do not give is not
-shown.
+it is commonly eaten or not usually eaten (or nothing, where that is not sure), with plain safety
+notes that each say what the caution is and defer to local health advice: ciguatera in named reef
+predators, mercury in big predators (sharks, swordfish, marlins, tilefish, king mackerel and the
+big tunas), parasites if eaten raw or undercooked (fish of fresh water, and trout and salmon), and
+poisonous roe (barbel, gars, cabezon). Conservation is said apart, from the IUCN status: a
+threatened fish's page says many places limit or ban taking it, and to check the local rules. For
+the 56 species USDA FoodData Central lists by scientific name it gives the kcal per 100 g of raw
+flesh, with the entry it is from, whatever the fish's status; never a figure for a catch. These
+are judgement, said so in the data's SOURCES.md. **What your library has on …** searches this
+Outpost's own library when pressed, and lists up to three documents, notes or reference articles,
+with a link to search for more; nothing is asked of it until then, and nothing of the internet.
 
-**Past visits** lists each visit, newest first: the place and its number, the pace, the date
-and time, and what was caught (each fish's kind and size). **Go back** opens the place again;
-**Remove** takes one visit away. The last 100 are kept.
+**Past visits** lists each visit with a cast, newest first: the place and its number, the pace,
+the dates and times, and what was caught (each fish's kind and size). **Go back** opens the place again;
+**Remove** takes one visit away for good. The last 100 are kept, those with nothing caught
+dropped first.
 
-**What is kept**, in the browser only, and sent nowhere:
+**What is kept**, in the browser only:
 
 - the catch log: how many of each kind, the longest and the heaviest, and where, when and how
   the first was caught (a kind that later leaves the list stays in it);
 - past visits, as above;
 - while a visit lasts, its rods, their tackle and their rounds with the drawn bite times, and
-  when they were last brought up to date, so that a wait survives a reload; cleared on Pack up;
+  when they were last brought up to date, and which tab holds it, so that a wait survives a
+  reload; cleared on Pack up;
 - two settings: calm fights, and the pace chosen last.
 
 **Reset…** (under the catch log or past visits) offers the catch log, the past visits or both,
-after asking. Two tabs fishing at once each add their catches and visits to what is stored, so
-neither loses a fish; a reset empties it in every tab; a damaged line or visit is left out
-rather than losing the rest. At Quick the time of day moves on every four casts; dawn and dusk
+after asking. One tab fishes a visit at a time: a second tab says the visit is open in another
+tab and offers **Fish here instead**, which takes it over; the first then lets go of it. Each fish
+landed is known by its visit and its cast, so it is never counted twice, in the log or a visit. A
+visit packed up or removed is final in every tab, and a reset empties the log or the visits in
+every tab: a change from a tab that had not yet seen it is not made (a count of resets decides,
+not the clock). A damaged line or visit is left out rather than losing the rest. At Quick the time of day moves on every four casts; dawn and dusk
 bring bites a little sooner. Space, Enter or the picture work as the button; the arrow keys
 choose the spot.
 

@@ -284,6 +284,11 @@ export interface Round {
   calm: boolean;
   /** At a long pace, the fish that will bite, drawn at the cast so its rarity can set the wait. */
   coming: Bite | null;
+  /**
+   * Which cast this is: the chance drawn at the cast, the same in every copy of the round (a reload, another tab),
+   * and different for each cast. A fish landed is known by its visit and this, so it is never counted twice.
+   */
+  castKey: number;
 }
 
 export interface Input {
@@ -439,6 +444,7 @@ export function newRound(seed: number, spot: number, setup: Setup, period: Perio
     tempo: pace,
     calm: false,
     coming: null,
+    castKey: 0,
   };
 }
 
@@ -540,6 +546,7 @@ function cast(round: Round, period: Period, events: FishEvent[], calm = round.ca
     lost: null,
     calm,
     coming,
+    castKey: state.rng,
   };
   // A fly cast let go out of time lands in a heap, and must be made again.
   if (rules.cast === "fly" && !tidy) return lose(next, "heap", events);
