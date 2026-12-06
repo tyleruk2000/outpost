@@ -445,7 +445,12 @@ describe("food.json", () => {
     for (const note of ["ciguatera", "mercury", "roe", "parasites"]) {
       const rule = sourcesText.split("\n").find((line) => line.startsWith(`- \`${note}\``));
       expect(rule, `SOURCES.md has no rule for ${note}`).toBeDefined();
-      for (const [, name] of rule!.matchAll(/\*([A-Z][a-z]+(?: [a-z]+)?)\*/g)) {
+      const names = [...rule!.matchAll(/\*([A-Z][a-z]+(?: [a-z]+)?)\*/g)].map(([, name]) => name!);
+      // Every rule but the parasites one (by water and group, checked below) names its taxa in italics: a rule that
+      // yields none has lost its names, or its italics, and would check nothing.
+      if (note === "parasites") expect(names, note).toEqual([]);
+      else expect(names.length, `${note}: the rule in SOURCES.md names no genus, family or species in italics`).toBeGreaterThan(0);
+      for (const name of names) {
         const covered = name!.includes(" ")
           ? parsed.filter((each) => each.scientific === name)
           : name!.endsWith("idae")
@@ -455,6 +460,25 @@ describe("food.json", () => {
         for (const each of covered) expect(foodData.species[each.id]!.notes, `${note}: ${each.name} (${name})`).toContain(note);
       }
     }
+  });
+
+  it("gives the parasites note, by its written rule, to every fish of fresh water and every trout and salmon", () => {
+    const rule = sourcesText.split("\n").find((line) => line.startsWith("- `parasites`"))!;
+    expect(rule).toMatch(/every fish of fresh water and every fish of the group `trout and salmon`/);
+    const covered = parsed.filter((each) => each.water.includes("fresh") || each.group === "trout and salmon");
+    expect(covered.length).toBeGreaterThan(100);
+    for (const each of covered) expect(foodData.species[each.id]!.notes, each.name).toContain("parasites");
+    // And to nothing else: a sea fish of another group has no parasites note.
+    for (const each of parsed.filter((one) => !covered.includes(one)))
+      expect(foodData.species[each.id]!.notes, each.name).not.toContain("parasites");
+  });
+
+  it("says in edibility.json that only whether a fish is eaten is unsourced judgement, not the safety notes", () => {
+    const about = edibility.about;
+    expect(about).toMatch(/`eaten` is judgement from general knowledge, set conservatively and not sourced/);
+    const notesSentence = about.split(/(?<=\.) /).find((sentence) => sentence.includes("safety notes"))!;
+    expect(notesSentence).not.toMatch(/not sourced/);
+    expect(notesSentence).toMatch(/SOURCES\.md/);
   });
 
   it("misses no grouper, amberjack, trevally or Spanish mackerel the ciguatera rule covers", () => {
