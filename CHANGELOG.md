@@ -1314,6 +1314,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   the size Outpost's own have, so an oversized one is not read at all. A marker that is
   a link no longer counts as the location being there. A drive's `outpost-portable.json`
   and the records kept beside backups are read only as regular files at their own names.
+- **A storage location cannot be Outpost's data folder or a folder that holds it** (a
+  folder inside it, such as the default library, is still allowed). A location saved
+  earlier that holds the data folder is shown as unavailable with that reason, at start and
+  at every check; nothing in it is used or opened, and the entry is kept until removed. The
+  data folder's lock and its notes are never opened through a storage location, by any
+  path to them.
 - **A query parameter given twice is answered with a plain 400**, not a server error, on
   browsing storage, looking at a drive, and searching a reference collection.
 - **A file added to the library from a folder is not kept if something is swapped in for it

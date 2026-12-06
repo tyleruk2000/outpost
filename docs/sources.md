@@ -823,6 +823,22 @@ and how often it rains.
 
 The computer's piece-square values are Outpost's own plain rules, not a published table.
 
+## The fishing game's fish (read 2026-11-29 and 2026-12-06)
+
+**Games → Fishing** ([games.md](games.md#fishing)). Shipped with the web app; nothing is
+fetched in play. Every field, how it is made and the coverage are in the data's own
+[SOURCES.md](../apps/web/src/features/games/fishing/data/SOURCES.md); in short:
+
+| What | Source | Terms | How it is used |
+| --- | --- | --- | --- |
+| Species items, families, IUCN status | [Wikidata](https://www.wikidata.org/) | CC0 1.0 | Each species links its item. |
+| Sizes and depths | USGS Nonindigenous Aquatic Species database; NOAA Fisheries species directory; [Fishes of Australia](https://fishesofaustralia.net.au/) (Museums Victoria) | US federal works, public domain; CC BY 3.0 Australia, credited on each fish's page | Figures only, each naming its source. |
+| Sizes and depths where none of the above gives one | English Wikipedia | Single measurements taken as facts, each with the revision read; no text copied, and no figure from a sentence that cites FishBase or SeaLifeBase | Checked by hand against rules set out in SOURCES.md. |
+| Energy, kcal per 100 g raw | USDA FoodData Central, SR Legacy | CC0 1.0 | 56 of 481 species, matched by scientific name. |
+| Safety notes (ciguatera, mercury) | US FDA, *Fish and Fishery Products Hazards and Controls Guidance* (2022), Table 3-2, and its advice with the EPA on eating fish; Queensland Government, "Naturally occurring seafood toxins"; Japan's Ministry of Health, Labour and Welfare, ciguatera risk profile | Only which species each names is used; no wording copied | The notes on parasites and poisonous roe, whether a fish is eaten, the kinds of fishing and the tackle are this project's own judgement, said so. |
+
+Not used: FishBase and SeaLifeBase, whose data are CC BY-NC.
+
 ## Mesh radio (read 2026-11-17)
 
 For the mesh radio link ([mesh-radio.md](mesh-radio.md)). Nothing from these projects is

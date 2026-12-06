@@ -719,6 +719,7 @@ Booleans accept `1`, `true`, `yes` or `on`. Described above:
 | `OUTPOST_FORGET_PIN`, `OUTPOST_NETWORK_SCAN_LOCAL_ONLY` | `false` | See [security.md](security.md#the-household-pin). |
 | `OUTPOST_ALLOW_REMOTE_MODEL_SERVER` | `false` | See [ai.md](ai.md). |
 | `OUTPOST_OLLAMA_ADDRESSES` | Ollama's two defaults | Where **Look for Ollama on this computer** looks, comma separated. These addresses may also be set as the model or embedding server from any device ([ai.md](ai.md#which-addresses-are-contacted)). |
+| `OUTPOST_VALHALLA_URL`, `OUTPOST_VALHALLA_DIR` | `http://valhalla:8002`; `<data directory>/valhalla` | The streets service's address, which must be this computer or its own network, and the folder it shares with Outpost ([street routes](#street-routes)). `compose.yaml` sets both. With no `status.json` in the folder, walking and cycling are not offered and nothing is asked of the service. |
 | `OUTPOST_LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
 | `OUTPOST_SUPERVISED` | `true` in Docker | Outpost may exit after a restore for its supervisor to restart it. With plain `docker run`, add `--restart unless-stopped` or set it `false`. |
 

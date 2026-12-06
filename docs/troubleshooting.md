@@ -25,6 +25,22 @@ everything. To keep it to this computer, set `OUTPOST_BIND=127.0.0.1` in `.env`
 `EADDRINUSE`, or "port is already allocated": something else has port 8080. Set
 `OUTPOST_PORT=8090` (in `.env` with Compose), restart, and open `http://localhost:8090`.
 
+### "Outpost is already running with this data folder"
+
+Another Outpost is using the same data folder, at the address the message names: use that
+one, or stop it first. A portable drive's launcher started twice opens the one already
+running instead.
+
+### "Outpost cannot start: another process still holds the lock on its data folder"
+
+Something holds the data folder's lock, but no Outpost answers at the address noted beside
+it: perhaps Outpost in another container, or on another computer that uses the same folder.
+Stop that one, then start Outpost again. Only if you are sure nothing else uses the folder:
+restarting the computer, or disconnecting the drive and connecting it again, clears a lock
+left behind. Outpost deletes nothing. Keep the data folder on a local disk: a network share
+may not pass the lock on to another computer
+([deployment.md](deployment.md#from-source)).
+
 ### "This address is not one Outpost answers to. Add it to OUTPOST_ALLOWED_HOSTS to use it."
 
 - From another device, turn LAN access on (`OUTPOST_LAN_ACCESS=true`, and with Docker
