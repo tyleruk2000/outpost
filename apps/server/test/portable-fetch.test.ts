@@ -450,6 +450,56 @@ describe("getting catalogue items for a drive", () => {
     expect(fs.existsSync(path.dirname(deeper))).toBe(false);
   });
 
+  describe("stopped between putting a download in place and noting it", () => {
+    const strand = (server: FileServer, drive: string, body: Buffer) => {
+      // As a crash leaves it: the file in place, its note still beside it, and the drive's list without it.
+      const library = path.join(drive, "library");
+      fs.writeFileSync(path.join(library, ".outpost-fetched.json"), JSON.stringify({ format: "outpost-drive-fetched", items: [] }));
+      fs.writeFileSync(path.join(library, "collections/files/guide.pdf"), body);
+      fs.writeFileSync(
+        path.join(library, "collections/files/guide.pdf.fetch.json"),
+        JSON.stringify({
+          format: "outpost-drive-fetch",
+          entryId: "test.guide",
+          url: server.url("/files/guide.pdf"),
+          sha256: sha(PDF),
+          sizeBytes: PDF.length,
+          etag: null,
+          lastModified: null,
+          meta: {},
+        }),
+      );
+      return server.requests.filter((seen) => seen.path === "/files/guide.pdf").length;
+    };
+
+    it("takes the file as fetched when it is whole and matches, without downloading it again", async () => {
+      const { app, server, drive } = await setup();
+      expect((await build(app, request(drive, { fetchEntryIds: [] }))).state).toBe("succeeded");
+      fs.mkdirSync(path.join(drive, "library/collections/files"), { recursive: true });
+      const asked = strand(server, drive, PDF);
+      const job = await build(app, request(drive, { fetchEntryIds: ["test.guide"], replaceExisting: true }));
+      expect(job.state, job.error).toBe("succeeded");
+      expect(job.result.fetched).toEqual([expect.objectContaining({ entryId: "test.guide", state: "fetched", bytes: PDF.length })]);
+      expect(server.requests.filter((seen) => seen.path === "/files/guide.pdf").length).toBe(asked);
+      expect(fs.readdirSync(path.join(drive, "library/collections/files"))).toEqual(["guide.pdf"]);
+      readDrive(drive, (db) =>
+        expect(db.prepare("SELECT rel_path AS r FROM collections").all()).toEqual([{ r: "collections/files/guide.pdf" }]),
+      );
+    });
+
+    it("lets a note go whose file does not match, and downloads beside the file without touching it", async () => {
+      const { app, server, drive } = await setup();
+      expect((await build(app, request(drive, { fetchEntryIds: [] }))).state).toBe("succeeded");
+      fs.mkdirSync(path.join(drive, "library/collections/files"), { recursive: true });
+      strand(server, drive, Buffer.from("%PDF-1.4 something else, of the same size?\n"));
+      const job = await build(app, request(drive, { fetchEntryIds: ["test.guide"], replaceExisting: true }));
+      expect(job.state, job.error).toBe("succeeded");
+      expect(job.result.fetched).toEqual([expect.objectContaining({ entryId: "test.guide", state: "fetched" })]);
+      expect(fs.readFileSync(path.join(drive, "library/collections/files/guide.pdf"), "utf8")).toMatch(/something else/);
+      expect(fs.readdirSync(path.join(drive, "library/collections/files")).sort()).toEqual(["guide.pdf", "guide_2026-11.pdf"]);
+    });
+  });
+
   it("tries a dropped connection again, from where it stopped", async () => {
     const { app, server, drive } = await setup();
     server.routes.set("/files/guide.pdf", { body: PDF, dropAfterBytes: 10, drops: 1 });

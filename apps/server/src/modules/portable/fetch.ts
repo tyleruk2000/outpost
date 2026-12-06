@@ -367,6 +367,11 @@ export interface FetchOneOptions {
   signal: AbortSignal;
   throttle(bytes: number): Promise<void>;
   progress(received: number, total: number | null, message?: string): void;
+  /**
+   * Notes the file on the drive's list once it is in place, before the note beside it goes. Stopped between the two,
+   * the next write finds the note beside the whole file and takes it as fetched (`fetchOne`).
+   */
+  placed(item: FetchedItem): Promise<void>;
 }
 
 /** What a failure of one entry means for the write. */
@@ -406,7 +411,20 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
   const earlier = (await partialsOnDrive(library)).get(entry.id);
   let relPath: string;
   let state: PartialState;
-  if (earlier && earlier.state.url === resolution.url && earlier.state.sha256 === (resolution.sha256 ?? null)) {
+  const continuing = earlier !== undefined && earlier.state.url === resolution.url && earlier.state.sha256 === (resolution.sha256 ?? null);
+  if (earlier && continuing && earlier.bytes === 0 && (await entryExists(fileInLibrary(library, earlier.relPath)))) {
+    // A write stopped after the file was put in place and before its note went: the file is taken as fetched when it
+    // is a regular file of the size and checksum the note gives; otherwise the note is stale and goes, the file stays.
+    const found = await regularFileIn(library, earlier.relPath);
+    const sha256 = found && earlier.state.sha256 !== null && found.size === earlier.state.sizeBytes ? await checksumOf(found) : undefined;
+    if (found && sha256 === earlier.state.sha256) {
+      const item = fetchedItem(entry, resolution, earlier.relPath, found.size, sha256);
+      await options.placed(item);
+      await removePartial(library, earlier.relPath);
+      return item;
+    }
+  }
+  if (earlier && continuing && (earlier.bytes > 0 || !(await entryExists(fileInLibrary(library, earlier.relPath))))) {
     relPath = earlier.relPath;
     state = earlier.state;
   } else {
@@ -541,8 +559,15 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
       throw new PermanentJobError(`A file named ${path.basename(finalPath)} is already on the drive. Outpost will not replace it.`);
     throw error;
   });
+  const item = fetchedItem(entry, resolution, relPath, sizeBytes, sha256);
+  // On the drive's list first, then the note goes: stopped between the two, the next write lets the note go.
+  await options.placed(item);
   await fs.promises.rm(sidecarPath, { force: true });
+  return item;
+}
 
+function fetchedItem(entry: LoadedEntry, resolution: DownloadResolution, relPath: string, sizeBytes: number, sha256: string): FetchedItem {
+  const isZim = entry.format === "zim";
   return {
     id: newId(),
     entryId: entry.id,

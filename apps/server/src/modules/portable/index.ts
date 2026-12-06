@@ -893,9 +893,12 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
           signal,
           throttle: (bytes) => limiter.take(bytes, signal),
           progress: (received, _total, message) => progress({ current: before + received, total, message }),
+          // On the drive's list before the download's note beside it goes.
+          placed: async (item) => {
+            record.set(item.entryId, item);
+            await writeFetchRecord(library, [...record.values()]);
+          },
         });
-        record.set(fetched.entryId, fetched);
-        await writeFetchRecord(library, [...record.values()]);
         gathered.located.set(fetched.entryId, fetched.relPath);
         done = before + fetched.sizeBytes;
         outcomes.push({ entryId: item.entryId, title: item.title, state: "fetched", bytes: fetched.sizeBytes });
