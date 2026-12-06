@@ -1,15 +1,24 @@
 /**
- * Fishing: fresh water and the sea, anywhere in the world, one fish at a time, and a catch log
- * to fill. One button does everything by pressing and holding it (or Space or Enter, or the
- * picture itself): hold and let go to cast, press when a fish bites to strike, hold to reel and
- * let go to ease off. The arrow keys, or the choices beside the picture, pick the spot. A press
- * from a screen reader that cannot hold turns the reel (or the winding) on and off instead. It
- * pauses when the window loses the focus or the page is hidden.
+ * Fishing: fresh water and the sea, anywhere in the world, and a catch log to fill. A visit to a
+ * place is a session: arriving asks one thing, how long you have got (Quick, Unhurried or
+ * Patient, the last choice offered first), and the pace stays for the visit until Pack up or
+ * another place. At a long pace a still bait waits on the wall clock, so the rods can be left out
+ * while the tab is hidden, the phone locked or the page reloaded; on return a fish is on and
+ * waiting, or it has gone with the bait. Up to three rods can be out, each with its own spot and
+ * tackle; one is in hand.
  *
- * The place is made from its region, water, kind and number, which are in the address, so a
- * place can be found again. The only thing kept is the catch log, in this browser.
+ * One button does everything for the rod in hand by pressing and holding it (or Space or Enter,
+ * or the picture itself): hold and let go to cast, press when a fish bites to strike, hold to reel
+ * and let go to ease off. The arrow keys, or the choices beside the picture, pick the spot (and,
+ * with several rods out, left and right pick the rod). A press from a screen reader that cannot
+ * hold turns the reel (or the winding) on and off instead. A quick round pauses when the window
+ * loses the focus or the page is hidden.
+ *
+ * The place is made from its region, water, kind and number, which are in the address, so a place
+ * can be found again. Kept in this browser: the catch log, past visits, the visit in progress
+ * while it lasts, and two preferences (session.ts).
  */
-import { Pause, Play, RefreshCw } from "lucide-react";
+import { Backpack, Pause, Play, Plus, RefreshCw } from "lucide-react";
 import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router";
 import { ErrorState, Notice } from "@/components/page";
@@ -17,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Segmented, Skeleton, Switch } from "@/components/ui/misc";
 import { usePageVisible } from "@/lib/page-visible";
 import { cn, plural } from "@/lib/utils";
-import { readDeviceSave, writeDeviceSave } from "../kit/device-save";
+import { clearDeviceSave, readDeviceSave, writeDeviceSave } from "../kit/device-save";
 import { boardSurface, GameAbout, GameFrame } from "../kit/frame";
 import { newSeed } from "../kit/rng";
 import { CatchLog } from "./catch-log";
@@ -26,28 +35,82 @@ import { type FishData, HABITATS, REGIONS, type Region, useFishData } from "./da
 import {
   CASTS_A_PERIOD,
   chooseSpot,
-  type FishEvent,
-  newRound,
+  onWallClock,
+  PACE,
+  PACE_NAMES,
+  type Pace,
   PERIOD_NAMES,
+  type Period,
   type Phase,
-  pauseRound,
+  periodAt,
   periodOf,
   type Round,
   rulesOf,
   SPOT_POWER,
-  step,
   TENSION,
-  withSetup,
 } from "./engine";
 import { PaceGauge, PowerGauge, TensionGauge, windWords } from "./gauges";
 import { type Catch, CatchStore, type Log, type Recorded, SAVE_KEY, today } from "./log";
 import { homeRegion, type Kind, kindsFor, makePlace, type Place, placeWords, type Water, watersFor } from "./place";
+import {
+  addRod,
+  chooseRod,
+  handOf,
+  MOST_RODS,
+  pauseRods,
+  type RodEvent,
+  type Rods,
+  removeRod,
+  settleRods,
+  startRods,
+  stepRods,
+  withHand,
+  withSetups,
+} from "./rods";
 import { Scene } from "./scene";
-import { defaultRig, type MethodId, NOTHING_WORDS, type Nothing, type Rig, setupFor, startingMethod } from "./tackle";
-import { biteWords, castLabel, FEEL_WORDS, fightWords, INTRO, type Landed, landedWords, lostWords, waitingWords } from "./words";
+import {
+  newVisitId,
+  PREFS_KEY,
+  type Prefs,
+  paceOrder,
+  readPrefs,
+  readSession,
+  restoreRound,
+  type SavedSession,
+  SESSION_KEY,
+  saveRod,
+  sessionAt,
+  VISITS_KEY,
+  type Visit,
+  type VisitPlace,
+  VisitStore,
+  type Visits,
+  visitPlace,
+} from "./session";
+import { defaultRig, METHOD_NAMES, type MethodId, NOTHING_WORDS, type Nothing, type Rig, setupFor, startingMethod } from "./tackle";
+import { PastVisits, ResetDialog } from "./visits";
+import {
+  biteWords,
+  castLabel,
+  FEEL_WORDS,
+  fightWords,
+  INTRO,
+  type Landed,
+  landedWords,
+  lostWords,
+  PACE_WORDS,
+  rodStateWords,
+  waitingWords,
+} from "./words";
 
 /** Milliseconds between steps of the game while something is happening. */
 export const TICK_MS = 50;
+/** Between steps while only still baits wait on the wall clock: a bite is noticed within a second. */
+const SLOW_TICK_MS = 1000;
+/** A gap longer than this between steps (the page hidden, the phone locked) is time away. */
+const AWAY_MS = 2000;
+/** How often the visit in progress is written while rods are out. */
+const KEEP_EVERY_MS = 5000;
 const ACTIVE: Phase[] = ["charging", "waiting", "bite", "playing"];
 
 function onMotionChange(listener: () => void): () => void {
@@ -75,16 +138,22 @@ function useSaying(): [string, (words: string) => void] {
   const flip = useRef(false);
   const say = useCallback((next: string) => {
     flip.current = !flip.current;
-    setWords(flip.current ? next : `${next} `);
+    setWords(flip.current ? next : `${next} `);
   }, []);
   return [words, say];
 }
 
 const anything = (value: unknown): value is unknown => value !== undefined;
 
+/** Whether a round needs the quick clock: something happening that is not a still bait waiting on the wall clock. */
+const needsTicks = (round: Round) =>
+  ACTIVE.includes(round.phase) && !(onWallClock(round) && (round.phase === "waiting" || round.phase === "bite"));
+
 export default function FishingPage() {
   const { data, error, retry } = useFishData();
-  const { log, record, reset } = useCatchLog();
+  const catchLog = useCatchLog();
+  const visits = useVisits();
+  const [prefs, setPrefs] = usePrefs();
   if (error) {
     return (
       <GameFrame title="Fishing">
@@ -105,27 +174,30 @@ export default function FishingPage() {
       </GameFrame>
     );
   }
-  return <AtTheWater data={data} log={log} record={record} reset={reset} />;
+  return <AtTheWater data={data} catchLog={catchLog} visits={visits} prefs={prefs} setPrefs={setPrefs} />;
 }
 
-/** The place from the address, or the first one: a lake in the home region. */
-function usePlace(): [Place, (next: { region: Region; water: Water; kind?: Kind; seed?: number }) => void] {
+/** The place from the address; with none, the visit in progress, or else the first place: a lake in the home region. */
+function usePlace(kept: VisitPlace | null): [Place, (next: { region: Region; water: Water; kind?: Kind; seed?: number }) => void] {
   const [params, setParams] = useSearchParams();
   const first = useRef(newSeed());
+  const fallback = useRef(kept);
   const fresh = !params.has("region");
-  const region = REGIONS.includes(params.get("region") as Region) ? (params.get("region") as Region) : homeRegion();
-  const waterParam = params.get("water") as Water;
+  const back = fresh ? fallback.current : null;
+  const regionParam = (params.get("region") ?? back?.region) as Region;
+  const region = REGIONS.includes(regionParam) ? regionParam : homeRegion();
+  const waterParam = (params.get("water") ?? back?.water) as Water;
   const water: Water = watersFor(region).includes(waterParam) ? waterParam : watersFor(region)[0]!;
-  const kindParam = params.get("kind") as Kind;
+  const kindParam = (params.get("kind") ?? back?.kind) as Kind;
   const kind: Kind | undefined =
     HABITATS.includes(kindParam) && kindsFor(region, water).includes(kindParam)
       ? kindParam
-      : fresh
+      : fresh && !back
         ? water === "fresh"
           ? "lake"
           : undefined
         : undefined;
-  const seedParam = Number(params.get("place"));
+  const seedParam = Number(params.get("place") ?? back?.seed);
   const seed = Number.isInteger(seedParam) && seedParam > 0 && seedParam <= 0xffffffff ? seedParam : first.current;
   const place = useMemo(() => makePlace(seed, region, water, kind), [seed, region, water, kind]);
 
@@ -145,11 +217,27 @@ function usePlace(): [Place, (next: { region: Region; water: Water; kind?: Kind;
   return [place, choose];
 }
 
+/** A change written by another tab under one of the game's keys, read; or undefined if it is not that key. */
+function storageValue(event: StorageEvent, key: string): unknown {
+  if (event.key !== `outpost.games.${key}` && event.key !== null) return undefined;
+  try {
+    return event.newValue === null ? null : JSON.parse(event.newValue);
+  } catch {
+    return undefined;
+  }
+}
+
+interface CatchLogApi {
+  log: Log;
+  record: (bite: Catch["bite"], where: Catch["where"]) => Recorded;
+  reset: () => void;
+}
+
 /**
  * The catch log, kept in this browser: each catch added to the log as stored at that moment, and a
  * log another tab writes taken up, so two tabs fishing at once both keep every fish.
  */
-function useCatchLog(): { log: Log; record: (bite: Catch["bite"], where: Catch["where"]) => Recorded; reset: () => void } {
+function useCatchLog(): CatchLogApi {
   const [store] = useState(
     () =>
       new CatchStore({
@@ -162,14 +250,8 @@ function useCatchLog(): { log: Log; record: (bite: Catch["bite"], where: Catch["
   const [log, setLog] = useState<Log>(store.log);
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== `outpost.games.${SAVE_KEY}` && event.key !== null) return;
-      let value: unknown = null;
-      try {
-        value = event.newValue === null ? null : JSON.parse(event.newValue);
-      } catch {
-        return;
-      }
-      setLog(store.taken(value));
+      const value = storageValue(event, SAVE_KEY);
+      if (value !== undefined) setLog(store.taken(value));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -186,55 +268,162 @@ function useCatchLog(): { log: Log; record: (bite: Catch["bite"], where: Catch["
   return { log, record, reset };
 }
 
+interface VisitsApi {
+  visits: Visits;
+  store: VisitStore;
+  set: (visits: Visits) => void;
+}
+
+/** Past visits, kept in this browser as the log is, and taken up from another tab. */
+function useVisits(): VisitsApi {
+  const [store] = useState(
+    () =>
+      new VisitStore({
+        read: () => readDeviceSave(VISITS_KEY, anything),
+        write: (visits) => {
+          writeDeviceSave(VISITS_KEY, visits);
+        },
+      }),
+  );
+  const [visits, set] = useState<Visits>(store.visits);
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      const value = storageValue(event, VISITS_KEY);
+      if (value !== undefined) set(store.taken(value));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [store]);
+  return { visits, store, set };
+}
+
+/** Calm mode and the last pace chosen, kept in this browser. */
+function usePrefs(): [Prefs, (next: Prefs) => void] {
+  const [prefs, setPrefs] = useState<Prefs>(() => readPrefs(readDeviceSave(PREFS_KEY, anything)));
+  const set = useCallback((next: Prefs) => {
+    setPrefs(next);
+    writeDeviceSave(PREFS_KEY, next);
+  }, []);
+  return [prefs, set];
+}
+
+/** The visit in progress, as this tab holds it. */
+interface Live {
+  id: string;
+  seed: number;
+  pace: Pace;
+  startedAt: number;
+}
+
+const liveOf = (saved: SavedSession): Live => ({ id: saved.id, seed: saved.seed, pace: saved.pace, startedAt: saved.startedAt });
+
 function AtTheWater({
   data,
-  log,
-  record,
-  reset,
+  catchLog,
+  visits,
+  prefs,
+  setPrefs,
 }: {
   data: FishData;
-  log: Log;
-  record: (bite: Catch["bite"], where: Catch["where"]) => Recorded;
-  reset: () => void;
+  catchLog: CatchLogApi;
+  visits: VisitsApi;
+  prefs: Prefs;
+  setPrefs: (next: Prefs) => void;
 }) {
-  const [place, choosePlace] = usePlace();
-  const [rig, setRig] = useState<Rig>(() => defaultRig(data, place, startingMethod(data, place)));
-  // Another place keeps the kind of fishing where it can, and starts the tackle afresh for its fish.
+  const { log, record } = catchLog;
+  const [kept] = useState(() => readSession(readDeviceSave(SESSION_KEY, anything)));
+  const [place, choosePlace] = usePlace(kept?.place ?? null);
+  /** A visit in progress at another place than this one: offered, and packed up only if fishing starts here. */
+  const [elsewhere, setElsewhere] = useState<SavedSession | null>(() => (kept && !sessionAt(kept, place) ? kept : null));
+  const elsewhereRef = useRef(elsewhere);
+  elsewhereRef.current = elsewhere;
+  const resumed = kept && sessionAt(kept, place) ? kept : null;
+
+  const [session, setSession] = useState<Live | null>(() => (resumed ? liveOf(resumed) : null));
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const [rigs, setRigs] = useState<Rig[]>(() =>
+    resumed ? resumed.rods.map((rod) => rod.rig) : [defaultRig(data, place, startingMethod(data, place))],
+  );
+  const rigsRef = useRef(rigs);
+  rigsRef.current = rigs;
+  const [casts, setCasts] = useState(resumed?.casts ?? 0);
+  const castsRef = useRef(resumed?.casts ?? 0);
+  /** The time up to which every rod has been brought (wall clock). */
+  const wallRef = useRef(resumed?.savedAt ?? Date.now());
+  /** Set when rods are taken up from what was kept: they are run on to now after the render. */
+  const restoring = useRef(!!resumed);
+  /** A visit to pack up after the render, because the place changed under it. */
+  const toEnd = useRef<string | null>(null);
+
+  const setups = useMemo(() => rigs.map((rig) => setupFor(data, place, rig)), [data, place, rigs]);
+  const nothingRef = useRef(setups.map((each) => each.nothing));
+  nothingRef.current = setups.map((each) => each.nothing);
+
+  const rodsRef = useRef<Rods | null>(null);
+  if (rodsRef.current === null) {
+    rodsRef.current = resumed
+      ? { rods: resumed.rods.map((rod, index) => restoreRound(rod.round, setups[index]!.setup)), hand: resumed.hand }
+      : startRods(newSeed(), 1, setups[0]!.setup, "morning", "quick");
+  }
+  const [rods, setRods] = useState<Rods>(rodsRef.current);
+
+  // Another place: the visit here ends (unless it is the visit kept there, taken up again), and the tackle starts afresh.
   const rigFor = useRef(place);
   if (rigFor.current !== place) {
     rigFor.current = place;
-    const next = defaultRig(data, place, startingMethod(data, place, rig.method));
-    if (JSON.stringify(next) !== JSON.stringify(rig)) setRig(next);
+    const back = elsewhereRef.current && sessionAt(elsewhereRef.current, place) ? elsewhereRef.current : null;
+    if (sessionRef.current) toEnd.current = sessionRef.current.id;
+    if (back) {
+      const nextRigs = back.rods.map((rod) => rod.rig);
+      rodsRef.current = {
+        rods: back.rods.map((rod, index) => restoreRound(rod.round, setupFor(data, place, nextRigs[index]!).setup)),
+        hand: back.hand,
+      };
+      wallRef.current = back.savedAt;
+      castsRef.current = back.casts;
+      restoring.current = true;
+      setRigs(nextRigs);
+      setSession(liveOf(back));
+      sessionRef.current = liveOf(back);
+      setElsewhere(null);
+      setCasts(back.casts);
+    } else {
+      const method = startingMethod(data, place, rigsRef.current[rodsRef.current.hand]?.method ?? rigsRef.current[0]?.method);
+      const nextRig = defaultRig(data, place, method);
+      rodsRef.current = startRods(newSeed(), 1, setupFor(data, place, nextRig).setup, "morning", "quick");
+      setRigs([nextRig]);
+      setSession(null);
+      sessionRef.current = null;
+      castsRef.current = 0;
+      setCasts(0);
+    }
+    setRods(rodsRef.current);
   }
-  const { setup, nothing } = useMemo(() => setupFor(data, place, rig), [data, place, rig]);
-  const nothingRef = useRef(nothing);
-  nothingRef.current = nothing;
+  // Each rod takes up its own tackle (between casts).
+  const synced = withSetups(
+    rodsRef.current,
+    setups.map((each) => each.setup),
+  );
+  if (synced !== rodsRef.current) {
+    rodsRef.current = synced;
+    setRods(synced);
+  }
 
   const placeRef = useRef(place);
   placeRef.current = place;
-  const rigRef = useRef(rig);
-  rigRef.current = rig;
-  const [casts, setCasts] = useState(0);
-  const castsRef = useRef(0);
-
-  const roundRef = useRef<Round | null>(null);
-  if (roundRef.current === null) roundRef.current = newRound(newSeed(), 1, setup);
-  const [round, setRound] = useState<Round>(roundRef.current);
-  if (round.setup !== setup) {
-    const next = withSetup(roundRef.current, setup);
-    if (next !== roundRef.current) {
-      roundRef.current = next;
-      setRound(next);
-    }
-  }
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
   const [landed, setLanded] = useState<Landed | null>(null);
+  /** What happened while away, shown until the next press. */
+  const [welcome, setWelcome] = useState<string | null>(null);
   const [polite, sayPolite] = useSaying();
   const [urgent, sayUrgent] = useSaying();
   const [vibrate, setVibrate] = useState(true);
   const vibrateRef = useRef(true);
   vibrateRef.current = vibrate;
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
   const holding = useRef(false);
   /** A steady wind, on and off by presses, at a speed set by the slower and faster buttons or the minus and plus keys. */
   const windOn = useRef(false);
@@ -242,29 +431,88 @@ function AtTheWater({
   const [wind, setWind] = useState(0.55);
   const playArea = useRef<HTMLDivElement>(null);
   const tapped = useRef(false);
-  const last = useRef(Date.now());
+  const keptAt = useRef(0);
   const mainButton = useRef<HTMLButtonElement>(null);
   const visible = usePageVisible();
-  const calm = useSyncExternalStore(onMotionChange, reducedMotion, () => false);
+  const still = useSyncExternalStore(onMotionChange, reducedMotion, () => false);
   const vibrateHere = useSyncExternalStore(never, canVibrate, () => false);
+  const [asking, setAsking] = useState(false);
 
+  const visitOf = useCallback(
+    (live: Live): Omit<Visit, "catches" | "endedAt"> => ({
+      id: live.id,
+      place: visitPlace(placeRef.current),
+      pace: live.pace,
+      startedAt: live.startedAt,
+    }),
+    [],
+  );
+
+  /** Writes the visit in progress, as it stands, so a reload finds it. */
+  const keep = useCallback(() => {
+    const live = sessionRef.current;
+    if (!live) return;
+    const state = rodsRef.current!;
+    keptAt.current = Date.now();
+    const saved: SavedSession = {
+      version: 1,
+      id: live.id,
+      seed: live.seed,
+      place: visitPlace(placeRef.current),
+      pace: live.pace,
+      startedAt: live.startedAt,
+      savedAt: wallRef.current,
+      hand: state.hand,
+      casts: castsRef.current,
+      rods: state.rods.map((round, index) => saveRod(rigsRef.current[index] ?? rigsRef.current[0]!, round)),
+    };
+    writeDeviceSave(SESSION_KEY, saved);
+  }, []);
+
+  const periodNow = useCallback(
+    (): Period =>
+      sessionRef.current && sessionRef.current.pace !== "quick" ? periodAt(new Date().getHours()) : periodOf(castsRef.current),
+    [],
+  );
+
+  /** What one event on one rod means: said, shown, kept. `away`: it happened while the page was not being looked at. */
   const handle = useCallback(
-    (event: FishEvent, now: Round) => {
-      const spotName = placeRef.current.spots[now.cast]?.name ?? "";
+    (each: RodEvent, state: Rods, away: boolean, said: { polite: string[]; urgent: string[] }) => {
+      const { rod, event } = each;
+      const round = state.rods[rod]!;
+      const many = state.rods.length > 1;
+      const own = rod === state.hand;
+      const name = `Rod ${rod + 1}`;
+      const prefix = many && !own ? `${name}: ` : "";
+      const onRod = many ? ` on rod ${rod + 1}` : "";
+      const spotName = placeRef.current.spots[round.cast]?.name ?? "";
+      const nothing = nothingRef.current[rod]?.[round.cast] ?? null;
       switch (event.type) {
+        case "hand":
+          said.polite.push(`${name} is in your hand.`);
+          break;
         case "cast":
           setLanded(null);
           castsRef.current += 1;
           setCasts(castsRef.current);
-          sayPolite(
-            `${event.short ? "The rod does not reach so far. " : ""}${event.tidy ? "A tidy cast. " : ""}${spotName}. ${rulesOf(now).retrieve ? "Hold and let go to wind the lure in at a steady pace." : "Wait for a bite."}`,
+          said.polite.push(
+            `${event.short ? "The rod does not reach so far. " : ""}${event.tidy ? "A tidy cast. " : ""}${spotName}. ${rulesOf(round).retrieve ? "Hold and let go to wind the lure in at a steady pace." : "Wait for a bite."}`,
           );
           break;
-        case "tremble":
-          sayPolite(waitingWords(now, placeRef.current));
+        case "check":
+          said.polite.push("Nothing yet: the bait is still out.");
           break;
-        case "bite":
-          if (!rulesOf(now).retrieve || now.phase === "bite") sayUrgent(biteWords(now));
+        case "tremble":
+          said.polite.push(own ? waitingWords(round, placeRef.current) : `${prefix}${rodStateWords(round).toLowerCase()}.`);
+          break;
+        case "bite": {
+          if (away) {
+            const words = `While you were away, a fish took the bait${onRod}. It is still on: strike when you are ready.`;
+            setWelcome(words);
+            said.urgent.push(words);
+            break;
+          }
+          if (!rulesOf(round).retrieve || round.phase === "bite") said.urgent.push(`${prefix}${biteWords(round)}`);
           if (vibrateRef.current && canVibrate()) {
             try {
               navigator.vibrate(180);
@@ -273,96 +521,161 @@ function AtTheWater({
             }
           }
           break;
+        }
         case "hooked":
-          sayPolite(`Fish on: ${FEEL_WORDS[event.feel]}. Hold to reel.`);
+          said.polite.push(`Fish on: ${FEEL_WORDS[event.feel]}. Hold to reel.`);
           break;
         case "run":
-          sayPolite("It's running: ease off.");
+          said.polite.push("It's running: ease off.");
           break;
         case "warn":
-          sayUrgent("Near breaking: let go!");
+          said.urgent.push("Near breaking: let go!");
           break;
         case "slack":
-          sayPolite("The line is slack: hold to reel.");
+          said.polite.push("The line is slack: hold to reel.");
           break;
         case "tiring":
-          sayPolite("It's tiring: reel it in.");
+          said.polite.push("It's tiring: reel it in.");
           break;
         case "landed": {
-          const result = record(event.bite, {
-            place: placeRef.current,
-            method: rigRef.current.method,
-            bait: rigRef.current.bait,
-            on: today(),
-          });
+          const rig = rigsRef.current[rod] ?? rigsRef.current[0]!;
+          const result = record(event.bite, { place: placeRef.current, method: rig.method, bait: rig.bait, on: today() });
+          const live = sessionRef.current;
+          if (live) visits.set(visits.store.caught(visitOf(live), event.bite));
           const kinds = data.species.filter((species) => result.log.entries[species.id]).length;
           const info: Landed = { bite: event.bite, first: result.first, best: result.best, kinds, of: data.species.length };
           setLanded(info);
-          sayUrgent(landedWords(info, data.byId.get(event.bite.species)));
+          said.urgent.push(landedWords(info, data.byId.get(event.bite.species)));
           break;
         }
-        case "lost":
-          sayUrgent(lostWords(event.why, nothingRef.current[now.cast] ?? null));
+        case "lost": {
+          if (away && event.why === "missed") {
+            const words = `While you were away, a fish took the bait${onRod}, waited a while, and went off with it. No matter: cast again when you are ready.`;
+            setWelcome(words);
+            said.urgent.push(words);
+          } else if (own) said.urgent.push(lostWords(event.why, nothing));
+          else said.polite.push(`${prefix}${lostWords(event.why, nothing)}`);
           break;
+        }
       }
     },
-    [data, sayPolite, sayUrgent, record],
+    [data, record, visits, visitOf],
   );
 
-  /** Moves the game on to now, with the button as it is, and acts on what happened. */
+  /** Takes up a new state of the rods, and acts on what happened: what was away, and what was just now. */
+  const commit = useCallback(
+    (state: Rods, awayEvents: RodEvent[], events: RodEvent[]) => {
+      rodsRef.current = state;
+      setRods(state);
+      const said = { polite: [] as string[], urgent: [] as string[] };
+      for (const each of awayEvents) handle(each, state, true, said);
+      for (const each of events) handle(each, state, false, said);
+      // Several rods may have news at once: said together, not one over the other.
+      if (said.polite.length > 0) sayPolite(said.polite.join(" "));
+      if (said.urgent.length > 0) sayUrgent(said.urgent.join(" "));
+      if (handOf(state).phase !== "waiting") windOn.current = false;
+      if (awayEvents.length + events.length > 0 || Date.now() - keptAt.current > KEEP_EVERY_MS) keep();
+    },
+    [handle, keep, sayPolite, sayUrgent],
+  );
+
+  /** Moves the game on to now, with the button as it is. Time away is run on in one jump for the rods on the wall clock. */
   const advance = useCallback(() => {
     const now = Date.now();
-    const ms = Math.max(0, Math.min(250, now - last.current));
-    last.current = now;
+    let ms = Math.max(0, now - wallRef.current);
+    wallRef.current = now;
+    let state = rodsRef.current!;
+    let awayEvents: RodEvent[] = [];
+    let gapEvents: RodEvent[] = [];
+    if (ms > 250) {
+      // A gap (throttled timers, the page hidden): the rods on the wall clock run on through it; the others are paused.
+      const settled = settleRods(state, ms - 250);
+      state = settled.state;
+      if (ms > AWAY_MS) awayEvents = settled.events;
+      else gapEvents = settled.events;
+      ms = 250;
+    }
     const input = {
       holding: holding.current,
       tapped: tapped.current,
-      period: periodOf(castsRef.current),
+      period: periodNow(),
       wind: windOn.current ? windSpeed.current : null,
+      calm: prefsRef.current.calm,
     };
     tapped.current = false;
-    const before = roundRef.current!;
-    const { round: next, events } = step(before, ms, input);
-    roundRef.current = next;
-    setRound(next);
-    for (const event of events) handle(event, next);
+    const before = handOf(state);
+    const result = stepRods(state, ms, input);
+    commit(result.state, awayEvents, [...gapEvents, ...result.events]);
+    const next = handOf(result.state);
     // While a cast is charged, the moment the power comes into the band for a tidy cast is said.
     if (next.phase === "charging" && rulesOf(next).cast !== "drop") {
       const band = SPOT_POWER[Math.min(next.spot, next.setup.reach)]!;
       const inBand = (power: number) => power >= band[0] && power <= band[1];
       if (inBand(next.power) && !(before.phase === "charging" && inBand(before.power))) sayUrgent("Now: just right to cast.");
     }
-    if (next.phase !== "waiting") windOn.current = false;
-  }, [handle, sayUrgent]);
+  }, [commit, periodNow, sayUrgent]);
 
   const pause = useCallback(
     (why: string) => {
-      if (pausedRef.current || !ACTIVE.includes(roundRef.current!.phase)) return;
+      if (pausedRef.current || !rodsRef.current!.rods.some((round) => ACTIVE.includes(round.phase))) return;
       holding.current = false;
-      // A pause is no free time: a bite paused is missed, and a fish paused takes line as if let go (pauseRound).
-      const { round: next, events } = pauseRound(roundRef.current!, periodOf(castsRef.current));
-      roundRef.current = next;
-      setRound(next);
-      for (const event of events) handle(event, next);
-      if (!ACTIVE.includes(next.phase)) return;
+      // A pause is no free time: a bite paused is missed, and a fish paused takes line (pauseRound). A still bait at a
+      // long pace runs on, on the wall clock.
+      const { state, events } = pauseRods(rodsRef.current!, periodNow());
+      commit(state, [], events);
+      keep();
+      if (!state.rods.some(needsTicks)) return;
       pausedRef.current = true;
       setPaused(true);
       sayPolite(why);
     },
-    [sayPolite, handle],
+    [sayPolite, commit, keep, periodNow],
   );
 
   const carryOn = useCallback(() => {
     if (!pausedRef.current) return;
     pausedRef.current = false;
-    last.current = Date.now();
+    // The rods on the wall clock ran on while paused; the others pick up where they were.
+    const now = Date.now();
+    const gap = Math.max(0, now - wallRef.current);
+    const { state, events } = settleRods(rodsRef.current!, gap);
+    wallRef.current = now;
+    if (gap > AWAY_MS) commit(state, events, []);
+    else commit(state, [], events);
     setPaused(false);
     sayPolite("Going on.");
-  }, [sayPolite]);
+  }, [sayPolite, commit]);
+
+  // Rods taken up from what was kept: run on to now, what happened said, and a round that was mid-cast or mid-fight paused.
+  useEffect(() => {
+    if (!restoring.current) return;
+    restoring.current = false;
+    const now = Date.now();
+    const gap = Math.max(0, now - wallRef.current);
+    wallRef.current = now;
+    const paused = pauseRods(rodsRef.current!, periodNow());
+    const settled = settleRods(paused.state, gap);
+    commit(settled.state, gap > AWAY_MS ? settled.events : [], gap > AWAY_MS ? paused.events : [...paused.events, ...settled.events]);
+    if (settled.state.rods.some(needsTicks)) {
+      pausedRef.current = true;
+      setPaused(true);
+    }
+  });
+
+  // A visit whose place changed under it (the address changed) is packed up.
+  useEffect(() => {
+    if (!toEnd.current) return;
+    const id = toEnd.current;
+    toEnd.current = null;
+    if (sessionRef.current?.id === id) return;
+    visits.set(visits.store.end(id));
+    if (!sessionRef.current) clearDeviceSave(SESSION_KEY);
+  });
 
   // On a phone, the play area is brought between the bars when a cast goes out and when a fish is on.
   // The bottom of the area (the button) is put just above the bottom bar, after the layout has settled.
-  const inView = round.phase === "waiting" || round.phase === "playing" ? round.phase : null;
+  const hand = handOf(rods);
+  const inView = hand.phase === "waiting" || hand.phase === "playing" ? hand.phase : null;
   useEffect(() => {
     if (!inView || typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 767px)").matches) return;
     const frame = window.requestAnimationFrame(() => {
@@ -375,34 +688,114 @@ function AtTheWater({
     return () => window.cancelAnimationFrame(frame);
   }, [inView]);
 
-  // ── The clock: a step every tick while something is happening, not while paused or hidden ──
-  const active = ACTIVE.includes(round.phase);
+  // ── The clock: quick steps while something is happening, slow ones while only still baits wait; not while paused or hidden ──
+  const fast = rods.rods.some(needsTicks);
+  const slow = !fast && rods.rods.some((round) => ACTIVE.includes(round.phase));
   useEffect(() => {
-    if (!active || paused || !visible) return;
-    last.current = Date.now();
-    const timer = window.setInterval(advance, TICK_MS);
+    if ((!fast && !slow) || paused || !visible) return;
+    advance();
+    const timer = window.setInterval(advance, fast ? TICK_MS : SLOW_TICK_MS);
     return () => window.clearInterval(timer);
-  }, [active, paused, visible, advance]);
+  }, [fast, slow, paused, visible, advance]);
 
   useEffect(() => {
     if (!visible) pause("Paused while the page was hidden.");
   }, [visible, pause]);
   useEffect(() => {
     const onBlur = () => pause("Paused while the window was in the background.");
+    const onHide = () => keep();
     window.addEventListener("blur", onBlur);
-    return () => window.removeEventListener("blur", onBlur);
-  }, [pause]);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("pagehide", onHide);
+    };
+  }, [pause, keep]);
+
+  // ── Starting and ending a visit ──
+  const order = paceOrder(prefs);
+  const start = useCallback(
+    (pace: Pace) => {
+      if (sessionRef.current) return;
+      const other = elsewhereRef.current;
+      if (other) {
+        visits.set(visits.store.end(other.id));
+        setElsewhere(null);
+      }
+      const now = Date.now();
+      const live: Live = { id: newVisitId(now), seed: newSeed(), pace, startedAt: now };
+      const current = handOf(rodsRef.current!);
+      const rig = rigsRef.current[rodsRef.current!.hand] ?? rigsRef.current[0]!;
+      const state = startRods(live.seed, current.spot, setupFor(data, placeRef.current, rig).setup, periodNow(), pace);
+      sessionRef.current = live;
+      setSession(live);
+      setRigs([rig]);
+      rigsRef.current = [rig];
+      castsRef.current = 0;
+      setCasts(0);
+      wallRef.current = now;
+      rodsRef.current = state;
+      setRods(state);
+      setLanded(null);
+      setWelcome(null);
+      visits.set(visits.store.begin(visitOf(live)));
+      setPrefs({ ...prefsRef.current, lastPace: pace });
+      keep();
+      sayPolite(
+        `${PACE_NAMES[pace]} pace, at ${placeRef.current.name}. ${pace === "quick" ? "" : "Still baits wait on the clock, even with the page closed."}`,
+      );
+      window.requestAnimationFrame(() => mainButton.current?.focus({ preventScroll: true }));
+    },
+    [data, keep, periodNow, sayPolite, setPrefs, visitOf, visits],
+  );
+
+  const packUp = useCallback(() => {
+    const live = sessionRef.current;
+    const state = rodsRef.current!;
+    if (!live || state.rods.some((round) => round.phase === "playing" || round.phase === "charging")) return;
+    visits.set(visits.store.end(live.id));
+    clearDeviceSave(SESSION_KEY);
+    const rig = rigsRef.current[state.hand] ?? rigsRef.current[0]!;
+    const next = startRods(newSeed(), handOf(state).spot, setupFor(data, placeRef.current, rig).setup, periodNow(), "quick");
+    sessionRef.current = null;
+    setSession(null);
+    setRigs([rig]);
+    rigsRef.current = [rig];
+    rodsRef.current = next;
+    setRods(next);
+    holding.current = false;
+    windOn.current = false;
+    pausedRef.current = false;
+    setPaused(false);
+    setLanded(null);
+    setWelcome(null);
+    sayPolite("Packed up. The visit is kept under Past visits.");
+  }, [data, periodNow, sayPolite, visits]);
+
+  /** Another place: the visit here is packed up first. */
+  const goTo = useCallback(
+    (next: { region: Region; water: Water; kind?: Kind; seed?: number }) => {
+      if (sessionRef.current) packUp();
+      choosePlace(next);
+    },
+    [choosePlace, packUp],
+  );
 
   // ── The one button ──
   const press = useCallback(() => {
+    if (!sessionRef.current) {
+      start(order[0]!);
+      return;
+    }
     if (pausedRef.current) {
       carryOn();
       return;
     }
     if (holding.current) return;
+    setWelcome(null);
     holding.current = true;
     advance();
-  }, [advance, carryOn]);
+  }, [advance, carryOn, start, order]);
 
   const release = useCallback(() => {
     if (!holding.current) return;
@@ -416,11 +809,16 @@ function AtTheWater({
    * at a steady pace, on and off; a fish is reeled, on and off; anything else is a tap.
    */
   const toggle = useCallback(() => {
+    if (!sessionRef.current) {
+      start(order[0]!);
+      return;
+    }
     if (pausedRef.current) {
       carryOn();
       return;
     }
-    const current = roundRef.current!;
+    setWelcome(null);
+    const current = handOf(rodsRef.current!);
     const rules = rulesOf(current);
     const between = current.phase === "ready" || current.phase === "landed" || current.phase === "lost";
     if (current.phase === "playing" || current.phase === "charging" || (between && rules.cast !== "drop"))
@@ -430,7 +828,7 @@ function AtTheWater({
       sayPolite(windOn.current ? `Winding steadily, ${windWords(windSpeed.current)}.` : "Stopped winding.");
     } else tapped.current = true;
     advance();
-  }, [advance, carryOn, sayPolite]);
+  }, [advance, carryOn, sayPolite, start, order]);
 
   const changeWind = useCallback(
     (by: number) => {
@@ -441,12 +839,60 @@ function AtTheWater({
     [sayPolite],
   );
 
-  const chooseSpotNow = useCallback((spot: number) => {
-    const next = chooseSpot(roundRef.current!, spot);
-    if (next === roundRef.current) return;
-    roundRef.current = next;
-    setRound(next);
-  }, []);
+  const chooseSpotNow = useCallback(
+    (spot: number) => {
+      const next = withHand(rodsRef.current!, (round) => chooseSpot(round, spot));
+      if (next === rodsRef.current) return;
+      rodsRef.current = next;
+      setRods(next);
+      keep();
+    },
+    [keep],
+  );
+
+  const chooseRodNow = useCallback(
+    (index: number) => {
+      const next = chooseRod(rodsRef.current!, index);
+      if (next === rodsRef.current) return;
+      rodsRef.current = next;
+      setRods(next);
+      windOn.current = false;
+      setLanded(null);
+      sayPolite(`Rod ${index + 1} in hand: ${rodStateWords(handOf(next)).toLowerCase()}.`);
+      keep();
+    },
+    [keep, sayPolite],
+  );
+
+  const addRodNow = useCallback(() => {
+    const live = sessionRef.current;
+    if (!live) return;
+    const state = rodsRef.current!;
+    const rig = rigsRef.current[state.hand] ?? rigsRef.current[0]!;
+    const next = addRod(state, live.seed, setupFor(data, placeRef.current, rig).setup);
+    if (next === state) return;
+    const nextRigs = [...rigsRef.current, rig];
+    rigsRef.current = nextRigs;
+    setRigs(nextRigs);
+    rodsRef.current = next;
+    setRods(next);
+    setLanded(null);
+    sayPolite(`Rod ${next.rods.length} is set up as the last and in your hand. Choose its spot and tackle, then cast.`);
+    keep();
+  }, [data, keep, sayPolite]);
+
+  const removeRodNow = useCallback(() => {
+    const state = rodsRef.current!;
+    const next = removeRod(state, state.hand);
+    if (next === state) return;
+    const nextRigs = rigsRef.current.filter((_, index) => index !== state.hand);
+    rigsRef.current = nextRigs;
+    setRigs(nextRigs);
+    rodsRef.current = next;
+    setRods(next);
+    sayPolite(`Rod ${state.hand + 1} is in. Rod ${next.hand + 1} is in your hand.`);
+    keep();
+  }, [keep, sayPolite]);
 
   // ── Keys, anywhere on the screen but in a field or another control ──
   useEffect(() => {
@@ -454,25 +900,33 @@ function AtTheWater({
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       const own = event.target === mainButton.current;
       if (!own && !forTheGame(event.target)) return;
+      const state = rodsRef.current!;
+      const current = handOf(state);
       if (event.key === " " || event.key === "Enter") {
         event.preventDefault();
         if (!event.repeat) press();
       } else if (event.key === "p" || event.key === "P" || event.key === "Escape") {
-        if (event.key === "Escape" && !ACTIVE.includes(roundRef.current!.phase) && !pausedRef.current) return;
+        if (event.key === "Escape" && !ACTIVE.includes(current.phase) && !pausedRef.current) return;
         event.preventDefault();
         if (pausedRef.current) carryOn();
         else pause("Paused.");
       } else if (
         (event.key === "-" || event.key === "+" || event.key === "=") &&
-        roundRef.current!.phase === "waiting" &&
-        rulesOf(roundRef.current!).retrieve
+        current.phase === "waiting" &&
+        rulesOf(current).retrieve
       ) {
         event.preventDefault();
         changeWind(event.key === "-" ? -0.15 : 0.15);
       } else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
-        const further = event.key === "ArrowRight" || event.key === "ArrowUp";
         event.preventDefault();
-        chooseSpotNow(Math.max(0, Math.min(2, roundRef.current!.spot + (further ? 1 : -1))));
+        // With several rods out, left and right choose the rod, up and down the spot; with one, any arrow chooses the spot.
+        if (state.rods.length > 1 && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+          const by = event.key === "ArrowRight" ? 1 : -1;
+          chooseRodNow((state.hand + by + state.rods.length) % state.rods.length);
+          return;
+        }
+        const further = event.key === "ArrowRight" || event.key === "ArrowUp";
+        chooseSpotNow(Math.max(0, Math.min(2, current.spot + (further ? 1 : -1))));
       }
     };
     const onUp = (event: KeyboardEvent) => {
@@ -487,7 +941,7 @@ function AtTheWater({
       window.removeEventListener("keydown", onDown);
       window.removeEventListener("keyup", onUp);
     };
-  }, [press, release, pause, carryOn, chooseSpotNow, changeWind]);
+  }, [press, release, pause, carryOn, chooseSpotNow, chooseRodNow, changeWind]);
 
   const pointer = {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
@@ -501,23 +955,56 @@ function AtTheWater({
     onContextMenu: (event: { preventDefault: () => void }) => event.preventDefault(),
   };
 
-  const onMethod = useCallback((method: MethodId) => setRig(defaultRig(data, place, method)), [data, place]);
-  const resetLog = useCallback(() => {
-    reset();
-    setLanded(null);
-    sayPolite("The catch log is empty again.");
-  }, [reset, sayPolite]);
+  const rig = rigs[rods.hand] ?? rigs[0]!;
+  const setRig = useCallback((next: Rig) => {
+    const index = rodsRef.current!.hand;
+    const nextRigs = rigsRef.current.map((each, at) => (at === index ? next : each));
+    rigsRef.current = nextRigs;
+    setRigs(nextRigs);
+  }, []);
+  const onMethod = useCallback((method: MethodId) => setRig(defaultRig(data, place, method)), [data, place, setRig]);
+  const reset = useCallback(
+    (what: { log: boolean; visits: boolean }) => {
+      if (what.log) catchLog.reset();
+      if (what.visits) {
+        visits.set(visits.store.reset());
+        // The visit in progress carries on, and is kept again from now.
+        const live = sessionRef.current;
+        if (live) visits.set(visits.store.begin(visitOf(live)));
+      }
+      setLanded(null);
+      sayPolite(
+        what.log && what.visits
+          ? "The catch log and past visits are empty again."
+          : what.log
+            ? "The catch log is empty again."
+            : "Past visits are empty again.",
+      );
+    },
+    [catchLog, visits, visitOf, sayPolite],
+  );
+  const removeVisit = useCallback((id: string) => visits.set(visits.store.remove(id)), [visits]);
 
   // ── Words ──
+  const round = hand;
   const { phase } = round;
   const rules = rulesOf(round);
+  const setup = setups[rods.hand]?.setup ?? setups[0]!.setup;
+  const nothing = setups[rods.hand]?.nothing ?? setups[0]!.nothing;
+  const active = ACTIVE.includes(phase);
+  const anyActive = rods.rods.some((each) => ACTIVE.includes(each.phase));
+  const busy =
+    phase === "playing" || phase === "charging" || rods.rods.some((each) => each.phase === "playing" || each.phase === "charging");
   const between = !active && !paused;
-  const period = active ? round.period : periodOf(casts);
+  const long = session !== null && session.pace !== "quick";
+  const period = active ? round.period : long ? periodAt(new Date().getHours()) : periodOf(casts);
   const castsLeft = CASTS_A_PERIOD - (casts % CASTS_A_PERIOD);
   const reason = nothing[round.spot] ?? null;
-  const status = paused
-    ? "Paused. Press Carry on, Space or the button to go on."
-    : statusWords(round, place, landed, data, nothing[round.cast] ?? null);
+  const status = !session
+    ? "How long have you got? Choose a pace to start fishing here."
+    : paused
+      ? "Paused. Press Carry on, Space or the button to go on."
+      : statusWords(round, place, landed, data, nothing[round.cast] ?? null);
   const label = paused
     ? "Carry on"
     : phase === "ready"
@@ -549,21 +1036,28 @@ function AtTheWater({
         : rules.cast === "drop"
           ? null
           : "hold, then let go";
-  const intro = Object.keys(log.entries).length === 0 && casts === 0;
+  const intro = Object.keys(log.entries).length === 0 && casts === 0 && !!session;
+  const many = rods.rods.length > 1;
 
   return (
     <GameFrame
       title="Fishing"
-      description={`${placeWords(place)} · place ${place.seed}`}
+      description={`${placeWords(place)} · place ${place.seed}${session ? ` · ${PACE_NAMES[session.pace]}` : ""}`}
       actions={
         <>
-          {active || paused ? (
+          {(active || paused) && !(long && !rods.rods.some(needsTicks) && !paused) ? (
             <Button onClick={() => (paused ? carryOn() : pause("Paused."))}>
               {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
               {paused ? "Carry on" : "Pause"}
             </Button>
           ) : null}
-          <Button variant="secondary" disabled={!between} onClick={() => choosePlace({ region: place.region, water: place.water })}>
+          {session ? (
+            <Button variant="secondary" disabled={busy} onClick={packUp}>
+              <Backpack aria-hidden />
+              Pack up
+            </Button>
+          ) : null}
+          <Button variant="secondary" disabled={busy} onClick={() => goTo({ region: place.region, water: place.water })}>
             <RefreshCw aria-hidden />
             Another place
           </Button>
@@ -571,6 +1065,34 @@ function AtTheWater({
       }
     >
       {intro ? <p className="mb-4 max-w-[70ch] text-ink">{INTRO}</p> : null}
+      {elsewhere && !session ? (
+        <Notice
+          className="mb-4"
+          action={
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() =>
+                choosePlace({
+                  region: elsewhere.place.region as Region,
+                  water: elsewhere.place.water as Water,
+                  kind: elsewhere.place.kind as Kind,
+                  seed: elsewhere.place.seed,
+                })
+              }
+            >
+              Go back there
+            </Button>
+          }
+        >
+          Your rods are still out at {elsewhere.place.name} ({PACE_NAMES[elsewhere.pace]}). Starting here packs up there.
+        </Notice>
+      ) : null}
+      {welcome ? (
+        <Notice className="mb-4" title="While you were away">
+          {welcome.replace(/^While you were away, /, "").replace(/^a/, "A")}
+        </Notice>
+      ) : null}
       <div className="grid gap-x-10 gap-y-4 md:grid-cols-[minmax(0,36rem)_minmax(15rem,1fr)] md:items-start">
         {/* The play area: the picture, what is happening, the gauge and the button, together. On a phone the picture
             is shorter while a cast is out, and the area is brought into view between the bars, so nothing has to be
@@ -587,9 +1109,10 @@ function AtTheWater({
               boardSurface,
             )}
           >
-            <Scene round={round} period={period} calm={calm} kind={place.kind} />
+            <Scene round={round} period={period} calm={still} kind={place.kind} />
             <span className="absolute top-2 left-2 rounded-control bg-page/90 px-2 py-0.5 text-small font-medium text-ink">
               {PERIOD_NAMES[period]}
+              {many ? ` · rod ${rods.hand + 1}` : ""}
             </span>
           </div>
           <p id="fishing-status" data-testid="fishing-status" className="text-lead font-medium text-ink">
@@ -616,25 +1139,54 @@ function AtTheWater({
               more={`${Math.max(0, Math.round(round.fish.metres))} m out · ${round.fish.stamina < 0.3 ? "tiring" : "fresh"}`}
             />
           ) : null}
-          <button
-            ref={mainButton}
-            type="button"
-            data-fishing-keys
-            {...pointer}
-            onClick={(event) => {
-              // A press from the keyboard is taken by the keys above; one with no pointer and no key is a screen reader's.
-              if (event.detail === 0) toggle();
-            }}
-            className={cn(
-              "grid min-h-16 w-full touch-none place-content-center rounded-control px-4 py-2 text-center font-medium select-none",
-              "bg-primary text-primary-ink hover:bg-primary-hover active:scale-[0.99] motion-reduce:active:scale-100",
-              round.held && "bg-primary-hover",
-              boardSurface,
-            )}
-          >
-            <span className="text-lead">{label}</span>
-            {hint ? <span className="text-small opacity-90">{hint}</span> : null}
-          </button>
+          {session && many ? (
+            <RodRow rods={rods} rigs={rigs} onChoose={chooseRodNow} locked={phase === "playing" || phase === "charging" || round.held} />
+          ) : null}
+          {session ? (
+            <button
+              ref={mainButton}
+              type="button"
+              data-fishing-keys
+              {...pointer}
+              onClick={(event) => {
+                // A press from the keyboard is taken by the keys above; one with no pointer and no key is a screen reader's.
+                if (event.detail === 0) toggle();
+              }}
+              className={cn(
+                "grid min-h-16 w-full touch-none place-content-center rounded-control px-4 py-2 text-center font-medium select-none",
+                "bg-primary text-primary-ink hover:bg-primary-hover active:scale-[0.99] motion-reduce:active:scale-100",
+                round.held && "bg-primary-hover",
+                boardSurface,
+              )}
+            >
+              <span className="text-lead">{many ? `${label} (rod ${rods.hand + 1})` : label}</span>
+              {hint ? <span className="text-small opacity-90">{hint}</span> : null}
+            </button>
+          ) : (
+            <fieldset className="grid min-w-0 gap-2">
+              <legend className="sr-only">How long have you got?</legend>
+              {order.map((pace, index) => (
+                <button
+                  key={pace}
+                  ref={index === 0 ? mainButton : undefined}
+                  type="button"
+                  data-fishing-keys={index === 0 ? "" : undefined}
+                  data-testid={`fishing-pace-${pace}`}
+                  onClick={() => start(pace)}
+                  className={cn(
+                    "grid w-full place-content-center rounded-control px-4 py-2 text-center select-none",
+                    index === 0
+                      ? "min-h-16 bg-primary font-medium text-primary-ink hover:bg-primary-hover"
+                      : "min-h-11 border border-border-strong bg-surface text-ink hover:bg-surface-strong",
+                    boardSurface,
+                  )}
+                >
+                  <span className={index === 0 ? "text-lead" : "font-medium"}>{PACE_NAMES[pace]}</span>
+                  <span className="text-small opacity-90">{PACE_WORDS[pace]}</span>
+                </button>
+              ))}
+            </fieldset>
+          )}
         </div>
 
         <div className="grid min-w-0 content-start gap-4">
@@ -646,25 +1198,71 @@ function AtTheWater({
               onChange={(value) => chooseSpotNow(Number(value))}
               options={place.spots.map((spot, index) => ({ value: String(index), label: spot.name }))}
             />
-            <span className="text-small text-ink-muted">{spotWords(place, round.spot)} The arrow keys choose too.</span>
+            <span className="text-small text-ink-muted">
+              {spotWords(place, round.spot)} {many ? "Up and down arrow keys choose the spot." : "The arrow keys choose too."}
+            </span>
           </div>
           {between && reason ? <Notice tone="warning">{NOTHING_WORDS[reason]}</Notice> : null}
           <div className="grid gap-1">
-            <p className="text-small text-ink">{rigWords(data, rig)}</p>
+            <p className="text-small text-ink">
+              {many ? `Rod ${rods.hand + 1}: ` : ""}
+              {rigWords(data, rig)}
+            </p>
             <TackleChooser data={data} place={place} rig={rig} disabled={!between} onMethod={onMethod} onRig={setRig} />
-            <PlaceChooser place={place} disabled={!between} onChoose={choosePlace} />
+            <PlaceChooser place={place} disabled={busy} onChoose={goTo} />
           </div>
+          {session ? (
+            <div className="grid gap-1.5">
+              <div className="flex flex-wrap gap-2">
+                {rods.rods.length < MOST_RODS ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={phase === "playing" || phase === "charging" || round.held}
+                    onClick={addRodNow}
+                  >
+                    <Plus aria-hidden />
+                    Add a rod
+                  </Button>
+                ) : null}
+                {many ? (
+                  <Button size="sm" variant="ghost" disabled={phase === "playing" || phase === "charging"} onClick={removeRodNow}>
+                    Bring rod {rods.hand + 1} in
+                  </Button>
+                ) : null}
+              </div>
+              <span className="text-small text-ink-muted">
+                {many
+                  ? "One fish is played at a time. Left and right arrow keys choose the rod."
+                  : "Up to three rods can be out at once, each with its own spot and tackle."}
+              </span>
+            </div>
+          ) : null}
           <p className="text-small text-ink-muted">
-            {PERIOD_NAMES[period]}. The light moves on in {plural(castsLeft, "cast")}.
+            {long
+              ? `${PERIOD_NAMES[period]}, by the clock. ${session?.pace === "patient" ? "Bites can take an hour or more; a fish that takes the bait waits about 20 minutes." : "Bites take a few minutes; a fish that takes the bait waits about 3 minutes."}`
+              : `${PERIOD_NAMES[period]}. The light moves on in ${plural(castsLeft, "cast")}.`}
           </p>
+          <div className="flex items-center gap-3 text-small text-ink">
+            <Switch id="fishing-calm" checked={prefs.calm} onCheckedChange={(calm) => setPrefs({ ...prefs, calm })} />
+            <label htmlFor="fishing-calm">Calm fights</label>
+          </div>
+          {prefs.calm ? (
+            <p className="-mt-2 text-small text-ink-muted">
+              On from the next cast: longer to strike, the line slower to tighten, and fish seldom lost.
+            </p>
+          ) : null}
           {vibrateHere ? (
             <div className="flex items-center gap-3 text-small text-ink">
               <Switch id="fishing-vibrate" checked={vibrate} onCheckedChange={setVibrate} />
               <label htmlFor="fishing-vibrate">Vibrate at a bite</label>
             </div>
           ) : null}
-          {calm ? (
+          {still ? (
             <p className="text-small text-ink-muted">Reduced motion is on: nothing bobs or shakes, and what happens is said in words.</p>
+          ) : null}
+          {anyActive && long && !fast ? (
+            <p className="text-small text-ink-muted">The rods stay out if you leave this page or lock the phone.</p>
           ) : null}
         </div>
       </div>
@@ -676,7 +1274,15 @@ function AtTheWater({
         {urgent}
       </p>
 
-      <CatchLog data={data} log={log} onReset={resetLog} />
+      <CatchLog data={data} log={log} onAskReset={() => setAsking(true)} />
+      <PastVisits
+        data={data}
+        visits={visits.visits}
+        current={session?.id ?? null}
+        onRemove={removeVisit}
+        onAskReset={() => setAsking(true)}
+      />
+      <ResetDialog open={asking} onOpenChange={setAsking} log={log} visits={visits.visits} onReset={reset} />
 
       <GameAbout>
         <p>
@@ -684,6 +1290,20 @@ function AtTheWater({
           more, each with three spots of different depth, weed and current. Its number is shown, so you can come back to it; Another place
           makes a new one. Which fish live there comes from the list of fish: their water, the kinds of place they live in, and their
           regions.
+        </p>
+        <p>
+          A visit to a place is a session. Arriving, you choose how long you have got: Quick, where bites come in seconds; Unhurried, with
+          waits of a few minutes; or Patient, with waits of tens of minutes to hours, longer for a rarer fish, for a ledgered bait, and in
+          the afternoon and at night, shorter at dawn and dusk. The pace stays for the visit; Pack up ends it, and the next visit can be
+          different. At Unhurried and Patient a bait left still (float, ledger, boat, ice and the like) waits on the clock, even with the
+          page closed or the phone locked: come back and a fish is on, waiting about {PACE.unhurried.holdMs / 60_000} or{" "}
+          {PACE.patient.holdMs / 60_000} minutes for the strike, or it has gone with the bait. A lure or a fly is fished, not left, so its
+          waits are only a little longer. The long waits are an impression of real fishing, not sourced figures.
+        </p>
+        <p>
+          Up to three rods can be out at once, each with its own spot and tackle. One is in hand: the button, the spot and the tackle act on
+          it, and Rod 1, Rod 2 and Rod 3 (or the left and right arrow keys) choose it. One fish is played at a time: a bite on another rod
+          meanwhile waits if it can, and otherwise lets go. When a rod bites while the one in hand is idle, it comes to hand.
         </p>
         <p>
           Each kind of fishing plays the same way with its own twist. Float fishing: watch the float. Ledgering and shore casting: the bait
@@ -698,7 +1318,8 @@ function AtTheWater({
           hold to reel and let go to ease off: past {Math.round(TENSION.warn * 100)}% the line is near breaking, and at 100% it breaks.
           Letting go is always safe from a break, but a running fish takes line, and a reel holds only so much: heavier line holds more.
           Left slack for {Math.round(TENSION.slackMs / 1000)} seconds, the fish shakes free. The biggest fish want big-game line, and a long
-          fight.
+          fight. Calm fights, a setting kept on this device, gives longer to strike, a line that tightens more slowly and a fish that is
+          seldom lost; common fish are easy either way, and the big and rare ones are the challenge.
         </p>
         <p>
           Every fish landed goes back in the water. The catch log lists every fish, caught or not, with what the sources it names say of
@@ -717,13 +1338,53 @@ function AtTheWater({
           with the button, Space or Enter, or the picture. The arrow keys choose the spot.
         </p>
         <p>
-          P or Escape pauses, and the game pauses when the window loses the focus or the page is hidden. A pause gives no free time: a bite
-          paused is a bite missed, and a fish paused takes line for a second, as if let go. There is no sound; where the device can, it
-          vibrates at a bite, unless that is turned off. With reduced motion asked for, nothing bobs or shakes.
+          P or Escape pauses, and a quick round pauses when the window loses the focus or the page is hidden. A pause gives no free time: a
+          bite paused is a bite missed, and a fish paused takes line for a second, as if let go. There is no sound; where the device can, it
+          vibrates at a bite while the page is open, unless that is turned off. There are no notifications. With reduced motion asked for,
+          nothing bobs or shakes.
         </p>
-        <p>Only the catch log is kept, in this browser, and sent nowhere. Reset the log clears it, after asking.</p>
+        <p>
+          Kept in this browser, and sent nowhere: the catch log; past visits (the last 100: each one&apos;s place and number, pace, date and
+          time, and the kind and size of each fish caught on it); while a visit lasts, its rods, their tackle and their drawn bite times, so
+          it survives a reload, cleared when you pack up; and two settings, calm fights and the pace chosen last. Reset… clears the log, the
+          past visits or both, after asking; Remove takes away one visit.
+        </p>
       </GameAbout>
     </GameFrame>
+  );
+}
+
+/** The row of rods: one button each, with its state in words, the one in hand pressed. */
+function RodRow({ rods, rigs, onChoose, locked }: { rods: Rods; rigs: Rig[]; onChoose: (index: number) => void; locked: boolean }) {
+  return (
+    <fieldset className="grid min-w-0 grid-cols-3 gap-2">
+      <legend className="sr-only">Rods</legend>
+      {rods.rods.map((round, index) => {
+        const inHand = index === rods.hand;
+        const method = METHOD_NAMES[rigs[index]?.method ?? round.setup.method];
+        return (
+          <button
+            // biome-ignore lint/suspicious/noArrayIndexKey: a rod is its place in the row
+            key={index}
+            type="button"
+            aria-pressed={inHand}
+            aria-label={`Rod ${index + 1}, ${method.toLowerCase()}: ${rodStateWords(round).toLowerCase()}${inHand ? ", in hand" : ""}`}
+            disabled={locked && !inHand}
+            onClick={() => onChoose(index)}
+            className={cn(
+              "grid min-h-11 min-w-0 content-center rounded-control border px-1.5 py-1 text-center text-small leading-tight break-words",
+              inHand
+                ? "border-primary bg-primary-soft text-primary-soft-ink"
+                : "border-border-strong bg-surface text-ink hover:bg-surface-strong disabled:opacity-60",
+              round.phase === "bite" && !inHand && "border-warning",
+            )}
+          >
+            <span className="font-medium">Rod {index + 1}</span>
+            <span>{rodStateWords(round)}</span>
+          </button>
+        );
+      })}
+    </fieldset>
   );
 }
 

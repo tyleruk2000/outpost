@@ -6,7 +6,7 @@
  * when the window loses the focus, a place with no fish said so, and the log reset after asking.
  * The clock is faked and the seed fixed.
  */
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadFishData } from "./data";
@@ -37,6 +37,25 @@ async function show(at = LAKE) {
     await loadFishData();
   });
   screen.getByTestId("fishing-status");
+}
+
+/** Answers "How long have you got?": the first choice offered, or the one named. */
+function begin(pace?: "quick" | "unhurried" | "patient") {
+  const button = pace
+    ? screen.getByTestId(`fishing-pace-${pace}`)
+    : within(screen.getByRole("group", { name: "How long have you got?" })).getAllByRole("button")[0]!;
+  fireEvent.click(button);
+}
+const paces = () =>
+  within(screen.getByRole("group", { name: "How long have you got?" }))
+    .getAllByRole("button")
+    .map((button) => button.getAttribute("data-testid"));
+const keptSession = () => JSON.parse(localStorage.getItem("outpost.games.fishing-session") ?? "null");
+const keptVisits = () => JSON.parse(localStorage.getItem("outpost.games.fishing-visits") ?? "null");
+/** The page closed and opened again, at the same address. */
+async function reload(at = LAKE) {
+  cleanup();
+  await show(at);
 }
 
 const status = () => screen.getByTestId("fishing-status");
@@ -71,6 +90,9 @@ describe("Fishing", () => {
     await show();
     expect(screen.getByRole("heading", { level: 1, name: "Fishing" })).toBeInTheDocument();
     expect(screen.getByText(/, a lake in Europe · place 42$/)).toBeInTheDocument();
+    expect(status()).toHaveTextContent("How long have you got?");
+    begin();
+    expect(screen.getByText(/, a lake in Europe · place 42 · Quick$/)).toBeInTheDocument();
     expect(screen.getByText(/Hold the button and let go to cast/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Cast/ })).toBeInTheDocument();
     expect(screen.getByText(/^Float fishing · Float rod · .* line.* · .*hooks.* · \w/)).toBeInTheDocument();
@@ -81,6 +103,7 @@ describe("Fishing", () => {
 
   it("chooses the spot with the arrow keys, casts, and says the bite", async () => {
     await show();
+    begin();
     const spots = screen.getByRole("radiogroup", { name: "Where to fish" });
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(within(spots).getAllByRole("radio")[2]).toHaveAttribute("aria-checked", "true");
@@ -94,8 +117,9 @@ describe("Fishing", () => {
   });
 
   // A whole fight, tick by tick: slow on a busy machine.
-  it("strikes, plays the fish in against the tension gauge, and keeps it in the log", async () => {
+  it("strikes, plays the fish in against the tension gauge, and keeps it in the log and the visit", async () => {
     await show();
+    begin();
     castAndWaitForBite();
     down();
     let holding = true;
@@ -120,10 +144,17 @@ describe("Fishing", () => {
     showAll();
     expect(within(log()).getByText(/^Caught 1/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Cast again/ })).toBeInTheDocument();
+    // The visit has the fish, and is kept as now.
+    const visits = within(screen.getByRole("list", { name: "Past visits" })).getAllByRole("listitem");
+    expect(visits).toHaveLength(1);
+    expect(visits[0]).toHaveTextContent(/Quick · .* · now/);
+    expect(visits[0]).toHaveTextContent(/^.*1 fish: /);
+    expect(keptVisits().visits[0].catches).toHaveLength(1);
   }, 90_000);
 
   it("loses the fish to a strike before the bite", async () => {
     await show();
+    begin();
     down();
     up();
     wait(TICK_MS);
@@ -134,6 +165,7 @@ describe("Fishing", () => {
 
   it("pauses with P and when the window loses the focus, and waits to be carried on", async () => {
     await show();
+    begin();
     down();
     up();
     down("p");
@@ -164,7 +196,7 @@ describe("Fishing", () => {
     expect(page).toHaveTextContent("Not yet caught.");
   });
 
-  it("reads a damaged copy, keeps a kind no longer in the list, and resets the log only after asking", async () => {
+  it("reads a damaged copy, keeps a kind no longer in the list, and resets the log or the visits only after asking", async () => {
     const first = { on: "2026-11-20", place: "Heron Mere", region: "europe", kind: "lake", seed: 42, method: "float", bait: "maggot" };
     localStorage.setItem(
       "outpost.games.fishing",
@@ -178,6 +210,7 @@ describe("Fishing", () => {
       }),
     );
     await show();
+    begin();
     // Someone who has caught fish before is not told again what to do.
     expect(screen.queryByText(/Hold the button and let go to cast/)).not.toBeInTheDocument();
     showAll();
@@ -185,18 +218,30 @@ describe("Fishing", () => {
     expect(roach).toHaveTextContent("Caught 3 · longest 28 cm · heaviest 10 oz");
     expect(screen.getByText(/^1 kind in your log is not in this list of fish\. It is kept/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Reset the log" }));
-    const dialog = screen.getByRole("alertdialog", { name: "Reset the log?" });
-    expect(dialog).toHaveTextContent("4 fish");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Reset the log" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Reset…" })[0]!);
+    const dialog = screen.getByRole("alertdialog", { name: "Reset what is kept?" });
+    expect(dialog).toHaveTextContent("The catch log: 4 fish of 2 kinds");
+    expect(dialog).toHaveTextContent("Past visits: 1 visit");
+    // Only the log: the visit in progress stays.
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Past visits/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reset" }));
     expect(screen.getByText(`0 of ${species.length} kinds caught.`)).toBeInTheDocument();
     wait(500);
     expect(kept()).toMatchObject({ version: 2, entries: {} });
     expect(kept().epoch).toBeGreaterThan(0);
+    expect(keptVisits().visits).toHaveLength(1);
+    // Then the visits too: the one in progress is kept again from now.
+    fireEvent.click(screen.getAllByRole("button", { name: "Reset…" }).at(-1)!);
+    const again = screen.getByRole("alertdialog", { name: "Reset what is kept?" });
+    fireEvent.click(within(again).getByRole("checkbox", { name: /The catch log/ }));
+    fireEvent.click(within(again).getByRole("button", { name: "Reset" }));
+    expect(keptVisits().epoch).toBeGreaterThan(0);
   });
 
   it("casts, strikes and reels by presses alone, as a screen reader does", async () => {
     await show();
+    // A press from a screen reader answers the question too.
+    fireEvent.click(screen.getByTestId("fishing-pace-quick"), { detail: 0 });
     const button = () => screen.getByRole("button", { name: /^(Cast|Let go to cast|Strike|Strike now|Hold to reel|Reeling)/ });
     // A click with no pointer and no key is a screen reader's: one starts the power meter, the next lets the cast go.
     fireEvent.click(button(), { detail: 0 });
@@ -217,6 +262,7 @@ describe("Fishing", () => {
 
   it("winds a lure steadily by a press, at a pace set with the buttons", async () => {
     await show("/games/fishing?region=north-america&water=fresh&kind=lake&place=42");
+    begin();
     fireEvent.click(screen.getByText("Choose the tackle"));
     // Spinning, chosen from the kinds of fishing here.
     const kind = screen.getByRole("combobox", { name: "Kind of fishing" });
@@ -261,5 +307,158 @@ describe("Fishing", () => {
       "href",
       "https://fishesofaustralia.net.au/home/species/4643",
     );
+  });
+});
+
+describe("Fishing sessions", () => {
+  /** Casts with a short hold, as at the start of a visit. */
+  function cast() {
+    down();
+    wait(400);
+    up();
+  }
+
+  it("asks how long you have got, offers the last choice first, and shows the pace beside the place", async () => {
+    await show();
+    expect(paces()).toEqual(["fishing-pace-quick", "fishing-pace-unhurried", "fishing-pace-patient"]);
+    begin("patient");
+    expect(screen.getByText(/, a lake in Europe · place 42 · Patient$/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pack up" }));
+    expect(said()).toMatch(/Packed up/);
+    // The last choice first: one press, or Space, starts fishing again at the same pace.
+    expect(paces()[0]).toBe("fishing-pace-patient");
+    down();
+    up();
+    expect(screen.getByText(/ · Patient$/)).toBeInTheDocument();
+  });
+
+  it("keeps a patient wait through a reload, and on return a fish is on and waiting", async () => {
+    await show();
+    begin("patient");
+    cast();
+    expect(status()).toHaveTextContent(
+      /the float is out\. Wait for it to go under\. This can take a while: you can leave it and come back\./,
+    );
+    const biteAt = keptSession().rods[0].round.biteAt as number;
+    expect(biteAt).toBeGreaterThan(5 * 60_000);
+    // Closed, and opened again a minute after the bite: no time passes but the clock's.
+    await reload();
+    expect(screen.queryByText("While you were away")).not.toBeInTheDocument();
+    cleanup();
+    vi.setSystemTime(Date.now() + biteAt + 60_000);
+    await show();
+    expect(screen.getByText("While you were away")).toBeInTheDocument();
+    expect(screen.getByText(/A fish took the bait\. It is still on: strike when you are ready\./)).toBeInTheDocument();
+    expect(status()).toHaveTextContent("The float has gone under: a fish is on. Strike when you are ready.");
+    down();
+    expect(screen.getByRole("meter", { name: "Line tension" })).toBeInTheDocument();
+    up();
+  });
+
+  it("says kindly when the bite was missed while away and the bait is gone", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    const biteAt = keptSession().rods[0].round.biteAt as number;
+    cleanup();
+    vi.setSystemTime(Date.now() + biteAt + 10 * 60_000);
+    await show();
+    expect(
+      screen.getByText(/A fish took the bait, waited a while, and went off with it\. No matter: cast again when you are ready\./),
+    ).toBeInTheDocument();
+    expect(status()).toHaveTextContent(/went off with it/);
+    expect(screen.getByRole("button", { name: /^Cast again/ })).toBeInTheDocument();
+  });
+
+  it("runs a long wait on while the page is hidden, and does not pause it", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    const biteAt = keptSession().rods[0].round.biteAt as number;
+    act(() => {
+      window.dispatchEvent(new Event("blur"));
+    });
+    expect(status()).not.toHaveTextContent(/^Paused/);
+    wait(biteAt + 2000);
+    expect(status()).toHaveTextContent("a fish is on. Strike when you are ready.");
+  });
+
+  it("keeps past visits, offers to go back to one, and removes one", async () => {
+    await show();
+    begin("unhurried");
+    fireEvent.click(screen.getByRole("button", { name: "Pack up" }));
+    const list = screen.getByRole("list", { name: "Past visits" });
+    const row = within(list).getAllByRole("listitem")[0]!;
+    expect(row).toHaveTextContent(/, a lake in Europe · place 42/);
+    expect(row).toHaveTextContent(/Unhurried · 29 November 2026, \d\d:\d\d to \d\d:\d\d/);
+    expect(row).toHaveTextContent("Nothing caught");
+    expect(within(row).getByRole("link", { name: /^Go back to .*, place 42$/ })).toHaveAttribute(
+      "href",
+      "/games/fishing?region=europe&water=fresh&kind=lake&place=42",
+    );
+    fireEvent.click(within(row).getByRole("button", { name: /^Remove the visit/ }));
+    expect(screen.getByText(/No visits yet/)).toBeInTheDocument();
+    expect(keptVisits().visits).toEqual([]);
+    expect(keptSession()).toBeNull();
+  });
+
+  it("offers the visit still going at another place, and packs it up only when fishing starts here", async () => {
+    await show();
+    begin("patient");
+    cast();
+    await reload("/games/fishing?region=europe&water=fresh&kind=lake&place=43");
+    expect(screen.getByText(/Your rods are still out at .* \(Patient\)\. Starting here packs up there\./)).toBeInTheDocument();
+    begin("quick");
+    expect(keptVisits().visits).toHaveLength(2);
+    expect(keptVisits().visits[1].endedAt).toEqual(expect.any(Number));
+    expect(keptSession().place.seed).toBe(43);
+  });
+
+  it("puts up to three rods out, chosen with a row of buttons or the arrow keys, each said by name", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    fireEvent.click(screen.getByRole("button", { name: "Add a rod" }));
+    const rods = () => within(screen.getByRole("group", { name: "Rods" })).getAllByRole("button");
+    expect(rods()).toHaveLength(2);
+    expect(rods()[1]).toHaveAttribute("aria-pressed", "true");
+    expect(rods()[0]).toHaveAccessibleName(/^Rod 1, float fishing: waiting$/);
+    cast();
+    fireEvent.click(screen.getByRole("button", { name: "Add a rod" }));
+    expect(rods()).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: "Add a rod" })).not.toBeInTheDocument();
+    // Left and right choose the rod; up and down still choose the spot.
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(rods()[1]).toHaveAttribute("aria-pressed", "true");
+    expect(said()).toMatch(/Rod 2 in hand: waiting\./);
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    fireEvent.keyDown(window, { key: "ArrowUp" });
+    expect(within(screen.getByRole("radiogroup", { name: "Where to fish" })).getAllByRole("radio")[2]).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(rods()[2]).toHaveAttribute("aria-pressed", "true");
+    cast();
+    // Each rod's wait is its own: when the first bites, the hand goes to it, and the button says which rod.
+    const waits = keptSession().rods.map((rod: { round: { biteAt: number; clock: number } }) => rod.round.biteAt - rod.round.clock);
+    wait(Math.min(...waits) + 1500);
+    const biting = waits.indexOf(Math.min(...waits));
+    expect(rods()[biting]).toHaveAttribute("aria-pressed", "true");
+    expect(rods()[biting]).toHaveAccessibleName(/fish on, in hand$/);
+    expect(screen.getByRole("button", { name: new RegExp(`^Strike now \\(rod ${biting + 1}\\)`) })).toBeInTheDocument();
+    // Kept, every rod with its own tackle, through a reload.
+    await reload();
+    expect(rods()).toHaveLength(3);
+  });
+
+  it("has calm fights as a setting kept on this device, which suggests Unhurried first", async () => {
+    await show();
+    fireEvent.click(screen.getByRole("switch", { name: "Calm fights" }));
+    expect(JSON.parse(localStorage.getItem("outpost.games.fishing-prefs")!)).toMatchObject({ calm: true });
+    expect(paces()[0]).toBe("fishing-pace-unhurried");
+    expect(screen.getByText(/On from the next cast: longer to strike/)).toBeInTheDocument();
+    begin();
+    cast();
+    expect(keptSession().rods[0].round.calm).toBe(true);
   });
 });

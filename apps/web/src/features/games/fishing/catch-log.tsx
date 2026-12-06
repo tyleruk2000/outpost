@@ -1,12 +1,12 @@
 /**
  * The catch log: every kind of fish in the data, caught or not yet, by group, region and water,
  * with how far through it you are ("37 of 412"). Each kind opens its page of the field guide.
- * Reset the log clears it after asking.
+ * Reset… offers to clear it, and the past visits, after asking (visits.tsx).
  */
 import { memo, useMemo, useState } from "react";
 import { Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog, Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { Segmented, Select } from "@/components/ui/misc";
 import { formatNumber, plural } from "@/lib/utils";
 import {
@@ -46,14 +46,13 @@ export function bestWords(entry: LogEntry): string {
 }
 
 /** Drawn again only when the log or the data changes, not at every moment of a fight. */
-export const CatchLog = memo(function CatchLog({ data, log, onReset }: { data: FishData; log: Log; onReset: () => void }) {
+export const CatchLog = memo(function CatchLog({ data, log, onAskReset }: { data: FishData; log: Log; onAskReset: () => void }) {
   const [water, setWater] = useState<WaterFilter>("all");
   const [group, setGroup] = useState("all");
   const [region, setRegion] = useState<"all" | Region>("all");
   const [show, setShow] = useState<Show>("all");
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
 
   const caught = (species: Species) => !!log.entries[species.id];
   const total = data.species.length;
@@ -102,8 +101,8 @@ export const CatchLog = memo(function CatchLog({ data, log, onReset }: { data: F
       description={`${formatNumber(caughtCount)} of ${formatNumber(total)} kinds caught${fish > 0 ? `, ${plural(fish, "fish", "fish")} in all` : ""}.`}
       actions={
         fish > 0 || orphans > 0 ? (
-          <Button variant="secondary" size="sm" onClick={() => setAsking(true)}>
-            Reset the log
+          <Button variant="secondary" size="sm" onClick={onAskReset}>
+            Reset…
           </Button>
         ) : null
       }
@@ -208,17 +207,6 @@ export const CatchLog = memo(function CatchLog({ data, log, onReset }: { data: F
         </p>
       ) : null}
 
-      <ConfirmDialog
-        open={asking}
-        onOpenChange={setAsking}
-        title="Reset the log?"
-        description={`This forgets the ${plural(fish, "fish", "fish")} in the catch log, of ${plural(Object.keys(log.entries).length, "kind")}, on this device. It cannot be undone.`}
-        confirmLabel="Reset the log"
-        onConfirm={() => {
-          onReset();
-          setAsking(false);
-        }}
-      />
       <Dialog open={!!opened} onOpenChange={(next) => !next && setOpen(null)}>
         {opened ? <SpeciesPage data={data} species={opened} entry={log.entries[opened.id]} /> : null}
       </Dialog>

@@ -9,7 +9,7 @@ import { parseFishData } from "./data";
 import methods from "./data/methods.json";
 import species from "./data/species.json";
 import tackle from "./data/tackle.json";
-import { METHOD_RULES, newRound, type Round, type Setup, sizeFish, step } from "./engine";
+import { METHOD_RULES, newRound, PACE, PACES, type Round, type Setup, settle, sizeFish, step } from "./engine";
 import { addCatches, CatchStore, emptyLog, type Log, readLog, recordCatch } from "./log";
 import { homeRegion, kindsFor, LAND, livesAt, makePlace, OCEANS, placeRegions, watersFor } from "./place";
 import {
@@ -245,7 +245,8 @@ describe("every fish in the list", () => {
     expect(data.species.filter((each) => !reached.has(each.id)).map((each) => each.id)).toEqual([]);
   });
 
-  it("can be landed by a careful player with the right tackle, the giants after a long fight", () => {
+  /** Every fish played by a careful player with the right tackle: how often each is landed, and how long it takes. */
+  function landing(calm: boolean, reactionMs = 300, easeAt = 0.82) {
     const TICK = 50;
     const careful = (round: Round) => {
       let current = round;
@@ -254,10 +255,10 @@ describe("every fish in the list", () => {
       let ms = 0;
       while (current.phase === "playing" && ms < 600_000) {
         const tension = current.fish!.tension;
-        const want: boolean = holding ? tension < 0.82 : tension < 0.55;
+        const want: boolean = holding ? tension < easeAt : tension < 0.55;
         if (want !== holding) {
           noticed += TICK;
-          if (noticed >= 300) {
+          if (noticed >= reactionMs) {
             holding = want;
             noticed = 0;
           }
@@ -295,7 +296,7 @@ describe("every fish in the list", () => {
         const N = 16;
         for (let seed = 1; seed <= N; seed += 1) {
           const bite = sizeFish({ rng: seed * 7 + 1 }, entry);
-          const struck = step({ ...newRound(seed * 9973, 1, setup), phase: "bite", bite, clock: 0 }, 0, {
+          const struck = step({ ...newRound(seed * 9973, 1, setup), phase: "bite", bite, clock: 0, calm }, 0, {
             holding: false,
             tapped: true,
             period: "morning",
@@ -308,11 +309,55 @@ describe("every fish in the list", () => {
       }
       rows.push({ id: each.id, rate: best.rate, ms: best.ms, grams: usualGrams(each) });
     }
+    return rows;
+  }
+  const median = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]!;
+
+  it("can be landed by a careful player with the right tackle, the giants after a long fight", () => {
+    const rows = landing(false);
     expect(rows.filter((row) => row.rate < 0.25).map((row) => `${row.id} ${row.rate}`)).toEqual([]);
-    const median = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]!;
     const heaviest = [...rows].sort((a, b) => b.grams - a.grams).slice(0, 10);
     expect(median(heaviest.map((row) => row.ms))).toBeGreaterThan(1.3 * median(rows.map((row) => row.ms)));
   }, 600_000);
+
+  it("is landed more surely by a slow first-timer with calm fights, and the giants are still a long fight", () => {
+    const usual = new Map(landing(false, 600, 0.8).map((row) => [row.id, row.rate]));
+    const rows = landing(true, 600, 0.8);
+    expect(rows.filter((row) => row.rate < 0.5).map((row) => `${row.id} ${row.rate}`)).toEqual([]);
+    const mean = (list: number[]) => list.reduce((sum, each) => sum + each, 0) / list.length;
+    expect(mean(rows.map((row) => row.rate))).toBeGreaterThan(mean([...usual.values()]));
+    const heaviest = [...rows].sort((a, b) => b.grams - a.grams).slice(0, 10);
+    expect(median(heaviest.map((row) => row.ms))).toBeGreaterThan(1.3 * median(rows.map((row) => row.ms)));
+  }, 600_000);
+
+  it("can bite at every pace: drawn at the cast for a long wait, never longer than the most", () => {
+    for (const each of data.species) {
+      const entry = {
+        id: each.id,
+        chance: 1,
+        lengthCm: each.lengthCm,
+        weightKg: each.weightKg,
+        usualG: usualGrams(each),
+        smallHook: false,
+      };
+      const setup: Setup = {
+        method: "ledger",
+        pools: [[entry], [entry], [entry]],
+        metres: [10, 20, 30],
+        lineKg: 5,
+        reach: 2,
+        cushion: 1,
+        lift: 1,
+      };
+      for (const pace of PACES) {
+        const cast = step(newRound(7, 1, setup, "night", pace), 0, { holding: false, tapped: true, period: "night" }).round;
+        const bitten = settle(cast, cast.biteAt).round;
+        if (pace === "quick") expect(cast.coming).toBeNull();
+        else expect(bitten.bite?.species, `${each.id} ${pace}`).toBe(each.id);
+        expect(cast.biteAt).toBeLessThanOrEqual(PACE.mostWaitMs);
+      }
+    }
+  });
 });
 
 describe("two tabs fishing at once", () => {

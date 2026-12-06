@@ -3,7 +3,7 @@
  * and the landed and lost lines. Each kind of fishing has its own words for the same moments.
  */
 import { type FishData, HABITAT_NAMES, isThreatened, listWords, REGION_NAMES, type Species, STATUS_NAMES } from "./data";
-import { type Bite, type LostWhy, paceWord, type Round, rulesOf, sizeWords, TENSION } from "./engine";
+import { type Bite, type LostWhy, onWallClock, type Pace, paceWord, type Round, rulesOf, sizeWords, TENSION } from "./engine";
 import type { Place } from "./place";
 import { METHOD_NAMES, type MethodId, NOTHING_WORDS, type Nothing } from "./tackle";
 
@@ -18,24 +18,46 @@ export function castLabel(method: MethodId): string {
   return "Cast";
 }
 
+/** What each pace means, in a line, where it is chosen. */
+export const PACE_WORDS: Record<Pace, string> = {
+  quick: "Bites come in seconds.",
+  unhurried: "Waits of a few minutes.",
+  patient: "Tens of minutes to hours. Leave the rods out and come back.",
+};
+
+/** At a long pace, a still bait waits on its own: said once, after what is happening. */
+const LEAVE_IT = " This can take a while: you can leave it and come back.";
+
 export function waitingWords(round: Round, place: Place): string {
   const where = place.spots[round.cast]?.name ?? "Out";
   const sign = round.clock >= round.trembleAt && round.setup.pools[round.cast]!.length > 0;
+  const leave = onWallClock(round) && !sign ? LEAVE_IT : "";
   switch (rulesOf(round).signal) {
     case "float":
-      return `${where}: ${sign ? "the float trembles. Wait for it to go under." : "the float is out. Wait for it to go under."}`;
+      return `${where}: ${sign ? "the float trembles. Wait for it to go under." : `the float is out. Wait for it to go under.${leave}`}`;
     case "tip":
-      return `${where}: ${sign ? "the rod tip knocks. Wait for it to pull round." : "the bait is down. Watch the rod tip."}`;
+      return `${where}: ${sign ? "the rod tip knocks. Wait for it to pull round." : `the bait is down. Watch the rod tip.${leave}`}`;
     case "rise":
       return `${where}: ${sign ? "a swirl by the fly. Be ready." : "the fly is drifting. Strike when a fish rises."}`;
     case "take":
       return `${where}: wind the lure in at a steady pace, by holding and letting go, or press for a steady wind. Pace: ${paceWord(round.pace).toLowerCase()}. ${Math.max(0, Math.round(round.lureMetres))} m out.`;
     case "bend":
-      return `${where}: ${sign ? "a rod tip nods behind the boat. Be ready." : "the lures are out behind the boat. Wait for a rod to bend over."}`;
+      return `${where}: ${sign ? "a rod tip nods behind the boat. Be ready." : `the lures are out behind the boat. Wait for a rod to bend over.${leave}`}`;
   }
 }
 
 export function biteWords(round: Round): string {
+  // At a long pace, a fish on a still bait waits a forgiving while: no hurry.
+  if (onWallClock(round)) {
+    switch (rulesOf(round).signal) {
+      case "float":
+        return "The float has gone under: a fish is on. Strike when you are ready.";
+      case "bend":
+        return "A rod has bent over: a fish is on. Take it when you are ready.";
+      default:
+        return "The tip has pulled round: a fish is on. Strike when you are ready.";
+    }
+  }
   switch (rulesOf(round).signal) {
     case "float":
       return "It's under! Strike now.";
@@ -123,6 +145,32 @@ export function hintWords(species: Species): string {
   const methods = how.length > 0 ? `; ${listWords(how.map((method) => METHOD_NAMES[method].toLowerCase()))}` : "";
   const baits = species.baits.length > 0 ? `, with ${listWords(species.baits.slice(0, 2))}` : "";
   return `${habitats.charAt(0).toUpperCase()}${habitats.slice(1)} in ${regions}${methods}${baits}.`;
+}
+
+/** A rod's state in a word or two, for its button: "Waiting", "A knock", "Fish on". */
+export function rodStateWords(round: Round): string {
+  switch (round.phase) {
+    case "ready":
+      return "Not cast";
+    case "charging":
+      return "Casting";
+    case "waiting":
+      return round.clock >= round.trembleAt && round.setup.pools[round.cast]!.length > 0 && !rulesOf(round).retrieve
+        ? rulesOf(round).signal === "float"
+          ? "A tremble"
+          : "A knock"
+        : rulesOf(round).retrieve
+          ? "Lure out"
+          : "Waiting";
+    case "bite":
+      return onWallClock(round) ? "Fish on" : "A bite!";
+    case "playing":
+      return "Playing";
+    case "landed":
+      return "Landed";
+    case "lost":
+      return round.lost === "missed" || round.lost === "busy" ? "Bait gone" : "Nothing";
+  }
 }
 
 export function methodName(data: FishData | null, method: string): string {
