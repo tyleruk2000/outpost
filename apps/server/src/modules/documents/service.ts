@@ -71,7 +71,7 @@ import {
 const ORIGINAL_LEFT =
   "The original was left where it was, because it changed after it was copied: the library holds the version that was read, and the newer one is still at its old place.";
 
-import { isEpubArchive } from "./zip.ts";
+import { isDocxArchive, isEpubArchive } from "./zip.ts";
 
 export type DocumentRow = typeof documents.$inferSelect;
 
@@ -92,6 +92,7 @@ const AUDIO_DETAIL =
 const NO_TEXT_DETAIL: Record<ExtractKind, string> = {
   pdf: "This PDF has no text of its own. Its pages appear to be scans (pictures of text). The file is stored and can be opened, and it can still be found by its title and tags.",
   epub: "No readable text was found in this book. It may be copy-protected (DRM) or made only of images. It can still be found by its title and tags.",
+  docx: "No text was found in this Word document. It may hold only pictures. It can still be found by its title and tags.",
   markdown: "This file has no text to search.",
   html: "This page has no text to search.",
   text: "This file has no text to search.",
@@ -229,6 +230,14 @@ function notAnEpub(originalName: string): AppError {
     "unsupported",
     `"${originalName}" is named like an EPUB book, but it is not one (an EPUB is a zip archive that declares itself as "application/epub+zip"). Supported types: ${SUPPORTED_TYPES_TEXT}.`,
     { ext: "epub" },
+  );
+}
+
+function notADocx(originalName: string): AppError {
+  return new AppError(
+    "unsupported",
+    `"${originalName}" is named like a Word document, but it is not one (a .docx is a zip archive holding the document's parts). Supported types: ${SUPPORTED_TYPES_TEXT}.`,
+    { ext: "docx" },
   );
 }
 
@@ -474,6 +483,7 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
       if (staged.format.type === "epub" && !isEpubHead(staged.head) && !(await isEpubArchive(staged.partPath))) {
         throw notAnEpub(staged.originalName);
       }
+      if (staged.format.type === "docx" && !(await isDocxArchive(staged.partPath))) throw notADocx(staged.originalName);
       if (!options.allowDuplicate) {
         const existing = findBySha(staged.sha256);
         if (existing) {
@@ -599,6 +609,7 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
       head = await readHead(handle);
       assertContentMatches(format, head, stat.size <= head.length, originalName);
       if (format.type === "epub" && !isEpubHead(head) && !(await isEpubArchive({ handle, size: stat.size }))) throw notAnEpub(originalName);
+      if (format.type === "docx" && !(await isDocxArchive({ handle, size: stat.size }))) throw notADocx(originalName);
 
       sha256 = await sha256File(handle);
       if (!input.allowDuplicate) {
@@ -744,7 +755,7 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
     heavy: ({ documentId }) => {
       const row = findRow(documentId);
       const type = row ? formatForExt(row.ext)?.type : undefined;
-      return type === "pdf" || type === "epub";
+      return type === "pdf" || type === "epub" || type === "docx";
     },
     async run({ payload, signal, progress }) {
       const id = payload.documentId;

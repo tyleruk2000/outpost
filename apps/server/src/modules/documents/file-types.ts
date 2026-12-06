@@ -25,11 +25,20 @@ export interface FileFormat {
 export const SNIFF_BYTES = 8192;
 
 export const SUPPORTED_TYPES_TEXT =
-  "PDF, EPUB, Markdown (.md), plain text (.txt, .csv, .json), HTML, images (.png, .jpg, .gif, .webp, .svg), and audio (.mp3, .m4a, .m4b, .aac, .ogg, .opus, .flac, .wav)";
+  "PDF, EPUB, Word (.docx), Markdown (.md), plain text (.txt, .csv, .json), HTML, images (.png, .jpg, .gif, .webp, .svg), and audio (.mp3, .m4a, .m4b, .aac, .ogg, .opus, .flac, .wav)";
 
 const MAX_NAME_LENGTH = 255;
 
-export const DOCUMENT_TYPES = ["pdf", "markdown", "text", "html", "epub", "image", "audio"] as const satisfies readonly DocumentType[];
+export const DOCUMENT_TYPES = [
+  "pdf",
+  "markdown",
+  "text",
+  "html",
+  "epub",
+  "docx",
+  "image",
+  "audio",
+] as const satisfies readonly DocumentType[];
 
 function startsWith(head: Buffer, signature: string | number[], offset = 0): boolean {
   const bytes = typeof signature === "string" ? Buffer.from(signature, "latin1") : Buffer.from(signature);
@@ -82,10 +91,14 @@ const text = (ext: string, type: DocumentType, mime: string, label: string): Fil
   matches: looksLikeUtf8Text,
 });
 
+const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
 const formats: FileFormat[] = [
   { ext: "pdf", type: "pdf", mime: "application/pdf", label: "a PDF", matches: isPdf },
   // The zip signature is only the first test; `isEpubHead` and the archive check finish it.
   { ext: "epub", type: "epub", mime: "application/epub+zip", label: "an EPUB book", matches: isZip },
+  // The zip signature is only the first test; the archive check (`isDocxArchive`) finishes it.
+  { ext: "docx", type: "docx", mime: DOCX_MIME, label: "a Word document", matches: isZip },
   text("md", "markdown", "text/markdown", "a Markdown file"),
   text("markdown", "markdown", "text/markdown", "a Markdown file"),
   text("txt", "text", "text/plain", "a text file"),

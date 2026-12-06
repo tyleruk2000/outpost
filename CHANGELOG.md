@@ -110,10 +110,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 #### Document library
 
-- Uploads of PDF, EPUB, Markdown, text, CSV, JSON, HTML and images: type checked by
+- Uploads of PDF, EPUB, Word (.docx), Markdown, text, CSV, JSON, HTML and images: type checked by
   content, duplicates found by checksum, originals kept unchanged.
-- Text extracted for search from PDF (by page), EPUB, Markdown, HTML and text, in a
-  worker thread. PDFs are read in pieces as their pages need them, for text and for OCR,
+- Text extracted for search from PDF (by page), EPUB, Word (.docx), Markdown, HTML and
+  text, in a worker thread. PDFs are read in pieces as their pages need them, for text and for OCR,
   not loaded whole first; the PDFs being read at once hold at most 512 MB between them,
   and one that would go past that waits, saying so.
 - An EPUB reader: contents with cover, the book's table of contents, chapters in order,
@@ -754,6 +754,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   (`0029_learning_progress`).
 - **Import from Calibre** under Library: copy the books or use them in place; the Calibre
   folder is only read. Search and the library's list find a book by its series.
+- **Word documents** (.docx) in the library: words, headings, lists and tables read for
+  search and shown as text, pictures left out, read with mammoth 1.13.0 (BSD-2-Clause)
+  through Outpost's own zip reader, which stops a part past 32 MB or all parts past
+  64 MB unpacked, so a zip bomb ends with a message. A damaged file says so plainly.
+  Calibre books with only a .docx are now brought in.
 
 #### Catalogue additions (17 November 2026)
 

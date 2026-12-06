@@ -1,5 +1,5 @@
 /**
- * Reading zip archives (EPUB books) without trusting them.
+ * Reading zip archives (EPUB books, Word documents) without trusting them.
  *
  * Entries are only ever read into memory, never written to disk, so a crafted name has
  * nowhere to escape to; names with `..` or an absolute path are skipped all the same.
@@ -192,6 +192,30 @@ function openHandle(handle: FileHandle, size: number): Promise<yauzl.ZipFile> {
   });
 }
 
+/** Opens a zip given by name, or through a handle already open (which is then left open). */
+async function openEither(file: string | { handle: FileHandle; size: number }): Promise<ZipReader> {
+  return typeof file === "string" ? openZip(file) : readerOf(await openHandle(file.handle, file.size), MAX_ZIP_TOTAL_BYTES);
+}
+
+/**
+ * Whether a zip file looks like a Word document: it lists the parts a .docx is made of
+ * (the content types, and the package's relationships or the usual main document). Nothing is read; reading is for the
+ * extraction worker (`extract-docx.ts`), which says plainly what is wrong with a damaged one.
+ */
+export async function isDocxArchive(file: string | { handle: FileHandle; size: number }): Promise<boolean> {
+  let zip: ZipReader;
+  try {
+    zip = await openEither(file);
+  } catch {
+    return false;
+  }
+  try {
+    return zip.has("[Content_Types].xml") && (zip.has("_rels/.rels") || zip.has("word/document.xml"));
+  } finally {
+    zip.close();
+  }
+}
+
 /**
  * Whether a zip file is an EPUB: its `mimetype` entry says `application/epub+zip`. Given a
  * handle already open (and its size), it is read through that, and the handle left open.
@@ -199,7 +223,7 @@ function openHandle(handle: FileHandle, size: number): Promise<yauzl.ZipFile> {
 export async function isEpubArchive(file: string | { handle: FileHandle; size: number }): Promise<boolean> {
   let zip: ZipReader;
   try {
-    zip = typeof file === "string" ? await openZip(file) : await readerOf(await openHandle(file.handle, file.size), MAX_ZIP_TOTAL_BYTES);
+    zip = await openEither(file);
   } catch {
     return false;
   }

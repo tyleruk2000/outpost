@@ -22,6 +22,8 @@ async function extract(request: ExtractRequest): Promise<Extracted> {
       return (await import("./extract-pdf.ts")).extractPdf(request.filePath, request.maxPdfPages, onProgress);
     case "epub":
       return (await import("./extract-epub.ts")).extractEpub(request.filePath, onProgress);
+    case "docx":
+      return (await import("./extract-docx.ts")).extractDocx(request.filePath, onProgress);
     case "markdown":
       return (await import("./extract-text.ts")).extractMarkdown(request.filePath);
     case "html":
