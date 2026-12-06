@@ -178,6 +178,27 @@ describe("past visits", () => {
     expect(list.visits.some((each) => each.id === "v50")).toBe(false);
   });
 
+  it("never drop the newest visit, or the one being fished, to keep a hundred, even with nothing caught yet", () => {
+    let list = emptyVisits();
+    const fish = (id: string, at: number) => ({
+      type: "catch" as const,
+      at,
+      generation: 0,
+      visit: visit(id, at),
+      catch: { at, ...roach, key: `${id}:1` },
+    });
+    for (let index = 1; index <= MOST_VISITS; index += 1) list = applyVisitChanges(list, [fish(`v${index}`, index)]);
+    // A hundred with fish; a new visit begins, nothing caught yet: it is kept, and the oldest goes.
+    list = applyVisitChanges(list, [{ type: "begin", at: 1000, generation: 0, visit: visit("now", 1000) }]);
+    expect(list.visits).toHaveLength(MOST_VISITS);
+    expect(list.visits[0]!.id).toBe("now");
+    expect(list.visits.some((each) => each.id === "v1")).toBe(false);
+    // A visit begun in one tab that is older than one begun since in another is kept too while it is fished.
+    list = applyVisitChanges(list, [{ type: "begin", at: 1001, generation: 0, visit: visit("older", 500) }]);
+    expect(list.visits.some((each) => each.id === "older")).toBe(true);
+    expect(list.visits).toHaveLength(MOST_VISITS);
+  });
+
   it("leave out a damaged visit or catch, and read anything else as no visits", () => {
     const good = applyVisitChanges(emptyVisits(), [
       { type: "begin", at: 5, generation: 0, visit: visit("good", 5) },

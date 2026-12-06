@@ -134,18 +134,29 @@ function readVisit(value: unknown): Visit | null {
   };
 }
 
-/** Keeps the newest MOST_VISITS: when there are more, visits with nothing caught go first, the oldest first. */
-function trim(visits: Visit[]): Visit[] {
+/**
+ * Keeps MOST_VISITS: when there are more, visits with nothing caught go first, the oldest first, then the oldest. The
+ * newest, and any being fished (`keep`: those a change was just made to), are never dropped, even with nothing caught.
+ */
+function trim(visits: Visit[], keep: ReadonlySet<string> = new Set()): Visit[] {
   const sorted = [...visits].sort((a, b) => b.startedAt - a.startedAt);
   let over = sorted.length - MOST_VISITS;
   if (over <= 0) return sorted;
+  const kept = new Set(keep);
+  kept.add(sorted[0]!.id);
   const drop = new Set<string>();
   for (let index = sorted.length - 1; index >= 0 && over > 0; index -= 1)
-    if (sorted[index]!.catches.length === 0) {
+    if (sorted[index]!.catches.length === 0 && !kept.has(sorted[index]!.id)) {
       drop.add(sorted[index]!.id);
       over -= 1;
     }
-  return sorted.filter((visit) => !drop.has(visit.id)).slice(0, MOST_VISITS);
+  for (let index = sorted.length - 1; index >= 0 && over > 0; index -= 1) {
+    const id = sorted[index]!.id;
+    if (drop.has(id) || kept.has(id)) continue;
+    drop.add(id);
+    over -= 1;
+  }
+  return sorted.filter((visit) => !drop.has(visit.id));
 }
 
 /** The list as kept, visit by visit: a damaged visit is left out, and anything else is an empty list. */
@@ -187,6 +198,8 @@ const sameCatch = (a: VisitCatch, b: VisitCatch) => (a.key && b.key ? a.key === 
 export function applyVisitChanges(list: Visits, changes: readonly VisitChange[]): Visits {
   let visits = list.visits;
   let removed = list.removed;
+  /** The visits being fished: those begun or caught on in these changes, never trimmed away. */
+  const fished = new Set<string>();
   for (const change of changes) {
     if (change.generation !== list.generation) continue;
     const id = change.type === "begin" || change.type === "catch" ? change.visit.id : change.id;
@@ -204,6 +217,7 @@ export function applyVisitChanges(list: Visits, changes: readonly VisitChange[])
       continue;
     }
     if (found && found.endedAt !== null) continue;
+    fished.add(id);
     const base: Visit = found ?? { ...change.visit, endedAt: null, catches: [] };
     const next =
       change.type === "catch" && !base.catches.some((each) => sameCatch(each, change.catch))
@@ -211,7 +225,7 @@ export function applyVisitChanges(list: Visits, changes: readonly VisitChange[])
         : base;
     visits = found ? visits.map((visit, each) => (each === index ? next : visit)) : [next, ...visits];
   }
-  return { ...list, removed, visits: trim(visits) };
+  return { ...list, removed, visits: trim(visits, fished) };
 }
 
 export interface VisitStorage {
