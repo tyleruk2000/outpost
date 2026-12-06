@@ -887,6 +887,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - **Weather and hazards** on a phone: the ten tab names, which wrapped to four rows, are one
   **View** drop-down that names the open tab (`TabsPicker`). The same tabs in the same order;
   an address with `?view=` still opens its tab; wider screens keep the row.
+- **Settings** on a phone: the list of sections, about 530 px of links, is one **Go to
+  section** drop-down by group at the top; choosing moves to the section and puts the focus
+  on its heading. Wider screens keep the list.
+- **How search works** at 200% text: the target length, the ceiling of "The first mention
+  counts most" and the names of pages and headings over a document's passages ("Page 2")
+  are measured at the text size in use. A name that would be cut at the drawing's edge is
+  written above it or in its legend instead.
 
 ### Fixed
 

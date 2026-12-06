@@ -33,3 +33,56 @@ test.describe("Weather and hazards on a phone", () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe("Settings on a phone", () => {
+  test("is one 'Go to section' picker that moves to the section and focuses its heading; a wide screen keeps the list", async ({
+    page,
+  }) => {
+    const errors = watchForErrors(page);
+    await page.goto("/settings");
+    const picker = page.getByRole("combobox", { name: "Go to section" });
+    await expect(picker).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Sections of Settings" })).toBeHidden();
+    // The first section starts within the first screen, not under a list of links half a screen tall.
+    const appearance = page.getByRole("heading", { level: 2, name: "Appearance" });
+    expect((await appearance.boundingBox())?.y ?? 9999).toBeLessThan(844 - 100);
+    await picker.tap();
+    await page.getByRole("option", { name: "Updates" }).tap();
+    const heading = page.getByRole("heading", { level: 2, name: "Updates" });
+    await expect(heading).toBeFocused();
+    await expect(heading).toBeInViewport();
+    await expect(page).toHaveURL(/#updates$/);
+    await expect(picker).toHaveText("Choose a section");
+    expect(await overflow(page)).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.getByRole("navigation", { name: "Sections of Settings" })).toBeVisible();
+    await expect(picker).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("How search works at 200% text on a phone", () => {
+  test("cuts no label of a figure at the drawing's edge", async ({ page }) => {
+    await page.addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => document.documentElement.style.setProperty("font-size", "32px", "important"));
+    });
+    for (const path of ["/search/how-it-works", "/search/how-it-was-tuned"]) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await page.waitForTimeout(500);
+      const cut = await page.evaluate(() =>
+        [...document.querySelectorAll("figure svg text")].flatMap((text) => {
+          const svg = (text.closest("svg") as SVGSVGElement).getBoundingClientRect();
+          const box = text.getBoundingClientRect();
+          return box.width > 0 && (box.left < svg.left - 1 || box.right > svg.right + 1 || box.top < svg.top - 1)
+            ? [
+                `${text.textContent} (${Math.round(box.left)} to ${Math.round(box.right)} in ${Math.round(svg.left)} to ${Math.round(svg.right)})`,
+              ]
+            : [];
+        }),
+      );
+      expect(cut, path).toEqual([]);
+    }
+  });
+});

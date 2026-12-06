@@ -21,6 +21,21 @@ function measurer(): CanvasRenderingContext2D | null {
   return context;
 }
 
+/**
+ * What 1rem is now, in pixels: larger with the text size chosen under Appearance or the browser's own. A label drawn
+ * in rem inside a drawing is measured at this size, not at its size at 100%, or at 200% text it runs past its room.
+ */
+export function remPx(): number {
+  if (typeof document === "undefined") return 16;
+  const size = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return Number.isFinite(size) && size > 0 ? size : 16;
+}
+
+/** Whether `text` fits whole in `width` pixels at the given size and weight. */
+export function textFits(text: string, width: number, size: number, weight = 400): boolean {
+  return fitLabel(text, width, size, weight) === text;
+}
+
 /** `text`, shortened with an ellipsis if it is wider than `width` pixels at the given size and weight. */
 export function fitLabel(text: string, width: number, size: number, weight = 400): string {
   const canvas = measurer();

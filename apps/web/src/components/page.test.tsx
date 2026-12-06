@@ -1,4 +1,5 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { BackLink, Disclosure, EmptyState, Joined, JumpLinks, PageHeader } from "./page";
@@ -68,6 +69,43 @@ describe("JumpLinks", () => {
     );
     const nav = screen.getByRole("navigation", { name: "Calculators on this screen" });
     expect(within(nav).getByRole("link", { name: "Bleach" })).toHaveAttribute("href", "#bleach");
+  });
+
+  it("on a phone is one 'Go to section' drop-down by group, which moves to the section and puts the focus on its heading", async () => {
+    render(
+      <>
+        <JumpLinks
+          label="Sections of Settings"
+          picker="Go to section"
+          groups={[
+            { id: "device", label: "On this device", items: [{ id: "appearance", label: "Appearance" }] },
+            {
+              id: "safe",
+              label: "Keeping it safe",
+              items: [
+                { id: "backup", label: "Backup" },
+                { id: "updates", label: "Updates" },
+              ],
+            },
+          ]}
+        />
+        <section id="backup" aria-labelledby="backup-title">
+          <h2 id="backup-title">Backup</h2>
+        </section>
+      </>,
+    );
+    // The list is the wider screens'; the drop-down the phone's.
+    expect(screen.getByRole("navigation", { name: "Sections of Settings" })).toHaveClass("max-md:hidden");
+    const picker = screen.getByRole("combobox", { name: "Go to section" });
+    expect(picker.closest("[data-jump-picker]")).toHaveClass("md:hidden");
+    expect(picker).toHaveTextContent("Choose a section");
+    await userEvent.click(picker);
+    expect(screen.getByRole("group", { name: "Keeping it safe" })).toContainElement(screen.getByRole("option", { name: "Updates" }));
+    await userEvent.click(screen.getByRole("option", { name: "Backup" }));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Backup" })).toHaveFocus());
+    expect(window.location.hash).toBe("#backup");
+    // Ready for the next jump: it does not go on naming a section the person may have scrolled away from.
+    expect(screen.getByRole("combobox", { name: "Go to section" })).toHaveTextContent("Choose a section");
   });
 });
 

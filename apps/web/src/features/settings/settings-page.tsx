@@ -156,7 +156,7 @@ export default function SettingsPage() {
           </>
         }
       />
-      <JumpLinks label="Sections of Settings" groups={GROUPS} className="mb-8" />
+      <JumpLinks label="Sections of Settings" picker="Go to section" groups={GROUPS} className="mb-8" />
 
       <SettingsSection id="appearance" title="Appearance" description="Saved in this browser, so each device can have its own.">
         <SettingRow
