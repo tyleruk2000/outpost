@@ -236,13 +236,35 @@ const driveIdentitySchema = z.object({ dev: z.string().min(1).max(40), marker: z
 
 const MARKER_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** The id in the drive's library marker, read as a regular file never through a link; null when there is none. */
+/**
+ * The id in the drive's library marker, read as a regular file never through a link; null when there is none or it
+ * is not Outpost's. A read that fails for another reason (EIO, EMFILE: a busy or failing drive) is tried once more,
+ * and then throws: it says nothing about which drive this is.
+ */
 async function markerIdOf(target: string): Promise<string | null> {
-  try {
-    const marker = JSON.parse((await readRegularFile(path.join(target, "library", LOCATION_MARKER))).toString("utf8")) as { id?: unknown };
-    return typeof marker.id === "string" && MARKER_ID.test(marker.id) ? marker.id : null;
-  } catch {
-    return null;
+  const file = path.join(target, "library", LOCATION_MARKER);
+  for (let tries = 1; ; tries += 1) {
+    let bytes: Buffer;
+    try {
+      bytes = await readRegularFile(file);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      // Not there, or not a regular file Outpost wrote (a link, a folder, a pipe): no marker.
+      if (code === "ENOENT" || code === "ENOTDIR" || code === "ELOOP" || error instanceof AppError) return null;
+      if (tries >= 2)
+        throw new AppError(
+          "storage_unavailable",
+          "The drive could not be read just now, so Outpost stopped before writing more on it. Check that it is connected, then choose Try again under Downloads and tasks.",
+          { code: code ?? null },
+        );
+      continue;
+    }
+    try {
+      const marker = JSON.parse(bytes.toString("utf8")) as { id?: unknown };
+      return typeof marker.id === "string" && MARKER_ID.test(marker.id) ? marker.id : null;
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -273,7 +295,11 @@ const DISCONNECTED =
  * (whatever device number the drive has now), else by the device. Returns what it found.
  */
 async function assertSameDrive(target: string, recorded: DriveIdentity): Promise<DriveIdentity> {
-  const now = await driveIdentityOf(target).catch(() => undefined);
+  // A marker that could not be read (a busy or failing drive) is not a different drive: said so, and not for good.
+  const now = await driveIdentityOf(target).catch((error: unknown) => {
+    if (error instanceof AppError) throw error;
+    return undefined;
+  });
   const same = now !== undefined && (recorded.marker !== null ? now.marker === recorded.marker : now.dev === recorded.dev);
   if (!same) throw new PermanentJobError(NOT_THE_DRIVE, "storage_unavailable");
   return now;
@@ -833,6 +859,8 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       return path.join(resolveInsideReal(target, path.dirname(relative)), path.basename(relative));
     };
     await removeOwnTemporaries(target);
+    // Clearing took a moment: the drive is checked again before the first thing is written on it.
+    await stillOnTheDrive();
     if (!gathered.manifest) await writeOwnFile(onDrive(WRITING_MARKER), `${JSON.stringify({ startedAt: Date.now() })}\n`);
     await makeOnDrive(onDrive("library"));
     // The drive's library marker, made first of all on a new drive: it tells this drive from any other when the write
@@ -847,6 +875,9 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       locationId = existing ?? newId();
       if (existing === null)
         await writeOwnFile(markerFile, `${JSON.stringify({ id: locationId, name: "This drive", createdAt: Date.now() }, null, 2)}\n`);
+      // Noted only if the folder is still on the drive's device now that the marker is there: a marker made on
+      // whatever took the drive's place must never become the drive's identity, or Try again would refuse the drive.
+      await stillOnTheDrive();
       recorded = { dev: recorded.dev, marker: locationId };
       jobs.annotate(job.id, { ...(payload as Record<string, unknown>), drive: recorded });
     }
