@@ -6,22 +6,22 @@
     "licence": "Public domain (CC0 1.0), US Department of Agriculture, Agricultural Research Service",
     "url": "https://fdc.nal.usda.gov/"
   },
-  "covered": 55,
+  "covered": 56,
   "species": {
     "hepsetus-odoe": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "clarias-gariepinus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "hoplias-aimara": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "gadus-chalcogrammus": {
       "food": {
@@ -37,12 +37,12 @@
     "thunnus-alalunga": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["mercury"]
     },
     "atractosteus-spatula": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["roe", "parasites"]
     },
     "seriola-rivoliana": {
       "food": null,
@@ -51,13 +51,13 @@
     },
     "lophius-americanus": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "anguilla-rostrata": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "alosa-sapidissima": {
       "food": {
@@ -68,17 +68,17 @@
         "listedAs": "Alosa sapidissima (Wilson)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "silurus-asotus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "esox-reichertii": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "lophius-piscatorius": {
       "food": {
@@ -94,27 +94,27 @@
     "arapaima-gigas": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "salvelinus-alpinus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "coregonus-autumnalis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "thymallus-arcticus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "leuciscus-aspius": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "thunnus-thynnus": {
       "food": {
@@ -125,7 +125,7 @@
         "listedAs": "Thunnus thynnus (L.)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["mercury"]
     },
     "sarda-sarda": {
       "food": null,
@@ -145,8 +145,8 @@
         "match": "exact",
         "listedAs": "Gadus morhua (L.)"
       },
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "micropogonias-undulatus": {
       "food": {
@@ -161,8 +161,8 @@
     },
     "epinephelus-itajara": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["ciguatera"]
     },
     "hippoglossus-hippoglossus": {
       "food": {
@@ -188,8 +188,8 @@
     },
     "trachurus-trachurus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "scomber-scombrus": {
       "food": {
@@ -211,11 +211,11 @@
         "listedAs": "Salmo salar L."
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "chaetodipterus-faber": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "scomberomorus-maculatus": {
@@ -248,27 +248,27 @@
     "macquaria-novemaculeata": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "plecoglossus-altivelis": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "pagothenia-borchgrevinki": {
       "food": null,
-      "eat": "seldom",
+      "eat": null,
       "notes": []
     },
     "labrus-bergylta": {
       "food": null,
-      "eat": "seldom",
+      "eat": null,
       "notes": []
     },
     "toxotes-jaculatrix": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "caranx-ruber": {
       "food": null,
@@ -278,16 +278,16 @@
     "barbus-barbus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["roe", "parasites"]
     },
     "lates-calcarifer": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "oplegnathus-fasciatus": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "paralabrax-nebulifer": {
@@ -298,11 +298,11 @@
     "pseudoplatystoma-fasciatum": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "amphistichus-argenteus": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "platycephalus-indicus": {
@@ -317,38 +317,38 @@
     },
     "thunnus-obesus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["mercury"]
     },
     "hypophthalmichthys-nobilis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "ictiobus-cyprinellus": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "acanthopagrus-butcheri": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "ameiurus-melas": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "mylopharyngodon-piceus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "pomoxis-nigromaculatus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "pogonias-cromis": {
       "food": null,
@@ -358,7 +358,7 @@
     "mycteroperca-bonaci": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "istiompax-indica": {
       "food": null,
@@ -367,8 +367,8 @@
     },
     "cymatoceps-nasutus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "sebastes-melanops": {
       "food": null,
@@ -418,13 +418,13 @@
     },
     "carcharhinus-limbatus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["mercury"]
     },
     "alburnus-alburnus": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": "seldom",
+      "notes": ["parasites"]
     },
     "raja-brachyura": {
       "food": null,
@@ -434,17 +434,17 @@
     "ictalurus-furcatus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "parapercis-colias": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "makaira-nigricans": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["mercury"]
     },
     "sebastes-mystinus": {
       "food": null,
@@ -474,13 +474,13 @@
         "match": "exact",
         "listedAs": "Pomatomus saltatrix (L.)"
       },
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "lepomis-macrochirus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "boops-boops": {
       "food": null,
@@ -489,13 +489,13 @@
     },
     "albula-vulpes": {
       "food": null,
-      "eat": "seldom",
+      "eat": null,
       "notes": []
     },
     "amia-calva": {
       "food": null,
       "eat": "seldom",
-      "notes": []
+      "notes": ["parasites"]
     },
     "scophthalmus-rhombus": {
       "food": null,
@@ -505,32 +505,32 @@
     "salvelinus-fontinalis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "ameiurus-nebulosus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "sciaena-umbra": {
       "food": null,
-      "eat": "yes",
+      "eat": null,
       "notes": []
     },
     "salmo-trutta": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "carcharhinus-leucas": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": null,
+      "notes": ["mercury", "parasites"]
     },
     "salvelinus-confluentus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "lota-lota": {
       "food": {
@@ -541,17 +541,17 @@
         "listedAs": "Lota lota (L.)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "cichla-ocellaris": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "scorpaenichthys-marmoratus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["roe"]
     },
     "menticirrhus-undulatus": {
       "food": null,
@@ -565,8 +565,8 @@
     },
     "semicossyphus-pulcher": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "sebastes-pinniger": {
       "food": null,
@@ -576,12 +576,12 @@
     "labeo-catla": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "esox-niger": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "ictalurus-punctatus": {
       "food": {
@@ -592,12 +592,12 @@
         "listedAs": "Ictalurus punctatus (Rafinesque)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "oncorhynchus-masou": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "oncorhynchus-tshawytscha": {
       "food": {
@@ -608,12 +608,12 @@
         "listedAs": "Oncorhynchus tshawytscha (Walbaum)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "squalius-cephalus": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": "seldom",
+      "notes": ["parasites"]
     },
     "oncorhynchus-keta": {
       "food": {
@@ -624,7 +624,7 @@
         "listedAs": "Oncorhynchus keta (Walbaum)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "coregonus-artedi": {
       "food": {
@@ -635,12 +635,12 @@
         "listedAs": "Coregonus artedi Lesueur"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "chitala-ornata": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "pollachius-virens": {
       "food": {
@@ -655,7 +655,7 @@
     },
     "rachycentron-canadum": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "oncorhynchus-kisutch": {
@@ -667,17 +667,17 @@
         "listedAs": "Oncorhynchus kisutch (Walbaum)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "serranus-cabrilla": {
       "food": null,
-      "eat": "yes",
+      "eat": null,
       "notes": []
     },
     "abramis-brama": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "cyprinus-carpio": {
       "food": {
@@ -688,17 +688,17 @@
         "listedAs": "Cyprinus carpio (L.)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "dentex-dentex": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "myliobatis-aquila": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": null,
+      "notes": []
     },
     "pagellus-erythrinus": {
       "food": null,
@@ -707,18 +707,18 @@
     },
     "dipturus-batis": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "mustelus-mustelus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["mercury"]
     },
     "centropomus-undecimalis": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "solea-solea": {
       "food": null,
@@ -727,13 +727,13 @@
     },
     "dasyatis-pastinaca": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": null,
+      "notes": []
     },
     "alopias-vulpinus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["mercury"]
     },
     "diplodus-vulgaris": {
       "food": null,
@@ -742,8 +742,8 @@
     },
     "coregonus-lavaretus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "conger-conger": {
       "food": null,
@@ -762,18 +762,18 @@
     },
     "mormyrops-anguilloides": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "semotilus-atromaculatus": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": "seldom",
+      "notes": ["parasites"]
     },
     "percichthys-trucha": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "caranx-hippos": {
       "food": null,
@@ -783,12 +783,12 @@
     "carassius-carassius": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "lutjanus-cyanopterus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["ciguatera"]
     },
     "leucoraja-naevus": {
       "food": null,
@@ -808,12 +808,12 @@
     "prochilodus-lineatus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "oncorhynchus-clarkii": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "limanda-limanda": {
       "food": null,
@@ -822,18 +822,18 @@
     },
     "leuciscus-leuciscus": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": "seldom",
+      "notes": ["parasites"]
     },
     "tor-khudree": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "rhaphiodon-vulpinus": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "gymnosarda-unicolor": {
       "food": null,
@@ -843,7 +843,7 @@
     "salvelinus-malma": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "coryphaena-hippurus": {
       "food": {
@@ -858,8 +858,8 @@
     },
     "brachyplatystoma-rousseauxii": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "platycephalus-fuscus": {
       "food": null,
@@ -868,13 +868,13 @@
     },
     "epinephelus-marginatus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "argyrosomus-japonicus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "mustelus-canis": {
       "food": null,
@@ -889,7 +889,7 @@
     "tandanus-tandanus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "lutjanus-sebae": {
       "food": null,
@@ -899,7 +899,7 @@
     "macquaria-colonorum": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "sphyraena-sphyraena": {
       "food": null,
@@ -908,8 +908,8 @@
     },
     "anguilla-anguilla": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "merluccius-merluccius": {
       "food": null,
@@ -923,12 +923,12 @@
     },
     "osmerus-eperlanus": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "sebastiscus-marmoratus": {
       "food": null,
-      "eat": "yes",
+      "eat": null,
       "notes": []
     },
     "hexagrammos-otakii": {
@@ -939,7 +939,7 @@
     "pylodictis-olivaris": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "mugil-cephalus": {
       "food": {
@@ -950,7 +950,7 @@
         "listedAs": "Mugil cephalus L."
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "trachinotus-carolinus": {
       "food": {
@@ -966,11 +966,11 @@
     "platichthys-flesus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "eleutheronema-tetradactylum": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "aplodinotus-grunniens": {
@@ -982,7 +982,7 @@
         "listedAs": "Aplodinotus grunniens Rafinesque"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "bagre-marinus": {
       "food": null,
@@ -991,12 +991,12 @@
     },
     "mycteroperca-microlepis": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["ciguatera"]
     },
     "belone-belone": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "atractoscion-aequidens": {
@@ -1006,33 +1006,33 @@
     },
     "polydactylus-quadrifilis": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "catlocarpio-siamensis": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "boulengerochromis-microlepis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "osphronemus-goramy": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "epinephelus-lanceolatus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "channa-micropeltes": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "caranx-ignobilis": {
       "food": null,
@@ -1047,7 +1047,7 @@
     "salminus-brasiliensis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "chelon-auratus": {
       "food": null,
@@ -1056,13 +1056,13 @@
     },
     "tor-putitora": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "macquaria-ambigua": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "sebastes-norvegicus": {
       "food": {
@@ -1077,58 +1077,58 @@
     },
     "notemigonus-crysoleucas": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": "seldom",
+      "notes": ["parasites"]
     },
     "gnathanodon-speciosus": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": []
     },
     "oncorhynchus-aguabonita": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "hiodon-alosoides": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "carassius-auratus": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": "seldom",
+      "notes": ["parasites"]
     },
     "hydrocynus-goliath": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "bagarius-yarrelli": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": null,
+      "notes": ["parasites"]
     },
     "ctenopharyngodon-idella": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "thymallus-thymallus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "sphyraena-barracuda": {
       "food": null,
-      "eat": "no",
+      "eat": "yes",
       "notes": ["ciguatera"]
     },
     "channa-marulius": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "seriola-dumerili": {
       "food": null,
@@ -1137,7 +1137,7 @@
     },
     "trachinus-draco": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "aprion-virescens": {
@@ -1148,7 +1148,7 @@
     "lepomis-cyanellus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "reinhardtius-hippoglossoides": {
       "food": {
@@ -1169,22 +1169,22 @@
     "lutjanus-griseus": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": []
     },
     "balistes-capriscus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "gobio-gobio": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "scleropages-jardinii": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "melanogrammus-aeglefinus": {
       "food": {
@@ -1194,28 +1194,28 @@
         "match": "exact",
         "listedAs": "Melanogrammus aeglefinus (L.)"
       },
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "hampala-macrolepidota": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "polyprion-oxygeneios": {
-      "food": null,
-      "eat": "seldom",
-      "notes": []
-    },
-    "ariopsis-felis": {
       "food": null,
       "eat": "yes",
       "notes": []
     },
+    "ariopsis-felis": {
+      "food": null,
+      "eat": "seldom",
+      "notes": []
+    },
     "lachnolaimus-maximus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["ciguatera"]
     },
     "pachymetopon-blochii": {
       "food": null,
@@ -1224,23 +1224,23 @@
     },
     "hucho-hucho": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "luciobarbus-bocagei": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "leuciscus-idus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "stenodus-leucichthys": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "rastrelliger-kanagurta": {
       "food": null,
@@ -1249,23 +1249,23 @@
     },
     "megalops-cyprinoides": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "parachromis-managuensis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "seriola-quinqueradiata": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": []
     },
     "tribolodon-hakonensis": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "trachurus-japonicus": {
       "food": null,
@@ -1281,36 +1281,36 @@
         "listedAs": "Centropristes striata L. and Lateolabrax japonicus (Cuvier)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "sillago-japonica": {
-      "food": null,
-      "eat": "seldom",
-      "notes": []
-    },
-    "hypomesus-nipponensis": {
-      "food": null,
-      "eat": "seldom",
-      "notes": []
-    },
-    "zungaro-zungaro": {
       "food": null,
       "eat": "yes",
       "notes": []
     },
+    "hypomesus-nipponensis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
+    "zungaro-zungaro": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
     "zeus-faber": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "lutjanus-johnii": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": []
     },
     "arripis-trutta": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "euthynnus-affinis": {
@@ -1330,7 +1330,7 @@
     },
     "sillaginodes-punctatus": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "scomberomorus-cavalla": {
@@ -1346,8 +1346,8 @@
     },
     "polydactylus-macrochir": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "elops-saurus": {
       "food": null,
@@ -1356,43 +1356,43 @@
     },
     "acipenser-fulvescens": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "salvelinus-namaycush": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "coregonus-clupeaformis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "lutjanus-synagris": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": []
     },
     "micropterus-salmoides": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "labeobarbus-kimberleyensis": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "girella-punctata": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "labeobarbus-marequensis": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "lichia-amia": {
       "food": null,
@@ -1401,8 +1401,8 @@
     },
     "negaprion-brevirostris": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": null,
+      "notes": ["mercury"]
     },
     "microstomus-kitt": {
       "food": null,
@@ -1412,12 +1412,12 @@
     "brachymystax-lenok": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "plectropomus-leopardus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "triakis-semifasciata": {
       "food": null,
@@ -1426,7 +1426,7 @@
     },
     "echiichthys-vipera": {
       "food": null,
-      "eat": "seldom",
+      "eat": null,
       "notes": []
     },
     "molva-molva": {
@@ -1459,12 +1459,12 @@
     "lepomis-megalotis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "lepisosteus-osseus": {
       "food": null,
       "eat": "seldom",
-      "notes": []
+      "notes": ["roe", "parasites"]
     },
     "thunnus-tonggol": {
       "food": null,
@@ -1473,58 +1473,58 @@
     },
     "girella-tricuspidata": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "brycon-guatemalensis": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "macquaria-australasica": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "lutjanus-malabaricus": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": []
     },
     "tor-tambroides": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "siniperca-chuatsi": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "lutjanus-argentimaculatus": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": ["parasites"]
     },
     "salmo-marmoratus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "protopterus-aethiopicus": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "notothenia-rossii": {
       "food": null,
-      "eat": "seldom",
+      "eat": null,
       "notes": []
     },
     "brycon-amazonicus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "argyrosomus-regius": {
       "food": null,
@@ -1534,12 +1534,12 @@
     "muraena-helena": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": []
     },
     "pangasianodon-gigas": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "chanos-chanos": {
       "food": {
@@ -1550,37 +1550,37 @@
         "listedAs": "Chanos chanos (Forskaal)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "phoxinus-phoxinus": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": "seldom",
+      "notes": ["parasites"]
     },
     "hiodon-tergisus": {
       "food": null,
       "eat": "seldom",
-      "notes": []
+      "notes": ["parasites"]
     },
     "prosopium-williamsoni": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "oreochromis-mossambicus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "maccullochella-peelii": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "esox-masquinongy": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "lutjanus-analis": {
       "food": null,
@@ -1594,48 +1594,48 @@
     },
     "chondrostoma-nasus": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "serranochromis-robustus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "anguilla-dieffenbachii": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "lates-niloticus": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "oreochromis-niloticus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "ptychocheilus-oregonensis": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": "seldom",
+      "notes": ["parasites"]
     },
     "prionotus-carolinus": {
       "food": null,
-      "eat": "yes",
+      "eat": null,
       "notes": []
     },
     "channa-argus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "scyliorhinus-stellaris": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["mercury"]
     },
     "paralichthys-olivaceus": {
       "food": null,
@@ -1644,23 +1644,23 @@
     },
     "girella-nigricans": {
       "food": null,
-      "eat": "seldom",
+      "eat": null,
       "notes": []
     },
     "epinephelus-coioides": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "cichla-orinocensis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "astronotus-ocellatus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "sphyraena-argentea": {
       "food": null,
@@ -1670,7 +1670,7 @@
     "thunnus-orientalis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["mercury"]
     },
     "scomber-japonicus": {
       "food": null,
@@ -1700,7 +1700,13 @@
       "notes": []
     },
     "clupea-pallasii": {
-      "food": null,
+      "food": {
+        "kcal": 195,
+        "fdcId": 173669,
+        "description": "Fish, herring, Pacific, raw",
+        "match": "synonym",
+        "listedAs": "Clupea harengus pallasi Valenciennes"
+      },
       "eat": "yes",
       "notes": []
     },
@@ -1717,42 +1723,42 @@
     "piaractus-mesopotamicus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "opsariichthys-platypus": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "lutjanus-goldiei": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "eleginops-maclovinus": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "hydrolycus-scomberoides": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "odontesthes-bonariensis": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "perca-fluviatilis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "trachinotus-falcatus": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": []
     },
     "esox-lucius": {
       "food": {
@@ -1763,16 +1769,16 @@
         "listedAs": "Esox lucius L."
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "boulengerella-cuvieri": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "lagodon-rhomboides": {
       "food": null,
-      "eat": "yes",
+      "eat": "seldom",
       "notes": []
     },
     "oncorhynchus-gorbuscha": {
@@ -1784,17 +1790,17 @@
         "listedAs": "Oncorhynchus gorbuscha (Walbaum)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "brachyplatystoma-filamentosum": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "piaractus-brachypomus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "pleuronectes-platessa": {
       "food": null,
@@ -1803,7 +1809,7 @@
     },
     "boreogadus-saida": {
       "food": null,
-      "eat": "yes",
+      "eat": "seldom",
       "notes": []
     },
     "pollachius-pollachius": {
@@ -1818,13 +1824,13 @@
     },
     "trisopterus-minutus": {
       "food": null,
-      "eat": "yes",
+      "eat": "seldom",
       "notes": []
     },
     "lamna-nasus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["mercury"]
     },
     "trisopterus-luscus": {
       "food": null,
@@ -1834,12 +1840,12 @@
     "carassius-gibelio": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "elagatis-bipinnulata": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": []
     },
     "osmerus-mordax": {
       "food": {
@@ -1850,7 +1856,7 @@
         "listedAs": "Osmerus mordax (Mitchill)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "oncorhynchus-mykiss": {
       "food": {
@@ -1861,7 +1867,7 @@
         "listedAs": "Salmo gairdneri Richardson"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "sciaenops-ocellatus": {
       "food": null,
@@ -1870,8 +1876,8 @@
     },
     "epinephelus-morio": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["ciguatera"]
     },
     "chelidonichthys-cuculus": {
       "food": null,
@@ -1895,73 +1901,73 @@
     },
     "lutjanus-campechanus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "petrus-rupestris": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "pygocentrus-nattereri": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "lepomis-auritus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "coptodon-rendalli": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "lepomis-microlophus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "serrasalmus-rhombeus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "esox-americanus": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": "seldom",
+      "notes": ["parasites"]
     },
     "phractocephalus-hemioliopterus": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "labeobarbus-altianalis": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "gadopsis-marmoratus": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "rutilus-rutilus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "ambloplites-rupestris": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "labeo-rohita": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "chrysoblephus-laticeps": {
       "food": null,
@@ -1975,18 +1981,18 @@
     },
     "albula-glossodonta": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": null,
+      "notes": []
     },
     "scardinius-erythrophthalmus": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "gymnocephalus-cernua": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": "seldom",
+      "notes": ["parasites"]
     },
     "anoplopoma-fimbria": {
       "food": {
@@ -2006,13 +2012,13 @@
     },
     "istiophorus-platypterus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["mercury"]
     },
     "parahucho-perryi": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "sarpa-salpa": {
       "food": null,
@@ -2022,7 +2028,7 @@
     "seriola-hippos": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": []
     },
     "lithognathus-mormyrus": {
       "food": null,
@@ -2031,18 +2037,18 @@
     },
     "sillago-ciliata": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "carcharhinus-plumbeus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": null,
+      "notes": ["mercury"]
     },
     "sander-canadensis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "stenotomus-chrysops": {
       "food": {
@@ -2058,12 +2064,12 @@
     "bagrus-docmak": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "toxotes-chatareus": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "diplodus-puntazzo": {
       "food": null,
@@ -2083,48 +2089,48 @@
     },
     "umbrina-cirrosa": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "micropterus-cataractae": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "anguilla-australis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "isurus-oxyrinchus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["mercury"]
     },
     "moxostoma-macrolepidotum": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "myoxocephalus-scorpius": {
       "food": null,
-      "eat": "yes",
+      "eat": "seldom",
       "notes": []
     },
     "osteoglossum-bicirrhosum": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "barbonymus-gonionotus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "blicca-bjoerkna": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "merluccius-bilinearis": {
       "food": null,
@@ -2134,12 +2140,12 @@
     "bidyanus-bidyanus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "pseudocaranx-georgianus": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": []
     },
     "katsuwonus-pelamis": {
       "food": {
@@ -2165,12 +2171,12 @@
     "micropterus-dolomieu": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "labeobarbus-aeneus": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "thyrsites-atun": {
       "food": null,
@@ -2179,33 +2185,33 @@
     },
     "schizothorax-richardsonii": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": null,
+      "notes": ["parasites"]
     },
     "oncorhynchus-nerka": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "hephaestus-fuliginosus": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "plagioscion-squamosissimus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "thunnus-maccoyii": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["mercury"]
     },
     "paralichthys-lethostigma": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "menticirrhus-americanus": {
       "food": null,
@@ -2214,8 +2220,8 @@
     },
     "scleropages-leichardti": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "lethrinus-nebulosus": {
       "food": null,
@@ -2224,13 +2230,13 @@
     },
     "leiopotherapon-unicolor": {
       "food": null,
-      "eat": "seldom",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "cichla-temensis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "leiostomus-xanthurus": {
       "food": {
@@ -2246,22 +2252,22 @@
     "micropterus-punctulatus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "lepisosteus-oculatus": {
       "food": null,
       "eat": "seldom",
-      "notes": []
+      "notes": ["roe", "parasites"]
     },
     "pomadasys-commersonnii": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "pimelodus-maculatus": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "dicentrarchus-punctatus": {
       "food": null,
@@ -2276,17 +2282,17 @@
     "pseudoplatystoma-corruscans": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "squalus-acanthias": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["mercury"]
     },
     "platichthys-stellatus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "mustelus-asterias": {
       "food": null,
@@ -2302,12 +2308,12 @@
         "listedAs": "Morone saxatilis (Walbaum)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "pangasianodon-hypophthalmus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "kajikia-audax": {
       "food": null,
@@ -2316,13 +2322,13 @@
     },
     "mullus-surmuletus": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "channa-striata": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "cynoscion-guatucupa": {
       "food": null,
@@ -2347,33 +2353,33 @@
     },
     "hucho-taimen": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "scomberoides-commersonnianus": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": []
     },
     "colossoma-macropomum": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "megalops-atlanticus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "seldom",
+      "notes": ["parasites"]
     },
     "tautoga-onitis": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "tinca-tinca": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "chelon-labrosus": {
       "food": null,
@@ -2383,12 +2389,12 @@
     "chelon-ramada": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "serranochromis-angusticeps": {
       "food": null,
-      "eat": "yes",
-      "notes": []
+      "eat": null,
+      "notes": ["parasites"]
     },
     "raja-clavata": {
       "food": null,
@@ -2397,23 +2403,23 @@
     },
     "oreochromis-andersonii": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "galeocerdo-cuvier": {
       "food": null,
-      "eat": "yes",
+      "eat": null,
       "notes": ["mercury"]
     },
     "pseudoplatystoma-tigrinum": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "hydrocynus-vittatus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "otolithes-ruber": {
       "food": null,
@@ -2428,18 +2434,18 @@
         "match": "exact",
         "listedAs": "Lopholatilus chamaeleonticeps Goode and Bean"
       },
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["mercury"]
     },
     "galeorhinus-galeus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["mercury"]
     },
     "culter-alburnus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "megalaspis-cordyla": {
       "food": null,
@@ -2449,12 +2455,12 @@
     "hoplias-malabaricus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "maccullochella-macquariensis": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "chelidonichthys-lucerna": {
       "food": null,
@@ -2496,7 +2502,7 @@
     "coregonus-albula": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "sebastes-miniatus": {
       "food": null,
@@ -2505,23 +2511,23 @@
     },
     "rhomboplites-aurorubens": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "vimba-vimba": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "sander-volgensis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "heterobranchus-longifilis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "acanthocybium-solandri": {
       "food": null,
@@ -2530,8 +2536,8 @@
     },
     "wallago-attu": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "sander-vitreus": {
       "food": {
@@ -2542,37 +2548,37 @@
         "listedAs": "Stizostedion vitreum vitreum (Mitchill)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "lepomis-gulosus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "cynoscion-regalis": {
-      "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
-    },
-    "silurus-glanis": {
       "food": null,
       "eat": "yes",
       "notes": []
     },
+    "silurus-glanis": {
+      "food": null,
+      "eat": "yes",
+      "notes": ["parasites"]
+    },
     "glaucosoma-hebraicum": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "morone-chrysops": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "pomoxis-annularis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "epinephelus-aeneus": {
       "food": null,
@@ -2581,7 +2587,7 @@
     },
     "haemulon-plumierii": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "kajikia-albida": {
@@ -2603,7 +2609,7 @@
         "listedAs": "Morone americana Gmelin and Perca flavescens (Mitchill)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "diplodus-sargus": {
       "food": null,
@@ -2617,18 +2623,18 @@
     },
     "lithognathus-lithognathus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "rhabdosargus-globiceps": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "acipenser-transmontanus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": ["parasites"]
     },
     "catostomus-commersonii": {
       "food": {
@@ -2639,12 +2645,12 @@
         "listedAs": "Catostomus commersoni (Lacepede)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "salvelinus-leucomaenis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "micropogonias-furnieri": {
       "food": null,
@@ -2658,33 +2664,33 @@
     },
     "pseudopleuronectes-americanus": {
       "food": null,
-      "eat": "no",
-      "notes": ["threatened"]
+      "eat": "yes",
+      "notes": []
     },
     "parachromis-dovii": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "polyprion-americanus": {
       "food": null,
-      "eat": "seldom",
+      "eat": "yes",
       "notes": []
     },
     "megalobrama-amblycephala": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "morone-mississippiensis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "ameiurus-natalis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "perca-flavescens": {
       "food": {
@@ -2695,7 +2701,7 @@
         "listedAs": "Morone americana Gmelin and Perca flavescens (Mitchill)"
       },
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "sebastes-ruberrimus": {
       "food": null,
@@ -2726,7 +2732,7 @@
     "seriola-lalandi": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": []
     },
     "sebastes-flavidus": {
       "food": null,
@@ -2736,12 +2742,12 @@
     "ocyurus-chrysurus": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": []
     },
     "sander-lucioperca": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     }
   }
 }

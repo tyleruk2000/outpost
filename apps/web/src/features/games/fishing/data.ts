@@ -103,8 +103,9 @@ export interface TackleItem {
 }
 
 /** A safety note on eating a fish: why it is not eaten, or eaten with care. */
-export type FoodNote = "pufferfish" | "ciguatera" | "mercury" | "threatened";
-export const FOOD_NOTES: readonly FoodNote[] = ["pufferfish", "ciguatera", "mercury", "threatened"];
+/** A safety note on eating a fish. Conservation is not one: that is the fish's IUCN status, said on its own. */
+export type FoodNote = "ciguatera" | "mercury" | "roe" | "parasites";
+export const FOOD_NOTES: readonly FoodNote[] = ["ciguatera", "mercury", "roe", "parasites"];
 
 /**
  * A fish as food (`data/food.json`): kcal per 100 g of raw flesh from USDA FoodData Central where it lists the
@@ -120,7 +121,8 @@ export interface FoodFacts {
     /** The scientific name FoodData Central lists it under. */
     listedAs: string;
   } | null;
-  eat: "yes" | "seldom" | "no";
+  /** Whether it is commonly eaten; null where that is not sure, and then nothing is said. */
+  eat: "yes" | "seldom" | null;
   notes: FoodNote[];
 }
 
@@ -155,7 +157,7 @@ function readFood(raw: unknown): { food: Map<string, FoodFacts>; source: FishDat
         }
       : null;
   for (const [id, entry] of Object.entries(raw.species)) {
-    if (!isObject(entry) || !["yes", "seldom", "no"].includes(entry.eat as string)) continue;
+    if (!isObject(entry) || !(entry.eat === null || entry.eat === "yes" || entry.eat === "seldom")) continue;
     const notes = among(entry.notes, FOOD_NOTES);
     let facts: FoodFacts["food"] = null;
     const figure = entry.food;

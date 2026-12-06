@@ -210,7 +210,9 @@ describe("Fishing", () => {
     const page = screen.getByRole("dialog", { name: "European eel" });
     expect(page).toHaveTextContent("Anguilla anguilla");
     expect(page).toHaveTextContent("Critically endangered, on the IUCN Red List.");
-    expect(page).toHaveTextContent("any caught in this game go straight back");
+    expect(page).toHaveTextContent(
+      "It is threatened: many places limit or ban taking it, so check the local rules. In this game it goes straight back.",
+    );
     expect(page).toHaveTextContent("Not yet caught.");
   });
 
@@ -509,7 +511,7 @@ describe("Fishing, for learning", () => {
     showAll();
     fireEvent.click(within(log()).getByText("Pike", { exact: true }).closest("button")!);
     const pike = within(screen.getByRole("dialog", { name: "Pike" })).getByTestId("fishing-food");
-    expect(pike).toHaveTextContent(/^As foodEaten\./);
+    expect(pike).toHaveTextContent(/^As foodEaten\.Eaten raw or undercooked it can pass on parasites/);
     expect(pike).toHaveTextContent(
       /About 88 kcal per 100 g of raw flesh \(USDA FoodData Central: “Fish, pike, northern, raw”, FDC \d+\)\./,
     );
@@ -521,15 +523,14 @@ describe("Fishing, for learning", () => {
       /USDA FoodData Central \(USDA FoodData Central, SR Legacy.*\)\. Public domain/,
     );
     fireEvent.keyDown(screen.getByRole("dialog", { name: "Pike" }), { key: "Escape" });
-    // A threatened fish: not to be eaten, with no figure.
+    // A critically endangered fish is still said to be eaten: its conservation is said on its own.
     fireEvent.click(within(log()).getByRole("button", { name: /^European eel/ }));
     const eel = within(screen.getByRole("dialog", { name: "European eel" })).getByTestId("fishing-food");
-    expect(eel).toHaveTextContent("Do not eat. It is threatened (IUCN Red List): one to put back, not to take.");
-    expect(eel).not.toHaveTextContent(/kcal/);
-    // The library holds nothing on it here: nothing is said, and only this Outpost was asked.
-    expect(screen.queryByTestId("fishing-library")).not.toBeInTheDocument();
-    expect(searches.length).toBeGreaterThan(0);
-    expect(searches.every((url) => url.startsWith("/api/search?"))).toBe(true);
+    expect(eel).toHaveTextContent(/^As foodEaten\.Eaten raw or undercooked it can pass on parasites/);
+    expect(eel).not.toHaveTextContent(/Do not eat/);
+    expect(screen.getByRole("dialog", { name: "European eel" })).toHaveTextContent(/many places limit or ban taking it/);
+    // Opening fish pages asks nothing of anyone: the library is searched only when asked.
+    expect(searches).toEqual([]);
   });
 
   it("links a fish's page to what this Outpost's library holds on it", async () => {
@@ -546,6 +547,8 @@ describe("Fishing, for learning", () => {
     await show();
     showAll();
     fireEvent.click(within(log()).getByText("Pike", { exact: true }).closest("button")!);
+    expect(searches).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "What your library has on Pike" }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10);
     });
@@ -555,5 +558,17 @@ describe("Fishing, for learning", () => {
     expect(within(library).queryByText("Pike pool")).not.toBeInTheDocument();
     expect(within(library).getByRole("link", { name: "Search the library for “Pike”" })).toHaveAttribute("href", "/search?q=Pike");
     expect(searches.some((url) => /[?&]q=Pike(&|$)/.test(url))).toBe(true);
+    expect(searches.every((url) => url.startsWith("/api/search?"))).toBe(true);
+  });
+
+  it("says plainly when the library has nothing on a fish, once asked", async () => {
+    await show();
+    showAll();
+    fireEvent.click(within(log()).getByText("Pike", { exact: true }).closest("button")!);
+    fireEvent.click(screen.getByRole("button", { name: "What your library has on Pike" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(screen.getByText(/^Nothing in this Outpost.s library mentions “Pike”\.$/)).toBeInTheDocument();
   });
 });

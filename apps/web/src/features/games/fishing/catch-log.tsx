@@ -11,7 +11,6 @@ import { Segmented, Select } from "@/components/ui/misc";
 import { formatNumber, plural } from "@/lib/utils";
 import {
   type FishData,
-  type FoodFacts,
   type FoodNote,
   HABITAT_NAMES,
   isThreatened,
@@ -220,33 +219,38 @@ export const CatchLog = memo(function CatchLog({ data, log, onAskReset }: { data
 
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
-const EAT_WORDS: Record<FoodFacts["eat"], string> = { yes: "Eaten.", seldom: "Not usually eaten.", no: "Do not eat." };
+const EAT_WORDS: Record<"yes" | "seldom", string> = { yes: "Eaten.", seldom: "Not usually eaten." };
+/** Each safety note says what the caution is, and defers to local health advice; only the roe note says not to eat. */
 export const FOOD_NOTE_WORDS: Record<FoodNote, string> = {
-  pufferfish: "Pufferfish hold a poison (tetrodotoxin) that cooking does not destroy, and that can kill.",
   ciguatera:
-    "Large reef predators can carry ciguatera, a poison from reef algae that cooking does not destroy; local advice says which places and sizes to avoid.",
+    "Large reef predators can carry ciguatera, a poison from reef algae that cooking does not destroy; where it occurs, local health advice says which places and sizes not to eat.",
   mercury:
-    "A big, long-lived predator builds up mercury: health advice in many countries limits how often to eat it, especially for children and in pregnancy.",
-  threatened: "It is threatened (IUCN Red List): one to put back, not to take.",
+    "A big, long-lived predator holds more mercury: health advice in many countries limits how often to eat it, especially for children and in pregnancy.",
+  roe: "Its roe (eggs) is poisonous, cooked or not, and is not eaten.",
+  parasites: "Eaten raw or undercooked it can pass on parasites: it is cooked through, or frozen first as local health advice says.",
 };
 
 /**
- * A fish as food: whether it is eaten, with a plain safety note where there is one, and kcal per 100 g of raw
- * flesh from USDA FoodData Central where it lists the species (with the entry and how it was matched). No figure
- * for a fish that is not to be eaten, none estimated, and never a total for a catch.
+ * A fish as food: whether it is commonly eaten (nothing where that is not sure), its safety notes, and kcal per
+ * 100 g of raw flesh from USDA FoodData Central where it lists the species (with the entry and how it was
+ * matched), whatever its conservation status. None estimated, and never a total for a catch.
  */
 function AsFood({ data, species, online }: { data: FishData; species: Species; online: boolean }) {
   const facts = data.food.get(species.id);
-  if (!facts) return null;
-  const figure = facts.eat === "no" ? null : facts.food;
+  if (!facts || (facts.eat === null && facts.notes.length === 0 && !facts.food)) return null;
+  const figure = facts.food;
   const source = data.foodSource;
   return (
     <div className="border-t border-border pt-3 text-small" data-testid="fishing-food">
       <h3 className="mb-1 font-medium text-ink">As food</h3>
-      <p className="text-ink">
-        <span className="font-medium">{EAT_WORDS[facts.eat]}</span>
-        {facts.notes.map((note) => ` ${FOOD_NOTE_WORDS[note]}`).join("")}
-      </p>
+      {facts.eat ? <p className="font-medium text-ink">{EAT_WORDS[facts.eat]}</p> : null}
+      {facts.notes.length > 0 ? (
+        <ul className="mt-1 grid list-disc gap-1 pl-5 text-ink">
+          {facts.notes.map((note) => (
+            <li key={note}>{FOOD_NOTE_WORDS[note]}</li>
+          ))}
+        </ul>
+      ) : null}
       {figure && source ? (
         <p className="mt-1 text-ink">
           About {figure.kcal} kcal per 100 g of raw flesh ({source.name}: &ldquo;{figure.description}&rdquo;,{" "}
@@ -271,7 +275,7 @@ function AsFood({ data, species, online }: { data: FishData; species: Species; o
         </p>
       ) : null}
       <p className="mt-1 text-ink-muted">
-        Whether a fish is eaten is a judgement for this game, not advice: local rules and health advice come first.
+        Whether a fish is eaten, and these notes, are a judgement for this game, not advice: local rules and health advice come first.
       </p>
     </div>
   );
@@ -318,7 +322,9 @@ function SpeciesPage({ data, species, entry }: { data: FishData; species: Specie
           <p className="text-small text-ink">
             <span className="font-medium">Conservation: </span>
             {STATUS_NAMES[species.status]}, on the IUCN Red List.
-            {isThreatened(species.status) ? " It is threatened: any caught in this game go straight back, as they should." : ""}
+            {isThreatened(species.status)
+              ? " It is threatened: many places limit or ban taking it, so check the local rules. In this game it goes straight back."
+              : ""}
           </p>
         ) : null}
         <dl className="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-1.5 text-small">
@@ -372,7 +378,7 @@ function SpeciesPage({ data, species, entry }: { data: FishData; species: Specie
                 </li>
               );
             })}
-            {data.food.get(species.id)?.food && data.food.get(species.id)?.eat !== "no" && data.foodSource ? (
+            {data.food.get(species.id)?.food && data.foodSource ? (
               <li>
                 {data.foodSource.name} ({data.foodSource.dataset}). {data.foodSource.licence}
               </li>

@@ -24,6 +24,7 @@ const here = path.join(import.meta.dirname, "fishing-species");
 const cacheDir = path.join(here, ".cache");
 const extractFile = path.join(here, "usda-extract.json");
 const synonymsFile = path.join(here, "usda-synonyms.json");
+const edibilityFile = path.join(here, "edibility.json");
 const data = path.resolve(import.meta.dirname, "../apps/web/src/features/games/fishing/data");
 const speciesFile = path.join(data, "species.json");
 const out = path.join(data, "food.json");
@@ -117,27 +118,44 @@ function bestRaw(foods) {
   return raw.sort((a, b) => score(a) - score(b) || a.fdcId - b.fdcId)[0] ?? null;
 }
 
-// ---------- edibility: judgement, set conservatively ----------
+// ---------- edibility and safety notes: judgement, in edibility.json ----------
 
-const PUFFERS = new Set(["Tetraodontidae", "Diodontidae"]);
-/** Large reef predators known for ciguatera. */
-const CIGUATERA_FAMILIES = new Set(["Sphyraenidae", "Epinephelidae", "Lutjanidae", "Carangidae", "Muraenidae", "Lethrinidae"]);
-/** Big, long-lived predators named in mercury advice (US FDA/EPA "choices to avoid" and similar). */
-const MERCURY_FAMILIES = new Set(["Xiphiidae", "Istiophoridae", "Malacanthidae", "Trachichthyidae"]);
-const MERCURY_SPECIES = new Set(["scomberomorus-cavalla", "thunnus-obesus"]);
-/** Groups mostly not eaten, or eaten only here and there: "not usually eaten" unless FoodData Central lists the species as food. */
-const NOT_USUALLY = new Set(["tarpon and bonefish", "gar and bowfin", "wrasse", "other freshwater fish", "other sea fish"]);
+/** The order the notes are said in. */
+const NOTES = ["ciguatera", "mercury", "roe", "parasites"];
 
-function edibility(species, food) {
-  const notes = [];
-  const threatened = ["VU", "EN", "CR"].includes(species.status);
-  if (PUFFERS.has(species.family)) return { eat: "no", notes: ["pufferfish"] };
-  if (species.family === "Sphyraenidae" && species.habitats.includes("reef")) return { eat: "no", notes: ["ciguatera"] };
-  if (threatened) return { eat: "no", notes: ["threatened"] };
-  if (CIGUATERA_FAMILIES.has(species.family) && species.habitats.includes("reef")) notes.push("ciguatera");
-  if (species.group === "sharks" || MERCURY_FAMILIES.has(species.family) || MERCURY_SPECIES.has(species.id)) notes.push("mercury");
-  const eaten = food !== null || !NOT_USUALLY.has(species.group);
-  return { eat: eaten ? "yes" : "seldom", notes };
+/**
+ * Who each safety note is for, from edibility.json: species by name, "@<group>" for a whole group, and "@fresh"
+ * for every fish of fresh water. An unknown name or group stops the build.
+ */
+export function noteTargets(judgement, species) {
+  const byName = new Map(species.map((each) => [each.name, each]));
+  const groups = new Set(species.map((each) => each.group));
+  const targets = {};
+  for (const note of NOTES) {
+    const ids = new Set();
+    for (const entry of judgement.notes[note] ?? []) {
+      if (entry === "@fresh") {
+        for (const each of species) if (each.water.includes("fresh")) ids.add(each.id);
+      } else if (entry.startsWith("@")) {
+        const group = entry.slice(1);
+        if (!groups.has(group)) fail(`edibility.json: no group "${group}"`);
+        for (const each of species) if (each.group === group) ids.add(each.id);
+      } else {
+        const found = byName.get(entry);
+        if (!found) fail(`edibility.json: no species named "${entry}"`);
+        ids.add(found.id);
+      }
+    }
+    targets[note] = ids;
+  }
+  return targets;
+}
+
+/** Whether a fish is eaten ("yes", "seldom" or null when unsure), and its safety notes. Conservation is not here. */
+function edibility(species, judgement, targets) {
+  const named = Object.hasOwn(judgement.species, species.name);
+  const eat = named ? judgement.species[species.name] : (judgement.groups[species.group] ?? null);
+  return { eat, notes: NOTES.filter((note) => targets[note].has(species.id)) };
 }
 
 function build() {
@@ -145,11 +163,18 @@ function build() {
   const extract = readJson(extractFile);
   const synonyms = fs.existsSync(synonymsFile) ? readJson(synonymsFile).synonyms : {};
   const species = readJson(speciesFile);
+  const judgement = readJson(edibilityFile);
+  for (const name of Object.keys(judgement.species))
+    if (!species.some((each) => each.name === name)) fail(`edibility.json: no species named "${name}"`);
+  for (const group of Object.keys(judgement.groups))
+    if (!species.some((each) => each.group === group)) fail(`edibility.json: no group "${group}"`);
+  const targets = noteTargets(judgement, species);
   const byName = new Map();
   for (const food of extract.foods) {
     const names = binomials(food.scientificName);
     for (const full of names) {
-      const name = speciesOf(full);
+      // A synonym may name a subspecies that is now a species of its own ("Clupea harengus pallasi").
+      const name = synonyms[full] ? full : speciesOf(full);
       if (!name) continue;
       const ours = synonyms[name]?.name ?? name;
       if (!byName.has(ours)) byName.set(ours, []);
@@ -174,7 +199,7 @@ function build() {
           }
         : null;
     if (food) covered += 1;
-    entries[each.id] = { food, ...edibility(each, food) };
+    entries[each.id] = { food, ...edibility(each, judgement, targets) };
   }
   const result = {
     source: {
@@ -189,10 +214,11 @@ function build() {
   };
   fs.writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
   const counts = {};
-  for (const entry of Object.values(entries)) counts[entry.eat] = (counts[entry.eat] ?? 0) + 1;
-  log(
-    `kcal for ${covered} of ${species.length} species; eaten ${counts.yes ?? 0}, not usually ${counts.seldom ?? 0}, do not eat ${counts.no ?? 0}`,
-  );
+  for (const entry of Object.values(entries)) {
+    counts[`eat ${entry.eat}`] = (counts[`eat ${entry.eat}`] ?? 0) + 1;
+    for (const note of entry.notes) counts[note] = (counts[note] ?? 0) + 1;
+  }
+  log(`kcal for ${covered} of ${species.length} species; ${JSON.stringify(counts)}`);
 }
 
 const command = process.argv[2];
