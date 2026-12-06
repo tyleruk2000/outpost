@@ -979,10 +979,10 @@ function AtTheWater({
       left
         ? "This visit was left in another tab."
         : why === "taken"
-        ? "This visit is now open in another tab."
-        : why === "replaced"
-          ? "Another tab has started a visit since, so this one has stopped here."
-          : "This visit was packed up in another tab.",
+          ? "This visit is now open in another tab."
+          : why === "replaced"
+            ? "Another tab has started a visit since, so this one has stopped here."
+            : "This visit was packed up in another tab.",
     );
   };
 

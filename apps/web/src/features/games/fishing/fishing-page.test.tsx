@@ -715,9 +715,7 @@ describe("Fishing sessions", () => {
     // other's earlier write arrives only now.
     const theirs = { ...mine, owner: "tab-x", beat: Date.now(), rev: mine.rev };
     act(() => {
-      window.dispatchEvent(
-        new StorageEvent("storage", { key: "outpost.games.fishing-session", newValue: JSON.stringify(theirs) }),
-      );
+      window.dispatchEvent(new StorageEvent("storage", { key: "outpost.games.fishing-session", newValue: JSON.stringify(theirs) }));
     });
     expect(status()).not.toHaveTextContent(/another tab/);
     expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
