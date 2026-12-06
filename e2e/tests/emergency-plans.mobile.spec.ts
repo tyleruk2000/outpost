@@ -10,10 +10,10 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 test.describe("Emergency plans on a phone", () => {
   // The saved place it picks is its own: left behind, it was counted by the Maps specs that come after.
-  let hall: string | undefined;
+  let hallId: string | undefined;
   test.afterEach(async ({ page }) => {
-    if (hall) await api(page, "DELETE", `/api/maps/markers/${hall}`).catch(() => undefined);
-    hall = undefined;
+    if (hallId) await api(page, "DELETE", `/api/maps/markers/${hallId}`).catch(() => undefined);
+    hallId = undefined;
   });
 
   test("makes a power cut plan, links a contact and a place, compares supplies, uses it and makes the fridge sheet", async ({ page }) => {
@@ -28,7 +28,7 @@ test.describe("Emergency plans on a phone", () => {
       name: { prefix: "", given: "Ελένη", additional: "", family: "Παπαδοπούλου", suffix: "" },
       phones: [{ value: "+44 7700 900461", label: "mobile" }],
     });
-    hall = (
+    hallId = (
       await api<{ marker: { id: string } }>(page, "POST", "/api/maps/markers", {
         name: "Fellside village hall",
         lat: 54.43218,
