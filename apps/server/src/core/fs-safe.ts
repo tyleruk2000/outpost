@@ -185,18 +185,22 @@ export const CREATE_NEW_NO_FOLLOW = fs.constants.O_WRONLY | fs.constants.O_CREAT
  * name, created exclusively and never through a link, which then takes the name. A link at
  * the name itself is replaced, not followed. The temporary file is removed if anything fails.
  * Resolve the folder (`resolveInsideReal`) before calling.
+ *
+ * With `mode`, the file has exactly that mode, whatever the umask; without, it has what the
+ * umask leaves of read and write for all (0644 under the usual umask, 0600 under a strict one).
  */
-export async function writeOwnFile(file: string, data: string | Uint8Array, mode = 0o644): Promise<void> {
+export async function writeOwnFile(file: string, data: string | Uint8Array, mode?: number): Promise<void> {
   const temporary = temporaryFor(file);
   let handle: fs.promises.FileHandle | undefined;
   try {
-    handle = await fs.promises.open(temporary, CREATE_NEW_NO_FOLLOW, mode);
+    handle = await fs.promises.open(temporary, CREATE_NEW_NO_FOLLOW, mode ?? 0o666);
     await handle.writeFile(data);
     // On the disk before it takes the name, so a power cut leaves the old file or the whole new one.
     await handle.sync().catch(ignoreUnsupportedSync);
     await handle.close();
     handle = undefined;
-    await fs.promises.chmod(temporary, mode).catch(() => undefined);
+    // A file system without modes (FAT, some shares) keeps what it has.
+    if (mode !== undefined) await fs.promises.chmod(temporary, mode).catch(() => undefined);
     await fs.promises.rename(temporary, file);
     await syncFolder(path.dirname(file));
   } catch (error) {
@@ -210,11 +214,11 @@ export async function writeOwnFile(file: string, data: string | Uint8Array, mode
  * `writeOwnFile` for a caller that cannot wait (start-up, a synchronous reader making what it
  * reads): the same temporary name, flush, mode, rename and folder flush.
  */
-export function writeOwnFileSync(file: string, data: string | Uint8Array, mode = 0o644): void {
+export function writeOwnFileSync(file: string, data: string | Uint8Array, mode?: number): void {
   const temporary = temporaryFor(file);
   let fd: number | undefined;
   try {
-    fd = fs.openSync(temporary, CREATE_NEW_NO_FOLLOW, mode);
+    fd = fs.openSync(temporary, CREATE_NEW_NO_FOLLOW, mode ?? 0o666);
     fs.writeFileSync(fd, data);
     try {
       fs.fsyncSync(fd);
@@ -224,10 +228,12 @@ export function writeOwnFileSync(file: string, data: string | Uint8Array, mode =
     fs.closeSync(fd);
     fd = undefined;
     // The mode asked for, whatever the process's umask took off it.
-    try {
-      fs.chmodSync(temporary, mode);
-    } catch {
-      // A file system without modes (FAT, some shares).
+    if (mode !== undefined) {
+      try {
+        fs.chmodSync(temporary, mode);
+      } catch {
+        // A file system without modes (FAT, some shares).
+      }
     }
     fs.renameSync(temporary, file);
     syncFolderSync(path.dirname(file));

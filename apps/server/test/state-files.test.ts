@@ -2,6 +2,7 @@
  * Small files of Outpost's own state are written whole or not at all: under a temporary
  * name, handed to the disk, then renamed over the old (`writeOwnFile` in core/fs-safe.ts).
  */
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -24,6 +25,26 @@ describe("a state file", () => {
 
     writeOwnFileSync(path.join(dir, "token"), "secret\n", 0o600);
     if (process.platform !== "win32") expect(fs.statSync(path.join(dir, "token")).mode & 0o777).toBe(0o600);
+  });
+
+  it("keeps to the umask where no mode is asked for, and to the mode where one is", () => {
+    if (process.platform === "win32") return;
+    const dir = tempDir("outpost-state-");
+    // In a process of its own: a worker cannot set the umask.
+    const script = `import { writeOwnFile, writeOwnFileSync } from ${JSON.stringify(path.join(src, "core/fs-safe.ts"))};
+process.umask(0o077);
+const dir = ${JSON.stringify(dir)};
+writeOwnFileSync(dir + "/sync.json", "{}");
+await writeOwnFile(dir + "/async.json", "{}");
+await writeOwnFile(dir + "/launcher.sh", "#!/bin/sh\\n", 0o755);
+writeOwnFileSync(dir + "/token", "secret", 0o600);`;
+    const run = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8" });
+    expect(run.status, run.stderr).toBe(0);
+    const mode = (name: string) => fs.statSync(path.join(dir, name)).mode & 0o777;
+    expect(mode("sync.json")).toBe(0o600);
+    expect(mode("async.json")).toBe(0o600);
+    expect(mode("launcher.sh")).toBe(0o755);
+    expect(mode("token")).toBe(0o600);
   });
 
   it("removes its temporary file when the new one cannot be put in place, and leaves what was there", () => {

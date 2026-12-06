@@ -169,6 +169,7 @@ describe("what the running one says of itself", () => {
     expect(readInstanceRecord(dataDir)).toEqual({ pid: process.pid, state: "starting", address: null });
     lock.noteAddress("http://localhost:8080");
     expect(readInstanceRecord(dataDir)).toEqual({ pid: process.pid, state: "ready", address: "http://localhost:8080" });
+    if (process.platform !== "win32") expect(fs.statSync(path.join(dataDir, INSTANCE_FILE)).mode & 0o777).toBe(0o600);
     lock.release();
     expect(fs.existsSync(path.join(dataDir, INSTANCE_FILE))).toBe(false);
     lock.release();

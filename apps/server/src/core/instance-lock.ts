@@ -129,7 +129,7 @@ export function takeInstanceLock(dataDir: string, warn: (message: string) => voi
   keepFromOpening(ownFiles);
   const write = (record: InstanceRecord) => {
     try {
-      writeOwnFileSync(infoFile, `${JSON.stringify(record)}\n`);
+      writeOwnFileSync(infoFile, `${JSON.stringify(record)}\n`, 0o600);
     } catch (error) {
       warn(
         `Outpost could not note in ${infoFile} that it is running (${(error as Error).message}); a second start will not be able to name it.`,
