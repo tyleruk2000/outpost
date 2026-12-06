@@ -184,6 +184,17 @@ test.describe("a collection that is a list of documents", () => {
     await expect(page.getByText(/This page links to 3 files/)).toBeVisible();
   });
 
+  test("shows a page that frames another of its archive's pages, without the page in the frame", async ({ page }) => {
+    // An archive's page may be framed only by Outpost itself. The browser holds that against
+    // every frame above it, and a page in the sandbox has no origin of its own, so a page of
+    // the archive inside another is refused. The page around it still shows.
+    await page.goto(`/library/read/${id}/framed`);
+    const outer = page.frameLocator("iframe");
+    await expect(outer.getByRole("heading", { name: "Guide in a frame" })).toBeVisible();
+    await expect.poll(() => page.frames().map((frame) => frame.url())).toContainEqual(expect.stringMatching(/^chrome-error:/));
+    await expect(outer.frameLocator("iframe").getByRole("heading", { name: "Where to start" })).toHaveCount(0);
+  });
+
   test("can still show the collection's own page, which cannot draw its list in the sandbox", async ({ page }) => {
     const errors = watchForErrors(page);
     await page.goto(`/library/read/${id}/home`);

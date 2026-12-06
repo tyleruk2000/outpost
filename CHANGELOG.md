@@ -1321,7 +1321,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - **Downloads and saved web pages never reach a link-local address**, nor where a cloud
   machine keeps its own settings, even with `OUTPOST_ALLOW_PRIVATE_DOWNLOADS=true`.
 - **Reference pages can be framed only by Outpost itself**, and their reports of the page
-  on show go only to Outpost's reader, at whatever address Outpost is opened by.
+  on show go only to Outpost's reader, at whatever address Outpost is opened by. A frame
+  inside an archive page that shows another of its pages is left empty.
 - **Quick search failing to load no longer blanks the app.**
 - **A search-by-meaning import refuses a line over 1 MB.**
 - **The MCP endpoint is switched on only at the computer Outpost runs on**, compares the
@@ -1369,7 +1370,8 @@ tried is in [docs/testing-status.md](docs/testing-status.md).
 - **No language model is included**; answers and Chat need a model server you run, and
   read documents, notes and chapters, not reference collections.
 - **Reference collections need kiwix-serve**; on a portable drive they cannot be opened
-  on Windows.
+  on Windows. An archive page that shows another of its own pages in a frame shows that
+  frame empty, because archive pages may be framed only by Outpost itself.
 - **Maps** use the Protomaps schema only, with no routing; hill shading and contours need
   a terrain download, and new downloads depend on the map source staying available.
 - **Notes** detect conflicts but have no live co-editing.
