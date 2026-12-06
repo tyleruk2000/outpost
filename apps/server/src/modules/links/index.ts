@@ -32,7 +32,7 @@ import type { DownloadRow } from "../downloads/types.ts";
 const SAVED_DIR = "documents/saved";
 /** The most links one request may ask for: a page's worth, not a site's. */
 export const MAX_LINKS = 200;
-const KEPT = "PDF, EPUB, Markdown, plain text and images";
+const KEPT = "PDF, EPUB, Word (.docx), Markdown, plain text and images";
 const ACTIVE = new Set(["queued", "running", "verifying", "paused"]);
 
 const text = (max: number) => z.string().trim().max(max);

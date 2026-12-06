@@ -16,7 +16,7 @@ import { naturalCompare } from "../imports/names.ts";
 import { readOpf } from "./opf.ts";
 
 /** The formats Outpost reads, best first. Calibre often holds several of one book. */
-export const PREFERRED = ["epub", "pdf", "txt", "md", "markdown", "html", "htm"] as const;
+export const PREFERRED = ["epub", "pdf", "docx", "txt", "md", "markdown", "html", "htm"] as const;
 /** Formats Calibre keeps that Outpost does not read, named in the plan so nobody wonders where they went. */
 const OTHER_FORMATS = new Set([
   "mobi",
@@ -26,7 +26,6 @@ const OTHER_FORMATS = new Set([
   "kfx",
   "fb2",
   "fbz",
-  "docx",
   "doc",
   "odt",
   "rtf",

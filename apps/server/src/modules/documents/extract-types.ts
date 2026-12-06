@@ -4,7 +4,7 @@
  */
 
 /** File families that have text to read. Images never reach the worker. */
-export type ExtractKind = "pdf" | "markdown" | "html" | "text" | "epub";
+export type ExtractKind = "pdf" | "markdown" | "html" | "text" | "epub" | "docx";
 
 /**
  * How much of their PDFs the extraction and OCR workers may hold between them. A PDF is

@@ -191,6 +191,8 @@ export function TextViewer({ document, downloadUrl }: { document: DocumentDto; d
       <div className={`${markdown ? "max-w-[68rem]" : "max-w-[48rem]"} px-5 pt-6 pb-16 md:px-10 md:pt-8`}>
         <p className="mb-8 max-w-[48rem] border-b border-border pb-4 text-small text-ink-muted">
           This is the text Outpost read from the {document.ext === "txt" ? "text" : kind.label} file, without its original layout.{" "}
+          {/* What a person should know of the reading (cut short, read as plain text) is said where they read it. */}
+          {document.extraction === "done" && document.extractionDetail ? <>{document.extractionDetail} </> : null}
           <a
             href={downloadUrl}
             className="inline-flex min-h-6 items-center font-medium text-primary underline decoration-1 underline-offset-[0.2em] hover:decoration-2 pointer-coarse:min-h-11"

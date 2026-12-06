@@ -107,13 +107,13 @@ describe("saving a file that a reference page links to", { timeout: 60_000 }, ()
         { url: site.url("/one.pdf"), title: "One" },
         { url: site.url("/two.pdf"), title: "Two" },
         { url: site.url("/three.pdf") },
-        { url: "https://example.org/notes.docx" },
+        { url: "https://example.org/notes.doc" },
       ],
     });
     expect(many.status).toBe(200);
     expect(many.body.queued).toHaveLength(2);
     expect(many.body.already).toBe(1);
-    expect(many.body.refused).toEqual([{ url: "https://example.org/notes.docx", reason: expect.stringMatching(/PDF/) }]);
+    expect(many.body.refused).toEqual([{ url: "https://example.org/notes.doc", reason: expect.stringMatching(/PDF/) }]);
     for (const download of many.body.queued) await settled(app, download.id);
     expect((await app.api("GET", "/api/documents")).body.total).toBe(3);
   });

@@ -381,7 +381,7 @@ describe("what is accepted", () => {
     expect(status).toBe(200);
     const byName = Object.fromEntries(body.results.map((result: { originalName: string }) => [result.originalName, result]));
     expect(byName["setup.exe"]).toMatchObject({ status: "rejected", code: "unsupported" });
-    expect(byName["setup.exe"].reason).toMatch(/\.exe file.*Supported types: PDF, EPUB, Markdown/);
+    expect(byName["setup.exe"].reason).toMatch(/\.exe file.*Supported types: PDF, EPUB, Word \(\.docx\), Markdown/);
     expect(byName["fake.pdf"]).toMatchObject({ status: "rejected", code: "unsupported" });
     expect(byName["fake.pdf"].reason).toContain("named like a PDF, but its contents are not one");
     expect(byName["binary.txt"]).toMatchObject({ status: "rejected", code: "unsupported" });

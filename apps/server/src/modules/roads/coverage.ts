@@ -4,16 +4,23 @@
  * whether each has roads kept. Local and quick: no network is read into memory and nothing
  * is asked of anyone, so the route screen can say "France has no roads yet" before a person
  * presses Plan route.
+ *
+ * A point counts for the country whose kept roads actually hold it (reach-cells.ts), before
+ * the outlines are asked: an enclave, or an area a provider's extract holds that the outlines
+ * give another country, is covered by the file that has its roads.
  */
 import type { RoadCoverageCountry, RoadCoverageResponse, RoadMissingCountry, RoadNetworkBuilding, RoadNetworkDto } from "@outpost/shared";
 import { countryOf } from "../layers/countries.ts";
 import { countryOfPoint, inNorthernIreland } from "./countries.ts";
 import { meters } from "./graph.ts";
+import { countryByFiles, type ReachCells, reachHolds } from "./reach-cells.ts";
 
 /** Between samples along a line: small enough to see the narrowest sea crossings (Dover to Calais is 33 km). */
 const STEP_M = 5_000;
 /** At most this many samples a line, so a line across a continent stays quick. */
 const MOST_SAMPLES = 600;
+/** How near a route's point must be to a network's roads, in its cells (about 1 km each), to be reached by them. */
+const NEAR_CELLS = 5;
 /** How far a point may lie outside a network's box, in degrees, and still count as in it (outlines are a few km out). */
 const BOX_SLACK = 0.15;
 
@@ -30,9 +37,15 @@ interface LatLon {
   lon: number;
 }
 
+/** Which country's roads a point needs: the outlines' answer unless told otherwise (`countryByFiles`). */
+export type CountryAt = (lat: number, lon: number) => string | null;
+
 /** The points and the samples between each and the next, in route order. */
-export function samplesAlong(points: readonly LatLon[]): { samples: Sample[]; pointCountries: Array<string | null>; seaCrossing: boolean } {
-  const pointCountries = points.map((p) => countryOfPoint(p.lat, p.lon));
+export function samplesAlong(
+  points: readonly LatLon[],
+  countryAt: CountryAt = countryOfPoint,
+): { samples: Sample[]; pointCountries: Array<string | null>; seaCrossing: boolean } {
+  const pointCountries = points.map((p) => countryAt(p.lat, p.lon));
   const samples: Sample[] = [];
   let seaCrossing = false;
   points.forEach((point, index) => {
@@ -46,7 +59,7 @@ export function samplesAlong(points: readonly LatLon[]): { samples: Sample[]; po
       const t = i / steps;
       const lat = point.lat + (next.lat - point.lat) * t;
       const lon = point.lon + (next.lon - point.lon) * t;
-      const country = countryOfPoint(lat, lon);
+      const country = countryAt(lat, lon);
       samples.push({ lat, lon, country, segment: index });
       if (country === null) sea = true;
       else {
@@ -98,14 +111,26 @@ export function missingCountry(code: string, regionOf: (code: string) => string 
 const inBox = (box: [number, number, number, number], lat: number, lon: number) =>
   lon >= box[0] - BOX_SLACK && lon <= box[2] + BOX_SLACK && lat >= box[1] - BOX_SLACK && lat <= box[3] + BOX_SLACK;
 
+type CoverageNetwork = Pick<RoadNetworkDto, "name" | "country" | "bbox" | "available" | "dataDate"> & {
+  northernIreland?: boolean;
+  /** Where its roads are, when known (reach-cells.ts). */
+  cells?: ReachCells | null;
+};
+
+/** The country whose kept roads hold a point, else the outlines' answer (`countryByFiles`). */
+export function countryAmong(networks: readonly CoverageNetwork[]): CountryAt {
+  const files = networks.filter((n) => n.available).map((n) => ({ country: n.country, cells: n.cells ?? null }));
+  return (lat, lon) => countryByFiles(lat, lon, countryOfPoint(lat, lon), files);
+}
+
 /** Coverage of a route's points: the country of each, and each country it touches with where its roads stand. */
 export function coverageOf(
   points: readonly LatLon[],
-  networks: readonly (Pick<RoadNetworkDto, "name" | "country" | "bbox" | "available" | "dataDate"> & { northernIreland?: boolean })[],
+  networks: readonly CoverageNetwork[],
   building: readonly RoadNetworkBuilding[],
   regionOf: (code: string) => string | null,
 ): RoadCoverageResponse {
-  const { samples, pointCountries, seaCrossing } = samplesAlong(points);
+  const { samples, pointCountries, seaCrossing } = samplesAlong(points, countryAmong(networks));
   // Northern Ireland's roads are in a network whose junctions reach it (the United Kingdom's, Ireland and Northern Ireland's), never in Great Britain's.
   const reachingNi = networks.filter((n) => n.available && n.northernIreland);
   const countries: RoadCoverageCountry[] = countriesInOrder(samples).map((code) => {
@@ -122,7 +147,10 @@ export function coverageOf(
     // Kept, but does what is kept reach the points in it? (Points only: the road between may well go round a part not kept.) A network with no box is taken as the whole country.
     const covering = (s: Sample) => (code === "GB" && inNorthernIreland(s.lat, s.lon) ? reachingNi : ownKept);
     const outside = samples.some(
-      (s) => s.segment === -1 && s.country === code && !covering(s).some((n) => !n.bbox || inBox(n.bbox, s.lat, s.lon)),
+      (s) =>
+        s.segment === -1 &&
+        s.country === code &&
+        !covering(s).some((n) => (n.cells ? reachHolds(n.cells, s.lat, s.lon, NEAR_CELLS) : !n.bbox || inBox(n.bbox, s.lat, s.lon))),
     );
     if (outside) return { ...base, state: "part", parts: kept.map((n) => n.name), progress: failed };
     // The United Kingdom's roads kept for Great Britain alone, and no point of the route in Northern Ireland: say Great Britain.

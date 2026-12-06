@@ -1,16 +1,32 @@
 # The library, and PDFs made in Outpost
 
-The library holds the files you add: PDFs, EPUB books, Markdown, text, HTML, pictures and
-audio. Each is checked to be what its name says, refused if the library already holds
+The library holds the files you add: PDFs, EPUB books, Word documents (.docx), Markdown,
+text, HTML, pictures and audio. Each is checked to be what its name says, refused if the library already holds
 the same bytes, read for search ([search.md](search.md)), and included in backups and
 on portable drives.
 
 ## Reading
 
-A document Outpost draws as text (an EPUB, Markdown, text or a web page) has **Text** in
+A document Outpost draws as text (an EPUB, a Word document, Markdown, text or a web page) has **Text** in
 its top bar: typeface, size and spacing, the same choices as **Settings → Appearance**,
 kept on this device (the size is for all of Outpost). A PDF keeps its own pages; use its
 zoom.
+
+## Word documents
+
+A Word document (.docx) is kept as it is and read for search: its words, headings, lists
+and tables, and its footnotes. Outpost shows the text it read, under the document's headings;
+pictures, page layout, comments, hidden text and deleted tracked changes are left out, and
+**Download the original** gives back the file itself to open in a word processor. The older
+Word format (.doc) is not read; save it again as .docx.
+
+A small document (up to 512 kB of text and formatting in a part) is read with
+[mammoth](https://github.com/mwilliamson/mammoth.js) (BSD licence). A larger one, such as a
+long report or a book, is read by Outpost itself a piece at a time: it comes through as
+text with its headings, list items as lines, and each table row as one line with its cells
+side by side (tables are flattened), and its note says so. The first 4 million characters
+are kept. Either way the reading stays under about 300 MB of memory, and a damaged or
+hostile file built to fill memory stops with a message instead. Nothing is fetched.
 
 ## Suggested for where you live
 
@@ -106,8 +122,8 @@ title. Books brought in before this are made findable by their series once, by a
    they are** (no extra space, but unreadable while that drive is disconnected), then
    **Add**.
 
-Each book brings one file: EPUB, else PDF, else text, Markdown or HTML. A book with only
-MOBI, AZW3 or DOCX is left out; convert it to EPUB in Calibre. Books already in the
+Each book brings one file: EPUB, else PDF, else Word (.docx), else text, Markdown or HTML.
+A book with only MOBI or AZW3 is left out; convert it to EPUB in Calibre. Books already in the
 library are skipped, so reading the library again adds only what is new. Up to 20,000
 books per import. A book used where it is offers **Remove from Outpost only**, leaving
 its file. Symbolic links in the Calibre folder are never followed; such a book is listed

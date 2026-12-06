@@ -15,6 +15,24 @@ const STALL_TIMEOUT_MS = 5 * 60_000;
 const TOTAL_TIMEOUT_MS = 60 * 60_000;
 /** JavaScript heap a worker may use. Past this it is stopped instead of the server. */
 const WORKER_HEAP_MB = 1024;
+/**
+ * A Word document's worker gets less: its reading is held well under this by its own limits
+ * (extract-docx.ts), so this is only a last line. The young generation is kept small for every
+ * worker, so short-lived garbage is collected before it grows the process.
+ */
+const DOCX_HEAP_MB = 384;
+
+/**
+ * Whether the workers' heap limits are in force. A process started with
+ * `--max-old-space-size` (on its command line or in NODE_OPTIONS) gives that limit to every
+ * worker in it, whatever `resourceLimits` says, and V8 takes it only at start, so it cannot be
+ * taken back here. The documents module says so once in the log when it is set
+ * (docs/development/server-modules.md).
+ */
+export function workerHeapLimitsHold(argv: readonly string[] = process.execArgv, nodeOptions = process.env.NODE_OPTIONS ?? ""): boolean {
+  return ![...argv, ...nodeOptions.split(/\s+/)].some((flag) => /^--max[-_]old[-_]space[-_]size\b/.test(flag));
+}
+const YOUNG_MB = 32;
 
 /** An extraction that did not produce text. The message is written for people. */
 export class ExtractionFailure extends Error {
@@ -43,7 +61,10 @@ export function runExtraction(request: ExtractRequest, options: RunOptions): Pro
     }
     const worker = new Worker(workerUrl(new URL("./extract.worker.ts", import.meta.url), "extract"), {
       workerData: request,
-      resourceLimits: { maxOldGenerationSizeMb: WORKER_HEAP_MB },
+      resourceLimits: {
+        maxOldGenerationSizeMb: request.kind === "docx" ? DOCX_HEAP_MB : WORKER_HEAP_MB,
+        maxYoungGenerationSizeMb: YOUNG_MB,
+      },
     });
 
     let settled = false;

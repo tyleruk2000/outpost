@@ -93,7 +93,11 @@ A worker is `<name>.worker.ts` beside its module, found with `workerUrl`
 (`core/paths.ts`), bundled to `workers/<name>.mjs`. A worker's heap limit is a last line,
 not a guarantee: running out during one large allocation ends the process. So bound what
 a worker reads by counting (as the GPX reader does), or use a child process (as
-`imports/convert-host.ts` does) ([security.md](../security.md#files-people-upload)). Run
+`imports/convert-host.ts` does) ([security.md](../security.md#files-people-upload)).
+A worker's `resourceLimits` do not hold in a process started with `--max-old-space-size`
+(on its command line or in NODE_OPTIONS, as some development shells set): V8 gives that limit
+to every worker. Run the server, and tests that measure memory, without it; the documents
+module logs a warning when it is set, and the memory tests run in a child process without it. Run
 from source, a worker compiles WebAssembly as it starts; see `core/v8-flags.ts`.
 
 ### Search

@@ -17,9 +17,9 @@ export const documentKeys = {
 
 /** What the file picker offers. The server decides for itself; this only saves people a wasted upload. */
 export const ACCEPTED_FILES =
-  ".pdf,.epub,.md,.markdown,.txt,.csv,.json,.html,.htm,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp3,.m4a,.m4b,.aac,.ogg,.oga,.opus,.flac,.wav";
+  ".pdf,.epub,.docx,.md,.markdown,.txt,.csv,.json,.html,.htm,.png,.jpg,.jpeg,.gif,.webp,.svg,.mp3,.m4a,.m4b,.aac,.ogg,.oga,.opus,.flac,.wav";
 export const SUPPORTED_TYPES =
-  "PDF, EPUB, Markdown, plain text, HTML, CSV, JSON, images (PNG, JPEG, GIF, WebP, SVG), and audio (MP3, M4A, M4B, AAC, Ogg, Opus, FLAC, WAV)";
+  "PDF, EPUB, Word (.docx), Markdown, plain text, HTML, CSV, JSON, images (PNG, JPEG, GIF, WebP, SVG), and audio (MP3, M4A, M4B, AAC, Ogg, Opus, FLAC, WAV)";
 
 export const typeLabels: Record<DocumentType, { label: string; plural: string; icon: LucideIcon }> = {
   pdf: { label: "PDF", plural: "PDFs", icon: FileText },
@@ -27,6 +27,7 @@ export const typeLabels: Record<DocumentType, { label: string; plural: string; i
   markdown: { label: "Markdown", plural: "Markdown", icon: FileType },
   text: { label: "Text", plural: "Text", icon: FileType },
   html: { label: "HTML", plural: "HTML pages", icon: FileCode },
+  docx: { label: "Word", plural: "Word documents", icon: FileText },
   image: { label: "Image", plural: "Images", icon: Image },
   audio: { label: "Recording", plural: "Audiobooks", icon: Headphones },
 };

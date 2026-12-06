@@ -25,9 +25,13 @@ const MiB = 1024 * 1024;
  * - `maps.country-file.read`, `layers.import`: the PBF reader's memory grows with what
  *   matched; Ohio's nearby places took 650 MB.
  * - `roads.build`: Great Britain 367 MB at most on a Pi, France 852 MB.
+ * - `roads.reach`: reads a built network's file whole, in a worker (France's is a few hundred MB).
  * - `semantic.index`: the built-in model, about 430 MiB seen once, worker heap 512 MB.
- * - `document.extract`: a worker with a 1 GB heap; heavy only for a PDF or an EPUB, which
- *   can be hundreds of megabytes to read. Text, Markdown, HTML and audio tags are not.
+ * - `document.extract`: a worker with a 1 GB heap (384 MB for a Word document); heavy only
+ *   for a PDF, an EPUB or a Word document, which can be hundreds of megabytes to read. A Word
+ *   document is held under about 300 MB by its own limits (extract-docx.ts: mammoth only up
+ *   to 512 kB of XML a part, 142 to 191 MB measured at that; larger ones read a piece at a
+ *   time, 183 MB measured for 100 MB of XML). Text, Markdown, HTML and audio tags are not heavy.
  * - `document.ocr`: a worker with a 1 GB heap, plus decoded pictures of up to 40 MP.
  *
  * Not here: `streets.build`. Outpost's task only follows a Valhalla build, which runs in the
@@ -42,6 +46,7 @@ export const HEAVY_JOB_TYPES: ReadonlySet<string> = new Set([
   "maps.country-file.read",
   "layers.import",
   "roads.build",
+  "roads.reach",
   "semantic.index",
   "document.extract",
   "document.ocr",

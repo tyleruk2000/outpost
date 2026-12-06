@@ -47,7 +47,8 @@ describe("file types", () => {
     expect(accepts("a.csv", "a,b\n1,2")).toBe(true);
     expect(accepts("a.htm", "<p>hi</p>")).toBe(true);
     expect(accepts("a.txt", Buffer.from([0xff, 0xfe, 0x41, 0x00]))).toBe(false);
-    expect(accepts("a.docx", "PK\u0003\u0004")).toBe(false);
+    expect(accepts("a.docx", "PK\u0003\u0004")).toBe(true);
+    expect(accepts("a.doc", "PK\u0003\u0004")).toBe(false);
     expect(accepts("archive.tar.gz", "x")).toBe(false);
   });
 

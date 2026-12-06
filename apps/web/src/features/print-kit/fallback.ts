@@ -15,7 +15,8 @@
  */
 import type { Bidi } from "bidi-js";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
-import { hasRightToLeft, visualPieces } from "./order";
+import type { lineStarts } from "./lines";
+import { hasRightToLeft, paragraphIsRightToLeft, visualLines, visualPieces } from "./order";
 
 /** The code points Atkinson Hyperlegible Next Regular has, as ranges (worked out from the font file with fontkit). */
 const PRINT_COVERAGE: ReadonlyArray<readonly [number, number]> = [
@@ -171,6 +172,10 @@ export interface RightToLeft {
    * drawn another way (rtl.ts draws the letters as shapes); null leaves it to `<tspan>`s.
    */
   drawText?: (open: string, words: string) => { svg: string; fonts: FallbackFont[] } | null;
+  /** The width pdfmake will give some words in a font (book's own when undefined), bold or not, at a size; NaN when its font is not loaded. */
+  measure?: (text: string, font: FallbackFont | undefined, bold: boolean, size: number) => number;
+  /** Where a paragraph's lines start (lines.ts), loaded with the rest of this only when a document has Arabic or Hebrew. */
+  lineStarts?: typeof lineStarts;
 }
 
 /** Words cut into runs for their fonts, Arabic and Hebrew words put in drawn order first when `rtl` is given. */
@@ -183,6 +188,140 @@ export function orderedRuns(text: string, rtl?: RightToLeft): Array<{ text: stri
 
 /** Whether a document has right-to-left words: its fallback fonts include Arabic or Hebrew. */
 export const needsRightToLeft = (fonts: ReadonlySet<FallbackFont>): boolean => fonts.has("NotoSansArabic") || fonts.has("NotoSansHebrew");
+
+/** An Arabic or Hebrew letter, or a mark or joiner, as order.ts keeps in a word. */
+const RTL_LETTER = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Mn}\u200c\u200d]/u;
+
+type Margins = number | [number, number] | [number, number, number, number];
+/** Left plus right of pdfmake's margins, however they are given. */
+const across = (margins: unknown): number => {
+  if (typeof margins === "number") return 2 * margins;
+  if (Array.isArray(margins) && margins.length === 2) return 2 * Number(margins[0]);
+  if (Array.isArray(margins) && margins.length === 4) return Number(margins[0]) + Number(margins[2]);
+  return 0;
+};
+/** Keys of a paragraph the kit can break into lines itself; anything else (italics, spacing, justified) is left to pdfmake. */
+const BREAKABLE_KEYS = new Set([
+  "text",
+  "margin",
+  "fontSize",
+  "bold",
+  "color",
+  "font",
+  "alignment",
+  "lineHeight",
+  "headlineLevel",
+  "style",
+]);
+
+/**
+ * A right-to-left paragraph across the measure (owner's decision, 6 December 2026), broken
+ * into lines here with the fonts pdfmake will use (lines.ts), each line put in drawn order with
+ * the paragraph's levels (order.ts `visualLines`), so a wrapped passage reads its lines in
+ * order. A paragraph that reads right to left is set against the right edge. Null for anything
+ * else, which is handled as before: one that fits on one line, one with styles the kit does not
+ * measure (italics), or one whose fonts are not loaded.
+ */
+function brokenParagraph(
+  record: Record<string, unknown>,
+  width: number,
+  rtl: RightToLeft,
+  defaults: { fontSize: number; font: string | undefined },
+): { node: Record<string, unknown>; fonts: FallbackFont[] } | null {
+  const { measure, lineStarts } = rtl;
+  if (!measure || !lineStarts || Object.keys(record).some((key) => !BREAKABLE_KEYS.has(key))) return null;
+  if (record.font !== undefined && record.font !== defaults.font) return null;
+  if (record.alignment !== undefined && record.alignment !== "left" && record.alignment !== "right") return null;
+  // Words as `rich` gives them: a string, runs, or one run holding runs ({ text: [...] }).
+  const inner = record.text as { text?: unknown } | null;
+  const given =
+    inner && typeof inner === "object" && !Array.isArray(inner) && Object.keys(inner).length === 1 && Array.isArray(inner.text)
+      ? inner.text
+      : record.text;
+  const runs = typeof given === "string" ? [given] : Array.isArray(given) ? (given as unknown[]) : null;
+  if (!runs) return null;
+  // Runs of plain words, or bold ones: what `rich` gives.
+  const parts: Array<{ text: string; bold: boolean }> = [];
+  for (const run of runs) {
+    if (typeof run === "string") parts.push({ text: run, bold: record.bold === true });
+    else if (run && typeof run === "object" && typeof (run as { text?: unknown }).text === "string") {
+      const { text, bold, ...rest } = run as { text: string; bold?: unknown };
+      if (Object.keys(rest).length > 0) return null;
+      parts.push({ text, bold: bold === undefined ? record.bold === true : bold === true });
+    } else return null;
+  }
+  const text = parts.map((part) => part.text).join("");
+  if (!hasRightToLeft(text)) return null;
+  const size = typeof record.fontSize === "number" ? record.fontSize : defaults.fontSize;
+  const usable = width - (Array.isArray(record.margin) ? across(record.margin) : typeof record.margin === "number" ? 2 * record.margin : 0);
+  const boldAt = new Uint8Array(text.length);
+  let at = 0;
+  for (const part of parts) {
+    boldAt.fill(part.bold ? 1 : 0, at, at + part.text.length);
+    at += part.text.length;
+  }
+  // A piece's width as pdfmake will measure it: by runs of one weight, each in the font that has its letters.
+  // How the words will be set: an Arabic or Hebrew word whole in its font (order.ts gives fontkit each one alone),
+  // anything else in runs for the fonts that have its letters, one weight at a time.
+  const setAs = (piece: string, rtlWord: boolean) =>
+    rtlWord ? [{ text: piece, font: fallbackFor(piece.codePointAt(0)!) as FallbackFont | undefined }] : fontRuns(piece);
+  const widthOf = (start: number, end: number) => {
+    let total = 0;
+    for (let from = start; from < end; ) {
+      const rtlWord = RTL_LETTER.test(text[from]!);
+      let to = from + 1;
+      while (to < end && boldAt[to] === boldAt[from] && RTL_LETTER.test(text[to]!) === rtlWord) to += 1;
+      for (const run of setAs(text.slice(from, to), rtlWord)) total += measure(run.text, run.font, boldAt[from] === 1, size);
+      from = to;
+    }
+    return total;
+  };
+  if (!(widthOf(0, text.length) >= 0)) return null;
+  const readsRight = paragraphIsRightToLeft(rtl.bidi, text);
+  // Broken, then checked as it will be set: should a line come out wider than the measure (a word's spaces set in
+  // another font once in drawn order), it is broken again across a measure narrower by as much.
+  let measureLeft = usable;
+  let starts: number[] = [0];
+  let lines: ReturnType<typeof visualLines> = [];
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    starts = lineStarts(text, measureLeft, (start, end) => {
+      let content = end;
+      while (content > start && /[ \t]/.test(text[content - 1]!)) content -= 1;
+      const whole = widthOf(start, end);
+      return { width: whole, trailing: whole - widthOf(start, content) };
+    });
+    lines = visualLines(rtl.bidi, text, starts, (index) => boldAt[index]!);
+    const widest = Math.max(
+      ...lines.map((line) =>
+        line.reduce(
+          (sum, piece) =>
+            sum + setAs(piece.text, piece.rtl).reduce((width, run) => width + measure(run.text, run.font, piece.style === 1, size), 0),
+          0,
+        ),
+      ),
+    );
+    if (widest <= usable - 0.25 || starts.length === 1) break;
+    measureLeft -= widest - (usable - 0.25);
+  }
+  if (starts.length === 1 && !readsRight) return null;
+  const fonts = new Set<FallbackFont>();
+  const pieces: Array<string | { text: string; font?: FallbackFont; bold?: boolean }> = [];
+  lines.forEach((line, index) => {
+    if (index > 0) pieces.push("\n");
+    for (const piece of line) {
+      const bold = piece.style === 1;
+      for (const run of setAs(piece.text, piece.rtl)) {
+        if (run.font) fonts.add(run.font);
+        pieces.push({ text: run.text, ...(run.font ? { font: run.font } : {}), ...(bold ? { bold: true } : {}) });
+      }
+    }
+  });
+  const { text: _words, bold: _bold, ...rest } = record;
+  return {
+    node: { ...rest, ...(readsRight && record.alignment === undefined ? { alignment: "right" } : {}), text: pieces },
+    fonts: [...fonts],
+  };
+}
 
 /**
  * A document with every run of text the typeface cannot set given a fallback font, and
@@ -240,12 +379,37 @@ export function withFallbacks(doc: TDocumentDefinitions, rtl?: RightToLeft): { d
       for (const run of runs) if (run.font) fonts.add(run.font);
       return `${open}${runs.map((run) => (run.font ? `<tspan font-family="${run.font}">${encodeXml(run.text)}</tspan>` : encodeXml(run.text))).join("")}${close}`;
     });
-  const walk = (node: unknown): unknown => {
-    if (typeof node === "string") return needsFallback(node) ? { text: split(node) } : node;
+  const page = doc.pageSize as { width?: unknown } | undefined;
+  const pageWidth = page && typeof page === "object" && typeof page.width === "number" ? page.width : undefined;
+  const style = (doc.defaultStyle ?? {}) as { fontSize?: unknown; font?: unknown };
+  const defaults = {
+    fontSize: typeof style.fontSize === "number" ? style.fontSize : 12,
+    font: typeof style.font === "string" ? style.font : undefined,
+  };
+  // `width` is the measure a block runs across when it is a paragraph across the page (not in a table, a column or a
+  // list, whose width only pdfmake works out); undefined otherwise.
+  const walk = (node: unknown, width?: number): unknown => {
+    if (typeof node === "string") {
+      if (width !== undefined && rtl && hasRightToLeft(node)) {
+        const broken = brokenParagraph({ text: node }, width, rtl, defaults);
+        if (broken) {
+          for (const font of broken.fonts) fonts.add(font);
+          return broken.node;
+        }
+      }
+      return needsFallback(node) ? { text: split(node) } : node;
+    }
     if (typeof node === "function") return (...args: unknown[]) => walk((node as (...a: unknown[]) => unknown)(...args));
-    if (Array.isArray(node)) return node.map(walk);
+    if (Array.isArray(node)) return node.map((child) => walk(child, width));
     if (!node || typeof node !== "object") return node;
     const record = { ...(node as Record<string, unknown>) };
+    if (width !== undefined && rtl && "text" in record) {
+      const broken = brokenParagraph(record, width, rtl, defaults);
+      if (broken) {
+        for (const font of broken.fonts) fonts.add(font);
+        return broken.node;
+      }
+    }
     if (typeof record.svg === "string") record.svg = svgWords(record.svg);
     if ("text" in record) {
       if (typeof record.text === "string") {
@@ -254,15 +418,22 @@ export function withFallbacks(doc: TDocumentDefinitions, rtl?: RightToLeft): { d
       // Words given as one run of their own ({ text: [...] }, as `rich` gives a table cell): its runs are looked at too.
       else if (record.text && typeof record.text === "object") record.text = inline(record.text);
     }
-    for (const key of ["stack", "columns", "ul", "ol", "section", "content", "header", "footer"])
-      if (key in record) record[key] = walk(record[key]);
+    if ("section" in record) {
+      // A section runs across its own page, which may be turned or have margins of its own.
+      const own = record.pageSize as { width?: unknown; height?: unknown } | undefined;
+      const sectionWidth = own && typeof own.width === "number" ? own.width : pageWidth !== undefined ? pageWidth : undefined;
+      const margins = (record.pageMargins ?? doc.pageMargins) as Margins | undefined;
+      record.section = walk(record.section, sectionWidth === undefined ? undefined : sectionWidth - across(margins ?? 40));
+    }
+    if ("stack" in record) record.stack = walk(record.stack, width === undefined ? undefined : width - across(record.margin));
+    for (const key of ["columns", "ul", "ol", "content", "header", "footer"]) if (key in record) record[key] = walk(record[key]);
     if (record.table && typeof record.table === "object") {
       const table = record.table as { body?: unknown[][] };
-      record.table = { ...table, body: table.body?.map((row) => row.map(walk)) };
+      record.table = { ...table, body: table.body?.map((row) => row.map((cell) => walk(cell))) };
     }
     return record;
   };
-  const content = walk(doc.content) as Content;
+  const content = walk(doc.content, pageWidth === undefined ? undefined : pageWidth - across(doc.pageMargins ?? 40)) as Content;
   const header = doc.header ? walk(doc.header) : doc.header;
   const footer = doc.footer ? walk(doc.footer) : doc.footer;
   return { doc: { ...doc, content, header: header as never, footer: footer as never }, fonts };

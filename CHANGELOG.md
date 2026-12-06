@@ -110,10 +110,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 #### Document library
 
-- Uploads of PDF, EPUB, Markdown, text, CSV, JSON, HTML and images: type checked by
+- Uploads of PDF, EPUB, Word (.docx), Markdown, text, CSV, JSON, HTML and images: type checked by
   content, duplicates found by checksum, originals kept unchanged.
-- Text extracted for search from PDF (by page), EPUB, Markdown, HTML and text, in a
-  worker thread. PDFs are read in pieces as their pages need them, for text and for OCR,
+- Text extracted for search from PDF (by page), EPUB, Word (.docx), Markdown, HTML and
+  text, in a worker thread. PDFs are read in pieces as their pages need them, for text and for OCR,
   not loaded whole first; the PDFs being read at once hold at most 512 MB between them,
   and one that would go past that waits, saying so.
 - An EPUB reader: contents with cover, the book's table of contents, chapters in order,
@@ -779,6 +779,16 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   (`0029_learning_progress`).
 - **Import from Calibre** under Library: copy the books or use them in place; the Calibre
   folder is only read. Search and the library's list find a book by its series.
+- **Word documents** (.docx) in the library: words, headings, lists and tables read for
+  search and shown as text, pictures left out; hidden, deleted and moved-away text and
+  comments are not read. A document of up to 512 kB of XML a part is read with mammoth
+  1.13.0 (BSD-2-Clause), measured at under 200 MB at that size; a larger one (or one
+  mammoth cannot read) is read by Outpost itself a piece at a time (under 200 MB measured,
+  structure counted as words, nesting limited), as text with its headings, a
+  table a row to a line, and the first 4 million characters kept. The archive is read only
+  through Outpost's own zip reader, each part's size taken from a budget before it is read,
+  so a zip bomb is read in bounded memory or refused. A damaged file says so plainly.
+  Calibre books with only a .docx are now brought in.
 
 #### Catalogue additions (17 November 2026)
 
@@ -847,6 +857,26 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   `.env` has no `TZ`. Backup file names and logs stay in UTC.
 
 ### Changed
+
+- **Right-to-left paragraphs wrap in the right order on paper** (owner's decision, 6
+  December): an Arabic or Hebrew paragraph across the page is broken into lines by Outpost
+  itself, measured in the fonts pdfmake sets it in, and each line ordered on its own, so its
+  lines read top to bottom; it is set against the right edge. Figures and Latin words inside
+  keep their order. A passage in a table cell is ordered as one line, as before. pdfmake is
+  not patched.
+
+- **A point belongs to the file that holds it** (owner's decision, 6 December): which
+  country's roads a route needs, and which country Map data names for a point, go by the
+  country outlines unless that country's kept roads do not reach the point and another kept
+  network's roads run through it (each network records where its roads are as it is built;
+  older ones once, by a task). An enclave such as Baarle-Hertog is covered by Belgium's
+  roads; a place whose country has no roads kept is still asked for. Outpost says nothing
+  about borders.
+
+- **The old way of installing a region's roads is gone**: routes come only from a country's
+  source file. On the first start after updating, a road download made the old way that
+  never finished is cleared with its partial file (add the region's routes again under Map
+  data); a finished one stays in the history. Kept files are never removed.
 
 - **At rest Outpost costs close to nothing**: no fixed-tick timers on the server but a
   few outside checks; one shared keep-alive for live streams; missing drives looked for
