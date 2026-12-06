@@ -206,16 +206,6 @@ export function driveRunning(dataDir: string, ownDataDir: string): boolean {
 /** What building onto, or merging from, a drive whose own Outpost is running is refused with. */
 export const DRIVE_RUNNING_MESSAGE = "Outpost is running from this drive. Stop it there first (close its window), then try again.";
 
-/** True when a process of that number is running (one we may not signal is running too). */
-export function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-}
-
 /** Whether an Outpost answers at `address`, asked once with a short limit. */
 export async function answersAt(address: string, timeoutMs = 1000): Promise<boolean> {
   try {
@@ -237,7 +227,6 @@ export interface SecondStartOptions {
   /** Opens the computer's browser; given an address `safeAddress` made. */
   open(address: string): Promise<void>;
   answers?: (address: string) => Promise<boolean>;
-  alive?: (pid: number) => boolean;
 }
 
 export interface SecondStart {
@@ -249,14 +238,25 @@ export interface SecondStart {
 }
 
 /**
- * What a second start does once it finds the folder taken: names the one running, waits a
- * while for one still starting, opens it when asked to, and says what can be cleared when the
- * lock is held by nothing that runs (a file system that keeps locks as files). Never deletes
- * anything itself.
+ * What to say when the lock is held but no Outpost answers for it. A held lock means some
+ * process holds it now, here or (through a shared folder) in another container or on another
+ * computer, where this one cannot see whether it runs; so nothing is said to be safe to delete.
+ */
+function heldLines(dataDir: string): string[] {
+  return [
+    `Outpost cannot start: another process still holds the lock on its data folder (${dataDir}).`,
+    "It may be Outpost running in another container, or on another computer that uses the same folder. Stop that one, then start Outpost again.",
+    "Only if you are sure nothing else uses this folder: restarting this computer (or disconnecting the drive and connecting it again) clears a lock left behind.",
+  ];
+}
+
+/**
+ * What a second start does once it finds the folder taken: waits a while for one still
+ * starting, opens it when asked to and it answers, and otherwise says that another process
+ * holds the folder and how to stop it. Never deletes anything.
  */
 export async function secondStart(refused: AlreadyRunning, options: SecondStartOptions): Promise<SecondStart> {
   const answers = options.answers ?? answersAt;
-  const alive = options.alive ?? processAlive;
   const pollMs = options.pollMs ?? 500;
   let record = refused.record;
   if (options.openWanted && !record?.address) {
@@ -264,42 +264,24 @@ export async function secondStart(refused: AlreadyRunning, options: SecondStartO
     while (Date.now() < until && !record?.address) {
       await new Promise((resolve) => setTimeout(resolve, pollMs));
       record = readInstanceRecord(refused.dataDir) ?? record;
-      if (record?.pid && !alive(record.pid)) break;
     }
   }
   const address = record?.address ?? null;
-  const pidGone = record?.pid ? !alive(record.pid) : false;
-  const answering = address ? await answers(address) : false;
-
-  if (pidGone && !answering) {
-    const lock = path.join(refused.dataDir, LOCK_FILE);
-    const info = path.join(refused.dataDir, INSTANCE_FILE);
-    return {
-      lines: [
-        `Outpost cannot start: its data folder (${refused.dataDir}) looks in use, but the Outpost that used it (process ${record?.pid}) is no longer running.`,
-        `If no other Outpost uses this folder, delete ${lock} and ${info}, then start Outpost again.`,
-      ],
-      exitCode: 1,
-      opened: null,
-    };
-  }
-  if (address && answering) {
+  if (address && (await answers(address))) {
     const lines = [alreadyRunningMessage(refused.dataDir, address)];
     if (!options.openWanted) return { lines, exitCode: 1, opened: null };
     await options.open(address);
     return { lines: [...lines, "Opening it in your browser."], exitCode: 0, opened: address };
   }
   if (address) {
+    const [first, ...rest] = heldLines(refused.dataDir);
     return {
-      lines: [
-        alreadyRunningMessage(refused.dataDir, address),
-        `It did not answer at ${address} just now. If it has stopped responding, close its window or stop it, then start Outpost again.`,
-      ],
+      lines: [first, `It noted ${address} as its address, but did not answer there just now.`, ...rest],
       exitCode: 1,
       opened: null,
     };
   }
-  if (options.openWanted) {
+  if (options.openWanted && record?.state === "starting") {
     // The other one was started the same way, and opens the browser itself once it is ready.
     return {
       lines: [
@@ -309,5 +291,5 @@ export async function secondStart(refused: AlreadyRunning, options: SecondStartO
       opened: null,
     };
   }
-  return { lines: [refused.message], exitCode: 1, opened: null };
+  return { lines: heldLines(refused.dataDir), exitCode: 1, opened: null };
 }

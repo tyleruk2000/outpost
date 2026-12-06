@@ -266,17 +266,26 @@ describe("a second start", () => {
     expect(opened).toEqual([]);
   });
 
-  it("names what can be deleted when the lock is held by nothing that runs, and deletes nothing", async () => {
+  it("says another process holds the folder when no Outpost answers for it, and advises deleting nothing", async () => {
     const dataDir = freshDataDir();
     const refused = new AlreadyRunning(dataDir, { pid: 999_999, state: "ready", address: "http://127.0.0.1:9" });
     fs.writeFileSync(path.join(dataDir, LOCK_FILE), "");
-    const outcome = await secondStart(refused, { openWanted: true, open, alive: () => false, answers: async () => false });
+    const outcome = await secondStart(refused, { openWanted: true, open, answers: async () => false });
+    const said = outcome.lines.join(" ");
     expect(outcome.exitCode).toBe(1);
-    expect(outcome.lines.join(" ")).toMatch(/is no longer running/);
-    expect(outcome.lines.join(" ")).toContain(path.join(dataDir, LOCK_FILE));
-    expect(outcome.lines.join(" ")).toContain(path.join(dataDir, INSTANCE_FILE));
+    expect(said).toMatch(/another process still holds/);
+    expect(said).toMatch(/another container, or on another computer/);
+    expect(said).toMatch(/restarting this computer/);
+    expect(said).not.toMatch(/delete|no longer running|999999|999_999/i);
     expect(fs.existsSync(path.join(dataDir, LOCK_FILE))).toBe(true);
     expect(opened).toEqual([]);
+  });
+
+  it("says the same when the one holding the folder has noted no address", async () => {
+    const dataDir = freshDataDir();
+    const outcome = await secondStart(new AlreadyRunning(dataDir, null), { openWanted: false, open });
+    expect(outcome.exitCode).toBe(1);
+    expect(outcome.lines.join(" ")).toMatch(/another process still holds.*another container, or on another computer/s);
   });
 });
 

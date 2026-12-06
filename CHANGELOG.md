@@ -42,8 +42,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   started twice opens the running one in the browser instead, once it answers; while the
   first is still starting it waits for it, then says "Outpost is starting in the other
   window". The lock is the operating system's and goes with the process, so a crash or
-  power cut does not leave Outpost refusing to start; where a file system keeps a lock
-  behind all the same, Outpost names the files to delete and deletes nothing.
+  power cut does not leave Outpost refusing to start. When the lock is held but no Outpost
+  answers, Outpost says another process holds the folder, perhaps in another container or
+  on another computer, and to stop that one; it deletes nothing.
 - Small files of Outpost's own (the record of the last update, the reference reader's
   token, the downloaded solar-cycle table, the VOACAP coefficients' record) are written
   under a temporary name, handed to the disk and renamed into place, so a power cut

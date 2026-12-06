@@ -610,9 +610,12 @@ Open <http://localhost:8080>.
   `<data directory>/instance.lock`, which goes when the process ends, however it ends, so
   a crash or power cut leaves nothing to clear by hand. The data folder belongs on a local
   disk: a network share, and some container bind mounts, may not pass the lock on to
-  another computer or container, so two servers there would not see each other. Where a
-  file system keeps locks as files and one is left behind, Outpost says so and names the
-  files to delete (`instance.lock`, `instance.json`); it deletes nothing itself.
+  another computer or container, so two servers there would not see each other. When the
+  lock is held but no Outpost answers at the address noted beside it, Outpost says that
+  another process still holds the folder, perhaps in another container or on another
+  computer using the same folder, and to stop that one. Only when you are sure nothing else
+  uses the folder: restarting the computer, or remounting the drive, clears a lock left
+  behind. Outpost deletes nothing.
 - Without `OUTPOST_STORAGE_ROOTS`, content may go in `<data directory>/library` and where
   removable drives appear (`/Volumes` on macOS; `/media/<user>`, `/run/media/<user>` and
   `/mnt` on Linux; on Windows only the library folder).
