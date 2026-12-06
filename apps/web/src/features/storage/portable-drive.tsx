@@ -32,7 +32,7 @@ import { usePageVisible } from "@/lib/page-visible";
 import { cn, formatDate, plural } from "@/lib/utils";
 import { FolderPicker, type PickedFolder } from "./folder-picker";
 import { CheckRow, dialogColumn, phoneSheet, phoneSheetFooter, SwitchRow } from "./parts";
-import { FetchStep, useDriveFetched } from "./portable-fetch-step";
+import { FetchStep, totalWords, useDriveFetched } from "./portable-fetch-step";
 
 const steps = ["Where", "What to take", "Also get for this drive", "Check and write"] as const;
 const CHECK = steps.length - 1;
@@ -137,12 +137,14 @@ export function ContactsChoice({ count, take, onChange }: { count: number; take:
 export function fetchSummary(plan: Pick<PortablePlan, "fetch">): string {
   const toGet = plan.fetch.filter((item) => !item.alreadyOnDrive);
   const kept = plan.fetch.length - toGet.length;
-  const bytes = toGet.reduce((sum, item) => sum + Math.max(0, (item.bytes ?? 0) - item.partialBytes), 0);
   const partial = toGet.reduce((sum, item) => sum + item.partialBytes, 0);
   const parts: string[] = [];
   if (toGet.length > 0) {
-    const unsure = toGet.some((item) => item.bytes === null || item.sizeIsEstimate);
-    parts.push(`${toGet.length} to download, ${unsure ? "about " : ""}${formatBytes(bytes)}`);
+    const left = toGet.map((item) => ({
+      bytes: item.bytes === null ? null : Math.max(0, item.bytes - item.partialBytes),
+      sizeIsEstimate: item.sizeIsEstimate,
+    }));
+    parts.push(`${toGet.length} to download, ${totalWords(left)}`);
   }
   if (partial > 0) parts.push(`${formatBytes(partial)} already downloaded`);
   if (kept > 0) parts.push(`${kept} kept from before`);

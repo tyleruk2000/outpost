@@ -1,11 +1,11 @@
-import type { PortableFetchable, PortableInspection } from "@outpost/shared";
+import type { PortableFetchable, PortableInspection, PortablePlanFetch } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ContactsChoice, fetchSummary } from "./portable-drive";
-import { emptyWords, FetchStep } from "./portable-fetch-step";
+import { emptyWords, FetchStep, totalWords } from "./portable-fetch-step";
 
 const GB = 1_000_000_000;
 
@@ -110,7 +110,7 @@ describe("Also get for this drive", () => {
     expect(screen.getByText("Map regions are not offered.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "WikiMed" }));
     expect(chosenNow.ids).toEqual(["wikimed"]);
-    expect(screen.getByTestId("fetch-total")).toHaveTextContent("To download: 1 item, 1.20 GB or so.");
+    expect(screen.getByTestId("fetch-total")).toHaveTextContent("To download: 1 item, about 1.20 GB.");
     await userEvent.click(screen.getByRole("checkbox", { name: "Complete guide to home canning" }));
     expect(screen.getByText(/is 4 GB or larger: a drive formatted as FAT32 cannot hold it/)).toBeInTheDocument();
     expect(screen.getByText(/without checking licences/)).toBeInTheDocument();
@@ -165,7 +165,74 @@ describe("Also get for this drive", () => {
   });
 });
 
+describe("adding up sizes", () => {
+  const known = (bytes: number, sizeIsEstimate = false) => ({ bytes, sizeIsEstimate });
+  const unknown = { bytes: null, sizeIsEstimate: false };
+
+  it("totals only the sizes it knows, and says how many it does not", () => {
+    expect(totalWords([known(GB), known(GB)])).toBe("2.00 GB");
+    expect(totalWords([known(GB, true), known(GB)])).toBe("about 2.00 GB");
+    expect(totalWords([known(GB), unknown])).toBe("1.00 GB and 1 of unknown size");
+    expect(totalWords([known(GB, true), unknown, unknown])).toBe("about 1.00 GB and 2 of unknown size");
+  });
+
+  it("says the size is not known when none is, never 0 bytes", () => {
+    expect(totalWords([unknown])).toBe("size not known");
+    expect(totalWords([unknown, unknown])).toBe("sizes not known");
+  });
+
+  it("says so in the step's total", async () => {
+    serve({
+      fetchable: catalogue({
+        groups: [
+          {
+            slug: "maps",
+            label: "Guides",
+            entries: [
+              {
+                id: "guide",
+                name: "Field guide",
+                publisher: "Somebody",
+                kind: "document",
+                format: "pdf",
+                sizeBytes: null,
+                sizeIsEstimate: false,
+                license: "CC BY 4.0",
+                licenseNote: null,
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    show();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Field guide" }));
+    expect(screen.getByTestId("fetch-total")).toHaveTextContent("To download: 1 item, size not known.");
+  });
+});
+
 describe("the last step's line for it", () => {
+  const item = (change: Partial<PortablePlanFetch>): PortablePlanFetch => ({
+    entryId: "a",
+    title: "A",
+    kind: "document",
+    bytes: GB,
+    sizeIsEstimate: false,
+    alreadyOnDrive: false,
+    partialBytes: 0,
+    license: "x",
+    licenseNote: null,
+    ...change,
+  });
+
+  it("does not count a size nobody knows as nothing", () => {
+    expect(fetchSummary({ fetch: [item({ bytes: null })] })).toBe("1 to download, size not known");
+    expect(fetchSummary({ fetch: [item({ entryId: "a" }), item({ entryId: "b", bytes: null })] })).toBe(
+      "2 to download, 1.00 GB and 1 of unknown size",
+    );
+    expect(fetchSummary({ fetch: [item({ sizeIsEstimate: true })] })).toBe("1 to download, about 1.00 GB");
+  });
+
   it("counts what is downloaded, what continues and what is kept", () => {
     expect(
       fetchSummary({

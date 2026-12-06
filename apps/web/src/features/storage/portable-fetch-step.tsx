@@ -11,7 +11,7 @@ import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { api, errorMessage } from "@/lib/api";
-import { plural } from "@/lib/utils";
+import { formatNumber, plural } from "@/lib/utils";
 import { CheckRow } from "./parts";
 
 /** FAT32 holds no file of 4 GB or more. */
@@ -21,6 +21,19 @@ const FAT32_LIMIT = 4 * 1024 ** 3 - 1;
 export function sizeWords(entry: { sizeBytes: number | null; sizeIsEstimate: boolean }): string {
   if (entry.sizeBytes === null) return "Size not known";
   return entry.sizeIsEstimate ? `About ${formatBytes(entry.sizeBytes)}` : formatBytes(entry.sizeBytes);
+}
+
+/**
+ * A total of sizes: only the known ones are added, "about" when one of those is the catalogue's
+ * estimate, and the rest counted as of unknown size rather than as nothing.
+ */
+export function totalWords(sizes: Array<{ bytes: number | null; sizeIsEstimate: boolean }>): string {
+  const known = sizes.filter((size): size is { bytes: number; sizeIsEstimate: boolean } => size.bytes !== null);
+  const unknown = sizes.length - known.length;
+  if (known.length === 0) return unknown === 1 ? "size not known" : "sizes not known";
+  const sum = known.reduce((total, size) => total + size.bytes, 0);
+  const words = `${known.some((size) => size.sizeIsEstimate) ? "about " : ""}${formatBytes(sum)}`;
+  return unknown > 0 ? `${words} and ${formatNumber(unknown)} of unknown size` : words;
 }
 
 /** What has been got for the drive before, and is still on it: kept by an update unless unticked. */
@@ -75,7 +88,6 @@ export function FetchStep({
     const entry = entries.get(id);
     return entry ? [entry] : [];
   });
-  const total = toGet.reduce((sum, entry) => sum + (entry.sizeBytes ?? 0), 0);
   const large = toGet.filter((entry) => (entry.sizeBytes ?? 0) > FAT32_LIMIT);
 
   return (
@@ -173,7 +185,7 @@ export function FetchStep({
           <p className="tabular mt-3 text-small text-ink" aria-live="polite" data-testid="fetch-total">
             {toGet.length === 0
               ? "Nothing chosen to download."
-              : `To download: ${plural(toGet.length, "item")}, ${formatBytes(total)}${toGet.some((entry) => entry.sizeBytes === null || entry.sizeIsEstimate) ? " or so" : ""}. The drive's free space is checked on the next step.`}
+              : `To download: ${plural(toGet.length, "item")}, ${totalWords(toGet.map((entry) => ({ bytes: entry.sizeBytes, sizeIsEstimate: entry.sizeIsEstimate })))}. The drive's free space is checked on the next step.`}
           </p>
           {large.length > 0 ? (
             <p className="mt-2 text-small text-ink-muted">
