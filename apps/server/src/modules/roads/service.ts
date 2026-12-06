@@ -449,7 +449,21 @@ export function createRoadsService(ctx: AppContext): RoadsService {
     });
   }
 
-  const unrecorded = (row: NetworkRow) => typeof row.stats?.northernIreland !== "boolean" || row.stats.reach === undefined;
+  /** The file as it is now, to tell whether one that could not be read has changed since. */
+  const fileStamp = (row: NetworkRow) => {
+    try {
+      const stat = fs.statSync(resolveInside(ctx.config.dataDir, row.relPath));
+      return `${stat.size}:${stat.mtimeMs}`;
+    } catch {
+      return "missing";
+    }
+  };
+  /** Not yet recorded, and not a file that could not be read and is unchanged since (that is tried again only once it changes). */
+  const unrecorded = (row: NetworkRow) => {
+    if (typeof row.stats?.northernIreland === "boolean" && row.stats.reach !== undefined) return false;
+    const failed = row.stats?.reachFailed;
+    return !(typeof failed === "string" && failed === fileStamp(row));
+  };
 
   /**
    * Once, for networks built before their build recorded it: read each one's file, in a worker, and keep in its stats
@@ -467,6 +481,12 @@ export function createRoadsService(ctx: AppContext): RoadsService {
       } catch (error) {
         if (signal.aborted) throw error;
         ctx.log.warn({ err: error, network: row.id }, "A road network could not be read to see where its roads are");
+        // Noted, so that it is not read again at every start: only once its file changes.
+        ctx.db
+          .update(roadNetworks)
+          .set({ stats: { ...(row.stats ?? {}), reachFailed: fileStamp(row) } })
+          .where(eq(roadNetworks.id, row.id))
+          .run();
         continue;
       }
       ctx.db

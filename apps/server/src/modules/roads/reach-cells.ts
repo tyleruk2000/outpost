@@ -26,6 +26,11 @@ export interface ReachCells {
 
 /** About 1 km a side: a point in a cell a road passes through is held. */
 const FINEST_STEP = 0.01;
+/**
+ * The coarsest cells that may overrule the outlines: about 1.5 km north to south. A region so
+ * large that its grid is coarser (Canada's comes to about 4.6 km, Russia's 9 km) is left to them.
+ */
+export const FINE_ENOUGH = 0.0135;
 /** A grid of at most this many cells (256 kB of bits), however large the region: Belgium's is about 1 km, France's about 1.2 km. */
 const MOST_CELLS = 1 << 21;
 
@@ -148,7 +153,9 @@ export function countryByFiles(lat: number, lon: number, lookedUp: string | null
   if (!lookedUp) return lookedUp;
   const own = files.filter((file) => file.country === lookedUp);
   if (own.length === 0) return lookedUp;
-  if (own.some((file) => !file.cells || reachHolds(file.cells, lat, lon))) return lookedUp;
-  const other = files.find((file) => file.country && file.country !== lookedUp && file.cells && reachHolds(file.cells, lat, lon));
+  // A file whose cells are too coarse to say where its roads are (a very large region) cannot overrule the outlines.
+  const fine = (file: FileReach): file is FileReach & { cells: ReachCells } => file.cells !== null && file.cells.step <= FINE_ENOUGH;
+  if (own.some((file) => !fine(file) || reachHolds(file.cells, lat, lon))) return lookedUp;
+  const other = files.find((file) => file.country && file.country !== lookedUp && fine(file) && reachHolds(file.cells, lat, lon));
   return other?.country ?? lookedUp;
 }

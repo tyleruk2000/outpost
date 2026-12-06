@@ -189,7 +189,9 @@ Once they are, Outpost works out on this device which countries' roads the route
 each point's own, and those the straight line between points crosses for more than a corner.
 A point counts for the country the outlines Outpost carries put it in, unless that
 country's kept roads do not reach it and another kept network's roads run through it: each
-network records, as it is built, where its roads are (a grid of cells about 1 km a side).
+network records, as it is built, where its roads are (a grid of cells about 1 km a side; a
+region so large that its cells come out coarser than about 1.5 km, such as Canada or Russia,
+is left to the outlines).
 So an enclave such as Baarle-Hertog, which the simplified outlines give the Netherlands, is
 covered by Belgium's roads once both are kept. A place whose country has no roads kept is
 still asked for, however near another country's roads are, so you are told what to add.

@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { roadNetworks } from "../src/db/schema.ts";
 import { countryOfPoint } from "../src/modules/layers/borders.ts";
 import { coverageOf } from "../src/modules/roads/coverage.ts";
-import { countryByFiles, type ReachCells, reachCellsOf, reachHolds } from "../src/modules/roads/reach-cells.ts";
+import { countryByFiles, FINE_ENOUGH, type ReachCells, reachCellsOf, reachHolds } from "../src/modules/roads/reach-cells.ts";
 import { REACH_JOB } from "../src/modules/roads/service.ts";
 import { buildPbf } from "./fixtures/layers/builders.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
@@ -124,6 +124,20 @@ describe("which kept file a point belongs to", () => {
     expect(countryByFiles(OFF_OSTEND.lat, OFF_OSTEND.lon, null, [pier])).toBeNull();
   });
 
+  it("leaves the outlines to answer where a file's cells are too coarse to say (a very large region)", () => {
+    // Roads across 60 degrees: its grid comes to cells several kilometres a side.
+    const wide = {
+      country: "XB",
+      cells: cellsOf([road({ lat: 10.2, lon: 0 }, { lat: 10.2, lon: 60 }), road({ lat: 0, lon: 30 }, { lat: 40, lon: 30 })]),
+    };
+    expect(wide.cells.step).toBeGreaterThan(FINE_ENOUGH);
+    const xa = { country: "XA", cells: cellsOf([road({ lat: 10, lon: 10 }, { lat: 10, lon: 10.5 })]) };
+    expect(reachHolds(wide.cells, 10.2, 11.5)).toBe(true);
+    expect(countryByFiles(10.2, 11.5, "XA", [xa, wide])).toBe("XA");
+    // And a coarse file of the outlines' own country cannot say it does not hold the point.
+    expect(countryByFiles(10.2, 11.5, "XB", [{ ...xa, country: "XC" }, wide])).toBe("XB");
+  });
+
   it("needs a file's roads in the point's own cell, not merely near it", () => {
     // Two made-up countries side by side: XA's file holds roads in its west only, XB's runs along the line between them.
     const xa = { country: "XA", cells: cellsOf([road({ lat: 10, lon: 10 }, { lat: 10, lon: 10.5 })]) };
@@ -227,5 +241,30 @@ describe("kept road networks and where a point's file is", () => {
     app.ctx.services.roads!.recordReachIfNeeded();
     expect(app.ctx.jobs.list({ types: [REACH_JOB] })).toHaveLength(1);
     expect(await app.ctx.services.roads!.recordNorthernIreland()).toBe(0);
+  });
+
+  it("tries a network whose file cannot be read once, and again only when the file changes", async () => {
+    const [row] = app.ctx.db.select().from(roadNetworks).all();
+    const { reach: _gone, ...stats } = (row!.stats ?? {}) as Record<string, unknown>;
+    app.ctx.db.update(roadNetworks).set({ stats }).where(eq(roadNetworks.id, row!.id)).run();
+    const file = path.join(app.ctx.config.dataDir, row!.relPath);
+    const good = fs.readFileSync(file);
+    fs.writeFileSync(file, "not a network");
+    const tasks = () => app.ctx.jobs.list({ types: [REACH_JOB] }).length;
+    const before = tasks();
+    app.ctx.services.roads!.recordReachIfNeeded();
+    await app.ctx.jobs.whenIdle();
+    expect(tasks()).toBe(before + 1);
+    // Unchanged: not tried again.
+    app.ctx.services.roads!.recordReachIfNeeded();
+    expect(tasks()).toBe(before + 1);
+    // Put right: tried, and recorded.
+    fs.writeFileSync(file, good);
+    fs.utimesSync(file, new Date(), new Date(Date.now() + 5000));
+    app.ctx.services.roads!.recordReachIfNeeded();
+    await app.ctx.jobs.whenIdle();
+    expect(tasks()).toBe(before + 2);
+    const recorded = app.ctx.db.select().from(roadNetworks).where(eq(roadNetworks.id, row!.id)).get();
+    expect((recorded!.stats as { reach?: unknown }).reach).toBeTruthy();
   });
 });
