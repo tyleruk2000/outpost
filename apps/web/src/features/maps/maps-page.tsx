@@ -290,13 +290,9 @@ export default function MapsPage() {
   const area = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<MapEngine | null>(null);
-  /**
-   * Directions on a phone (directions/): a bar of its own at the top, the map, and a sheet of what it found at the foot,
-   * in place of the search box, the sheet of tabs and the bar of screens while it is in hand. A wide screen keeps the
-   * form in the panel.
-   */
   const currentHousehold = useHome();
   const directionsHome = currentHousehold.home;
+  /** Directions (directions/): its own bar and sheet on a phone, in place of the search bar; the wide panel's head. */
   const directions = useDirections({
     engine,
     home: directionsHome ? { name: directionsHome.name, lat: directionsHome.lat, lon: directionsHome.lon, at: directionsHome.at } : null,
@@ -319,7 +315,8 @@ export default function MapsPage() {
     findRoute: finding,
   });
   const savedDraft = draft?.id ? markers.data?.find((marker) => marker.id === draft.id) : undefined;
-  const placeTask = usePlaceTask({ engine, phone: !isDesktop, draft, setDraft, moving, setMoving, saved: savedDraft });
+  const movingMarker = moving ? markers.data?.find((marker) => marker.id === moving.id) : undefined;
+  const placeTask = usePlaceTask({ engine, phone: !isDesktop, draft, setDraft, moving, setMoving, saved: savedDraft ?? movingMarker });
   /** The one gate for every way of ending the place in hand from outside it (place/use-place-task.ts `leave`). */
   const { leave } = placeTask;
   const measure = useMeasure({ engine, active: tool === "measure" });
@@ -705,7 +702,6 @@ export default function MapsPage() {
     engine?.setOverlay("o-coverage", offlineVisible ? coverageData(overview.data?.regions ?? []) : EMPTY);
   }, [engine, offlineVisible, overview.data]);
 
-  const movingMarker = moving ? markers.data?.find((marker) => marker.id === moving.id) : undefined;
   useEffect(() => {
     if (!engine) return;
     const howToMove = "Drag to move, or use the arrow keys; Shift moves it further.";
@@ -993,14 +989,17 @@ export default function MapsPage() {
   const takeUpTool = (next: Tool) => {
     if (next === "browse") return leaveTool();
     if (next === "draw") return startDrawing();
-    setMoving(null);
-    setTool(next);
-    // The page's box and the box of a region being downloaded are the same box on the map: one at a time.
-    if (next === "print") browse.setDrawingArea(false);
-    // On a phone the sheet would cover the map being clicked on; a task has a sheet of its own.
-    setDetent("peek");
-    // On a phone the hint is a card in the sheet's place (below); a message there lay over the sheet's tabs.
-    if (next === "add-place" && isDesktop) toast(`${pressWord()} the map where the place is.`, { id: ADD_PLACE_HINT });
+    const go = () => {
+      setMoving(null);
+      setTool(next);
+      // One box on the map at a time (the page's, a region's); on a phone the sheet is put down, off the map to be pressed.
+      if (next === "print") browse.setDrawingArea(false);
+      setDetent("peek");
+      // On a phone the hint is a card in the sheet's place (below); a message there lay over the sheet's tabs.
+      if (next === "add-place" && isDesktop) toast(`${pressWord()} the map where the place is.`, { id: ADD_PLACE_HINT });
+    };
+    // A place moved with the cross and not saved is asked about first (a link to print, say, while it is moved).
+    return moving ? leave(go) : go();
   };
   /** Directions with one end set: from the menu at a point, a found place's card, Nearest. A wide panel is opened for it. */
   const startRoadRoute = (role: "from" | "to", point: RoutePointChoice) => {
@@ -1246,7 +1245,6 @@ export default function MapsPage() {
       setDraft(null);
       setMoving(null);
       setTrackId(null);
-      // The list it was chosen from has gone: the card it opens has the keyboard.
       setPin({ title: result.title, detail: result.detail, position, focus: true });
       setDetent("peek");
       engine?.flyTo(position, result.kind === "place" ? Math.max(engine.getZoom(), 12) : Math.max(engine.getZoom(), 14));
@@ -2164,7 +2162,7 @@ export default function MapsPage() {
       {/* A place changed and not saved is not left behind by going to another screen (Back, a link) unasked. A route
           being drawn needs no question: it is kept in the tab and comes back with Maps (use-draw.ts). */}
       <PlaceLeaveGuard draft={draft} saved={savedDraft} />
-      <PlaceQuestion saved={savedDraft} task={placeTask} />
+      <PlaceQuestion saved={savedDraft ?? movingMarker} task={placeTask} />
       <ConfirmDialog
         open={discarding !== null}
         onOpenChange={(open) => {

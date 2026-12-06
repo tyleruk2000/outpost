@@ -465,7 +465,9 @@ saved route's page stays, as a saved road route's Details).
   editing** / **Discard**; Discard throws the place away and goes on with what asked, once however
   many ways in it passes through. With nothing changed it goes on at once. The question is drawn
   by the Maps screen on every screen, whether or not the form is in sight. Taking up Draw also asks
-  before a route with points not saved is replaced. What only hides the place for a while
+  before a route with points not saved is replaced. A saved place moved with the cross on a phone and not saved is a
+  change too (its own ✕ keeps the move in its form): the gate asks about it the same way, and Discard puts the move
+  down. A place's form in hand when a phone's screen widens is shown in the wide panel's Places. What only hides the place for a while
   (Directions over it on a phone) is not asked about: the place is there again after.
 - **Where I am is wanted only while it is asked for.** The point waits for the device while the
   picker is still open on it; another point chosen, the picker put away or Directions ended, the
@@ -494,7 +496,7 @@ saved route's page stays, as a saved road route's Details).
   changing the sheet under it, so a place deleted there leaves the sheet as it was rather than
   raised on Places. A tool chosen from the Tools sheet takes the sheet's entry in Back at once
   (the sheet keeps it until the tool is up), so Back straight after puts the tool down. Use this
-  point carries out a press still waiting to move the cross (`settledCenter` in
+  point carries out a press still waiting to move the cross, or still gliding there (`settledCenter` in
   `map/engine.ts`). A measured path handed to Draw with Save as a route is saved once it is
   named in the bar. A place's raise handle is a 44 px target. On a wide screen, Directions from a
   found point, or an area drawn to keep offline, asks first about a route being drawn and starts

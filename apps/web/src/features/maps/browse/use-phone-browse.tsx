@@ -217,6 +217,8 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
   // screen that widens with a card open (a tablet turned) opens the thing the wide way.
   // biome-ignore lint/correctness/useExhaustiveDependencies: when the screen changes width, not on every change of what is picked
   useEffect(() => {
+    // A place's form, a task on a phone, is in the wide panel's Places.
+    if (isDesktop && draft) setPanel((current) => ({ ...current, open: true, tab: "places" }));
     if (!isDesktop || !picked) return;
     unpick();
     if (picked.kind === "place") {

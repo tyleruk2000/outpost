@@ -120,6 +120,35 @@ function Harness({ engine, start, saved, hand, onDraft, outside }: HarnessProps)
   );
 }
 
+/** A saved place being moved with the cross; `outside` is what would take its place, through its gate. */
+function Moving({ phone, outside }: { phone: boolean; outside: () => void }) {
+  const [draft, setDraft] = useState<PlaceDraft | null>(null);
+  const [moving, setMoving] = useState<{ id: string; lat: number; lon: number } | null>({ id: SAVED.id, lat: 51, lon: -1 });
+  // As the Maps screen hands it in: the place being moved as it is saved.
+  // biome-ignore lint/suspicious/noExplicitAny: the fake engine has what the hook uses
+  const task = usePlaceTask({ engine: fakeEngine() as any, phone, draft, setDraft, moving, setMoving, saved: SAVED });
+  return (
+    <>
+      <p>{moving ? `Moving to ${moving.lat}` : "Not moving"}</p>
+      <button type="button" onClick={() => setMoving((current) => (current ? { ...current, lat: 51.01 } : current))}>
+        Move it
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          task.leave(() => {
+            setMoving(null);
+            outside();
+          })
+        }
+      >
+        The recording is saved
+      </button>
+      <PlaceQuestion saved={SAVED} task={task} />
+    </>
+  );
+}
+
 function Widening({ phone }: { phone: boolean }) {
   const [draft, setDraft] = useState<PlaceDraft | null>({ ...draftOf(SAVED), note: "Changed" });
   const [moving, setMoving] = useState<{ id: string; lat: number; lon: number } | null>(null);
@@ -282,6 +311,28 @@ describe("a place as a task on a phone", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(outside).toHaveBeenCalledOnce();
     expect(draft).toBeNull();
+  });
+
+  it("asks the same of a saved place moved with the cross on a phone and not saved: a move is a change too", async () => {
+    const outside = vi.fn();
+    const { unmount } = render(<Moving phone outside={outside} />);
+    // Not moved yet: nothing to lose.
+    await userEvent.click(screen.getByRole("button", { name: "The recording is saved" }));
+    expect(outside).toHaveBeenCalledOnce();
+    unmount();
+
+    outside.mockClear();
+    render(<Moving phone outside={outside} />);
+    await userEvent.click(screen.getByRole("button", { name: "Move it" }));
+    await userEvent.click(screen.getByRole("button", { name: "The recording is saved" }));
+    const question = screen.getByRole("alertdialog", { name: "Discard the changes to “Hut”?" });
+    await userEvent.click(within(question).getByRole("button", { name: "Keep editing" }));
+    expect(outside).not.toHaveBeenCalled();
+    expect(screen.getByText("Moving to 51.01")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "The recording is saved" }));
+    await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Discard changes" }));
+    expect(outside).toHaveBeenCalledOnce();
+    expect(screen.getByText("Not moving")).toBeInTheDocument();
   });
 
   it("hears Escape with Directions' picker mounted and put away, as it is on every Maps screen", async () => {

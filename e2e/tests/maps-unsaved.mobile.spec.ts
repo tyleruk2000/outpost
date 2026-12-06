@@ -84,6 +84,62 @@ test.describe("Maps on a phone, unsaved work", () => {
     expect(errors).toEqual([]);
   });
 
+  test("a saved place moved with the cross and not saved is asked about before a link takes its place", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = watchForErrors(page);
+    await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=14`);
+    await atRest(page);
+    const dismiss = page.getByRole("button", { name: "Dismiss" });
+    if (await dismiss.isVisible()) await dismiss.tap();
+
+    const card = await openCard(page, "Unsaved spec hut");
+    await card.getByRole("button", { name: "Move", exact: true }).tap();
+    await expect(taskBar(page).getByRole("heading", { name: "Move “Unsaved spec hut”" })).toBeVisible();
+    await atRest(page);
+    // A press on the map brings the cross, and the place with it, to the point pressed.
+    const box = (await page.locator(".outpost-map canvas").first().boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width / 2 + 60, box.y + box.height / 3);
+    await expect(taskBar(page).getByText(/^Moved /)).toBeVisible();
+
+    const toSpring = () =>
+      page.evaluate((id) => {
+        const idx = ((window.history.state as { idx?: number } | null)?.idx ?? 0) + 1;
+        window.history.pushState({ usr: null, key: `spec${Date.now()}`, idx }, "", `/maps?marker=${id}`);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      }, made[1]!);
+    await toSpring();
+    const ask = page.getByRole("alertdialog", { name: "Discard the changes to “Unsaved spec hut”?" });
+    await ask.getByRole("button", { name: "Keep editing" }).tap();
+    await expect(taskBar(page).getByText(/^Moved /)).toBeVisible();
+
+    await toSpring();
+    await ask.getByRole("button", { name: "Discard changes" }).tap();
+    await expect(page.getByRole("region", { name: /Unsaved spec spring/ })).toBeVisible();
+    await expect(taskBar(page)).toHaveCount(0);
+    const { markers } = await api<{ markers: Array<{ id: string; lat: number }> }>(page, "GET", "/api/maps/markers");
+    expect(markers.find((marker) => marker.id === made[0])?.lat).toBeCloseTo(CENTRE.lat + 0.002, 6);
+    expect(errors).toEqual([]);
+  });
+
+  test("a place deleted from its card's Edit leaves the sheet as it was under the card, not raised on Places", async ({ page }) => {
+    test.setTimeout(120_000);
+    const errors = watchForErrors(page);
+    await page.goto(`/maps?lat=${CENTRE.lat}&lon=${CENTRE.lon}&z=14`);
+    await atRest(page);
+    const dismiss = page.getByRole("button", { name: "Dismiss" });
+    if (await dismiss.isVisible()) await dismiss.tap();
+
+    const card = await openCard(page, "Unsaved spec spring");
+    await card.getByRole("button", { name: "Edit", exact: true }).tap();
+    await page.getByRole("button", { name: "Delete", exact: true }).tap();
+    await page.getByRole("alertdialog", { name: "Delete “Unsaved spec spring”?" }).getByRole("button", { name: "Delete place" }).tap();
+    await expect(taskBar(page)).toHaveCount(0);
+    const sheet = page.getByRole("region", { name: "Maps list" });
+    await expect(sheet.getByRole("button", { name: /^Panel height/ })).toHaveAttribute("aria-label", /lowered/);
+    await expect(sheet.getByRole("button", { name: /^Places/ })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test("a new place put away brings back no card of a place edited and saved before it", async ({ page }) => {
     test.setTimeout(120_000);
     const errors = watchForErrors(page);
@@ -183,11 +239,13 @@ test.describe("Maps on a phone, unsaved work", () => {
           .map(Number);
         return { lat: (south! + north!) / 2, lon: (west! + east!) / 2 };
       };
+      await atRest(page);
       const before = await middle();
 
       // Switched elsewhere: every query is asked again.
       await api(page, "PUT", "/api/households/current", { id: other.household.id });
       await page.waitForTimeout(2_000);
+      await atRest(page);
       await expect(page.locator('.outpost-map canvas[data-spec="first"]')).toHaveCount(1);
       await expect(taskBar(page).getByRole("heading", { name: /^Measure/ })).toBeVisible();
       await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
