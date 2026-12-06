@@ -654,6 +654,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   on the drive, and recorded only in the drive's database; home keeps nothing of them.
   The drive's free space and FAT32's 4 GB limit are checked first; one item failing
   leaves the rest of the drive usable; an update keeps what was got before.
+- A catalogue download, at home or for a drive, is held to the catalogue's size: a server
+  that offers or sends more is stopped, and free space is checked again when a server says
+  a file is larger than was known.
 - With contacts left off, the wizard says that plans are included as written, with any
   names and numbers typed into them.
 - **Storage → Bring back changes from a drive**: a preview by kind, conflicts kept both

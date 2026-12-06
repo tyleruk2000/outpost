@@ -199,6 +199,14 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
   const [collectionIds, setCollectionIds] = useState<string[]>([]);
   /** Catalogue items not held here, to download straight onto the drive. */
   const [fetchEntryIds, setFetchEntryIds] = useState<string[]>([]);
+  /** Going on although what the drive already holds could not be read. */
+  const [earlierLeftOut, setEarlierLeftOut] = useState(false);
+  // Another drive: its own choice, from nothing.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset whenever the folder changes
+  useEffect(() => {
+    setFetchEntryIds([]);
+    setEarlierLeftOut(false);
+  }, [folder.path]);
   const [replaceExisting, setReplaceExisting] = useState(false);
   /** Undefined until the person chooses: then the server's default (remove when this write leaves off what the drive carried). */
   const [removeEarlier, setRemoveEarlier] = useState<boolean>();
@@ -267,7 +275,9 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
 
   const toggle = <T,>(list: T[], value: T, on: boolean) => (on ? [...new Set([...list, value])] : list.filter((item) => item !== value));
   const data = plan.data;
-  const blocked = !data || data.problems.length > 0 || (data.target.isOutpostDrive && !replaceExisting);
+  // Until what the drive already holds is known (or the person chose to go on without it), an update would drop it.
+  const earlierUnread = fetchedBefore.isError && !earlierLeftOut;
+  const blocked = !data || data.problems.length > 0 || (data.target.isOutpostDrive && !replaceExisting) || earlierUnread;
 
   // ── While writing, and afterwards ──
   if (jobId) {
@@ -442,7 +452,15 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
           </>
         ) : null}
 
-        {step === 2 ? <FetchStep targetPath={folder.path} chosen={fetchEntryIds} onChange={setFetchEntryIds} /> : null}
+        {step === 2 ? (
+          <FetchStep
+            targetPath={folder.path}
+            chosen={fetchEntryIds}
+            onChange={setFetchEntryIds}
+            earlierLeftOut={earlierLeftOut}
+            onLeaveEarlierOut={() => setEarlierLeftOut(true)}
+          />
+        ) : null}
 
         {step === CHECK ? (
           plan.isPending ? (
@@ -588,7 +606,7 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
         {step < CHECK ? (
           <Button
             variant="primary"
-            disabled={step === 0 ? !folder.path || !folder.writable : platforms.length === 0}
+            disabled={step === 0 ? !folder.path || !folder.writable : platforms.length === 0 || (step === 2 && earlierUnread)}
             onClick={() => setStep(step + 1)}
           >
             Continue

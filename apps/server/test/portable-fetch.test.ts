@@ -5,6 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -449,5 +450,166 @@ describe("getting catalogue items for a drive", () => {
       ["Field medicine", "skip"],
       ["Glimmerstoat guide", "skip"],
     ]);
+  });
+});
+
+/** A server that answers as it is told, byte for byte: a length it does not keep to, or none at all. */
+async function rawServer(answer: (socket: net.Socket) => void) {
+  const requests: string[] = [];
+  const server = net.createServer((socket) => {
+    socket.once("data", (data) => {
+      requests.push(data.toString("latin1").split("\r\n")[0] ?? "");
+      answer(socket);
+    });
+    socket.on("error", () => undefined);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  cleanups.push(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  return { url: (file: string) => `http://127.0.0.1:${(server.address() as net.AddressInfo).port}${file}`, requests };
+}
+
+const entryAt = (id: string, url: string, source: Record<string, unknown> = {}) => ({
+  id,
+  name: `Entry ${id}`,
+  description: "A file from a server that does not keep to the catalogue.",
+  category: "survival",
+  publisher: "Test publisher",
+  language: "en",
+  format: "pdf",
+  license: "CC0",
+  attribution: "Test",
+  lastVerified: "2026-11-15",
+  source: { type: "http", url, ...source },
+});
+
+/** A drive the file system says is FAT32, with room to spare. */
+function onFat32(): void {
+  const statfs = fs.promises.statfs;
+  vi.spyOn(fs.promises, "statfs").mockImplementation((async (folder: fs.PathLike) => ({
+    ...(await statfs(folder)),
+    type: 0x4d44,
+    bavail: 2 ** 28,
+    bsize: 4096,
+  })) as typeof fs.promises.statfs);
+}
+
+describe("what a server cannot do to a drive", () => {
+  it("refuses a file declared larger than the catalogue says, before a byte is written, and fetches it once", async () => {
+    const { app, server, drive } = await setup();
+    server.routes.set("/files/guide.pdf", { body: Buffer.alloc(5 * 1024 * 1024, 1) });
+    const part = path.join(drive, "library/collections/files/guide.pdf.part");
+    let most = 0;
+    const timer = setInterval(() => {
+      if (fs.existsSync(part)) most = Math.max(most, fs.statSync(part).size);
+    }, 2);
+    const job = await build(app, request(drive, { fetchEntryIds: ["test.guide"] }));
+    clearInterval(timer);
+    expect(job.state, job.error).toBe("succeeded");
+    expect(job.result.fetched[0]).toMatchObject({ state: "failed", error: expect.stringMatching(/more than this download can be/) });
+    expect(most).toBe(0);
+    expect(server.requests.filter((seen) => seen.path === "/files/guide.pdf")).toHaveLength(1);
+    expect(filesUnder(path.join(drive, "library")).filter((file) => file.includes("guide"))).toEqual([]);
+  });
+
+  it("stops a body with no length once it passes the catalogue's size, and leaves nothing of it", async () => {
+    const { app, server, drive } = await setup();
+    const raw = await rawServer((socket) => {
+      socket.write("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n");
+      const chunk = Buffer.alloc(64 * 1024, 2);
+      for (let n = 0; n < 80; n += 1)
+        socket.write(Buffer.concat([Buffer.from(`${chunk.length.toString(16)}\r\n`), chunk, Buffer.from("\r\n")]));
+      socket.end("0\r\n\r\n");
+    });
+    writeCatalogue(app, server, [entryAt("test.endless", raw.url("/endless.pdf"), { sha256: sha(PDF), sizeBytes: PDF.length })]);
+    const job = await build(app, request(drive, { fetchEntryIds: ["test.endless"] }));
+    expect(job.state, job.error).toBe("succeeded");
+    expect(job.result.fetched[0]).toMatchObject({ state: "failed", error: expect.stringMatching(/more than this download can be/) });
+    expect(raw.requests).toHaveLength(1);
+    expect(filesUnder(path.join(drive, "library")).filter((file) => file.includes("endless"))).toEqual([]);
+  });
+
+  it("holds a file of unknown size to FAT32's limit, by what the server declares", async () => {
+    const { app, server, drive } = await setup();
+    const raw = await rawServer((socket) => socket.end("HTTP/1.1 200 OK\r\nContent-Length: 5000000000\r\nConnection: close\r\n\r\nxx"));
+    writeCatalogue(app, server, [entryAt("test.vast", raw.url("/vast.pdf"))]);
+    onFat32();
+    const job = await build(app, request(drive, { fetchEntryIds: ["test.vast"] }));
+    expect(job.state, job.error).toBe("succeeded");
+    expect(job.result.fetched[0]).toMatchObject({ state: "failed", error: expect.stringMatching(/4,295 MB at most/) });
+    expect(filesUnder(path.join(drive, "library")).filter((file) => file.includes("vast"))).toEqual([]);
+  });
+
+  it("refuses at Write an item a FAT32 drive cannot hold", async () => {
+    const { app, server, drive } = await setup();
+    writeCatalogue(app, server, [entryAt("test.huge", server.url("/huge.pdf"), { sizeBytes: 5 * 1024 ** 3 })]);
+    onFat32();
+    const refused = await app.api("POST", "/api/portable/build", request(drive, { fetchEntryIds: ["test.huge"] }));
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.message).toMatch(/formatted as FAT32, which cannot hold a file that large/);
+    expect(server.requests).toEqual([]);
+  });
+
+  it("says the drive is full in words, is not tried again, and leaves what the drive held as it was", async () => {
+    const { app, drive } = await setup();
+    expect((await build(app, request(drive, { fetchEntryIds: ["test.guide"] }))).state).toBe("succeeded");
+    const before = fs.readFileSync(path.join(drive, "data/outpost.db"));
+    vi.spyOn(app.ctx.sqlite, "backup").mockImplementation((async () => {
+      throw Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" });
+    }) as unknown as typeof app.ctx.sqlite.backup);
+    const job = await build(app, request(drive, { fetchEntryIds: ["test.guide", "test.medicine"], replaceExisting: true }));
+    expect(job.state).toBe("failed");
+    expect(job.error).toMatch(/^The drive is full/);
+    expect(job.errorKind).toBe("insufficient_space");
+    expect(job.attempts).toBe(1);
+    expect(fs.existsSync(path.join(drive, "data-incoming"))).toBe(false);
+    expect(fs.readFileSync(path.join(drive, "data/outpost.db")).equals(before)).toBe(true);
+    expect(fs.existsSync(path.join(drive, "outpost-portable.json"))).toBe(true);
+  });
+
+  it("follows no link on the drive out of it: no folder made, no file written there", async () => {
+    const { app, drive } = await setup();
+    expect((await build(app, request(drive, { fetchEntryIds: [] }))).state).toBe("succeeded");
+    const outside = path.join(path.dirname(drive), "outside");
+    fs.mkdirSync(outside, { recursive: true });
+    fs.rmSync(path.join(drive, "library/collections"), { recursive: true, force: true });
+    fs.symlinkSync(outside, path.join(drive, "library/collections"));
+    const refused = await build(app, request(drive, { fetchEntryIds: ["test.guide"], replaceExisting: true }));
+    expect(refused.state, refused.error).toBe("succeeded");
+    expect(refused.result.fetched[0]).toMatchObject({ state: "failed", error: expect.stringMatching(/link that leads outside/) });
+    expect(fs.readdirSync(outside)).toEqual([]);
+
+    // Links where Outpost's own files go are replaced, never written through.
+    fs.rmSync(path.join(drive, "library/collections"));
+    const victim = path.join(path.dirname(drive), "victim.txt");
+    fs.writeFileSync(victim, "precious");
+    for (const name of ["library/.outpost-fetched.json", "library/.outpost-location.json", "README.txt", "Start Outpost.command"]) {
+      fs.rmSync(path.join(drive, name), { force: true });
+      fs.symlinkSync(victim, path.join(drive, name));
+    }
+    const job = await build(app, request(drive, { fetchEntryIds: ["test.guide"], replaceExisting: true }));
+    expect(job.state, job.error).toBe("succeeded");
+    expect(fs.readFileSync(victim, "utf8")).toBe("precious");
+    for (const name of ["library/.outpost-fetched.json", "library/.outpost-location.json", "README.txt", "Start Outpost.command"])
+      expect(fs.lstatSync(path.join(drive, name)).isFile(), name).toBe(true);
+  });
+
+  it("holds a download at home to the catalogue's size the same way", async () => {
+    const { app, server, location } = await setup();
+    server.routes.set("/files/guide.pdf", { body: Buffer.alloc(5 * 1024 * 1024, 1) });
+    const started = await app.api("POST", "/api/catalog/entries/test.guide/download", {});
+    expect(started.status, JSON.stringify(started.body)).toBe(200);
+    await waitFor(() => app.ctx.services.downloads.get(started.body.download.id)?.state === "failed", "the download to be refused");
+    const row = app.ctx.services.downloads.get(started.body.download.id)!;
+    expect(row.errorKind).toBe("too_large");
+    expect(row.error).toMatch(/more than this download can be/);
+    expect(filesUnder(location.path).filter((file) => file.includes("guide"))).toEqual([]);
+    expect(server.requests.filter((seen) => seen.path === "/files/guide.pdf")).toHaveLength(1);
+  });
+
+  it("fits a long name with its version within what a file system allows", async () => {
+    const { fitName } = await import("../src/modules/portable/fetch.ts");
+    const name = fitName("é".repeat(200), "_2026-11", ".zim");
+    expect(name.endsWith("_2026-11.zim")).toBe(true);
+    expect(Buffer.byteLength(`${name}.fetch.json`)).toBeLessThanOrEqual(255);
   });
 });

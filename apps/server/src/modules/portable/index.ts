@@ -11,6 +11,7 @@
  * already an Outpost drive. The data the drive held before an update is kept on the
  * drive, never discarded.
  */
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
@@ -27,7 +28,16 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict } from "../../core/errors.ts";
-import { isInside, openRegularFile, resolveInside, sizeOnDisk } from "../../core/fs-safe.ts";
+import {
+  CREATE_NEW_NO_FOLLOW,
+  isInside,
+  openRegularFile,
+  readRegularFile,
+  resolveInside,
+  resolveInsideReal,
+  sizeOnDisk,
+  writeOwnFile,
+} from "../../core/fs-safe.ts";
 import { createHttpClient, type HttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { type JobRun, PermanentJobError, toJobDto } from "../../core/jobs.ts";
@@ -190,6 +200,22 @@ export interface PortablePlan {
   earlierCopies: { copies: PortableEarlierCopy[]; leftOff: Array<"contacts" | "documents">; removeByDefault: boolean };
   problems: string[];
   warnings: string[];
+}
+
+/**
+ * Copies a program onto the drive: to a new file under an unguessable name, made exclusively
+ * (so never through a link), then put in place.
+ */
+async function copyIntoPlace(from: string, to: string, mode: number): Promise<void> {
+  const temporary = path.join(path.dirname(to), `.${path.basename(to)}.${randomUUID()}.tmp`);
+  try {
+    await fs.promises.copyFile(from, temporary, fs.constants.COPYFILE_EXCL);
+    await fs.promises.chmod(temporary, mode).catch(() => undefined);
+    await fs.promises.rename(temporary, to);
+  } catch (error) {
+    await fs.promises.rm(temporary, { force: true }).catch(() => undefined);
+    throw error;
+  }
 }
 
 async function readManifest(target: string): Promise<DriveManifest | undefined> {
@@ -456,6 +482,8 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       : new Map();
     const fetchPlan: PortablePlanFetch[] = [];
     const noted: string[] = [];
+    /** Entries whose catalogue gives no checksum: taken as they arrive. */
+    const unchecked: string[] = [];
     for (const entryId of new Set(request.fetchEntryIds)) {
       const entry = catalog.getEntry(entryId);
       const dto = listed.get(entryId);
@@ -486,6 +514,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       if (!onDrive && dto.availability === "unavailable")
         warnings.push(`"${entry.name}" was not available from its source when the catalogue was last refreshed: ${dto.unavailableReason}`);
       if (entry.licenseNote) noted.push(entry.name);
+      if (!onDrive && entry.source.type === "http" && !entry.source.sha256) unchecked.push(entry.name);
       fetchPlan.push({
         entryId,
         title: entry.name,
@@ -497,6 +526,11 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         license: entry.license,
         licenseNote: entry.licenseNote ?? null,
       });
+    }
+    if (unchecked.length > 0) {
+      warnings.push(
+        `The catalogue gives no checksum for ${unchecked.map((name) => `"${name}"`).join(", ")}, so ${unchecked.length === 1 ? "it is" : "they are"} taken as ${unchecked.length === 1 ? "it arrives" : "they arrive"}, checked only for size and against what was written to the drive.`,
+      );
     }
     if (noted.length > 0) {
       warnings.push(
@@ -613,6 +647,18 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
             "storage_unavailable",
           );
         }
+        // A full drive, or a file its format cannot hold, in words, and not tried again: trying again cannot help.
+        // The half-made data folder goes (it is Outpost's own); the drive's data, if it had any, is untouched.
+        const code = (error as NodeJS.ErrnoException).code;
+        if (!run.signal.aborted && (code === "ENOSPC" || code === "EFBIG")) {
+          await fs.promises.rm(path.join(target, "data-incoming"), { recursive: true, force: true }).catch(() => undefined);
+          throw new PermanentJobError(
+            code === "ENOSPC"
+              ? "The drive is full. What it held before is as it was; free some space on it or choose less, then write the drive again."
+              : "The drive's format cannot hold a file this large. Reformat the drive as exFAT, then write it again.",
+            code === "ENOSPC" ? "insufficient_space" : "too_large",
+          );
+        }
         throw error;
       }
     },
@@ -634,9 +680,17 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     const step = (message: string) => progress({ current: done, total, message });
 
     await fs.promises.mkdir(target, { recursive: true });
-    if (!gathered.manifest)
-      await fs.promises.writeFile(path.join(target, WRITING_MARKER), `${JSON.stringify({ startedAt: Date.now() })}\n`);
-    await fs.promises.mkdir(path.join(target, "library"), { recursive: true });
+    /**
+     * A place in the drive's folder, resolved before anything is made or written there: the folders on the way with
+     * their links followed and held inside the drive, the last name as it is (a link left at it is replaced by a
+     * write, never followed).
+     */
+    const onDrive = (...parts: string[]) => {
+      const relative = path.join(...parts);
+      return path.join(resolveInsideReal(target, path.dirname(relative)), path.basename(relative));
+    };
+    if (!gathered.manifest) await writeOwnFile(onDrive(WRITING_MARKER), `${JSON.stringify({ startedAt: Date.now() })}\n`);
+    await fs.promises.mkdir(onDrive("library"), { recursive: true });
     await fs.promises.rm(path.join(target, "data-incoming"), { recursive: true, force: true });
 
     // 1. Runtimes: the only step that may need the network, so it goes first.
@@ -653,12 +707,9 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       }).catch((error) => {
         throw error instanceof AppError ? new PermanentJobError(error.message) : error;
       });
-      const destination = path.join(target, "runtime", platform, binaryName(platform));
+      const destination = onDrive("runtime", platform, binaryName(platform));
       await fs.promises.mkdir(path.dirname(destination), { recursive: true });
-      if (!(await isCurrent({ from: source, to: destination, bytes: 0, label }))) {
-        await fs.promises.copyFile(source, destination);
-        await fs.promises.chmod(destination, 0o755).catch(() => {});
-      }
+      if (!(await isCurrent({ from: source, to: destination, bytes: 0, label }))) await copyIntoPlace(source, destination, 0o755);
     }
 
     for (const item of gathered.reader) {
@@ -674,12 +725,10 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       }).catch((error) => {
         throw error instanceof AppError ? new PermanentJobError(error.message) : error;
       });
-      const destination = path.join(target, "runtime", item.platform, "kiwix-serve");
+      const destination = onDrive("runtime", item.platform, "kiwix-serve");
       await fs.promises.mkdir(path.dirname(destination), { recursive: true });
-      if (!(await isCurrent({ from: source, to: destination, bytes: 0, label: item.label }))) {
-        await fs.promises.copyFile(source, destination);
-        await fs.promises.chmod(destination, 0o755).catch(() => {});
-      }
+      if (!(await isCurrent({ from: source, to: destination, bytes: 0, label: item.label })))
+        await copyIntoPlace(source, destination, 0o755);
     }
 
     // 2. Files: the app, then content. Each is written to a temporary name and
@@ -691,8 +740,11 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         continue;
       }
       step(`Copying ${copy.label}`);
-      await fs.promises.mkdir(path.dirname(copy.to), { recursive: true });
-      const partial = `${copy.to}.part`;
+      const to = onDrive(path.relative(target, copy.to));
+      await fs.promises.mkdir(path.dirname(to), { recursive: true });
+      const partial = `${to}.part`;
+      // Never written through a link put at the temporary name: anything there (Outpost's own, from an earlier try) goes first.
+      await fs.promises.rm(partial, { force: true });
       const before = done;
       try {
         await pipeline(
@@ -706,10 +758,10 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
               yield chunk;
             }
           },
-          fs.createWriteStream(partial),
+          (await fs.promises.open(partial, CREATE_NEW_NO_FOLLOW, 0o644)).createWriteStream(),
           { signal },
         );
-        await fs.promises.rename(partial, copy.to);
+        await fs.promises.rename(partial, to);
       } catch (error) {
         await fs.promises.rm(partial, { force: true });
         done = before;
@@ -780,18 +832,24 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     // 4. The database, narrowed to what is on the drive.
     signal.throwIfAborted();
     step("Writing notes and the library index");
-    const markerFile = path.join(target, "library", LOCATION_MARKER);
+    // Room for the database first: a drive filled by what was got for it says so, and keeps what it held.
+    const databaseBytes = await sizeOnDisk(path.join(config.dataDir, "outpost.db"));
+    const freeNow = await fs.promises.statfs(target).then(
+      (stats) => stats.bavail * stats.bsize,
+      () => null,
+    );
+    if (freeNow !== null && freeNow < databaseBytes + 16 * 1024 * 1024) throw Object.assign(new Error("no room"), { code: "ENOSPC" });
+    const markerFile = onDrive("library", LOCATION_MARKER);
     let locationId: string;
     try {
-      locationId = (JSON.parse(await fs.promises.readFile(markerFile, "utf8")) as { id: string }).id;
+      const marker = JSON.parse((await readRegularFile(markerFile)).toString("utf8")) as { id?: unknown };
+      if (typeof marker.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(marker.id)) throw new Error("not ours");
+      locationId = marker.id;
     } catch {
       locationId = newId();
-      await fs.promises.writeFile(
-        markerFile,
-        `${JSON.stringify({ id: locationId, name: "This drive", createdAt: Date.now() }, null, 2)}\n`,
-      );
+      await writeOwnFile(markerFile, `${JSON.stringify({ id: locationId, name: "This drive", createdAt: Date.now() }, null, 2)}\n`);
     }
-    const incoming = path.join(target, "data-incoming");
+    const incoming = onDrive("data-incoming");
     await fs.promises.mkdir(incoming, { recursive: true });
     const stagedDb = path.join(incoming, "outpost.db");
     await fs.promises.rm(stagedDb, { force: true });
@@ -823,8 +881,11 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     // 5. Swap the data folder in. Whatever the drive held is kept beside it.
     const dataDir = path.join(target, "data");
     if (fs.existsSync(dataDir)) {
-      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
-      await fs.promises.rename(dataDir, path.join(target, `data-before-update-${stamp}`));
+      // Named for the second it was set aside; two updates within one second take the next free second.
+      let at = Date.now();
+      const named = () => path.join(target, `data-before-update-${new Date(at).toISOString().slice(0, 19).replace(/[:T]/g, "-")}`);
+      while (fs.existsSync(named())) at += 1000;
+      await fs.promises.rename(dataDir, named());
     }
     await fs.promises.rename(incoming, dataDir);
     // Asked for before it started (the plan said so): Outpost's own earlier copies go, now that the new one is in place.
@@ -844,18 +905,12 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     const hasKiwix = gathered.runtimes.some(({ platform }) =>
       fs.existsSync(path.join(target, "runtime", platform, platform.startsWith("win-") ? "kiwix-serve.exe" : "kiwix-serve")),
     );
-    const mac = path.join(target, "Start Outpost.command");
-    const linux = path.join(target, "start-outpost.sh");
-    await fs.promises.writeFile(mac, macLauncher, { mode: 0o755 });
-    await fs.promises.writeFile(linux, linuxLauncher, { mode: 0o755 });
-    await fs.promises.chmod(mac, 0o755).catch(() => {});
-    await fs.promises.chmod(linux, 0o755).catch(() => {});
-    await fs.promises.writeFile(path.join(target, "Start Outpost.bat"), windowsLauncher);
+    // Each written whole under a new name and put in place: never through a link someone left at the name.
+    await writeOwnFile(onDrive("Start Outpost.command"), macLauncher, 0o755);
+    await writeOwnFile(onDrive("start-outpost.sh"), linuxLauncher, 0o755);
+    await writeOwnFile(onDrive("Start Outpost.bat"), windowsLauncher);
     const platforms = PORTABLE_PLATFORMS.filter((platform) => fs.existsSync(path.join(target, "runtime", platform, binaryName(platform))));
-    await fs.promises.writeFile(
-      path.join(target, "README.txt"),
-      readme({ version: VERSION, createdAt: now.slice(0, 10), platforms, hasKiwix }),
-    );
+    await writeOwnFile(onDrive("README.txt"), readme({ version: VERSION, createdAt: now.slice(0, 10), platforms, hasKiwix }));
     const manifest: DriveManifest = {
       format: "outpost-portable",
       version: 1,
@@ -867,7 +922,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       locationId,
       contents: { ...summary, bytes: total },
     };
-    await fs.promises.writeFile(path.join(target, MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
+    await writeOwnFile(onDrive(MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
     await fs.promises.rm(path.join(target, WRITING_MARKER), { force: true });
     const failed = outcomes.filter((item) => item.state === "failed");
     progress({
@@ -942,11 +997,16 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     const { catalog, collections: installed } = ctx.services;
     const atHome = new Set(installed.list().map((row) => row.catalogEntryId));
     const groups = new Map<string, PortableFetchable["groups"][number]>();
+    let unavailable = 0;
     for (const dto of catalog.list({ adopt: false }).entries) {
       const entry = catalog.getEntry(dto.id);
       if (!entry || !isFetchable(entry) || atHome.has(dto.id)) continue;
       // Not what is on its way home, nor what its source no longer has.
-      if ((dto.status !== "not_installed" && dto.status !== "failed") || dto.availability === "unavailable") continue;
+      if (dto.status !== "not_installed" && dto.status !== "failed") continue;
+      if (dto.availability === "unavailable") {
+        unavailable += 1;
+        continue;
+      }
       const label = CATALOG_CATEGORIES.find((category) => category.slug === dto.category)?.label ?? dto.category;
       const group = groups.get(dto.category) ?? { slug: dto.category, label, entries: [] };
       group.entries.push({
@@ -967,6 +1027,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     return {
       groups: [...groups.values()].sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug)),
       notOffered: NOT_OFFERED,
+      unavailable,
     };
   });
 

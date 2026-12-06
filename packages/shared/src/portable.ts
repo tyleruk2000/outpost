@@ -61,6 +61,8 @@ export interface PortableFetchable {
   groups: Array<{ slug: string; label: string; entries: PortableFetchableEntry[] }>;
   /** Kinds of thing that cannot be fetched for a drive yet, and why, in plain words. */
   notOffered: string[];
+  /** Entries not held here that their source did not have when the catalogue was last refreshed: not offered. */
+  unavailable: number;
 }
 
 /** An item fetched for a drive by an earlier write, recorded on the drive itself. */

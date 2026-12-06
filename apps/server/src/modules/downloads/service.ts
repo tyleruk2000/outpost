@@ -147,6 +147,7 @@ const startSchema = z.object({
   locationId: z.string().min(1).optional(),
   relPath: z.string().min(1).max(1000),
   sizeBytes: z.number().int().nonnegative().optional(),
+  maxBytes: z.number().int().positive().optional(),
   sha256: z
     .string()
     .regex(/^[0-9a-fA-F]{64}$/, "A SHA-256 checksum is 64 hexadecimal characters.")
@@ -525,7 +526,9 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
     live.set(id, state);
 
     // When the size is first learned from the server, make sure there is room for it.
-    let spaceChecked = found.totalBytes !== null;
+    // Checked again whenever the server says the file is larger than was known: a size stated beforehand is no
+    // promise, and a server claiming more must not be let fill the location.
+    let spaceCheckedFor = found.totalBytes;
     const progress = (receivedBytes: number, totalBytes?: number | null, message?: string) => {
       const now = Date.now();
       state.receivedBytes = receivedBytes;
@@ -538,8 +541,8 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
         if (state.history.length > HISTORY_POINTS) state.history.shift();
       }
       run.progress({ current: receivedBytes, total: state.totalBytes, message: state.message });
-      if (!spaceChecked && state.totalBytes !== null) {
-        spaceChecked = true;
+      if (state.totalBytes !== null && (spaceCheckedFor === null || state.totalBytes > spaceCheckedFor)) {
+        spaceCheckedFor = state.totalBytes;
         storage.assertSpace(found.locationId, Math.max(0, state.totalBytes - receivedBytes)).catch((error) => active.stop.abort(error));
       }
       if (now - state.lastFlush >= PUBLISH_INTERVAL_MS) flush(id);
@@ -602,6 +605,7 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
               allowedHosts: run.payload.allowedHosts,
               everyHop: run.payload.everyHop === true,
               network: storage.list().find((location) => location.id === row.locationId)?.kind === "network",
+              ...(typeof row.meta.maxBytes === "number" ? { maxBytes: row.meta.maxBytes } : {}),
               signal,
               progress,
               throttle: (bytes) => limiter.take(bytes, signal),
@@ -1144,6 +1148,7 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
           meta: {
             ...(input.meta ?? {}),
             ...(input.md5 ? { md5Expected: input.md5.toLowerCase() } : {}),
+            ...(input.maxBytes ? { maxBytes: input.maxBytes } : {}),
             events: [{ at: Date.now(), state: "queued", ...(input.note ? { detail: input.note } : {}) }],
           },
           createdAt: now,

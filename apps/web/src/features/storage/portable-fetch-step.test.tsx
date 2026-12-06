@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ContactsChoice, fetchSummary } from "./portable-drive";
-import { FetchStep } from "./portable-fetch-step";
+import { emptyWords, FetchStep } from "./portable-fetch-step";
 
 const GB = 1_000_000_000;
 
@@ -47,10 +47,11 @@ const catalogue = (change: Partial<PortableFetchable> = {}): PortableFetchable =
     },
   ],
   notOffered: ["Map regions are not offered."],
+  unavailable: 0,
   ...change,
 });
 
-function serve(answers: { fetchable?: PortableFetchable | number; inspection?: PortableInspection }) {
+function serve(answers: { fetchable?: PortableFetchable | number; inspection?: PortableInspection | number }) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL) => {
@@ -62,7 +63,10 @@ function serve(answers: { fetchable?: PortableFetchable | number; inspection?: P
           ? json({ error: { code: "internal", message: "The catalogue is being read again." } }, answers.fetchable)
           : json(answers.fetchable ?? catalogue());
       }
-      if (url.pathname === "/api/portable/inspect") return json(answers.inspection ?? { path: "/d", drive: null, fetched: [] });
+      if (url.pathname === "/api/portable/inspect")
+        return typeof answers.inspection === "number"
+          ? json({ error: { code: "internal", message: "The drive did not answer." } }, answers.inspection)
+          : json(answers.inspection ?? { path: "/d", drive: null, fetched: [] });
       return json({}, 404);
     }),
   );
@@ -72,7 +76,16 @@ const chosenNow: { ids: string[] } = { ids: [] };
 function Harness({ targetPath = "/storage/usb/Outpost" }: { targetPath?: string }) {
   const [chosen, setChosen] = useState<string[]>([]);
   chosenNow.ids = chosen;
-  return <FetchStep targetPath={targetPath} chosen={chosen} onChange={setChosen} />;
+  const [leftOut, setLeftOut] = useState(false);
+  return (
+    <FetchStep
+      targetPath={targetPath}
+      chosen={chosen}
+      onChange={setChosen}
+      earlierLeftOut={leftOut}
+      onLeaveEarlierOut={() => setLeftOut(true)}
+    />
+  );
 }
 
 function show() {
@@ -107,6 +120,21 @@ describe("Also get for this drive", () => {
     serve({ fetchable: catalogue({ groups: [] }) });
     show();
     expect(await screen.findByText("Everything in the catalogue is already at home.")).toBeInTheDocument();
+  });
+
+  it("says why nothing is offered, when the rest is on the drive or not available", () => {
+    expect(emptyWords({ groups: [], unavailable: 0 }, 2)).toBe("Everything else in the catalogue is already at home or on this drive.");
+    expect(emptyWords({ groups: [], unavailable: 3 }, 0)).toBe(
+      "Everything in the catalogue is already at home. 3 other items were not available from their source when the catalogue was last refreshed.",
+    );
+  });
+
+  it("says when what the drive holds cannot be read, and goes on only when asked", async () => {
+    serve({ inspection: 500 });
+    show();
+    expect(await screen.findByText("What this drive already holds could not be read")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Go on without them" }));
+    expect(screen.queryByText("What this drive already holds could not be read")).not.toBeInTheDocument();
   });
 
   it("says when the catalogue cannot be read, and offers to try again", async () => {

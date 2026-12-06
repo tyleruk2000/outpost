@@ -30,6 +30,7 @@ import { sha256File } from "../../core/hashing.ts";
 import { createHttpClient, type HttpClient } from "../../core/http.ts";
 import { catalogCache, searchEntities } from "../../db/schema.ts";
 import type { CollectionRow } from "../collections/service.ts";
+import { mostBytes } from "../downloads/http-fetcher.ts";
 import type { DownloadRow, InstallMeta } from "../downloads/types.ts";
 import type { DocumentBridge } from "./documents-bridge.ts";
 import { fetchBooks, fetchFileFacts, KIWIX_CATALOG_URL, type KiwixBook, pickBook } from "./kiwix.ts";
@@ -58,6 +59,8 @@ export interface DownloadResolution {
   url: string;
   fileName: string;
   sizeBytes?: number;
+  /** True when `sizeBytes` is the file's exact size, not an estimate. */
+  sizeExact?: boolean;
   sha256?: string;
   version?: string;
   publishedAt?: string;
@@ -303,7 +306,16 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
     const entry = requireEntry(entryId);
     if (entry.source.type === "http") {
       const { url, sha256, sizeBytes, version, published } = entry.source;
-      return { url, fileName: fileNameFromUrl(url), sha256, sizeBytes, version, publishedAt: published };
+      // With a checksum the file is fixed, so the size beside it is exact: any other size would fail the check anyway.
+      return {
+        url,
+        fileName: fileNameFromUrl(url),
+        sha256,
+        sizeBytes,
+        sizeExact: Boolean(sha256 && sizeBytes),
+        version,
+        publishedAt: published,
+      };
     }
     if (!isKiwixEntry(entry)) {
       throw badRequest(`"${entry.name}" is included with Outpost, so there is nothing to download. Add it to the library instead.`);
@@ -343,6 +355,8 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
       url: book.fileUrl,
       fileName: safeFileName(book.fileName, `${name}.zim`),
       sizeBytes: facts.sizeBytes ?? book.sizeBytes ?? undefined,
+      // The size Kiwix gives beside the checksum is the file's own; the library listing's is rounded.
+      sizeExact: facts.sizeBytes !== undefined,
       sha256: facts.sha256,
       version: book.version ?? undefined,
       publishedAt: book.updated || undefined,
@@ -596,6 +610,7 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
       locationId: location.id,
       relPath,
       sizeBytes: resolution.sizeBytes,
+      ...(resolution.sizeBytes !== undefined ? { maxBytes: mostBytes(resolution.sizeBytes, resolution.sizeExact === true) } : {}),
       sha256: resolution.sha256,
       allowedHosts: allowedHosts(),
       catalogEntryId: entry.id,

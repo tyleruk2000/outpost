@@ -34,6 +34,8 @@ export interface StartDownload {
   /** Expected size, used for the free-space check and progress before the server answers. */
   sizeBytes?: number;
   sha256?: string;
+  /** The most the file may be: a server that offers or sends more is refused (`FetchContext.maxBytes`). */
+  maxBytes?: number;
   /** An MD5 the publisher gives beside the file, where that is the checksum there is (Geofabrik). Checked as a SHA-256 is. */
   md5?: string;
   catalogEntryId?: string;
@@ -75,6 +77,12 @@ export interface FetchContext {
   allowedHosts?: string[];
   /** Every redirect hop held to `allowedHosts`, as `start` was asked. */
   everyHop?: boolean;
+  /**
+   * The most the file may be, in bytes. A server that declares more is refused before anything is written, and a
+   * body that runs past it is stopped; both fail for good (`too_large`). Left out, only the server's own length (or
+   * the stated size with room, or a ceiling) limits it.
+   */
+  maxBytes?: number;
   /** The file is on a network share: write it in whole blocks (`core/synced-write.ts`). */
   network?: boolean;
   signal: AbortSignal;

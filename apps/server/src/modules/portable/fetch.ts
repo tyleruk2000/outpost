@@ -22,10 +22,18 @@
  * Per entry, the job resolves it (the Kiwix library is asked for the file's address and
  * checksum, without recording the answer in home's catalogue cache), checks the drive's
  * free space and file size limit, and fetches it with the download manager's own HTTP
- * fetcher (pinned DNS, every redirect hop checked, the catalogue's hosts only, Range
- * requests to continue). The file is checked against the catalogue's SHA-256 where it
- * gives one, and against what was written to the drive as it arrived, then put in place
- * with `placeWithoutReplacing`.
+ * fetcher, as home downloads are: pinned DNS; the first request only to the catalogue's
+ * hosts, and each redirect after it only to a public address (not held to those hosts:
+ * Kiwix sends files from many mirrors); Range requests to continue. It may take no more
+ * than the catalogue's size (exact where the size is the file's own, a tenth more where it
+ * is an estimate; what the drive can spare where there is none): a server that offers more
+ * is refused before a byte is written, and one that sends more is stopped. The file is
+ * checked against the catalogue's SHA-256 where it gives one (an entry with none is taken
+ * as it arrives, and the plan names it), and against what was written to the drive as it
+ * arrived, then put in place with `placeWithoutReplacing`. Every path on the drive is
+ * resolved with its links followed and held to the drive's folder before anything is made
+ * or written there, and Outpost's own small files are written under new, unguessable names
+ * that are never opened through a link (`writeOwnFile`).
  *
  * What is stored where. Nothing on Outpost's own disk: the partial file is
  * `library/collections/<zim|files>/<name>.part` on the drive, beside a small
@@ -43,7 +51,8 @@
  * A drive pulled out stops the job with words that say so; once it is back, Try again,
  * or writing the drive again, continues each partial file from where it stopped. A
  * failed or cancelled entry never stops the rest of the drive being usable: the drive is
- * made from what is complete. Partial files of entries no longer ticked are removed.
+ * made from what is complete. Partial files of entries no longer ticked are removed, and so
+ * is the partial file of one refused for good (too large, the drive full, gone at the source).
  *
  * The work streams to disk and is not heavy in the memory gate's sense, so the job stays
  * out of `HEAVY_JOB_TYPES`.
@@ -53,7 +62,7 @@ import path from "node:path";
 import type { PortableFetchKind } from "@outpost/shared";
 import { z } from "zod";
 import { AppError } from "../../core/errors.ts";
-import { entryExists, openRegularFile, placeWithoutReplacing, resolveInsideReal, safeFileName } from "../../core/fs-safe.ts";
+import { entryExists, openRegularFile, placeWithoutReplacing, resolveInsideReal, safeFileName, writeOwnFile } from "../../core/fs-safe.ts";
 import { hashFile } from "../../core/hashing.ts";
 import type { HttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
@@ -61,7 +70,7 @@ import { PermanentJobError } from "../../core/jobs.ts";
 import { WrittenRecord } from "../../core/written.ts";
 import type { LoadedEntry } from "../catalog/manifest.ts";
 import type { DownloadResolution } from "../catalog/service.ts";
-import { createHttpFetcher } from "../downloads/http-fetcher.ts";
+import { createHttpFetcher, mostBytes } from "../downloads/http-fetcher.ts";
 import type { DownloadRow } from "../downloads/types.ts";
 
 /** FAT32 cannot hold a file of 4 GiB or more. */
@@ -144,33 +153,77 @@ async function readOwnJson(file: string): Promise<unknown> {
   }
 }
 
-/** Writes one of Outpost's own small files on the drive: to a temporary name first, so it is whole or absent. */
+/** Writes one of Outpost's own small files on the drive: whole or not at all, never through a link (`writeOwnFile`). */
 async function writeOwnJson(file: string, value: unknown): Promise<void> {
-  const temporary = `${file}.${process.pid}.tmp`;
-  await fs.promises.writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`);
-  await fs.promises.rename(temporary, file);
+  await writeOwnFile(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+/**
+ * A path in the drive's library (`<drive>/library`), with every link on the way followed and
+ * held to the drive's own folder: a link the drive was given (the library itself, a folder in
+ * it) never leads a read or a write elsewhere. Throws a refusal in words.
+ */
+export function inLibrary(library: string, relPath: string): string {
+  try {
+    return resolveInsideReal(path.dirname(library), path.join(path.basename(library), relPath));
+  } catch {
+    throw new PermanentJobError(
+      "A folder on the drive is a link that leads outside the drive's own folder, so Outpost did not write there. Remove the link and write the drive again.",
+      "forbidden",
+    );
+  }
+}
+
+/**
+ * A file's place in the drive's library: its folder as `inLibrary` resolves it, and its own
+ * name as it is, so that a link left at the name is not followed (it is replaced by a write
+ * with `writeOwnFile`, and refused elsewhere).
+ */
+export function fileInLibrary(library: string, relPath: string): string {
+  return path.join(inLibrary(library, path.dirname(relPath)), path.basename(relPath));
 }
 
 export async function readFetchRecord(library: string): Promise<FetchedItem[]> {
-  const parsed = recordSchema.safeParse(await readOwnJson(path.join(library, FETCH_RECORD)));
+  let file: string;
+  try {
+    file = fileInLibrary(library, FETCH_RECORD);
+  } catch {
+    return [];
+  }
+  const parsed = recordSchema.safeParse(await readOwnJson(file));
   return parsed.success ? parsed.data.items : [];
 }
 
 export async function writeFetchRecord(library: string, items: FetchedItem[]): Promise<void> {
-  await fs.promises.mkdir(library, { recursive: true });
-  await writeOwnJson(path.join(library, FETCH_RECORD), { format: "outpost-drive-fetched", items });
+  await fs.promises.mkdir(inLibrary(library, ""), { recursive: true });
+  await writeOwnJson(fileInLibrary(library, FETCH_RECORD), { format: "outpost-drive-fetched", items });
 }
 
 /** A regular file (never a link) at `relPath` in the drive's library, with its size. */
-async function regularFileIn(library: string, relPath: string): Promise<{ file: string; size: number } | null> {
+async function regularFileIn(library: string, relPath: string): Promise<{ file: string; size: number; mtimeMs: number } | null> {
   let file: string;
   try {
-    file = resolveInsideReal(library, relPath);
+    file = fileInLibrary(library, relPath);
   } catch {
     return null;
   }
   const stat = await fs.promises.lstat(file).catch(() => undefined);
-  return stat?.isFile() ? { file, size: stat.size } : null;
+  return stat?.isFile() ? { file, size: stat.size, mtimeMs: stat.mtimeMs } : null;
+}
+
+/**
+ * Checksums already worked out, by file, size and time of change: a plan is asked for often,
+ * and the documents a drive moved are not read through each time. Bounded.
+ */
+const checksums = new Map<string, string>();
+async function checksumOf(found: { file: string; size: number; mtimeMs: number }): Promise<string> {
+  const key = `${found.file}\0${found.size}\0${found.mtimeMs}`;
+  const known = checksums.get(key);
+  if (known) return known;
+  const sha256 = (await hashFile(found.file, ["sha256"])).sha256;
+  if (checksums.size >= 500) checksums.delete(checksums.keys().next().value!);
+  checksums.set(key, sha256);
+  return sha256;
 }
 
 /**
@@ -182,7 +235,12 @@ export async function locateOnDrive(library: string, item: FetchedItem): Promise
   const where = await regularFileIn(library, item.relPath);
   if (where && where.size === item.sizeBytes) return item.relPath;
   if (item.kind !== "file") return null;
-  const documents = path.join(library, "documents");
+  let documents: string;
+  try {
+    documents = inLibrary(library, "documents");
+  } catch {
+    return null;
+  }
   const folders = await fs.promises.readdir(documents, { withFileTypes: true }).catch(() => [] as fs.Dirent[]);
   let hashed = 0;
   for (const folder of folders) {
@@ -196,7 +254,7 @@ export async function locateOnDrive(library: string, item: FetchedItem): Promise
       // Bounded: a drive with many documents of exactly this size is not read through.
       hashed += 1;
       if (hashed > 20) return null;
-      if ((await hashFile(found.file, ["sha256"])).sha256 === item.sha256) return relPath;
+      if ((await checksumOf(found)) === item.sha256) return relPath;
     }
   }
   return null;
@@ -213,11 +271,17 @@ export interface Partial {
 export async function partialsOnDrive(library: string): Promise<Map<string, Partial>> {
   const found = new Map<string, Partial>();
   for (const folder of FETCH_FOLDERS) {
-    const entries = await fs.promises.readdir(path.join(library, folder), { withFileTypes: true }).catch(() => [] as fs.Dirent[]);
+    let where: string;
+    try {
+      where = inLibrary(library, folder);
+    } catch {
+      continue;
+    }
+    const entries = await fs.promises.readdir(where, { withFileTypes: true }).catch(() => [] as fs.Dirent[]);
     for (const entry of entries) {
       if (!entry.isFile() || !entry.name.endsWith(SIDECAR)) continue;
       const relPath = `${folder}/${entry.name.slice(0, -SIDECAR.length)}`;
-      const parsed = partialSchema.safeParse(await readOwnJson(path.join(library, folder, entry.name)));
+      const parsed = partialSchema.safeParse(await readOwnJson(path.join(where, entry.name)));
       if (!parsed.success) continue;
       const part = await regularFileIn(library, `${relPath}${PART}`);
       found.set(parsed.data.entryId, { relPath, state: parsed.data, bytes: part?.size ?? 0 });
@@ -250,16 +314,35 @@ export async function freeBytesOf(folder: string): Promise<number | null> {
   );
 }
 
+/** Names on the drive, with ".fetch.json" after them, stay within the 255 bytes a file system allows. */
+const MAX_NAME_BYTES = 240;
+
+/**
+ * `stem` + `suffix` + `extension`, the stem cut (whole characters only) so the whole fits: the
+ * cut comes after the version or number is added, so neither is lost and nothing grows past
+ * the limit.
+ */
+export function fitName(stem: string, suffix: string, extension: string): string {
+  const room = MAX_NAME_BYTES - Buffer.byteLength(suffix + extension);
+  let kept = "";
+  for (const character of stem) {
+    if (Buffer.byteLength(kept + character) > room) break;
+    kept += character;
+  }
+  return `${kept.trimEnd() || "download"}${suffix}${extension}`;
+}
+
 /** A name in the folder nothing has: the file's own, then with the version, then numbered. */
 async function freeName(library: string, folder: string, fileName: string, version: string | undefined): Promise<string> {
-  const extension = path.extname(fileName);
-  const stem = fileName.slice(0, fileName.length - extension.length);
-  const candidates = [fileName, ...(version ? [safeFileName(`${stem}_${version}${extension}`)] : [])];
-  for (let copy = 2; copy <= 50; copy += 1) candidates.push(`${stem}_${copy}${extension}`);
+  const extension = path.extname(fileName).slice(0, 12);
+  const stem = fileName.slice(0, fileName.length - path.extname(fileName).length);
+  const suffixes = ["", ...(version ? [`_${safeFileName(version, "")}`] : []), ...Array.from({ length: 49 }, (_, n) => `_${n + 2}`)];
+  const candidates = [...new Set(suffixes.map((suffix) => fitName(stem, suffix, extension)))];
+  const where = inLibrary(library, folder);
   for (const candidate of candidates) {
     const relPath = `${folder}/${candidate}`;
     const taken = await Promise.all(
-      [relPath, `${relPath}${PART}`, `${relPath}${SIDECAR}`].map((rel) => entryExists(path.join(library, rel))),
+      [candidate, `${candidate}${PART}`, `${candidate}${SIDECAR}`].map((name) => entryExists(path.join(where, name))),
     );
     if (!taken.some(Boolean)) return relPath;
   }
@@ -316,7 +399,8 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
   }
   const isZim = entry.format === "zim";
   const folder = isZim ? FETCH_FOLDERS[0] : FETCH_FOLDERS[1];
-  await fs.promises.mkdir(path.join(library, folder), { recursive: true });
+  // Resolved first, links and all, then made: a folder made through a link would be made outside the drive.
+  await fs.promises.mkdir(inLibrary(library, folder), { recursive: true });
 
   // An earlier attempt at the same file continues; one at an older edition is let go.
   const earlier = (await partialsOnDrive(library)).get(entry.id);
@@ -340,9 +424,9 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
     };
   }
   // Through the checked resolution: no link on the drive may lead the write elsewhere.
-  const finalPath = resolveInsideReal(library, relPath);
-  const partPath = resolveInsideReal(library, `${relPath}${PART}`);
-  const sidecarPath = resolveInsideReal(library, `${relPath}${SIDECAR}`);
+  const finalPath = fileInLibrary(library, relPath);
+  const partPath = fileInLibrary(library, `${relPath}${PART}`);
+  const sidecarPath = fileInLibrary(library, `${relPath}${SIDECAR}`);
   for (const target of [finalPath, partPath, sidecarPath]) {
     if ((await fs.promises.lstat(target).catch(() => undefined))?.isSymbolicLink()) {
       throw new PermanentJobError(
@@ -355,12 +439,16 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
   }
 
   const have = (await fs.promises.stat(partPath).catch(() => undefined))?.size ?? 0;
-  if (size !== null) {
-    const free = await freeBytesOf(path.dirname(partPath));
-    if (free !== null && free < size - have + DRIVE_RESERVE_BYTES) {
-      throw new PermanentJobError(`There is not enough free space on the drive for "${entry.name}". Free some space or choose less.`);
-    }
+  const free = await freeBytesOf(path.dirname(partPath));
+  if (size !== null && free !== null && free < size - have + DRIVE_RESERVE_BYTES) {
+    throw new PermanentJobError(`There is not enough free space on the drive for "${entry.name}". Free some space or choose less.`);
   }
+  // The most the file may be, whatever a server says or sends: the catalogue's size (exact where it is the file's own,
+  // with a tenth's room where it is an estimate), or, with no size at all, what the drive can spare.
+  const spare = free === null ? null : Math.max(0, free - DRIVE_RESERVE_BYTES + have);
+  let maxBytes = size !== null ? mostBytes(size, resolution.sizeExact === true) : (spare ?? undefined);
+  if (spare !== null && maxBytes !== undefined) maxBytes = Math.min(maxBytes, spare);
+  if (options.fileSystem === "fat") maxBytes = Math.min(maxBytes ?? FAT32_LIMIT, FAT32_LIMIT);
   await writeOwnJson(sidecarPath, state);
 
   const fetcher = createHttpFetcher(options.client);
@@ -382,8 +470,10 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
       download: row(),
       partPath,
       allowedHosts: options.allowedHosts,
+      // As home downloads: the first request to the catalogue's hosts, later redirect hops to public addresses only.
       everyHop: false,
       network: false,
+      ...(maxBytes !== undefined ? { maxBytes } : {}),
       signal,
       throttle: options.throttle,
       progress: (received, total) => {
@@ -398,10 +488,20 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
         saving = saving.then(() => writeOwnJson(sidecarPath, state)).catch(() => undefined);
       },
       written: record,
+    }).catch(async (error: unknown) => {
+      await saving;
+      // A full drive, a file too large for it, or one refused for good (more than it may be, gone from the source):
+      // what was written of it only takes room, so it goes. A lost connection keeps it, to carry on from.
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === "ENOSPC" || code === "EFBIG" || error instanceof PermanentJobError) await removePartial(library, relPath);
+      throw error;
     });
     await saving;
     sizeBytes = (await fs.promises.stat(partPath)).size;
-    if (options.fileSystem === "fat" && sizeBytes > FAT32_LIMIT) throw Object.assign(new Error("too large"), { code: "EFBIG" });
+    if (options.fileSystem === "fat" && sizeBytes > FAT32_LIMIT) {
+      await removePartial(library, relPath);
+      throw Object.assign(new Error("too large"), { code: "EFBIG" });
+    }
     options.progress(sizeBytes, sizeBytes, `Checking ${entry.name}`);
     const readBack = record.check();
     // Read from the drive itself, not from memory: what matters is what the drive kept.

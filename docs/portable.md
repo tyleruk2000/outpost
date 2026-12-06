@@ -76,13 +76,18 @@ when home has no room for it at all.
 
 - **Only when you press Write.** Nothing is asked of the internet before then; sizes are
   the catalogue's as last refreshed ("about" where only estimated). Downloads go through
-  the same fetcher as Explore's (the catalogue's hosts only, every redirect checked) and
-  are checked against the catalogue's checksum where it gives one, and against what was
-  written to the drive as it arrived.
+  the same fetcher as Explore's (the first request to the catalogue's hosts, each
+  redirect only to a public address) and are checked against the catalogue's checksum
+  where it gives one, and against what was written to the drive as it arrived. An item
+  whose catalogue entry has no checksum is named before you write: it is taken as it
+  arrives. See [security.md](security.md#downloads-the-ssrf-guard).
 - **Space and file size.** The total is shown and the drive's free space checked before
   writing starts; a size not known until the download starts is said, and checked then.
-  Where the drive is seen to be FAT32, an item of 4 GB or more is refused before
-  starting; where the format cannot be told, it is a warning.
+  No item may be larger than the catalogue says (a tenth more where its size is an
+  estimate; with no size, more than the drive can spare): a server that offers or sends
+  more is stopped and the part removed. Where the drive is seen to be FAT32, an item of
+  4 GB or more is refused before starting; where the format cannot be told, it is a
+  warning. A drive that fills up anyway says so, and keeps what it held.
 - **Where it goes.** Into `library/collections/zim` or `library/collections/files` on
   the drive. The partial file (`<name>.part`, with a small `<name>.fetch.json` beside it)
   is on the drive too, never on this computer. A file already on the drive is never

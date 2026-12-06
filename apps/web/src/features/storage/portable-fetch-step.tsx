@@ -33,14 +33,31 @@ export function useDriveFetched(targetPath: string | undefined) {
   });
 }
 
+/** What to say when nothing is left to offer, and why. */
+export function emptyWords(fetchable: Pick<PortableFetchable, "groups" | "unavailable">, onDriveCount: number): string {
+  const offered = fetchable.groups.reduce((sum, group) => sum + group.entries.length, 0);
+  const first =
+    offered > 0 || onDriveCount > 0
+      ? "Everything else in the catalogue is already at home or on this drive."
+      : "Everything in the catalogue is already at home.";
+  if (fetchable.unavailable === 0) return first;
+  const n = fetchable.unavailable;
+  return `${first} ${plural(n, "other item")} ${n === 1 ? "was" : "were"} not available from ${n === 1 ? "its" : "their"} source when the catalogue was last refreshed.`;
+}
+
 export function FetchStep({
   targetPath,
   chosen,
   onChange,
+  earlierLeftOut,
+  onLeaveEarlierOut,
 }: {
   targetPath: string | undefined;
   chosen: string[];
   onChange: (ids: string[]) => void;
+  /** The person chose to go on although what the drive holds could not be read. */
+  earlierLeftOut: boolean;
+  onLeaveEarlierOut: () => void;
 }) {
   const fetchable = useQuery({
     queryKey: ["portable", "fetchable"],
@@ -48,14 +65,14 @@ export function FetchStep({
   });
   const onDrive = useDriveFetched(targetPath);
 
-  // What an earlier write got is ticked once, when it is first known; after that the person decides.
-  const seeded = useRef(false);
+  // What an earlier write got is ticked once for each drive, when it is first known; after that the person decides.
+  const seededFor = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (seeded.current || !onDrive.data) return;
-    seeded.current = true;
+    if (!onDrive.data || seededFor.current === targetPath) return;
+    seededFor.current = targetPath;
     const earlier = onDrive.data.fetched.map((item) => item.entryId);
     if (earlier.length > 0) onChange([...new Set([...chosen, ...earlier])]);
-  }, [onDrive.data, chosen, onChange]);
+  }, [onDrive.data, chosen, onChange, targetPath]);
 
   const toggle = (id: string, on: boolean) => onChange(on ? [...new Set([...chosen, id])] : chosen.filter((item) => item !== id));
   const already = onDrive.data?.fetched ?? [];
@@ -101,6 +118,26 @@ export function FetchStep({
         </Notice>
       ) : (
         <>
+          {onDrive.isError && !earlierLeftOut ? (
+            <Notice
+              tone="danger"
+              icon={<CircleAlert />}
+              title="What this drive already holds could not be read"
+              className="mt-3"
+              action={
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => void onDrive.refetch()}>
+                    Try again
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={onLeaveEarlierOut}>
+                    Go on without them
+                  </Button>
+                </div>
+              }
+            >
+              {errorMessage(onDrive.error)} Anything got for it before would be left out of its library (the files stay on the drive).
+            </Notice>
+          ) : null}
           {already.length > 0 ? (
             <div className="mt-4" data-testid="fetched-before">
               <p className="text-small font-medium text-ink">Already on this drive</p>
@@ -121,7 +158,7 @@ export function FetchStep({
           ) : null}
 
           {groups.length === 0 ? (
-            <p className="mt-3 text-small text-ink-muted">Everything in the catalogue is already at home.</p>
+            <p className="mt-3 text-small text-ink-muted">{emptyWords(fetchable.data!, already.length)}</p>
           ) : (
             groups.map((group) => (
               <div key={group.slug} className="mt-4">
