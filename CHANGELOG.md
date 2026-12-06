@@ -648,6 +648,14 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   launchers for macOS, Windows and Linux, a narrowed database and chosen content; the
   collection reader for macOS and Linux; updated in place. Books from Calibre keep their
   covers on the drive.
+- **Also get for this drive**: a wizard step listing catalogue items not held at home
+  (reference collections and files), grouped and sized as in Explore. Ticked items are
+  downloaded straight onto the drive while it is written, resumably from a partial file
+  on the drive, and recorded only in the drive's database; home keeps nothing of them.
+  The drive's free space and FAT32's 4 GB limit are checked first; one item failing
+  leaves the rest of the drive usable; an update keeps what was got before.
+- With contacts left off, the wizard says that plans are included as written, with any
+  names and numbers typed into them.
 - **Storage → Bring back changes from a drive**: a preview by kind, conflicts kept both
   ways unless chosen, nothing removed at home unless ticked, as a stoppable, undoable
   job that only reads the drive. A drive records what each item was when written.
