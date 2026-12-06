@@ -92,7 +92,7 @@ import {
   visitPlace,
 } from "./session";
 import { defaultRig, METHOD_NAMES, type MethodId, NOTHING_WORDS, type Nothing, type Rig, setupFor, startingMethod } from "./tackle";
-import { PastVisits, ResetDialog } from "./visits";
+import { GoThereDialog, PastVisits, ResetDialog } from "./visits";
 import {
   biteWords,
   castLabel,
@@ -972,6 +972,30 @@ function AtTheWater({
     [choosePlace, packUp],
   );
 
+  /** A past visit whose place to go back to, asked first because the visit in progress would be packed up. */
+  const [goingTo, setGoingTo] = useState<Visit | null>(null);
+  const goBack = useCallback((visit: Visit) => {
+    // With no visit in progress, or back to this very place, the link is simply followed: nothing is packed up.
+    if (!sessionRef.current || sessionAt(visit, placeRef.current)) return false;
+    setGoingTo(visit);
+    return true;
+  }, []);
+  const goBackNow = useCallback(
+    (visit: Visit) => {
+      setGoingTo(null);
+      const state = rodsRef.current!;
+      // A cast or a fight begun while asking: nothing is packed up mid-fight.
+      if (state.rods.some((round) => round.phase === "playing" || round.phase === "charging")) return;
+      goTo({
+        region: visit.place.region as Region,
+        water: visit.place.water as Water,
+        kind: visit.place.kind as Kind,
+        seed: visit.place.seed,
+      });
+    },
+    [goTo],
+  );
+
   // ── The one button ──
   const press = useCallback(() => {
     if (!sessionRef.current) {
@@ -1488,9 +1512,12 @@ function AtTheWater({
         data={data}
         visits={visits.visits}
         current={session?.id ?? null}
+        busy={busy}
+        onGoBack={goBack}
         onRemove={removeVisit}
         onAskReset={() => setAsking(true)}
       />
+      <GoThereDialog to={goingTo} here={place.name} onCancel={() => setGoingTo(null)} onGo={goBackNow} />
       <ResetDialog open={asking} onOpenChange={setAsking} log={log} visits={visits.visits} onReset={reset} />
 
       <GameAbout>

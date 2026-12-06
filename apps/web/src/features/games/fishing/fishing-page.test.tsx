@@ -593,6 +593,39 @@ describe("Fishing sessions", () => {
     expect(keptSession().owner).toBe("tab-other");
   });
 
+  it("asks before Go back packs up the visit in progress, and offers no Go back mid-fight", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    fireEvent.click(screen.getByRole("button", { name: "Pack up" }));
+    await reload("/games/fishing?region=europe&water=fresh&kind=lake&place=43");
+    begin("quick");
+    const goBack = () => screen.getByRole("link", { name: /^Go back to .*, place 42$/ });
+    fireEvent.click(goBack());
+    const ask = screen.getByRole("alertdialog", { name: "Pack up here and go there?" });
+    fireEvent.click(within(ask).getByRole("button", { name: "Keep fishing here" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByText(/ · place 43 · Quick$/)).toBeInTheDocument();
+    // Mid-fight, Go back cannot be pressed at all.
+    castAndWaitForBite();
+    down();
+    expect(screen.getByRole("meter", { name: "Line tension" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Go back to .*, place 42$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Go back to .*, place 42$/ })).toBeDisabled();
+    up();
+    for (let ms = 0; ms < 60_000 && screen.queryByRole("meter", { name: "Line tension" }); ms += TICK_MS) wait(TICK_MS);
+    // Asked, and said yes: packed up here, and there.
+    fireEvent.click(goBack());
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Pack up here and go there?" })).getByRole("button", { name: "Pack up and go" }));
+    expect(screen.queryByText(/ · place 43 · Quick$/)).not.toBeInTheDocument();
+    expect(status()).toHaveTextContent("How long have you got?");
+    begin("quick");
+    expect(screen.getByText(/, a lake in Europe · place 42 · Quick$/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pack up" }));
+    expect(keptSession()).toBeNull();
+    expect(keptVisits().visits.every((visit: { endedAt: number | null }) => visit.endedAt !== null)).toBe(true);
+  });
+
   it("gives the dates of a visit that ran over days", async () => {
     const startedAt = new Date("2026-11-27T18:30:00Z").getTime();
     const place = { name: "Heron Mere", region: "europe", water: "fresh", kind: "lake", seed: 42 };

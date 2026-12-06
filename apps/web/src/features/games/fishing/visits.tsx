@@ -47,6 +47,8 @@ export const PastVisits = memo(function PastVisits({
   data,
   visits,
   current,
+  busy,
+  onGoBack,
   onRemove,
   onAskReset,
 }: {
@@ -54,6 +56,10 @@ export const PastVisits = memo(function PastVisits({
   visits: Visits;
   /** The visit in progress, marked as now. */
   current: string | null;
+  /** A cast being made or a fish being played: no visit can be gone back to. */
+  busy: boolean;
+  /** Going back to a visit's place: true when it was taken in hand here (asked first), so the link is not followed. */
+  onGoBack: (visit: Visit) => boolean;
   onRemove: (id: string) => void;
   onAskReset: () => void;
 }) {
@@ -95,11 +101,23 @@ export const PastVisits = memo(function PastVisits({
                 <span className="text-small text-ink-muted">{caughtWords(data, visit)}</span>
               </div>
               <div className="flex gap-2">
-                <Button asChild variant="secondary" size="sm">
-                  <Link to={visitHref(visit)} aria-label={`Go back to ${visit.place.name}, place ${visit.place.seed}`}>
+                {busy ? (
+                  <Button variant="secondary" size="sm" disabled aria-label={`Go back to ${visit.place.name}, place ${visit.place.seed}`}>
                     Go back
-                  </Link>
-                </Button>
+                  </Button>
+                ) : (
+                  <Button asChild variant="secondary" size="sm">
+                    <Link
+                      to={visitHref(visit)}
+                      aria-label={`Go back to ${visit.place.name}, place ${visit.place.seed}`}
+                      onClick={(event) => {
+                        if (onGoBack(visit)) event.preventDefault();
+                      }}
+                    >
+                      Go back
+                    </Link>
+                  </Button>
+                )}
                 {visit.id === current ? null : (
                   <Button
                     variant="ghost"
@@ -123,6 +141,40 @@ export const PastVisits = memo(function PastVisits({
     </Section>
   );
 });
+
+/** Asked before going back to a past visit's place packs up the visit in progress here. */
+export function GoThereDialog({
+  to,
+  here,
+  onCancel,
+  onGo,
+}: {
+  to: Visit | null;
+  here: string;
+  onCancel: () => void;
+  onGo: (visit: Visit) => void;
+}) {
+  return (
+    <ConfirmDialog
+      open={to !== null}
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+      title="Pack up here and go there?"
+      description={
+        to
+          ? `Your rods are out at ${here}. Going to ${to.place.name}, place ${to.place.seed}, packs them up; the visit is kept under Past visits.`
+          : ""
+      }
+      cancelLabel="Keep fishing here"
+      confirmLabel="Pack up and go"
+      confirmVariant="primary"
+      onConfirm={() => {
+        if (to) onGo(to);
+      }}
+    />
+  );
+}
 
 /** The one Reset: the catch log, the past visits, or both, after asking. */
 export function ResetDialog({
