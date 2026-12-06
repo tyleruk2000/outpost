@@ -45,7 +45,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, messageOf, notFound } from "../../core/errors.ts";
-import { resolveInside, sizeOnDisk } from "../../core/fs-safe.ts";
+import { openRegularFile, resolveInside, sizeOnDisk } from "../../core/fs-safe.ts";
 import { type JobRow, type JobRun, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { syncedWriteStream } from "../../core/synced-write.ts";
 import { settings as settingsTable } from "../../db/schema.ts";
@@ -706,12 +706,16 @@ export function registerAutomaticBackups(
     // A page on another site must not be able to make the browser fetch a backup.
     const site = request.headers["sec-fetch-site"];
     if (site && site !== "same-origin" && site !== "none") throw new AppError("forbidden", "Download the backup from the Outpost app.");
-    const { file, stat } = await storedFile(request.params.name);
+    const { file } = await storedFile(request.params.name);
+    // Served from a handle opened at its own name as a regular file: what was checked is what is sent.
+    const { handle, stat } = await openRegularFile(file).catch(() => {
+      throw notFound("That backup");
+    });
     reply
       .header("Content-Type", request.params.name.endsWith(".enc") ? PROTECTED_TYPE : "application/zip")
       .header("Content-Length", stat.size)
       .header("Content-Disposition", contentDisposition("attachment", request.params.name));
-    return reply.send(fs.createReadStream(file));
+    return reply.send(handle.createReadStream());
   });
 
   /**
