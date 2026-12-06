@@ -135,33 +135,40 @@ describe("the household PIN", () => {
 
   it("allows a try a minute once the first few are spent", () => {
     const limit = createAttemptLimit({ burst: 2, perMinute: 1 });
-    expect(limit.take("a", 0)).toBe(0);
-    expect(limit.take("a", 0)).toBe(0);
+    expect(limit.take("a", 0)).toEqual({ wait: 0, key: "a", shared: false });
+    expect(limit.take("a", 0).wait).toBe(0);
     expect(limit.wait("a", 0)).toBe(60);
-    expect(limit.take("a", 0)).toBe(60);
+    expect(limit.take("a", 0).wait).toBe(60);
     expect(limit.wait("a", 60_000)).toBe(0);
     expect(limit.wait("b", 0)).toBe(0);
   });
 
   it("gives a try back when the PIN was right", () => {
     const limit = createAttemptLimit({ burst: 2, perMinute: 1 });
-    expect(limit.take("a", 0)).toBe(0);
-    expect(limit.take("a", 0)).toBe(0);
-    limit.refund("a", 0);
+    expect(limit.take("a", 0).wait).toBe(0);
+    const second = limit.take("a", 0);
+    limit.refund(second.key, 0);
     expect(limit.wait("a", 0)).toBe(0);
-    expect(limit.take("a", 0)).toBe(0);
-    expect(limit.take("a", 0)).toBe(60);
+    expect(limit.take("a", 0).wait).toBe(0);
+    expect(limit.take("a", 0).wait).toBe(60);
   });
 
   it("keeps an address held however many other addresses try, in a table of bounded size", () => {
     const limit = createAttemptLimit({ burst: 2, perMinute: 1, addresses: 10 });
     limit.take("held", 0);
     limit.take("held", 0);
-    for (let i = 0; i < 1000; i += 1) limit.take(`other-${i}`, 1000);
+    const others = Array.from({ length: 1000 }, (_, i) => limit.take(`other-${i}`, 1000));
     expect(limit.size()).toBeLessThanOrEqual(11);
     expect(limit.wait("held", 1000)).toBeGreaterThan(0);
+    // Those past the table share one count, and say so; a try is given back to the count it was taken from.
+    const shared = others.filter((taken) => taken.shared);
+    expect(shared.length).toBeGreaterThan(900);
+    expect(new Set(shared.map((taken) => taken.key)).size).toBe(1);
+    expect(shared.filter((taken) => taken.wait === 0)).toHaveLength(2);
+    limit.refund(shared[0]!.key, 1000);
+    expect(limit.take("other-999", 1000)).toMatchObject({ wait: 0, shared: true });
     // Addresses that no longer owe any wait make room again.
-    expect(limit.take("new", 10 * 60_000)).toBe(0);
+    expect(limit.take("new", 10 * 60_000)).toMatchObject({ wait: 0, shared: false });
     expect(limit.size()).toBeLessThanOrEqual(11);
   });
 
@@ -269,24 +276,131 @@ describe("wrong PINs sent at once", () => {
     expect(results.filter((result) => result.status === 429).length).toBeGreaterThanOrEqual(pins.length - 5);
     expect(results.filter((result) => result.status === 200).length).toBeLessThanOrEqual(1);
     for (const result of results) expect(result.cookie).toBe(result.status === 200);
-    // The tries are spent: the right PIN on its own now waits too.
+    // Those refused unchecked were not counted; the address has what is left of its five, and no more.
+    let wrong = results.filter((result) => result.status === 403).length;
+    for (let i = 0; i < 10 && wrong < 5; i += 1) {
+      expect((await app.api("POST", "/api/access/unlock", { pin: "0000" }, from("192.168.1.66"))).status).toBe(403);
+      wrong += 1;
+    }
     expect((await app.api("POST", "/api/access/unlock", { pin: "7351" }, from("192.168.1.66"))).status).toBe(429);
   });
 
-  it("holds unlocking, changing and removing the PIN to one count for an address", async () => {
+  it("counts wrong PINs for changing and removing the PIN by the unlocked device, not its address", async () => {
     app = await createTestApp();
     const cookie = cookieFrom((await app.api("POST", "/api/access/pin", { pin: "2580" })).headers);
-    const tries = Array.from({ length: 30 }, (_, i) =>
-      i % 3 === 0
-        ? app!.api("POST", "/api/access/unlock", { pin: "0000" }, from("192.168.1.70", cookie))
-        : i % 3 === 1
-          ? app!.api("POST", "/api/access/pin", { pin: "1234", current: "0000" }, from("192.168.1.70", cookie))
-          : app!.api("POST", "/api/access/remove", { current: "0000" }, from("192.168.1.70", cookie)),
+    const tries = Array.from({ length: 20 }, (_, i) =>
+      i % 2 === 0
+        ? app!.api("POST", "/api/access/pin", { pin: "1234", current: "0000" }, from(`192.168.1.${70 + i}`, cookie))
+        : app!.api("POST", "/api/access/remove", { current: "0000" }, from(`192.168.1.${70 + i}`, cookie)),
     );
-    const statuses = (await Promise.all(tries)).map((result) => result.status);
-    expect(statuses.filter((status) => status === 403)).toHaveLength(5);
-    expect(statuses.filter((status) => status === 429)).toHaveLength(25);
+    let wrong = (await Promise.all(tries)).filter((result) => result.status === 403).length;
+    expect(wrong).toBeLessThanOrEqual(5);
+    // One after another, from yet more addresses, the device has only what is left of its five.
+    for (let i = 0; i < 10; i += 1) {
+      const result = await app.api("POST", "/api/access/remove", { current: "0000" }, from(`192.168.3.${i + 1}`, cookie));
+      if (result.status === 429) {
+        expect(result.body.error.message).toMatch(/^Too many wrong PINs from this device\./);
+        break;
+      }
+      expect(result.status).toBe(403);
+      wrong += 1;
+    }
+    expect(wrong).toBe(5);
     expect((await app.api("GET", "/api/access")).body.access.mode).toBe("pin");
+    // The address those came from has its own five for unlocking.
+    expect((await app.api("POST", "/api/access/unlock", { pin: "0000" }, from("192.168.1.70"))).status).toBe(403);
+  });
+
+  it("holds wrong PINs from all addresses together to a ceiling, while unlocked devices carry on", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+    app = await createTestApp();
+    const owner = cookieFrom((await app.api("POST", "/api/access/pin", { pin: "36925" })).headers);
+    for (let i = 0; i < 30; i += 1) {
+      expect((await app.api("POST", "/api/access/unlock", { pin: "0000" }, from(`10.0.${i}.1`))).status).toBe(403);
+    }
+    const ceiling = await app.api("POST", "/api/access/unlock", { pin: "36925" }, from("10.1.0.1"));
+    expect(outcome(ceiling)).toEqual({ status: 429, cookie: false });
+    expect(ceiling.body.error.message).toBe(
+      "Too many wrong PINs on this network. Try again in 60 seconds. A device that is already unlocked can still make changes.",
+    );
+    expect(ceiling.headers["retry-after"]).toBe("60");
+    // The unlocked device still changes things, and can still change the PIN.
+    expect((await app.api("POST", "/api/notes", { title: "Still here" }, withCookie(owner, "10.1.0.2"))).status).toBe(200);
+    const changed = await app.api("POST", "/api/access/pin", { pin: "48260", current: "36925" }, withCookie(owner, "10.1.0.2"));
+    expect(changed.status).toBe(200);
+    // A minute later there is one more try for everyone.
+    vi.setSystemTime(new Date("2026-12-01T12:01:00Z"));
+    expect(outcome(await app.api("POST", "/api/access/unlock", { pin: "48260" }, from("10.1.0.3")))).toEqual({ status: 200, cookie: true });
+  });
+
+  it("lets each address have at most two PINs waiting, and refuses the rest uncounted", async () => {
+    app = await createTestApp();
+    await app.api("POST", "/api/access/pin", { pin: "8642" });
+    const access = app.ctx.services.access;
+    const check = access.check.bind(access);
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    access.check = async (candidate) => {
+      await gate;
+      return check(candidate);
+    };
+    let settled = 0;
+    const tries = Array.from({ length: 6 }, () =>
+      app!.api("POST", "/api/access/unlock", { pin: "0000" }, from("192.168.4.1")).then((result) => {
+        settled += 1;
+        return result;
+      }),
+    );
+    for (let i = 0; i < 500 && settled < 4; i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+    open();
+    const results = await Promise.all(tries);
+    expect(results.filter((result) => result.status === 403)).toHaveLength(2);
+    const busy = results.filter((result) => result.status === 429);
+    expect(busy).toHaveLength(4);
+    for (const result of busy) expect(result.body.error.message).toBe("Outpost is busy checking PINs. Try again in a few seconds.");
+    access.check = check;
+    // Those refused were not counted: three tries are left.
+    for (let i = 0; i < 3; i += 1) {
+      expect((await app.api("POST", "/api/access/unlock", { pin: "0000" }, from("192.168.4.1"))).status).toBe(403);
+    }
+    expect((await app.api("POST", "/api/access/unlock", { pin: "0000" }, from("192.168.4.1"))).status).toBe(429);
+  });
+
+  it("answers the right PIN that arrives while the PIN is being removed as there being none, and counts nothing", async () => {
+    app = await createTestApp();
+    const owner = cookieFrom((await app.api("POST", "/api/access/pin", { pin: "5173" })).headers);
+    const access = app.ctx.services.access;
+    const check = access.check.bind(access);
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    let checks = 0;
+    access.check = async (candidate) => {
+      checks += 1;
+      await gate;
+      return check(candidate);
+    };
+    const removing = app.api("POST", "/api/access/remove", { current: "5173" }, withCookie(owner, "192.168.5.1"));
+    for (let i = 0; i < 500 && checks < 1; i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+    const unlocking = app.api("POST", "/api/access/unlock", { pin: "5173" }, from("192.168.5.2"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    open();
+    const [removed, unlocked] = await Promise.all([removing, unlocking]);
+    expect(removed.body.access.mode).toBe("open");
+    expect(unlocked.status).toBe(200);
+    expect(unlocked.body.access).toMatchObject({ mode: "open", canChange: true });
+    expect(unlocked.headers["set-cookie"]).toBeUndefined();
+    expect(checks).toBe(1);
+    access.check = check;
+    // The address that sent it still has all five tries.
+    await app.api("POST", "/api/access/pin", { pin: "6284" });
+    for (let i = 0; i < 5; i += 1) {
+      expect((await app.api("POST", "/api/access/unlock", { pin: "0000" }, from("192.168.5.2"))).status).toBe(403);
+    }
   });
 
   it("checks one PIN at a time", async () => {
@@ -346,6 +460,8 @@ describe("wrong PINs sent at once", () => {
   });
 
   it("still lets the right PIN in after wrong ones, one after another, as before", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
     app = await createTestApp();
     await app.api("POST", "/api/access/pin", { pin: "97531" });
     for (let i = 0; i < 4; i += 1) {

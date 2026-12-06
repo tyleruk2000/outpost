@@ -219,18 +219,22 @@ export function createAttemptLimit(options: { burst?: number; perMinute?: number
       const left = leftFor(countedAs(key, now), now);
       return left >= 1 ? 0 : secondsFor(left);
     },
-    /** Takes a try: 0 when one was taken, otherwise the seconds to wait (and none is taken). */
-    take(key: string, now = Date.now()): number {
+    /**
+     * Takes a try. `wait` is 0 when one was taken, otherwise the seconds to wait (and none
+     * is taken); `key` is the count it was taken from, to give it back to; `shared` says
+     * that is the count addresses share.
+     */
+    take(key: string, now = Date.now()): { wait: number; key: string; shared: boolean } {
       const counted = countedAs(key, now);
+      const shared = counted === SHARED;
       const left = leftFor(counted, now);
-      if (left < 1) return secondsFor(left);
+      if (left < 1) return { wait: secondsFor(left), key: counted, shared };
       held.delete(counted);
       held.set(counted, { left: left - 1, at: now });
-      return 0;
+      return { wait: 0, key: counted, shared };
     },
-    /** Gives back a try taken for a PIN that turned out right. */
-    refund(key: string, now = Date.now()): void {
-      const counted = held.has(key) ? key : SHARED;
+    /** Gives back a try, to the count `take` named. */
+    refund(counted: string, now = Date.now()): void {
       if (held.has(counted)) held.set(counted, { left: Math.min(burst, leftFor(counted, now) + 1), at: now });
     },
     /** How many counts are kept. */

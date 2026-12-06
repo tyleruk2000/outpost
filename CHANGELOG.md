@@ -1034,10 +1034,16 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   PIN does and does not protect, and how long a PIN takes to guess each way.
 - With a household PIN set, a device that is not unlocked can no longer record that the
   binder was made, which decided what the binder says has changed since.
-- A household PIN typed to unlock, change or remove the PIN is counted against its
-  address before it is checked, and PINs are checked one at a time, so PINs sent at once
-  are held to the same five-then-one-a-minute as PINs sent one after another. While many
-  are waiting to be checked, more are refused uncounted ("Outpost is busy checking PINs").
+- A household PIN is counted before it is checked, and PINs are checked one at a time,
+  so PINs sent at once are held to the same five-then-one-a-minute as PINs sent one after
+  another. Unlocking is counted by address and, for all addresses together, to thirty
+  then one a minute; while that is spent, devices not yet unlocked are told "Too many
+  wrong PINs on this network" and unlocked ones carry on. Changing or removing the PIN is
+  counted by the unlocked device. While many are waiting to be checked, or two from one
+  address or device, more are refused uncounted ("Outpost is busy checking PINs").
+- A typed network-share password that cannot be spared while another for the same user
+  is unanswered is asked to wait five seconds, and a count shared by users past the
+  bounded table is kept per server and only a wait clears it.
 - A typed network-share password is counted for its user and server when it is sent,
   not when the server answers, so passwords sent at once are held back as passwords
   sent one after another. The count for a user who is held back, or was wrong within the
