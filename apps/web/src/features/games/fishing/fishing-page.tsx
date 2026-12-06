@@ -361,8 +361,10 @@ function AtTheWater({
   const wrote = useRef(false);
   /** Whether the visit has been entered in past visits: at its first cast, so a visit with no cast is not kept. */
   const begun = useRef((resumed?.casts ?? 0) > 0);
-  /** Lets go of the visit here, writing nothing: another tab has it, or packed it up. */
-  const dropRef = useRef<(why: "taken" | "packed" | "reset", other: SavedSession | null) => void>(() => {});
+  /** The id this tab's visit had before past visits were reset and it went on under a new one: still its own. */
+  const renamedFrom = useRef<string | null>(null);
+  /** Lets go of the visit here, writing nothing: another tab has it, packed it up, or started another since. */
+  const dropRef = useRef<(why: "taken" | "packed" | "replaced", other: SavedSession | null) => void>(() => {});
 
   const [session, setSession] = useState<Live | null>(() => (resumed ? liveOf(resumed) : null));
   const sessionRef = useRef(session);
@@ -413,7 +415,8 @@ function AtTheWater({
       wallRef.current = back.savedAt;
       castsRef.current = back.casts;
       begun.current = back.casts > 0;
-      wrote.current = true;
+      // Taken up by going there: its first write here claims it, as at a reload.
+      wrote.current = false;
       restoring.current = true;
       setRigs(nextRigs);
       setSession(liveOf(back));
@@ -483,22 +486,36 @@ function AtTheWater({
   );
 
   /**
-   * Writes the visit in progress, as it stands, so a reload finds it. `letGoOfIt`: the page is going, so it is written
-   * as held by no tab, and the next page load (a reload) takes it up at once.
+   * Writes the visit in progress, as it stands, so a reload finds it. "let-go": the page is going, so it is written as
+   * held by no tab, and the next page load (a reload) takes it up at once. "claim": a visit just started here, written
+   * whatever is kept (the one other way to take a visit over is "Fish here instead", which writes it itself).
    */
-  const keep = useCallback((letGoOfIt = false) => {
+  const keep = useCallback((how: "beat" | "let-go" | "claim" = "beat") => {
     const live = sessionRef.current;
     if (!live) return;
-    // One tab holds the visit: if another has taken it over, or packed it up, this one lets go and writes nothing.
+    // One tab holds the visit: if another has taken it over, packed it up, or started another since (while this tab
+    // slept in the background), this one lets go and writes nothing.
     const stored = readSession(readDeviceSave(SESSION_KEY, anything));
-    if (stored && heldElsewhere(stored, me, Date.now())) {
-      dropRef.current("taken", stored);
-      return;
+    if (how !== "claim") {
+      if (stored && heldElsewhere(stored, me, Date.now())) {
+        dropRef.current("taken", stored);
+        return;
+      }
+      if (!stored && wrote.current) {
+        dropRef.current("packed", null);
+        return;
+      }
+      if (stored && stored.id !== live.id && stored.id !== renamedFrom.current) {
+        dropRef.current("replaced", stored);
+        return;
+      }
+      // Once written here, a hold of another tab's, even one run out, is that tab's: taken back only by asking.
+      if (stored && wrote.current && stored.owner !== me && stored.owner !== "") {
+        dropRef.current("taken", stored);
+        return;
+      }
     }
-    if (!stored && wrote.current) {
-      dropRef.current("packed", null);
-      return;
-    }
+    const letGoOfIt = how === "let-go";
     const state = rodsRef.current!;
     keptAt.current = Date.now();
     const saved: SavedSession = {
@@ -518,6 +535,7 @@ function AtTheWater({
     };
     writeDeviceSave(SESSION_KEY, saved);
     wrote.current = true;
+    renamedFrom.current = null;
   }, [me]);
 
   const periodNow = useCallback(
@@ -769,7 +787,7 @@ function AtTheWater({
   }, [visible, pause]);
   useEffect(() => {
     const onBlur = () => pause("Paused while the window was in the background.");
-    const onHide = () => keep(true);
+    const onHide = () => keep("let-go");
     window.addEventListener("blur", onBlur);
     window.addEventListener("pagehide", onHide);
     return () => {
@@ -778,7 +796,7 @@ function AtTheWater({
     };
   }, [pause, keep]);
   // Leaving the screen lets go of the visit too: another tab, or this screen opened again, takes it up at once.
-  useEffect(() => () => keep(true), [keep]);
+  useEffect(() => () => keep("let-go"), [keep]);
 
   // ── Starting and ending a visit ──
   const order = paceOrder(prefs);
@@ -809,7 +827,7 @@ function AtTheWater({
       begun.current = false;
       wrote.current = false;
       setPrefs({ ...prefsRef.current, lastPace: pace });
-      keep();
+      keep("claim");
       sayPolite(
         `${PACE_NAMES[pace]} pace, at ${placeRef.current.name}. ${pace === "quick" ? "" : "Still baits wait on the clock, even with the page closed."}`,
       );
@@ -848,12 +866,23 @@ function AtTheWater({
     sayPolite(begun.current ? "Packed up. The visit is kept under Past visits." : "Packed up.");
   }, [letGo, sayPolite, visits]);
 
-  // Another tab took the visit over, or packed it up: this one lets go of it and says so, writing nothing.
+  // Another tab took the visit over, packed it up, or started another since: this one lets go of it and says so,
+  // writing nothing. A visit another tab started is offered as any kept visit is: to fish here, or to go to.
   dropRef.current = (why, other) => {
     if (!sessionRef.current) return;
     letGo();
     if (why === "taken") setOtherTab(other);
-    sayPolite(why === "taken" ? "This visit is now open in another tab." : "This visit was packed up in another tab.");
+    if (why === "replaced" && other) {
+      if (heldElsewhere(other, me, Date.now()) || sessionAt(other, placeRef.current)) setOtherTab(other);
+      else setElsewhere(other);
+    }
+    sayPolite(
+      why === "taken"
+        ? "This visit is now open in another tab."
+        : why === "replaced"
+          ? "Another tab has started a visit since, so this one has stopped here."
+          : "This visit was packed up in another tab.",
+    );
   };
 
   // What another tab does to the visit in progress is followed here at once.
@@ -864,6 +893,7 @@ function AtTheWater({
       const other = readSession(value);
       if (sessionRef.current) {
         if (!other) dropRef.current("packed", null);
+        else if (other.id !== sessionRef.current.id && other.id !== renamedFrom.current) dropRef.current("replaced", other);
         else if (other.owner !== me) dropRef.current("taken", other);
       } else setOtherTab(other && heldElsewhere(other, me, Date.now()) ? other : null);
     };
@@ -888,6 +918,7 @@ function AtTheWater({
     const live = sessionRef.current;
     if (!live) return;
     const renewed = { ...live, id: newVisitId(), startedAt: Date.now() };
+    renamedFrom.current = live.id;
     sessionRef.current = renewed;
     setSession(renewed);
     begun.current = false;

@@ -570,6 +570,29 @@ describe("Fishing sessions", () => {
     sessionStorage.clear();
   });
 
+  it("never writes its visit over a newer one another tab started while this one slept", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    const mine = keptSession().id;
+    // While this tab was frozen, another started a visit of its own and has since let go of it (closed, or its hold ran out).
+    const newer = { ...keptSession(), id: "newer-visit", owner: "", beat: 0, startedAt: Date.now() };
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(newer));
+    wait(10_000);
+    expect(keptSession().id).toBe("newer-visit");
+    expect(keptSession().owner).toBe("");
+    expect(said()).toMatch(/Another tab has started a visit since/);
+    // An old hold of another tab on the same visit, run out, is no leave to write either.
+    cleanup();
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify({ ...newer, id: mine, owner: "" }));
+    await show();
+    expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
+    const stale = { ...keptSession(), owner: "tab-other", beat: Date.now() - 60_000 };
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(stale));
+    wait(10_000);
+    expect(keptSession().owner).toBe("tab-other");
+  });
+
   it("gives the dates of a visit that ran over days", async () => {
     const startedAt = new Date("2026-11-27T18:30:00Z").getTime();
     const place = { name: "Heron Mere", region: "europe", water: "fresh", kind: "lake", seed: 42 };
