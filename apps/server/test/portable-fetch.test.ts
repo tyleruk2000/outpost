@@ -500,6 +500,28 @@ describe("getting catalogue items for a drive", () => {
     });
   });
 
+  it("lists an item once when what was got for the drive is now at home too and copied with the collections", async () => {
+    const { app, drive, location } = await setup();
+    expect((await build(app, request(drive, { fetchEntryIds: ["test.guide"] }))).state).toBe("succeeded");
+    // Downloaded at home since, and ticked under collections, while the drive still lists what it got before.
+    fs.writeFileSync(path.join(location.path, "collections/files/guide-home.pdf"), PDF);
+    const collection = await app.ctx.services.collections.create({
+      kind: "file",
+      title: "Glimmerstoat guide",
+      locationId: location.id,
+      relPath: "collections/files/guide-home.pdf",
+      catalogEntryId: "test.guide",
+      meta: {},
+    });
+    const job = await build(app, request(drive, { collectionIds: [collection.id], fetchEntryIds: ["test.guide"], replaceExisting: true }));
+    expect(job.state, job.error).toBe("succeeded");
+    readDrive(drive, (db) =>
+      expect(
+        db.prepare("SELECT catalog_entry_id AS e, rel_path AS r FROM collections WHERE catalog_entry_id = 'test.guide'").all(),
+      ).toEqual([{ e: "test.guide", r: "collections/files/guide-home.pdf" }]),
+    );
+  });
+
   it("tries a dropped connection again, from where it stopped", async () => {
     const { app, server, drive } = await setup();
     server.routes.set("/files/guide.pdf", { body: PDF, dropAfterBytes: 10, drops: 1 });

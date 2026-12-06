@@ -582,7 +582,12 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     const noted: string[] = [];
     /** Entries whose catalogue gives no checksum: taken as they arrive. */
     const unchecked: string[] = [];
+    // Entries copied from home with the collections: the drive lists each once, as copied.
+    const copiedEntries = new Set(
+      wanted.filter((row) => includedCollectionIds.includes(row.id) && row.catalogEntryId).map((row) => row.catalogEntryId),
+    );
     for (const entryId of new Set(request.fetchEntryIds)) {
+      if (copiedEntries.has(entryId)) continue;
       const entry = catalog.getEntry(entryId);
       const dto = listed.get(entryId);
       if (!entry || !dto) {
