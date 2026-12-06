@@ -454,7 +454,7 @@
     "caranx-crysos": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "prionace-glauca": {
       "food": null,
@@ -869,7 +869,7 @@
     "epinephelus-marginatus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "argyrosomus-japonicus": {
       "food": null,
@@ -1083,7 +1083,7 @@
     "gnathanodon-speciosus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "oncorhynchus-aguabonita": {
       "food": null,
@@ -1169,7 +1169,7 @@
     "lutjanus-griseus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "balistes-capriscus": {
       "food": null,
@@ -1260,7 +1260,7 @@
     "seriola-quinqueradiata": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "tribolodon-hakonensis": {
       "food": null,
@@ -1342,7 +1342,7 @@
         "listedAs": "Scombermorus cavalla (Cuvier)"
       },
       "eat": "yes",
-      "notes": ["mercury"]
+      "notes": ["ciguatera", "mercury"]
     },
     "polydactylus-macrochir": {
       "food": null,
@@ -1590,7 +1590,7 @@
     "scomberomorus-commerson": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "chondrostoma-nasus": {
       "food": null,
@@ -1845,7 +1845,7 @@
     "elagatis-bipinnulata": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "osmerus-mordax": {
       "food": {
@@ -2028,7 +2028,7 @@
     "seriola-hippos": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "lithognathus-mormyrus": {
       "food": null,
@@ -2583,7 +2583,7 @@
     "epinephelus-aeneus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "haemulon-plumierii": {
       "food": null,
@@ -2732,7 +2732,7 @@
     "seriola-lalandi": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "sebastes-flavidus": {
       "food": null,
@@ -2742,7 +2742,7 @@
     "ocyurus-chrysurus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "sander-lucioperca": {
       "food": null,

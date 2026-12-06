@@ -124,8 +124,9 @@ function bestRaw(foods) {
 const NOTES = ["ciguatera", "mercury", "roe", "parasites"];
 
 /**
- * Who each safety note is for, from edibility.json: species by name, "@<group>" for a whole group, and "@fresh"
- * for every fish of fresh water. An unknown name or group stops the build.
+ * Who each safety note is for, from edibility.json: species by name, "genus:<Genus>" or "family:<Family>" for every
+ * species of ours in it (so a rule written for a genus or family cannot miss one), "@<group>" for a whole group,
+ * and "@fresh" for every fish of fresh water. A name, group, genus or family that covers no species stops the build.
  */
 export function noteTargets(judgement, species) {
   const byName = new Map(species.map((each) => [each.name, each]));
@@ -134,7 +135,12 @@ export function noteTargets(judgement, species) {
   for (const note of NOTES) {
     const ids = new Set();
     for (const entry of judgement.notes[note] ?? []) {
-      if (entry === "@fresh") {
+      const [, rank, taxon] = /^(genus|family):(.+)$/.exec(entry) ?? [];
+      if (rank) {
+        const covered = species.filter((each) => (rank === "genus" ? each.scientific.split(" ")[0] : each.family) === taxon);
+        if (covered.length === 0) fail(`edibility.json: no species in ${rank} "${taxon}"`);
+        for (const each of covered) ids.add(each.id);
+      } else if (entry === "@fresh") {
         for (const each of species) if (each.water.includes("fresh")) ids.add(each.id);
       } else if (entry.startsWith("@")) {
         const group = entry.slice(1);

@@ -11,6 +11,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadFishData } from "./data";
+import food from "./data/food.json";
 import species from "./data/species.json";
 import FishingPage, { TICK_MS } from "./fishing-page";
 
@@ -605,6 +606,20 @@ describe("Fishing, for learning", () => {
     expect(screen.getByRole("dialog", { name: "European eel" })).toHaveTextContent(/many places limit or ban taking it/);
     // Opening fish pages asks nothing of anyone: the library is searched only when asked.
     expect(searches).toEqual([]);
+  });
+
+  it("says wherever it shows a fish as food that its safety notes are not a complete list, even with no note", async () => {
+    await show();
+    showAll();
+    const standing = "These safety notes are not a complete list, so check local advice before eating a fish you have caught.";
+    for (const name of ["Pike", "Atlantic cod"]) {
+      fireEvent.click(within(log()).getByText(name, { exact: true }).closest("button")!);
+      const food = within(screen.getByRole("dialog", { name })).getByTestId("fishing-food");
+      expect(within(food).getByText(standing)).toBeInTheDocument();
+      fireEvent.keyDown(screen.getByRole("dialog", { name }), { key: "Escape" });
+    }
+    // Atlantic cod has no note: the line is there all the same.
+    expect(food.species["gadus-morhua"].notes).toEqual([]);
   });
 
   it("links a fish's page to what this Outpost's library holds on it", async () => {
