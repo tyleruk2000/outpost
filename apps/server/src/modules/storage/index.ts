@@ -75,8 +75,9 @@ export async function registerStorage(app: FastifyInstance, ctx: AppContext): Pr
     return { locations: (await storage.refresh()).map((row) => toDto(row, storage.kindDefaults())) };
   });
 
-  app.get<{ Querystring: { path?: string } }>("/api/storage/browse", async (request) => {
-    return storage.browse(request.query.path);
+  const browseQuery = z.object({ path: z.string().max(4096, "That path is too long.").optional() });
+  app.get("/api/storage/browse", async (request) => {
+    return storage.browse(browseQuery.parse(request.query).path);
   });
 
   app.post("/api/storage/folders", async (request) => {

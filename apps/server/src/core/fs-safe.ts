@@ -156,14 +156,35 @@ export async function writeOwnFile(file: string, data: string | Uint8Array, mode
   try {
     handle = await fs.promises.open(temporary, CREATE_NEW_NO_FOLLOW, mode);
     await handle.writeFile(data);
+    // On the disk before it takes the name, so a power cut leaves the old file or the whole new one.
+    await handle.sync().catch(ignoreUnsupportedSync);
     await handle.close();
     handle = undefined;
     await fs.promises.chmod(temporary, mode).catch(() => undefined);
     await fs.promises.rename(temporary, file);
+    await syncFolder(path.dirname(file));
   } catch (error) {
     await handle?.close().catch(() => undefined);
     await fs.promises.rm(temporary, { force: true }).catch(() => undefined);
     throw error;
+  }
+}
+
+/** Some file systems (network shares, a few drive formats) cannot be asked to flush: that is not a failure. */
+function ignoreUnsupportedSync(error: NodeJS.ErrnoException): void {
+  if (error.code !== "ENOTSUP" && error.code !== "EINVAL" && error.code !== "ENOSYS") throw error;
+}
+
+/** Flushes a folder's list of names where the system allows it (not on Windows, nor on some shares); otherwise nothing. */
+async function syncFolder(folder: string): Promise<void> {
+  const handle = await fs.promises.open(folder, fs.constants.O_RDONLY).catch(() => undefined);
+  if (!handle) return;
+  try {
+    await handle.sync();
+  } catch {
+    // EINVAL, ENOTSUP, EPERM, EISDIR: the folder cannot be flushed here, and the file itself is.
+  } finally {
+    await handle.close().catch(() => undefined);
   }
 }
 
@@ -179,11 +200,23 @@ export function ownTemporaryFor(name: string): string | null {
   return OWN_TEMPORARY.exec(name)?.[1] ?? null;
 }
 
-/** The whole of a file, read as `openRegularFile` reads it. */
-export async function readRegularFile(file: string): Promise<Buffer> {
-  const { handle } = await openRegularFile(file);
+/** The whole of a small file, read as `openRegularFile` reads it; refused, unread, when it is over `maxBytes`. */
+export async function readRegularFile(file: string, maxBytes: number): Promise<Buffer> {
+  const { handle, stat } = await openRegularFile(file);
+  const tooLarge = () => new AppError("too_large", `${path.basename(file)} is too large to be Outpost's own file, so it was not read.`);
   try {
-    return await handle.readFile();
+    if (stat.size > maxBytes) throw tooLarge();
+    // Read to one byte past the limit, whatever the size said: a file can grow, and some file systems misreport it.
+    let buffer = Buffer.alloc(Math.min(stat.size, maxBytes) + 1);
+    let length = 0;
+    for (;;) {
+      if (length === buffer.length) buffer = Buffer.concat([buffer, Buffer.alloc(Math.min(length, maxBytes + 1 - length))]);
+      const { bytesRead } = await handle.read(buffer, length, buffer.length - length, length);
+      if (bytesRead === 0) break;
+      length += bytesRead;
+      if (length > maxBytes) throw tooLarge();
+    }
+    return buffer.subarray(0, length);
   } finally {
     await handle.close();
   }

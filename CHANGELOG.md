@@ -1049,6 +1049,24 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   PIN does and does not protect, and how long a PIN takes to guess each way.
 - With a household PIN set, a device that is not unlocked can no longer record that the
   binder was made, which decided what the binder says has changed since.
+- A household PIN is counted before it is checked, and PINs are checked one at a time,
+  so PINs sent at once are held to the same five-then-one-a-minute as PINs sent one after
+  another. Unlocking is counted by address and, for all addresses together, to thirty
+  then one a minute; while that is spent, devices not yet unlocked are told "Too many
+  wrong PINs on this network" and unlocked ones carry on, as do addresses that gave the
+  right PIN in the last 30 days, held to their own five. Changing or removing the PIN is
+  counted by the unlocked device. While many are waiting to be checked, or two from one
+  address or device, more are refused uncounted ("Outpost is busy checking PINs").
+- A typed network-share password that cannot be spared while another for the same user
+  is unanswered is asked to wait five seconds, and a count shared by users past the
+  bounded table is kept per server and only a wait clears it. A server is counted by the
+  address Outpost connects to, written one way, and a user by the account the name stands
+  for, so other spellings of either share the count; a user who signed in on a server in
+  the last 30 days is always counted on their own.
+- A typed network-share password is counted for its user and server when it is sent,
+  not when the server answers, so passwords sent at once are held back as passwords
+  sent one after another. The count for a user who is held back, or was wrong within the
+  hour, is kept however many other user names are tried; the table of counts stays bounded.
 - A file in a storage location is never read or written through a folder on its way that
   is a symbolic link leading out of every location (one put on a drive or share, say);
   before, only a link at the file's own name was refused.
@@ -1282,6 +1300,18 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Security
 
+- **Outpost's own files on a storage location or drive are never read or written through
+  a link.** Adding a storage location refuses a folder where a link, or anything that is not
+  a file, has the name of Outpost's marker (`.outpost-location.json`), and leaves it as it
+  is. A file of that name that does not read as Outpost's own marker (a person's file, an
+  empty or cut-off one) is refused and left as it is too, never replaced; a marker saved
+  again with a byte order mark is still read. The marker is written whole under a new
+  name, flushed to the disk, and then put in place; these small files are read only up to
+  the size Outpost's own have, so an oversized one is not read at all. A marker that is
+  a link no longer counts as the location being there. A drive's `outpost-portable.json`
+  and the records kept beside backups are read only as regular files at their own names.
+- **A query parameter given twice is answered with a plain 400**, not a server error, on
+  browsing storage, looking at a drive, and searching a reference collection.
 - **A file added to the library from a folder is not kept if something is swapped in for it
   at the last moment.** A person's own file moved in, or recorded where it is, is checked by
   its name once it has been moved or recorded. What was swapped in is put back at its old

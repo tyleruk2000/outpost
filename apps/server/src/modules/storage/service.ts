@@ -13,7 +13,7 @@ import type { ContentKind, ContentKindDefaults } from "@outpost/shared";
 import { eq, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, notFound } from "../../core/errors.ts";
-import { isInside, openFollowingLinks, resolveInside } from "../../core/fs-safe.ts";
+import { isInside, openFollowingLinks, readRegularFile, resolveInside, writeOwnFile } from "../../core/fs-safe.ts";
 import { newId } from "../../core/ids.ts";
 import { bookChapters, collections, documents, storageLocations } from "../../db/schema.ts";
 
@@ -248,14 +248,53 @@ async function capacity(dir: string): Promise<{ totalBytes: number; freeBytes: n
   }
 }
 
+/** The most a marker file is read to: Outpost's own is well under a kilobyte. */
+const MAX_MARKER_BYTES = 64 * 1024;
+
+/**
+ * The marker in `dir`, read as a regular file at its own name, never through a link: a link,
+ * a folder or anything else there is no marker. Undefined too when it is missing or not Outpost's.
+ */
 async function readMarker(dir: string): Promise<Marker | undefined> {
   try {
-    const parsed = JSON.parse(await fs.promises.readFile(path.join(dir, MARKER), "utf8")) as Marker;
-    return typeof parsed.id === "string" ? parsed : undefined;
+    const bytes = await readRegularFile(path.join(dir, MARKER), MAX_MARKER_BYTES);
+    // A marker saved again by a text editor may start with a byte order mark: still Outpost's.
+    const parsed = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")) as Marker;
+    return parsed !== null && typeof parsed === "object" && typeof parsed.id === "string" ? parsed : undefined;
   } catch {
     return undefined;
   }
 }
+
+/**
+ * Refuses a folder where something other than a regular file has the marker's name: a link
+ * (which would lead the marker's read or write somewhere else), a folder, a pipe. That is
+ * left exactly as it is; the person decides what to do with it.
+ */
+async function assertMarkerNameFree(dir: string): Promise<void> {
+  const stat = await fs.promises.lstat(path.join(dir, MARKER)).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return undefined;
+    throw new AppError("storage_unavailable", `That folder could not be read: ${error.message}`);
+  });
+  if (!stat) return;
+  if (stat.isSymbolicLink())
+    throw conflict(
+      `That folder has a link named ${MARKER}, where Outpost keeps its own file. Outpost does not follow it or replace it. Remove the link, or choose another folder.`,
+    );
+  if (!stat.isFile()) throw notAFileAtMarker();
+  // A file is there. Taken up only when it reads as Outpost's own marker; anything else is left exactly as it is.
+  if (await readMarker(dir)) return;
+  throw conflict(
+    stat.size === 0
+      ? `That folder has an empty file named ${MARKER}. It is probably Outpost's own marker, cut short when the drive was unplugged or the power went while it was being written. Outpost does not guess: delete the empty file and add the folder again, or choose another folder.`
+      : `That folder has a file named ${MARKER} that Outpost cannot read as its own. Outpost leaves it as it is. Rename it, or choose another folder.`,
+  );
+}
+
+const notAFileAtMarker = () =>
+  conflict(
+    `That folder has something named ${MARKER} that is not a file, where Outpost keeps its own file. Outpost leaves it alone. Remove or rename it, or choose another folder.`,
+  );
 
 /**
  * Something that is the same for one marker file however it is reached, and different
@@ -266,7 +305,7 @@ async function readMarker(dir: string): Promise<Marker | undefined> {
  */
 async function markerIdentity(dir: string): Promise<string> {
   try {
-    const stat = await fs.promises.stat(path.join(dir, MARKER), { bigint: true });
+    const stat = await fs.promises.lstat(path.join(dir, MARKER), { bigint: true });
     return `${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.birthtimeNs}`;
   } catch {
     return dir;
@@ -543,6 +582,7 @@ export function createStorageService(ctx: AppContext): StorageService {
         throw new AppError("storage_unavailable", "Outpost cannot write to that folder. Check its permissions.");
       }
 
+      await assertMarkerNameFree(target);
       const existing = await readMarker(target);
       const now = Date.now();
       let id = newId();
@@ -559,7 +599,12 @@ export function createStorageService(ctx: AppContext): StorageService {
           throw conflict(`That folder overlaps "${overlapping.name}". Choose a separate folder.`);
         }
         const marker: Marker = { id, name: input.name, createdAt: now };
-        await fs.promises.writeFile(path.join(target, MARKER), `${JSON.stringify(marker, null, 2)}\n`);
+        // Whole or not at all, under a new name first: never through a link, never half written.
+        await writeOwnFile(path.join(target, MARKER), `${JSON.stringify(marker, null, 2)}\n`).catch((error: NodeJS.ErrnoException) => {
+          // Something else took the name as the marker was being put in place (a folder made there just then).
+          if (error.code === "EISDIR" || error.code === "ENOTEMPTY" || error.code === "EEXIST") throw notAFileAtMarker();
+          throw error;
+        });
       }
 
       const space = await capacity(target);

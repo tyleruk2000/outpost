@@ -14,6 +14,7 @@ import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
+import { contentDisposition } from "../documents/http.ts";
 import { countryOfPoint } from "../roads/countries.ts";
 import {
   type AnnotationsService,
@@ -494,11 +495,10 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
   });
 
   function sendGpx(reply: FastifyReply, file: { filename: string; gpx: string }) {
-    const ascii = file.filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
     return (
       reply
         .header("Content-Type", "application/gpx+xml; charset=utf-8")
-        .header("Content-Disposition", `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(file.filename)}`)
+        .header("Content-Disposition", contentDisposition("attachment", file.filename))
         // GPX is XML, which a browser would render: it must never run in Outpost's origin.
         .header("Content-Security-Policy", "sandbox; default-src 'none'")
         .header("X-Content-Type-Options", "nosniff")
@@ -525,10 +525,9 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
 
   /** KML and GeoJSON: written like GPX, and like it served as a download that never runs in Outpost's origin. */
   function sendExport(reply: FastifyReply, file: { filename: string; contentType: string; body: string }) {
-    const ascii = file.filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
     return reply
       .header("Content-Type", file.contentType)
-      .header("Content-Disposition", `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(file.filename)}`)
+      .header("Content-Disposition", contentDisposition("attachment", file.filename))
       .header("Content-Security-Policy", "sandbox; default-src 'none'")
       .header("X-Content-Type-Options", "nosniff")
       .send(file.body);

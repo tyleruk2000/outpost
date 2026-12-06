@@ -54,8 +54,9 @@ export async function registerCollections(app: FastifyInstance, ctx: AppContext)
     unsubscribe();
   });
 
-  app.get<{ Querystring: { kind?: string } }>("/api/collections", async (request) => {
-    const kind = request.query.kind ? kindSchema.parse(request.query.kind) : undefined;
+  const listQuery = z.object({ kind: kindSchema.or(z.literal("")).optional() });
+  app.get("/api/collections", async (request) => {
+    const kind = listQuery.parse(request.query).kind || undefined;
     return { collections: service.list({ kind }).map(service.toDto) };
   });
 

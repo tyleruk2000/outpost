@@ -38,7 +38,9 @@ with pgvector is not built; the seams are `VectorIndex` and the search service.
 Each location has `.outpost-location.json` at its root holding its id, and records refer
 to *(location id, relative path)*. A drive that comes back at another mount point is
 found by its marker inside the configured roots; a different drive at the old path does
-not match and the location shows as disconnected. Browsers can only name folders inside
+not match and the location shows as disconnected. The marker is read and written only as
+a regular file at its own name (`core/fs-safe.ts`); a folder where a link has its name is
+refused. Browsers can only name folders inside
 the storage roots set at start (`OUTPOST_STORAGE_ROOTS`), and every path from a request
 is checked against them.
 

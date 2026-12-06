@@ -136,7 +136,7 @@ test.describe("backups protected by a passphrase", () => {
     expect(stored.headers()["content-type"]).toBe("application/vnd.outpost.backup");
     expect((await stored.body()).subarray(0, 8).toString("ascii")).toBe("OPBACKUP");
     const downloaded = await page.request.get("/api/backup/download");
-    expect(downloaded.headers()["content-disposition"]).toMatch(/\.zip\.enc"$/);
+    expect(downloaded.headers()["content-disposition"]).toMatch(/filename="[^"]+\.zip\.enc";/);
     expect((await downloaded.body()).subarray(0, 8).toString("ascii")).toBe("OPBACKUP");
 
     // Restore this one: the passphrase is asked for, a wrong one is said to be wrong, the right one stages it.

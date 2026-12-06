@@ -31,6 +31,7 @@ import {
   shareHostKind,
 } from "@outpost/shared";
 import { and, eq, inArray } from "drizzle-orm";
+import { canonicalAddress } from "../../../core/address-key.ts";
 import type { AppContext } from "../../../core/context.ts";
 import { AppError, badRequest, conflict, notFound } from "../../../core/errors.ts";
 import { isInside } from "../../../core/fs-safe.ts";
@@ -48,6 +49,7 @@ import {
   type SmbMount,
   unmountVolume,
 } from "./commands.ts";
+import { createGuessLimit, type GuessOutcome, type GuessTry, shareUserKey } from "./guesses.ts";
 import { detectHost, shareHostMode } from "./host.ts";
 import { listServerShares, pickDiskShares, type ShareLister } from "./smb-list.ts";
 
@@ -181,30 +183,21 @@ export function createSharesService(ctx: AppContext, overrides: Partial<SharesDe
   // file server through it, and could lock the real owner's account on that server.
   // The count is per server and user, whichever way the password was tried: looking at
   // a server's shares and connecting one of them draw on the same five tries.
-  /** Wrong typed passwords per server and user, kept in memory only. */
-  const wrongGuesses = new Map<string, { count: number; blockedUntil: number }>();
-  const FREE_GUESSES = 5;
-  // Keyed by the address the server resolved to, so that another name for the same server is not five more tries.
-  const guessKeyFor = (address: string, port: number, userName: string) => `${address.toLowerCase()}:${port}/${userName.toLowerCase()}`;
-
-  /** Refuses, without reaching the server, while this user's tries are being held back. */
-  function assertNotHeld(guessKey: string): void {
-    const held = wrongGuesses.get(guessKey);
-    if (!held || held.blockedUntil <= Date.now()) return;
-    const seconds = Math.ceil((held.blockedUntil - Date.now()) / 1000);
-    throw new AppError("forbidden", `Too many wrong passwords for this user on this server. Try again in ${seconds} seconds.`, {
-      reason: "wrong_password",
-      retryAfterSeconds: seconds,
-    });
-  }
-
-  function countWrongGuess(guessKey: string): void {
-    const entry = wrongGuesses.get(guessKey) ?? { count: 0, blockedUntil: 0 };
-    entry.count += 1;
-    // Five tries are free; after that each further miss doubles the wait, from a minute up to an hour.
-    if (entry.count >= FREE_GUESSES) entry.blockedUntil = Date.now() + Math.min(60_000 * 2 ** (entry.count - FREE_GUESSES), 3_600_000);
-    if (wrongGuesses.size > 500) wrongGuesses.clear();
-    wrongGuesses.set(guessKey, entry);
+  // The rules are in guesses.ts.
+  const guesses = createGuessLimit();
+  /**
+   * Takes a try at this user's password, or refuses without reaching the server while their
+   * tries are held back. Counted by the address the server resolved to and is reached at,
+   * written one way, so that another name or spelling for the same server is not five more
+   * tries; and by the account the user name stands for (`shareUserKey`).
+   */
+  function takeGuess(address: string, port: number, userName: string): GuessTry {
+    const guess = guesses.take(`${canonicalAddress(address)} port ${port}`, shareUserKey(userName));
+    if (guess.wait === 0) return guess;
+    const message = guess.busy
+      ? `A password is being checked. Try again in ${guess.wait} seconds.`
+      : `Too many wrong passwords for this user on this server. Try again in ${guess.wait} seconds.`;
+    throw new AppError("forbidden", message, { reason: "wrong_password", retryAfterSeconds: guess.wait });
   }
 
   // One mount or unmount at a time: they change the same rows and the same folders.
@@ -457,88 +450,96 @@ export function createSharesService(ctx: AppContext, overrides: Partial<SharesDe
       return fail("server_not_found", `${where} could not be reached. Check that it is switched on and on the same network as this Mac.`);
     }
     // Finding the server is not a try at its password; what follows is.
-    const guessKey = guessKeyFor(address, target.port, target.userName);
-    if (password !== undefined) assertNotHeld(guessKey);
-
-    // Outpost checks the sign-in itself before asking macOS to mount anything. macOS will
-    // happily reuse a sign-in it already has with a server, so "the mount worked" is not
-    // on its own proof that this password, or a guest, was accepted. (The helper also asks
-    // for a fresh sign-in every time; this is the second lock on the same door.) When the
-    // password comes from the Keychain, Outpost never has it, and only the helper checks.
-    if (reachable === "open" && (guest || password !== undefined)) {
-      const checked = await deps.listShares(
-        { address, port: target.port, user: guest ? undefined : target.userName, password },
-        LIST_TIMEOUT_MS,
-      );
-      if (checked.kind === "wrong_password" || checked.kind === "unknown_user") {
-        countWrongGuess(guessKey);
-        return fail("wrong_password", "The server did not accept that user name and password.");
-      }
-      if (checked.kind === "guest_refused") {
-        return fail("failed", `${target.server} does not let guests in. Connect "${target.share}" with a user name and password.`);
-      }
-      // Anything else (signed in, or a server this check cannot talk to) is left to the mount to settle.
-    }
-
-    const keychain = keychainFor(target);
-    const outcome = await mountShare(
-      deps.run,
-      {
-        url: `smb://${urlHost(address)}${target.port === DEFAULT_PORT ? "" : `:${target.port}`}/${encodeURIComponent(target.share)}`,
-        user: target.userName,
-        password,
-        remember,
-        keychain,
-        guest,
-      },
-      reachable === "open" ? MOUNT_TIMEOUT_MS : MOUNT_TIMEOUT_UNSURE_MS,
-    );
-
-    switch (outcome.kind) {
-      case "timed_out":
-        return fail(
-          "server_not_found",
-          `${where} did not answer in time. Check that it is switched on and on the same network as this Mac.`,
+    const guess = password !== undefined ? takeGuess(address, target.port, target.userName) : undefined;
+    let verdict: GuessOutcome = "unknown";
+    let outcome: Awaited<ReturnType<typeof mountShare>>;
+    try {
+      // Outpost checks the sign-in itself before asking macOS to mount anything. macOS will
+      // happily reuse a sign-in it already has with a server, so "the mount worked" is not
+      // on its own proof that this password, or a guest, was accepted. (The helper also asks
+      // for a fresh sign-in every time; this is the second lock on the same door.) When the
+      // password comes from the Keychain, Outpost never has it, and only the helper checks.
+      if (reachable === "open" && (guest || password !== undefined)) {
+        const checked = await deps.listShares(
+          { address, port: target.port, user: guest ? undefined : target.userName, password },
+          LIST_TIMEOUT_MS,
         );
-      case "broken":
-        ctx.log.error({ code: outcome.code }, "the share helper did not run");
-        return fail("failed", "macOS could not be asked to connect the share. The server log has the exit code.");
-      case "no_password":
-        if (outcome.keychainStatus === -25300 && row) patch(row.id, { passwordInKeychain: false });
-        return fail(
-          "needs_password",
-          outcome.keychainStatus === -25300
-            ? "The password is no longer in the Keychain. Enter it to connect."
-            : "The Keychain could not be read. It may be locked, or nobody is logged in at this Mac. Enter the password to connect.",
-        );
-      case "error":
-        if (AUTH_ERRORS.has(outcome.errno)) {
-          if (guest)
-            return fail("failed", `${target.server} does not let guests open "${target.share}". Connect it with a user name and password.`);
-          if (password !== undefined) countWrongGuess(guessKey);
+        if (checked.kind === "wrong_password" || checked.kind === "unknown_user") {
+          verdict = "wrong";
           return fail("wrong_password", "The server did not accept that user name and password.");
         }
-        if (SHARE_ERRORS.has(outcome.errno) && reachable === "open") {
-          return fail(
-            "share_not_found",
-            guest
-              ? `${target.server} answered, but there is no share called "${target.share}" that a guest can open. Connect it with a user name and password.`
-              : `${target.server} answered, but there is no share called "${target.share}" that this user can open. Check the share's name.`,
-          );
+        if (checked.kind === "guest_refused") {
+          return fail("failed", `${target.server} does not let guests in. Connect "${target.share}" with a user name and password.`);
         }
-        if (NETWORK_ERRORS.has(outcome.errno) || SHARE_ERRORS.has(outcome.errno)) {
+        // Anything else (signed in, or a server this check cannot talk to) is left to the mount to settle.
+      }
+
+      const keychain = keychainFor(target);
+      outcome = await mountShare(
+        deps.run,
+        {
+          url: `smb://${urlHost(address)}${target.port === DEFAULT_PORT ? "" : `:${target.port}`}/${encodeURIComponent(target.share)}`,
+          user: target.userName,
+          password,
+          remember,
+          keychain,
+          guest,
+        },
+        reachable === "open" ? MOUNT_TIMEOUT_MS : MOUNT_TIMEOUT_UNSURE_MS,
+      );
+
+      switch (outcome.kind) {
+        case "timed_out":
           return fail(
             "server_not_found",
-            `${where} could not be reached. Check that it is switched on and on the same network as this Mac.`,
+            `${where} did not answer in time. Check that it is switched on and on the same network as this Mac.`,
           );
-        }
-        return fail("failed", `macOS could not connect the share (error ${outcome.errno}).`);
-      case "already_mounted":
-      case "mounted":
-        break;
+        case "broken":
+          ctx.log.error({ code: outcome.code }, "the share helper did not run");
+          return fail("failed", "macOS could not be asked to connect the share. The server log has the exit code.");
+        case "no_password":
+          if (outcome.keychainStatus === -25300 && row) patch(row.id, { passwordInKeychain: false });
+          return fail(
+            "needs_password",
+            outcome.keychainStatus === -25300
+              ? "The password is no longer in the Keychain. Enter it to connect."
+              : "The Keychain could not be read. It may be locked, or nobody is logged in at this Mac. Enter the password to connect.",
+          );
+        case "error":
+          if (AUTH_ERRORS.has(outcome.errno)) {
+            if (guest)
+              return fail(
+                "failed",
+                `${target.server} does not let guests open "${target.share}". Connect it with a user name and password.`,
+              );
+            verdict = "wrong";
+            return fail("wrong_password", "The server did not accept that user name and password.");
+          }
+          if (SHARE_ERRORS.has(outcome.errno) && reachable === "open") {
+            return fail(
+              "share_not_found",
+              guest
+                ? `${target.server} answered, but there is no share called "${target.share}" that a guest can open. Connect it with a user name and password.`
+                : `${target.server} answered, but there is no share called "${target.share}" that this user can open. Check the share's name.`,
+            );
+          }
+          if (NETWORK_ERRORS.has(outcome.errno) || SHARE_ERRORS.has(outcome.errno)) {
+            return fail(
+              "server_not_found",
+              `${where} could not be reached. Check that it is switched on and on the same network as this Mac.`,
+            );
+          }
+          return fail("failed", `macOS could not connect the share (error ${outcome.errno}).`);
+        case "already_mounted":
+        case "mounted":
+          break;
+      }
+      if (outcome.kind === "mounted") verdict = "right";
+    } finally {
+      // A try that ended without the server's verdict on the password is not counted.
+      guess?.settle(verdict);
     }
 
-    if (password !== undefined && outcome.kind === "mounted") wrongGuesses.delete(guessKey);
     const mountPoint =
       (outcome.kind === "mounted" ? outcome.mountPoint : undefined) ??
       findMount({ ...target, lastAddress: address }, await mountsNow())?.mountPoint;
@@ -627,20 +628,24 @@ export function createSharesService(ctx: AppContext, overrides: Partial<SharesDe
       const where = formatShareServer(host, port === DEFAULT_PORT ? null : port);
       const { address } = await reach(host, port);
       // Looking with a typed password is a try at that password like any other.
-      const guessKey = guessKeyFor(address, port, userName);
-      if (!guest) assertNotHeld(guessKey);
+      const guess = guest ? undefined : takeGuess(address, port, userName);
 
-      const outcome = await deps.listShares({ address, port, user: guest ? undefined : userName, password }, LIST_TIMEOUT_MS);
+      let outcome: Awaited<ReturnType<ShareLister>> | undefined;
+      try {
+        outcome = await deps.listShares({ address, port, user: guest ? undefined : userName, password }, LIST_TIMEOUT_MS);
+      } finally {
+        // A listed server took the password, and earlier misses are forgiven; a server that did not answer has not judged it.
+        const kind = outcome?.kind;
+        guess?.settle(kind === "listed" ? "right" : kind === "wrong_password" || kind === "unknown_user" ? "wrong" : "unknown");
+      }
       const typeIt = "You can still connect a share by typing its name.";
       switch (outcome.kind) {
         case "listed":
           break;
         case "wrong_password":
-          countWrongGuess(guessKey);
           throw shareError("wrong_password", "The server did not accept that user name and password.");
         case "unknown_user":
-          // The server let an unknown name in as a guest. That is still a wrong guess at who has an account.
-          countWrongGuess(guessKey);
+          // The server let an unknown name in as a guest. That is still a wrong guess at who has an account (counted above).
           throw shareError("wrong_password", `${host} has no user called ${userName}. Check the user name.`);
         case "guest_refused":
           throw new AppError("forbidden", `${host} does not let guests look at its shared folders. Enter a user name and password.`, {
@@ -689,8 +694,6 @@ export function createSharesService(ctx: AppContext, overrides: Partial<SharesDe
             reason: "cannot_list",
           });
       }
-      // The password was right: earlier misses are forgiven.
-      if (!guest) wrongGuesses.delete(guessKey);
 
       // Share names come from the server. Only ones that pass the same rule as a typed name are offered.
       const { shares, unusable } = pickDiskShares(outcome.shares, isValidShareName);

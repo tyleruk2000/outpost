@@ -186,32 +186,60 @@ export function createAccessService(ctx: AppContext): AccessService {
  * address's /64 for IPv6 (`core/address-key.ts`), so that moving to the next address of the
  * same device does not start the count again. Kept as counts and times, no timers. At
  * 10,000 four-digit PINs, one address needs about a week to try them all.
+ *
+ * A try is taken before the PIN is checked and given back when the PIN was right, so
+ * tries sent at once are held to the same count as tries sent one after another.
+ *
+ * At most `addresses` are remembered. One is forgotten only once it owes no wait, when
+ * forgetting it changes nothing; while every one remembered still owes a wait, further
+ * addresses share a single count.
  */
 export function createAttemptLimit(options: { burst?: number; perMinute?: number; addresses?: number } = {}) {
   const burst = options.burst ?? 5;
   const perMs = (options.perMinute ?? 1) / 60_000;
   const most = options.addresses ?? 1000;
+  /** The key of the shared count. No address key has a space in it. */
+  const SHARED = "(shared count)";
   const held = new Map<string, { left: number; at: number }>();
   const leftFor = (key: string, now: number) => {
     const entry = held.get(key);
     return entry ? Math.min(burst, entry.left + (now - entry.at) * perMs) : burst;
   };
+  const addresses = () => held.size - (held.has(SHARED) ? 1 : 0);
+  /** The key a try from this address is counted under. */
+  const countedAs = (key: string, now: number): string => {
+    if (held.has(key) || addresses() < most) return key;
+    for (const other of held.keys()) if (other !== SHARED && leftFor(other, now) >= burst) held.delete(other);
+    return addresses() < most ? key : SHARED;
+  };
+  const secondsFor = (left: number) => Math.max(1, Math.ceil((1 - left) / perMs / 1000));
   return {
-    /** 0 when another try is allowed now, otherwise the seconds to wait. */
+    /** 0 when a try is allowed now, otherwise the seconds to wait. */
     wait(key: string, now = Date.now()): number {
-      const left = leftFor(key, now);
-      return left >= 1 ? 0 : Math.max(1, Math.ceil((1 - left) / perMs / 1000));
+      const left = leftFor(countedAs(key, now), now);
+      return left >= 1 ? 0 : secondsFor(left);
     },
-    /** Counts a wrong PIN. */
-    failed(key: string, now = Date.now()): void {
-      const left = leftFor(key, now) - 1;
-      held.delete(key);
-      held.set(key, { left, at: now });
-      while (held.size > most) {
-        const oldest = held.keys().next().value;
-        if (oldest === undefined) break;
-        held.delete(oldest);
-      }
+    /**
+     * Takes a try. `wait` is 0 when one was taken, otherwise the seconds to wait (and none
+     * is taken); `key` is the count it was taken from, to give it back to; `shared` says
+     * that is the count addresses share.
+     */
+    take(key: string, now = Date.now()): { wait: number; key: string; shared: boolean } {
+      const counted = countedAs(key, now);
+      const shared = counted === SHARED;
+      const left = leftFor(counted, now);
+      if (left < 1) return { wait: secondsFor(left), key: counted, shared };
+      held.delete(counted);
+      held.set(counted, { left: left - 1, at: now });
+      return { wait: 0, key: counted, shared };
+    },
+    /** Gives back a try, to the count `take` named. */
+    refund(counted: string, now = Date.now()): void {
+      if (held.has(counted)) held.set(counted, { left: Math.min(burst, leftFor(counted, now) + 1), at: now });
+    },
+    /** How many counts are kept. */
+    size(): number {
+      return held.size;
     },
   };
 }

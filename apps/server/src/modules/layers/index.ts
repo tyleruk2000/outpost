@@ -18,6 +18,7 @@ import { AppError, badRequest, conflict, notFound } from "../../core/errors.ts";
 import { pathExists, placeWithoutReplacing, safeFileName } from "../../core/fs-safe.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
+import { contentDisposition } from "../documents/http.ts";
 import { TEMPLATES } from "./adapters/imports.ts";
 import { PROVIDERS } from "./providers.ts";
 import { createQueryFetcher, QUERY_FETCHER } from "./query-fetcher.ts";
@@ -230,8 +231,10 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
   /** Reads Geofabrik's list of regions, on a press: one file of about 500 kB. */
   app.post("/api/reference/regions", async (_request, reply) => service.refreshRegions(gone(reply)));
 
-  app.delete<{ Params: { id: string }; Querystring: { deleteFiles?: string } }>("/api/reference/packs/:id", async (request) => {
-    await service.remove(request.params.id, request.query.deleteFiles === "1" || request.query.deleteFiles === "true");
+  const removeQuery = z.object({ deleteFiles: z.string().max(10).optional() });
+  app.delete<{ Params: { id: string } }>("/api/reference/packs/:id", async (request) => {
+    const { deleteFiles } = removeQuery.parse(request.query);
+    await service.remove(request.params.id, deleteFiles === "1" || deleteFiles === "true");
     return { ok: true };
   });
 
@@ -319,7 +322,7 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
     const columns = TEMPLATES[format]!;
     return reply
       .header("Content-Type", "text/csv; charset=utf-8")
-      .header("Content-Disposition", `attachment; filename="outpost-${format}.csv"`)
+      .header("Content-Disposition", contentDisposition("attachment", `outpost-${format}.csv`))
       .header("X-Content-Type-Options", "nosniff")
       .send(`${columns.join(",")}\n`);
   });

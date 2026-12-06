@@ -19,6 +19,7 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
 import { type JobDto, PermanentJobError, toJobDto } from "../../core/jobs.ts";
+import { contentDisposition } from "../documents/http.ts";
 import type { SearchResult, SearchSource } from "../search/service.ts";
 import { type BuiltInEmbedder, type BuiltInOptions, createBuiltInEmbedder } from "./built-in.ts";
 import { BUILT_IN_MODEL } from "./built-in-model.ts";
@@ -531,7 +532,7 @@ export async function registerSemantic(app: FastifyInstance, ctx: AppContext): P
     const safeName = model.id.replace(/[^a-z0-9._-]+/gi, "_");
     reply
       .header("Content-Type", "application/gzip")
-      .header("Content-Disposition", `attachment; filename="outpost-embeddings-${safeName}.jsonl.gz"`);
+      .header("Content-Disposition", contentDisposition("attachment", `outpost-embeddings-${safeName}.jsonl.gz`));
     // pipeline(), not pipe(): an error reading the index destroys the reply instead of
     // being emitted with no listener, which would end the process.
     return reply.send(pipeline(Readable.from(lines()), createGzip(), () => undefined));
@@ -567,7 +568,9 @@ export async function registerSemantic(app: FastifyInstance, ctx: AppContext): P
       yield `${JSON.stringify({ format: PASSAGES_FORMAT, version: 1, modelId, passages: total, exportedAt: new Date().toISOString() })}\n`;
       for (const row of rows) yield `${JSON.stringify({ h: row.h, t: passageInput(row) })}\n`;
     }
-    reply.header("Content-Type", "application/gzip").header("Content-Disposition", 'attachment; filename="outpost-passages.jsonl.gz"');
+    reply
+      .header("Content-Type", "application/gzip")
+      .header("Content-Disposition", contentDisposition("attachment", "outpost-passages.jsonl.gz"));
     return reply.send(pipeline(Readable.from(lines()), createGzip(), () => undefined));
   });
 

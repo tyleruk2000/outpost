@@ -960,9 +960,11 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     return { book, reason };
   });
 
-  app.get<{ Params: { collectionId: string }; Querystring: { q?: string } }>("/api/kiwix/books/:collectionId/suggest", async (request) => {
+  const suggestQuery = z.object({ q: z.string().optional() });
+  app.get<{ Params: { collectionId: string } }>("/api/kiwix/books/:collectionId/suggest", async (request) => {
+    const asked = suggestQuery.parse(request.query);
     const row = requireBook(request.params.collectionId);
-    const q = (request.query.q ?? "").trim().slice(0, 200);
+    const q = (asked.q ?? "").trim().slice(0, 200);
     if (!q) return { suggestions: [] };
     const query = new URLSearchParams({ content: zimOf(row)!.bookName, term: q, count: "10" });
     const response = await upstream(`suggest?${query}`);
@@ -979,18 +981,21 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     };
   });
 
-  app.get<{ Params: { collectionId: string }; Querystring: { q?: string; offset?: string; limit?: string } }>(
-    "/api/kiwix/books/:collectionId/search",
-    async (request) => {
-      const row = requireBook(request.params.collectionId);
-      const q = (request.query.q ?? "").trim().slice(0, 300);
-      if (!q) return { total: 0, results: [] };
-      const offset = Math.max(0, Number(request.query.offset) || 0);
-      const limit = Math.min(50, Math.max(1, Number(request.query.limit) || 20));
-      const { total, hits } = await searchBook(row, q, offset, limit);
-      return { total, results: hits.map((hit) => ({ ...hit, url: readerUrl(row.id, hit.path) })) };
-    },
-  );
+  const searchQuery = z.object({
+    q: z.string().optional(),
+    offset: z.string().max(20).optional(),
+    limit: z.string().max(20).optional(),
+  });
+  app.get<{ Params: { collectionId: string } }>("/api/kiwix/books/:collectionId/search", async (request) => {
+    const query = searchQuery.parse(request.query);
+    const row = requireBook(request.params.collectionId);
+    const q = (query.q ?? "").trim().slice(0, 300);
+    if (!q) return { total: 0, results: [] };
+    const offset = Math.max(0, Number(query.offset) || 0);
+    const limit = Math.min(50, Math.max(1, Number(query.limit) || 20));
+    const { total, hits } = await searchBook(row, q, offset, limit);
+    return { total, results: hits.map((hit) => ({ ...hit, url: readerUrl(row.id, hit.path) })) };
+  });
 
   /** Registers a ZIM archive that is already on a storage location. Nothing is copied. */
   app.post("/api/kiwix/import", async (request) => {
