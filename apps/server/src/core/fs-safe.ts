@@ -167,6 +167,18 @@ export async function writeOwnFile(file: string, data: string | Uint8Array, mode
   }
 }
 
+/** The temporary name `writeOwnFile` (and the portable drive's `copyIntoPlace`) writes under: `.<name>.<uuid>.tmp`. */
+const OWN_TEMPORARY = /^\.(.+)\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/;
+
+/**
+ * The name a temporary file of `writeOwnFile`'s was to become, as it is in the temporary
+ * name (cut to 80 characters), or null when `name` is not one. A file of that shape is
+ * Outpost's own only beside a name Outpost writes there: the caller says which.
+ */
+export function ownTemporaryFor(name: string): string | null {
+  return OWN_TEMPORARY.exec(name)?.[1] ?? null;
+}
+
 /** The whole of a file, read as `openRegularFile` reads it. */
 export async function readRegularFile(file: string): Promise<Buffer> {
   const { handle } = await openRegularFile(file);

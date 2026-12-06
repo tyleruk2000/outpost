@@ -10,15 +10,35 @@
  *   Retry cannot hand the file to an installer that no longer reads it. Adding the region's
  *   routes again under Map data downloads its country file. Nothing is fetched here.
  *
- * A person's files are never touched. An extract downloaded whole whose reading then failed
- * is deleted only when it had been fetched to be read and deleted (`keepExtract` false), and
- * nothing else names that file; one the person asked to keep stays where it is.
+ * A person's files are never touched. When an installer fails, the download manager gives the
+ * file its `.part` name back, so an unfinished old download's file is only ever at `.part`: the
+ * file at the final name is never Outpost's to remove. An extract downloaded whole whose reading
+ * then failed is deleted with the record when it had been fetched to be read and deleted
+ * (`keepExtract` false); one the person asked to keep is given its final name and stays, or, when
+ * a file already has that name, stays at `.part` with its record saying so.
  */
 import fs from "node:fs";
-import { and, eq, ne } from "drizzle-orm";
+import path from "node:path";
+import { eq } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
-import { collections, downloads } from "../../db/schema.ts";
+import { placeWithoutReplacing } from "../../core/fs-safe.ts";
+import { downloads } from "../../db/schema.ts";
 import type { DownloadRow } from "../downloads/types.ts";
+
+/** Said when an extract to keep cannot have its own name because a file is already there. */
+const takenWords = (relPath: string) =>
+  `This road extract, which you asked to keep, is at ${relPath}.part: a file named ${path.basename(relPath)} is already there, and Outpost will not replace it. Move or rename that file and Outpost gives the extract its name at its next start.`;
+
+/** Whether the download's `.part` file is the whole extract, fetched and verified (the download manager's own test). */
+async function isWholeExtract(ctx: AppContext, row: DownloadRow): Promise<boolean> {
+  if (row.sha256Actual === null || row.totalBytes === null) return false;
+  try {
+    const stat = await fs.promises.lstat(await ctx.services.storage.resolveChecked(row.locationId, `${row.relPath}.part`));
+    return stat.isFile() && stat.size === row.totalBytes;
+  } catch {
+    return false;
+  }
+}
 
 /** In `library_meta` once done, or once found to have nothing to do. */
 export const OLD_ROAD_DOWNLOADS_KEY = "roads.oldDownloadsCleared";
@@ -85,20 +105,25 @@ export async function clearOldRoadDownloads(ctx: AppContext): Promise<{ converte
       continue;
     }
     try {
-      // An extract fetched only to be read and deleted, whose reading failed: Outpost's own, unless something else names it.
-      if (row.state === "failed" && roads.keepExtract === false) {
-        const named =
-          db
-            .select({ id: collections.id })
-            .from(collections)
-            .where(and(eq(collections.locationId, row.locationId), eq(collections.relPath, row.relPath)))
-            .get() ??
-          db
-            .select({ id: downloads.id })
-            .from(downloads)
-            .where(and(eq(downloads.locationId, row.locationId), eq(downloads.relPath, row.relPath), ne(downloads.id, row.id)))
-            .get();
-        if (!named) await fs.promises.rm(await ctx.services.storage.resolveChecked(row.locationId, row.relPath), { force: true });
+      // An extract fetched whole and verified whose reading then failed or was cancelled has its `.part` name back
+      // (the download manager does that when an installer stops). One the person asked to keep is given its own name,
+      // never over a file already there; removing the record below then finds no partial file to delete.
+      if (roads.keepExtract === true && (await isWholeExtract(ctx, row))) {
+        const partPath = await ctx.services.storage.resolveChecked(row.locationId, `${row.relPath}.part`);
+        const finalPath = await ctx.services.storage.resolveChecked(row.locationId, row.relPath);
+        try {
+          await placeWithoutReplacing(partPath, finalPath);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+          // Something of the person's has the name: both stay, and so does the record, saying where the extract is.
+          if (row.error !== takenWords(row.relPath))
+            db.update(downloads)
+              .set({ error: takenWords(row.relPath) })
+              .where(eq(downloads.id, row.id))
+              .run();
+          left += 1;
+          continue;
+        }
       }
       // The record, and its partial file when no other download shares it.
       await ctx.services.downloads.remove(row.id);

@@ -82,6 +82,8 @@ const PART = ".part";
 const MAX_RECORD_BYTES = 4 * 1024 * 1024;
 const MAX_CHECKSUM_REFETCHES = 1;
 const MAX_STORAGE_REPAIRS = 2;
+/** How often, in bytes received, a download checks that the drive is still the one being written. */
+const CHECK_EVERY_BYTES = 64 * 1024 * 1024;
 /** Room always left free on the drive, as on a storage location. */
 export const DRIVE_RESERVE_BYTES = 256 * 1024 * 1024;
 
@@ -166,7 +168,9 @@ async function writeOwnJson(file: string, value: unknown): Promise<void> {
 export function inLibrary(library: string, relPath: string): string {
   try {
     return resolveInsideReal(path.dirname(library), path.join(path.basename(library), relPath));
-  } catch {
+  } catch (error) {
+    // The drive's folder gone (the drive pulled out): said as such by the write, not taken for a link.
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") throw error;
     throw new PermanentJobError(
       "A folder on the drive is a link that leads outside the drive's own folder, so Outpost did not write there. Remove the link and write the drive again.",
       "forbidden",
@@ -194,8 +198,8 @@ export async function readFetchRecord(library: string): Promise<FetchedItem[]> {
   return parsed.success ? parsed.data.items : [];
 }
 
+/** Writes the list into the drive's library, which the write has made: never makes it, nor a folder above it. */
 export async function writeFetchRecord(library: string, items: FetchedItem[]): Promise<void> {
-  await fs.promises.mkdir(inLibrary(library, ""), { recursive: true });
   await writeOwnJson(fileInLibrary(library, FETCH_RECORD), { format: "outpost-drive-fetched", items });
 }
 
@@ -366,7 +370,14 @@ export interface FetchOneOptions {
   fileSystem: "fat" | null;
   signal: AbortSignal;
   throttle(bytes: number): Promise<void>;
+  /** Refuses when the drive is no longer there, or no longer the drive being written: called before anything is written. */
+  check(): Promise<void>;
   progress(received: number, total: number | null, message?: string): void;
+  /**
+   * Notes the file on the drive's list once it is in place, before the note beside it goes. Stopped between the two,
+   * the next write finds the note beside the whole file and takes it as fetched (`fetchOne`).
+   */
+  placed(item: FetchedItem): Promise<void>;
 }
 
 /** What a failure of one entry means for the write. */
@@ -399,14 +410,36 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
   }
   const isZim = entry.format === "zim";
   const folder = isZim ? FETCH_FOLDERS[0] : FETCH_FOLDERS[1];
-  // Resolved first, links and all, then made: a folder made through a link would be made outside the drive.
-  await fs.promises.mkdir(inLibrary(library, folder), { recursive: true });
+  // Asking the source took a while: is the drive still there, before anything is made on it?
+  await options.check();
+  // Resolved first, links and all, then made one level at a time below the library, which the write has made: a
+  // folder made through a link would be made outside the drive, and a library missing is a drive that is not there.
+  let below = "";
+  for (const part of folder.split("/")) {
+    below = below ? `${below}/${part}` : part;
+    await fs.promises.mkdir(inLibrary(library, below)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "EEXIST") throw error;
+    });
+  }
 
   // An earlier attempt at the same file continues; one at an older edition is let go.
   const earlier = (await partialsOnDrive(library)).get(entry.id);
   let relPath: string;
   let state: PartialState;
-  if (earlier && earlier.state.url === resolution.url && earlier.state.sha256 === (resolution.sha256 ?? null)) {
+  const continuing = earlier !== undefined && earlier.state.url === resolution.url && earlier.state.sha256 === (resolution.sha256 ?? null);
+  if (earlier && continuing && earlier.bytes === 0 && (await entryExists(fileInLibrary(library, earlier.relPath)))) {
+    // A write stopped after the file was put in place and before its note went: the file is taken as fetched when it
+    // is a regular file of the size and checksum the note gives; otherwise the note is stale and goes, the file stays.
+    const found = await regularFileIn(library, earlier.relPath);
+    const sha256 = found && earlier.state.sha256 !== null && found.size === earlier.state.sizeBytes ? await checksumOf(found) : undefined;
+    if (found && sha256 === earlier.state.sha256) {
+      const item = fetchedItem(entry, resolution, earlier.relPath, found.size, sha256);
+      await options.placed(item);
+      await removePartial(library, earlier.relPath);
+      return item;
+    }
+  }
+  if (earlier && continuing && (earlier.bytes > 0 || !(await entryExists(fileInLibrary(library, earlier.relPath))))) {
     relPath = earlier.relPath;
     state = earlier.state;
   } else {
@@ -449,100 +482,146 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
   let maxBytes = size !== null ? mostBytes(size, resolution.sizeExact === true) : (spare ?? undefined);
   if (spare !== null && maxBytes !== undefined) maxBytes = Math.min(maxBytes, spare);
   if (options.fileSystem === "fat") maxBytes = Math.min(maxBytes ?? FAT32_LIMIT, FAT32_LIMIT);
+  // When the limit that holds the file is FAT32's own, a file past it is too large for the drive, not the wrong file.
+  const heldByFat32 = options.fileSystem === "fat" && maxBytes === FAT32_LIMIT;
+  const tooLargeForFat32 = () =>
+    new PermanentJobError(
+      `"${entry.name}" is 4 GB or larger, and this drive is formatted as FAT32, which cannot hold a file that large. Reformat the drive as exFAT to take it.`,
+      "too_large",
+    );
+  // Again just before the first thing is written for this download.
+  await options.check();
   await writeOwnJson(sidecarPath, state);
 
-  const fetcher = createHttpFetcher(options.client);
-  const record = new WrittenRecord();
-  const row = () =>
-    ({
-      id: `drive:${entry.id}`,
-      url: state.url,
-      totalBytes: state.sizeBytes,
-      etag: state.etag,
-      lastModified: state.lastModified,
-      meta: state.meta,
-    }) as unknown as DownloadRow;
-  let saving: Promise<void> = Promise.resolve();
-  let sha256 = "";
-  let sizeBytes = 0;
-  for (let refetches = 0, repairs = 0; ; ) {
-    await fetcher({
-      download: row(),
-      partPath,
-      allowedHosts: options.allowedHosts,
-      // As home downloads: the first request to the catalogue's hosts, later redirect hops to public addresses only.
-      everyHop: false,
-      network: false,
-      ...(maxBytes !== undefined ? { maxBytes } : {}),
-      signal,
-      throttle: options.throttle,
-      progress: (received, total) => {
-        if (typeof total === "number") state.sizeBytes = total;
-        options.progress(received, total ?? state.sizeBytes, `Downloading ${entry.name}`);
-      },
-      remember(patch) {
-        if (patch.etag !== undefined) state.etag = patch.etag;
-        if (patch.lastModified !== undefined) state.lastModified = patch.lastModified;
-        if (patch.meta) state.meta = { ...state.meta, ...patch.meta };
-        // One at a time, in order: the last word on the drive is the latest.
-        saving = saving.then(() => writeOwnJson(sidecarPath, state)).catch(() => undefined);
-      },
-      written: record,
-    }).catch(async (error: unknown) => {
+  // And now and then while it streams: a drive gone stops the download, whatever the stream itself says.
+  const stopped = new AbortController();
+  const onStop = () => stopped.abort(signal.reason);
+  if (signal.aborted) onStop();
+  else signal.addEventListener("abort", onStop, { once: true });
+  let gone: unknown;
+  let checkedAt = 0;
+  const checkNowAndThen = (received: number) => {
+    if (received - checkedAt < CHECK_EVERY_BYTES) return;
+    checkedAt = received;
+    options.check().catch((error: unknown) => {
+      gone ??= error;
+      stopped.abort(error);
+    });
+  };
+  try {
+    return await download();
+  } finally {
+    signal.removeEventListener("abort", onStop);
+  }
+
+  async function download(): Promise<FetchedItem> {
+    const fetcher = createHttpFetcher(options.client);
+    const record = new WrittenRecord();
+    const row = () =>
+      ({
+        id: `drive:${entry.id}`,
+        url: state.url,
+        totalBytes: state.sizeBytes,
+        etag: state.etag,
+        lastModified: state.lastModified,
+        meta: state.meta,
+      }) as unknown as DownloadRow;
+    let saving: Promise<void> = Promise.resolve();
+    let sha256 = "";
+    let sizeBytes = 0;
+    for (let refetches = 0, repairs = 0; ; ) {
+      await fetcher({
+        download: row(),
+        partPath,
+        allowedHosts: options.allowedHosts,
+        // As home downloads: the first request to the catalogue's hosts, later redirect hops to public addresses only.
+        everyHop: false,
+        network: false,
+        ...(maxBytes !== undefined ? { maxBytes } : {}),
+        signal: stopped.signal,
+        throttle: options.throttle,
+        progress: (received, total) => {
+          checkNowAndThen(received);
+          if (typeof total === "number") state.sizeBytes = total;
+          options.progress(received, total ?? state.sizeBytes, `Downloading ${entry.name}`);
+        },
+        remember(patch) {
+          if (patch.etag !== undefined) state.etag = patch.etag;
+          if (patch.lastModified !== undefined) state.lastModified = patch.lastModified;
+          if (patch.meta) state.meta = { ...state.meta, ...patch.meta };
+          // One at a time, in order: the last word on the drive is the latest.
+          saving = saving.then(() => writeOwnJson(sidecarPath, state)).catch(() => undefined);
+        },
+        written: record,
+      }).catch(async (error: unknown) => {
+        await saving;
+        if (gone !== undefined) throw gone;
+        // A full drive, a file too large for it, or one refused for good (more than it may be, gone from the source):
+        // what was written of it only takes room, so it goes. A lost connection keeps it, to carry on from.
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "ENOSPC" || code === "EFBIG" || error instanceof PermanentJobError) await removePartial(library, relPath);
+        if (heldByFat32 && error instanceof PermanentJobError && error.kind === "too_large") throw tooLargeForFat32();
+        throw error;
+      });
       await saving;
-      // A full drive, a file too large for it, or one refused for good (more than it may be, gone from the source):
-      // what was written of it only takes room, so it goes. A lost connection keeps it, to carry on from.
-      const code = (error as NodeJS.ErrnoException).code;
-      if (code === "ENOSPC" || code === "EFBIG" || error instanceof PermanentJobError) await removePartial(library, relPath);
+      if (gone !== undefined) throw gone;
+      sizeBytes = (await fs.promises.stat(partPath)).size;
+      if (options.fileSystem === "fat" && sizeBytes > FAT32_LIMIT) {
+        await removePartial(library, relPath);
+        throw Object.assign(new Error("too large"), { code: "EFBIG" });
+      }
+      options.progress(sizeBytes, sizeBytes, `Checking ${entry.name}`);
+      const readBack = record.check();
+      // Read from the drive itself, not from memory: what matters is what the drive kept.
+      sha256 = (await hashFile(partPath, ["sha256"], { signal, fromStorage: true, onChunk: (chunk) => readBack.update(chunk) })).sha256;
+      const damagedAt = readBack.damagedAt();
+      if (damagedAt !== null) {
+        if (repairs >= MAX_STORAGE_REPAIRS) {
+          await removePartial(library, relPath);
+          throw new PermanentJobError(
+            `The drive is not keeping what is written to it: part of "${entry.name}" read back differently from what was written. Check the drive.`,
+          );
+        }
+        repairs += 1;
+        await fs.promises.truncate(partPath, damagedAt);
+        record.cutTo(damagedAt);
+        checkedAt = Math.min(checkedAt, damagedAt);
+        continue;
+      }
+      if (state.sha256 && sha256 !== state.sha256) {
+        // No part of a file that failed its check is trusted: from the first byte, once more.
+        await fs.promises.rm(partPath, { force: true });
+        record.clear();
+        // Counted again from the first byte, so the drive is still checked as it streams.
+        checkedAt = 0;
+        if (refetches >= MAX_CHECKSUM_REFETCHES) {
+          await removePartial(library, relPath);
+          throw new PermanentJobError(
+            `"${entry.name}" did not match its published checksum, twice. It was deleted from the drive; try again later.`,
+          );
+        }
+        refetches += 1;
+        continue;
+      }
+      break;
+    }
+    signal.throwIfAborted();
+    // Never over a file put there meanwhile, not even in the instant before the rename.
+    await placeWithoutReplacing(partPath, finalPath).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "EEXIST")
+        throw new PermanentJobError(`A file named ${path.basename(finalPath)} is already on the drive. Outpost will not replace it.`);
       throw error;
     });
-    await saving;
-    sizeBytes = (await fs.promises.stat(partPath)).size;
-    if (options.fileSystem === "fat" && sizeBytes > FAT32_LIMIT) {
-      await removePartial(library, relPath);
-      throw Object.assign(new Error("too large"), { code: "EFBIG" });
-    }
-    options.progress(sizeBytes, sizeBytes, `Checking ${entry.name}`);
-    const readBack = record.check();
-    // Read from the drive itself, not from memory: what matters is what the drive kept.
-    sha256 = (await hashFile(partPath, ["sha256"], { signal, fromStorage: true, onChunk: (chunk) => readBack.update(chunk) })).sha256;
-    const damagedAt = readBack.damagedAt();
-    if (damagedAt !== null) {
-      if (repairs >= MAX_STORAGE_REPAIRS) {
-        await removePartial(library, relPath);
-        throw new PermanentJobError(
-          `The drive is not keeping what is written to it: part of "${entry.name}" read back differently from what was written. Check the drive.`,
-        );
-      }
-      repairs += 1;
-      await fs.promises.truncate(partPath, damagedAt);
-      record.cutTo(damagedAt);
-      continue;
-    }
-    if (state.sha256 && sha256 !== state.sha256) {
-      // No part of a file that failed its check is trusted: from the first byte, once more.
-      await fs.promises.rm(partPath, { force: true });
-      record.clear();
-      if (refetches >= MAX_CHECKSUM_REFETCHES) {
-        await removePartial(library, relPath);
-        throw new PermanentJobError(
-          `"${entry.name}" did not match its published checksum, twice. It was deleted from the drive; try again later.`,
-        );
-      }
-      refetches += 1;
-      continue;
-    }
-    break;
+    const item = fetchedItem(entry, resolution, relPath, sizeBytes, sha256);
+    // On the drive's list first, then the note goes: stopped between the two, the next write lets the note go.
+    await options.placed(item);
+    await fs.promises.rm(sidecarPath, { force: true });
+    return item;
   }
-  signal.throwIfAborted();
-  // Never over a file put there meanwhile, not even in the instant before the rename.
-  await placeWithoutReplacing(partPath, finalPath).catch((error: NodeJS.ErrnoException) => {
-    if (error.code === "EEXIST")
-      throw new PermanentJobError(`A file named ${path.basename(finalPath)} is already on the drive. Outpost will not replace it.`);
-    throw error;
-  });
-  await fs.promises.rm(sidecarPath, { force: true });
+}
 
+function fetchedItem(entry: LoadedEntry, resolution: DownloadResolution, relPath: string, sizeBytes: number, sha256: string): FetchedItem {
+  const isZim = entry.format === "zim";
   return {
     id: newId(),
     entryId: entry.id,

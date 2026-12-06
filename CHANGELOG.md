@@ -1078,6 +1078,19 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - Wrong-size search-by-meaning vectors are refused.
 - A phone screen opened from a scrolled list starts at its top.
 - Erasing a portable drive no longer lets a later merge remove things at home.
+- A portable drive pulled out while it was written, and unmounted before the write was
+  tried again or carried on after a restart, is no longer written onto the computer's own
+  disk at its empty mount point: the write notes which drive it is for and refuses, in
+  words, to write anywhere else. Only the drive's own folder is made, never the folders
+  above it.
+- Writing a portable drive again takes an item got for it whose write stopped just after it
+  was put in place as fetched, rather than refusing it or downloading it twice; clears the
+  temporary files a stopped write left (its own, by exact name); lists an item once when it
+  is also copied from home; and says a download stopped at FAT32's limit is too large for
+  the drive's format.
+- Clearing road downloads from earlier versions no longer removes the file at the
+  download's final name (never Outpost's own while unfinished), and keeps an extract the
+  person asked to keep, under its own name.
 - A backup slept through is made on waking, recorded once, and never written after
   shutdown; a backup is listed only after its check.
 - Free space refreshed every 256 MiB of change.

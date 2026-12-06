@@ -41,9 +41,18 @@ describe("road downloads from earlier versions", () => {
     });
     const [waitingJob] = queueWaitingJobs(app, DOWNLOAD_JOB, 1);
     let n = 0;
-    const row = (id: string, state: State, meta: Record<string, unknown>, jobId: string | null = null) => {
+    // A download fetched whole and verified, whose installing then failed: the download manager gives the file its `.part` name back.
+    const whole = { totalBytes: 3, receivedBytes: 3, sha256Actual: "a".repeat(64) };
+    const row = (
+      id: string,
+      state: State,
+      meta: Record<string, unknown>,
+      jobId: string | null = null,
+      extra: Record<string, unknown> = {},
+    ) => {
       n += 1;
       return {
+        ...extra,
         id,
         jobId,
         kind: "dataset" as const,
@@ -65,10 +74,14 @@ describe("road downloads from earlier versions", () => {
         row("halfway", "queued", roads("europe/malta", false), waitingJob!),
         row("paused", "paused", roads("europe/andorra", true)),
         // Failed as it was read: the extract was fetched only to be read and deleted, so it goes too.
-        row("unread", "failed", roads("europe/monaco", false)),
-        // Failed as it was read, but the person asked to keep the extract: it stays.
-        row("unreadkept", "failed", roads("europe/liechtenstein", true)),
+        row("unread", "failed", roads("europe/monaco", false), null, whole),
+        // Failed as it was read, but the person asked to keep the extract: it stays, under its own name.
+        row("unreadkept", "failed", roads("europe/liechtenstein", true), null, whole),
+        // Failed part-way through fetching, an extract to keep: only a partial file, Outpost's own, so it goes.
+        row("brokenkept", "failed", roads("europe/gibraltar", true)),
         row("stopped", "cancelled", roads("europe/san-marino", false)),
+        // Cancelled as it was read, an extract to keep: whole and verified at `.part`, so it stays, under its own name.
+        row("cancelledkept", "cancelled", roads("europe/vatican", true), null, whole),
         // Finished: its network is installed, and its kept extract is the person's.
         row("done", "completed", { ...roads("europe/luxembourg", true), roadNetworkId: "net-1" }),
         // Not an old road download (Ordnance Survey names say whether they hold roads with a flag): left alone.
@@ -77,8 +90,12 @@ describe("road downloads from earlier versions", () => {
       .run();
     put("collections/roads/halfway.osm.pbf.part");
     put("collections/roads/paused.osm.pbf.part");
-    put("collections/roads/unread.osm.pbf");
-    put("collections/roads/unreadkept.osm.pbf");
+    put("collections/roads/unread.osm.pbf.part");
+    // A person's own file under the name the failed extract would have had: never Outpost's to remove.
+    put("collections/roads/unread.osm.pbf", "mine");
+    put("collections/roads/unreadkept.osm.pbf.part");
+    put("collections/roads/brokenkept.osm.pbf.part", "p");
+    put("collections/roads/cancelledkept.osm.pbf.part");
     put("collections/roads/stopped.osm.pbf.part");
     put("collections/roads/done.osm.pbf");
     put("collections/roads/other.osm.pbf.part");
@@ -96,7 +113,9 @@ describe("road downloads from earlier versions", () => {
     expect(app.ctx.jobs.get(waitingJob!)?.state).toBe("cancelled");
 
     const onDisk = fs.readdirSync(path.join(root, "collections/roads")).sort();
-    expect(onDisk).toEqual(["done.osm.pbf", "other.osm.pbf.part", "unreadkept.osm.pbf"]);
+    expect(onDisk).toEqual(["cancelledkept.osm.pbf", "done.osm.pbf", "other.osm.pbf.part", "unread.osm.pbf", "unreadkept.osm.pbf"]);
+    expect(fs.readFileSync(path.join(root, "collections/roads/unread.osm.pbf"), "utf8")).toBe("mine");
+    expect(fs.readFileSync(path.join(root, "collections/roads/unreadkept.osm.pbf"), "utf8")).toBe("pbf");
     expect(app.ctx.services.roads.list().building).toEqual([]);
     expect(app.ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = ?").pluck().get(OLD_ROAD_DOWNLOADS_KEY)).toBe("1");
 
@@ -164,6 +183,54 @@ describe("road downloads from earlier versions", () => {
     expect(app.ctx.db.select().from(downloads).where(eq(downloads.id, "away")).get()).toBeUndefined();
     expect(fs.existsSync(path.join(usbPath, "collections/roads/away.osm.pbf.part"))).toBe(false);
     expect(app.ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = ?").pluck().get(OLD_ROAD_DOWNLOADS_KEY)).toBe("1");
+  });
+
+  it("leaves an extract to keep under its partial name, and its record, when a file of the person's has its final name", async () => {
+    const dir = tempDir("roads-old-downloads-taken-");
+    app = await createTestApp({}, dir, { voacapData: false });
+    const locationId = app.ctx.services.storage.getDefault().id;
+    const root = app.ctx.services.storage.getDefault().path;
+    app.ctx.db
+      .insert(downloads)
+      .values({
+        id: "kept",
+        kind: "dataset",
+        title: "Roads kept",
+        url: "https://download.geofabrik.de/x.osm.pbf",
+        locationId,
+        relPath: "collections/roads/kept.osm.pbf",
+        state: "failed",
+        totalBytes: 7,
+        receivedBytes: 7,
+        sha256Actual: "a".repeat(64),
+        meta: { roads: { regionId: "europe/malta", name: "Malta", country: "MT", keepExtract: true, sourceUrl: "x" } },
+        createdAt: 1_000,
+        updatedAt: 1_000,
+        finishedAt: 2_000,
+      })
+      .run();
+    fs.mkdirSync(path.join(root, "collections/roads"), { recursive: true });
+    fs.writeFileSync(path.join(root, "collections/roads/kept.osm.pbf.part"), "extract");
+    fs.writeFileSync(path.join(root, "collections/roads/kept.osm.pbf"), "mine");
+    app.ctx.sqlite.prepare("DELETE FROM library_meta WHERE key = ?").run(OLD_ROAD_DOWNLOADS_KEY);
+    await app.close();
+
+    app = await createTestApp({}, dir, { voacapData: false });
+    expect(fs.readFileSync(path.join(root, "collections/roads/kept.osm.pbf"), "utf8")).toBe("mine");
+    expect(fs.readFileSync(path.join(root, "collections/roads/kept.osm.pbf.part"), "utf8")).toBe("extract");
+    const kept = app.ctx.db.select().from(downloads).where(eq(downloads.id, "kept")).get();
+    expect(kept?.error).toContain("kept.osm.pbf.part");
+    expect(app.ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = ?").pluck().get(OLD_ROAD_DOWNLOADS_KEY)).toBeUndefined();
+
+    // Looked at again at the next start: the record, which says so already, is not written again.
+    app.ctx.sqlite.exec(
+      "CREATE TABLE test_writes (n INTEGER); CREATE TRIGGER test_written AFTER UPDATE ON downloads BEGIN INSERT INTO test_writes VALUES (1); END;",
+    );
+    await app.close();
+    app = await createTestApp({}, dir, { voacapData: false });
+    expect(app.ctx.sqlite.prepare("SELECT count(*) FROM test_writes").pluck().get()).toBe(0);
+    expect(fs.readFileSync(path.join(root, "collections/roads/kept.osm.pbf.part"), "utf8")).toBe("extract");
+    app.ctx.sqlite.exec("DROP TRIGGER test_written; DROP TABLE test_writes;");
   });
 
   it("is recorded as done on a new installation, with nothing to do", async () => {
