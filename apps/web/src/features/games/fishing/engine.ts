@@ -17,8 +17,65 @@ import type { MethodId, PoolEntry } from "./tackle";
 
 export type Period = "dawn" | "morning" | "afternoon" | "dusk" | "night";
 export type Phase = "ready" | "charging" | "waiting" | "bite" | "playing" | "landed" | "lost";
-/** How a round ended without a fish: the first four lose one, the rest only end the cast. */
-export type LostWhy = "early" | "late" | "snapped" | "spooled" | "slack" | "hook" | "heap" | "drifted" | "retrieved" | "nothing" | "paused";
+/**
+ * How a round ended without a fish: the first four lose one, the rest only end the cast. "missed" is a
+ * bite at a long pace that waited its forgiving while and went with the bait; "busy" a bite on another
+ * rod that let go while a fish was being played.
+ */
+export type LostWhy =
+  | "early"
+  | "late"
+  | "snapped"
+  | "spooled"
+  | "slack"
+  | "hook"
+  | "heap"
+  | "drifted"
+  | "retrieved"
+  | "nothing"
+  | "paused"
+  | "missed"
+  | "busy";
+
+/**
+ * How long a session's waits are, chosen when it starts. Quick is the game as it always was. At the
+ * other two, a bait that sits still (float, ledger, boat, ice …) waits on the wall clock for minutes or
+ * hours, and a bite then waits a forgiving while for the strike; a lure or a fly, fished actively, has
+ * only somewhat longer waits, so more casts come back with nothing. The figures are an impression of
+ * real fishing, not sourced data.
+ */
+export type Pace = "quick" | "unhurried" | "patient";
+export const PACES: Pace[] = ["quick", "unhurried", "patient"];
+export const PACE_NAMES: Record<Pace, string> = { quick: "Quick", unhurried: "Unhurried", patient: "Patient" };
+
+export const PACE = {
+  unhurried: {
+    /** The wait for a still bait, before the method's, the fish's rarity and the time of day. */
+    waitMs: [60_000, 4 * 60_000] as [number, number],
+    /** How long a fish that has taken a still bait waits for the strike. */
+    holdMs: 3 * 60_000,
+    /** A lure's or a fly's wait, against Quick's. */
+    active: 1.6,
+  },
+  patient: {
+    waitMs: [10 * 60_000, 50 * 60_000] as [number, number],
+    holdMs: 20 * 60_000,
+    active: 2.4,
+  },
+  /** No wait is longer than this. */
+  mostWaitMs: 4 * 60 * 60_000,
+  /** The rarest fish in a pool keep you waiting up to this many times the usual, the commonest a little less. */
+  rarity: [0.7, 2.5] as [number, number],
+  /** At a long pace, the time of day changes the wait: fish feed at dawn and dusk, less at night. */
+  period: { dawn: 0.6, morning: 1, afternoon: 1.15, dusk: 0.6, night: 1.3 } as Record<Period, number>,
+} as const;
+
+/**
+ * Calm mode: gentler fights, for those who only want the calm. A strike window this many times longer,
+ * tension that climbs this share as fast, longer to shake free on a slack line, and a small hook that
+ * seldom pulls free.
+ */
+export const CALM = { window: 2.5, rise: 0.55, slack: 2, smallHook: 0.3 } as const;
 
 export const PERIODS: Period[] = ["dawn", "morning", "afternoon", "dusk", "night"];
 export const PERIOD_NAMES: Record<Period, string> = {
@@ -81,6 +138,27 @@ export const BITE = {
   /** Metres a second a lure comes in while winding. */
   windMetres: 1.4,
 } as const;
+
+/** Whether a kind of fishing leaves the bait still, to wait on its own: not a lure being wound, nor a drifting fly. */
+export const sitsStill = (method: MethodId): boolean => !METHOD_RULES[method].retrieve && !METHOD_RULES[method].driftMs;
+
+/** Whether a round waits on the wall clock: a still bait at a long pace. Then it goes on while the page is hidden. */
+export const onWallClock = (round: Pick<Round, "tempo" | "setup">): boolean => round.tempo !== "quick" && sitsStill(round.setup.method);
+
+/** How long a bite waits for the strike: at a long pace with a still bait, a forgiving while; in calm mode, longer. */
+export function strikeWindow(round: Pick<Round, "tempo" | "setup" | "calm">): number {
+  if (round.tempo !== "quick" && sitsStill(round.setup.method)) return PACE[round.tempo].holdMs;
+  return METHOD_RULES[round.setup.method].windowMs * (round.calm ? CALM.window : 1);
+}
+
+/** The time of day by the clock, for a long pace: dawn from 5, morning from 8, afternoon from 12, dusk from 17, night from 20. */
+export function periodAt(hour: number): Period {
+  if (hour >= 5 && hour < 8) return "dawn";
+  if (hour >= 8 && hour < 12) return "morning";
+  if (hour >= 12 && hour < 17) return "afternoon";
+  if (hour >= 17 && hour < 20) return "dusk";
+  return "night";
+}
 
 /** The power meter climbs from nothing to full in this long, then falls back, and climbs again. */
 export const CHARGE_MS = 1600;
@@ -200,6 +278,12 @@ export interface Round {
   bite: Bite | null;
   fish: Hooked | null;
   lost: LostWhy | null;
+  /** The session's pace, fixed for the round's life. */
+  tempo: Pace;
+  /** Whether the fight is gentle (calm mode), taken up at each cast. */
+  calm: boolean;
+  /** At a long pace, the fish that will bite, drawn at the cast so its rarity can set the wait. */
+  coming: Bite | null;
 }
 
 export interface Input {
@@ -214,12 +298,16 @@ export interface Input {
    * go: for a player who toggles rather than holds. Null, or absent, winds by holding.
    */
   wind?: number | null;
+  /** Calm mode, taken up by the next cast. */
+  calm?: boolean;
 }
 
 export type FishEvent =
   | { type: "charging" }
   | { type: "cast"; spot: number; tidy: boolean; short: boolean }
   | { type: "tremble" }
+  /** A press while a still bait waits at a long pace: nothing yet, and nothing lost. */
+  | { type: "check" }
   | { type: "bite" }
   | { type: "hooked"; feel: "small" | "good" | "big" }
   | { type: "run" }
@@ -328,7 +416,7 @@ export function periodOf(casts: number): Period {
 
 // ── A round ──
 
-export function newRound(seed: number, spot: number, setup: Setup, period: Period = "morning"): Round {
+export function newRound(seed: number, spot: number, setup: Setup, period: Period = "morning", pace: Pace = "quick"): Round {
   return {
     phase: "ready",
     setup,
@@ -348,6 +436,9 @@ export function newRound(seed: number, spot: number, setup: Setup, period: Perio
     bite: null,
     fish: null,
     lost: null,
+    tempo: pace,
+    calm: false,
+    coming: null,
   };
 }
 
@@ -397,15 +488,39 @@ function hook(round: Round, events: FishEvent[]): Round {
   };
 }
 
-function cast(round: Round, period: Period, events: FishEvent[]): Round {
+/** How much longer than usual a fish keeps you waiting at a long pace: the rarer in its pool, the longer. */
+export function rarityWait(pool: readonly PoolEntry[], entry: PoolEntry): number {
+  const total = pool.reduce((sum, each) => sum + each.chance, 0);
+  if (total <= 0 || pool.length === 0 || entry.chance <= 0) return 1;
+  const share = entry.chance / total;
+  return Math.min(PACE.rarity[1], Math.max(PACE.rarity[0], Math.sqrt(1 / pool.length / share)));
+}
+
+function cast(round: Round, period: Period, events: FishEvent[], calm = round.calm): Round {
   const rules = rulesOf(round);
   const reached = Math.min(round.spot, round.setup.reach);
   const [low, high] = SPOT_POWER[reached]!;
   const tidy = rules.cast !== "drop" && round.power >= low && round.power <= high;
   const state = { rng: round.rng };
   const twilight = period === "dawn" || period === "dusk" ? BITE.twilightWait : 1;
-  const wait = between(state, BITE.leastWaitMs, BITE.mostWaitMs) * rules.wait * twilight * (tidy ? BITE.tidyWait : 1);
+  let wait = between(state, BITE.leastWaitMs, BITE.mostWaitMs) * rules.wait * twilight * (tidy ? BITE.tidyWait : 1);
   const tremble = between(state, BITE.trembleMs[0], BITE.trembleMs[1]);
+  let coming: Bite | null = null;
+  if (round.tempo !== "quick") {
+    const pace = PACE[round.tempo];
+    if (!sitsStill(round.setup.method)) wait *= pace.active;
+    else {
+      // A still bait at a long pace: the fish is drawn now, and its rarity, the kind of fishing and the time of
+      // day set the wait, on the wall clock. With nothing there to bite, the cast ends as soon as at Quick.
+      const pool = round.setup.pools[reached]!;
+      const entry = pickFrom(state, pool);
+      if (entry) {
+        coming = sizeFish(state, entry);
+        const base = between(state, pace.waitMs[0], pace.waitMs[1]);
+        wait = Math.min(PACE.mostWaitMs, base * rules.wait * PACE.period[period] * rarityWait(pool, entry) * (tidy ? BITE.tidyWait : 1));
+      }
+    }
+  }
   events.push({ type: "cast", spot: reached, tidy, short: reached < round.spot });
   const next: Round = {
     ...round,
@@ -423,6 +538,8 @@ function cast(round: Round, period: Period, events: FishEvent[]): Round {
     bite: null,
     fish: null,
     lost: null,
+    calm,
+    coming,
   };
   // A fly cast let go out of time lands in a heap, and must be made again.
   if (rules.cast === "fly" && !tidy) return lose(next, "heap", events);
@@ -436,7 +553,11 @@ const lose = (round: Round, why: LostWhy, events: FishEvent[]): Round => {
 
 function wait(round: Round, ms: number, holding: boolean, pressed: boolean, events: FishEvent[], wind: number | null = null): Round {
   const rules = rulesOf(round);
-  if (pressed && !rules.retrieve) return lose(round, "early", events);
+  if (pressed && !rules.retrieve) {
+    // At a long pace a press while the bait waits loses nothing: there is nothing on yet.
+    if (!onWallClock(round)) return lose(round, "early", events);
+    events.push({ type: "check" });
+  }
   let next: Round = { ...round, since: round.since + ms };
   let counting = true;
   if (rules.retrieve) {
@@ -454,6 +575,13 @@ function wait(round: Round, ms: number, holding: boolean, pressed: boolean, even
   const clock = next.clock + ms;
   if (next.clock < next.trembleAt && clock >= next.trembleAt && next.setup.pools[next.cast]!.length > 0) events.push({ type: "tremble" });
   if (clock < next.biteAt) return { ...next, clock };
+  if (next.coming) {
+    // Drawn at the cast, the bite comes at its time to the millisecond, and the strike window counts from then:
+    // so a wait run on in one jump (settle) ends the same as one run tick by tick.
+    const over = clock - next.biteAt;
+    events.push({ type: "bite" });
+    return { ...next, phase: "bite", clock: over, since: next.since - over, bite: next.coming, coming: null };
+  }
   const state = { rng: next.rng };
   const entry = pickFrom(state, next.setup.pools[next.cast]!);
   // Nothing to bite: a fly drifts on until it is past; anything else lies there in vain.
@@ -481,7 +609,8 @@ function fight(round: Round, ms: number, holding: boolean, events: FishEvent[]):
       fish.running = Math.round(between(state, 900, 1500 + 2200 * strength * fish.stamina));
       fish.surge = between(state, TENSION.surge[0], TENSION.surge[1]);
       events.push({ type: "run" });
-      if (fish.smallHook && draw(state) < TENSION.smallHookPulls) return lose({ ...round, rng: state.rng, fish }, "hook", events);
+      if (fish.smallHook && draw(state) < TENSION.smallHookPulls * (round.calm ? CALM.smallHook : 1))
+        return lose({ ...round, rng: state.rng, fish }, "hook", events);
     }
   }
   const running = fish.running > 0;
@@ -492,7 +621,8 @@ function fight(round: Round, ms: number, holding: boolean, events: FishEvent[]):
 
   if (holding) {
     if (running) {
-      fish.tension += Math.min(TENSION.mostRise, ((TENSION.runRise[0] + TENSION.runRise[1] * pull) * fish.surge) / cushion) * seconds;
+      const rise = Math.min(TENSION.mostRise, ((TENSION.runRise[0] + TENSION.runRise[1] * pull) * fish.surge) / cushion);
+      fish.tension += rise * (round.calm ? CALM.rise : 1) * seconds;
       fish.metres += TENSION.runTakesHeld * pull * seconds;
     } else {
       // Reeling a fish that is not running: the line comes in, held at a tension the fish's weight sets.
@@ -541,7 +671,7 @@ function fight(round: Round, ms: number, holding: boolean, events: FishEvent[]):
   const next: Round = { ...round, rng: state.rng, clock: round.clock + ms, fish };
   if (fish.tension >= 1) return lose({ ...next, fish: { ...fish, tension: 1 } }, "snapped", events);
   if (fish.metres >= fish.furthest && running) return lose(next, "spooled", events);
-  if (fish.slackFor >= TENSION.slackMs) return lose(next, "slack", events);
+  if (fish.slackFor >= TENSION.slackMs * (round.calm ? CALM.slack : 1)) return lose(next, "slack", events);
   if (fish.metres <= 0.5) {
     const { species, lengthCm, grams, mass, smallHook } = fish;
     events.push({ type: "landed", bite: { species, lengthCm, grams, mass, smallHook } });
@@ -585,11 +715,11 @@ function stepOnce(round: Round, ms: number, input: Input, events: FishEvent[]): 
         next = { ...next, phase: "charging", clock: 0, power: 0, bite: null, fish: null, lost: null };
         events.push({ type: "charging" });
         // With no cast to make, a press lets the bait down at once.
-        if (released || rules.cast === "drop") next = cast(next, input.period, events);
+        if (released || rules.cast === "drop") next = cast(next, input.period, events, input.calm ?? next.calm);
       }
       break;
     case "charging":
-      if (released) next = cast(next, input.period, events);
+      if (released) next = cast(next, input.period, events, input.calm ?? next.calm);
       else next = { ...next, clock: next.clock + ms, power: powerAt(next.clock + ms) };
       break;
     case "waiting":
@@ -600,7 +730,7 @@ function stepOnce(round: Round, ms: number, input: Input, events: FishEvent[]): 
         next = hook(next, events);
         // Held on from the strike, the reel turns at once.
         if (input.holding) next = fight(next, ms, true, events);
-      } else if (next.clock + ms > rules.windowMs) next = lose(next, "late", events);
+      } else if (next.clock + ms > strikeWindow(next)) next = lose(next, onWallClock(next) ? "missed" : "late", events);
       else next = { ...next, clock: next.clock + ms };
       break;
     case "playing":
@@ -615,6 +745,8 @@ function stepOnce(round: Round, ms: number, input: Input, events: FishEvent[]): 
  * takes line for a second as if let go, so a pause is no free rest for the line. Anything else stops as it is.
  */
 export function pauseRound(round: Round, period: Period): { round: Round; events: FishEvent[] } {
+  // A still bait at a long pace is on the wall clock: a pause changes nothing (settle runs it on).
+  if ((round.phase === "waiting" || round.phase === "bite") && onWallClock(round)) return { round: { ...round, held: false }, events: [] };
   if (round.phase === "bite") {
     const events: FishEvent[] = [];
     return { round: lose({ ...round, held: false }, "paused", events), events };
@@ -622,6 +754,38 @@ export function pauseRound(round: Round, period: Period): { round: Round; events
   if (round.phase === "playing") return step({ ...round, held: false }, 1000, { holding: false, tapped: false, period });
   if (round.phase === "charging") return { round: { ...round, phase: "ready", power: 0, held: false }, events: [] };
   return { round: { ...round, held: false }, events: [] };
+}
+
+/**
+ * Runs a round on by `ms` of the wall clock in one jump, with nothing pressed: what happened while the page
+ * was hidden, the phone locked or the tab reloaded. Only a still bait at a long pace runs on: the bite comes
+ * at its time, waits its forgiving while, and then goes with the bait. Anything else stays as it is,
+ * paused. It ends the same as stepping the round on tick by tick with the button let go.
+ */
+export function settle(round: Round, ms: number): { round: Round; events: FishEvent[] } {
+  const events: FishEvent[] = [];
+  if (!onWallClock(round) || ms <= 0) return { round, events };
+  let next: Round = { ...round, held: false };
+  let left = ms;
+  if (next.phase === "waiting") {
+    const toBite = next.biteAt - next.clock;
+    if (!next.coming) {
+      // Nothing there to bite: the cast ends after a short wait, so it is simply stepped.
+      return step(next, Math.min(ms, toBite + 2 * SUB_STEP_MS), { holding: false, tapped: false, period: next.period });
+    }
+    if (left < toBite) {
+      if (next.clock < next.trembleAt && next.clock + left >= next.trembleAt) events.push({ type: "tremble" });
+      return { round: { ...next, clock: next.clock + left, since: next.since + left }, events };
+    }
+    events.push({ type: "bite" });
+    left -= toBite;
+    next = { ...next, phase: "bite", since: next.since + toBite, clock: 0, bite: next.coming, coming: null };
+  }
+  if (next.phase === "bite") {
+    if (next.clock + left > strikeWindow(next)) return { round: lose(next, "missed", events), events };
+    next = { ...next, clock: next.clock + left };
+  }
+  return { round: next, events };
 }
 
 /** The tension in a word, for the gauge and for a screen reader. */

@@ -84,6 +84,10 @@ export function lostWords(why: LostWhy, nothing: Nothing | null): string {
       return "The lure is back with nothing. Cast again, and wind at a steady pace.";
     case "nothing":
       return nothing ? `Nothing took the bait. ${NOTHING_WORDS[nothing]}` : "Nothing took the bait this time. Cast again.";
+    case "missed":
+      return "A fish took the bait while you were away, waited a while, and went off with it. No matter: bait up and cast again.";
+    case "busy":
+      return "A bite came while you were playing a fish, and let go. It happens; cast again when you are ready.";
   }
 }
 
