@@ -279,14 +279,14 @@ codes.
 
 Pages from ZIM archives are served through `/kiwix/open/…` with a policy containing
 `sandbox` **without** `allow-same-origin` and `default-src` limited to Outpost. A page runs
-in an origin of its own: it cannot read Outpost's storage or API, make a changing request
-Outpost accepts, or load anything from the internet. Only a book's pages and icon can be
-reached. Pages may be framed only by Outpost itself (`frame-ancestors 'self'`, which is the page's
-own address however Outpost was reached), so another site cannot show them in a frame of
-its own. The browser holds this against every frame above a page, and a page in the
-sandbox has no origin of its own, so an archive page that shows another of its pages in a
-frame shows an empty frame there (the page itself still shows). No rule both allows that
-and keeps other sites out.
+in an opaque origin (`null`), which matches no other: it cannot read Outpost's storage or
+API, make a changing request Outpost accepts, or load anything from the internet. Only a
+book's pages and icon can be reached. Pages may be framed only by Outpost itself
+(`frame-ancestors 'self'`, which is the page's own address however Outpost was reached), so
+another site cannot show them in a frame of its own. The browser holds this against every
+frame above a page, and an archive page's opaque origin does not match `'self'`, so an
+archive page that shows another of its pages in a frame shows an empty frame there (the
+page itself still shows). No rule both allows that and keeps other sites out.
 A small script of Outpost's at the top of each page reports which page is shown, its
 links, and when a video ended, only to a window at the page's own origin; it listens for
 nothing, and the reader takes a report only from the frame it made (whose origin is
@@ -692,13 +692,15 @@ Anyone who can open Outpost can still point it at a server of their own, but not
 port on the server itself: from another device, an address on this computer is accepted
 only where a model server usually listens (ports 11434, 1234 and 9931 under `/v1`, and
 `OUTPOST_OLLAMA_ADDRESSES`); any other is set at the computer, or with
-`OUTPOST_ALLOW_REMOTE_SETTINGS` ([ai.md](ai.md#which-addresses-are-contacted)). In Docker,
-where no request comes from the computer itself, that means the option; the services
-beside Outpost (kiwix-serve and the streets service, by their names in its configuration
-and the addresses those lead to) count as this computer too. Each request is checked
-again on the address it actually connects to: never a link-local or cloud-settings
-address, and never this computer or those services unless the saved address is itself on
-this computer.
+`OUTPOST_ALLOW_REMOTE_SETTINGS` ([ai.md](ai.md#which-addresses-are-contacted)). This computer
+includes its own network addresses and the names that lead to them. In Docker, where no
+request comes from the computer itself, that means the option. The services beside Outpost
+named in `OUTPOST_KIWIX_URL` and `OUTPOST_VALHALLA_URL` when those are set (as
+`compose.yaml` does) are held the same way at any port, by name and by the addresses those
+lead to. Each request is checked again on the address it actually connects to, a name as
+it is looked up and an IP address as written: never a link-local or cloud-settings address
+(also when carried inside an IPv6 address), and never this computer or those services
+unless the saved address is itself one of them.
 
 **Nothing of an answer is kept**: not in the database, a file or the log.
 

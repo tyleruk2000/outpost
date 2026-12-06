@@ -1312,9 +1312,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   another device only where a model server usually listens (Ollama, LM Studio and
   llama.cpp's ports under `/v1`, the default and `host.docker.internal` included); any other
   is set at that computer, or from every device with `OUTPOST_ALLOW_REMOTE_SETTINGS=true`,
-  and Settings says why under the address. In Docker the services Outpost runs beside it
-  count as this computer. Each request is held to the same rules on the address it
-  connects to. Link-local addresses are never used. The embedding server's address is now
+  and Settings says why under the address. This computer includes its own network
+  addresses, and the services named in `OUTPOST_KIWIX_URL` and `OUTPOST_VALHALLA_URL` when
+  those are set (as in Docker) are held at any port. Each request is held to the same
+  rules on the address it connects to. Link-local addresses are never used. The embedding server's address is now
   checked as strictly as the model server's, and one saved earlier that is no longer a
   valid address goes back to the default, `http://127.0.0.1:11434/v1`. An embedding
   server address with no path now means its `/v1`, as the model server's does.

@@ -11,14 +11,16 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  addThisComputersServices,
   assertOwnNetwork,
   heldToThisComputer,
   LOOKUP_LIMIT_MS,
+  type ModelServerAddress,
   parseModelServerAddress,
   setModelServerResolver,
+  setThisComputersInterfaces,
+  setThisComputersServices,
 } from "../src/modules/answers/address.ts";
-import { modelServerFetch } from "../src/modules/answers/connect.ts";
+import { agentsKept, modelServerFetch } from "../src/modules/answers/connect.ts";
 import { openAiChatProvider } from "../src/modules/answers/provider.ts";
 import { demoProvider, providerFromSettings } from "../src/modules/semantic/providers.ts";
 import type { Settings } from "../src/modules/settings/service.ts";
@@ -38,6 +40,7 @@ const answers: Record<string, string[]> = {
   "loops.lan": ["127.0.0.1"],
   "cloud.lan": ["169.254.169.254"],
   "desktop.lan": ["192.168.1.40"],
+  "mybox.lan": ["192.168.1.10"],
 };
 const looked: string[] = [];
 const resolver = async (hostname: string) => {
@@ -46,11 +49,32 @@ const resolver = async (hostname: string) => {
   if (!found) throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${hostname}`), { code: "ENOTFOUND" });
   return found.map((address) => ({ address }));
 };
+/** This computer's interfaces, as these tests see them: loopback and one address on the home network. */
+const ownInterfaces = () =>
+  ({
+    lo: [{ address: "127.0.0.1", netmask: "255.0.0.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: true, cidr: "127.0.0.1/8" }],
+    eth0: [
+      {
+        address: "192.168.1.10",
+        netmask: "255.255.255.0",
+        family: "IPv4",
+        mac: "02:00:00:00:00:01",
+        internal: false,
+        cidr: "192.168.1.10/24",
+      },
+    ],
+  }) as never;
 beforeEach(() => {
   looked.length = 0;
   setModelServerResolver(resolver);
+  setThisComputersInterfaces(ownInterfaces);
+  setThisComputersServices([]);
 });
-afterEach(() => setModelServerResolver(undefined));
+afterEach(() => {
+  setModelServerResolver(undefined);
+  setThisComputersInterfaces(undefined);
+  setThisComputersServices([]);
+});
 
 const phone = { remoteAddress: "192.168.1.20" };
 const lan = { OUTPOST_LAN_ACCESS: "true", OUTPOST_HOST: "0.0.0.0" };
@@ -197,7 +221,7 @@ describe("an address on this computer", () => {
 describe("the services Outpost runs beside it", () => {
   it("are this computer, by their names and by the addresses those names lead to", async () => {
     // In Docker, compose.yaml puts kiwix-serve and the streets service beside Outpost under these names.
-    addThisComputersServices(["http://kiwix:8080", "http://valhalla:8002", undefined]);
+    setThisComputersServices(["http://kiwix:8080", "http://valhalla:8002"]);
     for (const held of [
       "http://kiwix:8080/v1",
       "http://valhalla:8002",
@@ -212,9 +236,8 @@ describe("the services Outpost runs beside it", () => {
     }
   });
 
-  it("are refused from another device as the model or embedding server", async () => {
-    // The streets service's address is in every configuration (OUTPOST_VALHALLA_URL).
-    const outpost = await app();
+  it("are refused from another device as the model or embedding server, when whoever starts Outpost named them", async () => {
+    const outpost = await app({ OUTPOST_VALHALLA_URL: "http://valhalla:8002" });
     for (const key of KEYS) {
       for (const held of ["http://valhalla:8002/v1", "http://172.18.0.5:8002/v1"]) {
         const refused = await outpost.api("PATCH", "/api/settings", { [key]: held }, phone);
@@ -223,6 +246,50 @@ describe("the services Outpost runs beside it", () => {
       }
       expect((await outpost.api("PATCH", "/api/settings", { [key]: "http://192.168.1.40:8000/v1" }, phone)).status).toBe(200);
     }
+  });
+});
+
+describe("an installation with no services beside it", () => {
+  it("treats a machine of the same name as any other, and looks nothing up for one", async () => {
+    // OUTPOST_VALHALLA_URL has a default, which names no service unless one was set up under it.
+    const outpost = await app();
+    looked.length = 0;
+    for (const key of KEYS) {
+      expect((await outpost.api("PATCH", "/api/settings", { [key]: "http://192.168.1.40:8000/v1" }, phone)).status, key).toBe(200);
+    }
+    // An address written out is not compared with any service's, so nothing is looked up.
+    expect(looked).toEqual([]);
+    for (const key of KEYS) {
+      // A machine on the network called valhalla, at 172.18.0.5 here, is a machine like any other.
+      expect((await outpost.api("PATCH", "/api/settings", { [key]: "http://valhalla:8002/v1" }, phone)).status, key).toBe(200);
+      expect((await outpost.api("PATCH", "/api/settings", { [key]: "http://172.18.0.5:8002/v1" }, phone)).status, key).toBe(200);
+    }
+  });
+});
+
+describe("a service's name that cannot be looked up", () => {
+  it("is asked again at the next check, not taken as having no address for a minute", async () => {
+    setThisComputersServices(["http://kiwix:8080"]);
+    const kept = answers.kiwix;
+    delete answers.kiwix;
+    try {
+      expect(await heldToThisComputer("http://172.18.0.4:8080/v1", [], false)).toBe(false);
+    } finally {
+      answers.kiwix = kept!;
+    }
+    expect(await heldToThisComputer("http://172.18.0.4:8080/v1", [], false)).toBe(true);
+  });
+});
+
+describe("this computer's own addresses", () => {
+  it("count as this computer, written out or led to by a name", async () => {
+    for (const held of ["http://192.168.1.10:8002/v1", "http://mybox.lan:8002/v1"]) {
+      expect(await heldToThisComputer(held, [], false), held).toBe(true);
+    }
+    // Where a model server usually listens is accepted at any of them.
+    expect(await heldToThisComputer("http://192.168.1.10:11434/v1", [], false)).toBe(false);
+    const outpost = await app();
+    expect((await outpost.api("PATCH", "/api/settings", { "answers.endpoint": "http://192.168.1.10:8002/v1" }, phone)).status).toBe(403);
   });
 });
 
@@ -277,6 +344,30 @@ describe("the address actually connected to", () => {
     // Saved as this computer, it is used as before.
     expect((await at("localhost")).status).toBe(200);
     expect(seen).toEqual(["/v1/models"]);
+  });
+
+  it("checks an address written as an IP address before connecting, an address saved before these rules included", async () => {
+    // Saved before link-local addresses were refused: read as it was then, without today's checks.
+    const old: ModelServerAddress = { base: "http://169.254.169.254/v1", host: "169.254.169.254", place: "local-network" };
+    await expect(modelServerFetch(old)("http://169.254.169.254/v1/models")).rejects.toThrow(/link-local/);
+    // A service beside Outpost, written as its address.
+    setThisComputersServices(["http://kiwix:8080"]);
+    const service = parseModelServerAddress("http://172.18.0.4:8080/v1");
+    await expect(modelServerFetch(service)("http://172.18.0.4:8080/v1/models")).rejects.toThrow(/leads to this computer or a service/);
+  });
+
+  it("is refused when a name leads to one of this computer's own addresses", async () => {
+    const { port, seen } = await server();
+    const at = modelServerFetch(parseModelServerAddress(`http://mybox.lan:${port}/v1`));
+    await expect(at(`http://mybox.lan:${port}/v1/models`)).rejects.toThrow(/leads to this computer/);
+    expect(seen).toEqual([]);
+  });
+
+  it("keeps a few connections' worth of agents, closing the oldest", async () => {
+    for (let port = 1; port <= 7; port += 1) {
+      await modelServerFetch(parseModelServerAddress(`http://127.0.0.1:${port}/v1`))(`http://127.0.0.1:${port}/v1/models`).catch(() => {});
+    }
+    expect(agentsKept()).toBeLessThanOrEqual(4);
   });
 
   it("is the check every request to the model and embedding servers goes through", async () => {

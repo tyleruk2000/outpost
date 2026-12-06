@@ -151,17 +151,19 @@ or your home network". That last kind is refused, unless Outpost is started with
 `OUTPOST_ALLOW_REMOTE_MODEL_SERVER=true`. Anyone who can open Outpost can change the
 address ([security.md](security.md#the-threat-model-in-plain-words)), with two limits:
 
-- **On this computer**, an address is accepted from every device only where a model server
-  usually listens: port 11434 (Ollama), 1234 (LM Studio) or 9931 (llama.cpp), at
-  `127.0.0.1`, `localhost`, `[::1]` or `host.docker.internal`, ending in `/v1`, or an
-  address listed in `OUTPOST_OLLAMA_ADDRESSES`. Any other address on this computer (another
-  port, another path, `0.0.0.0`, this computer's own name, or a name that leads to this
-  computer) can be set only at the computer itself, or from every device when Outpost is
-  started with `OUTPOST_ALLOW_REMOTE_SETTINGS=true`, because other programs on it may answer
-  only to it. In Docker the services Outpost runs beside it (`kiwix` and `valhalla` in
-  `compose.yaml`, or whatever `OUTPOST_KIWIX_URL` and `OUTPOST_VALHALLA_URL` name) count as
-  this computer, by name and by address. Settings says so under the address. An address
+- **On this computer** (`127.0.0.1`, `localhost`, `[::1]`, `host.docker.internal`,
+  `0.0.0.0`, this computer's own name or any of its own network addresses, or a name that
+  leads to one of them), an address is accepted from every device only where a model server
+  usually listens: port 11434 (Ollama), 1234 (LM Studio) or 9931 (llama.cpp), over `http`,
+  ending in `/v1`; an address listed in `OUTPOST_OLLAMA_ADDRESSES` is accepted too. Any
+  other address on this computer can be set only at the computer itself, or from every
+  device when Outpost is started with `OUTPOST_ALLOW_REMOTE_SETTINGS=true`, because other
+  programs on it may answer only to it. Settings says so under the address. An address
   saved earlier keeps working.
+- **The services Outpost runs beside it**, named in `OUTPOST_KIWIX_URL` and
+  `OUTPOST_VALHALLA_URL` when those are set (`compose.yaml` sets both, to `kiwix` and
+  `valhalla`), are held the same way at any port, by name and by the addresses those names
+  lead to. Where neither is set, no such name is treated specially or looked up.
 - **Each request is held to the same rules on the address it connects to.** A name saved
   as a machine on your network that comes to lead to this computer, or to one of those
   services, is not connected to; enter an address on this computer as `127.0.0.1` or

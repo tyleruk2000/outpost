@@ -180,27 +180,66 @@ export async function assertOwnNetwork(address: ModelServerAddress, allowRemote:
 }
 
 /**
- * The services Outpost runs beside it, which only it is meant to reach: kiwix-serve and
- * the streets service, named in its configuration (in Docker, `http://kiwix:8080` and
- * `http://valhalla:8002`, reachable only from Outpost's container). They count as this
- * computer, by name and by the addresses their names lead to.
+ * The services Outpost runs beside it, which only it is meant to reach, as whoever starts
+ * Outpost named them (`config.sideServices`: OUTPOST_KIWIX_URL and OUTPOST_VALHALLA_URL when
+ * set; in Docker, `http://kiwix:8080` and `http://valhalla:8002`, reachable only from
+ * Outpost's container). They count as this computer, by name and by the addresses their
+ * names lead to. An installation that names none looks nothing up for them.
  */
 const services = new Set<string>();
-const SERVICES_KNOWN_FOR_MS = 60_000;
-let knownServices: { at: number; lookup: Lookup; addresses: Set<string> } | undefined;
-export function addThisComputersServices(urls: ReadonlyArray<string | undefined>): void {
+export function setThisComputersServices(urls: readonly string[]): void {
+  services.clear();
+  knownServices.clear();
   for (const url of urls) {
-    if (!url) continue;
     try {
-      const host = bare(new URL(url).hostname);
-      if (services.has(host)) continue;
-      services.add(host);
-      knownServices = undefined;
+      services.add(bare(new URL(url).hostname));
     } catch {
       // Not an address; nothing to add.
     }
   }
 }
+
+/**
+ * The addresses a service's name led to, kept a minute. A name that could not be looked up
+ * is not kept: it is asked again at the next check, and until it answers the service has
+ * no address to match (nothing answers there for it either).
+ */
+const SERVICES_KNOWN_FOR_MS = 60_000;
+const knownServices = new Map<string, { at: number; lookup: Lookup; addresses: string[] }>();
+
+async function serviceAddresses(lookup: Lookup): Promise<Set<string>> {
+  const addresses = new Set<string>();
+  for (const name of services) {
+    if (net.isIP(name)) {
+      addresses.add(name);
+      continue;
+    }
+    const known = knownServices.get(name);
+    if (known && known.lookup === lookup && Date.now() - known.at < SERVICES_KNOWN_FOR_MS) {
+      for (const address of known.addresses) addresses.add(address);
+      continue;
+    }
+    const found = await lookUp(name, lookup);
+    if (found.length > 0) knownServices.set(name, { at: Date.now(), lookup, addresses: found });
+    else knownServices.delete(name);
+    for (const address of found) addresses.add(address);
+  }
+  return addresses;
+}
+
+type Interfaces = () => NodeJS.Dict<os.NetworkInterfaceInfo[]>;
+let interfaces: Interfaces = () => os.networkInterfaces();
+/** This computer's network interfaces. Tests give their own. */
+export function setThisComputersInterfaces(next: Interfaces | undefined): void {
+  interfaces = next ?? (() => os.networkInterfaces());
+}
+const ownAddresses = (): Set<string> =>
+  new Set(
+    Object.values(interfaces())
+      .flat()
+      .filter((entry): entry is os.NetworkInterfaceInfo => Boolean(entry))
+      .map((entry) => bare(entry.address)),
+  );
 
 /** This computer's own name, which some systems give a loopback address of its own (127.0.1.1). */
 const ownNames = (): string[] => {
@@ -208,46 +247,64 @@ const ownNames = (): string[] => {
   return [name, `${name}.local`];
 };
 
-/** Whether a host is this computer by its spelling alone: loopback, 0.0.0.0, Docker's name for it, its own name, or a service beside Outpost. */
+/** This computer without looking anything up: loopback, 0.0.0.0, Docker's name for it, its own name, or one of its own addresses. */
+function hereAsWritten(host: string): boolean {
+  return (
+    placeOf(host) === "this-computer" ||
+    inList(unspecified, host) ||
+    ownNames().includes(host) ||
+    (net.isIP(host) !== 0 && ownAddresses().has(host))
+  );
+}
+
+/** Whether a host is this computer, or a service beside Outpost, as it is written. */
 export function spelledHere(hostname: string): boolean {
   const host = bare(hostname);
-  return placeOf(host) === "this-computer" || inList(unspecified, host) || services.has(host) || ownNames().includes(host);
+  return services.has(host) || hereAsWritten(host);
 }
 
-/** The addresses the services beside Outpost are at, looked up at most once a minute. */
-async function serviceAddresses(lookup: Lookup): Promise<Set<string>> {
-  if (knownServices && knownServices.lookup === lookup && Date.now() - knownServices.at < SERVICES_KNOWN_FOR_MS) {
-    return knownServices.addresses;
-  }
-  const addresses = new Set<string>();
-  for (const name of services) {
-    if (net.isIP(name)) addresses.add(name);
-    else for (const address of await lookUp(name, lookup)) addresses.add(address);
-  }
-  knownServices = { at: Date.now(), lookup, addresses };
-  return addresses;
-}
-
-/** Whether an address that was connected to, or looked up, is this computer or a service beside Outpost. */
+/** Whether each address (connected to, written, or looked up) is this computer or a service beside Outpost. */
 export async function addressesHere(addresses: readonly string[], lookup: Lookup = resolver): Promise<boolean[]> {
   const plain = addresses.map(bare);
-  const local = plain.map((address) => inList(loopback, address) || inList(unspecified, address));
+  const local = plain.map(hereAsWritten);
   if (local.every(Boolean) || services.size === 0) return local;
   const known = await serviceAddresses(lookup);
   return plain.map((address, index) => local[index]! || known.has(address));
 }
 
-/** Where a model server usually listens on this computer: Ollama, LM Studio and llama.cpp's server, under /v1. */
+/** Where a model server usually listens: Ollama, LM Studio and llama.cpp's server, under /v1. */
 const USUAL_PORTS = ["11434", "1234", "9931"];
-const USUAL_HOSTS = ["127.0.0.1", "localhost", "[::1]", "host.docker.internal"];
-export const USUAL_MODEL_SERVERS: readonly string[] = USUAL_HOSTS.flatMap((host) => USUAL_PORTS.map((port) => `http://${host}:${port}/v1`));
+const atUsualPort = (address: ModelServerAddress) => {
+  const url = new URL(address.base);
+  return url.protocol === "http:" && USUAL_PORTS.includes(url.port);
+};
+const atUsualPlace = (address: ModelServerAddress) => atUsualPort(address) && new URL(address.base).pathname === "/v1";
+
+/** Whether a host is a service beside Outpost ("service"), otherwise this computer ("here"), or neither. */
+async function whereIs(host: string, place: ModelServerPlace, allowRemote: boolean, lookup: Lookup): Promise<"service" | "here" | null> {
+  if (services.has(host)) return "service";
+  if (hereAsWritten(host)) return "here";
+  if (services.size > 0 && net.isIP(host)) return (await serviceAddresses(lookup)).has(host) ? "service" : null;
+  if (net.isIP(host)) return null;
+  // A name on the internet is never contacted unless that was allowed: what it leads to cannot matter.
+  if (!allowRemote && place === "elsewhere") return null;
+  const found = await lookUp(host, lookup);
+  if (found.length === 0) return null;
+  if (services.size > 0) {
+    const known = await serviceAddresses(lookup);
+    if (found.some((address) => known.has(address))) return "service";
+  }
+  return found.some(hereAsWritten) ? "here" : null;
+}
 
 /**
- * Whether setting this address is held to the computer Outpost runs on: it is on this
- * computer (by its spelling, or a name or address that leads there, a service beside
- * Outpost included), and it is not where a model server usually listens nor one of `usual`
- * (the addresses whoever starts Outpost listed). A device on the network could otherwise
- * have Outpost send requests to programs on this computer that answer only to it.
+ * Whether setting this address is held to the computer Outpost runs on. It is when it is a
+ * service beside Outpost (by name, or a name or address that leads there), or when it is
+ * on this computer (by its spelling, one of its own addresses, or a name that leads there)
+ * and is not where a model server usually listens (ports 11434, 1234 and 9931, under /v1).
+ * One of `usual` (the addresses whoever starts Outpost listed) is never held. A device on
+ * the network could otherwise have Outpost send requests to programs on this computer that
+ * answer only to it.
  *
  * Nothing is looked up where the answer cannot change the outcome: an address that cannot
  * be read is left to the setting's own check, and a name on the internet is never
@@ -265,24 +322,14 @@ export async function heldToThisComputer(
   } catch {
     return false;
   }
-  if (USUAL_MODEL_SERVERS.includes(address.base) || usual.includes(address.base)) return false;
-  const host = bare(new URL(address.base).hostname);
-  if (spelledHere(host)) return true;
-  if (net.isIP(host)) return (await addressesHere([host], lookup))[0]!;
-  if (!allowRemote && address.place === "elsewhere") return false;
-  const found = await lookUp(host, lookup);
-  return found.length > 0 && (await addressesHere(found, lookup)).some(Boolean);
+  if (usual.includes(address.base)) return false;
+  const where = await whereIs(bare(new URL(address.base).hostname), address.place, allowRemote, lookup);
+  return where === "service" || (where === "here" && !atUsualPlace(address));
 }
 
 const SERVER_NAMES: Record<string, string> = {
   "answers.endpoint": "The model server's address",
   "search.semantic.endpoint": "The embedding server's address",
-};
-
-/** Whether an address is at one of the usual hosts and ports, with another path. */
-const usualButForPath = (address: ModelServerAddress) => {
-  const origin = new URL(address.base).origin;
-  return USUAL_MODEL_SERVERS.some((usual) => new URL(usual).origin === origin);
 };
 
 /**
@@ -306,7 +353,7 @@ export async function assertMaySetServers(
     if (allowed.allowed) return;
     if (!(await heldToThisComputer(value, usual, allowRemote, lookup))) continue;
     const address = parseModelServerAddress(value);
-    const lead = usualButForPath(address)
+    const lead = atUsualPort(address)
       ? `${name}, ${address.base}, is on this computer at a model server's usual port but does not end in /v1, as such an address does (for example http://127.0.0.1:11434/v1). Any other address on this computer can only be set`
       : `${name}, ${address.host}, is on this computer but not where a model server usually listens (Ollama on port 11434, LM Studio on 1234, llama.cpp on 9931, each ending in /v1). An address like that can only be set`;
     throw heldToComputerRefusal(lead, "other programs on that computer may answer only to it", allowed.inContainer);

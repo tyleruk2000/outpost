@@ -137,6 +137,12 @@ export interface Config {
     url: string;
     dir: string;
   };
+  /**
+   * The addresses of services Outpost runs beside it that whoever starts Outpost named
+   * (OUTPOST_KIWIX_URL, OUTPOST_VALHALLA_URL; Compose sets both). Not the streets service's
+   * default, which names no service unless one was set up under it.
+   */
+  sideServices: string[];
   catalogDir: string;
   webDir: string;
   maxUploadBytes: number;
@@ -297,6 +303,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         ? path.resolve(parsed.OUTPOST_KIWIX_LIBRARY_PATH)
         : path.join(dataDir, "kiwix", "library.xml"),
     },
+    sideServices: [parsed.OUTPOST_KIWIX_URL, env.OUTPOST_VALHALLA_URL?.trim() ? parsed.OUTPOST_VALHALLA_URL : undefined].filter(
+      (url): url is string => Boolean(url),
+    ),
     valhalla: {
       url: parsed.OUTPOST_VALHALLA_URL.replace(/\/+$/, ""),
       dir: parsed.OUTPOST_VALHALLA_DIR ? path.resolve(parsed.OUTPOST_VALHALLA_DIR) : path.join(dataDir, "valhalla"),

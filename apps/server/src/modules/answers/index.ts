@@ -25,7 +25,7 @@ import { AppError, messageOf } from "../../core/errors.ts";
 import { contextAssembler, isSafetyCritical } from "../retrieval/index.ts";
 import { buildAnswerPrompt } from "../retrieval/prompt.ts";
 import type { AssembledContext, RetrievedPassage } from "../retrieval/types.ts";
-import { addThisComputersServices, assertOwnNetwork, type ModelServerAddress, parseModelServerAddress, placeRefusal } from "./address.ts";
+import { assertOwnNetwork, type ModelServerAddress, parseModelServerAddress, placeRefusal, setThisComputersServices } from "./address.ts";
 import { contextTokensFor, passageCharsAfterRefusal } from "./fit.ts";
 import {
   type ChatModelProvider,
@@ -181,7 +181,7 @@ declare module "../../core/context.ts" {
 export async function registerAnswers(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const { settings, retrieval } = ctx.services;
   // The services beside Outpost count as this computer for model and embedding server addresses (address.ts).
-  addThisComputersServices([ctx.config.kiwix.url, ctx.config.valhalla.url]);
+  setThisComputersServices(ctx.config.sideServices);
   let timeouts: ModelTimeouts = DEFAULT_TIMEOUTS;
   let cached: { key: string; provider: ChatModelProvider } | undefined;
   /** The answer being written now, if there is one. Set and cleared synchronously, so two requests cannot both take it. */
