@@ -47,6 +47,7 @@ import {
   pgpKeys,
   settings as settingsTable,
 } from "../../db/schema.ts";
+import { VACUUM_JOB } from "../database/index.ts";
 import { type Entry, fileOf, type Inventory } from "./inventory.ts";
 import { foresee, type RemovePolicy, removeEntry } from "./remove.ts";
 import type { Surveyor } from "./survey.ts";
@@ -474,7 +475,11 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
 
   ctx.jobs.register<DerivedPayload>(DERIVED_JOB, {
     queue: MANAGE_QUEUE,
-    access: "anyone",
+    // Compacting is the database's own "reclaim unused space" (VACUUM), held to that job's rule;
+    // clearing and rebuilding search data is open to every device.
+    access(origin, payload) {
+      if (Array.isArray(payload.steps) && payload.steps.includes("compact")) ctx.jobs.assertMay(VACUUM_JOB, {}, origin);
+    },
     async run(run) {
       const result = emptyResult("derived");
       result.steps = [];

@@ -102,6 +102,24 @@ describe("acting on a job", () => {
     }
   });
 
+  it("holds compacting the database in a clean-up to the rule for reclaiming its space", async () => {
+    const app = await started({});
+    const reclaim = await app.api("POST", "/api/database/reclaim", undefined, phone);
+    expect(reclaim.status).toBe(403);
+    const start = await app.api("POST", "/api/manage/cleanup/derived", { steps: ["vectors", "compact"] }, phone);
+    expect(start.status).toBe(403);
+    expect(start.body.error.message).toBe(reclaim.body.error.message);
+
+    const compacting = leftJob(app, "manage.derived", "paused", { steps: ["vectors", "compact"] });
+    expect((await app.api("POST", `/api/jobs/${compacting}/resume`, undefined, phone)).status).toBe(403);
+    expect((await app.api("POST", `/api/jobs/${compacting}/cancel`, undefined, phone)).status).toBe(403);
+    expect((await app.api("POST", `/api/jobs/${compacting}/cancel`)).status).toBe(200);
+
+    // Clearing and rebuilding search data alone stays open to every device.
+    const clearing = leftJob(app, "manage.derived", "failed", { steps: ["vectors"] });
+    expect((await app.api("POST", `/api/jobs/${clearing}/cancel`, undefined, phone)).status).toBe(200);
+  });
+
   it("names a job it does not have", async () => {
     const app = await started({});
     expect((await app.api("POST", "/api/jobs/nothing-here/resume", undefined, phone)).status).toBe(404);

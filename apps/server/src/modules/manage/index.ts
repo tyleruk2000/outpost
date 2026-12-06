@@ -14,7 +14,7 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, messageOf } from "../../core/errors.ts";
 import { type JobRow, toJobDto } from "../../core/jobs.ts";
-import { createCleanup, ERASE_JOB, eraseRight, MANAGE_QUEUE, REMOVE_JOB } from "./cleanup.ts";
+import { createCleanup, DERIVED_JOB, ERASE_JOB, eraseRight, MANAGE_QUEUE, REMOVE_JOB } from "./cleanup.ts";
 import { createInventory } from "./inventory.ts";
 import { createLeftovers } from "./leftovers.ts";
 import { createSurveyor } from "./survey.ts";
@@ -197,7 +197,9 @@ export async function registerManage(app: FastifyInstance, ctx: AppContext): Pro
       .parse(request.body);
     // Compacting last, so that it gives back what the other steps freed.
     const order = ["vectors", "text", "compact"] as const;
-    return { job: toJobDto(cleanup.startDerived(order.filter((step) => body.steps.includes(step)))) };
+    const steps = order.filter((step) => body.steps.includes(step));
+    ctx.jobs.assertMay(DERIVED_JOB, { steps }, request);
+    return { job: toJobDto(cleanup.startDerived(steps)) };
   });
 
   app.post("/api/manage/cleanup/everything", async (request) => {
