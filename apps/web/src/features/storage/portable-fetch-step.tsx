@@ -2,12 +2,11 @@
  * "Also get for this drive": catalogue items that are not held here, downloaded
  * straight onto the drive while it is written and never kept on this computer. Grouped
  * and sized as Explore shows them. What an earlier write got for the drive comes first,
- * ticked, so that updating the drive keeps it.
+ * ticked (by the wizard, once for each drive), so that updating the drive keeps it.
  */
 import { formatBytes, type PortableFetchable, type PortableFetchableEntry, type PortableInspection } from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
-import { useEffect, useRef } from "react";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
@@ -64,15 +63,6 @@ export function FetchStep({
     queryFn: () => api.get<PortableFetchable>("/api/portable/fetchable"),
   });
   const onDrive = useDriveFetched(targetPath);
-
-  // What an earlier write got is ticked once for each drive, when it is first known; after that the person decides.
-  const seededFor = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!onDrive.data || seededFor.current === targetPath) return;
-    seededFor.current = targetPath;
-    const earlier = onDrive.data.fetched.map((item) => item.entryId);
-    if (earlier.length > 0) onChange([...new Set([...chosen, ...earlier])]);
-  }, [onDrive.data, chosen, onChange, targetPath]);
 
   const toggle = (id: string, on: boolean) => onChange(on ? [...new Set([...chosen, id])] : chosen.filter((item) => item !== id));
   const already = onDrive.data?.fetched ?? [];

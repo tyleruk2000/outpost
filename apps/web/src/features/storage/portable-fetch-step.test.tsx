@@ -73,8 +73,8 @@ function serve(answers: { fetchable?: PortableFetchable | number; inspection?: P
 }
 
 const chosenNow: { ids: string[] } = { ids: [] };
-function Harness({ targetPath = "/storage/usb/Outpost" }: { targetPath?: string }) {
-  const [chosen, setChosen] = useState<string[]>([]);
+function Harness({ targetPath = "/storage/usb/Outpost", initial = [] }: { targetPath?: string; initial?: string[] }) {
+  const [chosen, setChosen] = useState<string[]>(initial);
   chosenNow.ids = chosen;
   const [leftOut, setLeftOut] = useState(false);
   return (
@@ -88,11 +88,11 @@ function Harness({ targetPath = "/storage/usb/Outpost" }: { targetPath?: string 
   );
 }
 
-function show() {
+function show(initial: string[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <Harness />
+      <Harness initial={initial} />
     </QueryClientProvider>,
   );
 }
@@ -144,7 +144,7 @@ describe("Also get for this drive", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
-  it("keeps what an earlier write got for the drive, ticked", async () => {
+  it("shows what an earlier write got for the drive first, kept while ticked", async () => {
     serve({
       inspection: {
         path: "/storage/usb/Outpost",
@@ -152,10 +152,14 @@ describe("Also get for this drive", () => {
         fetched: [{ entryId: "wikimed", title: "WikiMed", sizeBytes: 1.1 * GB, kind: "reference" }],
       },
     });
-    show();
+    // The wizard ticks it (see portable-drive.test.tsx); the step shows it.
+    show(["wikimed"]);
     expect(await screen.findByText("Already on this drive")).toBeInTheDocument();
     expect(await screen.findByRole("checkbox", { name: "WikiMed" })).toBeChecked();
-    expect(chosenNow.ids).toEqual(["wikimed"]);
+    expect(screen.getByText("Kept")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "WikiMed" }));
+    expect(chosenNow.ids).toEqual([]);
+    expect(screen.getByText("Left on the drive, not in its library")).toBeInTheDocument();
     // Not offered twice.
     expect(screen.queryByText("Medicine and first aid")).not.toBeInTheDocument();
   });
