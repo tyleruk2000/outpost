@@ -25,7 +25,7 @@ import { ErrorState, Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Segmented, Skeleton, Switch } from "@/components/ui/misc";
 import { usePageVisible } from "@/lib/page-visible";
-import { cn, plural } from "@/lib/utils";
+import { cn, localId, plural } from "@/lib/utils";
 import { clearDeviceSave, readDeviceSave, writeDeviceSave } from "../kit/device-save";
 import { boardSurface, GameAbout, GameFrame } from "../kit/frame";
 import { newSeed } from "../kit/rng";
@@ -156,12 +156,7 @@ const anything = (value: unknown): value is unknown => value !== undefined;
  * never share a name and fish one visit at once. A reload is a new name: the page that goes lets go of its hold on the
  * visit as it goes (pagehide, or leaving the screen), so the reload takes the visit up again.
  */
-const freshPageId = () =>
-  `tab-${
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID().slice(0, 13)
-      : Math.floor(Math.random() * 36 ** 8).toString(36)
-  }`;
+const freshPageId = () => `tab-${localId().slice(0, 12)}`;
 let pageId = freshPageId();
 const tabId = (): string => pageId;
 /** A new page load, with a name of its own: what a reload is. For tests, which load the page again in one document. */
