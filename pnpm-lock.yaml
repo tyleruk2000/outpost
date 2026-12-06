@@ -240,6 +240,9 @@ importers:
       fontkit:
         specifier: 3.0.0
         version: 3.0.0
+      linebreak:
+        specifier: 2.0.0
+        version: 2.0.0
       lowlight:
         specifier: ^3.3.0
         version: 3.3.0

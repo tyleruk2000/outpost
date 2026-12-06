@@ -828,6 +828,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Changed
 
+- **Right-to-left paragraphs wrap in the right order on paper** (owner's decision, 6
+  December): an Arabic or Hebrew paragraph across the page is broken into lines by Outpost
+  itself, measured in the fonts pdfmake sets it in, and each line ordered on its own, so its
+  lines read top to bottom; it is set against the right edge. Figures and Latin words inside
+  keep their order. A passage in a table cell is ordered as one line, as before. pdfmake is
+  not patched.
+
 - **A point belongs to the file that holds it** (owner's decision, 6 December): which
   country's roads a route needs, and which country Map data names for a point, go by where
   the kept road networks' own roads are (recorded as each is built, worked out once for

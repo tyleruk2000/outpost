@@ -168,8 +168,9 @@ The book's typeface has Latin letters only. A name in Greek, Cyrillic, Arabic, H
 Devanagari, Thai, Chinese, Japanese kana or Korean is set in a Noto Sans font, kept in
 Outpost and loaded only when a book needs it. A rare Chinese or Korean character outside
 the common set prints as an empty box. Arabic and Hebrew read right to left, with Arabic's
-letters joined, in the text and in the drawings. Keep them to names and short phrases: a
-right-to-left passage long enough to wrap reads its lines in the wrong order.
+letters joined, in the text and in the drawings. A right-to-left paragraph across the page
+wraps with its lines in the right order and is set against the right edge; in a table or a
+column, keep them to names and short phrases, which are ordered as one line.
 
 ## Journeys
 

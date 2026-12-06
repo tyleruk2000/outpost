@@ -85,16 +85,24 @@ real text in the PDF. Callout symbols are shapes, not letters, so a search finds
   drawn (the Unicode Bidirectional Algorithm, bidi-js): words from the right, brackets
   mirrored, figures and Latin left to right inside them. Arabic letters are joined by the
   font engine inside pdfmake. A line that starts with Arabic or Hebrew is read as a
-  right-to-left line; it is still placed by the paper's alignment (left, unless set), except
+  right-to-left line. A paragraph across the page that reads right to left is set against the
+  right edge; elsewhere a line is placed by the paper's alignment (left, unless set), except
   in a `dataTable`, where a column whose cells all start with Arabic or Hebrew is set against
   its right, heading and all; a column that mixes them with left-to-right cells goes by its
   heading's direction. The book's line leaves Arabic's lowest marks (kasratan, in the bold too)
   well clear of a table's rule; `print-kit.test.ts` measures it.
-  The order is worked out for a passage as one line, so a right-to-left passage that wraps
-  reads its lines in the wrong order: use these scripts for names and short phrases, not
-  paragraphs. This takes bidi-js and fontkit, loaded only when a document has them. Ordering
-  each line on its own needs a hook between pdfmake's line breaking and its drawing, which
-  its browser build does not offer (see the note in `order.ts`).
+  A paragraph across the page (in a part's content or a stack, not in a table, a column or a
+  list) holding Arabic or Hebrew that wraps is broken into lines by the kit itself
+  (`lines.ts`): at the places the Unicode line-breaking rules allow, with the linebreak
+  package pdfmake uses, each line measured in the fonts pdfmake will set it in (fontkit, as
+  pdfkit measures), then checked as it will be set and broken again if a line came out wide.
+  Each line is then ordered on its own with the paragraph's levels (`visualLines`), so the
+  lines read top to bottom. pdfmake is given one line at a time and does not wrap them again.
+  Plain and bold runs are broken this way; a paragraph with italics, spacing or justified
+  text, and a passage in a table cell or a column, whose width only pdfmake works out, is
+  ordered as one line as before: keep those to names and short phrases. pdfmake is not
+  patched (owner's decision, 6 December 2026; see the note in `order.ts`). This takes
+  bidi-js, fontkit and linebreak, loaded only when a document has them.
 - `renderPdf` reports `textMaps`: what `textForMarks` found in pdfkit's insides. A test pins
   the pdfmake and pdfkit versions it was read against; after an upgrade, run
   `print-kit.test.ts`, read `textForMarks` against the new pdfkit, look at the right-to-left

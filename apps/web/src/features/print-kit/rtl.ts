@@ -16,6 +16,7 @@ import { ArabicShaper } from "fontkit/shapers/ArabicShaper";
 import { HebrewShaper } from "fontkit/shapers/HebrewShaper";
 import { FALLBACK_LOADERS, type FallbackFont, orderedRuns, type RightToLeft } from "./fallback";
 import { FONT_FILES } from "./fonts";
+import { lineStarts } from "./lines";
 import { PRINT_FONT } from "./tokens";
 
 registerFormat(TTFFont);
@@ -123,5 +124,24 @@ export async function loadRightToLeft(fallbacks: ReadonlySet<FallbackFont>): Pro
       .join("");
     return { svg: `<g${kept}><path d="${d}" fill="${fill}"/>${hidden}</g>`, fonts };
   };
-  return { bidi, drawText };
+  /**
+   * The width pdfmake will give some words in a font, as pdfkit measures them: laid out by fontkit a space at a
+   * time (pdfkit's EmbeddedFont.layout), the glyphs' advances added up and scaled to the size.
+   */
+  const measure = (text: string, font: FallbackFont | undefined, bold: boolean, size: number) => {
+    const found = faces.get(font ? (bold ? `${font} bold` : font) : bold ? "bold" : "regular");
+    if (!found) return Number.NaN;
+    let width = 0;
+    let last = 0;
+    let index = 0;
+    while (index <= text.length) {
+      if ((index === text.length && last < index) || text.charAt(index) === " " || text.charAt(index) === "\t") {
+        const chunk = text.slice(last, ++index);
+        for (const position of found.layout(chunk).positions) width += position.xAdvance;
+        last = index;
+      } else index += 1;
+    }
+    return (width * size) / found.unitsPerEm;
+  };
+  return { bidi, drawText, measure, lineStarts };
 }
