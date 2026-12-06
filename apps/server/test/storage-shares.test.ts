@@ -19,6 +19,7 @@ import {
   shareInstructionProblem,
 } from "@outpost/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { canonicalAddress } from "../src/core/address-key.ts";
 import { downloads, networkShares } from "../src/db/schema.ts";
 import { isShareAddressAllowed, resolveShareHost, urlHost } from "../src/modules/storage/shares/address.ts";
 import {
@@ -29,7 +30,7 @@ import {
   parseMountTable,
   parseResolve,
 } from "../src/modules/storage/shares/commands.ts";
-import { createGuessLimit } from "../src/modules/storage/shares/guesses.ts";
+import { createGuessLimit, shareUserKey } from "../src/modules/storage/shares/guesses.ts";
 import { detectHost, shareHostMode } from "../src/modules/storage/shares/host.ts";
 import { MAC_HELPER } from "../src/modules/storage/shares/mac-helper.ts";
 import { keepLookingForShares } from "../src/modules/storage/shares/routes.ts";
@@ -1069,6 +1070,38 @@ describe("holding back wrong passwords", () => {
     wrongTimes(limit, "held3", 1, 0, elsewhere);
     expect(limit.take(elsewhere, "target", 0).wait).toBe(0);
   });
+
+  it("gives a user who has signed in before a count of their own when the table is full", () => {
+    const limit = createGuessLimit({ most: 2 });
+    limit.take(S, "walker", 0).settle("right", 0);
+    wrongTimes(limit, "held1", 1, 0);
+    wrongTimes(limit, "held2", 1, 0);
+    // The shared count for this server is spent by others...
+    wrongTimes(limit, "stranger", 5, 0);
+    expect(limit.take(S, "stranger", 0).wait).toBe(60);
+    // ...but walker, who has given the right password here, is counted on their own, with their own five.
+    for (let i = 0; i < 5; i += 1) {
+      const guess = limit.take(S, "walker", 0);
+      expect(guess.wait).toBe(0);
+      guess.settle("wrong", 0);
+    }
+    expect(limit.take(S, "walker", 0).wait).toBe(60);
+  });
+
+  it("writes every spelling of an address one way", () => {
+    const one = (spellings: string[]) => new Set(spellings.map(canonicalAddress)).size;
+    expect(one(["fd00::10", "FD00::10", "fd00:0::10", "fd00:0000::0010", "fd00:0:0:0:0:0:0:10", "[fd00::10]"])).toBe(1);
+    expect(one(["fe80::1%en0", "fe80::01%EN0", "fe80:0::1%25en0", "[fe80::1%25en0]", "FE80::0001"])).toBe(1);
+    expect(one(["192.168.1.20", "::ffff:192.168.1.20", "::FFFF:c0a8:114", "0:0:0:0:0:ffff:192.168.1.20"])).toBe(1);
+    expect(canonicalAddress("::ffff:192.168.1.20")).toBe("192.168.1.20");
+    expect(canonicalAddress("fd00::10")).not.toBe(canonicalAddress("fd00::11"));
+  });
+
+  it("counts forms of a user name that reach the same account together", () => {
+    const forms = ["walker", "WALKER", "walker@nas", "Walker@WORKGROUP", "walker.", "ｗａｌｋｅｒ"];
+    expect(new Set(forms.map(shareUserKey)).size).toBe(1);
+    expect(shareUserKey("walker2")).not.toBe(shareUserKey("walker"));
+  });
 });
 
 describe("exploring a server instead of typing a share's name", () => {
@@ -1218,6 +1251,62 @@ describe("exploring a server instead of typing a share's name", () => {
     expect(held.status).toBe(403);
     expect(held.body.error.message).toMatch(/Too many wrong passwords/);
     expect(signIns(mac)).toBe(reached);
+  });
+
+  it("counts a server by the address it is reached at, however that is written, and a user however it is written", async () => {
+    const { app, mac } = await macApp();
+    mac.state.lookupAlso = {
+      "six-a.local": "fd00::0:10",
+      "six-b.local": "fd00:0:0:0:0:0:0:0010",
+      "mapped.local": "::ffff:192.168.1.20",
+      "zone-a.local": "fe80::1%en0",
+      "zone-b.local": "fe80::01%EN0",
+      "zone-c.local": "fe80:0::0001%en0",
+    };
+    const heldAfter = async (wrong: Array<Record<string, unknown>>, right: Record<string, unknown>) => {
+      for (const extra of wrong) {
+        const refused = await app.api("POST", "/api/storage/shares/list", listBody({ ...extra, password: "wrong" }));
+        expect(refused.body.error.message, JSON.stringify(extra)).toBe("The server did not accept that user name and password.");
+      }
+      const reached = signIns(mac);
+      const held = await app.api("POST", "/api/storage/shares/list", listBody(right));
+      expect(held.body.error?.message, JSON.stringify(right)).toMatch(/Too many wrong passwords/);
+      expect(signIns(mac)).toBe(reached);
+    };
+    await heldAfter(
+      [
+        { server: "fd00::10" },
+        { server: "FD00:0::10" },
+        { server: "fd00:0000::0010" },
+        { server: "[fd00:0:0:0:0:0:0:10]" },
+        { server: "six-a.local" },
+      ],
+      { server: "six-b.local" },
+    );
+    await heldAfter(
+      [
+        { server: "nas.local" },
+        { server: "192.168.1.20" },
+        { server: "mapped.local" },
+        { server: "nas.local" },
+        { server: "mapped.local" },
+      ],
+      { server: "192.168.1.20" },
+    );
+    await heldAfter(
+      [
+        { server: "zone-a.local" },
+        { server: "zone-b.local" },
+        { server: "zone-c.local" },
+        { server: "zone-a.local" },
+        { server: "zone-b.local" },
+      ],
+      { server: "zone-c.local" },
+    );
+    await heldAfter(
+      [{ userName: "Sam" }, { userName: "SAM" }, { userName: "sam@nas" }, { userName: "Sam@WORKGROUP" }, { userName: "sam." }],
+      { userName: "sam", server: "mapped.local" },
+    );
   });
 
   it("counts wrong passwords sent at once before the server answers any of them", async () => {

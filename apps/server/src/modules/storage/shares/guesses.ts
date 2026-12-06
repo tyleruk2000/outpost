@@ -13,8 +13,26 @@
  * further users on a server share one count for that server. A shared count is never
  * forgiven by a right password (that was some other user's), and a right password on one
  * server does nothing to another's. At most `servers` shared counts are kept; past that,
- * one more is shared by all.
+ * one more is shared by all. A user who has given the right password on a server in the
+ * last 30 days (the newest 200 are remembered) is always counted on their own.
  */
+
+/** Users remembered as having signed in, and for how long. */
+const KNOWN_USERS = 200;
+const KNOWN_FOR_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * The account a user name stands for, as far as a count needs it: forms a server may take
+ * for the same account are counted together. Letters in any case or width are one
+ * (Unicode NFKC, then lower case), `name@domain` is `name`, and trailing dots go. Counting
+ * two accounts together only ever makes the hold-back stricter, never looser. (A
+ * `DOMAIN\name` form cannot be typed: the user name does not allow a backslash.)
+ */
+export function shareUserKey(userName: string): string {
+  const folded = userName.normalize("NFKC").toLowerCase();
+  const at = folded.indexOf("@");
+  return (at > 0 ? folded.slice(0, at) : folded).replace(/\.+$/, "");
+}
 
 export const FREE_GUESSES = 5;
 const FIRST_WAIT_MS = 60_000;
@@ -53,6 +71,18 @@ export function createGuessLimit(options: { most?: number; servers?: number } = 
   /** The count shared by every server past `mostServers`. */
   const LAST = "*";
 
+  /** When each user last gave the right password, by `server/user`, oldest first. */
+  const known = new Map<string, number>();
+  const isKnown = (key: string, now: number) => {
+    const at = known.get(key);
+    return at !== undefined && now - at < KNOWN_FOR_MS;
+  };
+  function remember(key: string, now: number): void {
+    known.delete(key);
+    known.set(key, now);
+    while (known.size > KNOWN_USERS) known.delete(known.keys().next().value!);
+  }
+
   const forgettable = (entry: Entry, now: number) =>
     entry.open === 0 && entry.blockedUntil <= now && now - entry.lastWrongAt >= LONGEST_WAIT_MS;
   function makeRoom(table: Map<string, Entry>, now: number): void {
@@ -64,7 +94,8 @@ export function createGuessLimit(options: { most?: number; servers?: number } = 
     const key = `${server}/${user}`;
     if (users.has(key) || users.size < most) return { table: users, key, isShared: false };
     makeRoom(users, now);
-    if (users.size < most) return { table: users, key, isShared: false };
+    // Room is made for one who has signed in before: at most KNOWN_USERS more than `most`.
+    if (users.size < most || isKnown(key, now)) return { table: users, key, isShared: false };
     if (shared.has(server) || shared.size - (shared.has(LAST) ? 1 : 0) < mostServers) return { table: shared, key: server, isShared: true };
     makeRoom(shared, now);
     const fits = shared.size - (shared.has(LAST) ? 1 : 0) < mostServers;
@@ -92,10 +123,13 @@ export function createGuessLimit(options: { most?: number; servers?: number } = 
             entry.count += 1;
             entry.lastWrongAt = at;
             if (entry.count >= FREE_GUESSES) entry.blockedUntil = Math.max(entry.blockedUntil, at + waitAfter(entry.count));
-          } else if (outcome === "right" && !isShared) {
-            // The password was right: earlier misses are forgiven.
-            entry.count = 0;
-            entry.blockedUntil = 0;
+          } else if (outcome === "right") {
+            remember(`${server}/${user}`, at);
+            if (!isShared) {
+              // The password was right: earlier misses are forgiven.
+              entry.count = 0;
+              entry.blockedUntil = 0;
+            }
           }
           const idle = entry.open === 0 && entry.count === 0 && entry.blockedUntil === 0;
           if (idle && table.get(key) === entry) table.delete(key);

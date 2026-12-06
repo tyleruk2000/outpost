@@ -39,3 +39,25 @@ export function limitKey(address: string): string {
     .map((group) => group.toString(16))
     .join(":")}::/64`;
 }
+
+/**
+ * One way of writing an address, so that a count kept per address is one count however
+ * the address was written: brackets and the interface (`%en0`, `%25en0`) dropped, IPv6 as
+ * its eight groups in lower case without leading zeros, and an IPv4 address carried in
+ * IPv6 (`::ffff:192.168.1.20`) as the IPv4 address. Anything else is returned trimmed
+ * and in lower case.
+ */
+export function canonicalAddress(address: string): string {
+  const value = address
+    .trim()
+    .toLowerCase()
+    .replace(/^\[(.*)\]$/, "$1")
+    .replace(/%.*$/, "");
+  if (!value.includes(":")) return value;
+  const parts = groups(value);
+  if (!parts) return value;
+  if (parts.slice(0, 5).every((group) => group === 0) && parts[5] === 0xffff) {
+    return [parts[6]! >> 8, parts[6]! & 0xff, parts[7]! >> 8, parts[7]! & 0xff].join(".");
+  }
+  return parts.map((group) => group.toString(16)).join(":");
+}

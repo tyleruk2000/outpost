@@ -31,6 +31,7 @@ import {
   shareHostKind,
 } from "@outpost/shared";
 import { and, eq, inArray } from "drizzle-orm";
+import { canonicalAddress } from "../../../core/address-key.ts";
 import type { AppContext } from "../../../core/context.ts";
 import { AppError, badRequest, conflict, notFound } from "../../../core/errors.ts";
 import { isInside } from "../../../core/fs-safe.ts";
@@ -48,7 +49,7 @@ import {
   type SmbMount,
   unmountVolume,
 } from "./commands.ts";
-import { createGuessLimit, type GuessOutcome, type GuessTry } from "./guesses.ts";
+import { createGuessLimit, type GuessOutcome, type GuessTry, shareUserKey } from "./guesses.ts";
 import { detectHost, shareHostMode } from "./host.ts";
 import { listServerShares, pickDiskShares, type ShareLister } from "./smb-list.ts";
 
@@ -186,14 +187,15 @@ export function createSharesService(ctx: AppContext, overrides: Partial<SharesDe
   const guesses = createGuessLimit();
   /**
    * Takes a try at this user's password, or refuses without reaching the server while their
-   * tries are held back. Counted by the address the server resolved to, so that another
-   * name for the same server is not five more tries.
+   * tries are held back. Counted by the address the server resolved to and is reached at,
+   * written one way, so that another name or spelling for the same server is not five more
+   * tries; and by the account the user name stands for (`shareUserKey`).
    */
   function takeGuess(address: string, port: number, userName: string): GuessTry {
-    const guess = guesses.take(`${address.toLowerCase()}:${port}`, userName.toLowerCase());
+    const guess = guesses.take(`${canonicalAddress(address)} port ${port}`, shareUserKey(userName));
     if (guess.wait === 0) return guess;
     const message = guess.busy
-      ? `A password for this user on this server is being checked. Try again in ${guess.wait} seconds.`
+      ? `A password is being checked. Try again in ${guess.wait} seconds.`
       : `Too many wrong passwords for this user on this server. Try again in ${guess.wait} seconds.`;
     throw new AppError("forbidden", message, { reason: "wrong_password", retryAfterSeconds: guess.wait });
   }
