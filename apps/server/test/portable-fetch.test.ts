@@ -428,6 +428,82 @@ describe("getting catalogue items for a drive", () => {
     expect(fs.existsSync(drive)).toBe(false);
   });
 
+  describe("swapped for another folder while the write is under way", () => {
+    const enqueue = (app: TestApp, body: Record<string, unknown>, drive: { dev: string; marker: string | null }) =>
+      app.ctx.jobs.enqueue("portable.build", { ...body, drive }, { title: "Write portable drive", subject: "portable" });
+    const devOf = (folder: string) => String(fs.statSync(folder, { bigint: true }).dev);
+    /** Runs `swap` once, the first time the write reads the drive's folder (as it looks at what the folder holds). */
+    const onFirstLook = (drive: string, swap: () => void) => {
+      const readdir = fs.promises.readdir.bind(fs.promises);
+      let done = false;
+      vi.spyOn(fs.promises, "readdir").mockImplementation((async (folder: fs.PathLike, options?: unknown) => {
+        if (!done && folder === drive) {
+          done = true;
+          swap();
+        }
+        return readdir(folder, options as never);
+      }) as typeof fs.promises.readdir);
+    };
+
+    it("a drive with a marker: refuses, writes nothing in the folder now there, and keeps the marker it noted", async () => {
+      const { app, drive } = await setup();
+      expect((await build(app, request(drive, { fetchEntryIds: [] }))).state).toBe("succeeded");
+      const marker = JSON.parse(fs.readFileSync(path.join(drive, "library/.outpost-location.json"), "utf8")).id as string;
+      onFirstLook(drive, () => {
+        fs.renameSync(drive, `${drive}-away`);
+        fs.mkdirSync(drive);
+      });
+      const job = enqueue(app, request(drive, { fetchEntryIds: ["test.guide"], replaceExisting: true }), { dev: devOf(drive), marker });
+      await app.ctx.jobs.whenIdle();
+      const done = app.ctx.jobs.get(job.id)!;
+      expect(done.state).toBe("failed");
+      expect(done.error).toMatch(/no longer the drive this write started on/);
+      expect(fs.readdirSync(drive)).toEqual([]);
+      expect((done.payload as { drive: { marker: string } }).drive.marker).toBe(marker);
+    });
+
+    it("a new drive: refuses when the folder's place is on another device by the time it is written, and makes nothing", async () => {
+      const { app, drive } = await setup();
+      const dev = devOf(path.dirname(drive));
+      // From the first look on, the folder's place is on another device, as an unmounted drive's mount point is.
+      const stat = fs.promises.stat.bind(fs.promises);
+      let moved = false;
+      vi.spyOn(fs.promises, "stat").mockImplementation((async (file: fs.PathLike, options?: { bigint?: boolean }) => {
+        const real = await stat(file, options as never);
+        if (moved && options?.bigint && String(file).startsWith(path.dirname(drive)))
+          return { ...real, dev: (real as unknown as fs.BigIntStats).dev + 1n } as unknown as fs.BigIntStats;
+        return real;
+      }) as typeof fs.promises.stat);
+      onFirstLook(drive, () => {
+        moved = true;
+      });
+      const job = enqueue(app, request(drive, { fetchEntryIds: [] }), { dev, marker: null });
+      await app.ctx.jobs.whenIdle();
+      const done = app.ctx.jobs.get(job.id)!;
+      expect(done.state).toBe("failed");
+      expect(done.error).toMatch(/no longer the drive this write started on/);
+      expect(fs.existsSync(drive)).toBe(false);
+      expect((done.payload as { drive: { marker: string | null } }).drive.marker).toBeNull();
+    });
+
+    it("pulled out while the source is asked where a download is: nothing is made or downloaded in the folder left behind", async () => {
+      const { app, server, drive } = await setup();
+      const catalog = app.ctx.services.catalog;
+      const resolve = catalog.resolveForDownload.bind(catalog);
+      vi.spyOn(catalog, "resolveForDownload").mockImplementation(async (...args: Parameters<typeof catalog.resolveForDownload>) => {
+        const answer = await resolve(...args);
+        fs.renameSync(drive, `${drive}-away`);
+        fs.mkdirSync(drive);
+        return answer;
+      });
+      const job = await build(app, request(drive, { fetchEntryIds: ["test.guide"] }));
+      expect(job.state).toBe("failed");
+      expect(job.error).toMatch(/no longer the drive this write started on/);
+      expect(fs.readdirSync(drive)).toEqual([]);
+      expect(server.requests.filter((seen) => seen.path === "/files/guide.pdf")).toEqual([]);
+    });
+  });
+
   it("knows its drive by the drive's own marker when it comes back under another device number", async () => {
     const { app, drive } = await setup();
     expect((await build(app, request(drive, { fetchEntryIds: [] }))).state).toBe("succeeded");
