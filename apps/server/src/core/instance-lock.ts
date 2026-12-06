@@ -183,6 +183,26 @@ export function folderInUse(dataDir: string): boolean {
   }
 }
 
+/**
+ * Whether an Outpost runs from the data folder `dataDir` of a drive, as building onto it or
+ * merging from it asks. This process's own folder, under whatever name it is reached, counts
+ * as running and is never probed (closing the probe would let go of this process's lock).
+ */
+export function driveRunning(dataDir: string, ownDataDir: string): boolean {
+  const real = (target: string) => {
+    try {
+      return fs.realpathSync(target);
+    } catch {
+      return path.resolve(target);
+    }
+  };
+  if (real(dataDir) === real(ownDataDir)) return true;
+  return folderInUse(dataDir);
+}
+
+/** What building onto, or merging from, a drive whose own Outpost is running is refused with. */
+export const DRIVE_RUNNING_MESSAGE = "Outpost is running from this drive. Stop it there first (close its window), then try again.";
+
 /** True when a process of that number is running (one we may not signal is running too). */
 export function processAlive(pid: number): boolean {
   try {

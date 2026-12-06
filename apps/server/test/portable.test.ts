@@ -20,6 +20,7 @@ import {
 } from "../src/modules/portable/runtimes.ts";
 import { extractOneFromTarGz } from "../src/modules/portable/tar.ts";
 import { createTestApp, queueWaitingJobs, type TestApp } from "./helpers.ts";
+import { holdDataFolder } from "./lock-holder.ts";
 import { tempDir as sharedTempDir } from "./temp.ts";
 
 const cleanups: Array<() => Promise<void> | void> = [];
@@ -562,6 +563,22 @@ describe("writing a portable drive", () => {
     await app.ctx.jobs.whenIdle();
     expect(fs.readFileSync(path.join(drive, "data/covers/d-tides.jpg"), "utf8")).toBe("cover of the tide tables");
     expect(fs.existsSync(path.join(drive, "data/covers/d-gone.png"))).toBe(false);
+  });
+
+  it("refuses to write a drive while Outpost runs from it", async () => {
+    const { app, drive } = await setup();
+    fs.mkdirSync(path.join(drive, "data"), { recursive: true });
+    const running = await holdDataFolder(path.join(drive, "data"));
+    try {
+      const refused = await app.api("POST", "/api/portable/build", request(drive));
+      expect(refused.status).toBe(409);
+      expect(refused.body.error.message).toMatch(/^Outpost is running from this drive/);
+      expect(fs.readdirSync(drive).sort()).toEqual(["data"]);
+    } finally {
+      await running.stop();
+    }
+    // Once it has stopped, the drive can be written.
+    expect((await app.api("POST", "/api/portable/plan", request(drive))).status).toBe(200);
   });
 
   it("refuses a second drive while one is waiting to be written, however much other work has been queued since", async () => {

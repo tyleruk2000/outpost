@@ -20,6 +20,7 @@ import { fileInside } from "../src/modules/merge/drive.ts";
 import type { PageState, Snapshot } from "../src/modules/merge/fingerprint.ts";
 import { cachePath } from "../src/modules/portable/runtimes.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { holdDataFolder } from "./lock-holder.ts";
 import { tempDir } from "./temp.ts";
 
 const cleanups: Array<() => Promise<void> | void> = [];
@@ -297,6 +298,19 @@ describe("looking at a drive", () => {
     expect((await home.api("POST", "/api/merge", { path: "/etc" })).status).toBe(403);
     expect((await home.api("POST", "/api/merge", { path: drive, source: "../data" })).status).toBe(400);
     expect((await home.api("GET", `/api/merge/inspect?path=${encodeURIComponent(home.ctx.config.dataDir)}`)).status).not.toBe(200);
+  });
+
+  it("does not read a drive while Outpost runs from it", async () => {
+    const world = await makeWorld();
+    const running = await holdDataFolder(path.join(world.drive, "data"));
+    try {
+      const refused = await world.home.api("POST", "/api/merge", { path: world.drive });
+      expect(refused.status).toBe(409);
+      expect(refused.body.error.message).toMatch(/^Outpost is running from this drive/);
+    } finally {
+      await running.stop();
+    }
+    expect((await preview(world)).state).toBe("ready");
   });
 
   it("finds nothing to bring back from a drive nobody has used", async () => {
