@@ -100,7 +100,10 @@ when home has no room for it at all.
 - **Under Downloads and tasks** the write shows each item as it downloads. It can be
   paused or cancelled; a lost connection is tried again from where it stopped; after a
   restart it carries on. If the drive is pulled out, plug it back in and choose **Try
-  again** (or write the drive again): downloads continue from the partial files. An item
+  again** (or write the drive again): downloads continue from the partial files. The
+  write notes which drive it is for (the drive's device, and the marker in its `library`
+  folder); tried again with something else at the folder's place, such as the empty
+  mount point a drive leaves behind, it stops and writes nothing there. An item
   that still fails is named, with the reason, and the drive is finished without it.
   A partial download of something no longer ticked is removed when the drive is next
   written.

@@ -218,6 +218,57 @@ async function copyIntoPlace(from: string, to: string, mode: number): Promise<vo
   }
 }
 
+/**
+ * Which drive a write is for, recorded when it is queued: the device of the nearest folder that exists on the way to
+ * the drive's folder, and the id in the drive's library marker when it has one. A drive pulled out and unmounted
+ * leaves its mount point behind, an empty folder on the computer's own disk: the device then differs, and without
+ * this an attempt tried again would write the whole drive onto that disk. Plugged back in, a drive may come back
+ * under another device number; its marker, which only the drive holds, still says it is the same one.
+ */
+interface DriveIdentity {
+  dev: string;
+  marker: string | null;
+}
+const driveIdentitySchema = z.object({ dev: z.string().min(1).max(40), marker: z.string().max(64).nullable() });
+
+const MARKER_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** The id in the drive's library marker, read as a regular file never through a link; null when there is none. */
+async function markerIdOf(target: string): Promise<string | null> {
+  try {
+    const marker = JSON.parse((await readRegularFile(path.join(target, "library", LOCATION_MARKER))).toString("utf8")) as { id?: unknown };
+    return typeof marker.id === "string" && MARKER_ID.test(marker.id) ? marker.id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The device of the nearest folder that exists on the way to `target`. */
+async function deviceOf(target: string): Promise<string> {
+  for (let probe = target; ; probe = path.dirname(probe)) {
+    try {
+      return (await fs.promises.stat(probe, { bigint: true })).dev.toString();
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if ((code !== "ENOENT" && code !== "ENOTDIR") || path.dirname(probe) === probe) throw error;
+    }
+  }
+}
+
+async function driveIdentityOf(target: string): Promise<DriveIdentity> {
+  return { dev: await deviceOf(target), marker: await markerIdOf(target) };
+}
+
+const NOT_THE_DRIVE =
+  "The folder this write was for is no longer the drive this write started on: the drive may have been unplugged, leaving an empty folder of this computer's own in its place. Nothing was written there. Plug the drive back in, then choose Try again under Downloads and tasks, or write the drive again.";
+
+/** Refuses, before anything is written, when the folder is no longer on the drive the write was queued for. */
+async function assertSameDrive(target: string, recorded: DriveIdentity): Promise<void> {
+  const now = await driveIdentityOf(target).catch(() => undefined);
+  const same = now !== undefined && (recorded.marker !== null ? now.marker === recorded.marker : now.dev === recorded.dev);
+  if (!same) throw new PermanentJobError(NOT_THE_DRIVE, "storage_unavailable");
+}
+
 async function readManifest(target: string): Promise<DriveManifest | undefined> {
   try {
     const parsed = JSON.parse(await fs.promises.readFile(path.join(target, MANIFEST), "utf8")) as DriveManifest;
@@ -666,6 +717,15 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
 
   async function build({ payload, signal, progress, job, log }: JobRun<PortableRequest>): Promise<Record<string, unknown>> {
     const request = requestSchema.parse(payload);
+    // On every attempt, before anything is read or made there: is the folder still on the drive it was queued for?
+    const recordedDrive = driveIdentitySchema.safeParse((payload as { drive?: unknown }).drive);
+    if (!recordedDrive.success) {
+      throw new PermanentJobError(
+        "This write was queued by an earlier version of Outpost, which did not note which drive it was for, so it is not carried on. Nothing was written. Write the drive again.",
+      );
+    }
+    let recorded: DriveIdentity = recordedDrive.data;
+    await assertSameDrive(resolveTarget(request.targetPath), recorded);
     const gathered = await gather(request);
     if (gathered.problems.length > 0) throw new PermanentJobError(gathered.problems[0]!);
     if (gathered.manifest && !request.replaceExisting) {
@@ -679,7 +739,16 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     let done = 0;
     const step = (message: string) => progress({ current: done, total, message });
 
-    await fs.promises.mkdir(target, { recursive: true });
+    // Only the drive's own folder is made, never a folder above it: a missing parent is a drive that is not there.
+    await fs.promises.mkdir(target).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "EEXIST") throw error;
+    });
+    // The device the folder is on for the rest of this attempt: checked again before each step that writes.
+    const deviceNow = await deviceOf(target);
+    const stillOnTheDrive = async () => {
+      if ((await deviceOf(target).catch(() => undefined)) !== deviceNow) throw new PermanentJobError(NOT_THE_DRIVE, "storage_unavailable");
+      await assertSameDrive(target, recorded);
+    };
     /**
      * A place in the drive's folder, resolved before anything is made or written there: the folders on the way with
      * their links followed and held inside the drive, the last name as it is (a link left at it is replaced by a
@@ -691,6 +760,18 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     };
     if (!gathered.manifest) await writeOwnFile(onDrive(WRITING_MARKER), `${JSON.stringify({ startedAt: Date.now() })}\n`);
     await fs.promises.mkdir(onDrive("library"), { recursive: true });
+    // The drive's library marker, made first of all on a new drive: it tells this drive from any other when the write
+    // is tried again, under whatever device number the drive comes back.
+    const markerFile = onDrive("library", LOCATION_MARKER);
+    let locationId = await markerIdOf(target);
+    if (locationId === null) {
+      locationId = newId();
+      await writeOwnFile(markerFile, `${JSON.stringify({ id: locationId, name: "This drive", createdAt: Date.now() }, null, 2)}\n`);
+    }
+    if (recorded.marker !== locationId) {
+      recorded = { dev: recorded.dev, marker: locationId };
+      jobs.annotate(job.id, { ...(payload as Record<string, unknown>), drive: recorded });
+    }
     await fs.promises.rm(path.join(target, "data-incoming"), { recursive: true, force: true });
 
     // 1. Runtimes: the only step that may need the network, so it goes first.
@@ -707,6 +788,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       }).catch((error) => {
         throw error instanceof AppError ? new PermanentJobError(error.message) : error;
       });
+      await stillOnTheDrive();
       const destination = onDrive("runtime", platform, binaryName(platform));
       await fs.promises.mkdir(path.dirname(destination), { recursive: true });
       if (!(await isCurrent({ from: source, to: destination, bytes: 0, label }))) await copyIntoPlace(source, destination, 0o755);
@@ -725,6 +807,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       }).catch((error) => {
         throw error instanceof AppError ? new PermanentJobError(error.message) : error;
       });
+      await stillOnTheDrive();
       const destination = onDrive("runtime", item.platform, "kiwix-serve");
       await fs.promises.mkdir(path.dirname(destination), { recursive: true });
       if (!(await isCurrent({ from: source, to: destination, bytes: 0, label: item.label })))
@@ -740,6 +823,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         continue;
       }
       step(`Copying ${copy.label}`);
+      if ((await deviceOf(target).catch(() => undefined)) !== deviceNow) throw new PermanentJobError(NOT_THE_DRIVE, "storage_unavailable");
       const to = onDrive(path.relative(target, copy.to));
       await fs.promises.mkdir(path.dirname(to), { recursive: true });
       const partial = `${to}.part`;
@@ -794,6 +878,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         continue;
       }
       signal.throwIfAborted();
+      await stillOnTheDrive();
       const entry = ctx.services.catalog.getEntry(item.entryId)!;
       const before = done;
       progress({ current: done, total, message: `Downloading ${item.title}`, stage: `Downloading ${item.title}` });
@@ -816,6 +901,8 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         outcomes.push({ entryId: item.entryId, title: item.title, state: "fetched", bytes: fetched.sizeBytes });
       } catch (error) {
         if (signal.aborted || !fs.existsSync(target)) throw error;
+        // A drive gone from under the download is not an item that failed: nothing more is written.
+        await stillOnTheDrive();
         const failure = classifyFetchFailure(error);
         if (failure.kind === "retry" && !lastAttempt) throw failure.error;
         const message =
@@ -839,16 +926,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       () => null,
     );
     if (freeNow !== null && freeNow < databaseBytes + 16 * 1024 * 1024) throw Object.assign(new Error("no room"), { code: "ENOSPC" });
-    const markerFile = onDrive("library", LOCATION_MARKER);
-    let locationId: string;
-    try {
-      const marker = JSON.parse((await readRegularFile(markerFile)).toString("utf8")) as { id?: unknown };
-      if (typeof marker.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(marker.id)) throw new Error("not ours");
-      locationId = marker.id;
-    } catch {
-      locationId = newId();
-      await writeOwnFile(markerFile, `${JSON.stringify({ id: locationId, name: "This drive", createdAt: Date.now() }, null, 2)}\n`);
-    }
+    await stillOnTheDrive();
     const incoming = onDrive("data-incoming");
     await fs.promises.mkdir(incoming, { recursive: true });
     const stagedDb = path.join(incoming, "outpost.db");
@@ -899,6 +977,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       }
     }
 
+    await stillOnTheDrive();
     // 6. Launchers, notes for the person holding the drive, and the manifest last:
     //    its presence is what marks the drive as complete.
     const now = new Date().toISOString();
@@ -1047,13 +1126,19 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     if (buildRunning()) {
       throw conflict("A drive is already being written. Wait for it to finish, or cancel it on the Downloads and tasks screen.");
     }
-    const job = jobs.enqueue("portable.build", body, {
-      title: `Write portable drive to ${path.basename(current.target.path)}`,
-      subject: "portable",
-      // A download to the drive that loses its connection is tried again, from where it stopped; on the last
-      // attempt it is reported and the drive is finished without it.
-      maxAttempts: current.fetch.some((item) => !item.alreadyOnDrive) ? 3 : 1,
-    });
+    // Which drive this is, so that an attempt tried again never writes elsewhere (`assertSameDrive`).
+    const drive = await driveIdentityOf(current.target.path);
+    const job = jobs.enqueue(
+      "portable.build",
+      { ...body, drive },
+      {
+        title: `Write portable drive to ${path.basename(current.target.path)}`,
+        subject: "portable",
+        // A download to the drive that loses its connection is tried again, from where it stopped; on the last
+        // attempt it is reported and the drive is finished without it.
+        maxAttempts: current.fetch.some((item) => !item.alreadyOnDrive) ? 3 : 1,
+      },
+    );
     return { job: toJobDto(job) };
   });
 

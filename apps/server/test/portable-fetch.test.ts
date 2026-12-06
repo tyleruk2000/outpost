@@ -390,6 +390,66 @@ describe("getting catalogue items for a drive", () => {
     expect(fs.readFileSync(path.join(drive, "library/collections/zim/medicine_2026-11.zim")).equals(ZIM)).toBe(true);
   });
 
+  it("pulled out, and an empty folder of the computer's own left at its place by the time it is tried again: writes nothing there", async () => {
+    const { app, server, drive } = await setup();
+    // The connection drops part-way, so the write is tried again after a pause.
+    server.routes.set("/zim/medicine_2026-11.zim", { body: ZIM, dropAfterBytes: 100_000, drops: 1 });
+    const started = await app.api("POST", "/api/portable/build", request(drive, { fetchEntryIds: ["test.medicine"] }));
+    const id = started.body.job.id as string;
+    await waitFor(
+      () => (app.ctx.jobs.get(id)?.attempts ?? 0) >= 1 && app.ctx.jobs.get(id)?.state === "queued",
+      "a retry to be queued",
+      15_000,
+    );
+    // The host unmounts the drive: what is at its place now is an empty folder on the computer's own disk.
+    const away = `${drive}-away`;
+    fs.renameSync(drive, away);
+    fs.mkdirSync(drive);
+    await waitFor(() => app.ctx.jobs.get(id)?.state === "failed", "the retry to be refused", 15_000);
+    const failed = app.ctx.jobs.get(id)!;
+    expect(failed.error).toMatch(/no longer the drive this write started on/);
+    expect(failed.error).toMatch(/Nothing was written there/);
+    expect(failed.errorKind).toBe("storage_unavailable");
+    expect(fs.readdirSync(drive)).toEqual([]);
+  }, 30_000);
+
+  it("refuses to write where the folder is on another drive than the one chosen, and makes no folder", async () => {
+    const { app, drive } = await setup();
+    // As queued while the drive was there; the folder's place is on another device now.
+    const job = app.ctx.jobs.enqueue(
+      "portable.build",
+      { ...request(drive, { fetchEntryIds: [] }), drive: { dev: "1", marker: null } },
+      { title: "Write portable drive", subject: "portable" },
+    );
+    await app.ctx.jobs.whenIdle();
+    const failed = app.ctx.jobs.get(job.id)!;
+    expect(failed.state).toBe("failed");
+    expect(failed.error).toMatch(/no longer the drive this write started on/);
+    expect(fs.existsSync(drive)).toBe(false);
+  });
+
+  it("knows its drive by the drive's own marker when it comes back under another device number", async () => {
+    const { app, drive } = await setup();
+    expect((await build(app, request(drive, { fetchEntryIds: [] }))).state).toBe("succeeded");
+    const marker = JSON.parse(fs.readFileSync(path.join(drive, "library/.outpost-location.json"), "utf8")).id as string;
+    const job = app.ctx.jobs.enqueue(
+      "portable.build",
+      { ...request(drive, { fetchEntryIds: [], replaceExisting: true }), drive: { dev: "1", marker } },
+      { title: "Write portable drive", subject: "portable" },
+    );
+    await app.ctx.jobs.whenIdle();
+    expect(app.ctx.jobs.get(job.id)?.state, app.ctx.jobs.get(job.id)?.error ?? "").toBe("succeeded");
+  });
+
+  it("makes only the drive's own folder, never the folders above it", async () => {
+    const { app, drive } = await setup();
+    const deeper = path.join(path.dirname(drive), "not-there", "Outpost");
+    const job = await build(app, request(deeper, { fetchEntryIds: [] }));
+    expect(job.state).toBe("failed");
+    expect(job.errorKind).toBe("storage_unavailable");
+    expect(fs.existsSync(path.dirname(deeper))).toBe(false);
+  });
+
   it("tries a dropped connection again, from where it stopped", async () => {
     const { app, server, drive } = await setup();
     server.routes.set("/files/guide.pdf", { body: PDF, dropAfterBytes: 10, drops: 1 });
