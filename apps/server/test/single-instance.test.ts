@@ -18,6 +18,7 @@ import {
   secondStart,
   takeInstanceLock,
 } from "../src/core/instance-lock.ts";
+import { storageLocations } from "../src/db/schema.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
 
@@ -280,17 +281,50 @@ describe("a second start", () => {
 });
 
 describe("the lock while Outpost works", () => {
-  it("is kept through a survey of the data folder", async () => {
-    const app = await createTestApp({ OUTPOST_LOG_LEVEL: "silent" });
+  it("is never a storage location's, nor inside one", async () => {
+    // The storage root holds the data folder, as a careless set-up might.
+    const dir = tempDir("outpost-lock-");
+    const app = await createTestApp({ OUTPOST_LOG_LEVEL: "silent", OUTPOST_STORAGE_ROOTS: dir }, dir);
     apps.push(app);
     const dataDir = app.ctx.config.dataDir;
+    for (const folder of [dir, dataDir]) {
+      const refused = await app.api("POST", "/api/storage/locations", { name: "Everything", path: folder, kind: "internal" });
+      expect(refused.status, folder).toBe(400);
+      expect(refused.body.error.message, folder).toMatch(/holds Outpost's own data/);
+    }
+    // The default library inside the data folder is still a location.
+    expect(
+      (await app.api("POST", "/api/storage/locations", { name: "Inside", path: path.join(dataDir, "library"), kind: "internal" })).status,
+    ).toBe(200);
+  });
+
+  it("is not opened through a saved location that holds the data folder", async () => {
+    const dir = tempDir("outpost-lock-");
+    const app = await createTestApp({ OUTPOST_LOG_LEVEL: "silent", OUTPOST_STORAGE_ROOTS: dir }, dir);
+    apps.push(app);
+    const dataDir = app.ctx.config.dataDir;
+    // A location saved before such locations were refused.
+    const now = Date.now();
+    fs.writeFileSync(path.join(dir, ".outpost-location.json"), JSON.stringify({ id: "old-wide", name: "Everything", createdAt: now }));
+    app.ctx.db
+      .insert(storageLocations)
+      .values({
+        id: "old-wide",
+        name: "Everything",
+        path: dir,
+        kind: "internal",
+        isDefault: false,
+        status: "available",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
     expect(takenFromOutside(dataDir)).toBe(true);
-    expect((await app.api("POST", "/api/manage/measure")).status).toBe(200);
-    expect((await app.api("GET", "/api/manage/usage")).status).toBe(200);
-    expect(takenFromOutside(dataDir)).toBe(true);
-    // Why the walks skip it: opening the file in this process and closing it again lets go of the lock.
-    fs.closeSync(fs.openSync(path.join(dataDir, LOCK_FILE), "r"));
-    if (process.platform !== "win32") expect(takenFromOutside(dataDir)).toBe(false);
+    for (const name of [LOCK_FILE, INSTANCE_FILE]) {
+      const opened = await app.api("POST", "/api/kiwix/import", { locationId: "old-wide", relPath: `data/${name}` });
+      expect(opened.status, name).toBeGreaterThanOrEqual(400);
+      expect(takenFromOutside(dataDir), name).toBe(true);
+    }
   });
 
   it("clears what an interrupted write of its own files left, and nothing else", async () => {

@@ -12,7 +12,7 @@ import path from "node:path";
 import type { ContentKind, ContentKindDefaults } from "@outpost/shared";
 import { eq, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
-import { AppError, conflict, notFound } from "../../core/errors.ts";
+import { AppError, badRequest, conflict, notFound } from "../../core/errors.ts";
 import { isInside, openFollowingLinks, readRegularFile, resolveInside, writeOwnFile } from "../../core/fs-safe.ts";
 import { newId } from "../../core/ids.ts";
 import { bookChapters, collections, documents, storageLocations } from "../../db/schema.ts";
@@ -578,6 +578,12 @@ export function createStorageService(ctx: AppContext): StorageService {
       await fs.promises.mkdir(target, { recursive: true }).catch((error: NodeJS.ErrnoException) => {
         throw new AppError("storage_unavailable", `That folder could not be created: ${error.message}`);
       });
+      // A location is for content: never the data folder, nor a folder holding it (its lock and database are there).
+      // A folder inside it, such as the default library, is a location like any other.
+      const [realTarget, realData] = await Promise.all([fs.promises.realpath(target), fs.promises.realpath(config.dataDir)]);
+      if (isInside(realTarget, realData)) {
+        throw badRequest("That folder holds Outpost's own data. Choose a folder for your content instead, or one inside it.");
+      }
       if (!(await isWritable(target))) {
         throw new AppError("storage_unavailable", "Outpost cannot write to that folder. Check its permissions.");
       }

@@ -27,7 +27,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { writeOwnFileSync } from "./fs-safe.ts";
+import { allowOpening, keepFromOpening, writeOwnFileSync } from "./fs-safe.ts";
 
 export const LOCK_FILE = "instance.lock";
 export const INSTANCE_FILE = "instance.json";
@@ -124,6 +124,8 @@ export function takeInstanceLock(dataDir: string, warn: (message: string) => voi
 
   const held = db;
   const infoFile = path.join(dataDir, INSTANCE_FILE);
+  const ownFiles = [...INSTANCE_FILES].map((name) => path.join(dataDir, name));
+  keepFromOpening(ownFiles);
   const write = (record: InstanceRecord) => {
     try {
       writeOwnFileSync(infoFile, `${JSON.stringify(record)}\n`);
@@ -145,6 +147,7 @@ export function takeInstanceLock(dataDir: string, warn: (message: string) => voi
     release() {
       if (released) return;
       released = true;
+      allowOpening(ownFiles);
       try {
         fs.rmSync(infoFile, { force: true });
       } catch (error) {

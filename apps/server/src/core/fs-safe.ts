@@ -85,11 +85,46 @@ const replacedByNonFile = () =>
   new AppError("conflict", "This file has been replaced by something that is not a file, so Outpost will not open it.");
 
 /**
+ * Files no route may open: the data folder's lock and its notes (core/instance-lock.ts), by
+ * real path. On Linux and macOS, opening the lock file anywhere in the process and closing it
+ * again would let go of the lock. Kept here, where every open of a person's file passes.
+ */
+const neverOpened = new Set<string>();
+
+export function keepFromOpening(files: readonly string[]): void {
+  for (const file of files) neverOpened.add(realOrResolved(file));
+}
+
+export function allowOpening(files: readonly string[]): void {
+  for (const file of files) neverOpened.delete(realOrResolved(file));
+}
+
+function realOrResolved(file: string): string {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    // Not there (yet): by its folder's real path, as it will be.
+    try {
+      return path.join(fs.realpathSync(path.dirname(file)), path.basename(file));
+    } catch {
+      return path.resolve(file);
+    }
+  }
+}
+
+function assertMayOpen(file: string): void {
+  if (neverOpened.size > 0 && neverOpened.has(realOrResolved(file))) {
+    throw new AppError("forbidden", "That is the lock Outpost keeps on its data folder while it runs, so it is not opened.");
+  }
+}
+
+/**
  * Opens a file that a document, kept where a person put it, is recorded at: by its own name,
  * not through a link, and only if it is a regular file. Everything is then read through the
  * handle, so what was checked is what is read. A missing file throws its own error (ENOENT).
  */
 export async function openRegularFile(file: string): Promise<{ handle: fs.promises.FileHandle; stat: fs.Stats }> {
+  assertMayOpen(file);
   let handle: fs.promises.FileHandle;
   try {
     handle = await fs.promises.open(file, READ_NO_FOLLOW);
@@ -124,6 +159,7 @@ export function pathOfHandle(handle: fs.promises.FileHandle): string | null {
 export async function openFollowingLinks(
   file: string,
 ): Promise<{ handle: fs.promises.FileHandle; stat: fs.Stats; real: string; readPath: string }> {
+  assertMayOpen(file);
   const handle = await fs.promises.open(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
   try {
     const stat = await handle.stat();
