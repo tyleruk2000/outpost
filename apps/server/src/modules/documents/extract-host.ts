@@ -21,6 +21,17 @@ const WORKER_HEAP_MB = 1024;
  * worker, so short-lived garbage is collected before it grows the process.
  */
 const DOCX_HEAP_MB = 384;
+
+/**
+ * Whether the workers' heap limits are in force. A process started with
+ * `--max-old-space-size` (on its command line or in NODE_OPTIONS) gives that limit to every
+ * worker in it, whatever `resourceLimits` says, and V8 takes it only at start, so it cannot be
+ * taken back here. The documents module says so once in the log when it is set
+ * (docs/development/server-modules.md).
+ */
+export function workerHeapLimitsHold(argv: readonly string[] = process.execArgv, nodeOptions = process.env.NODE_OPTIONS ?? ""): boolean {
+  return ![...argv, ...nodeOptions.split(/\s+/)].some((flag) => /^--max[-_]old[-_]space[-_]size\b/.test(flag));
+}
 const YOUNG_MB = 32;
 
 /** An extraction that did not produce text. The message is written for people. */

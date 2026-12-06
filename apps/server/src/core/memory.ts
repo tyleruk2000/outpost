@@ -30,8 +30,8 @@ const MiB = 1024 * 1024;
  * - `document.extract`: a worker with a 1 GB heap (384 MB for a Word document); heavy only
  *   for a PDF, an EPUB or a Word document, which can be hundreds of megabytes to read. A Word
  *   document is held under about 300 MB by its own limits (extract-docx.ts: mammoth only up
- *   to 512 kB of XML a part, 191 MB measured at that; larger ones read a piece at a time,
- *   about 150 MB at most). Text, Markdown, HTML and audio tags are not heavy.
+ *   to 512 kB of XML a part, 142 to 191 MB measured at that; larger ones read a piece at a
+ *   time, 183 MB measured for 100 MB of XML). Text, Markdown, HTML and audio tags are not heavy.
  * - `document.ocr`: a worker with a 1 GB heap, plus decoded pictures of up to 40 MP.
  *
  * Not here: `streets.build`. Outpost's task only follows a Valhalla build, which runs in the

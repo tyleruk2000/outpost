@@ -2,6 +2,7 @@
  * HTTP routes of the document library. The rules live in `service.ts`; this file
  * validates input, checks who is asking, and shapes responses.
  */
+
 import type fs from "node:fs";
 import type { DocumentMarkdownResponse, DocumentOcrResponse, DocumentResponse, OcrStatus } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
@@ -12,6 +13,7 @@ import { openRegularFile, safeFileName } from "../../core/fs-safe.ts";
 import { registerMultipart } from "../../core/multipart.ts";
 import { readPicture } from "./embedded-pictures.ts";
 import { registerEpubReader } from "./epub-reader.ts";
+import { workerHeapLimitsHold } from "./extract-host.ts";
 import { DOCUMENT_TYPES, formatForExt, servedAs } from "./file-types.ts";
 import { contentDisposition, matchesEtag, parseRange } from "./http.ts";
 import { type LinkResolver, readMarkdownDocument } from "./markdown-view.ts";
@@ -73,6 +75,10 @@ type IdParams = { Params: { id: string } };
 export async function registerDocuments(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const service = createDocumentsService(ctx);
   ctx.services.documents = service;
+  if (!workerHeapLimitsHold())
+    ctx.log.warn(
+      "--max-old-space-size is set for this process (on its command line or in NODE_OPTIONS), so the heap limits of the workers that read documents do not hold: a hostile file could take that much memory. Start Outpost without it.",
+    );
 
   registerDocumentMoves(app, ctx);
   registerEpubReader(app, ctx, service);

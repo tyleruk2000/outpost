@@ -1,8 +1,10 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { attributesOf, decodeEntities, MOST_TAG, NOT_WORD, tokenizerWork, XmlTokenizer } from "../src/modules/documents/docx-xml.ts";
 import { docxLimits, extractDocx } from "../src/modules/documents/extract-docx.ts";
-import { runExtraction } from "../src/modules/documents/extract-host.ts";
+import { runExtraction, workerHeapLimitsHold } from "../src/modules/documents/extract-host.ts";
 import { MAX_ZIP_ENTRIES, openZip } from "../src/modules/documents/zip.ts";
 import { buildZip, multipart } from "./fixtures/documents/builders.ts";
 import { buildDocx, CONTENT_TYPES, documentXml, PACKAGE_RELS, para } from "./fixtures/documents/docx.ts";
@@ -67,9 +69,8 @@ describe("a Word document that is damaged or hostile", () => {
 
   it("says plainly when the document's XML is broken", async () => {
     const broken = await buildDocx({ documentXml: "<w:document><w:body><w:p>unclosed" });
-    await expect(extractDocx(write("broken.docx", broken), noProgress)).rejects.toThrow(
-      /^This Word document could not be read; it may be damaged\./,
-    );
+    // mammoth cannot read it, and Outpost's own reader says why.
+    await expect(extractDocx(write("broken.docx", broken), noProgress)).rejects.toThrow(NOT_WORD);
   });
 
   it("reads a part that inflates enormously (a zip bomb) a piece at a time, in bounded time", async () => {
@@ -184,51 +185,195 @@ describe("what is read of a Word document, small or large", () => {
   });
 });
 
-/** The process's resident memory at its highest while `work` runs, above what it was before. */
-async function peakWhile(work: () => Promise<unknown>): Promise<number> {
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  const base = process.memoryUsage().rss;
-  let peak = base;
-  const timer = setInterval(() => {
-    peak = Math.max(peak, process.memoryUsage().rss);
-  }, 5);
-  try {
-    await work();
-  } finally {
-    clearInterval(timer);
+const R = (words: string, properties = "") =>
+  `<w:r>${properties ? `<w:rPr>${properties}</w:rPr>` : ""}<w:t xml:space="preserve">${words}</w:t></w:r>`;
+const MC = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"';
+
+/** Documents that test how the two ways of reading agree, each with what both must give. */
+const ALIKE: Record<string, { body: string; styles?: string; sections: Array<{ heading?: string; text: string }> }> = {
+  "a text box (read once, after its paragraph)": {
+    body: `<w:p>${R("Before ")}<mc:AlternateContent ${MC}><mc:Choice Requires="wps"><w:r><w:drawing><wps:txbx xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><w:txbxContent><w:p>${R("Box words")}</w:p></w:txbxContent></wps:txbx></w:drawing></w:r></mc:Choice><mc:Fallback><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml"><v:textbox><w:txbxContent><w:p>${R("Box words")}</w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></mc:Fallback></mc:AlternateContent>${R(" after")}</w:p><w:p>${R("next")}</w:p>`,
+    sections: [{ text: "Before after\n\nBox words\n\nnext" }],
+  },
+  "fields, tabs and breaks": {
+    body: `<w:p>${R("See ")}<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> HYPERLINK "http://x" </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>${R("the link")}<w:r><w:fldChar w:fldCharType="end"/></w:r><w:fldSimple w:instr="PAGE">${R("7")}</w:fldSimple></w:p><w:p>${R("a")}<w:r><w:tab/><w:t>b</w:t><w:br/><w:t>c</w:t><w:cr/><w:t>d</w:t><w:noBreakHyphen/><w:t>e</w:t><w:br w:type="page"/><w:sym w:font="Wingdings" w:char="F04A"/><w:t>f</w:t></w:r></w:p>`,
+    sections: [{ text: "See the link\n\na b\ncd\u2011ef" }],
+  },
+  "headings by name, by the style they are based on and by outline level; Title; hidden by a base style": {
+    styles: `<w:style w:type="paragraph" w:styleId="MyHead"><w:name w:val="My Head"/><w:basedOn w:val="Kop1"/></w:style><w:style w:type="paragraph" w:styleId="Kop1"><w:name w:val="heading 1"/></w:style><w:style w:type="paragraph" w:styleId="Outlined"><w:name w:val="Outlined"/><w:pPr><w:outlineLvl w:val="1"/></w:pPr></w:style><w:style w:type="paragraph" w:styleId="H4"><w:name w:val="heading 4"/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/></w:style><w:style w:type="character" w:styleId="Base"><w:name w:val="Base"/><w:rPr><w:vanish/></w:rPr></w:style><w:style w:type="character" w:styleId="Child"><w:name w:val="Child"/><w:basedOn w:val="Base"/></w:style>`,
+    body: [
+      para("Localised", { style: "Kop1" }),
+      para("one"),
+      para("Based on", { style: "MyHead" }),
+      `<w:p>${R("two ")}${R("HIDDENBYBASE", '<w:rStyle w:val="Child"/>')}</w:p>`,
+      para("By outline", { style: "Outlined" }),
+      para("Four", { style: "H4" }),
+      para("Titled", { style: "Title" }),
+      para("three"),
+    ].join(""),
+    sections: [
+      { heading: "Localised", text: "one" },
+      { heading: "Based on", text: "two" },
+      { heading: "By outline", text: "Four" },
+      { heading: "Titled", text: "three" },
+    ],
+  },
+  "lists and a nested table": {
+    body: `${[para("one", { numId: 1 }), para("two", { numId: 1 }), para("plain")].join("")}<w:tbl><w:tr><w:tc>${para("A1")}</w:tc><w:tc>${para("B1 top")}<w:tbl><w:tr><w:tc>${para("x")}</w:tc><w:tc>${para("y")}</w:tc></w:tr></w:tbl>${para("B1 bottom")}</w:tc></w:tr><w:tr><w:trPr><w:del w:id="5" w:author="A"/></w:trPr><w:tc>${para("GONE")}</w:tc></w:tr><w:tr><w:tc>${para("A2")}</w:tc><w:tc>${para("B2")}</w:tc></w:tr></w:tbl>`,
+    sections: [{ text: "one\ntwo\n\nplain\n\nA1 B1 top\nx y\nB1 bottom\nA2 B2" }],
+  },
+  "a deleted paragraph mark, equations, comments and CDATA": {
+    body: `<w:p><w:pPr><w:rPr><w:del w:id="9" w:author="a"/></w:rPr></w:pPr>${R("first")}</w:p><w:p>${R("second ")}<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:r><m:t>a+b</m:t></m:r></m:oMath><!-- a comment --><w:r><w:t><![CDATA[cdata]]></w:t></w:r></w:p>`,
+    sections: [{ text: "firstsecond" }],
+  },
+};
+
+describe("the two ways of reading a Word document agree", () => {
+  const before = { ...docxLimits };
+  afterEach(() => Object.assign(docxLimits, before));
+
+  for (const [name, { body, styles, sections }] of Object.entries(ALIKE)) {
+    it(`on ${name}`, async () => {
+      const file = write(`alike-${name.replace(/\W+/g, "-")}.docx`, await buildDocx({ body, ...(styles ? { styles } : {}) }));
+      const byMammoth = await extractDocx(file, noProgress);
+      expect(byMammoth.notes).toEqual([]);
+      docxLimits.mammothPartBytes = 0;
+      const byOurselves = await extractDocx(file, noProgress);
+      expect(byOurselves.notes).toHaveLength(1);
+      expect(byMammoth.sections).toEqual(sections);
+      expect(byOurselves.sections).toEqual(sections);
+    });
   }
-  return (peak - base) / (1024 * 1024);
+
+  it("reads with its own reader what mammoth cannot: UTF-16 text", async () => {
+    const xml = documentXml(para("Sixteen bits."));
+    const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(xml.replace('encoding="UTF-8"', 'encoding="UTF-16"'), "utf16le")]);
+    const result = await extractDocx(write("utf16.docx", await buildDocx({ documentXml: utf16 })), noProgress);
+    expect(result.sections).toEqual([{ text: "Sixteen bits." }]);
+  });
+});
+
+describe("the Word reader on hostile XML", () => {
+  const stepsFor = (xml: string) => {
+    tokenizerWork.steps = 0;
+    const tokenizer = new XmlTokenizer({ open() {}, close() {}, text() {} });
+    try {
+      for (let at = 0; at < xml.length; at += 65_536) tokenizer.write(xml.slice(at, at + 65_536));
+      tokenizer.end();
+    } catch {
+      // Refused or not: what is counted is the work done.
+    }
+    return tokenizerWork.steps;
+  };
+
+  it("does work in proportion to what it is given, however a tag is written", () => {
+    const shapes = [
+      (n: number) => `<w:style ${"a".repeat(n)}/>`,
+      (n: number) => `<w:p ${"a=".repeat(n / 2)}>`,
+      (n: number) => `<w:p a${" ".repeat(n)}>`,
+      (n: number) => `<w:p ${'a="'.repeat(n / 3)}>`,
+      (n: number) => `<w:p>${"&#1".repeat(n / 3)}</w:p>`,
+      (n: number) => `<w:p>${"&".repeat(n)}</w:p>`,
+    ];
+    for (const shape of shapes) {
+      const small = stepsFor(shape(20_000));
+      const large = stepsFor(shape(40_000));
+      expect(large / small, shape(8)).toBeLessThan(2.5);
+    }
+    // Attributes are read by hand, one pass.
+    tokenizerWork.steps = 0;
+    expect(attributesOf(` w:val="a" ${"x".repeat(50_000)} w:other='b'`)).toEqual({ val: "a", other: "b" });
+    expect(tokenizerWork.steps).toBeLessThan(150_000);
+  });
+
+  it("refuses a tag longer than any Word writes, and nesting deeper than Word goes", () => {
+    expect(() => {
+      const tokenizer = new XmlTokenizer({ open() {}, close() {}, text() {} });
+      tokenizer.write(`<w:style ${"a".repeat(MOST_TAG)}/>`);
+      tokenizer.end();
+    }).toThrow(NOT_WORD);
+    expect(() => {
+      const tokenizer = new XmlTokenizer({ open() {}, close() {}, text() {} });
+      tokenizer.write("<w:p>".repeat(1000));
+    }).toThrow(NOT_WORD);
+  });
+
+  it("reads a document whose styles are not Word's, without them", async () => {
+    const styles = `<w:style ${"a".repeat(300_000)}/>`;
+    const result = await extractDocx(write("bad-styles.docx", await buildDocx({ styles })), noProgress);
+    expect(result.sections.map((section) => section.text).join(" ")).toContain("Rain is collected from the roof.");
+  });
+
+  it("gives no character a reference names that is not one", () => {
+    expect(decodeEntities("&#0;&#1;&#xD800;&#x110000;&#xFFFE;&#x1F600;&amp;lt;&nbsp;&#9;")).toBe(
+      "\ufffd\ufffd\ufffd\ufffd\ufffd\u{1F600}&lt;&nbsp;\t",
+    );
+  });
+
+  it("knows when the workers' heap limits cannot hold", () => {
+    expect(workerHeapLimitsHold([], "--use-openssl-ca")).toBe(true);
+    expect(workerHeapLimitsHold([], "--use-openssl-ca --max-old-space-size=8192")).toBe(false);
+    expect(workerHeapLimitsHold(["--max_old_space_size=4096"], "")).toBe(false);
+  });
+});
+
+/**
+ * Reads a document in the extraction worker in a child process started without
+ * `--max-old-space-size` (which, set for a process, overrides every worker's heap limit), and
+ * gives the most memory the process took above where it began, in MB, and what came of it.
+ */
+function readInChild(file: string): { limitsHold: boolean; peakMb: number; notes?: string[]; sections?: number; error?: string } {
+  const nodeOptions = (process.env.NODE_OPTIONS ?? "")
+    .split(/\s+/)
+    .filter((flag) => flag && !/^--max[-_]old[-_]space[-_]size/.test(flag))
+    .join(" ");
+  const output = execFileSync(process.execPath, [path.join(import.meta.dirname, "fixtures/documents/peak-rss.ts"), file], {
+    env: { ...process.env, NODE_OPTIONS: nodeOptions },
+    encoding: "utf8",
+    timeout: 120_000,
+  });
+  return JSON.parse(output.trim().split("\n").at(-1)!);
 }
 
 describe("the memory a Word document takes to read, in the worker as the server reads it", () => {
-  const read = (file: string) => runExtraction({ filePath: file, kind: "docx", maxPdfPages: 0 }, { signal: new AbortController().signal });
-  // A table is the costliest shape for mammoth (measured 191 MB at its limit; a reading stays under about 300 MB).
+  // A table is the costliest shape for mammoth (measured 142 to 191 MB at its limit; a reading is held under 300 MB).
   const tableOf = (bytes: number) => {
     const cell = "<w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc>";
     const row = `<w:tr>${cell.repeat(6)}</w:tr>`;
     return documentXml(`<w:tbl>${row.repeat(Math.floor(bytes / row.length))}</w:tbl>`);
   };
+  const within = (file: string, check: (outcome: ReturnType<typeof readInChild>) => void) => {
+    const outcome = readInChild(file);
+    expect(outcome.limitsHold).toBe(true);
+    check(outcome);
+    expect(outcome.peakMb).toBeLessThan(300);
+  };
 
   it("stays under 300 MB for a document at mammoth's limit", async () => {
     const file = write("at-limit.docx", await buildDocx({ documentXml: tableOf(docxLimits.mammothPartBytes - 4096) }));
-    const peak = await peakWhile(async () => {
-      const result = await read(file);
-      expect(result.notes).toEqual([]);
-    });
-    expect(peak).toBeLessThan(300);
-  }, 60_000);
+    within(file, (outcome) => expect(outcome.notes).toEqual([]));
+  }, 120_000);
 
   it("stays under 300 MB for a large document, read a piece at a time", async () => {
     const cell = "<w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc>";
     const words = para("Word word word, a sentence of an ordinary length for a report.");
     const body = `${words.repeat(60_000)}<w:tbl>${`<w:tr>${cell.repeat(6)}</w:tr>`.repeat(30_000)}</w:tbl>`;
     const file = write("large-memory.docx", await buildDocx({ documentXml: documentXml(body) }));
-    const peak = await peakWhile(async () => {
-      const result = await read(file);
-      expect(result.notes[0]).toMatch(/read as text/);
-    });
-    expect(peak).toBeLessThan(300);
-  }, 60_000);
+    within(file, (outcome) => expect(outcome.notes?.[0]).toMatch(/read as text/));
+  }, 120_000);
+
+  it("stays under 300 MB for two million empty paragraphs and for a row of a million and a half cells", async () => {
+    const paragraphs = write("empty-paragraphs.docx", await buildDocx({ documentXml: documentXml("<w:p></w:p>".repeat(2_000_000)) }));
+    within(paragraphs, (outcome) => expect(outcome.notes?.[0]).toMatch(/only the first part/));
+    const cells = write(
+      "wide-row.docx",
+      await buildDocx({ documentXml: documentXml(`<w:tbl><w:tr>${"<w:tc><w:p/></w:tc>".repeat(1_500_000)}</w:tr></w:tbl>`) }),
+    );
+    within(cells, (outcome) => expect(outcome.notes?.[0]).toMatch(/only the first part/));
+    // Opened and never closed: refused once deeper than Word goes.
+    const unclosed = write("unclosed.docx", await buildDocx({ documentXml: documentXml("<w:p>".repeat(2_000_000)) }));
+    within(unclosed, (outcome) => expect(outcome.error).toBe(NOT_WORD));
+  }, 300_000);
 });
 
 describe("Word documents in the library", () => {
