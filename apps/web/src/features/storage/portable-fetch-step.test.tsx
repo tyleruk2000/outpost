@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ContactsChoice, fetchSummary } from "./portable-drive";
-import { emptyWords, FetchStep, totalWords } from "./portable-fetch-step";
+import { emptyWords, FetchStep, fat32Words, totalWords } from "./portable-fetch-step";
 
 const GB = 1_000_000_000;
 
@@ -208,6 +208,66 @@ describe("adding up sizes", () => {
     show();
     await userEvent.click(await screen.findByRole("checkbox", { name: "Field guide" }));
     expect(screen.getByTestId("fetch-total")).toHaveTextContent("To download: 1 item, size not known.");
+  });
+});
+
+describe("what FAT32 cannot hold", () => {
+  it("names what is 4 GB or larger, and what has no known size, on a drive whose format is not known", () => {
+    expect(fat32Words([{ name: "Big", bytes: 5 * GB }], false)).toEqual([
+      "“Big” is 4 GB or larger: a drive formatted as FAT32 cannot hold it. exFAT can.",
+    ]);
+    expect(
+      fat32Words(
+        [
+          { name: "A", bytes: null },
+          { name: "B", bytes: null },
+          { name: "Small", bytes: GB },
+        ],
+        false,
+      ),
+    ).toEqual(["Size not known for “A”, “B”: they may not fit a drive formatted as FAT32, which holds no file of 4 GB or more."]);
+    expect(fat32Words([{ name: "Small", bytes: GB }], false)).toEqual([]);
+  });
+
+  it("on a FAT32 drive, names only what has no known size (the plan stops what is too large)", () => {
+    expect(
+      fat32Words(
+        [
+          { name: "A", bytes: null },
+          { name: "Big", bytes: 5 * GB },
+        ],
+        true,
+      ),
+    ).toEqual(["Size not known for “A”: it may not fit this drive, which is formatted as FAT32 and holds no file of 4 GB or more."]);
+  });
+
+  it("says so in the step", async () => {
+    serve({
+      fetchable: catalogue({
+        groups: [
+          {
+            slug: "guides",
+            label: "Guides",
+            entries: [
+              {
+                id: "guide",
+                name: "Field guide",
+                publisher: "Somebody",
+                kind: "document",
+                format: "pdf",
+                sizeBytes: null,
+                sizeIsEstimate: false,
+                license: "CC BY 4.0",
+                licenseNote: null,
+              },
+            ],
+          },
+        ],
+      }),
+    });
+    show();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Field guide" }));
+    expect(screen.getByText(/Size not known for “Field guide”: it may not fit a drive formatted as FAT32/)).toBeInTheDocument();
   });
 });
 

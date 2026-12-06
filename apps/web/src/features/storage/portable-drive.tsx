@@ -32,7 +32,7 @@ import { usePageVisible } from "@/lib/page-visible";
 import { cn, formatDate, plural } from "@/lib/utils";
 import { FolderPicker, type PickedFolder } from "./folder-picker";
 import { CheckRow, dialogColumn, phoneSheet, phoneSheetFooter, SwitchRow } from "./parts";
-import { FetchStep, totalWords, useDriveFetched } from "./portable-fetch-step";
+import { FetchStep, fat32Words, totalWords, useDriveFetched } from "./portable-fetch-step";
 
 const steps = ["Where", "What to take", "Also get for this drive", "Check and write"] as const;
 const CHECK = steps.length - 1;
@@ -536,6 +536,16 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
                   {warning}
                 </Notice>
               ))}
+              {data.fileSystem === "fat"
+                ? fat32Words(
+                    data.fetch.filter((item) => !item.alreadyOnDrive).map((item) => ({ name: item.title, bytes: item.bytes })),
+                    true,
+                  ).map((line) => (
+                    <Notice key={line} tone="warning" icon={<TriangleAlert />}>
+                      {line}
+                    </Notice>
+                  ))
+                : null}
               {data.target.isOutpostDrive ? (
                 <label
                   htmlFor="replace-existing"
