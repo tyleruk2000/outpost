@@ -597,7 +597,9 @@ describe("barometer readings", () => {
     const csv = await app.api("GET", `/api/weather/readings/export?from=${day(11, 0)}&to=${day(13, 0)}`);
     expect(csv.status).toBe(200);
     expect(csv.headers["content-type"]).toMatch(/text\/csv/);
-    expect(csv.headers["content-disposition"]).toBe('attachment; filename="barometer-readings-2026-11-11-to-2026-11-12.csv"');
+    expect(csv.headers["content-disposition"]).toBe(
+      `attachment; filename="barometer-readings-2026-11-11-to-2026-11-12.csv"; filename*=UTF-8''barometer-readings-2026-11-11-to-2026-11-12.csv`,
+    );
     expect(String(csv.body).split("\r\n")).toEqual([
       "time,pressure,unit,height_m,wind_from,sea_level_hpa,note,origin",
       "2026-11-11T09:00:00Z,1021,hPa,0,,1021.0,,typed",

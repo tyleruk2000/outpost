@@ -427,7 +427,7 @@ describe("backups protected by a passphrase", () => {
     expect(fs.readFileSync(path.join(w.folder, plain.name)).subarray(0, 2).toString("ascii")).toBe("PK");
     const download = await w.app.app.inject({ method: "GET", url: "/api/backup/download", headers: { host: "localhost" } });
     expect(download.headers["content-type"]).toBe("application/zip");
-    expect(download.headers["content-disposition"]).toMatch(/\.zip"$/);
+    expect(download.headers["content-disposition"]).toMatch(/filename="[^"]+\.zip";/);
     expect(download.rawPayload.subarray(0, 2).toString("ascii")).toBe("PK");
   });
 
@@ -462,7 +462,7 @@ describe("backups protected by a passphrase", () => {
     // The download from Settings is protected the same way.
     const download = await source.app.app.inject({ method: "GET", url: "/api/backup/download", headers: { host: "localhost" } });
     expect(download.headers["content-type"]).toBe("application/vnd.outpost.backup");
-    expect(download.headers["content-disposition"]).toMatch(/\.zip\.enc"$/);
+    expect(download.headers["content-disposition"]).toMatch(/filename="[^"]+\.zip\.enc";/);
     expect(download.rawPayload.subarray(0, 8).equals(MAGIC)).toBe(true);
     const stored = await source.app.app.inject({
       method: "GET",

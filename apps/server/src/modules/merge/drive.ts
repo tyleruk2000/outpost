@@ -21,7 +21,7 @@ import type { DriveInspection, DriveSource } from "@outpost/shared";
 import Database from "better-sqlite3";
 import type { Config } from "../../config.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
-import { isInside, resolveInside } from "../../core/fs-safe.ts";
+import { isInside, openRegularFile, readRegularFile, resolveInside } from "../../core/fs-safe.ts";
 import { isInsideRoots } from "../storage/service.ts";
 
 type Sqlite = InstanceType<typeof Database>;
@@ -138,7 +138,9 @@ export async function inspectDrive(config: Config, input: string): Promise<Drive
     return none("This folder's description of itself is not one Outpost wrote, so it was not read.");
   let manifest: DriveManifest;
   try {
-    manifest = JSON.parse(await fs.promises.readFile(path.join(target, MANIFEST), "utf8")) as DriveManifest;
+    // At its own name, never through a link put there since it was looked at.
+    const bytes = await readRegularFile(path.join(target, MANIFEST), MAX_MANIFEST_BYTES);
+    manifest = JSON.parse(bytes.toString("utf8").replace(/^\uFEFF/, "")) as DriveManifest;
   } catch {
     return none("This folder's description of itself could not be read. The drive may be damaged.");
   }
@@ -246,8 +248,10 @@ export async function stageDatabase(input: {
 
   let done = 0;
   const copy = async (from: string, name: string) => {
+    // Opened at its own name as a regular file: what `fileInside` checked is what is read.
+    const { handle } = await openRegularFile(from);
     await pipeline(
-      fs.createReadStream(from, { highWaterMark: 1024 * 1024 }),
+      handle.createReadStream({ highWaterMark: 1024 * 1024 }),
       async function* (source) {
         for await (const chunk of source) {
           done += (chunk as Buffer).length;

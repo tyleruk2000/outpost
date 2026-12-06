@@ -78,8 +78,10 @@ export async function registerShares(app: FastifyInstance, ctx: AppContext): Pro
     return shares.disconnect(request.params.id, { confirm: body?.confirm === true });
   });
 
-  app.delete<{ Params: { id: string }; Querystring: { confirm?: string } }>("/api/storage/shares/:id", async (request) => {
-    await shares.forget(request.params.id, { confirm: request.query.confirm === "true" });
+  const forgetQuery = z.object({ confirm: z.string().max(10).optional() });
+  app.delete<{ Params: { id: string } }>("/api/storage/shares/:id", async (request) => {
+    const query = forgetQuery.parse(request.query);
+    await shares.forget(request.params.id, { confirm: query.confirm === "true" });
     return { ok: true };
   });
 

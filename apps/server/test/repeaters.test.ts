@@ -868,7 +868,9 @@ describe("repeaters API", () => {
     const response = await app.api<string>("GET", "/api/repeaters/export?format=chirp&near=54.5,-3.1&withinKm=200");
     expect(response.status).toBe(200);
     expect(response.headers["content-type"]).toContain("text/csv");
-    expect(response.headers["content-disposition"]).toMatch(/^attachment; filename="repeaters-chirp-\d{4}-\d{2}-\d{2}\.csv"$/);
+    expect(response.headers["content-disposition"]).toMatch(
+      /^attachment; filename="repeaters-chirp-\d{4}-\d{2}-\d{2}\.csv"; filename\*=UTF-8''repeaters-chirp-\d{4}-\d{2}-\d{2}\.csv$/,
+    );
     expect(response.headers["content-security-policy"]).toBe("sandbox; default-src 'none'");
     expect(response.headers["x-outpost-repeater-count"]).toBe("6");
 

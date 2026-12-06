@@ -30,6 +30,7 @@ import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
 import { createHttpClient, USER_AGENT } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
+import { contentDisposition } from "../documents/http.ts";
 import { createRepeaterFetchClient } from "./fetch.ts";
 import { createRepeatersService, type ImportOptions, type RepeatersService, type RepeaterUpload } from "./service.ts";
 import { loadRepeaterSources } from "./sources.ts";
@@ -285,7 +286,7 @@ export async function registerRepeaters(app: FastifyInstance, ctx: AppContext): 
     return (
       reply
         .header("Content-Type", "text/csv; charset=utf-8")
-        .header("Content-Disposition", `attachment; filename="${file.filename}"`)
+        .header("Content-Disposition", contentDisposition("attachment", file.filename))
         .header("X-Outpost-Repeater-Count", String(file.count))
         // Rows from somebody else's file: never to be drawn as a page in Outpost's origin.
         .header("Content-Security-Policy", "sandbox; default-src 'none'")
