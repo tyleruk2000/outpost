@@ -35,6 +35,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   in the streets service's own container, counts as such work while the service builds,
   so that building routes or reading a country file does not start beside it when memory
   is low.
+- One Outpost to a data folder: a second server started on a folder in use stops before
+  it opens anything there, with "Outpost is already running with this data folder" and
+  the address of the one running, and a non-zero exit. A portable drive's launcher
+  started twice opens the running one in the browser instead. The lock is the operating
+  system's and goes with the process, so a crash or power cut never leaves Outpost
+  refusing to start.
 - Live updates to the browser over one server-sent-events stream.
 - An orderly stop on SIGTERM or SIGINT: stop accepting, end live streams, give requests
   three seconds, stop jobs so they resume, close the database; exit anyway after eight

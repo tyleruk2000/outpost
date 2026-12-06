@@ -49,6 +49,13 @@ concurrency. Rows survive restarts; whatever was running is queued again and res
 from what is on disk. Progress reaches the browser over one server-sent-events stream.
 A Redis-and-workers job server would be the wrong weight for a single node on a Pi.
 
+**One server to a data folder.** Before it reads anything in the data folder (a restore
+waiting, migrations, the jobs left running) the server takes SQLite's exclusive lock on
+`instance.lock` there and holds it until it stops (`core/instance-lock.ts`). The
+operating system lets go of it when the process ends, however it ends, so a stale lock
+cannot block a start. A second server on the same folder stops with a message naming the
+address of the first, read from `instance.json`.
+
 **Stopping** is one path for a signal and a self-restart (`core/stop.ts`, close hooks in
 `app.ts`): stop accepting; abort `ctx.stopping`, which ends never-ending responses; give
 requests in flight `DRAIN_LIMIT_MS`, then close them; stop jobs with reason "shutdown"

@@ -211,11 +211,14 @@ describe("the built-in embedding model: what does not need its files", () => {
   });
 
   it("treats the old in-process setting as the built-in model", async () => {
-    const app = await testApp();
+    // Its folder stays when it stops, for the next start (it is removed when the file's tests end).
+    const app = await createTestApp();
     // An installation that had chosen the provider this one replaces.
     const store = app.ctx.sqlite.prepare("INSERT INTO settings (key, value, updated_at) VALUES (?, ?, 0)");
     store.run("search.semantic.provider", JSON.stringify("transformers"));
     store.run("search.semantic.enabled", JSON.stringify(true));
+    // Stopped first: one Outpost to a data folder.
+    await app.app.close();
     const reopened = await createTestApp({}, app.dir);
     cleanups.push(() => reopened.app.close());
     expect((await reopened.api("GET", "/api/settings")).body.settings).toMatchObject({

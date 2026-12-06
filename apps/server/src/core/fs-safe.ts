@@ -244,3 +244,63 @@ export async function sizeOnDisk(target: string): Promise<number> {
   }
   return total;
 }
+
+/**
+ * Writes a small file of Outpost's own state (a record, a token, a table it keeps) so that
+ * a power cut leaves the old whole or the new whole, never part of either: written under a
+ * temporary name (the one `writeOwnFile` uses), handed to the disk, renamed over the old,
+ * and the folder's list of names handed to the disk after it. Never follows a link at the
+ * temporary name. For files of a few kilobytes to a few megabytes; large ones are streamed.
+ */
+export function writeStateFileSync(file: string, data: string | Uint8Array, mode = 0o644): void {
+  const folder = path.dirname(file);
+  const temporary = path.join(folder, `.${path.basename(file).slice(0, 80)}.${randomUUID()}.tmp`);
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(temporary, CREATE_NEW_NO_FOLLOW, mode);
+    fs.writeFileSync(fd, data);
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);
+    fd = undefined;
+    fs.renameSync(temporary, file);
+  } catch (error) {
+    if (fd !== undefined) fs.closeSync(fd);
+    fs.rmSync(temporary, { force: true });
+    throw error;
+  }
+  syncFolder(folder);
+}
+
+/** `writeStateFileSync`, without holding the event loop while the disk answers. */
+export async function writeStateFile(file: string, data: string | Uint8Array, mode = 0o644): Promise<void> {
+  const folder = path.dirname(file);
+  const temporary = path.join(folder, `.${path.basename(file).slice(0, 80)}.${randomUUID()}.tmp`);
+  let handle: fs.promises.FileHandle | undefined;
+  try {
+    handle = await fs.promises.open(temporary, CREATE_NEW_NO_FOLLOW, mode);
+    await handle.writeFile(data);
+    await handle.sync();
+    await handle.close();
+    handle = undefined;
+    await fs.promises.rename(temporary, file);
+  } catch (error) {
+    await handle?.close().catch(() => undefined);
+    await fs.promises.rm(temporary, { force: true }).catch(() => undefined);
+    throw error;
+  }
+  syncFolder(folder);
+}
+
+/** Hands a folder's list of names to the disk. Windows cannot open a folder for this, and needs not. */
+function syncFolder(folder: string): void {
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(folder, "r");
+    fs.fsyncSync(fd);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== "EISDIR" && code !== "EPERM" && code !== "EACCES" && code !== "EINVAL") throw error;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}

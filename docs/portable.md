@@ -153,6 +153,8 @@ connection. Mirrors: `OUTPOST_NODE_DIST_URL`, `OUTPOST_KIWIX_DIST_URL`.
 A terminal window stays open while Outpost runs and the browser opens
 <http://localhost:8080>. If 8080 is taken, it tries the next twenty ports and opens the
 one it got (or set `OUTPOST_PORT`). Close the window or press Ctrl+C before unplugging.
+Started a second time while it runs, the launcher opens the one already running in the
+browser instead of starting another.
 On a computer the drive was not made for, the launcher says so.
 
 Search by meaning works from the drive on every platform with no connection. Settings

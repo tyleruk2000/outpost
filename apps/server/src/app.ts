@@ -14,6 +14,7 @@ import type { AppContext, Services } from "./core/context.ts";
 import { AppError } from "./core/errors.ts";
 import { EventBus } from "./core/events.ts";
 import { registerRequestGuard } from "./core/guard.ts";
+import { type InstanceLock, takeInstanceLock } from "./core/instance-lock.ts";
 import { JobQueue } from "./core/jobs.ts";
 import { registerReaderLocale } from "./core/locale.ts";
 import { isBundled } from "./core/paths.ts";
@@ -83,10 +84,24 @@ export function serializeRequest(request: FastifyRequest): Record<string, unknow
 export interface BuiltApp {
   app: FastifyInstance;
   ctx: AppContext;
+  /** This server's hold on its data folder, let go of when it closes (core/instance-lock.ts). */
+  instance: InstanceLock;
 }
 
+/** Throws `AlreadyRunning` (core/instance-lock.ts) when another Outpost has the data folder. */
 export async function buildApp(config: Config): Promise<BuiltApp> {
   fs.mkdirSync(config.dataDir, { recursive: true });
+  // Before anything reads or changes the folder: a restore that is waiting, migrations, the jobs left running.
+  const instance = takeInstanceLock(config.dataDir);
+  try {
+    return await assemble(config, instance);
+  } catch (error) {
+    instance.release();
+    throw error;
+  }
+}
+
+async function assemble(config: Config, instance: InstanceLock): Promise<BuiltApp> {
   for (const root of config.storageRoots.slice(0, 1)) fs.mkdirSync(root, { recursive: true });
 
   const app = Fastify({
@@ -249,8 +264,12 @@ export async function buildApp(config: Config): Promise<BuiltApp> {
     } catch (error) {
       app.log.warn({ err: error }, "the database could not be tuned before closing");
     }
-    sqlite.close();
+    try {
+      sqlite.close();
+    } finally {
+      instance.release();
+    }
   });
 
-  return { app, ctx };
+  return { app, ctx, instance };
 }
