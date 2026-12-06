@@ -337,7 +337,9 @@ describe("the reader proxy", () => {
       const response = await get(app, `/kiwix/open/content/${BOOK}/Bowline`, { host });
       expect(response.statusCode, host).toBe(200);
       const csp = String(response.headers["content-security-policy"]);
-      expect(csp, host).toContain(`frame-ancestors 'self' http://${host};`);
+      expect(csp, host).toContain("; frame-ancestors 'self'; ");
+      // Nothing taken from the request goes into the rule: 'self' is the page's own address, however it was reached.
+      expect(csp.split("frame-ancestors")[1]?.split(";")[0], host).toBe(" 'self'");
       // The sandbox and the rest of the policy are as they were.
       expect(csp, host).toContain(`default-src 'self' http://${host} data: blob:`);
       expect(csp, host).toContain("sandbox allow-scripts");
@@ -345,7 +347,7 @@ describe("the reader proxy", () => {
     }
     // Files the page loads carry the same rule.
     const file = await get(app, `/kiwix/open/content/${BOOK}/image.webp`);
-    expect(String(file.headers["content-security-policy"])).toContain("frame-ancestors 'self' http://localhost;");
+    expect(String(file.headers["content-security-policy"])).toContain("; frame-ancestors 'self'; ");
   });
 
   it("has the page's script report only to the window at the page's own origin", async () => {

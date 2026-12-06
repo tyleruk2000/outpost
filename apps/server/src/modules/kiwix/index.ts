@@ -1104,12 +1104,9 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
         if (value) reply.header(name, value);
       }
       reply
-        // Framed only by Outpost's own screens: by the origin the page was opened at ('self'),
-        // and by the one this request names, so a page on another site cannot show it.
-        .header(
-          "Content-Security-Policy",
-          `default-src 'self' ${origin} data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self' ${origin}; ${SANDBOX}`,
-        )
+        // Framed only by Outpost's own screens, so a page on another site cannot show it. 'self' is
+        // the page's own address, however it was reached (LAN address, host name, Tailscale, a proxy).
+        .header("Content-Security-Policy", `default-src 'self' ${origin} data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'; ${SANDBOX}`)
         .header("Referrer-Policy", "no-referrer")
         .header("Vary", "Origin")
         .header("X-Content-Type-Options", "nosniff")
