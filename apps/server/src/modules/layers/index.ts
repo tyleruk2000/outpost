@@ -229,8 +229,10 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
   /** Reads Geofabrik's list of regions, on a press: one file of about 500 kB. */
   app.post("/api/reference/regions", async (_request, reply) => service.refreshRegions(gone(reply)));
 
-  app.delete<{ Params: { id: string }; Querystring: { deleteFiles?: string } }>("/api/reference/packs/:id", async (request) => {
-    await service.remove(request.params.id, request.query.deleteFiles === "1" || request.query.deleteFiles === "true");
+  const removeQuery = z.object({ deleteFiles: z.string().max(10).optional() });
+  app.delete<{ Params: { id: string } }>("/api/reference/packs/:id", async (request) => {
+    const { deleteFiles } = removeQuery.parse(request.query);
+    await service.remove(request.params.id, deleteFiles === "1" || deleteFiles === "true");
     return { ok: true };
   });
 
