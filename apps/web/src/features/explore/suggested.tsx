@@ -13,7 +13,6 @@ import { Skeleton } from "@/components/ui/misc";
 import { HomeAsOf, useHome } from "@/features/households/home";
 import { useCatalogue } from "@/features/layers/data";
 import { useMapOverview, useMapRegions } from "@/features/maps/data";
-import { NoHomePlace } from "@/features/maps/home-place";
 import { type Suggestions, suggestionsFor } from "./suggestions";
 
 export function useSuggestions(entries: CatalogEntryDto[]): { suggestions: Suggestions | null; pending: boolean } {
@@ -51,15 +50,16 @@ export function SuggestedForHome({
   const { home } = useHome();
   if (pending) return <Skeleton className="mb-6 h-24" />;
   if (!suggestions) return null;
+  // With no home there is nothing to suggest: one line, not a section above the collections (on a phone it put the
+  // first collection a screen and a half down).
   if (suggestions.state === "no-home")
     return (
-      <section aria-labelledby="suggested-title" className="mb-6">
-        <h2 id="suggested-title" className="text-lead font-semibold text-ink">
-          Suggested for where you live
-        </h2>
-        <p className="mt-1 text-small text-ink-muted">Explore suggests maps, place names and sources for the country Home is in.</p>
-        <NoHomePlace className="mt-1" />
-      </section>
+      <p data-testid="suggested-no-home" className="mb-6 text-small text-ink-muted">
+        Suggestions for where you live need a home.{" "}
+        <Link to="/prepare/households" className="text-primary underline underline-offset-2">
+          Set a home
+        </Link>
+      </p>
     );
   if (suggestions.state === "no-country")
     return (

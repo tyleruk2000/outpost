@@ -87,6 +87,23 @@ test.describe("Radio's charts on a phone", () => {
   });
 });
 
+test.describe("Explore on a phone with no home set", () => {
+  test("says so in one line with a link to set one, and the first collection is on the first screen", async ({ page }) => {
+    await page.goto("/explore");
+    await expect(page.getByRole("heading", { level: 1, name: "Explore" })).toBeVisible();
+    const line = page.getByTestId("suggested-no-home");
+    await expect(line.or(page.getByRole("heading", { name: /^Suggested for / }))).toBeVisible();
+    // Another test on this server may have set a home; then there is no line to measure.
+    test.skip(!(await line.isVisible()), "a home is set on this server");
+    await expect(line.getByRole("link", { name: "Set a home" })).toBeVisible();
+    const lineHeight = await line.evaluate((element) => Number.parseFloat(getComputedStyle(element).lineHeight));
+    expect((await line.boundingBox())!.height).toBeLessThanOrEqual(lineHeight * 2 + 1);
+    const first = page.getByRole("heading", { level: 2, name: "Wikipedia and encyclopedias" });
+    await expect(first).toBeVisible();
+    expect((await first.boundingBox())!.y).toBeLessThan(844);
+  });
+});
+
 test.describe("How search works at 200% text on a phone", () => {
   test("cuts no label of a figure at the drawing's edge", async ({ page }) => {
     await page.addInitScript(() => {

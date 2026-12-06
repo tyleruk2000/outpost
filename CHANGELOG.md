@@ -900,6 +900,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   with nothing to scroll sideways. Wider screens keep the tables. On an hour chart the name
   of a level ("SSB voice needs 45 dB") moves clear of the lines, or under the chart where
   no place in it is clear.
+- **Explore** with no home set: "Suggested for where you live" is one line with a link to
+  set a home, so the collections start on the first screen of a phone.
 
 ### Fixed
 

@@ -91,6 +91,17 @@ describe("Explore", () => {
     expect(nav.slice(0, 4)).toEqual(["All collections", "Wikipedia and encyclopedias", "Medicine and first aid", "Offline maps"]);
   });
 
+  it("with no home set, says in one line that suggestions need one, with a link to set it, and no section of its own", async () => {
+    serve();
+    renderScreen(<ExplorePage />, "/explore");
+    await screen.findByRole("heading", { name: "Knots by Wikipedia" });
+    const line = await screen.findByTestId("suggested-no-home");
+    expect(line.tagName).toBe("P");
+    expect(line).toHaveTextContent("Suggestions for where you live need a home.");
+    expect(within(line).getByRole("link", { name: "Set a home" })).toHaveAttribute("href", "/prepare/households");
+    expect(screen.queryByRole("heading", { name: "Suggested for where you live" })).not.toBeInTheDocument();
+  });
+
   it("filters as the person types and can clear the filter again", async () => {
     serve();
     renderScreen(<ExplorePage />, "/explore");
