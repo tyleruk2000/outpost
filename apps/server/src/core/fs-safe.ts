@@ -343,6 +343,33 @@ export async function readRegularFile(file: string, maxBytes: number): Promise<B
   }
 }
 
+/**
+ * The whole of a small file of Outpost's own, read at once without waiting: by its own name,
+ * not through a link, only if it is a regular file (never a pipe, which would hold the read),
+ * and refused, unread past the limit, when it is over `maxBytes`. Throws when it cannot.
+ */
+export function readSmallRegularFileSync(file: string, maxBytes: number): Buffer {
+  const fd = fs.openSync(file, READ_NO_FOLLOW);
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile()) throw replacedByNonFile();
+    const tooLarge = () => new AppError("too_large", `${path.basename(file)} is too large to be Outpost's own file, so it was not read.`);
+    if (stat.size > maxBytes) throw tooLarge();
+    // To one byte past the limit, whatever the size said: a file can grow.
+    const buffer = Buffer.alloc(maxBytes + 1);
+    let length = 0;
+    for (;;) {
+      const bytesRead = fs.readSync(fd, buffer, length, buffer.length - length, length);
+      if (bytesRead === 0) break;
+      length += bytesRead;
+      if (length > maxBytes) throw tooLarge();
+    }
+    return buffer.subarray(0, length);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 /** True when anything at all is at `target`, a dangling link included (lstat, not access). */
 export async function entryExists(target: string): Promise<boolean> {
   try {

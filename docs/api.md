@@ -132,7 +132,7 @@ Types: `system.ts`, `common.ts`, `device.ts`.
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/health` | `{ status: "ok", version }`. |
+| `GET /api/health` | `{ status: "ok", version }`. With `?challenge=<32 to 128 hex digits>`, also `proof`: an HMAC of the challenge keyed by the token in `<data directory>/instance.json`, which a second start checks before it opens this server in the browser. |
 | `GET /api/system` | `SystemInfo`: version, platform, memory, load, database size, `lanAccess`, jobs per queue. |
 | `GET /api/events` | The live event stream. |
 | `POST /api/system/restart` | Exits so the supervisor starts it again (applies a staged restore). Local only; `409` unless started with `OUTPOST_SUPERVISED=true`. |

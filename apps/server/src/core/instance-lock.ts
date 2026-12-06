@@ -20,15 +20,18 @@
  * Network shares, and some container bind mounts, may not pass a lock on to other computers
  * or containers; the data folder belongs on a local disk (docs/deployment.md).
  *
- * Beside it, `instance.json` says how the running one is getting on: "starting" from the
- * moment it has the lock, then the address it answers at. A second start reads it only while
- * the lock is held by another process, to name that one, wait for it, or open it.
+ * Beside it, `instance.json` (the owner's alone) says how the running one is getting on:
+ * "starting" from the moment it has the lock, then the address it answers at, and a token
+ * made fresh for the run. A second start reads it only while the lock is held by another
+ * process, to name that one, wait for it, or open it, and opens it only once the server at
+ * that address proves it knows the token (`/api/health?challenge=`).
  */
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { AppError } from "./errors.ts";
-import { allowOpening, keepFromOpening, writeOwnFileSync } from "./fs-safe.ts";
+import { allowOpening, keepFromOpening, readSmallRegularFileSync, writeOwnFileSync } from "./fs-safe.ts";
 
 export const LOCK_FILE = "instance.lock";
 export const INSTANCE_FILE = "instance.json";
@@ -43,7 +46,23 @@ export interface InstanceRecord {
   state: "starting" | "ready";
   /** Checked and rewritten (`safeAddress`), or null. */
   address: string | null;
+  /**
+   * A secret made fresh by each run and kept only here (the file is the owner's alone), so a
+   * second start can ask the server at `address` to prove it is the one holding the folder
+   * (`proofFor`). Never sent anywhere itself.
+   */
+  token: string | null;
 }
+
+const TOKEN = /^[0-9a-f]{64}$/;
+
+/** What the Outpost holding the folder answers a second start's challenge with: shows it knows the token, gives the token away to nobody. */
+export function proofFor(token: string, challenge: string): string {
+  return createHmac("sha256", token).update(`outpost-instance:${challenge}`).digest("hex");
+}
+
+/** A challenge a health check takes: hex, of a length worth proving against. */
+export const CHALLENGE = /^[0-9a-f]{32,128}$/;
 
 /** Thrown when another Outpost holds the data folder. */
 export class AlreadyRunning extends Error {
@@ -71,6 +90,8 @@ function alreadyRunningMessage(dataDir: string, address: string | null): string 
 export interface InstanceLock {
   /** Records where this server answers, for a second start. Never throws: a full disk only costs the second start the address. */
   noteAddress(address: string): void;
+  /** The answer to a second start's challenge (`proofFor` with this run's token). */
+  prove(challenge: string): string;
   /** Lets go of the folder. Safe to call more than once; never throws. */
   release(): void;
 }
@@ -103,14 +124,23 @@ export function serverAddress(host: string, port: number): string {
   return host.includes(":") ? `http://[${host}]:${port}` : `http://${host}:${port}`;
 }
 
-/** What instance.json says, checked; null when there is none or it cannot be read. */
+/** The most instance.json is read to: what Outpost writes there is well under it. */
+const RECORD_LIMIT = 4096;
+
+/**
+ * What instance.json says, checked; null when there is none or it cannot be read: also when it
+ * is a link, not a regular file, or larger than Outpost ever writes it.
+ */
 export function readInstanceRecord(dataDir: string): InstanceRecord | null {
   try {
-    const raw = JSON.parse(fs.readFileSync(path.join(dataDir, INSTANCE_FILE), "utf8")) as Record<string, unknown>;
+    const text = readSmallRegularFileSync(path.join(dataDir, INSTANCE_FILE), RECORD_LIMIT).toString("utf8");
+    const raw = JSON.parse(text) as Record<string, unknown>;
+    if (!raw || typeof raw !== "object") return null;
     return {
       pid: Number.isSafeInteger(raw.pid) && (raw.pid as number) > 0 ? (raw.pid as number) : null,
       state: raw.state === "ready" ? "ready" : "starting",
       address: safeAddress(raw.address),
+      token: typeof raw.token === "string" && TOKEN.test(raw.token) ? raw.token : null,
     };
   } catch {
     return null;
@@ -145,15 +175,17 @@ export function takeInstanceLock(dataDir: string, warn: (message: string) => voi
       );
     }
   };
+  const token = randomBytes(32).toString("hex");
   // What an earlier run said is not true of this one.
-  write({ pid: process.pid, state: "starting", address: null });
+  write({ pid: process.pid, state: "starting", address: null, token });
   let released = false;
 
   return {
     noteAddress(address) {
       if (released) return;
-      write({ pid: process.pid, state: "ready", address: safeAddress(address) });
+      write({ pid: process.pid, state: "ready", address: safeAddress(address), token });
     },
+    prove: (challenge) => proofFor(token, challenge),
     release() {
       if (released) return;
       released = true;
@@ -237,13 +269,23 @@ export function driveRunning(dataDir: string, ownDataDir: string): boolean {
 /** What building onto, or merging from, a drive whose own Outpost is running is refused with. */
 export const DRIVE_RUNNING_MESSAGE = "Outpost is running from this drive. Stop it there first (close its window), then try again.";
 
-/** Whether an Outpost answers at `address`, asked once with a short limit. */
-export async function answersAt(address: string, timeoutMs = 1000): Promise<boolean> {
+/**
+ * Whether the Outpost holding the folder answers at `address`, asked once with a short limit:
+ * it must answer a fresh challenge with the proof only the holder of `token` can give, so
+ * whatever else may have taken that address is never opened as Outpost.
+ */
+export async function answersAt(address: string, token: string | null, timeoutMs = 1000): Promise<boolean> {
+  if (!token) return false;
+  const challenge = randomBytes(16).toString("hex");
   try {
-    const response = await fetch(`${address}/api/health`, { signal: AbortSignal.timeout(timeoutMs), redirect: "error" });
+    const response = await fetch(`${address}/api/health?challenge=${challenge}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: "error",
+    });
     if (!response.ok) return false;
-    const body = (await response.json()) as { status?: unknown };
-    return body.status === "ok";
+    const body = (await response.json()) as { status?: unknown; proof?: unknown };
+    if (body.status !== "ok" || typeof body.proof !== "string" || !TOKEN.test(body.proof)) return false;
+    return timingSafeEqual(Buffer.from(body.proof, "hex"), Buffer.from(proofFor(token, challenge), "hex"));
   } catch {
     return false;
   }
@@ -257,7 +299,8 @@ export interface SecondStartOptions {
   pollMs?: number;
   /** Opens the computer's browser; given an address `safeAddress` made. */
   open(address: string): Promise<void>;
-  answers?: (address: string) => Promise<boolean>;
+  /** Whether the holder of `token` answers at `address` (`answersAt`). */
+  answers?: (address: string, token: string | null) => Promise<boolean>;
 }
 
 export interface SecondStart {
@@ -298,16 +341,16 @@ export async function secondStart(refused: AlreadyRunning, options: SecondStartO
     }
   }
   const address = record?.address ?? null;
-  if (address && (await answers(address))) {
+  if (address && (await answers(address, record?.token ?? null))) {
     const lines = [alreadyRunningMessage(refused.dataDir, address)];
     if (!options.openWanted) return { lines, exitCode: 1, opened: null };
     await options.open(address);
     return { lines: [...lines, "Opening it in your browser."], exitCode: 0, opened: address };
   }
   if (address) {
-    const [first, ...rest] = heldLines(refused.dataDir);
+    const [first = "", ...rest] = heldLines(refused.dataDir);
     return {
-      lines: [first, `It noted ${address} as its address, but did not answer there just now.`, ...rest],
+      lines: [first, `It noted ${address} as its address, but no Outpost holding this folder answered there just now.`, ...rest],
       exitCode: 1,
       opened: null,
     };

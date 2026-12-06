@@ -153,6 +153,7 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
     jobs: new JobQueue(db, events, app.log),
     log: app.log,
     services: {} as Services,
+    instance,
     stopping: stopping.signal,
     onClose: [],
   };
