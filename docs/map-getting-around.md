@@ -55,7 +55,10 @@ except at bridges, and so are slopes over 45°. It is for a fit adult with no lo
 **Pace and what this is**, choose **Slower** (three quarters: a pack, children) or **Much
 slower** (half: someone hurt or tired). **It does not know** fences, private land, bog,
 woods, snow, darkness or weather, which can halve a pace or stop it, and it can miss a
-narrow gully or footbridge. Longer walks are read in coarser squares (25 m up to an hour,
+narrow gully or footbridge. Woods are not counted because no published, measured figure
+for walking off paths in woodland was found to cite: the studies found measure undergrowth
+height or vegetation density from lidar, which the installed maps do not hold, and the woods
+on the map say nothing of how thick they are underfoot. Longer walks are read in coarser squares (25 m up to an hour,
 120 m for 8 hours), so the work stays about the same.
 
 On paper the walk is **Reachable on foot** in **Print or save as PDF**: the shading, each
