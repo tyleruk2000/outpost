@@ -85,9 +85,11 @@ const replacedByNonFile = () =>
   new AppError("conflict", "This file has been replaced by something that is not a file, so Outpost will not open it.");
 
 /**
- * Files no route may open: the data folder's lock and its notes (core/instance-lock.ts), by
- * real path. On Linux and macOS, opening the lock file anywhere in the process and closing it
- * again would let go of the lock. Kept here, where every open of a person's file passes.
+ * Files no route may open: the data folder's lock and its notes (core/instance-lock.ts). On
+ * Linux and macOS, opening the lock file anywhere in the process and closing it again would
+ * let go of the lock. Kept here, where every open of a person's file passes. A file is refused
+ * when it is one of them by device and inode (so also under another name: a hard link, or a
+ * different letter case where names are compared without it), or by real path.
  */
 const neverOpened = new Set<string>();
 
@@ -112,9 +114,27 @@ function realOrResolved(file: string): string {
   }
 }
 
+const identity = (stat: fs.Stats) => `${stat.dev}:${stat.ino}`;
+
 function assertMayOpen(file: string): void {
-  if (neverOpened.size > 0 && neverOpened.has(realOrResolved(file))) {
-    throw new AppError("forbidden", "That is the lock Outpost keeps on its data folder while it runs, so it is not opened.");
+  if (neverOpened.size === 0) return;
+  const refuse = () => new AppError("forbidden", "That is the lock Outpost keeps on its data folder while it runs, so it is not opened.");
+  if (neverOpened.has(realOrResolved(file))) throw refuse();
+  // Looked at afresh each time: instance.json is replaced (a new inode) whenever it is written.
+  let target: fs.Stats;
+  try {
+    target = fs.statSync(file);
+  } catch {
+    return;
+  }
+  for (const own of neverOpened) {
+    let stat: fs.Stats;
+    try {
+      stat = fs.lstatSync(own);
+    } catch {
+      continue;
+    }
+    if (identity(stat) === identity(target)) throw refuse();
   }
 }
 
@@ -186,14 +206,14 @@ export const CREATE_NEW_NO_FOLLOW = fs.constants.O_WRONLY | fs.constants.O_CREAT
  * the name itself is replaced, not followed. The temporary file is removed if anything fails.
  * Resolve the folder (`resolveInsideReal`) before calling.
  *
- * With `mode`, the file has exactly that mode, whatever the umask; without, it has what the
- * umask leaves of read and write for all (0644 under the usual umask, 0600 under a strict one).
+ * With `mode`, the file has exactly that mode, whatever the umask; without, it has 0644 as
+ * the umask narrows it (0644 under the usual umask, 0600 under a strict one, never wider).
  */
 export async function writeOwnFile(file: string, data: string | Uint8Array, mode?: number): Promise<void> {
   const temporary = temporaryFor(file);
   let handle: fs.promises.FileHandle | undefined;
   try {
-    handle = await fs.promises.open(temporary, CREATE_NEW_NO_FOLLOW, mode ?? 0o666);
+    handle = await fs.promises.open(temporary, CREATE_NEW_NO_FOLLOW, mode ?? 0o644);
     await handle.writeFile(data);
     // On the disk before it takes the name, so a power cut leaves the old file or the whole new one.
     await handle.sync().catch(ignoreUnsupportedSync);
@@ -218,7 +238,7 @@ export function writeOwnFileSync(file: string, data: string | Uint8Array, mode?:
   const temporary = temporaryFor(file);
   let fd: number | undefined;
   try {
-    fd = fs.openSync(temporary, CREATE_NEW_NO_FOLLOW, mode ?? 0o666);
+    fd = fs.openSync(temporary, CREATE_NEW_NO_FOLLOW, mode ?? 0o644);
     fs.writeFileSync(fd, data);
     try {
       fs.fsyncSync(fd);

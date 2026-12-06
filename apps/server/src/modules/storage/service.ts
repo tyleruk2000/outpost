@@ -133,6 +133,10 @@ export async function isInsideRootsAsync(roots: readonly string[], target: strin
 export const NOT_ANSWERING =
   "The location is not answering. A network share whose server is switched off or out of reach does this. Outpost keeps looking, and picks it up again as soon as it answers.";
 
+/** Said of a saved location that holds the data folder: not used, and its entry kept for the person to remove. */
+export const HOLDS_DATA_FOLDER =
+  "This folder holds Outpost's own data folder, so Outpost does not use it as a storage location and opens nothing in it. The saved entry is kept: remove it, and add a folder for your content instead (one inside this folder will do).";
+
 export interface BrowseEntry {
   name: string;
   path: string;
@@ -368,12 +372,31 @@ export function createStorageService(ctx: AppContext): StorageService {
   const placesAmong = (own: string) => [
     own,
     ...db
-      .select({ path: storageLocations.path })
+      .select({ path: storageLocations.path, kind: storageLocations.kind })
       .from(storageLocations)
       .all()
+      .filter((other) => !holdsDataFolder(other))
       .map((other) => other.path),
     ...roots,
   ];
+  /**
+   * Whether a location's folder is the data folder or holds it (its lock and database are
+   * there): such a location is never used, whenever it was saved. By name, and for a folder on
+   * this computer by real path; a share is not asked, as a share may be out of reach.
+   */
+  function holdsDataFolder(row: { path: string; kind: string }): boolean {
+    if (isInside(path.resolve(row.path), path.resolve(config.dataDir))) return true;
+    const data = realPathOf(config.dataDir);
+    return isInside(row.kind === "network" ? path.resolve(row.path) : realPathOf(row.path), data);
+  }
+  const holdsDataError = (row: LocationRow) =>
+    new AppError(
+      "storage_unavailable",
+      `"${row.name}" holds Outpost's own data folder, so Outpost does not use it. Add a folder for your content instead, and remove this one under Storage.`,
+      {
+        locationId: row.id,
+      },
+    );
   const linkLeadsOut = (relPath: string, name: string) =>
     new AppError(
       "forbidden",
@@ -444,6 +467,15 @@ export function createStorageService(ctx: AppContext): StorageService {
           ? "The folder is there but is not this Outpost location. The drive mounted at this path may be a different one."
           : "The folder is not reachable. The drive may be unplugged or the share not mounted.";
       }
+    }
+
+    if (
+      marker &&
+      (isInside(path.resolve(currentPath), path.resolve(config.dataDir)) ||
+        isInside(await realPathOfAsync(currentPath), await realPathOfAsync(config.dataDir)))
+    ) {
+      marker = undefined;
+      detail = HOLDS_DATA_FOLDER;
     }
 
     const space = marker ? await capacity(currentPath) : undefined;
@@ -723,6 +755,7 @@ export function createStorageService(ctx: AppContext): StorageService {
           locationId,
         });
       }
+      if (holdsDataFolder(row)) throw holdsDataError(row);
       const resolved = resolveInside(row.path, relPath);
       // On a network share a look at each folder can hold up the server for as long as the share takes to
       // answer, even when it has stopped: there the check is left to `resolveChecked`, which does not.
@@ -797,7 +830,8 @@ export function createStorageService(ctx: AppContext): StorageService {
     },
 
     isAvailable(locationId) {
-      return db.select().from(storageLocations).where(eq(storageLocations.id, locationId)).get()?.status === "available";
+      const row = db.select().from(storageLocations).where(eq(storageLocations.id, locationId)).get();
+      return row?.status === "available" && !holdsDataFolder(row);
     },
 
     async assertSpace(locationId, bytes) {
@@ -805,6 +839,7 @@ export function createStorageService(ctx: AppContext): StorageService {
       if (row.status !== "available") {
         throw new AppError("storage_unavailable", `"${row.name}" is not connected.`, { locationId });
       }
+      if (holdsDataFolder(row)) throw holdsDataError(row);
       const space = await capacity(row.path);
       if (!space) return;
       const needed = bytes + SPACE_RESERVE_BYTES;
