@@ -105,10 +105,10 @@ export async function clearOldRoadDownloads(ctx: AppContext): Promise<{ converte
       continue;
     }
     try {
-      // An extract fetched whole and verified whose reading then failed has its `.part` name back (the download
-      // manager does that when an installer fails). One the person asked to keep is given its own name, never over
-      // a file already there; removing the record below then finds no partial file to delete.
-      if (row.state === "failed" && roads.keepExtract === true && (await isWholeExtract(ctx, row))) {
+      // An extract fetched whole and verified whose reading then failed or was cancelled has its `.part` name back
+      // (the download manager does that when an installer stops). One the person asked to keep is given its own name,
+      // never over a file already there; removing the record below then finds no partial file to delete.
+      if (roads.keepExtract === true && (await isWholeExtract(ctx, row))) {
         const partPath = await ctx.services.storage.resolveChecked(row.locationId, `${row.relPath}.part`);
         const finalPath = await ctx.services.storage.resolveChecked(row.locationId, row.relPath);
         try {
@@ -116,10 +116,11 @@ export async function clearOldRoadDownloads(ctx: AppContext): Promise<{ converte
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
           // Something of the person's has the name: both stay, and so does the record, saying where the extract is.
-          db.update(downloads)
-            .set({ error: takenWords(row.relPath) })
-            .where(eq(downloads.id, row.id))
-            .run();
+          if (row.error !== takenWords(row.relPath))
+            db.update(downloads)
+              .set({ error: takenWords(row.relPath) })
+              .where(eq(downloads.id, row.id))
+              .run();
           left += 1;
           continue;
         }

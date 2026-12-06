@@ -80,6 +80,8 @@ describe("road downloads from earlier versions", () => {
         // Failed part-way through fetching, an extract to keep: only a partial file, Outpost's own, so it goes.
         row("brokenkept", "failed", roads("europe/gibraltar", true)),
         row("stopped", "cancelled", roads("europe/san-marino", false)),
+        // Cancelled as it was read, an extract to keep: whole and verified at `.part`, so it stays, under its own name.
+        row("cancelledkept", "cancelled", roads("europe/vatican", true), null, whole),
         // Finished: its network is installed, and its kept extract is the person's.
         row("done", "completed", { ...roads("europe/luxembourg", true), roadNetworkId: "net-1" }),
         // Not an old road download (Ordnance Survey names say whether they hold roads with a flag): left alone.
@@ -93,6 +95,7 @@ describe("road downloads from earlier versions", () => {
     put("collections/roads/unread.osm.pbf", "mine");
     put("collections/roads/unreadkept.osm.pbf.part");
     put("collections/roads/brokenkept.osm.pbf.part", "p");
+    put("collections/roads/cancelledkept.osm.pbf.part");
     put("collections/roads/stopped.osm.pbf.part");
     put("collections/roads/done.osm.pbf");
     put("collections/roads/other.osm.pbf.part");
@@ -110,7 +113,7 @@ describe("road downloads from earlier versions", () => {
     expect(app.ctx.jobs.get(waitingJob!)?.state).toBe("cancelled");
 
     const onDisk = fs.readdirSync(path.join(root, "collections/roads")).sort();
-    expect(onDisk).toEqual(["done.osm.pbf", "other.osm.pbf.part", "unread.osm.pbf", "unreadkept.osm.pbf"]);
+    expect(onDisk).toEqual(["cancelledkept.osm.pbf", "done.osm.pbf", "other.osm.pbf.part", "unread.osm.pbf", "unreadkept.osm.pbf"]);
     expect(fs.readFileSync(path.join(root, "collections/roads/unread.osm.pbf"), "utf8")).toBe("mine");
     expect(fs.readFileSync(path.join(root, "collections/roads/unreadkept.osm.pbf"), "utf8")).toBe("pbf");
     expect(app.ctx.services.roads.list().building).toEqual([]);
@@ -218,6 +221,16 @@ describe("road downloads from earlier versions", () => {
     const kept = app.ctx.db.select().from(downloads).where(eq(downloads.id, "kept")).get();
     expect(kept?.error).toContain("kept.osm.pbf.part");
     expect(app.ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = ?").pluck().get(OLD_ROAD_DOWNLOADS_KEY)).toBeUndefined();
+
+    // Looked at again at the next start: the record, which says so already, is not written again.
+    app.ctx.sqlite.exec(
+      "CREATE TABLE test_writes (n INTEGER); CREATE TRIGGER test_written AFTER UPDATE ON downloads BEGIN INSERT INTO test_writes VALUES (1); END;",
+    );
+    await app.close();
+    app = await createTestApp({}, dir, { voacapData: false });
+    expect(app.ctx.sqlite.prepare("SELECT count(*) FROM test_writes").pluck().get()).toBe(0);
+    expect(fs.readFileSync(path.join(root, "collections/roads/kept.osm.pbf.part"), "utf8")).toBe("extract");
+    app.ctx.sqlite.exec("DROP TRIGGER test_written; DROP TABLE test_writes;");
   });
 
   it("is recorded as done on a new installation, with nothing to do", async () => {
