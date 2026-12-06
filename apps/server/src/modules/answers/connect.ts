@@ -26,14 +26,24 @@ const leadsHere = (host: string) =>
     `Outpost did not connect to ${host}: it leads to this computer or a service Outpost runs beside it, and an address there is set as one (127.0.0.1 or localhost), at the computer Outpost runs on.`,
   );
 
+/**
+ * An address written as an IP address that is refused for being here can only be a service's:
+ * one on this computer itself counts as saved on this computer.
+ */
+const serviceAddress = (host: string) =>
+  new RefusedConnection(
+    "forbidden",
+    `Outpost did not connect to ${host}: it is the address of a service Outpost runs beside it (named in OUTPOST_KIWIX_URL or OUTPOST_VALHALLA_URL), not a model server. Enter the address of your model server.`,
+  );
+
 /** The addresses that may be connected to, of those given; throws when none may. */
-async function allowed(addresses: string[], savedHere: boolean, shown: string): Promise<string[]> {
+async function allowed(addresses: string[], savedHere: boolean, shown: string, written = false): Promise<string[]> {
   let usable = addresses.filter((address) => !isNeverUsed(address));
   if (usable.length === 0) throw new RefusedConnection("forbidden", neverUsed(shown));
   if (!savedHere) {
     const here = await addressesHere(usable);
     usable = usable.filter((_, index) => !here[index]);
-    if (usable.length === 0) throw leadsHere(shown);
+    if (usable.length === 0) throw written ? serviceAddress(shown) : leadsHere(shown);
   }
   return usable;
 }
@@ -100,7 +110,7 @@ export function modelServerFetch(address: ModelServerAddress): typeof globalThis
   return async (input, init) => {
     const host = bare(new URL(input instanceof Request ? input.url : String(input)).hostname);
     // A connection to an IP address is not looked up, so it is checked here.
-    if (net.isIP(host)) await allowed([host], savedHere, address.host);
+    if (net.isIP(host)) await allowed([host], savedHere, address.host, true);
     try {
       return (await undiciFetch(
         input as never,

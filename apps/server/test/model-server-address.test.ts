@@ -9,13 +9,14 @@
  */
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   assertOwnNetwork,
   heldToThisComputer,
   LOOKUP_LIMIT_MS,
   type ModelServerAddress,
   parseModelServerAddress,
+  SERVICE_FAILURE_KEPT_MS,
   setModelServerResolver,
   setThisComputersInterfaces,
   setThisComputersServices,
@@ -268,16 +269,28 @@ describe("an installation with no services beside it", () => {
 });
 
 describe("a service's name that cannot be looked up", () => {
-  it("is asked again at the next check, not taken as having no address for a minute", async () => {
+  it("is not asked again for a short while, and is asked again after it", async () => {
+    vi.useFakeTimers();
     setThisComputersServices(["http://kiwix:8080"]);
     const kept = answers.kiwix;
     delete answers.kiwix;
     try {
+      looked.length = 0;
       expect(await heldToThisComputer("http://172.18.0.4:8080/v1", [], false)).toBe(false);
+      expect(await heldToThisComputer("http://172.18.0.4:8080/v1", [], false)).toBe(false);
+      expect(looked.filter((name) => name === "kiwix")).toHaveLength(1);
+      // It answers now, but the failure is still remembered.
+      answers.kiwix = kept!;
+      vi.advanceTimersByTime(SERVICE_FAILURE_KEPT_MS - 1000);
+      expect(await heldToThisComputer("http://172.18.0.4:8080/v1", [], false)).toBe(false);
+      expect(looked.filter((name) => name === "kiwix")).toHaveLength(1);
+      vi.advanceTimersByTime(2000);
+      expect(await heldToThisComputer("http://172.18.0.4:8080/v1", [], false)).toBe(true);
+      expect(looked.filter((name) => name === "kiwix")).toHaveLength(2);
     } finally {
       answers.kiwix = kept!;
+      vi.useRealTimers();
     }
-    expect(await heldToThisComputer("http://172.18.0.4:8080/v1", [], false)).toBe(true);
   });
 });
 
@@ -353,7 +366,9 @@ describe("the address actually connected to", () => {
     // A service beside Outpost, written as its address.
     setThisComputersServices(["http://kiwix:8080"]);
     const service = parseModelServerAddress("http://172.18.0.4:8080/v1");
-    await expect(modelServerFetch(service)("http://172.18.0.4:8080/v1/models")).rejects.toThrow(/leads to this computer or a service/);
+    const refused = modelServerFetch(service)("http://172.18.0.4:8080/v1/models");
+    await expect(refused).rejects.toThrow(/is the address of a service Outpost runs beside it/);
+    await expect(refused).rejects.not.toThrow(/127\.0\.0\.1/);
   });
 
   it("is refused when a name leads to one of this computer's own addresses", async () => {

@@ -205,6 +205,8 @@ export function setThisComputersServices(urls: readonly string[]): void {
  * no address to match (nothing answers there for it either).
  */
 const SERVICES_KNOWN_FOR_MS = 60_000;
+/** A failed or empty look-up is remembered too, for less time: a service that is not running must not cost a look-up on every check. */
+export const SERVICE_FAILURE_KEPT_MS = 15_000;
 const knownServices = new Map<string, { at: number; lookup: Lookup; addresses: string[] }>();
 
 async function serviceAddresses(lookup: Lookup): Promise<Set<string>> {
@@ -215,13 +217,13 @@ async function serviceAddresses(lookup: Lookup): Promise<Set<string>> {
       continue;
     }
     const known = knownServices.get(name);
-    if (known && known.lookup === lookup && Date.now() - known.at < SERVICES_KNOWN_FOR_MS) {
+    const keptFor = known && known.addresses.length > 0 ? SERVICES_KNOWN_FOR_MS : SERVICE_FAILURE_KEPT_MS;
+    if (known && known.lookup === lookup && Date.now() - known.at < keptFor) {
       for (const address of known.addresses) addresses.add(address);
       continue;
     }
     const found = await lookUp(name, lookup);
-    if (found.length > 0) knownServices.set(name, { at: Date.now(), lookup, addresses: found });
-    else knownServices.delete(name);
+    knownServices.set(name, { at: Date.now(), lookup, addresses: found });
     for (const address of found) addresses.add(address);
   }
   return addresses;
