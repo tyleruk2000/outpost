@@ -92,6 +92,7 @@ function renderPanel(address = "/library") {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 const address = () => screen.getByTestId("address").textContent;
@@ -162,6 +163,20 @@ describe("documents panel", () => {
     // A person with no files of their own is shown where to find something to read.
     expect(screen.getByRole("link", { name: "Find something to read in Explore" })).toHaveAttribute("href", "/explore");
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  });
+
+  it("keeps the web page being saved where it is when it is the library's first document", async () => {
+    serve({ documents: [], library: { categories: [], tags: [], types: [], total: 0, totalBytes: 0 } });
+    const client = renderPanel("/library?save=page");
+    const field = await screen.findByLabelText("Address of the page");
+    await userEvent.type(field, "http://example.org/a");
+    // Saved: the library has a document now, and the screen changes from inviting the first one to listing them.
+    serve({ documents: [doc({})] });
+    await client.invalidateQueries();
+    expect(await screen.findByRole("link", { name: /Water treatment field guide/ })).toBeInTheDocument();
+    // The panel is the same one, with what it was saying (here, the address typed): not a new one, empty.
+    expect(screen.getAllByLabelText("Address of the page")).toHaveLength(1);
+    expect(screen.getByLabelText("Address of the page")).toHaveValue("http://example.org/a");
   });
 
   it("opens the file picker for ?upload=1 and takes the parameter out of the address", async () => {
