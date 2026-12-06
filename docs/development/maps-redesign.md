@@ -498,7 +498,7 @@ saved route's page stays, as a saved road route's Details).
   (the sheet keeps it until the tool is up), so Back straight after puts the tool down. Use this
   point carries out a press still waiting to move the cross, or still gliding there (`settledCenter` in
   `map/engine.ts`). A measured path handed to Draw with Save as a route is saved once it is
-  named in the bar. A place's raise handle is a 44 px target. On a wide screen, Directions from a
+  named in the bar. A place's raise handle is a 44 px target of its own, over nothing the form holds (laid over the form's top, the layout audit found it over what scrolled under it). On a wide screen, Directions from a
   found point, or an area drawn to keep offline, asks first about a route being drawn and starts
   only once it is put down; an area and a route are never drawn at once.
 - **The picker's list is always for the words in its field** (`outpost-o6y1`). The saved places for the words typed

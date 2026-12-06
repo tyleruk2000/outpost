@@ -51,7 +51,10 @@ describe("a task's sheet that can be raised", () => {
       </Frame>,
     );
     // Laid out by its classes (jsdom draws nothing): at least 2.75rem tall, as the sheet's other targets are.
-    expect(screen.getByRole("button", { name: /^Panel height: half/ }).className).toMatch(/(^|\s)min-h-11(\s|$)/);
+    const handle = screen.getByRole("button", { name: /^Panel height: half/ });
+    expect(handle.className).toMatch(/(^|\s)min-h-11(\s|$)/);
+    // Over nothing the sheet holds: laid over the top of the form, it took the presses meant for what scrolled under it.
+    expect(handle.className).not.toMatch(/(^|\s)-m[ty]?b?-/);
   });
 });
 

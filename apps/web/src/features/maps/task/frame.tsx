@@ -137,8 +137,9 @@ export function TaskSheet({
           type="button"
           onClick={() => onRaise(!raised)}
           aria-label={`Panel height: ${raised ? "full" : "half"}. Press to ${raised ? "lower" : "raise"} it`}
-          // A 44 px target (rule 5), over the top of the room under it rather than adding all of that to the sheet.
-          className="relative z-10 -mb-3 grid min-h-11 w-full shrink-0 place-items-center focus-visible:-outline-offset-2"
+          // A 44 px target (rule 5), standing over nothing the sheet holds: laid over the top of the form, it took the
+          // presses meant for what scrolled under it.
+          className="grid min-h-11 w-full shrink-0 place-items-center focus-visible:-outline-offset-2"
         >
           <span aria-hidden className="h-1 w-10 rounded-full bg-border-strong" />
         </button>
