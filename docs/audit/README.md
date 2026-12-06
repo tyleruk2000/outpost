@@ -1,0 +1,399 @@
+# Codebase audit, 6 December 2026
+
+This folder holds the results of a whole-codebase audit carried out at the owner's request
+(bead `outpost-5ruy`) and the plan that follows from it. The work is tracked under the epic
+`outpost-p5g8`. **No refactoring starts until the owner authorises it.**
+
+| File | Area | Finding IDs |
+| --- | --- | --- |
+| [1-code-quality.md](1-code-quality.md) | Code quality: duplication, dead code, complexity, naming, hard-coded values | CQ-1 to CQ-19 |
+| [2-architecture.md](2-architecture.md) | Architecture: structure, coupling, cycles, registries, documentation of the design | AR-1 to AR-14 |
+| [3-performance.md](3-performance.md) | Performance: CPU, memory, queries, start-up, bundles | PF-1 to PF-12 |
+| [4-dependencies.md](4-dependencies.md) | Dependencies: advisories, pins, overlap, images, licences | DP-1 to DP-12 |
+| (held privately) | Security and reliability | SR-1 to SR-11 |
+| [6-testing-maintainability.md](6-testing-maintainability.md) | Testing and maintainability: coverage, gated suites, CI, docs, developer setup | TM-1 to TM-18 |
+
+## Scope and method
+
+- **Six auditors, one per area, all read-only.** Each audited the whole repository at commit
+  `16ce828d` for its own area and wrote one report. No application code, test or
+  configuration was changed during the audit; the only additions to the repository are this
+  folder and the beads.
+- **Every finding** has a description, affected files with line numbers, evidence, a
+  recommended solution, the expected benefit, an estimated effort, the regression risk and
+  acceptance criteria, and a category: Critical (security, data loss, significant
+  reliability), High (significant debt, architecture, performance), Medium
+  (maintainability, efficiency) or Low (cleanup).
+- **Measured versus reasoned.**
+  - Measured: import graphs, cycles, function lengths and copy-paste windows (code quality,
+    architecture); start-up time, idle and loaded memory, heap snapshots, CPU profiles of
+    search, notes-tree payloads, request throughput and log volume, bundle sizes (performance,
+    on the packaged app); one `pnpm audit` run, installed sizes and single-library bundle cost
+    (dependencies); skip counts and timings of selected test files (testing).
+  - Reasoned from reading the code: coverage (no coverage tool was run; the module-to-test
+    map in the testing report is a mapping, not a measurement), the effect of the tab-return
+    refetch (PF-8), phone parse time (PF-9), the out-of-memory path inside a 1 GB container
+    (PF-1), and most claims of drift between documents and code.
+  - Each performance finding says whether it is "Measured" or "Speculative".
+- **Knowledge limits.**
+  - **No Raspberry Pi measurements.** All timings were taken on a 4-core x86-64 VM; any Pi
+    figure is an extrapolation and the acceptance criteria say where to re-take it on the Pi.
+  - No container runtime was available, so the 1 GB cgroup limit, V8's cgroup-derived heap
+    limit and the OOM path were not reproduced.
+  - **The WebKit (iPhone) e2e specs were never run**, and the full e2e suite was not run in
+    this audit (no browsers installed). Known e2e flakes come from code reading.
+  - No browser runtime profiling; no map archives, ZIM files, models or large documents in
+    the sandbox, so map tiles, routing, imagery, Kiwix, semantic search, OCR and PDF
+    extraction peaks were not measured.
+  - Several dependency claims about maintenance or end-of-life status come from memory and
+    are marked "(to verify)" in the dependencies report; vulnerability claims come only from
+    `pnpm audit` output.
+  - The measuring scripts and their raw outputs were throwaway and are not in the repository.
+
+## Counts
+
+| Area | Critical | High | Medium | Low | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 Code quality | 0 | 2 | 8 | 9 | 19 |
+| 2 Architecture | 0 | 4 | 7 | 3 | 14 |
+| 3 Performance | 0 | 1 | 5 | 6 | 12 |
+| 4 Dependencies | 0 | 1 | 5 | 6 | 12 |
+| 5 Security and reliability | 1 | 3 | 2 | 5 | 11 |
+| 6 Testing and maintainability | 0 | 4 | 7 | 7 | 18 |
+| **All** | **1** | **15** | **34** | **36** | **86** |
+
+**Security and reliability.** A security and reliability audit was carried out with the
+others. It found 1 Critical, 3 High, 2 Medium and 5 Low findings. Because this repository is
+public and those findings are not yet fixed, the report and its details are held privately by
+the owner until they are fixed, and they have no beads here. They are not part of the plan
+below; the owner will schedule them separately.
+
+## Top findings
+
+In rough order of what they protect, across the five published areas:
+
+1. **TM-1 (with DP-2): nothing runs automatically.** There is no CI. Lint, typecheck, unit
+   suites, `pnpm audit` and e2e run only when someone runs them by hand, and Dependabot PRs
+   arrive with no checks at all.
+2. **TM-2: 167 propagation tests skip silently on a fresh clone.** Without the git-ignored
+   VOACAP cache the real HF engine tests turn into skips and the run still passes; the
+   long-accepted "198 skipped" baseline was almost entirely this.
+3. **TM-3: no regression guard that the model's look-up tools stay within one household.**
+   Chat and MCP tools return only the current household's data today, by delegation, but no
+   test creates a second household and `medical_sheets` has no test at all.
+4. **AR-1: what a household owns is listed by hand in five modules, with no guard for
+   household tables.** A new household-scoped table that is missed keeps its rows when the
+   household is removed.
+5. **PF-1: worker heap limits of up to 1 GB inside a 1 GB container.** A large PDF, scan or
+   import could take the whole server down instead of failing as one job (speculative; the
+   limits and idle size are measured).
+6. **DP-1: a high-severity advisory in DOMPurify (through Mermaid).** Not reachable in
+   Outpost's configuration, but a one-line override clears it.
+7. **CQ-1 and AR-4: `MapsPage` is one 2,015-line component** with 37 effects, and every map
+   layer is wired into it by hand, which also creates the web app's only cross-feature cycle.
+8. **CQ-2: the API contract is declared twice and has drifted.** Server modules redeclare
+   shared response types; the compiler does not compare what the server returns with what
+   the web reads, contrary to what the architecture document says.
+9. **TM-4: the e2e suite takes over two hours on one shared server and is order-dependent.**
+   Too slow to run before each change, and some specs cannot run twice.
+10. **AR-2: modules read other modules' tables with raw SQL**, including another module's
+    private JSON layout, so a rename breaks them without a compile error.
+11. **AR-3: OpenStreetMap and country plumbing is split between `maps` and `layers`**,
+    giving a `maps`-`layers`-`roads` runtime cycle in the largest server module.
+12. **PF-2: the whole notes tree is fetched again in every open tab on every autosave**
+    (58 kB Brotli at 2,000 pages, 281 kB at 10,000).
+13. **PF-6: the server bundle is held in memory as a 26 MB UTF-16 string** because a few
+    non-Latin-1 characters remain in comments and regex literals; about 16 MB of heap can be
+    saved with a build option and a handful of escapes.
+
+## Where the reports agree
+
+- **MapsPage size and map wiring.** CQ-1 (split the component into one hook per section) and
+  AR-4 (an overlay registry instead of naming every layer) describe the same hotspot from two
+  sides. Their actions differ, so they have separate beads; they must not edit
+  `maps-page.tsx` at the same time.
+- **No CI.** TM-1 and DP-2 both find that nothing runs on a PR or a Dependabot bump. Merged
+  into one bead (`outpost-p5g8.59`). TM-5, TM-13 and TM-16 also lean on CI existing.
+- **Mammoth and the DOCX path.** DP-5 finds two DOCX readers, an undocumented internal
+  interface and about 350 KB of dependencies; the dependency-policy finding DP-6 lists
+  Mammoth among the exact pins whose reason must be written down.
+- **Household data listed by hand.** AR-1 (households, manage, database, export-all, shared
+  DTOs, web) and AR-12 (the per-household recipe in `households.md` is incomplete) agree;
+  TM-3 adds the missing guard on the tools side.
+- **API and event types.** CQ-2 (response and request types duplicated) and AR-10 (event
+  names untyped on both sides) are the same gap: the shared package is meant to make the
+  contract compiler-checked, and in places it does not. AR-11 adds that the shared barrel
+  also carries browser-only data.
+- **Memory caps.** PF-1 (workers may each use up to 1 GB) and PF-4 (no heap ceiling for the
+  main process) are two halves of one budget inside a 1 GB container; PF-6 and PF-11 lower
+  the main process's floor and should come first.
+- **Silent skips and unknown runs.** TM-2 (VOACAP cache), TM-5 (gated suites no machine is
+  known to run) and TM-6 (six manual setup steps spread over several documents) describe the
+  same problem: a green run does not say what was tested. CQ-10 (one WASI module for both
+  engines) depends on those engine tests actually running.
+- **Helpers owned by one feature or copied.** CQ-5, CQ-12, CQ-13 (helpers copied with
+  drift), AR-7 (`contentDisposition`, ingest helpers and `VERSION` imported across features),
+  AR-8 (bounded body reading written eleven times) and CQ-7 (device storage living in the
+  maps feature) all point to the same habit; AR-9 is its web-wide consequence.
+- **Large server files.** CQ-9 (service factories of 1,000-1,600 lines) and AR-13 (services
+  kept in `index.ts`) overlap on `portable` and `kiwix`; separate beads, one change per module.
+- **Dependency specifiers.** DP-4 and DP-6 both flag `latest` on `yjs` and `@tiptap/y-tiptap`;
+  DP-6 fixes the specifiers first.
+
+## Found sound: leave alone
+
+The reports agree that much of the codebase is simple, correct and efficient. These should
+not be "improved":
+
+- **Server shape.** One Fastify process, a small `core/` that imports no feature module,
+  modules registered from one list, one job queue implementation, one event stream. The
+  closure-factory service pattern is consistent and testable (CQ-9 is about size only).
+- **Guard tests.** `table-coverage.test.ts` forces a decision per table for erase, restore,
+  drive and Storage groups; it is the model for AR-1 and TM-11. `work-cost.ts` (CPU time
+  against calibration) is the model for TM-10.
+- **Critical-path server tests.** Restore including power cuts, migrations, the PIN on every
+  route, backups without the PIN, the three-way drive merge including a hostile drive,
+  household separation in search, erase-everything against every table.
+- **Raw SQL alongside Drizzle** is the documented approach, not an inconsistency.
+- **Outbound requests.** Source URLs in per-module `sources.ts` with injectable fetchers;
+  large fetches through the download manager; small ones through the guarded HTTP client.
+  The e2e offline guard fails any test that reaches outside.
+- **Dependencies.** No unused and no undeclared dependencies; dev and production placement is
+  correct; licence collection is automated; heavy libraries (MapLibre, Tiptap, pdfmake,
+  pdf.js, Mermaid, OpenPGP, CJK fonts) are lazy chunks; OpenPGP ships as a separate,
+  replaceable file.
+- **Performance at rest.** Idle CPU 0.18% of a core; no leak seen; notes writes 2-3 ms;
+  compression off the main thread; tide and food tables loaded lazily; web data fetching
+  with sensible stale times and batched live invalidations.
+- **Lint and hygiene.** Biome clean; no `TODO`/`FIXME`, commented-out code or stray
+  `console.log`; no snapshot tests and no committed `.only`; kebab-case file names
+  throughout.
+- **Server test isolation.** TM-18 recommends *not* turning off isolation for the server
+  suite (2% gain, real risk); shard in CI instead. No bead.
+- **Mermaid** stays (DP-10 asks only for a recorded decision on diagram types).
+
+## Implementation plan
+
+The plan orders the work so that each risky change happens behind a safety net that already
+exists. Each bead is one change (or a short series of changes, one per module or per hook),
+reviewed before the next starts. Bead IDs are listed at the end.
+
+### Phase 0: safety nets first
+
+**Findings:** TM-1 + DP-2 (PR CI: lint, typecheck, catalogue validation, sharded server and
+web suites, `pnpm audit --prod --audit-level=high`, Dependabot for the compose and Valhalla
+images), TM-2 (strict mode so gated suites fail instead of skipping, end-of-run skip summary,
+setup docs), TM-3 (household separation tests for the model's tools, `medical_sheets` tests),
+AR-1 step 1 (guard test: every table with `household_id` is listed or excepted), TM-16
+(`--passWithNoTests` and `forbidOnly`), TM-7 (one agent instructions file so every agent gets
+the safety rules), TM-13 (link checker and Pi script tests runnable and in CI).
+
+**Baselines.** Before Phase 1, record the baselines the later tickets name, in one session on
+x86 and one on the owner's Pi, and keep them with the tickets: a full green server, web and
+e2e run with the true skip count; warm and first start time with a CPU profile (PF-5, PF-7);
+an idle heap snapshot (PF-6, PF-11); `docker stats` idle and under the notes-tree and search
+load scripts in Compose with the 1 GB cap (PF-1, PF-4); search latency at 2,000 and 10,000
+pages (PF-3); notes-tree requests while typing with two tabs (PF-2); log bytes for a map pan
+(PF-10); initial bundle size (PF-9).
+
+**Why first:** these change no product behaviour and make every later regression visible.
+Without CI and strict mode, "tests pass" does not mean the propagation engine was tested;
+without the AR-1 guard and TM-3, the household refactor in Phase 2 would have no net.
+
+**Dependencies:** TM-13 needs the PR workflow. TM-2 has no dependencies and should land before
+or with the PR workflow, so CI runs in strict mode from the start.
+
+### Phase 1: small, low-risk fixes
+
+**Findings:**
+- Dependencies: DP-1 (DOMPurify override), DP-6 (replace `latest`, deduplicate d3, align
+  `zod`/`pdfjs-dist`, write the pin policy), then DP-7 (minimatch advisories), DP-8 (print-font
+  licence notices, `khroma`, `sax` override), DP-9 (`@types/better-sqlite3`), DP-11 (glibc
+  only), DP-12 (stale `sharp` external), DP-3 (pin base images by digest; Debian move after a
+  Pi test), DP-10 (record the Mermaid decision).
+- Dead code and one-line fixes: CQ-3 (old Offline maps dialogs), CQ-4 (web binder; server part
+  needs a decision), CQ-11 (dead exports, uncalled verifier, two client-less routes), CQ-16
+  (one step list), CQ-17 (User-Agent names and version), CQ-18 (two variables into the config
+  schema), CQ-19 (write the naming convention), AR-4 step 1 (move `EMPTY` to break the web
+  cycle), AR-14 (`documents`-`ocr` cycle), AR-10 (typed event names), AR-12 (architecture docs).
+- Performance with measured wins and low risk: PF-6 (Latin-1, whitespace-minified bundle),
+  PF-11 (borders on first use), PF-5 (skip unchanged catalogue indexing), PF-7 (compile
+  cache), PF-10 (request logging and Compose log rotation), PF-12 (indexes, by a new
+  migration).
+- Testing and developer experience: TM-5 (where each gated suite runs; `build-app` fails
+  without the model unless told), TM-6 (`pnpm setup:dev`, `pnpm doctor`, Node pin), TM-8
+  (split the 97 s fishing test, reset `localStorage` and globals; `isolate: false` only after
+  three shuffled green runs), TM-10 (wall-clock bounds), TM-12 (changelog), TM-14 (rename
+  `review2-*` tests), TM-15 (assert state, not classes), TM-17 (backup section tests).
+
+**Why in this order:** each is hours, touches few files and is proved by typecheck, an
+existing test or a byte-identical build. DP-1 removes the only high advisory. The dead-code
+removals shrink what Phase 2 and 3 must read and move. AR-4 step 1 and AR-14 remove cycles
+before the larger moves. PF-6 and PF-11 lower the memory floor that PF-4 will be set against.
+
+**Dependencies:** DP-7 and DP-8 record their reasons in the dependency document written by
+DP-6. TM-5 needs the PR workflow (to cache the model and P.533 engine). TM-6 builds on
+TM-2's gates. PF-12 adds a migration; never edit a shipped one.
+
+### Phase 2: medium refactors behind tests
+
+**Findings:** CQ-2 (shared API types with `satisfies`, starting with search, semantic,
+portable), AR-1 steps 2-3 (personal-data registry in `core/`, one module per change; update
+`households.md`), AR-2 (owner methods for search passages and emergency-plan facts), AR-7
+(`contentDisposition` and ingest helpers into `core/`), AR-8 (`readBounded` in `core/http.ts`),
+AR-5 (untangle search, semantic, retrieval, answers, kiwix), AR-6 (real registration rule,
+Proxy check in development and tests), AR-11 (browser-only data behind subpath exports),
+CQ-5, CQ-12, CQ-13 (consolidate helpers, choosing one rule where copies disagree), CQ-6 (one
+set of date formatters), CQ-7 (`lib/device-storage.ts`; never rename stored keys), CQ-10 (one
+WASI module), CQ-14 (shared tile pyramid), CQ-15 (shared board drag), PF-2 (notes-tree
+refresh only on tree changes), PF-3 (batched search snippets, hoisted statements, memoised
+tokens; golden test of ids, order and snippets), PF-1 (worker heap from container memory),
+PF-4 (explicit main-process heap ceiling from a measurement), PF-8 (refetch on tab return),
+DP-4 (alias away the Yjs stack), DP-5 (Mammoth decision), TM-9 (replace e2e sleeps with
+settled state), TM-11 (test stand-ins separated from configuration; generated variable
+table).
+
+**Why in this order:** these change structure or behaviour in one area each and are covered
+by tests that Phase 0 made trustworthy. Types first (CQ-2; AR-10 will have landed in Phase 1) because
+they surface mismatches cheaply; the household registry only after its guard; owner methods and
+helper moves before the larger module moves of Phase 3, so those moves carry less.
+
+**Dependencies:** AR-1 registry needs the AR-1 guard (Phase 0). CQ-10 needs TM-2 so the
+engine tests run. PF-4 needs PF-6. DP-4 follows DP-6. PF-1 and PF-4 should use the same
+container baseline and be reviewed together. CQ-5 and CQ-12 both touch size formatting;
+do them in sequence.
+
+### Phase 3: larger structural work
+
+**Findings:** CQ-1 (split `MapsPage`, one hook per change: `useContourLines` first, then
+`useMovePlace`, `useRouteDrawing`, `useMapOverlays`, `useMapDrop`, `useMapGestures`), AR-4 steps
+2-3 (overlay registry, one overlay at a time), AR-3 (OpenStreetMap and country plumbing into
+one neutral module; then consider the country-file orchestration), AR-9 (web libraries out of
+feature folders, with a direction test), CQ-8 (largest components and `book.ts` by section),
+CQ-9 (`applyMerge` first, then the largest factories), AR-13 (services out of large
+`index.ts` files when next changed), TM-4 (shard e2e onto fresh servers, idempotent specs,
+`@smoke` subset), TM-1 stage 3 (nightly sharded e2e, Docker builds for both architectures, Pi
+script tests, WebKit on macOS), PF-9 (initial bundle, only if a phone profile shows it
+matters).
+
+**Why last:** each is days of work across many files, on the busiest screen or on modules that
+write people's data, and needs the full safety net. Every MapsPage step runs the maps unit
+tests and the e2e maps specs against the Phase 0 baseline; every merge step runs
+`merge.test.ts` unchanged.
+
+**Dependencies:** AR-4 registry needs AR-4 step 1. TM-1 stage 3 needs the PR workflow and
+TM-4's per-shard servers. CQ-1 and AR-4 must not be in flight on `maps-page.tsx` at the same
+time; doing CQ-1 first gives AR-4 smaller hooks to move. CQ-1 has no blocking dependency but
+must record its baseline before the first extraction. AR-9 is easier after AR-4 step 1.
+
+### Findings with no bead
+
+- **TM-18**: the report recommends leaving server test isolation as it is.
+- **SR-1 to SR-11**: held privately by the owner until fixed (see above).
+- Informational notes in the reports ("Not covered", "Looked at and found sound", "Possible
+  simplification, not a finding" such as `node:sqlite`) are not findings.
+
+## Refactoring rules
+
+Set by the owner for any work under this plan:
+
+1. Preserve existing behaviour and public interfaces (API routes, stored data, settings keys,
+   file layouts people rely on).
+2. Prefer incremental changes over rewrites; one module, hook or overlay per change.
+3. Take baseline tests and performance measurements before changing anything they cover.
+4. Add regression tests where a change is not already covered.
+5. Run tests, lint, typecheck and the build after each change.
+6. Make no unrelated changes, and add no needless dependencies or abstractions.
+7. Measure improvements where practical, against the recorded baseline.
+8. Review each change before starting the next ticket.
+9. Document architectural decisions and the debt that remains, in the bead and in this file.
+
+**No refactoring starts until the owner authorises it.** The owner decides which phases (or
+which beads) to start; until then every bead under `outpost-p5g8` stays open and unclaimed.
+
+## Bead index
+
+Epic: `outpost-p5g8`. Priority follows the category: High = P1, Medium = P2, Low = P3.
+
+| Phase | Finding | Bead | Priority |
+| --- | --- | --- | --- |
+| 0 | AR-1 step 1 (guard test) | outpost-p5g8.20 | P1 |
+| 0 | TM-1 + DP-2 (PR CI) | outpost-p5g8.59 | P1 |
+| 0 | TM-2 | outpost-p5g8.61 | P1 |
+| 0 | TM-3 | outpost-p5g8.62 | P1 |
+| 0 | TM-7 | outpost-p5g8.66 | P2 |
+| 0 | TM-13 | outpost-p5g8.72 | P3 |
+| 0 | TM-16 | outpost-p5g8.75 | P3 |
+| 1 | CQ-3 | outpost-p5g8.3 | P2 |
+| 1 | CQ-4 | outpost-p5g8.4 | P2 |
+| 1 | CQ-11 | outpost-p5g8.11 | P3 |
+| 1 | CQ-16 | outpost-p5g8.16 | P3 |
+| 1 | CQ-17 | outpost-p5g8.17 | P3 |
+| 1 | CQ-18 | outpost-p5g8.18 | P3 |
+| 1 | CQ-19 | outpost-p5g8.19 | P3 |
+| 1 | AR-4 step 1 (move `EMPTY`) | outpost-p5g8.24 | P1 |
+| 1 | AR-10 | outpost-p5g8.31 | P2 |
+| 1 | AR-12 | outpost-p5g8.33 | P3 |
+| 1 | AR-14 | outpost-p5g8.35 | P3 |
+| 1 | PF-5 | outpost-p5g8.40 | P2 |
+| 1 | PF-6 | outpost-p5g8.41 | P2 |
+| 1 | PF-7 | outpost-p5g8.42 | P3 |
+| 1 | PF-10 | outpost-p5g8.45 | P3 |
+| 1 | PF-11 | outpost-p5g8.46 | P3 |
+| 1 | PF-12 | outpost-p5g8.47 | P3 |
+| 1 | DP-1 | outpost-p5g8.48 | P1 |
+| 1 | DP-3 | outpost-p5g8.49 | P2 |
+| 1 | DP-6 | outpost-p5g8.52 | P2 |
+| 1 | DP-7 | outpost-p5g8.53 | P3 |
+| 1 | DP-8 | outpost-p5g8.54 | P3 |
+| 1 | DP-9 | outpost-p5g8.55 | P3 |
+| 1 | DP-10 | outpost-p5g8.56 | P3 |
+| 1 | DP-11 | outpost-p5g8.57 | P3 |
+| 1 | DP-12 | outpost-p5g8.58 | P3 |
+| 1 | TM-5 | outpost-p5g8.64 | P2 |
+| 1 | TM-6 | outpost-p5g8.65 | P2 |
+| 1 | TM-8 | outpost-p5g8.67 | P2 |
+| 1 | TM-10 | outpost-p5g8.69 | P2 |
+| 1 | TM-12 | outpost-p5g8.71 | P3 |
+| 1 | TM-14 | outpost-p5g8.73 | P3 |
+| 1 | TM-15 | outpost-p5g8.74 | P3 |
+| 1 | TM-17 | outpost-p5g8.76 | P3 |
+| 2 | CQ-2 | outpost-p5g8.2 | P1 |
+| 2 | CQ-5 | outpost-p5g8.5 | P2 |
+| 2 | CQ-6 | outpost-p5g8.6 | P2 |
+| 2 | CQ-7 | outpost-p5g8.7 | P2 |
+| 2 | CQ-10 | outpost-p5g8.10 | P2 |
+| 2 | CQ-12 | outpost-p5g8.12 | P3 |
+| 2 | CQ-13 | outpost-p5g8.13 | P3 |
+| 2 | CQ-14 | outpost-p5g8.14 | P3 |
+| 2 | CQ-15 | outpost-p5g8.15 | P3 |
+| 2 | AR-1 steps 2-3 (registry) | outpost-p5g8.21 | P1 |
+| 2 | AR-2 | outpost-p5g8.22 | P1 |
+| 2 | AR-5 | outpost-p5g8.26 | P2 |
+| 2 | AR-6 | outpost-p5g8.27 | P2 |
+| 2 | AR-7 | outpost-p5g8.28 | P2 |
+| 2 | AR-8 | outpost-p5g8.29 | P2 |
+| 2 | AR-11 | outpost-p5g8.32 | P2 |
+| 2 | PF-1 | outpost-p5g8.36 | P1 |
+| 2 | PF-2 | outpost-p5g8.37 | P2 |
+| 2 | PF-3 | outpost-p5g8.38 | P2 |
+| 2 | PF-4 | outpost-p5g8.39 | P2 |
+| 2 | PF-8 | outpost-p5g8.43 | P3 |
+| 2 | DP-4 | outpost-p5g8.50 | P2 |
+| 2 | DP-5 | outpost-p5g8.51 | P2 |
+| 2 | TM-9 | outpost-p5g8.68 | P2 |
+| 2 | TM-11 | outpost-p5g8.70 | P2 |
+| 3 | CQ-1 | outpost-p5g8.1 | P1 |
+| 3 | CQ-8 | outpost-p5g8.8 | P2 |
+| 3 | CQ-9 | outpost-p5g8.9 | P2 |
+| 3 | AR-3 | outpost-p5g8.23 | P1 |
+| 3 | AR-4 steps 2-3 (overlay registry) | outpost-p5g8.25 | P1 |
+| 3 | AR-9 | outpost-p5g8.30 | P2 |
+| 3 | AR-13 | outpost-p5g8.34 | P3 |
+| 3 | PF-9 | outpost-p5g8.44 | P3 |
+| 3 | TM-1 stage 3 (nightly) | outpost-p5g8.60 | P1 |
+| 3 | TM-4 | outpost-p5g8.63 | P1 |
+
+Dependencies recorded in beads: AR-1 registry on AR-1 guard; AR-4 registry on AR-4 step 1;
+TM-1 stage 3 on the PR workflow and TM-4; TM-5 and TM-13 on the PR workflow; TM-6 on TM-2;
+CQ-10 on TM-2; PF-4 on PF-6; DP-4, DP-7 and DP-8 on DP-6.
