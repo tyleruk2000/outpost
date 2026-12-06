@@ -1,11 +1,11 @@
 /**
  * Small files of Outpost's own state are written whole or not at all: under a temporary
- * name, handed to the disk, then renamed over the old (`writeStateFile` in core/fs-safe.ts).
+ * name, handed to the disk, then renamed over the old (`writeOwnFile` in core/fs-safe.ts).
  */
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ownTemporaryFor, writeStateFile, writeStateFileSync } from "../src/core/fs-safe.ts";
+import { ownTemporaryFor, writeOwnFile, writeOwnFileSync } from "../src/core/fs-safe.ts";
 import { readerSecret } from "../src/modules/kiwix/index.ts";
 import { tempDir } from "./temp.ts";
 
@@ -16,13 +16,13 @@ describe("a state file", () => {
     const dir = tempDir("outpost-state-");
     const file = path.join(dir, "last.json");
     fs.writeFileSync(file, "old");
-    writeStateFileSync(file, '{"a":1}');
+    writeOwnFileSync(file, '{"a":1}');
     expect(fs.readFileSync(file, "utf8")).toBe('{"a":1}');
-    await writeStateFile(file, '{"a":2}');
+    await writeOwnFile(file, '{"a":2}');
     expect(fs.readFileSync(file, "utf8")).toBe('{"a":2}');
     expect(fs.readdirSync(dir)).toEqual(["last.json"]);
 
-    writeStateFileSync(path.join(dir, "token"), "secret\n", 0o600);
+    writeOwnFileSync(path.join(dir, "token"), "secret\n", 0o600);
     if (process.platform !== "win32") expect(fs.statSync(path.join(dir, "token")).mode & 0o777).toBe(0o600);
   });
 
@@ -32,7 +32,7 @@ describe("a state file", () => {
     const target = path.join(dir, "last.json");
     fs.mkdirSync(target);
     fs.writeFileSync(path.join(target, "kept"), "kept");
-    expect(() => writeStateFileSync(target, "new")).toThrow();
+    expect(() => writeOwnFileSync(target, "new")).toThrow();
     expect(fs.readFileSync(path.join(target, "kept"), "utf8")).toBe("kept");
     expect(fs.readdirSync(dir).filter((name) => ownTemporaryFor(name))).toEqual([]);
     expect(fs.readdirSync(dir)).toEqual(["last.json"]);
@@ -55,6 +55,6 @@ describe("a state file", () => {
     // The coefficient tables are written into a folder of their own and renamed into place whole;
     // only their record, which is changed where it is, goes through the helper.
     const coefficients = fs.readFileSync(path.join(src, "modules/propagation/voacap/coefficients.ts"), "utf8");
-    expect(coefficients).toMatch(/writeStateFileSync\(path\.join\(dir, INFO\)/);
+    expect(coefficients).toMatch(/writeOwnFileSync\(path\.join\(dir, INFO\)/);
   });
 });

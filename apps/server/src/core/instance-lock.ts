@@ -19,7 +19,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { writeStateFileSync } from "./fs-safe.ts";
+import { writeOwnFileSync } from "./fs-safe.ts";
 
 export const LOCK_FILE = "instance.lock";
 export const INSTANCE_FILE = "instance.json";
@@ -89,7 +89,7 @@ export function takeInstanceLock(dataDir: string): InstanceLock {
     noteAddress(address) {
       if (released) return;
       record.address = address;
-      writeStateFileSync(infoFile, `${JSON.stringify(record)}\n`);
+      writeOwnFileSync(infoFile, `${JSON.stringify(record)}\n`);
     },
     release() {
       if (released) return;

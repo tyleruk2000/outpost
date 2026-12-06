@@ -151,7 +151,7 @@ export const CREATE_NEW_NO_FOLLOW = fs.constants.O_WRONLY | fs.constants.O_CREAT
  * Resolve the folder (`resolveInsideReal`) before calling.
  */
 export async function writeOwnFile(file: string, data: string | Uint8Array, mode = 0o644): Promise<void> {
-  const temporary = path.join(path.dirname(file), `.${path.basename(file).slice(0, 80)}.${randomUUID()}.tmp`);
+  const temporary = temporaryFor(file);
   let handle: fs.promises.FileHandle | undefined;
   try {
     handle = await fs.promises.open(temporary, CREATE_NEW_NO_FOLLOW, mode);
@@ -170,6 +170,43 @@ export async function writeOwnFile(file: string, data: string | Uint8Array, mode
   }
 }
 
+/**
+ * `writeOwnFile` for a caller that cannot wait (start-up, a synchronous reader making what it
+ * reads): the same temporary name, flush, mode, rename and folder flush.
+ */
+export function writeOwnFileSync(file: string, data: string | Uint8Array, mode = 0o644): void {
+  const temporary = temporaryFor(file);
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(temporary, CREATE_NEW_NO_FOLLOW, mode);
+    fs.writeFileSync(fd, data);
+    try {
+      fs.fsyncSync(fd);
+    } catch (error) {
+      ignoreUnsupportedSync(error as NodeJS.ErrnoException);
+    }
+    fs.closeSync(fd);
+    fd = undefined;
+    // The mode asked for, whatever the process's umask took off it.
+    try {
+      fs.chmodSync(temporary, mode);
+    } catch {
+      // A file system without modes (FAT, some shares).
+    }
+    fs.renameSync(temporary, file);
+    syncFolderSync(path.dirname(file));
+  } catch (error) {
+    if (fd !== undefined) fs.closeSync(fd);
+    fs.rmSync(temporary, { force: true });
+    throw error;
+  }
+}
+
+/** The temporary name both write under, beside the file: `.<name>.<uuid>.tmp` (see `ownTemporaryFor`). */
+function temporaryFor(file: string): string {
+  return path.join(path.dirname(file), `.${path.basename(file).slice(0, 80)}.${randomUUID()}.tmp`);
+}
+
 /** Some file systems (network shares, a few drive formats) cannot be asked to flush: that is not a failure. */
 function ignoreUnsupportedSync(error: NodeJS.ErrnoException): void {
   if (error.code !== "ENOTSUP" && error.code !== "EINVAL" && error.code !== "ENOSYS") throw error;
@@ -185,6 +222,19 @@ async function syncFolder(folder: string): Promise<void> {
     // EINVAL, ENOTSUP, EPERM, EISDIR: the folder cannot be flushed here, and the file itself is.
   } finally {
     await handle.close().catch(() => undefined);
+  }
+}
+
+/** `syncFolder`, waiting for the disk: the same rule, nothing when the folder cannot be opened or flushed. */
+function syncFolderSync(folder: string): void {
+  let fd: number | undefined;
+  try {
+    fd = fs.openSync(folder, fs.constants.O_RDONLY);
+    fs.fsyncSync(fd);
+  } catch {
+    // As in syncFolder.
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
   }
 }
 
@@ -276,64 +326,4 @@ export async function sizeOnDisk(target: string): Promise<number> {
     total += await sizeOnDisk(path.join(target, entry.name));
   }
   return total;
-}
-
-/**
- * Writes a small file of Outpost's own state (a record, a token, a table it keeps) so that
- * a power cut leaves the old whole or the new whole, never part of either: written under a
- * temporary name (the one `writeOwnFile` uses), handed to the disk, renamed over the old,
- * and the folder's list of names handed to the disk after it. Never follows a link at the
- * temporary name. For files of a few kilobytes to a few megabytes; large ones are streamed.
- */
-export function writeStateFileSync(file: string, data: string | Uint8Array, mode = 0o644): void {
-  const folder = path.dirname(file);
-  const temporary = path.join(folder, `.${path.basename(file).slice(0, 80)}.${randomUUID()}.tmp`);
-  let fd: number | undefined;
-  try {
-    fd = fs.openSync(temporary, CREATE_NEW_NO_FOLLOW, mode);
-    fs.writeFileSync(fd, data);
-    fs.fsyncSync(fd);
-    fs.closeSync(fd);
-    fd = undefined;
-    fs.renameSync(temporary, file);
-  } catch (error) {
-    if (fd !== undefined) fs.closeSync(fd);
-    fs.rmSync(temporary, { force: true });
-    throw error;
-  }
-  syncFolder(folder);
-}
-
-/** `writeStateFileSync`, without holding the event loop while the disk answers. */
-export async function writeStateFile(file: string, data: string | Uint8Array, mode = 0o644): Promise<void> {
-  const folder = path.dirname(file);
-  const temporary = path.join(folder, `.${path.basename(file).slice(0, 80)}.${randomUUID()}.tmp`);
-  let handle: fs.promises.FileHandle | undefined;
-  try {
-    handle = await fs.promises.open(temporary, CREATE_NEW_NO_FOLLOW, mode);
-    await handle.writeFile(data);
-    await handle.sync();
-    await handle.close();
-    handle = undefined;
-    await fs.promises.rename(temporary, file);
-  } catch (error) {
-    await handle?.close().catch(() => undefined);
-    await fs.promises.rm(temporary, { force: true }).catch(() => undefined);
-    throw error;
-  }
-  syncFolder(folder);
-}
-
-/** Hands a folder's list of names to the disk. Windows cannot open a folder for this, and needs not. */
-function syncFolder(folder: string): void {
-  let fd: number | undefined;
-  try {
-    fd = fs.openSync(folder, "r");
-    fs.fsyncSync(fd);
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code !== "EISDIR" && code !== "EPERM" && code !== "EACCES" && code !== "EINVAL") throw error;
-  } finally {
-    if (fd !== undefined) fs.closeSync(fd);
-  }
 }

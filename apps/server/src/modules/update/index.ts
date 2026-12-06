@@ -41,7 +41,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, messageOf, networkSentence } from "../../core/errors.ts";
-import { resolveInside, writeStateFile, writeStateFileSync } from "../../core/fs-safe.ts";
+import { resolveInside, writeOwnFile, writeOwnFileSync } from "../../core/fs-safe.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { type JobRow, PermanentJobError, toJobDto } from "../../core/jobs.ts";
@@ -139,7 +139,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
       return null;
     }
   };
-  const writeJson = (file: string, value: unknown) => writeStateFile(file, JSON.stringify(value, null, 2));
+  const writeJson = (file: string, value: unknown) => writeOwnFile(file, JSON.stringify(value, null, 2));
 
   const readStaged = () => readJson<StagedRelease>(path.join(staged, "staged.json"));
 
@@ -170,7 +170,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
   function settle(): void {
     const result = answer();
     if (!result) return;
-    writeStateFileSync(path.join(root, "last.json"), JSON.stringify(result, null, 2));
+    writeOwnFileSync(path.join(root, "last.json"), JSON.stringify(result, null, 2));
     fs.rmSync(path.join(root, "pending.json"), { force: true });
     fs.rmSync(path.join(root, "result"), { force: true });
     // Installed: the copy kept for installing is not needed. Not installed: it stays, to try again or remove.
@@ -367,7 +367,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
       await writeJson(path.join(root, "pending.json"), pending);
       await fs.promises.rm(path.join(root, "result"), { force: true });
       // Written under another name and renamed, so that the service never reads half a line.
-      await writeStateFile(path.join(root, "request"), `${id} ${record.release}\n`);
+      await writeOwnFile(path.join(root, "request"), `${id} ${record.release}\n`);
       changed();
       // The service now loads the image and replaces this container; the job's part is done.
       return { release: record.release, backupName };

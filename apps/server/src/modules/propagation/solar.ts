@@ -15,7 +15,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import type { SolarMonth } from "@outpost/shared";
-import { writeStateFileSync } from "../../core/fs-safe.ts";
+import { writeOwnFileSync } from "../../core/fs-safe.ts";
 import { appRoot } from "../../core/paths.ts";
 
 export interface SolarTable {
@@ -114,8 +114,8 @@ const downloadedInfoPath = (dataDir: string) => path.join(dataDir, "propagation/
 export function keepDownloadedTable(dataDir: string, text: string, info: { dataDate: string; source: string; collectionId: string }): void {
   parseSolarTable(text);
   fs.mkdirSync(path.dirname(downloadedTablePath(dataDir)), { recursive: true });
-  writeStateFileSync(downloadedTablePath(dataDir), text);
-  writeStateFileSync(downloadedInfoPath(dataDir), JSON.stringify(info));
+  writeOwnFileSync(downloadedTablePath(dataDir), text);
+  writeOwnFileSync(downloadedInfoPath(dataDir), JSON.stringify(info));
 }
 
 export function forgetDownloadedTable(dataDir: string, collectionId: string): void {
