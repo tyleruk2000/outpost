@@ -350,6 +350,29 @@ describe("getting catalogue items for a drive", () => {
     expect(fs.readFileSync(path.join(drive, "library/collections/zim/medicine_2026-11.zim")).equals(ZIM)).toBe(true);
   });
 
+  it("says so when the drive is pulled out, and carries on with Try again once it is back", async () => {
+    const { app, server, drive } = await setup();
+    server.routes.set("/zim/medicine_2026-11.zim", { body: ZIM, chunkBytes: 16 * 1024, delayMs: 40 });
+    const started = await app.api("POST", "/api/portable/build", request(drive, { fetchEntryIds: ["test.medicine"] }));
+    const part = path.join(drive, "library/collections/zim/medicine_2026-11.zim.part");
+    await waitFor(() => fs.existsSync(part) && fs.statSync(part).size > 64 * 1024, "part of the download");
+    // Pulled out: the drive's folder is no longer where it was.
+    const away = `${drive}-away`;
+    fs.renameSync(drive, away);
+    await waitFor(() => app.ctx.jobs.get(started.body.job.id)?.state === "failed", "the write to stop");
+    const failed = app.ctx.jobs.get(started.body.job.id)!;
+    expect(failed.error).toMatch(/The drive was disconnected while it was being written/);
+    expect(failed.errorKind).toBe("storage_unavailable");
+
+    fs.renameSync(away, drive);
+    const asked = server.requests.length;
+    expect((await app.api("POST", `/api/jobs/${started.body.job.id}/resume`)).status).toBe(200);
+    await waitFor(() => app.ctx.jobs.get(started.body.job.id)?.state === "succeeded", "the write to finish");
+    // What reached the drive before it was pulled is not fetched again.
+    expect(server.requests.slice(asked).every((seen) => seen.range !== undefined)).toBe(true);
+    expect(fs.readFileSync(path.join(drive, "library/collections/zim/medicine_2026-11.zim")).equals(ZIM)).toBe(true);
+  });
+
   it("tries a dropped connection again, from where it stopped", async () => {
     const { app, server, drive } = await setup();
     server.routes.set("/files/guide.pdf", { body: PDF, dropAfterBytes: 10, drops: 1 });
