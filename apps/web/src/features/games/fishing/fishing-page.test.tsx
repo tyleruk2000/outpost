@@ -550,6 +550,26 @@ describe("Fishing sessions", () => {
     expect(keptSession()).toBeNull();
   });
 
+  it("does not take a duplicated tab for the tab it was copied from, and lets go of the visit when the page goes", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    // The page goes (a reload, the tab closed): the hold is let go at once, so the next page load takes the visit up.
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(keptSession().owner).toBe("");
+    // "Duplicate tab" copies the tab's session storage: a copy of the old way of naming a tab is no claim to the visit.
+    const held = { ...keptSession(), owner: "tab-copied", beat: Date.now() };
+    cleanup();
+    sessionStorage.setItem("outpost.games.fishing-tab", "tab-copied");
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(held));
+    await show();
+    expect(screen.getByText(/is open in another tab\. One tab fishes it at a time\./)).toBeInTheDocument();
+    expect(keptSession().owner).toBe("tab-copied");
+    sessionStorage.clear();
+  });
+
   it("gives the dates of a visit that ran over days", async () => {
     const startedAt = new Date("2026-11-27T18:30:00Z").getTime();
     const place = { name: "Heron Mere", region: "europe", water: "fresh", kind: "lake", seed: 42 };

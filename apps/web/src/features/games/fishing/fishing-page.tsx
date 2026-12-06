@@ -149,18 +149,17 @@ function useSaying(): [string, (words: string) => void] {
 
 const anything = (value: unknown): value is unknown => value !== undefined;
 
-/** This tab, by a name kept for the tab's life (so a reload is still this tab), or a fresh one where that cannot be kept. */
-function tabId(): string {
-  const fresh = `tab-${Math.floor(Math.random() * 36 ** 8).toString(36)}`;
-  try {
-    const kept = sessionStorage.getItem("outpost.games.fishing-tab");
-    if (kept) return kept;
-    sessionStorage.setItem("outpost.games.fishing-tab", fresh);
-  } catch {
-    // No session storage: this page load is the tab.
-  }
-  return fresh;
-}
+/**
+ * This page load, by a name of its own. Not kept in session storage, which "Duplicate tab" copies, so that two tabs
+ * never share a name and fish one visit at once. A reload is a new name: the page that goes lets go of its hold on the
+ * visit as it goes (pagehide, or leaving the screen), so the reload takes the visit up again.
+ */
+const PAGE_ID = `tab-${
+  typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID().slice(0, 13)
+    : Math.floor(Math.random() * 36 ** 8).toString(36)
+}`;
+const tabId = (): string => PAGE_ID;
 
 /** Whether a round needs the quick clock: something happening that is not a still bait waiting on the wall clock. */
 const needsTicks = (round: Round) =>
@@ -483,8 +482,11 @@ function AtTheWater({
     [],
   );
 
-  /** Writes the visit in progress, as it stands, so a reload finds it. */
-  const keep = useCallback(() => {
+  /**
+   * Writes the visit in progress, as it stands, so a reload finds it. `letGoOfIt`: the page is going, so it is written
+   * as held by no tab, and the next page load (a reload) takes it up at once.
+   */
+  const keep = useCallback((letGoOfIt = false) => {
     const live = sessionRef.current;
     if (!live) return;
     // One tab holds the visit: if another has taken it over, or packed it up, this one lets go and writes nothing.
@@ -511,8 +513,8 @@ function AtTheWater({
       casts: castsRef.current,
       added: state.added,
       rods: state.rods.map((round, index) => saveRod(rigsRef.current[index] ?? rigsRef.current[0]!, round)),
-      owner: me,
-      beat: Date.now(),
+      owner: letGoOfIt ? "" : me,
+      beat: letGoOfIt ? 0 : Date.now(),
     };
     writeDeviceSave(SESSION_KEY, saved);
     wrote.current = true;
@@ -767,7 +769,7 @@ function AtTheWater({
   }, [visible, pause]);
   useEffect(() => {
     const onBlur = () => pause("Paused while the window was in the background.");
-    const onHide = () => keep();
+    const onHide = () => keep(true);
     window.addEventListener("blur", onBlur);
     window.addEventListener("pagehide", onHide);
     return () => {
@@ -775,6 +777,8 @@ function AtTheWater({
       window.removeEventListener("pagehide", onHide);
     };
   }, [pause, keep]);
+  // Leaving the screen lets go of the visit too: another tab, or this screen opened again, takes it up at once.
+  useEffect(() => () => keep(true), [keep]);
 
   // ── Starting and ending a visit ──
   const order = paceOrder(prefs);
