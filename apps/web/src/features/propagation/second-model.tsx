@@ -218,7 +218,58 @@ function OpenGrid({ comparison, hour, onHour }: { comparison: SecondModelCompari
       <p className="mb-1 text-small text-ink-muted">
         Open or shut by hour (UTC): ● open in both, · shut in both, V open in VOACAP only, P open in P.533 only. Press an hour to read it.
       </p>
-      <div className="scroll-quiet overflow-x-auto">
+      {/* On a phone a row for each hour, each band in it with its mark, then how far the models agree band by band:
+          not a table of 24 columns to scroll sideways. */}
+      <div data-hour-list className="md:hidden">
+        <ol aria-label="Open or shut by hour (UTC), each band, both models" className="tabular border-t border-border text-small">
+          {comparison.hours.map((item) => (
+            <li
+              key={item.utc}
+              className={`grid grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-x-3 border-b border-border ${item.utc === hour ? "bg-surface-strong" : ""}`}
+            >
+              <button
+                type="button"
+                aria-pressed={item.utc === hour}
+                aria-label={`${utcLabel(item.utc)} UTC`}
+                onClick={() => onHour(item.utc)}
+                className={`min-h-11 rounded-control px-1 text-left focus-visible:outline-2 focus-visible:outline-focus ${item.utc === hour ? "font-semibold text-ink" : "text-ink-muted"}`}
+              >
+                {utcLabel(item.utc)}
+              </button>
+              <ul className="flex flex-wrap gap-x-4 gap-y-0.5 py-1.5">
+                {comparison.rows.map((row, index) => {
+                  const kind = mark(item.cells[index]!);
+                  return (
+                    <li key={row.mhz} className="flex gap-1.5">
+                      <span className="text-ink-muted">{row.label}</span>
+                      <span className={kind === "voacap" || kind === "p533" ? "font-semibold text-warning" : "text-ink"}>
+                        <span aria-hidden="true">{symbol[kind]}</span>
+                        <span className="sr-only">{words[kind]}</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
+        </ol>
+        <dl className="mt-3 grid gap-1.5 text-small">
+          {comparison.rows.map((row) => (
+            <div key={row.mhz}>
+              <dt className="font-medium text-ink">{row.label}</dt>
+              <dd className="text-ink">
+                Agree {row.hoursAgreeOnOpen} of 24 h.{" "}
+                {row.signalDifferenceDb
+                  ? row.signalDifferenceDb.min === row.signalDifferenceDb.max
+                    ? `P.533 signal less VOACAP's, open in both: ${signed(row.signalDifferenceDb.min)} dB.`
+                    : `P.533 signal less VOACAP's, open in both: ${signed(row.signalDifferenceDb.min)} to ${signed(row.signalDifferenceDb.max)} dB.`
+                  : "No hour open in both."}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div className="scroll-quiet overflow-x-auto max-md:hidden">
         <table className="tabular w-full min-w-max text-small">
           <caption className="sr-only">Open or shut by hour (UTC), each band, both models</caption>
           <thead>

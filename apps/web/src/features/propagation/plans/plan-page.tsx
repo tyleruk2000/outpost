@@ -128,49 +128,84 @@ export function Pair({ pair, plan, result }: { pair: PlanPair; plan: Communicati
         </p>
       ) : null}
       {byRatio ? (
-        <ScrollBox label="Two-way signal-to-noise ratio at each hour" className="scroll-quiet mt-4 overflow-x-auto">
-          <table className="tabular w-full min-w-max text-small">
-            <caption className="mb-1 text-left text-ink-muted">
+        <>
+          {/* On a phone a row for each hour, the bands across it, not a table of 24 columns to scroll sideways. */}
+          <section aria-labelledby={`${pair.a}-${pair.b}-hours`} data-hour-list className="mt-4 md:hidden">
+            <h4 id={`${pair.a}-${pair.b}-hours`} className="text-small text-ink-muted">
               Two-way median signal-to-noise ratio in 1 Hz, dB, at each hour of the window (UTC)
-            </caption>
-            <thead>
-              <tr className="border-b border-border text-ink-muted">
-                <th scope="col" className="py-1 pr-3 text-left font-medium">
-                  Band
-                </th>
-                {hours.map((item) => (
-                  <th key={item} scope="col" className="px-1.5 py-1 text-right font-medium">
-                    {String(item).padStart(2, "0")}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {pair.bands.map((band) => (
-                <tr key={band.bandId} className="border-b border-border">
-                  <th scope="row" className="whitespace-nowrap py-1 pr-3 text-left font-medium text-ink">
-                    {planBandLabel(band.bandId)}
-                    {rough.get(band.bandId) ? ` ${APPROXIMATE_SIGN}` : ""}
-                  </th>
-                  {without.get(band.bandId) ? (
-                    <td colSpan={hours.length} className="px-1.5 py-1 text-left text-ink-muted">
-                      Not modelled
-                    </td>
-                  ) : (
-                    hours.map((item) => {
-                      const value = planTwoWay(band, item, true);
+            </h4>
+            <ol className="tabular mt-1 border-t border-border text-small">
+              {hours.map((item) => (
+                <li key={item} className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-3 border-b border-border py-1.5">
+                  <span className="font-medium text-ink">{utcLabel(item)}</span>
+                  <dl className="flex flex-wrap gap-x-4 gap-y-0.5">
+                    {pair.bands.map((band) => {
+                      const value = without.get(band.bandId) ? null : planTwoWay(band, item, true);
                       return (
-                        <td key={item} className="px-1.5 py-1 text-right text-ink">
-                          {value === null ? "–" : mark(band.bandId, String(Math.round(value)))}
-                        </td>
+                        <div key={band.bandId} className="flex gap-1.5">
+                          <dt className="text-ink-muted">
+                            {planBandLabel(band.bandId)}
+                            {rough.get(band.bandId) ? ` ${APPROXIMATE_SIGN}` : ""}
+                          </dt>
+                          <dd className="text-ink">
+                            {without.get(band.bandId)
+                              ? "not modelled"
+                              : value === null
+                                ? "–"
+                                : mark(band.bandId, String(Math.round(value)))}
+                          </dd>
+                        </div>
                       );
-                    })
-                  )}
-                </tr>
+                    })}
+                  </dl>
+                </li>
               ))}
-            </tbody>
-          </table>
-        </ScrollBox>
+            </ol>
+          </section>
+          <ScrollBox label="Two-way signal-to-noise ratio at each hour" className="scroll-quiet mt-4 overflow-x-auto max-md:hidden">
+            <table className="tabular w-full min-w-max text-small">
+              <caption className="mb-1 text-left text-ink-muted">
+                Two-way median signal-to-noise ratio in 1 Hz, dB, at each hour of the window (UTC)
+              </caption>
+              <thead>
+                <tr className="border-b border-border text-ink-muted">
+                  <th scope="col" className="py-1 pr-3 text-left font-medium">
+                    Band
+                  </th>
+                  {hours.map((item) => (
+                    <th key={item} scope="col" className="px-1.5 py-1 text-right font-medium">
+                      {String(item).padStart(2, "0")}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {pair.bands.map((band) => (
+                  <tr key={band.bandId} className="border-b border-border">
+                    <th scope="row" className="whitespace-nowrap py-1 pr-3 text-left font-medium text-ink">
+                      {planBandLabel(band.bandId)}
+                      {rough.get(band.bandId) ? ` ${APPROXIMATE_SIGN}` : ""}
+                    </th>
+                    {without.get(band.bandId) ? (
+                      <td colSpan={hours.length} className="px-1.5 py-1 text-left text-ink-muted">
+                        Not modelled
+                      </td>
+                    ) : (
+                      hours.map((item) => {
+                        const value = planTwoWay(band, item, true);
+                        return (
+                          <td key={item} className="px-1.5 py-1 text-right text-ink">
+                            {value === null ? "–" : mark(band.bandId, String(Math.round(value)))}
+                          </td>
+                        );
+                      })
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollBox>
+        </>
       ) : (
         <div className="mt-4">
           <HourGrid

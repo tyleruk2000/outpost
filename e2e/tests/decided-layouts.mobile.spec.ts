@@ -62,6 +62,31 @@ test.describe("Settings on a phone", () => {
   });
 });
 
+test.describe("Radio's charts on a phone", () => {
+  test("Morse's prosigns are a list, a row each, with nothing to scroll sideways, at 100% and at 200% text", async ({ page }) => {
+    const errors = watchForErrors(page);
+    await page.goto("/radio/morse?tab=reference");
+    const list = page.getByRole("list", { name: "Prosigns" });
+    await expect(list).toBeVisible();
+    await expect(page.getByRole("region", { name: "Table of prosigns" })).toBeHidden();
+    const listBox = (await list.boundingBox())!;
+    expect(listBox.x + listBox.width).toBeLessThanOrEqual(390);
+    expect(await overflow(page)).toBeLessThanOrEqual(1);
+    await page.evaluate(() => document.documentElement.style.setProperty("font-size", "32px", "important"));
+    await expect(list.getByRole("listitem").first()).toBeVisible();
+    expect(await overflow(page)).toBeLessThanOrEqual(1);
+    for (const scroller of await page.locator("main [tabindex='0']").all()) {
+      // No box of the chart scrolls sideways on its own either.
+      const sideways = await scroller.evaluate((element) => element.scrollWidth - element.clientWidth);
+      if (await scroller.isVisible()) expect(sideways).toBeLessThanOrEqual(1);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.getByRole("region", { name: "Table of prosigns" })).toBeVisible();
+    await expect(list).toBeHidden();
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe("How search works at 200% text on a phone", () => {
   test("cuts no label of a figure at the drawing's edge", async ({ page }) => {
     await page.addInitScript(() => {

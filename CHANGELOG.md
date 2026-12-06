@@ -894,6 +894,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   counts most" and the names of pages and headings over a document's passages ("Page 2")
   are measured at the text size in use. A name that would be cut at the drawing's edge is
   written above it or in its legend instead.
+- Radio on a phone: the 24-hour tables (a communication plan compared by ratio, the second
+  model's open-or-shut grid) are lists, a row for each hour with every band in it, and
+  Morse's prosigns and the element-by-element echo table a row for each character or element,
+  with nothing to scroll sideways. Wider screens keep the tables. On an hour chart the name
+  of a level ("SSB voice needs 45 dB") moves clear of the lines, or under the chart where
+  no place in it is clear.
 
 ### Fixed
 

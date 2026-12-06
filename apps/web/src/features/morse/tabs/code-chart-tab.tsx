@@ -99,11 +99,25 @@ export function CodeChartTab() {
           {/* On a phone each meaning is under its code rather than in a third column (one or the other is shown, so it is
               read once). With very large text even two columns can be wider than a phone: the table then scrolls in its
               own box, not the page. */}
+          {/* On a phone a row for each prosign, its code and its meaning under it: a list, never a box to scroll sideways. */}
+          <ul aria-label="Prosigns" className="mt-2 border-t border-border md:hidden">
+            {MORSE_PROSIGNS.map((prosign) => (
+              <li key={prosign.sign} className="border-b border-border py-1.5">
+                <div className="flex flex-wrap items-baseline gap-x-4">
+                  <span className="font-mono text-body font-semibold text-ink">{prosign.sign}</span>
+                  <span className="font-mono text-body tracking-widest text-ink [overflow-wrap:anywhere]">
+                    <Code code={prosign.code} />
+                  </span>
+                </div>
+                <p className="text-small text-ink-muted">{prosign.meaning}</p>
+              </li>
+            ))}
+          </ul>
           <section
             aria-label="Table of prosigns"
             // biome-ignore lint/a11y/noNoninteractiveTabindex: a box that scrolls must be reachable to be scrolled with the keyboard
             tabIndex={0}
-            className="mt-2 overflow-x-auto rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            className="mt-2 overflow-x-auto rounded-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus max-md:hidden"
           >
             <table className="w-full text-left text-body">
               <thead>
