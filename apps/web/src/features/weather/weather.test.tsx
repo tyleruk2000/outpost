@@ -198,6 +198,25 @@ describe("the Weather and hazards screen", () => {
     expect(screen.queryByRole("radiogroup", { name: "Wind speed in" })).not.toBeInTheDocument();
   });
 
+  it("offers the tabs on a phone as one View picker naming the current tab, every tab in the same order", async () => {
+    show({ places: [home], kept: [forecast(NOW - 5 * 60_000, 48)] }, "?view=rivers");
+    const picker = await screen.findByRole("combobox", { name: "View" });
+    // A deep link to a tab opens it, and the picker names it.
+    expect(picker).toHaveTextContent("River and sea levels");
+    expect(screen.getByRole("tab", { name: "River and sea levels" })).toHaveAttribute("aria-selected", "true");
+    // The picker is the phone's; the row of tabs is the wider screens'. Nothing is merged or moved.
+    expect(picker.closest("[data-tabs-picker]")).toHaveClass("md:hidden");
+    expect(screen.getByRole("tablist", { name: "Weather and hazards" })).toHaveClass("max-md:hidden");
+    const tabs = screen.getAllByRole("tab").map((tab) => tab.textContent);
+    expect(tabs).toHaveLength(10);
+    await userEvent.click(picker);
+    const names = (await screen.findAllByRole("option")).map((option) => option.textContent);
+    expect(names).toEqual(tabs);
+    await userEvent.click(screen.getByRole("option", { name: "Barometer" }));
+    expect(screen.getByRole("tab", { name: "Barometer" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("combobox", { name: "View" })).toHaveTextContent("Barometer");
+  });
+
   it("fetches once on opening when the tick is on, and only then", async () => {
     const posted = show({ places: [home], updateOnOpen: true, alerts: UK_PLAN });
     await waitFor(() => expect(posted.filter((call) => call.path === "POST /api/weather/update")).toHaveLength(1));

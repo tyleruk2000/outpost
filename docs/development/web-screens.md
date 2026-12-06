@@ -193,7 +193,8 @@ places still to fix.
   **page** what is written there, never "a note".
 - **Dates** "17 Nov 2026" through `formatDate`; editions keep the publisher's form.
 - **Facts on one line** joined by " · " (`Joined`).
-- **Sections.** `Tabs` when one shows at a time; `JumpLinks` when all show.
+- **Sections.** `Tabs` when one shows at a time; `JumpLinks` when all show. Tabs too many for
+  two rows on a phone are a `TabsPicker` ("View") there, the `TabsList` `max-md:hidden`.
 - **Radios** are round marks with a dot; touch targets grow invisibly.
 - **Toasts** are words without an icon; errors through `notify.error`. Set once on the
   `Toaster`.

@@ -884,6 +884,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   holes: polygons in KML, a closed track segment per ring in GPX), not only the outline. They
   are made when a download is pressed, in a worker that can be cancelled, and kept to a
   sensible size: nothing under a hectare, edges within 5 m, at most 20,000 corners.
+- **Weather and hazards** on a phone: the ten tab names, which wrapped to four rows, are one
+  **View** drop-down that names the open tab (`TabsPicker`). The same tabs in the same order;
+  an address with `?view=` still opens its tab; wider screens keep the row.
 
 ### Fixed
 

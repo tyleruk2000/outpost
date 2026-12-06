@@ -11,7 +11,7 @@ import {
   ToggleGroup as TogglePrimitive,
   Tooltip as TooltipPrimitive,
 } from "radix-ui";
-import { type ComponentProps, type ReactNode, useRef } from "react";
+import { type ComponentProps, type ReactNode, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { floating } from "./menu";
 
@@ -106,6 +106,35 @@ export function TabsTrigger({ className, ...props }: ComponentProps<typeof TabsP
       )}
       {...props}
     />
+  );
+}
+
+/**
+ * On a phone, a row of many tabs as one labelled drop-down ("View") that shows the open tab's name, so that the
+ * names do not wrap to rows and rows above the content. Give the `TabsList` beside it `max-md:hidden`: the picker
+ * is the phone's (under 768 px), the row the wider screens'. The choices are the tabs, in the same order and words.
+ */
+export function TabsPicker<T extends string>({
+  label = "View",
+  value,
+  onValueChange,
+  options,
+  className,
+}: {
+  label?: string;
+  value: T;
+  onValueChange: (value: T) => void;
+  options: Array<{ value: T; label: string }>;
+  className?: string;
+}) {
+  const id = useId();
+  return (
+    <div data-tabs-picker className={cn("grid grid-cols-[minmax(0,1fr)] gap-1.5 md:hidden", className)}>
+      <label htmlFor={id} className="text-small font-medium text-ink">
+        {label}
+      </label>
+      <Select<T> id={id} value={value} onChange={onValueChange} options={options} />
+    </div>
   );
 }
 
