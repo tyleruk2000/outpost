@@ -928,6 +928,33 @@ describe("where erase everything may be asked from", () => {
     expect(fs.existsSync(w.imported.file)).toBe(true);
   });
 
+  it("holds resuming a removal to the rule for starting it", async () => {
+    const w = await world({ OUTPOST_LAN_ACCESS: "true", OUTPOST_HOST: "0.0.0.0" });
+    const phone = { remoteAddress: "192.168.1.20" };
+    const keys = [`document:${w.own.documentId}`, `collection:${w.imported.collectionId}`];
+    const now = Date.now();
+    const left = (id: string, payload: Record<string, unknown>) =>
+      w.app.ctx.sqlite
+        .prepare(
+          "INSERT INTO jobs (id, type, queue, state, title, payload, run_after, created_at, updated_at, attempts) VALUES (?, 'manage.remove', 'manage', 'failed', 'Remove 2 items', ?, 0, ?, ?, 1)",
+        )
+        .run(id, JSON.stringify(payload), now, now);
+
+    // Deleting several of the person's own files: as refused at the start, refused on resume.
+    left("several", { scope: "items", keys, files: "delete", disconnected: "leave" });
+    const refused = await w.app.api("POST", "/api/jobs/several/resume", undefined, phone);
+    expect(refused.status).toBe(403);
+    expect(refused.body.error.message).toMatch(/one at a time/);
+    expect(fs.existsSync(w.own.file)).toBe(true);
+    expect(fs.existsSync(w.imported.file)).toBe(true);
+
+    // What that device could have started, it may resume.
+    left("forget", { scope: "items", keys, files: "keep", disconnected: "leave" });
+    expect((await w.app.api("POST", "/api/jobs/forget/resume", undefined, phone)).status).toBe(200);
+    await finished(w.app, "forget");
+    expect(fs.existsSync(w.own.file)).toBe(true);
+  });
+
   it("is allowed from anywhere when the person starting Outpost opted in", async () => {
     const w = await world({ OUTPOST_LAN_ACCESS: "true", OUTPOST_HOST: "0.0.0.0", OUTPOST_ALLOW_REMOTE_ERASE: "true" });
     const phone = { remoteAddress: "192.168.1.20" };

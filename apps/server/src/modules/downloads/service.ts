@@ -803,6 +803,7 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
 
   ctx.jobs.register<JobPayload>(DOWNLOAD_JOB, {
     queue: "download",
+    access: "anyone",
     run: runDownload,
     onSettled(job) {
       const id = downloadIdOf(job.subject);

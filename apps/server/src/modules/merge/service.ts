@@ -217,6 +217,7 @@ export function createMergeService(ctx: AppContext): MergeService {
 
   jobs.register<{ mergeId: string }>(ANALYSE_JOB, {
     queue: "import",
+    access: "anyone",
     async run({ payload, signal, progress }) {
       const row = find(payload.mergeId);
       if (row?.state !== "analysing") return { skipped: true };
@@ -373,6 +374,7 @@ export function createMergeService(ctx: AppContext): MergeService {
 
   jobs.register<{ mergeId: string }>(APPLY_JOB, {
     queue: "import",
+    access: "anyone",
     async run({ payload, signal, progress }) {
       const row = find(payload.mergeId);
       if (row?.state !== "merging" || !row.analysis) return { skipped: true };

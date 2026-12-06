@@ -14,6 +14,7 @@ import {
   NETWORK_SCAN_LIMITS,
   type NetworkDevice,
   type NetworkDevicePatch,
+  type NetworkScanRight,
   type NetworkScanSummary,
   type NetworkStatus,
   type NetworkUnavailable,
@@ -24,6 +25,7 @@ import { AppError, conflict, notFound } from "../../core/errors.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { type JobRow, PermanentJobError, toJobDto } from "../../core/jobs.ts";
+import { isLocalRequest, type RequestOrigin } from "../../core/local.ts";
 import { networkDevices, networkScans } from "../../db/schema.ts";
 import { detectHost } from "../storage/shares/host.ts";
 import { toAdvert } from "./announcements.ts";
@@ -98,6 +100,19 @@ export function devicesCsv(devices: NetworkDevice[]): string {
       .join(","),
   );
   return `${[head.join(","), ...rows].join("\r\n")}\r\n`;
+}
+
+const SCAN_OPTION = "OUTPOST_NETWORK_SCAN_LOCAL_ONLY";
+
+/**
+ * Who may start a scan. Open to every device unless OUTPOST_NETWORK_SCAN_LOCAL_ONLY is
+ * set; then only the computer Outpost runs on, by the same test of where a request
+ * comes from that restoring a backup uses (`core/local.ts`). OUTPOST_ALLOW_REMOTE_ERASE
+ * does not lift it: the administrator who set this one asked for it specifically.
+ */
+export function scanRight(request: RequestOrigin, ctx: AppContext): NetworkScanRight {
+  if (!ctx.config.network.scanLocalOnly) return { allowed: true, reason: "open" };
+  return isLocalRequest(request, ctx.config) ? { allowed: true, reason: "local" } : { allowed: false, reason: "remote" };
 }
 
 export function createNetworkService(ctx: AppContext) {
@@ -259,6 +274,13 @@ export function createNetworkService(ctx: AppContext) {
 
   ctx.jobs.register<Record<string, never>>(SCAN_JOB, {
     queue: QUEUE,
+    access(origin) {
+      if (scanRight(origin, ctx).allowed) return;
+      throw new AppError(
+        "forbidden",
+        `Looking for devices can only be started on the computer Outpost runs on: whoever set up Outpost started it with ${SCAN_OPTION}=true. Open Outpost there to start a scan.`,
+      );
+    },
     async run(run) {
       const why = unavailable();
       if (why) throw new PermanentJobError("This computer cannot scan its network from here.");
@@ -300,6 +322,7 @@ export function createNetworkService(ctx: AppContext) {
 
   ctx.jobs.register<Record<string, never>>(MAKERS_JOB, {
     queue: QUEUE,
+    access: "anyone",
     async run(run) {
       const url = config.network.makersUrl;
       const http = createHttpClient({ allowPrivate: config.allowPrivateDownloads });

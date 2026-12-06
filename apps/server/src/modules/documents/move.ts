@@ -66,6 +66,7 @@ export function registerDocumentMoves(app: FastifyInstance, ctx: AppContext): vo
 
   jobs.register<MovePayload>("documents.move", {
     queue: "transfer",
+    access: "anyone",
     async run({ payload, signal, progress }) {
       const target = storage.get(payload.locationId);
       const rows = elsewhere(target.id, payload.ids);

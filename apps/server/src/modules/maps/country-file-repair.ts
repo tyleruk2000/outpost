@@ -314,6 +314,7 @@ export function createCountryFileRepair(ctx: AppContext, client: HttpClient) {
   const { collections, storage } = ctx.services;
   ctx.jobs.register<{ collectionId: string }>(COUNTRY_FILE_REPAIR_JOB, {
     queue: "import",
+    access: "anyone",
     async run({ payload, signal, progress, job }) {
       const row = collections.get(payload.collectionId);
       if (!row) throw new PermanentJobError("The source file has been removed, so there is nothing to repair.");

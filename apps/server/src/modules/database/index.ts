@@ -333,6 +333,7 @@ export async function registerDatabase(app: FastifyInstance, ctx: AppContext): P
 
   ctx.jobs.register<{ kind: "quick" | "full" }>(CHECK_JOB, {
     queue: QUEUE,
+    access: "anyone",
     async run(run) {
       run.progress({ message: run.payload.kind === "quick" ? "Reading every page" : "Reading every page and every index" });
       const result = await runInWorker<DatabaseCheck>({ task: "check", file, kind: run.payload.kind }, run.signal);
@@ -346,6 +347,7 @@ export async function registerDatabase(app: FastifyInstance, ctx: AppContext): P
   // loses nothing. It holds the write lock while it runs (a few seconds for a large library on a Raspberry Pi).
   ctx.jobs.register<Record<string, never>>(REBUILD_SEARCH_JOB, {
     queue: QUEUE,
+    access: "anyone",
     async run(run) {
       run.progress({ message: "Building the search index again from the passages" });
       const started = performance.now();
@@ -362,6 +364,7 @@ export async function registerDatabase(app: FastifyInstance, ctx: AppContext): P
 
   ctx.jobs.register<Record<string, never>>(VACUUM_JOB, {
     queue: QUEUE,
+    access: (origin) => assertBackupRight(origin, ctx, "Reclaiming unused space in the database"),
     async run(run) {
       // Nothing else starts from here on; anything already running must finish first.
       ctx.jobs.holdFor(QUEUE, BUSY);
@@ -516,6 +519,7 @@ export async function registerDatabase(app: FastifyInstance, ctx: AppContext): P
   // Erasing runs in the worker, a step at a time, so that the server keeps answering (modules/database/erase.ts).
   ctx.jobs.register<ErasePayload>(ERASE_JOB, {
     queue: QUEUE,
+    access: "anyone",
     async run(run) {
       const { once } = run.payload;
       if (once) {
@@ -602,7 +606,7 @@ export async function registerDatabase(app: FastifyInstance, ctx: AppContext): P
   });
 
   app.post("/api/database/reclaim", async (request) => {
-    assertBackupRight(request, ctx, "Reclaiming unused space in the database");
+    ctx.jobs.assertMay(VACUUM_JOB, {}, request);
     if (activeJob()) throw conflict("The database is already being checked or tidied. Wait for that to finish.");
     const now = await status(request);
     if (now.file.unusedPages === 0) throw conflict("There is no unused space in the database to reclaim.");

@@ -179,6 +179,10 @@ export async function registerSystem(app: FastifyInstance, ctx: AppContext): Pro
 
   app.post("/api/jobs/:id/:action", async (request) => {
     const { id, action } = jobParams.extend({ action: z.enum(["pause", "resume", "cancel"]) }).parse(request.params);
+    const job = ctx.jobs.get(id);
+    if (!job) throw notFound("Job");
+    // Acting on a job is held to the rule for starting one of its kind, with what it was started with.
+    ctx.jobs.assertMay(job.type, job.payload, request);
     return { job: toJobDto(ctx.jobs[action](id)) };
   });
 

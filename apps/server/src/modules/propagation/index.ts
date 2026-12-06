@@ -137,6 +137,7 @@ export async function registerPropagation(app: FastifyInstance, ctx: AppContext)
   // key to be fetched. A plan (plans.ts) is at most 56 paths and is answered directly.
   ctx.jobs.register<{ kind: "point" | "compare"; request: Record<string, unknown> }>("propagation.predict", {
     queue: "propagation",
+    access: "anyone",
     async run({ payload, signal, progress }) {
       progress({ current: 0, total: 1, message: "Working out the prediction" });
       if (payload.kind === "compare") {

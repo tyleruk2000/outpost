@@ -246,8 +246,8 @@ export function createCollectionJobs(ctx: AppContext, host: CollectionJobsHost) 
     }
   }
 
-  ctx.jobs.register<VerifyPayload>(VERIFY_JOB, { queue: "transfer", run: runVerify });
-  ctx.jobs.register<MovePayload>(MOVE_JOB, { queue: "transfer", run: runMove });
+  ctx.jobs.register<VerifyPayload>(VERIFY_JOB, { queue: "transfer", access: "anyone", run: runVerify });
+  ctx.jobs.register<MovePayload>(MOVE_JOB, { queue: "transfer", access: "anyone", run: runMove });
 
   return {
     verify(id: string): JobRow {

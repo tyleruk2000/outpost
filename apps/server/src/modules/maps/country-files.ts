@@ -371,6 +371,7 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
 
   ctx.jobs.register<ReadPayload>(COUNTRY_FILE_READ_JOB, {
     queue: "import",
+    access: "anyone",
     async run({ payload, signal, progress, job }) {
       const row = collections.get(payload.collectionId);
       if (!row) throw new PermanentJobError("The kept source file has been removed, so there is nothing to read. Add it again.");

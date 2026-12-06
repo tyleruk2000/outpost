@@ -263,7 +263,7 @@ describeWithVoacapData("coverage maps waiting, among a great deal of other work"
   it("are still found: the same map is one job and the limit of three holds", async () => {
     const own = await createTestApp();
     try {
-      own.ctx.jobs.register("test.upload", { queue: "test-upload", run: async () => ({}) });
+      own.ctx.jobs.register("test.upload", { queue: "test-upload", access: "anyone", run: async () => ({}) });
       const first = own.ctx.jobs.enqueue(COVERAGE_JOB, { request: strip(53) as never }, { title: "Waiting", paused: true });
       const { key } = await own.ctx.services.propagation.coverage.find(normaliseCoverage(strip(53)));
       own.ctx.sqlite.prepare("UPDATE jobs SET subject = ? WHERE id = ?").run(key, first.id);

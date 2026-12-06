@@ -766,6 +766,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
 
   jobs.register<PortableRequest>("portable.build", {
     queue: "transfer",
+    access: "anyone",
     beforeResume() {
       if (buildRunning()) {
         throw conflict("A drive is already being written. Wait for it to finish, or cancel it on the Downloads and tasks screen.");
@@ -1128,6 +1129,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
 
   jobs.register<{ platforms: PortablePlatform[] }>("portable.runtimes", {
     queue: "download",
+    access: "anyone",
     async run({ payload, signal, progress }) {
       let index = 0;
       for (const platform of payload.platforms) {

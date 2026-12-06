@@ -254,6 +254,7 @@ export function registerCoverage(app: FastifyInstance, ctx: AppContext, service:
 
   ctx.jobs.register<{ request: Record<string, unknown> }>(COVERAGE_JOB, {
     queue: "propagation",
+    access: "anyone",
     async run({ payload, signal, progress }) {
       const request = checkedCoverage(payload.request);
       const grid = coverageGrid(request.area, request.resolution);

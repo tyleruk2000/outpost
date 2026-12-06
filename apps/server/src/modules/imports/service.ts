@@ -360,8 +360,8 @@ export async function createImportsService(ctx: AppContext): Promise<ImportsServ
     }
   }
 
-  ctx.jobs.register<JobPayload>(ANALYSE_JOB, { queue: QUEUE, run: analyse, onSettled: settle });
-  ctx.jobs.register<JobPayload>(COMMIT_JOB, { queue: QUEUE, run: commitJob, onSettled: settle });
+  ctx.jobs.register<JobPayload>(ANALYSE_JOB, { queue: QUEUE, access: "anyone", run: analyse, onSettled: settle });
+  ctx.jobs.register<JobPayload>(COMMIT_JOB, { queue: QUEUE, access: "anyone", run: commitJob, onSettled: settle });
 
   // ── Start-up: pick up what a stop interrupted, and clear out what was abandoned ──
 

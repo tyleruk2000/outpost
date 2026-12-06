@@ -273,6 +273,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
 
   ctx.jobs.register<PreparePayload>(UPDATE_PREPARE_JOB, {
     queue: QUEUE,
+    access: (origin) => assertBackupRight(origin, ctx, "Updating Outpost"),
     async run(run) {
       const payload = run.payload;
       await fs.promises.mkdir(incoming, { recursive: true });
@@ -337,6 +338,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
 
   ctx.jobs.register<{ release: string }>(UPDATE_APPLY_JOB, {
     queue: QUEUE,
+    access: (origin) => assertBackupRight(origin, ctx, "Updating Outpost"),
     async run(run) {
       const record = readStaged();
       if (!record || record.release !== run.payload.release)
@@ -386,7 +388,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
 
   /** Fetches the release the last check found, then checks and keeps it. */
   app.post("/api/update/download", async (request) => {
-    assertBackupRight(request, ctx, "Updating Outpost");
+    ctx.jobs.assertMay(UPDATE_PREPARE_JOB, {}, request);
     requireKey();
     if (active()) throw conflict("An update is already being fetched or installed.");
     const signal = AbortSignal.timeout(30_000);
@@ -412,7 +414,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
       bodyLimit: MAX_IMAGE_BYTES + MAX_SMALL * 4,
       // Refused before the body is read: the server does not receive a file it will not use.
       onRequest: async (request) => {
-        assertBackupRight(request, ctx, "Updating Outpost");
+        ctx.jobs.assertMay(UPDATE_PREPARE_JOB, {}, request);
         requireKey();
         if ((request.headers["content-type"] ?? "") !== "application/vnd.outpost.update")
           throw new AppError("unsupported", "Send the release file with Content-Type application/vnd.outpost.update.");
@@ -458,7 +460,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
 
   const fromStorageBody = z.object({ locationId: z.string().min(1).max(100), relPath: z.string().min(1).max(1000) }).strict();
   app.post("/api/update/from-storage", async (request) => {
-    assertBackupRight(request, ctx, "Updating Outpost");
+    ctx.jobs.assertMay(UPDATE_PREPARE_JOB, {}, request);
     requireKey();
     const body = fromStorageBody.parse(request.body);
     if (!body.relPath.endsWith(RELEASE_FILE_EXTENSION)) throw badRequest(`A release file's name ends ${RELEASE_FILE_EXTENSION}.`);
@@ -473,7 +475,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
   });
 
   app.post("/api/update/apply", async (request) => {
-    assertBackupRight(request, ctx, "Updating Outpost");
+    ctx.jobs.assertMay(UPDATE_APPLY_JOB, {}, request);
     const record = readStaged();
     if (!record) throw conflict("No release has been checked and kept to install.");
     if (install() !== "docker-helper")

@@ -336,8 +336,8 @@ export function createCalibreService(ctx: AppContext): CalibreService {
     }
   }
 
-  ctx.jobs.register<JobPayload>(READ_JOB, { queue: QUEUE, run: read, onSettled: settle });
-  ctx.jobs.register<JobPayload>(IMPORT_JOB, { queue: QUEUE, run: importJob, onSettled: settle });
+  ctx.jobs.register<JobPayload>(READ_JOB, { queue: QUEUE, access: "anyone", run: read, onSettled: settle });
+  ctx.jobs.register<JobPayload>(IMPORT_JOB, { queue: QUEUE, access: "anyone", run: importJob, onSettled: settle });
 
   // Each book with a series has its search entry written again from its stored text. Measured in the test suite's
   // set-up (1,000 books of 12 kB of text on a shared four-core machine) at 30 ms a book: about ten minutes for
@@ -347,6 +347,7 @@ export function createCalibreService(ctx: AppContext): CalibreService {
     ctx.sqlite.prepare("INSERT INTO library_meta (key, value) VALUES (?, '1') ON CONFLICT(key) DO UPDATE SET value = '1'").run(SERIES_KEY);
   ctx.jobs.register<Record<string, never>>(SERIES_JOB, {
     queue: QUEUE,
+    access: "anyone",
     async run(run) {
       const ids = db
         .select({ id: bookDetails.documentId })

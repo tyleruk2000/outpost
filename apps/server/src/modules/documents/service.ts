@@ -751,6 +751,7 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
 
   ctx.jobs.register<{ documentId: string }>(EXTRACT_JOB, {
     queue: "index",
+    access: "anyone",
     // Heavy (it waits for memory, core/memory.ts) only for what can be large to read: a note is searchable at once.
     heavy: ({ documentId }) => {
       const row = findRow(documentId);

@@ -21,6 +21,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   orderly stop nor a power cut uses up one of a job's attempts; a job that was running
   when the server died three times in a row is not started again, with a note to resume
   it, so that one which takes the server down cannot do so on every start.
+- Pausing, resuming or cancelling a task follows the rule for starting it: a task that
+  only the computer Outpost runs on may start (erasing everything, deleting several of
+  your own files at once, fetching or installing an update, reclaiming space in the
+  database, and a scan of the network when it is kept to that computer) can only be
+  paused, resumed or cancelled there, with the same message.
 - Work that needs a lot of memory (reading a country file or nearby places, building
   routes, search by meaning, reading a PDF or an EPUB, OCR) does not start beside other
   such work while memory is low: less than 1 GB free, or under a container's limit less

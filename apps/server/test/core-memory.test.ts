@@ -186,11 +186,16 @@ describe("heavy jobs when memory is low", () => {
         signal.throwIfAborted();
         return {};
       };
-    queue.register("heavy.a", { queue: "import", run: blocking("a") });
-    queue.register("heavy.b", { queue: "ocr", run: blocking("b") });
-    queue.register("light", { queue: "other", run: blocking("light") });
+    queue.register("heavy.a", { queue: "import", access: "anyone", run: blocking("a") });
+    queue.register("heavy.b", { queue: "ocr", access: "anyone", run: blocking("b") });
+    queue.register("light", { queue: "other", access: "anyone", run: blocking("light") });
     // Heavy for some jobs only, as reading a document's text is for a PDF and not for a note.
-    queue.register<{ name: string; big: boolean }>("maybe", { queue: "index", run: blocking("maybe"), heavy: (payload) => payload.big });
+    queue.register<{ name: string; big: boolean }>("maybe", {
+      queue: "index",
+      access: "anyone",
+      run: blocking("maybe"),
+      heavy: (payload) => payload.big,
+    });
     return { queue, gates, db };
   }
 
@@ -398,8 +403,8 @@ describe("heavy jobs when memory is low", () => {
     const after = new JobQueue(db.db, new EventBus(), log, {
       memory: { read: () => ({ free: 10 * MiB, limit: null }), low: () => 1000 * MiB, heavy: new Set(["heavy.b"]), recheckMs: 15_000 },
     });
-    after.register("heavy.a", { queue: "import", run: async () => ({}) });
-    after.register("heavy.b", { queue: "ocr", run: async () => ({}) });
+    after.register("heavy.a", { queue: "import", access: "anyone", run: async () => ({}) });
+    after.register("heavy.b", { queue: "ocr", access: "anyone", run: async () => ({}) });
     // Held, so that it does not start (which would clear its words anyway): only the restart may.
     after.holdFor("database", "Testing a restart.");
     after.start();

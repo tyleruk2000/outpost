@@ -41,7 +41,9 @@ deleting a stored backup, lowering how many are kept, setting or removing the ba
 passphrase, `POST /api/database/reclaim`, `POST /api/system/restart`, the update routes
 that install, and replacing or deleting HTTPS certificates. `POST /api/https/own` (a
 private key) has its own rule. This is a rule about where a request comes from, not who
-sent it ([security.md](security.md#erasing-everything)).
+sent it ([security.md](security.md#erasing-everything)). `POST /api/jobs/:id/pause`,
+`resume` and `cancel` follow the rule for starting a job of that kind, so a task started
+by a local-only route can be paused, resumed or cancelled only where it could be started.
 
 While a household PIN is set, every change from a device not unlocked answers `403
 locked` (see [The household PIN](#the-household-pin)).

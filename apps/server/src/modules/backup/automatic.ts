@@ -474,6 +474,7 @@ export function registerAutomaticBackups(
 
   ctx.jobs.register<RunPayload>(BACKUP_JOB, {
     queue: QUEUE,
+    access: "anyone",
     async run(run) {
       const now = clock();
       const { kind, dueAt } = run.payload;
