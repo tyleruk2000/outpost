@@ -164,6 +164,7 @@ export function CheckRow({
   title,
   detail,
   trailing,
+  note,
 }: {
   id: string;
   checked: boolean;
@@ -172,7 +173,10 @@ export function CheckRow({
   title: string;
   detail?: string;
   trailing?: string;
+  /** A longer word on the row, on its own line under it. */
+  note?: string;
 }) {
+  const described = [detail || trailing ? `${id}-more` : null, note ? `${id}-note` : null].filter(Boolean).join(" ");
   return (
     <li>
       {/* The whole row is the target. The checkbox takes its name from the title alone. */}
@@ -183,17 +187,24 @@ export function CheckRow({
           disabled={disabled}
           onCheckedChange={(value) => onChange(value === true)}
           aria-labelledby={`${id}-title`}
-          aria-describedby={detail || trailing ? `${id}-more` : undefined}
+          aria-describedby={described || undefined}
           className="mt-0.5"
         />
-        <span className={cn("min-w-0 flex-1 md:flex md:items-baseline md:justify-between md:gap-4", disabled && "opacity-55")}>
-          <span id={`${id}-title`} className="block text-small font-medium text-ink">
-            {title}
+        <span className={cn("min-w-0 flex-1", disabled && "opacity-55")}>
+          <span className="block md:flex md:items-baseline md:justify-between md:gap-4">
+            <span id={`${id}-title`} className="block text-small font-medium text-ink">
+              {title}
+            </span>
+            {detail || trailing ? (
+              <span id={`${id}-more`} className="block text-small text-ink-muted md:shrink-0 md:text-right">
+                {detail ? <span className="block">{detail}</span> : null}
+                {trailing ? <span className="tabular block">{trailing}</span> : null}
+              </span>
+            ) : null}
           </span>
-          {detail || trailing ? (
-            <span id={`${id}-more`} className="block text-small text-ink-muted md:shrink-0 md:text-right">
-              {detail ? <span className="block">{detail}</span> : null}
-              {trailing ? <span className="tabular block">{trailing}</span> : null}
+          {note ? (
+            <span id={`${id}-note`} className="mt-0.5 block text-small text-ink-muted">
+              {note}
             </span>
           ) : null}
         </span>

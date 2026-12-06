@@ -211,6 +211,24 @@ describe("adding up sizes", () => {
   });
 });
 
+describe("licences", () => {
+  it("shows an item's note on its licence in its row", async () => {
+    const note = "Kept for personal use only; not to be passed on.";
+    const base = catalogue();
+    serve({
+      fetchable: catalogue({
+        groups: [base.groups[0]!, { ...base.groups[1]!, entries: [{ ...base.groups[1]!.entries[0]!, licenseNote: note }] }],
+      }),
+    });
+    show();
+    const box = await screen.findByRole("checkbox", { name: "Complete guide to home canning" });
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(box).toHaveAccessibleDescription(expect.stringContaining(note));
+    // Only where there is one.
+    expect(screen.getByRole("checkbox", { name: "WikiMed" })).not.toHaveAccessibleDescription(expect.stringContaining(note));
+  });
+});
+
 describe("what FAT32 cannot hold", () => {
   it("names what is 4 GB or larger, and what has no known size, on a drive whose format is not known", () => {
     expect(fat32Words([{ name: "Big", bytes: 5 * GB }], false)).toEqual([

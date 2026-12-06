@@ -203,6 +203,7 @@ export function FetchStep({
                       title={entry.name}
                       detail={`${entry.publisher}, ${entry.license}`}
                       trailing={sizeWords(entry)}
+                      note={entry.licenseNote ?? undefined}
                     />
                   ))}
                 </ul>
@@ -221,8 +222,11 @@ export function FetchStep({
             </p>
           ))}
           <p className="mt-2 text-small text-ink-muted">
-            Outpost gets what you tick without checking licences, and a few catalogue items may be kept but not passed on. Check before you
-            hand the drive to someone else.
+            Outpost gets what you tick without checking licences, and a few catalogue items may be kept but not passed on.
+            {groups.some((group) => group.entries.some((entry) => entry.licenseNote))
+              ? " Read the notes on licences above, and check"
+              : " Check"}{" "}
+            before you hand the drive to someone else.
           </p>
           {fetchable.data?.notOffered.map((line) => (
             <p key={line} className="mt-2 text-small text-ink-muted">

@@ -631,7 +631,9 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
         {step < CHECK ? (
           <Button
             variant="primary"
-            disabled={step === 0 ? !folder.path || !folder.writable : platforms.length === 0 || (step === 2 && (earlierUnread || earlierPending))}
+            disabled={
+              step === 0 ? !folder.path || !folder.writable : platforms.length === 0 || (step === 2 && (earlierUnread || earlierPending))
+            }
             onClick={() => setStep(step + 1)}
           >
             Continue

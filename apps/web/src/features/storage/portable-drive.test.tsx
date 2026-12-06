@@ -28,7 +28,8 @@ const inspection: PortableInspection = {
   fetched: [{ entryId: "wikimed", title: "WikiMed", sizeBytes: 1.1 * GB, kind: "reference" }],
 };
 
-const json = (body: unknown, code = 200) => new Response(JSON.stringify(body), { status: code, headers: { "content-type": "application/json" } });
+const json = (body: unknown, code = 200) =>
+  new Response(JSON.stringify(body), { status: code, headers: { "content-type": "application/json" } });
 
 /** Answers the wizard's requests; the inspection waits until `release` is called when held. */
 function serve({ hold = false }: { hold?: boolean } = {}) {
