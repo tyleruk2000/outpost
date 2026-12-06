@@ -242,6 +242,7 @@ describe("what the running one says of itself", () => {
     expect(answer.body.proof).toBe(proofFor(token, challenge));
     expect(JSON.stringify(answer.body)).not.toContain(token);
     expect((await app.api("GET", "/api/health")).body.proof).toBeUndefined();
+    expect((await app.api("GET", "/api/health?challenge=not-hex")).status).toBe(400);
   });
 
   it("reads back only a plain address", () => {
@@ -432,8 +433,32 @@ describe("the lock while Outpost works", () => {
       })
       .run();
     expect(takenFromOutside(dataDir)).toBe(true);
-    for (const name of [LOCK_FILE, INSTANCE_FILE]) {
+    // Not used even before its next check: nothing under it is opened.
+    for (const name of [LOCK_FILE, INSTANCE_FILE, "outpost.db"]) {
       const opened = await app.api("POST", "/api/kiwix/import", { locationId: "old-wide", relPath: `data/${name}` });
+      expect(opened.status, name).toBe(503);
+      expect(opened.body.error.message, name).toMatch(/holds Outpost's own data/);
+      expect(takenFromOutside(dataDir), name).toBe(true);
+    }
+    // Checked, it is shown as unavailable with the reason, and the saved entry is kept.
+    await app.api("POST", "/api/storage/refresh");
+    const shown = (await app.api("GET", "/api/storage/locations")).body.locations.find((row: { id: string }) => row.id === "old-wide");
+    expect(shown).toMatchObject({ status: "unavailable", path: dir });
+    expect(shown.statusDetail).toMatch(/holds Outpost's own data/);
+    expect(fs.existsSync(path.join(dir, ".outpost-location.json"))).toBe(true);
+  });
+
+  it("is not opened through a hard link to it in a storage location", async () => {
+    const dir = tempDir("outpost-lock-");
+    const app = await createTestApp({ OUTPOST_LOG_LEVEL: "silent", OUTPOST_STORAGE_ROOTS: dir }, dir);
+    apps.push(app);
+    const dataDir = app.ctx.config.dataDir;
+    const library = path.join(dir, "library");
+    const added = await app.api("POST", "/api/storage/locations", { name: "Library", path: library, kind: "internal" });
+    expect(added.status).toBe(200);
+    for (const name of [LOCK_FILE, INSTANCE_FILE]) {
+      fs.linkSync(path.join(dataDir, name), path.join(library, `${name}.zim`));
+      const opened = await app.api("POST", "/api/kiwix/import", { locationId: added.body.location.id, relPath: `${name}.zim` });
       expect(opened.status, name).toBeGreaterThanOrEqual(400);
       expect(takenFromOutside(dataDir), name).toBe(true);
     }

@@ -85,9 +85,11 @@ const replacedByNonFile = () =>
   new AppError("conflict", "This file has been replaced by something that is not a file, so Outpost will not open it.");
 
 /**
- * Files no route may open: the data folder's lock and its notes (core/instance-lock.ts), by
- * real path. On Linux and macOS, opening the lock file anywhere in the process and closing it
- * again would let go of the lock. Kept here, where every open of a person's file passes.
+ * Files no route may open: the data folder's lock and its notes (core/instance-lock.ts). On
+ * Linux and macOS, opening the lock file anywhere in the process and closing it again would
+ * let go of the lock. Kept here, where every open of a person's file passes. A file is refused
+ * when it is one of them by device and inode (so also under another name: a hard link, or a
+ * different letter case where names are compared without it), or by real path.
  */
 const neverOpened = new Set<string>();
 
@@ -112,9 +114,27 @@ function realOrResolved(file: string): string {
   }
 }
 
+const identity = (stat: fs.Stats) => `${stat.dev}:${stat.ino}`;
+
 function assertMayOpen(file: string): void {
-  if (neverOpened.size > 0 && neverOpened.has(realOrResolved(file))) {
-    throw new AppError("forbidden", "That is the lock Outpost keeps on its data folder while it runs, so it is not opened.");
+  if (neverOpened.size === 0) return;
+  const refuse = () => new AppError("forbidden", "That is the lock Outpost keeps on its data folder while it runs, so it is not opened.");
+  if (neverOpened.has(realOrResolved(file))) throw refuse();
+  // Looked at afresh each time: instance.json is replaced (a new inode) whenever it is written.
+  let target: fs.Stats;
+  try {
+    target = fs.statSync(file);
+  } catch {
+    return;
+  }
+  for (const own of neverOpened) {
+    let stat: fs.Stats;
+    try {
+      stat = fs.lstatSync(own);
+    } catch {
+      continue;
+    }
+    if (identity(stat) === identity(target)) throw refuse();
   }
 }
 

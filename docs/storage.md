@@ -24,7 +24,11 @@ nothing is mirrored across drives.
 3. Name it and choose its kind (a label only). **Use for new downloads** makes it the
    default.
 
-A folder that overlaps another location cannot be added.
+A folder that overlaps another location cannot be added, nor Outpost's data folder or a
+folder that holds it (a folder inside it, such as the default library, is fine). A
+location saved earlier that holds the data folder is shown as unavailable with that
+reason, at start and at every check: nothing in it is used or opened, and the entry is
+kept until you remove it.
 
 - **The default location** (**Make default**) receives uploads and downloads unless you
   choose another.
