@@ -223,7 +223,7 @@ const EAT_WORDS: Record<"yes" | "seldom", string> = { yes: "Eaten.", seldom: "No
 /** Each safety note says what the caution is, and defers to local health advice; only the roe note says not to eat. */
 export const FOOD_NOTE_WORDS: Record<FoodNote, string> = {
   ciguatera:
-    "Large reef predators can carry ciguatera, a poison from reef algae that cooking does not destroy; where it occurs, local health advice says which places and sizes not to eat.",
+    "Some reef and coastal predators can carry ciguatera, a toxin from tiny reef algae that cooking does not destroy; where it occurs, local health advice says which fish, places and sizes to avoid.",
   mercury:
     "A big, long-lived predator holds more mercury: health advice in many countries limits how often to eat it, especially for children and in pregnancy.",
   roe: "Its roe (eggs) is poisonous, cooked or not, and is not eaten.",
@@ -253,7 +253,9 @@ function AsFood({ data, species, online }: { data: FishData; species: Species; o
       ) : null}
       {/* Always said, so that a fish with no note never reads as one with no known hazard. */}
       <p className="mt-1 text-ink">
-        These safety notes are not a complete list, so check local advice before eating a fish you have caught.
+        {facts.notes.length > 0
+          ? "These safety notes are not a complete list, so check local advice before eating a fish you have caught."
+          : "No note here does not mean a fish is safe to eat, so check local advice before eating a fish you have caught."}
       </p>
       {figure && source ? (
         <p className="mt-1 text-ink">

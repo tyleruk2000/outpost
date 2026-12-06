@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FOOD_NOTE_WORDS } from "./catch-log";
 import { loadFishData } from "./data";
 import food from "./data/food.json";
 import species from "./data/species.json";
@@ -864,14 +865,23 @@ describe("Fishing, for learning", () => {
     await show();
     showAll();
     const standing = "These safety notes are not a complete list, so check local advice before eating a fish you have caught.";
-    for (const name of ["Pike", "Atlantic cod"]) {
+    const none = "No note here does not mean a fish is safe to eat, so check local advice before eating a fish you have caught.";
+    // Atlantic cod has no note: a line says so plainly, and the line for a fish with notes is not there.
+    expect(food.species["gadus-morhua"].notes).toEqual([]);
+    expect(food.species["esox-lucius"].notes.length).toBeGreaterThan(0);
+    for (const [name, line, not] of [
+      ["Pike", standing, none],
+      ["Atlantic cod", none, standing],
+    ] as const) {
       fireEvent.click(within(log()).getByText(name, { exact: true }).closest("button")!);
-      const food = within(screen.getByRole("dialog", { name })).getByTestId("fishing-food");
-      expect(within(food).getByText(standing)).toBeInTheDocument();
+      const shown = within(screen.getByRole("dialog", { name })).getByTestId("fishing-food");
+      expect(within(shown).getByText(line)).toBeInTheDocument();
+      expect(within(shown).queryByText(not)).not.toBeInTheDocument();
       fireEvent.keyDown(screen.getByRole("dialog", { name }), { key: "Escape" });
     }
-    // Atlantic cod has no note: the line is there all the same.
-    expect(food.species["gadus-morhua"].notes).toEqual([]);
+    // Ciguatera is said no more strongly than the sources: some reef and coastal predators, not all large ones.
+    expect(FOOD_NOTE_WORDS.ciguatera).toMatch(/^Some reef and coastal predators can carry ciguatera/);
+    expect(FOOD_NOTE_WORDS.ciguatera).not.toMatch(/Large reef predators/);
   });
 
   it("links a fish's page to what this Outpost's library holds on it", async () => {
