@@ -49,7 +49,7 @@ export function matchOptions<T extends SearchOption<string>>(options: readonly T
 const coarse = () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(pointer: coarse)").matches);
 
 const itemClass =
-  "relative flex cursor-default items-center gap-2 rounded-[4px] py-1.5 pr-8 pl-2.5 text-body text-ink outline-none select-none data-[selected=true]:bg-surface-strong max-md:min-h-11 max-md:py-2.5 md:pointer-coarse:min-h-11 md:pointer-coarse:py-2.5";
+  "relative flex cursor-default items-center gap-2 rounded-[4px] py-1.5 pr-8 pl-2.5 text-body text-ink outline-none select-none data-[selected=true]:bg-surface-strong max-md:min-h-11 max-md:py-3 md:pointer-coarse:min-h-11 md:pointer-coarse:py-3";
 
 export function SearchSelect<T extends string>({
   id,

@@ -147,7 +147,8 @@ export function CardFace({ card, layout, shown }: { card: Card; layout: Layout; 
           data-strip-corner
           className="absolute top-0 left-0 flex flex-col items-center font-bold leading-none tracking-[-0.06em]"
           style={{
-            width: shown,
+            // Inside the card's border, and clear of the next card's.
+            width: shown - 2,
             paddingTop: Math.round(corner * 0.25),
             gap: Math.max(2, Math.round(corner * 0.18)),
             fontSize: Math.min(corner, Math.floor(shown / 1.25)),
