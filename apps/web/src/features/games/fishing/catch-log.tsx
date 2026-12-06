@@ -252,7 +252,9 @@ function AsFood({ data, species, online }: { data: FishData; species: Species; o
         </ul>
       ) : null}
       {/* Always said, so that a fish with no note never reads as one with no known hazard. */}
-      <p className="mt-1 text-ink">These safety notes are not a complete list, so check local advice before eating a fish you have caught.</p>
+      <p className="mt-1 text-ink">
+        These safety notes are not a complete list, so check local advice before eating a fish you have caught.
+      </p>
       {figure && source ? (
         <p className="mt-1 text-ink">
           About {figure.kcal} kcal per 100 g of raw flesh ({source.name}: &ldquo;{figure.description}&rdquo;,{" "}

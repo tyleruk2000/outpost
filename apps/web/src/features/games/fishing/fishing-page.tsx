@@ -496,57 +496,60 @@ function AtTheWater({
    * held by no tab, and the next page load (a reload) takes it up at once. "claim": a visit just started here, written
    * whatever is kept (the one other way to take a visit over is "Fish here instead", which writes it itself).
    */
-  const keep = useCallback((how: "beat" | "let-go" | "claim" = "beat") => {
-    const live = sessionRef.current;
-    if (!live) return;
-    // One tab holds the visit: if another has taken it over, packed it up, or started another since (while this tab
-    // slept in the background), this one lets go and writes nothing.
-    const stored = readSession(readDeviceSave(SESSION_KEY, anything));
-    if (how !== "claim") {
-      if (stored && heldElsewhere(stored, me, Date.now())) {
-        dropRef.current("taken", stored);
-        return;
+  const keep = useCallback(
+    (how: "beat" | "let-go" | "claim" = "beat") => {
+      const live = sessionRef.current;
+      if (!live) return;
+      // One tab holds the visit: if another has taken it over, packed it up, or started another since (while this tab
+      // slept in the background), this one lets go and writes nothing.
+      const stored = readSession(readDeviceSave(SESSION_KEY, anything));
+      if (how !== "claim") {
+        if (stored && heldElsewhere(stored, me, Date.now())) {
+          dropRef.current("taken", stored);
+          return;
+        }
+        if (!stored && wrote.current) {
+          dropRef.current("packed", null);
+          return;
+        }
+        if (stored && stored.id !== live.id && stored.id !== renamedFrom.current) {
+          dropRef.current("replaced", stored);
+          return;
+        }
+        // Once written here, a hold of another tab's, even one run out, is that tab's: taken back only by asking.
+        if (stored && wrote.current && stored.owner !== me && stored.owner !== "") {
+          dropRef.current("taken", stored);
+          return;
+        }
       }
-      if (!stored && wrote.current) {
-        dropRef.current("packed", null);
-        return;
-      }
-      if (stored && stored.id !== live.id && stored.id !== renamedFrom.current) {
-        dropRef.current("replaced", stored);
-        return;
-      }
-      // Once written here, a hold of another tab's, even one run out, is that tab's: taken back only by asking.
-      if (stored && wrote.current && stored.owner !== me && stored.owner !== "") {
-        dropRef.current("taken", stored);
-        return;
-      }
-    }
-    const letGoOfIt = how === "let-go";
-    const state = rodsRef.current!;
-    keptAt.current = Date.now();
-    const saved: SavedSession = {
-      version: 1,
-      id: live.id,
-      seed: live.seed,
-      place: visitPlace(placeRef.current),
-      pace: live.pace,
-      startedAt: live.startedAt,
-      savedAt: wallRef.current,
-      hand: state.hand,
-      casts: castsRef.current,
-      added: state.added,
-      rods: state.rods.map((round, index) => saveRod(rigsRef.current[index] ?? rigsRef.current[0]!, round)),
-      owner: letGoOfIt ? "" : me,
-      beat: letGoOfIt ? 0 : Date.now(),
-    };
-    // A write that fails (storage full or blocked) is said, and is no sign that this tab has the visit kept: a later
-    // read that finds nothing is then not taken for the visit packed up in another tab.
-    const written = writeDeviceSave(SESSION_KEY, saved);
-    setSessionUnsaved(!written);
-    if (!written) return;
-    wrote.current = true;
-    renamedFrom.current = null;
-  }, [me]);
+      const letGoOfIt = how === "let-go";
+      const state = rodsRef.current!;
+      keptAt.current = Date.now();
+      const saved: SavedSession = {
+        version: 1,
+        id: live.id,
+        seed: live.seed,
+        place: visitPlace(placeRef.current),
+        pace: live.pace,
+        startedAt: live.startedAt,
+        savedAt: wallRef.current,
+        hand: state.hand,
+        casts: castsRef.current,
+        added: state.added,
+        rods: state.rods.map((round, index) => saveRod(rigsRef.current[index] ?? rigsRef.current[0]!, round)),
+        owner: letGoOfIt ? "" : me,
+        beat: letGoOfIt ? 0 : Date.now(),
+      };
+      // A write that fails (storage full or blocked) is said, and is no sign that this tab has the visit kept: a later
+      // read that finds nothing is then not taken for the visit packed up in another tab.
+      const written = writeDeviceSave(SESSION_KEY, saved);
+      setSessionUnsaved(!written);
+      if (!written) return;
+      wrote.current = true;
+      renamedFrom.current = null;
+    },
+    [me],
+  );
 
   const periodNow = useCallback(
     (): Period =>
@@ -1542,6 +1545,7 @@ function AtTheWater({
         data={data}
         visits={visits.visits}
         current={session?.id ?? null}
+        inProgress={{ otherTab: otherTab?.id ?? null, elsewhere: elsewhere?.id ?? null }}
         busy={busy}
         onGoBack={goBack}
         onRemove={removeVisit}

@@ -616,7 +616,9 @@ describe("Fishing sessions", () => {
     for (let ms = 0; ms < 60_000 && screen.queryByRole("meter", { name: "Line tension" }); ms += TICK_MS) wait(TICK_MS);
     // Asked, and said yes: packed up here, and there.
     fireEvent.click(goBack());
-    fireEvent.click(within(screen.getByRole("alertdialog", { name: "Pack up here and go there?" })).getByRole("button", { name: "Pack up and go" }));
+    fireEvent.click(
+      within(screen.getByRole("alertdialog", { name: "Pack up here and go there?" })).getByRole("button", { name: "Pack up and go" }),
+    );
     expect(screen.queryByText(/ · place 43 · Quick$/)).not.toBeInTheDocument();
     expect(status()).toHaveTextContent("How long have you got?");
     begin("quick");
@@ -672,6 +674,10 @@ describe("Fishing sessions", () => {
     await show();
     expect(screen.getByText(/is open in another tab\. One tab fishes it at a time\./)).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "How long have you got?" })).not.toBeInTheDocument();
+    // The visit the other tab fishes cannot be removed from here.
+    const row = within(screen.getByRole("list", { name: "Past visits" })).getAllByRole("listitem")[0]!;
+    expect(row).toHaveTextContent(/ · now, in another tab/);
+    expect(within(row).queryByRole("button", { name: /^Remove the visit/ })).not.toBeInTheDocument();
     // The other tab stops beating: after a while, the visit is free to take up here.
     cleanup();
     vi.setSystemTime(Date.now() + 60_000);
@@ -795,9 +801,12 @@ describe("Fishing, for learning", () => {
         searches.push(String(url));
         if (fail) return Promise.resolve(new Response("{}", { status: 500, headers: { "content-type": "application/json" } }));
         return Promise.resolve(
-          new Response(JSON.stringify({ results: [{ kind: "note", entityId: "3", title: "Pike cakes", subtitle: null, url: "/notes/3" }] }), {
-            headers: { "content-type": "application/json" },
-          }),
+          new Response(
+            JSON.stringify({ results: [{ kind: "note", entityId: "3", title: "Pike cakes", subtitle: null, url: "/notes/3" }] }),
+            {
+              headers: { "content-type": "application/json" },
+            },
+          ),
         );
       }),
     );

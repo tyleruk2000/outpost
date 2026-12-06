@@ -47,6 +47,7 @@ export const PastVisits = memo(function PastVisits({
   data,
   visits,
   current,
+  inProgress,
   busy,
   onGoBack,
   onRemove,
@@ -56,6 +57,11 @@ export const PastVisits = memo(function PastVisits({
   visits: Visits;
   /** The visit in progress, marked as now. */
   current: string | null;
+  /**
+   * Visits in progress but not fished here: one another tab holds, and one whose rods are still out at another place.
+   * Neither can be removed from here.
+   */
+  inProgress: { otherTab: string | null; elsewhere: string | null };
   /** A cast being made or a fish being played: no visit can be gone back to. */
   busy: boolean;
   /** Going back to a visit's place: true when it was taken in hand here (asked first), so the link is not followed. */
@@ -94,9 +100,13 @@ export const PastVisits = memo(function PastVisits({
                   {PACE_NAMES[visit.pace]} · {dayWords(visit.startedAt)}, {timeWords(visit.startedAt)}
                   {visit.id === current
                     ? " · now"
-                    : visit.endedAt
-                      ? ` to ${dayWords(visit.endedAt) === dayWords(visit.startedAt) ? "" : `${dayWords(visit.endedAt)}, `}${timeWords(visit.endedAt)}`
-                      : ""}
+                    : visit.id === inProgress.otherTab
+                      ? " · now, in another tab"
+                      : visit.id === inProgress.elsewhere
+                        ? " · rods still out"
+                        : visit.endedAt
+                          ? ` to ${dayWords(visit.endedAt) === dayWords(visit.startedAt) ? "" : `${dayWords(visit.endedAt)}, `}${timeWords(visit.endedAt)}`
+                          : ""}
                 </span>
                 <span className="text-small text-ink-muted">{caughtWords(data, visit)}</span>
               </div>
@@ -118,7 +128,7 @@ export const PastVisits = memo(function PastVisits({
                     </Link>
                   </Button>
                 )}
-                {visit.id === current ? null : (
+                {visit.id === current || visit.id === inProgress.otherTab || visit.id === inProgress.elsewhere ? null : (
                   <Button
                     variant="ghost"
                     size="sm"
