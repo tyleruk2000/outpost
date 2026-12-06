@@ -81,6 +81,27 @@ function embeddedIpv4(groups: number[]): string | undefined {
   return [high >> 8, high & 0xff, low >> 8, low & 0xff].join(".");
 }
 
+const dotted = (high: number, low: number) => [high >> 8, high & 0xff, low >> 8, low & 0xff].join(".");
+
+/**
+ * Every IPv4 address an IPv6 one may carry: the forms above, IPv4-compatible
+ * (`::a.b.c.d`), NAT64 (`64:ff9b::/96`) and 6to4 (`2002:aabb:ccdd::/48`). For the rules
+ * that refuse an address whatever route reaches it.
+ */
+export function carriedIpv4s(address: string): string[] {
+  if (net.isIP(address) !== 6) return [];
+  const groups = ipv6Groups(address);
+  const zeros = (from: number, to: number) => groups.slice(from, to).every((group) => group === 0);
+  const found: string[] = [];
+  const own = embeddedIpv4(groups);
+  if (own) found.push(own);
+  // IPv4-compatible, leaving out :: and ::1, which are IPv6's own.
+  if (zeros(0, 6) && (groups[6]! !== 0 || groups[7]! > 1)) found.push(dotted(groups[6]!, groups[7]!));
+  if (groups[0] === 0x64 && groups[1] === 0xff9b && zeros(2, 6)) found.push(dotted(groups[6]!, groups[7]!));
+  if (groups[0] === 0x2002) found.push(dotted(groups[1]!, groups[2]!));
+  return found;
+}
+
 /** True for addresses on the public internet. */
 export function isPublicAddress(address: string): boolean {
   const family = net.isIP(address);
@@ -114,10 +135,7 @@ export function isNeverContacted(hostname: string): boolean {
   if (NEVER_NAMES.has(host)) return true;
   const family = net.isIP(host);
   if (family === 4) return neverRanges.check(host, "ipv4");
-  if (family === 6) {
-    const carried = embeddedIpv4(ipv6Groups(host));
-    return carried ? isNeverContacted(carried) : neverRanges.check(host, "ipv6");
-  }
+  if (family === 6) return neverRanges.check(host, "ipv6") || carriedIpv4s(host).some(isNeverContacted);
   return false;
 }
 

@@ -115,10 +115,28 @@ describe("network guards", () => {
       "100.100.100.200",
       "metadata.google.internal",
       "METADATA",
+      // IPv4-compatible, NAT64 and 6to4 forms carrying such an address.
+      "::a9fe:a9fe",
+      "::169.254.169.254",
+      "64:ff9b::a9fe:a9fe",
+      "64:ff9b::169.254.169.254",
+      "2002:a9fe:a9fe::1",
+      "::6464:64c8",
     ]) {
       expect(isNeverContacted(host), host).toBe(true);
     }
-    for (const host of ["127.0.0.1", "192.168.1.10", "100.100.4.2", "fd12::1", "example.org", "nas"]) {
+    for (const host of [
+      "127.0.0.1",
+      "192.168.1.10",
+      "100.100.4.2",
+      "fd12::1",
+      "example.org",
+      "nas",
+      "::1",
+      "::",
+      "2002:c0a8:10a::1",
+      "64:ff9b::808:808",
+    ]) {
       expect(isNeverContacted(host), host).toBe(false);
     }
   });
