@@ -1,0 +1,49 @@
+{
+  "about": "Scientific names in USDA FoodData Central (SR Legacy) that are a former name or a misspelling of a name in species.json. Each maps the USDA binomial, in lower case, to ours, with the reason. A food matched this way is recorded as match \"synonym\" with the name USDA lists it under.",
+  "synonyms": {
+    "salmo gairdneri": {
+      "name": "oncorhynchus mykiss",
+      "reason": "Former name of the rainbow trout, moved to Oncorhynchus in 1989."
+    },
+    "stizostedion vitreum": {
+      "name": "sander vitreus",
+      "reason": "Former name of the walleye; Stizostedion is now Sander."
+    },
+    "theragra chalcogramma": {
+      "name": "gadus chalcogrammus",
+      "reason": "Former name of the Alaska pollock, now placed in Gadus."
+    },
+    "euthynnus pelamis": {
+      "name": "katsuwonus pelamis",
+      "reason": "Former name of the skipjack tuna."
+    },
+    "sebastes marinus": {
+      "name": "sebastes norvegicus",
+      "reason": "Former name of the golden redfish (ocean perch)."
+    },
+    "leiostomus xanthuras": {
+      "name": "leiostomus xanthurus",
+      "reason": "Misspelling of the spot's species name."
+    },
+    "catostomus commersoni": {
+      "name": "catostomus commersonii",
+      "reason": "Older spelling of the white sucker's species name."
+    },
+    "scombermorus cavalla": {
+      "name": "scomberomorus cavalla",
+      "reason": "Misspelling of the genus of the king mackerel."
+    },
+    "scombermorus maculatus": {
+      "name": "scomberomorus maculatus",
+      "reason": "Misspelling of the genus of the Atlantic Spanish mackerel."
+    },
+    "centropristes striata": {
+      "name": "centropristis striata",
+      "reason": "Misspelling of the genus of the black sea bass."
+    },
+    "clupea harengus pallasi": {
+      "name": "clupea pallasii",
+      "reason": "The Pacific herring, once ranked as a subspecies of the Atlantic herring and now its own species, Clupea pallasii."
+    }
+  }
+}

@@ -118,10 +118,32 @@ are corrected in `overrides.json`.
 ## methods.json and tackle.json
 
 General angling knowledge, written in our own words and kept conservative: what each kind of
-fishing or piece of tackle is, when it is used, and a tip for a beginner. Line strengths and hook
+fishing or piece of tackle is, what it is used for (`when`), when and why it is the right choice
+in a line of at most about thirty words (`why`, shown as "When to use it"), and a tip for a beginner. Line strengths and hook
 sizes are given as broad, usual ranges, not rules. Nothing in them is taken from a source, and
 they contain no records and no legal rules; `methods.json` says once, plainly, that real fishing
 has local rules, seasons and licences, and that the game teaches the idea, not the law.
+
+## food.json: fish as food
+
+Generated, without the network, by `node scripts/fishing-food.mjs build` from
+`scripts/fishing-species/usda-extract.json` (committed), `scripts/fishing-species/usda-synonyms.json`
+`scripts/fishing-species/edibility.json` and `species.json`. `node scripts/fishing-food.mjs fetch` downloads the source again.
+
+| Field | How it is made |
+| --- | --- |
+| `food.kcal` | **Sourced.** Energy (nutrient 208, kcal) per 100 g of the raw food, from [USDA FoodData Central](https://fdc.nal.usda.gov/), SR Legacy, April 2018 release, read from its bulk JSON download (fetched 6 December 2026; the API needs a key, so it was not used). FoodData Central is a US government work, public domain (CC0 1.0). Only the category "Finfish and Shellfish Products" is read. Rounded to the whole kcal. |
+| `food.fdcId`, `food.description` | The FoodData Central entry the figure is from, shown on the fish's page with a link that is followed only when pressed. |
+| `food.match`, `food.listedAs` | How the species was matched, by scientific name only, and the name the entry gives. `exact`: the same binomial (a subspecies counts only if it is the species' own form, so the Pacific herring entry is not used for the Atlantic herring). `synonym`: a former name or misspelling listed, with its reason, in `usda-synonyms.json` (11 names, such as *Salmo gairdneri* for the rainbow trout). `shared`: one entry for two species (Atlantic and Pacific halibut; white and yellow perch; black sea bass and Japanese sea bass), so the figure is the same for both. Where several raw entries match, wild is taken before farmed. No match → `null`, never estimated. |
+| `eat` | **Judgement**, from general knowledge, written in `scripts/fishing-species/edibility.json`: `yes` ("Eaten") where the fish is commonly eaten somewhere it is caught, `seldom` ("Not usually eaten") where it mostly is not, and `null` where we are not sure, when the page says nothing. A usual answer for each group, with the exceptions named species by species after going through all 481. It is about eating only: never about safety (the notes) or conservation (the IUCN status, said on its own line of the page as "many places limit or ban taking it; check the local rules"). |
+| `notes` | **Judgement**, general knowledge, each saying what the caution is and deferring to local health advice: `ciguatera` for named reef predators (groupers of *Epinephelus*, *Mycteroperca* and *Plectropomus*, reef snappers, amberjacks, trevallies, the great barracuda, the spangled emperor and the hogfish; not the small sea basses that share the family Serranidae); `mercury` for sharks, swordfish, marlins and sailfish, tilefish, king mackerel and the big tunas (bigeye, Atlantic, Pacific and southern bluefin, albacore), after United States FDA and EPA advice; `parasites` if eaten raw or undercooked, for every fish of fresh water and the trout and salmon; `roe` (a natural toxin) for barbel, the gars and the cabezon, whose eggs are poisonous: the only note that says something is not eaten. Every species and group named is checked to be in `species.json`. |
+
+A kcal figure is shown wherever FoodData Central has one, whatever the fish's conservation status.
+Nothing in play depends on this file, and no total is ever made for a catch.
+
+Coverage (build of 6 December 2026): kcal for 56 of 481 species (40 by the same name, 10 by a former
+name, rank or spelling, 6 from entries shared by two species); eaten 407, not usually eaten 25, not said 49;
+notes: parasites 225, mercury 31, ciguatera 22, roe 5.
 
 ## Known weak spots
 

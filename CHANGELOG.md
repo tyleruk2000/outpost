@@ -559,6 +559,20 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   baits that change what bites and how it fights; a tension gauge in words; and a catch log
   of every fish in the list, with a page of sourced facts for each. Only the log is kept,
   in the browser; Reset the log clears it after asking.
+- Fishing, 6 December 2026: a visit to a place is a session, and arriving asks "How long have
+  you got?": Quick, Unhurried (waits of a few minutes) or Patient (tens of minutes to hours),
+  the last choice first, shown beside the place's name, until **Pack up**. At the long paces a
+  still bait waits on the wall clock through a hidden tab, a locked phone or a reload, and on
+  return a fish is on and waiting, or it went with the bait, said kindly. Up to three rods out
+  at once, chosen with a row of buttons or the arrow keys, one fish played at a time. **Calm
+  fights**, a setting, makes striking and playing gentler. **Past visits** (place, pace, date
+  and catches, the last 100) are now kept beside the catch log, and **Reset…** offers either or
+  both. For learning: when to use each kind of fishing and piece of tackle, why fish hold at
+  each spot, when each fish bites in the game, whether it is eaten (with plain safety notes)
+  and its kcal per 100 g from USDA FoodData Central for 56 species, with conservation said
+  apart, and a button to search this Outpost's library for it. One tab fishes a visit at a
+  time, and a fish is never counted twice. No notifications, as a locked phone cannot be woken without a
+  push service.
 
 #### Frequencies to listen to (Radio)
 

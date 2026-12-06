@@ -7,6 +7,7 @@
       "water": ["fresh", "brackish", "salt"],
       "what": "Casting an almost weightless fly with a heavy line. The line's weight carries the fly, so the cast is a smooth loop rather than a throw. Flies imitate insects, small fish or crustaceans.",
       "when": "Trout, grayling and salmon in rivers and lakes are the classic quarry, but fly fishers also catch pike, bass, carp, and saltwater fish such as bass, bonefish and tarpon.",
+      "why": "Chosen when fish are feeding on insects at or near the surface, often in clear water, where a light fly lands softly and a heavy bait would scare them.",
       "tip": "Start with a floating line and a nymph or a dry fly on a trout lake or slow river. Short, accurate casts catch more fish than long ones.",
       "tackle": ["fly-rod", "fly-reel", "fly-line", "dry-fly", "wet-fly", "nymph", "streamer"]
     },
@@ -16,6 +17,7 @@
       "water": ["fresh", "brackish", "salt"],
       "what": "Suspending a bait under a float at the depth where fish are feeding. The float shows a bite by dipping, lifting or sliding away.",
       "when": "Roach, rudd, tench, crucian carp, perch and bream in still water; chub, dace and grayling trotted down rivers; mullet, garfish and wrasse in the sea.",
+      "why": "Chosen for fish feeding off the bottom or in mid-water in calm or slow water, because the float shows the gentlest bite and holds the bait at the depth they are at.",
       "tip": "Find the depth first, then set the bait just off the bottom. Throw in a little loose feed little and often.",
       "tackle": ["float-rod", "pole", "fixed-spool", "centrepin", "waggler", "stick-float", "split-shot", "hook-small", "maggot", "bread"]
     },
@@ -25,6 +27,7 @@
       "water": ["fresh", "brackish", "salt"],
       "what": "Holding a bait on the bottom with a weight or a feeder, and watching the rod tip, the line or a bite alarm for a bite.",
       "when": "Bream, barbel, carp, tench, catfish and eels in fresh water; in the sea, almost every bottom-feeding fish.",
+      "why": "A weight holds the bait still on the bottom, at range, or in wind or current that would drag a float away, as in a river running high after rain.",
       "tip": "Cast to the same spot each time so the fish find the feed and the bait together.",
       "tackle": ["ledger-rod", "carp-rod", "fixed-spool", "ledger-weight", "hook-medium", "worm", "boilie", "pellet"]
     },
@@ -34,6 +37,7 @@
       "water": ["fresh", "brackish", "salt"],
       "what": "Casting and winding back a spinner, spoon or small lure on a light spinning rod and fixed-spool reel.",
       "when": "Trout, perch, pike, asp, salmon and sea trout in fresh water; mackerel, bass and garfish in the sea.",
+      "why": "Chosen to cover a lot of water quickly for fish that hunt by sight, and best when the water is clear enough for them to see the lure.",
       "tip": "Vary the speed and depth of the retrieve until something follows. Fish often follow a lure before they strike it.",
       "tackle": ["spinning-rod", "fixed-spool", "line-light", "spinner", "spoon"]
     },
@@ -43,6 +47,7 @@
       "water": ["fresh", "brackish", "salt"],
       "what": "Fishing for predators with artificial lures: plugs, soft plastics, jigs, surface lures and spinnerbaits, on spinning or baitcasting tackle.",
       "when": "Bass, pike, zander, perch, peacock bass and Murray cod in fresh water; bass, pollack, snook, barramundi, trevally and many reef fish in the sea.",
+      "why": "Chosen for predators that strike at moving prey, especially around weed, timber and rocks where they wait in ambush.",
       "tip": "Fish the edges: weed beds, fallen trees, rocks and drop-offs are where predators wait.",
       "tackle": ["spinning-rod", "casting-rod", "multiplier", "line-medium", "wire-trace", "plug", "soft-plastic", "surface-lure", "jig"]
     },
@@ -52,6 +57,7 @@
       "water": ["salt", "brackish"],
       "what": "Fishing the sea from beaches, rocks, piers and harbour walls, usually with bait on the bottom or lures cast into the waves.",
       "when": "Bass, cod, whiting, flatfish, rays, smooth-hounds and wrasse around Europe; drum, bluefish and pompano in America; bream, kob and whiting around Africa and Australia.",
+      "why": "Chosen where fish come within casting range of a beach or rocks, often on a rising tide, in the evening or after a blow has stirred up food.",
       "tip": "Learn the tides. Many beaches fish best on a rising tide, and many rocks are safe only around low water.",
       "tackle": ["beach-rod", "spinning-rod", "multiplier", "line-heavy", "grip-lead", "hook-large", "lugworm", "ragworm", "peeler-crab"]
     },
@@ -61,6 +67,7 @@
       "water": ["salt", "brackish", "fresh"],
       "what": "Fishing from a boat at anchor or drifting, with bait on the bottom or lures jigged up and down over reefs, wrecks and banks.",
       "when": "Cod, pollack, ling, conger, rays, bream and snapper over reefs and wrecks; halibut and rockfish in deep water; big catfish and sturgeon in large rivers.",
+      "why": "Chosen to reach reefs, wrecks and banks too far or too deep to cast to, dropping the bait straight down to where the fish are.",
       "tip": "Drop the bait to the bottom, then wind up a turn or two so it is not lying in the snags.",
       "tackle": ["boat-rod", "multiplier", "line-heavy", "boat-weight", "hook-large", "metal-jig", "squid", "fish-strip"]
     },
@@ -70,6 +77,7 @@
       "water": ["salt", "fresh"],
       "what": "Pulling lures or baits behind a slowly moving boat so they cover a lot of water at a chosen depth.",
       "when": "Tuna, marlin, wahoo and dolphinfish offshore; lake trout, salmon, walleye and pike in big lakes.",
+      "why": "Chosen to search wide, open water for fish that roam rather than hold to one place, covering miles with the lures at a set depth.",
       "tip": "Run lures at different depths and distances until one catches, then match the others to it.",
       "tackle": ["big-game-rod", "big-game-reel", "line-very-heavy", "skirted-lure", "plug", "spoon"]
     },
@@ -79,6 +87,7 @@
       "water": ["fresh", "brackish", "salt"],
       "what": "Fishing through a hole cut in the ice of a frozen lake or sea, with a tiny rod, a jig or a baited hook.",
       "when": "Perch, walleye, pike, whitefish, char, smelt, burbot and crappie in winter; in the Arctic, cod and halibut through sea ice.",
+      "why": "The way to fish a lake or sea once it has frozen thick enough to walk on safely; fish are slower in cold water, so small baits and quiet work suit.",
       "tip": "Fish move slowly in cold water. Jig gently and pause often. Never go out on ice alone, and only where people who know the water say it is safe to stand on.",
       "tackle": ["ice-rod", "handline", "spoon", "jig", "maggot", "life-jacket"]
     },
@@ -88,6 +97,7 @@
       "water": ["salt", "fresh"],
       "what": "Fishing with a line held in the hand, with no rod. It is the oldest way of fishing with a hook and is still used all over the world.",
       "when": "From piers, rocks and small boats, and through holes in the ice.",
+      "why": "Chosen for its simplicity: little to carry or break, and direct feel of the bottom from a pier, a small boat or a hole in the ice.",
       "tip": "Wear gloves or wind the line on a frame. A big fish can cut fingers on a running line.",
       "tackle": ["handline", "hook-medium", "fish-strip", "squid"]
     }

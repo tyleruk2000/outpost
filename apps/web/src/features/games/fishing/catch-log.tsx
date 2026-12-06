@@ -1,16 +1,17 @@
 /**
  * The catch log: every kind of fish in the data, caught or not yet, by group, region and water,
  * with how far through it you are ("37 of 412"). Each kind opens its page of the field guide.
- * Reset the log clears it after asking.
+ * Reset… offers to clear it, and the past visits, after asking (visits.tsx).
  */
 import { memo, useMemo, useState } from "react";
 import { Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog, Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogBody, DialogContent } from "@/components/ui/dialog";
 import { Segmented, Select } from "@/components/ui/misc";
 import { formatNumber, plural } from "@/lib/utils";
 import {
   type FishData,
+  type FoodNote,
   HABITAT_NAMES,
   isThreatened,
   listWords,
@@ -24,6 +25,8 @@ import {
   WATER_NAMES,
 } from "./data";
 import { metricWords, weightWords } from "./engine";
+import { whenWords } from "./learn";
+import { LibraryLinks } from "./library-links";
 import type { Log, LogEntry } from "./log";
 import { KIND_NAMES } from "./place";
 import { FishMark } from "./scene";
@@ -46,14 +49,13 @@ export function bestWords(entry: LogEntry): string {
 }
 
 /** Drawn again only when the log or the data changes, not at every moment of a fight. */
-export const CatchLog = memo(function CatchLog({ data, log, onReset }: { data: FishData; log: Log; onReset: () => void }) {
+export const CatchLog = memo(function CatchLog({ data, log, onAskReset }: { data: FishData; log: Log; onAskReset: () => void }) {
   const [water, setWater] = useState<WaterFilter>("all");
   const [group, setGroup] = useState("all");
   const [region, setRegion] = useState<"all" | Region>("all");
   const [show, setShow] = useState<Show>("all");
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
 
   const caught = (species: Species) => !!log.entries[species.id];
   const total = data.species.length;
@@ -102,8 +104,8 @@ export const CatchLog = memo(function CatchLog({ data, log, onReset }: { data: F
       description={`${formatNumber(caughtCount)} of ${formatNumber(total)} kinds caught${fish > 0 ? `, ${plural(fish, "fish", "fish")} in all` : ""}.`}
       actions={
         fish > 0 || orphans > 0 ? (
-          <Button variant="secondary" size="sm" onClick={() => setAsking(true)}>
-            Reset the log
+          <Button variant="secondary" size="sm" onClick={onAskReset}>
+            Reset…
           </Button>
         ) : null
       }
@@ -208,17 +210,6 @@ export const CatchLog = memo(function CatchLog({ data, log, onReset }: { data: F
         </p>
       ) : null}
 
-      <ConfirmDialog
-        open={asking}
-        onOpenChange={setAsking}
-        title="Reset the log?"
-        description={`This forgets the ${plural(fish, "fish", "fish")} in the catch log, of ${plural(Object.keys(log.entries).length, "kind")}, on this device. It cannot be undone.`}
-        confirmLabel="Reset the log"
-        onConfirm={() => {
-          onReset();
-          setAsking(false);
-        }}
-      />
       <Dialog open={!!opened} onOpenChange={(next) => !next && setOpen(null)}>
         {opened ? <SpeciesPage data={data} species={opened} entry={log.entries[opened.id]} /> : null}
       </Dialog>
@@ -227,6 +218,68 @@ export const CatchLog = memo(function CatchLog({ data, log, onReset }: { data: F
 });
 
 const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+const EAT_WORDS: Record<"yes" | "seldom", string> = { yes: "Eaten.", seldom: "Not usually eaten." };
+/** Each safety note says what the caution is, and defers to local health advice; only the roe note says not to eat. */
+export const FOOD_NOTE_WORDS: Record<FoodNote, string> = {
+  ciguatera:
+    "Large reef predators can carry ciguatera, a poison from reef algae that cooking does not destroy; where it occurs, local health advice says which places and sizes not to eat.",
+  mercury:
+    "A big, long-lived predator holds more mercury: health advice in many countries limits how often to eat it, especially for children and in pregnancy.",
+  roe: "Its roe (eggs) is poisonous, cooked or not, and is not eaten.",
+  parasites: "Eaten raw or undercooked it can pass on parasites: it is cooked through, or frozen first as local health advice says.",
+};
+
+/**
+ * A fish as food: whether it is commonly eaten (nothing where that is not sure), its safety notes, and kcal per
+ * 100 g of raw flesh from USDA FoodData Central where it lists the species (with the entry and how it was
+ * matched), whatever its conservation status. None estimated, and never a total for a catch.
+ */
+function AsFood({ data, species, online }: { data: FishData; species: Species; online: boolean }) {
+  const facts = data.food.get(species.id);
+  if (!facts || (facts.eat === null && facts.notes.length === 0 && !facts.food)) return null;
+  const figure = facts.food;
+  const source = data.foodSource;
+  return (
+    <div className="border-t border-border pt-3 text-small" data-testid="fishing-food">
+      <h3 className="mb-1 font-medium text-ink">As food</h3>
+      {facts.eat ? <p className="font-medium text-ink">{EAT_WORDS[facts.eat]}</p> : null}
+      {facts.notes.length > 0 ? (
+        <ul className="mt-1 grid list-disc gap-1 pl-5 text-ink">
+          {facts.notes.map((note) => (
+            <li key={note}>{FOOD_NOTE_WORDS[note]}</li>
+          ))}
+        </ul>
+      ) : null}
+      {figure && source ? (
+        <p className="mt-1 text-ink">
+          About {figure.kcal} kcal per 100 g of raw flesh ({source.name}: &ldquo;{figure.description}&rdquo;,{" "}
+          {online ? (
+            <a
+              href={`https://fdc.nal.usda.gov/food-details/${figure.fdcId}/nutrients`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary underline underline-offset-2"
+            >
+              FDC {figure.fdcId}
+            </a>
+          ) : (
+            `FDC ${figure.fdcId}`
+          )}
+          {figure.match === "synonym"
+            ? `, listed under the older name ${figure.listedAs}`
+            : figure.match === "shared"
+              ? `, an entry shared with other fish: ${figure.listedAs}`
+              : ""}
+          ).
+        </p>
+      ) : null}
+      <p className="mt-1 text-ink-muted">
+        Whether a fish is eaten, and these notes, are a judgement for this game, not advice: local rules and health advice come first.
+      </p>
+    </div>
+  );
+}
 
 /** One page of the field guide: what the data says of a kind, and your catches of it. */
 function SpeciesPage({ data, species, entry }: { data: FishData; species: Species; entry: LogEntry | undefined }) {
@@ -269,7 +322,9 @@ function SpeciesPage({ data, species, entry }: { data: FishData; species: Specie
           <p className="text-small text-ink">
             <span className="font-medium">Conservation: </span>
             {STATUS_NAMES[species.status]}, on the IUCN Red List.
-            {isThreatened(species.status) ? " It is threatened: any caught in this game go straight back, as they should." : ""}
+            {isThreatened(species.status)
+              ? " It is threatened: many places limit or ban taking it, so check the local rules. In this game it goes straight back."
+              : ""}
           </p>
         ) : null}
         <dl className="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-1.5 text-small">
@@ -280,6 +335,16 @@ function SpeciesPage({ data, species, entry }: { data: FishData; species: Specie
             </div>
           ))}
         </dl>
+        <AsFood data={data} species={species} online={online} />
+        <LibraryLinks species={species} />
+        <div className="border-t border-border pt-3 text-small">
+          <h3 className="mb-1 font-medium text-ink">When it bites, in this game</h3>
+          <ul className="grid list-disc gap-1 pl-5 text-ink">
+            {whenWords(species).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
         <div className="border-t border-border pt-3 text-small">
           <h3 className="mb-1 font-medium text-ink">Your catches</h3>
           {entry ? (
@@ -313,6 +378,11 @@ function SpeciesPage({ data, species, entry }: { data: FishData; species: Specie
                 </li>
               );
             })}
+            {data.food.get(species.id)?.food && data.foodSource ? (
+              <li>
+                {data.foodSource.name} ({data.foodSource.dataset}). {data.foodSource.licence}
+              </li>
+            ) : null}
           </ul>
         </div>
       </DialogBody>

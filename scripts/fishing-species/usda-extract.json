@@ -1,0 +1,607 @@
+{
+  "source": "USDA FoodData Central, SR Legacy (April 2018 release), bulk JSON download",
+  "dataset": "FoodData_Central_sr_legacy_food_json_2018-04",
+  "fetched": "2026-12-06",
+  "foods": [
+    {
+      "fdcId": 171948,
+      "description": "Fish, bass, striped, raw",
+      "scientificName": "Morone saxatilis (Walbaum)",
+      "kcal": 97
+    },
+    {
+      "fdcId": 171949,
+      "description": "Fish, bluefish, raw",
+      "scientificName": "Pomatomus saltatrix (L.)",
+      "kcal": 124
+    },
+    {
+      "fdcId": 171950,
+      "description": "Fish, burbot, raw",
+      "scientificName": "Lota lota (L.)",
+      "kcal": 90
+    },
+    {
+      "fdcId": 171951,
+      "description": "Fish, butterfish, raw",
+      "scientificName": "Peprilus triacanthus (Peck)",
+      "kcal": 146
+    },
+    {
+      "fdcId": 171952,
+      "description": "Fish, carp, raw",
+      "scientificName": "Cyprinus carpio (L.)",
+      "kcal": 127
+    },
+    {
+      "fdcId": 171953,
+      "description": "Fish, cisco, raw",
+      "scientificName": "Coregonus artedi Lesueur",
+      "kcal": 98
+    },
+    {
+      "fdcId": 171955,
+      "description": "Fish, cod, Atlantic, raw",
+      "scientificName": "Gadus morhua (L.)",
+      "kcal": 82
+    },
+    {
+      "fdcId": 171958,
+      "description": "Fish, cusk, raw",
+      "scientificName": "Brosme brosme (Muller)",
+      "kcal": 87
+    },
+    {
+      "fdcId": 171959,
+      "description": "Fish, mahimahi, raw",
+      "scientificName": "Coryphaena hippurus (L.)",
+      "kcal": 85
+    },
+    {
+      "fdcId": 171960,
+      "description": "Fish, drum, freshwater, raw",
+      "scientificName": "Aplodinotus grunniens Rafinesque",
+      "kcal": 119
+    },
+    {
+      "fdcId": 171962,
+      "description": "Fish, grouper, mixed species, raw",
+      "scientificName": "Epinephelus spp.",
+      "kcal": 92
+    },
+    {
+      "fdcId": 171964,
+      "description": "Fish, haddock, raw",
+      "scientificName": "Melanogrammus aeglefinus (L.)",
+      "kcal": 74
+    },
+    {
+      "fdcId": 171965,
+      "description": "Fish, halibut, Greenland, raw",
+      "scientificName": "Reinhardtius hippoglossoides (Walbaum)",
+      "kcal": 186
+    },
+    {
+      "fdcId": 171968,
+      "description": "Crustaceans, crab, dungeness, raw",
+      "scientificName": "Cancer magister Dana",
+      "kcal": 86
+    },
+    {
+      "fdcId": 171969,
+      "description": "Crustaceans, crab, queen, raw",
+      "scientificName": "Chionoectes opilio (O. Fabricius)",
+      "kcal": 90
+    },
+    {
+      "fdcId": 171978,
+      "description": "Mollusks, oyster, eastern, wild, raw",
+      "scientificName": "Crassostrea virginica (Gmelin)",
+      "kcal": 51
+    },
+    {
+      "fdcId": 171983,
+      "description": "Mollusks, whelk, unspecified, raw",
+      "scientificName": "Buccinidae",
+      "kcal": 137
+    },
+    {
+      "fdcId": 173669,
+      "description": "Fish, herring, Pacific, raw",
+      "scientificName": "Clupea harengus pallasi Valenciennes",
+      "kcal": 195
+    },
+    {
+      "fdcId": 173670,
+      "description": "Fish, ling, raw",
+      "scientificName": "Molva molva (L.)",
+      "kcal": 87
+    },
+    {
+      "fdcId": 173671,
+      "description": "Fish, lingcod, raw",
+      "scientificName": "Ophiodon elongatus Girard",
+      "kcal": 85
+    },
+    {
+      "fdcId": 173672,
+      "description": "Fish, mackerel, Pacific and jack, mixed species, raw",
+      "scientificName": "Scomber spp. and Trachurus spp.",
+      "kcal": 158
+    },
+    {
+      "fdcId": 173673,
+      "description": "Fish, mackerel, spanish, raw",
+      "scientificName": "Scombermorus maculatus (Mitchill)",
+      "kcal": 139
+    },
+    {
+      "fdcId": 173675,
+      "description": "Fish, milkfish, raw",
+      "scientificName": "Chanos chanos (Forskaal)",
+      "kcal": 148
+    },
+    {
+      "fdcId": 173676,
+      "description": "Fish, monkfish, raw",
+      "scientificName": "Lophius piscatorius L.",
+      "kcal": 76
+    },
+    {
+      "fdcId": 173677,
+      "description": "Fish, pout, ocean, raw",
+      "scientificName": "Macrozoarces americanus (Schneider)",
+      "kcal": 79
+    },
+    {
+      "fdcId": 173678,
+      "description": "Fish, perch, mixed species, raw",
+      "scientificName": "Morone americana Gmelin and Perca flavescens (Mitchill)",
+      "kcal": 91
+    },
+    {
+      "fdcId": 173680,
+      "description": "Fish, pike, northern, raw",
+      "scientificName": "Esox lucius L.",
+      "kcal": 88
+    },
+    {
+      "fdcId": 173682,
+      "description": "Fish, pompano, florida, raw",
+      "scientificName": "Trachinotus carolinus (L.)",
+      "kcal": 164
+    },
+    {
+      "fdcId": 173684,
+      "description": "Fish, rockfish, Pacific, mixed species, raw",
+      "scientificName": "Sebastes spp.",
+      "kcal": 90
+    },
+    {
+      "fdcId": 173686,
+      "description": "Fish, salmon, Atlantic, wild, raw",
+      "scientificName": "Salmo salar L.",
+      "kcal": 142
+    },
+    {
+      "fdcId": 173688,
+      "description": "Fish, salmon, chinook, raw",
+      "scientificName": "Oncorhynchus tshawytscha (Walbaum)",
+      "kcal": 179
+    },
+    {
+      "fdcId": 173689,
+      "description": "Fish, salmon, chum, raw",
+      "scientificName": "Oncorhynchus keta (Walbaum)",
+      "kcal": 120
+    },
+    {
+      "fdcId": 173695,
+      "description": "Fish, seatrout, mixed species, raw",
+      "scientificName": "Cynoscion spp.",
+      "kcal": 104
+    },
+    {
+      "fdcId": 173696,
+      "description": "Fish, shad, american, raw",
+      "scientificName": "Alosa sapidissima (Wilson)",
+      "kcal": 197
+    },
+    {
+      "fdcId": 173697,
+      "description": "Fish, shark, mixed species, raw",
+      "scientificName": "Squaliformes",
+      "kcal": 130
+    },
+    {
+      "fdcId": 173698,
+      "description": "Fish, snapper, mixed species, raw",
+      "scientificName": "Lutjanidae",
+      "kcal": 100
+    },
+    {
+      "fdcId": 173700,
+      "description": "Fish, spot, raw",
+      "scientificName": "Leiostomus xanthuras Lacepede",
+      "kcal": 123
+    },
+    {
+      "fdcId": 173701,
+      "description": "Fish, sturgeon, mixed species, raw",
+      "scientificName": "Acipenser spp.",
+      "kcal": 105
+    },
+    {
+      "fdcId": 173703,
+      "description": "Fish, swordfish, raw",
+      "scientificName": "Xiphias gladius L.",
+      "kcal": 144
+    },
+    {
+      "fdcId": 173705,
+      "description": "Fish, tilefish, raw",
+      "scientificName": "Lopholatilus chamaeleonticeps Goode and Bean",
+      "kcal": 96
+    },
+    {
+      "fdcId": 173706,
+      "description": "Fish, tuna, fresh, bluefin, raw",
+      "scientificName": "Thunnus thynnus (L.)",
+      "kcal": 144
+    },
+    {
+      "fdcId": 173710,
+      "description": "Fish, turbot, european, raw",
+      "scientificName": "Scophthalmus maximus (L.)",
+      "kcal": 95
+    },
+    {
+      "fdcId": 173711,
+      "description": "Fish, whitefish, mixed species, raw",
+      "scientificName": "Coregonus spp.",
+      "kcal": 134
+    },
+    {
+      "fdcId": 173713,
+      "description": "Fish, whiting, mixed species, raw",
+      "scientificName": "Gadidae",
+      "kcal": 90
+    },
+    {
+      "fdcId": 173715,
+      "description": "Fish, salmon, coho, farmed, raw",
+      "scientificName": "Oncorhynchus kisutch (Walbaum)",
+      "kcal": 160
+    },
+    {
+      "fdcId": 173717,
+      "description": "Fish, trout, rainbow, farmed, raw",
+      "scientificName": "Salmo gairdneri Richardson",
+      "kcal": 141
+    },
+    {
+      "fdcId": 173725,
+      "description": "Fish, pollock, Alaska, raw",
+      "scientificName": "Theragra chalcogramma (Pallas)",
+      "kcal": 76
+    },
+    {
+      "fdcId": 174182,
+      "description": "Fish, anchovy, european, raw",
+      "scientificName": "Engraulis encrasicholus (L.)",
+      "kcal": 131
+    },
+    {
+      "fdcId": 174184,
+      "description": "Fish, bass, fresh water, mixed species, raw",
+      "scientificName": "Percichthyidae and Centrarchidae",
+      "kcal": 114
+    },
+    {
+      "fdcId": 174186,
+      "description": "Fish, catfish, channel, wild, raw",
+      "scientificName": "Ictalurus punctatus (Rafinesque)",
+      "kcal": 95
+    },
+    {
+      "fdcId": 174191,
+      "description": "Fish, cod, Pacific, raw (may have been previously frozen)",
+      "scientificName": "Gadus macrocephalus Tilesius",
+      "kcal": 69
+    },
+    {
+      "fdcId": 174192,
+      "description": "Fish, croaker, Atlantic, raw",
+      "scientificName": "Micropogonias undulatus (L.)",
+      "kcal": 104
+    },
+    {
+      "fdcId": 174193,
+      "description": "Fish, eel, mixed species, raw",
+      "scientificName": "Anguilla spp.",
+      "kcal": 184
+    },
+    {
+      "fdcId": 174196,
+      "description": "Fish, flatfish (flounder and sole species), raw",
+      "scientificName": "Bothidae and Pleuronectidae",
+      "kcal": 70
+    },
+    {
+      "fdcId": 174200,
+      "description": "Fish, halibut, Atlantic and Pacific, raw",
+      "scientificName": "Hippoglossus hippoglossus (L.) and H. stenolepis Schmidt",
+      "kcal": 91
+    },
+    {
+      "fdcId": 174204,
+      "description": "Crustaceans, crab, blue, raw",
+      "scientificName": "Callinectes sapidus Rathbun",
+      "kcal": 87
+    },
+    {
+      "fdcId": 174206,
+      "description": "Crustaceans, crayfish, mixed species, wild, raw",
+      "scientificName": "Astacus, Orconectes, and Procambarus spp.",
+      "kcal": 77
+    },
+    {
+      "fdcId": 174208,
+      "description": "Crustaceans, lobster, northern, raw",
+      "scientificName": "Homarus americanus Milne-Edwards",
+      "kcal": 77
+    },
+    {
+      "fdcId": 174210,
+      "description": "Crustaceans, shrimp, mixed species, raw (may contain additives to retain moisture)",
+      "scientificName": "Penaeidae and Pandalidae",
+      "kcal": 71
+    },
+    {
+      "fdcId": 174211,
+      "description": "Crustaceans, spiny lobster, mixed species, raw",
+      "scientificName": "Jasus spp. and Panulirus spp.",
+      "kcal": 112
+    },
+    {
+      "fdcId": 174212,
+      "description": "Mollusks, abalone, mixed species, raw",
+      "scientificName": "Haliotis spp.",
+      "kcal": 105
+    },
+    {
+      "fdcId": 174214,
+      "description": "Mollusks, clam, mixed species, raw",
+      "scientificName": "Lamellibranchia",
+      "kcal": 86
+    },
+    {
+      "fdcId": 174215,
+      "description": "Mollusks, cuttlefish, mixed species, raw",
+      "scientificName": "Sepiidae",
+      "kcal": 79
+    },
+    {
+      "fdcId": 174216,
+      "description": "Mollusks, mussel, blue, raw",
+      "scientificName": "Mytilus edulis L.",
+      "kcal": 86
+    },
+    {
+      "fdcId": 174218,
+      "description": "Mollusks, octopus, common, raw",
+      "scientificName": "Octopus vulgaris Lamarck",
+      "kcal": 82
+    },
+    {
+      "fdcId": 174219,
+      "description": "Mollusks, oyster, Pacific, raw",
+      "scientificName": "Crassostrea gigas (Thunberg)",
+      "kcal": 81
+    },
+    {
+      "fdcId": 174220,
+      "description": "Mollusks, scallop, mixed species, raw",
+      "scientificName": "Pectinidae",
+      "kcal": 69
+    },
+    {
+      "fdcId": 174223,
+      "description": "Mollusks, squid, mixed species, raw",
+      "scientificName": "Loligoidae and Ommastrephidae",
+      "kcal": 92
+    },
+    {
+      "fdcId": 175116,
+      "description": "Fish, herring, Atlantic, raw",
+      "scientificName": "Clupea harengus harengus (L.)",
+      "kcal": 158
+    },
+    {
+      "fdcId": 175119,
+      "description": "Fish, mackerel, Atlantic, raw",
+      "scientificName": "Scomber scombrus L.",
+      "kcal": 205
+    },
+    {
+      "fdcId": 175121,
+      "description": "Fish, mackerel, jack, canned, drained solids",
+      "scientificName": "Trachurus symmetricus (Ayers)",
+      "kcal": 156
+    },
+    {
+      "fdcId": 175122,
+      "description": "Fish, mackerel, king, raw",
+      "scientificName": "Scombermorus cavalla (Cuvier)",
+      "kcal": 105
+    },
+    {
+      "fdcId": 175123,
+      "description": "Fish, mullet, striped, raw",
+      "scientificName": "Mugil cephalus L.",
+      "kcal": 117
+    },
+    {
+      "fdcId": 175125,
+      "description": "Fish, ocean perch, Atlantic, raw",
+      "scientificName": "Sebastes marinus L.",
+      "kcal": 79
+    },
+    {
+      "fdcId": 175128,
+      "description": "Fish, pike, walleye, raw",
+      "scientificName": "Stizostedion vitreum vitreum (Mitchill)",
+      "kcal": 93
+    },
+    {
+      "fdcId": 175129,
+      "description": "Fish, pollock, Atlantic, raw",
+      "scientificName": "Pollachius virens L.",
+      "kcal": 92
+    },
+    {
+      "fdcId": 175130,
+      "description": "Fish, pollock, Alaska, raw (may contain additives to retain moisture)",
+      "scientificName": "Theragra chalcogramma (Pallas)",
+      "kcal": 56
+    },
+    {
+      "fdcId": 175133,
+      "description": "Fish, roughy, orange, raw",
+      "scientificName": "Hoplostethus atlanticus",
+      "kcal": 76
+    },
+    {
+      "fdcId": 175134,
+      "description": "Fish, sablefish, raw",
+      "scientificName": "Anoplopoma fimbria (Pallas)",
+      "kcal": 195
+    },
+    {
+      "fdcId": 175136,
+      "description": "Fish, salmon, coho, wild, raw",
+      "scientificName": "Oncorhynchus kisutch (Walbaum)",
+      "kcal": 146
+    },
+    {
+      "fdcId": 175138,
+      "description": "Fish, salmon, pink, raw",
+      "scientificName": "Oncorhynchus gorbuscha (Walbaum)",
+      "kcal": 127
+    },
+    {
+      "fdcId": 175139,
+      "description": "Fish, sardine, Atlantic, canned in oil, drained solids with bone",
+      "scientificName": "Clupea harengus harengus L.",
+      "kcal": 208
+    },
+    {
+      "fdcId": 175140,
+      "description": "Fish, sardine, Pacific, canned in tomato sauce, drained solids with bone",
+      "scientificName": "Sardinops spp.",
+      "kcal": 185
+    },
+    {
+      "fdcId": 175141,
+      "description": "Fish, scup, raw",
+      "scientificName": "Stenotomus chrysops L.",
+      "kcal": 105
+    },
+    {
+      "fdcId": 175142,
+      "description": "Fish, sea bass, mixed species, raw",
+      "scientificName": "Centropristes striata L. and Lateolabrax japonicus (Cuvier)",
+      "kcal": 97
+    },
+    {
+      "fdcId": 175144,
+      "description": "Fish, sheepshead, raw",
+      "scientificName": "Archosargus probatocephalus (Walbaum)",
+      "kcal": 108
+    },
+    {
+      "fdcId": 175146,
+      "description": "Fish, smelt, rainbow, raw",
+      "scientificName": "Osmerus mordax (Mitchill)",
+      "kcal": 97
+    },
+    {
+      "fdcId": 175150,
+      "description": "Fish, sucker, white, raw",
+      "scientificName": "Catostomus commersoni (Lacepede)",
+      "kcal": 92
+    },
+    {
+      "fdcId": 175151,
+      "description": "Fish, sunfish, pumpkin seed, raw",
+      "scientificName": "Lepomis gibbosus (L.)",
+      "kcal": 89
+    },
+    {
+      "fdcId": 175153,
+      "description": "Fish, trout, mixed species, raw",
+      "scientificName": "Salmonidae",
+      "kcal": 148
+    },
+    {
+      "fdcId": 175154,
+      "description": "Fish, trout, rainbow, wild, raw",
+      "scientificName": "Salmo gairdneri Richardson",
+      "kcal": 119
+    },
+    {
+      "fdcId": 175156,
+      "description": "Fish, tuna, fresh, skipjack, raw",
+      "scientificName": "Euthynnus pelamis (L.)",
+      "kcal": 103
+    },
+    {
+      "fdcId": 175159,
+      "description": "Fish, tuna, fresh, yellowfin, raw",
+      "scientificName": "Thunnus albacares (Bonnaterre)",
+      "kcal": 109
+    },
+    {
+      "fdcId": 175162,
+      "description": "Fish, wolffish, Atlantic, raw",
+      "scientificName": "Anarhichas lupus (L.)",
+      "kcal": 96
+    },
+    {
+      "fdcId": 175163,
+      "description": "Fish, yellowtail, mixed species, raw",
+      "scientificName": "Seriola spp.",
+      "kcal": 146
+    },
+    {
+      "fdcId": 175164,
+      "description": "Crustaceans, crab, alaska king, raw",
+      "scientificName": "Paralithodes camtschatica (Tilesius)",
+      "kcal": 84
+    },
+    {
+      "fdcId": 175165,
+      "description": "Fish, catfish, channel, farmed, raw",
+      "scientificName": "Ictalurus punctatus (Rafinesque)",
+      "kcal": 119
+    },
+    {
+      "fdcId": 175167,
+      "description": "Fish, salmon, Atlantic, farmed, raw",
+      "scientificName": "Salmo salar L.",
+      "kcal": 208
+    },
+    {
+      "fdcId": 175169,
+      "description": "Crustaceans, crayfish, mixed species, farmed, raw",
+      "scientificName": "Astacus, Orconectes, and Procambarus spp.",
+      "kcal": 72
+    },
+    {
+      "fdcId": 175172,
+      "description": "Mollusks, oyster, eastern, farmed, raw",
+      "scientificName": "Crassostrea virginica (Gmelin)",
+      "kcal": 59
+    }
+  ]
+}

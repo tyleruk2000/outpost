@@ -11,17 +11,24 @@ import {
   type Input,
   METHOD_RULES,
   newRound,
+  onWallClock,
+  PACE,
+  type Pace,
   type Period,
   pauseRound,
+  periodAt,
   periodOf,
   powerAt,
   type Round,
+  rarityWait,
   type Setup,
   SPOT_POWER,
+  settle,
   sizeFish,
   sizeWords,
   step,
   strengthOf,
+  strikeWindow,
   TENSION,
   tensionWord,
   weightWords,
@@ -477,5 +484,138 @@ describe("sizes of the biggest fish", () => {
     expect(grams[1000]!).toBeLessThan(900_000 * 0.25);
     expect(grams[1999]!).toBeLessThanOrEqual(900_000);
     expect(grams.filter((each) => each > 900_000 * 0.8).length / 2000).toBeLessThan(0.08);
+  });
+});
+
+describe("the pace of a session", () => {
+  const MIN = 60_000;
+  const castAt = (seed: number, pace: Pace, method: MethodId = "float", pool: PoolEntry[] = [ROACH], period: Period = "morning") =>
+    step(newRound(seed, 1, setup(method, pool), period, pace), 0, { ...tap, period }).round;
+  const median = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]!;
+  const waits = (pace: Pace, method: MethodId = "float", pool: PoolEntry[] = [ROACH], period: Period = "morning") =>
+    Array.from({ length: 80 }, (_, index) => castAt(index + 1, pace, method, pool, period).biteAt);
+
+  it("waits seconds at Quick, a few minutes Unhurried, and tens of minutes to hours when Patient", () => {
+    expect(Math.max(...waits("quick"))).toBeLessThan(12_000);
+    const unhurried = waits("unhurried");
+    expect(Math.min(...unhurried)).toBeGreaterThanOrEqual(0.4 * MIN);
+    expect(median(unhurried)).toBeGreaterThan(1 * MIN);
+    expect(median(unhurried)).toBeLessThan(6 * MIN);
+    const patient = waits("patient");
+    expect(Math.min(...patient)).toBeGreaterThanOrEqual(4 * MIN);
+    expect(median(patient)).toBeGreaterThan(15 * MIN);
+    expect(Math.max(...patient)).toBeLessThanOrEqual(PACE.mostWaitMs);
+  });
+
+  it("varies the long wait by the kind of fishing, the time of day and how rare the fish is", () => {
+    expect(median(waits("patient", "ledger"))).toBeGreaterThan(median(waits("patient", "float")));
+    expect(median(waits("patient", "float", [ROACH], "dusk"))).toBeLessThan(median(waits("patient", "float", [ROACH], "afternoon")));
+    // Two fish, one ten times rarer: waiting for the rare one is longer.
+    const pool = [ROACH, { ...CARP, chance: 0.1 }];
+    const rounds = Array.from({ length: 200 }, (_, index) => castAt(index + 1, "patient", "float", pool));
+    const forRoach = rounds.filter((round) => round.coming?.species === "roach").map((round) => round.biteAt);
+    const forCarp = rounds.filter((round) => round.coming?.species === "carp").map((round) => round.biteAt);
+    expect(forCarp.length).toBeGreaterThan(3);
+    expect(median(forCarp)).toBeGreaterThan(median(forRoach) * 1.5);
+    expect(rarityWait(pool, pool[1]!)).toBeGreaterThan(rarityWait(pool, pool[0]!));
+  });
+
+  it("waits only somewhat longer for a lure or a fly, which are fished, not left", () => {
+    const quick = median(waits("quick", "lure"));
+    const patient = median(waits("patient", "lure"));
+    expect(patient).toBeGreaterThan(quick * 2);
+    expect(patient).toBeLessThan(60_000);
+    expect(onWallClock(castAt(1, "patient", "lure"))).toBe(false);
+    expect(onWallClock(castAt(1, "patient", "ledger"))).toBe(true);
+    expect(onWallClock(castAt(1, "quick", "ledger"))).toBe(false);
+  });
+
+  it("runs a two-hour wait on in one jump, with no real time passing: a fish on that waits, or a bait gone", () => {
+    const TWO_HOURS = 2 * 60 * MIN;
+    // At night, a ledgered bait with a rare carp about: some waits run to hours.
+    const pool = [ROACH, { ...CARP, chance: 0.05 }];
+    const rounds = Array.from({ length: 300 }, (_, index) => castAt(index + 1, "patient", "ledger", pool, "night"));
+    const outcome = (round: Round) => settle(round, TWO_HOURS).round;
+    // Still waiting: the bite comes after two hours.
+    const later = rounds.find((round) => round.biteAt > TWO_HOURS)!;
+    expect(outcome(later)).toMatchObject({ phase: "waiting", clock: TWO_HOURS });
+    // The bite came within the forgiving while: the fish is on, and waits for the strike.
+    const on = rounds.find((round) => round.biteAt <= TWO_HOURS && round.biteAt + PACE.patient.holdMs > TWO_HOURS)!;
+    const waiting = outcome(on);
+    expect(waiting).toMatchObject({ phase: "bite", clock: TWO_HOURS - on.biteAt, bite: on.coming });
+    expect(settle(on, TWO_HOURS).events).toEqual([{ type: "bite" }]);
+    // Struck now, it is played as any other.
+    expect(step(waiting, TICK, tap).round.phase).toBe("playing");
+    // The bite came long before: the fish went with the bait.
+    const gone = rounds.find((round) => round.biteAt + PACE.patient.holdMs < TWO_HOURS)!;
+    expect(outcome(gone)).toMatchObject({ phase: "lost", lost: "missed" });
+  });
+
+  it("ends a long wait the same however the time is cut up: in one jump, in pieces, or tick by tick", () => {
+    for (let seed = 1; seed <= 12; seed += 1) {
+      const start = castAt(seed, "unhurried");
+      const at = start.biteAt + (seed % 3 === 0 ? PACE.unhurried.holdMs + 5_000 : 30_000);
+      const whole = settle(start, at).round;
+      let pieces = start;
+      for (let left = at, piece = 1; left > 0; piece += 1) {
+        const ms = Math.min(left, 7_777 * piece);
+        pieces = settle(pieces, ms).round;
+        left -= ms;
+      }
+      const ticks = run(start, at).round;
+      expect(pieces, `seed ${seed}`).toEqual(whole);
+      expect(ticks, `seed ${seed}`).toEqual(whole);
+    }
+  });
+
+  it("gives a bite at a long pace a forgiving while, and loses nothing to a press while the bait waits", () => {
+    let round = castAt(4, "unhurried");
+    const checked = step(round, TICK, tap);
+    expect(checked.round.phase).toBe("waiting");
+    expect(checked.events).toEqual([{ type: "check" }]);
+    round = settle(round, round.biteAt + 2 * MIN).round;
+    expect(round.phase).toBe("bite");
+    expect(step(round, TICK, tap).round.phase).toBe("playing");
+    expect(strikeWindow(round)).toBe(PACE.unhurried.holdMs);
+    // A pause, or the page hidden, does not stop the wall clock or miss the bite.
+    expect(pauseRound(round, "morning").round).toEqual({ ...round, held: false });
+  });
+
+  it("leaves a quick round paused when the page was hidden", () => {
+    const round = castAt(4, "quick");
+    expect(settle(round, 60 * MIN).round).toBe(round);
+  });
+
+  it("tells the time of day from the clock", () => {
+    expect([4, 5, 9, 13, 18, 22].map(periodAt)).toEqual(["night", "dawn", "morning", "afternoon", "dusk", "night"]);
+  });
+});
+
+describe("calm mode", () => {
+  const calmly = { ...idle, calm: true };
+
+  it("is taken up at the cast, and gives a longer strike window", () => {
+    const round = step(newRound(3, 1, setup()), 0, { ...tap, calm: true }).round;
+    expect(round.calm).toBe(true);
+    let bitten = round;
+    while (bitten.phase === "waiting") bitten = step(bitten, TICK, calmly).round;
+    const slow = run(bitten, METHOD_RULES.float.windowMs + 1000, calmly).round;
+    expect(slow.phase).toBe("bite");
+    expect(step(slow, TICK, { ...tap, calm: true }).round.phase).toBe("playing");
+  });
+
+  it("lands more fish for a first-timer than the usual fight, and seldom loses one", () => {
+    const fair = setup("float", [CARP], { lineKg: 10 });
+    const calmHooked = (seed: number) => ({ ...hooked(seed, bite("carp", 5500, 60), fair, 2), calm: true });
+    const usual = landedOf(100, (seed) => playCarefully(hooked(seed, bite("carp", 5500, 60), fair, 2), 450, TENSION.warn).round);
+    const calm = landedOf(100, (seed) => playCarefully(calmHooked(seed), 450, TENSION.warn).round);
+    expect(calm).toBeGreaterThan(usual);
+    expect(calm).toBeGreaterThanOrEqual(95);
+  });
+
+  it("still lets a fish go that is far too big for the line", () => {
+    const weak = setup("float", [CARP], { lineKg: 2 });
+    const landed = landedOf(20, (seed) => playCarefully({ ...hooked(seed, bite("carp", 20_000, 100), weak, 1), calm: true }).round);
+    expect(landed).toBeLessThan(20);
   });
 });
