@@ -39,7 +39,7 @@ Each guide, also inside Outpost under **Help**, says what a feature does and doe
 | Feature | What it does |
 | --- | --- |
 | Home | What is in the library, free space, the emergency plan, how long food and water last, and anything new on the board. |
-| [One search](docs/search.md) | One ranked list from documents, notes, reference archives, places, contacts, plans and supplies, each with the reason it was found; other spellings are searched too, and a typo gets "did you mean". |
+| [One search](docs/search.md) | One ranked list from documents, notes, reference archives, places, contacts, plans and supplies, each with the reason it was found; other spellings and word forms are searched too, a typo gets "did you mean", and a word your library never mentions is named. |
 | [Quick search](docs/search.md) | Ctrl or Cmd + K finds screens, settings and guide sections by name or everyday words. |
 | [Search by meaning and OCR](docs/search-by-meaning.md) | One switch, and the model that comes with Outpost finds passages saying the same thing in other words. Scanned pages are read in English. **How search by meaning works** and **How search was tuned** explain each step with diagrams. |
 
@@ -51,7 +51,9 @@ Each guide, also inside Outpost under **Help**, says what a feature does and doe
 
 | Feature | What it does |
 | --- | --- |
-| [Your documents](docs/library.md) | PDFs, EPUBs, Markdown, HTML, text and images, indexed by page, originals untouched. |
+| [Your documents](docs/library.md) | PDFs, EPUBs, Word documents (.docx), Markdown, HTML, text and images, indexed by page, originals untouched. |
+| [Highlights and margin notes](docs/library.md#highlights-and-margin-notes) | Highlight words in a PDF, Markdown document or EPUB chapter, add a note, and copy them all to a page in Notes; the file is never changed. |
+| [Books from Calibre](docs/library.md#books-from-calibre) | Your Calibre e-books with their authors, series, tags and covers; the Calibre folder is only read. |
 | [Audiobooks](docs/library.md) | A zip of chapters becomes one book; each device keeps its place. |
 | [Save a web page](docs/notes-and-imports.md) | Keep a readable copy of an article from its address. |
 | [Explore and packs](docs/sources.md) | A catalogue of 432 entries (Kiwix archives and official handbooks) in 24 packs, browsable offline; each states its size and licence first ([format](catalog/README.md)). |
@@ -65,11 +67,12 @@ Each guide, also inside Outpost under **Help**, says what a feature does and doe
 
 | Feature | What it does |
 | --- | --- |
-| [Offline maps](docs/map-data.md) | **Add a place** (a country, part of one or an area you draw), tick Map, Routes, Nearby places or Walking and cycling, and see the size before anything downloads. One row a place, updated from there. |
+| [The map](docs/maps.md) | On a phone, a search bar, the map and a sheet, with **Layers** and **Tools**; on a computer, Directions at the head of the panel beside the map. Back closes the last thing opened. |
+| [Offline maps](docs/map-data.md) | **Add a place** (a country, part of one or an area you draw), tick Map, Routes, Nearby places or Walking and cycling, and see the size before anything downloads. One row a place, updated from there; routes can also be built from a source file you already hold. |
 | [Terrain and contours](docs/map-styles.md) | Every map comes with its hills: hill shading, contour lines and the height of the ground, in metres or feet. |
 | [Places and routes](docs/map-routes.md) | Saved places; routes drawn with distance, ascent and profile; GPX, KML, KMZ and GeoJSON in, GPX out. |
-| [Directions](docs/road-routes.md) | Drive, Door to door, Walk or Cycle, worked out on this device and written as you would write it down: the road, the place on the signs, the junctions, the ferry or tunnel. Says which country still needs its roads. A printable route card and a plain-text copy. |
-| [Reachable from here](docs/road-routes.md) | How far you get in 15, 30 or 60 minutes from any point, over main roads or, with Walking and cycling, every street. |
+| [Directions](docs/road-routes.md) | Drive, Door to door, Walk or Cycle, worked out on this device and written as you would write it down: the road, the place on the signs, the junctions, the ferry or tunnel. Planned as soon as both ends are known; the last places chosen are kept on the device. Says which country still needs its roads. A printable route card and a plain-text copy. |
+| [Reachable from here](docs/map-getting-around.md) | How far you get in 15, 30 or 60 minutes from any point, over main roads or, with Walking and cycling, every street. |
 | [Find and record routes](docs/map-routes.md) | Look a named route up in OpenStreetMap, or record where you walk while the screen is on, over `https`. |
 | [Coordinates and place search](docs/map-places.md) | Grid references, UTM, MGRS and Maidenhead; offline place names, and every British postcode. |
 | [Sun, grey line, line of sight](docs/map-sun-and-radio.md) | Sunrise and twilight anywhere, day and night over the map, and whether two points can see each other. |
@@ -196,6 +199,7 @@ formula, its source with the date read, and the range it holds for.
 | [Allotment and Steading](docs/games.md) | A household plot that grows in real British months, and a settlement of workshops, belts and power on a land you choose; nothing is lost while you are away. |
 | [Cards and puzzles](docs/games.md) | Solitaire, peg solitaire, Sudoku, Pairs and Snake. |
 | [Draughts and chess](docs/games.md) | Against the computer or two at one device; chess reads and writes PGN and FEN. |
+| [Fishing](docs/games.md#fishing) | Fresh water and the sea anywhere in the world, at made-up places. A visit is at the pace you choose (bites in seconds, or waits of minutes to hours that go on while the page is hidden or reloaded), with up to three rods. A catch log of 481 species, each with its sources and, as food, safety notes that name theirs. For learning the idea of fishing, not a guide to identifying fish or to local rules. |
 | [Skerry](docs/games.md) | Twelve puzzles solved at a pretend terminal that teach files, searching and pipes. |
 
 ### Looking after it
@@ -206,7 +210,8 @@ formula, its source with the date read, and the range it holds for.
 | [Storage](docs/storage.md) | Disks, USB drives and NAS shares as storage locations; collections move between them with verification. Offline maps are one row, opened by place. |
 | [Manage and clean up](docs/storage.md) | Everything installed in one list; each removal says first whether it can be undone. |
 | [Backups](docs/storage.md#backing-up) | The database, attachments and text to a file, by hand or on a schedule, optionally encrypted. |
-| [Portable drives](docs/portable.md) | A USB drive that runs Outpost on another computer with nothing installed, and brings back what was written on it. |
+| [Portable drives](docs/portable.md) | A USB drive that runs Outpost on another computer with nothing installed, and brings back what was written on it. Catalogue items not held at home can be downloaded straight onto the drive. |
+| [Take everything out](docs/storage.md#taking-everything-out) | One `.zip` of your things in formats other programs read: Markdown, vCard, GPX, CSV, ADIF and the original documents. |
 | [On this phone](docs/offline.md) | Over HTTPS the app, chosen notes, routes, map areas and plans stay on a phone to read away from the server. |
 | [HTTPS on your network](docs/deployment.md#https-on-your-network) | An `https` address with no domain and no internet, from a certificate Outpost makes or one of your own. |
 | [Server status and updates](docs/device.md) | The server's health, clock and `outpost.local`; updates from the app or a USB stick. |
@@ -267,6 +272,8 @@ pnpm start
 Open <http://localhost:8080>. `pnpm start` does not read `.env`: set `OUTPOST_DATA_DIR`,
 `OUTPOST_STORAGE_ROOTS` and, for LAN access, `OUTPOST_HOST=0.0.0.0` with
 `OUTPOST_LAN_ACCESS=true` in the shell. Reference collections need kiwix-serve beside it.
+One Outpost runs on a data folder at a time: a second started on the same folder stops
+and names the address of the one already running.
 
 The packaged app (`node scripts/build-app.mjs`, a folder that runs with only Node 26) is
 described in [deployment.md](docs/deployment.md).
@@ -286,17 +293,18 @@ git clone https://github.com/tyleruk2000/outpost.git && cd outpost
 ./deploy/pi/install.sh --install-docker --lan             # needs the internet this once
 ```
 
-The scripts in `deploy/pi/` also connect a NAS folder (`nas-share.sh`), make a Wi-Fi
-hotspot (`hotspot.sh`) and open Outpost as the Pi for restoring a backup
-(`on-this-pi.sh`); run each with `--dry-run` or `--help` first. Back up before updating
-(**Settings → Automatic backups → Back up now**).
+Where `.env` has no time zone yet, the installer gives Outpost the Pi's, so nightly
+backups run by the Pi's clock; one already set is left alone. The scripts in `deploy/pi/`
+also connect a NAS folder (`nas-share.sh`), make a Wi-Fi hotspot (`hotspot.sh`) and open
+Outpost as the Pi for restoring a backup (`on-this-pi.sh`); run each with `--dry-run` or
+`--help` first. Back up before updating (**Settings → Automatic backups → Back up now**).
 
 ## What needs a download or a build first
 
 Outpost ships its code, catalogue, reference sheets and radio books, the frequencies to
-listen to, USDA FoodData Central's energy table, the World Magnetic Model and NOAA's tide
-constants. Everything else is fetched only on a press or a set-up line, and states its
-size first:
+listen to, USDA FoodData Central's energy table, the World Magnetic Model, NOAA's and
+TICON-4's tide constants, and the fishing game's species, tackle and food facts.
+Everything else is fetched only on a press or a set-up line, and states its size first:
 
 | What | Size, and why it is not bundled |
 | --- | --- |
@@ -309,6 +317,7 @@ size first:
 | [The second HF model](docs/hf-propagation.md) | Built on your computer with Docker, plus 137 MB of maps; under no open licence |
 | [Satellite imagery and aerial photographs](docs/map-imagery.md) | The world at 2 km: 256 MB fetched, 15.5 MB kept; Sentinel-2 about 16 MB per 100 km² |
 | [Layers on the map, food and supplies](docs/reference-layers.md) | Stated per item; a source file runs from 1.95 MB (Rutland) to 1.72 GB (England) |
+| [Catalogue items for a portable drive only](docs/portable.md#getting-things-for-the-drive-only) | The catalogue's size for each, totalled and checked against the drive's free space; written straight to the drive, nothing kept at home |
 | [Audiobooks](docs/library.md) | Downloaded by your browser from LibriVox's links |
 | [A model server](docs/setup-guide.md) | Several gigabytes a model; your choice, Outpost includes none |
 | [The device-maker registry](docs/tools-qr-and-network.md) | About 3.9 MB; the IEEE states no permission to pass it on |
@@ -320,19 +329,32 @@ The full threat model is in [security.md](docs/security.md).
 
 - **No accounts.** Whoever can reach Outpost can read and change everything; a household
   PIN limits changes to devices unlocked with it, but is no defence against someone
-  determined. By default only the computer it runs on can reach it. Turn LAN access on
-  only on a network where you trust everyone, and never expose it to the internet
-  without a proxy that asks people to sign in.
+  determined. Wrong PINs are limited for each address and for the whole network, and while
+  a PIN is set only an unlocked device can download a backup; backups and drives hold no
+  PIN. By default only the computer it runs on can reach Outpost. Turn LAN access on only
+  on a network where you trust everyone, and never expose it to the internet without a
+  proxy that asks people to sign in.
 - **Some things only the computer itself may do**: erasing everything, restoring a
-  backup, changing the backup passphrase or certificates, and setting up the mesh radio
-  or MCP (unless started with `OUTPOST_ALLOW_REMOTE_ERASE=true` or
-  `OUTPOST_ALLOW_REMOTE_SETTINGS=true`).
+  backup, changing the backup passphrase or certificates, setting up the mesh radio or
+  MCP, and pointing Outpost at a model or embedding server on that computer other than
+  where one usually listens (unless started with `OUTPOST_ALLOW_REMOTE_ERASE=true` or
+  `OUTPOST_ALLOW_REMOTE_SETTINGS=true`). A task only the computer may start can only be
+  paused, resumed or cancelled there too.
 - **Every outbound request follows a press**, except three a person set up earlier (an
   embedding server, a remembered network share, the mesh radio's link). No telemetry,
-  CDN or remote fonts, and downloads cannot be pointed inside your network.
+  CDN or remote fonts. Downloads and saved web pages cannot be pointed inside your network,
+  and never reach a link-local address, even where downloads from private addresses are
+  allowed. The log names each request by its route, never what was searched for.
 - **Your model, your address.** Answers and Chat send your question and passages of your
-  library only to the model server you set; while MCP is on, any program on the network
-  that speaks it can read what the tools read.
+  library only to the model server you set; each request is checked against the address
+  it actually connects to. While MCP is on, any program on the network that speaks it can
+  read what the tools read.
+- **Reference archives are shown only inside Outpost**, in a sandbox that cannot read
+  Outpost's storage or API; another site cannot frame their pages.
+- **Storage.** Outpost never reads or writes its own files on a storage location or drive
+  through a link, never uses a storage location that is or holds its data folder, and runs
+  one server to a data folder. Wrong network share passwords are held back, which stops
+  guessing through Outpost and locking you out of the NAS.
 - **The board and the mesh radio** are readable by everyone on the network or channel.
 - **Nothing is encrypted at rest** except private keys, what you encrypt, and backups
   with a passphrase. Use encrypted drives for anything that leaves the house.
@@ -341,7 +363,9 @@ Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 ## Data sources and licences
 
-Every source and its terms, in its publisher's words, are in [sources.md](docs/sources.md).
+Every source and its terms, in its publisher's words, are in [sources.md](docs/sources.md);
+the fishing game's are in its own
+[SOURCES.md](apps/web/src/features/games/fishing/data/SOURCES.md).
 
 | Source | Licence or terms |
 | --- | --- |
@@ -357,6 +381,9 @@ Every source and its terms, in its publisher's words, are in [sources.md](docs/s
 | OurAirports; Wikidata; WorldPop; BABS | Public domain; CC0; CC BY 4.0; open use with source |
 | USDA FoodData Central; World Magnetic Model 2025; NOAA tide constants (shipped) | CC0; public domain; public domain |
 | TICON-4 tide constants, DGFI-TUM (shipped) | CC BY 4.0 |
+| Fishing species: Wikidata; USGS Nonindigenous Aquatic Species; NOAA Fisheries; Fishes of Australia (shipped) | CC0; public domain; public domain; CC BY 3.0 AU |
+| Fishing species: single figures from English Wikipedia, each revision linked (shipped) | Facts only, no text copied |
+| Fishing safety notes: US FDA; Queensland Government; Japan's Ministry of Health, Labour and Welfare | Only which species each names is used, no wording copied |
 | Frequencies, the RHS's growing months | Facts, each page named and dated |
 | Emergency plan templates (UK Government and others) | OGL v3 and others, quoted where allowed |
 | Glasstone and Dolan, *The Effects of Nuclear Weapons* (1977) | A US Government work |
@@ -383,12 +410,35 @@ integration). The README pictures are made again with
 
 ## Documentation
 
-Every page is also inside Outpost, under **Help**. Besides the guides linked above:
-[Deployment](docs/deployment.md), [Troubleshooting](docs/troubleshooting.md),
-[Security](docs/security.md), [Offline use](docs/offline.md),
-[Map quick start](docs/map-quick-start.md), [Radio quick start](docs/radio-quick-start.md),
-[What has not been tried](docs/testing-status.md), and for developers
-[Architecture](docs/architecture.md), [API](docs/api.md),
+Every page of `docs/` and `docs/development/` is also inside Outpost, under **Help**.
+Besides the guides linked above:
+[Deployment](docs/deployment.md), [Updating](docs/updating.md),
+[Troubleshooting](docs/troubleshooting.md), [Security](docs/security.md),
+[Offline use](docs/offline.md), [Map quick start](docs/map-quick-start.md),
+[Radio quick start](docs/radio-quick-start.md), [Reading EPUB books](docs/epub.md),
+[Scanned pages (OCR)](docs/ocr.md), [How search ranks results](docs/search-ranking.md),
+[Reference collections in search](docs/search-reference-collections.md) and
+[What has not been tried](docs/testing-status.md).
+
+For developers: [Architecture](docs/architecture.md), [API](docs/api.md),
 [Server modules](docs/development/server-modules.md),
-[Web screens](docs/development/web-screens.md), [Design quality](docs/development/design-quality.md)
-and [Releases](docs/development/releases.md).
+[Web screens](docs/development/web-screens.md), [Design quality](docs/development/design-quality.md),
+[Releases](docs/development/releases.md), and how each area works:
+[answers and search](docs/development/answers-and-search.md),
+[library, notes and games](docs/development/library-and-games.md),
+[encryption and contacts](docs/development/encryption-and-contacts.md),
+[households](docs/development/households.md),
+[preparedness](docs/development/preparedness.md),
+[printed pages](docs/development/printed-pages.md),
+[storage, backups and HTTPS](docs/development/storage-and-https.md),
+[maps](docs/development/maps.md), [Maps redesign](docs/development/maps-redesign.md),
+[Maps on a phone](docs/development/maps-on-a-phone.md),
+[road routes](docs/development/road-routes.md),
+[street routes](docs/development/street-routes.md) and
+[their measurements](docs/development/street-routes-measurements.md),
+[radio](docs/development/radio.md), [HF propagation and Morse](docs/development/propagation.md),
+[tools](docs/development/tools.md), [working worldwide](docs/development/worldwide.md),
+the [offline audit](docs/development/offline-audit.md) and the
+[Pi-only review](docs/development/pi-only-review.md). The
+[codebase audit of 6 December 2026](docs/audit/README.md) holds its reports and the plan
+that follows from them; it is not inside Outpost.

@@ -1,8 +1,9 @@
 # Architecture
 
 Outpost is one Node.js process that serves a web app and an HTTP API from a SQLite
-database and a set of folders. One optional helper process, kiwix-serve, reads ZIM
-archives.
+database and a set of folders. Two helpers are optional: kiwix-serve reads ZIM archives,
+and the streets service (Valhalla, in a container of its own) builds and answers
+door-to-door, walking and cycling routes.
 
 ```
  Browser ──────────────► Outpost server (Node 26, Fastify)
@@ -10,7 +11,8 @@ archives.
    same origin only          ├── SQLite (one file): library records, notes, search index, jobs
                              ├── data directory:    attachments, extracted text, staging, models
                              ├── storage locations: documents, collections, maps (any mounted folder)
-                             └── kiwix-serve ◄───── proxied, sandboxed, never exposed directly
+                             ├── kiwix-serve ◄───── proxied, sandboxed, never exposed directly
+                             └── streets service ◄─ optional container (Valhalla), reached over HTTP
 ```
 
 ## Decisions and why
@@ -56,7 +58,18 @@ waiting, migrations, the jobs left running) the server takes SQLite's exclusive 
 `instance.lock` there and holds it until it stops (`core/instance-lock.ts`). The
 operating system lets go of it when the process ends, however it ends, so a stale lock
 cannot block a start. A second server on the same folder stops with a message naming the
-address of the first, read from `instance.json`.
+address of the first, read from `instance.json`; a portable drive's launcher opens that
+address instead, once the server there proves with `GET /api/health?challenge=` that it
+holds the folder. No storage location may be the data folder or hold it, and the open
+helpers refuse the lock files whatever path reaches them.
+
+**Who may act on a job.** Every job type declares `access` where it is registered:
+anyone, or a check that refuses a request from another device (erasing everything,
+deleting several of a person's own files at once, fetching or installing an update,
+reclaiming database space). The route that starts such a job and
+`POST /api/jobs/:id/pause|resume|cancel` ask the same check, so a task can be paused,
+resumed or cancelled only where it could be started
+([server-modules.md](development/server-modules.md)).
 
 **Stopping** is one path for a signal and a self-restart (`core/stop.ts`, close hooks in
 `app.ts`): stop accepting; abort `ctx.stopping`, which ends never-ending responses; give
@@ -208,6 +221,14 @@ A* by time over the joined graph; the path is folded into a driver's lines ("A26
 Reims (A4)"). Built on the first route asked for and let go after 30 minutes unused. No
 routing library, no server: see [development/road-routes.md](development/road-routes.md).
 
+Door-to-door drives, walking and cycling and reachable areas over every street come from
+the optional streets service: Valhalla in its own container (the Compose `routes`
+profile), on a network shared only with Outpost. Outpost asks it to build a place's
+streets by writing a request into a shared folder and follows the service's status file
+there; builds are tasks, counted by the memory gate. Without the service, nothing is asked
+of it and only a drive's reachable area works, over Outpost's own main roads. See
+[development/street-routes.md](development/street-routes.md).
+
 ### A phone out of reach: a kept app and chosen copies
 
 The web app keeps itself in the browser with a service worker, and a person keeps chosen
@@ -251,7 +272,10 @@ supplies it is looking at. Changing it resets every screen through the live even
   a reachable address without it.
 - A few actions are accepted only from the computer Outpost runs on unless a start-up
   option says otherwise: erasing, restoring and deleting backups, replacing or deleting
-  HTTPS certificates, reclaiming database space (`core/local.ts`).
+  HTTPS certificates, reclaiming database space, setting up the mesh radio or MCP, and a
+  model or embedding server address on that computer other than where one usually
+  listens (`core/local.ts`; the full list is in [security.md](security.md)). Jobs follow
+  the same rule for pausing, resuming and cancelling.
 - Every state-changing request carries a custom header and comes from the same origin;
   the CORS preflight another site would need is never approved. The Host header is
   checked against the names served, which defeats DNS rebinding. Responses carry
@@ -261,11 +285,18 @@ supplies it is looking at. Changing it resets every screen through the live even
 - Uploaded files are served with `Content-Security-Policy: sandbox`. Imported HTML and
   Markdown become a fixed node schema; nothing is stored as raw HTML.
 - Downloads go only to hosts named in catalogue manifests for the first request, and
-  every connection, each redirect included, must land on a public address. Integrity
+  every connection, each redirect included, must land on a public address; link-local
+  addresses are refused even where private downloads are allowed. A model or embedding
+  server is checked again on the address each request connects to. Integrity
   comes from the source's checksum. The exceptions a person triggers directly (a file
   linked from a reference page, a web page saved) follow the same public-address rule
   and are kept only if they are what they claim.
 - Archives are unpacked with path, size, count and ratio limits, inside staging only.
+- Reference pages are served in an opaque origin and may be framed only by Outpost
+  (`frame-ancestors 'self'`).
+- Outpost's own small files in a storage location or on a drive (markers, manifests,
+  backup records) are read and written only as regular files at their own names, never
+  through a link (`core/fs-safe.ts`).
 - Encryption happens in the browser. The server keeps public keys and, if asked, a
   passphrase-protected private key; it never sees a passphrase or plain text. Where a
   browser will not do cryptography (plain HTTP from another device) the feature is
