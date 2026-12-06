@@ -12,6 +12,7 @@ import { Wizard } from "./portable-drive";
 
 const GB = 1_000_000_000;
 const DRIVE = "/storage/usb/Outpost";
+const OTHER = "/storage/usb/Other";
 
 const status: PortableStatus = {
   runningFromDrive: false,
@@ -26,6 +27,12 @@ const inspection: PortableInspection = {
   path: DRIVE,
   drive: {},
   fetched: [{ entryId: "wikimed", title: "WikiMed", sizeBytes: 1.1 * GB, kind: "reference" }],
+};
+
+const otherInspection: PortableInspection = {
+  path: OTHER,
+  drive: {},
+  fetched: [{ entryId: "canning", title: "Home canning", sizeBytes: 0.2 * GB, kind: "document" }],
 };
 
 const json = (body: unknown, code = 200) =>
@@ -43,8 +50,22 @@ function serve({ hold = false }: { hold?: boolean } = {}) {
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input), "http://outpost.test");
       switch (url.pathname) {
-        case "/api/storage/browse":
-          return json({ path: DRIVE, parent: "/storage/usb", entries: [], writable: true, totalBytes: 64 * GB, freeBytes: 60 * GB });
+        case "/api/storage/browse": {
+          const at = url.searchParams.get("path") ?? DRIVE;
+          return at === "/storage/usb"
+            ? json({
+                path: at,
+                parent: "/storage",
+                entries: [
+                  { name: "Outpost", path: DRIVE },
+                  { name: "Other", path: OTHER },
+                ],
+                writable: true,
+                totalBytes: 64 * GB,
+                freeBytes: 60 * GB,
+              })
+            : json({ path: at, parent: "/storage/usb", entries: [], writable: true, totalBytes: 64 * GB, freeBytes: 60 * GB });
+        }
         case "/api/collections":
           return json({ collections: [] });
         case "/api/documents/facets":
@@ -55,7 +76,7 @@ function serve({ hold = false }: { hold?: boolean } = {}) {
           return json({ groups: [], notOffered: [], unavailable: 0 });
         case "/api/portable/inspect":
           if (hold) await held;
-          return json(inspection);
+          return json(url.searchParams.get("path") === OTHER ? otherInspection : inspection);
         case "/api/portable/plan":
           plans.push(JSON.parse(String(init?.body)) as PortableRequest);
           return json({ error: { code: "internal", message: "Not in this test." } }, 500);
@@ -95,8 +116,11 @@ describe("what an earlier write got for the drive", () => {
     await toFetchStep();
     // Still asking the drive: going on now would leave what it holds out of its library.
     expect(next()).toBeDisabled();
+    // And says why.
+    expect(screen.getByText("Reading what this drive already holds…").closest("[aria-busy]")).toBeInTheDocument();
     server.release();
     expect(await screen.findByRole("checkbox", { name: "WikiMed" })).toBeChecked();
+    expect(screen.queryByText("Reading what this drive already holds…")).not.toBeInTheDocument();
     await waitFor(() => expect(next()).toBeEnabled());
     await userEvent.click(next());
     await waitFor(() => expect(server.plans.length).toBeGreaterThan(0));
@@ -116,5 +140,50 @@ describe("what an earlier write got for the drive", () => {
     expect(server.plans.at(-1)?.fetchEntryIds).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(await screen.findByRole("checkbox", { name: "WikiMed" })).not.toBeChecked();
+  });
+
+  it("starts from each drive's own, when another folder is chosen and when the first is chosen again", async () => {
+    const server = serve();
+    show();
+    const back = () => userEvent.click(screen.getByRole("button", { name: "Back" }));
+    const pick = async (name: string) => {
+      await userEvent.click(await screen.findByRole("button", { name: "Up one folder" }));
+      await userEvent.click(await screen.findByRole("button", { name }));
+    };
+    /** Goes on to the check step and gives what the plan asked to get. */
+    const planned = async () => {
+      await waitFor(() => expect(next()).toBeEnabled());
+      const before = server.plans.length;
+      await userEvent.click(next());
+      await waitFor(() => expect(server.plans.length).toBeGreaterThan(before));
+      return server.plans.at(-1)?.fetchEntryIds;
+    };
+
+    await toFetchStep();
+    expect(await screen.findByRole("checkbox", { name: "WikiMed" })).toBeChecked();
+    // Back to the start, to another drive: only what that one holds is ticked.
+    await back();
+    await back();
+    await pick("Other");
+    await toFetchStep();
+    expect(await screen.findByRole("checkbox", { name: "Home canning" })).toBeChecked();
+    expect(screen.queryByRole("checkbox", { name: "WikiMed" })).not.toBeInTheDocument();
+    expect(await planned()).toEqual(["canning"]);
+    // The first drive again: its own are ticked again.
+    await back();
+    await back();
+    await back();
+    await pick("Outpost");
+    await toFetchStep();
+    expect(await screen.findByRole("checkbox", { name: "WikiMed" })).toBeChecked();
+    expect(await planned()).toEqual(["wikimed"]);
+    // And again straight after, by way of the folder above it, without another drive's step between.
+    await back();
+    await back();
+    await back();
+    await pick("Outpost");
+    await toFetchStep();
+    expect(await screen.findByRole("checkbox", { name: "WikiMed" })).toBeChecked();
+    expect(await planned()).toEqual(["wikimed"]);
   });
 });
