@@ -293,11 +293,18 @@ codes.
 
 Pages from ZIM archives are served through `/kiwix/open/…` with a policy containing
 `sandbox` **without** `allow-same-origin` and `default-src` limited to Outpost. A page runs
-in an origin of its own: it cannot read Outpost's storage or API, make a changing request
-Outpost accepts, or load anything from the internet. Only a book's pages and icon can be
-reached. A small script of Outpost's at the top of each page reports which page is shown,
-its links, and when a video ended; it listens for nothing, and the reader checks every
-field and acts only on a press.
+in an opaque origin (`null`), which matches no other: it cannot read Outpost's storage or
+API, make a changing request Outpost accepts, or load anything from the internet. Only a
+book's pages and icon can be reached. Pages may be framed only by Outpost itself
+(`frame-ancestors 'self'`, which is the page's own address however Outpost was reached), so
+another site cannot show them in a frame of its own. The browser holds this against every
+frame above a page, and an archive page's opaque origin does not match `'self'`, so an
+archive page that shows another of its pages in a frame shows an empty frame there (the
+page itself still shows). No rule both allows that and keeps other sites out.
+A small script of Outpost's at the top of each page reports which page is shown, its
+links, and when a video ended, only to a window at the page's own origin; it listens for
+nothing, and the reader takes a report only from the frame it made (whose origin is
+`null`), checks every field and acts only on a press.
 
 **Archives that are small web apps.** A sandboxed page (origin `null`) is refused its own
 archive's module scripts, fonts and data unless the server allows them. Allowing that at
@@ -335,7 +342,9 @@ Outpost cannot be tricked into fetching inside your network:
    actually connected to. Loopback, private, link-local and reserved ranges are blocked.
 
 Only `http` and `https`, no credentials in addresses, at most eight redirects.
-`OUTPOST_ALLOW_PRIVATE_DOWNLOADS=true` turns rule 2 off for a mirror on your network.
+`OUTPOST_ALLOW_PRIVATE_DOWNLOADS=true` turns rule 2 off for a mirror on your network,
+except that link-local addresses and the addresses and names cloud machines keep their own
+settings at are still refused, for downloads and for saving web pages alike.
 
 Integrity comes from the publisher's checksum: a Kiwix download without a SHA-256 is
 refused, and a mismatch is deleted. Files are written as `.part`, renamed only when
@@ -693,7 +702,19 @@ up before every request and refused if any address is public;
 embedding server (`search.semantic.endpoint`), which receives every passage when an index
 is built. Only `http`/`https`, no credentials, no redirects, one answer at a time, closed
 when the reader leaves, off by default. Settings says in words where the address is.
-Anyone who can open Outpost can still point it at a server of their own.
+Anyone who can open Outpost can still point it at a server of their own, but not at any
+port on the server itself: from another device, an address on this computer is accepted
+only where a model server usually listens (ports 11434, 1234 and 9931 under `/v1`, and
+`OUTPOST_OLLAMA_ADDRESSES`); any other is set at the computer, or with
+`OUTPOST_ALLOW_REMOTE_SETTINGS` ([ai.md](ai.md#which-addresses-are-contacted)). This computer
+includes its own network addresses and the names that lead to them. In Docker, where no
+request comes from the computer itself, that means the option. The services beside Outpost
+named in `OUTPOST_KIWIX_URL` and `OUTPOST_VALHALLA_URL` when those are set (as
+`compose.yaml` does) are held the same way at any port, by name and by the addresses those
+lead to. Each request is checked again on the address it actually connects to, a name as
+it is looked up and an IP address as written: never a link-local or cloud-settings address
+(also when carried inside an IPv6 address), and never this computer or those services
+unless the saved address is itself one of them.
 
 **Nothing of an answer is kept**: not in the database, a file or the log.
 

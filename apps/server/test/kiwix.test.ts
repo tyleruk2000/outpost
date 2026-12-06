@@ -331,6 +331,51 @@ describe("the reader proxy", () => {
     expect(response.body).toContain('<a href="./Clove_hitch">');
   });
 
+  it("lets archive pages be framed only by Outpost itself, at whatever address it was opened by", async () => {
+    const { app } = await setup({ OUTPOST_LAN_ACCESS: "true", OUTPOST_ALLOWED_HOSTS: "outpost.tail1234.ts.net" });
+    for (const host of ["localhost:8080", "192.168.1.20:8080", "outpost.lan", "outpost.tail1234.ts.net"]) {
+      const response = await get(app, `/kiwix/open/content/${BOOK}/Bowline`, { host });
+      expect(response.statusCode, host).toBe(200);
+      const csp = String(response.headers["content-security-policy"]);
+      expect(csp, host).toContain("; frame-ancestors 'self'; ");
+      // Nothing taken from the request goes into the rule: 'self' is the page's own address, however it was reached.
+      expect(csp.split("frame-ancestors")[1]?.split(";")[0], host).toBe(" 'self'");
+      // The sandbox and the rest of the policy are as they were.
+      expect(csp, host).toContain(`default-src 'self' http://${host} data: blob:`);
+      expect(csp, host).toContain("sandbox allow-scripts");
+      expect(csp, host).not.toContain("allow-same-origin");
+    }
+    // Files the page loads carry the same rule.
+    const file = await get(app, `/kiwix/open/content/${BOOK}/image.webp`);
+    expect(String(file.headers["content-security-policy"])).toContain("; frame-ancestors 'self'; ");
+  });
+
+  it("has the page's script report only to the window at the page's own origin", async () => {
+    const { app } = await setup({ OUTPOST_LAN_ACCESS: "true" });
+    const response = await get(app, `/kiwix/open/content/${BOOK}/Bowline`, { host: "192.168.1.20:8080" });
+    const script = /<script>([\s\S]*?)<\/script>/.exec(response.body)?.[1];
+    expect(script).toContain("outpost:reader");
+    expect(script).not.toContain('"*"');
+
+    // Run it against a stand-in window at the address the page was opened at, as a browser would.
+    const sent: Array<{ message: { type: string; title?: string }; target: string }> = [];
+    const pageUrl = `http://192.168.1.20:8080/kiwix/open/content/${BOOK}/Bowline`;
+    const stub = {
+      document: { title: "Bowline", querySelectorAll: () => [] },
+      location: new URL(pageUrl),
+      parent: { postMessage: (message: { type: string }, target: string) => sent.push({ message, target }) },
+      addEventListener: () => {},
+      Element: { prototype: { getAttribute: () => null } },
+      URL,
+      Object,
+    };
+    const { runInNewContext } = await import("node:vm");
+    runInNewContext(script!, { ...stub, window: stub });
+    expect(sent).toEqual([
+      { message: expect.objectContaining({ type: "outpost:reader", title: "Bowline" }), target: "http://192.168.1.20:8080" },
+    ]);
+  });
+
   it("lets a page read its own archive's files only at the secret address the reader frames it at", async () => {
     const { app } = await setup();
     // The reader frames an archive under a long random word made once for this installation

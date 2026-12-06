@@ -13,6 +13,7 @@
  */
 import { AppError } from "../../core/errors.ts";
 import { assertOwnNetwork, parseModelServerAddress } from "../answers/address.ts";
+import { modelServerFetch } from "../answers/connect.ts";
 import type { Settings } from "../settings/service.ts";
 
 export interface EmbeddingProvider {
@@ -48,7 +49,10 @@ export function openAiCompatibleProvider(
   /** Run before every request; throws when the address may not be contacted. */
   guard: () => Promise<void> = async () => {},
 ): EmbeddingProvider {
-  const base = endpoint.replace(/\/+$/, "");
+  // Read as the model server's address is: no path means the server's /v1 (answers/address.ts).
+  const address = parseModelServerAddress(endpoint);
+  const { base } = address;
+  const fetch = modelServerFetch(address);
   async function call(texts: string[], signal?: AbortSignal): Promise<Float32Array[]> {
     let response: Response;
     try {

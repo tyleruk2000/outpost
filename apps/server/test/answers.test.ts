@@ -109,7 +109,7 @@ describe("a model server on the internet", () => {
     await expect(check("http://both.example/v1", false)).rejects.toThrow(/on the internet/);
     // A name that cannot be looked up is the request's to report, as unreachable.
     await expect(check("http://nowhere.lan/v1")).resolves.toBeUndefined();
-    // Allowed at start-up: nothing is refused, and nothing is looked up.
+    // Allowed at start-up: nothing on the internet is refused.
     await expect(check("https://api.example.com/v1", true)).resolves.toBeUndefined();
     await expect(check("http://sounds-local.lan/v1", true)).resolves.toBeUndefined();
   });

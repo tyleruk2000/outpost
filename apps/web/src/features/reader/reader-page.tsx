@@ -39,6 +39,7 @@ import { cn, formatNumber } from "@/lib/utils";
 import { ArchiveFile } from "./archive-file";
 import { ArchiveMedia } from "./archive-media";
 import { DocumentList } from "./document-list";
+import { isFromFrame } from "./frame-message";
 import { ExternalLinkNotice, LinkedFiles } from "./linked-files";
 
 /** How many full-text results are asked for at once (the server gives at most 50). */
@@ -142,7 +143,7 @@ export default function ReaderPage() {
     // What the page reports is its own address, which is the framed one.
     const basePath = new URL(frameBase, window.location.origin).pathname;
     const onMessage = (event: MessageEvent) => {
-      if (event.source !== frameRef.current?.contentWindow) return;
+      if (!isFromFrame(event, frameRef.current)) return;
       const data = event.data as {
         type?: unknown;
         path?: unknown;

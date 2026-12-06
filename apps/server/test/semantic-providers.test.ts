@@ -52,6 +52,17 @@ describe("embedding providers", () => {
     for (const vector of [water!, rope!]) expect(Math.hypot(...vector)).toBeCloseTo(1, 5);
   });
 
+  it("reads an address with no path as the server's /v1, as the model server's address is read", async () => {
+    const server = await embeddingServer();
+    const settings = {
+      "search.semantic.provider": "openai-compatible",
+      "search.semantic.model": "nomic-embed-text",
+      "search.semantic.endpoint": server.endpoint.replace(/\/v1$/, ""),
+    } as Settings;
+    const provider = providerFromSettings(settings, demoProvider())!;
+    expect(await provider.check()).toEqual({ ok: true, dimensions: 3 });
+  });
+
   it("will not send passages to an embedding server on the internet unless that was allowed at start-up", async () => {
     const settings = { "search.semantic.provider": "openai-compatible", "search.semantic.model": "nomic-embed-text" } as Settings;
     const builtIn = demoProvider();

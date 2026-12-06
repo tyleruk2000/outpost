@@ -27,6 +27,7 @@
 import { type ChatLookResult, type ChatModel, type ChatModelsResponse, pullCommand, STARTING_MODEL } from "@outpost/shared";
 import { AppError } from "../../core/errors.ts";
 import { type ModelServerAddress, parseModelServerAddress } from "../answers/address.ts";
+import { modelServerFetch } from "../answers/connect.ts";
 import { type ModelTimeouts, openAiChatProvider } from "../answers/provider.ts";
 
 /** Where Ollama listens unless it has been told otherwise. */
@@ -94,7 +95,7 @@ async function readTags(
   try {
     // Refused before anything is sent (caught below): the request that follows reports it.
     await guard();
-    const response = await fetch(url, {
+    const response = await modelServerFetch(address)(url, {
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(Math.min(timeoutMs, 10_000)),
       redirect: "error",

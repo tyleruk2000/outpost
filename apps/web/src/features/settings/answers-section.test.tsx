@@ -13,6 +13,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AnswersSection } from "./answers-section";
+import { type SettingFailure, SettingFailureContext } from "./parts";
 
 const ADDRESS = "http://127.0.0.1:11434/v1";
 
@@ -88,13 +89,15 @@ function serve(options: Served) {
   return { calls, bodies };
 }
 
-function show(settings: Settings) {
+function show(settings: Settings, failure: SettingFailure | null = null) {
   const save = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <AnswersSection settings={settings} disabled={false} save={save} />
+        <SettingFailureContext.Provider value={failure}>
+          <AnswersSection settings={settings} disabled={false} save={save} />
+        </SettingFailureContext.Provider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -412,6 +415,25 @@ describe("Answers from your library, in Settings: more options", () => {
     await userEvent.type(address, "http://192.168.1.20:11434/v1{Enter}");
     expect(save).toHaveBeenCalledWith("answers.endpoint", "http://192.168.1.20:11434/v1");
     expect(screen.getByText(/“Look for Ollama on this computer” asks this address first/)).toBeVisible();
+  });
+
+  it("says under the address why the server refused it", async () => {
+    serve({});
+    const refusal =
+      "The model server's address, 127.0.0.1:8002, is on this computer but not where a model server usually listens. An address like that can only be set at the computer Outpost runs on.";
+    show(base, { key: "answers.endpoint", message: refusal });
+    await ready();
+    await openMoreOptions();
+    expect(await screen.findByText(refusal)).toBeVisible();
+  });
+
+  it("says nothing under the address when another setting was refused", async () => {
+    serve({});
+    show(base, { key: "answers.temperature", message: "Not that one." });
+    await ready();
+    await openMoreOptions();
+    await screen.findByLabelText("Server address");
+    expect(screen.queryByText("Not that one.")).toBeNull();
   });
 
   it("offers the models the server reports", async () => {

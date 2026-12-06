@@ -17,6 +17,7 @@
  *   /content/<book>/guide      an ordinary page that links to three of those files, as a page of an
  *                              archive made from a web site does. nautilus writes no such page; it is
  *                              here so that one stand-in serves the tests of both kinds of archive
+ *   /content/<book>/framed     a page that shows another of the archive's pages (guide) in a frame
  *
  * It also serves a second archive, a small made-up course of topics and lessons, for the
  * tests of learning progress: see course-archive.ts.
@@ -212,6 +213,19 @@ ${GUIDE_LINKS.map((link) => `      <li><a href="files/${link.file.split("/").map
 </html>
 `;
 
+const FRAMED = `<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title>Guide in a frame</title>
+  </head>
+  <body>
+    <h1>Guide in a frame</h1>
+    <iframe src="guide" title="The guide"></iframe>
+  </body>
+</html>
+`;
+
 // Like the real script, this cannot draw anything until the browser gives it a database.
 const SCRIPT = `var request = indexedDB.open("field_library_db");
 request.onsuccess = function () {
@@ -391,6 +405,7 @@ export async function startNautilusArchive(options: { port?: number } = {}): Pro
     }
     if (inside === "home") return send("text/html; charset=utf-8", archive.home);
     if (inside === "guide") return send("text/html; charset=utf-8", GUIDE);
+    if (inside === "framed") return send("text/html; charset=utf-8", FRAMED);
     if (inside === "app") return send("text/html; charset=utf-8", APP_PAGE);
     if (inside === "assets/app.js") return send("text/javascript", APP_SCRIPT);
     if (inside === "app-data.json") return send("application/json", APP_DATA);

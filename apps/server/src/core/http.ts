@@ -81,6 +81,27 @@ function embeddedIpv4(groups: number[]): string | undefined {
   return [high >> 8, high & 0xff, low >> 8, low & 0xff].join(".");
 }
 
+const dotted = (high: number, low: number) => [high >> 8, high & 0xff, low >> 8, low & 0xff].join(".");
+
+/**
+ * Every IPv4 address an IPv6 one may carry: the forms above, IPv4-compatible
+ * (`::a.b.c.d`), NAT64 (`64:ff9b::/96`) and 6to4 (`2002:aabb:ccdd::/48`). For the rules
+ * that refuse an address whatever route reaches it.
+ */
+export function carriedIpv4s(address: string): string[] {
+  if (net.isIP(address) !== 6) return [];
+  const groups = ipv6Groups(address);
+  const zeros = (from: number, to: number) => groups.slice(from, to).every((group) => group === 0);
+  const found: string[] = [];
+  const own = embeddedIpv4(groups);
+  if (own) found.push(own);
+  // IPv4-compatible, leaving out :: and ::1, which are IPv6's own.
+  if (zeros(0, 6) && (groups[6]! !== 0 || groups[7]! > 1)) found.push(dotted(groups[6]!, groups[7]!));
+  if (groups[0] === 0x64 && groups[1] === 0xff9b && zeros(2, 6)) found.push(dotted(groups[6]!, groups[7]!));
+  if (groups[0] === 0x2002) found.push(dotted(groups[1]!, groups[2]!));
+  return found;
+}
+
 /** True for addresses on the public internet. */
 export function isPublicAddress(address: string): boolean {
   const family = net.isIP(address);
@@ -90,6 +111,31 @@ export function isPublicAddress(address: string): boolean {
     if (carried) return isPublicAddress(carried);
     return !privateRanges.check(address, "ipv6");
   }
+  return false;
+}
+
+const neverRanges = new net.BlockList();
+neverRanges.addSubnet("169.254.0.0", 16, "ipv4");
+neverRanges.addSubnet("fe80::", 10, "ipv6");
+// Where cloud machines keep their own settings, outside the link-local range.
+neverRanges.addAddress("fd00:ec2::254", "ipv6");
+neverRanges.addAddress("100.100.100.200", "ipv4");
+const NEVER_NAMES = new Set(["metadata", "metadata.google.internal", "metadata.goog", "instance-data", "instance-data.ec2.internal"]);
+
+/**
+ * Hosts Outpost never sends a request to, whatever it is allowed: link-local addresses
+ * and where cloud machines keep their own settings, by address (however an IPv6 address
+ * carries it) or by name. Nothing a person would fetch or run a model on is there.
+ */
+export function isNeverContacted(hostname: string): boolean {
+  const host = hostname
+    .toLowerCase()
+    .replace(/^\[|\]$/g, "")
+    .replace(/\.$/, "");
+  if (NEVER_NAMES.has(host)) return true;
+  const family = net.isIP(host);
+  if (family === 4) return neverRanges.check(host, "ipv4");
+  if (family === 6) return neverRanges.check(host, "ipv6") || carriedIpv4s(host).some(isNeverContacted);
   return false;
 }
 
@@ -105,7 +151,7 @@ function guardedAgent(allowPrivate: boolean): Agent {
       lookup(hostname, options, callback) {
         dns.lookup(hostname, { ...options, all: true }, (error, addresses) => {
           if (error) return callback(error, []);
-          const usable = allowPrivate ? addresses : addresses.filter((entry) => isPublicAddress(entry.address));
+          const usable = addresses.filter((entry) => !isNeverContacted(entry.address) && (allowPrivate || isPublicAddress(entry.address)));
           if (usable.length === 0) return callback(new BlockedAddressError(hostname), []);
           callback(null, usable);
         });
@@ -166,6 +212,7 @@ export function createHttpClient(config: { allowPrivate: boolean }): HttpClient 
     if (allowed && !allowed.has(host)) {
       throw new AppError("forbidden", `${host} is not a download source listed in any catalogue manifest.`);
     }
+    if (isNeverContacted(host)) throw new BlockedAddressError(host);
     if (!config.allowPrivate && net.isIP(host) && !isPublicAddress(host)) throw new BlockedAddressError(host);
   }
 

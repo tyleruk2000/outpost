@@ -550,6 +550,15 @@ describe("a page's pictures", () => {
 });
 
 describe("what is refused, and how it is said", () => {
+  it("a link-local address, even when this server may fetch from its own network", async () => {
+    app = await createTestApp({ OUTPOST_ALLOW_PRIVATE_DOWNLOADS: "true" });
+    for (const url of ["http://169.254.169.254/latest/", "http://[fe80::1]/page", "http://metadata.google.internal/page"]) {
+      const refused = await preview(app, url);
+      expect(refused.status, url).toBe(403);
+      expect(refused.body.error.message, url).toMatch(/link-local/);
+    }
+  });
+
   it("an answer that is not a web page", async () => {
     app = await createTestApp();
     const files = await site();

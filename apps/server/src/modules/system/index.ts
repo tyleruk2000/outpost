@@ -10,8 +10,10 @@ import type { AppContext } from "../../core/context.ts";
 import { notFound } from "../../core/errors.ts";
 import { toJobDetail, toJobDto } from "../../core/jobs.ts";
 import { isBundled } from "../../core/paths.ts";
+import { settingRight } from "../../core/setting-right.ts";
 import { VERSION } from "../../core/version.ts";
 import { jobs } from "../../db/schema.ts";
+import { assertMaySetServers, parseModelServerAddress } from "../answers/address.ts";
 import type { Settings } from "../settings/service.ts";
 import { detectHost } from "../storage/shares/host.ts";
 
@@ -190,6 +192,14 @@ export async function registerSystem(app: FastifyInstance, ctx: AppContext): Pro
 
   app.patch("/api/settings", async (request) => {
     const body = z.record(z.string(), z.unknown()).parse(request.body);
+    // A model or embedding server elsewhere on this computer is set only there (answers/address.ts).
+    await assertMaySetServers(
+      body,
+      (key) => settings.all()[key as keyof Settings],
+      ctx.config.ollamaAddresses.map((address) => parseModelServerAddress(address).base),
+      () => settingRight(request, ctx.config),
+      ctx.config.allowRemoteModelServer,
+    );
     return { settings: settings.update(body as Partial<Settings>) };
   });
 }

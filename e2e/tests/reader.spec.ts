@@ -160,6 +160,41 @@ test.describe("a collection that is a list of documents", () => {
     expect(sandbox).not.toContain("allow-same-origin");
   });
 
+  test("shows its pages in Outpost's reader only, not in a frame on another site", async ({ page, baseURL }) => {
+    const own = `${baseURL}/kiwix/open/content/${BOOK}/guide`;
+    // A page at another origin, answered here and never fetched from anywhere.
+    await page.route("http://elsewhere.test/", (route) =>
+      route.fulfill({ contentType: "text/html", body: `<!doctype html><title>Elsewhere</title><iframe src="${own}"></iframe>` }),
+    );
+    await page.goto("http://elsewhere.test/");
+    // The browser refuses to show it there, and puts its own error page in the frame.
+    await expect
+      .poll(() =>
+        page
+          .frames()
+          .find((frame) => frame !== page.mainFrame())
+          ?.url(),
+      )
+      .toMatch(/^chrome-error:/);
+    await expect(page.frameLocator("iframe").getByRole("heading", { name: "Where to start" })).toHaveCount(0);
+
+    // In Outpost's own reader the same page shows, and tells the reader what it links to.
+    await page.goto(`/library/read/${id}/guide`);
+    await expect(page.frameLocator("iframe").getByRole("heading", { name: "Where to start" })).toBeVisible();
+    await expect(page.getByText(/This page links to 3 files/)).toBeVisible();
+  });
+
+  test("shows a page that frames another of its archive's pages, without the page in the frame", async ({ page }) => {
+    // An archive's page may be framed only by Outpost itself. The browser holds that against
+    // every frame above it, and a page in the sandbox has no origin of its own, so a page of
+    // the archive inside another is refused. The page around it still shows.
+    await page.goto(`/library/read/${id}/framed`);
+    const outer = page.frameLocator("iframe");
+    await expect(outer.getByRole("heading", { name: "Guide in a frame" })).toBeVisible();
+    await expect.poll(() => page.frames().map((frame) => frame.url())).toContainEqual(expect.stringMatching(/^chrome-error:/));
+    await expect(outer.frameLocator("iframe").getByRole("heading", { name: "Where to start" })).toHaveCount(0);
+  });
+
   test("can still show the collection's own page, which cannot draw its list in the sandbox", async ({ page }) => {
     const errors = watchForErrors(page);
     await page.goto(`/library/read/${id}/home`);

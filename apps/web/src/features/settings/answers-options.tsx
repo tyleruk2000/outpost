@@ -15,7 +15,7 @@ import { Select } from "@/components/ui/misc";
 import { RecommendedModels } from "@/features/setup/recommended-models";
 import { api, errorMessage } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
-import { NumberSetting, SettingRow, TextSetting } from "./parts";
+import { NumberSetting, SettingRefused, SettingRow, TextSetting } from "./parts";
 
 export const PLACE: Record<NonNullable<AnswersStatus["place"]>, string> = {
   "this-computer": "this computer",
@@ -73,6 +73,7 @@ export function AnswersOptions({
           />
         }
       />
+      <SettingRefused setting="answers.endpoint" />
       {server && place === "elsewhere" && status?.reason && !status.ready ? (
         // Refused: the server says why, and names the start-up option that allows it.
         <Notice tone="warning" icon={<CircleAlert aria-hidden />}>
