@@ -141,7 +141,11 @@ A module with tens of thousands of small things (repeaters) registers its own so
 7. **No accounts, no roles.** `core/guard.ts` holds every request to the Host check, and
    every non-`GET`/`HEAD`/`OPTIONS` request under `/api/` to the header and same-origin
    rule. So a `GET` must never change anything, and a route outside `/api/` (`/dav/`,
-   `/metrics`) must change nothing by any method. The routes that ask where a request came
+   `/metrics`) must change nothing by any method. A status that depends on something
+   outside the database (the update service's answer) is read on `GET` and filed at start
+   and on the next change. The one write on any request is the household PIN's note of
+   when an unlocked device was last seen, at most hourly (`modules/access/service.ts`):
+   it only keeps a device still in use from expiring. The routes that ask where a request came
    from (erasing, restoring and deleting backups, keeping fewer, reclaiming the database,
    replacing or deleting HTTPS certificates, uploading a key, setting the clock) use
    `isLocalRequest`; that is not a permission, and nothing else should lean on it

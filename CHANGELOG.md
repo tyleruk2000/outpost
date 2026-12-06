@@ -41,6 +41,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   started twice opens the running one in the browser instead. The lock is the operating
   system's and goes with the process, so a crash or power cut never leaves Outpost
   refusing to start.
+- Small files of Outpost's own (the record of the last update, the reference reader's
+  token, the downloaded solar-cycle table, the VOACAP coefficients' record) are written
+  under a temporary name, handed to the disk and renamed into place, so a power cut
+  leaves the old file or the new, never part of one.
 - Live updates to the browser over one server-sent-events stream.
 - An orderly stop on SIGTERM or SIGINT: stop accepting, end live streams, give requests
   three seconds, stop jobs so they resume, close the database; exit anyway after eight

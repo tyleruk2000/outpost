@@ -22,6 +22,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, notFound } from "../../core/errors.ts";
+import { writeStateFileSync } from "../../core/fs-safe.ts";
 import { randomToken } from "../../core/ids.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import { titleWords } from "../search/query.ts";
@@ -163,7 +164,7 @@ export function readerSecret(dataDir: string): string {
   const made = randomToken(24);
   try {
     fs.mkdirSync(dataDir, { recursive: true });
-    fs.writeFileSync(file, `${made}\n`, { mode: 0o600 });
+    writeStateFileSync(file, `${made}\n`, 0o600);
   } catch {
     // A folder that cannot be written to still gets a word, for as long as this process runs.
   }
