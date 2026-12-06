@@ -29,6 +29,7 @@ import {
   parseMountTable,
   parseResolve,
 } from "../src/modules/storage/shares/commands.ts";
+import { createGuessLimit } from "../src/modules/storage/shares/guesses.ts";
 import { detectHost, shareHostMode } from "../src/modules/storage/shares/host.ts";
 import { MAC_HELPER } from "../src/modules/storage/shares/mac-helper.ts";
 import { keepLookingForShares } from "../src/modules/storage/shares/routes.ts";
@@ -1002,6 +1003,46 @@ describe("looking again for shares that should be connected", () => {
   });
 });
 
+describe("holding back wrong passwords", () => {
+  const wrongTimes = (limit: ReturnType<typeof createGuessLimit>, key: string, times: number, at: number) => {
+    for (let i = 0; i < times; i += 1) limit.take(key, at).settle("wrong", at);
+  };
+
+  it("lets five go ahead at once, then one at a time once the wait is over", () => {
+    const limit = createGuessLimit();
+    const tries = Array.from({ length: 8 }, () => limit.take("a", 0));
+    expect(tries.filter((guess) => guess.wait === 0)).toHaveLength(5);
+    for (const guess of tries) guess.settle("wrong", 0);
+    expect(limit.take("a", 0).wait).toBe(60);
+    const after = [limit.take("a", 60_000), limit.take("a", 60_000)];
+    expect(after.map((guess) => guess.wait)).toEqual([0, 120]);
+    after[0]!.settle("wrong", 60_000);
+    expect(limit.take("a", 60_000).wait).toBe(120);
+  });
+
+  it("does not count a try the server gave no answer to, and forgives on the right password", () => {
+    const limit = createGuessLimit();
+    wrongTimes(limit, "a", 4, 0);
+    limit.take("a", 0).settle("unknown", 0);
+    const fifth = limit.take("a", 0);
+    expect(fifth.wait).toBe(0);
+    fifth.settle("right", 0);
+    expect(limit.size()).toBe(0);
+  });
+
+  it("keeps what it remembers to a bounded size without forgetting a user still held back", () => {
+    const limit = createGuessLimit({ most: 10 });
+    wrongTimes(limit, "walker", 5, 0);
+    for (let i = 0; i < 1000; i += 1) wrongTimes(limit, `someone${i}`, 1, 1000);
+    expect(limit.size()).toBeLessThanOrEqual(11);
+    expect(limit.take("walker", 1000).wait).toBeGreaterThan(0);
+    // Once a user's last wrong try is longer ago than the longest wait, it can make room.
+    const later = 1000 + 3_600_000;
+    expect(limit.take("newcomer", later).wait).toBe(0);
+    expect(limit.size()).toBeLessThanOrEqual(11);
+  });
+});
+
 describe("exploring a server instead of typing a share's name", () => {
   const listBody = (extra: Record<string, unknown> = {}) => ({ server: "nas.local", userName: "walker", password: PASSWORD, ...extra });
   const signIns = (mac: ReturnType<typeof fakeMac>) => mac.state.listed.length;
@@ -1136,6 +1177,48 @@ describe("exploring a server instead of typing a share's name", () => {
     expect((await app.api("POST", "/api/storage/shares/list", listBody({ userName: "nobody" }))).body.error.message).toMatch(
       /Too many wrong passwords/,
     );
+  });
+
+  it("keeps a user held back however many other user names are tried", async () => {
+    const { app, mac } = await macApp();
+    for (let guess = 1; guess <= 5; guess += 1) await app.api("POST", "/api/storage/shares/list", listBody({ password: "wrong" }));
+    for (let i = 0; i < 600; i += 1) {
+      await app.api("POST", "/api/storage/shares/list", listBody({ userName: `someone${i}`, password: "wrong" }));
+    }
+    const reached = signIns(mac);
+    const held = await app.api("POST", "/api/storage/shares/list", listBody());
+    expect(held.status).toBe(403);
+    expect(held.body.error.message).toMatch(/Too many wrong passwords/);
+    expect(signIns(mac)).toBe(reached);
+  });
+
+  it("counts wrong passwords sent at once before the server answers any of them", async () => {
+    const { app, mac, deps } = await macApp();
+    const list = deps.listShares;
+    let open: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    let waiting = 0;
+    deps.listShares = async (request, timeout) => {
+      waiting += 1;
+      await gate;
+      return list(request, timeout);
+    };
+    const tries = Array.from({ length: 20 }, (_, i) =>
+      i % 2 === 0
+        ? app.api("POST", "/api/storage/shares/list", listBody({ password: `at once ${i}` }))
+        : app.api("POST", "/api/storage/shares", connectBody({ password: `at once ${i}` })),
+    );
+    for (let i = 0; i < 500 && waiting < 5; i += 1) await new Promise((resolve) => setTimeout(resolve, 10));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    open();
+    const results = await Promise.all(tries);
+    expect(signIns(mac) + mountsAsked(mac)).toBe(5);
+    expect(results.every((result) => result.status === 403)).toBe(true);
+    expect(results.filter((result) => /Too many wrong passwords/.test(result.body.error.message))).toHaveLength(15);
+    // And the five that were wrong hold the user back as five one after another would.
+    expect((await app.api("POST", "/api/storage/shares/list", listBody())).body.error.details.retryAfterSeconds).toBe(60);
   });
 
   it("lets a guest look and connect only where the server allows guests", async () => {

@@ -1038,6 +1038,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   address before it is checked, and PINs are checked one at a time, so PINs sent at once
   are held to the same five-then-one-a-minute as PINs sent one after another. While many
   are waiting to be checked, more are refused uncounted ("Outpost is busy checking PINs").
+- A typed network-share password is counted for its user and server when it is sent,
+  not when the server answers, so passwords sent at once are held back as passwords
+  sent one after another. The count for a user who is held back, or was wrong within the
+  hour, is kept however many other user names are tried; the table of counts stays bounded.
 - A file in a storage location is never read or written through a folder on its way that
   is a symbolic link leading out of every location (one put on a drive or share, say);
   before, only a link at the file's own name was refused.
