@@ -178,6 +178,20 @@ describe("right-to-left paragraphs across the page", () => {
     expect(withRtl.fonts).toEqual(plain.fonts);
   });
 
+  it("leave a paragraph in a style the document defines to pdfmake, since the kit measures at the default style", async () => {
+    const doc = { ...book([{ text: numbered(70), style: "large" }]), styles: { large: { fontSize: 20 } } };
+    const ordered = withFallbacks(doc, await loadRightToLeft(withFallbacks(doc).fonts));
+    expect(JSON.stringify(ordered.doc.content)).not.toContain('"\\n"');
+    // Named among others, too.
+    const listed = { ...book([{ text: numbered(70), style: ["plain", "large"] }]), styles: { large: { fontSize: 20 } } };
+    expect(JSON.stringify(withFallbacks(listed, await loadRightToLeft(withFallbacks(listed).fonts)).doc.content)).not.toContain('"\\n"');
+    // A style the document does not define changes nothing, so the paragraph is still broken here.
+    const undefinedStyle = book([{ text: numbered(70), style: "plain" }]);
+    expect(
+      JSON.stringify(withFallbacks(undefinedStyle, await loadRightToLeft(withFallbacks(undefinedStyle).fonts)).doc.content),
+    ).toContain('"\\n"');
+  });
+
   it("leave a passage in a table cell ordered as one line, as before", async () => {
     const doc = book([dataTable(["Name", "Notes"], [["فاطمة", numbered(40)]])]);
     const ordered = withFallbacks(doc, await loadRightToLeft(withFallbacks(doc).fonts));
