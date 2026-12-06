@@ -9,6 +9,8 @@ import {
   type DocumentFacets,
   formatBytes,
   type JobDto,
+  type PortableFetchable,
+  type PortableFetchOutcome,
   type PortablePlan,
   type PortablePlatform,
   type PortableRequest,
@@ -29,9 +31,11 @@ import { useServerConnection, useServerEvent } from "@/lib/events";
 import { usePageVisible } from "@/lib/page-visible";
 import { cn, formatDate, plural } from "@/lib/utils";
 import { FolderPicker, type PickedFolder } from "./folder-picker";
-import { dialogColumn, phoneSheet, phoneSheetFooter, SwitchRow } from "./parts";
+import { CheckRow, dialogColumn, phoneSheet, phoneSheetFooter, SwitchRow } from "./parts";
+import { FetchStep, useDriveFetched } from "./portable-fetch-step";
 
-const steps = ["Where", "What to take", "Check and write"] as const;
+const steps = ["Where", "What to take", "Also get for this drive", "Check and write"] as const;
+const CHECK = steps.length - 1;
 
 /** A drive carries every household's people and papers: with several, it says which. */
 function DriveHouseholds() {
@@ -71,7 +75,7 @@ export function usePortableJob(jobId: string | undefined) {
 function StepList({ current }: { current: number }) {
   return (
     <>
-      {/* Three steps do not fit across a phone, so there it says where you are in words. */}
+      {/* Four steps do not fit across a phone, so there it says where you are in words. */}
       <p className="border-b border-border px-5 py-2.5 text-small text-ink-muted md:hidden">
         Step {current + 1} of {steps.length}
         <span className="mx-2 text-border-strong" aria-hidden>
@@ -108,49 +112,58 @@ function StepNumbers({ current }: { current: number }) {
   );
 }
 
-function CheckRow({
-  id,
-  checked,
-  disabled,
-  onChange,
-  title,
-  detail,
-  trailing,
-}: {
-  id: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
-  title: string;
-  detail?: string;
-  trailing?: string;
-}) {
+/**
+ * Contacts on the drive or not. Left off, the drive still carries whatever was typed into
+ * an emergency plan's own text, names and numbers included, by design: it says so.
+ */
+export function ContactsChoice({ count, take, onChange }: { count: number; take: boolean; onChange: (take: boolean) => void }) {
+  if (count === 0) return null;
   return (
-    <li>
-      {/* The whole row is the target. The checkbox takes its name from the title alone. */}
-      <label htmlFor={id} className={cn("flex min-h-11 items-start gap-3 py-2.5", disabled ? "cursor-default" : "cursor-pointer")}>
-        <Checkbox
-          id={id}
-          checked={checked}
-          disabled={disabled}
-          onCheckedChange={(value) => onChange(value === true)}
-          aria-labelledby={`${id}-title`}
-          aria-describedby={detail || trailing ? `${id}-more` : undefined}
-          className="mt-0.5"
-        />
-        <span className={cn("min-w-0 flex-1 md:flex md:items-baseline md:justify-between md:gap-4", disabled && "opacity-55")}>
-          <span id={`${id}-title`} className="block text-small font-medium text-ink">
-            {title}
-          </span>
-          {detail || trailing ? (
-            <span id={`${id}-more`} className="block text-small text-ink-muted md:shrink-0 md:text-right">
-              {detail ? <span className="block">{detail}</span> : null}
-              {trailing ? <span className="tabular block">{trailing}</span> : null}
-            </span>
-          ) : null}
-        </span>
-      </label>
-    </li>
+    <>
+      <SwitchRow
+        label="Contacts"
+        description={`${plural(count, "contact")}. They are other people's details: leave them off a drive you will hand to someone else.`}
+        checked={take}
+        onCheckedChange={onChange}
+      />
+      {take ? null : (
+        <p className="pb-2 text-small text-ink-muted">Plans are included as written, with any names and numbers typed into them.</p>
+      )}
+    </>
+  );
+}
+
+/** The catalogue items got for the drive, in one line for the last step. */
+export function fetchSummary(plan: Pick<PortablePlan, "fetch">): string {
+  const toGet = plan.fetch.filter((item) => !item.alreadyOnDrive);
+  const kept = plan.fetch.length - toGet.length;
+  const bytes = toGet.reduce((sum, item) => sum + Math.max(0, (item.bytes ?? 0) - item.partialBytes), 0);
+  const partial = toGet.reduce((sum, item) => sum + item.partialBytes, 0);
+  const parts: string[] = [];
+  if (toGet.length > 0) {
+    const unsure = toGet.some((item) => item.bytes === null || item.sizeIsEstimate);
+    parts.push(`${toGet.length} to download, ${unsure ? "about " : ""}${formatBytes(bytes)}`);
+  }
+  if (partial > 0) parts.push(`${formatBytes(partial)} already downloaded`);
+  if (kept > 0) parts.push(`${kept} kept from before`);
+  return parts.join("; ");
+}
+
+/** What a finished write could not get, each with its reason. Nothing is said when everything came. */
+function FetchOutcomes({ outcomes }: { outcomes: PortableFetchOutcome[] }) {
+  const failed = outcomes.filter((item) => item.state === "failed");
+  if (failed.length === 0) return null;
+  return (
+    <Notice tone="warning" icon={<TriangleAlert />} title={`${plural(failed.length, "item")} could not be got for the drive`}>
+      <ul className="mt-1 grid gap-1">
+        {failed.map((item) => (
+          <li key={item.entryId}>
+            <span className="font-medium">{item.title}</span>: {item.error}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1">The rest of the drive works. Writing it again tries these once more, continuing what was downloaded.</p>
+    </Notice>
   );
 }
 
@@ -184,6 +197,8 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
   const [allDocuments, setAllDocuments] = useState(true);
   const [takeContacts, setTakeContacts] = useState(true);
   const [collectionIds, setCollectionIds] = useState<string[]>([]);
+  /** Catalogue items not held here, to download straight onto the drive. */
+  const [fetchEntryIds, setFetchEntryIds] = useState<string[]>([]);
   const [replaceExisting, setReplaceExisting] = useState(false);
   /** Undefined until the person chooses: then the server's default (remove when this write leaves off what the drive carried). */
   const [removeEarlier, setRemoveEarlier] = useState<boolean>();
@@ -197,8 +212,22 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
   });
 
   const installed = collections.data?.collections ?? [];
+  // Shared with the step that lists them: the same queries, read from the cache.
+  const fetchable = useQuery({
+    queryKey: ["portable", "fetchable"],
+    queryFn: () => api.get<PortableFetchable>("/api/portable/fetchable"),
+    enabled: step >= 2,
+  });
+  const fetchedBefore = useDriveFetched(step >= 2 ? folder.path : undefined);
+  const referenceToGet = new Set([
+    ...(fetchable.data?.groups ?? []).flatMap((group) =>
+      group.entries.filter((entry) => entry.kind === "reference").map((entry) => entry.id),
+    ),
+    ...(fetchedBefore.data?.fetched ?? []).filter((item) => item.kind === "reference").map((item) => item.entryId),
+  ]);
   // Reference collections are only readable with kiwix-serve beside them.
-  const takesReference = installed.some((item) => item.kind === "zim" && collectionIds.includes(item.id));
+  const takesReference =
+    installed.some((item) => item.kind === "zim" && collectionIds.includes(item.id)) || fetchEntryIds.some((id) => referenceToGet.has(id));
   const request = useMemo<PortableRequest>(
     () => ({
       targetPath: folder.path ?? "",
@@ -208,15 +237,16 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
       contacts: takeContacts ? "all" : "none",
       reader: takesReference,
       replaceExisting,
+      fetchEntryIds,
       ...(removeEarlier === undefined ? {} : { earlierCopy: removeEarlier ? ("remove" as const) : ("keep" as const) }),
     }),
-    [folder.path, platforms, collectionIds, allDocuments, takeContacts, takesReference, replaceExisting, removeEarlier],
+    [folder.path, platforms, collectionIds, allDocuments, takeContacts, takesReference, replaceExisting, removeEarlier, fetchEntryIds],
   );
 
   const plan = useQuery({
     queryKey: ["portable", "plan", request],
     queryFn: () => api.post<PortablePlan>("/api/portable/plan", request),
-    enabled: step === 2 && Boolean(folder.path) && !jobId,
+    enabled: step === CHECK && Boolean(folder.path) && !jobId,
     staleTime: 0,
     gcTime: 0,
   });
@@ -258,6 +288,7 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
                 <Fact label="Windows" value="Double-click “Start Outpost.bat”" />
                 <Fact label="Linux" value="Run “sh start-outpost.sh” in a terminal" />
               </dl>
+              <FetchOutcomes outcomes={(current?.result?.fetched as PortableFetchOutcome[] | undefined) ?? []} />
               <p className="text-small text-ink-muted">
                 A README on the drive repeats this. Notes and documents added while running from the drive are saved on the drive. When it
                 comes home, bring them back from Storage with “Bring back changes from a drive”.
@@ -354,14 +385,7 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
                   checked={allDocuments}
                   onCheckedChange={setAllDocuments}
                 />
-                {contacts.data && contacts.data.all > 0 ? (
-                  <SwitchRow
-                    label="Contacts"
-                    description={`${plural(contacts.data.all, "contact")}. They are other people's details: leave them off a drive you will hand to someone else.`}
-                    checked={takeContacts}
-                    onCheckedChange={setTakeContacts}
-                  />
-                ) : null}
+                {contacts.data ? <ContactsChoice count={contacts.data.all} take={takeContacts} onChange={setTakeContacts} /> : null}
               </div>
               <DriveHouseholds />
 
@@ -418,7 +442,9 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
           </>
         ) : null}
 
-        {step === 2 ? (
+        {step === 2 ? <FetchStep targetPath={folder.path} chosen={fetchEntryIds} onChange={setFetchEntryIds} /> : null}
+
+        {step === CHECK ? (
           plan.isPending ? (
             <div className="grid gap-2" aria-busy>
               <Skeleton className="h-9" />
@@ -450,6 +476,7 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
                       : `${data.collections.length}, ${formatBytes(data.collections.reduce((sum, item) => sum + item.bytes, 0))}`
                   }
                 />
+                {data.fetch.length > 0 ? <Fact label="Also get for this drive" value={fetchSummary(data)} /> : null}
                 {data.reader.length > 0 ? (
                   <Fact
                     label="Reader for reference collections"
@@ -558,7 +585,7 @@ function Wizard({ status, onClose, startAt }: { status: PortableStatus; onClose:
         <Button variant="ghost" onClick={step === 0 ? onClose : () => setStep(step - 1)}>
           {step === 0 ? "Cancel" : "Back"}
         </Button>
-        {step < 2 ? (
+        {step < CHECK ? (
           <Button
             variant="primary"
             disabled={step === 0 ? !folder.path || !folder.writable : platforms.length === 0}

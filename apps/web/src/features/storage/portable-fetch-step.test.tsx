@@ -1,0 +1,181 @@
+import type { PortableFetchable, PortableInspection } from "@outpost/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ContactsChoice, fetchSummary } from "./portable-drive";
+import { FetchStep } from "./portable-fetch-step";
+
+const GB = 1_000_000_000;
+
+const catalogue = (change: Partial<PortableFetchable> = {}): PortableFetchable => ({
+  groups: [
+    {
+      slug: "medicine",
+      label: "Medicine and first aid",
+      entries: [
+        {
+          id: "wikimed",
+          name: "WikiMed",
+          publisher: "Kiwix",
+          kind: "reference",
+          format: "zim",
+          sizeBytes: 1.2 * GB,
+          sizeIsEstimate: true,
+          license: "CC BY-SA 4.0",
+          licenseNote: null,
+        },
+      ],
+    },
+    {
+      slug: "food",
+      label: "Food preservation and cooking",
+      entries: [
+        {
+          id: "canning",
+          name: "Complete guide to home canning",
+          publisher: "USDA",
+          kind: "document",
+          format: "pdf",
+          sizeBytes: 5 * GB,
+          sizeIsEstimate: false,
+          license: "Public domain",
+          licenseNote: null,
+        },
+      ],
+    },
+  ],
+  notOffered: ["Map regions are not offered."],
+  ...change,
+});
+
+function serve(answers: { fetchable?: PortableFetchable | number; inspection?: PortableInspection }) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input), "http://outpost.test");
+      const json = (body: unknown, code = 200) =>
+        new Response(JSON.stringify(body), { status: code, headers: { "content-type": "application/json" } });
+      if (url.pathname === "/api/portable/fetchable") {
+        return typeof answers.fetchable === "number"
+          ? json({ error: { code: "internal", message: "The catalogue is being read again." } }, answers.fetchable)
+          : json(answers.fetchable ?? catalogue());
+      }
+      if (url.pathname === "/api/portable/inspect") return json(answers.inspection ?? { path: "/d", drive: null, fetched: [] });
+      return json({}, 404);
+    }),
+  );
+}
+
+const chosenNow: { ids: string[] } = { ids: [] };
+function Harness({ targetPath = "/storage/usb/Outpost" }: { targetPath?: string }) {
+  const [chosen, setChosen] = useState<string[]>([]);
+  chosenNow.ids = chosen;
+  return <FetchStep targetPath={targetPath} chosen={chosen} onChange={setChosen} />;
+}
+
+function show() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <Harness />
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("Also get for this drive", () => {
+  it("lists what is not at home, grouped and sized as Explore does, and adds up what is ticked", async () => {
+    serve({});
+    show();
+    expect(await screen.findByText("Medicine and first aid")).toBeInTheDocument();
+    expect(screen.getByText("Food preservation and cooking")).toBeInTheDocument();
+    expect(screen.getByText("About 1.20 GB")).toBeInTheDocument();
+    expect(screen.getByText("Nothing chosen to download.")).toBeInTheDocument();
+    expect(screen.getByText("Map regions are not offered.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("checkbox", { name: "WikiMed" }));
+    expect(chosenNow.ids).toEqual(["wikimed"]);
+    expect(screen.getByTestId("fetch-total")).toHaveTextContent("To download: 1 item, 1.20 GB or so.");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Complete guide to home canning" }));
+    expect(screen.getByText(/is 4 GB or larger: a drive formatted as FAT32 cannot hold it/)).toBeInTheDocument();
+    expect(screen.getByText(/without checking licences/)).toBeInTheDocument();
+  });
+
+  it("says when everything is already at home", async () => {
+    serve({ fetchable: catalogue({ groups: [] }) });
+    show();
+    expect(await screen.findByText("Everything in the catalogue is already at home.")).toBeInTheDocument();
+  });
+
+  it("says when the catalogue cannot be read, and offers to try again", async () => {
+    serve({ fetchable: 500 });
+    show();
+    expect(await screen.findByText("The catalogue could not be read")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  it("keeps what an earlier write got for the drive, ticked", async () => {
+    serve({
+      inspection: {
+        path: "/storage/usb/Outpost",
+        drive: {},
+        fetched: [{ entryId: "wikimed", title: "WikiMed", sizeBytes: 1.1 * GB, kind: "reference" }],
+      },
+    });
+    show();
+    expect(await screen.findByText("Already on this drive")).toBeInTheDocument();
+    expect(await screen.findByRole("checkbox", { name: "WikiMed" })).toBeChecked();
+    expect(chosenNow.ids).toEqual(["wikimed"]);
+    // Not offered twice.
+    expect(screen.queryByText("Medicine and first aid")).not.toBeInTheDocument();
+  });
+});
+
+describe("the last step's line for it", () => {
+  it("counts what is downloaded, what continues and what is kept", () => {
+    expect(
+      fetchSummary({
+        fetch: [
+          {
+            entryId: "a",
+            title: "A",
+            kind: "reference",
+            bytes: 3 * GB,
+            sizeIsEstimate: false,
+            alreadyOnDrive: false,
+            partialBytes: GB,
+            license: "x",
+            licenseNote: null,
+          },
+          {
+            entryId: "b",
+            title: "B",
+            kind: "document",
+            bytes: GB,
+            sizeIsEstimate: false,
+            alreadyOnDrive: true,
+            partialBytes: 0,
+            license: "x",
+            licenseNote: null,
+          },
+        ],
+      }),
+    ).toBe("1 to download, 2.00 GB; 1.00 GB already downloaded; 1 kept from before");
+  });
+});
+
+function Choice() {
+  const [take, setTake] = useState(true);
+  return <ContactsChoice count={3} take={take} onChange={setTake} />;
+}
+
+describe("contacts left off", () => {
+  it("says that plans travel as written", async () => {
+    render(<Choice />);
+    expect(screen.queryByText(/Plans are included as written/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: /Contacts/ }));
+    expect(screen.getByText("Plans are included as written, with any names and numbers typed into them.")).toBeInTheDocument();
+  });
+});

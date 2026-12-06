@@ -68,6 +68,7 @@ export interface PortableFetchedOnDrive {
   entryId: string;
   title: string;
   sizeBytes: number;
+  kind: PortableFetchKind;
 }
 
 /** `GET /api/portable/inspect`. */

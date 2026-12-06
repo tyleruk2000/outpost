@@ -925,7 +925,13 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     const fetched: PortableInspection["fetched"] = [];
     if (drive) {
       for (const item of await readFetchRecord(library)) {
-        if (await locateOnDrive(library, item)) fetched.push({ entryId: item.entryId, title: item.title, sizeBytes: item.sizeBytes });
+        if (await locateOnDrive(library, item))
+          fetched.push({
+            entryId: item.entryId,
+            title: item.title,
+            sizeBytes: item.sizeBytes,
+            kind: item.kind === "zim" ? "reference" : "document",
+          });
       }
     }
     return { path: target, drive: drive as unknown as Record<string, unknown> | null, fetched } satisfies PortableInspection;
