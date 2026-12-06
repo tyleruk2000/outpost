@@ -465,8 +465,10 @@ function AtTheWater({
       castsRef.current = back.casts;
       lastRev.current = back.rev;
       begun.current = back.casts > 0;
-      // Taken up by going there: its first write here claims it, as at a reload.
+      // Taken up by going there: its first write here claims it, as at a reload, even over the run-out hold of a tab
+      // that crashed without letting go.
       wrote.current = false;
+      claimOnOpen.current = true;
       restoring.current = true;
       setRigs(nextRigs);
       setSession(liveOf(back));
@@ -972,8 +974,11 @@ function AtTheWater({
     if (!sessionRef.current) return;
     letGo();
     offer(other);
+    const left = why === "taken" && other !== null && !heldElsewhere(other, me, Date.now());
     sayPolite(
-      why === "taken"
+      left
+        ? "This visit was left in another tab."
+        : why === "taken"
         ? "This visit is now open in another tab."
         : why === "replaced"
           ? "Another tab has started a visit since, so this one has stopped here."
@@ -984,9 +989,11 @@ function AtTheWater({
   // What another tab does to the visit in progress is followed here at once.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      const value = storageValue(event, SESSION_KEY);
-      if (value === undefined) return;
-      const other = readSession(value);
+      if (storageValue(event, SESSION_KEY) === undefined) return;
+      // What is stored now, not what the event carries: events arrive late, and one for another tab's write may come
+      // after this tab has written over it. Storage that still holds this tab's own last write is no change to follow.
+      const other = readSession(readDeviceSave(SESSION_KEY, anything));
+      if (sessionRef.current && other && other.owner === me && other.rev === lastRev.current) return;
       if (sessionRef.current) {
         if (!other) dropRef.current("packed", null);
         else if (other.id !== sessionRef.current.id && other.id !== renamedFrom.current) dropRef.current("replaced", other);

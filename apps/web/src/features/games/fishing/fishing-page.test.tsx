@@ -624,6 +624,9 @@ describe("Fishing sessions", () => {
     broughtBack();
     wait(10_000);
     expect(keptSession().casts).toBe(7);
+    // Said as the notice says it: left in another tab, not open in one.
+    expect(said()).toMatch(/This visit was left in another tab\./);
+    expect(said()).not.toMatch(/now open in another tab/);
     // It is offered, to be carried on here from where the other tab left it.
     fireEvent.click(screen.getByRole("button", { name: "Fish here instead" }));
     expect(keptSession()).toMatchObject({ casts: 7, owner: expect.stringMatching(/^tab-/) });
@@ -682,6 +685,45 @@ describe("Fishing sessions", () => {
     expect(keptSession()).toBeNull();
     expect(keptVisits().visits[0]).toMatchObject({ id: held.id, endedAt: expect.any(Number) });
     expect(screen.getByRole("group", { name: "How long have you got?" })).toBeInTheDocument();
+  });
+
+  it("carries on fishing a visit taken back up at its place, though the tab that crashed never let go of it", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    wait(1000);
+    const crashed = { ...keptSession(), owner: "tab-crashed", beat: Date.now() - 60_000 };
+    cleanup();
+    newPageLoad();
+    localStorage.setItem("outpost.games.fishing-session", JSON.stringify(crashed));
+    await show("/games/fishing?region=europe&water=fresh&kind=lake&place=43");
+    fireEvent.click(screen.getByRole("button", { name: "Go back there" }));
+    wait(6000);
+    expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
+    expect(status()).not.toHaveTextContent(/another tab/);
+    expect(keptSession().owner).not.toBe("tab-crashed");
+    expect(keptSession().rev).toBeGreaterThan(crashed.rev);
+  });
+
+  it("goes on fishing when a late event brings another tab's older write, its own being the one stored", async () => {
+    await show();
+    begin("unhurried");
+    cast();
+    wait(1000);
+    const mine = keptSession();
+    // Both tabs claimed at nearly the same moment: the other wrote first, this tab after it, and the event for the
+    // other's earlier write arrives only now.
+    const theirs = { ...mine, owner: "tab-x", beat: Date.now(), rev: mine.rev };
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: "outpost.games.fishing-session", newValue: JSON.stringify(theirs) }),
+      );
+    });
+    expect(status()).not.toHaveTextContent(/another tab/);
+    expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
+    wait(6000);
+    expect(keptSession().owner).toBe(mine.owner);
+    expect(keptSession().rev).toBeGreaterThan(mine.rev);
   });
 
   it("never writes its visit over a newer one another tab started while this one slept", async () => {
