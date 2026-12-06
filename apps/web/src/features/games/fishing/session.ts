@@ -247,8 +247,13 @@ export class VisitStore {
   /** The list as last read or written, without this tab's unwritten changes. */
   private base: Visits;
   visits: Visits;
-  /** Some of this tab's changes could not be written: they are shown, and written with the next. */
+  /** Some of this tab's changes, or its reset, could not be written: they are shown, and written with the next. */
   unsaved = false;
+  /**
+   * A reset made here that could not yet be written: until it is, the list as stored is taken to be this tab's empty
+   * one, so the next write writes the reset with any change made since, and never undoes it.
+   */
+  private resetting = false;
 
   constructor(storage: VisitStorage, now: () => number = Date.now) {
     this.storage = storage;
@@ -258,8 +263,9 @@ export class VisitStore {
   }
 
   private change(change: VisitChange | null): Visits {
-    const raw = this.storage.read();
-    // Storage that cannot be read leaves this tab's own list to change.
+    const raw = this.resetting ? null : this.storage.read();
+    // Storage that cannot be read, or an unwritten reset of this tab's, leaves this tab's own list to change. (Changes
+    // another tab wrote meanwhile are written over: they came after Reset was pressed here.)
     const stored = raw === null || raw === undefined ? this.base : readVisits(raw);
     if (change) this.pending.push(change);
     this.visits = applyVisitChanges(stored, this.pending);
@@ -270,6 +276,7 @@ export class VisitStore {
       this.base = this.visits;
       this.pending = [];
       this.unsaved = false;
+      this.resetting = false;
     }
     return this.visits;
   }
@@ -304,7 +311,11 @@ export class VisitStore {
 
   /** Another tab wrote the list. */
   taken(value: unknown): Visits {
-    this.base = readVisits(value);
+    const visits = readVisits(value);
+    // A list from before this tab's own unwritten reset is not taken up over it.
+    if (this.resetting && visits.generation < this.base.generation) return this.visits;
+    this.resetting = false;
+    this.base = visits;
     this.visits = applyVisitChanges(this.base, this.pending);
     return this.visits;
   }
@@ -317,13 +328,14 @@ export class VisitStore {
     this.visits = emptyVisits(this.now(), Math.max(stored.generation, this.visits.generation) + 1, removed);
     this.base = this.visits;
     this.pending = [];
-    this.unsaved = !this.storage.write(this.visits);
+    this.resetting = !this.storage.write(this.visits);
+    this.unsaved = this.resetting;
     return this.visits;
   }
 
   /** Tries again to write changes that could not be written. */
   retry(): Visits {
-    return this.pending.length > 0 ? this.change(null) : this.visits;
+    return this.resetting || this.pending.length > 0 ? this.change(null) : this.visits;
   }
 }
 

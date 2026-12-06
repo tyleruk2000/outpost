@@ -144,6 +144,40 @@ describe("past visits", () => {
     expect(readVisits(JSON.parse(stored!)).visits[0]!.catches.map((each) => each.key)).toEqual(["x1:1", "x1:2"]);
   });
 
+  it("keep a reset that could not be written, write it on a retry or with the next change, and never undo it", () => {
+    let stored: string | null = null;
+    let full = false;
+    const storage = {
+      read: () => (stored === null ? null : JSON.parse(stored)),
+      write: (visits: Visits) => {
+        if (full) return false;
+        stored = JSON.stringify(visits);
+        return true;
+      },
+    };
+    let now = 100;
+    const store = new VisitStore(storage, () => (now += 10));
+    store.begin(visit("x1", 100));
+    full = true;
+    store.reset();
+    expect(store.unsaved).toBe(true);
+    expect(store.visits.visits).toEqual([]);
+    // A retry with nothing else pending writes the reset.
+    full = false;
+    store.retry();
+    expect(store.unsaved).toBe(false);
+    expect(readVisits(JSON.parse(stored!)).visits).toEqual([]);
+    // Unwritten again, then a change: written with the reset, which it does not undo, and is itself kept.
+    store.begin(visit("x2", 200));
+    full = true;
+    store.reset();
+    store.begin(visit("x3", 300));
+    full = false;
+    store.caught(visit("x3", 300), roach, "x3:1");
+    expect(store.unsaved).toBe(false);
+    expect(readVisits(JSON.parse(stored!)).visits.map((each) => [each.id, each.catches.length])).toEqual([["x3", 1]]);
+  });
+
   it("keep what comes after a reset even when the clock is then set back", () => {
     const shared = browser();
     let now = 1_700_000_000_000;
