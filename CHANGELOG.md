@@ -1038,12 +1038,16 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   so PINs sent at once are held to the same five-then-one-a-minute as PINs sent one after
   another. Unlocking is counted by address and, for all addresses together, to thirty
   then one a minute; while that is spent, devices not yet unlocked are told "Too many
-  wrong PINs on this network" and unlocked ones carry on. Changing or removing the PIN is
+  wrong PINs on this network" and unlocked ones carry on, as do addresses that gave the
+  right PIN in the last 30 days, held to their own five. Changing or removing the PIN is
   counted by the unlocked device. While many are waiting to be checked, or two from one
   address or device, more are refused uncounted ("Outpost is busy checking PINs").
 - A typed network-share password that cannot be spared while another for the same user
   is unanswered is asked to wait five seconds, and a count shared by users past the
-  bounded table is kept per server and only a wait clears it.
+  bounded table is kept per server and only a wait clears it. A server is counted by the
+  address Outpost connects to, written one way, and a user by the account the name stands
+  for, so other spellings of either share the count; a user who signed in on a server in
+  the last 30 days is always counted on their own.
 - A typed network-share password is counted for its user and server when it is sent,
   not when the server answers, so passwords sent at once are held back as passwords
   sent one after another. The count for a user who is held back, or was wrong within the

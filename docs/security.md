@@ -84,7 +84,10 @@ that browser for a year of disuse or until **Lock this device**.
   from all addresses together, thirty, then one a minute. 4 to 12 digits. While the
   thirty are spent, every device not yet unlocked is told "Too many wrong PINs on this
   network" and waits, the right PIN included; devices already unlocked carry on as
-  before, and can still change or remove the PIN or **Lock every other device**.
+  before, and can still change or remove the PIN or **Lock every other device**. An
+  address that gave the right PIN in the last 30 days (the newest 200 are remembered, in
+  memory) is not held to the thirty, only to its own five-then-one-a-minute, so a
+  household device locked by a new PIN or by **Lock every other device** can still unlock.
 - Wrong PINs when changing or removing the PIN are counted by the unlocked device (five,
   then one a minute), not by address and not against the thirty.
 - A try is counted before the PIN is checked (and given back if it was right), and PINs

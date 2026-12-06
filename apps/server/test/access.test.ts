@@ -334,6 +334,36 @@ describe("wrong PINs sent at once", () => {
     expect(outcome(await app.api("POST", "/api/access/unlock", { pin: "48260" }, from("10.1.0.3")))).toEqual({ status: 200, cookie: true });
   });
 
+  it("lets an address that has given the right PIN before unlock past the network's ceiling, with its own five", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T12:00:00Z"));
+    app = await createTestApp();
+    const owner = cookieFrom((await app.api("POST", "/api/access/pin", { pin: "36925" }, from("10.9.0.1"))).headers);
+    // A household phone unlocked earlier, then locked out by "Lock every other device".
+    expect((await app.api("POST", "/api/access/unlock", { pin: "36925" }, from("10.5.0.1"))).status).toBe(200);
+    vi.setSystemTime(new Date("2026-12-10T12:00:00Z"));
+    expect((await app.api("POST", "/api/access/lock-others", {}, withCookie(owner, "10.9.0.1"))).body.locked).toBe(1);
+    for (let i = 0; i < 30; i += 1) {
+      expect((await app.api("POST", "/api/access/unlock", { pin: "0000" }, from(`10.0.${i}.1`))).status).toBe(403);
+    }
+    expect((await app.api("POST", "/api/access/unlock", { pin: "36925" }, from("10.1.0.1"))).body.error.message).toMatch(
+      /^Too many wrong PINs on this network\./,
+    );
+    expect(outcome(await app.api("POST", "/api/access/unlock", { pin: "36925" }, from("10.5.0.1")))).toEqual({ status: 200, cookie: true });
+    // Still held to its own five wrong ones, then one a minute.
+    for (let i = 0; i < 5; i += 1) {
+      expect((await app.api("POST", "/api/access/unlock", { pin: "0000" }, from("10.5.0.1"))).status).toBe(403);
+    }
+    const own = await app.api("POST", "/api/access/unlock", { pin: "36925" }, from("10.5.0.1"));
+    expect(own.body.error.message).toMatch(/^Too many wrong PINs from this device\./);
+    // Remembered for thirty days from the last right PIN, no longer.
+    vi.setSystemTime(new Date("2027-01-10T12:01:00Z"));
+    for (let i = 0; i < 30; i += 1) await app.api("POST", "/api/access/unlock", { pin: "0000" }, from(`10.2.${i}.1`));
+    expect((await app.api("POST", "/api/access/unlock", { pin: "36925" }, from("10.5.0.1"))).body.error.message).toMatch(
+      /^Too many wrong PINs on this network\./,
+    );
+  });
+
   it("lets each address have at most two PINs waiting, and refuses the rest uncounted", async () => {
     app = await createTestApp();
     await app.api("POST", "/api/access/pin", { pin: "8642" });

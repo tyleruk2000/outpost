@@ -82,6 +82,9 @@ const BUSY_SECONDS = 5;
 const OVERALL_BURST = 30;
 const OVERALL_PER_MINUTE = 1;
 const OVERALL = "all";
+/** An address that gave the right PIN within this long is not held to the network's ceiling. */
+const RIGHT_LATELY_MS = 30 * 24 * 60 * 60 * 1000;
+const RIGHT_LATELY_ADDRESSES = 200;
 
 const pin = z.string().regex(PIN_PATTERN, "A PIN is 4 to 12 digits.");
 const setBody = z.object({ pin, current: z.string().max(64).optional() }).strict();
@@ -151,6 +154,21 @@ export async function registerAccess(app: FastifyInstance, ctx: AppContext): Pro
   let waiting = 0;
   /** PINs waiting, by the address or device they are counted for. */
   const waitingFor = new Map<string, number>();
+
+  /**
+   * Addresses (by `limitKey`) that gave the right PIN in the last 30 days, newest last,
+   * the newest 200 only. Kept in memory. Nobody is on it without having typed the PIN.
+   */
+  const rightAt = new Map<string, number>();
+  const rightLately = (address: string, now = Date.now()) => {
+    const at = rightAt.get(address);
+    return at !== undefined && now - at < RIGHT_LATELY_MS;
+  };
+  function rememberRight(address: string, now = Date.now()): void {
+    rightAt.delete(address);
+    rightAt.set(address, now);
+    while (rightAt.size > RIGHT_LATELY_ADDRESSES) rightAt.delete(rightAt.keys().next().value!);
+  }
   function inTurn<T>(work: () => Promise<T>): Promise<T> {
     const next = turn.then(work);
     turn = next.then(
@@ -187,6 +205,7 @@ export async function registerAccess(app: FastifyInstance, ctx: AppContext): Pro
       `Too many wrong PINs on this network. Try again in ${inWords(wait)}. A device that is already unlocked can still make changes.`;
 
     const giveBack: Array<() => void> = [];
+    const address = limitKey(request.socket.remoteAddress ?? "");
     const device = byDevice ? access.deviceOf(cookieOf(request)) : null;
     let waitKey: string;
     if (device) {
@@ -195,15 +214,17 @@ export async function registerAccess(app: FastifyInstance, ctx: AppContext): Pro
       giveBack.push(() => byDeviceCount.refund(taken.key));
       waitKey = `device ${taken.key}`;
     } else {
-      const ceiling = overall.wait(OVERALL);
+      // An address that has given the right PIN lately is held to its own count only.
+      const known = rightLately(address);
+      const ceiling = known ? 0 : overall.wait(OVERALL);
       if (ceiling > 0) refuse(ceiling, onNetwork(ceiling));
-      const taken = byAddress.take(limitKey(request.socket.remoteAddress ?? ""));
+      const taken = byAddress.take(address);
       if (taken.wait > 0) refuse(taken.wait, taken.shared ? onNetwork(taken.wait) : fromDevice(taken.wait));
-      const all = overall.take(OVERALL);
-      giveBack.push(
-        () => byAddress.refund(taken.key),
-        () => overall.refund(all.key),
-      );
+      giveBack.push(() => byAddress.refund(taken.key));
+      if (!known) {
+        const all = overall.take(OVERALL);
+        giveBack.push(() => overall.refund(all.key));
+      }
       waitKey = `address ${taken.key}`;
     }
     const refund = () => {
@@ -226,6 +247,7 @@ export async function registerAccess(app: FastifyInstance, ctx: AppContext): Pro
         }
         if (!(await access.check(candidate))) throw new AppError("forbidden", "That is not the household PIN.", { wrongPin: true });
         refund();
+        rememberRight(address);
         return work();
       });
     } finally {
@@ -283,7 +305,10 @@ export async function registerAccess(app: FastifyInstance, ctx: AppContext): Pro
     if (!access.pinOn()) {
       // Set in turn, so that it does not replace a PIN set by another device meanwhile.
       const done = await inTurn(async () => (access.pinOn() ? null : await set()));
-      if (done) return done;
+      if (done) {
+        rememberRight(limitKey(request.socket.remoteAddress ?? ""));
+        return done;
+      }
     }
     if (body.current === undefined) throw badRequest("Enter the PIN in use now to change it.");
     return withPin(request, reply, body.current, true, set, set);
