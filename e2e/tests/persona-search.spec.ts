@@ -36,10 +36,12 @@ test.describe("persona fixes on a desktop", () => {
   test("lists the quick games first", async ({ page }) => {
     await page.goto("/games");
     const rows = page.locator("#content li a");
-    await expect(rows).toHaveCount(10);
+    await expect(rows).toHaveCount(11);
     await expect(rows.nth(0)).toContainText("Chess");
     await expect(rows.nth(1)).toContainText("Snake");
-    await expect(rows.nth(2)).toContainText("Pairs");
-    await expect(rows.nth(9)).toContainText("Steading");
+    // Fishing is a minute a fish: one of the quick ones.
+    await expect(rows.nth(2)).toContainText("Fishing");
+    await expect(rows.nth(3)).toContainText("Pairs");
+    await expect(rows.nth(10)).toContainText("Steading");
   });
 });

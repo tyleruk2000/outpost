@@ -15,7 +15,12 @@ import { installStreets, removeStreets } from "./streets";
 const openPlanner = async (page: Page, ends: { from: string; to: string }, at = "lat=51.2&lon=0.5&z=8") => {
   await page.goto(`/maps?${at}`);
   await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator(MAPS_PANEL).getByRole("heading", { name: "Directions", exact: true })).toBeVisible();
+  const panel = page.locator(MAPS_PANEL);
+  await expect(panel.getByRole("heading", { name: "Directions", exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "To: not chosen. Change" }).click();
+  // A route planned earlier in this tab comes back as it was left (directions/kept.ts): its own Clear starts afresh.
+  if (!(await page.getByRole("dialog", { name: "Where to?" }).isVisible()))
+    await panel.getByRole("button", { name: "Clear the route" }).click();
   await chooseEnd(page, "To", ends.to);
   await chooseEnd(page, "From", ends.from);
 };
