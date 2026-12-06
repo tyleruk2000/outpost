@@ -295,7 +295,19 @@ function useCatchLog(): CatchLogApi {
     store.retry();
     setLog(store.log);
   }, [store]);
-  return { log, record, reset, retry, unsaved: store.unsaved };
+  const unsaved = store.unsaved;
+  // Catches (or a reset) that could not be written are tried again by the log itself, now and then and as the page
+  // goes, whether or not a visit is held here.
+  useEffect(() => {
+    if (!unsaved) return;
+    const timer = window.setInterval(retry, BEAT_MS);
+    window.addEventListener("pagehide", retry);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pagehide", retry);
+    };
+  }, [unsaved, retry]);
+  return { log, record, reset, retry, unsaved };
 }
 
 interface VisitsApi {
@@ -314,6 +326,18 @@ function useVisits(): VisitsApi {
       }),
   );
   const [visits, set] = useState<Visits>(store.visits);
+  const unsaved = store.unsaved;
+  // Changes that could not be written are tried again, now and then and as the page goes, as the catch log's are.
+  useEffect(() => {
+    if (!unsaved) return;
+    const again = () => set(store.retry());
+    const timer = window.setInterval(again, BEAT_MS);
+    window.addEventListener("pagehide", again);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pagehide", again);
+    };
+  }, [unsaved, store]);
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
       const value = storageValue(event, VISITS_KEY);
@@ -1000,18 +1024,11 @@ function AtTheWater({
     return () => window.removeEventListener("pageshow", onShow);
   }, [keep]);
 
-  // While a visit is held here, the hold is renewed now and then, so another tab knows it is still in use; and
-  // catches or visits that could not be written are tried again.
-  const unwritten = useRef({ catchLog, visits });
-  unwritten.current = { catchLog, visits };
+  // While a visit is held here, the hold is renewed now and then, so another tab knows it is still in use. (Catches and
+  // visits that could not be written are tried again by their own stores.)
   useEffect(() => {
     if (!session) return;
-    const timer = window.setInterval(() => {
-      keep();
-      const { catchLog, visits } = unwritten.current;
-      if (catchLog.unsaved) catchLog.retry();
-      if (visits.store.unsaved) visits.set(visits.store.retry());
-    }, BEAT_MS);
+    const timer = window.setInterval(() => keep(), BEAT_MS);
     return () => window.clearInterval(timer);
   }, [session, keep]);
 

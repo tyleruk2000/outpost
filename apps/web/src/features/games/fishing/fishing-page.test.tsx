@@ -760,6 +760,41 @@ describe("Fishing sessions", () => {
     expect(keptSession().owner).not.toBe("");
   });
 
+  // Two whole fights: slow on a busy machine.
+  it("tries an unsaved catch again on its own, with no visit held, and as the page goes", async () => {
+    const real = Storage.prototype.setItem;
+    let full = true;
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, key: string, value: string) {
+      if (full && key === "outpost.games.fishing") throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      real.call(this, key, value);
+    });
+    await show();
+    begin();
+    castAndWaitForBite();
+    strikeAndPlay();
+    expect(status()).toHaveTextContent(/^Landed: /);
+    expect(kept().entries ?? {}).toEqual({});
+    // No visit is held now, so no hold is renewed: the log tries again by itself.
+    fireEvent.click(screen.getByRole("button", { name: "Pack up" }));
+    full = false;
+    wait(10_000);
+    expect(Object.values(kept().entries)).toEqual([expect.objectContaining({ caught: 1 })]);
+    // Unsaved again, and the page goes before any timer: written as it goes.
+    full = true;
+    begin();
+    castAndWaitForBite();
+    strikeAndPlay();
+    expect(status()).toHaveTextContent(/^Landed: /);
+    expect(screen.getByText(/cannot be saved on this device just now/)).toBeInTheDocument();
+    full = false;
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    const caught = (Object.values(kept().entries) as Array<{ caught: number }>).reduce((sum, each) => sum + each.caught, 0);
+    expect(caught).toBe(2);
+    setItem.mockRestore();
+  }, 90_000);
+
   it("gives the dates of a visit that ran over days", async () => {
     const startedAt = new Date("2026-11-27T18:30:00Z").getTime();
     const place = { name: "Heron Mere", region: "europe", water: "fresh", kind: "lake", seed: 42 };
