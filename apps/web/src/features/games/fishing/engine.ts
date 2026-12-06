@@ -784,9 +784,11 @@ export function settle(round: Round, ms: number): { round: Round; events: FishEv
       if (next.clock < next.trembleAt && next.clock + left >= next.trembleAt) events.push({ type: "tremble" });
       return { round: { ...next, clock: next.clock + left, since: next.since + left }, events };
     }
-    events.push({ type: "bite" });
     left -= toBite;
     next = { ...next, phase: "bite", since: next.since + toBite, clock: 0, bite: next.coming, coming: null };
+    // A bite that came and went in the same jump is told only as gone: never "still on" and "gone" at once.
+    if (left > strikeWindow(next)) return { round: lose(next, "missed", events), events };
+    events.push({ type: "bite" });
   }
   if (next.phase === "bite") {
     if (next.clock + left > strikeWindow(next)) return { round: lose(next, "missed", events), events };

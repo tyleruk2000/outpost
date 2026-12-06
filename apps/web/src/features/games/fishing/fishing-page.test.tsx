@@ -395,6 +395,9 @@ describe("Fishing sessions", () => {
     expect(
       screen.getByText(/A fish took the bait, waited a while, and went off with it\. No matter: cast again when you are ready\./),
     ).toBeInTheDocument();
+    // Only that it went: not, in the same breath, that it is still on.
+    expect(screen.queryByText(/still on/)).not.toBeInTheDocument();
+    expect(said()).not.toMatch(/still on/);
     expect(status()).toHaveTextContent(/went off with it/);
     expect(screen.getByRole("button", { name: /^Cast again/ })).toBeInTheDocument();
   });

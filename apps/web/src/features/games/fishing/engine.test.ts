@@ -549,6 +549,8 @@ describe("the pace of a session", () => {
     // The bite came long before: the fish went with the bait.
     const gone = rounds.find((round) => round.biteAt + PACE.patient.holdMs < TWO_HOURS)!;
     expect(outcome(gone)).toMatchObject({ phase: "lost", lost: "missed" });
+    // Told only that it went: never that a fish is still on, in the same breath as that it is gone.
+    expect(settle(gone, TWO_HOURS).events).toEqual([{ type: "lost", why: "missed" }]);
   });
 
   it("ends a long wait the same however the time is cut up: in one jump, in pieces, or tick by tick", () => {
