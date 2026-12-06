@@ -509,7 +509,7 @@ function AtTheWater({
         case "bite": {
           if (away) {
             const words = `While you were away, a fish took the bait${onRod}. It is still on: strike when you are ready.`;
-            setWelcome(words);
+            setWelcome((before) => (before ? `${before} ${words}` : words));
             said.urgent.push(words);
             break;
           }
@@ -552,7 +552,7 @@ function AtTheWater({
         case "lost": {
           if (away && event.why === "missed") {
             const words = `While you were away, a fish took the bait${onRod}, waited a while, and went off with it. No matter: cast again when you are ready.`;
-            setWelcome(words);
+            setWelcome((before) => (before ? `${before} ${words}` : words));
             said.urgent.push(words);
           } else if (own) said.urgent.push(lostWords(event.why, nothing));
           else said.polite.push(`${prefix}${lostWords(event.why, nothing)}`);
@@ -1091,7 +1091,7 @@ function AtTheWater({
       ) : null}
       {welcome ? (
         <Notice className="mb-4" title="While you were away">
-          {welcome.replace(/^While you were away, /, "").replace(/^a/, "A")}
+          {welcome.replace(/While you were away, a /g, "A ")}
         </Notice>
       ) : null}
       <div className="grid gap-x-10 gap-y-4 md:grid-cols-[minmax(0,36rem)_minmax(15rem,1fr)] md:items-start">
