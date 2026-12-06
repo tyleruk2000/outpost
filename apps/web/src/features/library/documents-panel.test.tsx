@@ -179,6 +179,18 @@ describe("documents panel", () => {
     expect(screen.getByLabelText("Address of the page")).toHaveValue("http://example.org/a");
   });
 
+  it("still shows the web page being saved when the library it was opened over becomes empty", async () => {
+    serve({ documents: [doc({})] });
+    const client = renderPanel("/library?save=page");
+    expect(await screen.findByRole("link", { name: /Water treatment field guide/ })).toBeInTheDocument();
+    expect(screen.getByLabelText("Address of the page")).toBeInTheDocument();
+    // Its one document deleted on another device: the toolbar the panel lay under is gone.
+    serve({ documents: [], library: { categories: [], tags: [], types: [], total: 0, totalBytes: 0 } });
+    await client.invalidateQueries();
+    expect(await screen.findByRole("heading", { name: "No documents yet" })).toBeInTheDocument();
+    expect(screen.getAllByLabelText("Address of the page")).toHaveLength(1);
+  });
+
   it("opens the file picker for ?upload=1 and takes the parameter out of the address", async () => {
     const click = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
     renderPanel("/library?upload=1&type=pdf");
