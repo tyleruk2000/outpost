@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import edibility from "../../../../../../../scripts/fishing-species/edibility.json";
+import usdaSynonyms from "../../../../../../../scripts/fishing-species/usda-synonyms.json";
 import food from "./food.json";
 import methods from "./methods.json";
 import sourcesText from "./SOURCES.md?raw";
@@ -324,8 +325,11 @@ const Food = z
               description: z.string().regex(/^(Fish|Crustaceans|Mollusks), .*\braw\b/),
               match: z.enum(["exact", "synonym", "shared"]),
               listedAs: z.string().min(5),
+              /** For a synonym: whether USDA lists it under a former name (or rank, or spelling) or a misspelling. */
+              synonym: z.enum(["former", "misspelling"]).nullable(),
             })
             .strict()
+            .refine((value) => (value.match === "synonym") === (value.synonym !== null), "a synonym match says which kind")
             .nullable(),
           eat: z.enum(["yes", "seldom"]).nullable(),
           notes: z.array(z.enum(["ciguatera", "mercury", "roe", "parasites"])),
@@ -407,6 +411,16 @@ describe("food.json", () => {
     // A small sea bass is not a reef grouper.
     expect(byName("Black sea bass").notes).not.toContain("ciguatera");
     expect(byName("Pacific herring").food?.match).toBe("synonym");
+  });
+
+  it("tells a former name from a misspelling of one", () => {
+    for (const [name, entry] of Object.entries(usdaSynonyms.synonyms))
+      expect((entry as { kind?: string }).kind, name).toMatch(/^(former|misspelling)$/);
+    expect(byName("Rainbow trout").food?.synonym).toBe("former");
+    expect(byName("Pacific herring").food?.synonym).toBe("former");
+    expect(byName("King mackerel").food?.synonym).toBe("misspelling");
+    expect(byName("Spot").food?.synonym).toBe("misspelling");
+    expect(byName("Atlantic cod").food?.synonym).toBeNull();
   });
 
   /** The species an entry of a note's rule in edibility.json covers: a name, "@<group>", "@fresh", "genus:<Genus>" or "family:<Family>". */

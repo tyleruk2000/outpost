@@ -702,6 +702,17 @@ describe("Fishing, for learning", () => {
       /USDA FoodData Central \(USDA FoodData Central, SR Legacy.*\)\. Public domain/,
     );
     fireEvent.keyDown(screen.getByRole("dialog", { name: "Pike" }), { key: "Escape" });
+    // A name USDA lists a fish under is said for what it is: an older name, or a misspelling, never one for the other.
+    fireEvent.click(within(log()).getByRole("button", { name: /^Rainbow trout/ }));
+    expect(within(screen.getByRole("dialog", { name: "Rainbow trout" })).getByTestId("fishing-food")).toHaveTextContent(
+      /, listed under the older name Salmo gairdneri/,
+    );
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Rainbow trout" }), { key: "Escape" });
+    fireEvent.click(within(log()).getByRole("button", { name: /^King mackerel/ }));
+    const king = within(screen.getByRole("dialog", { name: "King mackerel" })).getByTestId("fishing-food");
+    expect(king).toHaveTextContent(/, listed under a misspelling of its name, Scombermorus cavalla/);
+    expect(king).not.toHaveTextContent(/older name/);
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "King mackerel" }), { key: "Escape" });
     // A critically endangered fish is still said to be eaten: its conservation is said on its own.
     fireEvent.click(within(log()).getByRole("button", { name: /^European eel/ }));
     const eel = within(screen.getByRole("dialog", { name: "European eel" })).getByTestId("fishing-food");

@@ -120,6 +120,8 @@ export interface FoodFacts {
     match: "exact" | "synonym" | "shared";
     /** The scientific name FoodData Central lists it under. */
     listedAs: string;
+    /** For a synonym: whether that name is a former one (or rank, or spelling) or a misspelling; null otherwise. */
+    synonym: "former" | "misspelling" | null;
   } | null;
   /** Whether it is commonly eaten; null where that is not sure, and then nothing is said. */
   eat: "yes" | "seldom" | null;
@@ -168,6 +170,8 @@ function readFood(raw: unknown): { food: Map<string, FoodFacts>; source: FishDat
         description: figure.description as string,
         match: figure.match === "synonym" || figure.match === "shared" ? figure.match : "exact",
         listedAs: text(figure.listedAs) ?? "",
+        synonym:
+          figure.match !== "synonym" ? null : figure.synonym === "misspelling" || figure.synonym === "former" ? figure.synonym : "former",
       };
     }
     food.set(id, { food: facts, eat: entry.eat as FoodFacts["eat"], notes });

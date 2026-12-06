@@ -168,6 +168,9 @@ function build() {
   if (!fs.existsSync(extractFile)) fail(`${extractFile} is missing: run fetch first`);
   const extract = readJson(extractFile);
   const synonyms = fs.existsSync(synonymsFile) ? readJson(synonymsFile).synonyms : {};
+  for (const [name, entry] of Object.entries(synonyms))
+    if (entry.kind !== "former" && entry.kind !== "misspelling")
+      fail(`usda-synonyms.json: "${name}" needs a kind, "former" or "misspelling"`);
   const species = readJson(speciesFile);
   const judgement = readJson(edibilityFile);
   for (const name of Object.keys(judgement.species))
@@ -202,6 +205,8 @@ function build() {
             // entry that covers this species with others.
             match: raw.mixed ? "shared" : raw.synonym ? "synonym" : "exact",
             listedAs: raw.scientificName,
+            // For a synonym, which kind: a former name (or rank, or spelling), or a misspelling, said as such.
+            synonym: !raw.mixed && raw.synonym ? synonyms[raw.synonym].kind : null,
           }
         : null;
     if (food) covered += 1;

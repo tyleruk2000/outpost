@@ -29,7 +29,8 @@
         "fdcId": 173725,
         "description": "Fish, pollock, Alaska, raw",
         "match": "synonym",
-        "listedAs": "Theragra chalcogramma (Pallas)"
+        "listedAs": "Theragra chalcogramma (Pallas)",
+        "synonym": "former"
       },
       "eat": "yes",
       "notes": []
@@ -65,7 +66,8 @@
         "fdcId": 173696,
         "description": "Fish, shad, american, raw",
         "match": "exact",
-        "listedAs": "Alosa sapidissima (Wilson)"
+        "listedAs": "Alosa sapidissima (Wilson)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -86,7 +88,8 @@
         "fdcId": 173676,
         "description": "Fish, monkfish, raw",
         "match": "exact",
-        "listedAs": "Lophius piscatorius L."
+        "listedAs": "Lophius piscatorius L.",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -122,7 +125,8 @@
         "fdcId": 173706,
         "description": "Fish, tuna, fresh, bluefin, raw",
         "match": "exact",
-        "listedAs": "Thunnus thynnus (L.)"
+        "listedAs": "Thunnus thynnus (L.)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["mercury"]
@@ -143,7 +147,8 @@
         "fdcId": 171955,
         "description": "Fish, cod, Atlantic, raw",
         "match": "exact",
-        "listedAs": "Gadus morhua (L.)"
+        "listedAs": "Gadus morhua (L.)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -154,7 +159,8 @@
         "fdcId": 174192,
         "description": "Fish, croaker, Atlantic, raw",
         "match": "exact",
-        "listedAs": "Micropogonias undulatus (L.)"
+        "listedAs": "Micropogonias undulatus (L.)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -170,7 +176,8 @@
         "fdcId": 174200,
         "description": "Fish, halibut, Atlantic and Pacific, raw",
         "match": "shared",
-        "listedAs": "Hippoglossus hippoglossus (L.) and H. stenolepis Schmidt"
+        "listedAs": "Hippoglossus hippoglossus (L.) and H. stenolepis Schmidt",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -181,7 +188,8 @@
         "fdcId": 175116,
         "description": "Fish, herring, Atlantic, raw",
         "match": "exact",
-        "listedAs": "Clupea harengus harengus (L.)"
+        "listedAs": "Clupea harengus harengus (L.)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -197,7 +205,8 @@
         "fdcId": 175119,
         "description": "Fish, mackerel, Atlantic, raw",
         "match": "exact",
-        "listedAs": "Scomber scombrus L."
+        "listedAs": "Scomber scombrus L.",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -208,7 +217,8 @@
         "fdcId": 173686,
         "description": "Fish, salmon, Atlantic, wild, raw",
         "match": "exact",
-        "listedAs": "Salmo salar L."
+        "listedAs": "Salmo salar L.",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -224,7 +234,8 @@
         "fdcId": 173673,
         "description": "Fish, mackerel, spanish, raw",
         "match": "synonym",
-        "listedAs": "Scombermorus maculatus (Mitchill)"
+        "listedAs": "Scombermorus maculatus (Mitchill)",
+        "synonym": "misspelling"
       },
       "eat": "yes",
       "notes": []
@@ -235,7 +246,8 @@
         "fdcId": 175162,
         "description": "Fish, wolffish, Atlantic, raw",
         "match": "exact",
-        "listedAs": "Anarhichas lupus (L.)"
+        "listedAs": "Anarhichas lupus (L.)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -386,7 +398,8 @@
         "fdcId": 175142,
         "description": "Fish, sea bass, mixed species, raw",
         "match": "shared",
-        "listedAs": "Centropristes striata L. and Lateolabrax japonicus (Cuvier)"
+        "listedAs": "Centropristes striata L. and Lateolabrax japonicus (Cuvier)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -472,7 +485,8 @@
         "fdcId": 171949,
         "description": "Fish, bluefish, raw",
         "match": "exact",
-        "listedAs": "Pomatomus saltatrix (L.)"
+        "listedAs": "Pomatomus saltatrix (L.)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -538,7 +552,8 @@
         "fdcId": 171950,
         "description": "Fish, burbot, raw",
         "match": "exact",
-        "listedAs": "Lota lota (L.)"
+        "listedAs": "Lota lota (L.)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -589,7 +604,8 @@
         "fdcId": 174186,
         "description": "Fish, catfish, channel, wild, raw",
         "match": "exact",
-        "listedAs": "Ictalurus punctatus (Rafinesque)"
+        "listedAs": "Ictalurus punctatus (Rafinesque)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -605,7 +621,8 @@
         "fdcId": 173688,
         "description": "Fish, salmon, chinook, raw",
         "match": "exact",
-        "listedAs": "Oncorhynchus tshawytscha (Walbaum)"
+        "listedAs": "Oncorhynchus tshawytscha (Walbaum)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -621,7 +638,8 @@
         "fdcId": 173689,
         "description": "Fish, salmon, chum, raw",
         "match": "exact",
-        "listedAs": "Oncorhynchus keta (Walbaum)"
+        "listedAs": "Oncorhynchus keta (Walbaum)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -632,7 +650,8 @@
         "fdcId": 171953,
         "description": "Fish, cisco, raw",
         "match": "exact",
-        "listedAs": "Coregonus artedi Lesueur"
+        "listedAs": "Coregonus artedi Lesueur",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -648,7 +667,8 @@
         "fdcId": 175129,
         "description": "Fish, pollock, Atlantic, raw",
         "match": "exact",
-        "listedAs": "Pollachius virens L."
+        "listedAs": "Pollachius virens L.",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -664,7 +684,8 @@
         "fdcId": 175136,
         "description": "Fish, salmon, coho, wild, raw",
         "match": "exact",
-        "listedAs": "Oncorhynchus kisutch (Walbaum)"
+        "listedAs": "Oncorhynchus kisutch (Walbaum)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -685,7 +706,8 @@
         "fdcId": 171952,
         "description": "Fish, carp, raw",
         "match": "exact",
-        "listedAs": "Cyprinus carpio (L.)"
+        "listedAs": "Cyprinus carpio (L.)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -851,7 +873,8 @@
         "fdcId": 171959,
         "description": "Fish, mahimahi, raw",
         "match": "exact",
-        "listedAs": "Coryphaena hippurus (L.)"
+        "listedAs": "Coryphaena hippurus (L.)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -947,7 +970,8 @@
         "fdcId": 175123,
         "description": "Fish, mullet, striped, raw",
         "match": "exact",
-        "listedAs": "Mugil cephalus L."
+        "listedAs": "Mugil cephalus L.",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -958,7 +982,8 @@
         "fdcId": 173682,
         "description": "Fish, pompano, florida, raw",
         "match": "exact",
-        "listedAs": "Trachinotus carolinus (L.)"
+        "listedAs": "Trachinotus carolinus (L.)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -979,7 +1004,8 @@
         "fdcId": 171960,
         "description": "Fish, drum, freshwater, raw",
         "match": "exact",
-        "listedAs": "Aplodinotus grunniens Rafinesque"
+        "listedAs": "Aplodinotus grunniens Rafinesque",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -1070,7 +1096,8 @@
         "fdcId": 175125,
         "description": "Fish, ocean perch, Atlantic, raw",
         "match": "synonym",
-        "listedAs": "Sebastes marinus L."
+        "listedAs": "Sebastes marinus L.",
+        "synonym": "former"
       },
       "eat": "yes",
       "notes": []
@@ -1156,7 +1183,8 @@
         "fdcId": 171965,
         "description": "Fish, halibut, Greenland, raw",
         "match": "exact",
-        "listedAs": "Reinhardtius hippoglossoides (Walbaum)"
+        "listedAs": "Reinhardtius hippoglossoides (Walbaum)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -1192,7 +1220,8 @@
         "fdcId": 171964,
         "description": "Fish, haddock, raw",
         "match": "exact",
-        "listedAs": "Melanogrammus aeglefinus (L.)"
+        "listedAs": "Melanogrammus aeglefinus (L.)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -1278,7 +1307,8 @@
         "fdcId": 175142,
         "description": "Fish, sea bass, mixed species, raw",
         "match": "shared",
-        "listedAs": "Centropristes striata L. and Lateolabrax japonicus (Cuvier)"
+        "listedAs": "Centropristes striata L. and Lateolabrax japonicus (Cuvier)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -1339,7 +1369,8 @@
         "fdcId": 175122,
         "description": "Fish, mackerel, king, raw",
         "match": "synonym",
-        "listedAs": "Scombermorus cavalla (Cuvier)"
+        "listedAs": "Scombermorus cavalla (Cuvier)",
+        "synonym": "misspelling"
       },
       "eat": "yes",
       "notes": ["ciguatera", "mercury"]
@@ -1435,7 +1466,8 @@
         "fdcId": 173670,
         "description": "Fish, ling, raw",
         "match": "exact",
-        "listedAs": "Molva molva (L.)"
+        "listedAs": "Molva molva (L.)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -1446,7 +1478,8 @@
         "fdcId": 173671,
         "description": "Fish, lingcod, raw",
         "match": "exact",
-        "listedAs": "Ophiodon elongatus Girard"
+        "listedAs": "Ophiodon elongatus Girard",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -1547,7 +1580,8 @@
         "fdcId": 173675,
         "description": "Fish, milkfish, raw",
         "match": "exact",
-        "listedAs": "Chanos chanos (Forskaal)"
+        "listedAs": "Chanos chanos (Forskaal)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -1683,7 +1717,8 @@
         "fdcId": 174191,
         "description": "Fish, cod, Pacific, raw (may have been previously frozen)",
         "match": "exact",
-        "listedAs": "Gadus macrocephalus Tilesius"
+        "listedAs": "Gadus macrocephalus Tilesius",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -1694,7 +1729,8 @@
         "fdcId": 174200,
         "description": "Fish, halibut, Atlantic and Pacific, raw",
         "match": "shared",
-        "listedAs": "Hippoglossus hippoglossus (L.) and H. stenolepis Schmidt"
+        "listedAs": "Hippoglossus hippoglossus (L.) and H. stenolepis Schmidt",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -1705,7 +1741,8 @@
         "fdcId": 173669,
         "description": "Fish, herring, Pacific, raw",
         "match": "synonym",
-        "listedAs": "Clupea harengus pallasi Valenciennes"
+        "listedAs": "Clupea harengus pallasi Valenciennes",
+        "synonym": "former"
       },
       "eat": "yes",
       "notes": []
@@ -1766,7 +1803,8 @@
         "fdcId": 173680,
         "description": "Fish, pike, northern, raw",
         "match": "exact",
-        "listedAs": "Esox lucius L."
+        "listedAs": "Esox lucius L.",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -1787,7 +1825,8 @@
         "fdcId": 175138,
         "description": "Fish, salmon, pink, raw",
         "match": "exact",
-        "listedAs": "Oncorhynchus gorbuscha (Walbaum)"
+        "listedAs": "Oncorhynchus gorbuscha (Walbaum)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -1853,7 +1892,8 @@
         "fdcId": 175146,
         "description": "Fish, smelt, rainbow, raw",
         "match": "exact",
-        "listedAs": "Osmerus mordax (Mitchill)"
+        "listedAs": "Osmerus mordax (Mitchill)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -1864,7 +1904,8 @@
         "fdcId": 175154,
         "description": "Fish, trout, rainbow, wild, raw",
         "match": "synonym",
-        "listedAs": "Salmo gairdneri Richardson"
+        "listedAs": "Salmo gairdneri Richardson",
+        "synonym": "former"
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -2000,7 +2041,8 @@
         "fdcId": 175134,
         "description": "Fish, sablefish, raw",
         "match": "exact",
-        "listedAs": "Anoplopoma fimbria (Pallas)"
+        "listedAs": "Anoplopoma fimbria (Pallas)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -2056,7 +2098,8 @@
         "fdcId": 175141,
         "description": "Fish, scup, raw",
         "match": "exact",
-        "listedAs": "Stenotomus chrysops L."
+        "listedAs": "Stenotomus chrysops L.",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -2082,7 +2125,8 @@
         "fdcId": 175144,
         "description": "Fish, sheepshead, raw",
         "match": "exact",
-        "listedAs": "Archosargus probatocephalus (Walbaum)"
+        "listedAs": "Archosargus probatocephalus (Walbaum)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -2153,7 +2197,8 @@
         "fdcId": 175156,
         "description": "Fish, tuna, fresh, skipjack, raw",
         "match": "synonym",
-        "listedAs": "Euthynnus pelamis (L.)"
+        "listedAs": "Euthynnus pelamis (L.)",
+        "synonym": "former"
       },
       "eat": "yes",
       "notes": []
@@ -2244,7 +2289,8 @@
         "fdcId": 173700,
         "description": "Fish, spot, raw",
         "match": "synonym",
-        "listedAs": "Leiostomus xanthuras Lacepede"
+        "listedAs": "Leiostomus xanthuras Lacepede",
+        "synonym": "misspelling"
       },
       "eat": "yes",
       "notes": []
@@ -2305,7 +2351,8 @@
         "fdcId": 171948,
         "description": "Fish, bass, striped, raw",
         "match": "exact",
-        "listedAs": "Morone saxatilis (Walbaum)"
+        "listedAs": "Morone saxatilis (Walbaum)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -2346,7 +2393,8 @@
         "fdcId": 173703,
         "description": "Fish, swordfish, raw",
         "match": "exact",
-        "listedAs": "Xiphias gladius L."
+        "listedAs": "Xiphias gladius L.",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["mercury"]
@@ -2432,7 +2480,8 @@
         "fdcId": 173705,
         "description": "Fish, tilefish, raw",
         "match": "exact",
-        "listedAs": "Lopholatilus chamaeleonticeps Goode and Bean"
+        "listedAs": "Lopholatilus chamaeleonticeps Goode and Bean",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["mercury"]
@@ -2473,7 +2522,8 @@
         "fdcId": 173710,
         "description": "Fish, turbot, european, raw",
         "match": "exact",
-        "listedAs": "Scophthalmus maximus (L.)"
+        "listedAs": "Scophthalmus maximus (L.)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -2484,7 +2534,8 @@
         "fdcId": 171958,
         "description": "Fish, cusk, raw",
         "match": "exact",
-        "listedAs": "Brosme brosme (Muller)"
+        "listedAs": "Brosme brosme (Muller)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []
@@ -2545,7 +2596,8 @@
         "fdcId": 175128,
         "description": "Fish, pike, walleye, raw",
         "match": "synonym",
-        "listedAs": "Stizostedion vitreum vitreum (Mitchill)"
+        "listedAs": "Stizostedion vitreum vitreum (Mitchill)",
+        "synonym": "former"
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -2606,7 +2658,8 @@
         "fdcId": 173678,
         "description": "Fish, perch, mixed species, raw",
         "match": "shared",
-        "listedAs": "Morone americana Gmelin and Perca flavescens (Mitchill)"
+        "listedAs": "Morone americana Gmelin and Perca flavescens (Mitchill)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -2642,7 +2695,8 @@
         "fdcId": 175150,
         "description": "Fish, sucker, white, raw",
         "match": "synonym",
-        "listedAs": "Catostomus commersoni (Lacepede)"
+        "listedAs": "Catostomus commersoni (Lacepede)",
+        "synonym": "former"
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -2698,7 +2752,8 @@
         "fdcId": 173678,
         "description": "Fish, perch, mixed species, raw",
         "match": "shared",
-        "listedAs": "Morone americana Gmelin and Perca flavescens (Mitchill)"
+        "listedAs": "Morone americana Gmelin and Perca flavescens (Mitchill)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": ["parasites"]
@@ -2719,7 +2774,8 @@
         "fdcId": 175159,
         "description": "Fish, tuna, fresh, yellowfin, raw",
         "match": "exact",
-        "listedAs": "Thunnus albacares (Bonnaterre)"
+        "listedAs": "Thunnus albacares (Bonnaterre)",
+        "synonym": null
       },
       "eat": "yes",
       "notes": []

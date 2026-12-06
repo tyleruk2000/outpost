@@ -269,7 +269,9 @@ function AsFood({ data, species, online }: { data: FishData; species: Species; o
             `FDC ${figure.fdcId}`
           )}
           {figure.match === "synonym"
-            ? `, listed under the older name ${figure.listedAs}`
+            ? figure.synonym === "misspelling"
+              ? `, listed under a misspelling of its name, ${figure.listedAs}`
+              : `, listed under the older name ${figure.listedAs}`
             : figure.match === "shared"
               ? `, an entry shared with other fish: ${figure.listedAs}`
               : ""}
