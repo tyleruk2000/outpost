@@ -111,17 +111,18 @@ describe("the regular storage check", () => {
  */
 describe("a location that stops answering", () => {
   function hangReadsUnder(folder: string) {
-    const real = fs.promises.readFile.bind(fs.promises);
+    // The marker is read by opening it (never through a link) and reading the handle: the open is what waits.
+    const real = fs.promises.open.bind(fs.promises);
     const waiting: Array<() => void> = [];
     let hanging = true;
-    const spy = vi.spyOn(fs.promises, "readFile").mockImplementation(((file: fs.PathLike, ...rest: unknown[]) => {
+    const spy = vi.spyOn(fs.promises, "open").mockImplementation(((file: fs.PathLike, ...rest: unknown[]) => {
       if (hanging && String(file).startsWith(folder)) {
         return new Promise((resolve, reject) => {
           waiting.push(() => (real as (...args: unknown[]) => Promise<unknown>)(file, ...rest).then(resolve, reject));
         });
       }
       return (real as (...args: unknown[]) => Promise<unknown>)(file, ...rest);
-    }) as typeof fs.promises.readFile);
+    }) as typeof fs.promises.open);
     return {
       spy,
       /** The server answers again: what was waiting goes through. */

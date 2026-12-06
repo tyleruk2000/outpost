@@ -1267,6 +1267,14 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Security
 
+- **Outpost's own files on a storage location or drive are never read or written through
+  a link.** Adding a storage location refuses a folder where a link, or anything that is not
+  a file, has the name of Outpost's marker (`.outpost-location.json`), and leaves it as it
+  is; the marker is written whole under a new name and then put in place. A marker that is
+  a link no longer counts as the location being there. A drive's `outpost-portable.json`
+  and the records kept beside backups are read only as regular files at their own names.
+- **A query parameter given twice is answered with a plain 400**, not a server error, on
+  browsing storage, looking at a drive, and searching a reference collection.
 - **A file added to the library from a folder is not kept if something is swapped in for it
   at the last moment.** A person's own file moved in, or recorded where it is, is checked by
   its name once it has been moved or recorded. What was swapped in is put back at its old

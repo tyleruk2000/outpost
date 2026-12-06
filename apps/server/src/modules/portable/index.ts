@@ -86,6 +86,8 @@ import {
 
 const MANIFEST = "outpost-portable.json";
 const LOCATION_MARKER = ".outpost-location.json";
+/** The most a drive's manifest is read to: Outpost's own is a few kilobytes. */
+const MAX_MANIFEST_BYTES = 256 * 1024;
 /**
  * Put in a new drive's folder when writing starts and taken away when it ends: a folder
  * holding it and nothing but Outpost's own names is a write that stopped part-way, and
@@ -349,10 +351,13 @@ async function removeOwnTemporaries(target: string): Promise<void> {
   }
 }
 
+/** The drive's manifest, read as a regular file at its own name (never through a link); undefined when it is not Outpost's. */
 async function readManifest(target: string): Promise<DriveManifest | undefined> {
   try {
-    const parsed = JSON.parse(await fs.promises.readFile(path.join(target, MANIFEST), "utf8")) as DriveManifest;
-    return parsed.format === "outpost-portable" ? parsed : undefined;
+    const bytes = await readRegularFile(path.join(target, MANIFEST));
+    if (bytes.length > MAX_MANIFEST_BYTES) return undefined;
+    const parsed = JSON.parse(bytes.toString("utf8")) as DriveManifest | null;
+    return parsed !== null && typeof parsed === "object" && parsed.format === "outpost-portable" ? parsed : undefined;
   } catch {
     return undefined;
   }
@@ -1163,9 +1168,11 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     };
   });
 
-  app.get<{ Querystring: { path?: string } }>("/api/portable/inspect", async (request) => {
-    if (!request.query.path) throw badRequest("Say which folder to look at with ?path=.");
-    const target = resolveTarget(request.query.path);
+  const inspectQuery = z.object({ path: z.string().max(4096, "That path is too long.").optional() });
+  app.get("/api/portable/inspect", async (request) => {
+    const query = inspectQuery.parse(request.query);
+    if (!query.path) throw badRequest("Say which folder to look at with ?path=.");
+    const target = resolveTarget(query.path);
     const drive = (await readManifest(target)) ?? null;
     const library = path.join(target, "library");
     // What earlier writes got for this drive and is still there: the wizard ticks it again.

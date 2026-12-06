@@ -23,6 +23,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { StoredBackup, StoredBackupKind } from "@outpost/shared";
+import { readRegularFile } from "../../core/fs-safe.ts";
 import { type BackupCheck, readManifest } from "./archive.ts";
 import { BackupDamaged, readSealedHeader } from "./sealed.ts";
 
@@ -83,7 +84,7 @@ async function readRecord(folder: string, name: string): Promise<CheckRecord | u
   const stat = await isOrdinaryFile(file);
   if (!stat || stat.size > MAX_RECORD_BYTES) return undefined;
   try {
-    const record = JSON.parse(await fs.promises.readFile(file, "utf8")) as Partial<CheckRecord>;
+    const record = JSON.parse((await readRegularFile(file)).toString("utf8")) as Partial<CheckRecord>;
     if (record.format !== CHECK_FORMAT || record.version !== 1 || record.file !== name) return undefined;
     if (typeof record.bytes !== "number" || typeof record.checkedAt !== "number" || typeof record.appVersion !== "string") return undefined;
     return record as CheckRecord;
@@ -232,7 +233,7 @@ async function failedBytes(folder: string, name: string): Promise<number | undef
   const stat = await isOrdinaryFile(file);
   if (!stat || stat.size > MAX_RECORD_BYTES) return undefined;
   try {
-    const record = JSON.parse(await fs.promises.readFile(file, "utf8")) as Partial<FailedRecord>;
+    const record = JSON.parse((await readRegularFile(file)).toString("utf8")) as Partial<FailedRecord>;
     if (record.format !== FAILED_FORMAT || record.version !== 1 || record.file !== name) return undefined;
     return typeof record.bytes === "number" ? record.bytes : undefined;
   } catch {
