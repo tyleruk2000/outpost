@@ -37,6 +37,7 @@ function browser() {
       read: () => (stored === null ? null : JSON.parse(stored)),
       write: (visits: Visits) => {
         stored = JSON.stringify(visits);
+        return true;
       },
     },
     tick: () => (now += 10),
@@ -117,6 +118,30 @@ describe("past visits", () => {
     two.caught(visit("x1", 100), roach, "x1:2");
     two.begin(visit("x1", 100));
     expect(readVisits(shared.raw()).visits).toEqual([]);
+  });
+
+  it("keep a change that could not be written, and write it with the next, never losing it", () => {
+    let stored: string | null = null;
+    let full = true;
+    const storage = {
+      read: () => (stored === null ? null : JSON.parse(stored)),
+      write: (visits: Visits) => {
+        if (full) return false;
+        stored = JSON.stringify(visits);
+        return true;
+      },
+    };
+    stored = JSON.stringify(emptyVisits());
+    let now = 100;
+    const store = new VisitStore(storage, () => (now += 10));
+    store.begin(visit("x1", 100));
+    store.caught(visit("x1", 100), roach, "x1:1");
+    expect(store.unsaved).toBe(true);
+    expect(store.visits.visits[0]!.catches).toHaveLength(1);
+    full = false;
+    store.caught(visit("x1", 100), roach, "x1:2");
+    expect(store.unsaved).toBe(false);
+    expect(readVisits(JSON.parse(stored!)).visits[0]!.catches.map((each) => each.key)).toEqual(["x1:1", "x1:2"]);
   });
 
   it("keep what comes after a reset even when the clock is then set back", () => {

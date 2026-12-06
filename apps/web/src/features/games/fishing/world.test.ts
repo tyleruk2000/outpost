@@ -428,6 +428,7 @@ describe("two tabs fishing at once", () => {
       read: () => (stored === null ? null : JSON.parse(stored)),
       write: (log: Log) => {
         stored = JSON.stringify(log);
+        return true;
       },
     };
     return { storage, tick: () => (now += 10), now: () => now, raw: () => stored };
@@ -499,8 +500,47 @@ describe("two tabs fishing at once", () => {
     expect(readLog(JSON.parse(shared.raw()!)).entries["rutilus-rutilus"]!.caught).toBe(1);
   });
 
+  it("says no first or best for a catch left out because another tab reset the log, and says it was left out", () => {
+    const shared = browser();
+    const one = new CatchStore(shared.storage, () => shared.tick());
+    const two = new CatchStore(shared.storage, () => shared.tick());
+    two.record(perch, where);
+    one.reset();
+    // The other tab has not yet seen the reset: its new kind is not kept, so it is not announced as one.
+    expect(two.record(roach(30), where, "v:9")).toMatchObject({ first: false, best: false, repeat: false, dropped: true });
+    expect(readLog(JSON.parse(shared.raw()!)).entries).toEqual({});
+    // It now has the reset log: the next catch counts, and is the first of its kind.
+    expect(two.record(roach(31), where, "v:10")).toMatchObject({ first: true, dropped: false });
+  });
+
+  it("keeps a catch it could not write, and writes it with the next once it can, never losing the earlier", () => {
+    let stored: string | null = null;
+    let full = true;
+    const storage = {
+      read: () => (stored === null ? null : JSON.parse(stored)),
+      write: (log: Log) => {
+        if (full) return false;
+        stored = JSON.stringify(log);
+        return true;
+      },
+    };
+    stored = JSON.stringify(emptyLog());
+    const store = new CatchStore(storage, () => 5);
+    store.record(roach(20), where, "v:1");
+    expect(store.unsaved).toBe(true);
+    expect(store.log.entries["rutilus-rutilus"]!.caught).toBe(1);
+    store.record(perch, where, "v:2");
+    expect(store.log.entries["rutilus-rutilus"]!.caught).toBe(1);
+    full = false;
+    store.record(roach(22), where, "v:3");
+    expect(store.unsaved).toBe(false);
+    const log = readLog(JSON.parse(stored!));
+    expect(log.entries["rutilus-rutilus"]!.caught).toBe(2);
+    expect(log.entries["perca-fluviatilis"]!.caught).toBe(1);
+  });
+
   it("keeps its own log when storage cannot be read", () => {
-    const store = new CatchStore({ read: () => null, write: () => {} });
+    const store = new CatchStore({ read: () => null, write: () => true });
     store.record(roach(20), where);
     store.record(roach(21), where);
     expect(store.log.entries["rutilus-rutilus"]!.caught).toBe(2);

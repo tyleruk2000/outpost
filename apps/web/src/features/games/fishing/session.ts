@@ -216,30 +216,47 @@ export function applyVisitChanges(list: Visits, changes: readonly VisitChange[])
 
 export interface VisitStorage {
   read(): unknown;
-  write(visits: Visits): void;
+  /** Says false when it could not write. */
+  write(visits: Visits): boolean;
 }
 
 /**
  * One tab's hold on the past visits, as CatchStore is on the log: each change is made to the list as
- * stored at that moment and written at once; a list another tab wrote is taken up as it is.
+ * stored at that moment and written at once; a list another tab wrote is taken up with this tab's
+ * unwritten changes on top. A change that could not be written (storage full or blocked) is kept
+ * (`unsaved`) and written with the next, so a later change never writes over it.
  */
 export class VisitStore {
   private storage: VisitStorage;
   private now: () => number;
+  private pending: VisitChange[] = [];
+  /** The list as last read or written, without this tab's unwritten changes. */
+  private base: Visits;
   visits: Visits;
+  /** Some of this tab's changes could not be written: they are shown, and written with the next. */
+  unsaved = false;
 
   constructor(storage: VisitStorage, now: () => number = Date.now) {
     this.storage = storage;
     this.now = now;
-    this.visits = readVisits(storage.read());
+    this.base = readVisits(storage.read());
+    this.visits = this.base;
   }
 
-  private change(change: VisitChange): Visits {
+  private change(change: VisitChange | null): Visits {
     const raw = this.storage.read();
     // Storage that cannot be read leaves this tab's own list to change.
-    const stored = raw === null || raw === undefined ? this.visits : readVisits(raw);
-    this.visits = applyVisitChanges(stored, [change]);
-    this.storage.write(this.visits);
+    const stored = raw === null || raw === undefined ? this.base : readVisits(raw);
+    if (change) this.pending.push(change);
+    this.visits = applyVisitChanges(stored, this.pending);
+    if (!this.storage.write(this.visits)) {
+      this.base = stored;
+      this.unsaved = true;
+    } else {
+      this.base = this.visits;
+      this.pending = [];
+      this.unsaved = false;
+    }
     return this.visits;
   }
 
@@ -273,7 +290,8 @@ export class VisitStore {
 
   /** Another tab wrote the list. */
   taken(value: unknown): Visits {
-    this.visits = readVisits(value);
+    this.base = readVisits(value);
+    this.visits = applyVisitChanges(this.base, this.pending);
     return this.visits;
   }
 
@@ -283,8 +301,15 @@ export class VisitStore {
     const stored = raw === null || raw === undefined ? this.visits : readVisits(raw);
     const removed = [...stored.removed, ...stored.visits.map((visit) => visit.id)].slice(-MOST_REMOVED);
     this.visits = emptyVisits(this.now(), Math.max(stored.generation, this.visits.generation) + 1, removed);
-    this.storage.write(this.visits);
+    this.base = this.visits;
+    this.pending = [];
+    this.unsaved = !this.storage.write(this.visits);
     return this.visits;
+  }
+
+  /** Tries again to write changes that could not be written. */
+  retry(): Visits {
+    return this.pending.length > 0 ? this.change(null) : this.visits;
   }
 }
 

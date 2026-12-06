@@ -245,8 +245,12 @@ function storageValue(event: StorageEvent, key: string): unknown {
 
 interface CatchLogApi {
   log: Log;
-  record: (bite: Catch["bite"], where: Catch["where"], key: string | null) => Recorded & { repeat: boolean };
+  record: (bite: Catch["bite"], where: Catch["where"], key: string | null) => Recorded & { repeat: boolean; dropped: boolean };
   reset: () => void;
+  /** Tries again to write catches that could not be written. */
+  retry: () => void;
+  /** Catches that could not be written on this device yet. */
+  unsaved: boolean;
 }
 
 /**
@@ -258,9 +262,7 @@ function useCatchLog(): CatchLogApi {
     () =>
       new CatchStore({
         read: () => readDeviceSave(SAVE_KEY, anything),
-        write: (log) => {
-          writeDeviceSave(SAVE_KEY, log);
-        },
+        write: (log) => writeDeviceSave(SAVE_KEY, log),
       }),
   );
   const [log, setLog] = useState<Log>(store.log);
@@ -281,7 +283,11 @@ function useCatchLog(): CatchLogApi {
     [store],
   );
   const reset = useCallback(() => setLog(store.reset()), [store]);
-  return { log, record, reset };
+  const retry = useCallback(() => {
+    store.retry();
+    setLog(store.log);
+  }, [store]);
+  return { log, record, reset, retry, unsaved: store.unsaved };
 }
 
 interface VisitsApi {
@@ -296,9 +302,7 @@ function useVisits(): VisitsApi {
     () =>
       new VisitStore({
         read: () => readDeviceSave(VISITS_KEY, anything),
-        write: (visits) => {
-          writeDeviceSave(VISITS_KEY, visits);
-        },
+        write: (visits) => writeDeviceSave(VISITS_KEY, visits),
       }),
   );
   const [visits, set] = useState<Visits>(store.visits);
@@ -361,6 +365,8 @@ function AtTheWater({
   const wrote = useRef(false);
   /** Whether the visit has been entered in past visits: at its first cast, so a visit with no cast is not kept. */
   const begun = useRef((resumed?.casts ?? 0) > 0);
+  /** The visit in progress could not be written on this device at its last write. */
+  const [sessionUnsaved, setSessionUnsaved] = useState(false);
   /** The id this tab's visit had before past visits were reset and it went on under a new one: still its own. */
   const renamedFrom = useRef<string | null>(null);
   /** Lets go of the visit here, writing nothing: another tab has it, packed it up, or started another since. */
@@ -533,7 +539,11 @@ function AtTheWater({
       owner: letGoOfIt ? "" : me,
       beat: letGoOfIt ? 0 : Date.now(),
     };
-    writeDeviceSave(SESSION_KEY, saved);
+    // A write that fails (storage full or blocked) is said, and is no sign that this tab has the visit kept: a later
+    // read that finds nothing is then not taken for the visit packed up in another tab.
+    const written = writeDeviceSave(SESSION_KEY, saved);
+    setSessionUnsaved(!written);
+    if (!written) return;
     wrote.current = true;
     renamedFrom.current = null;
   }, [me]);
@@ -622,6 +632,12 @@ function AtTheWater({
           if (live) visits.set(visits.store.caught(visitOf(live), event.bite, key));
           if (result.repeat) {
             said.urgent.push("This fish was already landed in another tab, and is in the log once.");
+            break;
+          }
+          if (result.dropped) {
+            // Never a first or a best: the log it would have been in was reset in another tab.
+            setLanded(null);
+            said.urgent.push("Landed, but not kept: the catch log was reset in another tab since this tab last looked.");
             break;
           }
           const kinds = data.species.filter((species) => result.log.entries[species.id]).length;
@@ -901,10 +917,18 @@ function AtTheWater({
     return () => window.removeEventListener("storage", onStorage);
   }, [me]);
 
-  // While a visit is held here, the hold is renewed now and then, so another tab knows it is still in use.
+  // While a visit is held here, the hold is renewed now and then, so another tab knows it is still in use; and
+  // catches or visits that could not be written are tried again.
+  const unwritten = useRef({ catchLog, visits });
+  unwritten.current = { catchLog, visits };
   useEffect(() => {
     if (!session) return;
-    const timer = window.setInterval(() => keep(), BEAT_MS);
+    const timer = window.setInterval(() => {
+      keep();
+      const { catchLog, visits } = unwritten.current;
+      if (catchLog.unsaved) catchLog.retry();
+      if (visits.store.unsaved) visits.set(visits.store.retry());
+    }, BEAT_MS);
     return () => window.clearInterval(timer);
   }, [session, keep]);
 
@@ -1313,6 +1337,12 @@ function AtTheWater({
           }
         >
           Your rods are still out at {elsewhere.place.name} ({PACE_NAMES[elsewhere.pace]}). Starting here packs up there.
+        </Notice>
+      ) : null}
+      {catchLog.unsaved || visits.store.unsaved || sessionUnsaved ? (
+        <Notice className="mb-4" tone="warning">
+          The catch log and this visit cannot be saved on this device just now (its storage may be full, or blocked, as in a private
+          window). What you catch is shown and kept while this page is open, and saved as soon as it can be.
         </Notice>
       ) : null}
       {welcome ? (

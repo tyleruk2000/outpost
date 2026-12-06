@@ -626,6 +626,24 @@ describe("Fishing sessions", () => {
     expect(keptVisits().visits.every((visit: { endedAt: number | null }) => visit.endedAt !== null)).toBe(true);
   });
 
+  it("says plainly when nothing can be saved on this device, and stops saying so once it can", async () => {
+    await show();
+    begin("unhurried");
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+    });
+    cast();
+    expect(screen.getByText(/cannot be saved on this device just now/)).toBeInTheDocument();
+    // Not taken for the visit packed up in another tab: still fishing here.
+    wait(10_000);
+    expect(screen.getByText(/ · place 42 · Unhurried$/)).toBeInTheDocument();
+    expect(said()).not.toMatch(/packed up in another tab/);
+    setItem.mockRestore();
+    wait(10_000);
+    expect(screen.queryByText(/cannot be saved on this device just now/)).not.toBeInTheDocument();
+    expect(keptSession().owner).not.toBe("");
+  });
+
   it("gives the dates of a visit that ran over days", async () => {
     const startedAt = new Date("2026-11-27T18:30:00Z").getTime();
     const place = { name: "Heron Mere", region: "europe", water: "fresh", kind: "lake", seed: 42 };
