@@ -77,7 +77,10 @@ test.describe("place names for Great Britain from a phone", () => {
     const village = page.getByRole("option", { name: /Grasmere.*Village/ });
     await expect(village).toBeVisible();
     await expect(village).toContainText("Westmorland and Furness, England");
-    await expect(page.getByText(/Contains OS data © Crown Copyright and database rights 2026/).last()).toBeVisible();
+    // Under the results (the map's credits measure the same words unseen, to tell whether they fit across the map).
+    await expect(
+      page.getByText(/^Distances are from the middle of the map\. Contains OS data © Crown Copyright and database rights 2026/),
+    ).toBeVisible();
     await village.tap();
     // The place's card says what it is and where.
     await expect(page.getByText("Village · Westmorland and Furness, England")).toBeVisible();
@@ -91,10 +94,10 @@ test.describe("place names for Great Britain from a phone", () => {
     expect(await overflow(), "sideways overflow with the search list open").toBeLessThanOrEqual(1);
 
     // The map credits Ordnance Survey while the names are installed. On a phone the credits are one line with the
-    // rest a press away; here no map region is installed, so Ordnance Survey's is the one in sight.
+    // rest a press away; here no map region is installed, so Ordnance Survey's leads, and its words are wider than the
+    // phone's map: the line folds to the one word Credits, a press from all of them (outpost-0p8q).
     const credits = page.locator(".outpost-credits").first();
-    await expect(credits).toContainText(/Contains OS data .* · 1 more/, { timeout: 10_000 });
-    await credits.getByRole("button", { name: "1 more: show all 2 map credits" }).tap();
+    await credits.getByRole("button", { name: "Credits: show the 2 map credits" }).tap();
     await expect(credits).toContainText(/Contains OS data .* · Natural Earth · Fewer/);
     expect(errors).toEqual([]);
   });
