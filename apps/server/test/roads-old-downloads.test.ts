@@ -4,10 +4,11 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it } from "vitest";
 import { downloads } from "../src/db/schema.ts";
 import { DOWNLOAD_JOB } from "../src/modules/downloads/service.ts";
-import { OLD_ROAD_DOWNLOADS_KEY } from "../src/modules/roads/old-downloads.ts";
+import { OLD_ROAD_DOWNLOADS_KEY, OLD_ROADS_WORDS } from "../src/modules/roads/old-downloads.ts";
 import { createTestApp, queueWaitingJobs, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
 
@@ -114,6 +115,55 @@ describe("road downloads from earlier versions", () => {
         .map((download) => download.id)
         .sort(),
     ).toEqual(["done", "later", "other"]);
+  });
+
+  it("keeps one on a drive not connected, cancelled and saying what to do, and clears it when the drive is back", async () => {
+    const dir = tempDir("roads-old-downloads-usb-");
+    app = await createTestApp({}, dir, { voacapData: false });
+    const usbPath = path.join(dir, "storage", "usb");
+    const unplugged = path.join(dir, "unplugged");
+    const usb = await app.ctx.services.storage.add({ name: "USB drive", path: usbPath, kind: "external" });
+    const [waitingJob] = queueWaitingJobs(app, DOWNLOAD_JOB, 1);
+    app.ctx.db
+      .insert(downloads)
+      .values({
+        id: "away",
+        jobId: waitingJob!,
+        kind: "dataset",
+        title: "Roads away",
+        url: "https://download.geofabrik.de/x.osm.pbf",
+        locationId: usb.id,
+        relPath: "collections/roads/away.osm.pbf",
+        state: "paused",
+        meta: { roads: { regionId: "europe/malta", name: "Malta", country: "MT", keepExtract: false, sourceUrl: "x" } },
+        createdAt: 1_000,
+        updatedAt: 1_000,
+        finishedAt: null,
+      })
+      .run();
+    fs.mkdirSync(path.join(usbPath, "collections/roads"), { recursive: true });
+    fs.writeFileSync(path.join(usbPath, "collections/roads/away.osm.pbf.part"), "partial");
+    app.ctx.sqlite.prepare("DELETE FROM library_meta WHERE key = ?").run(OLD_ROAD_DOWNLOADS_KEY);
+    await app.close();
+
+    // Unplugged while Outpost was off.
+    fs.renameSync(usbPath, unplugged);
+    app = await createTestApp({}, dir, { voacapData: false });
+    const kept = app.ctx.db.select().from(downloads).where(eq(downloads.id, "away")).get();
+    expect(kept).toMatchObject({ state: "cancelled", error: OLD_ROADS_WORDS });
+    expect(app.ctx.jobs.get(waitingJob!)?.state).toBe("cancelled");
+    expect(app.ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = ?").pluck().get(OLD_ROAD_DOWNLOADS_KEY)).toBeUndefined();
+    expect(fs.existsSync(path.join(unplugged, "collections/roads/away.osm.pbf.part"))).toBe(true);
+
+    // Plugged back in: cleared, partial file and all, and recorded as done.
+    fs.renameSync(unplugged, usbPath);
+    await app.ctx.services.storage.refresh();
+    const deadline = Date.now() + 10_000;
+    while (app.ctx.db.select().from(downloads).where(eq(downloads.id, "away")).get() && Date.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(app.ctx.db.select().from(downloads).where(eq(downloads.id, "away")).get()).toBeUndefined();
+    expect(fs.existsSync(path.join(usbPath, "collections/roads/away.osm.pbf.part"))).toBe(false);
+    expect(app.ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = ?").pluck().get(OLD_ROAD_DOWNLOADS_KEY)).toBe("1");
   });
 
   it("is recorded as done on a new installation, with nothing to do", async () => {

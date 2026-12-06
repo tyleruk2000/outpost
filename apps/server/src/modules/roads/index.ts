@@ -5,8 +5,9 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import { PermanentJobError } from "../../core/jobs.ts";
 import { countriesInBoxes } from "./countries.ts";
-import { clearOldRoadDownloads } from "./old-downloads.ts";
+import { clearOldRoadDownloads, isOldRoadsDownload, OLD_ROADS_WORDS } from "./old-downloads.ts";
 import { BUILD_JOB, type BuildFromFileInput, createRoadsService, REACH_JOB, type RoadsService } from "./service.ts";
 
 declare module "../../core/context.ts" {
@@ -132,10 +133,33 @@ const savedRouteSchema = z.object({
 export async function registerRoads(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const service = createRoadsService(ctx);
   ctx.services.roads = service;
-  // Road downloads of the kind earlier versions made are converted or cleared, once, before any task runs.
-  await clearOldRoadDownloads(ctx).catch((error: unknown) =>
-    ctx.log.warn({ err: error }, "Road downloads from an earlier version could not be cleared; this is tried again at the next start"),
+  // A road download made the old way is never installed by another module's catch-all: it is refused, saying why.
+  ctx.services.downloads.registerInstaller(
+    "dataset",
+    async () => {
+      throw new PermanentJobError(OLD_ROADS_WORDS);
+    },
+    isOldRoadsDownload,
   );
+  // Road downloads of the kind earlier versions made are converted or cleared, once, before any task runs; one on a
+  // drive not connected is cleared when the drive is seen again.
+  const clearOld = () =>
+    clearOldRoadDownloads(ctx).catch((error: unknown) => {
+      ctx.log.warn({ err: error }, "Road downloads from an earlier version could not be cleared; this is tried again later");
+      return { left: 1 };
+    });
+  if ((await clearOld()).left > 0) {
+    let clearing = false;
+    const stop = ctx.events.subscribe((event) => {
+      if (event.type !== "storage.changed" || clearing) return;
+      clearing = true;
+      void clearOld().then((result) => {
+        clearing = false;
+        if (result.left === 0) stop();
+      });
+    });
+    ctx.onClose.push(async () => stop());
+  }
   ctx.jobs.register<BuildFromFileInput>(BUILD_JOB, {
     queue: "import",
     run: ({ payload, signal, progress }) =>

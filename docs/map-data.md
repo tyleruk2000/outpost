@@ -131,7 +131,9 @@ file**).
 
 Versions before source files downloaded a region's roads on their own. On the first start
 after updating, any such download still unfinished (waiting, paused, failed or cancelled)
-is cleared, with its partial file; add that region's routes again here. One that finished
+is cleared, with its partial file; add that region's routes again here. One whose drive is
+not connected is stopped and stays on **Downloads and tasks**, saying so, until the drive is
+back; then it is cleared. One that finished
 stays in the download history, and its routes keep working. A file you asked to keep is
 never removed.
 
