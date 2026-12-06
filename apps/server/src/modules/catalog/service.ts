@@ -101,8 +101,11 @@ export interface CatalogService {
   allowedHosts(): string[];
   /** Asks the sources what they currently offer and caches the answers. Needs a connection. */
   refresh(): Promise<CatalogRefreshSummary>;
-  /** Resolves one entry right now, with exact size and checksum where the source publishes them. */
-  resolveForDownload(entryId: string): Promise<DownloadResolution>;
+  /**
+   * Resolves one entry right now, with exact size and checksum where the source publishes them.
+   * `record: false` leaves the catalogue's cache as it was: for a download that is not for this library (a portable drive).
+   */
+  resolveForDownload(entryId: string, options?: { record?: boolean }): Promise<DownloadResolution>;
   download(entryId: string, options?: { locationId?: string }): Promise<CatalogDownloadResult>;
   /**
    * Fetches what a pack holds that is not here yet: starts a download for each such
@@ -295,7 +298,8 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
     return summary;
   }
 
-  async function resolveForDownload(entryId: string): Promise<DownloadResolution> {
+  async function resolveForDownload(entryId: string, options: { record?: boolean } = {}): Promise<DownloadResolution> {
+    const record = options.record !== false;
     const entry = requireEntry(entryId);
     if (entry.source.type === "http") {
       const { url, sha256, sizeBytes, version, published } = entry.source;
@@ -312,7 +316,7 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
       book = pickBook(await fetchBooks(http, { name }, kiwixOptions(signal)), name, flavour);
       if (!book) {
         const reason = notListedReason(entry);
-        rememberUnavailable(entryId, reason);
+        if (record) rememberUnavailable(entryId, reason);
         throw new AppError("upstream", `${reason} Refresh the catalogue to see what is available now.`);
       }
       const blocked = hostProblem(book.fileUrl, allowedHosts());
@@ -334,7 +338,7 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
         "The Kiwix library did not provide a checksum for this file, so it cannot be verified. Try again later.",
       );
     }
-    remember(entryId, bookResolution(book, facts));
+    if (record) remember(entryId, bookResolution(book, facts));
     return {
       url: book.fileUrl,
       fileName: safeFileName(book.fileName, `${name}.zim`),

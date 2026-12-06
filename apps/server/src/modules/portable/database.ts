@@ -14,6 +14,61 @@
  */
 import Database from "better-sqlite3";
 import { writeBaseline } from "../merge/fingerprint.ts";
+import { type ChunkOptions, chunkSections } from "../search/chunker.ts";
+import { INDEX_VERSION } from "../search/service.ts";
+import type { FetchedItem } from "./fetch.ts";
+
+type Sqlite = InstanceType<typeof Database>;
+
+/**
+ * The collections fetched for the drive, each as the collections service would record
+ * it (a row, and a search entry with its passages: the full-text index follows the
+ * passages by trigger). Nothing of them goes into home's database.
+ */
+function insertFetched(db: Sqlite, contents: DriveContents, now: number): void {
+  const insertCollection = db.prepare(
+    `INSERT INTO collections (id, kind, catalog_entry_id, title, description, category, language, publisher, license, attribution,
+       version, location_id, rel_path, size_bytes, sha256, status, meta, installed_at, verified_at, updated_at)
+     VALUES (@id, @kind, @entryId, @title, @description, @category, @language, @publisher, @license, @attribution,
+       @version, @locationId, @relPath, @sizeBytes, @sha256, 'installed', @meta, @installedAt, @installedAt, @now)`,
+  );
+  const insertEntity = db.prepare(
+    `INSERT INTO search_entities (kind, entity_id, title, subtitle, collection, url, source_path, meta, updated_at)
+     VALUES ('collection', ?, ?, ?, ?, ?, NULL, '{"tags":[]}', ?)`,
+  );
+  const insertChunk = db.prepare(
+    `INSERT INTO chunks (entity_row_id, ordinal, title, tags, heading, text, page, char_start, char_end, content_hash, index_version)
+     VALUES (@entityRowId, @ordinal, @title, '', @heading, @text, @page, @charStart, @charEnd, @contentHash, @indexVersion)`,
+  );
+  for (const item of contents.fetched ?? []) {
+    insertCollection.run({
+      id: item.id,
+      kind: item.kind,
+      entryId: item.entryId,
+      title: item.title,
+      description: item.description,
+      category: item.category,
+      language: item.language,
+      publisher: item.publisher,
+      license: item.license,
+      attribution: item.attribution,
+      version: item.version,
+      locationId: contents.locationId,
+      relPath: item.at,
+      sizeBytes: item.sizeBytes,
+      sha256: item.sha256,
+      meta: JSON.stringify(item.meta),
+      installedAt: item.fetchedAt,
+      now,
+    });
+    const rowId = Number(
+      insertEntity.run(item.id, item.title, item.publisher, item.category, `/library/collections/${item.id}`, now).lastInsertRowid,
+    );
+    let passages = chunkSections(item.description ? [{ text: item.description }] : [], contents.chunk ?? { size: 1200, overlap: 150 });
+    if (passages.length === 0) passages = [{ ordinal: 0, text: "", heading: "", page: null, charStart: 0, charEnd: 0, contentHash: "" }];
+    for (const passage of passages) insertChunk.run({ entityRowId: rowId, title: item.title, indexVersion: INDEX_VERSION, ...passage });
+  }
+}
 
 export interface DriveContents {
   /** Identity of the drive's library folder (its marker id). */
@@ -28,6 +83,14 @@ export interface DriveContents {
   madeFrom: string;
   /** False leaves the contacts off the drive. They travel unless that was asked for. */
   contacts?: boolean;
+  /**
+   * Catalogue entries downloaded straight onto the drive (`fetch.ts`), with where each is in
+   * the drive's library now. Recorded as installed there, with their search entries; home
+   * never had them.
+   */
+  fetched?: Array<FetchedItem & { at: string }>;
+  /** How the search index cuts text into passages here, so the drive's entries match its own. */
+  chunk?: ChunkOptions;
 }
 
 export function prepareDriveDatabase(
@@ -97,6 +160,7 @@ export function prepareDriveDatabase(
         `INSERT INTO storage_locations (id, name, path, kind, is_default, status, created_at, updated_at)
          VALUES (?, ?, ?, 'external', 1, 'available', ?, ?)`,
       ).run(contents.locationId, contents.locationName, contents.locationPath, now, now);
+      insertFetched(db, contents, now);
       writeBaseline(db, { madeFrom: contents.madeFrom, writtenAt: now });
 
       // A full-text index keeps the words of a deleted row in its own tables until its
