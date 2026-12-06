@@ -645,6 +645,43 @@ describe("writing a portable drive", () => {
     expect(fs.existsSync(path.join(drive, kept[0]!, "outpost.db"))).toBe(true);
   });
 
+  it("clears its own temporary files a stopped write left on the drive, and nothing that only looks like one", async () => {
+    const { app, drive } = await setup();
+    await app.api("POST", "/api/portable/build", request(drive));
+    await app.ctx.jobs.whenIdle();
+    const uuid = (n: number) => `0b6f1c2e-5a4d-4e3b-9c8d-${String(n).padStart(12, "0")}`;
+    const put = (rel: string, content = "left") => {
+      fs.mkdirSync(path.dirname(path.join(drive, rel)), { recursive: true });
+      fs.writeFileSync(path.join(drive, rel), content);
+    };
+    // Outpost's own, left by a write stopped part-way.
+    const own = [
+      `.README.txt.${uuid(1)}.tmp`,
+      `.outpost-portable.json.${uuid(2)}.tmp`,
+      `library/..outpost-location.json.${uuid(3)}.tmp`,
+      `library/..outpost-fetched.json.${uuid(4)}.tmp`,
+      `runtime/win-x64/.node.exe.${uuid(5)}.tmp`,
+      `library/collections/files/.guide.pdf.fetch.json.${uuid(6)}.tmp`,
+    ];
+    for (const rel of own) put(rel);
+    // Not Outpost's: a name it does not write, a name not its pattern, a folder, and a link.
+    const outside = path.join(app.dir, "outside.txt");
+    fs.writeFileSync(outside, "the person's");
+    const theirs = [`.notes.txt.${uuid(7)}.tmp`, `.README.txt.backup.tmp`, `library/collections/files/.guide.pdf.${uuid(8)}.tmp`];
+    for (const rel of theirs) put(rel, "mine");
+    fs.mkdirSync(path.join(drive, `.start-outpost.sh.${uuid(9)}.tmp`));
+    fs.symlinkSync(outside, path.join(drive, `.Start Outpost.bat.${uuid(10)}.tmp`));
+
+    const again = await app.api("POST", "/api/portable/build", request(drive, { replaceExisting: true }));
+    await app.ctx.jobs.whenIdle();
+    expect((await app.api("GET", `/api/jobs/${again.body.job.id}`)).body.job.state).toBe("succeeded");
+    for (const rel of own) expect(fs.existsSync(path.join(drive, rel)), rel).toBe(false);
+    for (const rel of theirs) expect(fs.readFileSync(path.join(drive, rel), "utf8"), rel).toBe("mine");
+    expect(fs.statSync(path.join(drive, `.start-outpost.sh.${uuid(9)}.tmp`)).isDirectory()).toBe(true);
+    expect(fs.lstatSync(path.join(drive, `.Start Outpost.bat.${uuid(10)}.tmp`)).isSymbolicLink()).toBe(true);
+    expect(fs.readFileSync(outside, "utf8")).toBe("the person's");
+  });
+
   it("puts the reader on the drive where one exists, and says where it does not", async () => {
     const { app, drive } = await setup();
     const cached = kiwixCachePath(app.ctx.config.dataDir, "darwin-arm64");

@@ -32,6 +32,7 @@ import {
   CREATE_NEW_NO_FOLLOW,
   isInside,
   openRegularFile,
+  ownTemporaryFor,
   readRegularFile,
   resolveInside,
   resolveInsideReal,
@@ -49,6 +50,8 @@ import { prepareDriveDatabase } from "./database.ts";
 import {
   classifyFetchFailure,
   FAT32_LIMIT,
+  FETCH_FOLDERS,
+  FETCH_RECORD,
   fetchOne,
   fileSystemOf,
   isFetchable,
@@ -267,6 +270,50 @@ async function assertSameDrive(target: string, recorded: DriveIdentity): Promise
   const now = await driveIdentityOf(target).catch(() => undefined);
   const same = now !== undefined && (recorded.marker !== null ? now.marker === recorded.marker : now.dev === recorded.dev);
   if (!same) throw new PermanentJobError(NOT_THE_DRIVE, "storage_unavailable");
+}
+
+/**
+ * Removes the temporary files a write stopped part-way left on the drive (`writeOwnFile`, `copyIntoPlace`): only
+ * regular files, never a link or a folder, named exactly `.<name>.<uuid>.tmp` beside a name Outpost writes in that
+ * folder. Nothing of a person's has that name, and nothing else on the drive is looked at.
+ */
+async function removeOwnTemporaries(target: string): Promise<void> {
+  type IsOwn = (name: string, siblings: string[]) => boolean;
+  const ownNames: Array<[string, IsOwn]> = [
+    [
+      "",
+      (name) => [WRITING_MARKER, MANIFEST, "README.txt", "Start Outpost.command", "Start Outpost.bat", "start-outpost.sh"].includes(name),
+    ],
+    ["library", (name) => name === LOCATION_MARKER || name === FETCH_RECORD],
+    ...PORTABLE_PLATFORMS.map((platform): [string, IsOwn] => [
+      path.join("runtime", platform),
+      (name) => [binaryName(platform), "kiwix-serve", "kiwix-serve.exe"].includes(name),
+    ]),
+    // A download's note, `<file>.fetch.json`; one with a long name is cut to 80 characters in the temporary name.
+    ...FETCH_FOLDERS.map((folder): [string, IsOwn] => [
+      path.join("library", folder),
+      (name, siblings) =>
+        name.endsWith(".fetch.json") ||
+        (name.length === 80 && siblings.some((sibling) => sibling.startsWith(name) && /\.(fetch\.json|part)$/.test(sibling))),
+    ]),
+  ];
+  for (const [folder, isOwn] of ownNames) {
+    let where: string;
+    try {
+      where = resolveInsideReal(target, folder);
+    } catch {
+      continue;
+    }
+    const entries = await fs.promises.readdir(where, { withFileTypes: true }).catch(() => [] as fs.Dirent[]);
+    const names = entries.map((entry) => entry.name);
+    for (const entry of entries) {
+      const forName = ownTemporaryFor(entry.name);
+      if (forName === null || !entry.isFile() || !isOwn(forName, names)) continue;
+      // Looked at again by its own name, without following it: only a regular file goes.
+      const file = path.join(where, entry.name);
+      if ((await fs.promises.lstat(file).catch(() => undefined))?.isFile()) await fs.promises.unlink(file).catch(() => undefined);
+    }
+  }
 }
 
 async function readManifest(target: string): Promise<DriveManifest | undefined> {
@@ -758,6 +805,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       const relative = path.join(...parts);
       return path.join(resolveInsideReal(target, path.dirname(relative)), path.basename(relative));
     };
+    await removeOwnTemporaries(target);
     if (!gathered.manifest) await writeOwnFile(onDrive(WRITING_MARKER), `${JSON.stringify({ startedAt: Date.now() })}\n`);
     await fs.promises.mkdir(onDrive("library"), { recursive: true });
     // The drive's library marker, made first of all on a new drive: it tells this drive from any other when the write
