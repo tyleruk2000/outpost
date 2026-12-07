@@ -112,6 +112,22 @@ describe("heights out of reach, from kept terrain", () => {
     expect(wrong.body.error.message).toMatch(/repeater/);
   });
 
+  it("takes the allowance for what stands round the other radio off the reach, as the server does", async () => {
+    const storage = new FakeCacheStorage();
+    await keptArea(storage);
+    const path = `/api/maps/sight-range?at=${latOf(TY + 0.5)},${lonOf(TX + 0.5)}&aerial=15&station=1.5&radio=vhf`;
+    const open = (await ask(storage, path)).body as SightRange;
+    expect(JSON.stringify((await ask(storage, `${path}&surroundings=open`)).body)).toBe(JSON.stringify(open));
+    const town = (await ask(storage, `${path}&surroundings=urban`)).body as SightRange;
+    expect(town.reach!.surroundings).toBe("urban");
+    expect(town.reach!.clutterDb).toBeCloseTo(14.7, 1);
+    for (const [index, meters] of town.reach!.furthestMeters.entries())
+      expect(meters).toBeLessThanOrEqual(open.reach!.furthestMeters[index]!);
+    const wrong = await ask(storage, `${path}&surroundings=forest`);
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.error.message).toMatch(/suburban/);
+  });
+
   it("takes the extent of the kept terrain from the areas kept with it", () => {
     const area = (bbox: [number, number, number, number], zoom: number) => ({
       kind: "area" as const,

@@ -159,6 +159,33 @@ radio's usual figures; ground in sight is the surest part, and reach over a ridg
 calculation. The strengths follow ITU-R P.526 (Bullington) and have not yet been checked
 against signals measured in the field.
 
+#### Surroundings
+
+With a radio chosen, **Surroundings** (under the radio) says what stands round the other radio:
+**Open ground** (the default, so figures from before do not change), **Houses or trees** or
+**Town**. The reach above is worked out over bare ground: the diffraction model counts the
+shape of the ground but not buildings or trees, so in a town it reads too strong (checked
+against Longley-Rice on 56 real paths, the path loss agrees on average, mean -0.6 dB, but
+neither counts clutter). Choosing houses or trees, or a town, takes an allowance off every
+margin before the strengths, shares, typical and furthest range are worked out, so the reach
+never grows. The card's line of assumptions says how much ("Allows 11 dB for houses or trees
+round the other radio (ITU-R P.2108)").
+
+The allowance is ITU-R P.2108-1 section 3.1, the height-gain terminal correction, taken once at
+the other radio's end (at its height above the ground, not at your aerial), with a street 27 m
+wide and clutter 10 m high for houses or trees and 15 m for a town. At or above the clutter's
+height nothing is taken. For a handheld at 1.5 m that is about 11 dB (houses or trees) and 15 dB
+(town) on 2 m, and 16 and 19 dB on 70 cm. The recommendation starts at 30 MHz; CB at 27 MHz is
+given the same sum, so for CB it is rougher still. It is one figure for the whole map, chosen
+by you: it is not read from the map's land cover, and a reach that crosses town and moor alike
+is given the same allowance throughout. Open ground allows nothing: the ground itself is
+already counted.
+
+The choice is remembered with the radio, carried in a shared link (`surroundings=urban`; a link
+without it is open ground), said in the printed map's note and in the GPX and KML description.
+A repeater's card offers the same choice when it shows a handheld's reach, for what stands
+round the handheld. The household book's repeater maps stay on open ground.
+
 **Why this shape** stays line of sight; where the place looked at is out of sight but within
 the reach, it says so ("Out of sight, but a 2 m handheld should still reach here: weak").
 **Line of sight only** shades only the ground in strict line of sight, as the range did

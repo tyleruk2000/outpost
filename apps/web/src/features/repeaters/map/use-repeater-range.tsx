@@ -19,12 +19,14 @@
  * again), each outline drawn as its answer comes; moving or zooming the map asks nothing.
  */
 import {
+  clutterAllowanceDb,
   RANGE_BEARINGS,
   RANGE_MAX_HEIGHT_METERS,
   RANGE_MAX_METERS,
   RANGE_STATIONS,
   type RangeRadioId,
   REPEATER_END,
+  type ReachSurroundings,
   type RepeaterDetailResponse,
   type RepeaterDto,
   rangeRadio,
@@ -35,7 +37,8 @@ import { ChevronDown, ChevronRight, ChevronUp, CircleAlert, X } from "lucide-rea
 import { type ReactNode, type Ref, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { Segmented, Spinner, Switch } from "@/components/ui/misc";
+import { Field } from "@/components/ui/input";
+import { Segmented, Select, Spinner, Switch } from "@/components/ui/misc";
 import { useReachRamp, useShadeColour, useStoredState } from "@/features/maps/hooks";
 import { readStored } from "@/features/maps/lib/view";
 import type { MapEngine } from "@/features/maps/map/engine";
@@ -73,9 +76,12 @@ import {
   readRange,
   repeaterBandName,
   repeaterRadio,
+  SURROUNDINGS_CHOICES,
+  SURROUNDINGS_HINT,
   setRangesShown,
   shadesOf,
   stationOf,
+  surroundingsWords,
 } from "./range";
 import { RangeKey } from "./range-key";
 
@@ -105,16 +111,32 @@ type Placed = Pick<RepeaterDto, "id" | "callsign" | "lat" | "lon" | "antennaMete
 /**
  * A repeater's range as asked of the server: with a radio, that handheld's reach into the repeater (`far=repeater`) as
  * well as the line of sight. Its key is the line of sight's with the radio and "repeater" after it, apart from a point's
- * reach with the same radio (`use-range-lines.ts`), which is to a set of its own kind.
+ * reach with the same radio (`use-range-lines.ts`), which is to a set of its own kind; and the surroundings after that,
+ * where they are not open ground.
  */
-function sightRangeQuery(at: { lat: number; lon: number } | null, aerial: number, station: number, radio: RangeRadioId | null = null) {
+function sightRangeQuery(
+  at: { lat: number; lon: number } | null,
+  aerial: number,
+  station: number,
+  radio: RangeRadioId | null = null,
+  surroundings: ReachSurroundings = "open",
+) {
   const where = at ? `${at.lat.toFixed(5)},${at.lon.toFixed(5)}` : "";
+  const round = radio && surroundings !== "open" ? surroundings : null;
   return {
-    queryKey: radio ? ["maps", "sight-range", where, aerial, station, radio, "repeater"] : ["maps", "sight-range", where, aerial, station],
+    queryKey: radio
+      ? ["maps", "sight-range", where, aerial, station, radio, "repeater", ...(round ? [round] : [])]
+      : ["maps", "sight-range", where, aerial, station],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       api.get<SightRange>(
         "/api/maps/sight-range",
-        { at: where, aerial: String(aerial), station: String(station), ...(radio ? { radio, far: "repeater" } : {}) },
+        {
+          at: where,
+          aerial: String(aerial),
+          station: String(station),
+          ...(radio ? { radio, far: "repeater" } : {}),
+          ...(round ? { surroundings: round } : {}),
+        },
         signal,
       ),
     enabled: Boolean(at),
@@ -124,8 +146,14 @@ function sightRangeQuery(at: { lat: number; lon: number } | null, aerial: number
   };
 }
 
-export function useSightRange(at: { lat: number; lon: number } | null, aerial: number, station: number, radio: RangeRadioId | null = null) {
-  return useQuery(sightRangeQuery(at, aerial, station, radio));
+export function useSightRange(
+  at: { lat: number; lon: number } | null,
+  aerial: number,
+  station: number,
+  radio: RangeRadioId | null = null,
+  surroundings: ReachSurroundings = "open",
+) {
+  return useQuery(sightRangeQuery(at, aerial, station, radio, surroundings));
 }
 
 // Kept outside the hook: with a stable `combine`, each list keeps its identity until an answer changes, so the
@@ -193,7 +221,9 @@ export function useRepeaterRange({
   const chosen = useQueries({ queries: (visible ? prefs.chosen : []).map(repeaterQuery), combine: chosenRepeaters });
   const placedChosen = chosen.flatMap(({ repeater: one }) => (isPlaced(one) ? [one] : []));
   const outlines = useQueries({
-    queries: placedChosen.map((one) => sightRangeQuery(one, one.antennaMeters ?? assumed, station.meters, repeaterRadio(one, prefs))),
+    queries: placedChosen.map((one) =>
+      sightRangeQuery(one, one.antennaMeters ?? assumed, station.meters, repeaterRadio(one, prefs), prefs.surroundings),
+    ),
     combine: outlinesOf,
   });
   const names = placedChosen.map((one) => one.callsign).join("\n");
@@ -256,7 +286,7 @@ export function useRepeaterRange({
   const id = repeater?.id;
   const on = Boolean(id && prefs.chosen.includes(id));
   const radio = repeater ? repeaterRadio(repeater, prefs) : null;
-  const range = useSightRange(on && visible ? placed : null, repeater?.antennaMeters ?? assumed, station.meters, radio);
+  const range = useSightRange(on && visible ? placed : null, repeater?.antennaMeters ?? assumed, station.meters, radio, prefs.surroundings);
   // As the map draws it: the reach where the answer carries one.
   const answer = range.data ? drawnRange(range.data) : undefined;
   const shown = on ? answer : undefined;
@@ -440,6 +470,14 @@ function RangeControl({
     : prefs.reach
       ? `Line of sight only: no handheld is modelled for ${band ? `the ${band} band` : "its band"}.`
       : "Line of sight only.";
+  // What is allowed for round the handheld: as the answer says it, or as it will be while it is worked out.
+  const clutter = handheld
+    ? surroundingsWords(
+        prefs.surroundings,
+        answer?.reach?.clutterDb ?? clutterAllowanceDb(prefs.surroundings, handheld.frequencyMHz, station.meters),
+        "the handheld",
+      )
+    : null;
   return (
     <section ref={ref} aria-label="Estimated range" className="mt-3 border-t border-border pt-2.5">
       <div className="flex items-center gap-3">
@@ -478,6 +516,18 @@ function RangeControl({
             onChange={(next) => onPrefs((current) => ({ ...current, station: next }))}
             options={STATION_OPTIONS}
           />
+          {handheld ? (
+            <Field label="Surroundings" hint={SURROUNDINGS_HINT} className="max-w-80">
+              {(ids) => (
+                <Select
+                  {...ids}
+                  value={prefs.surroundings}
+                  onChange={(next) => onPrefs((current) => ({ ...current, surroundings: next }))}
+                  options={SURROUNDINGS_CHOICES.map(({ value, label }) => ({ value, label }))}
+                />
+              )}
+            </Field>
+          ) : null}
           {aerial.listed ? null : (
             <div className="max-w-44">
               <NumberField
@@ -491,8 +541,9 @@ function RangeControl({
             </div>
           )}
           <p className="tabular text-small text-ink-muted">
-            {what} {handheld ? `${radioAssumptions(handheld, "repeater")}. ` : ""}Repeater aerial {formatHeight(aerial.meters)} above the
-            ground, {aerial.listed ? "as listed" : "assumed: its list gives no height"}. {station.name} {formatHeight(station.meters)}:{" "}
+            {what} {handheld ? `${radioAssumptions(handheld, "repeater")}. ` : ""}
+            {clutter ? `${clutter}. ` : ""}Repeater aerial {formatHeight(aerial.meters)} above the ground,{" "}
+            {aerial.listed ? "as listed" : "assumed: its list gives no height"}. {station.name} {formatHeight(station.meters)}:{" "}
             {station.about}. Out to {formatReach(RANGE_MAX_METERS)}.
           </p>
           {handheld && range.data && !reached && range.data.coverage !== "none" ? (

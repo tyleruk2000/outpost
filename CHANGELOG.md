@@ -893,6 +893,16 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Changed
 
+- **A radio's reach can allow for buildings and trees round the other radio** (owner's
+  decision, 7 December). The reach is worked out over bare ground, so in a town it read too
+  strong. With a radio chosen, **Surroundings** offers **Open ground** (the default, so figures
+  do not change), **Houses or trees** or **Town**; the last two take an allowance off every
+  margin (ITU-R P.2108-1 §3.1 at the other radio's height: about 11 and 15 dB on 2 m for a
+  handheld, 16 and 19 dB on 70 cm), so the reach never grows, and the card says how much. The
+  same choice is on a repeater's card with a handheld's reach. It is remembered, in shared
+  links, the printed map's note and the GPX and KML description; the API takes `surroundings`
+  and says `surroundings` and `clutterDb` in the reach. One figure for the whole map, not read
+  from land cover. The household book stays on open ground.
 - **A repeater's estimated range is a handheld's reach into it** (owner's request, 7
   December: the ranges did not take the new radio range). On the Maps screen a repeater on 2 m
   or 70 cm shows where a typical 2 m or 70 cm handheld (by its output frequency) should get

@@ -18,7 +18,9 @@
  * at the same point are quick, and while they are worked out the last answer stays on the map, faded.
  */
 import {
+  clutterAllowanceDb,
   isRangeRadioId,
+  isReachSurroundings,
   RANGE_BEARINGS,
   RANGE_MAX_HEIGHT_METERS,
   RANGE_MAX_METERS,
@@ -26,6 +28,7 @@ import {
   RANGE_STATIONS,
   type RangeRadioId,
   type RangeStationId,
+  type ReachSurroundings,
   rangeRadio,
   type SightRange,
 } from "@outpost/shared";
@@ -47,7 +50,10 @@ import {
   radioAssumptions,
   rangeFitBounds,
   readRange,
+  SURROUNDINGS_CHOICES,
+  SURROUNDINGS_HINT,
   stationOf,
+  surroundingsWords,
 } from "@/features/repeaters/map/range";
 import { RangeKey } from "@/features/repeaters/map/range-key";
 import { errorMessage } from "@/lib/api";
@@ -83,12 +89,15 @@ export interface PointRangePrefs {
   station: RangeStationId;
   /** The radio whose reach is shaded, or null for line of sight only. */
   radio: RangeRadioId | null;
+  /** What stands round the other radio, an allowance taken off the reach (`REACH_SURROUNDINGS`); open ground, none. */
+  surroundings: ReachSurroundings;
 }
 
 export const DEFAULT_POINT_RANGE_PREFS: PointRangePrefs = {
   aerial: POINT_AERIAL_DEFAULT_METERS,
   station: "handheld",
   radio: POINT_RADIO_DEFAULT,
+  surroundings: "open",
 };
 
 const isAerial = (value: unknown): value is number =>
@@ -101,11 +110,13 @@ export const isPointRangePrefs = (value: unknown): value is PointRangePrefs =>
   isAerial((value as PointRangePrefs).aerial) &&
   isStation((value as PointRangePrefs).station) &&
   "radio" in value &&
-  ((value as PointRangePrefs).radio === null || isRangeRadioId((value as PointRangePrefs).radio));
+  ((value as PointRangePrefs).radio === null || isRangeRadioId((value as PointRangePrefs).radio)) &&
+  isReachSurroundings((value as PointRangePrefs).surroundings);
 
 /**
  * What is stored, made into the present shape. Before the radio was chosen only the heights were kept: they are kept,
- * and the radio is the default one, since the range was found far too strict as line of sight alone.
+ * and the radio is the default one, since the range was found far too strict as line of sight alone. A radio chosen
+ * (line of sight only among them) is kept, and before surroundings could be chosen it was open ground.
  */
 export function migratePointRangePrefs(value: unknown): PointRangePrefs {
   if (isPointRangePrefs(value)) return value;
@@ -113,7 +124,11 @@ export function migratePointRangePrefs(value: unknown): PointRangePrefs {
   return {
     aerial: isAerial(old.aerial) ? old.aerial : DEFAULT_POINT_RANGE_PREFS.aerial,
     station: isStation(old.station) ? old.station : DEFAULT_POINT_RANGE_PREFS.station,
-    radio: isRangeRadioId(old.radio) ? old.radio : DEFAULT_POINT_RANGE_PREFS.radio,
+    radio:
+      isRangeRadioId(old.radio) || ("radio" in old && old.radio === null)
+        ? (old.radio as RangeRadioId | null)
+        : DEFAULT_POINT_RANGE_PREFS.radio,
+    surroundings: isReachSurroundings(old.surroundings) ? old.surroundings : DEFAULT_POINT_RANGE_PREFS.surroundings,
   };
 }
 
@@ -129,7 +144,8 @@ export interface PointRangeAt {
 
 /**
  * The address that opens the map at a point with its range drawn, worked out with these heights and this radio: what
- * the QR code holds. Line of sight only has no `radio`, as every link did before a radio could be chosen.
+ * the QR code holds. Line of sight only has no `radio`, as every link did before a radio could be chosen; open ground
+ * has no `surroundings`, as every link did before they could be chosen.
  */
 export function pointRangePath(at: PointRangeAt, heights: PointRangePrefs): string {
   const params = new URLSearchParams({
@@ -140,13 +156,15 @@ export function pointRangePath(at: PointRangeAt, heights: PointRangePrefs): stri
     station: heights.station,
   });
   if (heights.radio) params.set("radio", heights.radio);
+  if (heights.radio && heights.surroundings !== "open") params.set("surroundings", heights.surroundings);
   if (at.name) params.set("name", at.name);
   return `/maps?${params.toString()}`;
 }
 
 /**
  * The point, name, heights and radio of a range from an address made by `pointRangePath`, or null if it holds none. A
- * link with no radio (every link made before one could be chosen) is line of sight only, so it shows what it showed.
+ * link with no radio (every link made before one could be chosen) is line of sight only, so it shows what it showed;
+ * one with no surroundings is open ground.
  */
 export function readPointRangePath(params: URLSearchParams): PointRangeAt | null {
   const aerialText = params.get("range");
@@ -160,8 +178,14 @@ export function readPointRangePath(params: URLSearchParams): PointRangeAt | null
   if (!(aerialText !== "" && aerial >= 0 && aerial <= RANGE_MAX_HEIGHT_METERS)) return null;
   if (!isStation(station)) return null;
   if (radio !== null && !isRangeRadioId(radio)) return null;
+  const surroundings = params.get("surroundings") ?? "open";
+  if (!isReachSurroundings(surroundings)) return null;
   const name = params.get("name")?.trim().slice(0, 120);
-  return { position: { lat, lon }, ...(name ? { name } : {}), heights: { aerial, station, radio } };
+  return {
+    position: { lat, lon },
+    ...(name ? { name } : {}),
+    heights: { aerial, station, radio, surroundings: radio ? surroundings : "open" },
+  };
 }
 
 /** The choice of radio: line of sight only, then each radio by name. */
@@ -214,16 +238,35 @@ export function usePointRange({
   const settled = useDebounced(prefs, POINT_RANGE_SETTLE_MS);
   const [given, setGiven] = useState<PointRangePrefs | null>(null);
   const asked =
-    given !== null && given.aerial === prefs.aerial && given.station === prefs.station && given.radio === prefs.radio ? given : settled;
+    given !== null &&
+    given.aerial === prefs.aerial &&
+    given.station === prefs.station &&
+    given.radio === prefs.radio &&
+    given.surroundings === prefs.surroundings
+      ? given
+      : settled;
   const station = stationOf(prefs.station);
   const chosenRadio = prefs.radio ? rangeRadio(prefs.radio) : null;
-  const range = useStreamedSightRange(at?.position ?? null, asked.aerial, stationOf(asked.station).meters, asked.radio);
+  const range = useStreamedSightRange(
+    at?.position ?? null,
+    asked.aerial,
+    stationOf(asked.station).meters,
+    asked.radio,
+    asked.radio ? asked.surroundings : "open",
+  );
   // The answer for the heights asked, not one kept on the map while they are worked out.
   const answer = range.stale ? undefined : range.data;
   // What is drawn and said of it: with a radio, its reach in the place of the ground in sight (`drawnRange`). An older
   // server that knows no radio gives none, and line of sight is drawn and said, as before.
   const shown = answer ? drawnRange(answer) : undefined;
   const reached = shown ? isReachDrawn(shown) : false;
+  // What is allowed for round the other radio: as the answer says it, or as it will be while it is worked out.
+  const clutter = chosenRadio
+    ? surroundingsWords(
+        prefs.surroundings,
+        shown?.reach?.clutterDb ?? clutterAllowanceDb(prefs.surroundings, chosenRadio.frequencyMHz, station.meters),
+      )
+    : null;
 
   // Once the outline is known, all of it is brought into view, clear of the card; again for another radio, whose reach
   // can be much further or nearer than the last.
@@ -231,7 +274,7 @@ export function usePointRange({
   const fitted = useRef<string | null>(null);
   useEffect(() => {
     if (!engine || !shown || !at) return;
-    const key = `${at.position.lat},${at.position.lon},${shown.reach?.radio ?? ""}`;
+    const key = `${at.position.lat},${at.position.lon},${shown.reach?.radio ?? ""},${shown.reach?.surroundings ?? ""}`;
     if (fitted.current === key) return;
     fitted.current = key;
     const clearBottom = (card.current?.closest(".outpost-map-card")?.getBoundingClientRect().height ?? 0) + 16;
@@ -408,7 +451,7 @@ export function usePointRange({
               name: name === "Estimated range" ? "this range" : `the range from ${name}`,
               outpostPath: pointRangePath(at, prefs),
               geo: at.position,
-              outpostNote: `It opens the map at the point with the range drawn, worked out there for ${chosenRadio ? `a ${chosenRadio.name} with ` : ""}your aerial at ${formatHeight(prefs.aerial)} and ${station.name.toLowerCase()} at the other end${chosenRadio ? "" : ", line of sight only"}.`,
+              outpostNote: `It opens the map at the point with the range drawn, worked out there for ${chosenRadio ? `a ${chosenRadio.name} with ` : ""}your aerial at ${formatHeight(prefs.aerial)} and ${station.name.toLowerCase()} at the other end${chosenRadio ? "" : ", line of sight only"}${clutter ? `, among ${SURROUNDINGS_CHOICES.find((each) => each.value === prefs.surroundings)!.words}` : ""}.`,
             }}
           />
           {/* The range itself, for other map apps (the ground in sight or within reach, the outline, the typical circle): made here from the answer on screen. */}
@@ -481,6 +524,18 @@ export function usePointRange({
                 />
               )}
             </Field>
+            {chosenRadio ? (
+              <Field label="Surroundings" hint={SURROUNDINGS_HINT} className="max-w-80">
+                {(ids) => (
+                  <Select
+                    {...ids}
+                    value={prefs.surroundings}
+                    onChange={(next) => setPrefs((current) => ({ ...current, surroundings: next }))}
+                    options={SURROUNDINGS_CHOICES.map(({ value, label }) => ({ value, label }))}
+                  />
+                )}
+              </Field>
+            ) : null}
             {chosenRadio && answer && !reached && answer.coverage !== "none" ? (
               <p className="text-small text-ink-muted">
                 This Outpost's server worked out line of sight only, so that is what is shown. Updating Outpost adds the radio's reach.
@@ -505,9 +560,9 @@ export function usePointRange({
               />
             </div>
             <p className="tabular text-small text-ink-muted">
-              {chosenRadio ? `${chosenRadio.name}.` : "Line of sight only."} Your aerial {formatHeight(prefs.aerial)} above the ground here
-              (1.5 m is a radio held in the hand; give a mast's height if it is on one). {station.name} {formatHeight(station.meters)}:{" "}
-              {station.about}. Out to {formatReach(RANGE_MAX_METERS)}.
+              {chosenRadio ? `${chosenRadio.name}.` : "Line of sight only."} {clutter ? `${clutter}. ` : ""}Your aerial{" "}
+              {formatHeight(prefs.aerial)} above the ground here (1.5 m is a radio held in the hand; give a mast's height if it is on one).{" "}
+              {station.name} {formatHeight(station.meters)}: {station.about}. Out to {formatReach(RANGE_MAX_METERS)}.
             </p>
 
             <details className="group">

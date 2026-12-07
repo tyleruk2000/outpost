@@ -11,7 +11,8 @@
  * 100 km) the answer says the ground beyond is not known, as the server does at the edge
  * of its terrain. A radio named (`radio`) is worked out here too, by the same sums, so
  * the reach is the same out of reach as in it, and with it what stands at the far end
- * (`far=repeater`, a handheld's reach into a repeater). Plain functions on a `CacheStorage`, so
+ * (`far=repeater`, a handheld's reach into a repeater) and what stands round the other radio
+ * (`surroundings`, an allowance for buildings and trees). Plain functions on a `CacheStorage`, so
  * they can be tested without a worker.
  */
 import {
@@ -21,11 +22,13 @@ import {
   type HeightTile,
   isRangeRadioId,
   isReachFarEnd,
+  isReachSurroundings,
   type PointHeight,
   pointHeightFrom,
   RANGE_MAX_HEIGHT_METERS,
   RANGE_RADIO_IDS,
   REACH_FAR_ENDS,
+  REACH_SURROUNDINGS,
   type SightRange,
   type TerrainExtent,
   terrariumHeights,
@@ -141,6 +144,17 @@ export async function answerFromKept(url: URL, storage: CacheStorage): Promise<R
         { error: { code: "bad_request", message: `\`far\` is what stands at the far end of a reach: ${REACH_FAR_ENDS.join(", ")}.` } },
         400,
       );
+    const surroundings = url.searchParams.get("surroundings");
+    if (surroundings !== null && !isReachSurroundings(surroundings))
+      return json(
+        {
+          error: {
+            code: "bad_request",
+            message: `\`surroundings\` is what stands round the other radio: ${REACH_SURROUNDINGS.join(", ")}.`,
+          },
+        },
+        400,
+      );
     const kept = await keptSampler(storage);
     const shed = await computeViewshed(
       kept?.sampler ?? createTileSampler({ terrain: () => null, getTile: async () => null }),
@@ -148,8 +162,8 @@ export async function answerFromKept(url: URL, storage: CacheStorage): Promise<R
       at,
       aerial,
       station,
-      // What stands at the far end, as the server reads it: only with a radio.
-      radio !== null ? { radio, ...(far !== null ? { far } : {}) } : {},
+      // What stands at either end, as the server reads it: only with a radio.
+      radio !== null ? { radio, ...(far !== null ? { far } : {}), ...(surroundings !== null ? { surroundings } : {}) } : {},
     );
     const range: SightRange = shed.range;
     return json(range);

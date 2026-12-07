@@ -27,7 +27,16 @@ import {
   smoothRangeMeters,
   typicalRangeMeters,
 } from "./radio-range.ts";
-import { type RadioReachOf, type RangeRadioId, type ReachFarEnd, radioReachOf, sightRangeReach } from "./radio-reach.ts";
+import {
+  type RadioReachOf,
+  type RangeRadioId,
+  type ReachEnds,
+  type ReachFarEnd,
+  type ReachSurroundings,
+  radioReachOf,
+  reachEndsOf,
+  sightRangeReach,
+} from "./radio-reach.ts";
 import type { ElevationSampler, StopSignal } from "./terrain-sampler.ts";
 
 const DEG = Math.PI / 180;
@@ -90,7 +99,8 @@ export function positionsAlong(at: RoutePoint, bearings: number, distances: Floa
  * station is in sight when the slope up to it is at least the steepest slope up to any ground nearer in.
  *
  * With a radio named, `reach` is where that radio would still reach as well (`radioReachOf`): worked out beside the
- * line of sight, which is the same with or without it; with `far`, where it would get into what `far` names.
+ * line of sight, which is the same with or without it; with `far`, where it would get into what `far` names; with
+ * `surroundings`, less the allowance for what stands round the station.
  */
 export function viewshedOf(input: {
   groundMeters: number;
@@ -102,6 +112,7 @@ export function viewshedOf(input: {
   earthFactor?: number;
   radio?: RangeRadioId;
   far?: ReachFarEnd;
+  surroundings?: ReachSurroundings;
 }): { bits: Uint8Array; bearings: SightRangeBearing[]; shares: SightRange["shares"]; hiddenShare: number; reach?: RadioReachOf } {
   const { distances, heights, bearings: count } = input;
   const samples = distances.length;
@@ -168,7 +179,7 @@ export function viewshedOf(input: {
     bearings: answer,
     shares: within.map((share) => ({ withinMeters: share.meters, share: share.known > 0 ? round(share.seen / share.known, 3) : null })),
     hiddenShare: inside > 0 ? round(hidden / inside, 3) : 0,
-    ...(input.radio ? { reach: radioReachOf({ ...input, radio: input.radio, ...(input.far ? { far: input.far } : {}) }) } : {}),
+    ...(input.radio ? { reach: radioReachOf({ ...input, radio: input.radio, ...reachEndsOf(input) }) } : {}),
   };
 }
 
@@ -269,7 +280,8 @@ export async function readRangeGround(
  * terrain, the smooth-Earth horizon. Over ground read only part of the way out (`filled` short of every sample) it is
  * the range out to there: the same answer for that ground as the whole would give, since each bearing is worked
  * outward, with `maxMeters` and `bands` saying how far it goes. With a radio named the answer has its `reach` too, and
- * with `far` as well (only with a radio) that reach is into what `far` names (`REACH_FAR_ENDS`).
+ * with `ends` as well (only with a radio) that reach is into what `ends.far` names (`REACH_FAR_ENDS`), less the
+ * allowance for what stands round the station (`ends.surroundings`); open ground is as if none were given.
  */
 export function rangeFromGround(
   ground: RangeGround | null,
@@ -277,8 +289,9 @@ export function rangeFromGround(
   aerialMeters: number,
   stationMeters: number,
   radio?: RangeRadioId,
-  far?: ReachFarEnd,
+  given?: ReachEnds,
 ): Viewshed {
+  const ends = radio ? reachEndsOf(given) : {};
   const horizonMeters = Math.round(smoothRangeMeters(aerialMeters, stationMeters));
   const samples = ground?.distances.length ?? 0;
   const filled = ground ? Math.min(ground.filled, samples) : 0;
@@ -305,7 +318,7 @@ export function rangeFromGround(
         typicalMeters: null,
         hiddenShare: null,
         terrain: null,
-        ...(radio ? { reach: sightRangeReach(radio, null, far) } : {}),
+        ...(radio ? { reach: sightRangeReach(radio, null, ends, stationMeters) } : {}),
       },
     };
   }
@@ -324,7 +337,7 @@ export function rangeFromGround(
     distances,
     heights,
     ...(radio ? { radio } : {}),
-    ...(radio && far ? { far } : {}),
+    ...ends,
   });
   return {
     distances,
@@ -342,7 +355,7 @@ export function rangeFromGround(
       typicalMeters: typicalRangeMeters(shed.bearings),
       hiddenShare: shed.hiddenShare,
       terrain: ground.terrain,
-      ...(radio ? { reach: sightRangeReach(radio, shed.reach ?? null, far) } : {}),
+      ...(radio ? { reach: sightRangeReach(radio, shed.reach ?? null, ends, stationMeters) } : {}),
     },
   };
 }
@@ -353,14 +366,7 @@ export async function computeViewshed(
   at: RoutePoint,
   aerialMeters: number,
   stationMeters: number,
-  options: { signal?: StopSignal; onBand?: (read: RangeBandRead) => void; radio?: RangeRadioId; far?: ReachFarEnd } = {},
+  options: { signal?: StopSignal; onBand?: (read: RangeBandRead) => void; radio?: RangeRadioId } & ReachEnds = {},
 ): Promise<Viewshed> {
-  return rangeFromGround(
-    await readRangeGround(sampler, terrain, at, options),
-    at,
-    aerialMeters,
-    stationMeters,
-    options.radio,
-    options.radio ? options.far : undefined,
-  );
+  return rangeFromGround(await readRangeGround(sampler, terrain, at, options), at, aerialMeters, stationMeters, options.radio, options);
 }

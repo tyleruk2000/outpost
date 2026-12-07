@@ -211,7 +211,12 @@ describe("an estimated radio range from any point", () => {
         expect.anything(),
       ),
     );
-    expect(JSON.parse(localStorage.getItem("outpost.maps.pointRange")!)).toEqual({ aerial: 10, station: "roof", radio: null });
+    expect(JSON.parse(localStorage.getItem("outpost.maps.pointRange")!)).toEqual({
+      aerial: 10,
+      station: "roof",
+      radio: null,
+      surroundings: "open",
+    });
   });
 
   it("with no terrain here, says so and how far the plain horizon is, rather than a circle that looks like an answer", async () => {
@@ -348,20 +353,32 @@ describe("while the range is worked out", () => {
 describe("a shared estimated range", () => {
   it("is an address with the point, the name, both heights and the radio, read back as it was", () => {
     const at = { position: { lat: 54.4542, lon: -3.2116 }, name: "Scafell Pike" };
-    const path = pointRangePath(at, { aerial: 10, station: "roof", radio: "uhf" });
+    const path = pointRangePath(at, { aerial: 10, station: "roof", radio: "uhf", surroundings: "open" });
     expect(path).toBe("/maps?lat=54.45420&lon=-3.21160&z=12&range=10&station=roof&radio=uhf&name=Scafell+Pike");
     expect(readPointRangePath(new URL(path, "http://outpost.local").searchParams)).toEqual({
       ...at,
-      heights: { aerial: 10, station: "roof", radio: "uhf" },
+      heights: { aerial: 10, station: "roof", radio: "uhf", surroundings: "open" },
     });
     // Line of sight only is a link as every link was before a radio could be chosen.
-    const sight = pointRangePath(at, { aerial: 10, station: "roof", radio: null });
+    const sight = pointRangePath(at, { aerial: 10, station: "roof", radio: null, surroundings: "open" });
     expect(sight).toBe("/maps?lat=54.45420&lon=-3.21160&z=12&range=10&station=roof&name=Scafell+Pike");
     expect(readPointRangePath(new URL(sight, "http://outpost.local").searchParams)?.heights).toEqual({
       aerial: 10,
       station: "roof",
       radio: null,
+      surroundings: "open",
     });
+    // Surroundings other than open ground go with the radio, and come back as they went.
+    const town = pointRangePath(at, { aerial: 10, station: "roof", radio: "uhf", surroundings: "urban" });
+    expect(town).toBe("/maps?lat=54.45420&lon=-3.21160&z=12&range=10&station=roof&radio=uhf&surroundings=urban&name=Scafell+Pike");
+    expect(readPointRangePath(new URL(town, "http://outpost.local").searchParams)?.heights).toEqual({
+      aerial: 10,
+      station: "roof",
+      radio: "uhf",
+      surroundings: "urban",
+    });
+    // With line of sight only they mean nothing, and are left out.
+    expect(pointRangePath(at, { aerial: 10, station: "roof", radio: null, surroundings: "urban" })).toBe(sight);
   });
 
   it("is not read from a plain camera link or from heights or a radio that cannot be; a link from before is line of sight only", () => {
@@ -371,18 +388,26 @@ describe("a shared estimated range", () => {
     expect(read("lat=54.4&lon=-3.2&range=1.5&station=boat")).toBeNull();
     expect(read("lat=54.4&lon=-3.2&range=1.5&radio=wifi")).toBeNull();
     expect(read("lon=-3.2&range=1.5")).toBeNull();
-    expect(read("lat=54.4&lon=-3.2&range=1.5")?.heights).toEqual({ aerial: 1.5, station: "handheld", radio: null });
+    expect(read("lat=54.4&lon=-3.2&range=1.5&radio=vhf&surroundings=forest")).toBeNull();
+    expect(read("lat=54.4&lon=-3.2&range=1.5")?.heights).toEqual({ aerial: 1.5, station: "handheld", radio: null, surroundings: "open" });
+    // A link from before surroundings could be chosen is open ground.
     expect(read("lat=54.4&lon=-3.2&range=1.5&radio=meshtastic")?.heights).toEqual({
       aerial: 1.5,
       station: "handheld",
       radio: "meshtastic",
+      surroundings: "open",
     });
   });
 
   it("opened, is worked out with the heights it came with, and its QR code holds them", async () => {
     asked.mockImplementation(answer("terrain"));
     show();
-    act(() => latest.start({ position: { lat: 54.4542, lon: -3.2116 }, heights: { aerial: 10, station: "car", radio: null } }));
+    act(() =>
+      latest.start({
+        position: { lat: 54.4542, lon: -3.2116 },
+        heights: { aerial: 10, station: "car", radio: null, surroundings: "open" },
+      }),
+    );
     await screen.findByText(/^\d+% in sight within 10 km/);
     expect(streamed).toHaveBeenCalledWith(
       "/api/maps/sight-range",
@@ -394,14 +419,24 @@ describe("a shared estimated range", () => {
     await new Promise((resolve) => setTimeout(resolve, 700));
     expect(rangeCalls()).toHaveLength(1);
     // Remembered here as the heights now in use, as any change of them is.
-    expect(JSON.parse(localStorage.getItem("outpost.maps.pointRange")!)).toEqual({ aerial: 10, station: "car", radio: null });
+    expect(JSON.parse(localStorage.getItem("outpost.maps.pointRange")!)).toEqual({
+      aerial: 10,
+      station: "car",
+      radio: null,
+      surroundings: "open",
+    });
   });
 
   it("opened from a link with a radio, asks for that radio's reach at once", async () => {
     localStorage.clear();
     asked.mockImplementation(answer("terrain"));
     show();
-    act(() => latest.start({ position: { lat: 54.4542, lon: -3.2116 }, heights: { aerial: 10, station: "car", radio: "pmr446" } }));
+    act(() =>
+      latest.start({
+        position: { lat: 54.4542, lon: -3.2116 },
+        heights: { aerial: 10, station: "car", radio: "pmr446", surroundings: "open" },
+      }),
+    );
     expect(await screen.findByText(/^PMR446: (all|\d+%) in reach within 10 km/)).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 700));
     expect(rangeCalls().map(([, query]) => query)).toEqual([{ at: "54.45420,-3.21160", aerial: "10", station: "2", radio: "pmr446" }]);
@@ -410,14 +445,21 @@ describe("a shared estimated range", () => {
 
 describe("what is remembered of a point's range", () => {
   it("keeps the heights stored before a radio could be chosen, and takes the 2 m handheld as the radio", () => {
-    expect(migratePointRangePrefs({ aerial: 10, station: "roof" })).toEqual({ aerial: 10, station: "roof", radio: "vhf" });
+    expect(migratePointRangePrefs({ aerial: 10, station: "roof" })).toEqual({
+      aerial: 10,
+      station: "roof",
+      radio: "vhf",
+      surroundings: "open",
+    });
     expect(migratePointRangePrefs(null)).toEqual(DEFAULT_POINT_RANGE_PREFS);
-    expect(DEFAULT_POINT_RANGE_PREFS).toEqual({ aerial: 1.5, station: "handheld", radio: "vhf" });
+    expect(DEFAULT_POINT_RANGE_PREFS).toEqual({ aerial: 1.5, station: "handheld", radio: "vhf", surroundings: "open" });
     expect(migratePointRangePrefs({ aerial: -4, station: "boat", radio: "wifi" })).toEqual(DEFAULT_POINT_RANGE_PREFS);
-    // Line of sight only, once chosen, is kept as chosen.
-    const present = { aerial: 5, station: "car", radio: null };
+    // Line of sight only, once chosen, is kept as chosen; stored before surroundings could be chosen, open ground.
+    const before = { aerial: 5, station: "car", radio: null };
+    expect(migratePointRangePrefs(before)).toEqual({ ...before, surroundings: "open" });
+    expect(migratePointRangePrefs({ ...before, radio: "cb" })).toEqual({ ...before, radio: "cb", surroundings: "open" });
+    const present = { aerial: 5, station: "car", radio: "uhf", surroundings: "suburban" };
     expect(migratePointRangePrefs(present)).toEqual(present);
-    expect(migratePointRangePrefs({ ...present, radio: "cb" })).toEqual({ ...present, radio: "cb" });
   });
 
   it("opens with the heights stored before, asked with the 2 m handheld", async () => {
@@ -427,6 +469,8 @@ describe("what is remembered of a point's range", () => {
     act(() => latest.start({ position: { lat: 54.4542, lon: -3.2116 } }));
     await screen.findByText(/^2 m handheld: /);
     expect(rangeCalls()[0]![1]).toEqual({ at: "54.45420,-3.21160", aerial: "10", station: "8", radio: "vhf" });
+    // Open ground, as before: no surroundings asked.
+    expect(rangeCalls()[0]![1]).not.toHaveProperty("surroundings");
   });
 });
 
@@ -441,6 +485,37 @@ describe("a radio's reach from a point", () => {
     fireEvent.click(screen.getByRole("combobox", { name: "Radio" }));
     fireEvent.click(await screen.findByRole("option", { name }));
   };
+
+  it("offers the surroundings only with a radio, asks with them, remembers them, and says what is allowed", async () => {
+    asked.mockImplementation(answer("terrain"));
+    show();
+    act(() => latest.start({ position: SCAFELL }));
+    await screen.findByText(/^2 m handheld: /);
+    openDetails();
+    const surroundings = screen.getByRole("combobox", { name: "Surroundings" });
+    expect(surroundings).toHaveTextContent("Open ground");
+    expect(screen.getByText(/^Where the other radio is/)).toBeInTheDocument();
+    // Open ground allows nothing, and says nothing of it.
+    expect(screen.queryByText(/ITU-R P\.2108/)).toBeNull();
+    fireEvent.click(surroundings);
+    fireEvent.click(await screen.findByRole("option", { name: "Houses or trees" }));
+    await waitFor(() =>
+      expect(rangeCalls().at(-1)![1]).toEqual({
+        at: "54.45420,-3.21160",
+        aerial: "1.5",
+        station: "1.5",
+        radio: "vhf",
+        surroundings: "suburban",
+      }),
+    );
+    expect(JSON.parse(localStorage.getItem(PREFS)!).surroundings).toBe("suburban");
+    expect(screen.getByText(/Allows 11 dB for houses or trees round the other radio \(ITU-R P\.2108\)\./)).toBeInTheDocument();
+    // Line of sight only has no surroundings to choose.
+    await chooseRadio("Line of sight only");
+    expect(screen.queryByRole("combobox", { name: "Surroundings" })).toBeNull();
+    await waitFor(() => expect(rangeCalls().at(-1)![1]).toEqual({ at: "54.45420,-3.21160", aerial: "1.5", station: "1.5" }));
+    expect(screen.queryByText(/ITU-R P\.2108/)).toBeNull();
+  });
 
   it("is asked for a 2 m handheld unless told otherwise, and says the reach in the words of line of sight, naming the radio", async () => {
     asked.mockImplementation(answer("terrain"));
@@ -511,7 +586,7 @@ describe("a radio's reach from a point", () => {
     );
     expect(await screen.findByText(/^Within reach of a PMR446: /)).toBeInTheDocument();
     expect(screen.getByText(/^446 MHz, .*; the same kind of set at both ends$/)).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem(PREFS)!)).toEqual({ aerial: 1.5, station: "handheld", radio: "pmr446" });
+    expect(JSON.parse(localStorage.getItem(PREFS)!)).toEqual({ aerial: 1.5, station: "handheld", radio: "pmr446", surroundings: "open" });
 
     await chooseRadio("Line of sight only");
     await waitFor(() => expect(rangeCalls().at(-1)![1]).toEqual({ at: "54.45420,-3.21160", aerial: "1.5", station: "1.5" }));
@@ -521,7 +596,7 @@ describe("a radio's reach from a point", () => {
     expect(screen.getByRole("list", { name: "What the map shows" })).toHaveTextContent(/^In sight/);
     await waitFor(() => expect(latest.outline?.range.reach).toBeUndefined());
     expect(latest.outline!.range.bearings[0]!.furthestMeters).toBe(18_000);
-    expect(JSON.parse(localStorage.getItem(PREFS)!)).toEqual({ aerial: 1.5, station: "handheld", radio: null });
+    expect(JSON.parse(localStorage.getItem(PREFS)!)).toEqual({ aerial: 1.5, station: "handheld", radio: null, surroundings: "open" });
   });
 
   it("from a server that knows no radio, falls back to line of sight without an error, and says why", async () => {

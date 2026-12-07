@@ -340,6 +340,7 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
         signal,
         ...(query.radio ? { radio: query.radio } : {}),
         ...(query.far ? { far: query.far } : {}),
+        ...(query.surroundings ? { surroundings: query.surroundings } : {}),
       });
     } catch (error) {
       // The person asked something else instead, or left: there is nobody to answer, and nothing went wrong.

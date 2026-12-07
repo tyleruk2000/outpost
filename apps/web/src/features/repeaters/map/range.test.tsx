@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MapEngine } from "@/features/maps/map/engine";
+import { rangeFileDescription } from "@/features/maps/radio/range-files";
 import { discPaths, discReach, discReachPaths, reachVerdict, shadingDiffers } from "@/features/maps/radio/range-why";
 import {
   aerialOf,
@@ -36,8 +37,10 @@ import {
   repeaterRadio,
   ringsFor,
   SIGHT_SHADE_DEPTH,
+  SURROUNDINGS_CHOICES,
   shadesOf,
   strongestShade,
+  surroundingsWords,
 } from "./range";
 import { rangeFixture } from "./range-fixture";
 import { RangeKey, REACH_RAMP_GRADIENT } from "./range-key";
@@ -94,6 +97,7 @@ describe("the estimate in words", () => {
       station: "roof",
       assumedAerial: 20,
       reach: true,
+      surroundings: "open",
     });
     expect(migrateRangePrefs({ on: false, station: "nonsense", assumedAerial: -1 })).toEqual(DEFAULT_RANGE_PREFS);
     expect(migrateRangePrefs(null)).toEqual(DEFAULT_RANGE_PREFS);
@@ -103,8 +107,16 @@ describe("the estimate in words", () => {
       station: "car",
       assumedAerial: 12,
       reach: true,
+      surroundings: "open",
     });
-    const present = { chosen: ["a"], station: "car", assumedAerial: 12, reach: false };
+    expect(migrateRangePrefs({ chosen: ["a"], station: "car", assumedAerial: 12, reach: false })).toEqual({
+      chosen: ["a"],
+      station: "car",
+      assumedAerial: 12,
+      reach: false,
+      surroundings: "open",
+    });
+    const present = { chosen: ["a"], station: "car", assumedAerial: 12, reach: true, surroundings: "urban" };
     expect(migrateRangePrefs(present)).toEqual(present);
   });
 
@@ -823,7 +835,7 @@ describe("ranges chosen repeater by repeater", () => {
     await userEvent.click(screen.getByRole("switch", { name: "Estimated range" }));
     await waitFor(() => expect(asked()).toHaveLength(1));
     expect(Object.fromEntries(asked()[0]!.searchParams)).toMatchObject({ aerial: "20", station: "8" });
-    expect(stored()).toEqual({ chosen: ["r1"], station: "roof", assumedAerial: 20, reach: true });
+    expect(stored()).toEqual({ chosen: ["r1"], station: "roof", assumedAerial: 20, reach: true, surroundings: "open" });
   });
 
   it(`shows at most ${RANGE_MOST}, says so rather than refusing quietly, and hides them all`, async () => {
@@ -1066,5 +1078,53 @@ describe("the why view's disc, with a reach", () => {
     expect(reachVerdict(answer, { bearingDeg: 270, meters: 5_000 }, "clear")).toBe(
       "A 2 m handheld here should get into the repeater: weak.",
     );
+  });
+});
+
+describe("what stands round the other radio", () => {
+  it("is said in plain words with the dB allowed, and not at all on open ground or where nothing is allowed", () => {
+    expect(surroundingsWords("suburban", 11.2)).toBe("Allows 11 dB for houses or trees round the other radio (ITU-R P.2108)");
+    expect(surroundingsWords("urban", 14.7, "the handheld")).toBe("Allows 15 dB for a town's buildings round the handheld (ITU-R P.2108)");
+    expect(surroundingsWords("open", 0)).toBeNull();
+    expect(surroundingsWords("urban", 0)).toBeNull();
+    expect(surroundingsWords(undefined, undefined)).toBeNull();
+    expect(SURROUNDINGS_CHOICES.map(({ label }) => label)).toEqual(["Open ground", "Houses or trees", "Town"]);
+  });
+
+  it("is in the files' description where it was not open ground", () => {
+    const reached = range("terrain", { reach: { radio: "vhf", margin: falling } });
+    const input = { range: drawnRange(reached), name: "Hill", aerialMeters: 10, station: "handheld, 1.5 m" };
+    expect(rangeFileDescription(input)).not.toContain("ITU-R P.2108");
+    const town = drawnRange({ ...reached, reach: { ...reached.reach!, surroundings: "urban", clutterDb: 14.7 } });
+    expect(rangeFileDescription({ ...input, range: town })).toContain(
+      "would reach, for an aerial 10 m above the ground and the other station (handheld, 1.5 m). Allows 15 dB for a town's buildings round the other radio (ITU-R P.2108).",
+    );
+  });
+
+  describe("on a repeater's card", () => {
+    beforeEach(() => {
+      held.r1!.outputHz = 145_725_000;
+      answerRange = (at, query) =>
+        json(query.get("radio") ? intoRepeater(at, query.get("radio") as "vhf", falling) : range("terrain", {}, at));
+    });
+
+    it("is offered with the reach, asked and remembered, and said in the card", async () => {
+      show(15);
+      await userEvent.click(screen.getByRole("switch", { name: "Estimated range" }));
+      await unfold();
+      const choice = screen.getByRole("combobox", { name: "Surroundings" });
+      expect(choice).toHaveTextContent("Open ground");
+      expect(screen.queryByText(/ITU-R P\.2108/)).toBeNull();
+      await userEvent.click(choice);
+      await userEvent.click(await screen.findByRole("option", { name: "Town" }));
+      await waitFor(() => expect(asked().at(-1)!.searchParams.get("surroundings")).toBe("urban"));
+      expect(asked().at(-1)!.searchParams.get("far")).toBe("repeater");
+      expect(stored().surroundings).toBe("urban");
+      expect(await screen.findByText(/Allows 15 dB for a town's buildings round the handheld \(ITU-R P\.2108\)\./)).toBeVisible();
+      // Line of sight only has none to offer.
+      await userEvent.click(screen.getByRole("radio", { name: "Line of sight only" }));
+      expect(screen.queryByRole("combobox", { name: "Surroundings" })).toBeNull();
+      await waitFor(() => expect(asked().at(-1)!.searchParams.has("surroundings")).toBe(false));
+    });
   });
 });

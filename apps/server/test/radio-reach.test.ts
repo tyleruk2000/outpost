@@ -4,6 +4,7 @@
  */
 import {
   bullingtonLossDb,
+  clutterAllowanceDb,
   decodeReachLevels,
   decodeReachMargins,
   EARTH_RADIUS_METERS,
@@ -11,11 +12,13 @@ import {
   encodeReachMargins,
   freeSpaceLossDb,
   isReachFarEnd,
+  isReachSurroundings,
   knifeEdgeLossDb,
   RANGE_BEARINGS,
   RANGE_RADIOS,
   RANGE_SHARE_WITHIN_METERS,
   type RangeGround,
+  REACH_CLUTTER_METERS,
   REACH_MARGIN_STEP_DB,
   REACH_MARGINS_DB,
   REPEATER_END,
@@ -703,7 +706,7 @@ describe("a handheld's reach into a repeater", () => {
     const heights = new Float32Array(RANGE_BEARINGS * samples).fill(60);
     const ground: RangeGround = { at: { lat: 53, lon: -4 }, groundMeters: 60, distances, heights, filled: samples, terrain: null };
     const handheld = rangeFromGround(ground, ground.at, 15, 1.5, "vhf");
-    const repeater = rangeFromGround(ground, ground.at, 15, 1.5, "vhf", "repeater");
+    const repeater = rangeFromGround(ground, ground.at, 15, 1.5, "vhf", { far: "repeater" });
     // The line of sight is the same; only the reach says what is at the far end.
     const { reach: into, ...sight } = repeater.range;
     const { reach: between, ...handheldSight } = handheld.range;
@@ -726,9 +729,78 @@ describe("a handheld's reach into a repeater", () => {
     }
     expect(higher).toBeGreaterThan(100);
     // A far end without a radio says nothing: the line of sight alone, as before.
-    expect(rangeFromGround(ground, ground.at, 15, 1.5, undefined, "repeater").range).toEqual(
+    expect(rangeFromGround(ground, ground.at, 15, 1.5, undefined, { far: "repeater" }).range).toEqual(
       rangeFromGround(ground, ground.at, 15, 1.5).range,
     );
-    expect(rangeFromGround(null, ground.at, 15, 1.5, "vhf", "repeater").range.reach!.far).toBe("repeater");
+    expect(rangeFromGround(null, ground.at, 15, 1.5, "vhf", { far: "repeater" }).range.reach!.far).toBe("repeater");
+  });
+});
+
+describe("an allowance for what stands round the other radio", () => {
+  it("is ITU-R P.2108-1's height-gain correction: the hand-checked figures, and nothing at or above the clutter", () => {
+    expect(clutterAllowanceDb("suburban", 145, 1.5)).toBeCloseTo(11.2, 1);
+    expect(clutterAllowanceDb("urban", 145, 1.5)).toBeCloseTo(14.7, 1);
+    expect(clutterAllowanceDb("suburban", 433, 1.5)).toBeCloseTo(15.6, 0);
+    expect(clutterAllowanceDb("urban", 433, 1.5)).toBeCloseTo(19.4, 0);
+    expect(clutterAllowanceDb("open", 145, 1.5)).toBe(0);
+    expect(clutterAllowanceDb(undefined, 145, 1.5)).toBe(0);
+    expect(clutterAllowanceDb("suburban", 145, REACH_CLUTTER_METERS.suburban)).toBe(0);
+    expect(clutterAllowanceDb("urban", 145, 20)).toBe(0);
+    // Higher up, less; and never below nothing.
+    expect(clutterAllowanceDb("urban", 145, 10)).toBeLessThan(clutterAllowanceDb("urban", 145, 1.5));
+    expect(clutterAllowanceDb("suburban", 27, 9.9)).toBeGreaterThanOrEqual(0);
+    expect(isReachSurroundings("urban")).toBe(true);
+    expect(isReachSurroundings("forest")).toBe(false);
+  });
+
+  /** Rolling ground: hills a few hundred metres apart, so that some ground is out of sight and the reach bends. */
+  const rolling = (): RangeGround => {
+    const distances = Float64Array.from(rangeDistances());
+    const samples = distances.length;
+    const heights = new Float32Array(RANGE_BEARINGS * samples);
+    for (let b = 0; b < RANGE_BEARINGS; b += 1)
+      for (let i = 0; i < samples; i += 1) heights[b * samples + i] = 80 + 40 * Math.sin(distances[i]! / 1_700 + b / 30);
+    return { at: { lat: 53, lon: -4 }, groundMeters: 80, distances, heights, filled: samples, terrain: null };
+  };
+
+  it("on open ground, or said as open, is the answer as before, byte for byte", () => {
+    const ground = rolling();
+    const before = JSON.stringify(rangeFromGround(ground, ground.at, 15, 1.5, "vhf").range);
+    expect(JSON.stringify(rangeFromGround(ground, ground.at, 15, 1.5, "vhf", { surroundings: "open" }).range)).toBe(before);
+    expect(JSON.stringify(rangeFromGround(ground, ground.at, 15, 1.5, "vhf", {}).range)).toBe(before);
+    // Without a radio it says nothing at all.
+    expect(rangeFromGround(ground, ground.at, 15, 1.5, undefined, { surroundings: "urban" }).range).toEqual(
+      rangeFromGround(ground, ground.at, 15, 1.5).range,
+    );
+  });
+
+  it("takes the allowance off every margin, so the reach never grows, and says how much it took", () => {
+    const ground = rolling();
+    const open = rangeFromGround(ground, ground.at, 15, 1.5, "vhf", { far: "repeater" });
+    for (const surroundings of ["suburban", "urban"] as const) {
+      const less = rangeFromGround(ground, ground.at, 15, 1.5, "vhf", { far: "repeater", surroundings });
+      const { reach, ...sight } = less.range;
+      const { reach: openReach, ...openSight } = open.range;
+      expect(sight).toEqual(openSight);
+      expect(reach!.far).toBe("repeater");
+      expect(reach!.surroundings).toBe(surroundings);
+      expect(reach!.clutterDb).toBe(Math.round(clutterAllowanceDb(surroundings, 145, 1.5) * 10) / 10);
+      expect(reach!.typicalMeters!).toBeLessThan(openReach!.typicalMeters!);
+      expect(reach!.furthestMeters.filter((meters, b) => meters > openReach!.furthestMeters[b]!)).toEqual([]);
+      reach!.shares.forEach((share, r) => {
+        expect(share.share!).toBeLessThanOrEqual(openReach!.shares[r]!.share!);
+        expect(share.goodShare!).toBeLessThanOrEqual(openReach!.shares[r]!.goodShare!);
+      });
+      let higher = 0;
+      for (let i = 0; i < less.levels!.length; i += 1)
+        if (less.levels![i]! > open.levels![i]! || less.margins![i]! > open.margins![i]!) higher += 1;
+      expect(higher).toBe(0);
+    }
+    // Town takes more than houses or trees.
+    const town = rangeFromGround(ground, ground.at, 15, 1.5, "vhf", { surroundings: "urban" }).range.reach!;
+    const houses = rangeFromGround(ground, ground.at, 15, 1.5, "vhf", { surroundings: "suburban" }).range.reach!;
+    expect(town.typicalMeters!).toBeLessThanOrEqual(houses.typicalMeters!);
+    // A station above the clutter is given nothing, and the answer says so.
+    expect(rangeFromGround(ground, ground.at, 15, 20, "vhf", { surroundings: "urban" }).range.reach!.clutterDb).toBe(0);
   });
 });

@@ -376,6 +376,13 @@ describe("an estimated radio range on a printed page", () => {
       setRangesShown([{ range: shown, name: "Scafell Pike" }]);
       expect(printStyle(context(), nothing, PRINT_OVERLAYS, base).notes.some((note) => note.includes("line of sight only"))).toBe(false);
       expect(radio.unavailable!(context())).toBeUndefined();
+      // Open ground says nothing of surroundings; a reach with an allowance for them says it once.
+      expect(printStyle(context(), nothing, PRINT_OVERLAYS, base).notes.some((note) => note.includes("ITU-R P.2108"))).toBe(false);
+      const town = drawnRange({ ...answer, reach: { ...answer.reach!, surroundings: "urban", clutterDb: 19.4 } });
+      setRangesShown([{ range: town, name: "Scafell Pike" }]);
+      expect(printStyle(context(), nothing, PRINT_OVERLAYS, base).notes.filter((note) => note.includes("ITU-R P.2108"))).toEqual([
+        "Allows 19 dB for a town's buildings round the other radio (ITU-R P.2108).",
+      ]);
     } finally {
       setRangesShown([]);
     }

@@ -521,6 +521,37 @@ describe("a repeater's estimated range", () => {
     expect(reach!.typicalMeters!).toBeGreaterThanOrEqual(handheld.reach!.typicalMeters!);
   });
 
+  it("with surroundings takes an allowance off the reach: never further, said in the answer; open ground as before", async () => {
+    await installTerrain(
+      "ridge",
+      groundTiles(ridgeGround, { minZoom: 11, maxZoom: 11, bbox: [-4.4, 52.8, -3.7, 53.2] }),
+      [-4.4, 52.8, -3.7, 53.2],
+    );
+    const base = `/api/maps/sight-range?at=${AT.lat},${AT.lon}&aerial=10&station=1.5&radio=vhf`;
+    const open = (await app.api<SightRange>("GET", base)).body;
+    // Open ground, said or not, is the answer as before, byte for byte.
+    expect(JSON.stringify((await app.api<SightRange>("GET", `${base}&surroundings=open`)).body)).toBe(JSON.stringify(open));
+    expect(open.reach).not.toHaveProperty("surroundings");
+    expect(open.reach).not.toHaveProperty("clutterDb");
+    const { status, body: town } = await app.api<SightRange>("GET", `${base}&surroundings=urban`);
+    expect(status).toBe(200);
+    const { reach, ...sight } = town;
+    const { reach: openReach, ...openSight } = open;
+    expect(sight).toEqual(openSight);
+    expect(reach!.surroundings).toBe("urban");
+    expect(reach!.clutterDb).toBeCloseTo(14.7, 1);
+    for (let b = 0; b < RANGE_BEARINGS; b += 1) expect(reach!.furthestMeters[b]!).toBeLessThanOrEqual(openReach!.furthestMeters[b]!);
+    expect(reach!.typicalMeters!).toBeLessThan(openReach!.typicalMeters!);
+    // With a repeater at the far end too, both said; without a radio, nothing.
+    const both = (await app.api<SightRange>("GET", `${base}&far=repeater&surroundings=suburban`)).body.reach!;
+    expect([both.far, both.surroundings]).toEqual(["repeater", "suburban"]);
+    const plain = `/api/maps/sight-range?at=${AT.lat},${AT.lon}&aerial=10&station=1.5`;
+    expect((await app.api<SightRange>("GET", `${plain}&surroundings=urban`)).body).toEqual((await app.api<SightRange>("GET", plain)).body);
+    const wrong = await app.api<Failure>("GET", `${base}&surroundings=forest`);
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.error.message).toMatch(/open, suburban, urban/);
+  });
+
   it("refuses a far end it does not know", async () => {
     const { status, body } = await app.api<Failure>("GET", "/api/maps/sight-range?at=53,-4&aerial=10&station=1.5&radio=vhf&far=tower");
     expect(status).toBe(400);
@@ -636,7 +667,7 @@ describe("the ground read once for a place, near first", () => {
     // Asked again, kept.
     expect(await ranger(HERE, 10, 1.5, { radio: "vhf" })).toBe(vhf);
     // Into a repeater: kept apart from the same radio to a set of its own kind, worked out over the same ground.
-    expect(ranger.known(HERE, 10, 1.5, "vhf", "repeater")).toBe(true);
+    expect(ranger.known(HERE, 10, 1.5, "vhf", { far: "repeater" })).toBe(true);
     const before = read.tiles;
     const repeater = await ranger(HERE, 10, 1.5, { radio: "vhf", far: "repeater" });
     expect(read.tiles).toBe(before);
@@ -646,6 +677,15 @@ describe("the ground read once for a place, near first", () => {
     expect(repeater).toEqual((await computeViewshed(sampler, terrain, HERE, 10, 1.5, { radio: "vhf", far: "repeater" })).range);
     expect(await ranger(HERE, 10, 1.5, { radio: "vhf", far: "repeater" })).toBe(repeater);
     expect(await ranger(HERE, 10, 1.5, { radio: "vhf" })).toBe(vhf);
+    // Surroundings are kept apart too; open ground is the answer without them.
+    const beforeTown = read.tiles;
+    const town = await ranger(HERE, 10, 1.5, { radio: "vhf", surroundings: "urban" });
+    expect(read.tiles).toBe(beforeTown);
+    expect(town).not.toBe(vhf);
+    expect(town.reach!.surroundings).toBe("urban");
+    expect(await ranger(HERE, 10, 1.5, { radio: "vhf", surroundings: "urban" })).toBe(town);
+    expect(await ranger(HERE, 10, 1.5, { radio: "vhf", surroundings: "open" })).toBe(vhf);
+    expect(await ranger(HERE, 10, 1.5, { radio: "vhf", far: "repeater", surroundings: "urban" })).not.toBe(town);
   });
 
   it("tells of each band as it is read, the near ground first, each part the same as the whole out to there", async () => {

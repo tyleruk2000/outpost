@@ -14,6 +14,7 @@ import {
   compassWords,
   destinationPoint,
   encodeBits,
+  isReachSurroundings,
   RANGE_DEFAULT_AERIAL_METERS,
   RANGE_MAX_HEIGHT_METERS,
   RANGE_STATIONS,
@@ -26,6 +27,7 @@ import {
   REPEATER_END,
   type ReachFarEnd,
   type ReachGrid,
+  type ReachSurroundings,
   rangeGrid,
   rangeRadio,
   rangeSampleIndex,
@@ -58,6 +60,8 @@ export interface RangePrefs {
   assumedAerial: number;
   /** A handheld's reach into each repeater on 2 m or 70 cm; false, line of sight only. Other bands are always line of sight. */
   reach: boolean;
+  /** What stands round the handheld, an allowance taken off the reach (`REACH_SURROUNDINGS`); open ground, none. */
+  surroundings: ReachSurroundings;
 }
 
 export const DEFAULT_RANGE_PREFS: RangePrefs = {
@@ -65,6 +69,7 @@ export const DEFAULT_RANGE_PREFS: RangePrefs = {
   station: "handheld",
   assumedAerial: RANGE_DEFAULT_AERIAL_METERS,
   reach: true,
+  surroundings: "open",
 };
 
 const isStation = (value: unknown): value is RangeStationId => RANGE_STATIONS.some((station) => station.id === value);
@@ -81,7 +86,8 @@ export function isRangePrefs(value: unknown): value is RangePrefs {
     new Set(prefs.chosen).size === prefs.chosen.length &&
     isStation(prefs.station) &&
     isHeight(prefs.assumedAerial) &&
-    typeof prefs.reach === "boolean"
+    typeof prefs.reach === "boolean" &&
+    isReachSurroundings(prefs.surroundings)
   );
 }
 
@@ -90,20 +96,54 @@ export function isRangePrefs(value: unknown): value is RangePrefs {
  * device (`on`) in place of the repeaters chosen: its station and assumed height are kept,
  * and a range that was on is taken as none chosen, since it was never said for which. The
  * second had no choice of reach: it is kept whole, and opens as the reach, line of sight
- * alone having been found far too strict.
+ * alone having been found far too strict. Any without surroundings opens on open ground, as
+ * every reach was worked out before they could be chosen.
  */
 export function migrateRangePrefs(value: unknown): RangePrefs {
   if (isRangePrefs(value)) return value;
   const old = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-  const withReach = { ...old, reach: typeof old.reach === "boolean" ? old.reach : DEFAULT_RANGE_PREFS.reach };
+  const withReach = {
+    ...old,
+    reach: typeof old.reach === "boolean" ? old.reach : DEFAULT_RANGE_PREFS.reach,
+    surroundings: isReachSurroundings(old.surroundings) ? old.surroundings : DEFAULT_RANGE_PREFS.surroundings,
+  };
   if (isRangePrefs(withReach)) return withReach;
   return {
     chosen: [],
     station: isStation(old.station) ? old.station : DEFAULT_RANGE_PREFS.station,
     assumedAerial: isHeight(old.assumedAerial) ? old.assumedAerial : DEFAULT_RANGE_PREFS.assumedAerial,
     reach: withReach.reach,
+    surroundings: withReach.surroundings,
   };
 }
+
+/** The choices of what stands round the other radio, as the card offers them. */
+export const SURROUNDINGS_CHOICES: ReadonlyArray<{ value: ReachSurroundings; label: string; words: string }> = [
+  { value: "open", label: "Open ground", words: "open ground" },
+  { value: "suburban", label: "Houses or trees", words: "houses or trees" },
+  { value: "urban", label: "Town", words: "a town's buildings" },
+];
+
+/** What the surroundings' choice says under it: where the other radio is, and what is allowed for. */
+export const SURROUNDINGS_HINT = "Where the other radio is: buildings and trees round it take some of the signal";
+
+/**
+ * The allowance for what stands round the other radio, in a few words ("Allows 11 dB for houses or trees round the
+ * other radio (ITU-R P.2108)"), or null on open ground or where nothing is allowed (the other radio above them).
+ */
+export function surroundingsWords(
+  surroundings: ReachSurroundings | undefined,
+  clutterDb: number | undefined,
+  round = "the other radio",
+): string | null {
+  if (!surroundings || surroundings === "open" || clutterDb === undefined || Math.round(clutterDb) <= 0) return null;
+  const choice = SURROUNDINGS_CHOICES.find((each) => each.value === surroundings)!;
+  return `Allows ${Math.round(clutterDb)} dB for ${choice.words} round ${round} (ITU-R P.2108)`;
+}
+
+/** The same for an answer's reach: what it says it allowed. */
+export const reachSurroundingsWords = (reach: SightRange["reach"], round?: string): string | null =>
+  reach ? surroundingsWords(reach.surroundings, reach.clutterDb, round) : null;
 
 /**
  * The handheld whose reach into this repeater is shown, by the band of its output (`repeaterReachRadio`: 2 m and 70 cm),

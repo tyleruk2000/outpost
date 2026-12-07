@@ -28,7 +28,7 @@
 import type { Bbox, ImageryStyleSource, InstalledRegion, MapSources, MarkerDto, TrackDto, TrackWithGeometryDto } from "@outpost/shared";
 import { rangeRadio } from "@outpost/shared";
 import { heardSnapshot } from "@/features/heard/heard";
-import { isIntoRepeater, isReachDrawn, rangesData, rangesShown } from "@/features/repeaters/map/range";
+import { isIntoRepeater, isReachDrawn, rangesData, rangesShown, reachSurroundingsWords } from "@/features/repeaters/map/range";
 import { formatDateTime, plural } from "@/lib/utils";
 import { greyLineData } from "../grey-line/geometry";
 import { greyLineShown, momentText } from "../grey-line/grey-line";
@@ -348,6 +348,11 @@ export const PRINT_OVERLAYS: PrintOverlay[] = [
         draft.notes.push(
           `Estimated radio range of a ${name}: an estimate over bare ground from the radio's usual figures, with the same kind of set at both ends. Shaded by strength from violet, weak (may be scratchy; a few steps can lose it), through blue and cyan to green, good, and yellow, orange and red, strong; clear ground is out of reach. Woods, buildings and a poor aerial take some away. The dashed circle is the typical range, the middle of the furthest reach over every direction; the grey rings give the distance.`,
         );
+      // What was allowed for round the other radio, where it was not open ground: each allowance once.
+      for (const words of new Set(
+        reaches.flatMap(({ range }) => reachSurroundingsWords(range.reach, isIntoRepeater(range) ? "the handheld" : undefined) ?? []),
+      ))
+        draft.notes.push(`${words}.`);
     },
   },
   {

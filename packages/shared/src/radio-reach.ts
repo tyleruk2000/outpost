@@ -123,6 +123,58 @@ export function repeaterReachRadio(band: string): RangeRadioId | null {
   return REPEATER_BAND_RADIOS[band] ?? null;
 }
 
+/**
+ * What stands round the other radio (the station, at its height above the ground), an allowance taken off a reach for
+ * the buildings and trees about it, which the diffraction over the bare ground does not count: ITU-R P.2108-1 §3.1, the
+ * height-gain terminal correction, at the station's end only. `open` (open ground, the default) allows nothing; the
+ * others take a clutter height (`REACH_CLUTTER_METERS`). One figure for the whole map, chosen by a person, not read from
+ * the map's land cover.
+ */
+export const REACH_SURROUNDINGS = ["open", "suburban", "urban"] as const;
+export type ReachSurroundings = (typeof REACH_SURROUNDINGS)[number];
+
+export function isReachSurroundings(value: unknown): value is ReachSurroundings {
+  return typeof value === "string" && (REACH_SURROUNDINGS as readonly string[]).includes(value);
+}
+
+/** The clutter's height in metres for each choice but open ground (P.2108-1 Table 3's suburban and urban). */
+export const REACH_CLUTTER_METERS: Readonly<Record<Exclude<ReachSurroundings, "open">, number>> = { suburban: 10, urban: 15 };
+
+/** P.2108-1 §3.1's street width, in metres: its default. */
+const CLUTTER_STREET_METERS = 27;
+
+/**
+ * The allowance for clutter round a station `stationMeters` above the ground, in dB (never below 0): ITU-R P.2108-1
+ * §3.1, for a terminal below the clutter's height R. h_dif = R − h, θ = atan(h_dif / ws) in degrees, ν = K_ν √(h_dif·θ)
+ * with K_ν = 0.342 √f (f in GHz), and the allowance J(ν) − 6.03 dB, J(ν) = 6.9 + 20 log₁₀(√((ν − 0.1)² + 1) + ν − 0.1).
+ * At or above the clutter, and on open ground, nothing. The recommendation starts at 30 MHz; CB at 27 MHz is given it
+ * all the same, roughly.
+ */
+export function clutterAllowanceDb(surroundings: ReachSurroundings | undefined, frequencyMHz: number, stationMeters: number): number {
+  if (!surroundings || surroundings === "open") return 0;
+  const clutter = REACH_CLUTTER_METERS[surroundings];
+  if (stationMeters >= clutter) return 0;
+  const above = clutter - stationMeters;
+  const theta = (Math.atan(above / CLUTTER_STREET_METERS) * 180) / Math.PI;
+  const nu = 0.342 * Math.sqrt(frequencyMHz / 1000) * Math.sqrt(above * theta);
+  const j = 6.9 + 20 * Math.log10(Math.sqrt((nu - 0.1) ** 2 + 1) + nu - 0.1);
+  return Math.max(0, j - 6.03);
+}
+
+/** What the reach is worked out for besides the radio: what stands at the far end, and what stands round it. */
+export interface ReachEnds {
+  far?: ReachFarEnd;
+  surroundings?: ReachSurroundings;
+}
+
+/** The ends as an answer carries them and a key names them: open ground left out, so that it is as before. */
+export function reachEndsOf(ends: ReachEnds | undefined): ReachEnds {
+  return {
+    ...(ends?.far ? { far: ends.far } : {}),
+    ...(ends?.surroundings && ends.surroundings !== "open" ? { surroundings: ends.surroundings } : {}),
+  };
+}
+
 /** The margin a radio has to spend on path loss, in dB: its EIRP, the far end's aerial, less the weakest signal it can use. */
 export function reachBudgetDb(radio: RadioFigures, far?: ReachFarEnd): number {
   const receiving = far === "repeater" ? REPEATER_END.gainDbi : radio.rxAerialDbi;
@@ -691,13 +743,16 @@ export function radioReachOf(input: {
   radio: RangeRadioId | RadioFigures;
   /** What is at the far end in place of the same kind of set (`REACH_FAR_ENDS`); none, the same kind of set. */
   far?: ReachFarEnd;
+  /** What stands round the station (`REACH_SURROUNDINGS`): its allowance comes off the budget. None, open ground. */
+  surroundings?: ReachSurroundings;
   earthFactor?: number;
 }): RadioReachOf {
   const { distances, heights, bearings: count } = input;
   const radio = typeof input.radio === "string" ? rangeRadio(input.radio) : input.radio;
   const samples = distances.length;
   const walk = createLossWalker(distances, radio.frequencyMHz, input.earthFactor ?? RADIO_EARTH_FACTOR);
-  const budget = reachBudgetDb(radio, input.far);
+  // The allowance for what stands round the station comes off before any level, margin or figure is worked out.
+  const budget = reachBudgetDb(radio, input.far) - clutterAllowanceDb(input.surroundings, radio.frequencyMHz, input.stationMeters);
   const weight = new Float64Array(samples);
   for (let i = 0; i < samples; i += 1) {
     const d = distances[i]!;
@@ -757,12 +812,32 @@ export function radioReachOf(input: {
   };
 }
 
-/** The reach as `SightRange.reach` carries it. */
-export function sightRangeReach(radio: RangeRadioId, reach: RadioReachOf | null, far?: ReachFarEnd): SightRangeReach {
+/** What an answer says of the surroundings: which, and the dB allowed for them; nothing for open ground. */
+function surroundingsOf(
+  radio: RangeRadioId,
+  ends: ReachEnds,
+  stationMeters: number | undefined,
+): Pick<SightRangeReach, "surroundings" | "clutterDb"> {
+  if (!ends.surroundings || ends.surroundings === "open" || stationMeters === undefined) return {};
+  const clutterDb = Math.round(clutterAllowanceDb(ends.surroundings, rangeRadio(radio).frequencyMHz, stationMeters) * 10) / 10;
+  return { surroundings: ends.surroundings, clutterDb };
+}
+
+/** The reach as `SightRange.reach` carries it; `stationMeters` the station's height, for the allowance said. */
+export function sightRangeReach(
+  radio: RangeRadioId,
+  reach: RadioReachOf | null,
+  given?: ReachEnds,
+  stationMeters?: number,
+): SightRangeReach {
+  const ends = reachEndsOf(given);
+  const far = ends.far;
+  const round = surroundingsOf(radio, ends, stationMeters);
   if (!reach)
     return {
       radio,
       ...(far ? { far } : {}),
+      ...round,
       levels: "",
       margins: "",
       marginStepDb: REACH_MARGIN_STEP_DB,
@@ -773,6 +848,7 @@ export function sightRangeReach(radio: RangeRadioId, reach: RadioReachOf | null,
   return {
     radio,
     ...(far ? { far } : {}),
+    ...round,
     levels: encodeReachLevels(reach.levels),
     margins: encodeReachMargins(reach.margins),
     marginStepDb: REACH_MARGIN_STEP_DB,
@@ -791,6 +867,10 @@ export interface SightRangeReach {
   radio: RangeRadioId;
   /** What is at the far end in place of a set of the same kind (`REACH_FAR_ENDS`); left out for a set of the same kind. */
   far?: ReachFarEnd;
+  /** What stands round the station (`REACH_SURROUNDINGS`); left out for open ground. */
+  surroundings?: Exclude<ReachSurroundings, "open">;
+  /** The allowance taken off for the surroundings, in dB to a tenth (`clutterAllowanceDb`); with `surroundings`. */
+  clutterDb?: number;
   /**
    * The level at every sample of every bearing (`REACH_LEVELS`: 0 none, 1 weak, 2 good, 3 strong), two bits a sample in
    * base64 (`reachGrid` reads them): bearing `b`, sample `i` is bit pair `b × samples + i`, the lowest bits of each

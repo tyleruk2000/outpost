@@ -13,7 +13,8 @@
  * repeater opened twice) costs nothing. A radio named (`radio`, where it would still
  * reach) is part of the answer's key but not the ground's, so another radio at the
  * same place costs only its own sums, a tenth of a second or so; so is what stands at the
- * far end of the reach (`far`, a repeater's aerial in place of a set of the same kind).
+ * far end of the reach (`far`, a repeater's aerial in place of a set of the same kind), and
+ * what stands round the station (`surroundings`, an allowance for buildings and trees).
  *
  * Reading the ground is shared by everyone asking about the same place at once, and
  * stopped once nobody is waiting for it any more: the person changed the height again,
@@ -28,10 +29,14 @@ import {
   type RangeGround,
   type RangeRadioId,
   REACH_FAR_ENDS,
+  REACH_SURROUNDINGS,
+  type ReachEnds,
   type ReachFarEnd,
+  type ReachSurroundings,
   type RoutePoint,
   rangeFromGround,
   rangeWorkDone,
+  reachEndsOf,
   readRangeGround,
   type SightRange,
   type SightRangeEvent,
@@ -70,9 +75,15 @@ export const sightRangeQuery = z
     station: height("station"),
     radio: z.enum(RANGE_RADIO_IDS, { error: `\`radio\` is one of the radios the reach knows: ${RANGE_RADIO_IDS.join(", ")}.` }).optional(),
     far: z.enum(REACH_FAR_ENDS, { error: `\`far\` is what stands at the far end of a reach: ${REACH_FAR_ENDS.join(", ")}.` }).optional(),
+    surroundings: z
+      .enum(REACH_SURROUNDINGS, { error: `\`surroundings\` is what stands round the other radio: ${REACH_SURROUNDINGS.join(", ")}.` })
+      .optional(),
   })
-  // What stands at the far end matters only to a radio's reach: without a radio it is left out, and the answer is the same.
-  .transform(({ far, ...query }): typeof query & { far?: ReachFarEnd } => (query.radio && far ? { ...query, far } : query));
+  // What stands at either end matters only to a radio's reach: without a radio it is left out, and the answer is the same;
+  // open ground is as if none were said.
+  .transform(({ far, surroundings, ...query }): typeof query & { far?: ReachFarEnd; surroundings?: ReachSurroundings } =>
+    query.radio ? { ...query, ...reachEndsOf({ far, surroundings }) } : query,
+  );
 
 /** What is said while a range is worked out: the share done, and the range out to as far as the ground is read. */
 export interface SightRangePart {
@@ -89,6 +100,8 @@ export interface SightRangeOptions {
   radio?: RangeRadioId;
   /** With a radio: what stands at the far end in place of a set of the same kind (a repeater's aerial). */
   far?: ReachFarEnd;
+  /** With a radio: what stands round the station; open ground, as none. */
+  surroundings?: ReachSurroundings;
 }
 
 export interface SightRanger {
@@ -96,7 +109,7 @@ export interface SightRanger {
   /** The same, with the heights and bits it was worked out from. */
   viewshed(at: RoutePoint, aerialMeters: number, stationMeters: number, options?: SightRangeOptions): Promise<Viewshed>;
   /** Whether the answer for these is already known, so that it is sent at once. */
-  known(at: RoutePoint, aerialMeters: number, stationMeters: number, radio?: RangeRadioId, far?: ReachFarEnd): boolean;
+  known(at: RoutePoint, aerialMeters: number, stationMeters: number, radio?: RangeRadioId, ends?: ReachEnds): boolean;
   /** How long the last ground read from scratch took, in milliseconds, or null before the first. */
   lastReadMs(): number | null;
 }
@@ -142,8 +155,11 @@ export function createSightRanger(sampler: ElevationSampler, tiles: Pick<TileSer
     return `${at.lat.toFixed(5)},${at.lon.toFixed(5)}|${edition}`;
   };
   // A far end only with a radio, and keyed apart from the same radio to a set of its own kind.
-  const answerKey = (place: string, aerialMeters: number, stationMeters: number, radio?: RangeRadioId, far?: ReachFarEnd) =>
-    `${place}|${aerialMeters}|${stationMeters}|${radio ?? ""}${radio && far ? `|${far}` : ""}`;
+  // The ends only with a radio, open ground left out, and each keyed apart from the same radio without them.
+  const answerKey = (place: string, aerialMeters: number, stationMeters: number, radio?: RangeRadioId, given?: ReachEnds) => {
+    const ends = radio ? reachEndsOf(given) : {};
+    return `${place}|${aerialMeters}|${stationMeters}|${radio ?? ""}${ends.far ? `|${ends.far}` : ""}${ends.surroundings ? `|${ends.surroundings}` : ""}`;
+  };
 
   function startReading(key: string, at: RoutePoint): Reading {
     const controller = new AbortController();
@@ -208,8 +224,8 @@ export function createSightRanger(sampler: ElevationSampler, tiles: Pick<TileSer
   const viewshed = async (at: RoutePoint, aerialMeters: number, stationMeters: number, options: SightRangeOptions = {}) => {
     const place = placeKey(at);
     const { radio } = options;
-    const far = radio ? options.far : undefined;
-    const key = answerKey(place, aerialMeters, stationMeters, radio, far);
+    const ends = radio ? reachEndsOf(options) : {};
+    const key = answerKey(place, aerialMeters, stationMeters, radio, ends);
     const known = recall(grids, key);
     if (known) return known;
     const ground = await groundOf(place, at, {
@@ -219,26 +235,26 @@ export function createSightRanger(sampler: ElevationSampler, tiles: Pick<TileSer
             options.onPart!({
               done: rangeWorkDone(read.done),
               ...(read.done >= PART_FROM_BAND
-                ? { range: rangeFromGround(read.ground, at, aerialMeters, stationMeters, radio, far).range }
+                ? { range: rangeFromGround(read.ground, at, aerialMeters, stationMeters, radio, ends).range }
                 : {}),
             })
         : undefined,
     });
-    const shed = rangeFromGround(ground, at, aerialMeters, stationMeters, radio, far);
+    const shed = rangeFromGround(ground, at, aerialMeters, stationMeters, radio, ends);
     keep(grids, KEPT_GRIDS, key, shed);
     keep(kept, KEPT, key, shed.range);
     return shed;
   };
 
   const ranger = (async (at: RoutePoint, aerialMeters: number, stationMeters: number, options: SightRangeOptions = {}) => {
-    const known = recall(kept, answerKey(placeKey(at), aerialMeters, stationMeters, options.radio, options.far));
+    const known = recall(kept, answerKey(placeKey(at), aerialMeters, stationMeters, options.radio, options));
     if (known) return known;
     return (await viewshed(at, aerialMeters, stationMeters, options)).range;
   }) as SightRanger;
   ranger.viewshed = viewshed;
-  ranger.known = (at, aerialMeters, stationMeters, radio, far) => {
+  ranger.known = (at, aerialMeters, stationMeters, radio, ends) => {
     const place = placeKey(at);
-    return kept.has(answerKey(place, aerialMeters, stationMeters, radio, far)) || grounds.has(place);
+    return kept.has(answerKey(place, aerialMeters, stationMeters, radio, ends)) || grounds.has(place);
   };
   ranger.lastReadMs = () => lastReadMs;
   return ranger;
@@ -296,13 +312,14 @@ export async function sendRangeLines(
     out.write(`${JSON.stringify(event)}\n`);
     packer?.flush();
   };
-  const known = ranger.known(query.at, query.aerial, query.station, query.radio, query.far);
+  const known = ranger.known(query.at, query.aerial, query.station, query.radio, query);
   send({ type: "start", done: 0, expectMs: known ? null : ranger.lastReadMs() });
   try {
     const range = await ranger(query.at, query.aerial, query.station, {
       signal,
       ...(query.radio ? { radio: query.radio } : {}),
       ...(query.far ? { far: query.far } : {}),
+      ...(query.surroundings ? { surroundings: query.surroundings } : {}),
       onPart: (part) => send(part.range ? { type: "part", done: part.done, range: part.range } : { type: "progress", done: part.done }),
     });
     send({ type: "end", done: 1, range });
