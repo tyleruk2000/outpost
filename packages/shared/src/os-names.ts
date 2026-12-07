@@ -38,6 +38,27 @@ const AREAS = new Set(
 );
 
 /**
+ * A whole postcode written inside longer text, as at the end of an address ("22 High Street, Ambleside LA22 9DB"):
+ * the postcode, and the rest of the text without it. Null where the text is only a postcode or holds none. The last
+ * one in the text is taken, as an address is written.
+ */
+export function postcodeWithin(input: string): { postcode: ParsedPostcode; rest: string } | null {
+  const text = input.trim();
+  // Letters raised one for one, so that a place found in the raised text is the same place in the text as typed.
+  const raised = text.replace(/[a-z]/g, (letter) => letter.toUpperCase());
+  const shaped = /(?<![A-Z0-9])[A-Z]{1,2}[0-9][A-Z0-9]? ?[0-9][A-Z]{2}(?![A-Z0-9])/g;
+  let last: RegExpExecArray | null = null;
+  for (let match = shaped.exec(raised); match; match = shaped.exec(raised)) last = match;
+  if (!last) return null;
+  const postcode = parsePostcode(last[0]);
+  if (!postcode || postcode.part !== "unit") return null;
+  const rest = `${text.slice(0, last.index)} ${text.slice(last.index + last[0].length)}`
+    .replace(/\s+/g, " ")
+    .replace(/^[\s,;.]+|[\s,;.]+$/g, "");
+  return /[\p{L}\p{N}]/u.test(rest) ? { postcode, rest } : null;
+}
+
+/**
  * Reads typed text as a postcode or the start of one. Returns null for anything that
  * is not shaped like one; a district ("SY23") is also the shape of a grid reference,
  * and the caller decides what to offer.

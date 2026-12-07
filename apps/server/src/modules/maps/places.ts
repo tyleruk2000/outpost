@@ -27,6 +27,7 @@ import {
   ownValue,
   parseCoordinateReadings,
   parsePostcode,
+  postcodeWithin,
 } from "@outpost/shared";
 import { sql } from "drizzle-orm";
 import yauzl from "yauzl";
@@ -319,6 +320,9 @@ const titleOf = (words: readonly string[]) => words.map((word) => word.charAt(0)
 function fold(text: string): string {
   return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 }
+
+/** How far from an address's postcode a street of the address's name may be and still be taken for its street. */
+const ADDRESS_REACH_METERS = 2_000;
 
 /** Words of a query as the full-text index sees them. */
 export function searchTokens(query: string): string[] {
@@ -655,16 +659,16 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
     const nearest = postcode ? null : nearestKindOf(text);
 
     /** The rows that have every one of these words (the last as a prefix), best first. */
-    const findAll = (words: string[], folded = words.join(" "), kind?: (label: string) => boolean) => {
+    const findAll = (words: string[], folded = words.join(" "), kind?: (label: string) => boolean, around = near) => {
       // Every word must be there; the last may still be being typed, so all match as prefixes.
       const match = words.map((token) => `"${token.replaceAll('"', "")}"*`).join(" ");
       // Three views of the matches, because the best answer may be the closest in spelling,
       // the biggest, or the nearest, and no single ordering surfaces all three.
       const found = new Map<number, PlaceRow>();
       const lists: PlaceRow[][] = [byText.all(match, pool) as PlaceRow[], byPopulation.all(match, pool) as PlaceRow[]];
-      if (near) {
-        const shrink = Math.cos((near.lat * Math.PI) / 180) ** 2;
-        lists.push(byDistance.all(match, near.lat, near.lat, near.lon, near.lon, shrink, pool) as PlaceRow[]);
+      if (around) {
+        const shrink = Math.cos((around.lat * Math.PI) / 180) ** 2;
+        lists.push(byDistance.all(match, around.lat, around.lat, around.lon, around.lon, shrink, pool) as PlaceRow[]);
       }
       for (const list of lists) for (const row of list) found.set(row.id, row);
       return rankRows([...found.values()], folded, words, kind);
@@ -679,6 +683,44 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
             Number(a.rank.street) - Number(b.rank.street) ||
             b.rank.score - a.rank.score,
         );
+
+    // An address with its postcode ("12 Mill Brow, Ambleside LA22 9DB"). No list Outpost holds has house numbers,
+    // and nothing is named by every word of an address, so it found nothing at all. The postcode is the few
+    // addresses it belongs to, nearer than any street's middle: it is shown first, then the street where it is named.
+    const address = postcode ? null : postcodeWithin(text);
+    if (address) {
+      const code = findAll(searchTokens(address.postcode.canonical).map(fold)).find(
+        (each) => each.row.name === address.postcode.canonical,
+      )?.row;
+      if (code) {
+        const at = { lat: code.lat, lon: code.lon };
+        const words = searchTokens(address.rest)
+          .filter((word) => !/^\d+[a-z]?$/i.test(word))
+          .map(fold)
+          .filter(Boolean);
+        // The street comes first in an address: the longest run of its opening words that names something close by.
+        let streets: PlaceRow[] = [];
+        for (let take = words.length; take >= 1 && streets.length === 0; take--) {
+          streets = findAll(words.slice(0, take), undefined, undefined, at)
+            .map((each) => each.row)
+            .filter((row) => row.id !== code.id && haversineMeters(at.lat, at.lon, row.lat, row.lon) <= ADDRESS_REACH_METERS)
+            .sort((a, b) => haversineMeters(at.lat, at.lon, a.lat, a.lon) - haversineMeters(at.lat, at.lon, b.lat, b.lon))
+            .slice(0, 3);
+        }
+        const rows = [code, ...streets];
+        const owners = new Set(rows.map((row) => row.collectionId));
+        const credits = [...new Set(datasetsOf().flatMap((dataset) => (owners.has(dataset.id) ? [dataset.credit] : [])))];
+        return {
+          query: text,
+          coordinate: null,
+          places: rows.slice(0, limit).map(toDto),
+          ...(credits.length > 0 ? { credits } : {}),
+          notice: `House numbers are not in the place names installed; showing the postcode ${code.name}, which is a few addresses${
+            streets.length > 0 ? `, and ${streets[0]!.name} nearby` : ""
+          }.`,
+        };
+      }
+    }
 
     const folded = fold(sought).replace(/\s+/g, " ");
     let ranked = findAll(tokens, folded);

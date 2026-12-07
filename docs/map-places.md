@@ -108,6 +108,9 @@ Adding the **Map** for the United Kingdom on **Offline maps** adds Ordnance Surv
 Names, with nothing more to choose: postcodes, roads, settlements, hills, waters and woods, with Welsh and Gaelic names.
 
 - Postcodes are typed any way; a part postcode ("SY23" or "SY23 3") finds its area.
+- An address typed or pasted with its postcode ("12 Mill Brow, Ambleside LA22 9DB") finds the postcode, which is a
+  few addresses, and the street of that name where one is named within 2 km of it. House numbers are in none of the
+  lists, and not every street is in OS Open Names: where the street is missing, the postcode is the nearest answer.
 - Not every name on a Landranger or Explorer map, and no heights.
 - Not covered: Northern Ireland, the Isle of Man and the Channel Islands.
 - 103 MB to download; 519 MB in the database with streets, 366 MB without (untick streets

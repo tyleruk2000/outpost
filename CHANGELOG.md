@@ -1042,6 +1042,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **An address with its postcode finds the postcode.** Searching the map for a whole address
+  ("12 Mill Brow, Ambleside LA22 9DB") found nothing: no list holds house numbers, and no
+  place is named by every word of an address. The postcode is now read out of the text and
+  shown first (a few addresses, nearer than a street's middle), then the street of that name
+  where OS Open Names has one within 2 km, with a line saying house numbers are not held.
+  Found by the owner looking for an address.
+
 - **Offline maps adds and removes nearby places one kind at a time, says a map's detail, and
   no longer downloads what a place holds already.** An opened row now lists under **Nearby
   places** every kind the place can have (a country, a part of one, World basics, an area

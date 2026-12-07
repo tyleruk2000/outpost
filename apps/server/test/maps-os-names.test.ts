@@ -13,6 +13,7 @@ import {
   type PlaceSearchResponse,
   type PlacesDataset,
   parsePostcode,
+  postcodeWithin,
   toOsGrid,
 } from "@outpost/shared";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -419,6 +420,35 @@ describe("searching OS Open Names", () => {
     expect(belfast.places).toEqual([]);
     expect(belfast.notice).toMatch(/Northern Ireland/);
     expect((await search("Aberystwyth")).notice).toBeUndefined();
+  });
+
+  it("finds an address by its postcode, and its street where the street is named close by", async () => {
+    // No list has house numbers and nothing is named by every word of an address: it used to find nothing at all.
+    const unnamed = await search("12 Mill Brow, Ambleside LA22 9DB");
+    expect(unnamed.places.map((place) => place.name)).toEqual(["LA22 9DB"]);
+    expect(unnamed.notice).toBe(
+      "House numbers are not in the place names installed; showing the postcode LA22 9DB, which is a few addresses.",
+    );
+    // The postcode first (a few addresses, nearer than a street's middle), then the street of that name beside it.
+    const named = await search("14 ffordd caradog, aberystwyth sy233by");
+    expect(named.places.map((place) => place.name)).toEqual(["SY23 3BY", "Ffordd Caradog"]);
+    expect(named.notice).toMatch(/showing the postcode SY23 3BY, which is a few addresses, and Ffordd Caradog nearby\.$/);
+    // A street of the same name far from the postcode is not the address's street.
+    expect((await search("3 Ffordd Caradog, LA22 9DB")).places.map((place) => place.name)).toEqual(["LA22 9DB"]);
+    // A postcode that is not held leaves the search as it was.
+    expect((await search("1 High Street, Belfast BT1 1AA")).notice ?? "").not.toMatch(/House numbers/);
+  });
+
+  it("reads a postcode out of longer text only where one is written whole", () => {
+    expect(postcodeWithin("12 Mill Brow, Ambleside LA22 9DB")).toEqual({
+      postcode: { canonical: "LA22 9DB", part: "unit", area: "LA" },
+      rest: "12 Mill Brow, Ambleside",
+    });
+    expect(postcodeWithin("la229db, 12 mill brow")?.rest).toBe("12 mill brow");
+    expect(postcodeWithin("LA22 9DB")).toBeNull();
+    expect(postcodeWithin("Ambleside LA22")).toBeNull();
+    expect(postcodeWithin("A487 to Aberystwyth")).toBeNull();
+    expect(postcodeWithin("Mill Brow")).toBeNull();
   });
 
   it("does not take a road number for a postcode", async () => {
