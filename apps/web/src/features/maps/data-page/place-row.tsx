@@ -29,6 +29,7 @@ import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { detailLabel } from "../lib/detail";
 import { MapDetail } from "./map-detail";
+import { nearbyHeldInPart } from "./nearby-kinds";
 import { NearbyKindsList } from "./nearby-list";
 import { isUnderWay, MapDataMenu, MapDataProgress, StateMark, touchSize } from "./pattern";
 import { RemoveDialog, removable } from "./remove-dialog";
@@ -291,6 +292,7 @@ export function PlaceRow({ place, context }: { place: MapDataPlace; context: Row
   const imagery = byKind.get("imagery");
   // A drawn area or the world's basics offer only what they can have: a map and nearby places, no routes or walking and cycling.
   const offered = (kind: MapDataBundleKind) => place.type === "country" || kind === "map" || kind === "nearby";
+  const nearbyInPart = nearbyHeldInPart(place);
   return (
     // A narrow column for the text (a phone at large text; rem here follows the text): the size goes under the name, so the
     // name is not squeezed to a letter a line beside the size and the menu.
@@ -338,6 +340,7 @@ export function PlaceRow({ place, context }: { place: MapDataPlace; context: Row
                 name={BUNDLE_NAMES[kind]}
                 place={place.name}
                 onAdd={() => context.onAdd(place, kind)}
+                partly={kind === "nearby" && nearbyInPart}
                 now={now}
               />
             </span>
@@ -421,7 +424,11 @@ function BundleDetail({ place, bundle, context }: { place: MapDataPlace; bundle:
         ) : isUnderWay(bundle) && !download ? (
           <MapDataProgress bundle={bundle} label={`${BUNDLE_NAMES[bundle.kind]} for ${place.name}`} />
         ) : (
-          <p className="tabular text-small text-ink">{bundleStateText(bundle, download, context.now)}</p>
+          <p className="tabular text-small text-ink">
+            {bundle.kind === "nearby" && bundle.state === "ready" && nearbyHeldInPart(place)
+              ? bundleStateText(bundle, download, context.now).replace(/^Ready/, "Held in part only")
+              : bundleStateText(bundle, download, context.now)}
+          </p>
         )}
         {bundle.kind === "map" && bundle.state !== "none" ? <MapDetail place={place} regions={context.regions} /> : null}
         {items.map((item) => (

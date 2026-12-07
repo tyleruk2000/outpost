@@ -14,6 +14,7 @@ import {
   type MapDataAddResponse,
   type MapDataCheckResponse,
   type MapDataCountry,
+  type MapDataCoverage,
   type MapDataItem,
   type MapDataKind,
   type MapDataProgress,
@@ -26,6 +27,7 @@ import {
   mapPlacesOf,
   OS_NAMES_DATASET,
   type PlaceDto,
+  type ReferencePackDto,
 } from "@outpost/shared";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
@@ -35,7 +37,7 @@ import type { JobRow } from "../../core/jobs.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import type { DownloadRow } from "../downloads/types.ts";
 import { resolveGeofabrikFile } from "../layers/adapters/geofabrik-file.ts";
-import { createRegionIndex, GEOFABRIK_BASE, type GeofabrikRegion } from "../layers/adapters/geofabrik-regions.ts";
+import { createRegionIndex, GEOFABRIK_BASE, type GeofabrikRegion, nameFromId } from "../layers/adapters/geofabrik-regions.ts";
 import { EXTRACT_LAYERS } from "../layers/adapters/osm-tags.ts";
 import { countryOfPoint } from "../layers/borders.ts";
 import { COUNTRIES, countryOf } from "../layers/countries.ts";
@@ -175,6 +177,48 @@ export function countryOfArea(box: Bbox, presetId: string | null): string | null
   if (areaAnswers.size > 500) areaAnswers.clear();
   areaAnswers.set(key, answer);
   return answer;
+}
+
+/**
+ * What a set of nearby places covers, from the request that made it, said for the screen so that it never infers it
+ * from the source: a region of Geofabrik's list is the whole country (depth 0) or a part of it; a box is an area drawn
+ * on the map, named where a drawn area of the same box is listed; countries are the whole country (a set an older
+ * Outpost asked of an Overpass server for a country among them); no scope at all is the world. A file the person
+ * imported covers what it holds; a set made before the request was recorded is taken as it always was.
+ */
+export function coverageOf(
+  pack: Pick<ReferencePackDto, "origin" | "request" | "countries" | "provider">,
+  regions: ReadonlyArray<Pick<GeofabrikRegion, "id" | "name" | "depth" | "country">> | null,
+  areas: ReadonlyArray<{ name: string; bbox: readonly number[] }> = [],
+): MapDataCoverage {
+  if (pack.origin === "import") return { type: "file", name: null };
+  const scope = pack.request?.scope;
+  if (!scope) return { type: "unrecorded", name: null };
+  const code = pack.countries.length === 1 ? pack.countries[0]!.toUpperCase() : null;
+  const countryName = code ? (countryOf(code)?.name ?? code) : null;
+  const regionId = scope.regions?.[0];
+  if (regionId) {
+    const region = regions?.find((each) => each.id === regionId);
+    if (region) {
+      return region.depth === 0
+        ? { type: "country", name: countryOf(region.country ?? "")?.name ?? region.name }
+        : { type: "part", name: region.name, regionId };
+    }
+    // Geofabrik's list is not kept now: a region named as its country is the country ("united-kingdom").
+    const named = nameFromId(regionId);
+    if (countryName && foldName(named) === foldName(countryName)) return { type: "country", name: countryName };
+    return { type: "part", name: named, regionId };
+  }
+  if (scope.bbox) {
+    const box = scope.bbox;
+    const same = areas.find((area) => area.bbox.every((value, index) => Math.abs(value - box[index]!) < 1e-3));
+    return { type: "area", name: same?.name ?? null, bbox: [box[0], box[1], box[2], box[3]] };
+  }
+  if (scope.countries && scope.countries.length > 0) {
+    const asked = scope.countries.length === 1 ? scope.countries[0]!.toUpperCase() : code;
+    return { type: "country", name: asked ? (countryOf(asked)?.name ?? asked) : null };
+  }
+  return { type: "world", name: null };
 }
 
 const dayOf = (ms: number | null | undefined) => (ms ? new Date(ms).toISOString().slice(0, 10) : null);
@@ -407,6 +451,9 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
      * bar for that location counts. Said under Outpost's own data, so the two agree.
      */
     const inDatabase = new Map<string, number>();
+    const regions = createRegionIndex(ctx, client).kept();
+    // Drawn areas listed by now (their maps and satellite pictures): a set asked for the same box is named for its area.
+    const drawn = other.flatMap((each) => (each.bbox ? [{ name: each.title.replace(/\s*\(terrain\)$/i, ""), bbox: each.bbox }] : []));
     for (const pack of ctx.services.layers?.packs() ?? []) {
       const row = collections.get(pack.id);
       if (!row) continue;
@@ -420,6 +467,7 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
         provider: pack.provider,
         byLayer: pack.byLayer ?? [],
         imported: pack.origin === "import",
+        covers: coverageOf(pack, regions?.regions ?? null, drawn),
         packId: pack.id,
         ageless: AGELESS_PROVIDERS.has(pack.provider),
         dataDate: pack.publishedAt?.slice(0, 10) ?? dayOf(pack.retrievedAt),
@@ -432,7 +480,11 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
               : null,
       };
       // Borders, airports and other world sets are World basics, even clipped to one country.
+      const box = pack.request?.scope.bbox;
       if (pack.countries.length === 1 && !WORLD_PROVIDERS.has(pack.provider)) put(pack.countries[0], item);
+      // A drawn area's set that names no country (an Overpass server's) is filed under the country whose land holds the
+      // area, as a map of the area is; one across several countries stays under World basics.
+      else if (!WORLD_PROVIDERS.has(pack.provider) && box && countryOfArea(box, null)) put(countryOfArea(box, null), item);
       else put(null, item, true);
     }
     for (const row of downloads.unfinished().filter((d) => d.kind === "dataset" && (d.meta as { reference?: unknown }).reference)) {
@@ -513,7 +565,6 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
     const reads = ctx.services.countryFiles.history();
 
     // ── Countries ──
-    const regions = createRegionIndex(ctx, client).kept();
     const countries: MapDataCountry[] = [...countryRows.entries()]
       .map(([code, rows]) => {
         const latest = reads.find((read) => read.country === code);

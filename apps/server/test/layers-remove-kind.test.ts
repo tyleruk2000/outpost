@@ -83,6 +83,8 @@ describe("removing one kind of nearby place", () => {
     const item = data.countries.find((c) => c.country === "MC")?.rows.find((r) => r.kind === "places")?.items[0];
     expect(item).toMatchObject({ provider: "osm-extract", imported: false, packId: set!.id });
     expect(item?.byLayer?.map((entry) => entry.layer).sort()).toEqual(["food", "hospitals", "shelters"]);
+    // Read from the whole country's source file: it covers Monaco.
+    expect(item?.covers).toEqual({ type: "country", name: "Monaco" });
   });
 
   it("takes one kind out of a set of several: its places go, the rest stay, and an update does not bring it back", async () => {
@@ -169,6 +171,12 @@ describe("removing one kind of nearby place", () => {
     const imported = (await packs()).find((pack) => pack.title === "Rest centres");
     expect(imported, JSON.stringify(job)).toBeDefined();
     expect(imported!.origin).toBe("import");
+    // A file of the person's own covers what it holds, never Monaco as a whole.
+    const data = (await app.api("GET", "/api/maps/data")).body as MapDataResponse;
+    const listed = [...data.countries.flatMap((country) => country.rows.flatMap((row) => row.items)), ...data.world].find(
+      (each) => each.packId === imported!.id,
+    );
+    expect(listed?.covers).toEqual({ type: "file", name: null });
     const removed = await app.api("DELETE", `/api/reference/packs/${imported!.id}/layers/shelters`);
     expect(removed.body).toMatchObject({ removed: "set" });
     expect((await packs()).some((pack) => pack.id === imported!.id)).toBe(false);

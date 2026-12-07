@@ -92,7 +92,9 @@ export function layersText(layers: string[], shown = KINDS_IN_A_LINE): string {
 export function readyFacts(item: MapDataItem, detail?: string | null): string[] {
   const facts: string[] = [];
   if (detail) facts.push(detail);
-  if (item.kind === "places" && item.layers.length > 0) facts.push(layersText(item.layers));
+  // The Food Standards Agency's shops share the food layer but are their own list: never called food and supplies.
+  if (item.kind === "places" && item.provider === "fsa") facts.push("Registered food shops (UK)");
+  else if (item.kind === "places" && item.layers.length > 0) facts.push(layersText(item.layers));
   if (item.count !== null && item.count > 0) {
     if (item.kind === "names") facts.push(plural(item.count, "name"));
     else if (item.kind === "places") facts.push(plural(item.count, "place"));

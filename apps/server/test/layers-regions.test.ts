@@ -9,8 +9,10 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type {
   DownloadDetail,
+  MapDataResponse,
   NearestResponse,
   ReferenceEstimate,
+  ReferenceLayersResponse,
   ReferenceOverlayResponse,
   ReferencePackDto,
   ReferenceRegionsResponse,
@@ -305,6 +307,24 @@ describe("a region on a real test server", () => {
     // Fetching Ohio again replaces its pack rather than adding a second.
     await fetchRegions(["us/ohio"]);
     expect(await packs()).toHaveLength(1);
+  });
+
+  it("says a part's set covers the part, not its country, though the layers' summary counts the country as having places", async () => {
+    await readList();
+    await fetchRegions(["us/ohio"], ["food", "hospitals"]);
+    const data = (await app.api("GET", "/api/maps/data")).body as MapDataResponse;
+    const us = data.countries.find((country) => country.country === "US");
+    const set = us?.rows.find((row) => row.kind === "places")?.items.find((item) => item.packId);
+    // Filed under the United States' row, and said to be Ohio's alone.
+    expect(set).toMatchObject({
+      provider: "osm-extract",
+      regionId: "us/ohio",
+      covers: { type: "part", name: "Ohio", regionId: "us/ohio" },
+    });
+    // The summary's countries are where any place of a layer is: the United States has some. It is not what a country
+    // holds whole, which Add a place and Offline maps take from each set's coverage instead.
+    const summary = (await app.api("GET", "/api/reference/layers")).body as ReferenceLayersResponse;
+    expect(summary.layers.find((layer) => layer.id === "food")?.countries).toEqual(["US"]);
   });
 
   it("refuses a file whose MD5 is not Geofabrik's, and installs nothing", async () => {

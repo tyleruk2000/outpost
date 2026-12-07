@@ -6,6 +6,7 @@
  * stands. A map over a year old is updated by place from the stand-in for the map source, and a
  * place is removed with ticks, its source file only when ticked. Nothing reaches the internet.
  */
+import { KESWICK_BOX } from "../../apps/server/test/fixtures/layers/food-stand-in.ts";
 import { accessibilityInBothThemes } from "./a11y";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { removeReferencePacks } from "./reference-layers";
@@ -244,6 +245,99 @@ test.describe("Offline maps", () => {
     await page.keyboard.press("Enter");
     await expect(dialog.getByRole("checkbox", { name: "Military sites" })).toBeChecked();
     await page.keyboard.press("Escape");
+
+    expect(errors).toEqual([]);
+    expect(sealed.external).toEqual([]);
+  });
+
+  test("says what a part, a drawn area and the Food Standards Agency hold as theirs, never the whole country's, wide and on a phone", async ({
+    page,
+    sealed,
+  }) => {
+    test.setTimeout(120_000);
+    const errors = watchForErrors(page);
+    const shots = process.env.OUTPOST_E2E_OUTPUT ? `${process.env.OUTPOST_E2E_OUTPUT}/shots` : null;
+    const shoot = async (name: string, locator: import("@playwright/test").Locator) => {
+      if (!shots) return;
+      const fs = await import("node:fs");
+      fs.mkdirSync(shots, { recursive: true });
+      fs.writeFileSync(
+        `${shots}/${name}.png`,
+        await locator.screenshot({ style: "header, nav, [data-sonner-toaster], [data-sonner-toast] { visibility: hidden !important; }" }),
+      );
+    };
+    await page.goto("/maps/data");
+    // Ohio's food and hospitals from its own source file; Keswick's food asked of the Overpass stand-in, and its
+    // registered food shops of the Food Standards Agency's.
+    await api(page, "POST", "/api/reference/regions", {});
+    await api(page, "POST", "/api/maps/data/add", { regionId: "us/ohio", kinds: ["places"], keep: false, layers: ["food", "hospitals"] });
+    for (const provider of ["osm", "fsa"]) {
+      const estimate = await api<{ estimateId: string; items: Array<{ key: string }> }>(page, "POST", "/api/reference/estimate", {
+        provider,
+        scope: { bbox: KESWICK_BOX },
+        layers: ["food"],
+        ...(provider === "osm" ? { clientNameAgreed: true } : {}),
+      });
+      await api(page, "POST", "/api/reference/downloads", {
+        estimateId: estimate.estimateId,
+        keys: estimate.items.map((item) => item.key),
+      });
+    }
+    await expect
+      .poll(async () => (await api<{ packs: unknown[] }>(page, "GET", "/api/reference/packs")).packs.length, { timeout: 60_000 })
+      .toBe(4);
+    await page.reload();
+
+    // The United States: food held for Ohio alone, said so, with Add for the rest and Ohio's own Remove….
+    const us = placeRow(page, "US");
+    await expect(us.locator('[data-pattern="state"][data-state="partly"]')).toContainText("In part");
+    await us.getByRole("button", { name: /^United States/ }).click();
+    const usDetail = us.getByRole("region", { name: /in detail$/ });
+    const usFood = usDetail.locator('li[data-kind="food"]');
+    await expect(usFood).toContainText("Food and supplies · Held for Ohio");
+    await expect(usFood.getByRole("button", { name: /^Add food and supplies for United States/ })).toBeVisible();
+    await expect(usFood.locator('li[data-covers="part"]')).toContainText(/^Ohio.*places/);
+    await expect(usDetail).toContainText(/No kinds held for all of United States of America; 2 kinds held for less, below\./);
+    await shoot("part-wide", usDetail);
+
+    // The United Kingdom: the drawn area's food is the area's, the country's own line not held; the Agency's shops their own kind.
+    const uk = placeRow(page, "GB");
+    await uk.getByRole("button", { name: /^United Kingdom/ }).click();
+    const ukDetail = uk.getByRole("region", { name: /in detail$/ });
+    const ukFood = ukDetail.locator('li[data-kind="food"]');
+    await expect(ukFood).toContainText("Food and supplies · Not held");
+    await expect(ukFood.locator('li[data-covers="area"]')).toContainText(/^A drawn area: /);
+    const shops = ukDetail.locator('li[data-kind="food-register"]');
+    await expect(shops).toContainText("Registered food shops (UK) · Held for a drawn area");
+    await expect(shops.locator('li[data-covers="area"]')).toHaveCount(2);
+    await expect(shops.getByRole("link", { name: "Draw an area for registered food shops (UK)" })).toHaveAttribute(
+      "href",
+      "/maps?offline=draw",
+    );
+    await expect(ukDetail.getByText("Food and supplies", { exact: true })).toHaveCount(1);
+    await shoot("drawn-area-and-fsa-wide", ukDetail);
+
+    // On a phone, at large text: no sideways scroll, each button a thumb high.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "125%";
+    });
+    await expect(ukFood).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    const ohioRemove = usFood.getByRole("button", { name: "Remove food and supplies for Ohio from United States of America…" });
+    expect((await ohioRemove.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await shops.getByRole("link", { name: /^Draw an area/ }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await shoot("part-phone", usDetail);
+    await shoot("drawn-area-and-fsa-phone", ukDetail);
+
+    // Ohio's food goes from Ohio's set alone: its hospitals stay.
+    await ohioRemove.click();
+    const confirm = page.getByRole("alertdialog", { name: "Remove food and supplies for Ohio from United States of America?" });
+    await expect(confirm).toContainText(/Ohio's source file is downloaded again and read/);
+    await confirm.getByRole("button", { name: "Remove food and supplies for Ohio" }).click();
+    await expect(confirm).toBeHidden();
+    await expect(usFood).toContainText("Food and supplies · Not held");
+    await expect(usDetail.locator('li[data-kind="hospitals"]')).toContainText("Hospitals · Held for Ohio");
 
     expect(errors).toEqual([]);
     expect(sealed.external).toEqual([]);

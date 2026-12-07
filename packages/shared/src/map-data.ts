@@ -115,6 +115,11 @@ export interface MapDataItem {
   byLayer?: Array<{ layer: string; records: number; sizeBytes: number }>;
   /** For a set of nearby places: brought by the person from a file of their own (never deleted by Outpost). */
   imported?: boolean;
+  /**
+   * For a set of nearby places: what it covers, said by the server from the request that made it and Geofabrik's list of
+   * regions, so that the screen never takes a part's or a drawn area's set for the whole place's.
+   */
+  covers?: MapDataCoverage;
   /** Geofabrik's region for roads, places and country files; the map region's id for a map. */
   regionId: string | null;
   /** Links for "Details" and the row menu. */
@@ -132,6 +137,24 @@ export interface MapDataItem {
    * "over a year old" and never offered an update. Absent means false.
    */
   ageless?: boolean;
+}
+
+/**
+ * What a set of nearby places covers. "country": the whole of the country it is filed under (a source file of all of it,
+ * or a set an older Outpost asked of an Overpass server for the country); "part": a part of it (a state, England), read
+ * from that part's own source file; "area": an area drawn on the map, asked of a source that answers by area (an
+ * Overpass server, the Food Standards Agency); "world": the whole world; "file": a file the person imported, which
+ * covers what it holds; "unrecorded": a set made before Outpost recorded what it was asked for, taken as it always was,
+ * for the whole place it is filed under.
+ */
+export interface MapDataCoverage {
+  type: "country" | "part" | "area" | "world" | "file" | "unrecorded";
+  /** The country's or the part's name ("Ohio"); a drawn area's name where an area of the same box is listed; else null. */
+  name: string | null;
+  /** For a part: Geofabrik's id for it ("us/ohio"). */
+  regionId?: string;
+  /** For a drawn area: its box, so that two sets of one area (the Agency's two lists) are said as one area. */
+  bbox?: [number, number, number, number];
 }
 
 /**

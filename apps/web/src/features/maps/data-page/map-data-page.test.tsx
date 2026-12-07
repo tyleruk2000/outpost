@@ -550,6 +550,419 @@ describe("Offline maps", () => {
   });
 });
 
+/**
+ * Food and supplies (and every other kind) held for less than the whole place: a part of a country read from its own
+ * source file, a drawn area asked of an Overpass server, the Food Standards Agency's shops for a drawn area, a file the
+ * person imported. Only a set for the whole place makes a kind "Held"; the rest are listed under it, each removable.
+ */
+describe("nearby places held for less than the whole place", () => {
+  const calledWith = (method: string, path: string) =>
+    (fetch as unknown as { mock: { calls: Array<[string, RequestInit | undefined]> } }).mock.calls.some(
+      ([url, init]) => String(url).includes(path) && (init?.method ?? "GET") === method,
+    );
+  const KESWICK: [number, number, number, number] = [-3.15, 54.5985, -3.128, 54.6055];
+
+  /** A set of nearby places as the server lists it, with what it covers. */
+  const set = (key: string, over: Partial<ReturnType<typeof item>>) =>
+    item({ key, kind: "places", collectionId: key, packId: key, provider: "osm-extract", sizeBytes: 1_000_000, ...over });
+  const part = (key: string, name: string, regionId: string, layers: Array<[string, number]>) =>
+    set(key, {
+      title: `${name}, United States of America: nearby places`,
+      regionId,
+      covers: { type: "part", name, regionId },
+      layers: layers.map(([layer]) => layer),
+      count: layers.reduce((sum, [, records]) => sum + records, 0),
+      byLayer: layers.map(([layer, records]) => ({ layer, records, sizeBytes: records * 500 })),
+    });
+  const usWith = (places: ReturnType<typeof item>[]) =>
+    mapData({ countries: [{ ...country("US", "United States", { places }), regionId: "us" }] });
+
+  async function openRow(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(await screen.findByRole("button", { name: new RegExp(`^${name}`) }));
+    return screen.getByRole("region", { name: `${name} in detail` });
+  }
+  const line = (details: HTMLElement, id: string) => details.querySelector<HTMLElement>(`li[data-kind="${id}"]`)!;
+
+  it("a part's set: the country's line names the parts, keeps Add, and lists each part with its own facts and Remove", async () => {
+    const user = userEvent.setup();
+    serve(
+      usWith([
+        part("ohio", "Ohio", "us/ohio", [
+          ["food", 2_000],
+          ["hospitals", 12],
+        ]),
+        part("kentucky", "Kentucky", "us/kentucky", [["food", 900]]),
+      ]),
+      { "DELETE /api/reference/packs/ohio/layers/food": { removed: "kind", records: 2_000, freedBytes: 1_000_000, pack: null } },
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    // Folded: nearby places are held, but in part only.
+    const rows = await screen.findByRole("list", { name: "Places" });
+    const us = rows.querySelector<HTMLElement>('[data-place="country:US"]')!;
+    expect(within(us).getByText("In part")).toBeInTheDocument();
+    const details = await openRow(user, "United States");
+    expect(details).toHaveTextContent("Held in part only, from 17 Nov 2026");
+    // Not one kind is held for all of the United States.
+    expect(details).toHaveTextContent("No kinds held for all of United States; 2 kinds held for less, below.");
+    const food = line(details, "food");
+    expect(food).toHaveTextContent("Food and supplies · Held for Ohio and Kentucky");
+    expect(within(food).getByRole("button", { name: "Add food and supplies for United States" })).toBeInTheDocument();
+    expect(within(food).queryByRole("button", { name: "Remove food and supplies from United States…" })).not.toBeInTheDocument();
+    const parts = within(food).getByRole("list", { name: "Food and supplies held for less than all of United States" });
+    expect(within(parts).getByText("Ohio").closest("li")).toHaveTextContent(
+      /Ohio2,000 places.*1\.00 MB.*from 17 Nov 2026.*Internal storage/,
+    );
+    expect(within(parts).getByText("Kentucky").closest("li")).toHaveTextContent(/900 places/);
+    expect(line(details, "hospitals")).toHaveTextContent("Hospitals · Held for Ohio");
+    expect(line(details, "military")).toHaveTextContent("Military sites · Not held");
+
+    const remove = within(parts).getByRole("button", { name: "Remove food and supplies for Ohio from United States…" });
+    expect(remove).toHaveClass("max-md:min-h-11");
+    await user.click(remove);
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove food and supplies for Ohio from United States?" });
+    expect(confirm).toHaveTextContent(
+      /Its 2,000 places leave the map.*“Ohio, United States of America: nearby places” no longer holds food and supplies/,
+    );
+    expect(confirm).toHaveTextContent("Other kinds, and other sets of food and supplies, stay as they are.");
+    expect(confirm).toHaveTextContent("To have them again, choose Ohio in Add a place: Ohio's source file is downloaded again and read.");
+    await user.click(within(confirm).getByRole("button", { name: "Remove food and supplies for Ohio" }));
+    // Food is taken out of Ohio's set alone: hospitals stay, Kentucky's set is not touched.
+    await waitFor(() => expect(calledWith("DELETE", "/api/reference/packs/ohio/layers/food")).toBe(true));
+    expect(calledWith("DELETE", "/api/reference/packs/kentucky")).toBe(false);
+    expect(calledWith("DELETE", "/api/reference/packs/ohio?")).toBe(false);
+  });
+
+  it("counts many parts rather than naming them, and says a part's kept source file brings it back with no download", async () => {
+    const user = userEvent.setup();
+    const states = ["Ohio", "Kentucky", "Indiana", "Texas"];
+    serve(
+      usWith([
+        ...states.map((name) => part(name.toLowerCase(), name, `us/${name.toLowerCase()}`, [["food", 10]])),
+        item({ key: "ohio-file", kind: "extract", title: "Ohio: source file", collectionId: "of", regionId: "us/ohio" }),
+      ]),
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    const details = await openRow(user, "United States");
+    expect(line(details, "food")).toHaveTextContent("Food and supplies · Held for 4 parts");
+    await user.click(within(details).getByRole("button", { name: "Remove food and supplies for Ohio from United States…" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove food and supplies for Ohio from United States?" });
+    expect(confirm).toHaveTextContent("they are read again from Ohio's kept source file, with no download.");
+  });
+
+  it("the whole country's set makes the line Held, its Remove takes the country's alone, and a part's set stays listed", async () => {
+    const user = userEvent.setup();
+    serve(
+      usWith([
+        set("whole", {
+          title: "United States of America: nearby places",
+          regionId: "us",
+          covers: { type: "country", name: "United States" },
+          layers: ["food"],
+          count: 50_000,
+          byLayer: [{ layer: "food", records: 50_000, sizeBytes: 9_000_000 }],
+        }),
+        part("ohio", "Ohio", "us/ohio", [["food", 2_000]]),
+      ]),
+      { "DELETE /api/reference/packs/whole": { ok: true } },
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    const details = await openRow(user, "United States");
+    expect(details).toHaveTextContent("1 kind held of 9.");
+    const food = line(details, "food");
+    expect(food).toHaveTextContent(/Food and supplies · Held.*50,000 places/);
+    expect(within(food).getByText("Ohio")).toBeInTheDocument();
+    await user.click(within(food).getByRole("button", { name: "Remove food and supplies from United States…" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove food and supplies from United States?" });
+    expect(confirm).toHaveTextContent("What is held for a part or an area stays.");
+    await user.click(within(confirm).getByRole("button", { name: "Remove food and supplies" }));
+    await waitFor(() => expect(calledWith("DELETE", "/api/reference/packs/whole?deleteFiles=1")).toBe(true));
+    expect(calledWith("DELETE", "/api/reference/packs/ohio")).toBe(false);
+  });
+
+  it("a drawn area asked of an Overpass server is never the country's: listed under the kind, the country's line Not held with Add", async () => {
+    const user = userEvent.setup();
+    const area = (key: string, layer: string, title: string) =>
+      set(key, {
+        title,
+        provider: "osm",
+        covers: { type: "area", name: null, bbox: KESWICK },
+        layers: [layer],
+        count: 12,
+        byLayer: [{ layer, records: 12, sizeBytes: 6_000 }],
+      });
+    serve(
+      mapData({
+        countries: [
+          country("GB", "United Kingdom", {
+            places: [
+              area("osm-food", "food", "Food and supplies: the box drawn (OpenStreetMap)"),
+              area("osm-hospitals", "hospitals", "Hospitals: the box drawn (OpenStreetMap)"),
+            ],
+          }),
+        ],
+      }),
+      { "DELETE /api/reference/packs/osm-food": { ok: true } },
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    const details = await openRow(user, "United Kingdom");
+    expect(details).toHaveTextContent("No kinds held for all of United Kingdom; 2 kinds held for less, below.");
+    const food = line(details, "food");
+    expect(food).toHaveTextContent("Food and supplies · Not held");
+    expect(within(food).getByRole("button", { name: "Add food and supplies for United Kingdom" })).toBeInTheDocument();
+    expect(food).toHaveTextContent(/A drawn area: Food and supplies: the box drawn \(OpenStreetMap\)12 places/);
+    // The same rule for every kind: hospitals asked for the area are the area's.
+    const hospitals = line(details, "hospitals");
+    expect(hospitals).toHaveTextContent("Hospitals · Not held");
+    expect(hospitals).toHaveTextContent("A drawn area: Hospitals: the box drawn (OpenStreetMap)");
+    // Nothing of it is listed again as a kind from elsewhere.
+    expect(within(details).getAllByText("Food and supplies")).toHaveLength(1);
+
+    await user.click(
+      within(food).getByRole("button", {
+        name: "Remove food and supplies for a drawn area: Food and supplies: the box drawn (OpenStreetMap) from United Kingdom…",
+      }),
+    );
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove food and supplies for a drawn area from United Kingdom?" });
+    expect(confirm).toHaveTextContent(
+      "To have them again, draw the area again in Add a place: they are asked again of an Overpass server, which needs the internet and your agreement to send it Outpost's name.",
+    );
+    await user.click(within(confirm).getByRole("button", { name: "Remove food and supplies for a drawn area" }));
+    // A set of food alone: removed whole.
+    await waitFor(() => expect(calledWith("DELETE", "/api/reference/packs/osm-food?deleteFiles=1")).toBe(true));
+    expect(calledWith("DELETE", "/api/reference/packs/osm-hospitals")).toBe(false);
+  });
+
+  it("registered food shops (UK) are their own kind, from the Food Standards Agency, said for the area they were drawn for", async () => {
+    const user = userEvent.setup();
+    const agency = (key: string, title: string, records: number) =>
+      set(key, {
+        title,
+        provider: "fsa",
+        covers: { type: "area", name: "Keswick", bbox: KESWICK },
+        layers: ["food"],
+        count: records,
+        byLayer: [{ layer: "food", records, sizeBytes: records * 800 }],
+      });
+    serve(
+      mapData({
+        countries: [
+          country("GB", "United Kingdom", {
+            places: [
+              agency("fsa-super", "Supermarkets (Food Standards Agency): the area drawn", 4),
+              agency("fsa-other", "Other shops selling food (Food Standards Agency): the area drawn", 6),
+            ],
+          }),
+        ],
+      }),
+      { "DELETE /api/reference/packs/fsa-super": { ok: true } },
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    const details = await openRow(user, "United Kingdom");
+    const fsa = within(details).getByRole("list", { name: "Kinds of nearby places from Food Standards Agency, Open Government Licence" });
+    const shops = line(fsa, "food-register");
+    // Two lists of one area are one area.
+    expect(shops).toHaveTextContent("Registered food shops (UK) · Held for a drawn area");
+    expect(shops).toHaveTextContent("Every shop registered with its council as selling food");
+    expect(shops).toHaveTextContent(/A drawn area \(Keswick\): Supermarkets \(Food Standards Agency\): the area drawn4 places/);
+    // Added for an area drawn on the map, never by an Add that leads nowhere.
+    expect(within(shops).queryByRole("button", { name: /^Add/ })).not.toBeInTheDocument();
+    expect(shops).toHaveTextContent("Added for an area you draw: in Add a place, choose Draw an area on the map.");
+    expect(within(shops).getByRole("link", { name: "Draw an area for registered food shops (UK)" })).toHaveAttribute(
+      "href",
+      "/maps?offline=draw",
+    );
+    // Never a second "Food and supplies".
+    expect(line(details, "food")).toHaveTextContent("Food and supplies · Not held");
+    expect(line(details, "food")).not.toHaveTextContent("Food Standards Agency");
+    expect(within(details).getAllByText("Food and supplies")).toHaveLength(1);
+    // The sets' own lines name them as the Agency's shops too, not by the layer they share.
+    expect(details).toHaveTextContent(
+      /Supermarkets \(Food Standards Agency\): the area drawn · nearby places.*Registered food shops \(UK\)/,
+    );
+    expect(details).not.toHaveTextContent(/the area drawn · nearby places · ,? ?Food and supplies/);
+    // Flood zones (England), given by area too, by the same rule.
+    expect(line(details, "flood-zones")).toHaveTextContent("Flood zones (England) · Not held");
+    expect(details).toHaveTextContent("No kinds held for all of United Kingdom; 1 kind held for less, below.");
+
+    await user.click(
+      within(shops).getByRole("button", {
+        name: "Remove registered food shops (UK) for a drawn area (Keswick): Supermarkets (Food Standards Agency): the area drawn from United Kingdom…",
+      }),
+    );
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "Remove registered food shops (UK) for a drawn area from United Kingdom?",
+    });
+    expect(confirm).toHaveTextContent("downloaded again from the Food Standards Agency, which needs the internet.");
+    await user.click(within(confirm).getByRole("button", { name: "Remove registered food shops (UK) for a drawn area" }));
+    await waitFor(() => expect(calledWith("DELETE", "/api/reference/packs/fsa-super?deleteFiles=1")).toBe(true));
+    expect(calledWith("DELETE", "/api/reference/packs/fsa-other")).toBe(false);
+  });
+
+  it("offers registered food shops on the United Kingdom's row with the way to draw an area, not on another country's", async () => {
+    const user = userEvent.setup();
+    serve(
+      mapData({ countries: [country("GB", "United Kingdom", { map: [item()] }), country("FR", "France", { map: [item({ key: "fr" })] })] }),
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    const uk = await openRow(user, "United Kingdom");
+    expect(line(uk, "food-register")).toHaveTextContent("Registered food shops (UK) · Not held");
+    expect(
+      within(line(uk, "food-register")).getByRole("link", { name: "Draw an area for registered food shops (UK)" }),
+    ).toBeInTheDocument();
+    expect(uk).toHaveTextContent("No kinds held yet.");
+    const france = await openRow(user, "France");
+    expect(line(france, "food-register")).toBeNull();
+  });
+
+  it("a file the person imported is listed under its kind as the file's, and removing it leaves the file", async () => {
+    const user = userEvent.setup();
+    serve(
+      mapData({
+        countries: [
+          country("FR", "France", {
+            places: [
+              set("imp", {
+                title: "Shops",
+                provider: "import",
+                imported: true,
+                covers: { type: "file", name: null },
+                layers: ["food"],
+                count: 30,
+                byLayer: [{ layer: "food", records: 30, sizeBytes: 9_000 }],
+              }),
+            ],
+          }),
+        ],
+      }),
+      { "DELETE /api/reference/packs/imp": { ok: true } },
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    const details = await openRow(user, "France");
+    const food = line(details, "food");
+    expect(food).toHaveTextContent("Food and supplies · Not held");
+    expect(food).toHaveTextContent(/A file you imported: Shops30 places/);
+    expect(within(details).getAllByText("Food and supplies")).toHaveLength(1);
+    await user.click(within(food).getByRole("button", { name: "Remove food and supplies for a file you imported: Shops from France…" }));
+    const confirm = await screen.findByRole("alertdialog", {
+      name: "Remove food and supplies of “Shops”, a file you imported, from France?",
+    });
+    expect(confirm).toHaveTextContent("The file you imported is left where it is");
+    await user.click(within(confirm).getByRole("button", { name: "Remove food and supplies of “Shops”" }));
+    await waitFor(() => expect(calledWith("DELETE", "/api/reference/packs/imp?deleteFiles=0")).toBe(true));
+  });
+
+  it("takes a set made before coverage was recorded, and a country an older Outpost asked of Overpass, as the country's", async () => {
+    const user = userEvent.setup();
+    serve(
+      mapData({
+        countries: [
+          country("LU", "Luxembourg", {
+            places: [
+              set("old", { title: "Luxembourg: nearby places", covers: { type: "unrecorded", name: null }, layers: ["hospitals"] }),
+              set("overpass", {
+                title: "Shelters: Luxembourg (OpenStreetMap)",
+                provider: "osm",
+                covers: { type: "country", name: "Luxembourg" },
+                layers: ["shelters"],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    const details = await openRow(user, "Luxembourg");
+    expect(line(details, "hospitals")).toHaveTextContent("Hospitals · Held");
+    expect(line(details, "shelters")).toHaveTextContent("Shelters and assembly points · Held");
+    expect(details).toHaveTextContent("2 kinds held of 9.");
+  });
+
+  describe("Add a place's held marks", () => {
+    const OHIO: MapDataWhereResult = {
+      type: "part",
+      name: "Ohio",
+      country: "US",
+      countryName: "United States",
+      regionId: "us",
+      part: { regionId: "us/ohio", name: "Ohio" },
+      bbox: [-125, 24, -66, 50],
+      lat: null,
+      lon: null,
+    };
+    const US: MapDataWhereResult = { ...OHIO, type: "country", name: "United States", part: null };
+    const whereUs = ({ url }: { url: URL }) =>
+      url.searchParams.get("countries") === "US"
+        ? { results: [US], regionsListed: true }
+        : /^ohio/i.test(url.searchParams.get("q") ?? "")
+          ? { results: [OHIO], regionsListed: true }
+          : { results: [], regionsListed: true };
+    const whole = set("whole", { title: "United States", covers: { type: "country", name: "United States" }, layers: ["food"] });
+    const area = set("area", {
+      provider: "osm",
+      title: "Food: the box drawn",
+      covers: { type: "area", name: null, bbox: KESWICK },
+      layers: ["food"],
+    });
+
+    async function kindsFor(places: ReturnType<typeof item>[], chosen: "country" | "ohio") {
+      const user = userEvent.setup();
+      serve(usWith(places), { "GET /api/maps/data/where": whereUs });
+      if (chosen === "country") renderScreen(<MapDataPage />, "/maps/data?add=1&country=US");
+      else {
+        renderScreen(<MapDataPage />, "/maps/data?add=1");
+        const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+        await user.type(within(dialog).getByRole("searchbox", { name: "Country, region or town" }), "Ohio");
+        await user.click(await within(dialog).findByRole("button", { name: /^Ohio/ }));
+      }
+      const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+      await within(dialog).findByRole("heading", { name: chosen === "country" ? "What for United States?" : "What for Ohio?" });
+      const nearby = within(dialog).getByRole("checkbox", { name: /^Nearby places/ });
+      if (!(nearby as HTMLInputElement).checked && nearby.getAttribute("aria-checked") !== "true") await user.click(nearby);
+      return within(dialog).getByRole("checkbox", { name: "Food and supplies" });
+    }
+
+    it("for a country holding food only for a part: not held, ticked, and says for which part", async () => {
+      const food = await kindsFor([part("ohio", "Ohio", "us/ohio", [["food", 5]])], "country");
+      expect(food).toBeChecked();
+      expect(food).toHaveAccessibleDescription(/Held for Ohio$/);
+    });
+
+    it("for a country holding food only for a drawn area: not held and ticked", async () => {
+      const food = await kindsFor([area], "country");
+      expect(food).toBeChecked();
+      expect(food).not.toHaveAccessibleDescription(/Held/);
+    });
+
+    it("for a country holding it whole: held, and not ticked", async () => {
+      const food = await kindsFor([whole], "country");
+      expect(food).not.toBeChecked();
+      expect(food).toHaveAccessibleDescription(/Held$/);
+    });
+
+    it("for a part: held where the country or the part holds it, never for another part's or a drawn area's", async () => {
+      expect(await kindsFor([whole], "ohio")).toHaveAccessibleDescription(/Held$/);
+    });
+
+    it("for a part held by its own set", async () => {
+      const food = await kindsFor([part("ohio", "Ohio", "us/ohio", [["food", 5]])], "ohio");
+      expect(food).not.toBeChecked();
+      expect(food).toHaveAccessibleDescription(/Held$/);
+    });
+
+    it("for a part when only another part holds it", async () => {
+      const food = await kindsFor([part("kentucky", "Kentucky", "us/kentucky", [["food", 5]])], "ohio");
+      expect(food).toBeChecked();
+      expect(food).not.toHaveAccessibleDescription(/Held/);
+    });
+
+    it("for a part when only a drawn area holds it", async () => {
+      const food = await kindsFor([area], "ohio");
+      expect(food).toBeChecked();
+      expect(food).not.toHaveAccessibleDescription(/Held/);
+    });
+  });
+});
+
 describe("Add a place for a place already held", () => {
   const franceMap = {
     id: "fr",

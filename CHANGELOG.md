@@ -1066,6 +1066,26 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Offline maps no longer calls a part's, a drawn area's or the Food Standards Agency's
+  food (or any other kind) held for the whole country** (owner's request, 7 December). Each
+  set of nearby places now says what it covers (`covers` on `MapDataItem`: the country, a
+  part such as Ohio or England, a drawn area, the world, a file you imported, or not recorded
+  for an older set, taken as before), from the request that made it and Geofabrik's list. A
+  kind's line says **Held** only for a set of the whole place; where parts hold it, "Held for
+  Ohio and Kentucky" (or "for 12 parts"), with **Add** kept. Each part, drawn area and
+  imported file that holds it is listed under the line with its own count, size, day, place
+  and **Remove…**, which takes the kind from that set alone and says how it comes back (read
+  again from the part's kept source file or downloaded again; asked again of an Overpass
+  server, with the internet and your agreement; downloaded again from the Food Standards
+  Agency). **Registered food shops (UK)** is its own kind from the Food Standards Agency,
+  offered on the United Kingdom's row with the way to draw an area, never a second "Food and
+  supplies"; flood zones (England) likewise. The count ("4 kinds held of 9") counts only
+  kinds held for the whole place and says those held for less after it; the folded row says
+  **In part** where nothing is held for the whole place. Add a place marks a kind held only
+  where the country's set (or, for a part, the part's own) holds it, never because a county's
+  worth or another state's file put places in the country, and says "Held for Ohio" when
+  choosing the whole country. An Overpass set for a drawn area, which names no country, is
+  filed under the country its area is in rather than under World basics.
 - **Add a place no longer takes the world's map for a country's own.** With the map of the
   whole world held, a country that was not held (France) was said to be "held already at
   Roads and towns", its Map tick locked, and the person sent to a row on Offline maps that

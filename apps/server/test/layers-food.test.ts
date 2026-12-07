@@ -9,7 +9,14 @@ import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import type { NearestResponse, ReferenceFeatureDetail, ReferenceOverlayResponse, ReferencePackDto } from "@outpost/shared";
+import type {
+  MapDataItem,
+  MapDataResponse,
+  NearestResponse,
+  ReferenceFeatureDetail,
+  ReferenceOverlayResponse,
+  ReferencePackDto,
+} from "@outpost/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { classifyFood, foodFacts, sameShop, sameShopName } from "../src/modules/layers/adapters/food-tags.ts";
 import { circleAround } from "../src/modules/layers/adapters/fsa.ts";
@@ -353,6 +360,17 @@ describe("the layer on a real test server", () => {
     expect(fsaStandIn.requests.every((request) => request.headers["user-agent"] === "Outpost (self-hosted offline library)")).toBe(true);
     const agency = (await packs()).filter((pack) => pack.provider === "fsa");
     expect(agency).toHaveLength(2);
+    // Offline maps files all three under the United Kingdom (the mapped shops' set, which names no country, by the land
+    // its box is on, as a map of the area is), each said to cover a drawn area, never the country.
+    const data = (await app.api("GET", "/api/maps/data")).body as MapDataResponse;
+    const sets = (where: MapDataItem[]) => where.filter((item) => item.packId).map((item) => [item.provider, item.covers?.type]);
+    const uk = data.countries.find((country) => country.country === "GB")?.rows.find((row) => row.kind === "places")?.items ?? [];
+    expect(sets(uk).sort()).toEqual([
+      ["fsa", "area"],
+      ["fsa", "area"],
+      ["osm", "area"],
+    ]);
+    expect(sets(data.world)).toEqual([]);
     // Two of the eight kept businesses are outside the box: not kept, and said.
     expect(agency.find((pack) => pack.title.startsWith("Other"))!.notes).toContainEqual(
       expect.stringMatching(/^2 businesses round the area/),

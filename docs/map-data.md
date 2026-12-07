@@ -113,7 +113,10 @@ kinds**, each is ticked on its own, grouped by where it comes from:
 - **An area you draw**: the same kinds asked of an Overpass server for the area, registered
   food shops in the UK, flood zones in England (up to about 20 km across), and airports.
 
-What is held already says **Held**. Adding a kind never takes away those held: the kinds held
+What is held already says **Held**: for a country, only where a set of the whole country holds
+it; for a part (Ohio), where the country's set or the part's own does. Another part's set or
+a drawn area's never makes it held. Choosing the whole country where only parts hold a kind
+says "Held for Ohio" and leaves it ticked. Adding a kind never takes away those held: the kinds held
 are read again with it. After **Check size**, each kind from its own source shows its size,
 and each kind read from the source file the most its places can take in Outpost's database,
 worked out from the source file's size ("up to 120 MB"): nothing more is downloaded for those.
@@ -125,8 +128,33 @@ each set held keeps its line (what it holds, how many places, its size, where, t
 under it every kind the place can have is listed, held or not, grouped by where it comes
 from as Add a place groups them ("Hospitals · Held · 1,204 places · 3.1 MB · from 21 Nov
 2026 · Internal storage"; "Military sites · Not held"). A kind read for that its source has
-none of says so. A kind held from elsewhere (a file you imported, a set an older Outpost
-read) is listed after them, so nothing held goes unsaid.
+none of says so. A kind held from elsewhere that no line of the place names is listed after
+them, so nothing held goes unsaid.
+
+The server says what each set covers, and a kind is **Held** only for a set of the whole
+place. The rest are listed under the kind's line, each with its own count, size, day, where
+it is kept and **Remove…**:
+
+- **The whole country, from its source file**: "Food and supplies · Held", one kind of the
+  country's one set. A set an older Outpost asked of an Overpass server for a whole country,
+  or one made before Outpost recorded what it was asked for, is taken as the country's.
+- **A part of a country** (a US state, England), its own source file and set, filed under
+  the country: the line reads "Held for Ohio and Kentucky" (more than three: "Held for 12
+  parts") and keeps **Add**, for the rest or the whole country; each part is listed under it.
+- **A drawn area asked of an Overpass server**, filed under the country its area is in (or
+  World basics, for an area across countries): never the country's. The country's line stays
+  "Not held" with **Add**; the area's set is listed under it as "A drawn area: …".
+- **Registered food shops (UK)**, from the Food Standards Agency for a drawn area (two sets,
+  supermarkets and other shops): its own kind under its own source, never "Food and
+  supplies", "Held for a drawn area" where held. It is added only for an area you draw, so the
+  United Kingdom's row says so, with **Draw an area**, rather than an **Add**. Flood zones
+  (England) are the same.
+- **A file you imported**: listed under the kind it holds as "A file you imported: …".
+
+The count ("4 kinds held of 9.") counts only kinds held for the whole place, and says after
+it how many more are held for less ("No kinds held for all of United States of America; 2
+kinds held for less, below."). Where nothing is held for the whole place, the folded row's
+Nearby places says **In part** rather than a tick, and the opened row "Held in part only".
 
 - **Add** beside a kind not held opens Add a place for that place with Nearby places and that
   kind ticked. A country's kind is read from the kept source file with no download, or the
@@ -139,6 +167,12 @@ read) is listed after them, so nothing held goes unsaid.
   kind removes the set. A world set holds one kind and is removed whole. A file you imported
   is never deleted. While a place's nearby places are being read or downloaded, adding and
   removing wait.
+- **Remove…** beside a part, a drawn area or a file takes the kind from that set alone and
+  names it ("Remove food and supplies for Ohio from United States of America?"). It says how
+  it comes back: read again from the part's kept source file with no download, or the part's
+  file downloaded again; asked again of an Overpass server, which needs the internet and your
+  agreement to send Outpost's name; downloaded again from the Food Standards Agency; or the
+  file imported again.
 
 Each kind's count and size are counted by the server kind by kind; its day and where it is
 kept are its set's, as every kind of a set is read at once.

@@ -76,7 +76,7 @@ import { fold } from "../lib/search";
 import { isCameraView, readStored, STORAGE_KEYS } from "../lib/view";
 import { DestinationPicker, useDestination } from "../panels/destination";
 import { suggestedFileLocation } from "./country-file-choice";
-import { heldKind, type NearbyKind, type NearbyPlace, nearbyKindsFor, otherRequests, SOURCE_FILE } from "./nearby-kinds";
+import { heldKind, heldText, type NearbyKind, type NearbyPlace, nearbyKindsFor, otherRequests, SOURCE_FILE } from "./nearby-kinds";
 import { OwnRoadsFile } from "./own-roads-file";
 import { touchSize } from "./pattern";
 import { OWN, WalkDetails, walkCostLine } from "./streets-build";
@@ -559,7 +559,8 @@ function nearbyPlaceOf(places: Chosen[]): NearbyPlace {
   const first = places[0];
   if (!first || first.type === "world") return { type: "world" };
   if (first.type === "area") return { type: "area" };
-  return { type: "country", code: places.length === 1 ? first.code : null };
+  // A part (Ohio) is held by its country's whole set or its own, never by another part's or a drawn area's.
+  return places.length === 1 ? { type: "country", code: first.code, part: first.part } : { type: "country", code: null };
 }
 
 /** A source that asks to be told what is asking, by a short name for the tick. */
@@ -694,9 +695,9 @@ function Flow({
         (layers?.length
           ? kinds.filter((kind) => layers.includes(kind.id))
           : // The usual kinds not held; where those are all held, every kind not held (the world's nuclear stations).
-            kinds.filter((kind) => kind.usual && !heldKind(kind, where, summary.data)).length > 0
-            ? kinds.filter((kind) => kind.usual && !heldKind(kind, where, summary.data))
-            : kinds.filter((kind) => !heldKind(kind, where, summary.data))
+            kinds.filter((kind) => kind.usual && !heldKind(kind, where, summary.data, known)).length > 0
+            ? kinds.filter((kind) => kind.usual && !heldKind(kind, where, summary.data, known))
+            : kinds.filter((kind) => !heldKind(kind, where, summary.data, known))
         ).map((kind) => kind.id),
       ),
     );
@@ -1358,7 +1359,7 @@ function Flow({
       // Nothing more is downloaded for it: what its places take in the database, worked out from the source file's size.
       if (found && nearby.has(kind.id) && sourceBytes > 0)
         return `up to ${formatBytes(kind.layers.reduce((sum, layer) => sum + layerAllowance(sourceBytes, layer), 0))}`;
-      return heldKind(kind, nearbyPlace, summary.data) ? "Held" : null;
+      return heldText(kind, nearbyPlace, summary.data, known);
     }
     const bytes = (found?.others ?? [])
       .filter((estimate) => estimate.provider === kind.provider)
@@ -1366,7 +1367,7 @@ function Flow({
       .filter((item) => kind.layers.length === 0 || item.layers.some((layer) => kind.layers.includes(layer)))
       .reduce((sum, item) => sum + item.bytes, 0);
     if (found && nearby.has(kind.id)) return bytes > 0 ? formatBytes(bytes) : "Nothing here";
-    return heldKind(kind, nearbyPlace, summary.data) ? "Held" : null;
+    return heldText(kind, nearbyPlace, summary.data, known);
   };
   const sources = [...new Set(kinds.map((kind) => kind.source))];
   const askers = [...new Set(chosenKinds.map((kind) => kind.provider))].flatMap((provider) => {

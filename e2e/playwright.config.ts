@@ -366,6 +366,8 @@ export default defineConfig({
       // download.geofabrik.de (its list of regions and the extracts), stood in for by the file server above.
       OUTPOST_GEOFABRIK_URL: `http://127.0.0.1:${filesPort}/geofabrik`,
       OUTPOST_OS_DOWNLOADS_URL: `http://127.0.0.1:${filesPort}/os-downloads/`,
+      // The Food Standards Agency's list of food businesses (Keswick's), stood in for by the file server above.
+      OUTPOST_FSA_URL: `http://127.0.0.1:${filesPort}/fsa`,
       // The made-up name the "not secure" projects use; for this test server only.
       OUTPOST_ALLOWED_HOSTS: notSecureHost,
     }),

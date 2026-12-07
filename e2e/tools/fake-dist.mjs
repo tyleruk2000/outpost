@@ -15,6 +15,7 @@ import http from "node:http";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { buildPbf } from "../../apps/server/test/fixtures/layers/builders.ts";
+import { createFsaStandIn } from "../../apps/server/test/fixtures/layers/food-stand-in.ts";
 import { createGeofabrikStandIn } from "../../apps/server/test/fixtures/layers/geofabrik-stand-in.ts";
 import { serveOurAirportsStandIn } from "../../apps/server/test/fixtures/layers/ourairports-stand-in.ts";
 import { buildArchive, fakeTile, worldTiles } from "../../apps/server/test/fixtures/maps/archive.ts";
@@ -58,6 +59,8 @@ const sums = [...files].map(([name, body]) => `${createHash("sha256").update(bod
 export const FIELD_MANUAL = Buffer.alloc(300_000, "A field manual for end-to-end tests. ");
 
 const routeSource = createOverpassStandIn();
+// The Food Standards Agency's API: Keswick's supermarkets and other shops (apps/server/test/fixtures/layers).
+const foodAgency = createFsaStandIn();
 // download.geofabrik.de: its list of extracts and small made-up extracts (apps/server/test/fixtures/layers).
 const geofabrik = createGeofabrikStandIn();
 // A made-up Monaco for Map data's own add (map-data.spec.ts): one main road through it, a hospital and a pharmacy beside it.
@@ -120,6 +123,7 @@ http
   .createServer((request, response) => {
     if (request.url === "/health") return response.end("ok");
     if (request.url?.startsWith("/overpass/")) return routeSource.handle(request, response);
+    if (request.url?.startsWith("/fsa/")) return foodAgency.handle(request, response);
     if (request.url?.startsWith("/repeater-lists/")) return repeaterSource.handle(request, response);
     if (request.url?.startsWith("/p533/")) return serveP533StandIn(request, response);
     // Every weather publisher, with recorded answers (apps/server/test/fixtures/weather).

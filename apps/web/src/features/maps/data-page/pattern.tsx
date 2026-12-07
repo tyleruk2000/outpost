@@ -81,6 +81,7 @@ export function StateMark({
   place,
   onAdd,
   labelled = false,
+  partly = false,
   now = Date.now(),
 }: {
   bundle: MapDataBundle | null;
@@ -91,6 +92,8 @@ export function StateMark({
   onAdd?: (() => void) | undefined;
   /** Its name shown at every width, where no column names it (Storage, the map's cards). */
   labelled?: boolean;
+  /** Ready, but held only for less than the whole place (a part of a country, a drawn area): said "In part", not "Ready". */
+  partly?: boolean;
   now?: number;
 }) {
   const named = labelled ? "" : "md:sr-only";
@@ -120,6 +123,22 @@ export function StateMark({
         ) : (
           <span className="text-ink-muted">Not added</span>
         )}
+      </span>
+    );
+  }
+  if (partly && bundle.state === "ready") {
+    return (
+      <span
+        data-pattern="state"
+        data-state="partly"
+        title={bundleStateText(bundle, null, now).replace(/^Ready/, "Held in part only")}
+        className="inline-flex min-w-0 items-center gap-1 text-small text-ink-muted [&_svg]:size-4 [&_svg]:shrink-0"
+      >
+        <span className={cn("text-ink", named)}>{name}</span>
+        <span aria-hidden className="inline-flex">
+          <Check />
+        </span>
+        <span>In part</span>
       </span>
     );
   }

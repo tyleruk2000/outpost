@@ -3,8 +3,13 @@
  * by the place it is for: a country's are read from its source file, with a few national sets
  * from their own publishers; World basics are the worldwide sets; a drawn area's are asked of
  * the sources that answer by area. Each kind says its source as a detail line.
+ *
+ * What a place holds is judged set by set from what each covers (`MapDataItem.covers`, said by the server): a kind is
+ * held for a country only by a set of the whole country, never because a part's, a drawn area's or the Food Standards
+ * Agency's set has places in it.
  */
 import {
+  type MapDataCoverage,
   type MapDataItem,
   type MapDataPlace,
   REFERENCE_LAYER_INFO,
@@ -131,16 +136,11 @@ const WORLD: NearbyKind[] = [
   },
 ];
 
-/** A drawn area: asked of the sources that answer by area. */
-const AREA: NearbyKind[] = [
-  ...FROM_FILE.filter((kind) => kind.id !== "routes" && kind.id !== "rights-of-way").map((kind) => ({
-    ...kind,
-    source: OSM_ASKED,
-    provider: "osm",
-    // Food and supplies is asked of a public server only for an area about a county across.
-    detail: kind.id === "food" ? `${kind.detail}. For an area up to about a county across` : kind.detail,
-    usual: kind.id === "hospitals" || kind.id === "emergency" || kind.id === "shelters",
-  })),
+/**
+ * Kinds of the United Kingdom's own publishers that answer only for an area drawn on the map: a different list of a
+ * different thing from the kinds read from a country's source file, though the Agency's shops share the food layer.
+ */
+const UK_BY_AREA: NearbyKind[] = [
   {
     id: "food-register",
     name: "Registered food shops (UK)",
@@ -157,10 +157,27 @@ const AREA: NearbyKind[] = [
     provider: "ea-flood-zones",
     layers: ["flood-zones"],
   },
+];
+
+/** A drawn area: asked of the sources that answer by area. */
+const AREA: NearbyKind[] = [
+  ...FROM_FILE.filter((kind) => kind.id !== "routes" && kind.id !== "rights-of-way").map((kind) => ({
+    ...kind,
+    source: OSM_ASKED,
+    provider: "osm",
+    // Food and supplies is asked of a public server only for an area about a county across.
+    detail: kind.id === "food" ? `${kind.detail}. For an area up to about a county across` : kind.detail,
+    usual: kind.id === "hospitals" || kind.id === "emergency" || kind.id === "shelters",
+  })),
+  ...UK_BY_AREA,
   { id: "airports", name: "Airports and airfields", source: "OurAirports, public domain", provider: "ourairports", layers: ["airports"] },
 ];
 
-export type NearbyPlace = { type: "country"; code: string | null } | { type: "world" } | { type: "area" };
+/** A country, or a part of one (a state, England) chosen instead of all of it; the world's basics; a drawn area. */
+export type NearbyPlace =
+  | { type: "country"; code: string | null; part?: { regionId: string; name: string } | null }
+  | { type: "world" }
+  | { type: "area" };
 
 /** The kinds offered for a place. */
 export function nearbyKindsFor(place: NearbyPlace): NearbyKind[] {
@@ -175,18 +192,53 @@ export const WORLD_LAYERS: ReferenceLayerId[] = ["boundaries", "regions", "towns
 /** The layers a country's source file can give. */
 export const COUNTRY_LAYERS: ReferenceLayerId[] = FROM_FILE.flatMap((kind) => kind.layers);
 
-/** Whether a kind is held for the place already, from the layers on this device. */
-export function heldKind(kind: NearbyKind, place: NearbyPlace, summary: ReferenceLayersResponse | undefined): boolean {
-  if (!summary) return false;
+/**
+ * What Add a place says beside a kind already held for the place: "Held" where a set for the whole of it holds the
+ * kind (for a part, a set of the whole country or of that part); for a whole country holding the kind only for some of
+ * its parts, "Held for Ohio and Kentucky", which is not held for the country; else null. A country's kinds are judged
+ * by each set's coverage on Offline maps (`rows`), never by the layers' summary, whose countries are those any place of
+ * a layer is in: a county's worth asked of an Overpass server, or Ohio's file, would make all of a country "held".
+ */
+export function heldText(
+  kind: NearbyKind,
+  place: NearbyPlace,
+  summary: ReferenceLayersResponse | undefined,
+  rows: MapDataPlace[] = [],
+): string | null {
+  if (place.type === "area") return null;
   if (kind.id === "population")
-    return place.type === "country" && summary.population.some((set) => set.country.toUpperCase() === place.code);
-  return kind.layers.every((layer) => {
-    const held = summary.layers.find((each) => each.id === layer);
-    if (!held) return false;
-    if (place.type === "country") return place.code !== null && held.countries.includes(place.code);
-    if (place.type === "world") return held.providers.some((provider) => provider.id === kind.provider);
-    return false;
-  });
+    return place.type === "country" && summary?.population.some((set) => set.country.toUpperCase() === place.code) ? "Held" : null;
+  if (place.type === "world") {
+    if (!summary) return null;
+    const held = kind.layers.every((layer) =>
+      summary.layers.find((each) => each.id === layer)?.providers.some((provider) => provider.id === kind.provider),
+    );
+    return held ? "Held" : null;
+  }
+  const row = place.code ? rows.find((each) => each.key === `country:${place.code}`) : undefined;
+  const line = row ? kindLinesFor(row).find((each) => each.kind.id === kind.id && each.kind.provider === kind.provider) : undefined;
+  if (!line) return null;
+  if (line.held.length > 0) return "Held";
+  const parts = line.partly.filter((each) => each.covers.type === "part");
+  if (place.part) return parts.some((each) => each.covers.regionId === place.part!.regionId) ? "Held" : null;
+  const names = [...new Set(parts.map((each) => each.covers.name ?? "a part"))];
+  return names.length === 0 ? null : `Held for ${names.length > 3 ? `${names.length} parts` : andWords(names)}`;
+}
+
+/** Whether a kind is held for the whole of the place already (for a part: the country's or the part's own set). */
+export function heldKind(
+  kind: NearbyKind,
+  place: NearbyPlace,
+  summary: ReferenceLayersResponse | undefined,
+  rows: MapDataPlace[] = [],
+): boolean {
+  return heldText(kind, place, summary, rows) === "Held";
+}
+
+/** "Ohio", "Ohio and Kentucky", "Ohio, Kentucky and Indiana". */
+export function andWords(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
 /** The questions to ask the other sources for the kinds chosen, one for each source. */
@@ -227,12 +279,25 @@ export interface HeldIn {
   shared: boolean;
 }
 
+/** A set that holds a kind for less than the whole place: a part of the country, a drawn area, a file imported. */
+export interface HeldInPart extends HeldIn {
+  covers: MapDataCoverage;
+}
+
+/**
+ * How a kind not held is had for the place: "add", Add opens Add a place for the place with it ticked; "draw", it is
+ * added only for an area drawn on the map (the Food Standards Agency's shops); null, it is held from elsewhere only.
+ */
+export type KindOffer = "add" | "draw" | null;
+
 /** One line of the list: a kind the place can have, or one it holds from elsewhere (an import, an older set). */
 export interface KindLine {
   kind: NearbyKind;
+  /** The sets that hold it for the whole place: only these make it "Held", and only these go with its Remove…. */
   held: HeldIn[];
-  /** Offered for the place: Add opens Add a place with it ticked. False for a kind held from elsewhere only. */
-  offered: boolean;
+  /** The sets that hold it for less, each listed under the line with its own facts and Remove…. */
+  partly: HeldInPart[];
+  offer: KindOffer;
 }
 
 /** Where a place's kinds are offered from, as Add a place offers them. */
@@ -249,10 +314,23 @@ export const kindsOfSet = (item: MapDataItem): string[] =>
 /** A set held here, not one on its way (its progress is said with the bundle). */
 const heldSet = (item: MapDataItem) => item.kind === "places" && item.packId !== null && !item.downloadId;
 
-/** Whether a set is from the source a kind comes from. An older server says no provider: matched by layer alone. */
+/** What a set covers; an older server that does not say is taken as it always was. */
+export const coverOf = (item: MapDataItem): MapDataCoverage => item.covers ?? { type: "unrecorded", name: null };
+
+/** Whether a set of that coverage holds a kind for the whole of the place it is listed under. */
+function coversWhole(place: Pick<MapDataPlace, "type">, covers: MapDataCoverage): boolean {
+  if (covers.type === "unrecorded" || place.type === "area") return true;
+  return covers.type === (place.type === "world" ? "world" : "country");
+}
+
+/**
+ * Whether a set is from the source a kind comes from. An older server says no provider: matched by layer alone. A set
+ * asked of an Overpass server is of the same map as the source file's kinds: a country's (an older Outpost read them so)
+ * counts as the country's own, a drawn area's is listed under the kind as the area's. A file imported is matched by the
+ * kind it holds, whoever made it.
+ */
 function fromSourceOf(kind: NearbyKind, item: MapDataItem): boolean {
-  if (!item.provider || item.provider === kind.provider) return true;
-  // A country's set read by an older Outpost from Overpass holds the same kinds of the same map.
+  if (!item.provider || item.provider === kind.provider || coverOf(item).type === "file") return true;
   return kind.provider === SOURCE_FILE && item.provider === "osm";
 }
 
@@ -279,41 +357,127 @@ function heldIn(kind: NearbyKind, item: MapDataItem): HeldIn | null {
 const layerName = (layer: string) => (REFERENCE_LAYER_INFO as Record<string, { label: string } | undefined>)[layer]?.label ?? layer;
 
 /**
- * Every kind a place can have, held or not, in Add a place's order; then any kind it holds that is not among them (a
- * file imported, a set an older Outpost read), so that nothing held goes unsaid.
+ * Every kind a place can have, held or not, in Add a place's order; for the United Kingdom (or wherever one is held)
+ * the kinds its own publishers give only for a drawn area; then any kind it holds that is not among them (a file
+ * imported, a set an older Outpost read), so that nothing held goes unsaid. A set holds a kind for the whole place, or
+ * for less (a part, a drawn area, a file): only the first makes the line "Held".
  */
 export function kindLinesFor(place: MapDataPlace): KindLine[] {
   const sets = place.items.filter(heldSet);
-  const lines: KindLine[] = nearbyKindsFor(nearbyPlaceOfRow(place)).map((kind) => ({
-    kind,
-    held: sets.flatMap((item) => heldIn(kind, item) ?? []),
-    offered: true,
-  }));
+  const offered = nearbyKindsFor(nearbyPlaceOfRow(place));
+  const byArea =
+    place.type === "area"
+      ? []
+      : UK_BY_AREA.filter(
+          (kind) =>
+            (place.type === "country" && place.country === "GB") ||
+            sets.some((item) => item.provider === kind.provider && heldIn(kind, item)),
+        );
+  const lines: KindLine[] = [
+    ...offered.map((kind) => ({ kind, held: [], partly: [], offer: "add" as const })),
+    ...byArea.map((kind) => ({ kind, held: [], partly: [], offer: "draw" as const })),
+  ];
+  // A file's kind is listed once, under the first line of that kind.
+  const claimed = new Set<string>();
+  const add = (line: KindLine, item: MapDataItem) => {
+    const covers = coverOf(item);
+    if (covers.type === "file" && line.kind.layers.some((layer) => claimed.has(`${item.key}:${layer}`))) return;
+    const held = heldIn(line.kind, item);
+    if (!held) return;
+    if (covers.type === "file") for (const layer of line.kind.layers) claimed.add(`${item.key}:${layer}`);
+    if (coversWhole(place, covers)) line.held.push(held);
+    else line.partly.push({ ...held, covers });
+  };
+  for (const line of lines) for (const item of sets) add(line, item);
   for (const item of sets) {
-    const lineHolds = (line: KindLine) => line.held.some((each) => each.item.key === item.key);
-    const claimed = new Set(lines.filter(lineHolds).flatMap((line) => line.kind.layers as string[]));
+    const lineHolds = (line: KindLine) => [...line.held, ...line.partly].some((each) => each.item.key === item.key);
+    const listed = lines.filter(lineHolds).flatMap((line) => line.kind.layers as string[]);
     const kinds = kindsOfSet(item);
     if (kinds.length === 0 && !lines.some(lineHolds)) {
-      lines.push({
+      const line: KindLine = {
         kind: { id: `set:${item.key}`, name: item.title, source: item.title, provider: item.provider ?? "", layers: [] },
-        held: [{ item, records: item.count, sizeBytes: item.sizeBytes, shared: false }],
-        offered: false,
-      });
+        held: [],
+        partly: [],
+        offer: null,
+      };
+      const held = { item, records: item.count, sizeBytes: item.sizeBytes, shared: false };
+      if (coversWhole(place, coverOf(item))) line.held.push(held);
+      else line.partly.push({ ...held, covers: coverOf(item) });
+      lines.push(line);
       continue;
     }
-    for (const layer of kinds.filter((each) => !claimed.has(each))) {
-      const kind: NearbyKind = {
-        id: layer,
-        name: layerName(layer),
-        source: item.imported ? `${item.title}, a file you imported` : item.title,
-        provider: item.provider ?? "",
-        layers: [layer as ReferenceLayerId],
+    for (const layer of kinds.filter((each) => !listed.includes(each))) {
+      const line: KindLine = {
+        kind: {
+          id: layer,
+          name: layerName(layer),
+          source: item.imported ? `${item.title}, a file you imported` : item.title,
+          provider: item.provider ?? "",
+          layers: [layer as ReferenceLayerId],
+        },
+        held: [],
+        partly: [],
+        offer: null,
       };
-      const held = heldIn(kind, item);
-      lines.push({ kind, held: held ? [held] : [], offered: false });
+      add(line, item);
+      lines.push(line);
     }
   }
   return lines;
+}
+
+/**
+ * Nearby places held, but no kind of them for the whole place: only for parts of it, drawn areas or files imported.
+ * The folded row says "In part" for it, rather than the tick of a place that holds them.
+ */
+export function nearbyHeldInPart(place: MapDataPlace): boolean {
+  if (!place.items.some(heldSet)) return false;
+  const lines = kindLinesFor(place);
+  return !lines.some((line) => line.held.length > 0) && lines.some((line) => line.partly.length > 0);
+}
+
+/** Whether a line holds its kind at all, for the whole place or for less. */
+export const holdsAny = (line: KindLine) => line.held.length > 0 || line.partly.length > 0;
+
+/**
+ * The word after a kind's name: "Held" for the whole place; "Held for Ohio and Kentucky" (or "for 12 parts") where only
+ * parts hold it; a kind had only by area or from a file says so ("Held for a drawn area"); else "Not held". A kind
+ * Add can add for the whole place stays "Not held" where only a drawn area or a file holds it: those are listed under it.
+ */
+export function heldWords(line: KindLine): string {
+  if (line.held.length > 0) return "Held";
+  const named = [
+    ...new Set(
+      line.partly
+        .filter((each) => each.covers.type === "part" || each.covers.type === "country")
+        .map((each) => each.covers.name ?? "a part"),
+    ),
+  ];
+  const pieces: string[] = [];
+  if (named.length > 0) pieces.push(`for ${named.length > 3 ? `${named.length} parts` : andWords(named)}`);
+  if (line.offer !== "add") {
+    // Two sets of one area (the Agency's supermarkets and its other shops) are one area.
+    const areas = new Set(
+      line.partly
+        .filter((each) => each.covers.type === "area")
+        .map((each) => each.covers.bbox?.join(",") ?? each.covers.name ?? each.item.key),
+    ).size;
+    const files = line.partly.filter((each) => each.covers.type === "file").length;
+    const world = line.partly.some((each) => each.covers.type === "world");
+    if (areas > 0) pieces.push(`for ${areas === 1 ? "a drawn area" : `${areas} drawn areas`}`);
+    if (files > 0) pieces.push(`from ${files === 1 ? "a file you imported" : `${files} files you imported`}`);
+    if (world) pieces.push("for the whole world");
+  }
+  return pieces.length > 0 ? `Held ${pieces.join(" and ")}` : "Not held";
+}
+
+/** "Ohio", "A drawn area: Food and supplies: the box drawn (OpenStreetMap)", "A file you imported: Shops": a holding's name. */
+export function partlyName(held: HeldInPart): string {
+  const { covers, item } = held;
+  if (covers.type === "area") return `A drawn area${covers.name ? ` (${covers.name})` : ""}: ${item.title}`;
+  if (covers.type === "file") return `A file you imported: ${item.title}`;
+  if (covers.type === "world") return `The whole world: ${item.title}`;
+  return covers.name ?? item.title;
 }
 
 /** The link that opens Add a place with one kind ticked. */
@@ -321,3 +485,6 @@ export function addLayerLink(kind: string, where: { country: string } | { world:
   const place = "world" in where ? "world=1" : `country=${where.country}`;
   return `/maps/data?add=1&${place}&kinds=places&layers=${encodeURIComponent(kind)}`;
 }
+
+/** Where an area is drawn on the map, to add a kind given only for a drawn area. */
+export const DRAW_AN_AREA = "/maps?offline=draw";

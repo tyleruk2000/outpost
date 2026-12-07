@@ -44,7 +44,8 @@ mapped infrastructure and anything modelled are kept apart and never counted tog
   **Nearby places** every kind it can have is listed, held or not, with how many places,
   their size, the day and where for each held; **Add** beside a kind opens Add a place with
   it ticked, and **Remove…** takes that kind away on its own after saying what goes and how it
-  comes back. **Update** in each place's **⋯** menu reads the kinds held again; **Remove…**
+  comes back. A kind is **Held** only where a set of the whole place holds it; a part's, a
+  drawn area's or an imported file's set is listed under the kind with its own **Remove…**. **Update** in each place's **⋯** menu reads the kinds held again; **Remove…**
   there removes all of them with the rest of the place. **Add a place** adds the kinds you
   tick for a country, a part of one, an area you draw or the world; **Sources and licences**
   lists the sources that are only linked, with why.
@@ -211,6 +212,14 @@ The Food Standards Agency's list is fuller for UK shops but places some at the p
   supermarkets and other shops. **Hygiene ratings are not kept or shown.**
 
 A shop in both sources is shown once, the other listed under "Also recorded by".
+
+**Seeing and removing what is held**: open the place's row on Offline maps (see
+[map-data.md](map-data.md#which-kinds-of-nearby-places)). **Food and supplies** says
+**Held** only for a set of the whole country; a state's or region's own set makes it "Held
+for Ohio", and an area asked of an Overpass server is listed under it as "A drawn area", each
+with its own **Remove…**. The Agency's shops are **Registered food shops (UK)**, under the Food
+Standards Agency, never a second "Food and supplies". Add a place counts a country as holding
+food only where its whole set does, and a part where the country's or its own does.
 
 **The Layers tab** (on a phone, the Layers sheet at the end of the search bar): the kinds held with counts (press one to show it alone), and the
 nearest of each, from the current household's home or the middle of the map, with straight-line

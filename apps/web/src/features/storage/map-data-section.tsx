@@ -8,6 +8,7 @@ import { formatBytes, type MapDataPlace } from "@outpost/shared";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useId, useState } from "react";
 import { Link } from "react-router";
+import { nearbyHeldInPart } from "@/features/maps/data-page/nearby-kinds";
 import { StateMark, touchSize } from "@/features/maps/data-page/pattern";
 import { useMapData } from "@/features/maps/data-page/use-map-data";
 import { BUNDLE_NAMES, namesText, placesIn, stalePlacesLine } from "@/features/maps/data-page/words";
@@ -25,7 +26,14 @@ export function StoragePlace({ place }: { place: MapDataPlace }) {
       </Link>
       <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-0.5">
         {held.map((bundle) => (
-          <StateMark key={bundle.kind} bundle={bundle} name={BUNDLE_NAMES[bundle.kind]} place={place.name} labelled />
+          <StateMark
+            key={bundle.kind}
+            bundle={bundle}
+            name={BUNDLE_NAMES[bundle.kind]}
+            place={place.name}
+            labelled
+            partly={bundle.kind === "nearby" && nearbyHeldInPart(place)}
+          />
         ))}
       </span>
       <span className="ml-auto flex min-w-0 items-baseline justify-between gap-3 text-small @max-[28rem]:basis-full">
