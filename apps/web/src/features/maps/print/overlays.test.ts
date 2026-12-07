@@ -1,6 +1,6 @@
 import type { Bbox, InstalledRegion, MapSources, MarkerDto, TrackDto, TrackWithGeometryDto } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
-import { setRangesShown } from "@/features/repeaters/map/range";
+import { drawnRange, setRangesShown } from "@/features/repeaters/map/range";
 import { rangeFixture } from "@/features/repeaters/map/range-fixture";
 import { setMapMoment } from "../grey-line/time";
 import { FALLBACK_THEME } from "../lib/palette";
@@ -335,6 +335,45 @@ describe("an estimated radio range on a printed page", () => {
       ]);
       expect(layerIds(style)).toContain("o-range-typical");
       expect(notes.some((note) => note.startsWith("Estimated radio range:"))).toBe(true);
+    } finally {
+      setRangesShown([]);
+    }
+  });
+
+  it("with a radio's reach, draws what the screen draws and says it is the reach of that radio, graded by strength", () => {
+    const radio = overlay("radio-range");
+    // In sight to 6 km; a made-up reach to 31 km on one bearing in four and to 12 km on the rest, strong near the point.
+    const answer = rangeFixture(
+      "terrain",
+      {
+        seen: (_bearing, meters) => meters <= 6_000,
+        reach: { radio: "uhf", level: (bearing, meters) => (meters <= 3_000 ? 3 : meters <= (bearing < 90 ? 31_000 : 12_000) ? 1 : 0) },
+      },
+      { lat: 54.5, lon: -3.1 },
+    );
+    const shown = drawnRange(answer);
+    // A repeater's range beside it stays line of sight.
+    setRangesShown([
+      { range: shown, name: "Scafell Pike" },
+      { range: rangeFixture("terrain", {}, { lat: 54.6, lon: -3.0 }), name: "QZ3RNG" },
+    ]);
+    try {
+      const { style, notes } = printStyle(context(), nothing, PRINT_OVERLAYS, base);
+      const labels = (kind: string) =>
+        data(style, "o-range")
+          .filter((feature) => feature.properties.kind === kind && feature.properties.name === "Scafell Pike")
+          .map((feature) => feature.properties.label);
+      // The rings out to the first beyond the furthest reach, and the typical range of the reach.
+      expect(labels("ring-label")).toEqual(["10 km", "25 km", "50 km"]);
+      expect(labels("typical-label")).toEqual(["Typical 12 km"]);
+      expect(notes.filter((note) => note.startsWith("Estimated radio range: line of sight only"))).toHaveLength(1);
+      const reach = notes.find((note) => note.startsWith("Estimated radio range of a 70 cm handheld:"));
+      expect(reach).toMatch(/Deepest shading is strong, then good, lightest weak/);
+      expect(reach).toMatch(/an estimate over bare ground from the radio's usual figures/);
+      // With only the reach on the map, nothing is said of line of sight.
+      setRangesShown([{ range: shown, name: "Scafell Pike" }]);
+      expect(printStyle(context(), nothing, PRINT_OVERLAYS, base).notes.some((note) => note.includes("line of sight only"))).toBe(false);
+      expect(radio.unavailable!(context())).toBeUndefined();
     } finally {
       setRangesShown([]);
     }

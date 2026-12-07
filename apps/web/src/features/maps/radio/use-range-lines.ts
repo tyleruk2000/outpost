@@ -7,8 +7,11 @@
  * While other heights are worked out at the same point, the last answer stays (`stale`), so the map is never left
  * blank. A question given up for another (the heights changed again, the range was closed) is aborted, and the server
  * stops working on it.
+ *
+ * With a radio (`radio`), the answer carries its reach as well, and the radio is in the question and its key; with
+ * none (line of sight only) both are as they were, so a repeater's range still shares it.
  */
-import type { SightRange, SightRangeEvent } from "@outpost/shared";
+import type { RangeRadioId, SightRange, SightRangeEvent } from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { ApiError, api } from "@/lib/api";
@@ -37,13 +40,15 @@ export interface StreamedRange {
 
 const NOTHING_YET: RangeWork = { done: 0, expectMs: null, part: null };
 
-export function rangeLinesQueryKey(where: string, aerial: number, station: number) {
-  return ["maps", "sight-range", where, aerial, station] as const;
+export function rangeLinesQueryKey(where: string, aerial: number, station: number, radio: RangeRadioId | null = null) {
+  return radio
+    ? (["maps", "sight-range", where, aerial, station, radio] as const)
+    : (["maps", "sight-range", where, aerial, station] as const);
 }
 
 /** Reads the lines of one range: each step to `onWork`, and resolves with the whole answer. */
 export async function readRangeLines(
-  query: { at: string; aerial: number; station: number },
+  query: { at: string; aerial: number; station: number; radio?: RangeRadioId | null },
   onWork: (work: RangeWork) => void,
   signal?: AbortSignal,
 ): Promise<SightRange> {
@@ -56,7 +61,7 @@ export async function readRangeLines(
   };
   await api.lines<SightRangeEvent | SightRange>(
     "/api/maps/sight-range",
-    { at: query.at, aerial: String(query.aerial), station: String(query.station) },
+    { at: query.at, aerial: String(query.aerial), station: String(query.station), ...(query.radio ? { radio: query.radio } : {}) },
     (line) => {
       // A whole answer on its own line: a server that answers in plain JSON, or a phone's worker out of its reach.
       if (!("type" in line)) {
@@ -76,19 +81,25 @@ export async function readRangeLines(
   return whole;
 }
 
-export function useStreamedSightRange(at: { lat: number; lon: number } | null, aerial: number, station: number): StreamedRange {
+export function useStreamedSightRange(
+  at: { lat: number; lon: number } | null,
+  aerial: number,
+  station: number,
+  radio: RangeRadioId | null = null,
+): StreamedRange {
   const where = at ? `${at.lat.toFixed(5)},${at.lon.toFixed(5)}` : "";
-  const key = rangeLinesQueryKey(where, aerial, station);
+  const key = rangeLinesQueryKey(where, aerial, station, radio);
   const keyText = key.join("|");
   const [progress, setProgress] = useState<{ key: string; work: RangeWork } | null>(null);
   const query = useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => readRangeLines({ at: where, aerial, station }, (work) => setProgress({ key: keyText, work }), signal),
+    queryFn: ({ signal }) => readRangeLines({ at: where, aerial, station, radio }, (work) => setProgress({ key: keyText, work }), signal),
     enabled: Boolean(at),
     // The answer changes only with the terrain installed, and installing it asks again (the key starts with "maps").
     staleTime: Number.POSITIVE_INFINITY,
     retry: false,
-    // Other heights at the same point: the last answer stays drawn until the new one comes. Not from another point.
+    // Other heights or another radio at the same point: the last answer stays drawn until the new one comes. Not from
+    // another point.
     placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === where ? previous : undefined),
   });
   const refetch = query.refetch;

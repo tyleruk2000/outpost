@@ -100,24 +100,74 @@ Fresnel zone should be clear. The ray runs from aerial top to aerial top.
 
 ## Estimated radio range from a point
 
-Press and hold the map and choose **Estimated radio range from here**: the ground in line of
-sight of a radio there, shaded green with a green edge round each patch, a dashed magenta
-circle at the typical range, grey rings at 10, 25, 50 and 100 km out to the first beyond
-the furthest ground in sight, and the card's typical and furthest distances. The card is two
-lines, the answer in a few words, so the map stays clear; **Show the details** opens it out.
-Set your aerial's height and the other station's (handheld, car, roof)
-under **Heights and details**. **Why this shape: look along one direction** shows the
-ground along any bearing. It counts only line of sight: power, aerials, woods and buildings
-are not counted, and radio often reaches less.
+Press and hold the map and choose **Estimated radio range from here**: where a radio there
+would reach, shaded green, a dashed magenta circle at the typical range, grey rings at 10, 25,
+50 and 100 km out to the first beyond the furthest reach, and the card's typical and furthest
+distances. The card is two lines, the radio and the answer in a few words, so the map stays
+clear; **Show the details** opens it out. Under **Heights and details** choose the **Radio**,
+and set your aerial's height and the other station's (handheld, car, roof). **Why this shape:
+look along one direction** shows the ground along any bearing.
+
+### The radio
+
+The **Radio** drop-down offers **Line of sight only** and five radios; a 2 m handheld unless
+you choose another, and the choice is remembered on this device. Under it, one line says what
+is assumed of the radio. Both ends are taken to be the same kind of set.
+
+| Radio | Frequency | Assumed |
+| --- | --- | --- |
+| 2 m handheld | 145 MHz | 5 W, its own short aerial |
+| 70 cm handheld | 433 MHz | 5 W, its own short aerial |
+| PMR446 | 446 MHz | half a watt, licence-free |
+| CB | 27 MHz | 4 W, a short aerial, noisy band |
+| Meshtastic (868 MHz) | 868 MHz | a small LoRa node, slow but sensitive |
+
+These are a typical set's figures, not your set's; they are kept together in
+`packages/shared/src/radio-reach.ts` and may be tuned.
+
+With a radio chosen, the shading is graded by strength in three depths of the one green,
+named in the key under the answer:
+
+- **Strong** (deepest): clear, with room to spare (20 dB or more above the weakest signal the
+  set can use).
+- **Good**: should be clear (10 dB or more).
+- **Weak** (lightest): may be scratchy; a few steps can lose it (just above the weakest).
+
+Ground left clear is out of reach. One edge is drawn round the outside of the reach, not
+round each strength. Strength is told by depth and by name, never by another colour.
+
+What is counted: the radio's frequency and power, its aerial and the weakest signal it can
+use, and the shape of the ground between, on an Earth of 4/3 radius: a signal bends over a
+ridge and is still heard behind it, weaker, so the reach goes beyond the ground in sight. What
+is not: woods, buildings and other clutter, reflections, the weather, fading, the pattern of
+the aerial, a poor aerial or a body in the way. It is an estimate over bare ground from the
+radio's usual figures; ground in sight is the surest part, and reach over a ridge is a
+calculation. The strengths follow ITU-R P.526 (Bullington) and have not yet been checked
+against signals measured in the field.
+
+**Why this shape** stays line of sight; where the place looked at is out of sight but within
+the reach, it says so ("Out of sight, but a 2 m handheld should still reach here: weak").
+**Line of sight only** shades only the ground in strict line of sight, as the range did
+before radios could be chosen, and says so.
+
+A shared link or QR code carries the radio (`radio=vhf`); a link made before radios could be
+chosen has none and opens as line of sight only. The printed map's **Estimated radio range**
+draws what the screen draws, graded the same way, with a note naming the radio. The GPX and
+KML files hold the ground within reach at weak or better, not graded, and say which radio;
+with line of sight only, the ground in sight, as before. A server older than this change
+answers line of sight only, and the card says so.
+
+### How quickly
 
 A new point takes longer than another height at the same one, since the ground is read out to
 100 km (about 0.6 s on a laptop; not yet timed on a Raspberry Pi).
-A bar on the card fills as it goes, and the ground in sight is drawn out to 25 km first, then
-50 km, then all of it. Other heights at the same point come back at once. While they are
-worked out, the last answer stays on the map, faded. Heights are asked for once you stop
-changing them. It works the same way as a repeater's
-[estimated range](radio.md#the-estimated-range). In the **Night (red)** map style the
-shading, its edge and the circles are drawn in reds, the typical-range circle the brightest.
+A bar on the card fills as it goes, and the range is drawn out to 25 km first, then
+50 km, then all of it. Other heights, or another radio, at the same point come back quickly: the ground is kept.
+While they are worked out, the last answer stays on the map, faded. Heights are asked for once
+you stop changing them. It works the same way as a repeater's
+[estimated range](radio.md#the-estimated-range), which is line of sight only. In the
+**Night (red)** map style the shading, its edge and the circles are drawn in reds, the
+typical-range circle the brightest.
 
 ## Repeaters on the map
 

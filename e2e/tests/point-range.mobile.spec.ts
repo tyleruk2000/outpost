@@ -2,11 +2,23 @@
  * "Estimated radio range from here" on a phone: from the menu a long press opens, with the card and the outline sharing
  * a small screen. The terrain is the two ridges of tools/terrain-fixture.mjs.
  */
-import type { Page } from "@playwright/test";
+import path from "node:path";
+import type { Page, Request } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { idle, ridgesAndRepeater } from "./repeater-range";
 
 test.use({ viewport: { width: 390, height: 664 } });
+
+const rangeAsked = (request: Request) => new URL(request.url()).pathname === "/api/maps/sight-range";
+
+/** The range with a radio, as a person sees it on a phone, in a theme: kept beside the run's results for a person to look at. */
+async function picture(page: Page, theme: "light" | "dark", name: string) {
+  await page.emulateMedia({ colorScheme: theme });
+  await page.locator(`html[data-theme="${theme}"]`).waitFor({ state: "attached" });
+  await page.waitForTimeout(400);
+  await idle(page);
+  await page.screenshot({ path: path.join(test.info().project.outputDir, `${name}-${theme}.png`) });
+}
 
 /** A finger held on the map, as a long press is. */
 async function hold(page: Page, at: { x: number; y: number }, ms: number): Promise<void> {
@@ -31,23 +43,47 @@ test("a radio range from a long press on a phone: the menu, the card in words, a
     await menu.getByRole("menuitem", { name: "Estimated radio range from here" }).tap();
 
     const card = page.locator(".outpost-map-card").filter({ has: page.getByRole("heading", { name: "Estimated radio range" }) });
-    // Folded to two lines once drawn, in the sheet's place, so the shading has the map; opened with one press.
+    // Folded to two lines once drawn, in the sheet's place, so the shading has the map; opened with one press. A 2 m
+    // handheld's reach unless told otherwise, and the folded line names it.
     const folded = page.getByRole("region", { name: "Estimated radio range" });
-    await expect(folded).toContainText(/in sight within 10 km/, { timeout: 20_000 });
+    await expect(folded).toContainText(/2 m handheld: .* in reach within 10 km/, { timeout: 20_000 });
     expect((await folded.boundingBox())!.height, "the folded card").toBeLessThan(map.height * 0.25);
     await expect(page.getByRole("button", { name: "Copy these coordinates" })).toBeHidden();
+    await idle(page);
+    await picture(page, "light", "radio-reach-phone-folded");
+    await picture(page, "dark", "radio-reach-phone-folded");
+    await page.emulateMedia({ colorScheme: "light" });
     await folded.getByRole("button", { name: "Show the details" }).tap();
-    await expect(card.getByText(/^In sight: .* of the ground within 10 km/)).toBeVisible();
+    await expect(card.getByText(/^Within reach of a 2 m handheld: .* of the ground within 10 km/)).toBeVisible();
+    const key = card.getByRole("list", { name: "What the map shows" });
+    for (const strength of ["Strong", "Good", "Weak"]) await expect(key).toContainText(strength);
+    await picture(page, "light", "radio-reach-phone");
+    await picture(page, "dark", "radio-reach-phone");
+    await page.emulateMedia({ colorScheme: "light" });
     // The drawing of why the shape is so is brought into view when it is opened.
     await card.getByRole("button", { name: "Why this shape: look along one direction" }).tap();
     await expect(card.getByRole("slider", { name: /^Direction to look along/ })).toBeInViewport({ timeout: 5_000 });
     await card.getByRole("button", { name: "Why this shape: look along one direction" }).tap();
     // Short until asked; what to change is then in reach, a finger's size.
     await card.getByRole("button", { name: /^Heights and details/ }).tap();
-    for (const control of [card.getByLabel("Your aerial"), card.getByRole("radio", { name: "Car" })]) {
+    const radio = card.getByRole("combobox", { name: "Radio" });
+    for (const control of [radio, card.getByLabel("Your aerial"), card.getByRole("radio", { name: "Car" })]) {
       await control.scrollIntoViewIfNeeded();
       expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
+    // Another radio, by a finger: asked with that radio, and named.
+    const answered = page.waitForResponse((response) => rangeAsked(response.request()) && response.url().includes("radio=meshtastic"));
+    await radio.tap();
+    await page.getByRole("option", { name: "Meshtastic (868 MHz)" }).tap();
+    await answered;
+    await expect(card.getByText(/^Within reach of a Meshtastic \(868 MHz\): /)).toBeVisible({ timeout: 20_000 });
+    // Line of sight only: as it always was.
+    const sight = page.waitForResponse((response) => rangeAsked(response.request()) && !response.url().includes("radio="));
+    await radio.tap();
+    await page.getByRole("option", { name: "Line of sight only" }).tap();
+    await sight;
+    await expect(card.getByText(/^In sight: .* of the ground within 10 km/)).toBeVisible({ timeout: 20_000 });
+    await expect(key).toContainText("In sight");
     await card.getByRole("button", { name: "Stop showing this range" }).tap();
     await expect(card).toHaveCount(0);
     expect(errors).toEqual([]);

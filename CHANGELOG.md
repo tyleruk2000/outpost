@@ -893,6 +893,21 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Changed
 
+- **The estimated radio range from a point shows a radio's reach, graded by strength**
+  (owner's request, 7 December). Line of sight alone was far too strict near a summit. Under
+  **Heights and details** a **Radio** drop-down offers **Line of sight only** and five radios
+  (2 m and 70 cm handhelds, PMR446, CB, Meshtastic at 868 MHz; a 2 m handheld unless you
+  choose another), with one line of what is assumed of it. The map shades where that radio
+  would reach in three depths of the range's green, strong deepest and weak lightest, with
+  one edge round the outside and the rings and typical circle following the reach; the key
+  names Strong, Good and Weak. The card's words, the folded line (which names the radio), the
+  printed map, the GPX and KML files (the ground within reach at weak or better, naming the
+  radio) and shared links (`radio=`) follow it. **Why this shape** stays line of sight and
+  says where the reach still gets past a ridge. It is an estimate over bare ground from each
+  radio's usual figures, and says so. Stored settings from before take the 2 m handheld; a
+  link from before opens as line of sight only, as it did. A repeater's range and the relay
+  planner are line of sight, as before.
+
 - **Right-to-left paragraphs wrap in the right order on paper** (owner's decision, 6
   December): an Arabic or Hebrew paragraph across the page is broken into lines by Outpost
   itself, measured in the fonts pdfmake sets it in, and each line ordered on its own, so its

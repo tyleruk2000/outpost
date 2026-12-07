@@ -1,6 +1,7 @@
 /** The estimated range as GPX and KML for other map apps: well-formed, closed, longitude and latitude the right way round. */
 import { destinationPoint, haversineMeters, RANGE_BEARINGS, rangeDistances } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
+import { drawnRange } from "@/features/repeaters/map/range";
 import { rangeFixture } from "@/features/repeaters/map/range-fixture";
 import {
   pointInRing,
@@ -295,5 +296,34 @@ describe("the range files for broken ground", () => {
     expect(inPolygons(polygons, [hidden.lon, hidden.lat])).toBe(false);
     const open = destinationPoint(AT, 50, 3_000);
     expect(inPolygons(polygons, [open.lon, open.lat])).toBe(true);
+  });
+});
+
+describe("the files of a radio's reach", () => {
+  // In sight to 2 km; a made-up reach, weak or better to 9 km all round.
+  const answer = () =>
+    rangeFixture("terrain", {
+      seen: (_bearing, meters) => meters <= 2_000,
+      reach: { radio: "cb", level: (_bearing, meters) => (meters <= 3_000 ? 3 : meters <= 9_000 ? 1 : 0) },
+    });
+
+  it("hold the ground within reach, weak or better, as the map draws it, and say which radio", () => {
+    const reached = answer();
+    const files = rangeFiles(input(drawnRange(reached)))!;
+    const gpx = parse(files.gpx);
+    const names = Array.from(gpx.getElementsByTagName("name")).map((name) => name.textContent);
+    expect(names).toContain("Within reach of a CB");
+    expect(names).toContain("Furthest reach");
+    expect(gpx.getElementsByTagName("desc")[0]!.textContent).toMatch(
+      /^Estimated radio range from Outpost: where a CB \(27 MHz, .*\) would reach, .*not graded by strength/,
+    );
+    // The patch reaches out to the reach, not to the 2 km in sight.
+    const out = destinationPoint(AT, 90, 7_000);
+    expect(inPolygons(seenPolygons(drawnRange(reached)), [out.lon, out.lat])).toBe(true);
+    expect(inPolygons(seenPolygons(reached), [out.lon, out.lat])).toBe(false);
+    // The answer itself, as before: line of sight, and said so.
+    const sight = parse(rangeFiles(input(reached))!.kml);
+    expect(Array.from(sight.getElementsByTagName("name")).map((name) => name.textContent)).toContain("Ground in sight");
+    expect(sight.getElementsByTagName("description")[0]!.textContent).toMatch(/line of sight only/);
   });
 });

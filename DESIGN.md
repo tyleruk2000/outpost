@@ -75,6 +75,13 @@ Rules:
   edge is at least 3:1 and the wash 1.9:1 (it was 1.6:1 at 42% with no edge); on the
   dark map's land both are at least 3:1; edge and wash are 15 apart in the worst
   colour-blind simulation. The why view's disc edges its shape the same way.
+- A point's range with a radio chosen grades the same wash by strength, in three depths of
+  `map-range` and no other hue: strong at the full 55%, good at 60% of that (33%), weak at
+  30% (17%), with the one edge round the outside of the reach only. The key names each depth
+  in words beside a swatch drawn the same way, so strength is never told by colour alone.
+  Worked out from the colours over the map's land (7 December 2026, not yet looked at
+  outdoors): each step is about 1.2:1 from the next on the light map and 1.4 to 1.6:1 on the
+  dark; the 55% ceiling keeps names and roads readable through the deepest step.
 - Round a range, two kinds of line, each told from the wash and edge by form as well as
   colour. The distance rings are thin solid lines in `ink-muted` grey, drawn only out to
   the first ring beyond the furthest ground in sight. The typical range is

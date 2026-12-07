@@ -14,6 +14,8 @@ import {
   destinationPoint,
   type RangeGrid,
   rangeGrid,
+  rangeRadio,
+  reachGrid,
   type SightRange,
   type SightVerdict,
   seenRunsOf,
@@ -21,7 +23,17 @@ import {
 } from "@outpost/shared";
 import { type KeyboardEvent, type PointerEvent, useMemo, useState } from "react";
 import { Spinner } from "@/components/ui/misc";
-import { formatKm, formatReach, furthestOf, rangeExtent, ringsFor, seenAt, typicalOf } from "@/features/repeaters/map/range";
+import {
+  formatKm,
+  formatReach,
+  furthestOf,
+  rangeExtent,
+  reachLevelAt,
+  reachLevelWord,
+  ringsFor,
+  seenAt,
+  typicalOf,
+} from "@/features/repeaters/map/range";
 import { errorMessage } from "@/lib/api";
 import { useDebounced } from "@/lib/use-debounced";
 import { formatNumber } from "@/lib/utils";
@@ -111,6 +123,26 @@ export function shadingDiffers(range: SightRange, grid: RangeGrid, look: Look, v
   return `The shading says it is ${shaded ? "in sight" : "hidden"}: it is read every ${formatNumber(step)} m along bearings ${formatNumber(360 / grid.bearingCount)}° apart, this cross-section more finely, so at the edge of a shaded patch the two can differ by a reading.`;
 }
 
+/**
+ * What the radio's reach says at the place looked at, beside the cross-section's line of sight: read from the levels the
+ * map is shaded from, so that it says what the shading there shows. Null without a reach, or where the cross-section
+ * cannot say (no terrain, part of the way unknown).
+ */
+export function reachVerdict(range: SightRange, look: Look, verdict: SightVerdict): string | null {
+  if (!range.reach || range.coverage === "none" || range.bearingCount === 0) return null;
+  const sees = verdict === "clear" || verdict === "fresnel" ? true : verdict === "blocked" ? false : null;
+  if (sees === null) return null;
+  const grid = reachGrid(range);
+  if (!grid) return null;
+  const name = rangeRadio(range.reach.radio).name;
+  const level = reachLevelWord(reachLevelAt(range, grid, look.bearingDeg, look.meters));
+  if (sees)
+    return level
+      ? `A ${name} should reach here: ${level}.`
+      : `In sight, but out of reach of a ${name}: its signal is too weak this far out.`;
+  return level ? `Out of sight, but a ${name} should still reach here: ${level}.` : `Out of reach of a ${name} too.`;
+}
+
 /** The choice as words: "north-east (45°), 31 km out". */
 export function describeLook(look: Look): string {
   return `${compassWords(look.bearingDeg)} (${Math.round(look.bearingDeg)}°), ${formatReach(look.meters)} out`;
@@ -193,15 +225,19 @@ export function RangeWhy({ range, aerialName = "the aerial" }: { range: SightRan
           ? "Nothing is in the way where terrain is held, but part of the way has none."
           : "In sight: nothing stands in the way.";
   // A cross-section that just grazes the ground is "on the edge of sight" either way: nothing more to explain there.
-  const differs = result && !(blocked && blocked.depthMeters < 2) ? shadingDiffers(range, grid, chosen, result.verdict) : null;
+  const grazing = Boolean(blocked && blocked.depthMeters < 2);
+  const differs = result && !grazing ? shadingDiffers(range, grid, chosen, result.verdict) : null;
+  // With a radio, what its reach says here as well: the map shades the reach, and the two must agree.
+  const reachWords = result ? reachVerdict(range, chosen, grazing ? "clear" : result.verdict) : null;
   const lookX = CENTRE + discRadius(look.meters, max) * Math.sin((look.bearingDeg * Math.PI) / 180);
   const lookY = CENTRE - discRadius(look.meters, max) * Math.cos((look.bearingDeg * Math.PI) / 180);
 
   return (
     <div className="grid gap-2">
       <p className="text-small text-ink-muted">
-        From above, north up: the ground in sight is shaded, out to {formatReach(max)}. Press or drag on the disc to look along one
-        direction.
+        From above, north up: the ground in sight is shaded, out to {formatReach(max)}.
+        {range.reach && range.coverage !== "none" ? " This is line of sight only; the map shades the radio's reach." : ""} Press or drag on
+        the disc to look along one direction.
       </p>
       <div className="flex flex-wrap items-start gap-3">
         {/* A range input cannot hold the drawing, so this is the slider pattern on a div. */}
@@ -287,6 +323,7 @@ export function RangeWhy({ range, aerialName = "the aerial" }: { range: SightRan
 
       <p className="tabular text-small text-ink" aria-live="polite">
         Looking {describeLook(look)}.{verdict && look === chosen ? ` ${verdict}` : ""}
+        {reachWords && look === chosen ? ` ${reachWords}` : ""}
         {differs && look === chosen ? <span className="block text-ink-muted">{differs}</span> : null}
       </p>
       {profile.isPending ? (

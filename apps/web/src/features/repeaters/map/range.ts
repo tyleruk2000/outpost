@@ -11,13 +11,18 @@ import type { Bbox } from "@outpost/shared";
 import {
   compassWords,
   destinationPoint,
+  encodeBits,
   RANGE_DEFAULT_AERIAL_METERS,
   RANGE_MAX_HEIGHT_METERS,
   RANGE_STATIONS,
   type RangeGrid,
+  type RangeRadio,
   type RangeStationId,
+  type ReachGrid,
   rangeGrid,
+  rangeRadio,
   rangeSampleIndex,
+  reachGrid,
   type SightRange,
   typicalRangeMeters,
 } from "@outpost/shared";
@@ -153,6 +158,25 @@ export function typicalOf(range: SightRange): number | null {
 /** What "typical" means, in one line under the answer. */
 export const TYPICAL_MEANS =
   "Typical is the middle of the furthest ground in sight over all 720 directions: half reach further, half not as far.";
+/** What "typical" means for a radio's reach. */
+export const TYPICAL_REACH_MEANS =
+  "Typical is the middle of the furthest reach over all 720 directions: half reach further, half not as far.";
+
+/** A radio's assumed figures in one plain line: "145 MHz, 5 W, its own short aerial; the same kind of set at both ends". */
+export function radioAssumptions(radio: RangeRadio): string {
+  return `${formatNumber(radio.frequencyMHz)} MHz, ${radio.about}; the same kind of set at both ends`;
+}
+
+/** The strengths, strongest first, as the key names them: a few words each, nothing the model cannot stand behind. */
+export const REACH_STRENGTHS = [
+  { level: 3, name: "Strong", about: "clear, with room to spare" },
+  { level: 2, name: "Good", about: "should be clear" },
+  { level: 1, name: "Weak", about: "may be scratchy; a few steps can lose it" },
+] as const;
+
+/** A level as a word in a sentence: "strong", "good", "weak"; null for none. */
+export const reachLevelWord = (level: number): string | null =>
+  REACH_STRENGTHS.find((strength) => strength.level === level)?.name.toLowerCase() ?? null;
 
 export interface RangeReading {
   coverage: SightRange["coverage"];
@@ -182,8 +206,17 @@ export interface RangeReading {
 export const RANGE_ACCURACY =
   "How close it is: over the terrain held, the share of ground in sight is within about 1.5 percentage points of a careful reading, and errs on the generous side; the edge of the shading is good to a sample or two. Trees and buildings are not in the terrain, so expect less in practice, often much less in a town or a wood.";
 
-/** `where` says where the aerial is, for the one sentence that names it: a repeater, or a point chosen on the map ("here"). */
+/**
+ * `where` says where the aerial is, for the one sentence that names it: a repeater, or a point chosen on the map
+ * ("here"). A range with a radio's reach, as the map draws it (`drawnRange`), is said in the words of reach and names
+ * the radio; any other in the words of line of sight.
+ */
 export function readRange(range: SightRange, where: "repeater" | "here" = "repeater"): RangeReading {
+  const radio = isReachDrawn(range) ? rangeRadio(range.reach!.radio) : null;
+  return radio ? readReach(range, radio, where) : readSight(range, where);
+}
+
+function readSight(range: SightRange, where: "repeater" | "here"): RangeReading {
   const max = formatReach(range.maxMeters);
   if (range.coverage === "none") {
     const horizon = Math.min(range.horizonMeters, range.maxMeters);
@@ -251,6 +284,64 @@ export function readRange(range: SightRange, where: "repeater" | "here" = "repea
     note: partial ? `Terrain covers only part of the area within ${max}.` : null,
     sentences,
     needsTerrain: partial,
+  };
+}
+
+/**
+ * A radio's reach in words, in the pattern of line of sight's: the share within reach near and further out (and of it
+ * the share at good or better), the typical and furthest reach, and the radio named where it helps.
+ */
+function readReach(range: SightRange, radio: RangeRadio, where: "repeater" | "here"): RangeReading {
+  const sight = readSight(range, where);
+  const max = formatReach(range.maxMeters);
+  const shares = range.reach!.shares;
+  const near = shareWithin(range, 10_000);
+  const mid = shareWithin(range, 25_000);
+  const nearGood = shares.find((share) => share.withinMeters === 10_000)?.goodShare ?? null;
+  const said = (share: number | null) => (share === null ? "not known" : formatShare(share));
+  const good = near !== null && near > 0 && nearGood !== null ? ` (${formatShare(nearGood)} at good or strong)` : "";
+  const title =
+    near === null && mid === null
+      ? "No terrain is held around here to say what is within reach."
+      : `Within reach of a ${radio.name}: ${said(near)} of the ground within 10 km${good}, ${said(mid)} within 25 km.`;
+  const far = furthestOf(range);
+  const gap = far && far.widthDeg <= 6 ? `, through a gap about ${Math.max(1, Math.round(far.widthDeg))}° wide` : "";
+  const typical = typicalOf(range) ?? 0;
+  const farWordsLong = far ? `furthest ${formatKm(far.meters)} to the ${compassWords(far.bearingDeg)}${gap}` : "";
+  const furthest = !far
+    ? null
+    : typical > 0
+      ? `Typical range about ${formatKm(typical)}; ${farWordsLong}.`
+      : `In most directions nothing is within reach; ${farWordsLong}.`;
+
+  const sentences: string[] = [];
+  const cut = range.bearings.filter((bearing) => bearing.limit === "terrain").length;
+  if (range.coverage === "partial") {
+    sentences.push(
+      cut > 0
+        ? `Terrain is held for only part of the area within ${max}. On ${cut} of ${range.bearings.length} bearings it runs out while the ${radio.name} still reaches, so it may reach further.`
+        : `Terrain is held for only part of the area within ${max}. Where none is held, the ${radio.name} could reach high ground further out.`,
+    );
+  }
+  const capped = range.bearings.filter((bearing) => bearing.limit === "max").length;
+  if (capped > 0)
+    sentences.push(
+      `On ${capped} ${capped === 1 ? "bearing" : "bearings"} the ${radio.name} still reaches at ${max}, where the estimate stops looking.`,
+    );
+  const partial = range.coverage === "partial";
+  const nearWords = near === null ? null : `${formatShare(near)} in reach within 10 km`;
+  const farWords = far
+    ? `${typical > 0 ? `typical ${formatKm(typical)}, ` : ""}furthest ${formatKm(far.meters)} ${compassWords(far.bearingDeg)}`
+    : "nothing further in reach";
+  return {
+    ...sight,
+    title,
+    furthest,
+    typicalMeans: far && typical > 0 ? TYPICAL_REACH_MEANS : null,
+    short: [`${radio.name}: ${nearWords ?? farWords}`, nearWords ? farWords : null, partial ? "terrain partial" : null]
+      .filter(Boolean)
+      .join(", "),
+    sentences,
   };
 }
 
@@ -438,8 +529,87 @@ export function seenAt(range: SightRange, grid: RangeGrid, bearingDeg: number, m
   return a * (1 - blend) + b * blend;
 }
 
+// ── A radio's reach, drawn as the ground in sight is ───────────────────────
+
+/**
+ * How deep each strength is shaded, as a share of the wash's full depth (`RANGE_SHADE_OPACITY`): none, weak, good,
+ * strong. Three steps of the one range colour, each about twice the one below, so that they are told apart by
+ * lightness in every theme and on paper, and the key names them.
+ */
+export const REACH_SHADE_DEPTHS = [0, 0.3, 0.6, 1] as const;
+
+const drawnViews = new WeakMap<SightRange, SightRange>();
+const reachViews = new WeakSet<SightRange>();
+
+/** Whether this range is one `drawnRange` made from a radio's reach. */
+export function isReachDrawn(range: SightRange): boolean {
+  return reachViews.has(range);
+}
+
+/**
+ * What the map draws for an answer: the answer itself, or, where it carries a radio's reach over terrain, the same
+ * answer with the reach (weak or better) in the place of the ground in sight: its `seen`, the furthest on each bearing,
+ * the shares and the typical range. So the edge, the rings, the typical circle, fitting the map, the printed page, the
+ * files and the words all follow the reach by the same code that draws line of sight, and the shading is graded by
+ * the levels it keeps (`rangeShade`). The line-of-sight answer stays as it was, for the why view. The same view for the
+ * same answer, so that it is not drawn again on every render. With no terrain the answer is drawn as it is.
+ */
+export function drawnRange(range: SightRange): SightRange {
+  if (!range.reach || range.coverage === "none" || range.bearingCount === 0 || reachViews.has(range)) return range;
+  const known = drawnViews.get(range);
+  if (known) return known;
+  const reach = range.reach;
+  const grid = reachGrid(range)!;
+  const count = grid.distances.length;
+  const bits = new Uint8Array(Math.ceil((range.bearingCount * count) / 8));
+  const bearings = range.bearings.map((bearing, b) => {
+    let last = -1;
+    for (let i = 0; i < count; i += 1) {
+      if (grid.level(b, i) === 0) continue;
+      const bit = b * count + i;
+      bits[bit >> 3]! |= 1 << (bit & 7);
+      last = i;
+    }
+    const unknownFrom = bearing.unknownFromMeters;
+    const lastKnown = unknownFrom === null ? count - 1 : grid.distances.findLastIndex((meters) => meters < unknownFrom);
+    const limit: SightRange["bearings"][number]["limit"] =
+      last >= 0 && last === count - 1 ? "max" : last >= 0 && unknownFrom !== null && last === lastKnown ? "terrain" : "sight";
+    return { ...bearing, furthestMeters: reach.furthestMeters[b] ?? (last >= 0 ? grid.distances[last]! : 0), limit };
+  });
+  const view: SightRange = {
+    ...range,
+    seen: encodeBits(bits),
+    bearings,
+    shares: reach.shares.map(({ withinMeters, share }) => ({ withinMeters, share })),
+    typicalMeters: reach.typicalMeters ?? typicalRangeMeters(bearings),
+    // Said of the ground in sight only.
+    hiddenShare: null,
+  };
+  reachViews.add(view);
+  drawnViews.set(range, view);
+  return view;
+}
+
+/** The radio's level at a place (0 to 3), at the nearer bearing and the sample the place falls in; 0 beyond the answer. */
+export function reachLevelAt(range: SightRange, grid: ReachGrid, bearingDeg: number, meters: number): 0 | 1 | 2 | 3 {
+  if (meters > range.maxMeters || grid.bearingCount === 0) return 0;
+  const bearing = Math.round(((((bearingDeg % 360) + 360) % 360) * grid.bearingCount) / 360);
+  return grid.level(bearing, Math.max(0, rangeSampleIndex(meters, range.bands)));
+}
+
+/** How deep the shading is at a place (0 to 1), blended between two bearings as `seenAt` is. */
+function reachDepthAt(range: SightRange, grid: ReachGrid, bearingDeg: number, meters: number): number {
+  if (meters > range.maxMeters) return 0;
+  const position = ((((bearingDeg % 360) + 360) % 360) * grid.bearingCount) / 360;
+  const first = Math.floor(position);
+  const blend = position - first;
+  const index = Math.max(0, rangeSampleIndex(meters, range.bands));
+  return REACH_SHADE_DEPTHS[grid.level(first, index)] * (1 - blend) + REACH_SHADE_DEPTHS[grid.level(first + 1, index)] * blend;
+}
+
 /**
  * The ground in sight as a picture to lay over the map: in sight shaded in the range's colour, hidden ground clear.
+ * For a radio's reach (`drawnRange`), each strength at its depth (`REACH_SHADE_DEPTHS`), ground out of reach clear.
  * Null when nothing is in sight, or with no terrain (the plain circle is drawn as a shape).
  */
 export function rangeShade(range: SightRange, colour: string, pixels = 1536): ShadePicture | null {
@@ -447,6 +617,7 @@ export function rangeShade(range: SightRange, colour: string, pixels = 1536): Sh
   const extent = rangeExtent(range);
   if (extent <= 0) return null;
   const grid = rangeGrid(range);
+  const levels = isReachDrawn(range) ? reachGrid(range) : null;
   const [west, south, east, north] = rangeBounds(range);
   const [r, g, b] = rgbOf(colour);
   const { lat: lat0, lon: lon0 } = range.at;
@@ -456,7 +627,8 @@ export function rangeShade(range: SightRange, colour: string, pixels = 1536): Sh
     const dx = (lon - lon0) * DEG * EARTH * Math.cos(((lat + lat0) / 2) * DEG);
     const meters = Math.hypot(dx, dy);
     if (meters > reach) return;
-    const seen = seenAt(range, grid, Math.atan2(dx, dy) / DEG, meters);
+    const bearing = Math.atan2(dx, dy) / DEG;
+    const seen = levels ? reachDepthAt(range, levels, bearing, meters) : seenAt(range, grid, bearing, meters);
     if (seen <= 0) return;
     out[offset] = r;
     out[offset + 1] = g;

@@ -60,6 +60,8 @@ test.describe("an estimated radio range on an iPhone", () => {
     const stopFrames = await watchFrames(page);
     const folded = page.getByRole("region", { name: "Estimated radio range" });
     const response = await answered;
+    // A link from before a radio could be chosen is line of sight only: it shows what it showed.
+    expect(new URL(response.url()).searchParams.get("radio")).toBeNull();
     // Asked a line at a time, compressed.
     expect(await response.request().headerValue("accept")).toContain("application/x-ndjson");
     expect(response.headers()["content-type"]).toContain("application/x-ndjson");
@@ -100,6 +102,34 @@ test.describe("an estimated radio range on an iPhone", () => {
 
     expect(errors).toEqual([]);
     expect(sealed.external).toEqual([]);
+  });
+
+  test("from a shared link with a radio: its reach, named, keyed by strength, and the partial answers drawn as they come", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const errors = watchForErrors(page);
+    const answered = page.waitForResponse((response) => rangeAsked(response.request()));
+    await page.goto(`${SHARED}&radio=uhf`);
+    const response = await answered;
+    expect(new URL(response.url()).searchParams.get("radio")).toBe("uhf");
+    const lines = (await response.text())
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as { type: string; range?: { maxMeters: number; reach?: { radio: string } } });
+    // The answer carries the reach, and so does any near part drawn before it (none here when the ground at this point
+    // is already kept from the test before: another radio over the same ground is quick).
+    expect(lines.at(-1)!.range!.reach?.radio).toBe("uhf");
+    for (const line of lines.filter((one) => one.type === "part")) expect(line.range!.reach?.radio).toBe("uhf");
+    const folded = page.getByRole("region", { name: "Estimated radio range" });
+    await expect(folded).toContainText(/70 cm handheld: .* in reach within 10 km/, { timeout: 20_000 });
+    await idle(page);
+    await folded.getByRole("button", { name: "Show the details" }).tap();
+    const card = page.locator(".outpost-map-card").filter({ has: page.getByRole("heading", { name: "Estimated radio range" }) });
+    await expect(card.getByText(/^Within reach of a 70 cm handheld: /)).toBeVisible();
+    const key = card.getByRole("list", { name: "What the map shows" });
+    for (const strength of ["Strong", "Good", "Weak"]) await expect(key).toContainText(strength);
+    expect(errors).toEqual([]);
   });
 
   test("while a slow answer is worked out: a bar, the time it took last, and the last answer kept on the map", async ({ page }) => {

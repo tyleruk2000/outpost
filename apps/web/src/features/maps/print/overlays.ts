@@ -26,8 +26,9 @@
  */
 
 import type { Bbox, ImageryStyleSource, InstalledRegion, MapSources, MarkerDto, TrackDto, TrackWithGeometryDto } from "@outpost/shared";
+import { rangeRadio } from "@outpost/shared";
 import { heardSnapshot } from "@/features/heard/heard";
-import { rangesData, rangesShown } from "@/features/repeaters/map/range";
+import { isReachDrawn, rangesData, rangesShown } from "@/features/repeaters/map/range";
 import { formatDateTime, plural } from "@/lib/utils";
 import { greyLineData } from "../grey-line/geometry";
 import { greyLineShown, momentText } from "../grey-line/grey-line";
@@ -323,9 +324,17 @@ export const PRINT_OVERLAYS: PrintOverlay[] = [
       const shade = shadeStyle({ range: paperShades(rangesShown(), context.theme.range) });
       Object.assign(draft.sources, shade.sources);
       draft.layers.push(...shade.layers);
-      draft.notes.push(
-        "Estimated radio range: line of sight only, over the terrain held. Shaded ground is in sight; the dashed circle is the typical range, the middle of the furthest ground in sight over every direction; the grey rings give the distance.",
-      );
+      // A point's range with a radio chosen is its reach, graded by strength; every other range is line of sight.
+      const ranges = rangesShown();
+      const reaches = ranges.filter(({ range }) => isReachDrawn(range));
+      if (reaches.length < ranges.length)
+        draft.notes.push(
+          "Estimated radio range: line of sight only, over the terrain held. Shaded ground is in sight; the dashed circle is the typical range, the middle of the furthest ground in sight over every direction; the grey rings give the distance.",
+        );
+      for (const name of new Set(reaches.map(({ range }) => rangeRadio(range.reach!.radio).name)))
+        draft.notes.push(
+          `Estimated radio range of a ${name}: an estimate over bare ground from the radio's usual figures, with the same kind of set at both ends. Deepest shading is strong, then good, lightest weak (may be scratchy; a few steps can lose it); clear ground is out of reach. Woods, buildings and a poor aerial take some away. The dashed circle is the typical range, the middle of the furthest reach over every direction; the grey rings give the distance.`,
+        );
     },
   },
   {

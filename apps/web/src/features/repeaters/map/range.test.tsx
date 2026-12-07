@@ -1,22 +1,27 @@
-import { RANGE_DEFAULT_AERIAL_METERS, rangeGrid, type SightRange } from "@outpost/shared";
+import { RANGE_DEFAULT_AERIAL_METERS, RANGE_RADIOS, rangeGrid, type SightRange } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MapEngine } from "@/features/maps/map/engine";
-import { discPaths, discReach, shadingDiffers } from "@/features/maps/radio/range-why";
+import { discPaths, discReach, reachVerdict, shadingDiffers } from "@/features/maps/radio/range-why";
 import {
   aerialOf,
   DEFAULT_RANGE_PREFS,
+  drawnRange,
   formatReach,
   formatShare,
   furthestOf,
+  isReachDrawn,
   migrateRangePrefs,
   RANGE_KEY,
   RANGE_MOST,
+  REACH_SHADE_DEPTHS,
+  radioAssumptions,
   rangeBounds,
   rangeData,
+  rangeEdges,
   rangeFitBounds,
   rangeLayers,
   rangeShade,
@@ -24,6 +29,7 @@ import {
   ringsFor,
 } from "./range";
 import { rangeFixture } from "./range-fixture";
+import { RangeKey } from "./range-key";
 import { useRepeaterRange } from "./use-repeater-range";
 
 const AT = { lat: 57, lon: -3.4 };
@@ -225,6 +231,133 @@ describe("the estimate on the map", () => {
     expect(shadingDiffers(answer, grid, { bearingDeg: 0, meters: 880 }, "clear")).toBeNull();
     expect(shadingDiffers(answer, grid, { bearingDeg: 0, meters: 2_000 }, "blocked")).toBeNull();
     expect(shadingDiffers(answer, grid, { bearingDeg: 0, meters: 2_000 }, "incomplete")).toBeNull();
+  });
+});
+
+describe("a radio's reach, drawn and said as the ground in sight is", () => {
+  /**
+   * In sight to 900 m all round; a made-up reach beside it: strong to 2 km, good to 5 km, weak to 12 km, and down one
+   * glen to the north-east weak to 31 km. Every figure is the test's own, not the model's.
+   */
+  const reachLevel = (bearing: number, meters: number): 0 | 1 | 2 | 3 =>
+    meters <= 2_000 ? 3 : meters <= 5_000 ? 2 : meters <= 12_000 || (bearing >= 44.5 && bearing <= 45.5 && meters <= 31_000) ? 1 : 0;
+  const reached = (radio: "vhf" | "pmr446" = "vhf") =>
+    range("terrain", { seen: (_bearing, meters) => meters <= 900, reach: { radio, level: reachLevel } });
+
+  it("draws the reach in the place of the ground in sight, the same view for the same answer, and line of sight as it was", () => {
+    const answer = reached();
+    const view = drawnRange(answer);
+    expect(drawnRange(answer)).toBe(view);
+    expect(drawnRange(view)).toBe(view);
+    expect(isReachDrawn(view)).toBe(true);
+    expect(isReachDrawn(answer)).toBe(false);
+    // What is drawn follows the reach given: its furthest, its typical range, its shares.
+    expect(view.bearings.map((bearing) => bearing.furthestMeters)).toEqual(answer.reach!.furthestMeters);
+    expect(view.typicalMeters).toBe(answer.reach!.typicalMeters);
+    expect(view.shares.map((share) => share.share)).toEqual(answer.reach!.shares.map((share) => share.share));
+    expect(
+      rangeGrid(view).seen(
+        0,
+        rangeGrid(view).distances.findIndex((meters) => meters >= 11_000),
+      ),
+    ).toBe(true);
+    // The rings go out to the first beyond the furthest reach, not the furthest ground in sight.
+    const labels = (one: SightRange) =>
+      rangeData(one)
+        .features.filter((feature) => feature.properties.kind === "ring-label")
+        .map((feature) => feature.properties.label);
+    expect(labels(answer)).toEqual(["10 km"]);
+    expect(labels(view)).toEqual(["10 km", "25 km", "50 km"]);
+    expect(
+      rangeData(view)
+        .features.filter((feature) => feature.properties.kind === "typical-label")
+        .map((feature) => feature.properties.label),
+    ).toEqual(["Typical 12 km"]);
+    // One edge, round the outside of the reach: none of it 3 km out, inside the reach, where strong meets good.
+    const edges = rangeEdges(view, 160);
+    const near = edges.flat().filter(([lon, lat]) => {
+      const dy = (lat - AT.lat) * 111_195;
+      const dx = (lon - AT.lon) * 111_195 * Math.cos(AT.lat * (Math.PI / 180));
+      return Math.hypot(dx, dy) < 10_000;
+    });
+    expect(near).toEqual([]);
+    expect(edges.length).toBeGreaterThan(0);
+    // The map is fitted round the reach.
+    const width = (box: number[]) => box[2]! - box[0]!;
+    expect(width(rangeFitBounds(view))).toBeGreaterThan(width(rangeFitBounds(answer)));
+    // A range with no reach, and one with no terrain, are drawn as they are.
+    const plain = range("terrain");
+    expect(drawnRange(plain)).toBe(plain);
+    const none = range("none", { reach: { radio: "vhf", level: reachLevel } });
+    expect(drawnRange(none)).toBe(none);
+  });
+
+  it("shades each strength at its own depth of the one colour, strong deepest, out of reach clear", () => {
+    const picture = rangeShade(drawnRange(reached()), "#13905a", 400)!;
+    const box = rangeBounds(drawnRange(reached()));
+    const middle = Math.floor(picture.width / 2);
+    const metersPerPixel = ((box[3]! - box[1]!) * 111_195) / picture.height;
+    const at = (meters: number) => {
+      // Due west of the aerial, at the distance given.
+      const offset = (Math.floor(picture.height / 2) * picture.width + middle - Math.round(meters / metersPerPixel)) * 4;
+      return Array.from(picture.pixels.slice(offset, offset + 4));
+    };
+    const [strong, good, weak, none] = [1_000, 3_500, 8_000, 20_000].map(at);
+    expect(strong).toEqual([0x13, 0x90, 0x5a, Math.round(255 * REACH_SHADE_DEPTHS[3])]);
+    expect(good).toEqual([0x13, 0x90, 0x5a, Math.round(255 * REACH_SHADE_DEPTHS[2])]);
+    expect(weak).toEqual([0x13, 0x90, 0x5a, Math.round(255 * REACH_SHADE_DEPTHS[1])]);
+    expect(none![3]).toBe(0);
+    // Each depth well apart from the next: told apart by lightness, not by hue.
+    expect(REACH_SHADE_DEPTHS[3] / REACH_SHADE_DEPTHS[2]).toBeGreaterThanOrEqual(1.5);
+    expect(REACH_SHADE_DEPTHS[2] / REACH_SHADE_DEPTHS[1]).toBeGreaterThanOrEqual(1.5);
+  });
+
+  it("says the reach in the words of line of sight, naming the radio", () => {
+    const reading = readRange(drawnRange(reached()), "here");
+    expect(reading.title).toMatch(
+      /^Within reach of a 2 m handheld: (all|\d+%) of the ground within 10 km \(\d+% at good or strong\), (under 1%|\d+%) within 25 km\.$/,
+    );
+    expect(reading.furthest).toBe("Typical range about 12 km; furthest 31 km to the north-east, through a gap about 2° wide.");
+    expect(reading.typicalMeans).toMatch(/^Typical is the middle of the furthest reach/);
+    expect(reading.short).toMatch(/^2 m handheld: (all|\d+%) in reach within 10 km, typical 12 km, furthest 31 km north-east$/);
+    expect(readRange(drawnRange(reached("pmr446"))).short).toMatch(/^PMR446: /);
+    // The answer itself, with its reach, is still line of sight in words: only what is drawn is said as reach.
+    expect(readRange(reached()).title).toMatch(/^In sight: /);
+    expect(radioAssumptions(RANGE_RADIOS[0])).toBe("145 MHz, 5 W, its own short aerial; the same kind of set at both ends");
+  });
+
+  it("in the why view, says what the reach says where the cross-section looks, never against the shading", () => {
+    const answer = reached();
+    // 3 km north: hidden from the aerial (in sight only to 900 m), but within good reach.
+    expect(reachVerdict(answer, { bearingDeg: 0, meters: 3_000 }, "blocked")).toBe(
+      "Out of sight, but a 2 m handheld should still reach here: good.",
+    );
+    expect(reachVerdict(answer, { bearingDeg: 0, meters: 8_000 }, "blocked")).toBe(
+      "Out of sight, but a 2 m handheld should still reach here: weak.",
+    );
+    expect(reachVerdict(answer, { bearingDeg: 0, meters: 20_000 }, "blocked")).toBe("Out of reach of a 2 m handheld too.");
+    expect(reachVerdict(answer, { bearingDeg: 0, meters: 500 }, "clear")).toBe("A 2 m handheld should reach here: strong.");
+    expect(reachVerdict(answer, { bearingDeg: 0, meters: 20_000 }, "clear")).toMatch(/^In sight, but out of reach of a 2 m handheld/);
+    // Where the cross-section cannot say, or there is no reach, nothing is added.
+    expect(reachVerdict(answer, { bearingDeg: 0, meters: 3_000 }, "incomplete")).toBeNull();
+    expect(reachVerdict(glen(), { bearingDeg: 0, meters: 3_000 }, "blocked")).toBeNull();
+  });
+
+  it("is keyed by its three strengths, named with a few words each, deepest first, then the typical range and the rings", () => {
+    render(<RangeKey typical reach />);
+    const items = screen.getAllByRole("listitem").map((item) => item.textContent);
+    expect(items).toEqual([
+      "Strong: clear, with room to spare",
+      "Good: should be clear",
+      "Weak: may be scratchy; a few steps can lose it",
+      "Typical range",
+      "Distance rings",
+    ]);
+  });
+
+  it("without a reach, keys the ground in sight as before", () => {
+    render(<RangeKey typical={false} />);
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["In sight", "Distance rings"]);
   });
 });
 

@@ -2,15 +2,36 @@
  * "Estimated radio range from here": chosen from the menu a right-click opens, worked out over installed terrain by the
  * repeaters' estimate, said in words in a card and drawn as an outline on the map. The terrain is the two ridges made by
  * tools/terrain-fixture.mjs; the point is between them.
+ *
+ * A radio is chosen unless told otherwise (a 2 m handheld): its reach, graded by strength, is what is drawn and said.
+ * "Line of sight only" is the range as it always was. What the model works out is asserted loosely: its numbers are
+ * still being tuned.
  */
 import fs from "node:fs";
+import path from "node:path";
+import type { Page, Request } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { idle, outlineBox, ridgesAndRepeater } from "./repeater-range";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
+const rangeAsked = (request: Request) => new URL(request.url()).pathname === "/api/maps/sight-range";
+
+/** The range with a radio, as a person sees it, in a theme: kept beside the run's results for a person to look at. */
+async function picture(page: Page, theme: "light" | "dark", name: string) {
+  await page.emulateMedia({ colorScheme: theme });
+  await page.locator(`html[data-theme="${theme}"]`).waitFor({ state: "attached" });
+  await page.waitForTimeout(400);
+  await idle(page);
+  await page.screenshot({ path: path.join(test.info().project.outputDir, `${name}-${theme}.png`) });
+}
+
 test("a radio range from any point: from the right-click menu, said in a card and drawn on the map", async ({ page }) => {
   const errors = watchForErrors(page);
+  const asked: URL[] = [];
+  page.on("request", (request) => {
+    if (rangeAsked(request)) asked.push(new URL(request.url()));
+  });
   const { repeaterId, collectionId } = await ridgesAndRepeater(page, "e2e-point-range");
   try {
     await page.goto("/maps?lat=57&lon=-3.4&z=10");
@@ -20,11 +41,54 @@ test("a radio range from any point: from the right-click menu, said in a card an
     await page.getByRole("menuitem", { name: "Estimated radio range from here" }).click();
 
     const card = page.locator(".outpost-map-card").filter({ has: page.getByRole("heading", { name: "Estimated radio range" }) });
-    // Folded to two lines once drawn, as a repeater's range is; the answer in full is a press away.
-    await expect(page.getByRole("region", { name: "Estimated radio range" })).toContainText(/in sight within 10 km/, { timeout: 20_000 });
+    // Folded to two lines once drawn, as a repeater's range is, naming the radio whose reach is drawn; the answer in
+    // full is a press away.
+    const folded = page.getByRole("region", { name: "Estimated radio range" });
+    await expect(folded).toContainText(/2 m handheld: .* in reach within 10 km/, { timeout: 20_000 });
+    expect(asked.at(-1)!.searchParams.get("radio")).toBe("vhf");
+    await idle(page);
+    await picture(page, "light", "radio-reach-wide-folded");
+    await picture(page, "dark", "radio-reach-wide-folded");
+    await page.emulateMedia({ colorScheme: "light" });
     await card.getByRole("button", { name: "Show the details" }).click();
+    await expect(card.getByText(/^Within reach of a 2 m handheld: .* of the ground within 10 km/)).toBeVisible({ timeout: 20_000 });
+    const key = card.getByRole("list", { name: "What the map shows" });
+    for (const strength of ["Strong", "Good", "Weak"]) await expect(key).toContainText(strength);
+    await expect(key).not.toContainText("In sight");
+    await idle(page);
+    await picture(page, "light", "radio-reach-wide");
+    await picture(page, "dark", "radio-reach-wide");
+    await page.emulateMedia({ colorScheme: "light" });
+    await card.getByRole("button", { name: /^Heights and details: 2 m handheld/ }).click();
+    const radio = card.getByRole("combobox", { name: "Radio" });
+    await expect(radio).toHaveText("2 m handheld");
+    await expect(card.getByText(/^145 MHz, .*; the same kind of set at both ends$/)).toBeVisible();
+    const about = card.getByText("What this is, and is not");
+    await about.click();
+    await expect(card.getByText(/It is an estimate over bare ground from the radio's usual figures/)).toBeVisible();
+    await about.click();
+
+    // The range's files hold the reach, and say which radio.
+    const reachDownload = page.waitForEvent("download");
+    await card.getByRole("button", { name: "Download the range as KML" }).click();
+    const reachKml = fs.readFileSync((await (await reachDownload).path())!, "utf8");
+    expect(reachKml).toContain("<name>Within reach of a 2 m handheld</name>");
+
+    // Another radio is asked for at once, with the radio in the question.
+    const answered = page.waitForResponse((response) => rangeAsked(response.request()) && response.url().includes("radio=pmr446"));
+    await radio.click();
+    await page.getByRole("option", { name: "PMR446" }).click();
+    await answered;
+    await expect(card.getByText(/^Within reach of a PMR446: /)).toBeVisible({ timeout: 20_000 });
+
+    // Line of sight only: asked with no radio, and the card is as it always was.
+    const sight = page.waitForResponse((response) => rangeAsked(response.request()) && !response.url().includes("radio="));
+    await radio.click();
+    await page.getByRole("option", { name: "Line of sight only" }).click();
+    await sight;
     await expect(card.getByText(/^In sight: .* of the ground within 10 km, .* within 25 km\./)).toBeVisible({ timeout: 20_000 });
-    await card.getByRole("button", { name: /^Heights and details/ }).click();
+    await expect(key).toContainText("In sight");
+    await expect(key).not.toContainText("Strong");
     await expect(card.getByText(/Line of sight only\. Your aerial 1\.5 m above the ground here/)).toBeVisible();
     await card.getByRole("button", { name: /^Heights and details/ }).click();
     await expect(card.getByText(/ground \d+ m above sea level/)).toBeVisible();
@@ -36,6 +100,7 @@ test("a radio range from any point: from the right-click menu, said in a card an
     expect(download.suggestedFilename()).toBe("Estimated range.kml");
     const kml = fs.readFileSync((await download.path())!, "utf8");
     expect(kml).toContain('<kml xmlns="http://www.opengis.net/kml/2.2">');
+    expect(kml).toContain("<name>Ground in sight</name>");
     const ring = /<LinearRing><coordinates>([^<]+)<\/coordinates>/
       .exec(kml)![1]!
       .trim()

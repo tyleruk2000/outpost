@@ -4,18 +4,28 @@
  */
 import {
   encodeBits,
+  encodeReachLevels,
   RANGE_BANDS,
   RANGE_BEARINGS,
   RANGE_SHARE_WITHIN_METERS,
+  type RangeRadioId,
   type RoutePoint,
   rangeDistances,
   type SightRange,
+  type SightRangeReach,
   typicalRangeMeters,
 } from "@outpost/shared";
 
+/** A rule for a radio's reach: the level at each place (0 none, 1 weak, 2 good, 3 strong). */
+export interface ReachRule {
+  radio: RangeRadioId;
+  level: (bearingDeg: number, meters: number) => 0 | 1 | 2 | 3;
+}
+
 /**
  * By default the ground is in sight to 18 km all round, the smooth-Earth horizon for 10 m and 1.5 m. `unknownFrom` is
- * where terrain runs out on a bearing (partial only).
+ * where terrain runs out on a bearing (partial only). With `reach`, the answer carries a radio's reach as the server
+ * gives it, each sample at the level the rule says; with no terrain, the empty reach the server gives then.
  */
 export function rangeFixture(
   coverage: SightRange["coverage"],
@@ -23,7 +33,13 @@ export function rangeFixture(
     seen = (_bearing: number, meters: number) => meters <= 18_000,
     unknownFrom = () => 30_000,
     groundMeters = 100,
-  }: { seen?: (bearingDeg: number, meters: number) => boolean; unknownFrom?: (bearingDeg: number) => number; groundMeters?: number } = {},
+    reach,
+  }: {
+    seen?: (bearingDeg: number, meters: number) => boolean;
+    unknownFrom?: (bearingDeg: number) => number;
+    groundMeters?: number;
+    reach?: ReachRule;
+  } = {},
   at: RoutePoint = { lat: 57, lon: -3.4 },
   heights: { aerialMeters: number; stationMeters: number } = { aerialMeters: 10, stationMeters: 1.5 },
 ): SightRange {
@@ -46,30 +62,50 @@ export function rangeFixture(
       typicalMeters: null,
       hiddenShare: null,
       terrain: null,
+      ...(reach
+        ? {
+            reach: {
+              radio: reach.radio,
+              levels: "",
+              shares: RANGE_SHARE_WITHIN_METERS.map((withinMeters) => ({ withinMeters, share: null, goodShare: null })),
+              furthestMeters: [],
+              typicalMeters: null,
+            },
+          }
+        : {}),
     };
   const distances = rangeDistances();
   const bits = new Uint8Array(Math.ceil((RANGE_BEARINGS * distances.length) / 8));
-  const within = RANGE_SHARE_WITHIN_METERS.map((meters) => ({ meters, seen: 0, known: 0 }));
+  const levels = new Uint8Array(RANGE_BEARINGS * distances.length);
+  const reachFurthest: number[] = [];
+  const within = RANGE_SHARE_WITHIN_METERS.map((meters) => ({ meters, seen: 0, known: 0, weak: 0, good: 0 }));
   const bearings = Array.from({ length: RANGE_BEARINGS }, (_, b) => {
     const bearingDeg = (b * 360) / RANGE_BEARINGS;
     const end = coverage === "partial" ? unknownFrom(bearingDeg) : Number.POSITIVE_INFINITY;
     let furthest = 0;
     let lastKnown = 0;
+    let reachedTo = 0;
     distances.forEach((d, i) => {
       if (d >= end) return;
       lastKnown = d;
       const inSight = seen(bearingDeg, d);
+      const level = reach ? reach.level(bearingDeg, d) : 0;
+      levels[b * distances.length + i] = level;
+      if (level > 0) reachedTo = d;
       const weight = d * ((distances[i + 1] ?? d) - (distances[i - 1] ?? 0));
       for (const share of within) {
         if (d > share.meters) continue;
         share.known += weight;
         if (inSight) share.seen += weight;
+        if (level >= 1) share.weak += weight;
+        if (level >= 2) share.good += weight;
       }
       if (!inSight) return;
       const bit = b * distances.length + i;
       bits[bit >> 3]! |= 1 << (bit & 7);
       furthest = d;
     });
+    reachFurthest.push(reachedTo);
     return {
       bearingDeg,
       furthestMeters: furthest,
@@ -77,6 +113,19 @@ export function rangeFixture(
       unknownFromMeters: end <= 100_000 ? end : null,
     };
   });
+  const reachAnswer: SightRangeReach | null = reach
+    ? {
+        radio: reach.radio,
+        levels: encodeReachLevels(levels),
+        shares: within.map((share) => ({
+          withinMeters: share.meters,
+          share: share.known > 0 ? share.weak / share.known : null,
+          goodShare: share.known > 0 ? share.good / share.known : null,
+        })),
+        furthestMeters: reachFurthest,
+        typicalMeters: typicalRangeMeters(reachFurthest.map((furthestMeters) => ({ furthestMeters }))),
+      }
+    : null;
   return {
     ...base,
     coverage,
@@ -88,5 +137,6 @@ export function rangeFixture(
     typicalMeters: typicalRangeMeters(bearings),
     hiddenShare: 0,
     terrain: { finestCellMeters: 41, coarsestCellMeters: 171, installedMaxZoom: 12 },
+    ...(reachAnswer ? { reach: reachAnswer } : {}),
   };
 }

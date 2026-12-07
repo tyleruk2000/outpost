@@ -8,10 +8,14 @@
  * bearing, the typical-range circle and the point itself. With no terrain it is the smooth-Earth radio horizon, a
  * plain circle, and nothing is shaded.
  *
+ * Given a radio's reach as the map draws it (`drawnRange`), the same shapes are of the ground within reach at weak or
+ * better, traced the same way, and the files' names and words say so and name the radio; the strengths are not told
+ * apart in them.
+ *
  * KML writes longitude before latitude ("lon,lat"); GPX gives each as an attribute.
  */
-import type { SightRange } from "@outpost/shared";
-import { formatHeight, formatKm, rangeExtent, typicalOf } from "@/features/repeaters/map/range";
+import { rangeRadio, type SightRange } from "@outpost/shared";
+import { formatHeight, formatKm, isReachDrawn, radioAssumptions, rangeExtent, typicalOf } from "@/features/repeaters/map/range";
 import { escapeXml } from "../recording/gpx";
 import { closed, corner, type Ring, SEEN_MIN_SQUARE_METERS, SEEN_SIMPLIFY_METERS, type SeenGround, seenGround } from "./seen-ground";
 
@@ -79,13 +83,22 @@ export interface RangeFileInput {
 
 /** What the files say they are, in a sentence or two. */
 export function rangeFileDescription({ range, aerialMeters, station }: RangeFileInput, ground?: SeenGround): string {
+  const smallest = ground?.smallestSquareMeters ?? SEEN_MIN_SQUARE_METERS;
+  if (isReachDrawn(range)) {
+    const radio = rangeRadio(range.reach!.radio);
+    const share = ground && ground.leftOutShare >= 0.005 ? `, ${Math.round(ground.leftOutShare * 100)}% of the ground within reach` : "";
+    return `Estimated radio range from Outpost: where a ${radio.name} (${radioAssumptions(radio)}) would reach, for an aerial ${formatHeight(aerialMeters)} above the ground and the other station (${station}). An estimate over bare ground from the radio's usual figures, not a promise: woods, buildings and a poor aerial take some away. The ground within reach at weak signal or better is given as shapes, not graded by strength, with holes where it is out of reach, read along ${range.bearingCount} bearings; patches and holes under ${formatSquare(smallest)} are left out${share}, and edges simplified to within ${SEEN_SIMPLIFY_METERS} m. The outline joins the furthest reach on each bearing.`;
+  }
   const estimate = `Estimated radio range from Outpost: line of sight only, for an aerial ${formatHeight(aerialMeters)} above the ground and the other station (${station}). An estimate, not a promise.`;
   if (range.coverage === "none" || range.bearingCount === 0)
     return `${estimate} No terrain was held here, so it is the smooth-Earth radio horizon, as if the ground were flat all round.`;
-  const smallest = ground?.smallestSquareMeters ?? SEEN_MIN_SQUARE_METERS;
   const share = ground && ground.leftOutShare >= 0.005 ? `, ${Math.round(ground.leftOutShare * 100)}% of the ground in sight` : "";
   return `${estimate} The ground in sight is given as shapes, with holes where nearer ground hides it, read along ${range.bearingCount} bearings; patches and holes under ${formatSquare(smallest)} are left out${share}, and edges simplified to within ${SEEN_SIMPLIFY_METERS} m. The outline joins the furthest ground in sight on each bearing.`;
 }
+
+/** What the shaded ground is called in the files: in sight, or within a radio's reach. */
+const GROUND_NAME = (range: SightRange) =>
+  isReachDrawn(range) ? `Within reach of a ${rangeRadio(range.reach!.radio).name}` : "Ground in sight";
 
 /** "1 ha", "2.5 ha", "12 ha". */
 function formatSquare(squareMeters: number): string {
@@ -94,7 +107,11 @@ function formatSquare(squareMeters: number): string {
 }
 
 const OUTLINE_NAME = (range: SightRange) =>
-  range.coverage === "none" || range.bearingCount === 0 ? "Smooth-Earth radio horizon" : "Furthest ground in sight";
+  range.coverage === "none" || range.bearingCount === 0
+    ? "Smooth-Earth radio horizon"
+    : isReachDrawn(range)
+      ? "Furthest reach"
+      : "Furthest ground in sight";
 
 /**
  * GPX 1.1: the point as a waypoint; the ground in sight as one track with a closed segment for each ring; the outline
@@ -122,7 +139,9 @@ export function rangeGpx(input: RangeFileInput, ground = seenGround(input.range)
     `  <wpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}">${elevation === null ? "" : `<ele>${elevation.toFixed(1)}</ele>`}<name>${name}</name><desc>${description}</desc></wpt>\n`,
     seen.length > 0
       ? [
-          `  <trk>\n    <name>Ground in sight</name>\n    <desc>Each segment is one ring: the edge of a patch in sight, or of ground hidden inside one.</desc>\n`,
+          isReachDrawn(input.range)
+            ? `  <trk>\n    <name>${escapeXml(GROUND_NAME(input.range))}</name>\n    <desc>Each segment is one ring: the edge of a patch within reach, or of ground out of reach inside one.</desc>\n`
+            : `  <trk>\n    <name>Ground in sight</name>\n    <desc>Each segment is one ring: the edge of a patch in sight, or of ground hidden inside one.</desc>\n`,
           ...seen.flatMap((polygon) => [polygon.outer, ...polygon.holes]).map(segment),
           "  </trk>\n",
         ].join("")
@@ -154,7 +173,7 @@ export function rangeKml(input: RangeFileInput, ground = seenGround(input.range)
     '  <Style id="seen"><LineStyle><color>ff5a9013</color><width>1</width></LineStyle><PolyStyle><color>8c5a9013</color></PolyStyle></Style>\n',
     `  <Placemark>\n    <name>${name}</name>\n    <Point><coordinates>${lon.toFixed(6)},${lat.toFixed(6)}</coordinates></Point>\n  </Placemark>\n`,
     seen.length > 0
-      ? `  <Placemark>\n    <name>Ground in sight</name>\n    <styleUrl>#seen</styleUrl>\n    <MultiGeometry>\n${seen
+      ? `  <Placemark>\n    <name>${escapeXml(GROUND_NAME(input.range))}</name>\n    <styleUrl>#seen</styleUrl>\n    <MultiGeometry>\n${seen
           .map(
             (polygon) =>
               `      <Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>${coordinates(polygon.outer)}</coordinates></LinearRing></outerBoundaryIs>${polygon.holes
