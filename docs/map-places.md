@@ -150,21 +150,17 @@ numbers.
 - **Removing.** Removing the source file leaves them: they are in the database. Removing the
   country's map, or the whole country, removes them, and the confirmation says so.
 
-How much, measured and estimated. No OpenStreetMap file of a real country was at hand, so these
-figures were measured on a made-up file shaped like one. It had 2,000 places, 400,000 streets in
-1.2 million named ways, 20 million nodes and 4 million ways in all: 154 MB. On a recent Mac
-laptop it was read in 18.5 s, of which 10.7 s was reading the file and 7.8 s was writing the
-rows. The rows took 231 bytes each in the database (92 MB). While reading, memory rose by about
-330 MB above what the server already used, roughly 280 bytes for each named way.
+How much, measured. **The United Kingdom on a Raspberry Pi 5 (8 GB), 7 December 2026**, from
+the kept source file of 22 November 2026 (2.29 GB, on a network share): 1,051,955 streets,
+248 MB in the database (236 bytes a street), read in 7 minutes 5 seconds: about 4 minutes
+going through the file twice, 3 minutes writing and indexing the rows. The server's memory
+rose from about 370 MB to a peak of about 900 MB, and stayed near 800 MB afterwards until
+the server was next started. Nothing was downloaded.
 
-**For the United Kingdom (2.3 GB), these are estimates, not measurements:**
-
-- About 1 million streets (from about 1.5 to 2 million named ways), so about 230 MB in the
-  database (from 190 to 280 MB).
-- About 3 minutes to read on a laptop, so perhaps 10 to 15 minutes on a Raspberry Pi 5.
-- Memory rises by 0.5 to 0.8 GB while reading.
-
-These have not been checked on a real file or on a Pi.
+Before that it was measured on a made-up file shaped like a country's (400,000 streets in
+1.2 million named ways, 154 MB): 18.5 s on a recent Mac laptop, 231 bytes a street, memory up
+by about 330 MB. The size shown before a read ("up to 280 MB" for the United Kingdom) is
+0.12 of the source file's size, a little over what the Pi's read came to.
 
 ## Place names for Great Britain
 
