@@ -107,6 +107,11 @@ export interface MapDataItem {
   /** For places to find: the layers it holds ("hospitals", "food"). */
   layers: string[];
   /**
+   * For place names: which list it is ("os-open-names", "osm-streets", or a GeoNames list such as "GB"), so that the
+   * street names read from a source file are told apart from the place names downloaded beside them.
+   */
+  namesDataset?: string;
+  /**
    * For a set of nearby places: who it comes from ("osm-extract" for a country's source file, "natural-earth",
    * "ourairports", "worldpop", "import"), so a kind is matched to the set that holds it.
    */
@@ -328,12 +333,15 @@ export interface MapDataWhereResponse {
   regionsListed: boolean;
 }
 
-/** What can be added for a country in one press. */
-export type MapDataAddKind = "map" | "terrain" | "names" | "roads" | "places" | "extract";
+/**
+ * What can be added for a country in one press. "street-names": the named streets of the source file, read into
+ * place search (street names from OpenStreetMap), with the routes and nearby places or on their own.
+ */
+export type MapDataAddKind = "map" | "terrain" | "names" | "roads" | "places" | "extract" | "street-names";
 
 /** `POST /api/maps/data/add`. */
 export interface MapDataAddRequest {
-  /** Geofabrik's region ("united-kingdom", "us/ohio"), for roads, places and the country file. */
+  /** Geofabrik's region ("united-kingdom", "us/ohio"), for roads, places, street names and the country file. */
   regionId?: string;
   kinds: MapDataAddKind[];
   /** Where it goes: the country file (kept or only while it is read), and the map and terrain. Defaults per kind. */

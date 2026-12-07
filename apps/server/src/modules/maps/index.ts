@@ -52,6 +52,7 @@ import { createRelayPlanner, relayQuery } from "./relay.ts";
 import { registerRouteFinder } from "./route-finder/index.ts";
 import { createSightRanger, goneSignal, sendRangeLines, sightRangeQuery, wantsLines } from "./sight-range.ts";
 import { createSourceResolver } from "./source.ts";
+import { createStreetNames } from "./street-names.ts";
 import { createTerrainProfiler, type TerrainProfiler, terrainProfileQuery } from "./terrain-profile.ts";
 import { createTileServer, type TileServer } from "./tile-server.ts";
 import { createWalkReacher, walkReachQuery } from "./walk-reach.ts";
@@ -158,6 +159,8 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
   downloads.registerInstaller("terrain", createTilesInstaller(ctx, "terrain"));
   downloads.registerInstaller("places", places.installer);
   // Country files: one download per region, read for roads and places, then kept or deleted (country-files.ts).
+  // Street names from OpenStreetMap: read from a source file as one more step of its read (street-names.ts).
+  ctx.services.streetNames = createStreetNames(ctx);
   const countryFiles = createCountryFiles(ctx, client);
   ctx.services.countryFiles = countryFiles;
   downloads.registerInstaller("extract", countryFiles.installer);

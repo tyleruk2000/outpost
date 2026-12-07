@@ -49,6 +49,7 @@ where the Towns layer is held, and its distance. See [reference-layers.md](refer
 | Terrain | [Mapterhorn](https://mapterhorn.com/attribution) | Various open licences |
 | Place names | [GeoNames](https://www.geonames.org) | CC BY 4.0 |
 | Places and postcodes of Great Britain | Ordnance Survey OS Open Names | Open Government Licence v3.0 |
+| Street names (when added) | [OpenStreetMap](https://www.openstreetmap.org/copyright), read from a country's [Geofabrik](https://download.geofabrik.de) source file | ODbL 1.0 |
 | World outline | Natural Earth | Public domain |
 | Style, fonts, contour tracing | Protomaps styles, Noto Sans, maplibre-contour | BSD-3-Clause, OFL 1.1, BSD-3-Clause |
 

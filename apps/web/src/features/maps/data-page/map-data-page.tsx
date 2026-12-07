@@ -201,6 +201,8 @@ export default function MapDataPage() {
       columns,
       onAdd: (place, bundle) => setAdding(startOfPlace(place, bundle)),
       onAddKind: (place, kind) => setAdding({ ...startOfPlace(place, "nearby"), layers: [kind] }),
+      // Nothing else ticked: the size of the source file, or that the kept one is read, is said before anything starts.
+      onAddStreetNames: (place) => setAdding({ ...startOfPlace(place, "map"), bundles: [], streetNames: true }),
       onUpdate: (place) => setUpdating({ places: [place], review: false }),
       onRemove: (place) => setRemoving(place),
     }),

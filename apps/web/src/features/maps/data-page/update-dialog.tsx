@@ -16,7 +16,7 @@ import { Checkbox } from "@/components/ui/misc";
 import { useCatalogue, useEstimate, usePacks, useStartDownloads } from "@/features/layers/data";
 import { errorMessage } from "@/lib/api";
 import { useAddMapData, useCheckUpdate, useUpdateMapData } from "./use-map-data";
-import { BUNDLE_NAMES, dayText, hostsText, isHere, KIND_NAMES, keptFileFor, overAYearOld } from "./words";
+import { BUNDLE_NAMES, dayText, hostsText, isHere, isStreetNames, KIND_NAMES, keptFileFor, overAYearOld } from "./words";
 
 const small = "max-md:min-h-11 md:pointer-coarse:min-h-11";
 
@@ -114,13 +114,19 @@ function DownloadAgain({ item }: { item: MapDataItem }) {
   );
 }
 
-/** Roads or places: read again from the kept country file (no download), or from a new one. */
+/** What reading a source file again is asked for, for a thing read from it: its roads, its places or its street names. */
+function fileKindOf(item: MapDataItem): "roads" | "places" | "street-names" {
+  if (item.kind === "roads") return "roads";
+  return isStreetNames(item) ? "street-names" : "places";
+}
+
+/** Roads, places or street names: read again from the kept country file (no download), or from a new one. */
 function FromCountryFile({ item, data }: { item: MapDataItem; data: MapDataResponse }) {
   const add = useAddMapData();
   const kept = keptFileFor(data, item.regionId);
   const read = data.countries.find((country) => country.lastRead?.regionId === item.regionId)?.lastRead ?? null;
   const geofabrik = hostsText(item.update?.hosts ?? []);
-  const kinds = item.kind === "roads" ? (["roads"] as const) : (["places"] as const);
+  const kinds = [fileKindOf(item)];
   const send = (fresh: boolean) =>
     item.regionId &&
     add.mutate({
@@ -382,11 +388,11 @@ export function PlaceUpdatesDialog({
           const kinds = groups
             .flatMap((group) => group.items)
             .filter((each) => each.regionId === item.regionId && each.update?.how === "country-file")
-            .map((each) => (each.kind === "roads" ? "roads" : "places"));
+            .map(fileKindOf);
           const kept = keptFileFor(data, item.regionId);
           await add.mutateAsync({
             regionId: item.regionId,
-            kinds: [...new Set(kinds)] as Array<"roads" | "places">,
+            kinds: [...new Set(kinds)],
             keep: kept !== null,
             ...(kept?.locationId ? { locationId: kept.locationId } : {}),
             ...(kept ? { newerThan: dayAfter(kept.dataDate) } : {}),

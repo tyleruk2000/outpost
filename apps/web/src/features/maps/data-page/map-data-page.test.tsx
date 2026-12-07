@@ -1073,13 +1073,15 @@ describe("Add a place for a place already held", () => {
     await within(dialog).findByRole("heading", { name: "What for France?" });
     // Only Routes ticked: no control that would open to nothing.
     expect(within(dialog).queryByText("More choices")).not.toBeInTheDocument();
-    expect(within(dialog).getByText(/^Routes is kept in Outpost's own data, in its database on the server's own disk/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/^Routes and street names are kept in Outpost's own data, in its database on the server's own disk/),
+    ).toBeInTheDocument();
     expect(
       within(dialog).getByText(/Move… in a row's menu moves files \(maps, hills and heights, a kept source file\), not these\./),
     ).toBeInTheDocument();
     await user.click(within(dialog).getByRole("checkbox", { name: /^Nearby places/ }));
     expect(
-      within(dialog).getByText(/^Routes and nearby places read from the source file are kept in Outpost's own data/),
+      within(dialog).getByText(/^Routes, nearby places read from the source file and street names are kept in Outpost's own data/),
     ).toBeInTheDocument();
   });
 
@@ -1246,8 +1248,8 @@ describe("Add a place", () => {
     await user.click(within(dialog).getByRole("button", { name: /^Download · 5\.40 GB$/ }));
     await waitFor(() => expect(posted("/api/maps/data/add")).toHaveLength(2));
     expect(posted("/api/maps/data/add")).toEqual([
-      { regionId: "france", kinds: ["roads"], keep: false },
-      { regionId: "switzerland", kinds: ["roads"], keep: false },
+      { regionId: "france", kinds: ["roads", "street-names"], keep: false },
+      { regionId: "switzerland", kinds: ["roads", "street-names"], keep: false },
     ]);
   });
 
@@ -1423,7 +1425,9 @@ describe("Add a place", () => {
     );
     expect(total()).toHaveTextContent(/the source file \(\d\.\d+ GB\) deleted once read\./);
     await user.click(within(dialog).getByRole("button", { name: /^Download · / }));
-    await waitFor(() => expect(posted("/api/maps/data/add")).toEqual([{ regionId: "france", kinds: ["roads"], keep: false }]));
+    await waitFor(() =>
+      expect(posted("/api/maps/data/add")).toEqual([{ regionId: "france", kinds: ["roads", "street-names"], keep: false }]),
+    );
   });
 
   it("asks which kinds of nearby places, reads those ticked from the source file, and makes the whole row the target", async () => {
@@ -1647,7 +1651,9 @@ describe("Add a place", () => {
     expect(within(dialog).getByText(/1 of them are ticked\./)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Check size" }));
     await user.click(await within(dialog).findByRole("button", { name: /^Download · / }));
-    await waitFor(() => expect(posted("/api/maps/data/add")).toEqual([{ regionId: "bayern", kinds: ["roads"], keep: false }]));
+    await waitFor(() =>
+      expect(posted("/api/maps/data/add")).toEqual([{ regionId: "bayern", kinds: ["roads", "street-names"], keep: false }]),
+    );
   });
 
   it("fetches a country's parts when Geofabrik sends its whole file from a mirror, and says so where the button is", async () => {
@@ -1854,6 +1860,165 @@ describe("removing and updating by place", () => {
     expect(dialog).toHaveTextContent(`${undated}, so Outpost cannot tell whether it is newer than yours`);
     await user.click(within(dialog).getByRole("button", { name: /Check for a newer copy/ }));
     expect(await within(dialog).findByText(new RegExp(`^${undated} to compare with yours: 1\\.20 GB to download`))).toBeInTheDocument();
+  });
+});
+
+describe("street names from OpenStreetMap", () => {
+  const streets = item({
+    key: "collection:sn",
+    kind: "names",
+    title: "Street names from OpenStreetMap: United Kingdom",
+    collectionId: "sn",
+    namesDataset: "osm-streets",
+    count: 412_345,
+    sizeBytes: 96_000_000,
+    locationId: null,
+    locationName: "Outpost's own data",
+    dataDate: "2026-11-21",
+    regionId: "united-kingdom",
+    update: { how: "country-file", hosts: ["download.geofabrik.de"], note: null },
+  });
+  const ukWith = (names: ReturnType<typeof item>[], more: Parameters<typeof country>[2] = {}) =>
+    mapData({
+      countries: [country("GB", "United Kingdom", { map: [item()], names, ...more })],
+      countryFiles: more.extract ?? [],
+    });
+  const UK: MapDataWhereResult = {
+    ...FRANCE,
+    name: "United Kingdom",
+    country: "GB",
+    countryName: "United Kingdom",
+    regionId: "united-kingdom",
+    bbox: [-8.7, 49.8, 1.8, 60.9],
+  };
+  const whereUk = { "GET /api/maps/data/where": { results: [UK], regionsListed: true } };
+
+  it("lists them under Map with their count, size, date and where they are kept, each with Remove of its own", async () => {
+    const user = userEvent.setup();
+    serve(
+      ukWith([item({ key: "os", kind: "names", collectionId: "os", title: "OS Open Names", namesDataset: "os-open-names" }), streets]),
+      {
+        "DELETE /api/maps/places/datasets/sn": { ok: true },
+      },
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: /^United Kingdom/ }));
+    const details = screen.getByRole("region", { name: "United Kingdom in detail" });
+    const line = within(details).getByText("Street names from OpenStreetMap: United Kingdom").closest("p")!;
+    expect(line).toHaveTextContent(
+      /^Street names from OpenStreetMap: United Kingdom.*412,345 streets.*96\.0 MB.*Outpost's own data.*from 21 Nov 2026$/,
+    );
+    // Held: nothing more to offer.
+    expect(within(details).queryByRole("button", { name: "Add street names" })).not.toBeInTheDocument();
+    await user.click(within(details).getByRole("button", { name: "Remove Street names from OpenStreetMap: United Kingdom…" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Remove “Street names from OpenStreetMap: United Kingdom”?" });
+    expect(dialog).toHaveTextContent(
+      /Search will no longer find streets by these names\. They can be read again from the country's source file/,
+    );
+    expect(dialog).toHaveTextContent("Frees 96.0 MB in Outpost's own data.");
+    await user.click(within(dialog).getByRole("button", { name: "Remove street names" }));
+    await waitFor(() =>
+      expect(
+        (fetch as unknown as { mock: { calls: Array<[string, RequestInit | undefined]> } }).mock.calls
+          .filter(([, init]) => init?.method === "DELETE")
+          .map(([url]) => new URL(String(url), "http://x").pathname),
+      ).toEqual(["/api/maps/places/datasets/sn"]),
+    );
+  });
+
+  it("says removing the country takes them too, and that the source file's removal leaves them", async () => {
+    const user = userEvent.setup();
+    const kept = item({ key: "x", kind: "extract", collectionId: "x", title: "United Kingdom", regionId: "united-kingdom" });
+    serve(ukWith([streets], { extract: [kept] }));
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: "Actions for United Kingdom" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remove…" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Remove United Kingdom?" });
+    expect(dialog).toHaveTextContent("Its street names from OpenStreetMap go too.");
+    await user.click(within(dialog).getByRole("checkbox", { name: /Map/ }));
+    expect(dialog).not.toHaveTextContent("Its street names from OpenStreetMap go too.");
+    expect(dialog).toHaveTextContent("Without the source file, building routes, nearby places or street names again downloads it again.");
+  });
+
+  it("offers Add street names on a country held without them, which opens Add a place with them alone ticked", async () => {
+    const user = userEvent.setup();
+    const kept = item({
+      key: "x",
+      kind: "extract",
+      collectionId: "x",
+      title: "United Kingdom",
+      regionId: "united-kingdom",
+      sizeBytes: 2_300_000_000,
+    });
+    serve(ukWith([], { extract: [kept] }), {
+      ...whereUk,
+      "GET /api/reference/regions": {
+        held: true,
+        readAt: 1,
+        source: "x",
+        regions: [{ id: "united-kingdom", name: "United Kingdom", country: "GB", parent: null, depth: 0 }],
+        suggested: [],
+      },
+      "POST /api/maps/data/add": { countryFile: { source: "kept" }, downloadIds: [], taskIds: ["t1"] },
+    });
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: /^United Kingdom/ }));
+    const details = screen.getByRole("region", { name: "United Kingdom in detail" });
+    // Never read on its own: offered, on a press.
+    expect(postedTimes("/api/maps/data/add")).toBe(0);
+    await user.click(within(details).getByRole("button", { name: "Add street names" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    await within(dialog).findByRole("heading", { name: "What for United Kingdom?" });
+    const tick = within(dialog).getByRole("checkbox", { name: "Street names from OpenStreetMap" });
+    expect(tick).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: /^Routes/ })).not.toBeChecked();
+    await user.click(within(dialog).getByRole("button", { name: "Check size" }));
+    await within(dialog).findByRole("button", { name: "Build from the kept file" });
+    // Worked out from the kept file's size before anything is read.
+    expect(tick).toHaveAccessibleDescription(/up to \d+(\.\d+)? MB/);
+    expect(within(dialog).getByText(/^Street names are kept in Outpost's own data/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Build from the kept file" }));
+    await waitFor(() =>
+      expect(posted("/api/maps/data/add")).toEqual([
+        { regionId: "united-kingdom", kinds: ["street-names"], keep: true, locationId: "loc1" },
+      ]),
+    );
+  });
+
+  it("ticks them with Routes for a new country, unticked with it, and says them held where they are", async () => {
+    const user = userEvent.setup();
+    serve(mapData(), {
+      "GET /api/reference/regions": {
+        held: true,
+        readAt: 1,
+        source: "x",
+        regions: [{ id: "france", name: "France", country: "FR", parent: null, depth: 0 }],
+        suggested: [],
+      },
+    });
+    renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR");
+    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    await within(dialog).findByRole("heading", { name: "What for France?" });
+    const tick = within(dialog).getByRole("checkbox", { name: "Street names from OpenStreetMap" });
+    expect(tick).toBeChecked();
+    await user.click(within(dialog).getByRole("checkbox", { name: /^Routes/ }));
+    expect(tick).not.toBeChecked();
+    await user.click(tick);
+    expect(tick).toBeChecked();
+    await user.click(within(dialog).getByRole("checkbox", { name: /^Routes/ }));
+    await user.click(tick);
+    expect(tick).not.toBeChecked();
+  });
+
+  it("is not offered again for a country that holds them", async () => {
+    serve(ukWith([streets]), whereUk);
+    renderScreen(<MapDataPage />, "/maps/data?add=1&country=GB");
+    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    await within(dialog).findByRole("heading", { name: "What for United Kingdom?" });
+    const tick = within(dialog).getByRole("checkbox", { name: "Street names from OpenStreetMap" });
+    expect(tick).not.toBeChecked();
+    expect(tick).toBeDisabled();
+    expect(tick).toHaveAccessibleDescription(/Held already\..*Held$/);
   });
 });
 

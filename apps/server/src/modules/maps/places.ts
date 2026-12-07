@@ -1,5 +1,6 @@
 /**
- * Offline place search (geocoding) from GeoNames.
+ * Offline place search (geocoding) from GeoNames, and the search of every list of place names held
+ * (OS Open Names, os-names/; street names from OpenStreetMap, street-names.ts).
  *
  * A dataset is one of GeoNames' zipped, tab-separated dumps: every town over 500
  * people in the world, or everything known about one country. Installing one reads it
@@ -24,6 +25,8 @@ import {
   haversineMeters,
   isNorthernIrelandPostcode,
   OS_NAMES_DATASET,
+  OSM_STREETS_CREDIT,
+  OSM_STREETS_DATASET,
   ownValue,
   parseCoordinateReadings,
   parsePostcode,
@@ -41,6 +44,7 @@ import type { DownloadRow, Installer } from "../downloads/types.ts";
 import { isOsCode, isStreetLevel, osKindLabel, osProminence } from "./os-names/convert.ts";
 import { editDistance, kindWordOf, nearestKindOf, slipsAllowed } from "./places-forgiving.ts";
 import { ATTRIBUTIONS } from "./source.ts";
+import { isOsmStreetCode, osmStreetLabel } from "./street-names.ts";
 
 export const GEONAMES_BASE_URL = "https://download.geonames.org/export/dump/";
 
@@ -289,6 +293,8 @@ interface PlaceRow {
   admin1: string | null;
   population: number;
   elevation: number | null;
+  /** How far a street read from OpenStreetMap reaches from its point, in metres; null for everything else. */
+  reach: number | null;
 }
 
 export interface PlacesService {
@@ -330,6 +336,12 @@ function addressNotice(postcode: string, street: string | undefined, numbered: b
 
 /** How far from an address's postcode a street of the address's name may be and still be taken for its street. */
 const ADDRESS_REACH_METERS = 2_000;
+
+/**
+ * A street from OpenStreetMap is the same street as one of OS Open Names' of the same name where OS's point is within
+ * this far of the OpenStreetMap street's extent (taken as a circle round its middle): only OS's is shown.
+ */
+export const SAME_STREET_METERS = 250;
 
 /** Words of a query as the full-text index sees them. */
 export function searchTokens(query: string): string[] {
@@ -543,7 +555,7 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
 
   const columns = `p.id AS id, p.collection_id AS collectionId, p.geoname_id AS geonameId, p.name AS name, p.ascii_name AS asciiName, p.alt_names AS altNames,
     p.lat AS lat, p.lon AS lon, p.feature_class AS featureClass, p.feature_code AS featureCode, p.country AS country,
-    p.admin1 AS admin1, p.population AS population, p.elevation AS elevation`;
+    p.admin1 AS admin1, p.population AS population, p.elevation AS elevation, p.reach AS reach`;
   const from = "FROM places_fts JOIN places p ON p.id = places_fts.rowid WHERE places_fts MATCH ?";
   // Name matches count ten times an alternate-name match, as in the table's column order.
   const byText = sqlite.prepare(`SELECT ${columns} ${from} ORDER BY bm25(places_fts, 10.0, 1.0) LIMIT ?`);
@@ -553,6 +565,54 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
     `SELECT ${columns} ${from} ORDER BY p.population DESC, CASE p.feature_class WHEN 'P' THEN 0 WHEN 'R' THEN 2 WHEN 'Z' THEN 2 ELSE 1 END, length(p.name) LIMIT ?`,
   );
   const byDistance = sqlite.prepare(`SELECT ${columns} ${from} ORDER BY (p.lat - ?) * (p.lat - ?) + (p.lon - ?) * (p.lon - ?) * ? LIMIT ?`);
+  // OS Open Names' roads of a name, near a point: whether a street from OpenStreetMap is one OS has too.
+  const osRoadsNamed = sqlite.prepare(
+    `SELECT p.name AS name, p.alt_names AS altNames, p.lat AS lat, p.lon AS lon ${from}
+       AND p.feature_class = 'R' AND p.feature_code LIKE 'os:%' AND p.lat BETWEEN ? AND ? AND p.lon BETWEEN ? AND ? LIMIT 200`,
+  );
+
+  /**
+   * Whether a street read from OpenStreetMap is one OS Open Names has too: a road of OS's whose name (or other name) is the
+   * street's, folded, within SAME_STREET_METERS of its extent. Asked once per name and place in a search.
+   */
+  function twinOf(row: PlaceRow, asked: Map<string, boolean>): boolean {
+    if (!isOsmStreetCode(row.featureCode)) return false;
+    const key = `${row.id}`;
+    const known = asked.get(key);
+    if (known !== undefined) return known;
+    const name = fold(row.name);
+    const words = searchTokens(name);
+    let found = false;
+    if (words.length > 0) {
+      const reach = (row.reach ?? 0) + SAME_STREET_METERS;
+      const dLat = reach / 111_320;
+      const dLon = reach / (111_320 * Math.max(0.05, Math.cos((row.lat * Math.PI) / 180)));
+      const phrase = `"${words.join(" ")}"`;
+      const roads = osRoadsNamed.all(phrase, row.lat - dLat, row.lat + dLat, row.lon - dLon, row.lon + dLon) as Array<{
+        name: string;
+        altNames: string;
+        lat: number;
+        lon: number;
+      }>;
+      const others = new Set([
+        name,
+        ...fold(row.altNames)
+          .split(",")
+          .map((each) => each.trim())
+          .filter(Boolean),
+      ]);
+      found = roads.some(
+        (road) =>
+          (others.has(fold(road.name)) ||
+            fold(road.altNames)
+              .split(",")
+              .some((each) => each.trim() === name)) &&
+          haversineMeters(row.lat, row.lon, road.lat, road.lon) <= reach,
+      );
+    }
+    asked.set(key, found);
+    return found;
+  }
 
   /**
    * How a row ranks. Three things decide, in this order, so that none can outweigh the
@@ -582,36 +642,40 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
     // Population on a log scale: ten million people is the top of it.
     const population = Math.min(1, Math.log10(row.population + 1) / 7);
     const distance = near ? 1 / (1 + haversineMeters(near.lat, near.lon, row.lat, row.lon) / 75_000) : 0;
-    const prominence = isOsCode(row.featureCode)
-      ? osProminence(row.featureCode!)
-      : row.featureCode === "PPLC"
-        ? 0.1
-        : row.featureClass === "P"
-          ? 0.05
-          : 0;
+    const prominence = isOsmStreetCode(row.featureCode)
+      ? 0.05
+      : isOsCode(row.featureCode)
+        ? osProminence(row.featureCode!)
+        : row.featureCode === "PPLC"
+          ? 0.1
+          : row.featureClass === "P"
+            ? 0.05
+            : 0;
     return {
       exact,
-      street: isOsCode(row.featureCode) && isStreetLevel(row.featureClass),
+      street: (isOsCode(row.featureCode) || isOsmStreetCode(row.featureCode)) && isStreetLevel(row.featureClass),
       score: text + population * 0.6 + distance * 0.8 + prominence + (row.country && prefer?.has(row.country) ? PREFERRED_COUNTRY : 0),
     };
   }
 
   const toDto = (row: PlaceRow): PlaceDto => ({
     id: row.id,
-    source: isOsCode(row.featureCode) ? "os" : "geonames",
+    source: isOsmStreetCode(row.featureCode) ? "osm" : isOsCode(row.featureCode) ? "os" : "geonames",
     name: row.name,
     country: row.country,
     admin1: row.admin1,
     featureCode: row.featureCode,
-    kindLabel: isOsCode(row.featureCode) ? osKindLabel(row.featureCode!) : kindLabelOf(row.featureClass, row.featureCode, row.population),
+    kindLabel: labelOf(row),
     lat: row.lat,
     lon: row.lon,
     population: row.population,
     elevation: row.elevation,
   });
 
-  const labelOf = (row: PlaceRow) =>
-    isOsCode(row.featureCode) ? osKindLabel(row.featureCode!) : kindLabelOf(row.featureClass, row.featureCode, row.population);
+  function labelOf(row: PlaceRow): string {
+    if (isOsmStreetCode(row.featureCode)) return osmStreetLabel(row.featureCode!);
+    return isOsCode(row.featureCode) ? osKindLabel(row.featureCode!) : kindLabelOf(row.featureClass, row.featureCode, row.population);
+  }
 
   /**
    * Rows whose name is within a slip of a letter or two of each word typed. The full-text
@@ -707,10 +771,13 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
           .filter(Boolean);
         // The street comes first in an address: the longest run of its opening words that names something close by.
         let streets: PlaceRow[] = [];
+        const asked = new Map<string, boolean>();
         for (let take = words.length; take >= 1 && streets.length === 0; take--) {
           streets = findAll(words.slice(0, take), undefined, undefined, at)
             .map((each) => each.row)
             .filter((row) => row.id !== code.id && haversineMeters(at.lat, at.lon, row.lat, row.lon) <= ADDRESS_REACH_METERS)
+            // A street OS Open Names has too is shown once: OS's.
+            .filter((row) => !twinOf(row, asked))
             .sort((a, b) => haversineMeters(at.lat, at.lon, a.lat, a.lon) - haversineMeters(at.lat, at.lon, b.lat, b.lon))
             .slice(0, 3);
         }
@@ -774,15 +841,18 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
       }
     }
     // The same place can be in two datasets (a world list and a country); show it once.
-    // OS Open Names says which GeoNames record a settlement is, so it is shown once too.
+    // OS Open Names says which GeoNames record a settlement is, so it is shown once too; and a street
+    // read from OpenStreetMap that OS has too is shown once, as OS's.
     const seen = new Set<number>();
     const results: PlaceDto[] = [];
     const owners = new Set<string>();
+    const asked = new Map<string, boolean>();
     for (const { row } of ranked) {
       if (row.geonameId !== null) {
         if (seen.has(row.geonameId)) continue;
         seen.add(row.geonameId);
       }
+      if (twinOf(row, asked)) continue;
       results.push(toDto(row));
       owners.add(row.collectionId);
       if (results.length === limit) break;
@@ -804,18 +874,25 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
     const locations = new Map(storage.list().map((location) => [location.id, location.name]));
     return ctx.services.collections.list({ kind: "places" }).map((row) => {
       const os = row.meta.dataset === OS_NAMES_DATASET;
+      const osm = row.meta.dataset === OSM_STREETS_DATASET;
+      const streets = osm ? (row.meta.streets as { databaseBytes?: number } | undefined) : undefined;
       return {
         id: row.id,
         name: row.title,
         dataset: typeof row.meta.dataset === "string" ? row.meta.dataset : "",
         countries: row.meta.places?.countries ?? [],
         count: row.meta.places?.count ?? 0,
-        sizeBytes: row.sizeBytes,
+        // Street names are in the database alone: what they take there.
+        sizeBytes: streets?.databaseBytes ?? row.sizeBytes,
         installedAt: row.installedAt,
-        source: os ? "os" : "geonames",
+        source: os ? "os" : osm ? "osm" : "geonames",
         edition: os && typeof row.meta.edition === "string" ? row.meta.edition : null,
         ...(os ? { roads: row.meta.roads !== false } : {}),
-        credit: os ? (row.attribution ?? "Contains OS data © Crown copyright and database right") : "Place names: GeoNames (CC BY 4.0)",
+        credit: os
+          ? (row.attribution ?? "Contains OS data © Crown copyright and database right")
+          : osm
+            ? OSM_STREETS_CREDIT
+            : "Place names: GeoNames (CC BY 4.0)",
         locationName: locations.get(row.locationId) ?? "Unknown location",
         available: storage.isAvailable(row.locationId),
       };
@@ -843,6 +920,8 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
       const dataset = typeof row.meta.dataset === "string" ? row.meta.dataset : "";
       if (dataset === OS_NAMES_DATASET)
         throw badRequest("OS Open Names is brought up to date with “Check for a newer edition”, under Place names.");
+      if (dataset === OSM_STREETS_DATASET)
+        throw badRequest("Street names are read again from the country's source file: use Update on its row under Offline maps.");
       if (!/^([A-Z]{2}|cities500|cities15000)$/.test(dataset)) throw badRequest("Outpost does not know where these place names came from.");
       if (!ctx.services.storage.isAvailable(row.locationId))
         throw new AppError(

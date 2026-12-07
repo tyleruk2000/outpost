@@ -97,6 +97,14 @@ and **Routes** ticked. A layer with nothing held, in the Layers tab, opens them 
 ticked ("Add hospitals for United Kingdom"). For Great Britain, a map's place names come from Ordnance Survey's OS
 Open Names, with nothing more to choose (see below).
 
+For a country, **Map** has a tick of its own under it: **Street names from OpenStreetMap**.
+It reads every named street from the source file into place search, so a street that OS Open
+Names or GeoNames lacks can be found ([map-places.md](map-places.md#street-names-from-openstreetmap)).
+It starts ticked when **Routes** is ticked, since the file is read for routes anyway, and
+unticked otherwise. After **Check size** it shows what the streets will take in the database,
+worked out from the source file's size ("up to 280 MB"). The file is downloaded for street
+names alone only if you tick them. Where a country already has them, the tick says **Held**.
+
 ### Which kinds of nearby places
 
 Nearby places are the layers drawn on the map and listed by what is nearest. Under **Which
@@ -246,7 +254,9 @@ Nothing is checked or downloaded until you press:
   one is in place and checked; a download that stops leaves it as it was. The new one needs
   room beside the old one while it downloads.
 - Routes and nearby places are read again from the kept source file with no download, or
-  from a newer one (**Download a newer file**).
+  from a newer one (**Download a newer file**). Street names held for the country are read
+  again with them whenever the file is newer than the one they came from. They are never
+  downloaded on their own; **Update** on their line reads the source file again.
 - **Update all** does every place listed. A map imported from a file of your own cannot be
   fetched again: import a newer file.
 - A kept source file that no longer matches its checksum (Storage's check says so) offers
@@ -261,6 +271,13 @@ Nothing is checked or downloaded until you press:
 file is listed unticked. It says what stops working ("Saved routes keep their directions.")
 and what is freed: **Remove · frees 3.1 GB**. What is on a storage location that is not
 connected is left there until it is back.
+
+Street names from OpenStreetMap are listed under **Map** in the country's details. Their line
+gives the count, the size in Outpost's own data, the date of the source file and **Remove…**,
+which removes them alone. Removing the map removes them too, and the confirmation says so: "Its
+street names from OpenStreetMap go too." Removing the source file leaves them, because they are
+kept in the database. A country that has a map but no street names offers **Add street names**
+on the same line.
 
 ### An area of the map
 

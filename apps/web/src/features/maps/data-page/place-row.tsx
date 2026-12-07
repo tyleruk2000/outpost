@@ -39,6 +39,7 @@ import {
   BUNDLE_NAMES,
   bundleStateText,
   isHere,
+  isStreetNames,
   KIND_NAMES,
   notKeptLine,
   overAYearOld,
@@ -61,6 +62,8 @@ export interface RowContext {
   onAdd: (place: MapDataPlace, bundle: MapDataBundleKind) => void;
   /** Add a place, at this place, with Nearby places and this kind of nearby place ticked (`hospitals`, `population`). */
   onAddKind: (place: MapDataPlace, kind: string) => void;
+  /** Add a place, at this country, with street names from OpenStreetMap ticked and nothing else. */
+  onAddStreetNames?: (place: MapDataPlace) => void;
   onUpdate: (place: MapDataPlace) => void;
   onRemove: (place: MapDataPlace) => void;
 }
@@ -71,6 +74,8 @@ export interface RowContext {
  * "OpenStreetMap extract: France (Geofabrik)" reworded), then what it is, unless the title says so.
  */
 export function itemTitle(item: MapDataItem): string {
+  // "Street names from OpenStreetMap: United Kingdom" says what it is.
+  if (isStreetNames(item)) return item.title;
   const title = mapTaskTitle(item.title);
   const kind = KIND_NAMES[item.kind].toLowerCase();
   return title.toLowerCase().endsWith(kind) ? title : `${title} · ${kind}`;
@@ -397,11 +402,17 @@ function ItemLine({ item, context, alone }: { item: MapDataItem; context: RowCon
 function BundleDetail({ place, bundle, context }: { place: MapDataPlace; bundle: MapDataBundle; context: RowContext }) {
   const items = place.items.filter((item) => bundle.items.includes(item.key));
   const download = downloadOf(place, bundle, context.downloads);
-  // Two of one kind (two maps, or two copies of hills and heights): each can be removed on its own.
+  // Two of one kind (two maps, or two copies of hills and heights): each can be removed on its own. Street names from
+  // OpenStreetMap can always be removed on their own, the map kept.
   const twice = (item: MapDataItem) =>
-    (item.kind === "map" || item.kind === "terrain") &&
-    removable(item) &&
-    items.filter((other) => other.kind === item.kind && removable(other)).length > 1;
+    (isStreetNames(item) && removable(item)) ||
+    ((item.kind === "map" || item.kind === "terrain") &&
+      removable(item) &&
+      items.filter((other) => other.kind === item.kind && removable(other)).length > 1);
+  // A country with its map and no street names: offered, never read unasked (an Outpost that held the country before
+  // street names were read does not read them on its upgrade).
+  const offerStreets =
+    bundle.kind === "map" && place.type === "country" && bundle.state !== "none" && !items.some(isStreetNames) && context.onAddStreetNames;
   return (
     <div className="grid gap-2 md:grid-cols-[10rem_minmax(0,1fr)] md:gap-x-6">
       <h4 className="text-small font-semibold text-ink">{BUNDLE_NAMES[bundle.kind]}</h4>
@@ -434,6 +445,19 @@ function BundleDetail({ place, bundle, context }: { place: MapDataPlace; bundle:
         {items.map((item) => (
           <ItemLine key={item.key} item={item} context={context} alone={!twice(item)} />
         ))}
+        {offerStreets ? (
+          <p className="text-small text-ink-muted">
+            <span className="font-medium text-ink">Street names from OpenStreetMap</span>: not added. Every named street, to find by name,
+            read from the country's source file.{" "}
+            <button
+              type="button"
+              onClick={() => context.onAddStreetNames?.(place)}
+              className="text-primary underline decoration-1 underline-offset-2"
+            >
+              Add street names
+            </button>
+          </p>
+        ) : null}
         {/* Every kind the place can have, held or not: each added or removed on its own. */}
         {bundle.kind === "nearby" ? (
           <NearbyKindsList place={place} busy={isUnderWay(bundle)} onAdd={(kind) => context.onAddKind(place, kind)} />

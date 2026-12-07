@@ -122,7 +122,7 @@ describe("database migrations", () => {
     }
   });
 
-  it("brings a database from before the last two migrations to the same schema as a new one, with its passages still found", () => {
+  it("brings a database from before 0048 to the same schema as a new one, with its passages still found", () => {
     // The migrations up to 0047 alone, from a folder of their own, as an installation of that time had them.
     const older = tempDir("outpost-migrations-0047-");
     dirs.push(older);
@@ -131,7 +131,8 @@ describe("database migrations", () => {
       entries: Array<{ tag: string }>;
     };
     const kept = journal.entries.filter((entry) => Number(entry.tag.slice(0, 4)) <= 47);
-    expect(kept.length).toBe(journal.entries.length - 2);
+    // 0048 and 0049, and those since (0050 gave places their reach).
+    expect(kept.length).toBe(48);
     fs.writeFileSync(path.join(older, "meta/_journal.json"), JSON.stringify({ ...journal, entries: kept }));
     for (const entry of kept) fs.copyFileSync(path.join(migrationsDir, `${entry.tag}.sql`), path.join(older, `${entry.tag}.sql`));
 

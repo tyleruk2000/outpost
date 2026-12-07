@@ -13,9 +13,19 @@ import {
   type MapDataPlace,
   type MapDataResponse,
   mapPlacesOf,
+  OSM_STREETS_DATASET,
   REFERENCE_LAYER_INFO,
 } from "@outpost/shared";
 import { formatDate, plural } from "@/lib/utils";
+
+/** Street names read from a country's source file: place names of their own under Map, kept in Outpost's own data. */
+export const isStreetNames = (item: MapDataItem) => item.kind === "names" && item.namesDataset === OSM_STREETS_DATASET;
+
+/** A country's street names from OpenStreetMap, held or on their way, or null. */
+export function streetNamesOf(data: MapDataResponse | undefined, country: string): MapDataItem | null {
+  const row = data?.countries.find((each) => each.country === country)?.rows.find((each) => each.kind === "names");
+  return row?.items.find(isStreetNames) ?? null;
+}
 
 /** What each kind is called, as a person would. */
 export const KIND_NAMES: Record<MapDataKind, string> = {
@@ -96,7 +106,8 @@ export function readyFacts(item: MapDataItem, detail?: string | null): string[] 
   if (item.kind === "places" && item.provider === "fsa") facts.push("Registered food shops (UK)");
   else if (item.kind === "places" && item.layers.length > 0) facts.push(layersText(item.layers));
   if (item.count !== null && item.count > 0) {
-    if (item.kind === "names") facts.push(plural(item.count, "name"));
+    if (isStreetNames(item)) facts.push(plural(item.count, "street"));
+    else if (item.kind === "names") facts.push(plural(item.count, "name"));
     else if (item.kind === "places") facts.push(plural(item.count, "place"));
   }
   if (item.sizeBytes !== null) facts.push(formatBytes(item.sizeBytes));

@@ -16,19 +16,19 @@ import { useRemovePlaces, useRemoveRegion } from "../data";
 import { useRemoveRoadNetwork } from "../road-route/data";
 import { useRemoveStreets } from "../road-route/streets-data";
 import { useMapData } from "./use-map-data";
-import { BUNDLE_NAMES, BUNDLE_STOPS, keptFileFor } from "./words";
+import { BUNDLE_NAMES, BUNDLE_STOPS, isStreetNames, keptFileFor } from "./words";
 
 /** "Frees 30 MB on NAS." */
 export function freesLine(item: MapDataItem): string {
   if (item.sizeBytes === null) return "";
-  return `Frees ${formatBytes(item.sizeBytes)} ${item.locationName ? `on ${item.locationName}` : "in Outpost's own data"}.`;
+  return `Frees ${formatBytes(item.sizeBytes)} ${item.locationName && item.locationId !== null ? `on ${item.locationName}` : "in Outpost's own data"}.`;
 }
 
 const WHAT_STOPS: Record<MapDataItem["kind"], string> = {
   map: "The map will show only outlines here unless another map covers the area.",
   terrain: "Hill shading, contour lines and heights will no longer be drawn for this area.",
   imagery: "The satellite pictures will no longer be drawn under the map here.",
-  extract: "Routes and nearby places made from it keep working. Rebuilding or updating them downloads the source file again.",
+  extract: "Routes, nearby places and street names made from it keep working. Rebuilding or updating them downloads the source file again.",
   names: "Search will no longer find these places by name. The list can be downloaded again at any time.",
   roads: "Routes can no longer be planned through it. Saved routes keep their directions.",
   places: "Its places leave the map and the lists of what is nearest.",
@@ -102,15 +102,20 @@ function RemoveFile({ item, open, onOpenChange }: { item: MapDataItem; open: boo
   );
 }
 
+/** Street names: what goes, and that they come back from the source file, not a download of their own. */
+const STREET_NAMES_STOP =
+  "Search will no longer find streets by these names. They can be read again from the country's source file with “Add street names”.";
+
 function RemoveNames({ item, open, onOpenChange }: { item: MapDataItem; open: boolean; onOpenChange: (open: boolean) => void }) {
   const remove = useRemovePlaces();
+  const streets = isStreetNames(item);
   return (
     <ConfirmDialog
       open={open}
       onOpenChange={onOpenChange}
       title={`Remove “${item.title}”?`}
-      description={`${WHAT_STOPS.names} ${freesLine(item)}`}
-      confirmLabel="Remove place names"
+      description={`${streets ? STREET_NAMES_STOP : WHAT_STOPS.names} ${freesLine(item)}`}
+      confirmLabel={streets ? "Remove street names" : "Remove place names"}
       loading={remove.isPending}
       onConfirm={() =>
         item.collectionId &&
@@ -352,7 +357,14 @@ export function RemovePlaceDialog({
   const frees = freesTotal(lines, ticked);
   const chosen = lines.filter((line) => ticked.has(line.key));
   const everything = chosen.length === lines.length;
-  const stops = chosen.filter((line) => line.key !== "source").map((line) => BUNDLE_STOPS[line.key as MapDataBundleKind]);
+  // Removing the map takes the street names read for it too, and says so.
+  const stops = chosen
+    .filter((line) => line.key !== "source")
+    .map((line) =>
+      line.key === "map" && line.items.some(isStreetNames)
+        ? `${BUNDLE_STOPS.map} Its street names from OpenStreetMap go too.`
+        : BUNDLE_STOPS[line.key as MapDataBundleKind],
+    );
   return (
     <ConfirmDialog
       open={open}
@@ -416,7 +428,7 @@ export function RemovePlaceDialog({
       </ul>
       {lines.some((line) => line.key === "source") ? (
         <p className="mt-2 text-small text-ink-muted">
-          Without the source file, building routes or nearby places again downloads it again.
+          Without the source file, building routes, nearby places or street names again downloads it again.
         </p>
       ) : null}
       {away.length > 0 ? (

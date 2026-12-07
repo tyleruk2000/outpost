@@ -108,14 +108,14 @@ export interface InstalledRegion {
 export interface PlacesDataset {
   id: string;
   name: string;
-  /** Which GeoNames file it came from ("cities500", "cities15000" or a country code), or "os-open-names". */
+  /** Which GeoNames file it came from ("cities500", "cities15000" or a country code), "os-open-names", or "osm-streets". */
   dataset: string;
   countries: string[];
   count: number;
   sizeBytes: number;
   installedAt: number;
-  /** Who publishes it: GeoNames, or Ordnance Survey (OS Open Names). */
-  source: "geonames" | "os";
+  /** Who publishes it: GeoNames, Ordnance Survey (OS Open Names), or OpenStreetMap (street names read from a source file). */
+  source: "geonames" | "os" | "osm";
   /** OS Open Names: the edition held, as OS names it ("2026-10"); null for GeoNames. */
   edition: string | null;
   /** OS Open Names: whether streets and numbered roads were kept. */
@@ -356,11 +356,14 @@ export interface DrawnRouteProperties {
 
 export interface PlaceDto {
   id: number;
-  /** GeoNames, or Ordnance Survey's OS Open Names. */
-  source: "geonames" | "os";
+  /** GeoNames, Ordnance Survey's OS Open Names, or OpenStreetMap (a street read from a country's source file). */
+  source: "geonames" | "os" | "osm";
   name: string;
   country: string | null;
-  /** GeoNames: the first-level division's code ("ENG"). OS Open Names: the area in words ("Aberystwyth, Ceredigion, Wales"). */
+  /**
+   * GeoNames: the first-level division's code ("ENG"). OS Open Names: the area in words ("Aberystwyth, Ceredigion, Wales").
+   * OpenStreetMap: the town, village or suburb the street is in, where the file names one near it ("Ambleside").
+   */
   admin1: string | null;
   featureCode: string | null;
   /** Plain word for what it is: "City", "Mountain", "Lake", … */

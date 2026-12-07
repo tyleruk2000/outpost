@@ -12,6 +12,17 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Added
 
+- Street names from OpenStreetMap: every named street in a country's source file can be read
+  into place search, so a street that OS Open Names or GeoNames lacks can be found by name.
+  This includes streets outside Great Britain and the street of an address typed with its
+  postcode. It is a tick under **Map** in Add a place, ticked with **Routes**, with its size
+  in the database shown before anything starts. Countries held already get **Add street
+  names** on their row; nothing is read on upgrade. There is one row for each street in each
+  town or village. Named paths are said to be paths. A street OS Open Names has too is shown
+  once, as OS's, and results are credited "© OpenStreetMap contributors". Street names are read
+  again with the routes from a newer file. **Remove…** on their line removes them alone, and
+  removing the country removes them too. Street names only, with no house numbers.
+
 #### Foundation
 
 - One Node 24 server (TypeScript, Fastify) serving the web app and an HTTP API from one

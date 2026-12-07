@@ -62,6 +62,8 @@ export interface CountryFileWork {
   reference: ReferenceMeta | null;
   /** Walking and cycling to build from the file once it is kept (Add a place's tick), and where the build works. */
   streets?: { workLocationId: string | null } | null;
+  /** Its named streets to read into place search (street names from OpenStreetMap, street-names.ts). */
+  streetNames?: boolean;
 }
 
 interface ReadPayload extends CountryFileWork {
@@ -88,6 +90,8 @@ export interface PendingCountryFile {
   country: string | null;
   roads: boolean;
   layers: string[];
+  /** Its street names are read too. */
+  streetNames: boolean;
   keep: boolean;
   state: string;
   message: string | null;
@@ -117,6 +121,8 @@ export interface AddCountryFile {
   remember?: boolean;
   /** Build walking and cycling from the file once it is kept: needs `keep`. */
   streets?: { workLocationId?: string };
+  /** Read its named streets into place search. Held already for the region, they are read again with roads or places from a newer file. */
+  streetNames?: boolean;
 }
 
 export interface CountryFilesService {
@@ -146,9 +152,12 @@ export const countryFileMetaOf = (row: CollectionRow): CountryFileMeta | null =>
  * What a download or read of a source file is for, in the words of Offline maps: "routes and nearby
  * places", "routes", "nearby places", or "source file" where it is only kept.
  */
-export function sourceFileWork(work: { roads: boolean; layers: number }): string {
-  const what = [work.roads ? "routes" : null, work.layers > 0 ? "nearby places" : null].filter(Boolean);
-  return what.length > 0 ? what.join(" and ") : "source file";
+export function sourceFileWork(work: { roads: boolean; layers: number; streetNames?: boolean }): string {
+  const what = [work.roads ? "routes" : null, work.layers > 0 ? "nearby places" : null, work.streetNames ? "street names" : null].filter(
+    (each): each is string => each !== null,
+  );
+  if (what.length === 0) return "source file";
+  return what.length === 1 ? what[0]! : `${what.slice(0, -1).join(", ")} and ${what.at(-1)}`;
 }
 
 export const isCountryFileDownload = (download: DownloadRow) =>
@@ -234,10 +243,11 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
   }) {
     const { work } = input;
     const dataDate = (await headerDate(input.filePath, input.signal).catch(() => null)) ?? dateOfName(work.fileName);
-    const of = (work.roads ? 1 : 0) + (work.reference ? 1 : 0);
+    const of = (work.roads ? 1 : 0) + (work.reference ? 1 : 0) + (work.streetNames ? 1 : 0);
     let at = 0;
     let roadNetworkId: string | null = null;
     let packId: string | null = null;
+    let streetNamesId: string | null = null;
     const step = (words: string) => {
       at += 1;
       steps.set(input.id, { at, of });
@@ -276,10 +286,25 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
         });
         packId = read.packId;
       }
+      if (work.streetNames) {
+        const progress = step("Reading the street names");
+        const read = await ctx.services.streetNames.read({
+          filePath: input.filePath,
+          regionId: work.regionId,
+          regionName: work.name,
+          country: work.country,
+          sourceUrl: work.sourceUrl,
+          fileName: work.fileName,
+          locationId: input.locationId,
+          signal: input.signal,
+          progress: (current, total, message) => progress(current, total, message),
+        });
+        streetNamesId = read.collectionId;
+      }
     } finally {
       steps.delete(input.id);
     }
-    return { dataDate, roadNetworkId, packId };
+    return { dataDate, roadNetworkId, packId, streetNamesId };
   }
 
   function record(entry: {
@@ -352,7 +377,7 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
             md5: work.md5,
           } satisfies CountryFileMeta,
           removalWarning:
-            "Roads for routes and places to find made from it keep working. Rebuilding or updating them downloads the source file again.",
+            "Roads for routes, places to find and street names made from it keep working. Rebuilding or updating them downloads the source file again.",
         },
       });
       collectionId = collection.id;
@@ -365,7 +390,13 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
     if (work.keep && work.streets) setTimeout(() => startStreets(work), 0);
     return {
       ...(collectionId ? { collectionId } : {}),
-      meta: { roadNetworkId: made.roadNetworkId, packId: made.packId, dataDate: made.dataDate, kept: work.keep },
+      meta: {
+        roadNetworkId: made.roadNetworkId,
+        packId: made.packId,
+        streetNamesId: made.streetNamesId,
+        dataDate: made.dataDate,
+        kept: work.keep,
+      },
     };
   };
 
@@ -404,7 +435,7 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
         packId: made.packId,
       });
       startStreets(payload);
-      return { roadNetworkId: made.roadNetworkId, packId: made.packId, dataDate: made.dataDate };
+      return { roadNetworkId: made.roadNetworkId, packId: made.packId, streetNamesId: made.streetNamesId, dataDate: made.dataDate };
     },
   });
 
@@ -447,6 +478,7 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
           country: work.country,
           roads: work.roads,
           layers: work.reference?.layers ?? [],
+          streetNames: work.streetNames === true,
           keep: work.keep,
           state: row.state,
           message: downloads.toDto(row).message,
@@ -478,6 +510,7 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
           country: work.country,
           roads: work.roads,
           layers: work.reference?.layers ?? [],
+          streetNames: work.streetNames === true,
           keep: true,
           state: job.state,
           message: job.progressMessage,
@@ -490,12 +523,21 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
     return [...fromDownloads, ...fromTasks];
   }
 
+  /** The street names held for a region, where they are: the newest, if there are two for a moment. */
+  const streetNamesHeld = (regionId: string) =>
+    ctx.services.streetNames
+      ?.held()
+      .filter((entry) => entry.meta.regionId === regionId)
+      .sort((a, b) => (b.meta.dataDate ?? "").localeCompare(a.meta.dataDate ?? ""))[0] ?? null;
+
   async function add(input: AddCountryFile) {
     const roads = input.roads;
     const layers = input.layers;
-    const readsSomething = roads || layers.length > 0;
-    if (!readsSomething && !input.keep)
-      throw badRequest("Nothing would be read from the source file and it would not be kept: choose routes, nearby places or to keep it.");
+    const asked = input.streetNames === true;
+    if (!roads && layers.length === 0 && !asked && !input.keep)
+      throw badRequest(
+        "Nothing would be read from the source file and it would not be kept: choose routes, nearby places, street names or to keep it.",
+      );
 
     if (input.streets && !input.keep) throw badRequest("Walking and cycling are built from the source file: keep it to build them.");
     if (input.streets && !ctx.services.streets?.connection.installed())
@@ -532,6 +574,14 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
     // A kept file for the region, as new as asked: read again, nothing downloaded.
     const here = kept(region.id, input.newerThan);
     const streets = input.streets ? { workLocationId: input.streets.workLocationId ?? null } : null;
+    // Street names held already are brought up to date with the routes or nearby places, from a newer file than they were read from.
+    const namesHeld = streetNamesHeld(region.id);
+    const streetNames =
+      asked ||
+      ((roads || layers.length > 0) &&
+        namesHeld !== null &&
+        (!here || (here.dataDate !== null && (namesHeld.meta.dataDate === null || here.dataDate > namesHeld.meta.dataDate))));
+    const readsSomething = roads || layers.length > 0 || streetNames;
     if (here) {
       if (!readsSomething) {
         // Kept already, and only walking and cycling asked for: built from it now.
@@ -560,9 +610,10 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
         roads,
         reference: referenceOf(here.sourceUrl),
         streets,
+        streetNames,
       };
       const job = ctx.jobs.enqueue(COUNTRY_FILE_READ_JOB, payload, {
-        title: `${region.name}: ${sourceFileWork({ roads, layers: layers.length })}`,
+        title: `${region.name}: ${sourceFileWork({ roads, layers: layers.length, streetNames })}`,
         // While it is read, the file cannot be moved or removed.
         subject: `collection:${here.collectionId}`,
         maxAttempts: 1,
@@ -600,10 +651,11 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
       roads,
       reference: referenceOf(file.url),
       streets: input.keep ? streets : null,
+      streetNames,
     };
     const row = await downloads.start({
       kind: "extract",
-      title: `${region.name}: ${input.keep && !readsSomething ? "source file" : sourceFileWork({ roads, layers: layers.length })}`,
+      title: `${region.name}: ${input.keep && !readsSomething ? "source file" : sourceFileWork({ roads, layers: layers.length, streetNames })}`,
       url: file.url,
       relPath: `${COUNTRY_FILE_FOLDER}/${region.id.replace(/[^a-z0-9-]/gi, "-")}-${stamp()}.osm.pbf`,
       ...(input.locationId ? { locationId: input.locationId } : {}),

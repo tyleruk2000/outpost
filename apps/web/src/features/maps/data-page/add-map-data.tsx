@@ -40,6 +40,7 @@ import {
   type ReferenceLayersResponse,
   type ReferenceRegionDto,
   type ReferenceRegionsResponse,
+  streetNamesAllowance,
 } from "@outpost/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -81,7 +82,7 @@ import { OwnRoadsFile } from "./own-roads-file";
 import { touchSize } from "./pattern";
 import { OWN, WalkDetails, walkCostLine } from "./streets-build";
 import { mapDataKeys, useAddMapData } from "./use-map-data";
-import { BUNDLE_DETAILS, BUNDLE_NAMES, dayText, keptFileFor, namesText, placesIn } from "./words";
+import { BUNDLE_DETAILS, BUNDLE_NAMES, dayText, keptFileFor, namesText, placesIn, streetNamesOf } from "./words";
 import { WorldPick } from "./world-pick";
 
 /** A road network kept is 1 to 2% of the source file it is read from (30 MB of Great Britain's 2.2 GB). */
@@ -121,6 +122,8 @@ export interface AddStart {
   layers?: string[];
   /** Places already chosen, a part of a country among them: on a phone, chosen in the bar of "Keep a map of…". */
   places?: Chosen[];
+  /** Street names from OpenStreetMap ticked under Map ("Add street names" on a country's row). */
+  streetNames?: boolean;
 }
 
 /** The older kinds a link may still give, as the bundles they are part of. */
@@ -653,6 +656,8 @@ function Flow({
   const [changingFile, setChangingFile] = useState(false);
   /** The kinds of nearby places ticked, by id (`hospitals`, `population`). */
   const [nearby, setNearby] = useState<Set<string>>(new Set());
+  /** Street names from OpenStreetMap, ticked or unticked by the person; null while it follows what else is read. */
+  const [streetChoice, setStreetChoice] = useState<boolean | null>(null);
   /** Sources that may be told Outpost's name, as each asks (Wikidata, an Overpass server): ticked by the person. */
   const [agreed, setAgreed] = useState<Set<string>>(new Set());
   const summary = useLayersSummary();
@@ -715,6 +720,7 @@ function Flow({
           : ["map"];
     // Nothing more is ticked in place of what is held: a country with its map and routes arrives with nothing ticked.
     setTicks(new Set(wanted));
+    setStreetChoice(null);
     setZoom(null);
     setLeftOut(new Set());
     setSizes(null);
@@ -790,7 +796,16 @@ function Flow({
         : { countries: countries.flatMap((place) => (place.code ? [place.code] : [])) };
   const others: ReferenceEstimateRequest[] = otherRequests(chosenKinds, otherScope, agreed, (provider) => Boolean(askerOf(provider)));
   const unagreed = others.filter((request) => request.clientNameAgreed === false).map((request) => request.provider);
-  const fromFile = ticks.has("routes") || ticks.has("walk") || (countries.length > 0 && fileLayers.length > 0);
+  /**
+   * Street names from OpenStreetMap, under Map for countries: read from the same source file, so ticked to begin with
+   * where the whole file is read for routes anyway, or where the row asked for them; never where a download of the file
+   * would be for them alone, unasked, nor added to one kind of nearby place asked for from elsewhere (Layers' "Add
+   * shelters"). Not offered where they are held: an update of the routes reads them again.
+   */
+  const streetsOffered = countries.length > 0 && countries.length === places.length;
+  const streetsHeld = streetsOffered && countries.every((place) => place.code !== null && streetNamesOf(data, place.code) !== null);
+  const streetsTicked = streetsOffered && !streetsHeld && (streetChoice ?? (Boolean(start?.streetNames) || ticks.has("routes")));
+  const fromFile = ticks.has("routes") || ticks.has("walk") || (countries.length > 0 && fileLayers.length > 0) || streetsTicked;
   /** Walking and cycling are built from the source file: ticked, it is kept. */
   const mustKeep = ticks.has("walk");
   const keepChoice = mustKeep ? true : keep;
@@ -919,6 +934,7 @@ function Flow({
       split: [...splitSet].sort(),
       world: ticks.has("imagery") ? (worldOption?.id ?? null) : null,
       nearby: chosenKinds.map((kind) => kind.id),
+      streets: streetsTicked,
       others,
     });
   const signature = signatureOf(split);
@@ -1058,7 +1074,7 @@ function Flow({
   const askFile = fromFile && countries.length > 0 && !allKept;
   /** What stops Check size: nothing is asked of anyone until these are settled. */
   const before = [
-    ticks.size === 0 ? "Choose what to add." : null,
+    ticks.size === 0 && !streetsTicked ? "Choose what to add." : null,
     ticks.has("nearby") && chosenKinds.length === 0 ? "Choose which kinds of nearby places." : null,
     unagreed.length > 0
       ? `Tick to send Outpost's name to ${askerName(unagreed[0]!, askerOf(unagreed[0]!)?.name ?? unagreed[0]!)}, or leave its kinds out.`
@@ -1083,7 +1099,11 @@ function Flow({
         if (place.type === "country" && fromFile) {
           for (const regionId of filesOf({ ...place, regionId: wholeRegion(place) })) {
             const kept = keptFor(regionId);
-            const read = [...(ticks.has("routes") ? (["roads"] as const) : []), ...(fileLayers.length > 0 ? (["places"] as const) : [])];
+            const read = [
+              ...(ticks.has("routes") ? (["roads"] as const) : []),
+              ...(fileLayers.length > 0 ? (["places"] as const) : []),
+              ...(streetsTicked ? (["street-names"] as const) : []),
+            ];
             requests.push({
               regionId,
               // Only walking and cycling: the source file itself, kept, to build it from.
@@ -1447,10 +1467,32 @@ function Flow({
   const fromFileTicked = [
     ticks.has("routes") ? "Routes" : null,
     fileLayers.length > 0 ? "nearby places read from the source file" : null,
+    streetsTicked ? "street names" : null,
   ].filter((each): each is string => each !== null);
+  /** What street names take in the database, worked out from the source file's size once it is known; "Held" where held. */
+  const streetsTrailing: ReactNode = streetsHeld
+    ? "Held"
+    : streetsTicked && found && sourceBytes > 0
+      ? `up to ${formatBytes(streetNamesAllowance(sourceBytes))}`
+      : null;
+  const streetsTick = streetsOffered ? (
+    <ul aria-label="With the map" className="grid pb-2 pl-[30px]">
+      <StreetNamesTick
+        checked={streetsTicked}
+        disabled={streetsHeld}
+        trailing={streetsTrailing}
+        detail={
+          streetsHeld
+            ? "Held already. Update on its row reads them again from a newer source file."
+            : "Every named street and path, to find by name, read from the source file. No house numbers."
+        }
+        onChange={setStreetChoice}
+      />
+    </ul>
+  ) : null;
   const ownDataLine =
     fromFileTicked.length > 0
-      ? `${namesText(fromFileTicked).replace(/^./, (letter) => letter.toUpperCase())} ${fromFileTicked.length > 1 ? "are" : "is"} kept in Outpost's own data, in its database on the server's own disk, wherever the source file is kept: there is nothing to choose. Move… in a row's menu moves files (maps, hills and heights, a kept source file), not these.`
+      ? `${namesText(fromFileTicked).replace(/^./, (letter) => letter.toUpperCase())} ${fromFileTicked.length > 1 || streetsTicked ? "are" : "is"} kept in Outpost's own data, in its database on the server's own disk, wherever the source file is kept: there is nothing to choose. Move… in a row's menu moves files (maps, hills and heights, a kept source file), not these.`
       : null;
   return (
     <>
@@ -1493,7 +1535,9 @@ function Flow({
                 trailing={sizeOf(bundle)}
                 disabled={heldHere(bundle)?.locked === true && !ticks.has(bundle)}
               >
-                {bundle === "walk" && ticks.has("walk") ? (
+                {bundle === "map" && streetsTick ? (
+                  streetsTick
+                ) : bundle === "walk" && ticks.has("walk") ? (
                   <WalkDetails request={walkRequest} where={workWhere} onWhere={setWorkWhere} />
                 ) : bundle === "nearby" && ticks.has("nearby") ? (
                   whichKinds
@@ -1696,6 +1740,54 @@ function KindTick({
                 {kind.detail}
               </span>
             ) : null}
+          </span>
+          {trailing ? (
+            <span id={`${id}-size`} className="tabular shrink-0 text-small text-ink-muted">
+              {trailing}
+            </span>
+          ) : null}
+        </label>
+      </TickRow>
+    </li>
+  );
+}
+
+/** Street names from OpenStreetMap, under Map: the whole row is the target. */
+function StreetNamesTick({
+  checked,
+  disabled,
+  detail,
+  trailing,
+  onChange,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  detail: string;
+  trailing: ReactNode;
+  onChange: (on: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <li>
+      <TickRow
+        id={id}
+        checked={checked}
+        disabled={disabled}
+        onChange={onChange}
+        className="py-1.5"
+        described={["detail", ...(trailing ? ["size"] : [])]}
+      >
+        <label
+          htmlFor={id}
+          className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-baseline justify-between gap-x-4 before:absolute before:inset-0 before:content-['']"
+        >
+          <span className="min-w-0">
+            <span id={`${id}-name`} className="block text-small text-ink">
+              Street names from OpenStreetMap
+            </span>
+            <span id={`${id}-detail`} className="block text-micro text-ink-muted">
+              {detail}
+            </span>
           </span>
           {trailing ? (
             <span id={`${id}-size`} className="tabular shrink-0 text-small text-ink-muted">

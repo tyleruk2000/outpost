@@ -99,8 +99,71 @@ street of that name.
 
 ### Limits
 
-No house numbers, no street addresses outside Great Britain, no businesses, and no look-up
-from a position to a name. Coordinates work with no names installed.
+No house numbers, no businesses, and no look-up from a position to a name. Street addresses
+are found by their postcode in Great Britain only. Coordinates work with no names installed.
+
+## Street names from OpenStreetMap
+
+A country's source file (the OpenStreetMap file routes and nearby places are read from) holds
+every street with a name, including streets OS Open Names lacks and every street outside Great
+Britain. **Street names from OpenStreetMap** reads them into place search as a list of their
+own, "Street names from OpenStreetMap: United Kingdom". It holds street names only, with no house
+numbers.
+
+- **Adding them.** In **Add a place**, tick **Street names from OpenStreetMap** under **Map**.
+  It starts ticked when **Routes** is ticked, because the file is read for routes anyway. In
+  every other case it starts unticked, so the file is never downloaded for street names unless
+  you ask. A country held before street names existed is not read when Outpost is upgraded.
+  Its row offers **Add street names** instead. That reads the kept source file, or asks for the
+  file first, with its size shown before anything starts. The size the tick shows ("up to
+  280 MB") comes from the source file's size: about 0.12 of it.
+- **What a street is.** A way tagged `highway` with a `name`. It must be one of motorway,
+  trunk, primary, secondary, tertiary, unclassified, residential, living_street, pedestrian,
+  road, service, track, bridleway, cycleway, footway or path. Slip roads (`*_link`) are named
+  for the road they join. Steps are seldom named. Proposed and unbuilt roads are not there
+  yet. All three are left out. Named footpaths, bridleways and cycle paths are kept, because
+  people look for them, and the search calls them **Path**. Everything else is called
+  **Street or road**.
+- **One street, one row.** A street is usually several ways. Ways of the same name in the same
+  place whose boxes come within 300 m of each other become one row, placed at the middle of
+  them all. A street that crosses a wider gap stays two rows. The same name in two towns is two
+  rows: each row is given the town, village or suburb it lies in, found from OpenStreetMap's
+  `place` points (within 15 km of a city, 6 km of a town, 3 km of a village, 2 km of a
+  suburb). A long road that passes through several villages is one row per village, as OS
+  Open Names has it. The search shows the place beside the name ("Ambleside, United Kingdom").
+- **Other names.** `alt_name`, `old_name`, `official_name`, `loc_name`, `short_name` and
+  every `name:xx` (Welsh, Gaelic, English…) are searched too: "Caradog Road" finds Ffordd
+  Caradog.
+- **Beside OS Open Names and GeoNames.** Streets rank as streets, below towns and villages of
+  the same name. A street OS Open Names has too is shown once, as OS's: where OS has a road of
+  the same name (or one of its other names), ignoring case and accents, within 250 m of the
+  OpenStreetMap street's extent. An address with a postcode finds a street of its name from
+  either list.
+- **Credit.** "© OpenStreetMap contributors" is shown under results that include them.
+- **Where they are kept.** In Outpost's own database. A short record of the read is kept
+  beside the source file. Their line under **Map** on the country's row gives the count, the
+  size in the database, the date of the file and **Remove…**.
+- **Updating.** Street names are read again from the source file, not downloaded on their own.
+  **Update** of the country's routes or nearby places reads them again from the newer file and
+  replaces the old list once the new one is in. Until then, search uses the old list.
+- **Removing.** Removing the source file leaves them: they are in the database. Removing the
+  country's map, or the whole country, removes them, and the confirmation says so.
+
+How much, measured and estimated. No OpenStreetMap file of a real country was at hand, so these
+figures were measured on a made-up file shaped like one. It had 2,000 places, 400,000 streets in
+1.2 million named ways, 20 million nodes and 4 million ways in all: 154 MB. On a recent Mac
+laptop it was read in 18.5 s, of which 10.7 s was reading the file and 7.8 s was writing the
+rows. The rows took 231 bytes each in the database (92 MB). While reading, memory rose by about
+330 MB above what the server already used, roughly 280 bytes for each named way.
+
+**For the United Kingdom (2.3 GB), these are estimates, not measurements:**
+
+- About 1 million streets (from about 1.5 to 2 million named ways), so about 230 MB in the
+  database (from 190 to 280 MB).
+- About 3 minutes to read on a laptop, so perhaps 10 to 15 minutes on a Raspberry Pi 5.
+- Memory rises by 0.5 to 0.8 GB while reading.
+
+These have not been checked on a real file or on a Pi.
 
 ## Place names for Great Britain
 

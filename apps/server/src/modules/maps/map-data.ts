@@ -26,6 +26,7 @@ import {
   type MapDataWhereResult,
   mapPlacesOf,
   OS_NAMES_DATASET,
+  OSM_STREETS_DATASET,
   type PlaceDto,
   type ReferencePackDto,
 } from "@outpost/shared";
@@ -44,12 +45,12 @@ import { COUNTRIES, countryOf } from "../layers/countries.ts";
 import { foldName } from "../layers/store.ts";
 import { countryLookup } from "../roads/plan.ts";
 import { DEFAULT_PLACE_LAYERS, isCountryFileDownload } from "./country-files.ts";
-
 import type { OsNamesService } from "./os-names/index.ts";
 import { OS_DOWNLOADS_API } from "./os-names/source.ts";
 import { exonymsMatching, REGION_EXONYMS } from "./region-exonyms.ts";
 import { bboxSchema, dayOfBuild } from "./regions.ts";
 import { BUILD_BASE_URL, BUILDS_URL, hostOf } from "./source.ts";
+import { streetNamesMetaOf } from "./street-names.ts";
 
 /**
  * Sets made once and never revised: Natural Earth's outlines (2022), WorldPop's census grids and
@@ -70,6 +71,10 @@ export const AGELESS_PROVIDERS = new Set([
 /** Sets of the whole world, listed under World basics whatever country they were clipped to. */
 export const WORLD_PROVIDERS = new Set(["natural-earth", "ourairports", "worldpop"]);
 
+/** Street names are read again from the country's source file, not fetched on their own. */
+const STREET_NAMES_UPDATE =
+  "Street names are read again from the country's source file: use Update on its row under Offline maps, which reads the kept file or downloads a newer one.";
+
 export const mapDataCheckSchema = z.object({ collectionId: z.string().min(1).max(100) }).strict();
 export const mapDataUpdateSchema = mapDataCheckSchema;
 
@@ -80,9 +85,9 @@ export const mapDataAddSchema = z
       .regex(/^[a-z0-9/-]{1,80}$/)
       .optional(),
     kinds: z
-      .array(z.enum(["map", "terrain", "names", "roads", "places", "extract"]))
+      .array(z.enum(["map", "terrain", "names", "roads", "places", "extract", "street-names"]))
       .min(1, "Choose what to add.")
-      .max(6),
+      .max(7),
     locationId: z.string().min(1).max(100).optional(),
     keep: z.boolean().optional(),
     layers: z
@@ -114,7 +119,7 @@ export const mapDataAddSchema = z
   })
   .strict()
   .superRefine((value, context) => {
-    const fromFile = value.kinds.some((kind) => kind === "roads" || kind === "places" || kind === "extract");
+    const fromFile = value.kinds.some((kind) => kind === "roads" || kind === "places" || kind === "extract" || kind === "street-names");
     if (fromFile && !value.regionId) context.addIssue({ code: "custom", path: ["regionId"], message: "Choose the country or region." });
     // The person's own choice, every time: nothing is kept or deleted by default.
     if (fromFile && value.keep === undefined)
@@ -278,7 +283,9 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
     if (kind === "names")
       return row.meta.dataset === OS_NAMES_DATASET
         ? way("download", hostsOf(ctx.config.osDownloadsUrl ?? OS_DOWNLOADS_API))
-        : way("download", hosts.names());
+        : row.meta.dataset === OSM_STREETS_DATASET
+          ? way("country-file", hosts.geofabrik())
+          : way("download", hosts.names());
     if (kind === "extract") return way("download", hosts.geofabrik());
     return null;
   }
@@ -431,7 +438,22 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
     // ── Place names ──
     for (const row of collections.list({ kind: "places" })) {
       const meta = row.meta as { places?: { countries: string[]; count: number }; dataset?: string };
-      const item = { ...fromCollection(row, "names"), count: meta.places?.count ?? null };
+      const streets = streetNamesMetaOf(row);
+      const listed = { ...fromCollection(row, "names"), count: meta.places?.count ?? null, namesDataset: meta.dataset ?? "" };
+      // Street names from a source file are in the database alone: what they take there, kept with Outpost's own data, and
+      // ready whatever becomes of the short record of the read beside the source file (a drive unplugged, the record moved).
+      const item: MapDataItem = streets
+        ? {
+            ...listed,
+            state: listed.state === "moving" ? "moving" : "ready",
+            reason: null,
+            sizeBytes: streets.databaseBytes,
+            locationId: null,
+            locationName: "Outpost's own data",
+            dataDate: streets.dataDate ?? listed.dataDate,
+            regionId: streets.regionId,
+          }
+        : listed;
       const countries = meta.dataset === OS_NAMES_DATASET ? ["GB"] : (meta.places?.countries ?? []);
       if (countries.length === 1) put(countries[0], item);
       else put(null, item, true);
@@ -557,9 +579,10 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
           taskId: job?.id ?? null,
         };
       };
-      // Shown in each row it is for: the roads, the places, and the country file itself where it is to be kept.
+      // Shown in each row it is for: the roads, the places, the street names, and the country file itself where it is to be kept.
       if (entry.roads) put(entry.country, make("roads"));
       if (entry.layers.length > 0) put(entry.country, make("places"));
+      if (entry.streetNames) put(entry.country, { ...make("names"), namesDataset: OSM_STREETS_DATASET });
       if (entry.keep && entry.downloadId) put(entry.country, make("extract"));
     }
     const reads = ctx.services.countryFiles.history();
@@ -674,12 +697,13 @@ export function createMapDataAdd(ctx: AppContext, osNames: () => OsNamesService 
     const taskIds: string[] = [];
     let countryFile: MapDataAddResponse["countryFile"] = null;
     const kinds = new Set(body.kinds);
-    if (kinds.has("roads") || kinds.has("places") || kinds.has("extract")) {
+    if (kinds.has("roads") || kinds.has("places") || kinds.has("extract") || kinds.has("street-names")) {
       if (!body.regionId || body.keep === undefined) throw badRequest("Choose the place, and whether to keep its source file.");
       const added = await ctx.services.countryFiles.add({
         regionId: body.regionId,
         roads: kinds.has("roads"),
         layers: kinds.has("places") ? placeLayers(body.regionId, body.layers) : [],
+        ...(kinds.has("street-names") ? { streetNames: true } : {}),
         keep: body.keep,
         ...(body.locationId ? { locationId: body.locationId } : {}),
         ...(body.newerThan ? { newerThan: body.newerThan } : {}),
@@ -748,6 +772,7 @@ export function createMapDataUpdates(ctx: AppContext, client: HttpClient, osName
         return { hosts: asked, sizeBytes: found.sizeBytes, dataDate: dayOfBuild(found.build), newer: found.newer };
       }
       if (row.kind === "places") {
+        if (row.meta.dataset === OSM_STREETS_DATASET) throw badRequest(STREET_NAMES_UPDATE);
         if (row.meta.dataset === OS_NAMES_DATASET) {
           const os = osNames();
           if (!os) throw badRequest("Ordnance Survey's place names cannot be checked on this installation.");
@@ -793,6 +818,7 @@ export function createMapDataUpdates(ctx: AppContext, client: HttpClient, osName
       const row = rowOf(collectionId);
       if (row.kind === "map" || row.kind === "terrain")
         return { downloadIds: [(await ctx.services.maps.regions.update(row.id, signal)).id] };
+      if (row.kind === "places" && row.meta.dataset === OSM_STREETS_DATASET) throw badRequest(STREET_NAMES_UPDATE);
       if (row.kind === "places" && row.meta.dataset === OS_NAMES_DATASET) {
         const os = osNames();
         if (!os) throw badRequest("Ordnance Survey's place names cannot be updated on this installation.");

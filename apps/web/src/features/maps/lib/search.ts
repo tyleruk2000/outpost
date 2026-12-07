@@ -54,6 +54,8 @@ export function placeRegion(place: Pick<PlaceDto, "country" | "admin1"> & { sour
   // OS Open Names gives the area in words: "Aberystwyth, Ceredigion, Wales".
   if (place.source === "os") return place.admin1;
   const country = countryName(place.country);
+  // A street from OpenStreetMap gives the town or village it is in, where one is near: "Ambleside, United Kingdom".
+  if (place.source === "osm") return place.admin1 ? [place.admin1, country].filter(Boolean).join(", ") : country;
   const nation = place.country === "GB" && place.admin1 ? UK_NATIONS[place.admin1] : undefined;
   return nation && country ? `${nation}, ${country}` : country;
 }

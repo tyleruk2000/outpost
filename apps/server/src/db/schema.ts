@@ -620,6 +620,11 @@ export const places = sqliteTable(
     admin1: text("admin1"),
     population: integer("population").notNull().default(0),
     elevation: integer("elevation"),
+    /**
+     * How far, in metres, what is named reaches from its point: half the diagonal of a street's
+     * extent (street names from OpenStreetMap). Null for a point, and for every other source.
+     */
+    reach: integer("reach"),
   },
   (table) => [index("places_collection_idx").on(table.collectionId)],
 );
