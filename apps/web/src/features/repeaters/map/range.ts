@@ -370,7 +370,16 @@ export const RANGE_RINGS = [10_000, 25_000, 50_000, 100_000] as const;
  * edge drawn round it (`rangeEdges`), it reads on the light, dark and satellite maps and every map style at phone
  * size in sunlight; at the 0.42 it once was, specks and narrow fingers of ground in sight were lost in hill shading.
  */
-export const RANGE_SHADE_OPACITY = 0.55;
+export const SIGHT_SHADE_OPACITY = 0.55;
+/**
+ * How solid the picture laid over the map is at its deepest: the strongest step of a radio's reach. Deeper than the
+ * ground in sight, so that three strengths have room to stand apart (80%, 48% and 24% on the map: on the owner's
+ * ground at 55%, 33% and 17% the three could not be told from one another under the edge). The ground in sight is
+ * painted at `SIGHT_SHADE_DEPTH` of it, and so stands at its 55% as before.
+ */
+export const RANGE_SHADE_OPACITY = 0.8;
+/** The ground in sight in the picture, as a share of the picture's full depth. */
+export const SIGHT_SHADE_DEPTH = SIGHT_SHADE_OPACITY / RANGE_SHADE_OPACITY;
 /** A range kept on the map while another is worked out in its place is shaded at this share of that opacity. */
 export const RANGE_STALE_FADE = 0.45;
 
@@ -423,7 +432,12 @@ export function rangeData(range: SightRange | undefined, name = ""): FeatureColl
   if (rangeExtent(range) <= 0) return { type: "FeatureCollection", features };
   const edges = rangeEdges(range);
   if (edges.length > 0)
-    features.push({ type: "Feature", properties: { kind: "seen-edge", name }, geometry: { type: "MultiLineString", coordinates: edges } });
+    // A reach is many more patches than the ground in sight, and graded: its edge is a hairline, so the depths read.
+    features.push({
+      type: "Feature",
+      properties: { kind: "seen-edge", name, ...(isReachDrawn(range) ? { reach: true } : {}) },
+      geometry: { type: "MultiLineString", coordinates: edges },
+    });
   for (const meters of ringsFor(rangeExtent(range))) {
     features.push({
       type: "Feature",
@@ -532,7 +546,7 @@ export function seenAt(range: SightRange, grid: RangeGrid, bearingDeg: number, m
 // ── A radio's reach, drawn as the ground in sight is ───────────────────────
 
 /**
- * How deep each strength is shaded, as a share of the wash's full depth (`RANGE_SHADE_OPACITY`): none, weak, good,
+ * How deep each strength is shaded, as a share of the picture's full depth (`RANGE_SHADE_OPACITY`): none, weak, good,
  * strong. Three steps of the one range colour, each about twice the one below, so that they are told apart by
  * lightness in every theme and on paper, and the key names them.
  */
@@ -628,7 +642,7 @@ export function rangeShade(range: SightRange, colour: string, pixels = 1536): Sh
     const meters = Math.hypot(dx, dy);
     if (meters > reach) return;
     const bearing = Math.atan2(dx, dy) / DEG;
-    const seen = levels ? reachDepthAt(range, levels, bearing, meters) : seenAt(range, grid, bearing, meters);
+    const seen = levels ? reachDepthAt(range, levels, bearing, meters) : seenAt(range, grid, bearing, meters) * SIGHT_SHADE_DEPTH;
     if (seen <= 0) return;
     out[offset] = r;
     out[offset + 1] = g;
@@ -745,6 +759,8 @@ export function rangeEdges(range: SightRange, cells = EDGE_CELLS): Array<[[numbe
  */
 export function rangeLayers(theme: MapTheme): LayerSpecification[] {
   const ring = ["==", ["get", "kind"], "ring"];
+  // The edge of a radio's reach (`rangeData`), drawn as a hairline with no casing.
+  const ofReach = ["boolean", ["get", "reach"], false];
   return [
     {
       id: "o-range-area",
@@ -759,7 +775,7 @@ export function rangeLayers(theme: MapTheme): LayerSpecification[] {
       source: RANGE_SOURCE,
       filter: ["==", ["get", "kind"], "seen-edge"],
       layout: { "line-join": "round", "line-cap": "round" },
-      paint: { "line-color": theme.page, "line-width": 4, "line-opacity": 0.75 },
+      paint: { "line-color": theme.page, "line-width": 4, "line-opacity": ["case", ofReach, 0, 0.75] as never },
     },
     {
       id: "o-range-edge",
@@ -767,7 +783,11 @@ export function rangeLayers(theme: MapTheme): LayerSpecification[] {
       source: RANGE_SOURCE,
       filter: ["==", ["get", "kind"], "seen-edge"],
       layout: { "line-join": "round", "line-cap": "round" },
-      paint: { "line-color": theme.range, "line-width": 2 },
+      paint: {
+        "line-color": theme.range,
+        "line-width": ["case", ofReach, 0.75, 2] as never,
+        "line-opacity": ["case", ofReach, 0.7, 1] as never,
+      },
     },
     {
       id: "o-range-casing",

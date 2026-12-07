@@ -76,12 +76,12 @@ Rules:
   dark map's land both are at least 3:1; edge and wash are 15 apart in the worst
   colour-blind simulation. The why view's disc edges its shape the same way.
 - A point's range with a radio chosen grades the same wash by strength, in three depths of
-  `map-range` and no other hue: strong at the full 55%, good at 60% of that (33%), weak at
-  30% (17%), with the one edge round the outside of the reach only. The key names each depth
-  in words beside a swatch drawn the same way, so strength is never told by colour alone.
-  Worked out from the colours over the map's land (7 December 2026, not yet looked at
-  outdoors): each step is about 1.2:1 from the next on the light map and 1.4 to 1.6:1 on the
-  dark; the 55% ceiling keeps names and roads readable through the deepest step.
+  `map-range` and no other hue: strong at 80%, good at 48%, weak at 24%, deeper than the
+  ground in sight so the three stand apart, with a hairline edge (0.75 px, no casing) round
+  the outside of the reach only: a reach is many small patches, and the full edge hid the
+  depths (looked at on the owner's ground, 7 December 2026; at 55%, 33% and 17% the three
+  could not be told apart). The key names each depth in words beside a swatch drawn the
+  same way, so strength is never told by colour alone. Not yet looked at outdoors.
 - Round a range, two kinds of line, each told from the wash and edge by form as well as
   colour. The distance rings are thin solid lines in `ink-muted` grey, drawn only out to
   the first ring beyond the furthest ground in sight. The typical range is

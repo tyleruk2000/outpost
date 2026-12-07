@@ -1,13 +1,13 @@
 import { REACH_STRENGTHS } from "./range";
 
 /**
- * The swatch of each strength as the map shades it: the wash's 55% (`RANGE_SHADE_OPACITY`) times each depth
+ * The swatch of each strength as the map shades it: the picture's 80% (`RANGE_SHADE_OPACITY`) times each depth
  * (`REACH_SHADE_DEPTHS`), edged in the range's colour as the outside of the reach is.
  */
 const STRENGTH_SWATCH: Record<1 | 2 | 3, string> = {
-  3: "bg-[var(--map-range)]/55",
-  2: "bg-[var(--map-range)]/33",
-  1: "bg-[var(--map-range)]/17",
+  3: "bg-[var(--map-range)]/80",
+  2: "bg-[var(--map-range)]/48",
+  1: "bg-[var(--map-range)]/24",
 };
 
 /**

@@ -46,7 +46,7 @@ describe("the range on paper", () => {
     const first = paperShades([{ range }], "#13905a", paint);
     expect(first).toHaveLength(1);
     expect(first[0]!.url).toMatch(/^outpost-shade:\/\//);
-    expect(first[0]!.opacity).toBe(0.55);
+    expect(first[0]!.opacity).toBe(0.8);
     expect(paint).toHaveBeenCalledWith(range, "#13905a", 1536);
     // Ticking another box asks again: the same picture, not painted again.
     expect(paperShades([{ range }], "#13905a", paint)[0]!.url).toBe(first[0]!.url);

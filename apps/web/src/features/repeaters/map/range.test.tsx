@@ -17,6 +17,7 @@ import {
   migrateRangePrefs,
   RANGE_KEY,
   RANGE_MOST,
+  RANGE_SHADE_OPACITY,
   REACH_SHADE_DEPTHS,
   radioAssumptions,
   rangeBounds,
@@ -27,6 +28,7 @@ import {
   rangeShade,
   readRange,
   ringsFor,
+  SIGHT_SHADE_DEPTH,
 } from "./range";
 import { rangeFixture } from "./range-fixture";
 import { RangeKey } from "./range-key";
@@ -92,7 +94,9 @@ describe("the estimate on the map", () => {
     const alpha = (x: number, y: number) => picture.pixels[(y * picture.width + x) * 4 + 3]!;
     const middle = Math.floor(picture.width / 2);
     // The aerial's own ground is in sight; the ground just beyond the slopes is clear.
-    expect(alpha(middle, middle)).toBe(255);
+    // At its 55% on the map: the picture is laid at 80%, the deepest a radio's reach goes.
+    expect(alpha(middle, middle)).toBe(Math.round(255 * SIGHT_SHADE_DEPTH));
+    expect(SIGHT_SHADE_DEPTH * RANGE_SHADE_OPACITY).toBeCloseTo(0.55);
     expect(Array.from(picture.pixels.slice((middle * picture.width + middle) * 4, (middle * picture.width + middle) * 4 + 3))).toEqual([
       0x13, 0x90, 0x5a,
     ]);
@@ -282,6 +286,10 @@ describe("a radio's reach, drawn and said as the ground in sight is", () => {
     });
     expect(near).toEqual([]);
     expect(edges.length).toBeGreaterThan(0);
+    // Marked as a reach's, so the map draws it as a hairline under which the three depths read; line of sight's is not.
+    const edgeOf = (drawn: SightRange) => rangeData(drawn).features.find((feature) => feature.properties.kind === "seen-edge")!;
+    expect(edgeOf(view).properties.reach).toBe(true);
+    expect(edgeOf(answer).properties.reach).toBeUndefined();
     // The map is fitted round the reach.
     const width = (box: number[]) => box[2]! - box[0]!;
     expect(width(rangeFitBounds(view))).toBeGreaterThan(width(rangeFitBounds(answer)));
