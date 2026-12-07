@@ -1029,7 +1029,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   lengths figure and of the line charts was a fixed width: at 200% text on a phone "300"
   lost its first digit, and the last length under the axis ran past the right edge. The
   room is now measured from the widest label at the text size in use, and a label under
-  the axis is moved in rather than cut.
+  the axis is moved in rather than cut. Numbers are measured as they are set, in tabular
+  numerals, where a "1" takes as much room as a "0": measured in the font's own numerals,
+  "1,200" came out 3 px short and was still cut.
 
 - **How search works: the passage lengths figure no longer draws rectangles of negative
   height.** Since 6 December the area that takes the pointer over each column was measured

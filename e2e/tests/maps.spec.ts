@@ -30,6 +30,22 @@ function positionAt(view: { lat: number; lon: number; zoom: number }, dx: number
 test.describe("maps", () => {
   test.describe.configure({ mode: "serial" });
 
+  // What these tests save is put away again: the phone's specs run later on the same server, and count its places
+  // and routes (maps-browse.mobile.spec.ts found four routes where it had made two).
+  test.afterAll(async ({ browser }) => {
+    const page = await browser.newPage();
+    const { tracks } = await api<{ tracks: Array<{ id: string; name: string }> }>(page, "GET", "/api/maps/tracks");
+    for (const track of tracks) {
+      if (["Morning climb", "Three points"].includes(track.name)) await api(page, "DELETE", `/api/maps/tracks/${track.id}`);
+    }
+    const { markers } = await api<{ markers: Array<{ id: string; name: string }> }>(page, "GET", "/api/maps/markers");
+    for (const marker of markers) {
+      // "Summit" is the grid reference saved; "Summit cairn" the waypoint in the file brought in.
+      if (["Summit", "Summit cairn"].includes(marker.name)) await api(page, "DELETE", `/api/maps/markers/${marker.id}`);
+    }
+    await page.close();
+  });
+
   test("opens with no maps installed and says how to get one, without reaching for the internet", async ({ page }) => {
     const errors = watchForErrors(page);
     await page.goto("/maps");

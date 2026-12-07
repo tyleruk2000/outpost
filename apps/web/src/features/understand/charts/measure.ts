@@ -66,6 +66,15 @@ export function textWidth(text: string, size: number, weight = 400): number {
   return canvas.measureText(text).width;
 }
 
+/**
+ * How wide a number is as the drawings set it, in tabular numerals (the `tabular` class), where every digit takes
+ * the room of the widest. The measurer knows only the font's own numerals, in which "1" is narrow: "1,200" measured
+ * as written came out 3 px short at 200% text, and its label was cut. Measured with every digit as "0".
+ */
+export function numberWidth(text: string, size: number, weight = 400): number {
+  return textWidth(text.replace(/\d/g, "0"), size, weight);
+}
+
 /** Whether `text` fits whole in `width` pixels at the given size and weight. */
 export function textFits(text: string, width: number, size: number, weight = 400): boolean {
   return fitLabel(text, width, size, weight) === text;

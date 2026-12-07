@@ -71,9 +71,14 @@ test.describe("Maps on a wide screen, kept work", () => {
     const panel = page.locator(MAPS_PANEL);
     const drawTwoPoints = async () => {
       await takeUpTool(page, "Draw a route");
+      // Each press is waited for: a press in the same instant as the tool is taken up comes before the map is
+      // listening for points, and the route asked about below would have none.
+      await expect(panel.getByText(/^No points yet\./)).toBeVisible();
       const box = (await page.locator(".outpost-map canvas").first().boundingBox())!;
       await page.mouse.click(box.x + box.width / 2 - 60, box.y + box.height / 2);
+      await expect(panel.getByText("First point placed. Place the next one.")).toBeVisible();
       await page.mouse.click(box.x + box.width / 2 + 60, box.y + box.height / 2 + 30);
+      await expect(panel.getByText(/^2 points\./)).toBeVisible();
     };
     await drawTwoPoints();
     const ask = page.getByRole("alertdialog", { name: "Discard this route?" });

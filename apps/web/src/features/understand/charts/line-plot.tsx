@@ -8,7 +8,7 @@ import { useWidth } from "@/lib/use-width";
 import { clamp, linear } from "../lib/scale";
 import { COLOR } from "./colors";
 import { HiddenTable, Legend } from "./figure";
-import { textFits, textWidth, useRemPx } from "./measure";
+import { numberWidth, textFits, useRemPx } from "./measure";
 import { Tip, TipBody, useTip } from "./tip";
 
 export interface LineSeries {
@@ -60,7 +60,7 @@ export function LinePlot({
   // 200% text) it is named in the legend instead, not cut at the drawing's edge.
   const referencePx = 0.75 * rem;
   // Room on the left for the widest value beside the axis, at the text size in use: at 200% text it is wider than the usual margin.
-  const left = Math.max(44, Math.ceil(Math.max(0, ...yTicks.map((tick) => textWidth(formatY(tick), 0.6875 * rem)))) + 10);
+  const left = Math.max(44, Math.ceil(Math.max(0, ...yTicks.map((tick) => numberWidth(formatY(tick), 0.6875 * rem)))) + 10);
   const referenceInside = reference
     ? textFits(reference.label, width - left - (labelled ? endLabelRoom : 14) - 8, referencePx, 500)
     : false;

@@ -3,7 +3,7 @@ import { useWidth } from "@/lib/use-width";
 import { formatNumber, plural } from "@/lib/utils";
 import { COLOR } from "../charts/colors";
 import { AxisNote, HiddenTable } from "../charts/figure";
-import { textFits, textWidth, useRemPx } from "../charts/measure";
+import { numberWidth, textFits, useRemPx } from "../charts/measure";
 import { Tip, TipBody, useTip } from "../charts/tip";
 import { formatShare, linear, niceTicks } from "../lib/scale";
 import { readLengths } from "../lib/text";
@@ -42,7 +42,7 @@ export function LengthHistogram({ overview }: { overview: ExplainOverview }) {
   const yTicks = niceTicks(0, top, 3);
   // Room on the left for the widest count beside the axis, at the text size in use: a large library's counts
   // ("20,000"), or any at 200% text, are wider than the usual margin and were cut at the drawing's edge.
-  const left = Math.max(MARGIN.left, Math.ceil(Math.max(0, ...yTicks.map((tick) => textWidth(formatNumber(tick), 0.6875 * rem)))) + 10);
+  const left = Math.max(MARGIN.left, Math.ceil(Math.max(0, ...yTicks.map((tick) => numberWidth(formatNumber(tick), 0.6875 * rem)))) + 10);
   const x = linear([0, last], [left, width - MARGIN.right]);
   const targetX = x(target);
   const labelLeft = targetX > width * 0.5;
@@ -85,7 +85,7 @@ export function LengthHistogram({ overview }: { overview: ExplainOverview }) {
             <text
               key={edge}
               // Under its edge, but never past the drawing's own: the last one is moved in at a large text size.
-              x={within(x(edge), textWidth(formatNumber(edge), 0.6875 * rem) / 2, width)}
+              x={within(x(edge), numberWidth(formatNumber(edge), 0.6875 * rem) / 2, width)}
               y={height - MARGIN.bottom + 16}
               textAnchor="middle"
               className="tabular fill-ink-muted text-[0.6875rem]"
