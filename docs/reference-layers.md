@@ -31,7 +31,14 @@ mapped infrastructure and anything modelled are kept apart and never counted tog
   its scale; filters by country, source and kind; a search by name; the legend. A layer
   with nothing held is offered as the step that adds it, for the country in the middle of
   the map (or home): "Add hospitals for United Kingdom", or "Add country boundaries for the
-  whole world". Nothing is downloaded or removed from the Layers tab itself.
+  whole world". Each layer held, and population density, has **Manage** beside its switch:
+  it opens Offline maps with the place that holds it opened and the layer's line in view and
+  lit, where its size, day and storage location are and its **Remove…** is (see
+  [map-data.md](map-data.md#which-kinds-of-nearby-places)). **All places on Offline maps**
+  at the foot opens the page as it is. Nothing is downloaded or removed from the Layers tab
+  itself. In the Layers sheet's switches, hill shading, contour lines and satellite imagery
+  say they come from what is kept on Offline maps, and repeaters that they are your list in
+  Radio, under Repeaters; what was heard on the radio links to its receivers in Radio.
 - **Find in layers** on a phone is a task: **Find in layers** in the Layers sheet, or the
   last row of the search bar's results ("Find in layers: …", with what was typed), puts a
   field in the bar at the top with the records it finds in rows under it, nearest home (or
@@ -217,9 +224,14 @@ A shop in both sources is shown once, the other listed under "Also recorded by".
 [map-data.md](map-data.md#which-kinds-of-nearby-places)). **Food and supplies** says
 **Held** only for a set of the whole country; a state's or region's own set makes it "Held
 for Ohio", and an area asked of an Overpass server is listed under it as "A drawn area", each
-with its own **Remove…**. The Agency's shops are **Registered food shops (UK)**, under the Food
-Standards Agency, never a second "Food and supplies". Add a place counts a country as holding
-food only where its whole set does, and a part where the country's or its own does.
+with its own **Remove…**. The Agency's shops are more food and supplies, said under the
+United Kingdom's **Food and supplies** line ("Also for an area you draw: every shop
+registered with its council as selling food, from the Food Standards Agency (Open Government
+Licence)." with **Draw an area**), and each area held is listed there with its own
+**Remove…**: never a second kind, and never "Not held" beside food and supplies held for the
+whole country. Add a place counts a country as holding food only where its whole set does,
+and a part where the country's or its own does. **Manage** beside Food and supplies in the
+map's Layers opens that line.
 
 **The Layers tab** (on a phone, the Layers sheet at the end of the search bar): the kinds held with counts (press one to show it alone), and the
 nearest of each, from the current household's home or the middle of the map, with straight-line

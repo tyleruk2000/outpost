@@ -3,7 +3,8 @@
  * legend of where things come from, population with its scale, filters that fit what is
  * installed, and a search of the records in the layers shown. Nothing is downloaded or
  * removed here: a layer with nothing held offers "Add hospitals for United Kingdom", which
- * opens Add a place on Offline maps with it ticked, where all map data is managed.
+ * opens Add a place on Offline maps with it ticked, where all map data is managed; a layer held
+ * has Manage, which opens its line there.
  */
 import {
   type FeatureProvenance,
@@ -24,7 +25,7 @@ import { Select, Skeleton, Switch } from "@/components/ui/misc";
 import { CountrySelect } from "@/components/ui/search-select";
 import { useHomeCountry } from "@/features/frequencies/home-country";
 import { useHome } from "@/features/households/home";
-import { addLayerLink, addLayerText, COUNTRY_LAYERS, WORLD_LAYERS } from "@/features/maps/data-page/nearby-kinds";
+import { addLayerLink, addLayerText, COUNTRY_LAYERS, manageLayerLink, WORLD_LAYERS } from "@/features/maps/data-page/nearby-kinds";
 import { formatDistance, type LatLon } from "@/features/maps/lib/geo";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
@@ -56,6 +57,22 @@ export function populationClasses(edges: number[]): string[] {
   });
 }
 
+/**
+ * A held layer's way to its line on Offline maps, where it is updated and removed: the place that holds it opened and
+ * the line lit. Small beside the switch, a thumb high on a phone, named in full for a screen reader.
+ */
+function ManageLink({ kind, name }: { kind: string; name: string }) {
+  return (
+    <Link
+      to={manageLayerLink(kind)}
+      aria-label={`Manage ${name.charAt(0).toLowerCase()}${name.slice(1)} on Offline maps`}
+      className="inline-flex min-h-8 shrink-0 items-center rounded-control px-2 text-small text-primary underline decoration-1 underline-offset-2 max-md:min-h-11 max-md:min-w-11 md:pointer-coarse:min-h-11"
+    >
+      Manage
+    </Link>
+  );
+}
+
 function LayerRow({
   layer,
   count,
@@ -76,25 +93,28 @@ function LayerRow({
   const info = REFERENCE_LAYER_INFO[layer];
   return (
     <li className="py-2.5">
-      {/* The whole row switches the layer: the switch alone was 40 × 24 and the name 18 px tall. */}
-      <label htmlFor={id} className="flex cursor-pointer items-start gap-3 max-md:min-h-11 md:pointer-coarse:min-h-11">
-        {info.areas && (layer === "boundaries" || layer === "regions" || layer === "planning-zones" || layer === "flood-zones") ? (
-          <AreaMark colour={colour} />
-        ) : layer === "routes" || layer === "rights-of-way" ? (
-          <LineMark colour={colour} dashed={layer === "rights-of-way"} />
-        ) : layer === "food" ? (
-          <FoodMark kind="food:supermarket" colour={colour} className="-m-0.5 size-[22px] shrink-0" />
-        ) : (
-          <ProvenanceMark provenance={layer === "historical" ? "historical" : "public-infrastructure"} colour={colour} />
-        )}
-        <span className="min-w-0 flex-1">
-          <span id={`${id}-name`} className="block text-small font-medium text-ink">
-            {info.label}
+      <div className="flex items-start gap-1">
+        {/* The name and mark switch the layer: the switch alone was 40 × 24 and the name 18 px tall. */}
+        <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 max-md:min-h-11 md:pointer-coarse:min-h-11">
+          {info.areas && (layer === "boundaries" || layer === "regions" || layer === "planning-zones" || layer === "flood-zones") ? (
+            <AreaMark colour={colour} />
+          ) : layer === "routes" || layer === "rights-of-way" ? (
+            <LineMark colour={colour} dashed={layer === "rights-of-way"} />
+          ) : layer === "food" ? (
+            <FoodMark kind="food:supermarket" colour={colour} className="-m-0.5 size-[22px] shrink-0" />
+          ) : (
+            <ProvenanceMark provenance={layer === "historical" ? "historical" : "public-infrastructure"} colour={colour} />
+          )}
+          <span className="min-w-0 flex-1">
+            <span id={`${id}-name`} className="block text-small font-medium text-ink">
+              {info.label}
+            </span>
+            <span id={`${id}-held`} className="tabular block text-small text-ink-muted">
+              {formatNumber(count)} held
+            </span>
           </span>
-          <span id={`${id}-held`} className="tabular block text-small text-ink-muted">
-            {formatNumber(count)} held
-          </span>
-        </span>
+        </label>
+        <ManageLink kind={layer} name={info.label} />
         <Switch
           id={id}
           checked={on}
@@ -103,7 +123,7 @@ function LayerRow({
           aria-describedby={`${id}-held`}
           className="mt-0.5 max-md:my-[10px]"
         />
-      </label>
+      </div>
       {below}
     </li>
   );
@@ -312,6 +332,7 @@ export function LayersPanel({
                     WorldPop, {population[0]!.year}: {population.map((set) => set.country).join(", ")}
                   </p>
                 </div>
+                <ManageLink kind="population" name="Population density" />
                 <Switch
                   id="reference-population"
                   checked={choice.population}
@@ -403,7 +424,7 @@ export function LayersPanel({
           to="/maps/data"
           className="inline-flex min-h-11 items-center gap-1 text-small text-primary underline decoration-1 underline-offset-2 md:min-h-8"
         >
-          Update or remove on Offline maps <ChevronRight aria-hidden className="size-4" />
+          All places on Offline maps <ChevronRight aria-hidden className="size-4" />
         </Link>
       </div>
     </div>

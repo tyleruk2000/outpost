@@ -113,7 +113,8 @@ kinds**, each is ticked on its own, grouped by where it comes from:
 - **A country**: hospitals; police, fire and ambulance; shelters and assembly points; food
   and supplies (shops, markets, fuel, drinking water, food banks, pharmacies); military
   sites; nuclear facilities; waymarked routes; rights of way. All are read from the source
-  file, with nothing more downloaded. Also population density (WorldPop), and in Switzerland
+  file, with nothing more downloaded. Also population density (WorldPop, one grid per
+  country, listed under that country once held), and in Switzerland
   the official emergency meeting points.
 - **World basics** (the whole world): country boundaries, regions and populated places
   (Natural Earth), airports and airfields (OurAirports), nuclear power stations and research
@@ -153,16 +154,44 @@ it is kept and **Remove…**:
   World basics, for an area across countries): never the country's. The country's line stays
   "Not held" with **Add**; the area's set is listed under it as "A drawn area: …".
 - **Registered food shops (UK)**, from the Food Standards Agency for a drawn area (two sets,
-  supermarkets and other shops): its own kind under its own source, never "Food and
-  supplies", "Held for a drawn area" where held. It is added only for an area you draw, so the
-  United Kingdom's row says so, with **Draw an area**, rather than an **Add**. Flood zones
-  (England) are the same.
+  supermarkets and other shops), are more food and supplies, not a kind of their own. They
+  are said under the United Kingdom's **Food and supplies** line, quietly, with **Draw an
+  area**: "Also for an area you draw: every shop registered with its council as selling
+  food, from the Food Standards Agency (Open Government Licence)." Once held, each area's sets
+  are listed under Food and supplies with the kind's other areas, each with its own
+  **Remove…**. The line itself stays "Held" (the country's own set) or "Not held"; where it is
+  not held, it says first what **Add** gets ("Add gets all of United Kingdom's, read from its
+  source file."), so the drawn area reads as a further choice. (Until 7 December 2026 they
+  had a line of their own, "Registered food shops (UK) · Not held", which read as if food
+  and supplies held for the whole country were missing.)
+- **Flood zones (England)**, from the Environment Agency, are a kind of their own with a layer
+  of their own: "Flood zones (England) · Not held", added only for an area you draw, so the
+  line says so, with **Draw an area**, rather than an **Add**.
 - **A file you imported**: listed under the kind it holds as "A file you imported: …".
 
-The count ("4 kinds held of 9.") counts only kinds held for the whole place, and says after
-it how many more are held for less ("No kinds held for all of United States of America; 2
-kinds held for less, below."). Where nothing is held for the whole place, the folded row's
-Nearby places says **In part** rather than a tick, and the opened row "Held in part only".
+The count ("4 kinds held of 9."; the United Kingdom's is of 10, with flood zones) counts kinds
+a person would know, held for the whole place only (the Agency's shops are not counted as a
+kind), and says after it how many more are held
+for less ("No kinds held for all of United States of America; 2 kinds held for less,
+below."). Where nothing is held for the whole place, the folded row's Nearby places says **In
+part** rather than a tick, and the opened row "Held in part only".
+
+A folded row says which kinds it holds before it is opened, in one line under its name, the
+kinds with most places first: "Food and supplies, hospitals and 4 more" (beside a note such
+as "Home", the two share the line). On a phone the line is cut short rather than wrapped, so
+the row is no taller; on a wider screen it wraps in the Place column. The whole is in the
+opened row. A place holding nearby places only for
+less than the whole of it says "In part: …".
+
+**From the map's Layers.** Every layer the Layers panel lists as held has **Manage** beside
+its switch ("Manage food and supplies on Offline maps" to a screen reader), as has population
+density. It opens Offline maps at `/maps/data?kind=food`: the place that holds the kind is
+opened (the one with most of its places, where several do; `&place=country:GB` chooses one),
+its line is brought into view, given the keyboard and lit for a few seconds, and a line above
+the places says so in words ("Food and supplies: held under United Kingdom, opened below.")
+and names each other place that holds it, a press away. A kind nothing holds says so. A world
+set opens World basics. The panel's last link, **All places on Offline maps**, opens the page
+as it is.
 
 - **Add** beside a kind not held opens Add a place for that place with Nearby places and that
   kind ticked. A country's kind is read from the kept source file with no download, or the

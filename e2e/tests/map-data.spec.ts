@@ -9,6 +9,7 @@
 import { KESWICK_BOX } from "../../apps/server/test/fixtures/layers/food-stand-in.ts";
 import { accessibilityInBothThemes } from "./a11y";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { openLayers } from "./maps-phone";
 import { removeReferencePacks } from "./reference-layers";
 import { installStreets, removeStreets } from "./streets";
 
@@ -300,20 +301,27 @@ test.describe("Offline maps", () => {
     await expect(usDetail).toContainText(/No kinds held for all of United States of America; 2 kinds held for less, below\./);
     await shoot("part-wide", usDetail);
 
-    // The United Kingdom: the drawn area's food is the area's, the country's own line not held; the Agency's shops their own kind.
+    // The United Kingdom: the drawn area's food is the area's, the country's own line not held, with Add for the whole
+    // country; the Agency's shops are more food and supplies for the area, listed under it, never a kind of their own.
     const uk = placeRow(page, "GB");
     await uk.getByRole("button", { name: /^United Kingdom/ }).click();
     const ukDetail = uk.getByRole("region", { name: /in detail$/ });
     const ukFood = ukDetail.locator('li[data-kind="food"]');
     await expect(ukFood).toContainText("Food and supplies · Not held");
-    await expect(ukFood.locator('li[data-covers="area"]')).toContainText(/^A drawn area: /);
-    const shops = ukDetail.locator('li[data-kind="food-register"]');
-    await expect(shops).toContainText("Registered food shops (UK) · Held for a drawn area");
-    await expect(shops.locator('li[data-covers="area"]')).toHaveCount(2);
+    await expect(ukFood).toContainText("Add gets all of United Kingdom's, read from its source file.");
+    await expect(ukFood).toContainText(
+      "Also for an area you draw: every shop registered with its council as selling food, from the Food Standards Agency (Open Government Licence).",
+    );
+    const areas = ukFood.locator('li[data-covers="area"]');
+    await expect(areas).toHaveCount(3);
+    await expect(areas.filter({ hasText: "Food Standards Agency" })).toHaveCount(2);
+    await expect(areas.filter({ hasNotText: "Food Standards Agency" })).toContainText(/^A drawn area: /);
+    const shops = ukFood.locator('[data-addition="food-register"]');
     await expect(shops.getByRole("link", { name: "Draw an area for registered food shops (UK)" })).toHaveAttribute(
       "href",
       "/maps?offline=draw",
     );
+    await expect(ukDetail.locator('li[data-kind="food-register"]')).toHaveCount(0);
     await expect(ukDetail.getByText("Food and supplies", { exact: true })).toHaveCount(1);
     await shoot("drawn-area-and-fsa-wide", ukDetail);
 
@@ -338,6 +346,98 @@ test.describe("Offline maps", () => {
     await expect(confirm).toBeHidden();
     await expect(usFood).toContainText("Food and supplies · Not held");
     await expect(usDetail.locator('li[data-kind="hospitals"]')).toContainText("Hospitals · Held for Ohio");
+
+    expect(errors).toEqual([]);
+    expect(sealed.external).toEqual([]);
+  });
+
+  test("from a layer held in the map's Layers, Manage lands on its line on Offline maps, the place opened and the line lit", async ({
+    page,
+    sealed,
+  }) => {
+    test.setTimeout(120_000);
+    const errors = watchForErrors(page);
+    const shots = process.env.OUTPOST_E2E_OUTPUT ? `${process.env.OUTPOST_E2E_OUTPUT}/shots` : null;
+    const shoot = async (name: string, locator: import("@playwright/test").Locator) => {
+      if (!shots) return;
+      const fs = await import("node:fs");
+      fs.mkdirSync(shots, { recursive: true });
+      fs.writeFileSync(
+        `${shots}/${name}.png`,
+        await locator.screenshot({ style: "header, nav, [data-sonner-toaster], [data-sonner-toast] { visibility: hidden !important; }" }),
+      );
+    };
+    await page.goto("/maps/data");
+    // Monaco's food and supplies, hospitals and shelters, read from its source file.
+    await api(page, "POST", "/api/reference/regions", {});
+    await api(page, "POST", "/api/maps/data/add", {
+      regionId: "monaco",
+      kinds: ["places"],
+      keep: false,
+      layers: ["food", "hospitals", "shelters"],
+    });
+    await expect
+      .poll(async () => (await api<{ packs: unknown[] }>(page, "GET", "/api/reference/packs")).packs.length, { timeout: 60_000 })
+      .toBe(1);
+
+    // Folded, the row says which kinds it holds.
+    await page.reload();
+    const monaco = placeRow(page, "MC");
+    await expect(monaco.locator('[data-part="held-kinds"]')).toContainText(/Food and supplies|Hospitals|Shelters/);
+    await shoot("folded-row-wide", page.getByRole("list", { name: "Places" }));
+
+    // The map's Layers: each layer held has Manage, named for a screen reader.
+    await page.goto("/maps?lat=43.73&lon=7.42&z=13");
+    const layers = await openLayers(page);
+    const manage = layers.getByRole("link", { name: "Manage food and supplies on Offline maps" });
+    await expect(manage).toBeVisible();
+    await expect(layers.getByRole("link", { name: "Manage hospitals on Offline maps" })).toBeVisible();
+    await expect(layers.getByRole("link", { name: "All places on Offline maps" })).toBeVisible();
+    await shoot("layers-manage-wide", layers.getByRole("region", { name: "Layers", exact: true }));
+    await manage.click();
+
+    // Offline maps, Monaco opened, its food line in view, given the keyboard and lit, and said in words.
+    await expect(page).toHaveURL(/\/maps\/data$/);
+    await expect(page.getByRole("status").filter({ hasText: "held under Monaco" })).toContainText(
+      "Food and supplies: held under Monaco, opened below.",
+    );
+    const detail = monaco.getByRole("region", { name: "Monaco in detail" });
+    const food = detail.locator('li[data-kind="food"]');
+    await expect(food).toContainText("Food and supplies · Held");
+    await expect(food).toBeFocused();
+    await expect(food).toHaveAttribute("data-marked", "");
+    await expect(food).toBeInViewport();
+    await expect(food.getByRole("button", { name: "Remove food and supplies from Monaco…" })).toBeVisible();
+    await shoot("opened-row-wide", detail);
+    // Lit for a few seconds only.
+    await expect(food).not.toHaveAttribute("data-marked", "", { timeout: 8_000 });
+
+    // On a phone, the same journey from the Layers sheet; a thumb high, no sideways scroll at 320 px and at large text.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/maps?lat=43.73&lon=7.42&z=13");
+    const sheet = await openLayers(page);
+    const phoneManage = sheet.getByRole("link", { name: "Manage food and supplies on Offline maps" });
+    await phoneManage.scrollIntoViewIfNeeded();
+    expect((await phoneManage.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await shoot("layers-manage-phone", sheet.getByRole("region", { name: "Layers", exact: true }));
+    await phoneManage.click();
+    const phoneFood = placeRow(page, "MC").locator('li[data-kind="food"]');
+    await expect(phoneFood).toBeFocused();
+    await expect(phoneFood).toBeInViewport();
+    await shoot("opened-row-phone", placeRow(page, "MC"));
+    await page.goto("/maps/data");
+    await shoot("folded-row-phone", page.getByRole("list", { name: "Places" }));
+    for (const [width, size] of [
+      [320, "100%"],
+      [320, "200%"],
+    ] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate((fontSize) => {
+        document.documentElement.style.fontSize = fontSize;
+      }, size);
+      await expect(placeRow(page, "MC").locator('[data-part="held-kinds"]')).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    }
 
     expect(errors).toEqual([]);
     expect(sealed.external).toEqual([]);

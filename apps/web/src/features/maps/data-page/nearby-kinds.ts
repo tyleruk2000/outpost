@@ -36,6 +36,11 @@ export interface NearbyKind {
   layers: ReferenceLayerId[];
   /** Ticked when Nearby places is first ticked. */
   usual?: boolean;
+  /**
+   * The kind it adds to, where it is more of a kind already listed rather than a kind of its own: the Food Standards
+   * Agency's registered shops are more food and supplies, for an area drawn. Offline maps lists it under that kind.
+   */
+  addsTo?: string;
 }
 
 const OSM_FILE = "OpenStreetMap, read from the source file";
@@ -137,8 +142,9 @@ const WORLD: NearbyKind[] = [
 ];
 
 /**
- * Kinds of the United Kingdom's own publishers that answer only for an area drawn on the map: a different list of a
- * different thing from the kinds read from a country's source file, though the Agency's shops share the food layer.
+ * Kinds of the United Kingdom's own publishers that answer only for an area drawn on the map. The Agency's registered
+ * shops are more food and supplies (drawn in the food layer), so Offline maps lists them under that kind; flood zones
+ * are a kind of their own, with a layer of their own.
  */
 const UK_BY_AREA: NearbyKind[] = [
   {
@@ -148,6 +154,7 @@ const UK_BY_AREA: NearbyKind[] = [
     source: "Food Standards Agency, Open Government Licence",
     provider: "fsa",
     layers: ["food"],
+    addsTo: "food",
   },
   {
     id: "flood-zones",
@@ -295,9 +302,14 @@ export interface KindLine {
   kind: NearbyKind;
   /** The sets that hold it for the whole place: only these make it "Held", and only these go with its Remove…. */
   held: HeldIn[];
-  /** The sets that hold it for less, each listed under the line with its own facts and Remove…. */
+  /**
+   * The sets that hold it for less, each listed under the line with its own facts and Remove…: a part's, a drawn
+   * area's, a file's, and those of a source that adds to the kind (the Food Standards Agency's shops, for food).
+   */
   partly: HeldInPart[];
   offer: KindOffer;
+  /** Sources that add more of this kind for an area drawn on the map: said under the line, with the way to draw one. */
+  additions: NearbyKind[];
 }
 
 /** Where a place's kinds are offered from, as Add a place offers them. */
@@ -374,8 +386,8 @@ export function kindLinesFor(place: MapDataPlace): KindLine[] {
             sets.some((item) => item.provider === kind.provider && heldIn(kind, item)),
         );
   const lines: KindLine[] = [
-    ...offered.map((kind) => ({ kind, held: [], partly: [], offer: "add" as const })),
-    ...byArea.map((kind) => ({ kind, held: [], partly: [], offer: "draw" as const })),
+    ...offered.map((kind) => ({ kind, held: [], partly: [], offer: "add" as const, additions: [] })),
+    ...byArea.map((kind) => ({ kind, held: [], partly: [], offer: "draw" as const, additions: [] })),
   ];
   // A file's kind is listed once, under the first line of that kind.
   const claimed = new Set<string>();
@@ -399,6 +411,7 @@ export function kindLinesFor(place: MapDataPlace): KindLine[] {
         held: [],
         partly: [],
         offer: null,
+        additions: [],
       };
       const held = { item, records: item.count, sizeBytes: item.sizeBytes, shared: false };
       if (coversWhole(place, coverOf(item))) line.held.push(held);
@@ -418,12 +431,36 @@ export function kindLinesFor(place: MapDataPlace): KindLine[] {
         held: [],
         partly: [],
         offer: null,
+        additions: [],
       };
       add(line, item);
       lines.push(line);
     }
   }
-  return lines;
+  return foldAdditions(lines);
+}
+
+/**
+ * A source that only adds to a kind already listed is not a kind of its own: its line goes, it is said under that
+ * kind's line, and what it holds is listed there with the kind's other areas, each with its own Remove…. So the United
+ * Kingdom's Food and supplies is one line, "Held" for the country's own set, and the Food Standards Agency's shops never
+ * read as a second food kind that is "Not held". Where the kind it adds to is not listed for the place, it keeps a line.
+ */
+function foldAdditions(lines: KindLine[]): KindLine[] {
+  const kept: KindLine[] = [];
+  for (const line of lines) {
+    const parent = line.kind.addsTo
+      ? lines.find((each) => each.kind.id === line.kind.addsTo && !each.kind.addsTo && each.offer === "add")
+      : undefined;
+    if (!parent) {
+      kept.push(line);
+      continue;
+    }
+    parent.additions.push(line.kind);
+    // Never the place's own set of the kind, whatever it covers: listed under the line by what it covers.
+    parent.partly.push(...line.held.map((each) => ({ ...each, covers: coverOf(each.item) })), ...line.partly);
+  }
+  return kept;
 }
 
 /**
@@ -488,3 +525,76 @@ export function addLayerLink(kind: string, where: { country: string } | { world:
 
 /** Where an area is drawn on the map, to add a kind given only for a drawn area. */
 export const DRAW_AN_AREA = "/maps?offline=draw";
+
+// ── From the map's Layers to a kind's line on Offline maps ──
+
+/**
+ * The link from a layer in the map's Layers to its line on Offline maps: the page opens the place that holds it (the
+ * largest, where several do) and brings that kind's line into view, marked. `kind` is a layer (`food`) or `population`.
+ */
+export function manageLayerLink(kind: string, place?: string): string {
+  return `/maps/data?kind=${encodeURIComponent(kind)}${place ? `&place=${encodeURIComponent(place)}` : ""}`;
+}
+
+/** Whether a line is the line of a layer (`food`, `nuclear`) or of a kind by its own id (`population`). */
+export const lineIsFor = (line: KindLine, kind: string) => line.kind.id === kind || (line.kind.layers as string[]).includes(kind);
+
+/** A place that holds a layer, with the line that lists it and how many of its places it holds (null where not counted). */
+export interface Holder {
+  place: MapDataPlace;
+  line: KindLine;
+  records: number | null;
+  bytes: number;
+}
+
+/**
+ * Every place that holds a layer, for the whole place or for less, the largest first: by places held, then by size.
+ * Where one place lists the layer on two lines (a country's nuclear facilities and World basics' power stations are two
+ * places; a file's set and the source file's are two lines of one place), the line holding most stands for the place.
+ */
+export function holdersOf(places: MapDataPlace[], kind: string): Holder[] {
+  const holders: Holder[] = [];
+  for (const place of places) {
+    const sets = (line: KindLine) => [...line.held, ...line.partly];
+    const lines = kindLinesFor(place).filter((line) => lineIsFor(line, kind) && holdsAny(line));
+    const measured = lines.map((line) => {
+      const counted = sets(line).filter((each) => each.records !== null);
+      return {
+        place,
+        line,
+        records: counted.length > 0 ? counted.reduce((sum, each) => sum + (each.records ?? 0), 0) : null,
+        bytes: sets(line).reduce((sum, each) => sum + (each.sizeBytes ?? 0), 0),
+      };
+    });
+    const best = measured.sort(largestFirst)[0];
+    if (best) holders.push(best);
+  }
+  return holders.sort(largestFirst);
+}
+
+function largestFirst(a: Pick<Holder, "records" | "bytes" | "line">, b: Pick<Holder, "records" | "bytes" | "line">): number {
+  // A whole place's set before a part's, then the most places, then the most bytes.
+  const whole = Number(b.line.held.length > 0) - Number(a.line.held.length > 0);
+  if (whole !== 0) return whole;
+  const records = (b.records ?? -1) - (a.records ?? -1);
+  return records !== 0 ? records : b.bytes - a.bytes;
+}
+
+/**
+ * What a folded row's place holds of nearby places, in a few words, the kinds with most places first: "Food and
+ * supplies, hospitals and 4 more". Only kinds held for the whole place are named; where none is, those held for less,
+ * said so: "In part: food and supplies". Null where it holds none.
+ */
+export function heldKindsText(place: MapDataPlace): string | null {
+  const lines = kindLinesFor(place);
+  const whole = lines.filter((line) => line.held.length > 0);
+  const named = whole.length > 0 ? whole : lines.filter(holdsAny);
+  if (named.length === 0) return null;
+  const count = (line: KindLine) =>
+    [...line.held, ...line.partly].reduce((sum, each) => (each.records === null ? sum : sum + each.records), 0);
+  const names = [...named]
+    .sort((a, b) => count(b) - count(a))
+    .map((line, index) => (index === 0 ? line.kind.name : line.kind.name.charAt(0).toLowerCase() + line.kind.name.slice(1)));
+  const words = names.length <= 3 ? andWords(names) : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  return whole.length > 0 ? words : `In part: ${words.charAt(0).toLowerCase()}${words.slice(1)}`;
+}

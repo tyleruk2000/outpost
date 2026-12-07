@@ -313,6 +313,39 @@ describe("the Layers panel", () => {
     expect(within(legend).getByText("Unverified or speculative: a ring marked ?")).toBeVisible();
     expect(within(legend).getByText(/Nothing here marks a place as a likely target or ranks places/)).toBeVisible();
   });
+
+  it("gives every layer held a Manage link to its line on Offline maps, named in full and a thumb high on a phone", () => {
+    render(
+      wrap(
+        <LayersPanel
+          summary={query(SUMMARY)}
+          choice={CHOICE}
+          onChoice={vi.fn()}
+          colours={layerColours()}
+          shades={["a", "b", "c", "d", "e"]}
+          onOpen={vi.fn()}
+        />,
+      ),
+    );
+    const military = screen.getByRole("link", { name: "Manage military sites on Offline maps" });
+    expect(military).toHaveAttribute("href", "/maps/data?kind=military");
+    expect(military).toHaveTextContent(/^Manage$/);
+    expect(military).toHaveClass("max-md:min-h-11", "max-md:min-w-11");
+    expect(screen.getByRole("link", { name: "Manage historical records on Offline maps" })).toHaveAttribute(
+      "href",
+      "/maps/data?kind=historical",
+    );
+    expect(screen.getByRole("link", { name: "Manage population density on Offline maps" })).toHaveAttribute(
+      "href",
+      "/maps/data?kind=population",
+    );
+    // One for each layer held, and population: none for a layer not held.
+    expect(screen.getAllByRole("link", { name: /^Manage .* on Offline maps$/ })).toHaveLength(3);
+    // The switch keeps its name; the link is beside it, not inside its label.
+    expect(screen.getByRole("switch", { name: "Military sites" }).closest("label")).toBeNull();
+    // The closing link says what it opens.
+    expect(screen.getByRole("link", { name: "All places on Offline maps" })).toHaveAttribute("href", "/maps/data");
+  });
 });
 
 const historical: ReferenceFeatureDetail = {

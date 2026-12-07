@@ -1105,6 +1105,29 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   **Open** on a collection asks **Who is learning?** first, with **Read without recording**
   for anyone who wants none; and with recording off it says so, with **Record on this
   device**. What is recorded, and when, is unchanged.
+- **Everything the map's Layers lists as held can be found and managed on Offline maps, and
+  food and supplies no longer reads as missing** (owner's request, 7 December). The owner's
+  Layers panel said "Food and supplies, 79,872 held", but on Offline maps the United
+  Kingdom's row was folded, and lower down a line read "Registered food shops (UK) · Not
+  held … Added for an area you draw", which read as "food needs an area drawn": the food
+  held was there, under the folded row, but could not be found. Now the Food Standards
+  Agency's registered shops are said under **Food and supplies** as more of it ("Also for an
+  area you draw: every shop registered with its council as selling food, from the Food
+  Standards Agency (Open Government Licence)." with **Draw an area**), never as a kind of
+  their own; an area's sets are listed there with their own **Remove…**; where food is not
+  held, the line says first that **Add** gets the whole country's; and the count counts kinds
+  a person would know ("2 kinds held of 10"). Every layer held in the map's Layers, and
+  population density, has **Manage** ("Manage food and supplies on Offline maps"), which opens
+  Offline maps at `/maps/data?kind=food` with the place that holds it opened (the largest,
+  where several do, the others named a press away; World basics for a world set) and the
+  line in view, given the keyboard and lit for a few seconds, on a cold load too. A folded
+  row says which kinds it holds under its name ("Food and supplies, hospitals and 4 more"),
+  cut short on a phone so its row is no taller. The panel's last link reads **All
+  places on Offline maps**. The Layers sheet says where hill shading, contour lines and
+  satellite imagery come from (Offline maps) and repeaters (Radio). A population grid is
+  listed under its own country, where Population density is offered and removed, rather than
+  under World basics, where no line named it. A test built from the shared list of layers
+  fails if a layer the panel can list has no line on Offline maps.
 - **Offline maps no longer calls a part's, a drawn area's or the Food Standards Agency's
   food (or any other kind) held for the whole country** (owner's request, 7 December). Each
   set of nearby places now says what it covers (`covers` on `MapDataItem`: the country, a

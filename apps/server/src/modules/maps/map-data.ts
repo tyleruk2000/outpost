@@ -68,8 +68,11 @@ export const AGELESS_PROVIDERS = new Set([
   "tna",
   "ensi",
 ]);
-/** Sets of the whole world, listed under World basics whatever country they were clipped to. */
-export const WORLD_PROVIDERS = new Set(["natural-earth", "ourairports", "worldpop"]);
+/**
+ * Sets of the whole world, listed under World basics whatever country they were clipped to. WorldPop's grids are not
+ * among them: each is one country's, offered and listed as that country's Population density.
+ */
+export const WORLD_PROVIDERS = new Set(["natural-earth", "ourairports"]);
 
 /** Street names are read again from the country's source file, not fetched on their own. */
 const STREET_NAMES_UPDATE =

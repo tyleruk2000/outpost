@@ -732,86 +732,138 @@ describe("nearby places held for less than the whole place", () => {
     expect(calledWith("DELETE", "/api/reference/packs/osm-hospitals")).toBe(false);
   });
 
-  it("registered food shops (UK) are their own kind, from the Food Standards Agency, said for the area they were drawn for", async () => {
+  /** The Agency's shops for Keswick, two sets of one area, as the server lists them. */
+  const agency = (key: string, title: string, records: number) =>
+    set(key, {
+      title,
+      provider: "fsa",
+      covers: { type: "area", name: "Keswick", bbox: KESWICK },
+      layers: ["food"],
+      count: records,
+      byLayer: [{ layer: "food", records, sizeBytes: records * 800 }],
+    });
+  const keswickShops = () => [
+    agency("fsa-super", "Supermarkets (Food Standards Agency): the area drawn", 4),
+    agency("fsa-other", "Other shops selling food (Food Standards Agency): the area drawn", 6),
+  ];
+  /** The United Kingdom's own food and supplies, read from its source file: 79,872 places, as on the owner's Pi. */
+  const ukFood = () =>
+    set("gb-osm", {
+      title: "United Kingdom: nearby places",
+      regionId: "united-kingdom",
+      covers: { type: "country", name: "United Kingdom" },
+      layers: ["food", "hospitals"],
+      count: 80_000,
+      sizeBytes: 50_000_000,
+      byLayer: [
+        { layer: "food", records: 79_872, sizeBytes: 48_700_000 },
+        { layer: "hospitals", records: 128, sizeBytes: 1_300_000 },
+      ],
+    });
+  const ADDITION =
+    "Also for an area you draw: every shop registered with its council as selling food, from the Food Standards Agency (Open Government Licence).";
+
+  it("Food and supplies held for the whole country: one line, plainly Held, with the Agency's shops said under it as more for an area", async () => {
     const user = userEvent.setup();
-    const agency = (key: string, title: string, records: number) =>
-      set(key, {
-        title,
-        provider: "fsa",
-        covers: { type: "area", name: "Keswick", bbox: KESWICK },
-        layers: ["food"],
-        count: records,
-        byLayer: [{ layer: "food", records, sizeBytes: records * 800 }],
-      });
-    serve(
-      mapData({
-        countries: [
-          country("GB", "United Kingdom", {
-            places: [
-              agency("fsa-super", "Supermarkets (Food Standards Agency): the area drawn", 4),
-              agency("fsa-other", "Other shops selling food (Food Standards Agency): the area drawn", 6),
-            ],
-          }),
-        ],
-      }),
-      { "DELETE /api/reference/packs/fsa-super": { ok: true } },
-    );
+    serve(mapData({ countries: [country("GB", "United Kingdom", { places: [ukFood()] })] }));
     renderScreen(<MapDataPage />, "/maps/data");
     const details = await openRow(user, "United Kingdom");
-    const fsa = within(details).getByRole("list", { name: "Kinds of nearby places from Food Standards Agency, Open Government Licence" });
-    const shops = line(fsa, "food-register");
-    // Two lists of one area are one area.
-    expect(shops).toHaveTextContent("Registered food shops (UK) · Held for a drawn area");
-    expect(shops).toHaveTextContent("Every shop registered with its council as selling food");
-    expect(shops).toHaveTextContent(/A drawn area \(Keswick\): Supermarkets \(Food Standards Agency\): the area drawn4 places/);
-    // Added for an area drawn on the map, never by an Add that leads nowhere.
-    expect(within(shops).queryByRole("button", { name: /^Add/ })).not.toBeInTheDocument();
-    expect(shops).toHaveTextContent("Added for an area you draw: in Add a place, choose Draw an area on the map.");
-    expect(within(shops).getByRole("link", { name: "Draw an area for registered food shops (UK)" })).toHaveAttribute(
+    const food = line(details, "food");
+    // The kind's own line first, plainly held, with its facts and its Remove….
+    expect(food.querySelector("p")).toHaveTextContent(/^Food and supplies · Held$/);
+    expect(food).toHaveTextContent(/79,872 places.*48\.7 MB.*from 17 Nov 2026.*Internal storage/);
+    expect(within(food).getByRole("button", { name: "Remove food and supplies from United Kingdom…" })).toBeInTheDocument();
+    // Under it, quietly, more for an area drawn, with the way to draw one: never a kind of its own that is "Not held".
+    expect(food).toHaveTextContent(ADDITION);
+    expect(within(food).getByRole("link", { name: "Draw an area for registered food shops (UK)" })).toHaveAttribute(
       "href",
       "/maps?offline=draw",
     );
-    // Never a second "Food and supplies".
-    expect(line(details, "food")).toHaveTextContent("Food and supplies · Not held");
-    expect(line(details, "food")).not.toHaveTextContent("Food Standards Agency");
+    expect(details.querySelector('li[data-kind="food-register"]')).toBeNull();
+    expect(details).not.toHaveTextContent("Registered food shops (UK) · Not held");
+    expect(within(details).queryByRole("list", { name: /from Food Standards Agency/ })).not.toBeInTheDocument();
     expect(within(details).getAllByText("Food and supplies")).toHaveLength(1);
-    // The sets' own lines name them as the Agency's shops too, not by the layer they share.
-    expect(details).toHaveTextContent(
-      /Supermarkets \(Food Standards Agency\): the area drawn · nearby places.*Registered food shops \(UK\)/,
-    );
-    expect(details).not.toHaveTextContent(/the area drawn · nearby places · ,? ?Food and supplies/);
-    // Flood zones (England), given by area too, by the same rule.
-    expect(line(details, "flood-zones")).toHaveTextContent("Flood zones (England) · Not held");
-    expect(details).toHaveTextContent("No kinds held for all of United Kingdom; 1 kind held for less, below.");
-
-    await user.click(
-      within(shops).getByRole("button", {
-        name: "Remove registered food shops (UK) for a drawn area (Keswick): Supermarkets (Food Standards Agency): the area drawn from United Kingdom…",
-      }),
-    );
-    const confirm = await screen.findByRole("alertdialog", {
-      name: "Remove registered food shops (UK) for a drawn area from United Kingdom?",
-    });
-    expect(confirm).toHaveTextContent("downloaded again from the Food Standards Agency, which needs the internet.");
-    await user.click(within(confirm).getByRole("button", { name: "Remove registered food shops (UK) for a drawn area" }));
-    await waitFor(() => expect(calledWith("DELETE", "/api/reference/packs/fsa-super?deleteFiles=1")).toBe(true));
-    expect(calledWith("DELETE", "/api/reference/packs/fsa-other")).toBe(false);
+    // Kinds a person would know: nine from the country, and flood zones; the Agency's shops are not a kind of their own.
+    expect(details).toHaveTextContent("2 kinds held of 10.");
+    // Flood zones (England) are a kind of their own, with a layer of their own, had for an area drawn.
+    const flood = line(details, "flood-zones");
+    expect(flood).toHaveTextContent("Flood zones (England) · Not held");
+    expect(flood).toHaveTextContent("Added for an area you draw: in Add a place, choose Draw an area on the map.");
+    expect(within(flood).getByRole("link", { name: "Draw an area for flood zones (England)" })).toBeInTheDocument();
   });
 
-  it("offers registered food shops on the United Kingdom's row with the way to draw an area, not on another country's", async () => {
+  it("Food and supplies held for the whole country and the Agency's shops for an area: the area listed under it with its own Remove…", async () => {
+    const user = userEvent.setup();
+    serve(mapData({ countries: [country("GB", "United Kingdom", { places: [ukFood(), ...keswickShops()] })] }), {
+      "DELETE /api/reference/packs/fsa-super": { ok: true },
+    });
+    renderScreen(<MapDataPage />, "/maps/data");
+    const details = await openRow(user, "United Kingdom");
+    const food = line(details, "food");
+    expect(food.querySelector("p")).toHaveTextContent(/^Food and supplies · Held$/);
+    expect(food).toHaveTextContent(ADDITION);
+    const areas = within(food).getByRole("list", { name: "Food and supplies held for less than all of United Kingdom" });
+    expect(areas.querySelectorAll('li[data-covers="area"]')).toHaveLength(2);
+    expect(areas).toHaveTextContent(/A drawn area \(Keswick\): Supermarkets \(Food Standards Agency\): the area drawn4 places/);
+    // Still one kind held for the whole country, the area's set no kind of its own.
+    expect(details).toHaveTextContent("2 kinds held of 10.");
+    expect(within(details).getAllByText("Food and supplies")).toHaveLength(1);
+
+    await user.click(
+      within(areas).getByRole("button", {
+        name: "Remove food and supplies for a drawn area (Keswick): Supermarkets (Food Standards Agency): the area drawn from United Kingdom…",
+      }),
+    );
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove food and supplies for a drawn area from United Kingdom?" });
+    expect(confirm).toHaveTextContent("“Supermarkets (Food Standards Agency): the area drawn” no longer holds food and supplies.");
+    expect(confirm).toHaveTextContent("downloaded again from the Food Standards Agency, which needs the internet.");
+    await user.click(within(confirm).getByRole("button", { name: "Remove food and supplies for a drawn area" }));
+    // The Agency's one set alone goes: the country's own food, and the Agency's other set, stay.
+    await waitFor(() => expect(calledWith("DELETE", "/api/reference/packs/fsa-super?deleteFiles=1")).toBe(true));
+    expect(calledWith("DELETE", "/api/reference/packs/fsa-other")).toBe(false);
+    expect(calledWith("DELETE", "/api/reference/packs/gb-osm")).toBe(false);
+  });
+
+  it("the Agency's shops for an area only: listed under Food and supplies, whose Add says it gets the whole country's", async () => {
+    const user = userEvent.setup();
+    serve(mapData({ countries: [country("GB", "United Kingdom", { places: keswickShops() })] }));
+    renderScreen(<MapDataPage />, "/maps/data");
+    const details = await openRow(user, "United Kingdom");
+    const food = line(details, "food");
+    expect(food).toHaveTextContent("Food and supplies · Not held");
+    expect(food).toHaveTextContent("Add gets all of United Kingdom's, read from its source file.");
+    expect(food).toHaveTextContent(ADDITION);
+    expect(within(food).getByRole("button", { name: "Add food and supplies for United Kingdom" })).toBeInTheDocument();
+    // Two lists of one area, each with its own Remove….
+    const areas = within(food).getByRole("list", { name: "Food and supplies held for less than all of United Kingdom" });
+    expect(areas.querySelectorAll('li[data-covers="area"]')).toHaveLength(2);
+    expect(within(details).getAllByText("Food and supplies")).toHaveLength(1);
+    // The sets' own lines name them as the Agency's shops, not by the layer they share.
+    expect(details).toHaveTextContent(/Supermarkets \(Food Standards Agency\): the area drawn · nearby places/);
+    expect(details).toHaveTextContent("No kinds held for all of United Kingdom; 1 kind held for less, below.");
+  });
+
+  it("Food and supplies not held at all: Add gets the whole country's, and an area drawn is said as a further choice", async () => {
     const user = userEvent.setup();
     serve(
       mapData({ countries: [country("GB", "United Kingdom", { map: [item()] }), country("FR", "France", { map: [item({ key: "fr" })] })] }),
     );
     renderScreen(<MapDataPage />, "/maps/data");
     const uk = await openRow(user, "United Kingdom");
-    expect(line(uk, "food-register")).toHaveTextContent("Registered food shops (UK) · Not held");
-    expect(
-      within(line(uk, "food-register")).getByRole("link", { name: "Draw an area for registered food shops (UK)" }),
-    ).toBeInTheDocument();
+    const food = line(uk, "food");
+    expect(food).toHaveTextContent("Food and supplies · Not held");
+    expect(within(food).getByRole("button", { name: "Add food and supplies for United Kingdom" })).toBeInTheDocument();
+    // What Add gets comes first, then the further choice.
+    expect(food.textContent!.indexOf("Add gets all of United Kingdom's")).toBeLessThan(
+      food.textContent!.indexOf("Also for an area you draw"),
+    );
+    expect(within(food).getByRole("link", { name: "Draw an area for registered food shops (UK)" })).toBeInTheDocument();
+    expect(uk.querySelector('li[data-kind="food-register"]')).toBeNull();
     expect(uk).toHaveTextContent("No kinds held yet.");
+    // Another country is offered no such thing.
     const france = await openRow(user, "France");
-    expect(line(france, "food-register")).toBeNull();
+    expect(line(france, "food")).not.toHaveTextContent("Food Standards Agency");
+    expect(within(france).queryByRole("link", { name: /^Draw an area/ })).not.toBeInTheDocument();
   });
 
   it("a file the person imported is listed under its kind as the file's, and removing it leaves the file", async () => {
@@ -2138,5 +2190,133 @@ describe("Downloads and tasks", () => {
     for (const title of titles) expect(title).toMatch(words);
     expect(mapTaskTitle("OpenStreetMap: Bavaria, Germany (Geofabrik)")).toBe("Bavaria, Germany: nearby places");
     expect(document.body.textContent?.match(/.{0,80}(country file|road network|Geofabrik).{0,40}/i)?.[0] ?? null).toBeNull();
+  });
+});
+
+/**
+ * From a layer in the map's Layers to its line here (`/maps/data?kind=food`): the place that holds it opened, the line
+ * in view, given the keyboard and lit for a few seconds; on a cold load, for World basics, and where several places
+ * hold it (the largest opened, the others named). And a folded row says which kinds it holds before it is opened.
+ */
+describe("arriving from the map's Layers, and what a folded row holds", () => {
+  const pack = (key: string, over: Partial<ReturnType<typeof item>>) =>
+    item({ key, kind: "places", collectionId: key, packId: key, provider: "osm-extract", sizeBytes: 1_000_000, ...over });
+  const ukSet = pack("gb-osm", {
+    title: "United Kingdom: nearby places",
+    covers: { type: "country", name: "United Kingdom" },
+    layers: ["food", "hospitals", "military", "nuclear", "emergency", "shelters"],
+    byLayer: [
+      { layer: "food", records: 79_872, sizeBytes: 48_700_000 },
+      { layer: "hospitals", records: 1_204, sizeBytes: 3_100_000 },
+      { layer: "military", records: 900, sizeBytes: 2_000_000 },
+      { layer: "nuclear", records: 40, sizeBytes: 100_000 },
+      { layer: "emergency", records: 3_000, sizeBytes: 4_000_000 },
+      { layer: "shelters", records: 300, sizeBytes: 500_000 },
+    ],
+  });
+  const worldSet = (key: string, provider: string, layer: string, records: number) =>
+    pack(key, {
+      title: key,
+      provider,
+      covers: { type: "world", name: null },
+      layers: [layer],
+      count: records,
+      byLayer: [{ layer, records, sizeBytes: records * 100 }],
+    });
+  const owners = () =>
+    mapData({
+      countries: [
+        country("GB", "United Kingdom", { map: [item()], places: [ukSet] }),
+        country("FR", "France", { map: [item({ key: "fr" })] }),
+      ],
+      world: [
+        worldSet("ne-boundaries", "natural-earth", "boundaries", 250),
+        worldSet("ourairports", "ourairports", "airports", 70_000),
+        worldSet("wikidata-nuclear", "wikidata", "nuclear", 600),
+      ],
+    });
+
+  it("opens the place that holds the kind on a cold load, with its line in view, given the keyboard and lit, then unlit", async () => {
+    serve(owners());
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    renderScreen(<MapDataPage />, "/maps/data?kind=food");
+    const details = await screen.findByRole("region", { name: "United Kingdom in detail" });
+    const food = details.querySelector<HTMLElement>('li[data-kind="food"]')!;
+    expect(food).toHaveTextContent("Food and supplies · Held");
+    expect(food).toHaveFocus();
+    expect(food).toHaveAttribute("aria-current", "location");
+    expect(food).toHaveAttribute("data-marked");
+    expect(food).toHaveClass("bg-primary-soft");
+    expect(scrolled).toHaveBeenCalled();
+    // Said in words above the places, not by the colour alone.
+    expect(screen.getByRole("status")).toHaveTextContent("Food and supplies: held under United Kingdom, opened below.");
+    // Only the place that holds it is opened.
+    expect(screen.queryByRole("region", { name: "France in detail" })).not.toBeInTheDocument();
+    // Lit for a few seconds only.
+    await waitFor(() => expect(food).not.toHaveAttribute("data-marked"), { timeout: 6000 });
+  }, 10_000);
+
+  it("opens World basics for a world set", async () => {
+    serve(owners());
+    renderScreen(<MapDataPage />, "/maps/data?kind=airports");
+    const details = await screen.findByRole("region", { name: "World basics in detail" });
+    expect(details.querySelector('li[data-kind="airports"]')).toHaveFocus();
+    expect(screen.queryByRole("region", { name: "United Kingdom in detail" })).not.toBeInTheDocument();
+  });
+
+  it("held by more than one place: opens the largest and offers each other, a press away", async () => {
+    const user = userEvent.setup();
+    serve(owners());
+    renderScreen(<MapDataPage />, "/maps/data?kind=nuclear");
+    // Wikidata's 600 power stations for the world before the United Kingdom's 40 facilities.
+    const world = await screen.findByRole("region", { name: "World basics in detail" });
+    expect(world.querySelector('li[data-kind="nuclear"]')).toHaveFocus();
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Nuclear power stations and research reactors: held under World basics, opened below.");
+    expect(status).toHaveTextContent("Also held under United Kingdom");
+    await user.click(
+      within(status).getByRole("button", { name: "Open nuclear power stations and research reactors under United Kingdom" }),
+    );
+    const uk = await screen.findByRole("region", { name: "United Kingdom in detail" });
+    await waitFor(() => expect(uk.querySelector('li[data-kind="nuclear"]')).toHaveFocus());
+    expect(screen.getByRole("status")).toHaveTextContent("Nuclear facilities: held under United Kingdom, opened below.");
+    expect(screen.getByRole("status")).toHaveTextContent("Also held under World basics");
+  });
+
+  it("opens the place asked for, where it holds the kind", async () => {
+    serve(owners());
+    renderScreen(<MapDataPage />, "/maps/data?kind=nuclear&place=country:GB");
+    const uk = await screen.findByRole("region", { name: "United Kingdom in detail" });
+    expect(uk.querySelector('li[data-kind="nuclear"]')).toHaveFocus();
+  });
+
+  it("says so where nothing here holds the kind, and opens nothing", async () => {
+    serve(owners());
+    renderScreen(<MapDataPage />, "/maps/data?kind=routes");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Walking and cycling routes: nothing on this device holds it now. Add a place to add it.",
+    );
+    expect(screen.queryByRole("region", { name: /in detail$/ })).not.toBeInTheDocument();
+  });
+
+  it("says which kinds a folded row holds, the most places first, in one line cut short on a phone", async () => {
+    serve(owners());
+    renderScreen(<MapDataPage />, "/maps/data");
+    const rows = await screen.findByRole("list", { name: "Places" });
+    const uk = rows.querySelector<HTMLElement>('[data-place="country:GB"]')!;
+    const words = uk.querySelector<HTMLElement>('[data-part="held-kinds"]')!;
+    expect(words).toHaveTextContent("Food and supplies, police, fire and ambulance and 4 more");
+    expect(words).toHaveClass("max-md:truncate");
+    expect(words).toHaveAttribute("title", "Food and supplies, police, fire and ambulance and 4 more");
+    // Read with the row's button, after its name.
+    expect(within(uk).getByRole("button", { name: /^United Kingdom.*Nearby places held:\s*Food and supplies/ })).toBeInTheDocument();
+    const world = rows.querySelector<HTMLElement>('[data-place="world"]')!;
+    // Its note shares the line.
+    expect(world.querySelector('[data-part="held-kinds"]')).toHaveTextContent(
+      /^Everywhere, at less detail · .*Airports and airfields, nuclear power stations and research reactors and country boundaries$/,
+    );
+    // A place holding no nearby places says nothing of them.
+    expect(rows.querySelector('[data-place="country:FR"] [data-part="held-kinds"]')).toBeNull();
   });
 });

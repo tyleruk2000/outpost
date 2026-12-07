@@ -625,6 +625,14 @@ describe("downloaded packs", () => {
     expect(sum.people).toBeLessThan(1700);
     expect(sum.covered).toBe(1);
     expect(sum.note).toMatch(/modelled estimate, not a count/);
+    // Offline maps lists the grid under its own country, where Population density is offered and removed, never under
+    // World basics, where no line names it.
+    const mapData = (await app.api("GET", "/api/maps/data")).body as {
+      places: Array<{ key: string; items: Array<{ packId?: string | null; provider?: string | null }> }>;
+    };
+    const holding = mapData.places.filter((place) => place.items.some((item) => item.packId === result!.collectionId));
+    expect(holding.map((place) => place.key)).toEqual(["country:LU"]);
+    expect(holding[0]!.items.find((item) => item.packId === result!.collectionId)?.provider).toBe("worldpop");
   });
 });
 

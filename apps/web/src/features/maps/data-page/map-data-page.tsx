@@ -6,7 +6,7 @@
  * (Road route, Reach, the map's first card, Storage, quick search, the Layers tab) leads here; the
  * layers' data is nearby places, added under Add a place › Nearby places › Which kinds.
  */
-import type { Bbox, MapDataBundleKind, MapDataPlace, MapDataResponse } from "@outpost/shared";
+import { type Bbox, type MapDataBundleKind, type MapDataPlace, type MapDataResponse, REFERENCE_LAYER_INFO } from "@outpost/shared";
 import { ChevronRight, Plus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -24,6 +24,8 @@ import { useActiveJobs } from "@/lib/queries";
 import { plural } from "@/lib/utils";
 import { useMapOverview } from "../data";
 import { AddMapData, type AddStart, bundlesOfKinds, startOfPlace } from "./add-map-data";
+import { type Holder, holdersOf } from "./nearby-kinds";
+import { lineKey } from "./nearby-list";
 import { isUnderWay, touchSize } from "./pattern";
 import { downloadOf, KeptHereRow, PlaceHeader, PlaceRow, type RowContext } from "./place-row";
 import { RemovePlaceDialog } from "./remove-dialog";
@@ -127,6 +129,68 @@ function UnderWay({ places, context }: { places: MapDataPlace[]; context: RowCon
   );
 }
 
+/** Arrived at from a layer in the map's Layers: the kind, the place opened for it, and the other places that hold it. */
+export interface Arrival {
+  kind: string;
+  /** The place opened and its line; null where nothing on this device holds the kind. */
+  at: Holder | null;
+  others: Holder[];
+  /** When it was arrived at: a second arrival at the same line opens and lights it again. */
+  when: number;
+}
+
+/** Where `?kind=` leads: the place asked for where it holds the kind, else the largest holder; the rest said after. */
+export function arrivalAt(places: MapDataPlace[], kind: string, place: string | null = null): Arrival {
+  const holders = holdersOf(places, kind);
+  const at = holders.find((each) => each.place.key === place) ?? holders[0] ?? null;
+  return { kind, at, others: holders.filter((each) => each !== at), when: Date.now() };
+}
+
+/** The name a kind arrived at goes by, where nothing holds it to name it: the layer's own, or population's. */
+function kindName(kind: string): string {
+  if (kind === "population") return "Population density";
+  return (REFERENCE_LAYER_INFO as Record<string, { label: string } | undefined>)[kind]?.label ?? kind;
+}
+
+/**
+ * Above the places, on arriving from the map's Layers: which place holds the kind, opened below with its line lit; the
+ * other places that hold it too, each a press away; or that nothing here holds it.
+ */
+function ArrivalNote({ arrival, onGo }: { arrival: Arrival; onGo: (holder: Holder) => void }) {
+  const name = arrival.at?.line.kind.name ?? kindName(arrival.kind);
+  return (
+    <div role="status" data-part="arrival" className="grid gap-1 border-b border-border pb-3 text-small">
+      {arrival.at ? (
+        <p className="text-ink">
+          <span className="font-medium">{name}</span>: held under {arrival.at.place.name}, opened below.
+        </p>
+      ) : (
+        <p className="text-ink">
+          <span className="font-medium">{name}</span>: nothing on this device holds it now. Add a place to add it.
+        </p>
+      )}
+      {arrival.others.length > 0 ? (
+        <p className="flex flex-wrap items-center gap-x-2 text-ink-muted">
+          <span>Also held under </span>
+          {arrival.others.map((holder, index) => (
+            <span key={holder.place.key} className="inline-flex items-center">
+              <button
+                type="button"
+                onClick={() => onGo(holder)}
+                className={`${link} inline-flex min-h-11 items-center md:min-h-6`}
+                aria-label={`Open ${name.charAt(0).toLowerCase()}${name.slice(1)} under ${holder.place.name}`}
+              >
+                {holder.place.name}
+              </button>
+              {index < arrival.others.length - 1 ? <span aria-hidden>,</span> : null}
+            </span>
+          ))}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function KeptHere() {
   const kept = useKept();
   if (!keepingSupported() || !kept) return null;
@@ -148,6 +212,10 @@ export default function MapDataPage() {
   const [importing, setImporting] = useState(false);
   const [updating, setUpdating] = useState<{ places: MapDataPlace[]; review: boolean } | null>(null);
   const [removing, setRemoving] = useState<MapDataPlace | null>(null);
+  // Arriving from the map's Layers (?kind=food, with &place=country:GB to choose the place): the kind asked for, then
+  // where it was found once the places are known.
+  const [asked, setAsked] = useState<{ kind: string; place: string | null } | null>(null);
+  const [arrival, setArrival] = useState<Arrival | null>(null);
 
   // Arriving to do something: ?add=1 (with &countries=FR,CH or &country=GB, &kinds=roads, or an area
   // drawn: &bbox=w,s,e,n&name=…; &layers=hospitals for which kinds of nearby places), ?get=places, ?names=1, ?streets=1.
@@ -184,12 +252,21 @@ export default function MapDataPage() {
     // On a phone, "Import a file" in "Keep a map of…" on Maps leads here (?import=1).
     if (params.get("import")) setImporting(true);
     if (params.get("streets")) setAdding({ ...(countries.length > 0 ? { countries } : {}), bundles: ["walk"] as MapDataBundleKind[] });
-    if (params.get("add") || params.get("get") || params.get("names") || params.get("streets") || params.get("import"))
+    // From a layer in the map's Layers: its line, in the place that holds it.
+    const kind = (params.get("kind") ?? "").trim();
+    if (/^[a-z-]{2,30}$/.test(kind)) setAsked({ kind, place: params.get("place") });
+    if (params.get("add") || params.get("get") || params.get("names") || params.get("streets") || params.get("import") || kind)
       setParams({}, { replace: true });
   }, [params.toString()]);
 
   const answer: MapDataResponse | undefined = data.data;
   const places = useMemo(() => (answer ? placesIn(answer) : []), [answer]);
+  // Once the places are known (on a cold load, once they have come): the largest holder, or the place asked for.
+  useEffect(() => {
+    if (!asked || !answer) return;
+    setArrival(arrivalAt(places, asked.kind, asked.place));
+    setAsked(null);
+  }, [asked, answer, places]);
   const streets = answer?.streetsInstalled ?? false;
   const columns = useMemo<MapDataBundleKind[]>(() => ["map", "routes", "nearby", ...(streets ? (["walk"] as const) : [])], [streets]);
   const context: RowContext = useMemo(
@@ -205,8 +282,9 @@ export default function MapDataPage() {
       onAddStreetNames: (place) => setAdding({ ...startOfPlace(place, "map"), bundles: [], streetNames: true }),
       onUpdate: (place) => setUpdating({ places: [place], review: false }),
       onRemove: (place) => setRemoving(place),
+      arrival: arrival?.at ? { place: arrival.at.place.key, line: lineKey(arrival.at.line), at: arrival.when } : null,
     }),
-    [downloads.data, jobs.data, overview.data, home?.code, columns],
+    [downloads.data, jobs.data, overview.data, home?.code, columns, arrival],
   );
   const stale = places.filter((place) => place.stale > 0);
   const added = (place: { code: string | null }) => {
@@ -247,6 +325,23 @@ export default function MapDataPage() {
         <RowsSkeleton />
       ) : (
         <div className="grid gap-6">
+          {arrival ? (
+            <ArrivalNote
+              arrival={arrival}
+              onGo={(holder) =>
+                setArrival((current) =>
+                  current
+                    ? {
+                        ...current,
+                        at: holder,
+                        others: [...(current.at ? [current.at] : []), ...current.others.filter((each) => each !== holder)],
+                        when: Date.now(),
+                      }
+                    : current,
+                )
+              }
+            />
+          ) : null}
           {answer.summary.active > 0 || stale.length > 0 ? (
             <div className="grid gap-1 border-b border-border pb-3">
               <UnderWay places={places} context={context} />

@@ -22,11 +22,24 @@ const LAYER_NAMES: Record<string, string> = {
   satellite: "Satellite imagery",
 };
 
+/**
+ * Where what a layer draws is kept and managed, for the layers that draw data held on this device rather than worked
+ * out on the spot: said under the name while nothing is wrong (a reason it is not drawn is said instead).
+ */
+export const LAYER_WHERE: Record<string, string> = {
+  hillshade: "From hills and heights, kept on Offline maps",
+  contours: "From hills and heights, kept on Offline maps",
+  satellite: "From satellite pictures, kept on Offline maps",
+  repeaters: "From your list in Radio, under Repeaters",
+};
+
 export interface LayerRow {
   id: string;
   name: string;
   /** Why it is not drawn just now, when it is switched on or cannot be: "No terrain is downloaded yet". */
   why?: string;
+  /** Where its data is kept and managed (`LAYER_WHERE`), for a layer that draws data held. */
+  where?: string;
   on: boolean;
   disabled?: boolean;
   onChange: () => void;
@@ -43,6 +56,7 @@ export function layerRows(tools: MapTool[]): LayerRow[] {
         id: tool.id,
         name: LAYER_NAMES[tool.id] ?? before ?? tool.label,
         why: reason ? reason.charAt(0).toUpperCase() + reason.slice(1) : undefined,
+        where: LAYER_WHERE[tool.id],
         on: tool.pressed ?? false,
         disabled: tool.disabled,
         onChange: tool.onPress,
@@ -81,9 +95,9 @@ function LayerSwitch({ row }: { row: LayerRow }) {
         <label htmlFor={id} className="block cursor-pointer text-body font-medium text-ink">
           {row.name}
         </label>
-        {row.why ? (
+        {row.why || row.where ? (
           <span id={`${id}-why`} className="block text-small text-ink-muted">
-            {row.why}
+            {row.why ?? row.where}
           </span>
         ) : null}
       </div>
@@ -92,7 +106,7 @@ function LayerSwitch({ row }: { row: LayerRow }) {
         checked={row.on}
         disabled={row.disabled}
         onCheckedChange={row.onChange}
-        aria-describedby={row.why ? `${id}-why` : undefined}
+        aria-describedby={row.why || row.where ? `${id}-why` : undefined}
       />
     </li>
   );

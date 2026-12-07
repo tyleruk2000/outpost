@@ -5,12 +5,13 @@
  * only parts of a country hold it the line says which ("Held for Ohio and Kentucky"); each part, each drawn area asked
  * of an Overpass server and each file imported that holds it is listed under the line with its own facts and its own
  * Remove…, which takes the kind from that set alone. A kind not held for the whole place has Add, which opens Add a
- * place for the place with Nearby places and that kind ticked; a kind given only for a drawn area (the Food Standards
- * Agency's shops) says so, with the way to draw one. A kind is taken out of a set that holds several on its own; a set
- * of one kind is removed whole. Both ask first.
+ * place for the place with Nearby places and that kind ticked; a kind given only for a drawn area (flood zones) says so,
+ * with the way to draw one. More of a kind from another source for a drawn area (the Food Standards Agency's shops, for
+ * food and supplies) is said under that kind's line, never as a kind of its own. A kind is taken out of a set that holds
+ * several on its own; a set of one kind is removed whole. Both ask first.
  */
 import { formatBytes, type MapDataPlace } from "@outpost/shared";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { Joined } from "@/components/page";
@@ -27,6 +28,7 @@ import {
   holdsAny,
   type KindLine,
   kindLinesFor,
+  type NearbyKind,
   partlyName,
   SOURCE_FILE,
 } from "./nearby-kinds";
@@ -34,6 +36,12 @@ import { touchSize } from "./pattern";
 import { dayText } from "./words";
 
 const lower = (name: string) => name.charAt(0).toLowerCase() + name.slice(1);
+
+/** How long a line arrived at from the map's Layers stays lit. */
+export const MARK_FOR_MS = 4000;
+
+/** A line's own key in the list: its source and its kind. */
+export const lineKey = (line: KindLine) => `${line.kind.provider}:${line.kind.id}`;
 
 /** "1,204 places · 3.1 MB · from 21 Nov 2026 · Internal storage": what is known of a kind held in these sets. */
 export function heldFacts(held: HeldIn[]): string[] {
@@ -195,24 +203,70 @@ function RemoveKind({
 
 const removeButton = "text-danger";
 
+/**
+ * Under a kind another source adds to for an area drawn: "Also for an area you draw: every shop registered with its
+ * council as selling food, from the Food Standards Agency (Open Government Licence)." Said as more of the kind, never as
+ * a kind of its own that is "Not held".
+ */
+export function additionText(addition: NearbyKind): string {
+  const [publisher, ...licence] = addition.source.split(", ");
+  const from = PUBLISHERS[addition.provider] ?? publisher;
+  const what = addition.detail ? lower(addition.detail) : lower(addition.name);
+  return `Also for an area you draw: ${what}, from ${from}${licence.length > 0 ? ` (${licence.join(", ")})` : ""}.`;
+}
+
+/** Beside Add, where more of the kind is had for an area drawn: what Add gets, so the drawn area reads as further. */
+export function addGetsText(line: KindLine, place: Pick<MapDataPlace, "name" | "type">): string {
+  const whose = place.type === "world" ? "the whole world's" : `all of ${place.name}'s`;
+  return line.kind.provider === SOURCE_FILE
+    ? `Add gets ${whose}, read from its source file.`
+    : `Add gets ${whose}, from ${PUBLISHERS[line.kind.provider] ?? publisherOf(line.kind.source)}.`;
+}
+
 function KindRow({
   line,
   place,
   busy,
   onAdd,
   onRemove,
+  marked = false,
 }: {
   line: KindLine;
   place: MapDataPlace;
   busy: boolean;
   onAdd: () => void;
   onRemove: (part: HeldInPart | null) => void;
+  /** Arrived at from the map's Layers: brought into view, given the keyboard, and lit for a few seconds. */
+  marked?: boolean;
 }) {
   const held = line.held.length > 0;
   const facts = held ? heldFacts(line.held) : [];
   const name = lower(line.kind.name);
+  const ref = useRef<HTMLLIElement>(null);
+  // Lit from its first drawing where it is arrived at, not a moment after.
+  const [lit, setLit] = useState(marked);
+  useEffect(() => {
+    if (!marked) return;
+    const element = ref.current;
+    element?.scrollIntoView?.({ block: "center" });
+    element?.focus({ preventScroll: true });
+    setLit(true);
+    const timer = window.setTimeout(() => setLit(false), MARK_FOR_MS);
+    return () => window.clearTimeout(timer);
+  }, [marked]);
   return (
-    <li data-kind={line.kind.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-1.5">
+    <li
+      ref={ref}
+      data-kind={line.kind.id}
+      data-marked={lit ? "" : undefined}
+      tabIndex={marked ? -1 : undefined}
+      aria-current={marked ? "location" : undefined}
+      className={cn(
+        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-1.5 transition-colors duration-(--duration-slow) focus:outline-none",
+        // Lit without moving anything: a wash of the selected rows' colour, edged out past the text by a shadow of it.
+        lit && "rounded-control bg-primary-soft shadow-[0_0_0_0.375rem_var(--color-primary-soft)]",
+      )}
+    >
       <div className="min-w-0">
         <p className="text-small text-ink">
           <span className="font-medium">{line.kind.name}</span>
@@ -226,6 +280,9 @@ function KindRow({
         ) : null}
         {line.offer === "draw" && !held ? (
           <p className="text-micro text-ink-muted">Added for an area you draw: in Add a place, choose Draw an area on the map.</p>
+        ) : null}
+        {line.offer === "add" && !held && line.additions.length > 0 ? (
+          <p className="text-micro text-ink-muted">{addGetsText(line, place)}</p>
         ) : null}
       </div>
       {held ? (
@@ -259,6 +316,25 @@ function KindRow({
           </Link>
         </Button>
       ) : null}
+      {line.additions.map((addition) => (
+        <div
+          key={addition.id}
+          data-addition={addition.id}
+          className="col-span-full flex flex-wrap items-center gap-x-3 max-sm:grid max-sm:grid-cols-1 max-sm:justify-items-start"
+        >
+          <p className="min-w-0 flex-1 text-micro text-ink-muted">{additionText(addition)}</p>
+          <Button
+            asChild
+            size="sm"
+            variant="ghost"
+            className={cn("-ml-2.5 text-primary underline decoration-1 underline-offset-2 sm:ml-0", touchSize)}
+          >
+            <Link to={DRAW_AN_AREA} aria-label={`Draw an area for ${lower(addition.name)}`}>
+              Draw an area
+            </Link>
+          </Button>
+        </div>
+      ))}
       {line.partly.length > 0 ? (
         <ul aria-label={`${line.kind.name} held for less than all of ${place.name}`} className="col-span-full mt-1 grid gap-1 pl-3">
           {line.partly.map((part) => {
@@ -305,7 +381,18 @@ export function kindsCountText(lines: KindLine[], place: Pick<MapDataPlace, "nam
 }
 
 /** The list itself, for the opened row. `busy`: something is being read or downloaded for the place, so it waits. */
-export function NearbyKindsList({ place, busy, onAdd }: { place: MapDataPlace; busy: boolean; onAdd: (kindId: string) => void }) {
+export function NearbyKindsList({
+  place,
+  busy,
+  onAdd,
+  mark = null,
+}: {
+  place: MapDataPlace;
+  busy: boolean;
+  onAdd: (kindId: string) => void;
+  /** The line arrived at from the map's Layers (`lineKey`), brought into view and lit. */
+  mark?: string | null;
+}) {
   const lines = kindLinesFor(place);
   const [removing, setRemoving] = useState<Removing | null>(null);
   const sources = [...new Set(lines.map((line) => line.kind.source))];
@@ -323,10 +410,11 @@ export function NearbyKindsList({ place, busy, onAdd }: { place: MapDataPlace; b
               .filter((line) => line.kind.source === source)
               .map((line) => (
                 <KindRow
-                  key={`${line.kind.provider}:${line.kind.id}`}
+                  key={lineKey(line)}
                   line={line}
                   place={place}
                   busy={busy}
+                  marked={mark === lineKey(line)}
                   onAdd={() => onAdd(line.kind.id)}
                   onRemove={(part) => setRemoving({ line, part })}
                 />

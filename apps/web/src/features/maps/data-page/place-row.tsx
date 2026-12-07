@@ -17,7 +17,7 @@ import {
   type MapDataPlace,
 } from "@outpost/shared";
 import { ChevronDown, CircleAlert, Scan } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 import { Joined } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,7 @@ import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { detailLabel } from "../lib/detail";
 import { MapDetail } from "./map-detail";
-import { nearbyHeldInPart } from "./nearby-kinds";
+import { heldKindsText, nearbyHeldInPart } from "./nearby-kinds";
 import { NearbyKindsList } from "./nearby-list";
 import { isUnderWay, MapDataMenu, MapDataProgress, StateMark, touchSize } from "./pattern";
 import { RemoveDialog, removable } from "./remove-dialog";
@@ -66,6 +66,11 @@ export interface RowContext {
   onAddStreetNames?: (place: MapDataPlace) => void;
   onUpdate: (place: MapDataPlace) => void;
   onRemove: (place: MapDataPlace) => void;
+  /**
+   * Arrived at from the map's Layers (`?kind=food`): the place that holds it is opened and the kind's line (`lineKey`)
+   * brought into view and lit. `at` tells one arrival from the next.
+   */
+  arrival?: { place: string; line: string; at: number } | null;
 }
 
 /** The camera that shows a box: its middle, at a zoom where it fills the view. */
@@ -285,7 +290,12 @@ export function PlaceHeader({ columns }: { columns: MapDataBundleKind[] }) {
 const gridColumns = (count: number) => `minmax(0,1.7fr) repeat(${count}, minmax(0,1fr)) 5.5rem 2.75rem`;
 
 export function PlaceRow({ place, context }: { place: MapDataPlace; context: RowContext }) {
-  const [open, setOpen] = useState(false);
+  const arrived = context.arrival?.place === place.key ? context.arrival : null;
+  const [open, setOpen] = useState(arrived !== null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: opened once for each arrival, then left as the person leaves it
+  useEffect(() => {
+    if (arrived) setOpen(true);
+  }, [arrived?.at]);
   const [moving, setMoving] = useState(false);
   const detailsId = useId();
   const now = context.now ?? Date.now();
@@ -298,6 +308,7 @@ export function PlaceRow({ place, context }: { place: MapDataPlace; context: Row
   // A drawn area or the world's basics offer only what they can have: a map and nearby places, no routes or walking and cycling.
   const offered = (kind: MapDataBundleKind) => place.type === "country" || kind === "map" || kind === "nearby";
   const nearbyInPart = nearbyHeldInPart(place);
+  const kinds = heldKindsText(place);
   return (
     // A narrow column for the text (a phone at large text; rem here follows the text): the size goes under the name, so the
     // name is not squeezed to a letter a line beside the size and the menu.
@@ -322,8 +333,23 @@ export function PlaceRow({ place, context }: { place: MapDataPlace; context: Row
               {note ? (
                 <>
                   <span className="sr-only"> · </span>
-                  <span className="block text-small text-ink-muted">{note}</span>
+                  <span className={cn("block text-small text-ink-muted", kinds && "sr-only")}>{note}</span>
                 </>
+              ) : null}
+              {/* Which kinds of nearby places it holds, before it is opened. On a phone one line, cut short rather than
+                  wrapped, so the row is no taller; with a note ("Home") the two share it. The whole is its title, and opened.
+                  On a wide screen the Place column is narrow but the row has height to spare: it wraps. */}
+              {kinds ? (
+                <span data-part="held-kinds" title={kinds} className="block text-small text-ink-muted max-md:truncate">
+                  {note ? (
+                    <span aria-hidden>
+                      {note}
+                      {" · "}
+                    </span>
+                  ) : null}
+                  <span className="sr-only"> · Nearby places held: </span>
+                  {kinds}
+                </span>
               ) : null}
               {place.parts.length > 0 ? <span className="block text-micro text-ink-muted">{place.parts.join(", ")}</span> : null}
             </span>
@@ -460,7 +486,12 @@ function BundleDetail({ place, bundle, context }: { place: MapDataPlace; bundle:
         ) : null}
         {/* Every kind the place can have, held or not: each added or removed on its own. */}
         {bundle.kind === "nearby" ? (
-          <NearbyKindsList place={place} busy={isUnderWay(bundle)} onAdd={(kind) => context.onAddKind(place, kind)} />
+          <NearbyKindsList
+            place={place}
+            busy={isUnderWay(bundle)}
+            onAdd={(kind) => context.onAddKind(place, kind)}
+            mark={context.arrival?.place === place.key ? context.arrival.line : null}
+          />
         ) : null}
       </div>
     </div>
