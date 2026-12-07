@@ -90,7 +90,11 @@ export function mapBundleOf(kind: MapDataBundleKind, given: MapDataItem[]): MapD
   const items = given.filter((item) => !isMapItemSuperseded(item, given));
   const states = items.map((item) => STATE_OF[item.state]);
   // A failed copy beside one under way is the same thing being fetched again: the one under way is what counts.
-  const state = ORDER.find((each) => states.includes(each)) ?? "none";
+  const found = ORDER.find((each) => states.includes(each)) ?? "none";
+  // Map is the map itself: place names or hills held without one (street names read with a country's routes, say) do
+  // not make it ready. They are still its items, listed under it, and what is on its way still shows.
+  const state =
+    kind === "map" && found === "ready" && !items.some((item) => item.kind === "map" && STATE_OF[item.state] === "ready") ? "none" : found;
   const moving = items.filter((item) => STATE_OF[item.state] === state && item.progress);
   const current = moving.reduce((sum, item) => sum + (item.progress?.current ?? 0), 0);
   const total = moving.reduce((sum, item) => sum + (item.progress?.total ?? 0), 0);

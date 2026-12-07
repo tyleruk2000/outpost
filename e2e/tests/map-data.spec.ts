@@ -117,6 +117,7 @@ test.describe("Offline maps", () => {
     await expect(dialog).toBeHidden();
 
     // One row for Monaco, its routes and nearby places ready; it opens to the days and the source file.
+    // Two, not three: the street names read with the routes sit under Map, and Map is not ticked without the map itself.
     const monaco = placeRow(page, "MC");
     await expect(monaco.locator('[data-pattern="state"][data-state="ready"]')).toHaveCount(2, { timeout: 60_000 });
     await monaco.getByRole("button", { name: /^Monaco/ }).click();
@@ -155,7 +156,8 @@ test.describe("Offline maps", () => {
     await expect(there.locator('[data-pattern="state"][data-state="ready"]')).toHaveCount(2);
     await expect(there).toContainText("Routes");
     await page.goto("/downloads");
-    await expect(page.getByRole("main").getByText("Monaco: routes and nearby places").first()).toBeVisible();
+    // Street names are read with the routes (ticked with them), and the task says so.
+    await expect(page.getByRole("main").getByText("Monaco: routes, nearby places and street names").first()).toBeVisible();
     await expect(page.getByRole("main")).not.toContainText(/Country file|Geofabrik|road network/);
     expect(errors).toEqual([]);
     expect(sealed.external).toEqual([]);

@@ -1097,6 +1097,16 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Offline maps no longer ticks Map for a country whose map is not held.** Street names from
+  OpenStreetMap are read with a country's routes and listed under Map, and place names or
+  hills alone counted as "Map: Ready", so a country added for routes only showed a tick
+  under Map. Map is ready only where the map itself is held; the names and hills are still
+  listed under it, with "Not added. Add map" above them. Found by the end-to-end suite on
+  7 December, before anyone met it.
+- **A far stretch of a long road is not shown as a second road in place search.** Where
+  OpenStreetMap's ways leave a road in two or three stretches and OS Open Names has the road,
+  only OS's is shown: within 250 m of the stretch's extent or 1.5 km of its middle, whichever
+  is further (Lake Road in Ambleside came up twice when the United Kingdom was read on a Pi).
 - **Library → Learning asks who is learning, instead of quietly recording nothing** (owner,
   7 December: "I've gone to a couple and it's not making progress"). Nothing is recorded on
   a device until someone is chosen there, and the only place to choose was a small button in

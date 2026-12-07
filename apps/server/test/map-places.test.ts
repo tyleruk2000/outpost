@@ -110,6 +110,22 @@ describe("places from the rows", () => {
     ]);
   });
 
+  it("calls Map ready only where the map itself is held: names or hills without one are listed, not ticked", () => {
+    // Street names read with a country's routes, and no map of it: Map is not held, and the names are still its items.
+    const names = item({ key: "streets", kind: "names", namesDataset: "osm-streets" });
+    const alone = mapBundleOf("map", [names]);
+    expect(alone.state).toBe("none");
+    expect(alone.items).toEqual(["streets"]);
+    expect(alone.sizeBytes).toBe(100);
+    expect(mapBundleOf("map", [names, item({ key: "hills", kind: "terrain" })]).state).toBe("none");
+    // With the map it is ready; with the map on its way it says so; names on their way still show without one.
+    expect(mapBundleOf("map", [names, item({ key: "map", kind: "map" })]).state).toBe("ready");
+    expect(mapBundleOf("map", [names, item({ key: "map", kind: "map", state: "downloading" })]).state).toBe("downloading");
+    expect(mapBundleOf("map", [item({ key: "streets", kind: "names", state: "processing" })]).state).toBe("building");
+    // The other bundles are as they were.
+    expect(mapBundleOf("routes", [item({ key: "roads", kind: "roads" })]).state).toBe("ready");
+  });
+
   it("says what is under way before a failed copy of the same thing", () => {
     const bundle = mapBundleOf("routes", [
       item({ key: "download:old", kind: "roads", state: "failed", reason: "A block of the file could not be decompressed." }),
