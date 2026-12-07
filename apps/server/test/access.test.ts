@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { READ_BY_POST } from "../src/modules/access/index.ts";
 import { createAttemptLimit } from "../src/modules/access/service.ts";
@@ -195,6 +196,28 @@ describe("the household PIN", () => {
     expect(guest.status).toBe(403);
     expect(guest.body.error.code).toBe("locked");
     expect((await app.api("POST", "/api/household-binder/made", made, withCookie(cookieFrom(set.headers)))).status).toBe(200);
+  });
+
+  it("admits a new device only when the PIN is typed on it, never on another device's say-so", async () => {
+    // The owner's decision of 7 December 2026 (docs/security.md): no unlocked device admits another.
+    // Only modules/access issues the device cookie, and there only after the PIN is checked in that request.
+    const src = new URL("../src/", import.meta.url);
+    const others: string[] = [];
+    for (const name of fs.readdirSync(src, { recursive: true }) as string[]) {
+      if (!name.endsWith(".ts") || name.split(path.sep).join("/").startsWith("modules/access/")) continue;
+      const text = fs.readFileSync(new URL(name, src), "utf8");
+      if (/outpost_device|DEVICE_COOKIE|access\.unlock\(/.test(text)) others.push(name);
+    }
+    expect(others).toEqual([]);
+
+    // An unlocked device asking the access routes for anything without the PIN gets no new device in.
+    app = await createTestApp();
+    const owner = cookieFrom((await app.api("POST", "/api/access/pin", { pin: "2468" })).headers);
+    for (const url of ["/api/access/unlock", "/api/access/pin", "/api/access/remove", "/api/access/lock-others"]) {
+      const asked = await app.api("POST", url, {}, withCookie(owner));
+      expect(/outpost_device=[^;]+/.test(String(asked.headers["set-cookie"] ?? "")), url).toBe(false);
+    }
+    expect((await app.api("GET", "/api/access", undefined, withCookie(owner))).body.access.unlockedDevices).toBe(1);
   });
 
   it("lets through by POST only routes that exist", async () => {

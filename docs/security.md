@@ -80,6 +80,9 @@ that browser for a year of disuse or until **Lock this device**.
   few question-only `POST`s (an answer, a download size, a prediction) are open to guests.
 - Any device may set a PIN while there is none. Changing or removing it needs an unlocked
   device and the PIN. A new PIN, or **Lock every other device**, locks the rest.
+- A new device is let in only by typing the PIN on it. No unlocked device can let another
+  in: there is no link, code or approval for that, and an unlocked device's cookie is
+  never handed to another (the owner's decision of 7 December 2026, held by a test).
 - Wrong PINs when unlocking, per address (IPv6 per /64): five, then one a minute; and
   from all addresses together, thirty, then one a minute. 4 to 12 digits. While the
   thirty are spent, every device not yet unlocked is told "Too many wrong PINs on this
