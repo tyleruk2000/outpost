@@ -138,15 +138,19 @@ results says which way they were found ("found by words and by meaning").
 - A result found both ways scores more than by its words alone.
 - A result found by meaning alone says **Similar in meaning**, and always comes after every
   result holding all your words: when the words find plenty these wait below them, and
-  when the words find little up to eight follow. Contacts are never found by meaning
+  when the words find little, up to eight that pass the similarity checks follow. Contacts are never found by meaning
   alone. The model finds something near any question, nonsense included, so these are
   only as good as it is.
 - When no word you typed is in your library at all ("asdfghjkl") and nothing is close in
-  meaning, the screen says **Nothing matches** and offers **Show N loosely related
-  pages** instead of listing them. **By meaning** always lists them.
+  meaning, the screen says **Nothing matches**. If any results passed the earlier
+  similarity checks but were held back by this rule, it offers **Show N loosely related
+  pages** instead of listing them. If none passed, there is no count or button.
 - When no result holding all your words is itself close in meaning, as for nonsense with a
   real word in it ("skibidi toilet"), a result found by meaning alone must be plainly close
-  to be listed; a mistyped word ("purifiy water") still finds its pages that way.
+  to be listed; a mistyped word ("purifiy water") can still find its pages that way.
+  A useful paraphrase can also fall below this threshold. **By meaning** bypasses these
+  hybrid similarity checks, so it can show results even when **Best of both** is empty.
+  It also shows weak matches; check the passage rather than treating proximity as relevance.
 - For a first aid or medical question, a trusted source holding all your words, with one of
   them in its title, a heading or a tag, whose passage means the same as the question comes
   first, and says "means the same". A whole book that mentions the word on one page does not.
