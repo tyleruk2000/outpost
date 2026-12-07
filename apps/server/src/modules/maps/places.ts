@@ -321,6 +321,13 @@ function fold(text: string): string {
   return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 }
 
+/** What is said when an address is answered with its postcode: why, and what else is shown. */
+function addressNotice(postcode: string, street: string | undefined, numbered: boolean): string {
+  const shown = `the postcode ${postcode}, which is a few addresses${street ? `, and ${street} nearby` : ""}`;
+  if (numbered) return `House numbers are not in the place names installed; showing ${shown}.`;
+  return street ? `Showing ${shown}.` : `Nothing of that name is in the place names installed near ${postcode}; showing ${shown}.`;
+}
+
 /** How far from an address's postcode a street of the address's name may be and still be taken for its street. */
 const ADDRESS_REACH_METERS = 2_000;
 
@@ -715,9 +722,7 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
           coordinate: null,
           places: rows.slice(0, limit).map(toDto),
           ...(credits.length > 0 ? { credits } : {}),
-          notice: `House numbers are not in the place names installed; showing the postcode ${code.name}, which is a few addresses${
-            streets.length > 0 ? `, and ${streets[0]!.name} nearby` : ""
-          }.`,
+          notice: addressNotice(code.name, streets[0]?.name, /(^|[\s,])\d+[a-z]?([\s,]|$)/i.test(address.rest)),
         };
       }
     }

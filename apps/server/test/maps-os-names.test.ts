@@ -435,6 +435,13 @@ describe("searching OS Open Names", () => {
     expect(named.notice).toMatch(/showing the postcode SY23 3BY, which is a few addresses, and Ffordd Caradog nearby\.$/);
     // A street of the same name far from the postcode is not the address's street.
     expect((await search("3 Ffordd Caradog, LA22 9DB")).places.map((place) => place.name)).toEqual(["LA22 9DB"]);
+    // With no house number typed, nothing is said of house numbers.
+    expect((await search("Mill Brow, LA22 9DB")).notice).toBe(
+      "Nothing of that name is in the place names installed near LA22 9DB; showing the postcode LA22 9DB, which is a few addresses.",
+    );
+    expect((await search("Ffordd Caradog SY23 3BY")).notice).toBe(
+      "Showing the postcode SY23 3BY, which is a few addresses, and Ffordd Caradog nearby.",
+    );
     // A postcode that is not held leaves the search as it was.
     expect((await search("1 High Street, Belfast BT1 1AA")).notice ?? "").not.toMatch(/House numbers/);
   });
