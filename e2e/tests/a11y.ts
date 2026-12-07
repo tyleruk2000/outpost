@@ -34,10 +34,11 @@ async function obscuredOnlyByWhereItRests(page: Page, rule: string, target: stri
 }
 
 /**
- * Long text is drawn a section at a time (`content-visibility: auto`, the reader and the guides). Chromium
- * leaves a section that is out of sight with the styles it had when last drawn, so after the theme changes
- * axe read the light theme's ink there against the dark page (1.02:1). A person scrolling to it sees it drawn
- * in the new theme; so are the sections here, for the check only, and put back after.
+ * Long text is drawn a section at a time (`content-visibility: auto`, the reader and the guides). A section out
+ * of sight is not laid out, so axe could not measure its text; the sections are drawn here, for the check only,
+ * and put back after. (The light theme's ink axe once read in such a section in the dark theme, 1.02:1, was the
+ * app's: a transition Chromium does not run out of sight. The reduced-motion rule in styles/base.css no longer
+ * makes one.)
  */
 async function analyseWithEverySectionDrawn(page: Page) {
   await page.evaluate(() => {

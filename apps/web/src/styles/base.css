@@ -279,7 +279,15 @@
       /* biome-ignore-start lint/complexity/noImportantStyles: a person's reduced-motion setting must win over every component rule */
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      /*
+       * No transition at all, rather than a very short one. Every element's transition-property is `all`
+       * unless a rule says otherwise, so any duration above zero here made every element transition every
+       * property that changed. Chromium does not run a transition inside a section that is out of sight
+       * (`content-visibility: auto`), so after a change of theme such a section kept the old theme's ink
+       * until it was next drawn, and the accessibility check read light ink on the dark page (1.02:1).
+       */
+      transition-duration: 0s !important;
+      transition-delay: 0s !important;
       scroll-behavior: auto !important;
       /* biome-ignore-end lint/complexity/noImportantStyles: end of the reduced-motion override */
     }
