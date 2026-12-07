@@ -31,14 +31,34 @@ export interface EraseResult {
 
 const sleep = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-/** `wal_checkpoint(TRUNCATE)` until it is not kept busy by a reader, waiting longer each time; false if it never was. */
+/**
+ * Folds the write-ahead log into the database and empties it, without ever making the
+ * server's own writes wait on it for long.
+ *
+ * A TRUNCATE checkpoint takes the write lock first and then, still holding it, waits (for as
+ * long as the connection's busy timeout) for every reader on an older snapshot to finish,
+ * copies the log in and syncs. With the erase's busy timeout of 10 seconds and something
+ * reading, that held the lock for longer than the server's 5 seconds, and a job's end could
+ * not be written (a Raspberry Pi, 7 December 2026). So the log is copied in first with a
+ * PASSIVE checkpoint, which takes no write lock and waits for nobody; only the emptying is a
+ * TRUNCATE, with no busy wait at all: kept busy, it gives up at once, lets go of the lock,
+ * and is tried again after the next wait. Returns false if it never got through.
+ */
 export function emptyLog(db: InstanceType<typeof Database>, waits: number[] = [0, 50, 200, 500, 1000, 2000]): boolean {
-  for (const wait of waits) {
-    if (wait) sleep(wait);
-    const [row] = db.pragma("wal_checkpoint(TRUNCATE)") as Array<{ busy: number }>;
-    if (!row || row.busy === 0) return true;
+  const busyTimeout = Number(db.pragma("busy_timeout", { simple: true }));
+  try {
+    for (const wait of waits) {
+      if (wait) sleep(wait);
+      db.pragma(`busy_timeout = ${busyTimeout}`);
+      db.pragma("wal_checkpoint(PASSIVE)");
+      db.pragma("busy_timeout = 0");
+      const [row] = db.pragma("wal_checkpoint(TRUNCATE)") as Array<{ busy: number }>;
+      if (!row || row.busy === 0) return true;
+    }
+    return false;
+  } finally {
+    db.pragma(`busy_timeout = ${busyTimeout}`);
   }
-  return false;
 }
 
 export function eraseFile(file: string, options: { mergeIndex: boolean }): EraseResult {

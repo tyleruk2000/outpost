@@ -16,6 +16,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
 import { chunks, searchEntities } from "../../db/schema.ts";
+import { emptyLog } from "../database/erase.ts";
 import { BUILT_IN_MODEL_ID } from "../semantic/built-in-model.ts";
 import { type AlsoIn, type CardSource, cardQuery, collapseSameTitles, firstCard, type SearchCard, waterCard } from "./cards.ts";
 import { type ChunkOptions, chunkSections, type Section } from "./chunker.ts";
@@ -1485,11 +1486,13 @@ export function createSearchService(ctx: AppContext): SearchService {
     logClosed = true;
     if (logTimer) clearTimeout(logTimer);
   });
-  /** `wal_checkpoint(TRUNCATE)`, which does not throw when a reader keeps it from finishing: it says so (`busy`). */
+  /**
+   * Empties the log once, if nothing keeps it from that. Never waits holding the write lock for a reader (which
+   * would hold up this thread and every other writer for the busy timeout): kept busy, it says so and is tried later.
+   */
   function emptyLogNow(): boolean {
     try {
-      const [row] = sqlite.pragma("wal_checkpoint(TRUNCATE)") as Array<{ busy: number }>;
-      return !row || row.busy === 0;
+      return emptyLog(sqlite, [0]);
     } catch {
       return false;
     }

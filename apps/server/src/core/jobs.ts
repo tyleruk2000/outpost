@@ -167,6 +167,26 @@ const LONGEST_WAIT_MS = 2 ** 31 - 1;
 /** How many times in a row the server may stop while a job runs, with no orderly stop, before it is not started again. */
 export const MAX_INTERRUPTIONS = 3;
 
+/**
+ * When the database is busy (another connection holds its write lock for longer than this
+ * one waits, such as an erase in the database worker on a slow SD card), how long before the
+ * runner tries again to write what it could not: 100 ms, doubling, at most 5 s. It also tries
+ * on every other occasion it looks at the queue.
+ */
+export function busyRetryMs(round: number): number {
+  return Math.min(100 * 2 ** Math.max(0, round - 1), 5_000);
+}
+
+/** How a job ended, kept in memory until it is written (see `JobQueue.writeEnds`). */
+interface JobEnd {
+  patch: Partial<typeof jobs.$inferInsert>;
+  event?: { kind: JobEventKind; message?: string | null };
+  /** Written without announcing it, as a stop for shutdown is: put back in the queue for the next start. */
+  quiet?: boolean;
+  /** How many times writing it has failed. */
+  failures: number;
+}
+
 /** Delay before retry `attempt` (1-based): 2s, 4s, 8s … capped at 5 minutes, with jitter. */
 export function retryDelayMs(attempt: number, random: () => number = Math.random): number {
   const base = Math.min(2_000 * 2 ** (attempt - 1), 300_000);
@@ -191,8 +211,21 @@ export class JobQueue {
   private settling = 0;
   /** Set only while a queued job is waiting for a time in the future: its `runAfter`. */
   private timer: { at: number; handle: NodeJS.Timeout } | undefined;
+  /**
+   * Jobs that have ended (their handler returned or threw, their slot is free) whose end
+   * could not yet be written: the database was busy. Written as soon as it can be, and
+   * until then the runner is not idle. A process that stops first leaves the row
+   * "running", and the next start takes it up as it does after a power cut (`start`).
+   */
+  private readonly unrecorded = new Map<string, JobEnd>();
+  /** Set while something could not be written because the database was busy: when to try again. */
+  private busyTimer: NodeJS.Timeout | undefined;
+  /** How many looks in a row found the database busy, for the wait before the next. */
+  private busyRounds = 0;
+  private writingEnds = false;
   private started = false;
   private closing = false;
+  private closed = false;
   private prunedAt = 0;
   /** While set, only this queue starts work; what is queued on the others waits (see `holdFor`). */
   private held: { queue: string; reason: string } | null = null;
@@ -329,6 +362,16 @@ export class JobQueue {
     // Every handler is asked to stop above and answers within moments; the wait is long so
     // that on a loaded machine none is still writing when the database is closed after this.
     await this.whenIdle(15_000);
+    this.closed = true;
+    clearTimeout(this.busyTimer);
+    this.busyTimer = undefined;
+    if (this.unrecorded.size > 0) {
+      // Their rows still say "running": the next start queues them again, as after a power cut.
+      this.log.warn(
+        { jobs: [...this.unrecorded.keys()] },
+        "the database stayed busy, so how these jobs ended was not written; they run again at the next start",
+      );
+    }
   }
 
   enqueue<P extends Record<string, unknown>>(type: string, payload: P, options: EnqueueOptions): JobRow {
@@ -527,7 +570,7 @@ export class JobQueue {
   }
 
   private isIdle(): boolean {
-    if (this.running.size > 0 || this.settling > 0) return false;
+    if (this.running.size > 0 || this.settling > 0 || this.unrecorded.size > 0) return false;
     if (this.closing) return true;
     const waiting = this.db
       .select({ n: sql<number>`count(*)` })
@@ -545,6 +588,9 @@ export class JobQueue {
 
   private stop(id: string, reason: "paused" | "cancelled"): JobRow {
     const job = this.require(id);
+    if (this.unrecorded.has(id)) {
+      throw new AppError("conflict", "This job has just ended; how it ended is written down as soon as the database is free.");
+    }
     if (["succeeded", "failed", "cancelled"].includes(job.state)) {
       if (reason === "cancelled" && job.state === "failed") {
         this.update(id, { state: "cancelled", finishedAt: Date.now() });
@@ -577,21 +623,94 @@ export class JobQueue {
     patch: Partial<typeof jobs.$inferInsert>,
     event?: { kind: JobEventKind; message?: string | null },
   ): JobRow | undefined {
-    const before = patch.state !== undefined ? this.get(id)?.state : undefined;
-    this.db
-      .update(jobs)
-      .set({ ...patch, updatedAt: Date.now() })
-      .where(eq(jobs.id, id))
-      .run();
-    const job = this.get(id);
+    // The change and its step in the history are written together or not at all, so that a write the database
+    // refuses (busy) can simply be tried again. IMMEDIATE takes the write lock first: a deferred one that read
+    // first could be refused at once, without waiting, when another connection had written meanwhile.
+    const job = this.db.transaction(
+      () => {
+        const before = patch.state !== undefined ? this.get(id)?.state : undefined;
+        this.db
+          .update(jobs)
+          .set({ ...patch, updatedAt: Date.now() })
+          .where(eq(jobs.id, id))
+          .run();
+        const row = this.get(id);
+        if (row && patch.state !== undefined && (event || before !== patch.state)) {
+          this.note(id, event?.kind ?? "state", patch.state, event?.message ?? (patch.state === "failed" ? row.error : null));
+        }
+        return row;
+      },
+      { behavior: "immediate" },
+    );
     if (job) {
       if (job.state === "running" && patch.progressCurrent !== undefined) this.recordPace(job);
-      if (patch.state !== undefined && (event || before !== patch.state)) {
-        this.note(id, event?.kind ?? "state", patch.state, event?.message ?? (patch.state === "failed" ? job.error : null));
-      }
       this.announce(job);
     }
     return job;
+  }
+
+  /**
+   * Writes how each ended job ended, if the database lets it, and settles those written.
+   * What it refuses (busy) stays in `unrecorded` and is tried again after a short wait, and
+   * on every look at the queue. Returns the rows it wrote, for `execute` to settle in order.
+   */
+  private writeEnds(): JobRow[] {
+    if (this.writingEnds || this.closed) return [];
+    this.writingEnds = true;
+    const written: JobRow[] = [];
+    try {
+      for (const [id, end] of [...this.unrecorded]) {
+        try {
+          if (end.quiet) {
+            this.db.transaction(
+              () => {
+                this.db
+                  .update(jobs)
+                  .set({ ...end.patch, updatedAt: Date.now() })
+                  .where(eq(jobs.id, id))
+                  .run();
+                this.note(id, end.event?.kind ?? "state", end.patch.state ?? "queued", end.event?.message ?? null);
+              },
+              { behavior: "immediate" },
+            );
+          } else {
+            this.update(id, end.patch, end.event);
+          }
+        } catch (error) {
+          end.failures += 1;
+          if (end.failures === 1) {
+            this.log.error({ job: id, err: error }, "the job runner could not record a job's end; it tries again until it can");
+          }
+          continue;
+        }
+        this.unrecorded.delete(id);
+        if (end.failures > 0) this.log.info({ job: id, tries: end.failures + 1 }, "a job's end was recorded once the database was free");
+        const row = this.get(id);
+        if (row) written.push(row);
+      }
+    } finally {
+      this.writingEnds = false;
+    }
+    if (this.unrecorded.size > 0) this.busy();
+    return written;
+  }
+
+  /** Something could not be written because the database was busy: looks again shortly, writing ends and starting work. */
+  private busy(): void {
+    if (this.busyTimer || this.closed) return;
+    this.busyRounds += 1;
+    this.busyTimer = setTimeout(() => {
+      this.busyTimer = undefined;
+      for (const row of this.writeEnds()) void this.settleIfEnded(row);
+      if (this.closing) this.wakeIfIdle();
+      else this.pump();
+    }, busyRetryMs(this.busyRounds));
+    this.busyTimer.unref();
+  }
+
+  private async settleIfEnded(row: JobRow): Promise<void> {
+    if (["succeeded", "failed", "cancelled"].includes(row.state)) await this.settle(row);
+    else this.wakeIfIdle();
   }
 
   private announce(job: JobRow): void {
@@ -623,6 +742,20 @@ export class JobQueue {
 
   private pump(): void {
     if (!this.started || this.closing) return;
+    // Ends the database refused before are written first: the work they free comes next.
+    for (const row of this.writeEnds()) void this.settleIfEnded(row);
+    try {
+      this.pumpOnce();
+      if (this.unrecorded.size === 0) this.busyRounds = 0;
+    } catch (error) {
+      // Called from timers and after every job: a write the database refuses here (busy) must not escape, and is
+      // looked at again shortly.
+      this.log.warn({ err: error }, "the job runner could not look at the queue; it looks again shortly");
+      this.busy();
+    }
+  }
+
+  private pumpOnce(): void {
     const now = Date.now();
     const waitingBefore = this.memoryWaits;
     this.memoryWaits = new Map();
@@ -664,7 +797,8 @@ export class JobQueue {
   }
 
   private start1(job: JobRow, heavy: boolean): void {
-    this.execute(job, heavy).catch((error) => this.log.error({ job: job.id, err: error }, "the job runner could not record a job's end"));
+    // execute does not throw: what it cannot write it keeps and tries again. This is the last net.
+    this.execute(job, heavy).catch((error) => this.log.error({ job: job.id, err: error }, "the job runner failed while running a job"));
   }
 
   /** Whether a job counts as heavy: its type is in the list, and its handler does not say this one is not. */
@@ -758,81 +892,132 @@ export class JobQueue {
   private async execute(job: JobRow, heavy: boolean): Promise<void> {
     const handler = this.handlers.get(job.type);
     if (!handler) {
-      this.update(job.id, { state: "failed", error: `No handler for "${job.type}".`, finishedAt: Date.now() });
+      this.unrecorded.set(job.id, {
+        patch: { state: "failed", error: `No handler for "${job.type}".`, finishedAt: Date.now() },
+        failures: 0,
+      });
+      for (const row of this.writeEnds()) await this.settleIfEnded(row);
       return;
     }
     const controller = new AbortController();
     this.running.set(job.id, { controller, queue: job.queue, type: job.type, title: job.title, heavy });
     this.paces.set(job.id, []);
     const attempt = job.attempts + 1;
-    const started = this.update(
-      job.id,
-      {
-        state: "running",
-        attempts: attempt,
-        startedAt: job.startedAt ?? Date.now(),
-        error: null,
-        errorKind: null,
-        ...(job.progressMessage?.startsWith(MEMORY_WAIT_PREFIX) ? { progressMessage: null } : {}),
-      },
-      { kind: "state", message: attempt > 1 ? `Attempt ${attempt} of ${job.maxAttempts}` : null },
-    );
+    let started: JobRow | undefined;
+    try {
+      started = this.update(
+        job.id,
+        {
+          state: "running",
+          attempts: attempt,
+          startedAt: job.startedAt ?? Date.now(),
+          error: null,
+          errorKind: null,
+          ...(job.progressMessage?.startsWith(MEMORY_WAIT_PREFIX) ? { progressMessage: null } : {}),
+        },
+        { kind: "state", message: attempt > 1 ? `Attempt ${attempt} of ${job.maxAttempts}` : null },
+      );
+    } catch (error) {
+      // Its start could not be written (the database busy): it has not started. It stays queued, its slot is let go,
+      // and the queue is looked at again shortly.
+      this.running.delete(job.id);
+      this.paces.delete(job.id);
+      this.log.warn({ job: job.id, err: error }, "a job could not be started, because the database was busy; it starts shortly");
+      this.busy();
+      return;
+    }
 
     let lastWrite = 0;
     let pending: JobProgress | undefined;
     // Once the handler has returned or thrown, progress it still reports (a worker's last message, say) is
     // dropped: the row is settled, and the database may be closed by then.
     let ended = false;
+    /** Whether writing progress has failed already, so that a busy database is logged once, not on every update. */
+    let progressRefused = false;
+    const progressFailed = (error: unknown) => {
+      if (!progressRefused) this.log.warn({ job: job.id, err: error }, "a job's progress could not be written; it is written later");
+      progressRefused = true;
+    };
 
     // Progress now and then, for the rate over time and the time left: bounded however long the job runs.
-    let samples = this.db.select({ n: sql<number>`count(*)` }).from(jobSamples).where(eq(jobSamples.jobId, job.id)).get()?.n ?? 0;
+    let samples = 0;
+    try {
+      samples = this.db.select({ n: sql<number>`count(*)` }).from(jobSamples).where(eq(jobSamples.jobId, job.id)).get()?.n ?? 0;
+    } catch (error) {
+      progressFailed(error);
+    }
     let sampleEvery = SAMPLE_EVERY_MS;
     let lastSample = 0;
     let unit = started?.progressUnit ?? null;
     let stage: string | undefined;
+    /** Only history: a sample the database refuses is left out, never a reason for the job to stop. */
     const sample = (row: JobRow, force: boolean) => {
       const now = Date.now();
       if (!force && now - lastSample < sampleEvery) return;
       lastSample = now;
-      this.db
-        .insert(jobSamples)
-        .values({ jobId: job.id, at: now, current: row.progressCurrent, total: row.progressTotal, unit: row.progressUnit })
-        .run();
-      samples += 1;
-      if (samples > MAX_JOB_SAMPLES) {
-        samples = this.thinSamples(job.id);
-        sampleEvery *= 2;
+      try {
+        this.db
+          .insert(jobSamples)
+          .values({ jobId: job.id, at: now, current: row.progressCurrent, total: row.progressTotal, unit: row.progressUnit })
+          .run();
+        samples += 1;
+        if (samples > MAX_JOB_SAMPLES) {
+          samples = this.thinSamples(job.id);
+          sampleEvery *= 2;
+        }
+      } catch (error) {
+        progressFailed(error);
       }
     };
     if (started) sample(started, true);
 
+    /** Never throws: progress the database refuses (busy) is kept and written with the next. */
     const flush = (force = false) => {
       if (!pending) {
-        const row = force ? this.get(job.id) : undefined;
+        if (!force) return;
+        let row: JobRow | undefined;
+        try {
+          row = this.get(job.id);
+        } catch (error) {
+          progressFailed(error);
+        }
         if (row) sample(row, true);
         return;
       }
+      const update = pending;
       const patch: Partial<typeof jobs.$inferInsert> = {};
-      if (pending.current !== undefined) patch.progressCurrent = Math.round(pending.current);
-      if (pending.total !== undefined) patch.progressTotal = pending.total === null ? null : Math.round(pending.total);
-      if (pending.message !== undefined) patch.progressMessage = pending.message;
-      if (pending.unit !== undefined) patch.progressUnit = pending.unit;
-      const newStage = pending.stage !== undefined && pending.stage !== stage ? pending.stage : undefined;
-      const newUnit = pending.unit !== undefined && pending.unit !== unit;
-      if (pending.unit !== undefined) unit = pending.unit;
+      if (update.current !== undefined) patch.progressCurrent = Math.round(update.current);
+      if (update.total !== undefined) patch.progressTotal = update.total === null ? null : Math.round(update.total);
+      if (update.message !== undefined) patch.progressMessage = update.message;
+      if (update.unit !== undefined) patch.progressUnit = update.unit;
       pending = undefined;
       lastWrite = Date.now();
-      const row = this.update(job.id, patch);
+      let row: JobRow | undefined;
+      try {
+        row = this.update(job.id, patch);
+      } catch (error) {
+        progressFailed(error);
+        // Kept, under anything newer that arrives meanwhile, for the next write.
+        pending = { ...update, ...(pending as JobProgress | undefined) };
+        return;
+      }
       if (!row) return;
+      const newStage = update.stage !== undefined && update.stage !== stage ? update.stage : undefined;
+      const newUnit = update.unit !== undefined && update.unit !== unit;
+      if (update.unit !== undefined) unit = update.unit;
       if (newStage !== undefined) {
         stage = newStage;
-        this.note(job.id, "stage", row.state, newStage);
+        try {
+          this.note(job.id, "stage", row.state, newStage);
+        } catch (error) {
+          progressFailed(error);
+        }
       }
       sample(row, force || newStage !== undefined || newUnit);
     };
 
     const run: JobRun<never> = {
-      job: this.require(job.id),
+      job: started ?? job,
       payload: job.payload as never,
       signal: controller.signal,
       progress: (update) => {
@@ -843,79 +1028,83 @@ export class JobQueue {
       log: this.log.child({ job: job.id, type: job.type }),
     };
 
+    // How the job ended is decided by its handler alone. Writing it down is separate, and is tried until it is
+    // written: a busy database never turns a success into a failure, nor leaves a job "running" that has ended.
+    let end: JobEnd;
     try {
       const result = await handler.run(run);
-      ended = true;
-      flush(true);
-      this.update(job.id, { state: "succeeded", result: result ?? null, finishedAt: Date.now(), interruptions: 0 });
+      end = { patch: { state: "succeeded", result: result ?? null, finishedAt: Date.now(), interruptions: 0 }, failures: 0 };
     } catch (error) {
-      ended = true;
-      flush(true);
-      const reason = controller.signal.aborted ? (controller.signal.reason as StopReason) : undefined;
-      if (reason === "paused") {
-        this.update(job.id, { state: "paused", progressMessage: "Paused" });
-      } else if (reason === "cancelled") {
-        this.update(job.id, {
-          state: "cancelled",
-          finishedAt: Date.now(),
-          ...(error instanceof StoppedWithResult ? { result: error.result } : {}),
-        });
-      } else if (reason === "shutdown") {
-        // Stopped in good order: the run did not fail and was not cut short by a crash, so it uses neither an attempt
-        // nor an interruption. Queued for the next start (written quietly: the server is going down), which tells it
-        // apart from a row still running, left by a process that died.
-        this.db
-          .update(jobs)
-          .set({ state: "queued", attempts: Math.max(0, attempt - 1), updatedAt: Date.now(), progressMessage: "Resuming after restart" })
-          .where(eq(jobs.id, job.id))
-          .run();
-        this.note(job.id, "restarted", "queued", null);
-      } else {
-        const network = classifyNetworkError(error);
-        const permanent = error instanceof PermanentJobError || error instanceof AppError;
-        const kind =
-          error instanceof PermanentJobError
-            ? error.kind
-            : network !== "other"
-              ? network
-              : error instanceof AppError
-                ? error.code
-                : "error";
-        // A failed fetch is said in words a person can act on, not undici's "fetch failed".
-        const said = networkSentence(error, "The site this needs") ?? messageOf(error);
-        if (!permanent && attempt < job.maxAttempts) {
-          const delay = retryDelayMs(attempt);
-          this.log.warn({ job: job.id, attempt, delay, err: messageOf(error) }, "job failed, will retry");
-          this.update(
-            job.id,
-            {
-              state: "queued",
-              runAfter: Date.now() + delay,
-              interruptions: 0,
-              error: said,
-              errorKind: kind,
-              progressMessage: network === "offline" ? "Waiting for a connection" : "Waiting to retry",
-            },
-            { kind: "retry", message: said },
-          );
-        } else {
-          this.log.error({ job: job.id, err: error }, "job failed");
-          this.update(job.id, { state: "failed", error: said, errorKind: kind, finishedAt: Date.now(), interruptions: 0 });
-        }
-      }
+      end = this.endOf(job, attempt, controller.signal, error);
+    }
+    ended = true;
+    flush(true);
+    this.running.delete(job.id);
+    this.paces.delete(job.id);
+    this.unrecorded.set(job.id, end);
+    try {
+      for (const row of this.writeEnds()) await this.settleIfEnded(row);
     } finally {
-      this.running.delete(job.id);
-      this.paces.delete(job.id);
-      const final = this.get(job.id);
-      if (final && ["succeeded", "failed", "cancelled"].includes(final.state)) await this.settle(final);
       this.pump();
       // pump() does nothing during shutdown, but close() is waiting on exactly this.
       if (this.closing) this.wakeIfIdle();
     }
   }
 
+  /** How a job whose handler threw ended: paused, cancelled, stopped for shutdown, to be tried again, or failed. */
+  private endOf(job: JobRow, attempt: number, signal: AbortSignal, error: unknown): JobEnd {
+    const reason = signal.aborted ? (signal.reason as StopReason) : undefined;
+    if (reason === "paused") return { patch: { state: "paused", progressMessage: "Paused" }, failures: 0 };
+    if (reason === "cancelled") {
+      return {
+        patch: { state: "cancelled", finishedAt: Date.now(), ...(error instanceof StoppedWithResult ? { result: error.result } : {}) },
+        failures: 0,
+      };
+    }
+    if (reason === "shutdown") {
+      // Stopped in good order: the run did not fail and was not cut short by a crash, so it uses neither an attempt
+      // nor an interruption. Queued for the next start (written quietly: the server is going down), which tells it
+      // apart from a row still running, left by a process that died.
+      return {
+        patch: { state: "queued", attempts: Math.max(0, attempt - 1), progressMessage: "Resuming after restart" },
+        event: { kind: "restarted" },
+        quiet: true,
+        failures: 0,
+      };
+    }
+    const network = classifyNetworkError(error);
+    const permanent = error instanceof PermanentJobError || error instanceof AppError;
+    const kind =
+      error instanceof PermanentJobError ? error.kind : network !== "other" ? network : error instanceof AppError ? error.code : "error";
+    // A failed fetch is said in words a person can act on, not undici's "fetch failed".
+    const said = networkSentence(error, "The site this needs") ?? messageOf(error);
+    if (!permanent && attempt < job.maxAttempts) {
+      const delay = retryDelayMs(attempt);
+      this.log.warn({ job: job.id, attempt, delay, err: messageOf(error) }, "job failed, will retry");
+      return {
+        patch: {
+          state: "queued",
+          runAfter: Date.now() + delay,
+          interruptions: 0,
+          error: said,
+          errorKind: kind,
+          progressMessage: network === "offline" ? "Waiting for a connection" : "Waiting to retry",
+        },
+        event: { kind: "retry", message: said },
+        failures: 0,
+      };
+    }
+    this.log.error({ job: job.id, err: error }, "job failed");
+    return { patch: { state: "failed", error: said, errorKind: kind, finishedAt: Date.now(), interruptions: 0 }, failures: 0 };
+  }
+
   private async settle(job: JobRow): Promise<void> {
-    this.prune();
+    try {
+      this.prune();
+    } catch (error) {
+      // Only tidying: tried again within the hour.
+      this.log.warn({ err: error }, "old jobs' history could not be pruned");
+    }
     this.settling += 1;
     try {
       await this.handlers.get(job.type)?.onSettled?.(job);

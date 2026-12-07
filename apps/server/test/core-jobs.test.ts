@@ -76,7 +76,7 @@ describe("the job runner", () => {
     await queue.close();
   });
 
-  it("logs a job whose end could not be written, and goes on to the next, with nothing left unhandled", async () => {
+  it("logs a job whose end could not be written, goes on to the next, and writes the end once it can", async () => {
     const errors: Array<[unknown, string]> = [];
     const watched = {
       ...log,
@@ -86,8 +86,8 @@ describe("the job runner", () => {
     open.push(db.sqlite);
     const queue = new JobQueue(db.db, new EventBus(), watched);
     queue.register("work", { queue: "work", access: "anyone", run: async () => ({ ok: true }) });
-    // The database refuses to write how the first job ended, and then how its failure ended
-    // (as a full disk would), and then works again.
+    // The database refuses to write how the first job ended, twice (as a full or busy disk
+    // would), and then works again.
     const writes = queue as unknown as { update(id: string, patch: { state?: string }): void };
     const update = writes.update.bind(queue);
     let refused = 0;
@@ -105,8 +105,12 @@ describe("the job runner", () => {
     expect(refused).toBe(2);
     expect(errors).toContainEqual([
       { job: first.id, err: expect.objectContaining({ message: "database or disk is full" }) },
-      "the job runner could not record a job's end",
+      "the job runner could not record a job's end; it tries again until it can",
     ]);
+    // Logged once, not on every try.
+    expect(errors).toHaveLength(1);
+    // How it ended is not lost: it succeeded, and says so once the write goes through.
+    expect(queue.get(first.id)).toMatchObject({ state: "succeeded", result: { ok: true } });
     expect(queue.get(second.id)).toMatchObject({ state: "succeeded", result: { ok: true } });
     await queue.close();
   });

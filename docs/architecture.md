@@ -53,6 +53,18 @@ concurrency. Rows survive restarts; whatever was running is queued again and res
 from what is on disk. Progress reaches the browser over one server-sent-events stream.
 A Redis-and-workers job server would be the wrong weight for a single node on a Pi.
 
+**A busy database never loses how a job ended.** Another connection (the database
+worker erasing freed space, say) can hold SQLite's write lock for longer than the
+server's busy timeout (5 s). How a job ended is decided by its handler alone and kept in
+memory until written: its slot is freed at once, the write is tried again after 100 ms,
+doubling to at most 5 s, and on every look at the queue, and `whenIdle` and shutdown
+wait for it. Progress and samples the database refuses are written later and never
+fail a job; a job whose start cannot be written stays queued. A process that stops
+before writing an end leaves the row "running", which the next start queues again as
+after a power cut. Heavy passes on other connections never wait for readers while
+holding the write lock (no busy wait on a `TRUNCATE` checkpoint; see
+`modules/database/erase.ts`).
+
 **One server to a data folder.** Before it reads anything in the data folder (a restore
 waiting, migrations, the jobs left running) the server takes SQLite's exclusive lock on
 `instance.lock` there and holds it until it stops (`core/instance-lock.ts`). The

@@ -1025,6 +1025,17 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   kiwix-serve it runs itself, with SIGHUP, until it does. The reader proxy no longer lets the
   browser keep a failure (it kept that "Page not found" for an hour after Kiwix recovered):
   only pages and files are kept.
+- **A task that ends while the database is busy is no longer left "running" for ever.** On
+  a Raspberry Pi with an SD card, a task that finished while the first-start erase ("Erasing
+  what encrypted pages and sheets said") held the database stayed "running" until Outpost
+  was restarted, and Reclaim unused space was refused meanwhile, with nothing said. How a
+  task ended is now kept and written as soon as the database is free (tried again within
+  seconds, and whenever the queue is next looked at); its place in the queue is let go at
+  once; progress that cannot be written is written later and never fails the task; and a
+  task that cannot be marked as started stays queued and starts shortly. Erasing freed space
+  no longer holds the database while it waits for something reading to finish: it folds the
+  write-ahead log in without locking it and gives up the lock at once when kept waiting, so
+  other writes wait at most one short step.
 - Moving documents to another storage location never replaces a file already there. A
   document kept where you put it (a Calibre library added in place, say) has your own
   folder and name, and a file of yours with the same name at the destination used to be
