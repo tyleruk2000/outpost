@@ -150,7 +150,7 @@ test.describe("the household book", () => {
     const surroundings = page.getByRole("radiogroup", { name: "Surroundings" });
     await expect(surroundings.getByRole("radio", { name: "Open ground" })).toHaveAttribute("aria-checked", "true");
     await expect(
-      page.getByText("Where you would be with the handheld: buildings and trees round you take some of the signal."),
+      page.getByText(/where you would be with the handheld\. Buildings and trees round you take some of the signal\./),
     ).toBeVisible();
     await surroundings.getByRole("radio", { name: "Town" }).click();
     await page.getByRole("button", { name: "Save the answers" }).click();

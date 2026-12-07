@@ -1064,7 +1064,8 @@ function BookStep({ answers, set, country }: StepProps & { country: string | nul
             options={SURROUNDINGS_CHOICES.map(({ value, label }) => ({ value, label }))}
           />
           <p className="text-small text-ink-muted">
-            Where you would be with the handheld: buildings and trees round you take some of the signal.
+            For the repeaters' reach on the maps and in the tables: where you would be with the handheld. Buildings and trees round you take
+            some of the signal.
           </p>
         </div>
       ) : null}

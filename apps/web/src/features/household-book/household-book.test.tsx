@@ -718,7 +718,7 @@ describe("what stands round the handheld for the repeaters' reach", () => {
   it("is offered with the repeater pages, on open ground until chosen, with the Maps screen's three choices", () => {
     lastStep({ ...DEFAULT_BOOK_ANSWERS, sections: ["frequencies"] });
     expect(screen.getByRole("radiogroup", { name: "Surroundings" })).toBeTruthy();
-    expect(screen.getByText("Where you would be with the handheld: buildings and trees round you take some of the signal.")).toBeTruthy();
+    expect(screen.getByText(/where you would be with the handheld\. Buildings and trees round you take some of the signal\./)).toBeTruthy();
     expect(checked("Open ground")).toBe("true");
     expect(checked("Houses or trees")).toBe("false");
     expect(checked("Town")).toBe("false");
