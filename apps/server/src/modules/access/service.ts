@@ -193,17 +193,33 @@ export function createAccessService(ctx: AppContext): AccessService {
  * At most `addresses` are remembered. One is forgotten only once it owes no wait, when
  * forgetting it changes nothing; while every one remembered still owes a wait, further
  * addresses share a single count.
+ *
+ * Kept across a restart (`core/held-back.ts`): `snapshot` gives the counts not yet full
+ * again, `restored` takes them back, and `onChange` is told whenever a try is taken or
+ * given back. A count last changed "later" than now (the clock was set back) fills again
+ * from now, so the longest wait is still the time one try takes to come back.
  */
-export function createAttemptLimit(options: { burst?: number; perMinute?: number; addresses?: number } = {}) {
+export type AttemptCounts = Array<[key: string, left: number, at: number]>;
+
+export function createAttemptLimit(
+  options: { burst?: number; perMinute?: number; addresses?: number; restored?: AttemptCounts; onChange?: () => void } = {},
+) {
   const burst = options.burst ?? 5;
   const perMs = (options.perMinute ?? 1) / 60_000;
   const most = options.addresses ?? 1000;
+  const changed = options.onChange ?? (() => {});
   /** The key of the shared count. No address key has a space in it. */
   const SHARED = "(shared count)";
   const held = new Map<string, { left: number; at: number }>();
+  for (const [key, left, at] of options.restored ?? []) {
+    if (held.size > most) break;
+    if (Number.isFinite(left) && Number.isFinite(at)) held.set(key, { left: Math.max(0, Math.min(burst, left)), at });
+  }
   const leftFor = (key: string, now: number) => {
     const entry = held.get(key);
-    return entry ? Math.min(burst, entry.left + (now - entry.at) * perMs) : burst;
+    if (!entry) return burst;
+    if (entry.at > now) entry.at = now;
+    return Math.min(burst, entry.left + (now - entry.at) * perMs);
   };
   const addresses = () => held.size - (held.has(SHARED) ? 1 : 0);
   /** The key a try from this address is counted under. */
@@ -231,11 +247,23 @@ export function createAttemptLimit(options: { burst?: number; perMinute?: number
       if (left < 1) return { wait: secondsFor(left), key: counted, shared };
       held.delete(counted);
       held.set(counted, { left: left - 1, at: now });
+      changed();
       return { wait: 0, key: counted, shared };
     },
     /** Gives back a try, to the count `take` named. */
     refund(counted: string, now = Date.now()): void {
-      if (held.has(counted)) held.set(counted, { left: Math.min(burst, leftFor(counted, now) + 1), at: now });
+      if (!held.has(counted)) return;
+      held.set(counted, { left: Math.min(burst, leftFor(counted, now) + 1), at: now });
+      changed();
+    },
+    /** The counts that are not full again, to keep across a restart. */
+    snapshot(now = Date.now()): AttemptCounts {
+      const kept: AttemptCounts = [];
+      for (const key of held.keys()) {
+        const left = leftFor(key, now);
+        if (left < burst) kept.push([key, left, now]);
+      }
+      return kept;
     },
     /** How many counts are kept. */
     size(): number {

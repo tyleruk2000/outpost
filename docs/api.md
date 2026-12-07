@@ -112,7 +112,8 @@ saying what it had done. Queues are listed in
 
 Types: `access.ts`. Unlocking sets the `outpost_device` cookie (`HttpOnly`,
 `SameSite=Strict`); a script unlocks once and sends it back. Five wrong PINs from an
-address (an IPv6 /64), then one a minute, then `429 too_many`.
+address (an IPv6 /64), then one a minute, then `429 too_many`. The counts survive a
+restart.
 
 | Method and path | Purpose |
 | --- | --- |

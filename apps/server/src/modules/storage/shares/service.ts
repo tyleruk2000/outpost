@@ -31,10 +31,12 @@ import {
   shareHostKind,
 } from "@outpost/shared";
 import { and, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
 import { canonicalAddress } from "../../../core/address-key.ts";
 import type { AppContext } from "../../../core/context.ts";
 import { AppError, badRequest, conflict, notFound } from "../../../core/errors.ts";
 import { isInside } from "../../../core/fs-safe.ts";
+import { openHeldBackFile } from "../../../core/held-back.ts";
 import { newId } from "../../../core/ids.ts";
 import { downloads, networkShares } from "../../../db/schema.ts";
 import { type HostLookup, localName, lookupHost, type PortProbe, probePort, resolveShareHost, urlHost } from "./address.ts";
@@ -50,6 +52,15 @@ import {
   unmountVolume,
 } from "./commands.ts";
 import { createGuessLimit, type GuessOutcome, type GuessTry, shareUserKey } from "./guesses.ts";
+
+/** What is kept of the counts across a restart, in `<data>/held-back/share-passwords.json` (`core/held-back.ts`). */
+const keptGuess = z.tuple([z.string().max(600), z.number(), z.number(), z.number()]);
+const keptGuessesSchema = z.object({
+  users: z.array(keptGuess).max(2000),
+  shared: z.array(keptGuess).max(200),
+  known: z.array(z.tuple([z.string().max(600), z.number()])).max(1000),
+});
+
 import { detectHost, shareHostMode } from "./host.ts";
 import { listServerShares, pickDiskShares, type ShareLister } from "./smb-list.ts";
 
@@ -183,8 +194,11 @@ export function createSharesService(ctx: AppContext, overrides: Partial<SharesDe
   // file server through it, and could lock the real owner's account on that server.
   // The count is per server and user, whichever way the password was tried: looking at
   // a server's shares and connecting one of them draw on the same five tries.
-  // The rules are in guesses.ts.
-  const guesses = createGuessLimit();
+  // The rules are in guesses.ts. The counts are kept across a restart, written as they change.
+  const keptGuesses = openHeldBackFile(ctx, "share-passwords.json", keptGuessesSchema);
+  let guessesChanged = () => {};
+  const guesses = createGuessLimit({ restored: keptGuesses.restored ?? undefined, onChange: () => guessesChanged() });
+  guessesChanged = keptGuesses.keep(() => guesses.snapshot());
   /**
    * Takes a try at this user's password, or refuses without reaching the server while their
    * tries are held back. Counted by the address the server resolved to and is reached at,

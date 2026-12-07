@@ -36,6 +36,7 @@ import { MAC_HELPER } from "../src/modules/storage/shares/mac-helper.ts";
 import { keepLookingForShares } from "../src/modules/storage/shares/routes.ts";
 import type { ListedShare, ShareLister } from "../src/modules/storage/shares/smb-list.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { tempDir } from "./temp.ts";
 
 const PASSWORD = "hunter2 \"quoted\" back\\slash $(id) `id` 'single'";
 
@@ -222,8 +223,8 @@ afterEach(async () => {
 });
 
 /** A server that believes it is a Mac, wired to the pretend one. */
-async function macApp(options: { password?: string; shares?: string[]; env?: Record<string, string> } = {}) {
-  app = await createTestApp(options.env);
+async function macApp(options: { password?: string; shares?: string[]; env?: Record<string, string>; dir?: string } = {}) {
+  app = await createTestApp(options.env, options.dir);
   const mac = fakeMac(path.join(app.dir, "storage"), options);
   const deps = app.ctx.services.shares.deps;
   deps.mode = "macos";
@@ -1101,6 +1102,110 @@ describe("holding back wrong passwords", () => {
     const forms = ["walker", "WALKER", "walker@nas", "Walker@WORKGROUP", "walker.", "ｗａｌｋｅｒ"];
     expect(new Set(forms.map(shareUserKey)).size).toBe(1);
     expect(shareUserKey("walker2")).not.toBe(shareUserKey("walker"));
+  });
+
+  it("carries its counts, and who has signed in, into a new limit", () => {
+    const limit = createGuessLimit({ most: 2 });
+    limit.take(S, "walker", 0).settle("right", 0);
+    wrongTimes(limit, "held", 6, 0);
+    wrongTimes(limit, "once", 1, 0);
+    const again = createGuessLimit({ most: 2, restored: limit.snapshot(1000) });
+    expect(again.take(S, "held", 1000).wait).toBe(59);
+    // "once" still has four left, not five.
+    for (let i = 0; i < 4; i += 1) again.take(S, "once", 1000).settle("wrong", 1000);
+    expect(again.take(S, "once", 1000).wait).toBe(60);
+    // walker is still known, so counted on their own though the table is full.
+    expect(again.take(S, "walker", 1000).wait).toBe(0);
+  });
+
+  it("writes a try still unanswered as wrong, so a hard stop while the server is asked counts it", () => {
+    const limit = createGuessLimit();
+    wrongTimes(limit, "a", 4, 0);
+    limit.take(S, "a", 0);
+    const again = createGuessLimit({ restored: limit.snapshot(0) });
+    expect(again.take(S, "a", 0).wait).toBe(60);
+  });
+
+  it("keeps nothing for a user whose count is clear", () => {
+    const limit = createGuessLimit();
+    wrongTimes(limit, "a", 3, 0);
+    limit.take(S, "a", 0).settle("right", 0);
+    expect(limit.snapshot(0).users).toEqual([]);
+  });
+
+  it("never holds a user back for longer than the wait they earned when the clock goes backwards", () => {
+    const limit = createGuessLimit();
+    wrongTimes(limit, "a", 5, 1_800_000_000_000);
+    const kept = limit.snapshot(1_800_000_000_000);
+    const yearBefore = 1_800_000_000_000 - 365 * 24 * 3_600_000;
+    expect(limit.take(S, "a", yearBefore).wait).toBe(60);
+    expect(limit.take(S, "a", yearBefore + 60_000).wait).toBe(0);
+    // The same after a restart.
+    expect(createGuessLimit({ restored: kept }).take(S, "a", yearBefore).wait).toBe(60);
+  });
+
+  it("restores no more than it would ever keep from a file grown by hand", () => {
+    const users = Array.from({ length: 5000 }, (_, i) => [`${S}/u${i}`, 5, 9e15, 1] as [string, number, number, number]);
+    const limit = createGuessLimit({ most: 10, restored: { users, shared: [], known: [] } });
+    expect(limit.size()).toBeLessThanOrEqual(10);
+    // And the wait it holds is no longer than the wait the count earned.
+    expect(limit.take(S, "u0", 2).wait).toBeLessThanOrEqual(60);
+  });
+});
+
+describe("wrong passwords across a restart", () => {
+  const listBody = (extra: Record<string, unknown> = {}) => ({ server: "nas.local", userName: "walker", password: PASSWORD, ...extra });
+
+  it("keeps a user held back after Outpost restarts, without asking the server", async () => {
+    const dir = tempDir("shares-held-");
+    const now = vi.spyOn(Date, "now");
+    let clock = 1_800_000_000_000;
+    now.mockImplementation(() => clock);
+    try {
+      let { app: first } = await macApp({ dir });
+      for (let guess = 1; guess <= 5; guess += 1) {
+        expect((await first.api("POST", "/api/storage/shares/list", listBody({ password: `guess ${guess}` }))).status).toBe(403);
+      }
+      await first.close();
+      app = undefined;
+
+      const { app: second, mac } = await macApp({ dir });
+      first = second;
+      const held = await second.api("POST", "/api/storage/shares/list", listBody());
+      expect(held.status).toBe(403);
+      expect(held.body.error.details).toEqual({ reason: "wrong_password", retryAfterSeconds: 60 });
+      expect((await second.api("POST", "/api/storage/shares", connectBody())).status).toBe(403);
+      // The file server never heard either.
+      expect(mac.state.listed).toHaveLength(0);
+      expect(mac.state.calls.filter((call) => call.file === "/usr/bin/osascript")).toHaveLength(0);
+      clock += 60_000;
+      expect((await second.api("POST", "/api/storage/shares/list", listBody())).status).toBe(200);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("holds a user back no longer than the wait they earned when the clock is set backwards across a restart", async () => {
+    const dir = tempDir("shares-held-");
+    const now = vi.spyOn(Date, "now");
+    let clock = 1_800_000_000_000;
+    now.mockImplementation(() => clock);
+    try {
+      const { app: first } = await macApp({ dir });
+      for (let guess = 1; guess <= 5; guess += 1)
+        await first.api("POST", "/api/storage/shares/list", listBody({ password: `guess ${guess}` }));
+      await first.close();
+      app = undefined;
+
+      clock -= 365 * 24 * 3_600_000;
+      const { app: second } = await macApp({ dir });
+      const held = await second.api("POST", "/api/storage/shares/list", listBody());
+      expect(held.body.error.details.retryAfterSeconds).toBeLessThanOrEqual(60);
+      clock += 60_000;
+      expect((await second.api("POST", "/api/storage/shares/list", listBody())).status).toBe(200);
+    } finally {
+      now.mockRestore();
+    }
   });
 });
 

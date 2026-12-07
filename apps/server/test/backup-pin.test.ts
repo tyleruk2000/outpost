@@ -194,4 +194,51 @@ describe("backups and the household PIN", () => {
     expect((await target.api("GET", "/api/access", undefined, { headers: { cookie: hereDevice } })).body.access.canChange).toBe(true);
     expect((await target.api("POST", "/api/access/unlock", { pin: "1357" })).status).toBe(403);
   });
+
+  it("holds no count of wrong PINs, and a restore neither brings one in nor clears the one here", async () => {
+    const dir = tempDir("backup-pin-held-");
+    let app = await createTestApp({}, dir, { voacapData: false });
+    const unlocked = cookieFrom((await app.api("POST", "/api/access/pin", { pin: "2468" })).headers);
+    // Wrong PINs before the backup is made: they must not travel in it.
+    for (let i = 0; i < 5; i += 1) await app.api("POST", "/api/access/unlock", { pin: "0000" }, { remoteAddress: "192.168.1.40" });
+    const response = await get(app, "/api/backup/download", unlocked);
+    expect(response.statusCode).toBe(200);
+    const file = path.join(tempDir("backup-pin-"), "b.zip");
+    fs.writeFileSync(file, response.rawPayload);
+    const names = await entryNames(file);
+    expect(names).toContain("outpost.db");
+    expect(names.some((name) => name.includes("held-back"))).toBe(false);
+    expect(response.rawPayload.includes("192.168.1.40")).toBe(false);
+    // Wrong PINs after it was made, from another address: the restore must not clear them.
+    for (let i = 0; i < 5; i += 1) await app.api("POST", "/api/access/unlock", { pin: "0000" }, { remoteAddress: "192.168.1.41" });
+    const staged = await app.app.inject({
+      method: "POST",
+      url: "/api/backup/restore",
+      headers: { host: "localhost", "x-outpost-request": "1", "content-type": "application/zip", cookie: unlocked },
+      payload: fs.readFileSync(file),
+    });
+    expect(staged.statusCode, staged.body).toBe(200);
+    await app.app.close();
+    app = await createTestApp({}, dir, { voacapData: false });
+    apps.push(app);
+    expect((await app.api("POST", "/api/access/unlock", { pin: "2468" }, { remoteAddress: "192.168.1.41" })).status).toBe(429);
+    expect((await app.api("POST", "/api/access/unlock", { pin: "2468" }, { remoteAddress: "192.168.1.40" })).status).toBe(429);
+    expect((await app.api("POST", "/api/access/unlock", { pin: "2468" }, { remoteAddress: "192.168.1.42" })).status).toBe(200);
+  });
 });
+
+async function entryNames(zipFile: string): Promise<string[]> {
+  const { zip } = await openBackup(zipFile);
+  const names: string[] = [];
+  await new Promise<void>((resolve, reject) => {
+    zip.on("error", reject);
+    zip.on("end", resolve);
+    zip.on("entry", (entry) => {
+      names.push(entry.fileName);
+      zip.readEntry();
+    });
+    zip.readEntry();
+  });
+  zip.close();
+  return names;
+}

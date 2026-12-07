@@ -20,6 +20,7 @@ import { z } from "zod";
 import { limitKey } from "../../core/address-key.ts";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
+import { openHeldBackFile } from "../../core/held-back.ts";
 import { type AccessService, createAccessService, createAttemptLimit, DEVICE_COOKIE, DEVICE_DAYS } from "./service.ts";
 
 export type { AccessService } from "./service.ts";
@@ -86,6 +87,15 @@ const OVERALL = "all";
 const RIGHT_LATELY_MS = 30 * 24 * 60 * 60 * 1000;
 const RIGHT_LATELY_ADDRESSES = 200;
 
+/** What is kept of the counts across a restart, in `<data>/held-back/pin.json` (`core/held-back.ts`). */
+const counts = z.array(z.tuple([z.string().max(200), z.number(), z.number()])).max(2000);
+const keptCounts = z.object({
+  byAddress: counts,
+  byDevice: counts,
+  overall: counts,
+  rightLately: z.array(z.tuple([z.string().max(200), z.number()])).max(2000),
+});
+
 const pin = z.string().regex(PIN_PATTERN, "A PIN is 4 to 12 digits.");
 const setBody = z.object({ pin, current: z.string().max(64).optional() }).strict();
 const unlockBody = z.object({ pin: z.string().max(64) }).strict();
@@ -117,11 +127,20 @@ function setCookie(request: FastifyRequest, reply: FastifyReply, token: string |
 export async function registerAccess(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const access = createAccessService(ctx);
   ctx.services.access = access;
-  // The rules are in docs/security.md.
-  const byAddress = createAttemptLimit();
+  // The rules are in docs/security.md. The counts are kept across a restart, written as they change.
+  const kept = openHeldBackFile(ctx, "pin.json", keptCounts);
+  let changed = () => {};
+  const onChange = () => changed();
+  const byAddress = createAttemptLimit({ restored: kept.restored?.byAddress, onChange });
   /** Changing or removing the PIN, by the unlocked device's token hash: at most a few hundred devices. */
-  const byDeviceCount = createAttemptLimit();
-  const overall = createAttemptLimit({ burst: OVERALL_BURST, perMinute: OVERALL_PER_MINUTE, addresses: 1 });
+  const byDeviceCount = createAttemptLimit({ restored: kept.restored?.byDevice, onChange });
+  const overall = createAttemptLimit({
+    burst: OVERALL_BURST,
+    perMinute: OVERALL_PER_MINUTE,
+    addresses: 1,
+    restored: kept.restored?.overall,
+    onChange,
+  });
 
   // ── The one check, for every route ──
 
@@ -157,18 +176,31 @@ export async function registerAccess(app: FastifyInstance, ctx: AppContext): Pro
 
   /**
    * Addresses (by `limitKey`) that gave the right PIN in the last 30 days, newest last,
-   * the newest 200 only. Kept in memory. Nobody is on it without having typed the PIN.
+   * the newest 200 only. Kept with the counts. Nobody is on it without having typed the PIN.
+   * A time "later" than now (the clock was set back) counts from now.
    */
   const rightAt = new Map<string, number>();
+  for (const [address, at] of (kept.restored?.rightLately ?? []).slice(-RIGHT_LATELY_ADDRESSES)) rightAt.set(address, at);
   const rightLately = (address: string, now = Date.now()) => {
     const at = rightAt.get(address);
-    return at !== undefined && now - at < RIGHT_LATELY_MS;
+    if (at !== undefined && at > now) rightAt.set(address, now);
+    return at !== undefined && now - Math.min(at, now) < RIGHT_LATELY_MS;
   };
   function rememberRight(address: string, now = Date.now()): void {
     rightAt.delete(address);
     rightAt.set(address, now);
     while (rightAt.size > RIGHT_LATELY_ADDRESSES) rightAt.delete(rightAt.keys().next().value!);
+    changed();
   }
+  changed = kept.keep(() => {
+    const now = Date.now();
+    return {
+      byAddress: byAddress.snapshot(now),
+      byDevice: byDeviceCount.snapshot(now),
+      overall: overall.snapshot(now),
+      rightLately: [...rightAt].filter(([address]) => rightLately(address, now)),
+    };
+  });
   function inTurn<T>(work: () => Promise<T>): Promise<T> {
     const next = turn.then(work);
     turn = next.then(

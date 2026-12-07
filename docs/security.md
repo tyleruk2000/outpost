@@ -85,8 +85,8 @@ that browser for a year of disuse or until **Lock this device**.
   thirty are spent, every device not yet unlocked is told "Too many wrong PINs on this
   network" and waits, the right PIN included; devices already unlocked carry on as
   before, and can still change or remove the PIN or **Lock every other device**. An
-  address that gave the right PIN in the last 30 days (the newest 200 are remembered, in
-  memory) is not held to the thirty, only to its own five-then-one-a-minute, so a
+  address that gave the right PIN in the last 30 days (the newest 200 are remembered) is
+  not held to the thirty, only to its own five-then-one-a-minute, so a
   household device locked by a new PIN or by **Lock every other device** can still unlock.
 - Wrong PINs when changing or removing the PIN are counted by the unlocked device (five,
   then one a minute), not by address and not against the thirty.
@@ -94,8 +94,19 @@ that browser for a year of disuse or until **Lock this device**.
   are checked one at a time, so PINs sent at once count the same as PINs sent one after
   another. At most 16 wait to be checked, and two from one address or device; more are
   refused uncounted ("Outpost is busy checking PINs"). Up to 1,000 addresses are counted
-  each; beyond that, while all of those still owe a wait, the rest share one count. The
-  counts are kept in memory: a restart starts them again.
+  each; beyond that, while all of those still owe a wait, the rest share one count.
+- The counts survive a restart, a crash and a power cut: they are written to
+  `<data>/held-back/pin.json` (0600) as each try is taken, before the PIN is checked, with
+  the addresses that gave the right PIN lately, and handed to the disk at once, or within
+  a second during a burst of tries (so a power cut loses at most that second). Only counts not yet full again are
+  written, so the file holds the last few minutes' wrong tries and at most 200 addresses
+  besides. It is not in the database: never in a backup or on a portable drive, and a
+  restore leaves it as it is, so a backup neither brings in another machine's counts nor
+  clears the ones here. A count last changed "later" than the clock now says (the clock
+  was set back) fills again from now, so a clock set back holds nobody for more than the
+  minute a try takes to come back; set forward, the counts fill, as they would with the
+  time passed. Only this computer can set the clock. A file that cannot be read is
+  started again empty, with a warning in the log.
 - Stored as a salted scrypt hash; unlocked devices as the SHA-256 of a token in an
   `HttpOnly`, `SameSite=Strict` cookie (`Secure` over HTTPS). Neither is put in a backup,
   automatic or downloaded, nor on a portable drive; restore keeps this installation's and
@@ -786,8 +797,9 @@ every file matching its checksum. It is applied at the next start, keeping the r
 data in a dated folder. It restores the database, attachments, extracted text and board
 files only. Catalogue manifests in it are ignored; unfinished jobs and remembered shares
 are deleted; the mesh set-up is replaced by this one's. So a backup from elsewhere cannot
-start work, connect to a server or broker, or open a radio or port. The mesh passwords and
-`reader-token` are never in a backup.
+start work, connect to a server or broker, or open a radio or port. The mesh passwords,
+`reader-token` and the counts of wrong PINs and share passwords (`held-back/`) are never
+in a backup, and a restore leaves the counts here as they are.
 
 #### Who may restore and who may delete backups
 
@@ -982,6 +994,12 @@ use this.**
   count for that server (up to 64 servers, then one for the rest), which only a wait
   lifts: a right password for one user does not clear it. A user who has given the right
   password on a server in the last 30 days (the newest 200) is always counted on their own.
+  The counts, and who signed in lately, survive a restart, a crash and a power cut (as
+  for PINs, a burst is handed to the disk within a second), in
+  `<data>/held-back/share-passwords.json` (0600, never in a backup, left as it is by a
+  restore), written as each try is sent: a try still unanswered is written as a wrong one.
+  A wait is never longer than the one the count earned, counted from now, so a clock set
+  back holds a user for at most that wait (an hour at most), not for the time it went back.
 - **A sign-in is checked, never borrowed**: Outpost checks the password itself and makes
   macOS sign in afresh, because macOS otherwise reuses an existing sign-in.
 - **Listing shares** uses Outpost's own SMB client on the checked address (only an NTLMv2

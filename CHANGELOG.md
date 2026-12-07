@@ -1094,6 +1094,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   not when the server answers, so passwords sent at once are held back as passwords
   sent one after another. The count for a user who is held back, or was wrong within the
   hour, is kept however many other user names are tried; the table of counts stays bounded.
+- Wrong household PINs and wrong network-share passwords were counted in memory only, so
+  restarting Outpost, or waiting for it to restart, started the counts again. They are
+  now written to `held-back/` in the data folder as each try is made, and survive a
+  restart and a power cut. They are never in a backup, and a restore leaves them as they
+  are. A clock set back no longer holds a device or a share user back for longer than the
+  wait they earned (before, setting the clock back an hour could hold a device for an
+  hour).
 - A file in a storage location is never read or written through a folder on its way that
   is a symbolic link leading out of every location (one put on a drive or share, say);
   before, only a link at the file's own name was refused.
