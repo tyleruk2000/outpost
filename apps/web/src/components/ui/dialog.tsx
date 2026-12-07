@@ -8,6 +8,15 @@ export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
+/**
+ * For a dialog's `onInteractOutside`: a press on a message (one of sonner's toasts, which stand outside every dialog
+ * and over them) is the message's own, not a press on the page behind the dialog, so the dialog stays open. The other
+ * half is in base.css: a dialog takes presses away from everything outside it, and a message is given its own back.
+ */
+export function leaveToMessage(event: Event): void {
+  if (event.target instanceof Element && event.target.closest("[data-sonner-toaster]")) event.preventDefault();
+}
+
 const overlay = "fixed inset-0 z-(--z-overlay) bg-overlay data-[state=open]:animate-fade";
 /**
  * Centred on a wide screen. On a phone (under 768 px) a sheet from the foot of the screen, edge to edge, where a thumb
@@ -120,6 +129,7 @@ export function DialogContent({
   className,
   children,
   onCloseAutoFocus,
+  onInteractOutside,
   ...props
 }: Omit<ComponentProps<typeof DialogPrimitive.Content>, "title"> & {
   title: ReactNode;
@@ -147,6 +157,10 @@ export function DialogContent({
         className={cn(panel, "group/dialog overflow-y-auto", width, className)}
         {...props}
         onCloseAutoFocus={focusReturn.onCloseAutoFocus}
+        onInteractOutside={(event) => {
+          leaveToMessage(event);
+          onInteractOutside?.(event);
+        }}
         // With no description the dialog is described by nothing, rather than by its own title read a second time.
         {...(description ? {} : { "aria-describedby": undefined })}
       >

@@ -3,7 +3,7 @@
  * `DialogTrigger`. Radix gives focus back only to a trigger of its own, so when one of
  * them closed, focus fell to the top of the page and a keyboard user lost their place.
  */
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -135,5 +135,49 @@ describe("a dialog on a short screen", () => {
     // The whole dialog scrolls, so that its fields are not left a sliver between header and footer.
     expect(await screen.findByRole("dialog")).toHaveAttribute("data-cramped", "true");
     vi.restoreAllMocks();
+  });
+});
+
+/** A message as sonner puts it on the page: outside every dialog, at the end of the body. */
+function Message({ onHide }: { onHide: () => void }) {
+  return (
+    <section aria-label="Notifications">
+      <ol data-sonner-toaster>
+        <li data-sonner-toast>
+          Nothing is downloaded yet.
+          <button type="button" data-close-button aria-label="Hide this message" onClick={onHide}>
+            ✕
+          </button>
+        </li>
+      </ol>
+    </section>
+  );
+}
+
+describe("a message standing over a dialog", () => {
+  it("takes its own presses: hiding it does not close the dialog under it, and a press on the page behind still does", async () => {
+    const onHide = vi.fn();
+    render(
+      <>
+        <FromButton />
+        <Message onHide={onHide} />
+      </>,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name: "Add location" }));
+    await screen.findByRole("dialog", { name: "Add a storage location" });
+    // The dialog listens for presses outside it a moment after it opens.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    // The dialog hides the rest of the page from assistive technology, the message with it: found by its mark.
+    const hide = document.querySelector<HTMLElement>("[data-sonner-toast] [data-close-button]")!;
+    fireEvent.pointerDown(hide);
+    fireEvent.pointerUp(hide);
+    fireEvent.click(hide);
+    expect(onHide).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("dialog", { name: "Add a storage location" })).toBeInTheDocument();
+
+    // A press anywhere else outside it closes it, as before.
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });

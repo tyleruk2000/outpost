@@ -1015,6 +1015,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **A message over an open sheet or dialog can be closed.** A dialog takes presses away
+  from everything outside it, and messages stand outside every dialog though they are drawn
+  over them: with the Layers sheet open on a phone, a finger on a message's ✕ (location
+  needs HTTPS; no satellite pictures yet) pressed the row of the sheet under it instead, or
+  closed the sheet. A message in sight now keeps its own presses, and pressing it leaves
+  the dialog under it open. Found on the owner's iPhone.
+
 - **Directions no longer says a route "goes outside" a whole country's roads because a
   point is far from a main road.** Since 6 December a point more than about 5 km from a
   kept road counted as outside it: with the United Kingdom's roads kept, Ben Macdui,

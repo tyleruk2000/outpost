@@ -8,7 +8,7 @@ import { ArrowLeft, ChevronRight } from "lucide-react";
 import { Dialog as DialogPrimitive, Popover as PopoverPrimitive } from "radix-ui";
 import { type ComponentProps, type PointerEvent, type ReactNode, type Ref, useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useFocusReturn } from "@/components/ui/dialog";
+import { leaveToMessage, useFocusReturn } from "@/components/ui/dialog";
 import { floating } from "@/components/ui/menu";
 import { cn } from "@/lib/utils";
 
@@ -117,6 +117,8 @@ function FootSheet({ open, onOpenChange, title, back, onCloseAutoFocus, children
           ref={focusReturn.ref}
           aria-describedby={undefined}
           onCloseAutoFocus={focusReturn.onCloseAutoFocus}
+          // A message over the sheet (location needs HTTPS, nothing downloaded yet) is hidden by its own close button, sheet open.
+          onInteractOutside={leaveToMessage}
           className={cn(
             "outpost-touch outpost-map-sheet fixed inset-x-0 bottom-0 z-(--z-dialog) flex max-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] flex-col",
             "rounded-t-[14px] border-t border-border bg-raised pb-[env(safe-area-inset-bottom)] shadow-dialog focus:outline-none data-[state=open]:animate-sheet",

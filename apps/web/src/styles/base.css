@@ -308,6 +308,16 @@
   color: var(--ink-muted);
 }
 /*
+ * A message keeps its own presses while a dialog or a sheet is open. A dialog takes presses away from the page
+ * behind it (pointer-events: none on the body), and the messages are outside it though they stand over it: a
+ * finger on a message's close button pressed whatever lay under it in the sheet instead. Each dialog leaves such a press to
+ * the message (leaveToMessage in components/ui/dialog.tsx). Only a message in sight: sonner keeps those behind the
+ * front three on the page, transparent, and they must not take a press.
+ */
+[data-sonner-toaster][data-sonner-theme][dir] [data-sonner-toast][data-visible="true"] {
+  pointer-events: auto;
+}
+/*
  * The words keep a readable width: where they and the action (Use High contrast, Open the list) do not both fit on
  * one line, the action goes under the words instead of squeezing them into a column a few words wide.
  */

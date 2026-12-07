@@ -25,7 +25,7 @@ import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEf
 import { Notice } from "@/components/page";
 import { PrintNotice } from "@/components/print-notice";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/dialog";
+import { ConfirmDialog, leaveToMessage } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/misc";
 import { PdfStatus, useMadePdf } from "@/features/library/made/pdf-actions";
 import { readStored, writeStored } from "@/features/maps/lib/view";
@@ -143,6 +143,7 @@ export function PrintView({
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Content
+          onInteractOutside={leaveToMessage}
           className="print-sheet fixed inset-0 z-(--z-dialog) flex flex-col bg-surface-strong pt-[env(safe-area-inset-top)] focus:outline-none data-[state=open]:animate-fade"
           data-testid="print-view"
         >
