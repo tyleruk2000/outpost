@@ -70,7 +70,23 @@ export function renderLibrary(books: LibraryBook[]): string {
   return lines.join("\n");
 }
 
-/** Writes the library file in one step, so kiwix-serve never reads half of it. */
+/**
+ * The modification time to give the library file so that kiwix-serve sees a change.
+ *
+ * kiwix-serve 3.8 (`--monitorLibrary`) looks at the file's modification time once a second,
+ * in whole seconds, and reloads only when it is later than the one it last loaded. Two
+ * writes in the same second, with kiwix-serve looking between them, leave it on the first
+ * for good: on a Raspberry Pi a share that stopped answering for a moment at 03:00 was
+ * written away and back 65 ms apart, and kiwix-serve served an empty library for five days.
+ * So every write is dated at least a second after the one before it.
+ */
+async function nextModifiedTime(file: string): Promise<number> {
+  const before = await fs.promises.stat(file).catch(() => undefined);
+  const now = Math.floor(Date.now() / 1000);
+  return before ? Math.max(now, Math.floor(before.mtimeMs / 1000) + 1) : now;
+}
+
+/** Writes the library file in one step, so kiwix-serve never reads half of it, and so that it always notices. */
 export async function writeLibrary(file: string, books: LibraryBook[]): Promise<boolean> {
   const next = renderLibrary(books);
   const current = await fs.promises.readFile(file, "utf8").catch(() => undefined);
@@ -79,8 +95,20 @@ export async function writeLibrary(file: string, books: LibraryBook[]): Promise<
   const temporary = `${file}.tmp`;
   // kiwix-serve runs as a different user in its own container and must be able to read this.
   await fs.promises.writeFile(temporary, next, { mode: 0o644 });
+  const at = await nextModifiedTime(file);
+  await fs.promises.utimes(temporary, at, at);
   await fs.promises.rename(temporary, file);
   return true;
+}
+
+/**
+ * Has kiwix-serve load the library file again, unchanged: dates it a second later, which
+ * `--monitorLibrary` takes for a new library. The only way to ask a kiwix-serve in another
+ * container; one Outpost runs itself is sent SIGHUP as well (server.ts).
+ */
+export async function touchLibrary(file: string): Promise<void> {
+  const at = await nextModifiedTime(file);
+  await fs.promises.utimes(file, at, at);
 }
 
 const ZIM_MAGIC = 0x044d495a;

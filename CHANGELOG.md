@@ -1013,6 +1013,18 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- Kiwix could serve an empty catalogue for days while it answered, its container was
+  healthy and Outpost called every reference collection ready, so the reader said "Page not
+  found" and the dictionary suggested nothing. A network share that missed its check at
+  03:00 had the library file written without its archives and with them again in the same
+  second, and kiwix-serve, which compares the file's time in whole seconds, loaded the first
+  and missed the second. Each write is now dated at least a second after the last. A
+  collection is ready only when Kiwix's catalogue holds it; when it does not, the reader
+  and the Kiwix status say so ("Kiwix is running but is not serving this collection") and
+  Outpost asks Kiwix to load its library again, by dating the file later and, for a
+  kiwix-serve it runs itself, with SIGHUP, until it does. The reader proxy no longer lets the
+  browser keep a failure (it kept that "Page not found" for an hour after Kiwix recovered):
+  only pages and files are kept.
 - Moving documents to another storage location never replaces a file already there. A
   document kept where you put it (a Calibre library added in place, say) has your own
   folder and name, and a file of yours with the same name at the destination used to be

@@ -427,6 +427,30 @@ describe("the reader proxy", () => {
     expect(kiwix.requests.at(-1)!.headers.cookie).toBeUndefined();
   });
 
+  it("lets the browser keep pages for an hour, but never a failure (outpost-je5e)", async () => {
+    const { app } = await setup();
+    // A page, a file and a redirect are kept.
+    for (const url of [`/kiwix/open/content/${BOOK}/Bowline`, `/kiwix/open/content/${BOOK}/image.webp`, `/kiwix/open/content/${BOOK}`]) {
+      expect((await get(app, url)).headers["cache-control"], url).toBe("private, max-age=3600");
+    }
+    // kiwix-serve's "Page not found" while it had lost its library was kept for an hour after it recovered.
+    const missing = await get(app, `/kiwix/open/content/${BOOK}/No_such_page`);
+    expect(missing.statusCode).toBe(404);
+    expect(missing.headers["cache-control"]).toBe("no-store");
+    const secret = readerSecret(app.ctx.config.dataDir);
+    expect((await get(app, `/kiwix/${secret}/content/${BOOK}/No_such_page`)).headers["cache-control"]).toBe("no-store");
+    // HEAD the same.
+    const head = await app.app.inject({ method: "HEAD", url: `/kiwix/open/content/${BOOK}/No_such_page`, headers: { host: "localhost" } });
+    expect(head.headers["cache-control"]).toBe("no-store");
+  });
+
+  it("never lets the browser keep the answer when kiwix-serve cannot be reached", async () => {
+    const { app } = await setup({ OUTPOST_KIWIX_URL: "http://127.0.0.1:9" });
+    const response = await get(app, `/kiwix/open/content/${BOOK}/Bowline`);
+    expect(response.statusCode).toBe(502);
+    expect(response.headers["cache-control"]).toBe("no-store");
+  });
+
   it("keeps redirects inside the proxy", async () => {
     const { app } = await setup();
     const response = await get(app, `/kiwix/open/content/${BOOK}`);

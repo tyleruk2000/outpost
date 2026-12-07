@@ -24,6 +24,8 @@ export interface KiwixConnection {
   isUp(): Promise<boolean>;
   /** Why reference collections cannot be read, in plain words; undefined when they can. */
   problem(): string | undefined;
+  /** Asks a kiwix-serve Outpost runs itself to load its library again (SIGHUP). One in another container cannot be asked this way. */
+  reload(): boolean;
   close(): Promise<void>;
 }
 
@@ -121,6 +123,10 @@ export function createKiwixConnection(options: {
         );
       }
       return lastProblem;
+    },
+    reload() {
+      // kiwix-serve 3.8 loads its library files again within a second of SIGHUP, with or without --monitorLibrary.
+      return child?.kill("SIGHUP") ?? false;
     },
     async close() {
       stopping = true;

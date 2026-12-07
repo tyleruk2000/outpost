@@ -31,7 +31,7 @@ import { type ArchiveAdding, registerArchiveAdding } from "./add-files.ts";
 import { type DocumentLists, registerDocumentLists } from "./document-lists.ts";
 import { type ArchiveFilesService, registerArchiveFiles } from "./files.ts";
 import { isJunkHit } from "./junk.ts";
-import { bookNameOf, decodeEntities, type LibraryBook, readZimUuid, writeLibrary } from "./library.ts";
+import { bookNameOf, decodeEntities, type LibraryBook, readZimUuid, touchLibrary, writeLibrary } from "./library.ts";
 import { type ArchiveProfile, createRouteMemory, routeArchives, routeWords, TITLE_ANSWER_PRIOR } from "./routing.ts";
 import { createSearchHealth, type SearchMark } from "./search-health.ts";
 import { type Asked, createPlaces, createSearchQueue } from "./search-queue.ts";
@@ -223,6 +223,23 @@ export const referenceTimings = {
   placesAtOnce: 4,
 };
 
+/**
+ * How Outpost holds kiwix-serve to the library it was given (`notServed` below). Tests
+ * shorten them; nothing else changes them.
+ */
+export const servingTimings = {
+  /** How long what kiwix-serve's catalogue holds is believed before it is asked again. One small request. */
+  catalogueFreshMs: 30_000,
+  /**
+   * How long kiwix-serve is given to load a library file just written before an archive
+   * missing from its catalogue counts against it. It looks once a second; loading 37 archives
+   * from a network share took it up to eight seconds on a Raspberry Pi.
+   */
+  reloadGraceMs: 30_000,
+  /** How soon kiwix-serve is asked again to load its library, doubling while it still leaves archives out. */
+  reloadEveryMs: 60_000,
+};
+
 /** How a search of reference collections is shaped (routing.ts chooses which archives come first). */
 export const referenceShape = {
   /** Results asked of each archive searched first: enough for one ranked list across them. */
@@ -325,6 +342,7 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
         const changed = await writeLibrary(config.kiwix.libraryPath, rows.filter(servable).map(toLibraryBook));
         if (changed) {
           log.info({ books: rows.filter(servable).length }, "kiwix library updated");
+          libraryWritten();
           ctx.events.publish({ type: "collections.changed" });
         }
       })
@@ -343,6 +361,111 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
       throw new AppError("upstream", connection.problem() ?? "The Kiwix server is not answering.");
     }
   }
+
+  // ── Whether kiwix-serve serves what it was given ──
+  // Answering is not serving. On a Raspberry Pi kiwix-serve answered for five days with an
+  // empty catalogue while its library file listed 37 archives: it had loaded a library written
+  // without them and missed the one written with them again 65 ms later (library.ts). So an
+  // installed archive is ready only if kiwix-serve's catalogue holds it, and when it does not,
+  // kiwix-serve is asked to load its library again: a kiwix-serve Outpost runs is sent SIGHUP,
+  // and the library file is dated later, which a kiwix-serve in another container
+  // (`--monitorLibrary`) takes for a new one. Nothing else about it is Outpost's to change.
+  let libraryWrittenAt = Date.now();
+  let catalogue: { at: number; ids: Set<string> | undefined } = { at: 0, ids: undefined };
+  let asking: Promise<Set<string> | undefined> | undefined;
+  /** Installed archives kiwix-serve was last found leaving out (collection ids). */
+  let left = new Set<string>();
+  let askedAt = 0;
+  let asked = 0;
+  let checkTimer: NodeJS.Timeout | undefined;
+  let checksLeft = 0;
+  ctx.onClose.push(() => clearTimeout(checkTimer));
+
+  /** The book ids in kiwix-serve's catalogue; undefined when it cannot say (not kiwix-serve 3, or not answering). */
+  function catalogueIds(): Promise<Set<string> | undefined> {
+    if (catalogue.at > 0 && Date.now() - catalogue.at < servingTimings.catalogueFreshMs) return Promise.resolve(catalogue.ids);
+    asking ??= (async () => {
+      let ids: Set<string> | undefined;
+      try {
+        const response = await upstream(`catalog/v2/entries?count=${zimCollections().length + 100}`);
+        if (!response.ok) await response.body?.cancel();
+        const text = response.ok ? await response.text() : "";
+        if (/<feed[\s>]/.test(text))
+          ids = new Set([...text.matchAll(/<id>\s*urn:uuid:([0-9a-f-]{36})\s*<\/id>/gi)].map((m) => m[1]!.toLowerCase()));
+      } catch {
+        ids = undefined;
+      }
+      catalogue = { at: Date.now(), ids };
+      return ids;
+    })().finally(() => {
+      asking = undefined;
+    });
+    return asking;
+  }
+
+  /**
+   * The installed archives kiwix-serve leaves out of its catalogue. An archive in a library
+   * file just written is given `reloadGraceMs` to appear; one already found missing is not.
+   */
+  async function notServed(up: boolean): Promise<Set<string>> {
+    if (!up) return new Set();
+    const ids = await catalogueIds();
+    const settled = Date.now() - libraryWrittenAt >= servingTimings.reloadGraceMs;
+    const missing = new Set(
+      ids
+        ? zimCollections()
+            .filter((row) => servable(row) && !ids.has(zimOf(row)!.uuid.toLowerCase()) && (settled || left.has(row.id)))
+            .map((row) => row.id)
+        : [],
+    );
+    const changed = missing.size !== left.size || [...missing].some((id) => !left.has(id));
+    left = missing;
+    if (missing.size > 0) void askToReload(missing.size);
+    else asked = 0;
+    // Open screens ask again (the reader turns from "cannot be read" to the page by itself).
+    if (changed) ctx.events.publish({ type: "collections.changed" });
+    return missing;
+  }
+
+  async function askToReload(count: number): Promise<void> {
+    if (Date.now() - askedAt < servingTimings.reloadEveryMs * 2 ** Math.min(asked, 5)) return;
+    askedAt = Date.now();
+    asked += 1;
+    log.warn({ archives: count, attempt: asked }, "kiwix-serve is not serving installed archives; asking it to load its library again");
+    connection.reload();
+    await touchLibrary(config.kiwix.libraryPath).catch((error) => log.warn({ err: error }, "could not touch the kiwix library file"));
+    libraryWritten(false);
+  }
+
+  /** The library file changed: kiwix-serve gets time to load it, then is held to it. */
+  function libraryWritten(check = true): void {
+    libraryWrittenAt = Date.now();
+    catalogue = { at: 0, ids: undefined };
+    if (check) checksLeft = 4;
+    checkSoon();
+  }
+
+  /** Looks a little after a library write, and again while archives are missing, a few times; not otherwise. */
+  function checkSoon(): void {
+    if (closed || checksLeft <= 0) return;
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(() => {
+      checksLeft -= 1;
+      void connection
+        .isUp()
+        .then((up) => notServed(up))
+        .then((missing) => {
+          if (missing.size > 0) checkSoon();
+        })
+        .catch((error) => log.warn({ err: error }, "could not ask kiwix-serve what it serves"));
+    }, servingTimings.reloadGraceMs + 2_000);
+    checkTimer.unref();
+  }
+
+  const restartAdvice = () =>
+    connection.mode === "managed" ? "restart Outpost." : "restart Kiwix (with Docker Compose: docker compose restart kiwix).";
+  const notServingProblem = (count: number) =>
+    `Kiwix is running but is not serving ${count} installed collection${count === 1 ? "" : "s"}. Outpost has asked it to load its library again; if this lasts, ${restartAdvice()}`;
 
   /** Reads one metadata value from an archive through kiwix-serve. */
   async function readMeta(bookName: string, key: string): Promise<string | undefined> {
@@ -429,7 +552,7 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     memory.forget(row.id);
     saveRoutesSoon();
     const remaining = zimCollections().filter((other) => other.id !== row.id && servable(other));
-    await writeLibrary(config.kiwix.libraryPath, remaining.map(toLibraryBook));
+    if (await writeLibrary(config.kiwix.libraryPath, remaining.map(toLibraryBook))) libraryWritten();
   });
   collections.onMoved(async (row) => {
     if (row.kind === "zim") await sync();
@@ -441,9 +564,11 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
 
   // The library file must exist before kiwix-serve starts, even when it is empty.
   await sync();
+  // kiwix-serve may be starting too: held to the library once it has had time to load it.
+  libraryWritten();
   for (const row of zimCollections()) if (!kiwixOf(row).enriched) void enrich(row.id);
 
-  function bookDto(row: CollectionRow, token: string, up: boolean): BookDto | undefined {
+  function bookDto(row: CollectionRow, token: string, up: boolean, missing: Set<string>): BookDto | undefined {
     const zim = zimOf(row);
     if (!zim?.bookName) return undefined;
     return {
@@ -457,7 +582,7 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
       contentBase: `/kiwix/${token}/content/${encodeURIComponent(zim.bookName)}/`,
       frameBase: `/kiwix/${secret}/content/${encodeURIComponent(zim.bookName)}/`,
       iconUrl: `/kiwix/${token}/raw/${encodeURIComponent(zim.bookName)}/meta/Illustration_48x48@1`,
-      ready: up && servable(row),
+      ready: up && servable(row) && !missing.has(row.id),
     };
   }
 
@@ -466,8 +591,9 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     sync,
     async books(token) {
       const up = await connection.isUp();
+      const missing = await notServed(up);
       return zimCollections()
-        .map((row) => bookDto(row, token, up))
+        .map((row) => bookDto(row, token, up, missing))
         .filter((book): book is BookDto => Boolean(book));
     },
     searchLoad: () => queue.load(),
@@ -937,10 +1063,11 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
 
   app.get("/api/kiwix/status", async () => {
     const up = await connection.isUp();
+    const missing = await notServed(up);
     return {
       mode: connection.mode,
       available: up,
-      problem: up ? null : (connection.problem() ?? null),
+      problem: !up ? (connection.problem() ?? null) : missing.size > 0 ? notServingProblem(missing.size) : null,
       books: zimCollections().filter(servable).length,
     };
   });
@@ -950,7 +1077,8 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
   app.get<{ Params: { collectionId: string } }>("/api/kiwix/books/:collectionId", async (request) => {
     const row = requireBook(request.params.collectionId);
     const up = await connection.isUp();
-    const book = bookDto(row, CONTENT_TOKEN, up);
+    const missing = await notServed(up);
+    const book = bookDto(row, CONTENT_TOKEN, up, missing);
     if (!book) throw notFound("Collection");
     const reason = book.ready
       ? null
@@ -958,7 +1086,9 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
         ? (connection.problem() ?? "The Kiwix server is not answering.")
         : !storage.isAvailable(row.locationId)
           ? `This collection is on "${storage.get(row.locationId).name}", which is not connected.`
-          : "This collection is not ready to read yet.";
+          : missing.has(row.id)
+            ? `Kiwix is running but is not serving this collection, although its file is installed. Outpost has asked Kiwix to load its library again, which usually takes under a minute. If this lasts, ${restartAdvice()}`
+            : "This collection is not ready to read yet.";
     return { book, reason };
   });
 
@@ -1028,7 +1158,11 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     return { collection: collections.toDto(row) };
   });
 
-  const isReady = async (row: CollectionRow) => servable(row) && (await connection.isUp());
+  const isReady = async (row: CollectionRow) => {
+    if (!servable(row)) return false;
+    const up = await connection.isUp();
+    return up && !(await notServed(up)).has(row.id);
+  };
   const archiveFiles = registerArchiveFiles(app, ctx, {
     upstream,
     requireBook,
@@ -1098,7 +1232,7 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
           .join("/")}${query}`,
         { method: request.method, headers },
       ).catch((error: AppError) => {
-        reply.status(502).type("text/plain");
+        reply.status(502).header("Cache-Control", "no-store").type("text/plain");
         return error.message;
       });
       if (typeof response === "string") return reply.send(response);
@@ -1119,7 +1253,9 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
         .header("Referrer-Policy", "no-referrer")
         .header("Vary", "Origin")
         .header("X-Content-Type-Options", "nosniff")
-        .header("Cache-Control", "private, max-age=3600")
+        // Pages and files are kept for an hour; a failure never is. kiwix-serve's "Page not found" while it had lost
+        // its library was kept by the browser for an hour after it had recovered (outpost-je5e).
+        .header("Cache-Control", response.status < 400 ? "private, max-age=3600" : "no-store")
         .removeHeader("X-Frame-Options");
 
       // Only under the secret address, and only to a page with no origin of its own: see `readerSecret`.

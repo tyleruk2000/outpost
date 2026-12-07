@@ -658,6 +658,10 @@ ZIM archives need kiwix-serve 3.8.2
   kiwix-serve --port 8081 --address 127.0.0.1 --library --monitorLibrary --nodatealiases /srv/outpost/data/kiwix/library.xml
   ```
 
+  Keep `--monitorLibrary`: when Kiwix's catalogue leaves out an installed archive, the
+  only way Outpost can ask a kiwix-serve it does not run to load the library again is to
+  date the file later ([troubleshooting](troubleshooting.md#a-collection-is-installed-but-cannot-be-read)).
+
 Without either, everything else works and the reader says collections cannot be read.
 
 ## Behind a reverse proxy

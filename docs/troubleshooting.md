@@ -237,6 +237,27 @@ message ends with the program's last line.
   under `kiwix` in `compose.yaml`; then `docker compose up -d`.
 - "…which is not connected": reconnect the drive.
 - "This collection is not ready to read yet": wait a few seconds and reload.
+- "Kiwix is running but is not serving this collection": Kiwix answers, but its catalogue
+  leaves out an archive Outpost installed. Outpost has already asked it to load its library
+  again (it dates the library file a second later, which `--monitorLibrary` notices, and
+  sends SIGHUP to a kiwix-serve it runs itself), and asks again, less and less often, while
+  the archive is still missing. The reader turns to the page by itself once Kiwix serves it.
+  If it lasts, compare what Kiwix serves with the library file, then restart Kiwix:
+
+  ```bash
+  docker compose exec kiwix wget -qO- 'http://127.0.0.1:8080/catalog/v2/entries?count=1000' | grep -o '<totalResults>[0-9]*'
+  docker compose exec kiwix grep -c '<book ' /kiwix/library.xml
+  docker compose logs --tail 50 kiwix          # "Loading the library", "ERROR"
+  docker compose restart kiwix
+  ```
+
+  Before this check, a short gap in a network share's answers (at 03:00, while a backup
+  was being written to it) could leave Kiwix serving an empty catalogue for days: Outpost
+  wrote the library without the share's archives and with them again within the same
+  second, and kiwix-serve, which compares the file's time in whole seconds, loaded the first
+  and missed the second. Every write is now dated at least a second after the one before.
+- A page that said "Page not found" while Kiwix was not serving its collection is not kept
+  by the browser: Outpost tells it to keep pages and files, never a failure.
 
 ### A collection opens as a list of documents
 
