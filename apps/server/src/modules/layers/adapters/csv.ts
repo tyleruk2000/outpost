@@ -4,7 +4,8 @@ import { parse } from "csv-parse";
 import { PermanentJobError } from "../../../core/jobs.ts";
 
 export async function* csvRecords(filePath: string, signal?: AbortSignal): AsyncGenerator<{ row: Record<string, string>; line: number }> {
-  const source = fs.createReadStream(filePath);
+  // From a given position (`start`), so a file opened for it more than once is read from its start each time (see openFollowingLinks).
+  const source = fs.createReadStream(filePath, { start: 0 });
   const parser = source.pipe(
     parse({
       columns: (header: string[]) => header.map((name) => name.trim().toLowerCase().replace(/^﻿/, "")),

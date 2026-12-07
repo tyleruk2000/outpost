@@ -102,7 +102,7 @@ export function countInWorker(file: string, signal: AbortSignal): Promise<Counte
     }
     const worker = new Worker(workerUrl(new URL("./summary.worker.ts", import.meta.url), "summary"), { workerData: { file } });
     // Never while better-sqlite3 loads in it, which would abort the server (core/sqlite-worker.ts).
-    const end = endWhenLoaded(worker);
+    const end = endWhenLoaded(worker, file);
     let settled = false;
     const settle = (finish: () => void) => {
       if (settled) return;

@@ -11,7 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { AppError } from "../../core/errors.ts";
-import { openRegularFile, READ_NO_FOLLOW } from "../../core/fs-safe.ts";
+import { linkExactly, openRegularFile, READ_NO_FOLLOW } from "../../core/fs-safe.ts";
 import { assertContentMatches, type FileFormat, formatForName, SNIFF_BYTES } from "./file-types.ts";
 
 export const INCOMING_DIR = "documents/.incoming";
@@ -214,12 +214,14 @@ export const leftWhereMoved = (name: string, whereNow: string) =>
 
 /**
  * Puts what was moved to `to` back at `from`, only if nothing is at `from` now: a hard link
- * never replaces a name that is taken, where a rename would. False when it could not be put
- * back (the name is taken, or the drive has no hard links); it is then still at `to`.
+ * never replaces a name that is taken, where a rename would. A symbolic link is put back as a
+ * link, never as a second name for what it leads to (`linkExactly`: on macOS a hard link to a
+ * symbolic link is made to what it leads to). False when it could not be put back (the name is
+ * taken, or the drive has no hard links); it is then still at `to`.
  */
 export async function putBack(to: string, from: string): Promise<boolean> {
   try {
-    await fs.promises.link(to, from);
+    await linkExactly(to, from);
   } catch {
     return false;
   }

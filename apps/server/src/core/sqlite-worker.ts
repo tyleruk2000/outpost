@@ -15,6 +15,7 @@
  * host ends it through `endWhenLoaded`, which waits for that word (milliseconds) or for
  * the worker to end by itself.
  */
+import path from "node:path";
 import type { Worker } from "node:worker_threads";
 
 /** The word a worker sends once better-sqlite3 is loaded in it. Hosts look past it for their answer. */
@@ -29,11 +30,43 @@ export function loadSqliteFirst(
   port?.postMessage(SQLITE_LOADED);
 }
 
+/** Workers not yet exited, by the database file they work on. */
+const running = new Map<Promise<void>, string>();
+
+/**
+ * Resolves once every worker started on a file inside `folder` has exited, its own connection
+ * to the database closed with it. The server waits for this before it closes its own: a worker
+ * told to end is not gone at once, and its connection, open after the server's has closed,
+ * would keep (or make again) the database's -wal and -shm files after the server has stopped.
+ */
+export async function sqliteWorkersExited(folder: string): Promise<void> {
+  await Promise.all(workersIn(folder));
+}
+
+/** How many workers started on a file inside `folder` have not exited yet. */
+export function sqliteWorkersRunning(folder: string): number {
+  return workersIn(folder).length;
+}
+
+function workersIn(folder: string): Promise<void>[] {
+  const within = (file: string) => {
+    const relative = path.relative(path.resolve(folder), file);
+    return !relative.startsWith("..") && !path.isAbsolute(relative);
+  };
+  return [...running].filter(([, file]) => within(file)).map(([exited]) => exited);
+}
+
 /**
  * In the host: a function that ends `worker` now if it has loaded better-sqlite3, or as
- * soon as it has. A worker that ends by itself first needs nothing more.
+ * soon as it has. A worker that ends by itself first needs nothing more. `file` is the
+ * database it works on, for `sqliteWorkersExited`.
  */
-export function endWhenLoaded(worker: Worker): () => void {
+export function endWhenLoaded(worker: Worker, file?: string): () => void {
+  if (file !== undefined) {
+    const exited = new Promise<void>((resolve) => worker.once("exit", () => resolve()));
+    running.set(exited, path.resolve(file));
+    void exited.then(() => running.delete(exited));
+  }
   let loaded = false;
   let wanted = false;
   worker.on("message", (message: unknown) => {

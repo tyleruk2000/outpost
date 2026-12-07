@@ -53,6 +53,9 @@ SERVE_THREADS="${VALHALLA_SERVE_THREADS:-2}"
 # Stop a build when the computer has less memory than this left (MB), so that Outpost
 # and everything else on it keep working.
 MIN_AVAILABLE_MB="${VALHALLA_MIN_AVAILABLE_MB:-800}"
+# Where that is read from: the kernel's own figures. Another file only for the tests,
+# which run this script on systems without /proc (macOS).
+MEMINFO="${VALHALLA_MEMINFO:-/proc/meminfo}"
 # How often, in seconds, the service touches status.json while it runs (see heartbeat).
 HEARTBEAT_S=30
 PORT=8002
@@ -191,7 +194,7 @@ run_stage() {
       return 1
     fi
     local available
-    available=$(awk '/MemAvailable/ { print int($2 / 1024) }' /proc/meminfo)
+    available=$(awk '/MemAvailable/ { print int($2 / 1024) }' "$MEMINFO")
     if [ "$available" -lt "$MIN_AVAILABLE_MB" ]; then
       kill "$pid" 2>/dev/null || true
       wait "$pid" 2>/dev/null || true
@@ -344,7 +347,10 @@ EOF
   fi
   rm -f "$id_file"
   local -a fields=()
-  mapfile -d '' -t fields <"$fields_file"
+  # Each field ends in a NUL. Read one at a time rather than with `mapfile -d ''` (bash 4.4),
+  # so the tests can run it with the bash 3.2 macOS has.
+  local field
+  while IFS= read -r -d '' field; do fields+=("$field"); done <"$fields_file"
   rm -f "$fields_file"
   local id="${fields[0]}" name="${fields[1]}" import_from="${fields[2]}" work_from="${fields[3]}" remove="${fields[4]}"
   local -a extracts=("${fields[@]:5}")

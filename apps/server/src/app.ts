@@ -19,6 +19,7 @@ import { INSTANCE_FILE, type InstanceLock, takeInstanceLock } from "./core/insta
 import { JobQueue } from "./core/jobs.ts";
 import { registerReaderLocale } from "./core/locale.ts";
 import { isBundled } from "./core/paths.ts";
+import { sqliteWorkersExited } from "./core/sqlite-worker.ts";
 import { journalWarning, openDatabase } from "./db/client.ts";
 import { registerAccess } from "./modules/access/index.ts";
 import { applyPendingRestore } from "./modules/backup/index.ts";
@@ -278,6 +279,9 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
     clearTimeout(cut);
     await (jobsStopped ?? ctx.jobs.close());
     for (const close of ctx.onClose.reverse()) await close();
+    // Workers told to stop just now (a count, a measure) still have the database open on connections
+    // of their own until they exit: closed after them, the server's is the last, and takes the -wal and -shm with it.
+    await sqliteWorkersExited(config.dataDir);
     // What SQLite learnt about the queries asked of it is kept for the next start; closing
     // then copies the write-ahead log into the database and removes it.
     try {

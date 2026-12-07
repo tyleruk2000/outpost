@@ -157,7 +157,7 @@ function runInWorker<T>(task: WorkerTask, signal?: AbortSignal): Promise<T> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(workerUrl(new URL("./database.worker.ts", import.meta.url), "database"), { workerData: task });
     // Never while better-sqlite3 loads in it, which would abort the server (core/sqlite-worker.ts).
-    const end = endWhenLoaded(worker);
+    const end = endWhenLoaded(worker, task.file);
     let settled = false;
     const settle = (finish: () => void) => {
       if (settled) return;

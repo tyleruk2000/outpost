@@ -512,11 +512,13 @@ describe("getting catalogue items for a drive", () => {
 
     it("a new drive pulled just before its marker is made: nothing written, nothing noted, and Try again carries on once it is back", async () => {
       const { app, drive } = await setup();
+      // The write looks in the folder by its real path: on macOS the temporary folder is reached through a link (/var).
+      const realDrive = path.join(fs.realpathSync(path.dirname(drive)), path.basename(drive));
       const readdir = fs.promises.readdir.bind(fs.promises);
       let swapped = false;
       vi.spyOn(fs.promises, "readdir").mockImplementation((async (folder: fs.PathLike, options?: unknown) => {
         // As the write clears its own temporary files, after the folder was found on the right drive.
-        if (!swapped && folder === drive && (new Error().stack ?? "").includes("removeOwnTemporaries")) {
+        if (!swapped && (folder === drive || folder === realDrive) && (new Error().stack ?? "").includes("removeOwnTemporaries")) {
           swapped = true;
           fs.renameSync(drive, `${drive}-away`);
           fs.mkdirSync(drive);
@@ -526,7 +528,7 @@ describe("getting catalogue items for a drive", () => {
       const stat = fs.promises.stat.bind(fs.promises);
       vi.spyOn(fs.promises, "stat").mockImplementation((async (file: fs.PathLike, options?: { bigint?: boolean }) => {
         const real = await stat(file, options as never);
-        if (swapped && options?.bigint && String(file).startsWith(path.dirname(drive)))
+        if (swapped && options?.bigint && [drive, realDrive].some((form) => String(file).startsWith(path.dirname(form))))
           return { ...real, dev: (real as unknown as fs.BigIntStats).dev + 1n } as unknown as fs.BigIntStats;
         return real;
       }) as typeof fs.promises.stat);

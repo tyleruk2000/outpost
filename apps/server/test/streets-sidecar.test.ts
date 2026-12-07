@@ -4,7 +4,7 @@
  * runs where they are not. Run with stand-ins for the two on an otherwise empty PATH;
  * nothing of Valhalla is needed.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,6 +12,16 @@ import { tempDir } from "./temp.ts";
 
 const SCRIPT = path.resolve(import.meta.dirname, "../../../docker/valhalla/outpost-valhalla.sh");
 const BASH = ["/bin/bash", "/usr/bin/bash"].find((file) => fs.existsSync(file));
+/** Whether this system's stat and df take GNU's options, as the container's do (Linux); not on macOS. */
+const GNU_STAT_AND_DF =
+  spawnSync("stat", ["-c", "%s", SCRIPT]).status === 0 && spawnSync("df", ["-B1", "--output=avail", path.dirname(SCRIPT)]).status === 0;
+
+/** The kernel's memory figures as the script reads them, with plenty free: the same on Linux and on macOS (no /proc). */
+function meminfo(): string {
+  const file = path.join(tempDir("outpost-sidecar-meminfo-"), "meminfo");
+  fs.writeFileSync(file, "MemTotal:       16384000 kB\nMemFree:         8192000 kB\nMemAvailable:   12288000 kB\n");
+  return file;
+}
 
 /** A folder for PATH with the tools given: each a stand-in that runs what follows its options, or refuses. */
 function tools(spec: Record<string, "works" | "refuses">): string {
@@ -56,7 +66,12 @@ describe.skipIf(!BASH)("the streets sidecar's build priority", () => {
     fs.writeFileSync(path.join(dir, "sleep"), "#!/bin/bash\nexec /bin/sleep 0.1\n", { mode: 0o755 });
     const work = tempDir("outpost-sidecar-work-");
     execFileSync(BASH!, ["-c", `source "$1"; low_priority; run_stage "$2" tiles "Building" step --threads 2`, "-", SCRIPT, work], {
-      env: { PATH: `${dir}:${process.env.PATH}`, LAUNCH_LOG: log, VALHALLA_HOME: tempDir("outpost-sidecar-home-") },
+      env: {
+        PATH: `${dir}:${process.env.PATH}`,
+        LAUNCH_LOG: log,
+        VALHALLA_HOME: tempDir("outpost-sidecar-home-"),
+        VALHALLA_MEMINFO: meminfo(),
+      },
     });
     const launched = fs.readFileSync(log, "utf8").trim().split("\n");
     // The probes (`nice -n 19 true`, `ionice -c 3 true`), then the step under both.
@@ -110,6 +125,12 @@ describe.skipIf(!BASH)("the streets sidecar taking a request", () => {
       'for last; do :; done\nif [ -n "$CP_FULL" ] && [ "$last" = "$VALHALLA_HOME/work/" ]; then echo partial > "$VALHALLA_HOME/work/tiles.tar"; echo "cp: error writing \'$VALHALLA_HOME/work/tiles.tar\': No space left on device" >&2; exit 1; fi\nexec /bin/cp "$@"',
     );
     put("sleep", "exec /bin/sleep 0.05");
+    // The script runs in a Linux container with GNU's stat and df. Where those are not GNU's (macOS),
+    // stand-ins answer the two questions it asks them in GNU's words: a file's size, and the space free (plenty).
+    if (!GNU_STAT_AND_DF) {
+      put("stat", 'if [ "$1" = -c ] && [ "$2" = %s ]; then exec wc -c < "$3" | tr -d " "; fi\nexec /usr/bin/stat "$@"');
+      put("df", 'if [ "$1" = -B1 ] && [ "$2" = --output=avail ]; then echo Avail; echo 1000000000000; exit 0; fi\nexec /bin/df "$@"');
+    }
     return dir;
   }
 
@@ -126,7 +147,13 @@ describe.skipIf(!BASH)("the streets sidecar taking a request", () => {
 
   function run(homeDir: string, script: string, env: Record<string, string> = {}) {
     return execFileSync(BASH!, ["-c", `source "$1"; ${script}`, "-", SCRIPT], {
-      env: { PATH: `${standIns()}:${process.env.PATH}`, VALHALLA_HOME: homeDir, VALHALLA_MIN_AVAILABLE_MB: "1", ...env },
+      env: {
+        PATH: `${standIns()}:${process.env.PATH}`,
+        VALHALLA_HOME: homeDir,
+        VALHALLA_MIN_AVAILABLE_MB: "1",
+        VALHALLA_MEMINFO: meminfo(),
+        ...env,
+      },
       stdio: ["ignore", "pipe", "pipe"],
     }).toString();
   }
@@ -251,7 +278,8 @@ describe.skipIf(!BASH)("the streets sidecar taking a request", () => {
     const { dir } = home();
     run(
       dir,
-      'start_service; kill "$SERVICE_PID"; wait "$SERVICE_PID" 2>/dev/null || true; run_stage "$VALHALLA_HOME" tiles "Building" /bin/sleep 0.3; stop_service',
+      // Killed once it has said it is serving: killed sooner, it may never get as far as saying so.
+      'start_service; until [ -s "$VALHALLA_HOME/service.log" ]; do /bin/sleep 0.01; done; kill "$SERVICE_PID"; wait "$SERVICE_PID" 2>/dev/null || true; run_stage "$VALHALLA_HOME" tiles "Building" /bin/sleep 0.3; stop_service',
     );
     const served = fs.readFileSync(path.join(dir, "service.log"), "utf8").trim().split("\n");
     expect(served).toHaveLength(2);

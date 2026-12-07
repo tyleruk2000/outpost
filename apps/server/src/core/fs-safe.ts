@@ -168,36 +168,97 @@ export async function openRegularFile(file: string): Promise<{ handle: fs.promis
   }
 }
 
-/** A path that names an open handle itself (Linux's /proc/self/fd), or null where there is none. */
+/**
+ * A path that names an open handle itself, or null where the system has none: Linux's
+ * /proc/self/fd/N, and on macOS /.vol/<device>/<inode>, on a volume that has it (APFS and HFS+;
+ * not FAT, exFAT or a network share), checked to be the very file or folder that is open. Opened
+ * by that path, it is the same file or folder (and a new open of it, with a position of its own),
+ * whatever its name is now and wherever a link put at its old name leads.
+ */
 export function pathOfHandle(handle: fs.promises.FileHandle): string | null {
-  const named = `/proc/self/fd/${handle.fd}`;
-  return process.platform === "linux" && fs.existsSync(named) ? named : null;
+  if (process.platform === "linux") {
+    const named = `/proc/self/fd/${handle.fd}`;
+    return fs.existsSync(named) ? named : null;
+  }
+  if (process.platform === "darwin") {
+    try {
+      const open = fs.fstatSync(handle.fd, { bigint: true });
+      const named = `/.vol/${open.dev}/${open.ino}`;
+      const there = fs.statSync(named, { bigint: true });
+      return there.dev === open.dev && there.ino === open.ino ? named : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
+
+const changedWhileOpening = () => new AppError("conflict", "This file changed while Outpost was opening it. Try again.");
 
 /**
  * Opens `file` following links, and says where what was opened really is: read from the handle
  * itself where the system can say (Linux), else the path with links followed, checked to be the
  * very file or folder opened. So a check made on the answer holds for what is read through the
- * handle (or through `readPath`, which names the handle), whatever the name leads to later.
+ * handle or through `readPath`, whatever the name leads to later. Close it with `close`.
+ *
+ * `readPath` names what was opened (`pathOfHandle`). Where the system cannot name it (macOS on
+ * FAT, exFAT or a network share), a file is opened a second time, checked to be the same file,
+ * and `readPath` names that open (/dev/fd/N): opening it there gives the very file, but one
+ * position shared by everything that opens it, so it is read at given positions (as every reader
+ * of a person's file here does) or once from the start. A folder there is named by its real path.
  */
 export async function openFollowingLinks(
   file: string,
-): Promise<{ handle: fs.promises.FileHandle; stat: fs.Stats; real: string; readPath: string }> {
+): Promise<{ handle: fs.promises.FileHandle; stat: fs.Stats; real: string; readPath: string; close(): Promise<void> }> {
   assertMayOpen(file);
-  const handle = await fs.promises.open(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0));
+  const flags = fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK ?? 0);
+  const handle = await fs.promises.open(file, flags);
+  let second: fs.promises.FileHandle | undefined;
+  const close = async () => {
+    await second?.close().catch(() => undefined);
+    await handle.close();
+  };
   try {
     const stat = await handle.stat();
     const named = pathOfHandle(handle);
-    if (named) return { handle, stat, real: await fs.promises.readlink(named), readPath: named };
+    if (named && process.platform === "linux") return { handle, stat, real: await fs.promises.readlink(named), readPath: named, close };
     const real = await fs.promises.realpath(file);
     const there = await fs.promises.stat(real);
-    if (there.dev !== stat.dev || there.ino !== stat.ino)
-      throw new AppError("conflict", "This file changed while Outpost was opening it. Try again.");
-    return { handle, stat, real, readPath: real };
+    if (there.dev !== stat.dev || there.ino !== stat.ino) throw changedWhileOpening();
+    if (named) return { handle, stat, real, readPath: named, close };
+    if (!stat.isFile()) return { handle, stat, real, readPath: real, close };
+    // The real path has no link left in it to follow; what it opens must still be the file checked.
+    second = await fs.promises.open(real, flags | (fs.constants.O_NOFOLLOW ?? 0)).catch(() => {
+      throw changedWhileOpening();
+    });
+    const again = await second.stat();
+    if (again.dev !== stat.dev || again.ino !== stat.ino) throw changedWhileOpening();
+    const byDescriptor = `/dev/fd/${second.fd}`;
+    return { handle, stat, real, readPath: fs.existsSync(byDescriptor) ? byDescriptor : real, close };
   } catch (error) {
-    await handle.close();
+    await close();
     throw error;
   }
+}
+
+/**
+ * Gives what is at `existing` a second name, `to`, never replacing anything at `to` (EEXIST): a
+ * name for exactly that entry. A symbolic link there is copied as a link, never what it leads to
+ * (link() follows one on macOS, not on Linux, and Node has no linkat to say which). Should the
+ * entry be swapped between the look and the link, the name just made is taken away again, and
+ * the error's code is ECHANGED.
+ */
+export async function linkExactly(existing: string, to: string): Promise<void> {
+  const before = await fs.promises.lstat(existing, { bigint: true });
+  if (before.isSymbolicLink()) {
+    await fs.promises.symlink(await fs.promises.readlink(existing), to);
+    return;
+  }
+  await fs.promises.link(existing, to);
+  const made = await fs.promises.lstat(to, { bigint: true }).catch(() => undefined);
+  if (made?.dev === before.dev && made.ino === before.ino) return;
+  if (made) await fs.promises.unlink(to).catch(() => undefined);
+  throw Object.assign(new Error(`${existing} changed while it was being given a second name`), { code: "ECHANGED" });
 }
 
 /** Flags for creating a file that must be new: never an existing one, never through a link put at its name. */
@@ -413,7 +474,7 @@ export async function entryExists(target: string): Promise<boolean> {
  */
 export async function placeWithoutReplacing(from: string, to: string): Promise<void> {
   try {
-    await fs.promises.link(from, to);
+    await linkExactly(from, to);
   } catch (error) {
     // Whatever else a drive or share answers to a hard link (EPERM on exFAT, EACCES from some shares, ...),
     // the copy is put in place by a checked rename instead; a real problem (a missing file, a full disk) fails that too.

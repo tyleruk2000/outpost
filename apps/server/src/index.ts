@@ -1,4 +1,5 @@
 // First, before any other module is loaded: see each file for why.
+import "./core/node-version.ts";
 import "./core/threadpool.ts";
 import "./core/v8-flags.ts";
 import { type BuiltApp, buildApp } from "./app.ts";

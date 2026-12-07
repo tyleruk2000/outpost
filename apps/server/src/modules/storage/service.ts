@@ -233,7 +233,11 @@ export interface StorageService {
 export interface OpenedInLocation {
   /** Its name in the location, as `resolve` gives it. Not to be read by. */
   path: string;
-  /** A path naming what was opened (Linux), else its path with links followed. */
+  /**
+   * A path naming what was opened (Linux; macOS on APFS and HFS+), else, for a file, a second open
+   * of it (/dev/fd/N, one position shared: read it at given positions, or once from the start), and
+   * for a folder its path with links followed. See `openFollowingLinks` in core/fs-safe.ts.
+   */
   readPath: string;
   handle: fs.promises.FileHandle;
   stat: fs.Stats;
@@ -865,7 +869,7 @@ export function createStorageService(ctx: AppContext): StorageService {
       try {
         await assertLinkStaysIn(locationId, relPath, resolved, opened.real);
       } catch (error) {
-        await opened.handle.close();
+        await opened.close();
         throw error;
       }
       return {
@@ -873,7 +877,7 @@ export function createStorageService(ctx: AppContext): StorageService {
         readPath: opened.readPath,
         handle: opened.handle,
         stat: opened.stat,
-        close: () => opened.handle.close(),
+        close: opened.close,
       };
     },
 
