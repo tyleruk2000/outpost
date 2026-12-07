@@ -863,6 +863,8 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - `apps/server/test/eval/tools-eval.ts` and `scripts/write-which-model.mjs` for model
   trials.
 - README screenshots made from demonstration data, and `scripts/check-readme-links.mjs`.
+  Retaken after the Maps redesign (Directions at the head of the map's panel, the Maps list
+  under it), with one of Fishing added.
 - `docs/development/pi-only-review.md`: what works on a Raspberry Pi alone, what is
   unmeasured or risky there, and a checklist of what to measure on the Pi.
 

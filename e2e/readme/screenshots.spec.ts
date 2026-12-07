@@ -9,10 +9,11 @@
  * looked things up; Households, with a portable household; search results with their reasons
  * and "Also searched"; How search by meaning works (switched on, the library read by the built-in
  * model); a power plan's battery bank; the household book's page of repeaters (a page of its
- * PDF, drawn by pdf.js); Plan a route saying a country has no roads yet, then a drive with its
- * directions, its route card (also a PDF page) and the page of the task that read a country's
- * roads; Offline maps with its places and the Add a place sheet; Reachable from here, 30
- * minutes' drive; a page of notes (dark). On a phone: Messages. Only what the README shows is
+ * PDF, drawn by pdf.js); Directions at the head of the map's panel saying a country has no roads
+ * yet, then a drive with its directions, its route card (also a PDF page) and the page of the
+ * task that read a country's roads; Offline maps with its places and the Add a place sheet;
+ * Reachable from here, 30 minutes' drive; a page of notes (dark); Fishing, a fish just landed at
+ * a made-up lake, played through with the keyboard. On a phone: Messages. Only what the README shows is
  * photographed: a picture nothing names is not made (docs/screenshots holds exactly these).
  *
  * Everything shown is demonstration data written here for the purpose: made-up notes,
@@ -45,8 +46,8 @@ import { franceNorth, franceSouth, greatBritain } from "../../apps/server/test/f
 import { newPowerPlan, type PowerLoad } from "../../packages/shared/src/power.ts";
 import { api } from "../tests/fixtures";
 import { CENTRE, installTestMaps, removeTestMaps } from "../tests/map-fixture";
+import { chooseEnd, MAPS_PANEL, openPanelPage } from "../tests/maps-phone";
 import { pdfPages } from "../tests/pdf";
-import { choosePlace } from "../tests/road-routes";
 
 const OUT = path.resolve(import.meta.dirname, "../../docs/screenshots");
 const MODEL_URL = process.env.OUTPOST_README_MODEL_URL!;
@@ -670,6 +671,47 @@ function startOverpassStandIn(address: string): Promise<http.Server> {
   return new Promise((resolve) => server.listen(Number(port), "127.0.0.1", () => resolve(server)));
 }
 
+/**
+ * Fishing, played as its own spec plays it (tests/games-fishing.mobile.spec.ts): Space held and let go to cast, pressed
+ * at the bite to strike, then held and let go against the tension gauge. True if the fish was landed.
+ */
+async function fishOnce(page: Page): Promise<boolean> {
+  const status = page.getByTestId("fishing-status");
+  const button = page.locator("button[data-fishing-keys]");
+  await button.focus();
+  await page.keyboard.down(" ");
+  await page.waitForTimeout(350);
+  await page.keyboard.up(" ");
+  await expect(status).toHaveText(/It's under! Strike now\.|Nothing took the bait/, { timeout: 30_000 });
+  if (!(await status.textContent())?.startsWith("It's under")) return false;
+  await page.keyboard.down(" ");
+  let holding = true;
+  const meter = page.getByRole("meter", { name: "Line tension" });
+  for (let tries = 0; tries < 2400; tries++) {
+    if ((await meter.count()) === 0) break;
+    // The game pauses when its window loses focus (another page of the run opening, say): carry on, as a person would.
+    if (/^Paused/.test((await status.textContent()) ?? "")) {
+      if (holding) await page.keyboard.up(" ");
+      await page.bringToFront();
+      await button.focus();
+      await page.keyboard.press(" ");
+      holding = false;
+      continue;
+    }
+    const tension = Number((await meter.getAttribute("aria-valuenow").catch(() => "0")) ?? 0);
+    if (holding && tension >= 78) {
+      await page.keyboard.up(" ");
+      holding = false;
+    } else if (!holding && tension < 55) {
+      await page.keyboard.down(" ");
+      holding = true;
+    }
+    await page.waitForTimeout(50);
+  }
+  if (holding) await page.keyboard.up(" ");
+  return /^Landed: /.test((await status.textContent()) ?? "");
+}
+
 test("the README's pictures", async ({ browser }) => {
   test.setTimeout(1_200_000);
   fs.mkdirSync(OUT, { recursive: true });
@@ -734,8 +776,10 @@ test("the README's pictures", async ({ browser }) => {
 
   // ── Maps: places and a route on the test map, with its profile ──
   await page.goto(`/maps?lat=${CENTRE.lat + 0.012}&lon=${CENTRE.lon + 0.03}&zoom=12.2`);
-  await page.getByRole("tab", { name: /Routes/ }).click();
-  await page.getByText("Round of Bryn Prawf", { exact: true }).first().click();
+  await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
+  // The panel beside the map: Directions at its head, then Routes from the Maps list under it.
+  const routes = await openPanelPage(page, "Routes");
+  await routes.getByText("Round of Bryn Prawf", { exact: true }).first().click();
   await settle(page, 2500);
   await shot(page, "maps");
 
@@ -882,42 +926,70 @@ test("the README's pictures", async ({ browser }) => {
     await page.setViewportSize({ width: DESKTOP.width, height: 1100 });
     await page.goto("/maps?lat=48.6&lon=3.2&z=5.4");
     await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
-    await page.getByRole("tab", { name: /Routes/ }).click();
-    await page.getByRole("button", { name: "Plan a route" }).first().click();
-    await choosePlace(page, "From", "Leatherhead");
-    await choosePlace(page, "To", "Chamonix");
-    await expect(page.getByText("France has no roads yet")).toBeVisible();
+    // Directions at the head of the panel beside the map: the end, then the start; nothing is planned while a
+    // country on the way has no roads, and the panel says which.
+    const panel = page.locator(MAPS_PANEL);
+    await chooseEnd(page, "To", "Chamonix");
+    await chooseEnd(page, "From", "Leatherhead");
+    await expect(panel.getByText("France has no roads yet")).toBeVisible();
+    const addFrance = panel.getByRole("button", { name: "Add roads for France" });
+    await expect(addFrance).toBeVisible();
     await settle(page, 1500);
-    // The panel only, from its heading to Plan route, held back until France is added.
+    // The panel only, from Directions' heading to the foot of the notice with the button that adds France's roads.
     {
-      const top = (await page.getByRole("heading", { name: "Plan a route", exact: true }).boundingBox())!;
-      const bottom = (await page.getByRole("button", { name: "Plan route" }).boundingBox())!;
-      // The side panel lies between the sidebar (256 px) and the map, 352 px wide at this size.
-      const panel = { x: 256, width: 352 };
+      const top = (await panel.getByRole("heading", { name: "Directions", exact: true }).boundingBox())!;
+      const bottom = (await panel.getByText("Asks the size first. Needs a connection once.").boundingBox())!;
+      const box = (await panel.boundingBox())!;
       await shot(page, "route-needs-france", {
-        clip: { x: panel.x, y: top.y - 20, width: panel.width, height: bottom.y + bottom.height - top.y + 40 },
+        clip: { x: box.x, y: top.y - 20, width: box.width, height: bottom.y + bottom.height - top.y + 40 },
       });
     }
 
     await installRoadNetworks(page, ["FR"]);
     await page.goto("/maps?lat=48.6&lon=3.2&z=5.4");
     await page.locator('.outpost-map[data-map-idle="true"]').waitFor({ timeout: 20_000 });
-    await page.getByRole("tab", { name: /Routes/ }).click();
-    await page.getByRole("button", { name: "Plan a route" }).first().click();
-    await choosePlace(page, "From", "Leatherhead");
-    await page.getByRole("button", { name: "Add a via point" }).click();
-    await choosePlace(page, "Via 1", "Reims");
-    await choosePlace(page, "To", "Chamonix");
-    await page.getByLabel("Sea crossing").click();
+    // Directions is kept for the tab and comes back as it was when opened again: the same ends, planned now that
+    // France has its roads; a stop and the ferry added.
+    await panel.getByRole("button", { name: "To: not chosen. Change" }).click();
+    const whereTo = page.getByRole("dialog", { name: "Where to?" });
+    const kept = panel.getByRole("button", { name: "To: Chamonix. Change" });
+    await expect(whereTo.or(kept)).toBeVisible();
+    if (await whereTo.isVisible()) {
+      await chooseEnd(page, "To", "Chamonix");
+      await chooseEnd(page, "From", "Leatherhead");
+    }
+    await expect(kept).toBeVisible();
+    await expect(panel.getByRole("button", { name: "From: Leatherhead. Change" })).toBeVisible();
+    await panel.getByRole("button", { name: "Add a stop" }).click();
+    await chooseEnd(page, "Stop 1", "Reims");
+    await panel.getByLabel("Sea crossing").click();
     await page.getByRole("option", { name: /Dover \(UK\) - Calais \(F\)/ }).click();
-    await page.getByRole("button", { name: "Plan route" }).click();
-    await expect(page.getByRole("heading", { name: "Leatherhead to Chamonix" })).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole("list", { name: "Directions" })).toBeVisible();
+    const directions = panel.getByRole("list", { name: "Directions" });
+    await expect(directions.getByText("Ferry, Dover – Calais", { exact: true })).toBeVisible({ timeout: 60_000 });
+    const answer = panel.getByRole("heading", { name: /\d km/ });
+    await expect(answer).toBeVisible();
+    // The panel scrolled to the answer, so that the directions under it are in the picture, not the ends above it
+    // (the picture of France missing shows those).
+    await answer.evaluate((element) => {
+      let box = element.parentElement;
+      while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+      if (box) box.scrollTop += element.getBoundingClientRect().top - box.getBoundingClientRect().top - 8;
+      window.scrollTo(0, 0);
+    });
     await settle(page, 2500);
     await shot(page, "road-route");
-    await page.getByLabel("Name to save it under").fill("To the Alps");
-    await page.getByRole("button", { name: "Save route" }).click();
-    await expect(page.getByRole("heading", { name: "To the Alps" })).toBeVisible();
+    // Saved with one press, renamed, and opened on its page in Routes, where its route card is made.
+    await panel.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(panel.getByText(/^Saved as “/)).toBeVisible();
+    await panel.getByRole("button", { name: /^Rename “/ }).click();
+    await panel.getByRole("textbox", { name: "Name" }).fill("To the Alps");
+    await panel.getByRole("textbox", { name: "Name" }).press("Enter");
+    await expect(panel.getByText("Saved as “To the Alps”, with its directions.")).toBeVisible();
+    await openPanelPage(page, "Routes");
+    await panel
+      .getByRole("region", { name: "Saved routes" })
+      .getByRole("button", { name: /To the Alps/ })
+      .click();
     await page.getByRole("button", { name: "Printable route card (PDF)" }).click();
     const save = page.getByTestId("road-route-card").getByRole("link", { name: "Save as PDF" });
     await expect(save).toBeVisible({ timeout: 60_000 });
@@ -946,6 +1018,8 @@ test("the README's pictures", async ({ browser }) => {
   {
     const { context: phone, page: p } = await open(browser, { phone: true });
     // Messages, as Alex reads them: the household's check-ins and what was said.
+    // Local storage is the app's own: the app's address is opened first, so that there is a document to hold it.
+    await p.goto("/");
     await p.evaluate(() => localStorage.setItem("outpost.board.name", "Alex"));
     await p.goto("/messages");
     await expect(p.getByRole("list", { name: "Latest check-ins" }).getByRole("listitem").first()).toBeVisible();
@@ -1008,6 +1082,36 @@ test("the README's pictures", async ({ browser }) => {
     await settle(d);
     await shot(d, "notes-dark");
     await dark.close();
+  }
+
+  // ── Fishing: a visit at a made-up lake, played through with the keyboard until a fish is landed ──
+  {
+    const { context: fishing, page: f } = await open(browser);
+    await f.goto("/games/fishing?region=europe&water=fresh&kind=lake&place=42");
+    // In front, so that the game is not paused as a window in the background.
+    await f.bringToFront();
+    await f.getByTestId("fishing-pace-quick").click();
+    await expect(f.getByText(/, a lake in Europe · place 42 · Quick$/)).toBeVisible();
+    let landed = false;
+    for (let go = 0; go < 12 && !landed; go++) landed = await fishOnce(f);
+    expect(landed, "a fish was landed").toBe(true);
+    const tally = f.getByText(/^1 of \d+ kinds caught, 1 fish in all\.$/);
+    await expect(tally).toBeVisible();
+    // The keyboard's ring left off the button for the picture.
+    await f.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await settle(f, 1000);
+    // The game from its heading to the catch log's tally, the sidebar left out.
+    const top = (await f.getByRole("heading", { level: 1, name: "Fishing" }).boundingBox())!;
+    const bottom = (await tally.boundingBox())!;
+    await shot(f, "fishing", {
+      clip: {
+        x: 256,
+        y: Math.max(0, top.y - 72),
+        width: DESKTOP.width - 256,
+        height: bottom.y + bottom.height + 14 - Math.max(0, top.y - 72),
+      },
+    });
+    await fishing.close();
   }
 
   console.log(written.map((item) => `${item.name} ${(item.bytes / 1024).toFixed(0)} kB`).join("\n"));

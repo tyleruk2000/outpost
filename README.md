@@ -202,6 +202,8 @@ formula, its source with the date read, and the range it holds for.
 | [Fishing](docs/games.md#fishing) | Fresh water and the sea anywhere in the world, at made-up places. A visit is at the pace you choose (bites in seconds, or waits of minutes to hours that go on while the page is hidden or reloaded), with up to three rods. A catch log of 481 species, each with its sources and, as food, safety notes that name theirs. For learning the idea of fishing, not a guide to identifying fish or to local rules. |
 | [Skerry](docs/games.md) | Twelve puzzles solved at a pretend terminal that teach files, searching and pipes. |
 
+![Fishing at a made-up lake: a fish just landed, with the spot, the tackle and the catch log](docs/screenshots/fishing.webp)
+
 ### Looking after it
 
 | Feature | What it does |
