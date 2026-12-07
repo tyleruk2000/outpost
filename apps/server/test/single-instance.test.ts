@@ -8,7 +8,8 @@ import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { openRegularFile } from "../src/core/fs-safe.ts";
 import {
   AlreadyRunning,
   folderInUse,
@@ -314,6 +315,17 @@ describe("a second start", () => {
     expect(opened).toEqual([]);
   });
 
+  it("says the other is still starting, not that a lock was left behind, when no browser was asked for", async () => {
+    const dataDir = freshDataDir();
+    await holder(dataDir, null);
+    const outcome = await secondStart(refusal(dataDir), { openWanted: false, open });
+    const said = outcome.lines.join(" ");
+    expect(outcome).toMatchObject({ exitCode: 1, opened: null });
+    expect(said).toMatch(/another Outpost is still starting with this data folder/);
+    expect(said).not.toMatch(/restarting this computer|left behind/);
+    expect(opened).toEqual([]);
+  });
+
   it("does not open a server that answers there but cannot prove it holds the folder", async () => {
     const dataDir = freshDataDir();
     const health = await healthServer();
@@ -461,6 +473,43 @@ describe("the lock while Outpost works", () => {
       const opened = await app.api("POST", "/api/kiwix/import", { locationId: added.body.location.id, relPath: `${name}.zim` });
       expect(opened.status, name).toBeGreaterThanOrEqual(400);
       expect(takenFromOutside(dataDir), name).toBe(true);
+    }
+  });
+
+  it("opens a person's file beside it where file numbers are too large for a JavaScript number (exFAT, SMB on macOS)", async () => {
+    // macOS's exFAT (FSKit) numbers files from the top of the 64-bit range down (-2, -13, ...
+    // as signed), and SMB shares give numbers past 2^53: as a JavaScript number, neighbours
+    // come out equal. Stood in for here by giving each file such a number.
+    const dataDir = freshDataDir();
+    const document = path.join(dataDir, "..", "water.md");
+    fs.writeFileSync(document, "# Water\n");
+    const lock = takeInstanceLock(dataDir);
+    try {
+      const numbers = new Map<string, bigint>([
+        [fs.realpathSync(path.join(dataDir, LOCK_FILE)), 2n ** 64n - 2n],
+        [fs.realpathSync(path.join(dataDir, `${LOCK_FILE}-journal`)), 2n ** 64n - 9n],
+        [fs.realpathSync(path.join(dataDir, INSTANCE_FILE)), 2n ** 64n - 5n],
+        [fs.realpathSync(document), 2n ** 64n - 13n],
+      ]);
+      const renumber = (name: "statSync" | "lstatSync") => {
+        const real = fs[name].bind(fs) as (...args: unknown[]) => fs.Stats | fs.BigIntStats | undefined;
+        return vi.spyOn(fs, name).mockImplementation(((file: fs.PathLike, options?: { bigint?: boolean }) => {
+          const stat = real(file, options);
+          const ino = numbers.get(fs.realpathSync(String(file)));
+          if (!stat || ino === undefined) return stat;
+          return Object.assign(Object.create(Object.getPrototypeOf(stat)), stat, { ino: options?.bigint ? ino : Number(ino) });
+        }) as typeof fs.statSync);
+      };
+      renumber("statSync");
+      renumber("lstatSync");
+      const { handle } = await openRegularFile(document);
+      expect((await handle.readFile("utf8")).trim()).toBe("# Water");
+      await handle.close();
+      // Its own files are still kept from opening.
+      await expect(openRegularFile(path.join(dataDir, LOCK_FILE))).rejects.toThrow(/the lock Outpost keeps/);
+    } finally {
+      vi.restoreAllMocks();
+      lock.release();
     }
   });
 

@@ -20,7 +20,8 @@ export type Db = ReturnType<typeof openDatabase>["db"];
 export function openDatabase(file: string) {
   if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
   const sqlite = new Database(file);
-  sqlite.pragma("journal_mode = WAL");
+  // Refused, without an error, where the file system cannot share memory between processes (a network share).
+  const journalMode = String(sqlite.pragma("journal_mode = WAL", { simple: true }));
   sqlite.pragma("synchronous = NORMAL");
   sqlite.pragma("foreign_keys = ON");
   sqlite.pragma("busy_timeout = 5000");
@@ -37,7 +38,17 @@ export function openDatabase(file: string) {
 
   const db = drizzle(sqlite, { schema });
   migrate(db, { migrationsFolder: migrationsDir });
-  return { sqlite, db };
+  return { sqlite, db, journalMode };
+}
+
+/**
+ * What to warn of when the database could not use its write-ahead log: SQLite keeps it off
+ * on a file system that cannot share memory between processes, such as an SMB share on macOS,
+ * and says nothing. Null when it is on (or the database is in memory).
+ */
+export function journalWarning(file: string, journalMode: string): string | null {
+  if (journalMode === "wal" || journalMode === "memory") return null;
+  return `The database ${file} could not use its write-ahead log (journal mode "${journalMode}"), so its folder is probably on a network share. Outpost runs, but more slowly, and another computer using the same folder may not see that this one holds it. Keep the data folder on a local disk (docs/deployment.md).`;
 }
 
 export { schema };

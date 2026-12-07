@@ -611,7 +611,11 @@ Open <http://localhost:8080>.
   `<data directory>/instance.lock`, which goes when the process ends, however it ends, so
   a crash or power cut leaves nothing to clear by hand. The data folder belongs on a local
   disk: a network share, and some container bind mounts, may not pass the lock on to
-  another computer or container, so two servers there would not see each other. When the
+  another computer or container, so two servers there would not see each other. On a
+  network share SQLite also gives up its write-ahead log without an error (seen on an SMB
+  share on macOS: a slower start, a minute or more); Outpost then warns in its log that the
+  database "could not use its write-ahead log". While one is still starting, a second start
+  says "another Outpost is still starting with this data folder". When the
   lock is held but no Outpost answers at the address noted beside it, Outpost says that
   another process still holds the folder, perhaps in another container or on another
   computer using the same folder, and to stop that one. Only when you are sure nothing else

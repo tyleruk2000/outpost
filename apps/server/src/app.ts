@@ -19,7 +19,7 @@ import { INSTANCE_FILE, type InstanceLock, takeInstanceLock } from "./core/insta
 import { JobQueue } from "./core/jobs.ts";
 import { registerReaderLocale } from "./core/locale.ts";
 import { isBundled } from "./core/paths.ts";
-import { openDatabase } from "./db/client.ts";
+import { journalWarning, openDatabase } from "./db/client.ts";
 import { registerAccess } from "./modules/access/index.ts";
 import { applyPendingRestore } from "./modules/backup/index.ts";
 import { modules } from "./modules/index.ts";
@@ -140,7 +140,10 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
       app.log.info({ file }, "removed a file left by an interrupted write");
   }
   applyPendingRestore(config.dataDir, (message) => app.log.warn(message));
-  const { sqlite, db } = openDatabase(path.join(config.dataDir, "outpost.db"));
+  const databaseFile = path.join(config.dataDir, "outpost.db");
+  const { sqlite, db, journalMode } = openDatabase(databaseFile);
+  const journalWarned = journalWarning(databaseFile, journalMode);
+  if (journalWarned) app.log.warn(journalWarned);
   const events = new EventBus();
   const stopping = new AbortController();
   // One listener for each open live-events stream; a house full of open tabs is not a leak.

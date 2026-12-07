@@ -365,5 +365,16 @@ export async function secondStart(refused: AlreadyRunning, options: SecondStartO
       opened: null,
     };
   }
+  if (record?.state === "starting") {
+    // Still opening its database (on a slow drive or a network share, a minute or more): no lock left behind.
+    return {
+      lines: [
+        `Outpost cannot start: another Outpost is still starting with this data folder (${refused.dataDir}), on this computer or on another that uses the same folder.`,
+        "Wait for it to be ready and use that one, or stop it before starting Outpost again.",
+      ],
+      exitCode: 1,
+      opened: null,
+    };
+  }
   return { lines: heldLines(refused.dataDir), exitCode: 1, opened: null };
 }

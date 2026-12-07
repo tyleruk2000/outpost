@@ -114,23 +114,27 @@ function realOrResolved(file: string): string {
   }
 }
 
-const identity = (stat: fs.Stats) => `${stat.dev}:${stat.ino}`;
+/**
+ * A file's device and number, read as bigints: macOS's exFAT numbers files from the top of the
+ * 64-bit range and SMB shares past 2^53, where neighbours are equal as JavaScript numbers.
+ */
+const identity = (stat: fs.BigIntStats) => `${stat.dev}:${stat.ino}`;
 
 function assertMayOpen(file: string): void {
   if (neverOpened.size === 0) return;
   const refuse = () => new AppError("forbidden", "That is the lock Outpost keeps on its data folder while it runs, so it is not opened.");
   if (neverOpened.has(realOrResolved(file))) throw refuse();
   // Looked at afresh each time: instance.json is replaced (a new inode) whenever it is written.
-  let target: fs.Stats;
+  let target: fs.BigIntStats;
   try {
-    target = fs.statSync(file);
+    target = fs.statSync(file, { bigint: true });
   } catch {
     return;
   }
   for (const own of neverOpened) {
-    let stat: fs.Stats;
+    let stat: fs.BigIntStats;
     try {
-      stat = fs.lstatSync(own);
+      stat = fs.lstatSync(own, { bigint: true });
     } catch {
       continue;
     }
