@@ -1036,6 +1036,18 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   no longer holds the database while it waits for something reading to finish: it folds the
   write-ahead log in without locking it and gives up the lock at once when kept waiting, so
   other writes wait at most one short step.
+- A model server address refused on connecting (a name that leads to this computer) is
+  now **Test**'s answer, `failure: "address"`, not a `403`, and an answer says the reason
+  instead of "Something went wrong on the server", without logging it as a fault.
+- A service Outpost runs beside it (`kiwix`, `valhalla`) is called that in Settings and
+  in the refusal, not "on this computer" or "a machine on your network", and is no longer
+  refused at a model server's port as not ending in `/v1`. A name that leads to this
+  computer is said to lead there; this computer's own addresses, and `0.0.0.0`, are shown
+  as this computer (an address at `0.0.0.0` was saved, then called "on the internet").
+- The refusal for a setting held to the computer says what is true for how Outpost runs:
+  in Docker, `.env` beside `compose.yaml`, or a browser through
+  `deploy/pi/on-this-pi.sh`; started any other way, the option set where Outpost is
+  started, since it then reads no `.env` file.
 - Moving documents to another storage location never replaces a file already there. A
   document kept where you put it (a Calibre library added in place, say) has your own
   folder and name, and a file of yours with the same name at the destination used to be
@@ -1413,6 +1425,17 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   checked as strictly as the model server's, and one saved earlier that is no longer a
   valid address goes back to the default, `http://127.0.0.1:11434/v1`. An embedding
   server address with no path now means its `/v1`, as the model server's does.
+- **In Docker, the computer is held at the addresses that lead out of the container to
+  it** (outpost-tzn5). Another device could save `http://172.17.0.1:9999/v1` (what
+  `host.docker.internal` leads to), the container network's gateway, or the computer's own
+  network address, at any port, and Test then reached a program on the computer. Now the
+  address `host.docker.internal` leads to, the default gateway in the container's routing
+  table, the gateway of each of its networks, and IP addresses in `OUTPOST_ALLOWED_HOSTS`
+  count as this computer when an address is set and when it is connected to, by address
+  or by a name that leads there. The computer's own network address cannot be seen from a
+  container: the IP addresses Outpost has been opened at count when an address is set,
+  and listing it in `OUTPOST_ALLOWED_HOSTS` holds it for certain. Where a model server
+  usually listens stays open from every device.
 - **Downloads and saved web pages never reach a link-local address**, nor where a cloud
   machine keeps its own settings, even with `OUTPOST_ALLOW_PRIVATE_DOWNLOADS=true`.
 - **Reference pages can be framed only by Outpost itself**, and their reports of the page

@@ -16,14 +16,22 @@
 import net from "node:net";
 import { Agent, fetch as undiciFetch } from "undici";
 import { AppError } from "../../core/errors.ts";
-import { addressesHere, bare, isNeverUsed, type ModelServerAddress, modelServerResolver, neverUsed, spelledHere } from "./address.ts";
+import {
+  addressesHere,
+  bare,
+  isNeverUsed,
+  type ModelServerAddress,
+  modelServerResolver,
+  neverUsed,
+  savedHere as writtenHere,
+} from "./address.ts";
 
 class RefusedConnection extends AppError {}
 
 const leadsHere = (host: string) =>
   new RefusedConnection(
     "forbidden",
-    `Outpost did not connect to ${host}: it leads to this computer or a service Outpost runs beside it, and an address there is set as one (127.0.0.1 or localhost), at the computer Outpost runs on.`,
+    `Outpost did not connect to ${host}, because that name leads to this computer, or to a service Outpost runs beside it. For a model server on this computer, write its address with 127.0.0.1 or localhost in place of the name, for example http://127.0.0.1:11434/v1.`,
   );
 
 /**
@@ -106,8 +114,9 @@ function refusalIn(error: unknown): AppError | undefined {
 
 /** `fetch` for requests to this model or embedding server, connected only as the rules above allow. */
 export function modelServerFetch(address: ModelServerAddress): typeof globalThis.fetch {
-  const savedHere = spelledHere(new URL(address.base).hostname);
   return async (input, init) => {
+    // Asked at each request: in a container it may look up where Docker's name for the computer leads (kept a minute).
+    const savedHere = await writtenHere(new URL(address.base).hostname);
     const host = bare(new URL(input instanceof Request ? input.url : String(input)).hostname);
     // A connection to an IP address is not looked up, so it is checked here.
     if (net.isIP(host)) await allowed([host], savedHere, address.host, true);

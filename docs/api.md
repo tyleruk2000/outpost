@@ -302,7 +302,7 @@ One question, one answer from a model the person runs. Types: `answers.ts`. See
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/answers/status` | `AnswersStatus`: `enabled`, `ready`, `reason`, `model`, `server`, `place`, `busy`. Does not contact the model server. |
+| `GET /api/answers/status` | `AnswersStatus`: `enabled`, `ready`, `reason`, `model`, `server`, `place` (`this-computer`, `beside-outpost`, `local-network`, `elsewhere`), `busy`. Does not contact the model server. |
 | `GET /api/answers/models` | `{ models, message }` from the model server, while answers are on. |
 | `POST /api/answers/test` | Asks for one word. `AnswerTestResult` (`ok`, `failure`, `message`, `models`, `reply`, `tookMs`). Always `200`. |
 | `POST /api/answers` | `{ question (1 to 1000), mode? }`. Streams the answer. |

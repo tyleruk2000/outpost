@@ -712,8 +712,9 @@ address in `answers.endpoint`, by default `http://127.0.0.1:11434/v1`; plain HTT
 it is `https`; no API key.
 
 Because anyone can change a setting, the address is held to **your own network**: private
-ranges, link-local, `100.64.0.0/10` (Tailscale and similar) and loopback. A name is looked
-up before every request and refused if any address is public;
+ranges, link-local, `100.64.0.0/10` (Tailscale and similar) and loopback. An address on the
+internet can be saved, but is never contacted: the status says why. A name is looked up
+before every request and refused if any address is public;
 `OUTPOST_ALLOW_REMOTE_MODEL_SERVER=true` at start-up lifts this. The same holds for the
 embedding server (`search.semantic.endpoint`), which receives every passage when an index
 is built. Only `http`/`https`, no credentials, no redirects, one answer at a time, closed
@@ -723,8 +724,14 @@ port on the server itself: from another device, an address on this computer is a
 only where a model server usually listens (ports 11434, 1234 and 9931 under `/v1`, and
 `OUTPOST_OLLAMA_ADDRESSES`); any other is set at the computer, or with
 `OUTPOST_ALLOW_REMOTE_SETTINGS` ([ai.md](ai.md#which-addresses-are-contacted)). This computer
-includes its own network addresses and the names that lead to them. In Docker, where no
-request comes from the computer itself, that means the option. The services beside Outpost
+includes its own network addresses and the names that lead to them. In Docker, where a
+browser counts as the computer only through `deploy/pi/on-this-pi.sh`, that means that
+script or the option; and since the container's addresses are not the computer's, it also
+includes the address `host.docker.internal` leads to, the gateway of each of the
+container's networks, and IP addresses in `OUTPOST_ALLOWED_HOSTS`. The computer's own
+address on the home network cannot be seen from a container: Outpost holds the IP addresses
+it has been opened at, which a device can avoid by naming another in its own request, so
+list that address in `OUTPOST_ALLOWED_HOSTS` to hold it for certain. The services beside Outpost
 named in `OUTPOST_KIWIX_URL` and `OUTPOST_VALHALLA_URL` when those are set (as
 `compose.yaml` does) are held the same way at any port, by name and by the addresses those
 lead to. Each request is checked again on the address it actually connects to, a name as

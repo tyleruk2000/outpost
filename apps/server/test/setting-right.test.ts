@@ -18,14 +18,23 @@ const config = { lanAccess: true, ownAddressIsLocal: true, allowRemoteSettings: 
 const origin = { headers: {}, socket: { remoteAddress: "192.168.1.20" } };
 
 describe("who may change the settings held to this computer", () => {
-  it("in a container, says that no request looks local and names the line to set", () => {
+  it("in a container, names the way in from that computer and the line to set in .env", () => {
     const right = settingRight(origin, config, { inContainer: true });
     expect(right).toEqual({ allowed: false, reason: "remote", option: "OUTPOST_ALLOW_REMOTE_SETTINGS", inContainer: true });
     const refusal = settingRefusal("The mesh radio set-up", "it opens a port", true);
-    expect(refusal.message).toMatch(/Outpost runs in a container, where no request looks as if it comes from the computer itself/);
     expect(refusal.message).toMatch(
-      /add OUTPOST_ALLOW_REMOTE_SETTINGS=true to Outpost's \.env file and restart Outpost \(in Docker: sudo docker compose up -d\)/,
+      /Outpost runs in a container, where a browser counts as that computer only when it opens Outpost through deploy\/pi\/on-this-pi\.sh/,
     );
+    expect(refusal.message).toMatch(
+      /add OUTPOST_ALLOW_REMOTE_SETTINGS=true to the \.env file beside compose\.yaml and restart Outpost from that folder \(sudo docker compose up -d\)/,
+    );
+  });
+
+  it("outside a container, says to set the option where Outpost is started, which reads no .env file", () => {
+    const refusal = settingRefusal("The mesh radio set-up", "it opens a port", false);
+    expect(refusal.message).toMatch(/this device is not the computer Outpost runs on/);
+    expect(refusal.message).toMatch(/start Outpost again with OUTPOST_ALLOW_REMOTE_SETTINGS=true set where it is started/);
+    expect(refusal.message).not.toMatch(/add OUTPOST_ALLOW_REMOTE_SETTINGS=true to/);
   });
 
   it("says which option allowed it: the new one, or the older erase option for the mesh radio only", () => {

@@ -19,6 +19,7 @@ import { NumberSetting, SettingRefused, SettingRow, TextSetting } from "./parts"
 
 export const PLACE: Record<NonNullable<AnswersStatus["place"]>, string> = {
   "this-computer": "this computer",
+  "beside-outpost": "a service Outpost runs beside it, not a model server",
   "local-network": "a machine on your network",
   elsewhere: "an address that is not on this computer or your home network",
 };

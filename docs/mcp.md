@@ -15,9 +15,11 @@ home network use these tools**.
 
 It can be switched **only at the computer Outpost runs on** (from `http://localhost:8080`
 or that computer's own address), because it changes who can read the household's
-supplies and plans. Other devices see it greyed out. In a container no request looks as
-if it comes from the computer itself; there, start Outpost with
-`OUTPOST_ALLOW_REMOTE_SETTINGS=true`. **Put everything back to its defaults** and **Erase
+supplies and plans. Other devices see it greyed out. In a container a browser counts as
+that computer only through `deploy/pi/on-this-pi.sh`
+([deployment.md](deployment.md#10-things-kept-to-the-pi-itself)); otherwise, start Outpost
+with `OUTPOST_ALLOW_REMOTE_SETTINGS=true` (in Docker, in `.env`; started without Docker,
+Outpost reads no `.env` file, so set it where Outpost is started). **Put everything back to its defaults** and **Erase
 everything** turn it off.
 
 While it is off, `/mcp` refuses every request (`403`).

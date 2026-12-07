@@ -108,8 +108,10 @@ export const REMOTE_SETTINGS_OPTION = "OUTPOST_ALLOW_REMOTE_SETTINGS";
  *    OUTPOST_ALLOW_REMOTE_ERASE, named in `option` then).
  *  - "remote": refused; `option` is the line to add to allow it from every device.
  *
- * `inContainer`: Outpost runs in a container, where no request looks as if it comes from
- * the computer itself, so the option is the only way from a browser, even on that computer.
+ * `inContainer`: Outpost runs in a container, where no browser connection looks as if it
+ * comes from the computer itself unless it is carried in by deploy/pi/on-this-pi.sh, and
+ * the option is set in .env beside compose.yaml (started any other way, Outpost reads no
+ * .env file: the option is set where it is started).
  */
 export interface SettingRight {
   allowed: boolean;

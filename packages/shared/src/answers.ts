@@ -31,8 +31,10 @@ export interface AnswerSource {
 /**
  * Where the model server is, judged from its address alone. A name that is not plainly
  * local counts as "elsewhere": Outpost does not look names up to find out.
+ * "beside-outpost" is a service Outpost runs beside it (kiwix-serve, the streets service),
+ * named as whoever starts Outpost named it: never a model server.
  */
-export type ModelServerPlace = "this-computer" | "local-network" | "elsewhere";
+export type ModelServerPlace = "this-computer" | "beside-outpost" | "local-network" | "elsewhere";
 
 export interface AnswersStatus {
   /** The switch in Settings. */

@@ -146,28 +146,44 @@ library of scanned manuals will do worse. Untried set-ups are in
 ### Which addresses are contacted
 
 Only the address a person typed; redirects are not followed. Settings says whether it is
-"this computer", "a machine on your network", or "an address that is not on this computer
-or your home network". That last kind is refused, unless Outpost is started with
-`OUTPOST_ALLOW_REMOTE_MODEL_SERVER=true`. Anyone who can open Outpost can change the
-address ([security.md](security.md#the-threat-model-in-plain-words)), with two limits:
+"this computer", "a service Outpost runs beside it", "a machine on your network", or "an
+address that is not on this computer or your home network". An address of that last kind
+can be saved from any device, but Outpost never contacts it: answers, chat and search by
+meaning are not ready, and their status says why and names the start-up option,
+`OUTPOST_ALLOW_REMOTE_MODEL_SERVER=true`, that allows it. Anyone who can open Outpost can
+change the address ([security.md](security.md#the-threat-model-in-plain-words)), with two
+limits:
 
-- **On this computer** (`127.0.0.1`, `localhost`, `[::1]`, `host.docker.internal`,
-  `0.0.0.0`, this computer's own name or any of its own network addresses, or a name that
-  leads to one of them), an address is accepted from every device only where a model server
-  usually listens: port 11434 (Ollama), 1234 (LM Studio) or 9931 (llama.cpp), over `http`,
-  ending in `/v1`; an address listed in `OUTPOST_OLLAMA_ADDRESSES` is accepted too. Any
-  other address on this computer can be set only at the computer itself, or from every
-  device when Outpost is started with `OUTPOST_ALLOW_REMOTE_SETTINGS=true`, because other
-  programs on it may answer only to it. Settings says so under the address. An address
-  saved earlier keeps working.
+- **On this computer** (`127.0.0.1`, `localhost`, `[::1]`, `0.0.0.0`, `[::]`,
+  `host.docker.internal`, this computer's own name or any of its own network addresses, or
+  a name that leads to one of them), an address is accepted from every device only where a
+  model server usually listens: port 11434 (Ollama), 1234 (LM Studio) or 9931 (llama.cpp),
+  over `http`, ending in `/v1`; an address listed in `OUTPOST_OLLAMA_ADDRESSES` is accepted
+  too. Any other address on this computer can be set only at the computer itself, or from
+  every device when Outpost is started with `OUTPOST_ALLOW_REMOTE_SETTINGS=true`, because
+  other programs on it may answer only to it. Settings says so under the address. An
+  address saved earlier keeps working.
+- **In Docker**, the container's own addresses are not the computer's, so Outpost also
+  counts as this computer: the address `host.docker.internal` leads to (Docker's
+  host-gateway address, `172.17.0.1` unless Docker was set up otherwise); the default
+  gateway in the container's routing table and the gateway of each of its networks (the
+  network's first address, where Docker puts it); and the IP addresses listed in
+  `OUTPOST_ALLOWED_HOSTS`. **What a container cannot know for certain is the computer's own
+  address on your network** (such as `192.168.1.134`). When deciding who may set an
+  address, Outpost also counts the IP addresses it has been opened at (the address in the
+  browser's address bar), which catches the usual case but not a device that sets out to
+  hide it. To hold it for certain, list that address in `OUTPOST_ALLOWED_HOSTS`. Outside a
+  container, all of the computer's addresses are on its own network interfaces and are
+  held.
 - **The services Outpost runs beside it**, named in `OUTPOST_KIWIX_URL` and
   `OUTPOST_VALHALLA_URL` when those are set (`compose.yaml` sets both, to `kiwix` and
   `valhalla`), are held the same way at any port, by name and by the addresses those names
-  lead to. Where neither is set, no such name is treated specially or looked up.
+  lead to: they are not model servers. Where neither is set, no such name is treated
+  specially or looked up.
 - **Each request is held to the same rules on the address it connects to.** A name saved
   as a machine on your network that comes to lead to this computer, or to one of those
-  services, is not connected to; enter an address on this computer as `127.0.0.1` or
-  `localhost`.
+  services, is not connected to, even at a model server's usual port: write an address on
+  this computer with `127.0.0.1` or `localhost`. **Test** and the answer itself say so.
 - **Link-local addresses** (`169.254.x.x`, `fe80::`) and the names cloud machines keep their
   own settings at are never used, typed or looked up, whatever the start-up options.
 

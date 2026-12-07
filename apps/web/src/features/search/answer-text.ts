@@ -65,8 +65,12 @@ export function whereOf(source: Pick<AnswerSource, "title" | "heading" | "page">
 }
 
 /** Where the model runs, for a sentence: "on this computer", "at 192.168.1.20:11434 on your network". */
-export function placeWords(place: "this-computer" | "local-network" | "elsewhere" | null, server: string | null): string {
+export function placeWords(
+  place: "this-computer" | "beside-outpost" | "local-network" | "elsewhere" | null,
+  server: string | null,
+): string {
   if (place === "this-computer") return "on this computer";
+  if (place === "beside-outpost") return `at ${server}, a service Outpost runs beside it`;
   if (place === "local-network") return `at ${server} on your network`;
   return `at ${server ?? "the address in Settings"}`;
 }

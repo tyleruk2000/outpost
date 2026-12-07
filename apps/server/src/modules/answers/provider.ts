@@ -726,6 +726,8 @@ export function openAiChatProvider(
       if (error instanceof ModelServerError) {
         return result(false, error.failure === "unreachable" ? "unreachable" : "not-a-model-server", error.message, [], null);
       }
+      // Refused before anything was sent, by the address's own rules (address.ts, connect.ts): the address is what to change.
+      if (error instanceof AppError) return result(false, "address", error.message, [], null);
       throw error;
     }
     const has = models.length > 0 ? ` It has: ${models.slice(0, 12).join(", ")}${models.length > 12 ? " and others" : ""}.` : "";
@@ -748,7 +750,7 @@ export function openAiChatProvider(
       });
     } catch (error) {
       // Refused before anything was sent: say why, not that the server did not answer.
-      if (error instanceof AppError && !(error instanceof ModelServerError)) throw error;
+      if (error instanceof AppError && !(error instanceof ModelServerError)) return result(false, "address", error.message, models, null);
       if (signal?.aborted) throw error;
       if (error instanceof Error && error.name === "TimeoutError") {
         return result(

@@ -24,6 +24,7 @@ import { GuideLink, MoreOptions, SettingsSection } from "./parts";
 /** Where the model runs, for the end of a sentence: "on this computer", "on your network, at 192.168.1.20:11434". */
 export function whereWords(status: Pick<AnswersStatus, "place" | "server">): string {
   if (status.place === "this-computer") return "on this computer";
+  if (status.place === "beside-outpost") return `at ${status.server}, a service Outpost runs beside it`;
   if (status.place === "local-network") return `on your network, at ${status.server}`;
   return `at ${status.server}, which is not on your own network`;
 }

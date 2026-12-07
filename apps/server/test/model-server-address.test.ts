@@ -11,13 +11,16 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  addressesHere,
   assertOwnNetwork,
   heldToThisComputer,
   LOOKUP_LIMIT_MS,
   type ModelServerAddress,
   parseModelServerAddress,
   SERVICE_FAILURE_KEPT_MS,
+  savedHere,
   setModelServerResolver,
+  setThisComputersContainer,
   setThisComputersInterfaces,
   setThisComputersServices,
 } from "../src/modules/answers/address.ts";
@@ -42,6 +45,10 @@ const answers: Record<string, string[]> = {
   "cloud.lan": ["169.254.169.254"],
   "desktop.lan": ["192.168.1.40"],
   "mybox.lan": ["192.168.1.10"],
+  // What compose.yaml's extra_hosts line makes of Docker's name for the computer: its host-gateway address.
+  "host.docker.internal": ["172.17.0.1"],
+  "gateway.lan": ["172.17.0.1"],
+  "pi.lan": ["192.168.1.134"],
 };
 const looked: string[] = [];
 const resolver = async (hostname: string) => {
@@ -70,11 +77,14 @@ beforeEach(() => {
   setModelServerResolver(resolver);
   setThisComputersInterfaces(ownInterfaces);
   setThisComputersServices([]);
+  // Not in a container, whatever the machine running the tests is.
+  setThisComputersContainer({ inContainer: false, routes: () => null });
 });
 afterEach(() => {
   setModelServerResolver(undefined);
   setThisComputersInterfaces(undefined);
   setThisComputersServices([]);
+  setThisComputersContainer(undefined);
 });
 
 const phone = { remoteAddress: "192.168.1.20" };
@@ -243,7 +253,7 @@ describe("the services Outpost runs beside it", () => {
       for (const held of ["http://valhalla:8002/v1", "http://172.18.0.5:8002/v1"]) {
         const refused = await outpost.api("PATCH", "/api/settings", { [key]: held }, phone);
         expect(refused.status, `${key} ${held}`).toBe(403);
-        expect(refused.body.error.message).toMatch(/is on this computer/);
+        expect(refused.body.error.message).toMatch(/a service Outpost runs beside it, not a model server/);
       }
       expect((await outpost.api("PATCH", "/api/settings", { [key]: "http://192.168.1.40:8000/v1" }, phone)).status).toBe(200);
     }
@@ -397,5 +407,221 @@ describe("the address actually connected to", () => {
     const embeddings = providerFromSettings(settings, demoProvider())!;
     await expect(embeddings.embed(["boil water"], "passage")).rejects.toThrow(/leads to this computer/);
     expect(seen).toEqual([]);
+  });
+});
+
+/**
+ * Outpost in a container, as compose.yaml runs it: on its own network (default route through
+ * 172.21.0.1) and the streets network (172.22.0.0/16), with host.docker.internal leading to
+ * Docker's host-gateway address, 172.17.0.1. Each of those is the computer Docker runs on.
+ */
+const containerInterfaces = () =>
+  ({
+    lo: [{ address: "127.0.0.1", netmask: "255.0.0.0", family: "IPv4", mac: "00:00:00:00:00:00", internal: true, cidr: "127.0.0.1/8" }],
+    eth0: [
+      { address: "172.21.0.3", netmask: "255.255.0.0", family: "IPv4", mac: "02:42:ac:15:00:03", internal: false, cidr: "172.21.0.3/16" },
+    ],
+    eth1: [
+      { address: "172.22.0.2", netmask: "255.255.0.0", family: "IPv4", mac: "02:42:ac:16:00:02", internal: false, cidr: "172.22.0.2/16" },
+    ],
+  }) as never;
+/** /proc/net/route as Linux writes it: addresses in hexadecimal, least significant byte first. */
+const containerRoutes = [
+  "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT",
+  "eth0\t00000000\t010015AC\t0003\t0\t0\t0\t00000000\t0\t0\t0",
+  "eth0\t000015AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0",
+  "eth1\t000016AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0",
+].join("\n");
+function inContainer(inside = true) {
+  setThisComputersInterfaces(containerInterfaces);
+  setThisComputersContainer({ inContainer: inside, routes: () => containerRoutes });
+}
+
+describe("the computer a container runs on", () => {
+  it("is held at its gateway and host-gateway addresses, written out or led to by a name", async () => {
+    inContainer();
+    for (const held of [
+      "http://172.17.0.1:9999/v1",
+      "http://172.21.0.1:9999/v1",
+      // The streets network's gateway: not the default route, but Docker's gateway at the first address of the network.
+      "http://172.22.0.1:9999/v1",
+      "http://gateway.lan:9999/v1",
+      "http://host.docker.internal:9999/v1",
+    ]) {
+      expect(await heldToThisComputer(held, [], false), held).toBe(true);
+    }
+    for (const free of [
+      "http://172.17.0.1:11434/v1",
+      "http://172.21.0.1:1234/v1",
+      "http://host.docker.internal:11434/v1",
+      "http://192.168.1.40:8000/v1",
+      "http://desktop.lan:8000/v1",
+    ]) {
+      expect(await heldToThisComputer(free, [], false), free).toBe(false);
+    }
+  });
+
+  it("is refused from another device at those addresses, for both servers, unless the option allows it", async () => {
+    inContainer();
+    const outpost = await app();
+    for (const key of KEYS) {
+      for (const held of ["http://172.17.0.1:9999/v1", "http://172.21.0.1:9999/v1", "http://gateway.lan:9999/v1"]) {
+        const refused = await outpost.api("PATCH", "/api/settings", { [key]: held }, phone);
+        expect(refused.status, `${key} ${held}`).toBe(403);
+      }
+      for (const fine of ["http://172.17.0.1:11434/v1", "http://host.docker.internal:11434/v1", "http://192.168.1.40:8000/v1"]) {
+        expect((await outpost.api("PATCH", "/api/settings", { [key]: fine }, phone)).status, `${key} ${fine}`).toBe(200);
+      }
+    }
+    const open = await app({ OUTPOST_ALLOW_REMOTE_SETTINGS: "true" });
+    expect((await open.api("PATCH", "/api/settings", { "answers.endpoint": "http://172.17.0.1:9999/v1" }, phone)).status).toBe(200);
+  });
+
+  it("is held at the addresses whoever starts Outpost lists it under", async () => {
+    inContainer();
+    const listed = await app({ OUTPOST_ALLOWED_HOSTS: "192.168.1.134" });
+    expect((await listed.api("PATCH", "/api/settings", { "answers.endpoint": "http://192.168.1.134:9999/v1" }, phone)).status).toBe(403);
+    expect((await listed.api("PATCH", "/api/settings", { "answers.endpoint": "http://pi.lan:9999/v1" }, phone)).status).toBe(403);
+    // A model server at the usual port there is still accepted.
+    expect((await listed.api("PATCH", "/api/settings", { "answers.endpoint": "http://192.168.1.134:11434/v1" }, phone)).status).toBe(200);
+  });
+
+  it("is held at an address Outpost has been opened at, by the request itself or an earlier one", async () => {
+    inContainer();
+    const outpost = await app();
+    const at = (host: string) => ({ ...phone, headers: { host } });
+    // The request names the address it was sent to.
+    const own = await outpost.api(
+      "PATCH",
+      "/api/settings",
+      { "answers.endpoint": "http://192.168.1.134:9999/v1" },
+      at("192.168.1.134:8080"),
+    );
+    expect(own.status).toBe(403);
+    // Another device opened Outpost there earlier; this one names another address.
+    await outpost.api("GET", "/api/answers/status", undefined, at("192.168.1.135:8080"));
+    const later = await outpost.api("PATCH", "/api/settings", { "answers.endpoint": "http://192.168.1.135:9999/v1" }, at("10.9.9.9:8080"));
+    expect(later.status).toBe(403);
+    // A request carried by a proxy says nothing of where Outpost is.
+    await outpost.api("GET", "/api/answers/status", undefined, {
+      ...phone,
+      headers: { host: "192.168.1.136:8080", "x-forwarded-for": "1.2.3.4" },
+    });
+    expect((await outpost.api("PATCH", "/api/settings", { "answers.endpoint": "http://192.168.1.136:9999/v1" }, phone)).status).toBe(200);
+  });
+
+  it("is refused on connecting when a name leads there, and connected to when the address is written as one of them", async () => {
+    inContainer();
+    await expect(
+      modelServerFetch(parseModelServerAddress("http://gateway.lan:9999/v1"))("http://gateway.lan:9999/v1/models"),
+    ).rejects.toThrow(/leads to this computer/);
+    expect(await addressesHere(["172.17.0.1", "172.21.0.1", "172.22.0.1", "172.21.0.3", "192.168.1.40"])).toEqual([
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
+    // Written as one of them, it is this computer, and described so.
+    expect(await savedHere("172.17.0.1")).toBe(true);
+    expect(parseModelServerAddress("http://172.21.0.1:11434/v1").place).toBe("this-computer");
+  });
+
+  it("is not looked for outside a container, where the gateway is the router", async () => {
+    inContainer(false);
+    looked.length = 0;
+    for (const free of ["http://172.21.0.1:9999/v1", "http://172.22.0.1:9999/v1"]) {
+      expect(await heldToThisComputer(free, [], false), free).toBe(false);
+    }
+    expect(looked).toEqual([]);
+    expect(parseModelServerAddress("http://172.21.0.1:9999/v1").place).toBe("local-network");
+  });
+});
+
+describe("what a refusal says", () => {
+  it("names a service beside Outpost as one, at any port", async () => {
+    const outpost = await app({ OUTPOST_KIWIX_URL: "http://kiwix:8080" });
+    for (const held of ["http://kiwix:11434/v1", "http://kiwix:8080/v1"]) {
+      const refused = await outpost.api("PATCH", "/api/settings", { "answers.endpoint": held }, phone);
+      expect(refused.status, held).toBe(403);
+      expect(refused.body.error.message, held).toMatch(/is a service Outpost runs beside it, not a model server/);
+      expect(refused.body.error.message, held).not.toMatch(/does not end in \/v1|is on this computer/);
+    }
+    // And Settings describes it in the same words.
+    expect(parseModelServerAddress("http://kiwix:8080/v1").place).toBe("beside-outpost");
+  });
+
+  it("says a name leads to this computer, and an address written as this computer is on it", async () => {
+    const outpost = await app();
+    const named = await outpost.api("PATCH", "/api/settings", { "answers.endpoint": "http://mybox.lan:8002/v1" }, phone);
+    expect(named.body.error.message).toMatch(/mybox\.lan:8002, leads to this computer/);
+    const written = await outpost.api("PATCH", "/api/settings", { "answers.endpoint": "http://127.0.0.1:8002/v1" }, phone);
+    expect(written.body.error.message).toMatch(/127\.0\.0\.1:8002, is on this computer/);
+  });
+
+  it("describes this computer's own addresses as this computer", () => {
+    expect(parseModelServerAddress("http://192.168.1.10:11434/v1").place).toBe("this-computer");
+    expect(parseModelServerAddress("http://192.168.1.40:11434/v1").place).toBe("local-network");
+  });
+
+  it("counts 0.0.0.0 as this computer, where it leads", async () => {
+    for (const address of ["http://0.0.0.0:11434/v1", "http://[::]:11434/v1"]) {
+      expect(parseModelServerAddress(address).place, address).toBe("this-computer");
+    }
+    const outpost = await app();
+    expect((await outpost.api("PATCH", "/api/settings", { "answers.endpoint": "http://0.0.0.0:11434/v1" }, phone)).status).toBe(200);
+    await outpost.api("PATCH", "/api/settings", { "answers.enabled": true, "answers.model": "m" });
+    const status = (await outpost.api("GET", "/api/answers/status")).body;
+    expect(status).toMatchObject({ place: "this-computer", ready: true, reason: null });
+  });
+});
+
+describe("a connection refused for leading to this computer", () => {
+  async function setUp() {
+    const outpost = await app();
+    // A name of this computer at a model server's usual port: accepted from another device, refused on connecting.
+    const saved = await outpost.api(
+      "PATCH",
+      "/api/settings",
+      // llama.cpp's port: the suite refuses any connection to Ollama's before it is made (no-ollama.ts).
+      { "answers.enabled": true, "answers.endpoint": "http://mybox.lan:9931/v1", "answers.model": "m" },
+      phone,
+    );
+    expect(saved.status).toBe(200);
+    return outpost;
+  }
+
+  it("is the Test's answer, not an error", async () => {
+    const outpost = await setUp();
+    const tested = await outpost.api("POST", "/api/answers/test", undefined, phone);
+    expect(tested.status).toBe(200);
+    expect(tested.body).toMatchObject({ ok: false, failure: "address" });
+    expect(tested.body.message).toMatch(/leads to this computer/);
+    // Before a model is chosen, too.
+    await outpost.api("PATCH", "/api/settings", { "answers.model": "" });
+    const bare = await outpost.api("POST", "/api/answers/test", undefined, phone);
+    expect(bare.status).toBe(200);
+    expect(bare.body).toMatchObject({ ok: false, failure: "address" });
+    expect(bare.body.message).toMatch(/leads to this computer/);
+  });
+
+  it("is what an answer says, not a fault of the server's", async () => {
+    const outpost = await setUp();
+    outpost.ctx.services.search.upsert({
+      kind: "note",
+      entityId: "n-water",
+      title: "Water",
+      url: "/notes/n-water",
+      tags: [],
+      sections: [{ heading: "Boiling", text: "Bring the water to a rolling boil for one minute." }],
+    });
+    const asked = await outpost.api("POST", "/api/answers", { question: "boil water" }, phone);
+    expect(asked.status).toBe(200);
+    const text = String(asked.body);
+    expect(text).toMatch(/event: error/);
+    expect(text).toMatch(/leads to this computer/);
+    expect(text).not.toMatch(/Something went wrong on the server/);
+    // The model list says the same.
+    expect((await outpost.api("GET", "/api/answers/models")).body.message).toMatch(/leads to this computer/);
   });
 });

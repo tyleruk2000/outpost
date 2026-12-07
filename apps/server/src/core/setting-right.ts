@@ -4,8 +4,9 @@
  * (the switch for other programs' tools). Accepted from that computer (`core/local.ts`),
  * or from every device when whoever starts Outpost sets OUTPOST_ALLOW_REMOTE_SETTINGS.
  *
- * In a container no request looks as if it comes from the computer itself, so the option
- * is the only way there, even in a browser on that computer. The answer says which, so a
+ * In a container no browser connection looks as if it comes from the computer itself, not
+ * even one on it; only one carried in through deploy/pi/on-this-pi.sh does, and otherwise
+ * the option is the way there. The answer says which, so a
  * screen can say why a control is disabled and the exact line that would allow it.
  *
  * The option is its own, not OUTPOST_ALLOW_REMOTE_ERASE: allowing every device to change
@@ -42,11 +43,17 @@ export function settingRefusal(what: string, because: string, inContainer: boole
 
 /** The same, for a sentence that does not begin "… can only be changed": `lead` says what can only be done. */
 export function heldToComputerRefusal(lead: string, because: string, inContainer: boolean): AppError {
+  // In Docker, Compose reads .env beside compose.yaml. Started any other way (pnpm start, the
+  // packaged app, a portable drive's launcher), Outpost reads no .env file: the option is set
+  // where it is started.
   const where = inContainer
-    ? "Outpost runs in a container, where no request looks as if it comes from the computer itself"
+    ? "Outpost runs in a container, where a browser counts as that computer only when it opens Outpost through deploy/pi/on-this-pi.sh, run on that computer (docs/deployment.md)"
     : "this device is not the computer Outpost runs on";
+  const allow = inContainer
+    ? `add ${REMOTE_SETTINGS_OPTION}=true to the .env file beside compose.yaml and restart Outpost from that folder (sudo docker compose up -d)`
+    : `start Outpost again with ${REMOTE_SETTINGS_OPTION}=true set where it is started, for example ${REMOTE_SETTINGS_OPTION}=true pnpm start (started this way, Outpost reads no .env file)`;
   return new AppError(
     "forbidden",
-    `${lead} at the computer Outpost runs on, because ${because}, and ${where}. To allow it from every device, add ${REMOTE_SETTINGS_OPTION}=true to Outpost's .env file and restart Outpost (in Docker: sudo docker compose up -d).`,
+    `${lead} at the computer Outpost runs on, because ${because}, and ${where}. To allow it from every device, ${allow}.`,
   );
 }

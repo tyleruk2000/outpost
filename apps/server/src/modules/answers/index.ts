@@ -25,7 +25,14 @@ import { AppError, messageOf } from "../../core/errors.ts";
 import { contextAssembler, isSafetyCritical } from "../retrieval/index.ts";
 import { buildAnswerPrompt } from "../retrieval/prompt.ts";
 import type { AssembledContext, RetrievedPassage } from "../retrieval/types.ts";
-import { assertOwnNetwork, type ModelServerAddress, parseModelServerAddress, placeRefusal, setThisComputersServices } from "./address.ts";
+import {
+  assertOwnNetwork,
+  type ModelServerAddress,
+  noteReachedAt,
+  parseModelServerAddress,
+  placeRefusal,
+  setThisComputersServices,
+} from "./address.ts";
 import { contextTokensFor, passageCharsAfterRefusal } from "./fit.ts";
 import {
   type ChatModelProvider,
@@ -181,7 +188,9 @@ declare module "../../core/context.ts" {
 export async function registerAnswers(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const { settings, retrieval } = ctx.services;
   // The services beside Outpost count as this computer for model and embedding server addresses (address.ts).
-  setThisComputersServices(ctx.config.sideServices);
+  setThisComputersServices(ctx.config.sideServices, ctx.config.allowedHosts);
+  // In a container, the addresses Outpost is opened at are the computer's, which it cannot otherwise see.
+  app.addHook("onRequest", async (request) => noteReachedAt(request.headers));
   let timeouts: ModelTimeouts = DEFAULT_TIMEOUTS;
   let cached: { key: string; provider: ChatModelProvider } | undefined;
   /** The answer being written now, if there is one. Set and cleared synchronously, so two requests cannot both take it. */
@@ -319,6 +328,10 @@ export async function registerAnswers(app: FastifyInstance, ctx: AppContext): Pr
           tookMs: 0,
         };
       } catch (error) {
+        // Refused before anything was sent (connect.ts): the address is the answer.
+        if (error instanceof AppError && !(error instanceof ModelServerError)) {
+          return { ok: false, failure: "address", message: error.message, models: [], reply: null, tookMs: 0 };
+        }
         if (error instanceof ModelServerError) {
           return {
             ok: false,
@@ -525,6 +538,10 @@ export async function registerAnswers(app: FastifyInstance, ctx: AppContext): Pr
         // The kind of failure only: never the question, the passages or the answer.
         request.log.warn({ failure: error.failure }, "the model server did not finish an answer");
         send({ type: "error", failure: error.failure, message: error.message });
+      } else if (error instanceof AppError && error.status < 500) {
+        // Refused before anything was sent, such as an address that leads to this computer (connect.ts): a setting to change, not a fault.
+        request.log.info({ code: error.code }, "the model server's address was refused");
+        send({ type: "error", failure: "other", message: error.message });
       } else {
         request.log.error({ err: error }, "writing an answer failed");
         send({

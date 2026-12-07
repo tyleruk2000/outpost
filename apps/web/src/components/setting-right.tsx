@@ -58,23 +58,29 @@ export function NotFromThisDevice({
         <p>
           {what} can only be changed at the computer Outpost runs on, because {because}.{" "}
           {right.inContainer
-            ? "Outpost runs in a container, where no request looks as if it comes from that computer, so this holds in a browser on it too."
+            ? "Outpost runs in a container, where a browser counts as that computer only when it opens Outpost through deploy/pi/on-this-pi.sh, run on that computer."
             : "This device is not that computer."}
         </p>
-        <div>
-          <p>To allow it from every device, add this line to Outpost's .env file (in Docker, the one beside compose.yaml):</p>
-          <CopyLine text={`${right.option}=true`} label="the line for the .env file" />
-        </div>
-        <div>
-          {right.inContainer ? (
-            <>
+        {right.inContainer ? (
+          <>
+            <div>
+              <p>To allow it from every device, add this line to the .env file beside compose.yaml:</p>
+              <CopyLine text={`${right.option}=true`} label="the line for the .env file" />
+            </div>
+            <div>
               <p>Then restart Outpost from that folder:</p>
               <CopyLine text="sudo docker compose up -d" label="the command that restarts Outpost" />
-            </>
-          ) : (
-            <p>Then stop Outpost and start it again.</p>
-          )}
-        </div>
+            </div>
+          </>
+        ) : (
+          <div>
+            <p>
+              To allow it from every device, stop Outpost and start it again with this set where it is started (started without Docker,
+              Outpost reads no .env file):
+            </p>
+            <CopyLine text={`${right.option}=true`} label="the setting to start Outpost with" />
+          </div>
+        )}
         <p className="text-ink-muted">Outpost has no accounts: with it on, every device on the home network can change {scope}.</p>
       </div>
     </Notice>
