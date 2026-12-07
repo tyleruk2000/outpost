@@ -89,8 +89,9 @@ export function LengthHistogram({ overview }: { overview: ExplainOverview }) {
           {buckets.map((bucket) => {
             const centre = x(bucket.from + step / 2);
             const topY = y(bucket.count);
-            const height = Math.max(1, y(0) - topY);
-            const radius = Math.min(4, bar / 2, height);
+            // Its own name: `height` is the drawing's, which the area that takes the pointer is measured from.
+            const barHeight = Math.max(1, y(0) - topY);
+            const radius = Math.min(4, bar / 2, barHeight);
             const left = centre - bar / 2;
             // Rounded at the data end only; square on the baseline.
             const shape = `M${left},${y(0)} V${topY + radius} Q${left},${topY} ${left + radius},${topY} H${left + bar - radius} Q${left + bar},${topY} ${left + bar},${topY + radius} V${y(0)} Z`;

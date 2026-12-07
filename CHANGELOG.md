@@ -1013,6 +1013,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **How search works: the passage lengths figure no longer draws rectangles of negative
+  height.** Since 6 December the area that takes the pointer over each column was measured
+  from that column's own height, not the drawing's: the browser logged an error for each
+  column, and pointing above a short column showed nothing.
+
 - **Started on a Node older than 26, Outpost says so and stops** ("Outpost needs Node 26
   or later; this is Node 24.15.0…"), before anything is opened. It used to start without a
   word and then go wrong in ways that did not say why.
