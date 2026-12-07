@@ -23,15 +23,22 @@ import {
   type ModelServerAddress,
   modelServerResolver,
   neverUsed,
+  runsInContainer,
   savedHere as writtenHere,
 } from "./address.ts";
 
 class RefusedConnection extends AppError {}
 
+/** How to write a model server on this computer: by its loopback address, or in a container by Docker's name for the computer. */
+const writtenAsHere = () =>
+  runsInContainer()
+    ? "write its address with host.docker.internal in place of the name, for example http://host.docker.internal:11434/v1 (Outpost runs in a container, where 127.0.0.1 is the container itself)"
+    : "write its address with 127.0.0.1 or localhost in place of the name, for example http://127.0.0.1:11434/v1";
+
 const leadsHere = (host: string) =>
   new RefusedConnection(
     "forbidden",
-    `Outpost did not connect to ${host}, because that name leads to this computer, or to a service Outpost runs beside it. For a model server on this computer, write its address with 127.0.0.1 or localhost in place of the name, for example http://127.0.0.1:11434/v1.`,
+    `Outpost did not connect to ${host}, because that name leads to this computer, or to a service Outpost runs beside it. For a model server on this computer, ${writtenAsHere()}.`,
   );
 
 /**

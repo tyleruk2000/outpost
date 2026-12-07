@@ -302,6 +302,8 @@ const sight = (): ContainerSight => {
   seen ??= realSight();
   return seen;
 };
+/** Whether Outpost runs in a container, where 127.0.0.1 is the container and the computer is host.docker.internal. */
+export const runsInContainer = (): boolean => sight().inContainer;
 export function setThisComputersContainer(next: ContainerSight | undefined): void {
   seen = next;
   reachedAt.clear();

@@ -363,6 +363,8 @@ describe("the address actually connected to", () => {
     const { port, seen } = await server();
     const at = (host: string) => modelServerFetch(parseModelServerAddress(`http://${host}:${port}/v1`))(`http://${host}:${port}/v1/models`);
     await expect(at("loops.lan")).rejects.toThrow(/leads to this computer/);
+    // What to write instead is this computer as Outpost reaches it here.
+    await expect(at("loops.lan")).rejects.toThrow(/for example http:\/\/127\.0\.0\.1:11434\/v1\.$/);
     await expect(at("cloud.lan")).rejects.toThrow(/link-local/);
     // Saved as this computer, it is used as before.
     expect((await at("localhost")).status).toBe(200);
@@ -515,6 +517,12 @@ describe("the computer a container runs on", () => {
     await expect(
       modelServerFetch(parseModelServerAddress("http://gateway.lan:9999/v1"))("http://gateway.lan:9999/v1/models"),
     ).rejects.toThrow(/leads to this computer/);
+    // In a container 127.0.0.1 is the container: the computer is reached by Docker's name for it.
+    const refused = await modelServerFetch(parseModelServerAddress("http://gateway.lan:9999/v1"))(
+      "http://gateway.lan:9999/v1/models",
+    ).catch((error: Error) => error.message);
+    expect(refused).toMatch(/for example http:\/\/host\.docker\.internal:11434\/v1 \(Outpost runs in a container/);
+    expect(refused).not.toMatch(/http:\/\/127\.0\.0\.1/);
     expect(await addressesHere(["172.17.0.1", "172.21.0.1", "172.22.0.1", "172.21.0.3", "192.168.1.40"])).toEqual([
       true,
       true,

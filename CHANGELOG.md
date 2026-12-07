@@ -1049,7 +1049,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   other writes wait at most one short step.
 - A model server address refused on connecting (a name that leads to this computer) is
   now **Test**'s answer, `failure: "address"`, not a `403`, and an answer says the reason
-  instead of "Something went wrong on the server", without logging it as a fault.
+  instead of "Something went wrong on the server", without logging it as a fault. The
+  reason says how to write a model server on this computer as Outpost reaches it: in a
+  container `http://host.docker.internal:11434/v1` (127.0.0.1 there is the container
+  itself), otherwise `http://127.0.0.1:11434/v1`.
 - A service Outpost runs beside it (`kiwix`, `valhalla`) is called that in Settings and
   in the refusal, not "on this computer" or "a machine on your network", and is no longer
   refused at a model server's port as not ending in `/v1`. A name that leads to this
