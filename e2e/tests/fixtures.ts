@@ -46,14 +46,36 @@ export function ollamaAttempts(): string[] {
   return made;
 }
 
+/**
+ * What WebKit logs, as an error, for each request of the app's own that was still under way when the page was left
+ * (a test opens Home and goes straight on to another screen): "Fetch API cannot load http://localhost:8471/api/… due
+ * to access control checks." A request to the page's own origin is never refused that way, so on this address it
+ * means only "cancelled"; one to anywhere else is still an error.
+ */
+const LEFT_BEHIND = /^Fetch API cannot load http:\s?\/{1,2}(localhost|127\.0\.0\.1):\d+\/\S* due to access control checks\.$/;
+
 /** Fails the test on any uncaught error or console error in the page. */
 export function watchForErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
+    if (message.type() !== "error") return;
+    const text = message.text();
+    if (LEFT_BEHIND.test(text) && sameOrigin(text, page.url())) return;
+    errors.push(text);
   });
   return errors;
+}
+
+/** Whether the address in one of WebKit's messages is on the page's own host and port. */
+function sameOrigin(text: string, pageUrl: string): boolean {
+  const named = /(localhost|127\.0\.0\.1):(\d+)/.exec(text);
+  try {
+    const page = new URL(pageUrl);
+    return named !== null && named[1] === page.hostname && named[2] === page.port;
+  } catch {
+    return false;
+  }
 }
 
 /**

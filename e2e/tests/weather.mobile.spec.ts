@@ -76,18 +76,25 @@ test.describe("Weather and hazards on a phone", () => {
     await expect(page.getByText(/copies fetched/)).toBeVisible();
     expect(updates).toEqual(["POST"]);
 
-    await page.getByRole("tab", { name: "Forecast" }).tap();
+    // On a phone the tabs are one View picker (decided-layouts.mobile.spec.ts): its rows are the tabs.
+    const openView = async (name: string) => {
+      await page.getByRole("combobox", { name: "View" }).tap();
+      await page.getByRole("option", { name, exact: true }).tap();
+      await expect(page.getByRole("tabpanel", { name })).toBeVisible();
+    };
+
+    await openView("Forecast");
     await expect(page.getByText("Fetched just now.").first()).toBeVisible();
     await expect(page.getByText(/^From Open-Meteo, fetched/)).toBeVisible();
 
-    await page.getByRole("tab", { name: "Warnings" }).tap();
+    await openView("Warnings");
     await expect(page.getByRole("heading", { name: "East Midlands" })).toBeVisible();
     await expect(page.getByText(/it may be out of date/)).toBeVisible();
 
-    await page.getByRole("tab", { name: "Flood" }).tap();
+    await openView("Flood");
     await expect(page.getByText("Christchurch Harbour, Bournemouth, Christchurch and Poole")).toBeVisible();
 
-    await page.getByRole("tab", { name: "Kept and sources" }).tap();
+    await openView("Kept and sources");
     await expect(page.getByText(/Sent to api\.open-meteo\.com: latitude 52\.13, longitude -0\.46/)).toBeVisible();
 
     const wide = await page.evaluate(() => document.documentElement.scrollWidth);

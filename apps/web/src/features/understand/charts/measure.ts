@@ -58,6 +58,14 @@ export function useRemPx(): number {
   return state.rem;
 }
 
+/** How wide `text` is in pixels at the given size and weight; where it cannot be measured (in tests), an average glyph width. */
+export function textWidth(text: string, size: number, weight = 400): number {
+  const canvas = measurer();
+  if (!canvas) return text.length * size * 0.53;
+  canvas.font = `${weight} ${size}px ${family}`;
+  return canvas.measureText(text).width;
+}
+
 /** Whether `text` fits whole in `width` pixels at the given size and weight. */
 export function textFits(text: string, width: number, size: number, weight = 400): boolean {
   return fitLabel(text, width, size, weight) === text;

@@ -201,6 +201,8 @@ test.describe("Prepare at 320 with the Largest text", () => {
 
 test.describe("Tabs, fields and leaving with changes not saved", () => {
   test("Tab goes from the units to the chosen weather tab after a tab was pressed, never to the row of tabs", async ({ page }) => {
+    // The row of tabs is the wider screens': a phone has one View picker in its place (decided-layouts.mobile.spec.ts).
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/prepare/weather");
     await page.getByRole("tab", { name: "Warnings" }).click();
     // The tab is chosen by ?view=: wait for the screen to have drawn itself again for it.

@@ -67,7 +67,7 @@ test.describe("learning progress in a course", () => {
     await expect(page.locator("iframe")).toHaveAttribute("sandbox", SANDBOX);
     const proxied = await page.request.get(`/kiwix/open/content/${COURSE_BOOK}/index`);
     expect(proxied.headers()["content-security-policy"]).toBe(
-      `default-src 'self' ${new URL(baseURL!).origin} data: blob: 'unsafe-inline' 'unsafe-eval'; sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads`,
+      `default-src 'self' ${new URL(baseURL!).origin} data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'; sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads`,
     );
     // The bar fits the phone: nothing scrolls sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);

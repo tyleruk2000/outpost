@@ -101,7 +101,8 @@ for (const size of ["24px", "32px"]) {
         ["/radio/morse?tab=send", () => page.getByRole("group", { name: "Keyer speed" })],
         // With no radio licence set in Settings, the callsign is one to practise with.
         ["/radio/morse?tab=rbn", () => page.getByLabel("A callsign to practise with")],
-        ["/radio/morse?tab=reference", () => page.getByRole("region", { name: "Table of prosigns" })],
+        // On a phone the prosigns are a list, a row each; the table is the wider screens' (decided-layouts.mobile.spec.ts).
+        ["/radio/morse?tab=reference", () => page.getByRole("list", { name: "Prosigns" })],
         ["/radio/frequencies", () => page.getByText("Only some of the time, or when activated").first()],
       ];
       for (const [address, ready] of screens) {

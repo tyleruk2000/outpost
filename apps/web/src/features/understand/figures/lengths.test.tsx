@@ -16,6 +16,36 @@ const overview: ExplainOverview = {
 };
 
 describe("the passage lengths figure", () => {
+  it("makes room on the left for the widest count beside the axis, at the text size in use", () => {
+    // Twice the usual text size, and a library with tens of thousands of passages in a band.
+    document.documentElement.style.fontSize = "32px";
+    try {
+      const big: ExplainOverview = { ...overview, chunkLengths: [{ from: 0, to: 150, count: 24_000 }, ...overview.chunkLengths.slice(1)] };
+      const { container } = render(<LengthHistogram overview={big} />);
+      const counts = [...container.querySelectorAll('svg text[text-anchor="end"]')].filter((text) =>
+        /^[\d,]+$/.test(text.textContent ?? ""),
+      );
+      expect(counts.map((text) => text.textContent)).toContain("20,000");
+      for (const text of counts) {
+        // As wide as a label is taken to be where it cannot be measured (charts/measure.ts): its left end is in the drawing.
+        const width = (text.textContent ?? "").length * 0.6875 * 32 * 0.53;
+        expect(Number(text.getAttribute("x")) - width, text.textContent ?? "").toBeGreaterThanOrEqual(0);
+      }
+      // The lengths under the axis too: the last one, under the drawing's right edge, is moved in, not cut.
+      const svgWidth = Number(container.querySelector("svg")?.getAttribute("width"));
+      const lengths = [...container.querySelectorAll('svg text[text-anchor="middle"]')];
+      expect(lengths.length).toBeGreaterThan(0);
+      for (const text of lengths) {
+        const half = ((text.textContent ?? "").length * 0.6875 * 32 * 0.53) / 2;
+        const at = Number(text.getAttribute("x"));
+        expect(at - half, text.textContent ?? "").toBeGreaterThanOrEqual(0);
+        expect(at + half, text.textContent ?? "").toBeLessThanOrEqual(svgWidth);
+      }
+    } finally {
+      document.documentElement.style.fontSize = "";
+    }
+  });
+
   it("draws no rectangle with a negative size, and each column's area to press is the plot's full height", () => {
     const { container } = render(<LengthHistogram overview={overview} />);
     const rects = [...container.querySelectorAll("svg rect")];

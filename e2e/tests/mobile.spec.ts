@@ -307,7 +307,8 @@ test.describe("on a phone", () => {
     const intro = page.getByRole("region", { name: "Record a track" });
     await expect(intro).toContainText("A recording runs only while this screen is on and Outpost is in front.");
     const start = intro.getByRole("button", { name: "Start recording" });
-    expect((await start.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // To a hundredth of a pixel: measured while the card slides up into place, a 44 px button comes back as 43.99994.
+    expect(Math.round((await start.boundingBox())!.height * 100) / 100).toBeGreaterThanOrEqual(44);
     await start.click();
 
     const card = page.getByRole("region", { name: "Recording", exact: true });

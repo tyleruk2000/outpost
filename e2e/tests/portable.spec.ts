@@ -26,7 +26,14 @@ test("writes a portable drive from the Storage screen", async ({ page }) => {
   await dialog.getByLabel("Windows (64-bit PC)").check();
   await dialog.getByRole("button", { name: "Continue" }).click();
 
-  // Step 3: the plan is honest about size and space, then the drive is written.
+  // Step 3: things from the catalogue to download straight onto the drive. None is taken here: this drive is made
+  // from what is on this computer, and nothing is fetched.
+  const more = dialog.getByRole("group", { name: "Also get for this drive" });
+  await expect(more).toBeVisible();
+  await expect(more.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Continue" }).click();
+
+  // Step 4: the plan is honest about size and space, then the drive is written.
   await expect(dialog.getByText("Still to write")).toBeVisible();
   await expect(dialog.getByText("Free on the drive")).toBeVisible();
   await dialog.getByRole("button", { name: "Write drive" }).click();

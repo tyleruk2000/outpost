@@ -1013,6 +1013,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **How search works: the counts beside a figure and the lengths under it are no longer
+  cut at the drawing's edge at a large text size.** The room on the left of the passage
+  lengths figure and of the line charts was a fixed width: at 200% text on a phone "300"
+  lost its first digit, and the last length under the axis ran past the right edge. The
+  room is now measured from the widest label at the text size in use, and a label under
+  the axis is moved in rather than cut.
+
 - **How search works: the passage lengths figure no longer draws rectangles of negative
   height.** Since 6 December the area that takes the pointer over each column was measured
   from that column's own height, not the drawing's: the browser logged an error for each

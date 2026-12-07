@@ -215,10 +215,16 @@ test.describe("the map's layout on a wide screen", () => {
     await takeUpTool(page, "Line of sight");
     const card = page.locator(".outpost-furniture-dock > .outpost-map-card");
     await expect(card.getByRole("heading", { name: "Line of sight" })).toBeVisible();
-    // Docked: on the map's foot, across its width.
+    // Docked: on the map's foot, across its width. Measured once it has come to rest: the dock slides up into place
+    // (maps.css, outpost-dock-in), and a fast computer has the heading on screen before it has arrived.
     const area = (await page.locator(".outpost-touch").boundingBox())!;
+    await expect
+      .poll(async () => {
+        const box = (await card.boundingBox())!;
+        return Math.abs(box.y + box.height - (area.y + area.height));
+      })
+      .toBeLessThanOrEqual(1);
     const box = (await card.boundingBox())!;
-    expect(Math.abs(box.y + box.height - (area.y + area.height))).toBeLessThanOrEqual(1);
     expect(box.width).toBeGreaterThan(area.width - 2);
   });
 

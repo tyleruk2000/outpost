@@ -189,7 +189,8 @@ test.describe("the radio screens on a phone", () => {
       await large();
       expect(await pastTheEdge(page), "Morse send at 200%").toEqual([]);
       await page.goto("/radio/morse?tab=reference");
-      await page.getByRole("region", { name: "Table of prosigns" }).waitFor();
+      // On a phone the prosigns are a list, a row each; the table is the wider screens'.
+      await page.getByRole("list", { name: "Prosigns" }).waitFor({ timeout: 20_000 });
       await large();
       expect(await pastTheEdge(page), "the code chart at 200%").toEqual([]);
 

@@ -3,7 +3,7 @@ import { useWidth } from "@/lib/use-width";
 import { formatNumber, plural } from "@/lib/utils";
 import { COLOR } from "../charts/colors";
 import { AxisNote, HiddenTable } from "../charts/figure";
-import { textFits, useRemPx } from "../charts/measure";
+import { textFits, textWidth, useRemPx } from "../charts/measure";
 import { Tip, TipBody, useTip } from "../charts/tip";
 import { formatShare, linear, niceTicks } from "../lib/scale";
 import { readLengths } from "../lib/text";
@@ -23,6 +23,9 @@ export function lengthsReading(overview: ExplainOverview): string {
   return parts.join(" ");
 }
 
+/** `centre`, moved so that something `half` wide each side of it stays within 0 to `width`. */
+const within = (centre: number, half: number, width: number) => Math.min(Math.max(centre, half), Math.max(half, width - half));
+
 const HEIGHT = 200;
 const MARGIN = { top: 26, right: 22, bottom: 30, left: 40 };
 
@@ -37,7 +40,10 @@ export function LengthHistogram({ overview }: { overview: ExplainOverview }) {
   const last = Math.max(target, ...buckets.map((bucket) => bucket.to));
   const top = Math.max(1, ...buckets.map((bucket) => bucket.count));
   const yTicks = niceTicks(0, top, 3);
-  const x = linear([0, last], [MARGIN.left, width - MARGIN.right]);
+  // Room on the left for the widest count beside the axis, at the text size in use: a large library's counts
+  // ("20,000"), or any at 200% text, are wider than the usual margin and were cut at the drawing's edge.
+  const left = Math.max(MARGIN.left, Math.ceil(Math.max(0, ...yTicks.map((tick) => textWidth(formatNumber(tick), 0.6875 * rem)))) + 10);
+  const x = linear([0, last], [left, width - MARGIN.right]);
   const targetX = x(target);
   const labelLeft = targetX > width * 0.5;
   // The target's name beside its line where it fits whole at the text size in use, with room above the columns
@@ -63,14 +69,14 @@ export function LengthHistogram({ overview }: { overview: ExplainOverview }) {
           {yTicks.map((tick) => (
             <g key={tick}>
               <line
-                x1={MARGIN.left}
+                x1={left}
                 x2={width - MARGIN.right}
                 y1={y(tick)}
                 y2={y(tick)}
                 stroke={tick === 0 ? COLOR.axis : COLOR.grid}
                 strokeWidth={1}
               />
-              <text x={MARGIN.left - 8} y={y(tick) + 4} textAnchor="end" className="tabular fill-ink-muted text-[0.6875rem]">
+              <text x={left - 8} y={y(tick) + 4} textAnchor="end" className="tabular fill-ink-muted text-[0.6875rem]">
                 {formatNumber(tick)}
               </text>
             </g>
@@ -78,7 +84,8 @@ export function LengthHistogram({ overview }: { overview: ExplainOverview }) {
           {edges.map((edge) => (
             <text
               key={edge}
-              x={x(edge)}
+              // Under its edge, but never past the drawing's own: the last one is moved in at a large text size.
+              x={within(x(edge), textWidth(formatNumber(edge), 0.6875 * rem) / 2, width)}
               y={height - MARGIN.bottom + 16}
               textAnchor="middle"
               className="tabular fill-ink-muted text-[0.6875rem]"
@@ -128,7 +135,7 @@ export function LengthHistogram({ overview }: { overview: ExplainOverview }) {
           ) : null}
         </svg>
       </div>
-      <div className="flex justify-between gap-4" style={{ paddingLeft: MARGIN.left }}>
+      <div className="flex justify-between gap-4" style={{ paddingLeft: left }}>
         <AxisNote>Length of passage, in characters. Height is the number of passages.</AxisNote>
       </div>
       <Tip tip={tip.tip} boxRef={tip.boxRef} />
