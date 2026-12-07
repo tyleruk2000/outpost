@@ -205,7 +205,10 @@ has run, the outlines answer. Before you press anything it says what is missing:
   the size first; it needs a connection once. Several are named together ("France and
   Switzerland have no roads yet") and added with one press. The route waits until then.
 - **Only part of France has roads**: roads are kept for a part of the country and a point
-  of the route is outside it. **Add roads for all of France**.
+  of the route is outside it. **Add roads for all of France**. Roads added for a whole
+  country hold every point of it, however far from a main road (a summit in the Cairngorms,
+  St Kilda). A part of a country, or a file of your own, holds the points within 25 km of
+  its roads: further than that, the point is taken to be beyond it.
 - **Great Britain and Northern Ireland**: roads kept for England, Scotland and Wales alone
   (Geofabrik's Great Britain, or a file of your own) are called **Great Britain**, not the
   United Kingdom, by what their roads reach. A point in Northern Ireland is not taken as

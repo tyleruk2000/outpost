@@ -17,6 +17,7 @@ import { coverageOf } from "../src/modules/roads/coverage.ts";
 import { countryByFiles, FINE_ENOUGH, type ReachCells, reachCellsOf, reachHolds } from "../src/modules/roads/reach-cells.ts";
 import { REACH_JOB } from "../src/modules/roads/service.ts";
 import { buildPbf } from "./fixtures/layers/builders.ts";
+import { cellsOf, type LatLon, road, shapesOf } from "./fixtures/roads/lines.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
 const BAARLE_HERTOG = { lat: 51.4386, lon: 4.9256 };
@@ -31,21 +32,6 @@ const OSTEND = { lat: 51.2154, lon: 2.9286 };
 /** At sea off Ostend, further out than the outlines take a point to the nearest coast. */
 const OFF_OSTEND = { lat: 51.4, lon: 2.6 };
 
-type LatLon = { lat: number; lon: number };
-
-/** A road as its points, one every ~1 km, from one place to the next. */
-function road(...stops: LatLon[]): LatLon[] {
-  const points: LatLon[] = [];
-  for (let i = 0; i + 1 < stops.length; i += 1) {
-    const a = stops[i]!;
-    const b = stops[i + 1]!;
-    const n = Math.max(1, Math.ceil(Math.hypot(b.lat - a.lat, b.lon - a.lon) / 0.01));
-    for (let k = 0; k < n; k += 1) points.push({ lat: a.lat + ((b.lat - a.lat) * k) / n, lon: a.lon + ((b.lon - a.lon) * k) / n });
-  }
-  points.push(stops.at(-1)!);
-  return points;
-}
-
 /** Belgium's roads: Brussels to Turnhout and on into Baarle-Hertog's own streets, to Menen at the border, and to Ostend. */
 const BELGIUM = [
   road(BRUSSELS, TURNHOUT, BAARLE_HERTOG, { lat: 51.4412, lon: 4.9301 }),
@@ -54,36 +40,6 @@ const BELGIUM = [
 ];
 /** The Netherlands' roads, round Baarle-Hertog but not through it: Breda to Tilburg. */
 const NETHERLANDS = [road(BREDA, TILBURG)];
-
-/** The road network data the cells are worked out from, for roads given as lines of points. */
-function shapesOf(roads: LatLon[][]) {
-  const nodeLat: number[] = [];
-  const nodeLon: number[] = [];
-  const edgeFrom: number[] = [];
-  const edgeTo: number[] = [];
-  for (const line of roads) {
-    const first = nodeLat.length;
-    for (const point of line) {
-      nodeLat.push(Math.round(point.lat * 1e7));
-      nodeLon.push(Math.round(point.lon * 1e7));
-    }
-    for (let i = first; i + 1 < nodeLat.length; i += 1) {
-      edgeFrom.push(i);
-      edgeTo.push(i + 1);
-    }
-  }
-  return {
-    nodeLat: Int32Array.from(nodeLat),
-    nodeLon: Int32Array.from(nodeLon),
-    edgeFrom: Uint32Array.from(edgeFrom),
-    edgeTo: Uint32Array.from(edgeTo),
-    shapeStart: new Uint32Array(edgeFrom.length + 1),
-    shape: new Int32Array(0),
-    edgeCrossing: new Int32Array(edgeFrom.length).fill(-1),
-  };
-}
-
-const cellsOf = (roads: LatLon[][]) => reachCellsOf(shapesOf(roads)) as ReachCells;
 
 const network = (name: string, country: string, cells: ReachCells | null) => ({
   name,

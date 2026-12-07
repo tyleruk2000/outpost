@@ -105,6 +105,8 @@ export function planRoute(
     regionOf?: (code: string) => string | null;
     /** Which country's roads a point needs (coverage.ts `countryAmong`); the outlines alone when not given. */
     countryAt?: CountryAt;
+    /** Whether a country's whole roads are kept (Geofabrik's region for all of it): then none are asked for. */
+    wholeCountry?: (code: string) => boolean;
   },
 ): RoadRouteResult {
   const { crossing, units } = options;
@@ -159,12 +161,15 @@ export function planRoute(
         );
         continue;
       }
-      const parts = graph.networks.filter((n) => n.country === code).map((n) => n.name);
-      far.push({ index, name: point.name, country: code ? missingCountry(code, regionOf) : null, distanceM: SNAP_WITHIN_M });
+      // All of the country's roads kept already: the point is simply far from them, and nothing is to be added.
+      const whole = code !== null && (options.wholeCountry?.(code) ?? false);
+      const parts = whole ? [] : graph.networks.filter((n) => n.country === code).map((n) => n.name);
+      far.push({ index, name: point.name, country: code && !whole ? missingCountry(code, regionOf) : null, distanceM: SNAP_WITHIN_M });
       const kept = parts.length > 0 ? `: only ${listWords(parts)} ${parts.length === 1 ? "is" : "are"} kept` : "";
-      const next = code
-        ? ` Add roads for all of ${countryName(code)}, or choose a point nearer a main road.`
-        : " Choose a point nearer a main road.";
+      const next =
+        code && !whole
+          ? ` Add roads for all of ${countryName(code)}, or choose a point nearer a main road.`
+          : " Choose a point nearer a main road.";
       sentences.push(
         `${capitalised(where)} is more than ${roadDistanceText(SNAP_WITHIN_M, units)} from any main road kept${code ? ` for ${countryName(code)}` : ""}${kept}.${next}`,
       );

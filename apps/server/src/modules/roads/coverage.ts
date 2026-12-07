@@ -13,14 +13,14 @@ import type { RoadCoverageCountry, RoadCoverageResponse, RoadMissingCountry, Roa
 import { countryOf } from "../layers/countries.ts";
 import { countryOfPoint, inNorthernIreland } from "./countries.ts";
 import { meters } from "./graph.ts";
-import { countryByFiles, type ReachCells, reachHolds } from "./reach-cells.ts";
+import { countryByFiles, type ReachCells, reachWithin } from "./reach-cells.ts";
 
 /** Between samples along a line: small enough to see the narrowest sea crossings (Dover to Calais is 33 km). */
 const STEP_M = 5_000;
 /** At most this many samples a line, so a line across a continent stays quick. */
 const MOST_SAMPLES = 600;
-/** How near a route's point must be to a network's roads, in its cells (about 1 km each), to be reached by them. */
-const NEAR_CELLS = 5;
+/** How far a route's point may be from a network's roads and still be within them (`holds`). */
+const WITHIN_M = 25_000;
 /** How far a point may lie outside a network's box, in degrees, and still count as in it (outlines are a few km out). */
 const BOX_SLACK = 0.15;
 
@@ -115,7 +115,28 @@ type CoverageNetwork = Pick<RoadNetworkDto, "name" | "country" | "bbox" | "avail
   northernIreland?: boolean;
   /** Where its roads are, when known (reach-cells.ts). */
   cells?: ReachCells | null;
+  /** Made from Geofabrik's region for its whole country (service.ts), not from a part of it or a person's own file. */
+  whole?: boolean;
 };
+
+/**
+ * Whether a kept network holds a route's point of its country, or the point is outside it (a
+ * "part" of the country is kept). Nearness to a main road says nothing by itself: a main-roads
+ * network has wide gaps (Ben Macdui is about 15 km from one, Cape Wrath and Knoydart 10 to 16 km;
+ * St Kilda 65 km out to sea).
+ * - The whole country's own file (Geofabrik's region for the country) holds every point the
+ *   outlines give the country, however far from a road (St Kilda). Northern Ireland is asked
+ *   only of the networks that reach it, as before.
+ * - Any other (a part of a country, a person's own file) holds a point within WITHIN_M of its
+ *   roads: beyond a part's edge is farther (Dumfries is 35 km from England's roads, Edinburgh
+ *   77 km). One that cannot say where its roads are holds what is in its box, or, with no box,
+ *   the whole country.
+ */
+function holds(network: CoverageNetwork, lat: number, lon: number): boolean {
+  if (network.whole) return true;
+  if (network.cells) return reachWithin(network.cells, lat, lon, WITHIN_M);
+  return !network.bbox || inBox(network.bbox, lat, lon);
+}
 
 /** The country whose kept roads hold a point, else the outlines' answer (`countryByFiles`). */
 export function countryAmong(networks: readonly CoverageNetwork[]): CountryAt {
@@ -144,14 +165,9 @@ export function coverageOf(
     const base = { code, name: countryName(code), regionId: regionOf(code), dataDate: dates.sort()[0] ?? null };
     if (onItsWay) return { ...base, state: "downloading", parts: [], progress: onItsWay };
     if (kept.length === 0) return { ...base, state: "missing", parts: [], progress: failed };
-    // Kept, but does what is kept reach the points in it? (Points only: the road between may well go round a part not kept.) A network with no box is taken as the whole country.
+    // Kept, but does what is kept hold the points in it (`holds`)? Points only: the road between may well go round a part not kept.
     const covering = (s: Sample) => (code === "GB" && inNorthernIreland(s.lat, s.lon) ? reachingNi : ownKept);
-    const outside = samples.some(
-      (s) =>
-        s.segment === -1 &&
-        s.country === code &&
-        !covering(s).some((n) => (n.cells ? reachHolds(n.cells, s.lat, s.lon, NEAR_CELLS) : !n.bbox || inBox(n.bbox, s.lat, s.lon))),
-    );
+    const outside = samples.some((s) => s.segment === -1 && s.country === code && !covering(s).some((n) => holds(n, s.lat, s.lon)));
     if (outside) return { ...base, state: "part", parts: kept.map((n) => n.name), progress: failed };
     // The United Kingdom's roads kept for Great Britain alone, and no point of the route in Northern Ireland: say Great Britain.
     const name = code === "GB" && reachingNi.length === 0 ? "Great Britain" : base.name;

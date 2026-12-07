@@ -100,6 +100,17 @@ export function missingTitle(missing: readonly Pick<RoadCoverageCountry, "name" 
   return `Only part of ${namesText(part)} ${part.length === 1 ? "has" : "have"} roads`;
 }
 
+/**
+ * Why a country kept in part is not ready: "For France, only France north is kept, and the route
+ * goes outside it." A kept file named as the country itself (a person's own "United Kingdom") is
+ * never named as if it were a part of it.
+ */
+export function partText(country: Pick<RoadCoverageCountry, "name" | "parts">): string {
+  const parts = country.parts;
+  if (parts.length === 0 || parts.includes(country.name)) return `For ${country.name}, a point of the route is beyond the roads kept.`;
+  return `For ${country.name}, only ${namesText(parts)} ${parts.length === 1 ? "is" : "are"} kept, and the route goes outside ${parts.length === 1 ? "it" : "them"}.`;
+}
+
 /** The countries a failed plan said it needs, from the error's details. */
 export function problemOf(error: unknown): RoadRouteProblem | null {
   if (!(error instanceof ApiError) || !error.details) return null;
@@ -184,7 +195,7 @@ export function RouteNeedsNotice({ coverage, onAdd }: { coverage: RoadCoverageRe
           </p>
           {part.map((c) => (
             <p key={c.code} className="mt-1">
-              For {c.name}, only {namesText(c.parts)} {c.parts.length === 1 ? "is" : "are"} kept, and the route goes outside it.
+              {partText(c)}
             </p>
           ))}
           {gone.map((c) => (

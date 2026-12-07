@@ -137,6 +137,30 @@ export function reachHolds(cells: ReachCells, lat: number, lon: number, around =
   return false;
 }
 
+const M_PER_DEGREE = 111_320;
+
+/** Whether a network's roads pass through a cell any part of which is within `meters` of the point. */
+export function reachWithin(cells: ReachCells, lat: number, lon: number, meters: number): boolean {
+  const perLon = M_PER_DEGREE * Math.max(0.01, Math.cos((lat * Math.PI) / 180));
+  const row = Math.floor((lat - cells.south) / cells.step);
+  const span = Math.ceil(meters / M_PER_DEGREE / cells.step);
+  const bits = bitsOf(cells);
+  for (let r = Math.max(0, row - span); r <= Math.min(cells.rows - 1, row + span); r += 1) {
+    // North to south, from the point to the nearer edge of this row of cells.
+    const south = cells.south + r * cells.step;
+    const dy = lat < south ? (south - lat) * M_PER_DEGREE : lat > south + cells.step ? (lat - south - cells.step) * M_PER_DEGREE : 0;
+    if (dy > meters) continue;
+    const across = Math.sqrt(meters * meters - dy * dy) / perLon;
+    const first = Math.max(0, Math.floor((lon - across - cells.west) / cells.step));
+    const last = Math.min(cells.cols - 1, Math.floor((lon + across - cells.west) / cells.step));
+    for (let c = first; c <= last; c += 1) {
+      const at = r * cells.cols + c;
+      if ((bits[at >> 3]! >> (at & 7)) & 1) return true;
+    }
+  }
+  return false;
+}
+
 /** A file with roads, as far as finding a point's file goes: whose roads they are, and where they are. */
 export interface FileReach {
   country: string | null;

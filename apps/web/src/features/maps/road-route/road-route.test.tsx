@@ -19,7 +19,7 @@ import { roadRouteData } from "./layers";
 import { PlainTextBox } from "./plain-text";
 import { routeCardDocument } from "./route-card";
 import { routeOverlay } from "./route-map";
-import { addRoadsLink, missingTitle, namesText, progressText } from "./route-needs";
+import { addRoadsLink, missingTitle, namesText, partText, progressText } from "./route-needs";
 import { CHANNEL_TRIP } from "./test-route";
 import { crossingOptions, endLine, legLines, startLine, suggestedName } from "./words";
 
@@ -106,6 +106,16 @@ describe("the words round the lines", () => {
       ]),
     ).toBe("France and Switzerland have no roads yet");
     expect(missingTitle([{ name: "France", state: "part" }])).toBe("Only part of France has roads");
+    expect(partText({ name: "France", parts: ["France north"] })).toBe(
+      "For France, only France north is kept, and the route goes outside it.",
+    );
+    expect(partText({ name: "United Kingdom", parts: ["Great Britain"] })).toBe(
+      "For United Kingdom, only Great Britain is kept, and the route goes outside it.",
+    );
+    // A file named as the country itself is not called a part of it.
+    expect(partText({ name: "United Kingdom", parts: ["United Kingdom"] })).toBe(
+      "For United Kingdom, a point of the route is beyond the roads kept.",
+    );
     expect(namesText(["France", "Italy", "Switzerland"])).toBe("France, Italy and Switzerland");
     expect(addRoadsLink(["FR", "CH"])).toBe("/maps/data?add=1&kinds=roads&countries=FR,CH");
     expect(addRoadsLink([])).toBe("/maps/data");

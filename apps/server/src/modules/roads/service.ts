@@ -509,7 +509,13 @@ export function createRoadsService(ctx: AppContext): RoadsService {
 
   /** Each network's cells, kept while they stay the same, so they are decoded once (reach-cells.ts caches by object). */
   const reachCache = new Map<string, ReachCells>();
-  /** Each network with where its roads are, from its stats (kept on the server: the browser is not sent the cells). */
+  /** Whether a network was made from Geofabrik's region for its whole country, by the list as kept here (coverage.ts `holds`). */
+  const wholeCountry = (network: Pick<RoadNetworkDto, "regionId" | "country">) => {
+    const region = network.regionId ? regions.find(network.regionId) : undefined;
+    return region !== undefined && region.depth === 0 && region.country === network.country;
+  };
+
+  /** Each network with where its roads are, from its stats (kept on the server: the browser is not sent the cells), and whether it is its country's whole. */
   function withReach(networks: RoadNetworkDto[]) {
     const reachOf = new Map<string, ReachCells | null>();
     for (const row of rows()) {
@@ -519,7 +525,7 @@ export function createRoadsService(ctx: AppContext): RoadsService {
       else if (!cached || cached.bits !== found.bits) reachCache.set(row.id, found);
       reachOf.set(row.id, found ? reachCache.get(row.id)! : null);
     }
-    return networks.map((network) => ({ ...network, cells: reachOf.get(network.id) ?? null }));
+    return networks.map((network) => ({ ...network, cells: reachOf.get(network.id) ?? null, whole: wholeCountry(network) }));
   }
 
   function list(): RoadNetworksResponse {
@@ -667,6 +673,7 @@ export function createRoadsService(ctx: AppContext): RoadsService {
         request,
         regionOf,
         countryAt: countryAmong(withReach(list().networks)),
+        wholeCountry: (code) => withReach(list().networks).some((n) => n.available && n.whole && n.country === code),
       });
       touch();
       return result;

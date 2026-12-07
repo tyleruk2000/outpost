@@ -154,8 +154,17 @@ export interface RegionIndex {
 export function createRegionIndex(ctx: AppContext, client: HttpClient): RegionIndex {
   const base = (ctx.config.geofabrikUrl ?? GEOFABRIK_BASE).replace(/\/$/, "");
   let cache: KeptIndex | null | undefined;
+  /** When the kept file was last changed as read: another screen's index may read the list after this one first looked. */
+  let cachedAt: number | null = null;
   const kept = (): KeptIndex | null => {
-    if (cache !== undefined) return cache;
+    let changedAt: number | null;
+    try {
+      changedAt = fs.statSync(keptFile(ctx)).mtimeMs;
+    } catch {
+      changedAt = null;
+    }
+    if (cache !== undefined && changedAt === cachedAt) return cache;
+    cachedAt = changedAt;
     try {
       const data = JSON.parse(fs.readFileSync(keptFile(ctx), "utf8")) as KeptIndex;
       cache = Array.isArray(data.regions) && typeof data.readAt === "number" ? data : null;
@@ -177,6 +186,7 @@ export function createRegionIndex(ctx: AppContext, client: HttpClient): RegionIn
       await fs.promises.writeFile(`${file}.tmp`, JSON.stringify(data));
       await fs.promises.rename(`${file}.tmp`, file);
       cache = data;
+      cachedAt = fs.statSync(file).mtimeMs;
       return data;
     },
     find(id) {

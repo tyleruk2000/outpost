@@ -1013,6 +1013,15 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Directions no longer says a route "goes outside" a whole country's roads because a
+  point is far from a main road.** Since 6 December a point more than about 5 km from a
+  kept road counted as outside it: with the United Kingdom's roads kept, Ben Macdui,
+  Inverie, Cape Wrath and St Kilda were "outside" the United Kingdom, with a button to add
+  the roads already kept. Roads added for a whole country now hold every point of it; a
+  part of a country or a file of your own holds the points within 25 km of its roads. A
+  point the router cannot join to a road of a whole country kept is told it is too far
+  from a main road, without asking for roads, and a file named as the country itself is
+  never called a part of it.
 - **How search works: the counts beside a figure and the lengths under it are no longer
   cut at the drawing's edge at a large text size.** The room on the left of the passage
   lengths figure and of the line charts was a fixed width: at 200% text on a phone "300"
