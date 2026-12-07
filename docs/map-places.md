@@ -137,7 +137,8 @@ numbers.
 - **Beside OS Open Names and GeoNames.** Streets rank as streets, below towns and villages of
   the same name. A street OS Open Names has too is shown once, as OS's: where OS has a road of
   the same name (or one of its other names), ignoring case and accents, within 250 m of the
-  OpenStreetMap street's extent. An address with a postcode finds a street of its name from
+  OpenStreetMap street's extent, and never less than 1.5 km from its middle (OS gives one
+  point for a long road, which OpenStreetMap's ways can leave in two or three stretches). An address with a postcode finds a street of its name from
   either list.
 - **Credit.** "© OpenStreetMap contributors" is shown under results that include them.
 - **Where they are kept.** In Outpost's own database. A short record of the read is kept

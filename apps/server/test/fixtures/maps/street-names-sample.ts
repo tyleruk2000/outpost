@@ -84,6 +84,12 @@ export function streetNamesPbf(options: StreetSampleOptions = {}): Buffer {
     "name:en": "Caradog Road",
     "name:cy": "Ffordd Caradog",
   });
+  // The same road further on, past a gap: a kilometre from the point OS gives for it, and still the road OS has.
+  street(1022, line(320, [CARADOG_GRID[0] + 900, CARADOG_GRID[1] + 350], 4, [40, 15]), {
+    highway: "residential",
+    name: "Ffordd Caradog",
+    "name:en": "Caradog Road",
+  });
   // A named footpath.
   street(1031, line(400, [AMBLESIDE_GRID[0] + 100, AMBLESIDE_GRID[1] + 100], 5, [30, 30]), {
     highway: "footway",

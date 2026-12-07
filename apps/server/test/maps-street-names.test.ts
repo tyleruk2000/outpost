@@ -14,6 +14,7 @@ import path from "node:path";
 import { haversineMeters, type MapDataResponse, type OsNamesCheck, type PlaceSearchResponse, type PlacesDataset } from "@outpost/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DownloadRow, InstallContext } from "../src/modules/downloads/types.ts";
+import { SAME_STREET_FLOOR_METERS } from "../src/modules/maps/places.ts";
 import { readStreets, type StreetRow } from "../src/modules/maps/street-names-read.ts";
 import { waitFor } from "./fixtures/downloads/file-server.ts";
 import { createGeofabrikStandIn } from "./fixtures/layers/geofabrik-stand-in.ts";
@@ -36,8 +37,8 @@ describe("reading the streets of a source file", () => {
   it("makes one street of the ways of one name that touch or come close, at the middle of them all", async () => {
     const { rows, ways, dataDate } = await readAll(streetNamesPbf());
     expect(dataDate).toBe("2026-11-21");
-    // Ten named ways of the classes read; the unnamed street, the steps, the proposed road and the building are not.
-    expect(ways).toBe(10);
+    // Eleven named ways of the classes read; the unnamed street, the steps, the proposed road and the building are not.
+    expect(ways).toBe(11);
     const compston = rows.filter((row) => row.name === "Compston Road");
     expect(compston).toHaveLength(1);
     expect(compston[0]).toMatchObject({ settlement: "Ambleside", highway: "tertiary", altNames: "Compston Street" });
@@ -49,6 +50,8 @@ describe("reading the streets of a source file", () => {
       "Church Street",
       "Church Street",
       "Compston Road",
+      "Ffordd Caradog",
+      // Its further stretch, past a gap: a street of its own in the list, and one road in a search (below).
       "Ffordd Caradog",
       "Lake Road",
       "Stock Ghyll Path",
@@ -219,7 +222,7 @@ describe("street names in place search", () => {
       name: "Street names from OpenStreetMap: United Kingdom",
       source: "osm",
       countries: ["GB"],
-      count: 7,
+      count: 8,
       credit: "© OpenStreetMap contributors",
     });
     const names = namesOf(await data());
@@ -227,7 +230,7 @@ describe("street names in place search", () => {
     expect(streets).toMatchObject({
       kind: "names",
       state: "ready",
-      count: 7,
+      count: 8,
       locationId: null,
       locationName: "Outpost's own data",
       dataDate: "2026-11-21",
@@ -285,6 +288,8 @@ describe("street names in place search", () => {
       expect(answer.credits?.some((credit) => credit.includes("OS data"))).toBe(true);
       expect(answer.credits).not.toContain("© OpenStreetMap contributors");
     }
+    // The fixture's file has the road in two stretches, the further a kilometre from the point OS gives: neither is shown.
+    expect(SAME_STREET_FLOOR_METERS).toBeGreaterThan(1_000);
   });
 
   it("answers an address with its postcode and the street only OpenStreetMap names", async () => {
@@ -328,7 +333,7 @@ describe("street names in place search", () => {
     const after = await streetDatasets();
     expect(after).toHaveLength(1);
     expect(after[0]!.id).not.toBe(before!.id);
-    expect(after[0]!.count).toBe(8);
+    expect(after[0]!.count).toBe(9);
     expect((await search("Rothay Gardens")).places[0]).toMatchObject({ source: "osm" });
     expect(app.ctx.services.collections.get(before!.id)).toBeUndefined();
     const rows = app.ctx.sqlite.prepare("SELECT count(*) AS n FROM places WHERE collection_id = ?").get(before!.id) as { n: number };

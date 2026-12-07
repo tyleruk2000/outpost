@@ -342,6 +342,13 @@ const ADDRESS_REACH_METERS = 2_000;
  * this far of the OpenStreetMap street's extent (taken as a circle round its middle): only OS's is shown.
  */
 export const SAME_STREET_METERS = 250;
+/**
+ * And never less than this from its middle: OS gives one point for a road, while OpenStreetMap's ways of a long
+ * road fall into two or three streets where a gap parts them (Lake Road in Ambleside, read on a Pi on 7 December
+ * 2026, came up twice: OS's, and a stretch of it 1.1 km on). A second road of the same name this close that OS
+ * lacks is rare enough to lose.
+ */
+export const SAME_STREET_FLOOR_METERS = 1_500;
 
 /** Words of a query as the full-text index sees them. */
 export function searchTokens(query: string): string[] {
@@ -584,7 +591,7 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
     const words = searchTokens(name);
     let found = false;
     if (words.length > 0) {
-      const reach = (row.reach ?? 0) + SAME_STREET_METERS;
+      const reach = Math.max((row.reach ?? 0) + SAME_STREET_METERS, SAME_STREET_FLOOR_METERS);
       const dLat = reach / 111_320;
       const dLon = reach / (111_320 * Math.max(0.05, Math.cos((row.lat * Math.PI) / 180)));
       const phrase = `"${words.join(" ")}"`;
