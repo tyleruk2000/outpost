@@ -201,8 +201,9 @@ test.describe("Other lists of suggestions by touch", () => {
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
     // What the Layers tab held is in the Layers sheet, opened from the end of the search bar.
     await openLayers(page);
-    // The whole row of a layer switches it, not only the switch.
-    const row = page.locator("label", { has: page.getByRole("switch", { name: "Food and supplies" }) });
+    // The label switches its associated control and is large enough to tap.
+    const control = page.getByRole("switch", { name: "Food and supplies", exact: true });
+    const row = page.locator(`label[for="${await control.getAttribute("id")}"]`);
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     // Find in layers is a task: its field in the bar, taken with the keyboard straight away, and its rows under it.
     // Its row is at the foot of the Layers sheet, under the styles and the layers: scrolled to, as a thumb does.
