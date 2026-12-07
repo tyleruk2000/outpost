@@ -48,6 +48,14 @@ export async function walkOverTerrain(
     await page.goto(`/maps?lat=${START.lat}&lon=${START.lon}&z=12&reach=1&mode=walk`);
     const card = page.getByTestId("reach-card");
     await expect(card).toBeVisible({ timeout: 20_000 });
+    // On a phone the card folds once the areas are drawn, so that they show larger (reach-tool.tsx): the key and a line
+    // of what is reachable stay, and its ⌃ shows the choices again.
+    if (info.project.name !== "desktop") {
+      const unfold = page.getByRole("button", { name: "Show the choices" });
+      await expect(card.getByText(/^On foot within 1 h: as far as [\d.]+ km, straight-line\.$/)).toBeVisible({ timeout: 30_000 });
+      await press(unfold);
+      await expect(page.getByRole("button", { name: "Fold the card" })).toHaveAttribute("aria-expanded", "true");
+    }
     await expect(card.getByRole("radiogroup", { name: "Way of travelling" }).getByRole("radio", { name: "Walk" })).toHaveAttribute(
       "aria-checked",
       "true",
@@ -75,7 +83,14 @@ export async function walkOverTerrain(
     const box = (await printButton.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(info.project.name === "iphone" ? 44 : 24);
     await press(printButton);
-    await expect(page.getByRole("heading", { name: "Print or save as PDF" }).first()).toBeVisible();
+    // The page to print: a panel on the desktop; on a phone a task (maps-redesign.md, part 3), "Print" in its bar and
+    // its sheet named for what it does.
+    await expect(
+      page
+        .getByRole("heading", { name: "Print or save as PDF" })
+        .or(page.locator('section[data-task-sheet][aria-label="Print or save as PDF"]'))
+        .first(),
+    ).toBeVisible();
     if (!print) return;
 
     await page.getByRole("combobox", { name: "Scale" }).click();
@@ -157,18 +172,22 @@ export async function walkingRouteOverHills(page: Page, info: TestInfo, press: (
     await chooseEnd(page, "To", "Box Hill", tap);
     await chooseEnd(page, "From", "Leatherhead", tap);
     await press(page.getByRole("radiogroup", { name: "Way of travelling" }).getByRole("radio", { name: "Walk" }));
-    // Planned at once, with no button to press; on a phone the steps are a page of the sheet.
+    // Planned at once, with no button to press.
     await expect(page.getByRole("heading", { name: /\d (km|m)\b/ })).toBeVisible({ timeout: 30_000 });
-    if (tap) await press(page.getByRole("button", { name: "Steps", exact: true }));
-    await expect(page.getByRole("list", { name: "Directions" }).getByText("Take the steps").first()).toBeVisible({ timeout: 30_000 });
-    // About 180 m up at 4% to the south, and nearly nothing down.
+    // About 180 m up at 4% to the south, and nearly nothing down: under the totals, the sheet's first lines on a phone
+    // (route-sheet.tsx, RouteClimb), the panel's in place on a wide screen.
     const climb = page.getByText(/^↑ \d+ m ↓ \d+ m$/);
     await expect(climb).toBeVisible();
     const [up, down] = ((await climb.textContent()) ?? "").match(/\d+/g)!.map(Number);
     expect(up).toBeGreaterThan(150);
     expect(up! - down!).toBeGreaterThan(150);
     await expect(page.getByText(/Steepest: \d+% uphill for/)).toBeVisible();
-    await expect(page.getByText(/Hills counted, no stops\./)).toBeVisible();
+    // On a phone the steps are a page of the sheet.
+    if (tap) await press(page.getByRole("button", { name: "Steps", exact: true }));
+    await expect(page.getByRole("list", { name: "Directions" }).getByText("Take the steps").first()).toBeVisible({ timeout: 30_000 });
+    // What the time allows for: a line over the panel's steps on a wide screen; a phone's sheet says it in the notice
+    // checked below, at the head of its steps.
+    if (!tap) await expect(page.getByText(/Hills counted, no stops\./)).toBeVisible();
     await expect(
       page.getByText("The time counts the hills over the installed terrain (Tobler's hiking function), but no stops or rests."),
     ).toBeVisible();

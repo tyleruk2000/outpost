@@ -157,7 +157,11 @@ test.describe("Maps by touch on an iPhone", () => {
     const more = (await page.getByRole("button", { name: "More" }).boundingBox())!;
     expect(note.y + note.height).toBeLessThanOrEqual(more.y);
     // The filter of saved places is 16 px, so Safari does not zoom in on it.
+    // ✕ leads back to the place's card (maps-browse.mobile.spec.ts), whose own ✕ gives the Maps list its place again.
     await bar.getByRole("button", { name: /^Stop changing/ }).tap();
+    const card = page.getByRole("region", { name: /Leatherhead/ });
+    await expect(card).toBeVisible();
+    await card.getByRole("button", { name: "Close", exact: true }).tap();
     await openSheetPage(page, "Places");
     expect(await page.getByLabel("Filter saved places by name").evaluate((field) => getComputedStyle(field).fontSize)).toBe("16px");
     expect(errors).toEqual([]);
@@ -201,7 +205,10 @@ test.describe("Other lists of suggestions by touch", () => {
     const row = page.locator("label", { has: page.getByRole("switch", { name: "Food and supplies" }) });
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     // Find in layers is a task: its field in the bar, taken with the keyboard straight away, and its rows under it.
-    await touch(page, page.getByRole("dialog", { name: "Layers" }).getByRole("button", { name: /^Find in layers/ }));
+    // Its row is at the foot of the Layers sheet, under the styles and the layers: scrolled to, as a thumb does.
+    const find = page.getByRole("dialog", { name: "Layers" }).getByRole("button", { name: /^Find in layers/ });
+    await find.scrollIntoViewIfNeeded();
+    await touch(page, find);
     await expect(page.getByRole("searchbox", { name: "Find in layers" })).toBeFocused();
     await page.keyboard.type("Booths", { delay: 40 });
     await touch(

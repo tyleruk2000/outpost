@@ -101,10 +101,13 @@ export async function planSaveReopenAndDownload(page: Page, touch: boolean): Pro
     expect((gpx.match(/<trkpt /g) ?? []).length).toBeGreaterThan(10);
     expect(replanned).toBe(false);
 
-    // Renamed, then deleted, from the saved route itself.
+    // Renamed, then deleted, from the saved route itself. On a phone its name at the head of the page is pressed to
+    // rename it, and the field it becomes is saved (maps-redesign.md, part 3); a wide screen has the field lower down.
+    if (touch) await press(page.getByRole("button", { name: `Rename “${saveName}”` }));
     const rename = page.getByLabel("Name", { exact: true });
     await rename.fill(`Box Hill walk ${tag}`);
-    await press(page.getByRole("button", { name: "Rename" }));
+    if (touch) await press(rename.locator("xpath=ancestor::form[1]").getByRole("button", { name: "Save", exact: true }));
+    else await press(page.getByRole("button", { name: "Rename" }));
     await expect(page.getByText(`Renamed it “Box Hill walk ${tag}”.`)).toBeVisible();
     await press(page.getByRole("button", { name: "Delete" }));
     await press(page.getByRole("alertdialog").getByRole("button", { name: "Delete route" }));

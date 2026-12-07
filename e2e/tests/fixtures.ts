@@ -57,7 +57,12 @@ const LEFT_BEHIND = /^Fetch API cannot load http:\s?\/{1,2}(localhost|127\.0\.0\
 /** Fails the test on any uncaught error or console error in the page. */
 export function watchForErrors(page: Page): string[] {
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(String(error)));
+  page.on("pageerror", (error) => {
+    // The same cancelled request, when it reaches WebKit as a page error rather than a line in the console.
+    const text = String(error);
+    if (LEFT_BEHIND.test(text) && sameOrigin(text, page.url())) return;
+    errors.push(text);
+  });
   page.on("console", (message) => {
     if (message.type() !== "error") return;
     const text = message.text();

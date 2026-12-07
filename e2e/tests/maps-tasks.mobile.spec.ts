@@ -307,6 +307,9 @@ for (const setUp of SET_UPS) {
         .tap();
       await taskBar(page).getByRole("button", { name: "Rename “Task spec spring”" }).tap();
       await taskBar(page).getByRole("textbox", { name: "Name" }).fill("Task spec spring, renamed");
+      // The sheet has risen from the card's height to the form's, and the camera eases the place clear of it (about
+      // 200 ms): measured once both have come to rest, as every other state here is.
+      await atRest(page);
       expect(await wrong(page), "renaming a place in the bar").toEqual([]);
       await shot(page, "place-rename", setUp);
       await taskBar(page).getByRole("button", { name: "Save" }).tap();

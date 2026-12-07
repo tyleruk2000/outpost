@@ -3,7 +3,7 @@
  * type where to, press the result. From is already home, the route is planned as soon as both
  * ends are known, and the answer is the sheet's first line. At 320 and 390 px with the room
  * a keyboard leaves, in both themes; then Steps, one step at a time, and Save. And on an iPad
- * held upright, where the panel's form keeps Directions working by touch.
+ * held upright, which has the phone's Directions, its sheet a panel at the leading edge.
  *
  * Pictures are attached to the report, and kept in OUTPOST_E2E_SHOTS when it names a folder.
  */
@@ -12,7 +12,7 @@ import { accessibilityInBothThemes } from "./a11y";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { aboveKeyboard, keyboard, standInKeyboard } from "./keyboard-stand-in";
 import { auditLayout } from "./layout-audit";
-import { choosePlace, installChannelTrip, removeChannelTrip, useAsHome } from "./road-routes";
+import { installChannelTrip, removeChannelTrip, useAsHome } from "./road-routes";
 
 async function picture(page: Page, info: TestInfo, name: string): Promise<void> {
   await info.attach(name, { body: await page.screenshot(), contentType: "image/png" });
@@ -279,19 +279,39 @@ test.describe("Directions on an iPad held upright, by touch", () => {
   test.beforeEach(async ({ page }) => setUp(page));
   test.afterEach(async ({ page }) => tearDown(page));
 
-  test("the panel's form plans a route by touch, under its new name", async ({ page }, info) => {
+  // An iPad held upright has the phone's Directions (maps-redesign.md, part 4): its picker over the whole screen, its
+  // bar, and its sheet as a 24rem panel at the leading edge. The panel's old form and its Plan route button are retired.
+  test("the phone's Directions plans a route by touch, its sheet a panel at the leading edge", async ({ page }, info) => {
     test.setTimeout(120_000);
     const errors = watchForErrors(page);
-    await page.goto("/maps?lat=49&lon=3&z=5&tab=routes");
-    await page.getByRole("button", { name: "Directions", exact: true }).tap();
-    await expect(page.getByRole("heading", { name: "Directions", exact: true })).toBeVisible();
-    await choosePlace(page, "From", "Home", true);
-    await choosePlace(page, "To", "Reims", true);
-    await page.getByRole("button", { name: "Plan route" }).tap();
-    await expect(page.getByRole("heading", { name: "Home to Reims" })).toBeVisible({ timeout: 60_000 });
+    await page.goto("/maps?lat=49&lon=3&z=5");
+    await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Directions", exact: true }).first().tap();
+    const picker = page.getByRole("dialog", { name: "Where to?" });
+    await expect(picker).toBeVisible();
+    // The picker has the whole screen, as on a phone.
+    const whole = (await picker.boundingBox())!;
+    expect(whole.width).toBeGreaterThanOrEqual(820 - 1);
+    await touch(page, picker.getByRole("option", { name: /^Reims/ }));
+    await expect(picker).toBeHidden();
+    // From is home already; planned with no button to press.
+    await expect(page.getByRole("button", { name: "From: Home. Change" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "To: Reims. Change" })).toBeVisible();
+    const sheet = page.getByRole("region", { name: "Directions" });
+    await expect(sheet.getByRole("heading", { name: /\d+ km/ })).toBeVisible({ timeout: 60_000 });
+    // The sheet is a 24rem panel at the leading edge, not across the foot.
+    const panel = (await sheet.boundingBox())!;
+    expect(panel.x).toBeLessThan(820 / 2);
+    expect(panel.width).toBeLessThanOrEqual(24 * 16 + 1);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    // Saved under the name it is given: from home to Reims.
+    await sheet.getByRole("button", { name: "Save", exact: true }).tap();
+    await expect(sheet.getByText(/^Saved as “Home to Reims”/)).toBeVisible();
     // The app's own bars are a wide screen's: the rail, no bar of screens.
     await expect(page.getByRole("navigation", { name: "Main" })).toBeHidden();
     await picture(page, info, "directions-ipad-portrait");
+    await page.getByRole("button", { name: "End directions" }).tap();
+    await expect(page.getByRole("button", { name: "Directions", exact: true }).first()).toBeVisible();
     expect(errors).toEqual([]);
   });
 });
