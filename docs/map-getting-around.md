@@ -39,8 +39,10 @@ over every street (**Streets**), by car or bicycle. **On foot it works over the 
 free-flowing traffic with no stops, rides for a steady pace on the flat; over 2 hours on
 foot (and over an hour by bicycle) no rests are counted, so a real day's walk covers much
 less. A long time takes longer to work out, with a bar showing how far it has got: on a
-Raspberry Pi 5 an hour's drive over Great Britain's streets took about 5 seconds; 2 hours,
-and walks over the terrain, have not been timed on a Pi. **Print or
+Raspberry Pi 5 an hour's drive over Great Britain's streets took 5 to 12 seconds (the
+longer the first time after a restart), a 2 hour drive about 20 seconds, a 2 hour ride
+under 2 seconds, and an 8 hour walk over the terrain about 5 seconds (measured from
+central London, 7 December 2026). **Print or
 save as PDF** in the card opens the map's print with the areas on it. See
 [road-routes.md](road-routes.md#reachable-from-here).
 

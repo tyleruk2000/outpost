@@ -85,9 +85,14 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
 - [ ] **M6. Walking and cycling on 4 GB.** On a 4 GB board, the same for Greater London,
   then for Great Britain; record whether Great Britain finishes or the service stops it
   for memory, and what the screen said before the button.
-- [ ] **M7. Reachable areas.** With Great Britain's streets: **Reachable from here** at
+- [x] **M7. Reachable areas.** With Great Britain's streets: **Reachable from here** at
   Trafalgar Square for a 2 hour drive, a 2 hour ride, and 4 and 8 hour walks; with terrain
   installed, an 8 hour walk on the terrain. Time each from pressing to the areas drawn.
+  *Measured 7 December 2026 on a Pi 5 (8 GB), one request each, timed at the Pi (the
+  browser's drawing is not in these): a 1 hour drive 11.8 s (the first request after a
+  restart; about 5 s was measured before), a 2 hour drive 19.7 s, a 2 hour ride 1.6 s, a
+  4 hour walk 1.4 s, an 8 hour walk 2.5 s, an 8 hour walk on the terrain 5.1 s. The server
+  answered other requests in milliseconds straight after.*
 - [ ] **M8. Documents and OCR.** Add a 200-page scanned PDF and a 300 MB text PDF to the
   library; press **Read text from the scanned pages** on the first. Record the time per
   page and the peak of `docker stats outpost`. Then set **Documents processed at once** to
