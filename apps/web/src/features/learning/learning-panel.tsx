@@ -1,10 +1,11 @@
 /**
  * The Library's Learning tab: for the learner chosen, or for everyone, the courses they
  * have opened in the reference collections, where they got to, how many pages are done
- * and how long they spent this week. Printable, for a household that wants a record on
- * paper. See docs/learning.md.
+ * and how long they spent this week; then every other reference collection held, not
+ * started, since every one of them counts. Printable, for a household that wants a
+ * record on paper (what was done only). See docs/learning.md.
  */
-import { aboutTime, type LearningCourse, learnerLabel } from "@outpost/shared";
+import { aboutTime, CATALOG_CATEGORIES, type LearningCourse, type LearningUnstarted, learnerLabel } from "@outpost/shared";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { EmptyState, ErrorState, Joined, Notice, Rows, Section } from "@/components/page";
@@ -15,7 +16,7 @@ import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { deviceRegion, likelyPaperFor } from "@/lib/region";
 import { plural, timeAgo } from "@/lib/utils";
 import { readerAt, useProgress } from "./data";
-import { useLearningDevice } from "./device";
+import { type LearningDevice, useLearningDevice } from "./device";
 import { WhoseSwitch } from "./learner-switch";
 import { progressKitDocument, progressTitle, topicsWords } from "./progress-document";
 import { choose } from "./reader-controls";
@@ -72,6 +73,114 @@ function CourseRow({ course, heading }: { course: LearningCourse; heading: "cour
   );
 }
 
+/** What a catalogue category is called, or null for an archive added by hand. */
+const categoryLabel = (slug: string | null) => CATALOG_CATEGORIES.find((category) => category.slug === slug)?.label ?? null;
+
+/**
+ * A reference collection held that no one asked about has opened yet: what it is, how
+ * many pages it has where that is known, and a way into the reader. For one learner it
+ * is "Start", which makes this device record for them, as "Carry on" does; for everyone
+ * it is "Open", which leaves the device's learner as it is.
+ */
+function UnstartedRow({ item, learner }: { item: LearningUnstarted; learner: string | null }) {
+  const what = categoryLabel(item.category);
+  return (
+    <li className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3.5">
+      <div className="min-w-0 flex-1 basis-64">
+        <h3 className="font-title text-lead text-ink">{item.title}</h3>
+        {item.description ? <p className="mt-0.5 line-clamp-2 max-w-[70ch] text-small text-ink">{item.description}</p> : null}
+        <Facts
+          parts={[
+            ...(what ? [what] : []),
+            item.pages === null ? (
+              "Not started"
+            ) : (
+              <span key="pages" className="tabular">
+                0 of {plural(item.pages, "page")} done
+              </span>
+            ),
+          ]}
+        />
+        {item.available ? null : (
+          <p className="mt-1 text-small text-ink-muted">The drive it is on is not connected, so it cannot be opened now.</p>
+        )}
+      </div>
+      {item.available ? (
+        <Button asChild size="sm">
+          {learner === null ? (
+            <Link to={readerAt(item.collectionId, "")} aria-label={`Open ${item.title} in the reader`}>
+              Open
+            </Link>
+          ) : (
+            <Link
+              to={readerAt(item.collectionId, "")}
+              onClick={() => choose(learner)}
+              aria-label={`Start ${item.title}, recorded for ${learnerLabel(learner)}`}
+            >
+              Start
+            </Link>
+          )}
+        </Button>
+      ) : null}
+    </li>
+  );
+}
+
+const exploreLink = (
+  <Link to="/explore" className="text-primary underline underline-offset-2">
+    Explore
+  </Link>
+);
+
+/** Every reference collection held that the learner (or no one) has opened yet, or why there is none. */
+function NotStarted({
+  items,
+  whose,
+  device,
+  anyHeld,
+}: {
+  items: LearningUnstarted[];
+  whose: string | null;
+  device: LearningDevice;
+  anyHeld: boolean;
+}) {
+  const name = whose === null ? null : learnerLabel(whose);
+  if (items.length === 0) {
+    return (
+      <Section className="mt-8" title="Not started">
+        <p className="text-small text-ink-muted">
+          {!anyHeld
+            ? "No reference collection is held now. "
+            : name === null
+              ? "Every reference collection held has been opened by someone. "
+              : `${name} has opened every reference collection held. `}
+          More can be found in {exploreLink}.
+        </p>
+      </Section>
+    );
+  }
+  const recordsHere = device.recording && device.learner !== null;
+  const description =
+    whose === null
+      ? `No one has opened these yet. Open reads one in the reader; ${
+          recordsHere
+            ? `this device records it for ${learnerLabel(device.learner!)}.`
+            : "nothing is recorded until someone is chosen in the reader's bar."
+        }`
+      : recordsHere && device.learner === whose
+        ? `Start opens one in the reader, where what ${name} reads is recorded.`
+        : `Start opens one in the reader, and this device records for ${name} from then on.`;
+  return (
+    <Section className="mt-8" title="Not started" description={description}>
+      <Rows aria-label={whose === null ? "Reference collections no one has started" : `Reference collections ${name} has not started`}>
+        {items.map((item) => (
+          <UnstartedRow key={item.archive} item={item} learner={whose} />
+        ))}
+      </Rows>
+    </Section>
+  );
+}
+
 function Loading() {
   return (
     <ul className="mt-5 divide-y divide-border border-y border-border" aria-busy aria-label="Loading progress">
@@ -92,6 +201,8 @@ export default function LearningPanel() {
   const progress = useProgress(whose === null ? { everyone: true } : { learner: whose });
   const [now] = useState(() => Date.now());
   const courses = progress.data?.courses ?? [];
+  const notStarted = progress.data?.notStarted ?? [];
+  const anyHeld = notStarted.length > 0 || courses.some((course) => course.collectionId !== null);
   // Made on this device with the print kit.
   const make = useCallback(() => progressKitDocument(courses, whose, now, likelyPaperFor(deviceRegion())), [courses, whose, now]);
   const made = useKitPdf(courses.length > 0 ? make : null, {
@@ -117,7 +228,11 @@ export default function LearningPanel() {
         <WhoseSwitch value={whose} onChange={setWhose} />
         <p className="min-w-0 flex-1 basis-64 text-small text-ink-muted">{deviceLine}</p>
       </div>
-      <p className="mt-3 max-w-[70ch] text-small text-ink-muted">
+      <p className="mt-3 max-w-[70ch] text-small text-ink">
+        Every reference collection counts: a page read in the reader is recorded, in an encyclopaedia, a video channel or a manual as in a
+        course. Books, PDFs, maps and other documents are not.
+      </p>
+      <p className="mt-2 max-w-[70ch] text-small text-ink-muted">
         Where each learner got to in the reference collections, as the reader recorded it. Anyone in the house can see everyone's progress,
         and a name is not proof of who was holding the device. It is not searched and never sent to a model.
       </p>
@@ -128,21 +243,32 @@ export default function LearningPanel() {
         <div className="mt-6">
           <ErrorState error={progress.error} onRetry={() => progress.refetch()} />
         </div>
-      ) : courses.length === 0 ? (
+      ) : courses.length === 0 && notStarted.length === 0 ? (
         <EmptyState
-          title={whose === null ? "No progress recorded yet" : `Nothing recorded for ${learnerLabel(whose)} yet`}
+          title="No reference collections held yet"
           seed={14}
           compact
           className="mt-6"
           action={
             <Button asChild variant="primary">
-              <Link to="/library?tab=collections">Open a collection</Link>
+              <Link to="/explore">Find collections in Explore</Link>
             </Button>
           }
         >
-          Open a course such as Khan Academy or PhET from Collections, and choose who is learning in the reader's bar. The pages opened, and
-          those marked done, are listed here.
+          Only reference collections are recorded as learning: courses such as Khan Academy or PhET, encyclopaedias, video channels and
+          manuals. Get one from Explore, and it is listed here to start.
         </EmptyState>
+      ) : courses.length === 0 ? (
+        <div className="mt-6">
+          <h2 className="text-lead font-semibold text-ink">
+            {whose === null ? "No progress recorded yet" : `Nothing recorded for ${learnerLabel(whose)} yet`}
+          </h2>
+          <p className="mt-0.5 max-w-[70ch] text-small text-ink-muted">
+            {whose === null
+              ? "Open any collection below, and choose who is learning in the reader's bar. The pages opened, and those marked done, are then listed here."
+              : `Start any collection below. The pages ${learnerLabel(whose)} opens, and those marked done, are then listed here.`}
+          </p>
+        </div>
       ) : whose !== null ? (
         <Rows className="mt-5" aria-label={`Courses ${learnerLabel(whose)} has opened`}>
           {courses.map((course) => (
@@ -163,6 +289,10 @@ export default function LearningPanel() {
           </section>
         ))
       )}
+
+      {progress.isSuccess && (courses.length > 0 || notStarted.length > 0) ? (
+        <NotStarted items={notStarted} whose={whose} device={device} anyHeld={anyHeld} />
+      ) : null}
 
       {courses.length > 0 ? (
         <Section className="mt-8" title="On paper" description="A record of what has been covered, as a PDF to print or keep.">

@@ -893,6 +893,16 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Changed
 
+- **Library → Learning lists what would count, started or not** (owner's request, 7
+  December: "I can never find which one would count"). A line at the top says every
+  reference collection read in the reader counts, and books, PDFs and maps do not. Under the
+  courses in progress, **Not started** lists every other reference collection held, for the
+  learner chosen or, for everyone, those no one has opened (once, not once per learner): its
+  name, description and category, "0 of 1,234 pages done" where the archive's own page
+  count is already kept (otherwise "Not started"), and **Start**, which opens it in the
+  reader recording for that learner, or **Open** for everyone. With none held it points to
+  Explore. The printed record is unchanged: what was done only. `GET /api/learning/progress`
+  answers `notStarted` from the collections' records, opening no archive.
 - **A radio's reach can allow for buildings and trees round the other radio** (owner's
   decision, 7 December). The reach is worked out over bare ground, so in a town it read too
   strong. With a radio chosen, **Surroundings** offers **Open ground** (the default, so figures

@@ -1,8 +1,9 @@
-import type { LearningCourse } from "@outpost/shared";
+import type { LearningCourse, LearningUnstarted } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
+import { Route, Routes } from "react-router";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/misc";
 import { fakeServer, installBrowserStubs, renderScreen } from "../downloads/test-support";
@@ -38,15 +39,17 @@ const course = (over: Partial<LearningCourse> = {}): LearningCourse => ({
 const learners = { learners: [{ name: "Sam", courses: 1, pages: 4, lastAt: 1 }], household: ["Robin"] };
 
 describe("the Learning view", () => {
-  it("shows a skeleton, then says plainly when nothing is recorded for the learner of this device", async () => {
+  it("shows a skeleton, then says plainly when nothing held would count, and where to get something that does", async () => {
     chooseLearner("Sam");
-    fakeServer({ "GET /api/learning/progress": { courses: [], weekFrom: 0 }, "GET /api/learning/learners": learners });
+    fakeServer({ "GET /api/learning/progress": { courses: [], notStarted: [], weekFrom: 0 }, "GET /api/learning/learners": learners });
     renderScreen(<LearningPanel />);
     expect(screen.getByLabelText("Loading progress")).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "Nothing recorded for Sam yet" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No reference collections held yet" })).toBeInTheDocument();
     expect(screen.getByText("This device records progress for Sam.")).toBeInTheDocument();
+    expect(screen.getByText(/Every reference collection counts/)).toHaveTextContent("Books, PDFs, maps and other documents are not.");
     expect(screen.getByText(/Anyone in the house can see everyone's progress/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open a collection" })).toHaveAttribute("href", "/library?tab=collections");
+    expect(screen.getByRole("link", { name: "Find collections in Explore" })).toHaveAttribute("href", "/explore");
+    expect(screen.queryByRole("heading", { name: "Not started" })).not.toBeInTheDocument();
   });
 
   it("lists where the learner got to, pages done, time this week and a topic's count, and offers it on paper", async () => {
@@ -122,6 +125,106 @@ describe("the Learning view", () => {
     renderScreen(<LearningPanel />);
     expect(await screen.findByText("The database is busy.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Try again/ })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Not started" })).not.toBeInTheDocument();
+  });
+});
+
+describe("what would count, not started", () => {
+  const unstarted = (over: Partial<LearningUnstarted> = {}): LearningUnstarted => ({
+    archive: "phet_en_all",
+    collectionId: "c2",
+    title: "PhET simulations",
+    description: "Interactive simulations in physics, chemistry and maths.",
+    category: "science",
+    pages: 1234,
+    available: true,
+    ...over,
+  });
+  const guide = unstarted({
+    archive: "field-guide_en_all",
+    collectionId: "c3",
+    title: "A field guide",
+    description: null,
+    category: null,
+    pages: null,
+  });
+
+  it("lists every collection held when nothing is started, with a total only where it is known, and starts one for the learner", async () => {
+    chooseLearner("Sam");
+    setRecording(false);
+    fakeServer({
+      "GET /api/learning/progress": { courses: [], notStarted: [guide, unstarted()], weekFrom: 0 },
+      "GET /api/learning/learners": learners,
+    });
+    renderScreen(
+      <Routes>
+        <Route path="/" element={<LearningPanel />} />
+        <Route path="/library/read/:id/*" element={<p>The reader</p>} />
+      </Routes>,
+    );
+    expect(await screen.findByRole("heading", { name: "Nothing recorded for Sam yet" })).toBeInTheDocument();
+    expect(screen.getByText(/Recording is off on this device/)).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "Reference collections Sam has not started" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(within(rows[0]!).getByRole("heading", { name: "A field guide" })).toBeInTheDocument();
+    expect(within(rows[0]!).getByText("Not started")).toBeInTheDocument();
+    expect(within(rows[0]!).queryByText(/0 of/)).not.toBeInTheDocument();
+    expect(within(rows[1]!).getByText("Interactive simulations in physics, chemistry and maths.")).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("Science and education")).toBeInTheDocument();
+    expect(within(rows[1]!).getByText("0 of 1,234 pages done")).toBeInTheDocument();
+    // Recording is off here: starting one turns it on, for Sam, as "Carry on" does.
+    expect(screen.getByText("Start opens one in the reader, and this device records for Sam from then on.")).toBeInTheDocument();
+    const start = within(rows[1]!).getByRole("link", { name: "Start PhET simulations, recorded for Sam" });
+    expect(start).toHaveAttribute("href", "/library/read/c2/");
+    await userEvent.click(start);
+    expect(await screen.findByText("The reader")).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("outpost.learning.learner")!)).toEqual({ name: "Sam" });
+    expect(localStorage.getItem("outpost.learning.recording")).toBeNull();
+  });
+
+  it("puts what was started first, unchanged, then what was not", async () => {
+    chooseLearner("Sam");
+    fakeServer({
+      "GET /api/learning/progress": { courses: [course()], notStarted: [unstarted()], weekFrom: 0 },
+      "GET /api/learning/learners": learners,
+    });
+    renderScreen(<LearningPanel />);
+    const started = await screen.findByRole("list", { name: "Courses Sam has opened" });
+    const later = screen.getByRole("list", { name: "Reference collections Sam has not started" });
+    expect(started.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(started).getByText("4 pages opened")).toBeInTheDocument();
+    expect(screen.getByText("Start opens one in the reader, where what Sam reads is recorded.")).toBeInTheDocument();
+    expect(within(later).getByRole("link", { name: "Start PhET simulations, recorded for Sam" })).toBeInTheDocument();
+  });
+
+  it("says so when everything held has been started", async () => {
+    chooseLearner("Sam");
+    fakeServer({
+      "GET /api/learning/progress": { courses: [course()], notStarted: [], weekFrom: 0 },
+      "GET /api/learning/learners": learners,
+    });
+    renderScreen(<LearningPanel />);
+    expect(await screen.findByText(/Sam has opened every reference collection held/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Explore" })).toHaveAttribute("href", "/explore");
+  });
+
+  it("for everyone with no learner chosen, lists once what no one has opened, opens it without choosing anyone, and says nothing is recorded yet", async () => {
+    fakeServer({
+      "GET /api/learning/progress": { courses: [course()], notStarted: [unstarted(), { ...guide, available: false }], weekFrom: 0 },
+      "GET /api/learning/learners": learners,
+    });
+    renderScreen(<LearningPanel />);
+    const list = await screen.findByRole("list", { name: "Reference collections no one has started" });
+    expect(
+      screen.getByText(
+        "No one has opened these yet. Open reads one in the reader; nothing is recorded until someone is chosen in the reader's bar.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(within(list).getByRole("link", { name: "Open PhET simulations in the reader" }));
+    expect(localStorage.getItem("outpost.learning.learner")).toBeNull();
+    // On a drive that is not connected: said, and no way in.
+    expect(within(list).getByText(/drive it is on is not connected/)).toBeInTheDocument();
+    expect(within(list).queryByRole("link", { name: /A field guide/ })).not.toBeInTheDocument();
   });
 });
 

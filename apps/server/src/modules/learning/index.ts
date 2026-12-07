@@ -26,6 +26,8 @@ import {
   type LearningCourse,
   type LearningKept,
   type LearningPage,
+  type LearningProgressResponse,
+  type LearningUnstarted,
   learnerName,
   TOPIC_LINKS_BYTES_MAX,
   TOPIC_LINKS_MAX,
@@ -123,7 +125,7 @@ const toPage = (row: PageRow): LearningPage => ({
 
 export async function registerLearning(app: FastifyInstance, ctx: AppContext, options: { now?: () => number } = {}): Promise<void> {
   const { sqlite } = ctx;
-  const { collections } = ctx.services;
+  const { collections, storage } = ctx.services;
   const now = options.now ?? (() => Date.now());
 
   const statements = {
@@ -278,7 +280,34 @@ export async function registerLearning(app: FastifyInstance, ctx: AppContext, op
     return topics.sort((a, b) => a.title.localeCompare(b.title));
   }
 
-  function progress(filter: { learner?: string; archive?: string }): { courses: LearningCourse[]; weekFrom: number } {
+  /**
+   * The reference collections held that the learner (or anyone, for everyone) has not
+   * opened: every ZIM archive that can be read, since the reader records in any of them.
+   * What is said of each is what its collection's row already holds (the catalogue's
+   * words, the page count read once from the archive's own counter when it was
+   * installed); no archive is opened here, so it stays cheap with dozens held.
+   */
+  function unstarted(byKey: Map<string, CollectionRow>, started: Set<string>, archive: string | undefined): LearningUnstarted[] {
+    const list: LearningUnstarted[] = [];
+    for (const [key, row] of byKey) {
+      if (started.has(key) || (archive !== undefined && key !== archive)) continue;
+      // A move reads the original until it is done; a missing or damaged file cannot be read.
+      if (row.status !== "installed" && row.status !== "moving") continue;
+      const pages = row.meta.zim?.articleCount;
+      list.push({
+        archive: key,
+        collectionId: row.id,
+        title: row.title,
+        description: row.description,
+        category: row.category,
+        pages: typeof pages === "number" && pages > 0 ? pages : null,
+        available: storage.isAvailable(row.locationId),
+      });
+    }
+    return list.sort((a, b) => a.title.localeCompare(b.title, "en", { sensitivity: "base", numeric: true }));
+  }
+
+  function progress(filter: { learner?: string; archive?: string }): LearningProgressResponse {
     const weekFrom = weekStart(now());
     const where: string[] = [];
     const values: string[] = [];
@@ -326,7 +355,8 @@ export async function registerLearning(app: FastifyInstance, ctx: AppContext, op
       });
     }
     courses.sort((a, b) => b.last.at - a.last.at);
-    return { courses, weekFrom };
+    const started = new Set(rows.map((row) => row.archive));
+    return { courses, notStarted: unstarted(byKey, started, filter.archive), weekFrom };
   }
 
   function household(): string[] {

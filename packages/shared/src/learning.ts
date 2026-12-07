@@ -88,8 +88,36 @@ export interface LearnersResponse {
   household: string[];
 }
 
+/**
+ * A reference collection held that would be recorded as learning, and that the learner
+ * asked about (or no one, for everyone) has not opened. Every ZIM archive read in the
+ * reader counts; books, PDFs, maps and other documents do not.
+ */
+export interface LearningUnstarted {
+  /** The archive's name without its date, as progress would be kept under it. */
+  archive: string;
+  collectionId: string;
+  title: string;
+  /** What it is, as the catalogue or the archive itself describes it; null when neither does. */
+  description: string | null;
+  /** The catalogue's category slug (CATALOG_CATEGORIES), or null for an archive added by hand. */
+  category: string | null;
+  /**
+   * How many pages the archive holds, as read once from its own counter when it was
+   * installed; null when that is not known. Not lessons: it counts every page, menus too.
+   */
+  pages: number | null;
+  /** False while the drive holding it is not connected: it cannot be opened now. */
+  available: boolean;
+}
+
 export interface LearningProgressResponse {
   courses: LearningCourse[];
+  /**
+   * Every reference collection held that the learner (or, for everyone, no one) has not
+   * opened, by title. Not put on paper.
+   */
+  notStarted: LearningUnstarted[];
   /** When "this week" began: Monday at midnight, by the server's clock. */
   weekFrom: number;
 }

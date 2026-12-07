@@ -946,7 +946,7 @@ characters or `""`; it proves nothing. `collectionId` must be an installed ZIM; 
 | `POST /api/learning/topics` | The pages a page links to (`links` ≤600). |
 | `GET /api/learning/page` | One page's progress or `null`. |
 | `GET /api/learning/learners` | Everyone with progress, and the household's people. |
-| `GET /api/learning/progress` | `learner=` or `everyone=1`, `collectionId?` → courses with pages, done, seconds, topics. |
+| `GET /api/learning/progress` | `learner=` or `everyone=1`, `collectionId?` → `courses` with pages, done, seconds, topics; `notStarted`: every readable ZIM held that the learner (for everyone: no one) has opened, by title, with `description`, `category`, `pages` (the archive's own page count from its record, or `null`) and `available`. No archive is opened to answer. |
 | `DELETE /api/learning/progress` | One learner's or everyone's. |
 
 ## Nuclear preparedness

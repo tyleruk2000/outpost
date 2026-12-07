@@ -40,7 +40,8 @@ const invalidations: Record<string, string[][]> = {
   "notes.changed": [["notes"], ["search"]],
   // A passage was marked in a document, or its note changed (features/library/highlights).
   "highlights.changed": [["highlights"], ["search"]],
-  "collections.changed": [["collections"], ["catalog"], ["storage"], ["kiwix"], ["maps"], ["manage"]],
+  // A reference collection held or let go changes what the Learning tab lists as not started.
+  "collections.changed": [["collections"], ["catalog"], ["storage"], ["kiwix"], ["maps"], ["manage"], ["learning", "progress"]],
   "catalog.changed": [["catalog"]],
   "maps.changed": [["maps"], ["collections"], ["household-papers", "binder"], ["household-book", "answers"], ["households"]],
   // A reference pack was installed, updated or removed (features/layers).
@@ -102,7 +103,7 @@ const invalidations: Record<string, string[][]> = {
 const ACTIVE_JOBS = ["jobs", "active"];
 const STORAGE_LOCATIONS = ["storage", "locations"];
 /** What shows whether a drive is there: fetched again when one comes or goes. */
-const dependsOnLocations = [["collections"], ["documents"], ["manage"]];
+const dependsOnLocations = [["collections"], ["documents"], ["manage"], ["learning", "progress"]];
 
 /** Each location's identity, status and path: what other lists depend on, unlike its free space. */
 function locationsMark(data: StorageLocationsResponse | undefined): string | undefined {

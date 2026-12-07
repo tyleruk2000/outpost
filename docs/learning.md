@@ -6,6 +6,13 @@ tomorrow and a parent can see what has been covered. It relies only on which pag
 open, its links, and whether a video on it played to the end, not on any archive's own
 markup. What has not been tried is in [testing-status.md](testing-status.md#learning-progress).
 
+## What counts
+
+**Every reference collection counts**: any ZIM archive read in the reader, an
+encyclopaedia, a video channel or a manual as much as a course. There is no flag or
+category that makes one a course. Books, PDFs, EPUBs, maps and other documents are not
+recorded. More reference collections come from **Explore**.
+
 ## Who is learning
 
 The reader's bar has a button with the learner's name, or **Who is learning?**. It lists
@@ -42,7 +49,18 @@ only the pages done are counted.
 - **Library → Learning** shows, for the learner chosen or **Everyone**, each course: where
   they got to, pages opened and done, time this week, and topic lines. **Carry on** opens
   that page and makes that learner the device's. **On paper** makes a PDF
-  ([library.md](library.md#learning-progress-on-paper)).
+  ([library.md](library.md#learning-progress-on-paper)) of what was done only: courses not
+  started are left off it.
+- Under **Not started** it lists every other reference collection held, by title, with
+  its description and catalogue category. Where the archive's own count of its pages is
+  known (read once when it was installed, kept with the collection) it says "0 of 1,234
+  pages done"; that counts every page, menus and indexes too, so a course is done long
+  before all of them are. Where it is not known it says "Not started", never "0 of
+  unknown". For one learner **Start** opens it in the reader and makes that learner the
+  device's, turning recording back on, as **Carry on** does. For **Everyone** the list is
+  what no one has opened, once (not once per learner), and **Open** leaves the device's
+  learner as it is. A collection on a drive that is not connected is listed without a way
+  in. With no reference collection held, the tab points to **Explore**.
 
 Progress is never put in search or sent to a model server.
 
