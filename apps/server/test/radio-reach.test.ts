@@ -1,6 +1,6 @@
 /**
  * Where a named radio would still reach (`radio-reach.ts`): the losses against figures worked by hand, the fast walk
- * against a plain reading of ITU-R P.526-15 §4.5.1, and the reach as the range carries it.
+ * against a plain reading of ITU-R P.526-15 §4.5.4 (delta-Bullington), and the reach as the range carries it.
  */
 import {
   bullingtonLossDb,
@@ -14,12 +14,14 @@ import {
   RANGE_SHARE_WITHIN_METERS,
   type RangeGround,
   radioPathLossAlong,
+  radioPathLossPartsAlong,
   radioReachOf,
   rangeDistances,
   rangeFromGround,
   rangeGrid,
   reachGrid,
   reachLevelOf,
+  smoothEarthLossDb,
   typicalRangeMeters,
   viewshedOf,
 } from "@outpost/shared";
@@ -28,8 +30,78 @@ import { describe, expect, it } from "vitest";
 const K = 4 / 3;
 
 /**
- * P.526-15 §4.5.1 as written, one station at a time over every point between: heights in metres, distances in km,
- * the Earth's curve as 500·Ce·di·(d−di). O(n²) along a profile, and plain enough to check by eye.
+ * Bullington (P.526-15 §4.5.1) as written, for one station over every point between: heights in metres, distances in
+ * km, the Earth's curve as 500·Ce·di·(d−di), the empirical term included.
+ */
+function referenceBullington(hts: number, hrs: number, di: number[], hi: number[], d: number, ce: number, lambda: number): number {
+  let luc = 0;
+  if (di.length > 0) {
+    const lifted = (i: number) => hi[i]! + 500 * ce * di[i]! * (d - di[i]!);
+    let stim = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i < di.length; i += 1) stim = Math.max(stim, (lifted(i) - hts) / di[i]!);
+    const str = (hrs - hts) / d;
+    // P.526 says strictly less; a ray that just grazes is taken as in sight, as the viewshed takes it, since the
+    // horizons would then meet nowhere (0/0).
+    if (stim <= str) {
+      let numax = Number.NEGATIVE_INFINITY;
+      for (let i = 0; i < di.length; i += 1) {
+        const nu = (lifted(i) - (hts * (d - di[i]!) + hrs * di[i]!) / d) * Math.sqrt((0.002 * d) / (lambda * di[i]! * (d - di[i]!)));
+        numax = Math.max(numax, nu);
+      }
+      luc = knifeEdgeLossDb(numax);
+    } else {
+      let srim = Number.NEGATIVE_INFINITY;
+      for (let i = 0; i < di.length; i += 1) srim = Math.max(srim, (lifted(i) - hrs) / (d - di[i]!));
+      const db = (hrs - hts + srim * d) / (stim + srim);
+      const nub = (hts + stim * db - (hts * (d - db) + hrs * db) / d) * Math.sqrt((0.002 * d) / (lambda * db * (d - db)));
+      luc = knifeEdgeLossDb(nub);
+    }
+  }
+  return luc + (1 - Math.exp(-luc / 6)) * (10 + 0.02 * d);
+}
+
+/** P.452-17 §4.2.2.1, the first term over average ground, vertical polarisation: a and d in km, h in m, f in GHz. */
+function referenceFirstTerm(a: number, d: number, hte: number, hre: number, f: number): number {
+  const kh = 0.036 * (a * f) ** (-1 / 3) * ((22 - 1) ** 2 + ((18 * 0.003) / f) ** 2) ** -0.25;
+  const k = kh * (22 ** 2 + ((18 * 0.003) / f) ** 2) ** 0.5;
+  const beta = (1 + 1.6 * k ** 2 + 0.67 * k ** 4) / (1 + 4.5 * k ** 2 + 1.53 * k ** 4);
+  const x = 21.88 * beta * (f / a ** 2) ** (1 / 3) * d;
+  const fx = x >= 1.6 ? 11 + 10 * Math.log10(x) - 17.6 * x : -20 * Math.log10(x) - 5.6488 * x ** 1.425;
+  const g = (h: number) => {
+    const y = 0.9575 * beta * (f ** 2 / a) ** (1 / 3) * h;
+    const b = beta * y;
+    const value = b > 2 ? 17.6 * (b - 1.1) ** 0.5 - 5 * Math.log10(b - 1.1) - 8 : 20 * Math.log10(b + 0.1 * b ** 3);
+    return Math.max(value, 2 + 20 * Math.log10(k));
+  };
+  return -fx - g(hte) - g(hre);
+}
+
+/** P.452-17 §4.2.2, the spherical-Earth loss, in its own units. */
+function referenceSphere(d: number, hte: number, hre: number, f: number, ae: number, lambda: number): number {
+  const dlos = Math.sqrt(2 * ae) * (Math.sqrt(0.001 * hte) + Math.sqrt(0.001 * hre));
+  if (d >= dlos) return referenceFirstTerm(ae, d, hte, hre, f);
+  const c = (hte - hre) / (hte + hre);
+  const m = (250 * d ** 2) / (ae * (hte + hre));
+  // With one aerial at the ground the arccos's argument can pass -1 by a little: held to its range.
+  const cosine = Math.min(1, Math.max(-1, ((3 * c) / 2) * Math.sqrt((3 * m) / (m + 1) ** 3)));
+  const b = 2 * Math.sqrt((m + 1) / (3 * m)) * Math.cos(Math.PI / 3 + (1 / 3) * Math.acos(cosine));
+  // With an aerial at the ground the closest point is that end, b = -1, which rounding can put just past it.
+  const dse1 = (d / 2) * (1 + Math.max(-1, Math.min(1, b)));
+  const dse2 = d - dse1;
+  const hse = ((hte - (500 * dse1 ** 2) / ae) * dse2 + (hre - (500 * dse2 ** 2) / ae) * dse1) / d;
+  const hreq = 17.456 * Math.sqrt((dse1 * dse2 * lambda) / d);
+  if (hse > hreq) return 0;
+  const aem = 500 * (d / (Math.sqrt(hte) + Math.sqrt(hre))) ** 2;
+  const ldft = referenceFirstTerm(aem, d, hte, hre, f);
+  // An aerial at the ground: the path grazes the Earth there, clearance and clearance asked for both nothing.
+  if (hreq <= 0) return Math.max(ldft, 0);
+  return ldft < 0 ? 0 : (1 - hse / hreq) * ldft;
+}
+
+/**
+ * The delta-Bullington loss of P.526-15 §4.5.4 (P.452-17 §4.2.3) plus free space, one station at a time over every
+ * point between, as written, with the smooth Earth fitted as P.452 Attachment 2 §5.1.6 fits it. O(n²) along a
+ * profile, and plain enough to check by eye.
  */
 function referenceLoss(input: {
   groundMeters: number;
@@ -40,7 +112,8 @@ function referenceLoss(input: {
   frequencyMHz: number;
   earthFactor?: number;
 }): number[] {
-  const ce = 1 / (((input.earthFactor ?? K) * EARTH_RADIUS_METERS) / 1000);
+  const ae = ((input.earthFactor ?? K) * EARTH_RADIUS_METERS) / 1000;
+  const ce = 1 / ae;
   const lambda = 299.792458 / input.frequencyMHz;
   const hts = input.groundMeters + input.aerialMeters;
   const out: number[] = [];
@@ -48,30 +121,44 @@ function referenceLoss(input: {
     if (Number.isNaN(input.heights[j]!)) break;
     const d = input.distances[j]! / 1000;
     const hrs = input.heights[j]! + input.stationMeters;
-    let luc = 0;
-    if (j > 0) {
-      const di = (i: number) => input.distances[i]! / 1000;
-      const lifted = (i: number) => input.heights[i]! + 500 * ce * di(i) * (d - di(i));
-      let stim = Number.NEGATIVE_INFINITY;
-      for (let i = 0; i < j; i += 1) stim = Math.max(stim, (lifted(i) - hts) / di(i));
-      const str = (hrs - hts) / d;
-      if (stim < str) {
-        let numax = Number.NEGATIVE_INFINITY;
-        for (let i = 0; i < j; i += 1) {
-          const nu = (lifted(i) - (hts * (d - di(i)) + hrs * di(i)) / d) * Math.sqrt((0.002 * d) / (lambda * di(i) * (d - di(i))));
-          numax = Math.max(numax, nu);
-        }
-        luc = knifeEdgeLossDb(numax);
-      } else {
-        let srim = Number.NEGATIVE_INFINITY;
-        for (let i = 0; i < j; i += 1) srim = Math.max(srim, (lifted(i) - hrs) / (d - di(i)));
-        const db = (hrs - hts + srim * d) / (stim + srim);
-        const nub = (hts + stim * db - (hts * (d - db) + hrs * db) / d) * Math.sqrt((0.002 * d) / (lambda * db * (d - db)));
-        luc = knifeEdgeLossDb(nub);
-      }
+    const di = input.distances.slice(0, j).map((meters) => meters / 1000);
+    const hi = input.heights.slice(0, j);
+    const lbulla = referenceBullington(hts, hrs, di, hi, d, ce, lambda);
+
+    // The smooth Earth, fitted over the whole profile from the aerial's ground to the station's.
+    const xs = [0, ...di, d];
+    const hs = [input.groundMeters, ...hi, input.heights[j]!];
+    let v1 = 0;
+    let v2 = 0;
+    for (let i = 1; i < xs.length; i += 1) {
+      v1 += (xs[i]! - xs[i - 1]!) * (hs[i]! + hs[i - 1]!);
+      v2 += (xs[i]! - xs[i - 1]!) * (hs[i]! * (2 * xs[i]! + xs[i - 1]!) + hs[i - 1]! * (xs[i]! + 2 * xs[i - 1]!));
     }
-    const lb = luc + (1 - Math.exp(-luc / 6)) * (10 + 0.02 * d);
-    out.push(32.45 + 20 * Math.log10(input.frequencyMHz) + 20 * Math.log10(d) + lb);
+    const hst = (2 * v1 * d - v2) / d ** 2;
+    const hsr = (v2 - v1 * d) / d ** 2;
+    let hobs = Number.NEGATIVE_INFINITY;
+    let aobt = Number.NEGATIVE_INFINITY;
+    let aobr = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i < di.length; i += 1) {
+      const H = hi[i]! - (hts * (d - di[i]!) + hrs * di[i]!) / d;
+      hobs = Math.max(hobs, H);
+      aobt = Math.max(aobt, H / di[i]!);
+      aobr = Math.max(aobr, H / (d - di[i]!));
+    }
+    let hstp = hst;
+    let hsrp = hsr;
+    if (hobs > 0) {
+      hstp = hst - (hobs * aobt) / (aobt + aobr);
+      hsrp = hsr - (hobs * aobr) / (aobt + aobr);
+    }
+    const hstd = Math.min(hstp, input.groundMeters);
+    const hsrd = Math.min(hsrp, input.heights[j]!);
+    const htsp = hts - hstd;
+    const hrsp = hrs - hsrd;
+    const zeros = di.map(() => 0);
+    const lbulls = referenceBullington(htsp, hrsp, di, zeros, d, ce, lambda);
+    const ldsph = referenceSphere(d, htsp, hrsp, input.frequencyMHz / 1000, ae, lambda);
+    out.push(32.45 + 20 * Math.log10(input.frequencyMHz) + 20 * Math.log10(d) + lbulla + Math.max(ldsph - lbulls, 0));
   }
   return out;
 }
@@ -119,6 +206,55 @@ describe("the losses, worked by hand", () => {
     expect(freeSpaceLossDb(145, 20_000) - freeSpaceLossDb(145, 10_000)).toBeCloseTo(6.02, 2);
   });
 
+  it("over flat ground with low aerials loses about what the plane-Earth formula gives, past the horizon", () => {
+    // Both aerials at 1.5 m, 145 MHz: the smooth-Earth horizon is 10.1 km away.
+    const distances = rangeDistances(40_000);
+    const loss = radioPathLossAlong({
+      groundMeters: 0,
+      aerialMeters: 1.5,
+      stationMeters: 1.5,
+      distances,
+      heights: distances.map(() => 0),
+      frequencyMHz: 145,
+    });
+    const planeEarth = (meters: number) => 40 * Math.log10(meters) - 20 * Math.log10(1.5 * 1.5);
+    for (const meters of [10_000, 20_000])
+      expect(Math.abs(loss[distances.indexOf(meters)]! - planeEarth(meters)), `${meters} m`).toBeLessThan(3);
+    // Further past the horizon the Earth's curve costs more than flat ground would.
+    for (const meters of [30_000, 40_000]) expect(loss[distances.indexOf(meters)]!, `${meters} m`).toBeGreaterThan(planeEarth(meters));
+    // The first term of the spherical-Earth loss: 65 dB at 20 km over a smooth Earth, about 154 + 13 dB in all.
+    expect(smoothEarthLossDb(20_000, 1.5, 1.5, 145)).toBeCloseTo(65, 0);
+    expect(loss[distances.indexOf(20_000)]!).toBeCloseTo(166.7, 0);
+  });
+
+  it("guards the smooth-Earth part's edge cases: an aerial at the ground, a station one sample out, a high aerial", () => {
+    for (const [hte, hre, meters] of [
+      [0, 0, 10],
+      [0, 1.5, 10],
+      [0, 0, 50_000],
+      [1.5, 0, 3000],
+      [1000, 1.5, 10],
+      [1000, 1000, 100_000],
+    ] as const)
+      for (const radio of RANGE_RADIOS) {
+        const value = smoothEarthLossDb(meters, hte, hre, radio.frequencyMHz);
+        expect(Number.isFinite(value), `${hte} m, ${hre} m, ${meters} m, ${radio.id}`).toBe(true);
+        expect(value).toBeGreaterThanOrEqual(-50);
+      }
+    const distances = rangeDistances(5000);
+    for (const radio of RANGE_RADIOS) {
+      const loss = radioPathLossAlong({
+        groundMeters: 0,
+        aerialMeters: 0,
+        stationMeters: 0,
+        distances,
+        heights: distances.map(() => 0),
+        frequencyMHz: radio.frequencyMHz,
+      });
+      expect(loss.every((value) => Number.isFinite(value))).toBe(true);
+    }
+  });
+
   it("adds no diffraction loss over a clear path high above flat ground", () => {
     const distances = rangeDistances(20_000);
     const loss = radioPathLossAlong({
@@ -139,7 +275,7 @@ describe("the losses, worked by hand", () => {
     const distances = rangeDistances(20_000);
     const ridge = distances.indexOf(5000);
     const heights = distances.map((_, i) => (i === ridge ? 300 : 0));
-    const loss = radioPathLossAlong({
+    const { loss, bullington } = radioPathLossPartsAlong({
       groundMeters: 0,
       aerialMeters: 10,
       stationMeters: 2,
@@ -155,7 +291,9 @@ describe("the losses, worked by hand", () => {
     expect(nu).toBeCloseTo(4.99, 2);
     const edge = knifeEdgeLossDb(nu);
     expect(edge).toBeCloseTo(26.8, 1);
-    const diffraction = loss[at]! - freeSpaceLossDb(145, 15_000);
+    const diffraction = bullington[at]!;
+    // On a flat Earth the smooth-Earth part adds nothing past what Bullington finds.
+    expect(loss[at]! - freeSpaceLossDb(145, 15_000)).toBeCloseTo(diffraction, 6);
     expect(diffraction).toBeCloseTo(edge + (1 - Math.exp(-edge / 6)) * (10 + 0.02 * 15), 6);
     expect(diffraction).toBeCloseTo(bullingtonLossDb(edge, 15_000), 6);
     // Within the empirical term: at least the knife edge, at most 10 + 0.02·d km more.
@@ -163,22 +301,39 @@ describe("the losses, worked by hand", () => {
     expect(diffraction).toBeLessThanOrEqual(edge + 10.3);
   });
 
-  it("never loses less when a ridge is raised", () => {
+  it("loses more behind a ridge as it is raised: Bullington's part always, the whole from no ridge to a high one", () => {
     const distances = rangeDistances(30_000);
     const ridge = distances.indexOf(8000);
     const behind = [distances.indexOf(12_000), distances.indexOf(20_000), distances.indexOf(30_000)];
     let before = behind.map(() => Number.NEGATIVE_INFINITY);
+    let beforeWhole = behind.map(() => Number.NEGATIVE_INFINITY);
+    const first: number[] = [];
     for (let top = 0; top <= 600; top += 20) {
       const heights = distances.map(
         (d, i) => 50 + 20 * Math.sin(d / 900) + (Math.abs(i - ridge) <= 3 ? top * (1 - Math.abs(i - ridge) / 4) : 0),
       );
-      const loss = radioPathLossAlong({ groundMeters: 60, aerialMeters: 5, stationMeters: 1.5, distances, heights, frequencyMHz: 433 });
-      const now = behind.map((i) => loss[i]!);
+      const { loss, bullington } = radioPathLossPartsAlong({
+        groundMeters: 60,
+        aerialMeters: 5,
+        stationMeters: 1.5,
+        distances,
+        heights,
+        frequencyMHz: 433,
+      });
+      const now = behind.map((i) => bullington[i]!);
+      const whole = behind.map((i) => loss[i]!);
+      if (first.length === 0) first.push(...whole);
       now.forEach((value, k) => {
         expect(value, `${top} m, sample ${behind[k]}`).toBeGreaterThanOrEqual(before[k]! - 1e-9);
       });
+      // Not so the whole: a higher ridge lifts the aerials above the smooth Earth fitted under it, so the smooth Earth's
+      // part falls as Bullington's rises, by as much as 20 dB on the way up (P.526 §4.5.4 does this as written).
       before = now;
+      beforeWhole = whole;
     }
+    beforeWhole.forEach((value, k) => {
+      expect(value, `sample ${behind[k]}`).toBeGreaterThan(first[k]!);
+    });
   });
 
   it("grades the margin: strong at 20 dB, good at 10, weak at 0, none below", () => {
@@ -263,6 +418,7 @@ describe("the fast walk against the plain method", () => {
       for (const [ground, aerialMeters] of [
         [0, 10],
         [0, 1.5],
+        [0, 0],
         [800, 30],
       ] as const)
         agree(
@@ -399,9 +555,11 @@ describe("the reach on every bearing", () => {
     expect(grid.distances).toEqual(rangeGrid(shed.range).distances);
     for (const bearing of [0, 45, 300, 719])
       for (let index = 0; index < samples; index += 37) expect(grid.level(bearing, index)).toBe(shed.levels![bearing * samples + index]);
-    // Over the flat ground it reaches past the line of sight's horizon; behind the ridge, less far than in the open.
-    expect(reach!.furthestMeters[400]!).toBeGreaterThan(plain.range.bearings[400]!.furthestMeters);
-    expect(reach!.furthestMeters[45]!).toBeLessThan(reach!.furthestMeters[400]!);
+    // Over the flat ground it ends near the smooth-Earth horizon, here 18 km. Just behind the ridge it is weaker than in
+    // the open at the same distance (further out, the ridge's crest stands in for a high aerial, and it reaches further).
+    expect(Math.abs(reach!.furthestMeters[400]! - plain.range.bearings[400]!.furthestMeters)).toBeLessThan(6000);
+    const justBehind = rangeDistances().indexOf(4000);
+    expect(shed.levels![45 * samples + justBehind]!).toBeLessThan(shed.levels![400 * samples + justBehind]!);
     expect(reachGrid(plain.range)).toBeNull();
 
     // Read only part of the way: the reach out to there, the same as the whole's.

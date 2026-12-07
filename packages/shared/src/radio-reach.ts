@@ -3,15 +3,23 @@
  * strict line of sight (`viewshed.ts`), worked out over the same ground samples on the same 720 bearings.
  *
  * Line of sight is too strict for radio: a signal bends over a ridge and is still heard behind it, weaker, and how much
- * weaker depends on the frequency. So for every sample the path loss from the aerial to a station there is the
- * free-space loss plus the diffraction loss of the ground between them, by the Bullington method of ITU-R P.526-15
- * §4.5.1 (its own part only, with its empirical term; not the spherical-Earth correction of §4.5.4), over an Earth of
- * 4/3 its radius as the viewshed uses. The power the radio puts out, the gain of the aerial at the far end and the
- * weakest signal it can use then give a margin, and the margin a strength: strong, good, weak or none.
+ * weaker depends on the frequency. So for every sample the path loss from the aerial to a station there is worked out
+ * by the delta-Bullington method of ITU-R P.526-15 §4.5.4 (the same as P.452-17 §4.2 and P.1812 §4.3), over an Earth of
+ * 4/3 its radius as the viewshed uses:
+ * - free-space loss;
+ * - diffraction over the ground as it is, by Bullington's one equivalent knife edge (§4.5.1, with its empirical term);
+ * - and what the curve of the Earth costs beyond that, which Bullington alone makes far too little of with low aerials
+ *   over open ground: a smooth Earth is fitted to the ground between (P.452 Attachment 2 §5.1.6), and the
+ *   spherical-Earth loss over it (P.452 §4.2.2, vertical polarisation over average ground: relative permittivity 22,
+ *   conductivity 0.003 S/m) is added less Bullington's own loss over the same smooth Earth.
+ * The power the radio puts out, the gain of the aerial at the far end and the weakest signal it can use then give a
+ * margin, and the margin a strength: strong, good, weak or none.
  *
- * It is an estimate from a terrain model and nothing more. No trees, buildings or other clutter, no reflection off
- * water or ground, no weather, no fading, no aerial pattern, no noise beyond what each radio's weakest usable signal
- * allows for. Treat the strengths as a guide to where to try, not a promise.
+ * It is an estimate from a terrain model and nothing more. Not modelled: woods, buildings and other clutter (often 10 to
+ * 20 dB more in a wood or a town), reflection off water or flat ground, the sea's better ground for the smooth-Earth part,
+ * weather and ducting, fading, skywave, an aerial's pattern, and noise beyond what each radio's weakest usable signal
+ * allows for. CB in particular is rough: at 27 MHz the ground wave and skywave carry much of what is heard. Treat the
+ * strengths as a guide to where to try, not a promise.
  *
  * How it is fast enough. Seen in "flattened" coordinates, where every height is lowered by d² / (2·k·R), the Earth's
  * curve drops out and Bullington's construction is plain geometry with straight lines. Walking outward along a bearing:
@@ -20,7 +28,9 @@
  * in O(log n). Within line of sight the loss is set by the point closest to the ray in units of the Fresnel zone, which
  * is not always on the hull, so the ground is kept in blocks with the highest point of each, and a block is passed over
  * whenever its highest point could not come closer than the closest point found so far, nor within the -0.78 the
- * knife-edge loss starts at. The tests hold this to a plain O(n²) reading of the method.
+ * knife-edge loss starts at. The smooth Earth's fit is a running sum; its highest obstruction and the slopes to it are
+ * searches of a second hull, of the ground not flattened; and over the smooth Earth itself every search is a halving or
+ * a formula. The tests hold this to a plain O(n²) reading of the method.
  */
 import { EARTH_RADIUS_METERS, RADIO_EARTH_FACTOR } from "./radio.ts";
 import { decodeBits, encodeBits, RANGE_SHARE_WITHIN_METERS, rangeDistances, type SightRange, typicalRangeMeters } from "./radio-range.ts";
@@ -100,6 +110,12 @@ export function reachLevelOf(marginDb: number): 0 | 1 | 2 | 3 {
 const SPEED_OF_LIGHT = 299_792_458;
 /** Below this the knife-edge loss is taken as nothing (P.526 eq. 31). */
 const NU_EDGE = -0.78;
+/**
+ * The ground the smooth-Earth part diffracts over: average ground (relative permittivity 22, conductivity 0.003 S/m,
+ * as P.452 and P.1812 take for land), with the signal vertically polarised, as from a handheld's or a node's aerial.
+ */
+const GROUND_PERMITTIVITY = 22;
+const GROUND_CONDUCTIVITY = 0.003;
 
 /** Free-space loss in dB over a distance in metres: 32.45 + 20·log10(MHz) + 20·log10(km). */
 export function freeSpaceLossDb(frequencyMHz: number, meters: number): number {
@@ -119,8 +135,311 @@ export function bullingtonLossDb(edgeLossDb: number, meters: number): number {
   return edgeLossDb + (1 - Math.exp(-edgeLossDb / 6)) * (10 + (0.02 * meters) / 1000);
 }
 
+/** The ground's part of K for a frequency in GHz: [(εr−1)² + (18σ/f)²]^(−1/4)·[εr² + (18σ/f)²]^(1/2), kept for the last asked. */
+let groundGHz = Number.NaN;
+let groundPart = 0;
+function groundFactor(gigahertz: number): number {
+  if (gigahertz !== groundGHz) {
+    const conduction = (18 * GROUND_CONDUCTIVITY) / gigahertz;
+    groundPart =
+      ((GROUND_PERMITTIVITY - 1) ** 2 + conduction * conduction) ** -0.25 * Math.sqrt(GROUND_PERMITTIVITY ** 2 + conduction * conduction);
+    groundGHz = gigahertz;
+  }
+  return groundPart;
+}
+
+/** G(Y) of P.452 eq. 33 for B = β·Y, never below `floor` (2 + 20·log10 K); at no height (log of 0) the floor is left. */
+function heightGainDb(b: number, floor: number): number {
+  const g = b > 2 ? 17.6 * Math.sqrt(b - 1.1) - 5 * Math.log10(b - 1.1) - 8 : 20 * Math.log10(b + 0.1 * b * b * b);
+  return Math.max(g, floor);
+}
+
+/**
+ * The first term of the spherical-Earth diffraction loss, Ldft of P.452-17 §4.2.2.1 (P.526 §3.2): -F(X) - G(Yt) - G(Yr)
+ * over average ground, vertical polarisation. In the Recommendation's units: Earth radius and path in km, heights in m,
+ * frequency in GHz.
+ */
+function firstTermLossDb(radiusKm: number, pathKm: number, hte: number, hre: number, gigahertz: number): number {
+  const scales = radiusKm === farRadiusKm && gigahertz === farGHz ? far : firstTermScales(radiusKm, gigahertz, near);
+  const x = scales[0]! * pathKm;
+  const distanceTerm = x >= 1.6 ? 11 + 10 * Math.log10(x) - 17.6 * x : -20 * Math.log10(x) - 5.6488 * Math.exp(1.425 * Math.log(x));
+  return -distanceTerm - heightGainDb(scales[1]! * hte, scales[2]!) - heightGainDb(scales[1]! * hre, scales[2]!);
+}
+
+/**
+ * What the first term needs of an Earth radius and a frequency, written to `into`: X per km of path, B per metre of
+ * height (B = β·Y = β²·0.9575·(f²/a)^(1/3)·h), and the floor under G. The last radius asked for at the horizon is kept,
+ * since every station beyond it asks for the same.
+ */
+const far = new Float64Array(3);
+const near = new Float64Array(3);
+let farRadiusKm = Number.NaN;
+let farGHz = Number.NaN;
+function firstTermScales(radiusKm: number, gigahertz: number, into: Float64Array): Float64Array {
+  const root = Math.cbrt(radiusKm);
+  const rootF = Math.cbrt(gigahertz);
+  const k = (0.036 / (root * rootF)) * groundFactor(gigahertz);
+  const k2 = k * k;
+  const beta = (1 + 1.6 * k2 + 0.67 * k2 * k2) / (1 + 4.5 * k2 + 1.53 * k2 * k2);
+  into[0] = (21.88 * beta * rootF) / (root * root);
+  into[1] = (0.9575 * beta * beta * rootF * rootF) / root;
+  into[2] = 2 + 20 * Math.log10(k);
+  return into;
+}
+
+/**
+ * The spherical-Earth diffraction loss Ldsph of P.452-17 §4.2.2 for a path in metres between aerials `hte` and `hre`
+ * metres above a smooth Earth: the first term beyond the smooth-Earth horizon; within it, nothing while the path clears
+ * the Earth by 0.552·√(d1·d2·λ/d) (about 0.6 of the first Fresnel zone), and a share of the first term for the Earth
+ * radius at which the path would just be in sight otherwise.
+ */
+export function smoothEarthLossDb(
+  meters: number,
+  hte: number,
+  hre: number,
+  frequencyMHz: number,
+  earthFactor = RADIO_EARTH_FACTOR,
+): number {
+  const radiusKm = (earthFactor * EARTH_RADIUS_METERS) / 1000;
+  const d = meters / 1000;
+  const gigahertz = frequencyMHz / 1000;
+  const horizonKm = Math.sqrt(2 * radiusKm) * (Math.sqrt(0.001 * hte) + Math.sqrt(0.001 * hre));
+  if (d >= horizonKm) {
+    if (radiusKm !== farRadiusKm || gigahertz !== farGHz) {
+      firstTermScales(radiusKm, gigahertz, far);
+      farRadiusKm = radiusKm;
+      farGHz = gigahertz;
+    }
+    return firstTermLossDb(radiusKm, d, hte, hre, gigahertz);
+  }
+  // Within the smooth-Earth horizon, so hte + hre > 0: where the path comes closest to the Earth (P.452 eqs. 22 to 25).
+  const c = (hte - hre) / (hte + hre);
+  const m = (250 * d * d) / (radiusKm * (hte + hre));
+  const cosine = Math.max(-1, Math.min(1, ((3 * c) / 2) * Math.sqrt((3 * m) / (m + 1) ** 3)));
+  const b = 2 * Math.sqrt((m + 1) / (3 * m)) * Math.cos(Math.PI / 3 + Math.acos(cosine) / 3);
+  // With an aerial at the ground the closest point is that end, b = -1, which rounding can put just past it.
+  const d1 = (d / 2) * (1 + Math.max(-1, Math.min(1, b)));
+  const d2 = d - d1;
+  const clearance = ((hte - (500 * d1 * d1) / radiusKm) * d2 + (hre - (500 * d2 * d2) / radiusKm) * d1) / d;
+  const lambda = SPEED_OF_LIGHT / (frequencyMHz * 1e6);
+  const needed = 17.456 * Math.sqrt((d1 * d2 * lambda) / d);
+  if (clearance > needed) return 0;
+  const justInSight = 500 * (d / (Math.sqrt(hte) + Math.sqrt(hre))) ** 2;
+  const first = firstTermLossDb(justInSight, d, hte, hre, gigahertz);
+  if (!(first > 0)) return 0;
+  // Where the closest point is at an end the clearance asked for is nothing: all of the first term, as at the horizon.
+  const share = needed > 0 ? 1 - clearance / needed : 1;
+  return first * Math.max(0, Math.min(1, share));
+}
+
 /** Ground kept this many samples to a block, with the highest of each, for passing over ground far below the ray. */
 const BLOCK = 16;
+
+/**
+ * The ground along a bearing as far as it has been walked: each point's height, the upper convex hull of the points
+ * (by index, nearest first), and the highest point of each block. Heights may be flattened (lowered by the Earth's
+ * curve) or not; the searches below do not mind which.
+ */
+interface Chain {
+  y: Float64Array;
+  hull: Int32Array;
+  size: number;
+  top: Float64Array;
+  /** The block that held the point closest to the ray last time, looked at first next time. */
+  last: number;
+  /** The smooth Earth: every point on the hull, and ν along it rising then falling (see `edgeLossOver`). */
+  smooth: boolean;
+  /** For the smooth Earth, 2·k·R: its height is −x²/curve. */
+  curve: number;
+}
+
+function chainOf(samples: number): Chain {
+  return {
+    y: new Float64Array(samples),
+    hull: new Int32Array(samples),
+    size: 0,
+    top: new Float64Array(Math.ceil(samples / BLOCK)),
+    last: 0,
+    smooth: false,
+    curve: 0,
+  };
+}
+
+/** Adds point `j`, every point nearer in being in already. */
+function extend(chain: Chain, d: Float64Array, j: number, height: number) {
+  const { y, hull, top } = chain;
+  y[j] = height;
+  let size = chain.size;
+  while (size >= 2) {
+    const p = hull[size - 2]!;
+    const q = hull[size - 1]!;
+    if ((d[q]! - d[p]!) * (height - y[p]!) - (y[q]! - y[p]!) * (d[j]! - d[p]!) >= 0) size -= 1;
+    else break;
+  }
+  hull[size] = j;
+  chain.size = size + 1;
+  const k = (j / BLOCK) | 0;
+  if (j % BLOCK === 0 || height > top[k]!) top[k] = height;
+}
+
+// Each of these is a largest value over the points, which a convex hull holds at one of its corners, and which rises
+// then falls along the hull: found by halving.
+
+/** The steepest slope back from a station at height `top`, `at` metres out, up to any point: max (y − top) / (at − d). */
+function slopeBack(chain: Chain, d: Float64Array, at: number, top: number): number {
+  const { y, hull } = chain;
+  let lo = 0;
+  let hi = chain.size - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const p = hull[mid]!;
+    const q = hull[mid + 1]!;
+    if ((y[q]! - top) / (at - d[q]!) > (y[p]! - top) / (at - d[p]!)) lo = mid + 1;
+    else hi = mid;
+  }
+  const t = hull[lo]!;
+  return (y[t]! - top) / (at - d[t]!);
+}
+
+/** The most any point stands above a line of slope `m` through nothing at the aerial: max (y − m·d). */
+function highestAbove(chain: Chain, d: Float64Array, m: number): number {
+  const { y, hull } = chain;
+  let lo = 0;
+  let hi = chain.size - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    const p = hull[mid]!;
+    const q = hull[mid + 1]!;
+    if (y[q]! - m * d[q]! > y[p]! - m * d[p]!) lo = mid + 1;
+    else hi = mid;
+  }
+  const t = hull[lo]!;
+  return y[t]! - m * d[t]!;
+}
+
+/**
+ * Within line of sight, the smallest of h²·scale/(x·(D−x)) over the points from `from` to `to`, h being each point's
+ * height above the ray from `e` at a slope `s` (never above it here): ν² for the point closest to the ray in Fresnel terms.
+ */
+function closest(chain: Chain, d: Float64Array, from: number, to: number, e: number, s: number, D: number, scale: number, best: number) {
+  const y = chain.y;
+  for (let i = from; i < to; i += 1) {
+    const x = d[i]!;
+    const h = y[i]! - e - s * x;
+    // Only rounding puts ground on or above a ray that clears it: it touches.
+    if (h >= 0) return 0;
+    const q = h * h * scale;
+    const across = x * (D - x);
+    if (q < best * across) best = q / across;
+  }
+  return best;
+}
+
+/** The first of the `count` nearest samples at or past `x` metres out, or the last of them. */
+function sampleAtOrPast(d: Float64Array, count: number, x: number): number {
+  let lo = 0;
+  let hi = count - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (d[mid]! < x) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+// Over the smooth Earth (flattened, y = −x²/c with c = 2·k·R) the horizons need no search of the hull. From height e at
+// the aerial the slope (y − e)/x is −x/c − e/x; back from a station h above the sea D metres out it is (2D − u)/c − h/u
+// with u = D − x. Each is concave, highest √(c·height) from its own end, so the highest sample is one of the two either
+// side of there.
+
+/** `slopeFrom` over the smooth Earth's first `count` samples. */
+function seaSlopeFrom(chain: Chain, d: Float64Array, count: number, e: number): number {
+  const { y } = chain;
+  const i = sampleAtOrPast(d, count, Math.sqrt(chain.curve * e));
+  const here = (y[i]! - e) / d[i]!;
+  if (i === 0) return here;
+  const before = (y[i - 1]! - e) / d[i - 1]!;
+  return Math.max(before, here);
+}
+
+/** `slopeBack` over the smooth Earth's first `count` samples, for a station at flattened height `top`, `D` metres out. */
+function seaSlopeBack(chain: Chain, d: Float64Array, count: number, D: number, top: number): number {
+  const { y } = chain;
+  const above = top + (D * D) / chain.curve;
+  const i = sampleAtOrPast(d, count, D - Math.sqrt(chain.curve * Math.max(above, 0)));
+  const here = (y[i]! - top) / (D - d[i]!);
+  if (i === 0) return here;
+  const before = (y[i - 1]! - top) / (D - d[i - 1]!);
+  return Math.max(before, here);
+}
+
+/** ν² for point `i` below the ray from `e` at slope `s` to a station `D` metres out (0 should it touch the ray). */
+function fresnelSquared(chain: Chain, d: Float64Array, i: number, e: number, s: number, D: number, scale: number): number {
+  const x = d[i]!;
+  const h = chain.y[i]! - e - s * x;
+  return h >= 0 ? 0 : (h * h * scale) / (x * (D - x));
+}
+
+/**
+ * Bullington's knife-edge loss (P.526 §4.5.1, the J(ν) of its one edge) for a station at flattened height `top`, the
+ * `j`th sample out, over the flattened points of the chain nearer in, from an aerial at height `e`; `steepest` is the
+ * steepest slope from the aerial up to any of them (`slopeFrom`).
+ */
+function edgeLossOver(chain: Chain, d: Float64Array, j: number, e: number, top: number, steepest: number, lambda: number): number {
+  if (j === 0) return 0;
+  const D = d[j]!;
+  const rise = top - e;
+  const s = rise / D;
+  const scale = (2 * D) / lambda;
+  if (steepest <= s && chain.smooth) {
+    // In sight over the smooth Earth. With t = √(x/(D−x)), how far each point is below the ray in Fresnel terms goes as
+    // a/t + b·t − c·t/(1+t²) for some a, b, c ≥ 0, whose slope is nothing where b·u³ + (2b − a + c)·u² + (b − 2a − c)·u
+    // − a = 0 with u = t². By Descartes' rule that has one positive root at most (three would need b > 2a + c and
+    // a > 2b + c at once), so the closest point is found by halving, as on a hull.
+    let lo = 0;
+    let hi = j - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (fresnelSquared(chain, d, mid + 1, e, s, D, scale) < fresnelSquared(chain, d, mid, e, s, D, scale)) lo = mid + 1;
+      else hi = mid;
+    }
+    const best = fresnelSquared(chain, d, lo, e, s, D, scale);
+    return best < NU_EDGE * NU_EDGE ? knifeEdgeLossDb(-Math.sqrt(best)) : 0;
+  }
+  if (steepest <= s) {
+    // In line of sight: the knife edge is the point closest to the ray in Fresnel terms (P.526 eq. 21).
+    const full = (j / BLOCK) | 0;
+    // The partial block nearest the station first, then the block that held the closest point last time.
+    let best = closest(chain, d, full * BLOCK, j, e, s, D, scale, NU_EDGE * NU_EDGE);
+    const first = chain.last;
+    for (let step = -1; step < full && best > 0; step += 1) {
+      const k = step === -1 ? first : step;
+      if (k >= full || (step >= 0 && k === first)) continue;
+      const lo = k * BLOCK;
+      const hi = lo + BLOCK - 1;
+      // No point of the block stands higher above the ray than this: its highest, or the aerial's horizon.
+      let above = chain.top[k]! - e - s * (s >= 0 ? d[lo]! : d[hi]!);
+      const horizon = (steepest - s) * d[lo]!;
+      if (horizon < above) above = horizon;
+      if (above < 0) {
+        // Nearest the middle of the path, where the Fresnel zone is widest and a point counts for least.
+        const x = Math.max(d[lo]!, Math.min(D / 2, d[hi]!));
+        if (above * above * scale >= best * x * (D - x)) continue;
+      }
+      const before = best;
+      best = closest(chain, d, lo, hi + 1, e, s, D, scale, best);
+      if (best < before) chain.last = k;
+    }
+    return knifeEdgeLossDb(-Math.sqrt(best));
+  }
+  // Beyond the horizon: the station's own horizon is its tangent to the upper hull of the points nearer in, and
+  // Bullington's point is where the two horizons cross (P.526 eqs. 24 and 25).
+  const back = chain.smooth ? seaSlopeBack(chain, d, j, D, top) : slopeBack(chain, d, D, top);
+  let at = (rise + back * D) / (steepest + back);
+  if (!(at > 0)) at = d[0]! / 2;
+  if (at >= D) at = D - d[0]! / 2;
+  return knifeEdgeLossDb((steepest - s) * at * Math.sqrt(scale / (at * (D - at))));
+}
 
 /**
  * A walk outward along bearings with the same sample distances, working out the path loss to a station at every
@@ -137,107 +456,103 @@ function createLossWalker(distances: ArrayLike<number>, frequencyMHz: number, ea
     drop[i] = (d[i]! * d[i]!) / curve;
     free[i] = freeSpaceLossDb(frequencyMHz, d[i]!);
   }
-  // The flattened ground so far, relative to the aerial; the upper hull of it; the highest of each block.
-  const z = new Float64Array(n);
-  const hull = new Int32Array(n);
-  const blockTop = new Float64Array(Math.ceil(n / BLOCK));
-
-  /**
-   * Within line of sight, the smallest of h²·(2D/λ)/(x·(D−x)) over the ground from `from` to `to`, h being each point's
-   * height above the ray (never above it here): ν² for the point closest to the ray in Fresnel terms.
-   */
-  function closest(from: number, to: number, s: number, D: number, scale: number, best: number): number {
-    for (let i = from; i < to; i += 1) {
-      const h = z[i]! - s * d[i]!;
-      // Only rounding puts ground on or above a ray that clears it: it touches.
-      if (h >= 0) return 0;
-      const x = d[i]!;
-      const q = h * h * scale;
-      const across = x * (D - x);
-      if (q < best * across) best = q / across;
-    }
-    return best;
+  // The ground flattened, for Bullington over it; the ground as it is, for the smooth Earth fitted to it.
+  const flat = chainOf(n);
+  const plain = chainOf(n);
+  // The smooth Earth at sea level, flattened: every point of it is on its hull, so the hull is every index in turn.
+  const sea = chainOf(n);
+  for (let i = 0; i < n; i += 1) {
+    sea.y[i] = -drop[i]!;
+    sea.hull[i] = i;
+    sea.smooth = true;
+    sea.curve = curve;
+    if (i % BLOCK === 0) sea.top[i / BLOCK] = -drop[i]!;
   }
 
   /**
-   * Walks one bearing: the heights from `offset` in `heights`, the aerial `eye` metres above sea level and the station
-   * `station` metres above the ground. Writes the loss in dB at each sample to `out` and returns how many samples are
-   * known: unknown ground ends the walk, as it does for the viewshed.
+   * Walks one bearing: the heights from `offset` in `heights`, the ground under the aerial, the aerial and the station
+   * above their ground. Writes the loss in dB at each sample to `out` (and Bullington's part of it to `bullington`) and
+   * returns how many samples are known: unknown ground ends the walk, as it does for the viewshed. Where Bullington's
+   * loss alone is past `enough` (out of reach whatever else), that is the loss written, and the rest is not worked out.
    */
-  return function walk(heights: ArrayLike<number>, offset: number, eye: number, station: number, out: Float64Array): number {
-    let hullSize = 0;
-    // The steepest slope from the aerial up to any ground so far: the aerial's horizon, as the viewshed keeps it.
+  return function walk(
+    heights: ArrayLike<number>,
+    offset: number,
+    groundMeters: number,
+    aerialMeters: number,
+    station: number,
+    out: Float64Array,
+    bullington?: Float64Array,
+    enough = Number.POSITIVE_INFINITY,
+  ): number {
+    const eye = groundMeters + aerialMeters;
+    flat.size = 0;
+    flat.last = 0;
+    plain.size = 0;
+    sea.last = 0;
+    // The steepest slopes from the aerial up to any ground so far, flattened (the viewshed's) and not.
     let steepest = Number.NEGATIVE_INFINITY;
-    let lastBlock = 0;
+    let steepestPlain = Number.NEGATIVE_INFINITY;
+    // The sums the smooth Earth is fitted from (P.452 Attachment 2 §5.1.6.2), from the ground under the aerial out.
+    let v1 = 0;
+    let v2 = 0;
+    let lastD = 0;
+    let lastH = groundMeters;
     for (let j = 0; j < n; j += 1) {
       const ground = heights[offset + j]!;
       if (Number.isNaN(ground)) return j;
       const D = d[j]!;
-      const zj = ground - drop[j]! - eye;
-      const Z = zj + station;
-      const s = Z / D;
-      const scale = (2 * D) / lambda;
-      let edge = 0;
-      if (j > 0) {
-        if (steepest <= s) {
-          // In line of sight: the knife edge is the point closest to the ray in Fresnel terms (P.526 eq. 21).
-          let best = NU_EDGE * NU_EDGE;
-          const full = (j / BLOCK) | 0;
-          // The partial block nearest the station first, then the block that held the closest point last time.
-          best = closest(full * BLOCK, j, s, D, scale, best);
-          const first = lastBlock;
-          for (let step = -1; step < full && best > 0; step += 1) {
-            const k = step === -1 ? first : step;
-            if (k >= full || (step >= 0 && k === first)) continue;
-            const lo = k * BLOCK;
-            const hi = lo + BLOCK - 1;
-            // No point of the block stands higher above the ray than this: its highest, or the aerial's horizon.
-            let top = blockTop[k]! - s * (s >= 0 ? d[lo]! : d[hi]!);
-            const horizon = (steepest - s) * d[lo]!;
-            if (horizon < top) top = horizon;
-            if (top < 0) {
-              // Nearest the middle of the path, where the Fresnel zone is widest and a point counts for least.
-              const x = Math.max(d[lo]!, Math.min(D / 2, d[hi]!));
-              if (top * top * scale >= best * x * (D - x)) continue;
-            }
-            const before = best;
-            best = closest(lo, hi + 1, s, D, scale, best);
-            if (best < before) lastBlock = k;
-          }
-          edge = knifeEdgeLossDb(-Math.sqrt(best));
-        } else {
-          // Beyond the horizon: the station's own horizon is its tangent to the upper hull of the ground nearer in.
-          let lo = 0;
-          let hi = hullSize - 1;
-          while (lo < hi) {
-            const mid = (lo + hi) >> 1;
-            const p = hull[mid]!;
-            const q = hull[mid + 1]!;
-            if ((d[q]! - d[p]!) * (Z - z[p]!) - (z[q]! - z[p]!) * (D - d[p]!) >= 0) hi = mid;
-            else lo = mid + 1;
-          }
-          const t = hull[lo]!;
-          const back = (z[t]! - Z) / (D - d[t]!);
-          // Bullington's point, where the two horizons cross (P.526 eqs. 24 and 25).
-          let at = (Z + back * D) / (steepest + back);
-          if (!(at > 0)) at = d[0]! / 2;
-          if (at >= D) at = D - d[0]! / 2;
-          edge = knifeEdgeLossDb((steepest - s) * at * Math.sqrt(scale / (at * (D - at))));
-        }
-      }
-      out[j] = free[j]! + bullingtonLossDb(edge, D);
+      const hrs = ground + station;
+      const step = D - lastD;
+      v1 += step * (ground + lastH);
+      v2 += step * (ground * (2 * D + lastD) + lastH * (D + 2 * lastD));
+      lastD = D;
+      lastH = ground;
 
-      z[j] = zj;
-      if (zj / D > steepest) steepest = zj / D;
-      while (hullSize >= 2) {
-        const p = hull[hullSize - 2]!;
-        const q = hull[hullSize - 1]!;
-        if ((d[q]! - d[p]!) * (zj - z[p]!) - (z[q]! - z[p]!) * (D - d[p]!) >= 0) hullSize -= 1;
-        else break;
+      // Bullington over the ground as it is.
+      const actual = bullingtonLossDb(edgeLossOver(flat, d, j, eye, hrs - drop[j]!, steepest, lambda), D);
+
+      if (bullington) bullington[j] = actual;
+      if (free[j]! + actual > enough) {
+        // Out of reach on Bullington alone: the smooth Earth only ever adds to the loss, so it is not worked out.
+        out[j] = free[j]! + actual;
+      } else {
+        // The smooth Earth fitted to the ground out to the station, lowered under the highest obstruction, and no higher
+        // than the ground at either end (P.452 Attachment 2 §5.1.6.3): the aerials' heights above it.
+        let hst = (2 * v1 * D - v2) / (D * D);
+        let hsr = (v2 - v1 * D) / (D * D);
+        if (j > 0) {
+          const m = (hrs - eye) / D;
+          const obstruction = highestAbove(plain, d, m) - eye;
+          if (obstruction > 0) {
+            const towardsAerial = steepestPlain - m;
+            const towardsStation = slopeBack(plain, d, D, hrs) + m;
+            const sum = towardsAerial + towardsStation;
+            if (sum > 0) {
+              hst -= (obstruction * towardsAerial) / sum;
+              hsr -= (obstruction * towardsStation) / sum;
+            }
+          }
+        }
+        const hte = eye - Math.min(hst, groundMeters);
+        const hre = hrs - Math.min(hsr, ground);
+
+        // The spherical-Earth loss over that smooth Earth, less what Bullington makes of it: what the smooth Earth costs
+        // beyond Bullington (P.526 §4.5.4). Where the sphere costs nothing, Bullington over it is not needed.
+        const sphere = smoothEarthLossDb(D, hte, hre, frequencyMHz, earthFactor);
+        let smooth = 0;
+        if (j > 0 && sphere > 0) {
+          sea.size = j;
+          smooth = bullingtonLossDb(edgeLossOver(sea, d, j, hte, hre - drop[j]!, seaSlopeFrom(sea, d, j, hte), lambda), D);
+        }
+        out[j] = free[j]! + actual + Math.max(sphere - smooth, 0);
       }
-      hull[hullSize++] = j;
-      const k = (j / BLOCK) | 0;
-      if (j % BLOCK === 0 || zj > blockTop[k]!) blockTop[k] = zj;
+
+      const low = ground - drop[j]!;
+      extend(flat, d, j, low);
+      if ((low - eye) / D > steepest) steepest = (low - eye) / D;
+      extend(plain, d, j, ground);
+      if ((ground - eye) / D > steepestPlain) steepestPlain = (ground - eye) / D;
     }
     return n;
   };
@@ -256,12 +571,21 @@ export interface RadioPathProfile {
   earthFactor?: number;
 }
 
+/**
+ * The path loss in dB from the aerial to a station at every sample along one profile, and Bullington's part of it over
+ * the ground as it is; NaN from the first unknown ground.
+ */
+export function radioPathLossPartsAlong(input: RadioPathProfile): { loss: Float64Array; bullington: Float64Array } {
+  const walk = createLossWalker(input.distances, input.frequencyMHz, input.earthFactor ?? RADIO_EARTH_FACTOR);
+  const loss = new Float64Array(input.distances.length).fill(Number.NaN);
+  const bullington = new Float64Array(input.distances.length).fill(Number.NaN);
+  walk(input.heights, 0, input.groundMeters, input.aerialMeters, input.stationMeters, loss, bullington);
+  return { loss, bullington };
+}
+
 /** The path loss in dB from the aerial to a station at every sample along one profile; NaN from the first unknown ground. */
 export function radioPathLossAlong(input: RadioPathProfile): Float64Array {
-  const walk = createLossWalker(input.distances, input.frequencyMHz, input.earthFactor ?? RADIO_EARTH_FACTOR);
-  const out = new Float64Array(input.distances.length).fill(Number.NaN);
-  walk(input.heights, 0, input.groundMeters + input.aerialMeters, input.stationMeters, out);
-  return out;
+  return radioPathLossPartsAlong(input).loss;
 }
 
 // ── Over every bearing ──────────────────────────────────────────────────────
@@ -297,38 +621,51 @@ export function radioReachOf(input: {
     // As the viewshed weighs it: the ground a sample stands for, a ring's area.
     weight[i] = d * ((distances[i + 1] ?? d) - (distances[i - 1] ?? 0));
   }
-  const within = RANGE_SHARE_WITHIN_METERS.map((meters) => ({ meters, weak: 0, good: 0, known: 0 }));
+  // The ground is added up in rings between one share's distance and the next, and the rings summed at the end.
+  const rings = RANGE_SHARE_WITHIN_METERS.length;
+  const ring = new Int32Array(samples);
+  for (let i = 0; i < samples; i += 1) {
+    let r = 0;
+    while (r < rings && distances[i]! > RANGE_SHARE_WITHIN_METERS[r]!) r += 1;
+    ring[i] = r;
+  }
+  const known = new Float64Array(rings + 1);
+  const weak = new Float64Array(rings + 1);
+  const good = new Float64Array(rings + 1);
   const levels = new Uint8Array(count * samples);
   const loss = new Float64Array(samples);
   const furthestMeters: number[] = [];
-  const eye = input.groundMeters + input.aerialMeters;
   for (let b = 0; b < count; b += 1) {
     const offset = b * samples;
-    const known = walk(heights, offset, eye, input.stationMeters, loss);
+    // Past the budget a sample is out of reach however much more it loses.
+    const walked = walk(heights, offset, input.groundMeters, input.aerialMeters, input.stationMeters, loss, undefined, budget);
     let furthest = -1;
-    for (let i = 0; i < known; i += 1) {
+    for (let i = 0; i < walked; i += 1) {
       const level = reachLevelOf(budget - loss[i]!);
       levels[offset + i] = level;
       if (level > 0) furthest = i;
-      const d = distances[i]!;
+      const r = ring[i]!;
       const w = weight[i]!;
-      for (const share of within) {
-        if (d > share.meters) continue;
-        share.known += w;
-        if (level >= 1) share.weak += w;
-        if (level >= 2) share.good += w;
-      }
+      known[r]! += w;
+      if (level >= 1) weak[r]! += w;
+      if (level >= 2) good[r]! += w;
     }
     furthestMeters.push(furthest === -1 ? 0 : distances[furthest]!);
   }
   return {
     levels,
     furthestMeters,
-    shares: within.map((share) => ({
-      withinMeters: share.meters,
-      share: share.known > 0 ? round(share.weak / share.known, 3) : null,
-      goodShare: share.known > 0 ? round(share.good / share.known, 3) : null,
-    })),
+    shares: RANGE_SHARE_WITHIN_METERS.map((withinMeters, r) => {
+      let all = 0;
+      let some = 0;
+      let most = 0;
+      for (let inner = 0; inner <= r; inner += 1) {
+        all += known[inner]!;
+        some += weak[inner]!;
+        most += good[inner]!;
+      }
+      return { withinMeters, share: all > 0 ? round(some / all, 3) : null, goodShare: all > 0 ? round(most / all, 3) : null };
+    }),
   };
 }
 

@@ -463,8 +463,9 @@ describe("a repeater's estimated range", () => {
     expect(sight).toEqual(plain);
     expect(reach!.radio).toBe("vhf");
     expect(reach!.furthestMeters).toHaveLength(RANGE_BEARINGS);
-    // Over the plain it reaches past the horizon of strict line of sight; behind the ridge it bends over the crest.
-    expect(reach!.furthestMeters[540]!).toBeGreaterThan(towards(plain, 270).furthestMeters);
+    // Over the plain it ends near the horizon of strict line of sight, a handheld's 2 m set being weak by then; across
+    // the ridge it bends over the crest and is heard beyond it.
+    expect(Math.abs(reach!.furthestMeters[540]! - towards(plain, 270).furthestMeters)).toBeLessThan(6000);
     expect(reach!.furthestMeters[180]!).toBeGreaterThan(towards(plain, 90).furthestMeters);
     const grid = reachGrid(body)!;
     expect(grid.distances).toEqual(rangeGrid(body).distances);
