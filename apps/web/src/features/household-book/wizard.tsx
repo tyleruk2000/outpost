@@ -22,6 +22,7 @@ import {
   placeName,
   RECEIVER_PROFILES,
   REPEATER_MAP_CHOICES,
+  type ReachSurroundings,
   sourceById,
 } from "@outpost/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,6 +40,7 @@ import { usePlans } from "@/features/emergency-plans/data";
 import { ageWords, usePaperHousehold, whereWasWords } from "@/features/household-papers/paper-household";
 import { HOLD, useHouseholdForm, useOpenedFor } from "@/features/households/household-moved";
 import { usePlans as useRadioPlans } from "@/features/propagation/plans/data";
+import { SURROUNDINGS_CHOICES } from "@/features/repeaters/map/range";
 import { useSetHousehold } from "@/features/supplies/data";
 import { api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
@@ -1050,6 +1052,19 @@ function BookStep({ answers, set, country }: StepProps & { country: string | nul
           <p className="text-small text-ink-muted">
             Where a map of repeaters is busy, draw only the nearest to each place. The map closes in round them; the others stay in the
             tables.
+          </p>
+        </div>
+      ) : null}
+      {answers.sections.includes("frequencies") ? (
+        <div className="grid gap-2">
+          <Segmented<ReachSurroundings>
+            label="Surroundings"
+            value={answers.repeaterSurroundings}
+            onChange={(repeaterSurroundings) => set({ repeaterSurroundings })}
+            options={SURROUNDINGS_CHOICES.map(({ value, label }) => ({ value, label }))}
+          />
+          <p className="text-small text-ink-muted">
+            Where you would be with the handheld: buildings and trees round you take some of the signal.
           </p>
         </div>
       ) : null}

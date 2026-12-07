@@ -265,6 +265,23 @@ describe("the book's answers", () => {
     await ok("PUT", "/api/household-book", { ...fewer.answers, repeaterMapMost: null, baseAnswersAt: fewer.answersAt });
   });
 
+  it("keeps what stands round the handheld for the repeaters' reach, open ground until told otherwise", async () => {
+    const saved = await ok<BookResponse>("GET", "/api/household-book");
+    expect(saved.answers.repeaterSurroundings).toBe("open");
+    const town = await ok<BookResponse>("PUT", "/api/household-book", {
+      ...saved.answers,
+      repeaterSurroundings: "urban",
+      baseAnswersAt: saved.answersAt,
+    });
+    expect(town.answers.repeaterSurroundings).toBe("urban");
+    expect((await ok<BookResponse>("GET", "/api/household-book")).answers.repeaterSurroundings).toBe("urban");
+    for (const surroundings of ["city", "", null, 2]) {
+      const { status } = await app.api("PUT", "/api/household-book", { ...town.answers, repeaterSurroundings: surroundings });
+      expect(status, String(surroundings)).toBe(400);
+    }
+    await ok("PUT", "/api/household-book", { ...town.answers, repeaterSurroundings: "open", baseAnswersAt: town.answersAt });
+  });
+
   it("keeps which plans go in the book", async () => {
     const saved = await ok<BookResponse>("GET", "/api/household-book");
     expect(saved.answers.planChoice).toBe("all");
@@ -423,6 +440,27 @@ describe("answers saved before the binder became part of the book", () => {
       own.ctx.db.insert(householdBook).values({ id: "household", answers: odd, answersAt: 1, made: null }).run();
       const response = await own.api<BookResponse>("GET", "/api/household-book");
       expect(response.body.answers).toMatchObject({ householdName: "The Allens", repeaterMapMost: null });
+    } finally {
+      await own.close();
+    }
+  });
+
+  it("read answers kept before surroundings could be chosen, or with one not offered, as open ground", async () => {
+    const own = await createTestApp({}, undefined, { voacapData: false });
+    try {
+      const { repeaterSurroundings: _left, ...before } = DEFAULT_BOOK_ANSWERS;
+      own.ctx.db
+        .insert(householdBook)
+        .values({ id: "household", answers: { ...before, householdName: "The Allens" } as never, answersAt: 1, made: null })
+        .run();
+      const response = await own.api<BookResponse>("GET", "/api/household-book");
+      expect(response.body.answers).toMatchObject({ householdName: "The Allens", repeaterSurroundings: "open" });
+      own.ctx.db
+        .update(householdBook)
+        .set({ answers: { ...before, householdName: "The Allens", repeaterSurroundings: "city" } as never })
+        .run();
+      const odd = await own.api<BookResponse>("GET", "/api/household-book");
+      expect(odd.body.answers).toMatchObject({ householdName: "The Allens", repeaterSurroundings: "open" });
     } finally {
       await own.close();
     }

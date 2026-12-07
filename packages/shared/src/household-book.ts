@@ -17,6 +17,7 @@
  */
 
 import type { HouseholdWrite } from "./households.ts";
+import type { ReachSurroundings } from "./radio-reach.ts";
 import { toblerKmh, WALK_PACES, type WalkPaceId } from "./walk-reach.ts";
 import type { ClimateMonth } from "./weather.ts";
 
@@ -207,6 +208,11 @@ export interface BookAnswers {
    * is clearer; the others stay in the tables. Null draws every one listed round the place.
    */
   repeaterMapMost: RepeaterMapChoice | null;
+  /**
+   * What stands round the handheld for the repeaters' reach on 2 m and 70 cm (`REACH_SURROUNDINGS`), as the Maps
+   * screen offers it: an allowance for houses or trees, or a town, taken off the reach. Open ground allows nothing.
+   */
+  repeaterSurroundings: ReachSurroundings;
 }
 
 /** How many repeaters each map may be limited to (`repeaterMapMost`): the nearest 4, 3 or 2. Any other number is not taken. */
@@ -234,6 +240,7 @@ export const DEFAULT_BOOK_ANSWERS: BookAnswers = {
   radioPlanChoice: "all",
   radioPlanIds: [],
   repeaterMapMost: null,
+  repeaterSurroundings: "open",
 };
 
 /** The plans that go in the book, by the answers: all of them, or those chosen that still exist. */

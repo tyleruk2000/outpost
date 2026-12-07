@@ -21,6 +21,8 @@ import {
   type BookSectionId,
   type BookSource,
   DEFAULT_BOOK_ANSWERS,
+  isReachSurroundings,
+  REACH_SURROUNDINGS,
   REPEATER_MAP_CHOICES,
 } from "@outpost/shared";
 import { eq } from "drizzle-orm";
@@ -121,6 +123,7 @@ export const bookSchema = z
       .union([z.literal(REPEATER_MAP_CHOICES[0]), z.literal(REPEATER_MAP_CHOICES[1]), z.literal(REPEATER_MAP_CHOICES[2])])
       .nullable()
       .default(null),
+    repeaterSurroundings: z.enum(REACH_SURROUNDINGS).default(DEFAULT_BOOK_ANSWERS.repeaterSurroundings),
     baseAnswersAt: z.number().int().nonnegative().nullable().optional(),
   })
   .strict();
@@ -150,6 +153,8 @@ function withDefaults(stored: unknown): BookAnswers {
   const kept = { ...(stored as object) } as Record<string, unknown>;
   // A number of repeaters a map is limited to that is not one of the choices (kept by hand, or by an older version) reads as all.
   if (!REPEATER_MAP_CHOICES.includes(kept.repeaterMapMost as never)) kept.repeaterMapMost = null;
+  // Surroundings that are not one of the choices (or none, kept before they could be chosen) read as open ground.
+  if (!isReachSurroundings(kept.repeaterSurroundings)) kept.repeaterSurroundings = DEFAULT_BOOK_ANSWERS.repeaterSurroundings;
   const parsed = bookSchema.safeParse(kept);
   if (!parsed.success) return { ...DEFAULT_BOOK_ANSWERS };
   const { baseAnswersAt: _base, ...answers } = parsed.data;

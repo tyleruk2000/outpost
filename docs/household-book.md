@@ -133,6 +133,17 @@ of sight, unmarked for the radio horizon.
 Where a map is busy, **Repeaters on each map** (on the last step, with the paper) draws only
 the nearest 4, 3 or 2 round each place, or along each journey's line; the map closes in round
 them, the caption says how many further ones were left off, and every one stays in the tables.
+**Surroundings** (beside it, offered when the book has repeater pages) says where you would
+be with the handheld: **Open ground** (the default, so the book is as it was), **Houses or
+trees** or **Town**, the same choice as on the Maps screen. The last two take an allowance
+off each 2 m and 70 cm reach for the buildings and trees round the handheld (ITU-R P.2108,
+about 11 and 15 dB on 2 m, 16 and 19 dB on 70 cm), so the reach is drawn shorter. The
+caption and the note under the first table say which was chosen and the allowance on each
+band, as this Outpost worked it out; line of sight on other bands and the radio horizon
+take none. The rough guide then says what the allowance does not cover: woods or buildings
+further along the way, and being indoors or in a car. The choice is kept with the answers,
+so the next book starts the same way, and changing it works the ranges out again when the
+book is next made.
 
 The book screen says how far it has got ("Working out where a handheld reaches each repeater, 3 of 6"). Where no terrain is installed under a
 repeater, a circle at its radio horizon over flat ground stands in, and the caption says

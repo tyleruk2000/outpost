@@ -903,6 +903,16 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   reader recording for that learner, or **Open** for everyone. With none held it points to
   Explore. The printed record is unchanged: what was done only. `GET /api/learning/progress`
   answers `notStarted` from the collections' records, opening no archive.
+- **The household book's repeater maps can allow for buildings and trees round the handheld**
+  (owner's decision, 7 December). The book's last step offers **Surroundings** beside
+  **Repeaters on each map** when the book has repeater pages: **Open ground** (the default,
+  so a book made as before is the same to the byte), **Houses or trees** or **Town**, as on
+  the Maps screen. Each 2 m and 70 cm reach is asked with it, so the hatching and the tables'
+  likely range shrink by the allowance; line of sight on other bands and the radio horizon
+  are unchanged. The caption and the note under the first table say which was chosen and the
+  allowance on each band as the answer gives it ("allowing 15 dB for them on 2 m and 19 dB on
+  70 cm (ITU-R P.2108)"), and the rough guide says what that does not cover. The choice is
+  kept with the answers (`repeaterSurroundings`; answers kept before read as open ground).
 - **A radio's reach can allow for buildings and trees round the other radio** (owner's
   decision, 7 December). The reach is worked out over bare ground, so in a town it read too
   strong. With a radio chosen, **Surroundings** offers **Open ground** (the default, so figures
@@ -912,7 +922,7 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   same choice is on a repeater's card with a handheld's reach. It is remembered, in shared
   links, the printed map's note and the GPX and KML description; the API takes `surroundings`
   and says `surroundings` and `clutterDb` in the reach. One figure for the whole map, not read
-  from land cover. The household book stays on open ground.
+  from land cover. The household book has its own choice (above).
 - **A repeater's estimated range is a handheld's reach into it** (owner's request, 7
   December: the ranges did not take the new radio range). On the Maps screen a repeater on 2 m
   or 70 cm shows where a typical 2 m or 70 cm handheld (by its output frequency) should get

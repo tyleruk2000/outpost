@@ -11,6 +11,7 @@ import {
   type Bbox,
   type BookAnswers,
   type BookJourney,
+  bandName,
   bandOfHz,
   bearingDegrees,
   haversineMeters,
@@ -19,13 +20,16 @@ import {
   RANGE_DEFAULT_AERIAL_METERS,
   RANGE_STATIONS,
   type RangeRadioId,
+  type ReachSurroundings,
   type RepeaterBand,
   type RepeaterDto,
+  rangeRadio,
   type SightRange,
 } from "@outpost/shared";
 import type { BinderPlace } from "@/features/household-papers/binder-places";
 import { type Frame, shapeBox } from "@/features/maps/print/scale";
 import { frameFor, type PictureSize, pictureSize } from "@/features/nuclear/print-frames";
+import { SURROUNDINGS_CHOICES } from "@/features/repeaters/map/range";
 
 /** A place the book lists repeaters round. A journey is its straight line, from `lat`/`lon` to `to`. */
 export interface RepeaterLocation {
@@ -261,6 +265,51 @@ export interface BookRepeaterRange {
 
 /** The handheld the range is worked out for: 1.5 m, held at head height. */
 export const HANDHELD_METERS = RANGE_STATIONS[0].meters;
+
+/**
+ * What the reaches among `ranges` were worked out among, as the answers say it (`reach.surroundings`), and the allowance
+ * for it in whole dB as the answers give it (`reach.clutterDb`), on each band: "11 dB for them on 2 m and 16 dB on
+ * 70 cm". Null where none carries surroundings: open ground, or an Outpost that does not take them.
+ */
+export function rangesSurroundings(ranges: ReadonlyArray<BookRepeaterRange>): { words: string; allowance: string } | null {
+  const byBand = new Map<number, { band: string; dbs: number[] }>();
+  let surroundings: ReachSurroundings | undefined;
+  for (const range of ranges) {
+    const reach = range.radio ? range.sight?.reach : undefined;
+    if (!reach?.surroundings || reach.clutterDb === undefined || Math.round(reach.clutterDb) <= 0) continue;
+    surroundings ??= reach.surroundings;
+    const { frequencyMHz } = rangeRadio(reach.radio);
+    const band = bandOfHz(frequencyMHz * 1e6);
+    const entry = byBand.get(frequencyMHz) ?? { band: band === "other" ? `${frequencyMHz} MHz` : bandName(band), dbs: [] };
+    entry.dbs.push(Math.round(reach.clutterDb));
+    byBand.set(frequencyMHz, entry);
+  }
+  if (!surroundings) return null;
+  const dbs = (list: number[]) => {
+    const low = Math.min(...list);
+    const high = Math.max(...list);
+    return low === high ? `${low} dB` : `${low} to ${high} dB`;
+  };
+  const bands = [...byBand.entries()].sort(([a], [b]) => a - b).map(([, entry]) => entry);
+  const allowance =
+    bands.length === 1
+      ? `${dbs(bands[0]!.dbs)} for them`
+      : `${dbs(bands[0]!.dbs)} for them on ${bands[0]!.band}${bands
+          .slice(1)
+          .map((entry, index, rest) => `${index === rest.length - 1 ? " and" : ","} ${dbs(entry.dbs)} on ${entry.band}`)
+          .join("")}`;
+  return { words: SURROUNDINGS_CHOICES.find((each) => each.value === surroundings)!.words, allowance };
+}
+
+/**
+ * The sentence the caption and the tables' note say of the surroundings, or null on open ground: which, the allowance,
+ * and, with `others` (some drawn or listed in line of sight or at the radio horizon), that those take none.
+ */
+export function surroundingsSentence(ranges: ReadonlyArray<BookRepeaterRange>, others: boolean): string | null {
+  const said = rangesSurroundings(ranges);
+  if (!said) return null;
+  return `The reach is worked out for a handheld among ${said.words}, allowing ${said.allowance} (ITU-R P.2108)${others ? "; none is taken off line of sight or the radio horizon" : ""}.`;
+}
 
 /** The range with nothing worked out from terrain: the smooth-Earth radio horizon between the repeater's aerial and a handheld. */
 export function horizonRange(repeater: Pick<RepeaterDto, "antennaMeters">): BookRepeaterRange {

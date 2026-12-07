@@ -11,6 +11,7 @@ import {
   type InstalledRegion,
   type MapSources,
   RANGE_DEFAULT_AERIAL_METERS,
+  type ReachSurroundings,
   type RepeaterDto,
   type RepeaterListResponse,
   type RepeatersOverview,
@@ -72,11 +73,13 @@ export async function gatherRepeaters(
  * 2 m and 70 cm the handheld's reach into the repeater (`radio`, `far=repeater`), on any other band the ground in
  * sight of its aerial. One with no terrain under it, or nothing within reach or in sight, is left to its radio
  * horizon; an Outpost that answers with no reach is taken at its line of sight. Worked out one at a time on this
- * Outpost, saying how far it has got.
+ * Outpost, saying how far it has got. `surroundings` is what stands round the handheld (the book's choice), asked with
+ * each reach; open ground is not sent, so those answers are as they were before it could be chosen.
  */
 export async function gatherRanges(
   groups: readonly RepeaterGroup[],
   onProgress?: (done: number, total: number) => void,
+  surroundings: ReachSurroundings = "open",
 ): Promise<Record<string, BookRepeaterRange>> {
   const ranges: Record<string, BookRepeaterRange> = {};
   const chosen = groups.flatMap((group) => group.chosen.map((each) => each.repeater)).slice(0, RANGES_MOST);
@@ -89,7 +92,7 @@ export async function gatherRanges(
         at: `${repeater.lat},${repeater.lon}`,
         aerial: String(aerial),
         station: String(HANDHELD_METERS),
-        ...(radio ? { radio, far: "repeater" } : {}),
+        ...(radio ? { radio, far: "repeater", ...(surroundings !== "open" ? { surroundings } : {}) } : {}),
       });
       if (range.coverage === "none" || range.bearings.length === 0) continue;
       // As the map draws it: the reach, with its own typical range, where the answer carries one.

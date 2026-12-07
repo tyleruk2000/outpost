@@ -40,7 +40,7 @@ test.describe("the household book", () => {
   });
 
   test("is made as one PDF with every plan in it, whose words the library can read", async ({ page }, testInfo) => {
-    test.setTimeout(120_000);
+    test.setTimeout(240_000);
     const errors = watchForErrors(page);
     const plan = await api(page, "POST", "/api/emergency-plans", {
       name: "Street party gone wrong",
@@ -140,6 +140,36 @@ test.describe("the household book", () => {
     expect(prose).toContain("Likely range: how far out, typically, a handheld at head height should get into the repeater");
     expect(rangesAsked.length).toBeGreaterThan(0);
     for (const url of rangesAsked) expect([url.searchParams.get("radio"), url.searchParams.get("far")]).toEqual(["vhf", "repeater"]);
+    // On open ground, as before: nothing is sent for the surroundings, and the caption says buildings and trees take more away.
+    for (const url of rangesAsked) expect(url.searchParams.has("surroundings")).toBe(false);
+    expect(prose).toContain("buildings and trees take more away");
+
+    // Surroundings, on the last step beside the repeater maps' choice: a town round the handheld.
+    await page.getByRole("button", { name: "Change the answers" }).click();
+    await page.getByRole("button", { name: /^6\. / }).click();
+    const surroundings = page.getByRole("radiogroup", { name: "Surroundings" });
+    await expect(surroundings.getByRole("radio", { name: "Open ground" })).toHaveAttribute("aria-checked", "true");
+    await expect(
+      page.getByText("Where you would be with the handheld: buildings and trees round you take some of the signal."),
+    ).toBeVisible();
+    await surroundings.getByRole("radio", { name: "Town" }).click();
+    await page.getByRole("button", { name: "Save the answers" }).click();
+    await expect(page.getByRole("button", { name: "Make the book" })).toBeVisible();
+    expect((await api(page, "GET", "/api/household-book")).answers.repeaterSurroundings).toBe("urban");
+    rangesAsked.length = 0;
+    await page.getByRole("button", { name: "Make the book" }).click();
+    await expect(save).toBeVisible({ timeout: 60_000 });
+    expect(rangesAsked.length).toBeGreaterThan(0);
+    for (const url of rangesAsked) expect(url.searchParams.get("surroundings")).toBe("urban");
+    await page.getByRole("button", { name: "Add to library" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Add to library" }).click();
+    await expect(status).toContainText("Added to the library under “Made in Outpost” as");
+    const townId = (await status.getByRole("link").first().getAttribute("href"))!.split("/").pop()!;
+    made.documents.push(townId);
+    const town = await readByLibrary(page, townId);
+    expect(town).toMatch(/worked out for a handheld among a town's buildings, allowing \d+ dB for them/);
+    expect(town).toContain("with an allowance for a town's buildings round the handheld");
+    expect(town).not.toContain("buildings and trees take more away");
     expect(errors).toEqual([]);
   });
 });

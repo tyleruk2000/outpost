@@ -160,6 +160,7 @@ import {
   repeaterLocations,
   repeaterMapGroups,
   SEARCH_WORDS,
+  surroundingsSentence,
 } from "./book-repeaters";
 import { CDC_HYGIENE, FIRST_AID_PAGES, FIRST_AID_POINTERS, KIT_FROM_PAGES, NHS_CREDIT, NHS_READ, RECOVERY_POSITION } from "./first-aid";
 import { type BookRepeaterMap, repeaterFigure } from "./repeater-figure";
@@ -1028,6 +1029,12 @@ function repeaterContent(c: Context, notes: NoteList, summary: string[]): Conten
     } as Content,
   );
   let keyed = false;
+  // What the tables' reaches were worked out among, said once with the key; nothing on open ground.
+  const listed = groups.flatMap((group) => group.chosen.map((each) => c.repeaterRanges?.[each.repeater.id] ?? horizonRange(each.repeater)));
+  const among = surroundingsSentence(
+    listed,
+    listed.some((range) => !range.radio),
+  );
   for (const group of groups) {
     const journey = Boolean(group.location.to);
     const title = placeLabel(group.location);
@@ -1042,7 +1049,11 @@ function repeaterContent(c: Context, notes: NoteList, summary: string[]): Conten
       );
       // What the columns mean, once, under the first table, and the same drawn, with a repeater of the table's own.
       if (!keyed) {
-        content.push({ text: rich(REPEATER_KEY) as never, fontSize: PRINT_TYPE.small, margin: [0, 0, 0, 6] } as Content);
+        content.push({
+          text: rich(among ? `${REPEATER_KEY} ${among}` : REPEATER_KEY) as never,
+          fontSize: PRINT_TYPE.small,
+          margin: [0, 0, 0, 6],
+        } as Content);
         const shown = group.chosen.find((each) => each.repeater.inputHz !== null && each.repeater.inputHz !== each.repeater.outputHz);
         content.push(
           figure(repeaterHowDrawing(c.measure, shown ? repeaterExample(shown.repeater) : null).svg, {

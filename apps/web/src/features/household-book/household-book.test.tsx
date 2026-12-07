@@ -683,6 +683,64 @@ describe("the household book screen", () => {
   });
 });
 
+describe("what stands round the handheld for the repeaters' reach", () => {
+  /** The book's last step with these answers, and what is saved from it. */
+  const lastStep = (answers: typeof DEFAULT_BOOK_ANSWERS) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 200, headers: { "content-type": "application/json" } })),
+    );
+    const saved: Array<typeof DEFAULT_BOOK_ANSWERS> = [];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <BookWizard
+            answers={answers}
+            household={household}
+            markers={[]}
+            country="GB"
+            sheets={new Set()}
+            saving={false}
+            save={async (next) => {
+              saved.push(next);
+            }}
+            onDone={() => {}}
+            startAt="book"
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    return saved;
+  };
+  const checked = (name: string) => screen.getByRole("radio", { name }).getAttribute("aria-checked");
+
+  it("is offered with the repeater pages, on open ground until chosen, with the Maps screen's three choices", () => {
+    lastStep({ ...DEFAULT_BOOK_ANSWERS, sections: ["frequencies"] });
+    expect(screen.getByRole("radiogroup", { name: "Surroundings" })).toBeTruthy();
+    expect(screen.getByText("Where you would be with the handheld: buildings and trees round you take some of the signal.")).toBeTruthy();
+    expect(checked("Open ground")).toBe("true");
+    expect(checked("Houses or trees")).toBe("false");
+    expect(checked("Town")).toBe("false");
+  });
+
+  it("is not offered when the book has no repeater pages", () => {
+    lastStep({ ...DEFAULT_BOOK_ANSWERS, sections: ["first-minutes", "radio-plans"] });
+    expect(screen.queryByRole("radiogroup", { name: "Surroundings" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Town" })).toBeNull();
+  });
+
+  it("is kept with the book's answers, and the next book starts as the last was left", async () => {
+    const saved = lastStep({ ...DEFAULT_BOOK_ANSWERS, sections: ["frequencies"], repeaterSurroundings: "urban" });
+    expect(checked("Town")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "Houses or trees" }));
+    expect(checked("Houses or trees")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /Save the answers/ }));
+    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ repeaterSurroundings: "suburban", sections: ["frequencies"] });
+  });
+});
+
 describe("Home's line about the book", () => {
   it("says what the book last made is older than, and nothing when it is not", () => {
     const show = (stale: string[]) => {

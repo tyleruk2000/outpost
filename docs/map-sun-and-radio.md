@@ -184,7 +184,12 @@ already counted.
 The choice is remembered with the radio, carried in a shared link (`surroundings=urban`; a link
 without it is open ground), said in the printed map's note and in the GPX and KML description.
 A repeater's card offers the same choice when it shows a handheld's reach, for what stands
-round the handheld. The household book's repeater maps stay on open ground.
+round the handheld. The household book offers it too, on its last step, for every 2 m and
+70 cm repeater in the book (`surroundings` is sent with each reach, and nothing for open
+ground, so a book on open ground is as it was); the caption under each repeater map and
+the note under the first table say which was chosen and the allowance on each band, and
+line of sight on other bands and the radio horizon take none
+([household-book.md](household-book.md#repeaters-near-your-places)).
 
 **Why this shape** stays line of sight; where the place looked at is out of sight but within
 the reach, it says so ("Out of sight, but a 2 m handheld should still reach here: weak").

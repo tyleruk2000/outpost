@@ -27,7 +27,9 @@ import {
   placeLabel,
   type RepeaterGroup,
   type RepeaterLocation,
+  rangesSurroundings,
   repeaterMapFrame,
+  surroundingsSentence,
 } from "./book-repeaters";
 
 /** The offline map under a place's repeaters, drawn on the screen before the book is made. */
@@ -625,6 +627,11 @@ function captionOf(
       `Hatched and outlined: where a handheld at head height should get into each repeater with signal to spare (good or better); tinted alone, the weak fringe beyond, where it may be scratchy. Worked out from the terrain installed for a typical ${handhelds.join(" or ")} on the repeater's band (5 W, its own short aerial), reaching an aerial at the repeater a little better than a handheld's, with ${aerials(reaches)}.`,
     );
   }
+  // What stands round the handheld, as the answers say they were worked out; nothing on open ground.
+  const reachRanges = reaches.map((each) => each.range);
+  const among = rangesSurroundings(reachRanges);
+  const amongSentence = surroundingsSentence(reachRanges, sights.length > 0 || flat.length > 0);
+  if (amongSentence) lines.push(amongSentence);
   if (sights.length > 0) {
     // Line of sight for want of a handheld on its band, or because this Outpost gave no reach.
     const unmodelled = sights.filter((each) => {
@@ -653,9 +660,11 @@ function captionOf(
       `Only the nearest ${shown.length === 1 ? "repeater is" : `${shown.length} are`} drawn, as chosen for the book; ${hidden === 1 ? "the one further away is" : `the ${hidden} further away are`} in the tables.`,
     );
   lines.push(
-    reaches.length > 0
-      ? "**A rough guide:** worked out over bare ground from a typical handheld's figures, not measured; buildings and trees take more away, and a particular set or aerial may do better or worse."
-      : "**A rough guide:** buildings and trees block more, and a signal often reaches a little past a ridge.",
+    among
+      ? `**A rough guide:** worked out from a typical handheld's figures, not measured, with an allowance for ${among.words} round the handheld, which does not cover woods or buildings further along the way or being indoors or in a car; a particular set or aerial may do better or worse.`
+      : reaches.length > 0
+        ? "**A rough guide:** worked out over bare ground from a typical handheld's figures, not measured; buildings and trees take more away, and a particular set or aerial may do better or worse."
+        : "**A rough guide:** buildings and trees block more, and a signal often reaches a little past a ridge.",
   );
   if (input.map?.credits) lines.push(`Map: ${input.map.credits}.`);
   else lines.push(input.missing ?? "No offline map was drawn under it: the places and repeaters are drawn to scale on a plain grid.");
