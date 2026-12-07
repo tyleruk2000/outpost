@@ -47,6 +47,7 @@ export const FALLBACK_THEME = {
     range: "#13905a",
     rangeTypical: "#a3229a",
     walk: "#c8620f",
+    reach: ["#7328ae", "#2d74d9", "#00a4c0", "#1eab53", "#e1b000", "#ee7400", "#d72828"],
   },
   dark: {
     land: "#1c2224",
@@ -65,5 +66,6 @@ export const FALLBACK_THEME = {
     range: "#3cc48f",
     rangeTypical: "#cc55c4",
     walk: "#f08a3c",
+    reach: ["#9d57de", "#539af2", "#43cfe5", "#53d277", "#f4dc4b", "#fd9836", "#f8564a"],
   },
 } as const;

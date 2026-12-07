@@ -18,11 +18,14 @@ import {
   type RangeGrid,
   type RangeRadio,
   type RangeStationId,
+  REACH_MARGIN_STEP_DB,
+  REACH_MARGINS_DB,
   type ReachGrid,
   rangeGrid,
   rangeRadio,
   rangeSampleIndex,
   reachGrid,
+  reachMarginDb,
   type SightRange,
   typicalRangeMeters,
 } from "@outpost/shared";
@@ -372,10 +375,11 @@ export const RANGE_RINGS = [10_000, 25_000, 50_000, 100_000] as const;
  */
 export const SIGHT_SHADE_OPACITY = 0.55;
 /**
- * How solid the picture laid over the map is at its deepest: the strongest step of a radio's reach. Deeper than the
- * ground in sight, so that three strengths have room to stand apart (80%, 48% and 24% on the map: on the owner's
- * ground at 55%, 33% and 17% the three could not be told from one another under the edge). The ground in sight is
- * painted at `SIGHT_SHADE_DEPTH` of it, and so stands at its 55% as before.
+ * How solid the picture laid over the map is at its deepest: the strongest step of a radio's reach in the night style.
+ * Deeper than the ground in sight, so that three strengths have room to stand apart (80%, 48% and 24% on the map: on
+ * the owner's ground at 55%, 33% and 17% the three could not be told from one another under the edge). The ground in
+ * sight is painted at `SIGHT_SHADE_DEPTH` of it, and so stands at its 55% as before; a radio's reach drawn as a ramp of
+ * colour at `REACH_RAMP_DEPTH`, its 60%.
  */
 export const RANGE_SHADE_OPACITY = 0.8;
 /** The ground in sight in the picture, as a share of the picture's full depth. */
@@ -432,7 +436,7 @@ export function rangeData(range: SightRange | undefined, name = ""): FeatureColl
   if (rangeExtent(range) <= 0) return { type: "FeatureCollection", features };
   const edges = rangeEdges(range);
   if (edges.length > 0)
-    // A reach is many more patches than the ground in sight, and graded: its edge is a hairline, so the depths read.
+    // A reach is many more patches than the ground in sight, and graded: its edge is a neutral hairline, so the colours read.
     features.push({
       type: "Feature",
       properties: { kind: "seen-edge", name, ...(isReachDrawn(range) ? { reach: true } : {}) },
@@ -546,9 +550,10 @@ export function seenAt(range: SightRange, grid: RangeGrid, bearingDeg: number, m
 // ── A radio's reach, drawn as the ground in sight is ───────────────────────
 
 /**
- * How deep each strength is shaded, as a share of the picture's full depth (`RANGE_SHADE_OPACITY`): none, weak, good,
- * strong. Three steps of the one range colour, each about twice the one below, so that they are told apart by
- * lightness in every theme and on paper, and the key names them.
+ * How deep each strength is shaded where a radio's reach is drawn in one colour (the night style, whose one red keeps
+ * night vision), as a share of the picture's full depth (`RANGE_SHADE_OPACITY`): none, weak, good, strong. Three steps
+ * of the one colour, each about twice the one below, so that they are told apart by lightness, and the key names them.
+ * Everywhere else the reach is a ramp of colour (`REACH_RAMP_OPACITY`).
  */
 export const REACH_SHADE_DEPTHS = [0, 0.3, 0.6, 1] as const;
 
@@ -621,17 +626,171 @@ function reachDepthAt(range: SightRange, grid: ReachGrid, bearingDeg: number, me
   return REACH_SHADE_DEPTHS[grid.level(first, index)] * (1 - blend) + REACH_SHADE_DEPTHS[grid.level(first + 1, index)] * blend;
 }
 
+// ── A radio's reach as a ramp of colour ─────────────────────────────────────
+
+/**
+ * How solid a radio's reach is on the map when drawn as a ramp of colour (the owner's choice, DESIGN.md): one opacity
+ * for every strength, the colour alone telling them apart, light enough that names, roads and the land show through.
+ */
+export const REACH_RAMP_OPACITY = 0.6;
+/** The ramp in the picture, as a share of the picture's full depth (`RANGE_SHADE_OPACITY`): so it stands at its 60%. */
+export const REACH_RAMP_DEPTH = REACH_RAMP_OPACITY / RANGE_SHADE_OPACITY;
+/** The margin in dB the ramp's last colour stands for; the stops are evenly spread from 0 (5 dB apart for seven). */
+export const REACH_RAMP_TOP_DB = 30;
+
+/** Where a margin falls along the ramp, from 0 (its first colour, 0 dB) to 1 (its last, 30 dB or more). */
+export function reachRampPosition(marginDb: number): number {
+  return Math.max(0, Math.min(1, marginDb / REACH_RAMP_TOP_DB));
+}
+
+/** How many colours the ramp is made into for painting: fine enough that no step is seen. */
+const RAMP_SHADES = 256;
+
+/**
+ * The ramp's colour at a position (0 to 1): between its two nearest stops, mixed in sRGB as the key's CSS gradient
+ * mixes them, so the map and the key agree.
+ */
+export function reachRampColour(ramp: readonly string[], position: number): [number, number, number] {
+  const stops = ramp.map(rgbOf);
+  if (stops.length === 1) return stops[0]!;
+  const at = Math.max(0, Math.min(1, position)) * (stops.length - 1);
+  const low = Math.min(stops.length - 2, Math.floor(at));
+  const t = at - low;
+  const [a, b] = [stops[low]!, stops[low + 1]!];
+  return [0, 1, 2].map((k) => Math.round(a[k]! + (b[k]! - a[k]!) * t)) as [number, number, number];
+}
+
+function rampTable(ramp: readonly string[]): Uint8Array {
+  const table = new Uint8Array(RAMP_SHADES * 3);
+  for (let i = 0; i < RAMP_SHADES; i += 1) table.set(reachRampColour(ramp, i / (RAMP_SHADES - 1)), i * 3);
+  return table;
+}
+
+/** Where the margin of a sample may lie, in dB: what its level and its step both allow (the top step taken as 3 dB wide). */
+function marginSpan(level: number, step: number): [number, number] {
+  const levelFrom = REACH_MARGINS_DB[level - 1]!;
+  const levelTo = level >= 3 ? Number.POSITIVE_INFINITY : REACH_MARGINS_DB[level]!;
+  const low = Math.max(levelFrom, (step - 1) * REACH_MARGIN_STEP_DB);
+  const high = Math.min(levelTo, step * REACH_MARGIN_STEP_DB);
+  return low < high ? [low, high] : [low, low];
+}
+
+const fields = new WeakMap<SightRange, Float32Array>();
+
+/**
+ * The margin to colour each sample by, in dB, bearing by bearing (NaN out of reach), worked out once for each answer
+ * drawn. The answer keeps the margin to 3 dB; drawn at each step's middle, smooth ground would show as rings a step
+ * apart. So along a bearing each run of samples at one step is given a slope across its span instead: from where it
+ * meets the run before to where it meets the run after (the top of the lower step, the bottom of the higher; at the
+ * edge of the reach, the bottom of its own), never outside what its level and step allow (`marginSpan`). On smooth
+ * ground that is an even gradient; on broken ground, where the step changes every sample or two, it is the step's
+ * middle near enough. Without `margins` (an answer kept from before them), each level's middle (`reachMarginDb`).
+ */
+export function reachMarginField(range: SightRange, grid: ReachGrid): Float32Array {
+  const known = fields.get(range);
+  if (known) return known;
+  const count = grid.distances.length;
+  const field = new Float32Array(grid.bearingCount * count).fill(Number.NaN);
+  for (let b = 0; b < grid.bearingCount; b += 1) {
+    const offset = b * count;
+    let i = 0;
+    while (i < count) {
+      const level = grid.level(b, i);
+      if (level === 0) {
+        i += 1;
+        continue;
+      }
+      if (!grid.hasMargins) {
+        field[offset + i] = reachMarginDb(level, 0)!;
+        i += 1;
+        continue;
+      }
+      const step = grid.margin(b, i);
+      let end = i;
+      while (end + 1 < count && grid.level(b, end + 1) === level && grid.margin(b, end + 1) === step) end += 1;
+      const [low, high] = marginSpan(level, step);
+      // Where the run meets its neighbour on one side: the edge of the two spans between them; out of reach is below.
+      const meets = (at: number) => {
+        const other = at >= 0 && at < count ? grid.level(b, at) : 0;
+        if (other === 0) return low;
+        const [otherLow, otherHigh] = marginSpan(other, grid.margin(b, at));
+        const edge = otherHigh <= low ? (otherHigh + low) / 2 : otherLow >= high ? (otherLow + high) / 2 : (low + high) / 2;
+        return Math.max(low, Math.min(high, edge));
+      };
+      const from = meets(i - 1);
+      const to = meets(end + 1);
+      const length = end - i + 1;
+      for (let k = i; k <= end; k += 1) field[offset + k] = from + ((to - from) * (k - i + 0.5)) / length;
+      i = end + 1;
+    }
+  }
+  fields.set(range, field);
+  return field;
+}
+
+/**
+ * The margin to colour a place by, in dB (`reachMarginField`), and how much of it is within reach (0 to 1). How much
+ * is within reach is blended between the two bearings either side at the sample the place falls in, as `seenAt` blends
+ * the ground in sight, so the shape and its edge are those of the levels. The margin is blended over the four samples
+ * round the place (two bearings, the sample before and the one at or beyond it), only those within reach counted, so
+ * the colour runs smoothly between bearings and along them.
+ */
+export function reachMarginAt(
+  range: SightRange,
+  grid: ReachGrid,
+  field: Float32Array,
+  bearingDeg: number,
+  meters: number,
+): { reached: number; marginDb: number } | null {
+  if (meters > range.maxMeters || grid.bearingCount === 0) return null;
+  const position = ((((bearingDeg % 360) + 360) % 360) * grid.bearingCount) / 360;
+  const first = Math.floor(position);
+  const blend = position - first;
+  const index = Math.max(0, rangeSampleIndex(meters, range.bands));
+  const count = grid.distances.length;
+  if (index >= count) return null;
+  const a = (first % grid.bearingCount) * count;
+  const b = ((first + 1) % grid.bearingCount) * count;
+  const reached = (field[a + index]! >= 0 ? 1 - blend : 0) + (field[b + index]! >= 0 ? blend : 0);
+  if (reached <= 0) return null;
+  const { distances } = grid;
+  const before = Math.max(0, index - 1);
+  const span = distances[index]! - distances[before]!;
+  const out = span > 0 ? Math.max(0, Math.min(1, (meters - distances[before]!) / span)) : 1;
+  let sum = 0;
+  let weights = 0;
+  const add = (at: number, weight: number) => {
+    const value = field[at]!;
+    // NaN (out of reach) fails the test and is left out.
+    if (!(value >= 0) || weight <= 0) return;
+    sum += value * weight;
+    weights += weight;
+  };
+  // A little weight always on the sample the place falls in, so that it counts where the place is at the one before.
+  add(a + index, (1 - blend) * (out + 1e-3));
+  add(b + index, blend * (out + 1e-3));
+  if (before !== index) {
+    add(a + before, (1 - blend) * (1 - out));
+    add(b + before, blend * (1 - out));
+  }
+  return { reached, marginDb: sum / weights };
+}
+
 /**
  * The ground in sight as a picture to lay over the map: in sight shaded in the range's colour, hidden ground clear.
- * For a radio's reach (`drawnRange`), each strength at its depth (`REACH_SHADE_DEPTHS`), ground out of reach clear.
- * Null when nothing is in sight, or with no terrain (the plain circle is drawn as a shape).
+ * For a radio's reach (`drawnRange`), coloured by its margin along `ramp` (weakest to strongest, `--map-reach-*`) at
+ * `REACH_RAMP_DEPTH`; with no ramp (the night style keeps one red), each strength at its depth of `colour`
+ * (`REACH_SHADE_DEPTHS`). Ground out of reach is clear. Null when nothing is in sight, or with no terrain (the plain
+ * circle is drawn as a shape). Line of sight is never drawn with the ramp.
  */
-export function rangeShade(range: SightRange, colour: string, pixels = 1536): ShadePicture | null {
+export function rangeShade(range: SightRange, colour: string, pixels = 1536, ramp: readonly string[] | null = null): ShadePicture | null {
   if (range.coverage === "none" || range.bearingCount === 0) return null;
   const extent = rangeExtent(range);
   if (extent <= 0) return null;
   const grid = rangeGrid(range);
   const levels = isReachDrawn(range) ? reachGrid(range) : null;
+  const table = levels && ramp && ramp.length > 0 ? rampTable(ramp) : null;
+  const field = table && levels ? reachMarginField(range, levels) : null;
   const [west, south, east, north] = rangeBounds(range);
   const [r, g, b] = rgbOf(colour);
   const { lat: lat0, lon: lon0 } = range.at;
@@ -642,6 +801,16 @@ export function rangeShade(range: SightRange, colour: string, pixels = 1536): Sh
     const meters = Math.hypot(dx, dy);
     if (meters > reach) return;
     const bearing = Math.atan2(dx, dy) / DEG;
+    if (table && levels && field) {
+      const here = reachMarginAt(range, levels, field, bearing, meters);
+      if (!here) return;
+      const shade = Math.round(reachRampPosition(here.marginDb) * (RAMP_SHADES - 1)) * 3;
+      out[offset] = table[shade]!;
+      out[offset + 1] = table[shade + 1]!;
+      out[offset + 2] = table[shade + 2]!;
+      out[offset + 3] = Math.round(255 * here.reached * REACH_RAMP_DEPTH);
+      return;
+    }
     const seen = levels ? reachDepthAt(range, levels, bearing, meters) : seenAt(range, grid, bearing, meters) * SIGHT_SHADE_DEPTH;
     if (seen <= 0) return;
     out[offset] = r;
@@ -759,8 +928,10 @@ export function rangeEdges(range: SightRange, cells = EDGE_CELLS): Array<[[numbe
  */
 export function rangeLayers(theme: MapTheme): LayerSpecification[] {
   const ring = ["==", ["get", "kind"], "ring"];
-  // The edge of a radio's reach (`rangeData`), drawn as a hairline with no casing.
+  // The edge of a radio's reach (`rangeData`): a hairline with no casing in the muted ink of the rings, fainter than
+  // them, so that it neither fights the ramp's colours nor is taken for one of them.
   const ofReach = ["boolean", ["get", "reach"], false];
+  const sightEdge = ["all", ["==", ["get", "kind"], "seen-edge"], ["!", ofReach]];
   return [
     {
       id: "o-range-area",
@@ -773,21 +944,25 @@ export function rangeLayers(theme: MapTheme): LayerSpecification[] {
       id: "o-range-edge-casing",
       type: "line",
       source: RANGE_SOURCE,
-      filter: ["==", ["get", "kind"], "seen-edge"],
+      filter: sightEdge as never,
       layout: { "line-join": "round", "line-cap": "round" },
-      paint: { "line-color": theme.page, "line-width": 4, "line-opacity": ["case", ofReach, 0, 0.75] as never },
+      paint: { "line-color": theme.page, "line-width": 4, "line-opacity": 0.75 },
     },
     {
       id: "o-range-edge",
       type: "line",
       source: RANGE_SOURCE,
-      filter: ["==", ["get", "kind"], "seen-edge"],
+      filter: sightEdge as never,
       layout: { "line-join": "round", "line-cap": "round" },
-      paint: {
-        "line-color": theme.range,
-        "line-width": ["case", ofReach, 0.75, 2] as never,
-        "line-opacity": ["case", ofReach, 0.7, 1] as never,
-      },
+      paint: { "line-color": theme.range, "line-width": 2 },
+    },
+    {
+      id: "o-range-reach-edge",
+      type: "line",
+      source: RANGE_SOURCE,
+      filter: ["all", ["==", ["get", "kind"], "seen-edge"], ofReach] as never,
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": theme.inkMuted, "line-width": 0.75, "line-opacity": 0.5 },
     },
     {
       id: "o-range-casing",

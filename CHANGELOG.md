@@ -893,6 +893,18 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Changed
 
+- **A radio's reach is coloured by strength along a ramp** (owner's request, 7 December,
+  after a propagation plot they use). With a radio chosen, the map colours the ground within
+  reach from violet for the weakest through blue, cyan, green and yellow to orange and red for
+  the strongest, blended so it reads as a gradient rather than bands, at 60% so names and roads
+  show through; a faint grey hairline marks the outside of the reach. The key under the answer
+  is a bar of the same colours with **Weak**, **Good** and **Strong** named where each begins,
+  and their few words. The night style keeps its one red, graded by depth; the printed map
+  draws the gradient in the light map's colours. A rainbow is hard to read with some colour
+  blindness: the key's words, the card's figures and **Why this shape** say the same without
+  colour. The answer now carries the margin over the weakest usable signal in 3 dB steps
+  (`reach.margins`); an answer kept from before is drawn from its three strengths. Line of
+  sight, the repeaters' ranges, the relay planner and the card's words are unchanged.
 - **The estimated radio range from a point shows a radio's reach, graded by strength**
   (owner's request, 7 December). Line of sight alone was far too strict near a summit. Under
   **Heights and details** a **Radio** drop-down offers **Line of sight only** and five radios

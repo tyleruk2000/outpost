@@ -368,7 +368,9 @@ describe("an estimated radio range on a printed page", () => {
       expect(labels("typical-label")).toEqual(["Typical 12 km"]);
       expect(notes.filter((note) => note.startsWith("Estimated radio range: line of sight only"))).toHaveLength(1);
       const reach = notes.find((note) => note.startsWith("Estimated radio range of a 70 cm handheld:"));
-      expect(reach).toMatch(/Deepest shading is strong, then good, lightest weak/);
+      expect(reach).toMatch(
+        /Shaded by strength from violet, weak \(may be scratchy; a few steps can lose it\), through blue and cyan to green, good, and yellow, orange and red, strong; clear ground is out of reach\./,
+      );
       expect(reach).toMatch(/an estimate over bare ground from the radio's usual figures/);
       // With only the reach on the map, nothing is said of line of sight.
       setRangesShown([{ range: shown, name: "Scafell Pike" }]);

@@ -1,4 +1,4 @@
-import { RANGE_DEFAULT_AERIAL_METERS, RANGE_RADIOS, rangeGrid, type SightRange } from "@outpost/shared";
+import { RANGE_DEFAULT_AERIAL_METERS, RANGE_RADIOS, rangeGrid, reachGrid, type SightRange } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -18,6 +18,8 @@ import {
   RANGE_KEY,
   RANGE_MOST,
   RANGE_SHADE_OPACITY,
+  REACH_RAMP_DEPTH,
+  REACH_RAMP_OPACITY,
   REACH_SHADE_DEPTHS,
   radioAssumptions,
   rangeBounds,
@@ -26,12 +28,14 @@ import {
   rangeFitBounds,
   rangeLayers,
   rangeShade,
+  reachMarginAt,
+  reachMarginField,
   readRange,
   ringsFor,
   SIGHT_SHADE_DEPTH,
 } from "./range";
 import { rangeFixture } from "./range-fixture";
-import { RangeKey } from "./range-key";
+import { RangeKey, REACH_RAMP_GRADIENT } from "./range-key";
 import { useRepeaterRange } from "./use-repeater-range";
 
 const AT = { lat: 57, lon: -3.4 };
@@ -300,16 +304,31 @@ describe("a radio's reach, drawn and said as the ground in sight is", () => {
     expect(drawnRange(none)).toBe(none);
   });
 
-  it("shades each strength at its own depth of the one colour, strong deepest, out of reach clear", () => {
-    const picture = rangeShade(drawnRange(reached()), "#13905a", 400)!;
-    const box = rangeBounds(drawnRange(reached()));
-    const middle = Math.floor(picture.width / 2);
-    const metersPerPixel = ((box[3]! - box[1]!) * 111_195) / picture.height;
-    const at = (meters: number) => {
-      // Due west of the aerial, at the distance given.
-      const offset = (Math.floor(picture.height / 2) * picture.width + middle - Math.round(meters / metersPerPixel)) * 4;
-      return Array.from(picture.pixels.slice(offset, offset + 4));
+  /** The picture's pixel due west of the aerial, at the distance given: its four bytes. */
+  const westOf = (drawn: SightRange, picture: ReturnType<typeof rangeShade>) => {
+    const box = rangeBounds(drawn);
+    const middle = Math.floor(picture!.width / 2);
+    const metersPerPixel = ((box[3]! - box[1]!) * 111_195) / picture!.height;
+    return (meters: number) => {
+      const offset = (Math.floor(picture!.height / 2) * picture!.width + middle - Math.round(meters / metersPerPixel)) * 4;
+      return Array.from(picture!.pixels.slice(offset, offset + 4));
     };
+  };
+  /** A ramp of the test's own: black to full red in seven even stops, so the red byte says where along it a colour is. */
+  const REDS = [0, 42, 85, 128, 170, 213, 255];
+  const RAMP = REDS.map((red) => `#${red.toString(16).padStart(2, "0")}0000`);
+  /** The ramp's red at a margin in dB, worked out here: 0 dB the first stop, 30 dB or more the last, even between. */
+  const redAt = (marginDb: number) => {
+    const at = (Math.max(0, Math.min(30, marginDb)) / 30) * 6;
+    const low = Math.min(5, Math.floor(at));
+    return REDS[low]! + (REDS[low + 1]! - REDS[low]!) * (at - low);
+  };
+  const alphaOfRamp = Math.round(255 * REACH_RAMP_DEPTH);
+
+  it("in one colour, with no ramp (the night style), shades each strength at its own depth, strong deepest, out of reach clear", () => {
+    const drawn = drawnRange(reached());
+    const picture = rangeShade(drawn, "#13905a", 400, null)!;
+    const at = westOf(drawn, picture);
     const [strong, good, weak, none] = [1_000, 3_500, 8_000, 20_000].map(at);
     expect(strong).toEqual([0x13, 0x90, 0x5a, Math.round(255 * REACH_SHADE_DEPTHS[3])]);
     expect(good).toEqual([0x13, 0x90, 0x5a, Math.round(255 * REACH_SHADE_DEPTHS[2])]);
@@ -318,6 +337,93 @@ describe("a radio's reach, drawn and said as the ground in sight is", () => {
     // Each depth well apart from the next: told apart by lightness, not by hue.
     expect(REACH_SHADE_DEPTHS[3] / REACH_SHADE_DEPTHS[2]).toBeGreaterThanOrEqual(1.5);
     expect(REACH_SHADE_DEPTHS[2] / REACH_SHADE_DEPTHS[1]).toBeGreaterThanOrEqual(1.5);
+  });
+
+  it("colours the reach by its margin along the ramp, at one opacity, out of reach clear", () => {
+    // Rings of one margin each: 40 dB to 3 km, 16.5 to 6 km, 1.5 to 9 km, out of reach beyond. Each is the middle of a
+    // 3 dB step all through its ring, so the colour there is the ramp's at that margin. To the north it reaches 12 km.
+    const margin = (bearing: number, meters: number) =>
+      meters <= 3_000 ? 40 : meters <= 6_000 ? 16.5 : meters <= 9_000 || (bearing < 10 && meters <= 12_000) ? 1.5 : -5;
+    const drawn = drawnRange(range("terrain", { seen: (_bearing, meters) => meters <= 900, reach: { radio: "vhf", margin } }));
+    const picture = rangeShade(drawn, "#13905a", 400, RAMP)!;
+    const at = westOf(drawn, picture);
+    const [strong, good, weak, none] = [1_500, 4_500, 7_500, 10_500].map(at);
+    // 40 dB is past the ramp's top: its last colour. 16.5 dB is 55% of the way along; 1.5 dB 5%.
+    expect(strong).toEqual([255, 0, 0, alphaOfRamp]);
+    expect(good![0]).toBeCloseTo(redAt(16.5), -0.5);
+    expect(good!.slice(1)).toEqual([0, 0, alphaOfRamp]);
+    expect(weak![0]).toBeCloseTo(redAt(1.5), -0.5);
+    expect(none![3]).toBe(0);
+    // One opacity for every strength, the colour alone telling them apart: 60% on the map, under the ground in sight's 55%
+    // laid in the same picture.
+    expect(REACH_RAMP_OPACITY).toBe(0.6);
+    expect(REACH_RAMP_DEPTH * RANGE_SHADE_OPACITY).toBeCloseTo(0.6);
+    // Line of sight is never drawn with the ramp: the ground in sight in the range's colour as before.
+    const sight = rangeShade(glen(), "#13905a", 200, RAMP)!;
+    const middle = (Math.floor(sight.height / 2) * sight.width + Math.floor(sight.width / 2)) * 4;
+    expect(Array.from(sight.pixels.slice(middle, middle + 4))).toEqual([0x13, 0x90, 0x5a, Math.round(255 * SIGHT_SHADE_DEPTH)]);
+  });
+
+  it("runs smoothly from step to step of the margin, not in bands", () => {
+    // The margin falling evenly from 30 dB at the aerial to nothing 30 km out: ten steps of 3 dB along the way.
+    const margin = (_bearing: number, meters: number) => 30 - meters / 1000;
+    const drawn = drawnRange(range("terrain", { seen: (_bearing, meters) => meters <= 900, reach: { radio: "vhf", margin } }));
+    const picture = rangeShade(drawn, "#13905a", 600, RAMP)!;
+    const at = westOf(drawn, picture);
+    const reds: number[] = [];
+    for (let meters = 2_000; meters <= 27_000; meters += 100) reds.push(at(meters)[0]!);
+    // Never lighter further out, never a jump: one step of 3 dB is 25 of the red byte, and no two places 100 m apart
+    // differ by more than a fifth of that.
+    let worst = 0;
+    for (let i = 1; i < reds.length; i += 1) {
+      expect(reds[i]!, `${2_000 + i * 100} m`).toBeLessThanOrEqual(reds[i - 1]! + 1);
+      worst = Math.max(worst, Math.abs(reds[i]! - reds[i - 1]!));
+    }
+    expect(worst).toBeLessThanOrEqual(5);
+    // And it follows the margin: within half a step of the ramp's colour there all along.
+    for (let meters = 3_000; meters <= 27_000; meters += 3_000)
+      expect(Math.abs(at(meters)[0]! - redAt(30 - meters / 1000))).toBeLessThanOrEqual(13);
+  });
+
+  it("blends between two bearings of different margins, so the colour runs across them too", () => {
+    // 6 dB on one side of due west, 24 dB on the other: half way between them, the colour between the two.
+    const margin = (bearing: number, meters: number) => (meters > 9_000 ? -5 : bearing < 270 ? 6 : 24);
+    const drawn = drawnRange(range("terrain", { seen: (_bearing, meters) => meters <= 900, reach: { radio: "vhf", margin } }));
+    const grid = reachGrid(drawn)!;
+    const field = reachMarginField(drawn, grid);
+    const marginAt = (bearing: number) => reachMarginAt(drawn, grid, field, bearing, 6_000)!;
+    // Bearings are 0.5° apart: 269.5° is the last at 6 dB, 270° the first at 24 dB.
+    expect(marginAt(269.5)).toEqual({ reached: 1, marginDb: 6 });
+    expect(marginAt(270)).toEqual({ reached: 1, marginDb: 24 });
+    expect(marginAt(269.75).marginDb).toBeCloseTo(15, 1);
+    expect(marginAt(269.625).marginDb).toBeCloseTo(10.5, 1);
+    // Beyond the reach, nothing.
+    expect(reachMarginAt(drawn, grid, field, 269.75, 9_200)).toBeNull();
+  });
+
+  it("draws an answer kept from before the margins from its levels, at the ramp's colour for the middle of each strength", () => {
+    const drawn = drawnRange(reached());
+    expect(drawn.reach!.margins).toBeUndefined();
+    const picture = rangeShade(drawn, "#13905a", 400, RAMP)!;
+    const at = westOf(drawn, picture);
+    // Strong to 2 km, good to 5 km, weak to 12 km: the middle of each is 25, 15 and 5 dB.
+    const [strong, good, weak, none] = [1_000, 3_500, 8_000, 20_000].map(at);
+    expect(strong![0]).toBeCloseTo(redAt(25), -0.5);
+    expect(good![0]).toBeCloseTo(redAt(15), -0.5);
+    expect(weak![0]).toBeCloseTo(redAt(5), -0.5);
+    for (const pixel of [strong, good, weak]) expect(pixel!.slice(1)).toEqual([0, 0, alphaOfRamp]);
+    expect(none![3]).toBe(0);
+  });
+
+  it("edges the reach with a neutral hairline, the ground in sight with its full edge as before", () => {
+    const layers = rangeLayers({ ink: "#000", inkMuted: "#4d595e", page: "#fff", range: "#13905a", rangeTypical: "#a3229a" } as never);
+    const layer = (id: string) => layers.find((one) => one.id === id) as { paint: Record<string, unknown>; filter: unknown };
+    expect(layer("o-range-reach-edge").paint).toEqual({ "line-color": "#4d595e", "line-width": 0.75, "line-opacity": 0.5 });
+    expect(layer("o-range-edge").paint).toEqual({ "line-color": "#13905a", "line-width": 2 });
+    expect(layer("o-range-edge-casing").paint["line-opacity"]).toBe(0.75);
+    // Each edge drawn by one layer only: the reach's by its hairline, line of sight's by its edge and casing.
+    expect(JSON.stringify(layer("o-range-edge").filter)).toContain('["!",["boolean",["get","reach"],false]]');
+    expect(JSON.stringify(layer("o-range-reach-edge").filter)).not.toContain('"!"');
   });
 
   it("says the reach in the words of line of sight, naming the radio", () => {
@@ -351,13 +457,26 @@ describe("a radio's reach, drawn and said as the ground in sight is", () => {
     expect(reachVerdict(glen(), { bearingDeg: 0, meters: 3_000 }, "blocked")).toBeNull();
   });
 
-  it("is keyed by its three strengths, named with a few words each, deepest first, then the typical range and the rings", () => {
+  it("is keyed by a bar of the ramp, weakest at the left, each strength named where it begins with a few words, then the typical range and the rings", () => {
     render(<RangeKey typical reach />);
-    const items = screen.getAllByRole("listitem").map((item) => item.textContent);
-    expect(items).toEqual([
-      "Strong: clear, with room to spare",
-      "Good: should be clear",
-      "Weak: may be scratchy; a few steps can lose it",
+    const bar = screen.getByTestId("reach-bar");
+    expect(bar).toHaveAttribute("aria-hidden");
+    // Drawn from the same tokens as the map, in order.
+    expect(bar.style.background).toBe(REACH_RAMP_GRADIENT);
+    expect(REACH_RAMP_GRADIENT).toBe(
+      "linear-gradient(to right, var(--map-reach-1), var(--map-reach-2), var(--map-reach-3), var(--map-reach-4), var(--map-reach-5), var(--map-reach-6), var(--map-reach-7))",
+    );
+    // A third of the bar each, as the map spreads 0 to 30 dB: weak from 0, good from 10, strong from 20.
+    const strengths = screen.getByRole("list", { name: "Strength, weakest first" });
+    expect(Array.from(strengths.querySelectorAll("li")).map((item) => item.textContent)).toEqual([
+      "Weakmay be scratchy; a few steps can lose it",
+      "Goodshould be clear",
+      "Strongclear, with room to spare",
+    ]);
+    expect(strengths.className).toContain("grid-cols-3");
+    const key = screen.getByRole("list", { name: "What the map shows" });
+    expect(Array.from(key.children).map((item) => item.textContent)).toEqual([
+      "Weakmay be scratchy; a few steps can lose itGoodshould be clearStrongclear, with room to spare",
       "Typical range",
       "Distance rings",
     ]);

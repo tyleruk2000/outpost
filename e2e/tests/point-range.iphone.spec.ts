@@ -128,6 +128,7 @@ test.describe("an estimated radio range on an iPhone", () => {
     const card = page.locator(".outpost-map-card").filter({ has: page.getByRole("heading", { name: "Estimated radio range" }) });
     await expect(card.getByText(/^Within reach of a 70 cm handheld: /)).toBeVisible();
     const key = card.getByRole("list", { name: "What the map shows" });
+    await expect(key.getByTestId("reach-bar")).toBeVisible();
     for (const strength of ["Strong", "Good", "Weak"]) await expect(key).toContainText(strength);
     expect(errors).toEqual([]);
   });

@@ -43,6 +43,8 @@ export interface Viewshed {
   bits: Uint8Array;
   /** With a radio asked for: its level at every sample (0 to 3), one byte a sample, as in `SightRange.reach.levels`. */
   levels?: Uint8Array;
+  /** With a radio asked for: its margin's step at every sample (0 to 15), one byte a sample, as in `SightRange.reach.margins`. */
+  margins?: Uint8Array;
 }
 
 const round = (value: number, digits: number) => Math.round(value * 10 ** digits) / 10 ** digits;
@@ -324,7 +326,7 @@ export function rangeFromGround(
     distances,
     heights,
     bits: shed.bits,
-    ...(shed.reach ? { levels: shed.reach.levels } : {}),
+    ...(shed.reach ? { levels: shed.reach.levels, margins: shed.reach.margins } : {}),
     range: {
       ...base,
       coverage: shed.bearings.some((bearing) => bearing.unknownFromMeters !== null) ? "partial" : "terrain",

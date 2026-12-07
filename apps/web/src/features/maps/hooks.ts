@@ -119,6 +119,7 @@ export function readMapTheme(): { flavour: MapFlavour; theme: MapTheme } {
       range: hex("--map-range", fallback.range),
       rangeTypical: hex("--map-range-typical", fallback.rangeTypical),
       walk: hex("--map-walk", fallback.walk),
+      reach: fallback.reach.map((otherwise, index) => hex(`--map-reach-${index + 1}`, otherwise)),
       night: {
         range: hex("--map-range-night", FALLBACK_NIGHT.range),
         rangeTypical: hex("--map-range-typical-night", FALLBACK_NIGHT.rangeTypical),
@@ -194,6 +195,34 @@ export function useShadeColour(which: "range" | "walk"): string {
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => observer.disconnect();
   }, [which, night]);
+  return value;
+}
+
+/** The ramp a radio's reach is shaded in for the theme in use, or null in the night style (one red, graded by depth). */
+function reachRampOf(night: boolean): readonly string[] | null {
+  if (night) return null;
+  const { theme, flavour } = readMapTheme();
+  return theme.reach ?? FALLBACK_THEME[flavour].reach;
+}
+
+/**
+ * The ramp of a radio's reach (`--map-reach-1` to `-7`), read as the coverage shades are (`readShades`): again when
+ * the app's theme changes, and null while the map is drawn in the night style, which keeps its one red.
+ */
+export function useReachRamp(): readonly string[] | null {
+  const night = useSyncExternalStore(subscribeNight, isNightShading, isNightShading);
+  const [value, setValue] = useState(() => reachRampOf(night));
+  useEffect(() => {
+    const update = () =>
+      setValue((current) => {
+        const next = reachRampOf(night);
+        return next?.join() === current?.join() ? current : next;
+      });
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => observer.disconnect();
+  }, [night]);
   return value;
 }
 

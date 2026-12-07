@@ -470,6 +470,19 @@ describe("a repeater's estimated range", () => {
     const grid = reachGrid(body)!;
     expect(grid.distances).toEqual(rangeGrid(body).distances);
     expect(grid.level(540, 0)).toBe(3);
+    // The margin as well, in steps of 3 dB, four bits a sample: present wherever a level is, and finer than three steps.
+    expect(reach!.marginStepDb).toBe(3);
+    expect(reach!.margins!.length).toBe(Math.ceil(Math.ceil((RANGE_BEARINGS * grid.distances.length) / 2) / 3) * 4);
+    expect(grid.hasMargins).toBe(true);
+    const steps = new Set<number>();
+    for (const bearing of [0, 180, 540])
+      for (let index = 0; index < grid.distances.length; index += 5) {
+        const level = grid.level(bearing, index);
+        const step = grid.margin(bearing, index);
+        expect(step > 0, `${bearing}, ${index}`).toBe(level > 0);
+        steps.add(step);
+      }
+    expect(steps.size).toBeGreaterThan(4);
   });
 
   it("refuses a radio it does not know, saying which it does", async () => {

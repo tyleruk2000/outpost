@@ -105,6 +105,47 @@ export function reachLevelOf(marginDb: number): 0 | 1 | 2 | 3 {
   return 0;
 }
 
+/** How fine the margin is kept (`SightRangeReach.margins`): in steps of this many dB. */
+export const REACH_MARGIN_STEP_DB = 3;
+/** The highest step: 15, for 42 dB or more. */
+export const REACH_MARGIN_TOP_STEP = 15;
+
+/**
+ * The step a margin in dB is kept as: 0 below nothing (out of reach), else 1 + whole steps of 3 dB, at most 15. Step
+ * `v` holds the margins from (v−1)×3 up to v×3 dB. A margin with a level above 0 (`reachLevelOf`) always has a step
+ * above 0, and the other way round, since both start at 0 dB.
+ */
+export function reachMarginStep(marginDb: number): number {
+  if (!(marginDb >= 0)) return 0;
+  return Math.min(REACH_MARGIN_TOP_STEP, Math.floor(marginDb / REACH_MARGIN_STEP_DB) + 1);
+}
+
+/** Where each level's margins start and stop, in dB (none has none; strong has no top). */
+const LEVEL_SPAN: ReadonlyArray<readonly [number, number]> = [
+  [Number.NaN, Number.NaN],
+  [REACH_MARGINS_DB[0], REACH_MARGINS_DB[1]],
+  [REACH_MARGINS_DB[1], REACH_MARGINS_DB[2]],
+  [REACH_MARGINS_DB[2], Number.POSITIVE_INFINITY],
+];
+/** The margin taken for a level alone (an answer with no `margins`): the middle of weak and good, 5 dB into strong. */
+export const REACH_LEVEL_MIDDLE_DB = [Number.NaN, 5, 15, 25] as const;
+
+/**
+ * The margin in dB to draw a sample at, from its level and its step (0 where the answer has no margins): the middle of
+ * what the step and the level both allow, so that a step across a level's start (9 to 12 dB across good's 10) is drawn
+ * at 9.5 for weak and 11 for good, never as the other level; with no step, the middle of the level
+ * (`REACH_LEVEL_MIDDLE_DB`). Null out of reach.
+ */
+export function reachMarginDb(level: number, step: number): number | null {
+  if (level <= 0 || level > 3) return null;
+  if (step <= 0) return REACH_LEVEL_MIDDLE_DB[level]!;
+  const [from, to] = LEVEL_SPAN[level]!;
+  // The top step has no top: taken as one step wide, as the others are.
+  const low = Math.max(from, (step - 1) * REACH_MARGIN_STEP_DB);
+  const high = Math.min(to, step * REACH_MARGIN_STEP_DB);
+  return low < high ? (low + high) / 2 : Math.max(from, Math.min(to, low));
+}
+
 // ── The losses ──────────────────────────────────────────────────────────────
 
 const SPEED_OF_LIGHT = 299_792_458;
@@ -590,10 +631,12 @@ export function radioPathLossAlong(input: RadioPathProfile): Float64Array {
 
 // ── Over every bearing ──────────────────────────────────────────────────────
 
-/** The reach over every bearing, as worked out: the levels one byte a sample, and what is said of them. */
+/** The reach over every bearing, as worked out: the levels and margins one byte a sample, and what is said of them. */
 export interface RadioReachOf {
   /** The level at every sample of every bearing (0 to 3), bearing by bearing; 0 where the ground is not known. */
   levels: Uint8Array;
+  /** The margin's step at every sample (`reachMarginStep`, 0 to 15), laid out as `levels`, from the same margin. */
+  margins: Uint8Array;
   furthestMeters: number[];
   shares: SightRangeReach["shares"];
 }
@@ -633,6 +676,7 @@ export function radioReachOf(input: {
   const weak = new Float64Array(rings + 1);
   const good = new Float64Array(rings + 1);
   const levels = new Uint8Array(count * samples);
+  const margins = new Uint8Array(count * samples);
   const loss = new Float64Array(samples);
   const furthestMeters: number[] = [];
   for (let b = 0; b < count; b += 1) {
@@ -641,8 +685,11 @@ export function radioReachOf(input: {
     const walked = walk(heights, offset, input.groundMeters, input.aerialMeters, input.stationMeters, loss, undefined, budget);
     let furthest = -1;
     for (let i = 0; i < walked; i += 1) {
-      const level = reachLevelOf(budget - loss[i]!);
+      // The level and the margin's step from the one margin, so that they always agree.
+      const margin = budget - loss[i]!;
+      const level = reachLevelOf(margin);
       levels[offset + i] = level;
+      margins[offset + i] = reachMarginStep(margin);
       if (level > 0) furthest = i;
       const r = ring[i]!;
       const w = weight[i]!;
@@ -654,6 +701,7 @@ export function radioReachOf(input: {
   }
   return {
     levels,
+    margins,
     furthestMeters,
     shares: RANGE_SHARE_WITHIN_METERS.map((withinMeters, r) => {
       let all = 0;
@@ -675,6 +723,8 @@ export function sightRangeReach(radio: RangeRadioId, reach: RadioReachOf | null)
     return {
       radio,
       levels: "",
+      margins: "",
+      marginStepDb: REACH_MARGIN_STEP_DB,
       shares: RANGE_SHARE_WITHIN_METERS.map((withinMeters) => ({ withinMeters, share: null, goodShare: null })),
       furthestMeters: [],
       typicalMeters: null,
@@ -682,6 +732,8 @@ export function sightRangeReach(radio: RangeRadioId, reach: RadioReachOf | null)
   return {
     radio,
     levels: encodeReachLevels(reach.levels),
+    margins: encodeReachMargins(reach.margins),
+    marginStepDb: REACH_MARGIN_STEP_DB,
     shares: reach.shares,
     furthestMeters: reach.furthestMeters,
     typicalMeters: typicalRangeMeters(reach.furthestMeters.map((furthestMeters) => ({ furthestMeters }))),
@@ -700,6 +752,16 @@ export interface SightRangeReach {
    * byte first. Ground not known, and everything beyond it on a bearing, is 0.
    */
   levels: string;
+  /**
+   * The margin above the weakest usable signal at every sample, four bits a sample in base64 (`reachGrid` reads them):
+   * bearing `b`, sample `i` is nibble `b × samples + i`, the low nibble of each byte first. 0 is out of reach or ground
+   * not known; 1 to 15 the margin in steps of `marginStepDb` (3 dB): `v` is from (v−1)×3 up to v×3 dB, and 15 is 42 dB
+   * or more. Worked out from the same margin as `levels`, so a sample has a step above 0 exactly where its level is.
+   * Not in answers kept from before it was given: they are drawn from `levels`.
+   */
+  margins?: string;
+  /** The dB in each step of `margins`: 3. With `margins`. */
+  marginStepDb?: typeof REACH_MARGIN_STEP_DB;
   /**
    * Of the known ground within each distance (`RANGE_SHARE_WITHIN_METERS`), weighted by area as the line of sight's
    * shares are: the share at weak or better, and at good or better (0 to 1); null where none of it is known.
@@ -728,12 +790,31 @@ export function decodeReachLevels(text: string, count: number): Uint8Array {
   return levels;
 }
 
+/** Margins' steps (one byte a sample, 0 to 15) as base64 of four bits a sample, the low nibble of each byte first. */
+export function encodeReachMargins(steps: ArrayLike<number>): string {
+  const packed = new Uint8Array(Math.ceil(steps.length / 2));
+  for (let i = 0; i < steps.length; i += 1) packed[i >> 1]! |= (steps[i]! & 15) << ((i & 1) * 4);
+  return encodeBits(packed);
+}
+
+/** The margins' steps back, one byte a sample, for `count` samples. */
+export function decodeReachMargins(text: string, count: number): Uint8Array {
+  const packed = decodeBits(text);
+  const steps = new Uint8Array(count);
+  for (let i = 0; i < count; i += 1) steps[i] = ((packed[i >> 1] ?? 0) >> ((i & 1) * 4)) & 15;
+  return steps;
+}
+
 /** A range's reach made ready to read: the level of the sample `index` out along bearing `bearing` (by number). */
 export interface ReachGrid {
   radio: RangeRadioId;
   bearingCount: number;
   distances: number[];
   level(bearing: number, index: number): 0 | 1 | 2 | 3;
+  /** Whether the answer carries `margins`; without them `margin` is 0 everywhere. */
+  hasMargins: boolean;
+  /** The margin's step there (0 to 15, `SightRangeReach.margins`); 0 out of reach or with no margins. */
+  margin(bearing: number, index: number): number;
 }
 
 /** Reads `SightRange.reach`, as `rangeGrid` reads `seen`; null when the range has no reach. */
@@ -742,14 +823,25 @@ export function reachGrid(range: Pick<SightRange, "reach" | "bearingCount" | "ba
   const distances = rangeDistances(range.maxMeters, range.bands);
   const count = distances.length;
   const levels = decodeReachLevels(range.reach.levels, range.bearingCount * count);
+  const hasMargins = Boolean(range.reach.margins);
+  const margins = hasMargins ? decodeReachMargins(range.reach.margins!, range.bearingCount * count) : null;
+  const at = (bearing: number, index: number) => {
+    if (index < 0 || index >= count || range.bearingCount === 0) return -1;
+    const b = ((bearing % range.bearingCount) + range.bearingCount) % range.bearingCount;
+    return b * count + index;
+  };
   return {
     radio: range.reach.radio,
     bearingCount: range.bearingCount,
     distances,
     level(bearing, index) {
-      if (index < 0 || index >= count || range.bearingCount === 0) return 0;
-      const b = ((bearing % range.bearingCount) + range.bearingCount) % range.bearingCount;
-      return levels[b * count + index]! as 0 | 1 | 2 | 3;
+      const i = at(bearing, index);
+      return i < 0 ? 0 : (levels[i]! as 0 | 1 | 2 | 3);
+    },
+    hasMargins,
+    margin(bearing, index) {
+      const i = at(bearing, index);
+      return i < 0 || !margins ? 0 : margins[i]!;
     },
   };
 }

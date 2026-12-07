@@ -336,6 +336,14 @@
   --map-range: var(--map-range-night);
   --map-range-typical: var(--map-range-typical-night);
   --map-walk: var(--map-walk-night);
+  /* A radio's reach keeps one red there, graded by depth as the map draws it (24%, 48% and 80%): no ramp of hues. */
+  --map-reach-1: color-mix(in srgb, var(--map-range-night) 24%, transparent);
+  --map-reach-2: color-mix(in srgb, var(--map-range-night) 24%, transparent);
+  --map-reach-3: color-mix(in srgb, var(--map-range-night) 48%, transparent);
+  --map-reach-4: color-mix(in srgb, var(--map-range-night) 48%, transparent);
+  --map-reach-5: color-mix(in srgb, var(--map-range-night) 80%, transparent);
+  --map-reach-6: color-mix(in srgb, var(--map-range-night) 80%, transparent);
+  --map-reach-7: color-mix(in srgb, var(--map-range-night) 80%, transparent);
 }
 
 /*

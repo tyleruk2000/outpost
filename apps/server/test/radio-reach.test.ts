@@ -5,14 +5,18 @@
 import {
   bullingtonLossDb,
   decodeReachLevels,
+  decodeReachMargins,
   EARTH_RADIUS_METERS,
   encodeReachLevels,
+  encodeReachMargins,
   freeSpaceLossDb,
   knifeEdgeLossDb,
   RANGE_BEARINGS,
   RANGE_RADIOS,
   RANGE_SHARE_WITHIN_METERS,
   type RangeGround,
+  REACH_MARGIN_STEP_DB,
+  REACH_MARGINS_DB,
   radioPathLossAlong,
   radioPathLossPartsAlong,
   radioReachOf,
@@ -21,6 +25,8 @@ import {
   rangeGrid,
   reachGrid,
   reachLevelOf,
+  reachMarginDb,
+  reachMarginStep,
   smoothEarthLossDb,
   typicalRangeMeters,
   viewshedOf,
@@ -492,6 +498,8 @@ describe("the reach on every bearing", () => {
       for (let i = 0; i < distances.length; i += 1) {
         const level = Number.isNaN(loss[i]!) ? 0 : reachLevelOf(budget - loss[i]!);
         expect(reach.levels[b * distances.length + i], `bearing ${b}, ${distances[i]} m`).toBe(level);
+        const step = Number.isNaN(loss[i]!) ? 0 : reachMarginStep(budget - loss[i]!);
+        expect(reach.margins[b * distances.length + i], `bearing ${b}, ${distances[i]} m`).toBe(step);
         if (level > 0) furthest = distances[i]!;
       }
       expect(reach.furthestMeters[b]).toBe(furthest);
@@ -502,6 +510,76 @@ describe("the reach on every bearing", () => {
       expect(share.share).not.toBeNull();
       expect(share.goodShare!).toBeLessThanOrEqual(share.share!);
     }
+  });
+
+  /** Whether a level and a margin's step could both be true of one margin: the step's span meets the level's. */
+  const agrees = (level: number, step: number) => {
+    if (level === 0 || step === 0) return level === 0 && step === 0;
+    const from = (step - 1) * REACH_MARGIN_STEP_DB;
+    const to = step === 15 ? Number.POSITIVE_INFINITY : step * REACH_MARGIN_STEP_DB;
+    const levelFrom = REACH_MARGINS_DB[level - 1]!;
+    const levelTo = level === 3 ? Number.POSITIVE_INFINITY : REACH_MARGINS_DB[level]!;
+    return from < levelTo && levelFrom < to;
+  };
+
+  it("keeps the margin in steps of 3 dB that agree with the levels at and either side of every threshold", () => {
+    expect(reachMarginStep(-0.01)).toBe(0);
+    expect(reachMarginStep(Number.NaN)).toBe(0);
+    expect(reachMarginStep(0)).toBe(1);
+    expect(reachMarginStep(2.99)).toBe(1);
+    expect(reachMarginStep(3)).toBe(2);
+    expect(reachMarginStep(41.9)).toBe(14);
+    expect(reachMarginStep(42)).toBe(15);
+    expect(reachMarginStep(400)).toBe(15);
+    for (const threshold of [...REACH_MARGINS_DB, 30, 42])
+      for (const margin of [threshold - 1e-9, threshold, threshold + 1e-9, threshold - 1.5, threshold + 1.5]) {
+        const level = reachLevelOf(margin);
+        const step = reachMarginStep(margin);
+        expect(agrees(level, step), `${margin} dB`).toBe(true);
+        // The margin drawn for it is within both the step and the level.
+        const drawn = reachMarginDb(level, step);
+        if (level === 0) expect(drawn).toBeNull();
+        else expect(reachLevelOf(drawn!), `${margin} dB drawn at ${drawn}`).toBe(level);
+      }
+    // With no margins, the middle of each level.
+    expect([1, 2, 3].map((level) => reachMarginDb(level, 0))).toEqual([5, 15, 25]);
+  });
+
+  it("gives margins that agree with the levels at every sample over random rough ground", () => {
+    for (const radio of RANGE_RADIOS) {
+      const { distances, heights } = bearingsOf(5, 30_000);
+      for (const aerialMeters of [2, 30]) {
+        const reach = radioReachOf({
+          groundMeters: 230,
+          aerialMeters,
+          stationMeters: 1.5,
+          bearings: 5,
+          distances,
+          heights,
+          radio: radio.id,
+        });
+        expect(reach.margins).toHaveLength(reach.levels.length);
+        let disagree = 0;
+        const seen = new Set<number>();
+        reach.levels.forEach((level, i) => {
+          seen.add(reach.margins[i]!);
+          if (!agrees(level, reach.margins[i]!)) disagree += 1;
+        });
+        expect(disagree, `${radio.id} at ${aerialMeters} m`).toBe(0);
+        // Graded finely, not three steps: more than three steps are used.
+        expect(seen.size, `${radio.id} at ${aerialMeters} m`).toBeGreaterThan(4);
+      }
+    }
+  });
+
+  it("sends the margins as four bits a sample and reads them back", () => {
+    const steps = Uint8Array.from({ length: 1001 }, (_, i) => (i * 7 + (i >> 3)) % 16);
+    const text = encodeReachMargins(steps);
+    expect(text.length).toBe(Math.ceil(Math.ceil(1001 / 2) / 3) * 4);
+    expect(Array.from(decodeReachMargins(text, 1001))).toEqual(Array.from(steps));
+    // The first sample is the low nibble of the first byte: 15, 0 is the byte 0x0f, 1, 2 is 0x21: base64 "DyE=".
+    expect(encodeReachMargins([15, 0, 1, 2])).toBe("DyE=");
+    expect(decodeReachMargins("", 3)).toEqual(new Uint8Array(3));
   });
 
   it("sends the levels as two bits a sample and reads them back", () => {
@@ -553,8 +631,22 @@ describe("the reach on every bearing", () => {
     expect(reach!.typicalMeters).toBe(typicalRangeMeters(reach!.furthestMeters.map((furthestMeters) => ({ furthestMeters }))));
     const grid = reachGrid(shed.range)!;
     expect(grid.distances).toEqual(rangeGrid(shed.range).distances);
+    expect(reach!.marginStepDb).toBe(3);
+    expect(grid.hasMargins).toBe(true);
+    expect(shed.margins).toHaveLength(RANGE_BEARINGS * samples);
     for (const bearing of [0, 45, 300, 719])
-      for (let index = 0; index < samples; index += 37) expect(grid.level(bearing, index)).toBe(shed.levels![bearing * samples + index]);
+      for (let index = 0; index < samples; index += 37) {
+        expect(grid.level(bearing, index)).toBe(shed.levels![bearing * samples + index]);
+        expect(grid.margin(bearing, index)).toBe(shed.margins![bearing * samples + index]);
+      }
+    expect(grid.margin(0, -1)).toBe(0);
+    expect(grid.margin(0, samples)).toBe(0);
+    // An answer kept from before the margins were given: read as none, the levels as they were.
+    const { margins: _margins, marginStepDb: _step, ...older } = reach!;
+    const olderGrid = reachGrid({ ...shed.range, reach: older })!;
+    expect(olderGrid.hasMargins).toBe(false);
+    expect(olderGrid.margin(45, 100)).toBe(0);
+    expect(olderGrid.level(45, 100)).toBe(grid.level(45, 100));
     // Over the flat ground it ends near the smooth-Earth horizon, here 18 km. Just behind the ridge it is weaker than in
     // the open at the same distance (further out, the ridge's crest stands in for a high aerial, and it reaches further).
     expect(Math.abs(reach!.furthestMeters[400]! - plain.range.bearings[400]!.furthestMeters)).toBeLessThan(6000);
@@ -574,6 +666,8 @@ describe("the reach on every bearing", () => {
     expect(none.range.reach).toEqual({
       radio: "cb",
       levels: "",
+      margins: "",
+      marginStepDb: 3,
       shares: RANGE_SHARE_WITHIN_METERS.map((withinMeters) => ({ withinMeters, share: null, goodShare: null })),
       furthestMeters: [],
       typicalMeters: null,

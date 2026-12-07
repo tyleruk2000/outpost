@@ -11,11 +11,20 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Page, Request } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
+import { openLayers } from "./maps-phone";
 import { idle, outlineBox, ridgesAndRepeater } from "./repeater-range";
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
 const rangeAsked = (request: Request) => new URL(request.url()).pathname === "/api/maps/sight-range";
+
+/** Chooses one of the map's styles in the Layers sheet and puts the sheet away. */
+async function chooseStyle(page: Page, name: string) {
+  const sheet = await openLayers(page);
+  await sheet.getByRole("radio", { name }).click();
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(sheet).toBeHidden();
+}
 
 /** The range with a radio, as a person sees it, in a theme: kept beside the run's results for a person to look at. */
 async function picture(page: Page, theme: "light" | "dark", name: string) {
@@ -53,12 +62,21 @@ test("a radio range from any point: from the right-click menu, said in a card an
     await card.getByRole("button", { name: "Show the details" }).click();
     await expect(card.getByText(/^Within reach of a 2 m handheld: .* of the ground within 10 km/)).toBeVisible({ timeout: 20_000 });
     const key = card.getByRole("list", { name: "What the map shows" });
-    for (const strength of ["Strong", "Good", "Weak"]) await expect(key).toContainText(strength);
+    // A bar of the ramp the reach is coloured by, weakest at the left, the three strengths named along it.
+    await expect(key.getByTestId("reach-bar")).toBeVisible();
+    await expect(key.getByRole("list", { name: "Strength, weakest first" })).toHaveText(/^Weak.*Good.*Strong/);
     await expect(key).not.toContainText("In sight");
     await idle(page);
     await picture(page, "light", "radio-reach-wide");
     await picture(page, "dark", "radio-reach-wide");
     await page.emulateMedia({ colorScheme: "light" });
+    // In the night style the reach keeps one red, graded by depth: kept for a person to look at, then back to the usual map.
+    await chooseStyle(page, "Night (red)");
+    await idle(page);
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(test.info().project.outputDir, "radio-reach-wide-night.png") });
+    await chooseStyle(page, "Standard");
+    await idle(page);
     await card.getByRole("button", { name: /^Heights and details: 2 m handheld/ }).click();
     const radio = card.getByRole("combobox", { name: "Radio" });
     await expect(radio).toHaveText("2 m handheld");

@@ -56,7 +56,8 @@ test("a radio range from a long press on a phone: the menu, the card in words, a
     await folded.getByRole("button", { name: "Show the details" }).tap();
     await expect(card.getByText(/^Within reach of a 2 m handheld: .* of the ground within 10 km/)).toBeVisible();
     const key = card.getByRole("list", { name: "What the map shows" });
-    for (const strength of ["Strong", "Good", "Weak"]) await expect(key).toContainText(strength);
+    await expect(key.getByTestId("reach-bar")).toBeVisible();
+    await expect(key.getByRole("list", { name: "Strength, weakest first" })).toHaveText(/^Weak.*Good.*Strong/);
     await picture(page, "light", "radio-reach-phone");
     await picture(page, "dark", "radio-reach-phone");
     await page.emulateMedia({ colorScheme: "light" });

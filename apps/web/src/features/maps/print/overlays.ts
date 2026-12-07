@@ -36,6 +36,7 @@ import { mapMoment } from "../grey-line/time";
 import { imageryOnPage, SATELLITE_OVERLAY } from "../imagery/print";
 import { CONTOUR_MIN_ZOOM, contourInterval, contourReach } from "../lib/contours";
 import type { MapStyleId } from "../lib/map-styles";
+import { FALLBACK_THEME } from "../lib/palette";
 import { buildStyle, MAP_FONTS, type MapTheme, SOURCE_IDS } from "../lib/style";
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from "../lib/style-types";
 import { utmGridShown } from "../lib/use-utm-grid";
@@ -321,7 +322,9 @@ export const PRINT_OVERLAYS: PrintOverlay[] = [
     apply: (draft, context) => {
       draft.data["o-range"] = rangesData(rangesShown());
       // Painted again in the light map's colours for paper, not the picture on screen (range-paper.ts).
-      const shade = shadeStyle({ range: paperShades(rangesShown(), context.theme.range) });
+      // A radio's reach in the light map's ramp: the theme's own on a light screen, the light fallback's on a dark one.
+      const ramp = context.theme.reach ?? FALLBACK_THEME.light.reach;
+      const shade = shadeStyle({ range: paperShades(rangesShown(), context.theme.range, ramp) });
       Object.assign(draft.sources, shade.sources);
       draft.layers.push(...shade.layers);
       // A point's range with a radio chosen is its reach, graded by strength; every other range is line of sight.
@@ -333,7 +336,7 @@ export const PRINT_OVERLAYS: PrintOverlay[] = [
         );
       for (const name of new Set(reaches.map(({ range }) => rangeRadio(range.reach!.radio).name)))
         draft.notes.push(
-          `Estimated radio range of a ${name}: an estimate over bare ground from the radio's usual figures, with the same kind of set at both ends. Deepest shading is strong, then good, lightest weak (may be scratchy; a few steps can lose it); clear ground is out of reach. Woods, buildings and a poor aerial take some away. The dashed circle is the typical range, the middle of the furthest reach over every direction; the grey rings give the distance.`,
+          `Estimated radio range of a ${name}: an estimate over bare ground from the radio's usual figures, with the same kind of set at both ends. Shaded by strength from violet, weak (may be scratchy; a few steps can lose it), through blue and cyan to green, good, and yellow, orange and red, strong; clear ground is out of reach. Woods, buildings and a poor aerial take some away. The dashed circle is the typical range, the middle of the furthest reach over every direction; the grey rings give the distance.`,
         );
     },
   },

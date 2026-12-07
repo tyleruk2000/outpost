@@ -1,36 +1,41 @@
 import { REACH_STRENGTHS } from "./range";
 
+/** How many colours the reach's ramp has (`--map-reach-1` to `-7`). */
+export const REACH_RAMP_STOPS = 7;
+
 /**
- * The swatch of each strength as the map shades it: the picture's 80% (`RANGE_SHADE_OPACITY`) times each depth
- * (`REACH_SHADE_DEPTHS`), edged in the range's colour as the outside of the reach is.
+ * The reach's ramp as the key draws it: the same tokens as the map, weakest at the left, evenly spread as the map
+ * spreads them over 0 to 30 dB (`REACH_RAMP_TOP_DB`). In the night style the tokens are its one red at three depths.
  */
-const STRENGTH_SWATCH: Record<1 | 2 | 3, string> = {
-  3: "bg-[var(--map-range)]/80",
-  2: "bg-[var(--map-range)]/48",
-  1: "bg-[var(--map-range)]/24",
-};
+export const REACH_RAMP_GRADIENT = `linear-gradient(to right, ${Array.from(
+  { length: REACH_RAMP_STOPS },
+  (_, index) => `var(--map-reach-${index + 1})`,
+).join(", ")})`;
+
+/** The strengths weakest first, as they lie along the bar: each a third of it, weak from 0 dB, good 10, strong 20. */
+const ALONG_THE_BAR = [...REACH_STRENGTHS].reverse();
 
 /**
  * What the lines of an estimated range on the map mean, in one short row under the answer: the ground in sight, the
  * typical range and the distance rings, each beside a swatch drawn as the map draws it. With a radio's reach
- * (`reach`), the three strengths in place of "In sight", each named with a few words, deepest first: strength is told
- * by the depth of the one colour and by its name, never by hue.
+ * (`reach`), a bar of the ramp the map colours it by in place of "In sight", weakest at the left, with each strength
+ * named where it begins and a few words for it: strength is told in words as well as colour.
  */
 export function RangeKey({ typical, reach = false }: { typical: boolean; reach?: boolean }) {
   return (
     <ul aria-label="What the map shows" className="flex flex-wrap gap-x-3 gap-y-1 text-micro text-ink-muted">
       {reach ? (
-        REACH_STRENGTHS.map((strength) => (
-          <li key={strength.level} className="flex basis-full items-center gap-1.5">
-            <span
-              aria-hidden
-              className={`inline-block size-3 shrink-0 rounded-sm border border-[var(--map-range)] ${STRENGTH_SWATCH[strength.level]}`}
-            />
-            <span>
-              <span className="font-medium text-ink">{strength.name}</span>: {strength.about}
-            </span>
-          </li>
-        ))
+        <li className="basis-full" data-testid="reach-key">
+          <span aria-hidden data-testid="reach-bar" className="block h-2.5 rounded-sm" style={{ background: REACH_RAMP_GRADIENT }} />
+          <ul aria-label="Strength, weakest first" className="mt-1 grid grid-cols-3 gap-x-1.5">
+            {ALONG_THE_BAR.map((strength) => (
+              <li key={strength.level} className="border-l border-border-strong pl-1">
+                <span className="block font-medium text-ink">{strength.name}</span>
+                {strength.about}
+              </li>
+            ))}
+          </ul>
+        </li>
       ) : (
         <li className="flex items-center gap-1.5">
           <span aria-hidden className="inline-block size-3 rounded-sm border-2 border-[var(--map-range)] bg-[var(--map-range)]/55" />

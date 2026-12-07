@@ -111,6 +111,23 @@
   --map-range-typical: #a3229a;
   --map-walk: #c8620f;
   /*
+   * A radio's reach on a point's range, by its margin over the weakest usable signal: violet for the weakest through
+   * blue, cyan, green and yellow to orange and red for the strongest, one stop every 5 dB from 0 to 30 dB (weak from
+   * the first, good from a third of the way, strong from two thirds). The owner's choice, from a propagation plot they
+   * use (DESIGN.md, 7 December 2026): the one drawing on the map with a ramp of many hues. Drawn at 60% over the map.
+   * Over the light map's land (#ecefef) at 60% every stop is at least 17 apart from the land in OKLab (×100) and 12.9
+   * in the worst colour-blind simulation (yellow, the lightest; violet 31.0); neighbouring stops 9.1 to 14.8 apart, but
+   * cyan and green only 3.6 in the worst simulation: a rainbow is hard to read with some colour blindness, so the key
+   * names the strengths in words. Light enough in the middle and dark enough at the ends to be told from the land.
+   */
+  --map-reach-1: oklch(0.46 0.2 305);
+  --map-reach-2: oklch(0.57 0.17 258);
+  --map-reach-3: oklch(0.66 0.12 215);
+  --map-reach-4: oklch(0.65 0.17 150);
+  --map-reach-5: oklch(0.78 0.17 90);
+  --map-reach-6: oklch(0.69 0.18 52);
+  --map-reach-7: oklch(0.57 0.21 27);
+  /*
    * The same three in the night style (map-styles.ts), which is dark and red whichever theme the app is in, so they are
    * set once for both. Red only, as everything in that style is; told apart by lightness and form. On the night land
    * (#2b0300): the range's edge 3.2:1 and its 55% wash 1.8:1; the typical-range circle, dashed, the lightest red the
@@ -419,6 +436,15 @@
      grey rings, 24.0 from the walk; 4.3:1 on the land. The night style draws it lighter (map-styles.ts). */
   --map-range-typical: #cc55c4;
   --map-walk: #f08a3c;
+  /* A radio's reach (see the light theme): lighter stops for the dark land (#1c2224). At 60% each is at least 25 apart
+     from the land (19.6 in the worst colour-blind simulation, the red) and 2.2:1; cyan and green 2.6 apart in the worst. */
+  --map-reach-1: oklch(0.6 0.2 305);
+  --map-reach-2: oklch(0.68 0.15 255);
+  --map-reach-3: oklch(0.79 0.12 210);
+  --map-reach-4: oklch(0.77 0.17 150);
+  --map-reach-5: oklch(0.89 0.16 100);
+  --map-reach-6: oklch(0.77 0.16 60);
+  --map-reach-7: oklch(0.67 0.2 28);
 
   /* The games (features/games): see the light theme above. */
   --game-felt: oklch(0.27 0.035 192);

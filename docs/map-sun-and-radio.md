@@ -125,16 +125,30 @@ is assumed of the radio. Both ends are taken to be the same kind of set.
 These are a typical set's figures, not your set's; they are kept together in
 `packages/shared/src/radio-reach.ts` and may be tuned.
 
-With a radio chosen, the shading is graded by strength in three depths of the one green,
-named in the key under the answer:
+With a radio chosen, the ground within reach is coloured by how far the signal is above the
+weakest the set can use, along a ramp from violet for the weakest through blue, cyan, green
+and yellow to orange and red for the strongest (the owner's choice, after a propagation plot
+they use). The colours run smoothly into one another; one colour every 5 dB, from nothing to
+30 dB and more. The key under the answer is a bar of the same colours, weakest at the left,
+with each strength named where it begins:
 
-- **Strong** (deepest): clear, with room to spare (20 dB or more above the weakest signal the
-  set can use).
-- **Good**: should be clear (10 dB or more).
-- **Weak** (lightest): may be scratchy; a few steps can lose it (just above the weakest).
+- **Weak** (violet and blue, from just above the weakest): may be scratchy; a few steps can
+  lose it.
+- **Good** (cyan and green, from 10 dB above it): should be clear.
+- **Strong** (yellow, orange and red, from 20 dB): clear, with room to spare.
 
-Ground left clear is out of reach. One edge is drawn round the outside of the reach, not
-round each strength. Strength is told by depth and by name, never by another colour.
+Ground left clear is out of reach. A faint grey hairline is drawn round the outside of the
+reach, not round each strength, so that it does not fight the colours.
+
+A ramp of many colours is hard to read with some colour blindness: cyan and green, and violet
+and blue, can look much alike. The colours are never the only way to tell: the key names the
+strengths in words, the card gives the share of the ground within reach and at good or
+strong, and **Why this shape** says the strength in words wherever you look along one
+direction.
+
+In the **Night (red)** map style the reach keeps the style's one red, graded by depth instead
+(strong deepest, weak lightest), and the key's bar is the same red at the same depths. On a
+printed map the reach is drawn with the light map's colours, whatever the screen shows.
 
 What is counted: the radio's frequency and power, its aerial and the weakest signal it can
 use, and the shape of the ground between, on an Earth of 4/3 radius: a signal bends over a

@@ -63,7 +63,8 @@ Rules:
 - State is never colour alone: there is always a word, and usually an icon.
 - The map has hues of its own for what is drawn over it, each with one job and never a
   status colour: `map-effect-*` for the nuclear effects, `map-range` (green) for the
-  ground in sight of an aerial, `map-walk` (orange) for the ground a walk reaches. Each
+  ground in sight of an aerial, `map-walk` (orange) for the ground a walk reaches, and
+  `map-reach-*` (a ramp of hues, by the owner's decision below) for a radio's reach. Each
   is checked for colour-blind separation against the map's land and the others it can
   meet (the figures are beside the tokens).
 - A wash over the map is never the only mark of a shape. The range's ground in sight is
@@ -75,13 +76,24 @@ Rules:
   edge is at least 3:1 and the wash 1.9:1 (it was 1.6:1 at 42% with no edge); on the
   dark map's land both are at least 3:1; edge and wash are 15 apart in the worst
   colour-blind simulation. The why view's disc edges its shape the same way.
-- A point's range with a radio chosen grades the same wash by strength, in three depths of
-  `map-range` and no other hue: strong at 80%, good at 48%, weak at 24%, deeper than the
-  ground in sight so the three stand apart, with a hairline edge (0.75 px, no casing) round
-  the outside of the reach only: a reach is many small patches, and the full edge hid the
-  depths (looked at on the owner's ground, 7 December 2026; at 55%, 33% and 17% the three
-  could not be told apart). The key names each depth in words beside a swatch drawn the
-  same way, so strength is never told by colour alone. Not yet looked at outdoors.
+- A point's range with a radio chosen is coloured by strength along a ramp of hues: violet
+  for the weakest through blue, cyan, green and yellow to orange and red for the strongest
+  (`map-reach-1` to `-7`, one stop every 5 dB of margin from 0 to 30 dB, so weak is violet
+  and blue, good cyan and green, strong yellow to red). The owner's decision, 7 December
+  2026, after seeing three depths of green on their own ground and showing a propagation
+  plot they use: "for the radio range, can we have a gradient of colour?" It is the one
+  drawing on the map with a ramp of many hues, and overrides "one hue each" for it alone.
+  Blended between bearings and between the 3 dB steps the answer keeps, so it reads as a
+  gradient, not bands; one opacity, 60%, so names and roads show through. The edge round
+  the outside of the reach is a neutral hairline (`ink-muted`, 0.75 px at 50%, no casing),
+  lighter than the rings: a coloured edge would read as one of the strengths, and on a
+  reach of many small patches a heavier one hid the colours. Each stop is told from the
+  land at 60% on the light and the dark map (the figures are beside the tokens). A rainbow
+  is hard to read with some colour blindness (cyan and green, violet and blue, come close),
+  so strength is never told by colour alone: the key is a bar of the same tokens with Weak,
+  Good and Strong named where each begins and their few words, and the card's figures and
+  "Why this shape" say the same in words. The night style keeps its one red graded by depth
+  (strong 80%, good 48%, weak 24%), its key's bar the same. Not yet looked at outdoors.
 - Round a range, two kinds of line, each told from the wash and edge by form as well as
   colour. The distance rings are thin solid lines in `ink-muted` grey, drawn only out to
   the first ring beyond the furthest ground in sight. The typical range is

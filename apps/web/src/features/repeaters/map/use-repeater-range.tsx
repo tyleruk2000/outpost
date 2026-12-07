@@ -25,7 +25,7 @@ import { type ReactNode, type Ref, useCallback, useEffect, useId, useMemo, useRe
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Segmented, Spinner, Switch } from "@/components/ui/misc";
-import { useShadeColour, useStoredState } from "@/features/maps/hooks";
+import { useReachRamp, useShadeColour, useStoredState } from "@/features/maps/hooks";
 import { readStored } from "@/features/maps/lib/view";
 import type { MapEngine } from "@/features/maps/map/engine";
 import { EMPTY } from "@/features/maps/map/overlays";
@@ -191,6 +191,8 @@ export function useRepeaterRange({
   );
   // The ground in sight, one picture for each range, painted once for each answer and theme.
   const colour = useShadeColour("range");
+  // A point's range with a radio chosen is coloured by its margin along this ramp; null in the night style.
+  const ramp = useReachRamp();
   const pictures = useMemo(
     () =>
       engine && canShade()
@@ -198,12 +200,12 @@ export function useRepeaterRange({
             // The near part of a range still being worked out (to 25 km, then 50 km) is painted coarser: it is replaced
             // within a second or two, and painting it in full took a quarter of a second each time on a laptop.
             const pixels = one.maxMeters < RANGE_MAX_METERS ? 768 : drawn.length > 2 ? 1024 : 1536;
-            const picture = rangeShade(one, colour, pixels);
+            const picture = rangeShade(one, colour, pixels, ramp);
             // The last answer, kept while other heights are worked out: faded, so it reads as not the answer yet.
             return picture ? [dim ? { ...picture, fade: RANGE_STALE_FADE } : picture] : [];
           })
         : [],
-    [engine, drawn, colour],
+    [engine, drawn, colour, ramp],
   );
   useShades(engine, "range", pictures, RANGE_SHADE_OPACITY);
 

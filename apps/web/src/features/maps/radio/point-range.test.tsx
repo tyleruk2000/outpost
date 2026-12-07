@@ -464,15 +464,21 @@ describe("a radio's reach from a point", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/^Typical range about \d+ km; furthest 40 km to the north\.$/)).toBeInTheDocument();
     expect(screen.getByText(/^Typical is the middle of the furthest reach/)).toBeInTheDocument();
-    // The key names the three strengths, deepest first, with a few words each; then the typical range and the rings.
-    const key = screen.getByRole("list", { name: "What the map shows" });
-    expect(Array.from(key.querySelectorAll("li")).map((item) => item.textContent)).toEqual([
-      "Strong: clear, with room to spare",
-      "Good: should be clear",
-      "Weak: may be scratchy; a few steps can lose it",
-      "Typical range",
-      "Distance rings",
+    // The key is a bar of the ramp the map colours the reach by, the three strengths named along it weakest first with a
+    // few words each; then the typical range and the rings.
+    expect(screen.getByTestId("reach-bar")).toBeInTheDocument();
+    const strengths = screen.getByRole("list", { name: "Strength, weakest first" });
+    expect(Array.from(strengths.querySelectorAll("li")).map((item) => item.textContent)).toEqual([
+      "Weakmay be scratchy; a few steps can lose it",
+      "Goodshould be clear",
+      "Strongclear, with room to spare",
     ]);
+    const key = screen.getByRole("list", { name: "What the map shows" });
+    expect(
+      Array.from(key.children)
+        .map((item) => item.textContent)
+        .slice(1),
+    ).toEqual(["Typical range", "Distance rings"]);
     // The map draws the reach: its furthest on each bearing, its typical range, and its shading graded.
     await waitFor(() => expect(latest.outline?.range.reach?.radio).toBe("vhf"));
     expect(latest.outline!.range.bearings[0]!.furthestMeters).toBe(40_000);

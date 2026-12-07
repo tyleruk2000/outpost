@@ -8,7 +8,7 @@ import type { SightRange } from "@outpost/shared";
 import { RANGE_SHADE_OPACITY, rangeShade } from "@/features/repeaters/map/range";
 import { canShade, keepShade, releaseShade, type Shade, type ShadePicture } from "../map/shades";
 
-const painted = new WeakMap<SightRange, { colour: string; shade: Shade | null }>();
+const painted = new WeakMap<SightRange, { colours: string; shade: Shade | null }>();
 
 /** PNG bytes from a picture at once (the print style is built in one go), or null where the page cannot draw one. */
 export function encodeShadeNow(picture: ShadePicture): ArrayBuffer | null {
@@ -34,16 +34,25 @@ export function encodeShadeNow(picture: ShadePicture): ArrayBuffer | null {
   }
 }
 
-/** The shading of each range in `colour`, at the opacity the light map uses, ready for the print style. */
-export function paperShades(ranges: ReadonlyArray<{ range: SightRange }>, colour: string, paint = rangeShade): Shade[] {
+/**
+ * The shading of each range in `colour`, a radio's reach along `ramp` (the light map's `--map-reach-*`, as on screen in
+ * the light theme), at the opacity the light map uses, ready for the print style.
+ */
+export function paperShades(
+  ranges: ReadonlyArray<{ range: SightRange }>,
+  colour: string,
+  ramp: readonly string[] | null = null,
+  paint = rangeShade,
+): Shade[] {
+  const colours = [colour, ...(ramp ?? [])].join();
   return ranges.flatMap(({ range }) => {
     const known = painted.get(range);
-    if (known && known.colour === colour) return known.shade ? [known.shade] : [];
+    if (known && known.colours === colours) return known.shade ? [known.shade] : [];
     if (known?.shade) releaseShade(known.shade.url);
-    const picture = paint(range, colour, 1536);
+    const picture = paint(range, colour, 1536, ramp);
     const png = picture ? encodeShadeNow(picture) : null;
     const shade = picture && png ? { url: keepShade(png), coordinates: picture.coordinates, opacity: RANGE_SHADE_OPACITY } : null;
-    painted.set(range, { colour, shade });
+    painted.set(range, { colours, shade });
     return shade ? [shade] : [];
   });
 }

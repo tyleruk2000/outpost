@@ -58,6 +58,11 @@ export interface MapTheme {
   /** The ground a walk reaches in a set time (token `--map-walk`). */
   walk: string;
   /**
+   * A radio's reach by its margin, weakest to strongest (tokens `--map-reach-1` to `-7`): violet, blue, cyan, green,
+   * yellow, orange, red. Left out, the fallback's for the flavour.
+   */
+  reach?: readonly string[];
+  /**
    * The range, its typical-range circle and the walk as the night style draws them, in its reds (tokens
    * `--map-range-night`, `--map-range-typical-night`, `--map-walk-night`). Left out, the fallback's.
    */

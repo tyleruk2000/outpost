@@ -5,22 +5,28 @@
 import {
   encodeBits,
   encodeReachLevels,
+  encodeReachMargins,
   RANGE_BANDS,
   RANGE_BEARINGS,
   RANGE_SHARE_WITHIN_METERS,
   type RangeRadioId,
   type RoutePoint,
   rangeDistances,
+  reachLevelOf,
+  reachMarginStep,
   type SightRange,
   type SightRangeReach,
   typicalRangeMeters,
 } from "@outpost/shared";
 
-/** A rule for a radio's reach: the level at each place (0 none, 1 weak, 2 good, 3 strong). */
-export interface ReachRule {
-  radio: RangeRadioId;
-  level: (bearingDeg: number, meters: number) => 0 | 1 | 2 | 3;
-}
+/**
+ * A rule for a radio's reach: the level at each place (0 none, 1 weak, 2 good, 3 strong), as an answer from before the
+ * margins were given (no `margins`); or the margin at each place in dB, the levels and the margins both from it, as the
+ * server gives them now.
+ */
+export type ReachRule =
+  | { radio: RangeRadioId; level: (bearingDeg: number, meters: number) => 0 | 1 | 2 | 3; margin?: undefined }
+  | { radio: RangeRadioId; margin: (bearingDeg: number, meters: number) => number; level?: undefined };
 
 /**
  * By default the ground is in sight to 18 km all round, the smooth-Earth horizon for 10 m and 1.5 m. `unknownFrom` is
@@ -77,6 +83,7 @@ export function rangeFixture(
   const distances = rangeDistances();
   const bits = new Uint8Array(Math.ceil((RANGE_BEARINGS * distances.length) / 8));
   const levels = new Uint8Array(RANGE_BEARINGS * distances.length);
+  const margins = new Uint8Array(RANGE_BEARINGS * distances.length);
   const reachFurthest: number[] = [];
   const within = RANGE_SHARE_WITHIN_METERS.map((meters) => ({ meters, seen: 0, known: 0, weak: 0, good: 0 }));
   const bearings = Array.from({ length: RANGE_BEARINGS }, (_, b) => {
@@ -89,8 +96,10 @@ export function rangeFixture(
       if (d >= end) return;
       lastKnown = d;
       const inSight = seen(bearingDeg, d);
-      const level = reach ? reach.level(bearingDeg, d) : 0;
+      const margin = reach?.margin ? reach.margin(bearingDeg, d) : Number.NaN;
+      const level = reach?.margin ? reachLevelOf(margin) : reach ? reach.level(bearingDeg, d) : 0;
       levels[b * distances.length + i] = level;
+      margins[b * distances.length + i] = reachMarginStep(margin);
       if (level > 0) reachedTo = d;
       const weight = d * ((distances[i + 1] ?? d) - (distances[i - 1] ?? 0));
       for (const share of within) {
@@ -117,6 +126,7 @@ export function rangeFixture(
     ? {
         radio: reach.radio,
         levels: encodeReachLevels(levels),
+        ...(reach.margin ? { margins: encodeReachMargins(margins), marginStepDb: 3 as const } : {}),
         shares: within.map((share) => ({
           withinMeters: share.meters,
           share: share.known > 0 ? share.weak / share.known : null,
