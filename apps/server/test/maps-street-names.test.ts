@@ -15,7 +15,8 @@ import { haversineMeters, type MapDataResponse, type OsNamesCheck, type PlaceSea
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DownloadRow, InstallContext } from "../src/modules/downloads/types.ts";
 import { SAME_STREET_FLOOR_METERS } from "../src/modules/maps/places.ts";
-import { readStreets, type StreetRow } from "../src/modules/maps/street-names-read.ts";
+import type { StreetRow } from "../src/modules/maps/street-names-read.ts";
+import { readStreetsInWorker as readStreets } from "../src/modules/maps/street-names-worker.ts";
 import { waitFor } from "./fixtures/downloads/file-server.ts";
 import { createGeofabrikStandIn } from "./fixtures/layers/geofabrik-stand-in.ts";
 import { createOsNamesStandIn, type OsNamesStandIn } from "./fixtures/maps/os-names-sample.ts";
@@ -75,6 +76,48 @@ describe("reading the streets of a source file", () => {
         .sort(),
     ).toEqual(["Ffordd y Llyn", "Old Lake Lane", "Waterhead Road"]);
     expect(rows.find((row) => row.name === "Stock Ghyll Path")?.highway).toBe("footway");
+  });
+
+  it("finishes even when the server runs in Node watch mode", async () => {
+    const original = process.execArgv;
+    process.execArgv = [...original, "--watch"];
+    try {
+      expect((await readAll(streetNamesPbf())).rows).toHaveLength(8);
+    } finally {
+      process.execArgv = original;
+    }
+  });
+
+  it("stops when the consumer fails instead of continuing to send batches", async () => {
+    const file = path.join(tempDir("outpost-streets-"), "sample.osm.pbf");
+    fs.writeFileSync(file, streetNamesPbf());
+    let batches = 0;
+    await expect(
+      readStreets(file, {
+        batch: 1,
+        onStreets: async () => {
+          batches += 1;
+          throw new Error("Database refused the batch");
+        },
+      }),
+    ).rejects.toThrow("Database refused the batch");
+    expect(batches).toBe(1);
+  });
+
+  it("cancels a read while a batch is waiting for the database", async () => {
+    const file = path.join(tempDir("outpost-streets-"), "sample.osm.pbf");
+    fs.writeFileSync(file, streetNamesPbf());
+    const controller = new AbortController();
+    await expect(
+      readStreets(file, {
+        signal: controller.signal,
+        batch: 1,
+        onStreets: () => {
+          controller.abort(new Error("Read cancelled"));
+          return new Promise<void>(() => {});
+        },
+      }),
+    ).rejects.toThrow("Read cancelled");
   });
 
   it("refuses a file that is not OpenStreetMap's", async () => {

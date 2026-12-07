@@ -162,6 +162,27 @@ Before that it was measured on a made-up file shaped like a country's (400,000 s
 by about 330 MB. The size shown before a read ("up to 280 MB" for the United Kingdom) is
 0.12 of the source file's size, a little over what the Pi's read came to.
 
+A follow-up on 7 December 2026 reproduced retention without SQLite: a synthetic
+400,000-street file read on the Mac took the parent process from 262 MB RSS to
+417 MB after a one-second idle period (398 MB after forced garbage collection).
+The same run with a disposable reader process went from 255 MB to 277 MB after
+idle (277 MB after collection). These are parent-process figures, not total peak
+memory including the child, and use a different fixture from the earlier benchmark.
+SQLite is not needed to reproduce this retention; its configured page cache is
+32 MB. A worker thread released its heap but still retained allocator memory in
+this experiment, so imports now use a separate process that exits. It passes one
+batch at a time, waiting for the server to write it before continuing. Cancellation
+and write failures stop the reader and preserve the existing list. A full UK
+before/after measurement using the UK file has not yet been repeated.
+
+The same synthetic 400,000-street fixture, bundled as production is, was also run
+on the Raspberry Pi 5 in its Outpost container (Node 26.14.0), without opening the
+live database. The old reader took 3.86 s: RSS 69.8 MB before, 285.8 MB peak,
+271.7 MB after idle, 247.5 MB after forced collection. The separate reader took
+4.79 s: parent RSS 69.8 MB before and 78.8 MB peak/after idle/after collection.
+The child's memory is not included in that parent peak; the improvement is memory
+returned after reading, not a claim of lower combined peak usage.
+
 ## Place names for Great Britain
 
 Adding the **Map** for the United Kingdom on **Offline maps** adds Ordnance Survey's OS Open

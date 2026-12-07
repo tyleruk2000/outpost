@@ -6,15 +6,16 @@
  * It asks the server once a person presses for it (`GET /api/maps/relay`), which reads the two places' viewsheds
  * together; see the server's relay.ts.
  */
-import type { RelayCandidate, RelayPlan } from "@outpost/shared";
+import { isRangeRadioId, RANGE_RADIOS, type ReachSurroundings, type RelayCandidate, type RelayPlan } from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { Segmented, Spinner } from "@/components/ui/misc";
-import { RANGE_SHADE_OPACITY, rangeShade } from "@/features/repeaters/map/range";
+import { Field } from "@/components/ui/input";
+import { Segmented, Select, Spinner } from "@/components/ui/misc";
+import { RANGE_SHADE_OPACITY, rangeShade, SURROUNDINGS_CHOICES } from "@/features/repeaters/map/range";
 import { api, errorMessage } from "@/lib/api";
 import { cn, formatNumber as formatDecimal } from "@/lib/utils";
 import { useShadeColour, useStoredState } from "../hooks";
@@ -94,9 +95,19 @@ export function RelaySection({
   heightB: number;
 }) {
   const [relayHeight, setRelayHeight] = useStoredState(RELAY_KEY, isRelayHeight, RELAY_DEFAULT_METERS);
+  const [radio, setRadio] = useState("vhf");
+  const [surroundings, setSurroundings] = useState<ReachSurroundings>("open");
+  const radioMode = isRangeRadioId(radio);
   const [order, setOrder] = useState<RelayOrder>("height");
   const [chosen, setChosen] = useState<number | null>(null);
-  const question = { a: text(from), b: text(to), aHeight: String(heightA), bHeight: String(heightB), relay: String(relayHeight) };
+  const question = {
+    a: text(from),
+    b: text(to),
+    aHeight: String(heightA),
+    bHeight: String(heightB),
+    relay: String(relayHeight),
+    ...(radioMode ? { radio, surroundings } : {}),
+  };
   const key = JSON.stringify(question);
   // Asked only when pressed; a new question (another end, another height) waits for the next press.
   const [asked, setAsked] = useState<string | null>(null);
@@ -129,10 +140,28 @@ export function RelaySection({
           A relay between A and B
         </h3>
         <p className="text-small text-ink-muted">
-          High ground in sight of both, where a relay could stand: worked out from the ground each can see over the terrain, out to 100 km
-          from each.
+          Ground both ends can reach, where a relay could stand, out to 100 km from each. With a radio selected, all three sets are assumed
+          to be the same kind.
         </p>
       </div>
+      <Field label="Radio">
+        {(ids) => (
+          <Select
+            {...ids}
+            value={radio}
+            onChange={setRadio}
+            options={[
+              { value: "sight", label: "Line of sight only" },
+              ...RANGE_RADIOS.map((each) => ({ value: each.id as string, label: each.name })),
+            ]}
+          />
+        )}
+      </Field>
+      {radioMode ? (
+        <Field label="Surroundings at the relay">
+          {(ids) => <Select {...ids} value={surroundings} onChange={setSurroundings} options={[...SURROUNDINGS_CHOICES]} />}
+        </Field>
+      ) : null}
       <div className="flex flex-wrap items-end gap-2.5">
         <div className="w-40">
           <NumberField label="Relay aerial" value={relayHeight} min={0} max={1000} unit="m" onChange={setRelayHeight} />
@@ -144,7 +173,7 @@ export function RelaySection({
           }}
           disabled={asked === key && plan.isFetching}
         >
-          Find high ground in sight of both
+          Find ground both ends can reach
         </Button>
       </div>
 
@@ -175,13 +204,13 @@ export function RelaySection({
           </p>
         ) : shown && listed.length === 0 ? (
           <p className="text-small text-ink">
-            No ground within reach is in sight of both with these heights. A taller aerial at either end or at the relay may find some.
+            No ground is within reach of both with these settings. A taller aerial at either end or at the relay may find some.
           </p>
         ) : shown ? (
           <>
             <p className="text-small text-ink">
-              {listed.length === 1 ? "One place" : `${formatDecimal(listed.length)} places`} in sight of both, shaded green on the map with
-              the rest of the ground in sight of both. Choose one to see its lines of sight to A and B.
+              {listed.length === 1 ? "One place" : `${formatDecimal(listed.length)} places`} within reach of both, shaded green on the map
+              with the rest of the ground within reach of both. Choose one to see its links to A and B.
               {shown.coverage === "partial" ? " Terrain covers only part of the area, so there may be more." : ""}
             </p>
             <Segmented label="Order" value={order} onChange={setOrder} options={ORDER_OPTIONS} />
@@ -214,8 +243,8 @@ export function RelaySection({
               ))}
             </ol>
             <p className="text-small text-ink-muted">
-              Line of sight only, for a relay aerial {formatHeight(relayHeight)} above the ground, as the estimated range works it out: no
-              woods, buildings, power or band. Check a place with the line-of-sight tool before relying on it.
+              {radioMode ? "Estimated radio reach" : "Line of sight only"}, for a relay aerial {formatHeight(relayHeight)} above the ground.
+              This is an estimate, not a promise of a working link. Check both paths and try the radios before relying on a place.
             </p>
           </>
         ) : null}

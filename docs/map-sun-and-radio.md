@@ -79,9 +79,13 @@ Distance, bearings both ways, each end's locator, and the answer:
 | No terrain here | None installed along the path. |
 
 The side view shows the ground, the ray and the Fresnel zone; move along it for the figures
-at each point. If the ends cannot see each other, **Find high ground in sight of both**
-shades the ground in sight of both and lists up to eight high and eight near places for a
-relay (ends up to 200 km apart).
+at each point. If the ends cannot see each other, **Find ground both ends can reach**
+shades the ground reachable from both ends and lists up to eight high and eight near
+places for a relay (ends up to 200 km apart). Choose the same radio models as the
+point-range tool, or Line of sight only, plus the surroundings at the relay. Both
+links must be usable; the binary shading does not claim a signal strength. All three
+sets are assumed to be the same kind. This remains an estimate: check both paths
+and try the radios before relying on a site.
 
 ### The sums
 

@@ -23,7 +23,9 @@ import { yieldToEventLoop } from "../../core/event-loop.ts";
 import { newId } from "../../core/ids.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
 import type { CollectionRow } from "../collections/service.ts";
-import { PATH_HIGHWAYS, readStreets, type StreetRow } from "./street-names-read.ts";
+import { PATH_HIGHWAYS, type StreetRow } from "./street-names-read.ts";
+
+import { readStreetsInWorker } from "./street-names-worker.ts";
 
 export const OSM_STREET_CODE_PREFIX = "osm:";
 const DELETE_BATCH = 5_000;
@@ -135,7 +137,7 @@ export function createStreetNames(ctx: AppContext): StreetNamesService {
       let count = 0;
       let textBytes = 0;
       try {
-        const result = await readStreets(input.filePath, {
+        const result = await readStreetsInWorker(input.filePath, {
           signal: input.signal,
           progress: (current, total, message) => input.progress(current, total, message),
           onStreets: async (rows) => {

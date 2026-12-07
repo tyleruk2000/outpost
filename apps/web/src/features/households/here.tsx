@@ -148,7 +148,10 @@ function MapChooser({
                     <span className="font-medium">{place.name}</span>
                     <span className="text-ink-muted">
                       {" "}
-                      · {[place.kindLabel, place.source === "os" ? place.admin1 : null, place.country].filter(Boolean).join(", ")}
+                      ·{" "}
+                      {[place.kindLabel, place.source === "os" || place.source === "osm" ? place.admin1 : null, place.country]
+                        .filter(Boolean)
+                        .join(", ")}
                     </span>
                   </span>
                 </button>

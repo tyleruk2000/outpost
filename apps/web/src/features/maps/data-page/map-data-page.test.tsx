@@ -2005,10 +2005,10 @@ describe("street names from OpenStreetMap", () => {
     serve(ukWith([], { extract: [kept] }), {
       ...whereUk,
       "GET /api/reference/regions": {
-        held: true,
+        held: false,
         readAt: 1,
         source: "x",
-        regions: [{ id: "united-kingdom", name: "United Kingdom", country: "GB", parent: null, depth: 0 }],
+        regions: [],
         suggested: [],
       },
       "POST /api/maps/data/add": { countryFile: { source: "kept" }, downloadIds: [], taskIds: ["t1"] },
@@ -2024,8 +2024,10 @@ describe("street names from OpenStreetMap", () => {
     const tick = within(dialog).getByRole("checkbox", { name: "Street names from OpenStreetMap" });
     expect(tick).toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: /^Routes/ })).not.toBeChecked();
-    await user.click(within(dialog).getByRole("button", { name: "Check size" }));
+    expect(within(dialog).queryByRole("button", { name: "Check size" })).not.toBeInTheDocument();
     await within(dialog).findByRole("button", { name: "Build from the kept file" });
+    expect(postedTimes("/api/reference/regions")).toBe(0);
+    expect(postedTimes("/api/reference/estimate")).toBe(0);
     // Worked out from the kept file's size before anything is read.
     expect(tick).toHaveAccessibleDescription(/up to \d+(\.\d+)? MB/);
     expect(within(dialog).getByText(/^Street names are kept in Outpost's own data/)).toBeInTheDocument();
@@ -2306,15 +2308,15 @@ describe("arriving from the map's Layers, and what a folded row holds", () => {
     const rows = await screen.findByRole("list", { name: "Places" });
     const uk = rows.querySelector<HTMLElement>('[data-place="country:GB"]')!;
     const words = uk.querySelector<HTMLElement>('[data-part="held-kinds"]')!;
-    expect(words).toHaveTextContent("Food and supplies, police, fire and ambulance and 4 more");
+    expect(words).toHaveTextContent("Food and supplies; police, fire and ambulance; 4 more");
     expect(words).toHaveClass("max-md:truncate");
-    expect(words).toHaveAttribute("title", "Food and supplies, police, fire and ambulance and 4 more");
+    expect(words).toHaveAttribute("title", "Food and supplies; police, fire and ambulance; 4 more");
     // Read with the row's button, after its name.
     expect(within(uk).getByRole("button", { name: /^United Kingdom.*Nearby places held:\s*Food and supplies/ })).toBeInTheDocument();
     const world = rows.querySelector<HTMLElement>('[data-place="world"]')!;
     // Its note shares the line.
     expect(world.querySelector('[data-part="held-kinds"]')).toHaveTextContent(
-      /^Everywhere, at less detail · .*Airports and airfields, nuclear power stations and research reactors and country boundaries$/,
+      /^Everywhere, at less detail · .*Airports and airfields; nuclear power stations and research reactors; country boundaries$/,
     );
     // A place holding no nearby places says nothing of them.
     expect(rows.querySelector('[data-place="country:FR"] [data-part="held-kinds"]')).toBeNull();

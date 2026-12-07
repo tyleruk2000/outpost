@@ -12,7 +12,10 @@ import {
   encodeBits,
   haversineMeters,
   initialBearingDeg,
+  RANGE_RADIO_IDS,
   RANGE_SHARE_WITHIN_METERS,
+  REACH_FAR_ENDS,
+  REACH_SURROUNDINGS,
   RELAY_MOST,
   type RelayCandidate,
   type RelayPlan,
@@ -38,6 +41,9 @@ export const relayQuery = z.object({
   aHeight: height("aHeight"),
   bHeight: height("bHeight"),
   relay: height("relay"),
+  radio: z.enum(RANGE_RADIO_IDS).optional(),
+  far: z.enum(REACH_FAR_ENDS).optional(),
+  surroundings: z.enum(REACH_SURROUNDINGS).optional(),
 });
 
 /** The two ends must be within twice the reach of a range of each other, or no ground could be in sight of both. */
@@ -45,6 +51,7 @@ const MOST_APART_METERS = 200_000;
 
 const isSeen = (shed: Viewshed, bearing: number, index: number) => {
   const bit = bearing * shed.distances.length + index;
+  if (shed.levels) return (shed.levels[bit] ?? 0) > 0;
   return ((shed.bits[bit >> 3]! >> (bit & 7)) & 1) === 1;
 };
 
@@ -80,13 +87,14 @@ function pick(cells: RelayCandidate[], order: (a: RelayCandidate, b: RelayCandid
 export type RelayPlanner = (query: z.infer<typeof relayQuery>) => Promise<RelayPlan>;
 
 export function createRelayPlanner(ranger: SightRanger): RelayPlanner {
-  return async ({ a, b, aHeight, bHeight, relay }) => {
+  return async ({ a, b, aHeight, bHeight, relay, radio, far, surroundings }) => {
     const distanceMeters = Math.round(haversineMeters(a.lat, a.lon, b.lat, b.lon));
     if (distanceMeters > MOST_APART_METERS)
       throw badRequest(`A and B are ${Math.round(distanceMeters / 1000)} km apart: a relay can be found for places up to 200 km apart.`);
     // One after the other: each reads many tiles, and the second is quicker for the first's tiles still decoded.
-    const fromA = await ranger.viewshed(a, aHeight, relay);
-    const fromB = await ranger.viewshed(b, bHeight, relay);
+    const options = radio ? { radio, ...(far ? { far } : {}), ...(surroundings ? { surroundings } : {}) } : {};
+    const fromA = await ranger.viewshed(a, aHeight, relay, options);
+    const fromB = await ranger.viewshed(b, bHeight, relay, options);
     const base = { a, b, aMeters: aHeight, bMeters: bHeight, relayMeters: relay, distanceMeters };
     if (fromA.range.coverage === "none" || fromB.range.coverage === "none")
       return { ...base, coverage: "none", both: null, candidates: [] };
@@ -128,11 +136,13 @@ export function createRelayPlanner(ranger: SightRanger): RelayPlanner {
     const named = [...highest];
     for (const cell of nearest) if (!named.some((other) => other.at.lat === cell.at.lat && other.at.lon === cell.at.lon)) named.push(cell);
 
+    // The intersection is binary; do not attach A's uncombined signal strengths.
+    const { reach: _reach, ...range } = fromA.range;
     return {
       ...base,
       coverage: fromA.range.coverage === "terrain" && fromB.range.coverage === "terrain" ? "terrain" : "partial",
       both: {
-        ...fromA.range,
+        ...range,
         seen: encodeBits(bits),
         bearings,
         typicalMeters: typicalRangeMeters(bearings),

@@ -938,7 +938,22 @@ function Flow({
       others,
     });
   const signature = signatureOf(split);
-  const found = sizes?.key === signature ? sizes.sizes : null;
+  // A kept file supplies both the data and its size. Do not ask the sources, even
+  // when their region list has not been kept.
+  const localFiles = countries.flatMap(filesOf);
+  const localOnly =
+    fromFile &&
+    countries.length === places.length &&
+    countries.every((place) => filesOf(place).length > 0) &&
+    localFiles.every((id) => keptFor(id) !== null) &&
+    !ticks.has("map") &&
+    !ticks.has("imagery") &&
+    others.length === 0;
+  const found: Sizes | null = localOnly
+    ? { map: {}, file: Object.fromEntries(localFiles.map((id) => [id, null])), names: null, hosts: [], regions: regionList, others: [] }
+    : sizes?.key === signature
+      ? sizes.sizes
+      : null;
 
   const checkSize = async () => {
     setChecking(true);

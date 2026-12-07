@@ -17,6 +17,7 @@
  */
 import type { Bbox, SatelliteElements } from "@outpost/shared";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/misc";
 import { useHome } from "@/features/households/home";
@@ -422,6 +423,13 @@ export function SatellitesLayerPanel({ layer }: { layer: ReturnType<typeof useSa
         </label>
         <Switch id={id} checked={layer.on} onCheckedChange={layer.setOn} />
       </div>
+      <p className="text-small text-ink-muted">
+        From the orbital elements kept in{" "}
+        <Link to="/radio/satellites" className="text-primary underline underline-offset-2">
+          Radio, under Satellites
+        </Link>
+        .
+      </p>
       {layer.on ? (
         <p className="text-small text-ink-muted">
           Amateur satellites and crewed stations where they are now, worked out from the kept elements. A dashed ring is the ground that can

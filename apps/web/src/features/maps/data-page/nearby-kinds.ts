@@ -595,6 +595,6 @@ export function heldKindsText(place: MapDataPlace): string | null {
   const names = [...named]
     .sort((a, b) => count(b) - count(a))
     .map((line, index) => (index === 0 ? line.kind.name : line.kind.name.charAt(0).toLowerCase() + line.kind.name.slice(1)));
-  const words = names.length <= 3 ? andWords(names) : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  const words = names.length <= 3 ? names.join("; ") : `${names.slice(0, 2).join("; ")}; ${names.length - 2} more`;
   return whole.length > 0 ? words : `In part: ${words.charAt(0).toLowerCase()}${words.slice(1)}`;
 }
