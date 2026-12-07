@@ -104,6 +104,10 @@ worked out from the source file's size ("up to 120 MB"): nothing more is downloa
 Wikidata and the Overpass servers ask to be told what is asking: tick **Send Outpost's name
 to …** (the name is shown word for word); nothing is asked of them until you do.
 
+To see or change what a place holds, open its row (press its name): under **Nearby places**
+every kind held is named, and **Add more kinds** opens Add a place for that place with Nearby
+places ticked, the kinds held marked **Held**. A kind is not removed on its own.
+
 Nearby places are updated and removed with the rest of the place: **Update** and **Remove…**
 in its **⋯** menu. A set from its own source is checked with **Check**, then **Update**.
 

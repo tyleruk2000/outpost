@@ -1015,6 +1015,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Offline maps says which nearby places a place holds, and adds more from the row.** An
+  opened row named three kinds "and 3 more" and offered only Update and Remove, so there was
+  no telling that hospitals were held nor where to add rights of way. Under **Nearby places**
+  it now names every kind held, with **Add more kinds**, which opens Add a place for that
+  place with Nearby places ticked. Asked for by the owner.
+
 - **A message over an open sheet or dialog can be closed.** A dialog takes presses away
   from everything outside it, and messages stand outside every dialog though they are drawn
   over them: with the Layers sheet open on a phone, a finger on a message's ✕ (location

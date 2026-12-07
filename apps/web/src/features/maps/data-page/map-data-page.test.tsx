@@ -266,6 +266,42 @@ describe("Offline maps", () => {
     expect(details).toHaveTextContent(/Source file/);
   });
 
+  it("names every kind of nearby place a country holds where the row is opened, and adds more kinds from there", async () => {
+    const user = userEvent.setup();
+    serve(
+      mapData({
+        countries: [
+          country("FR", "France", {
+            map: [item({ key: "fr", collectionId: "fr", title: "France" })],
+            places: [
+              item({
+                key: "pack:fr",
+                kind: "places",
+                title: "France: nearby places",
+                collectionId: null,
+                packId: "fr",
+                count: 89_326,
+                layers: ["food", "emergency", "hospitals", "military", "shelters", "nuclear"],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: /^France/ }));
+    const details = screen.getByRole("region", { name: "France in detail" });
+    // The line of facts keeps to three and a count; under it every kind is named, those with commas of their own kept apart.
+    expect(details).toHaveTextContent(/hospitals and 3 more/);
+    expect(details).toHaveTextContent(
+      "Kinds held: food and supplies; police, fire and ambulance; hospitals; military sites; shelters and assembly points; nuclear facilities.",
+    );
+    await user.click(within(details).getByRole("button", { name: "Add more kinds" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    await within(dialog).findByRole("heading", { name: "What for France?" });
+    expect(within(dialog).getByRole("checkbox", { name: /^Nearby places/ })).toBeChecked();
+  });
+
   it("offers a drawn area its nearby places, opening Add a place for the same box with Nearby places ticked", async () => {
     const user = userEvent.setup();
     serve(

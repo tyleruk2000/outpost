@@ -37,6 +37,7 @@ import {
   bundleStateText,
   isHere,
   KIND_NAMES,
+  kindsHeldText,
   notKeptLine,
   overAYearOld,
   readyFacts,
@@ -367,6 +368,7 @@ export function PlaceRow({ place, context }: { place: MapDataPlace; context: Row
 function BundleDetail({ place, bundle, context }: { place: MapDataPlace; bundle: MapDataBundle; context: RowContext }) {
   const items = place.items.filter((item) => bundle.items.includes(item.key));
   const download = downloadOf(place, bundle, context.downloads);
+  const kinds = kindsHeldText(items);
   return (
     <div className="grid gap-2 md:grid-cols-[10rem_minmax(0,1fr)] md:gap-x-6">
       <h4 className="text-small font-semibold text-ink">{BUNDLE_NAMES[bundle.kind]}</h4>
@@ -390,6 +392,19 @@ function BundleDetail({ place, bundle, context }: { place: MapDataPlace; bundle:
         {items.map((item) => (
           <ItemState key={item.key} item={item} context={context} title={itemTitle(item)} />
         ))}
+        {/* What is held is changed where it is read: every kind named, and Add a place opened here with Nearby places ticked. */}
+        {bundle.kind === "nearby" && bundle.state !== "none" && !isUnderWay(bundle) ? (
+          <p className="text-small text-ink-muted">
+            {kinds ? <>{kinds} </> : null}
+            <button
+              type="button"
+              onClick={() => context.onAdd(place, bundle.kind)}
+              className="text-primary underline decoration-1 underline-offset-2"
+            >
+              Add more kinds
+            </button>
+          </p>
+        ) : null}
       </div>
     </div>
   );

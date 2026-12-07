@@ -67,8 +67,11 @@ export function overAYearOld(date: string | null | undefined, now = Date.now()):
   return Number.isFinite(time) && now - time > YEAR_MS;
 }
 
+/** The most kinds a line of facts names before it counts the rest (`layersText`). */
+const KINDS_IN_A_LINE = 3;
+
 /** "Hospitals, shelters, food and 3 more", from a pack's layers. */
-export function layersText(layers: string[], shown = 3): string {
+export function layersText(layers: string[], shown = KINDS_IN_A_LINE): string {
   const names = layers.map((layer) => {
     const label = (REFERENCE_LAYER_INFO as Record<string, { label: string } | undefined>)[layer]?.label ?? layer;
     return label.toLowerCase();
@@ -83,6 +86,21 @@ export function layersText(layers: string[], shown = 3): string {
         ? first[0]!
         : `${first.slice(0, -1).join(", ")} and ${first.at(-1)}`;
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * Every kind of nearby place these hold, for under the lines of facts, where one of them cut its kinds short ("and 3
+ * more"): "Kinds held: food and supplies; police, fire and ambulance; hospitals." Semicolons, since a kind's name can
+ * have commas of its own. Null where every line already names all of its kinds.
+ */
+export function kindsHeldText(items: ReadonlyArray<Pick<MapDataItem, "kind" | "layers">>): string | null {
+  const places = items.filter((item) => item.kind === "places");
+  if (!places.some((item) => item.layers.length > KINDS_IN_A_LINE)) return null;
+  const names = [...new Set(places.flatMap((item) => item.layers))].map((layer) => {
+    const label = (REFERENCE_LAYER_INFO as Record<string, { label: string } | undefined>)[layer]?.label ?? layer;
+    return label.toLowerCase();
+  });
+  return `Kinds held: ${names.join("; ")}.`;
 }
 
 /** The facts of something that is here: what it holds, how big, where, and the day its data is from. */
