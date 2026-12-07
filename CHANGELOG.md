@@ -1013,6 +1013,17 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Started on a Node older than 26, Outpost says so and stops** ("Outpost needs Node 26
+  or later; this is Node 24.15.0…"), before anything is opened. It used to start without a
+  word and then go wrong in ways that did not say why.
+- **Stopping no longer leaves `outpost.db-wal` and `outpost.db-shm` behind** because of a
+  worker thread told to stop as the server stopped (the map layers' count, the database's
+  measure), which could open the database after the server had closed it. The server now waits for such workers, for
+  two seconds at most, before it closes its own connection.
+- **The walking and cycling service's script reads its fields without `mapfile -d`**, and
+  where it reads the memory left from can be set (`VALHALLA_MEMINFO`), so its tests run on
+  macOS as well; nothing changes in the container.
+
 - Kiwix could serve an empty catalogue for days while it answered, its container was
   healthy and Outpost called every reference collection ready, so the reader said "Page not
   found" and the dictionary suggested nothing. A network share that missed its check at
@@ -1373,6 +1384,16 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   check has passed.
 - **A query parameter given twice is answered with a plain 400**, not a server error, on
   browsing storage, looking at a drive, and searching a reference collection.
+- **On macOS, the guards against a link swapped in for a file hold as they do on Linux.**
+  Two did not there. A file opened from a storage location to be read (a map layer, a
+  roads file, a reference archive, a release file) was opened and checked, then read again
+  by its name, so a link put at that name after the check was followed, to any file
+  Outpost's user can read; it is now read through what was opened (`/.vol` on APFS and
+  HFS+; on exFAT, FAT and network shares, a second open checked to be the same file). And
+  putting a file back at its own name after a refused move made, when a link had been
+  swapped in for it, a second name for what the link led to (a hard link on macOS follows
+  a link; on Linux it does not): a link is now put back as a link. Both needed someone
+  able to write to the storage location. Linux and the Docker image were not affected.
 - **A file added to the library from a folder is not kept if something is swapped in for it
   at the last moment.** A person's own file moved in, or recorded where it is, is checked by
   its name once it has been moved or recorded. What was swapped in is put back at its old
