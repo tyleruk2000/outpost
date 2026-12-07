@@ -94,7 +94,8 @@ export async function verifyFile(file: string, signatureText: string, key: Publi
   if (signature.algorithm !== "ED")
     throw new SignatureError("Large files must be signed in minisign's hashed form (minisign -S makes it).");
   const hash = crypto.createHash("blake2b512");
-  await pipeline(fs.createReadStream(file), hash);
+  // From a given position, so a file opened more than once is read from its start each time (see openFollowingLinks).
+  await pipeline(fs.createReadStream(file, { start: 0 }), hash);
   return check(signature, key, hash.digest());
 }
 

@@ -55,6 +55,13 @@ const APP_CSP = [
 export const DRAIN_LIMIT_MS = 3_000;
 
 /**
+ * How long a stop waits for worker threads that have the database open to exit. One told to
+ * stop is gone in milliseconds; one in the middle of a long step of SQLite's (a check, a
+ * rewrite) ends when that step does, which a stop does not wait for.
+ */
+export const WORKERS_LIMIT_MS = 2_000;
+
+/**
  * How long a browser may keep the map's fonts and icons without asking again. The icons'
  * folder is named for their version (`sprites/v4/`), and a new version is a new folder, so
  * they are kept for good. The fonts are fetched at one pinned commit and change only when
@@ -281,7 +288,15 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
     for (const close of ctx.onClose.reverse()) await close();
     // Workers told to stop just now (a count, a measure) still have the database open on connections
     // of their own until they exit: closed after them, the server's is the last, and takes the -wal and -shm with it.
-    await sqliteWorkersExited(config.dataDir);
+    // Not for long: a stop that hangs is worse than one that leaves those two files (core/stop.ts).
+    let waited: NodeJS.Timeout | undefined;
+    const ranOut = new Promise<"ran out">((resolve) => {
+      waited = setTimeout(() => resolve("ran out"), WORKERS_LIMIT_MS);
+    });
+    if ((await Promise.race([sqliteWorkersExited(config.dataDir), ranOut])) === "ran out") {
+      app.log.warn("a database worker was still running when the time to stop ran out; the server's connection is closed without it");
+    }
+    clearTimeout(waited);
     // What SQLite learnt about the queries asked of it is kept for the next start; closing
     // then copies the write-ahead log into the database and removes it.
     try {

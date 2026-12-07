@@ -83,7 +83,7 @@ export function readGeofabrikIndex(text: string, base = GEOFABRIK_BASE): IndexEn
 
 export async function md5File(filePath: string, signal?: AbortSignal): Promise<string> {
   const hash = crypto.createHash("md5");
-  for await (const chunk of fs.createReadStream(filePath, { highWaterMark: 1 << 20, signal })) hash.update(chunk as Buffer);
+  for await (const chunk of fs.createReadStream(filePath, { start: 0, highWaterMark: 1 << 20, signal })) hash.update(chunk as Buffer);
   return hash.digest("hex");
 }
 
