@@ -68,15 +68,16 @@ Each guide, also inside Outpost under **Help**, says what a feature does and doe
 | Feature | What it does |
 | --- | --- |
 | [The map](docs/maps.md) | On a phone, a search bar, the map and a sheet, with **Layers** and **Tools**; on a computer, Directions at the head of the panel beside the map. Back closes the last thing opened. |
-| [Offline maps](docs/map-data.md) | **Add a place** (a country, part of one or an area you draw), tick Map, Routes, Nearby places or Walking and cycling, and see the size before anything downloads. One row a place, updated from there: opened, it lists each kind held with its size and its own **Remove**, and **Change detail** fetches a place's map again at more or less detail. A folded row names the kinds it holds. It says what each set covers (the whole place, a part of it or a drawn area) and will not fetch the same thing twice. Routes can also be built from a source file you already hold. |
+| [Offline maps](docs/map-data.md) | **Add a place** (a country, part of one or an area you draw), tick Map, Routes, Nearby places or Walking and cycling, and see the size before anything downloads. One row a place, updated from there: opened, it lists each kind held with its size and its own **Remove**, and **Change detail** fetches a place's map again at more or less detail. A folded row names the kinds it holds, separated by semicolons. It says what each set covers (the whole place, a part of it or a drawn area) and will not fetch the same thing twice. Routes and street names can also be built from a source file you already hold. When everything selected comes from kept files, **Build from the kept file** is offered directly, with a local size estimate and no request to a map source. |
 | [Terrain and contours](docs/map-styles.md) | Every map comes with its hills: hill shading, contour lines and the height of the ground, in metres or feet. |
 | [Places and routes](docs/map-routes.md) | Saved places; routes drawn with distance, ascent and profile; GPX, KML, KMZ and GeoJSON in, GPX out. |
 | [Directions](docs/road-routes.md) | Drive, Door to door, Walk or Cycle, worked out on this device and written as you would write it down: the road, the place on the signs, the junctions, the ferry or tunnel. Planned as soon as both ends are known; the last places chosen are kept on the device. Says which country still needs its roads. A printable route card and a plain-text copy. |
 | [Reachable from here](docs/map-getting-around.md) | How far you get in 15, 30 or 60 minutes from any point, over main roads or, with Walking and cycling, every street. |
 | [Find and record routes](docs/map-routes.md) | Look a named route up in OpenStreetMap, or record where you walk while the screen is on, over `https`. |
-| [Coordinates and place search](docs/map-places.md) | Grid references, UTM, MGRS and Maidenhead; offline place names, and every British postcode. An address typed whole is found by its postcode, with the street beside it where the place names have it. Street names can be read from a country's OpenStreetMap source file, for the streets other lists lack (no house numbers). |
+| [Coordinates and place search](docs/map-places.md) | Grid references, UTM, MGRS and Maidenhead; offline place names, and every British postcode. An address typed whole is found by its postcode, with the street beside it where the place names have it. Street names can be read from a country's OpenStreetMap source file, for the streets other lists lack (no house numbers). Results include the town or village where known, including when choosing a household's home. |
 | [Sun, grey line, line of sight](docs/map-sun-and-radio.md) | Sunrise and twilight anywhere, day and night over the map, and whether two points can see each other. |
 | [Estimated radio range](docs/map-sun-and-radio.md) | From any point, the ground a handheld, PMR446, CB or mesh radio should reach over the hills installed: coloured from weak to strong, with a typical range and the share of ground in reach. It bends round ridges as radio does (ITU-R P.526) and, with **Surroundings**, allows for houses, trees or a town round the other radio (ITU-R P.2108). **Why this shape** shows the ground along any direction. A rough guide from typical figures, not a measurement. |
+| [Relay planning](docs/map-sun-and-radio.md) | In **Line of sight**, choose two ends and **Find ground both ends can reach** to find possible relay sites. Uses the selected radio model and surroundings at the relay, or line of sight only; all three radios are assumed to be the same kind. Both links must be usable. An estimate to check on the ground, not a guarantee. |
 | [Satellite imagery](docs/map-imagery.md) | NASA's Blue Marble for the world, 10 m Sentinel-2 for an area, and aerial photographs for New Zealand and the US. |
 | [Layers on the map](docs/reference-layers.md) | Published data for the map (boundaries, airports, shelters, population, flood zones), each with its source and licence. **Manage** beside a layer opens Offline maps at the place that holds it, on its own line, where it is updated or removed. |
 | [Food and supplies](docs/reference-layers.md) | Shops, food banks, water, fuel and pharmacies from OpenStreetMap (and in the UK the Food Standards Agency), with the nearest of each to home worked out offline. Each kind is held for a whole place, a part of one or an area you draw, and Offline maps says which. |
@@ -141,7 +142,7 @@ Each guide, also inside Outpost under **Help**, says what a feature does and doe
 | [Coverage, plans and log](docs/hf-propagation.md) | Where one transmitter is heard, which band serves each pair of stations hour by hour, and a contact log beside the prediction. |
 | [Repeaters](docs/radio.md) | Repeaters from a file, by hand or from publishers that allow it, on the map. For a 2 m or 70 cm repeater, where a handheld should get into it, coloured by strength as the radio range is; line of sight for other bands. |
 | [Heard on the radio](docs/heard-on-the-radio.md) | APRS stations, aircraft and ships your own receivers decode, on the map; listening only. |
-| [Satellites](docs/satellites.md) | When amateur, weather and crewed satellites pass over and what to tune to through a pass, worked out on the device. |
+| [Satellites](docs/satellites.md) | When amateur, weather and crewed satellites pass over and what to tune to through a pass, worked out on the device. **Satellites now** in the map's Layers panel links to **Radio, under Satellites**, where they are managed. |
 | [Morse trainer](docs/morse-trainer.md) | Learn by ear with the Koch method, send on screen, keyboard or a real key, and practise a contact. |
 | [Frequencies to listen to](docs/radio-frequencies.md) | Time signals, broadcasters, weather, distress channels and emergency nets by country, each with its source and the day it was checked. |
 | [What needs a licence](docs/radio-licences.md) | What you may listen to and send on in the UK and the US, from the regulators' own documents. |
@@ -314,6 +315,7 @@ Everything else is fetched only on a press or a set-up line, and states its size
 | [Offline maps: map and hills](docs/map-data.md) | Shown at Check size (an area of up to 60 GB); OpenStreetMap data for the place you choose |
 | [Offline maps: routes and nearby places](docs/road-routes.md) | Read from the country's source file (Great Britain's 2.2 GB makes 30 MB of routes), kept or deleted after, as you choose |
 | [Walking and cycling](docs/deployment.md#street-routes) | An optional add-on (`./deploy/pi/install.sh --street-routes`); on a Pi 5, Great Britain takes 2.7 GB and 56 minutes to build, the United Kingdom 2.9 GB and 91 minutes |
+| [Street names from OpenStreetMap](docs/map-places.md#street-names-from-openstreetmap) | Built locally from a country source file; the source file is downloaded only when asked if it is not already kept. Estimated database space is 12% of the source file's size. The reader runs in a separate process that exits after the read, releasing its memory ([measurements](docs/map-places.md#street-names-from-openstreetmap)). |
 | [Place names](docs/map-places.md) | A GeoNames dataset; for Great Britain OS Open Names, 103 MB |
 | [Reference collections](docs/sources.md) | A few megabytes to many gigabytes, each under its publisher's licence |
 | [VOACAP's data](docs/hf-propagation.md) | 559 kB; the ITU has not given permission to pass it on |
@@ -372,7 +374,7 @@ the fishing game's are in its own
 
 | Source | Licence or terms |
 | --- | --- |
-| OpenStreetMap (maps, routes, nearby places, layers, food and supplies) | ODbL |
+| OpenStreetMap (maps, street names, routes, nearby places, layers, food and supplies) | ODbL |
 | Ordnance Survey OS Open Names; Environment Agency; Food Standards Agency | OGL v3.0 |
 | Mapterhorn (terrain) | Various open licences ([attribution](https://mapterhorn.com/attribution)) |
 | GeoNames; Natural Earth | CC BY 4.0; public domain |
