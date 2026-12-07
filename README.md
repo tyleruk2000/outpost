@@ -58,7 +58,7 @@ Each guide, also inside Outpost under **Help**, says what a feature does and doe
 | [Save a web page](docs/notes-and-imports.md) | Keep a readable copy of an article from its address. |
 | [Explore and packs](docs/sources.md) | A catalogue of 432 entries (Kiwix archives and official handbooks) in 24 packs, browsable offline; each states its size and licence first ([format](catalog/README.md)). |
 | [Reference collections](docs/architecture.md) | ZIM archives (Wikipedia and the like) read in the app through kiwix-serve behind a sandboxing proxy. |
-| [Learning progress](docs/learning.md) | Where each learner got to in a course archive. |
+| [Learning progress](docs/learning.md) | Where each learner got to in the reference collections, and which of those held have not been started: every one read in the reader counts, and **Start** opens it for the learner chosen. |
 | [Included with Outpost](docs/radio.md) | Nine radio reference sheets compiled from regulators' documents, and sixteen LogBook73 radio books. No download needed. |
 
 ![A shipped radio reference sheet in the reader](docs/screenshots/reader.webp)
@@ -68,17 +68,18 @@ Each guide, also inside Outpost under **Help**, says what a feature does and doe
 | Feature | What it does |
 | --- | --- |
 | [The map](docs/maps.md) | On a phone, a search bar, the map and a sheet, with **Layers** and **Tools**; on a computer, Directions at the head of the panel beside the map. Back closes the last thing opened. |
-| [Offline maps](docs/map-data.md) | **Add a place** (a country, part of one or an area you draw), tick Map, Routes, Nearby places or Walking and cycling, and see the size before anything downloads. One row a place, updated from there; routes can also be built from a source file you already hold. |
+| [Offline maps](docs/map-data.md) | **Add a place** (a country, part of one or an area you draw), tick Map, Routes, Nearby places or Walking and cycling, and see the size before anything downloads. One row a place, updated from there: opened, it lists each kind held with its size and its own **Remove**, and **Change detail** fetches a place's map again at more or less detail. It says what each set covers (the whole place, a part of it or a drawn area) and will not fetch the same thing twice. Routes can also be built from a source file you already hold. |
 | [Terrain and contours](docs/map-styles.md) | Every map comes with its hills: hill shading, contour lines and the height of the ground, in metres or feet. |
 | [Places and routes](docs/map-routes.md) | Saved places; routes drawn with distance, ascent and profile; GPX, KML, KMZ and GeoJSON in, GPX out. |
 | [Directions](docs/road-routes.md) | Drive, Door to door, Walk or Cycle, worked out on this device and written as you would write it down: the road, the place on the signs, the junctions, the ferry or tunnel. Planned as soon as both ends are known; the last places chosen are kept on the device. Says which country still needs its roads. A printable route card and a plain-text copy. |
 | [Reachable from here](docs/map-getting-around.md) | How far you get in 15, 30 or 60 minutes from any point, over main roads or, with Walking and cycling, every street. |
 | [Find and record routes](docs/map-routes.md) | Look a named route up in OpenStreetMap, or record where you walk while the screen is on, over `https`. |
-| [Coordinates and place search](docs/map-places.md) | Grid references, UTM, MGRS and Maidenhead; offline place names, and every British postcode. |
+| [Coordinates and place search](docs/map-places.md) | Grid references, UTM, MGRS and Maidenhead; offline place names, and every British postcode. An address typed whole is found by its postcode, with the street beside it where the place names have it. |
 | [Sun, grey line, line of sight](docs/map-sun-and-radio.md) | Sunrise and twilight anywhere, day and night over the map, and whether two points can see each other. |
+| [Estimated radio range](docs/map-sun-and-radio.md) | From any point, the ground a handheld, PMR446, CB or mesh radio should reach over the hills installed: coloured from weak to strong, with a typical range and the share of ground in reach. It bends round ridges as radio does (ITU-R P.526) and, with **Surroundings**, allows for houses, trees or a town round the other radio (ITU-R P.2108). **Why this shape** shows the ground along any direction. A rough guide from typical figures, not a measurement. |
 | [Satellite imagery](docs/map-imagery.md) | NASA's Blue Marble for the world, 10 m Sentinel-2 for an area, and aerial photographs for New Zealand and the US. |
 | [Layers on the map](docs/reference-layers.md) | Published data for the map (boundaries, airports, shelters, population, flood zones), each with its source and licence. |
-| [Food and supplies](docs/reference-layers.md) | Shops, food banks, water, fuel and pharmacies from OpenStreetMap (and in the UK the Food Standards Agency), with the nearest of each to home worked out offline. |
+| [Food and supplies](docs/reference-layers.md) | Shops, food banks, water, fuel and pharmacies from OpenStreetMap (and in the UK the Food Standards Agency), with the nearest of each to home worked out offline. Each kind is held for a whole place, a part of one or an area you draw, and Offline maps says which. |
 | [Printing](docs/map-printing.md) | A one-page PDF map at a stated scale. |
 
 ![The map with places and a route](docs/screenshots/maps.webp)
@@ -138,7 +139,7 @@ Each guide, also inside Outpost under **Help**, says what a feature does and doe
 | [HF propagation](docs/hf-propagation.md) | How often a shortwave path gets through, hour by hour and band by band, for your equipment, by VOACAP on your computer. A monthly median for planning, not today's conditions. |
 | [A second model](docs/hf-propagation.md) | Optionally runs the ITU's P.533 beside VOACAP and states where they differ; you build its engine yourself. |
 | [Coverage, plans and log](docs/hf-propagation.md) | Where one transmitter is heard, which band serves each pair of stations hour by hour, and a contact log beside the prediction. |
-| [Repeaters](docs/radio.md) | Repeaters from a file, by hand or from publishers that allow it, on the map with an estimated range. |
+| [Repeaters](docs/radio.md) | Repeaters from a file, by hand or from publishers that allow it, on the map. For a 2 m or 70 cm repeater, where a handheld should get into it, coloured by strength as the radio range is; line of sight for other bands. |
 | [Heard on the radio](docs/heard-on-the-radio.md) | APRS stations, aircraft and ships your own receivers decode, on the map; listening only. |
 | [Satellites](docs/satellites.md) | When amateur, weather and crewed satellites pass over and what to tune to through a pass, worked out on the device. |
 | [Morse trainer](docs/morse-trainer.md) | Learn by ear with the Koch method, send on screen, keyboard or a real key, and practise a contact. |
@@ -178,7 +179,7 @@ formula, its source with the date read, and the range it holds for.
 | [Households](docs/households.md) | One household or several, fixed or on the move: each with its own people, supplies, plans and papers, chosen from the sidebar. Preparedness opens with **Getting ready**: five steps. |
 | [Emergency plans](docs/emergency-plans.md) | Plans for a power cut, flood, severe weather, sheltering or leaving, from templates naming whose guidance each step is; **Use now** shows them in large type. |
 | [Household papers](docs/household-papers.md) | A medical sheet for each person, the communication plan, grab cards and one PDF binder. Records only, no medical advice. |
-| [Household book](docs/household-book.md) | A few questions, then a printable emergency book from the answers and what Outpost holds: first minutes, people, help near home, first aid, water, journeys, the radio plan and the repeaters round home. |
+| [Household book](docs/household-book.md) | A few questions, then a printable emergency book from the answers and what Outpost holds: first minutes, people, help near home, first aid, water, journeys, the radio plan and the repeaters round home, mapped with where a handheld should get into each, worked out for open ground or allowing for houses, trees or a town. |
 | [Check-ins, log, checks, drill](docs/readiness.md) | "I'm safe" in one press with a roll call, a log of events, routine checks with what is overdue, and an offline drill. |
 | [Supplies](docs/supplies.md) | Food, water and kit at home: how many days they last for your household, what to use first, and what to buy; food energy from USDA FoodData Central, shipped. |
 | [Weather and hazards](docs/weather.md) | Forecasts, national warnings (UK, Europe, US, Canada, New Zealand, Japan), climate averages and England's river levels, fetched on a press. A barometer log. |
@@ -331,7 +332,7 @@ The full threat model is in [security.md](docs/security.md).
 
 - **No accounts.** Whoever can reach Outpost can read and change everything; a household
   PIN limits changes to devices unlocked with it, but is no defence against someone
-  determined. Wrong PINs are limited for each address and for the whole network, and while
+  determined. A device is unlocked only by typing the PIN on it; no device can let another in. Wrong PINs are limited for each address and for the whole network, and while
   a PIN is set only an unlocked device can download a backup; backups and drives hold no
   PIN. By default only the computer it runs on can reach Outpost. Turn LAN access on only
   on a network where you trust everyone, and never expose it to the internet without a

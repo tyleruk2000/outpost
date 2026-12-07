@@ -244,7 +244,16 @@ function KindRow({
           Add
         </Button>
       ) : line.offer === "draw" ? (
-        <Button asChild size="sm" variant="ghost" className={cn("text-primary underline decoration-1 underline-offset-2", touchSize)}>
+        <Button
+          asChild
+          size="sm"
+          variant="ghost"
+          // On a phone the link has a line to itself: beside the words it squeezed them into a narrow column.
+          className={cn(
+            "text-primary underline decoration-1 underline-offset-2 max-sm:col-span-full max-sm:-ml-2.5 max-sm:justify-self-start",
+            touchSize,
+          )}
+        >
           <Link to={DRAW_AN_AREA} aria-label={`Draw an area for ${name}`}>
             Draw an area
           </Link>
