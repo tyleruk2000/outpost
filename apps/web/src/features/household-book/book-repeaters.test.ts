@@ -366,3 +366,18 @@ describe("the repeaters in the book", () => {
     writeSample("book-repeaters", printed.bytes);
   }, 60_000);
 });
+
+describe("the repeaters' likely range in the tables", () => {
+  const range = { basis: "terrain" as const, aerialMeters: 10, aerialListed: false };
+  const words = (ranges: BookInputs["repeaterRanges"]) => contentText(makeBook(bookInputs({ repeaterRanges: ranges })).document.content);
+
+  it("marks a handheld's reach, line of sight and the radio horizon apart, and says what each means", () => {
+    const reach = words({ [pool[0]!.id]: { ...range, meters: 24_000, radio: "vhf" } });
+    expect(reach).toMatch(/GB3NEAR 145\.6000 145\.0000 \(−0\.6\) 77 Hz FM .*24 km \(reach\)/);
+    const sight = words({ [pool[0]!.id]: { ...range, meters: 9_000 } });
+    expect(sight).toMatch(/GB3NEAR 145\.6000 .*9\.0 km \(in sight\)/);
+    expect(reach).toContain("Likely range: how far out, typically, a handheld at head height should get into the repeater");
+    expect(reach).toContain("marked (reach), from the terrain installed and a typical 2 m or 70 cm handheld's signal");
+    expect(reach).not.toMatch(/\*(reach|in sight)\*/);
+  });
+});

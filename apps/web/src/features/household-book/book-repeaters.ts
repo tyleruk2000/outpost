@@ -18,6 +18,7 @@ import {
   maxSightDistanceMeters,
   RANGE_DEFAULT_AERIAL_METERS,
   RANGE_STATIONS,
+  type RangeRadioId,
   type RepeaterBand,
   type RepeaterDto,
   type SightRange,
@@ -238,16 +239,24 @@ export function placeLabel(location: RepeaterLocation): string {
 
 // ── Range ───────────────────────────────────────────────────────────────────
 
-/** A repeater's likely range for the map: from the terrain installed (`/api/maps/sight-range`), or the smooth-Earth radio horizon. */
+/**
+ * A repeater's likely range for the map: from the terrain installed (`/api/maps/sight-range`), a handheld's reach into
+ * it on 2 m and 70 cm and line of sight on any other band, or the smooth-Earth radio horizon.
+ */
 export interface BookRepeaterRange {
-  /** The typical range (terrain), or the radio horizon. */
+  /** The typical range (terrain): the reach's where there is one, else the line of sight's; or the radio horizon. */
   meters: number;
   basis: "terrain" | "horizon";
   aerialMeters: number;
   /** Whether the list gave the aerial's height; otherwise `RANGE_DEFAULT_AERIAL_METERS` was assumed. */
   aerialListed: boolean;
-  /** The ground in sight of the aerial for a handheld, bearing by bearing, as the map's estimated range shades it. With terrain only. */
+  /**
+   * The answer for a handheld, bearing by bearing, as the map's estimated range draws it: with `radio`, its reach into the
+   * repeater (`reach`, `far=repeater`) as well as the ground in sight. With terrain only.
+   */
   sight?: SightRange;
+  /** The handheld whose reach into the repeater `sight` carries (2 m or 70 cm); none where it is line of sight only. */
+  radio?: RangeRadioId;
 }
 
 /** The handheld the range is worked out for: 1.5 m, held at head height. */

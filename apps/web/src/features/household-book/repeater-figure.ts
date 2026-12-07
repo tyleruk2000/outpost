@@ -1,17 +1,21 @@
 /**
  * The map of a place's repeaters in the household book: the offline map where one was
  * drawn (or a plain grid to scale where none is installed), the place or the journey's
- * line, each repeater as a triangle with its callsign, and round each the ground in sight
- * of its aerial for a handheld, worked out from the terrain installed as the map's
- * "Estimated radio range" shades it. Each repeater's ground has a tint, a hatching at its
- * own angle and an outline with its own dash, so that where they overlap each still reads,
- * in colour and in greyscale. Where no terrain is installed under a repeater, a circle at
- * its smooth-Earth radio horizon stands in, and the caption says so. The frame, the scale
- * bar and north are the nuclear and binder maps' own (`mapFigureBlock`).
+ * line, each repeater as a triangle with its callsign, and round each the ground from
+ * which a handheld at head height should get into it, worked out from the terrain
+ * installed as the map's "Estimated range" draws it. On 2 m and 70 cm that is the
+ * handheld's reach, graded without a colour ramp (six overlap round a city): hatched and
+ * outlined where it is good or better (10 dB or more to spare), the weak fringe beyond a
+ * tint alone. On any other band it is the ground in sight of its aerial, hatched and
+ * outlined. Each repeater's ground has a tint, a hatching at its own angle and an outline
+ * with its own dash, so that where they overlap each still reads, in colour and in
+ * greyscale. Where no terrain is installed under a repeater, a circle at its smooth-Earth
+ * radio horizon stands in, and the caption says so. The frame, the scale bar and north
+ * are the nuclear and binder maps' own (`mapFigureBlock`).
  *
  * Pure: the picture and the ground in sight come in as data; nothing is fetched.
  */
-import { destinationPoint, rangeGrid, rangeSampleIndex, type SightRange } from "@outpost/shared";
+import { bandName, bandOfHz, destinationPoint, rangeGrid, rangeRadio, rangeSampleIndex, reachGrid, type SightRange } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
 import { PT_PER_MAP_PX } from "@/features/maps/print/paper";
 import { latitudeAt, longitudeAt, mercatorX, mercatorY, paperPoints, scaleForZoom } from "@/features/maps/print/scale";
@@ -53,6 +57,13 @@ export const repeaterStyle = (index: number): RepeaterStyle => REPEATER_STYLES[i
 
 /** How solid each repeater's tint is: light, since several overlap round home. The hatching carries the shape. */
 const TINT_OPACITY = 0.09;
+/**
+ * How solid the tint of a reach's weak fringe is, where it is the only mark: deeper than the tint under the hatching, so
+ * that it reads alone, light enough that six overlapping in a city still let the map through.
+ */
+const FRINGE_OPACITY = 0.08;
+/** The strength from which a reach is hatched and outlined: good (10 dB or more to spare). Weak is the tinted fringe. */
+const HATCHED_FROM_LEVEL = 2;
 const HATCH_GAP = 4.2;
 /** The lattice the ground in sight is read on, in points: fine enough for a valley, coarse enough to stay quick. */
 const CELL = 1.5;
@@ -172,17 +183,27 @@ const DEG = Math.PI / 180;
  * and traced where it crosses one half (marching squares). The lattice runs one cell past the box with nothing in
  * sight there, so every outline closes; the part outside is clipped by the frame. Outlines round ground in sight and
  * round holes in it alike: fill them even-odd.
+ *
+ * With `fromLevel`, the ground where the answer's reach is at that strength or more (1 weak, 2 good, 3 strong) in place
+ * of the ground in sight; none where the answer has no reach.
  */
 export function coverageOutlines(
   sight: SightRange,
   box: Box,
   fromPage: (x: number, y: number) => { lat: number; lon: number },
   cell = CELL,
+  fromLevel?: 1 | 2 | 3,
 ): Array<Array<[number, number]>> {
   if (sight.coverage === "none" || sight.bearingCount === 0) return [];
-  const extent = Math.max(0, ...sight.bearings.map((bearing) => bearing.furthestMeters));
+  const levels = fromLevel ? reachGrid(sight) : null;
+  if (fromLevel && !levels) return [];
+  const extent = Math.max(0, ...(levels ? sight.reach!.furthestMeters : sight.bearings.map((bearing) => bearing.furthestMeters)));
   if (extent <= 0) return [];
-  const grid = rangeGrid(sight);
+  const lineOfSight = rangeGrid(sight);
+  const grid = {
+    bearingCount: sight.bearingCount,
+    seen: levels ? (bearing: number, index: number) => levels.level(bearing, index) >= fromLevel! : lineOfSight.seen,
+  };
   const columns = Math.ceil(box.width / cell);
   const rows = Math.ceil(box.height / cell);
   // Nodes 0 and columns + 2 are the empty border.
@@ -354,6 +375,10 @@ function groundSvg(d: string, style: RepeaterStyle, pattern: string): string {
   ].join("");
 }
 
+/** A reach's weak fringe: the repeater's tint alone, with no hatching and no outline. */
+const fringeSvg = (d: string, colour: string) =>
+  `<path d="${d}" fill="${colour}" fill-opacity="${FRINGE_OPACITY}" fill-rule="evenodd" stroke="none"/>`;
+
 // ── The figure ─────────────────────────────────────────────────────────────
 
 export interface RepeaterFigureInput {
@@ -438,7 +463,17 @@ export function repeaterMapSvg(input: RepeaterFigureInput): {
     const style = styles.get(repeater.id)!;
     const range = rangeOf(repeater);
     const pattern = `rh-${group.location.key}-${shown.indexOf(repeater)}`;
-    if (range.basis === "terrain" && range.sight) {
+    if (range.basis === "terrain" && range.sight && range.radio) {
+      // A handheld's reach into it: the weak fringe tinted, then good or better hatched and outlined over it. The tint
+      // of the fringe runs under the hatching too, the same ground being within reach at weak or better.
+      const fringe = coverageOutlines(range.sight, box, fromPage, CELL, 1);
+      if (fringe.length === 0) continue;
+      const hatched = coverageOutlines(range.sight, box, fromPage, CELL, HATCHED_FROM_LEVEL);
+      if (hatched.length > 0) defs.push(hatchPattern(pattern, style));
+      out.push(
+        `<g data-coverage="${escapeSvg(repeater.callsign)}" data-reach="${range.radio}"><g data-fringe="${escapeSvg(repeater.callsign)}">${fringeSvg(pathOf(fringe), style.colour)}</g>${hatched.length > 0 ? `<g data-hatched="${escapeSvg(repeater.callsign)}">${groundSvg(pathOf(hatched), style, pattern)}</g>` : ""}</g>`,
+      );
+    } else if (range.basis === "terrain" && range.sight) {
       const loops = coverageOutlines(range.sight, box, fromPage);
       if (loops.length === 0) continue;
       defs.push(hatchPattern(pattern, style));
@@ -520,7 +555,10 @@ export function repeaterMapSvg(input: RepeaterFigureInput): {
     const pattern = `rk-${group.location.key}-${index}`;
     if (range.basis === "terrain" && range.sight) {
       defs.push(hatchPattern(pattern, style));
-      return { mark: groundSvg("M0,-7.5 L16,-7.5 L16,0.5 L0,0.5 Z", style, pattern), words: repeater.callsign };
+      return {
+        mark: groundSvg("M0,-7.5 L16,-7.5 L16,0.5 L0,0.5 Z", style, pattern),
+        words: range.radio ? repeater.callsign : `${repeater.callsign} (in sight)`,
+      };
     }
     return {
       mark: `<line x1="0" y1="-3" x2="16" y2="-3" stroke="${style.colour}" stroke-width="1.4"${style.dash ? ` stroke-dasharray="${style.dash}"` : ""}/>`,
@@ -528,6 +566,9 @@ export function repeaterMapSvg(input: RepeaterFigureInput): {
     };
   });
   const home = input.locations.find((each) => each.kind === "home");
+  // One entry for every reach's weak fringe: a tint with no hatching or outline, in a neutral colour.
+  if (shown.some((repeater) => rangeOf(repeater).radio))
+    rows.push({ mark: fringeSvg("M0,-7.5 L16,-7.5 L16,0.5 L0,0.5 Z", C.ink), words: "Tint alone: weak, may be scratchy" });
   rows.push(
     { mark: `<path d="M8,-7 L12,0 L4,0 Z" fill="${C.muted}"/>`, words: "Repeater" },
     ...(homeShown && home ? [{ mark: `<rect x="4" y="-7.5" width="8" height="8" fill="${C.ink}"/>`, words: placeLabel(home) }] : []),
@@ -563,7 +604,13 @@ function captionOf(
 ): string {
   const ranges = shown.map((repeater) => ({ repeater, range: rangeOf(repeater) }));
   const terrain = ranges.filter((each) => each.range.basis === "terrain" && each.range.sight);
+  const reaches = terrain.filter((each) => each.range.radio);
+  const sights = terrain.filter((each) => !each.range.radio);
   const flat = ranges.filter((each) => !(each.range.basis === "terrain" && each.range.sight));
+  const bandOf = (repeater: (typeof shown)[number]) => {
+    const band = bandOfHz(repeater.outputHz);
+    return band === "other" ? null : band;
+  };
   const aerials = (list: typeof ranges) => {
     const guessed = list.filter((each) => !each.range.aerialListed);
     if (guessed.length === 0) return "its aerial at the height listed";
@@ -572,10 +619,30 @@ function captionOf(
     return `its aerial at the height listed (${meters} m assumed for ${guessed.map((each) => each.repeater.callsign).join(", ")})`;
   };
   const lines: string[] = [];
-  if (terrain.length > 0)
+  if (reaches.length > 0) {
+    const handhelds = [...new Set(reaches.map((each) => rangeRadio(each.range.radio!).name))];
     lines.push(
-      `Hatched: ground in sight of each repeater for a handheld at head height, from the terrain installed, with ${aerials(terrain)}.`,
+      `Hatched and outlined: where a handheld at head height should get into each repeater with signal to spare (good or better); tinted alone, the weak fringe beyond, where it may be scratchy. Worked out from the terrain installed for a typical ${handhelds.join(" or ")} on the repeater's band (5 W, its own short aerial), reaching an aerial at the repeater a little better than a handheld's, with ${aerials(reaches)}.`,
     );
+  }
+  if (sights.length > 0) {
+    // Line of sight for want of a handheld on its band, or because this Outpost gave no reach.
+    const unmodelled = sights.filter((each) => {
+      const band = bandOf(each.repeater);
+      return band !== "2m" && band !== "70cm";
+    });
+    const named = sights
+      .map((each) => {
+        const band = unmodelled.includes(each) ? bandOf(each.repeater) : null;
+        return band ? `${each.repeater.callsign} (${bandName(band)})` : each.repeater.callsign;
+      })
+      .join(", ");
+    lines.push(
+      reaches.length === 0 && unmodelled.length === 0
+        ? `Hatched: ground in sight of each repeater for a handheld at head height, from the terrain installed, with ${aerials(sights)}.`
+        : `${named}: line of sight only${unmodelled.length === sights.length ? `, as no handheld is modelled for ${unmodelled.length === 1 ? "its band" : "their bands"}` : ""}: hatched, the ground in sight of the aerial for a handheld at head height, with ${aerials(sights)}.`,
+    );
+  }
   if (flat.length > 0)
     lines.push(
       `${flat.map((each) => each.repeater.callsign).join(", ")}: no terrain installed there, so a circle at the radio horizon over flat ground, with ${aerials(flat)}.`,
@@ -585,7 +652,11 @@ function captionOf(
     lines.push(
       `Only the nearest ${shown.length === 1 ? "repeater is" : `${shown.length} are`} drawn, as chosen for the book; ${hidden === 1 ? "the one further away is" : `the ${hidden} further away are`} in the tables.`,
     );
-  lines.push("**A rough guide:** buildings and trees block more, and a signal often reaches a little past a ridge.");
+  lines.push(
+    reaches.length > 0
+      ? "**A rough guide:** worked out over bare ground from a typical handheld's figures, not measured; buildings and trees take more away, and a particular set or aerial may do better or worse."
+      : "**A rough guide:** buildings and trees block more, and a signal often reaches a little past a ridge.",
+  );
   if (input.map?.credits) lines.push(`Map: ${input.map.credits}.`);
   else lines.push(input.missing ?? "No offline map was drawn under it: the places and repeaters are drawn to scale on a plain grid.");
   return lines.join(" ");

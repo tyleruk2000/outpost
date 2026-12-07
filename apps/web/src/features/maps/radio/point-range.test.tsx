@@ -5,7 +5,7 @@
  */
 import type { RangeRadioId, SightRange, SightRangeEvent, TerrainProfile } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rangeFixture } from "@/features/repeaters/map/range-fixture";
@@ -563,14 +563,25 @@ describe("a radio's reach from a point", () => {
     expect(kml).toContain("not graded by strength");
   });
 
-  it("in the why view, keeps line of sight and says what the reach says there, as the shading does", async () => {
+  it("in the why view, draws the reach as the map does, keys it as the map does, and says what the reach says there", async () => {
     asked.mockImplementation(answer("terrain"));
     show();
     act(() => latest.start({ position: SCAFELL }));
     await screen.findByText(/^2 m handheld: /);
     unfold();
+    const typical = /^Typical range about (\d+ km);/.exec(screen.getByText(/^Typical range about/).textContent!)![1];
     fireEvent.click(screen.getByRole("button", { name: "Why this shape: look along one direction" }));
-    expect(screen.getByText(/This is line of sight only; the map shades the radio's reach\./)).toBeInTheDocument();
+    expect(
+      screen.getByText(/the ground a 2 m handheld here should reach is coloured by strength, as on the map, out to/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/line of sight only/)).toBeNull();
+    // The disc is the reach's, and its key the map's: the bar, the strengths, out of reach, and the reach's typical range.
+    expect(screen.getByTestId("disc-reach").querySelectorAll("path[data-margin]").length).toBeGreaterThan(1);
+    const key = screen.getByRole("list", { name: "What the disc shows" });
+    expect(within(key).getByTestId("disc-reach-key")).toHaveTextContent(/^WeakGoodStrong$/);
+    expect(key).toHaveTextContent("Out of reach");
+    expect(key).toHaveTextContent(`Typical range, ${typical}`);
+    expect(key).not.toHaveTextContent("In sight");
     // Along the line of sight's furthest (north, 18 km), in sight, and within the radio's good reach.
     expect(await screen.findByText(/In sight: nothing stands in the way\. A 2 m handheld should reach here: good\./)).toBeInTheDocument();
   });

@@ -5,10 +5,12 @@
  * same; kept for each answer, so ticking boxes in the print dialog does not paint it again.
  */
 import type { SightRange } from "@outpost/shared";
-import { RANGE_SHADE_OPACITY, rangeShade } from "@/features/repeaters/map/range";
+import { isIntoRepeater, isReachDrawn, RANGE_SHADE_OPACITY, rangeShade, strongestShade } from "@/features/repeaters/map/range";
 import { canShade, keepShade, releaseShade, type Shade, type ShadePicture } from "../map/shades";
 
 const painted = new WeakMap<SightRange, { colours: string; shade: Shade | null }>();
+/** The last picture of several repeaters' reaches together, and which they were. */
+let paintedTogether: { of: SightRange[]; colours: string; shade: Shade | null } | null = null;
 
 /** PNG bytes from a picture at once (the print style is built in one go), or null where the page cannot draw one. */
 export function encodeShadeNow(picture: ShadePicture): ArrayBuffer | null {
@@ -43,16 +45,37 @@ export function paperShades(
   colour: string,
   ramp: readonly string[] | null = null,
   paint = rangeShade,
+  paintTogether = strongestShade,
 ): Shade[] {
   const colours = [colour, ...(ramp ?? [])].join();
-  return ranges.flatMap(({ range }) => {
-    const known = painted.get(range);
-    if (known && known.colours === colours) return known.shade ? [known.shade] : [];
-    if (known?.shade) releaseShade(known.shade.url);
-    const picture = paint(range, colour, 1536, ramp);
-    const png = picture ? encodeShadeNow(picture) : null;
-    const shade = picture && png ? { url: keepShade(png), coordinates: picture.coordinates, opacity: RANGE_SHADE_OPACITY } : null;
-    painted.set(range, { colours, shade });
-    return shade ? [shade] : [];
-  });
+  // Several repeaters' reaches are one picture on paper as on screen, the strongest at each place.
+  const together = ranges.filter(({ range }) => isReachDrawn(range) && isIntoRepeater(range)).map(({ range }) => range);
+  const apart = together.length > 1 ? ranges.filter(({ range }) => !together.includes(range)) : ranges;
+  const joined: Shade[] = [];
+  if (together.length > 1) {
+    const known = paintedTogether;
+    if (known && known.colours === colours && known.of.length === together.length && known.of.every((one, i) => one === together[i]))
+      joined.push(...(known.shade ? [known.shade] : []));
+    else {
+      if (known?.shade) releaseShade(known.shade.url);
+      const picture = paintTogether(together, colour, 1536, ramp);
+      const png = picture ? encodeShadeNow(picture) : null;
+      const shade = picture && png ? { url: keepShade(png), coordinates: picture.coordinates, opacity: RANGE_SHADE_OPACITY } : null;
+      paintedTogether = { of: together, colours, shade };
+      if (shade) joined.push(shade);
+    }
+  }
+  return [
+    ...joined,
+    ...apart.flatMap(({ range }) => {
+      const known = painted.get(range);
+      if (known && known.colours === colours) return known.shade ? [known.shade] : [];
+      if (known?.shade) releaseShade(known.shade.url);
+      const picture = paint(range, colour, 1536, ramp);
+      const png = picture ? encodeShadeNow(picture) : null;
+      const shade = picture && png ? { url: keepShade(png), coordinates: picture.coordinates, opacity: RANGE_SHADE_OPACITY } : null;
+      painted.set(range, { colours, shade });
+      return shade ? [shade] : [];
+    }),
+  ];
 }

@@ -997,13 +997,13 @@ function repeaterRow(c: Context, each: ChosenRepeater, journey: boolean): string
     repeater.modes.length > 0 ? repeater.modes.map(modeName).join(", ") : "FM",
     repeater.place,
     where,
-    `${metresWords(range.meters)}${range.basis === "terrain" ? " (terrain)" : ""}`,
+    `${metresWords(range.meters)}${range.basis === "terrain" ? (range.radio ? " (reach)" : " (in sight)") : ""}`,
   ];
 }
 
 /** What a repeater table's columns mean, printed under the first. */
 export const REPEATER_KEY =
-  "**Output:** the frequency you listen on (the repeater transmits, your radio receives). **Input:** the frequency you transmit on (your radio sends, the repeater listens). **Shift:** input minus output. **Tone (CTCSS):** the sub-audible tone your radio must send to open the repeater; DCS is a digital code used the same way. **Likely range:** the typical range for a handheld at head height.";
+  "**Output:** the frequency you listen on (the repeater transmits, your radio receives). **Input:** the frequency you transmit on (your radio sends, the repeater listens). **Shift:** input minus output. **Tone (CTCSS):** the sub-audible tone your radio must send to open the repeater; DCS is a digital code used the same way. **Likely range:** how far out, typically, a handheld at head height should get into the repeater: marked (reach), from the terrain installed and a typical 2 m or 70 cm handheld's signal; (in sight), line of sight over the terrain only, for a band no handheld is modelled for; unmarked, the radio horizon over flat ground, where no terrain is installed.";
 
 /** Repeaters round every place, grouped by place, with a map of each; the lists they came from and their dates. */
 function repeaterContent(c: Context, notes: NoteList, summary: string[]): Content[] {

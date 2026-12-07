@@ -485,6 +485,48 @@ describe("a repeater's estimated range", () => {
     expect(steps.size).toBeGreaterThan(4);
   });
 
+  it("with far=repeater gives a handheld's reach into a repeater: no smaller, the margins higher, the rest unchanged", async () => {
+    await installTerrain(
+      "ridge",
+      groundTiles(ridgeGround, { minZoom: 11, maxZoom: 11, bbox: [-4.4, 52.8, -3.7, 53.2] }),
+      [-4.4, 52.8, -3.7, 53.2],
+    );
+    const base = `/api/maps/sight-range?at=${AT.lat},${AT.lon}&aerial=10&station=1.5`;
+    const plain = (await app.api<SightRange>("GET", base)).body;
+    const handheld = (await app.api<SightRange>("GET", `${base}&radio=vhf`)).body;
+    const { status, body } = await app.api<SightRange & Failure>("GET", `${base}&radio=vhf&far=repeater`);
+    expect(status).toBe(200);
+    const { reach, ...sight } = body;
+    expect(sight).toEqual(plain);
+    expect(reach!.far).toBe("repeater");
+    // Without it, the answer is as it was: no `far`, byte for byte the answer asked again.
+    expect(handheld.reach).not.toHaveProperty("far");
+    expect(JSON.stringify((await app.api<SightRange>("GET", `${base}&radio=vhf`)).body)).toBe(JSON.stringify(handheld));
+    // A far end with no radio is left out: the line of sight alone.
+    expect((await app.api<SightRange>("GET", `${base}&far=repeater`)).body).toEqual(plain);
+    // Over the flat plain to the west (bearing 270) the reach is longer; nowhere is it shorter, and no margin is lower.
+    expect(reach!.furthestMeters[540]!).toBeGreaterThan(handheld.reach!.furthestMeters[540]!);
+    for (let b = 0; b < RANGE_BEARINGS; b += 1)
+      expect(reach!.furthestMeters[b]!).toBeGreaterThanOrEqual(handheld.reach!.furthestMeters[b]!);
+    const into = reachGrid(body)!;
+    const between = reachGrid(handheld)!;
+    let higher = 0;
+    for (const bearing of [0, 180, 540])
+      for (let index = 0; index < into.distances.length; index += 3) {
+        expect(into.margin(bearing, index)).toBeGreaterThanOrEqual(between.margin(bearing, index));
+        expect(into.level(bearing, index)).toBeGreaterThanOrEqual(between.level(bearing, index));
+        if (into.margin(bearing, index) > between.margin(bearing, index)) higher += 1;
+      }
+    expect(higher).toBeGreaterThan(0);
+    expect(reach!.typicalMeters!).toBeGreaterThanOrEqual(handheld.reach!.typicalMeters!);
+  });
+
+  it("refuses a far end it does not know", async () => {
+    const { status, body } = await app.api<Failure>("GET", "/api/maps/sight-range?at=53,-4&aerial=10&station=1.5&radio=vhf&far=tower");
+    expect(status).toBe(400);
+    expect(body.error.message).toMatch(/repeater/);
+  });
+
   it("refuses a radio it does not know, saying which it does", async () => {
     const { status, body } = await app.api<Failure>("GET", "/api/maps/sight-range?at=53,-4&aerial=10&station=1.5&radio=wifi");
     expect(status).toBe(400);
@@ -592,6 +634,17 @@ describe("the ground read once for a place, near first", () => {
     expect(ranger.known(HERE, 10, 1.5, "cb")).toBe(true);
     expect(meshtastic).toEqual((await computeViewshed(sampler, terrain, HERE, 10, 1.5, { radio: "meshtastic" })).range);
     // Asked again, kept.
+    expect(await ranger(HERE, 10, 1.5, { radio: "vhf" })).toBe(vhf);
+    // Into a repeater: kept apart from the same radio to a set of its own kind, worked out over the same ground.
+    expect(ranger.known(HERE, 10, 1.5, "vhf", "repeater")).toBe(true);
+    const before = read.tiles;
+    const repeater = await ranger(HERE, 10, 1.5, { radio: "vhf", far: "repeater" });
+    expect(read.tiles).toBe(before);
+    expect(repeater).not.toBe(vhf);
+    expect(repeater.reach!.far).toBe("repeater");
+    expect(vhf.reach).not.toHaveProperty("far");
+    expect(repeater).toEqual((await computeViewshed(sampler, terrain, HERE, 10, 1.5, { radio: "vhf", far: "repeater" })).range);
+    expect(await ranger(HERE, 10, 1.5, { radio: "vhf", far: "repeater" })).toBe(repeater);
     expect(await ranger(HERE, 10, 1.5, { radio: "vhf" })).toBe(vhf);
   });
 

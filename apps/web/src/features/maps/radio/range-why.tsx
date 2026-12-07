@@ -7,6 +7,12 @@
  *
  * The cross-section is the line-of-sight check's own chart (sight-chart.tsx), over the same profile of the ground
  * (`GET /api/maps/terrain-profile`); the disc is drawn from the range's own answer, and asks nothing.
+ *
+ * With a radio's reach in the answer (a point's range with a radio chosen, a repeater's with a handheld's reach), the
+ * disc shows what the map shows: the reach coloured along the same ramp by the same margins (`reachMarginField`), its
+ * outside edged, the key the map's bar, and the rings and the typical range the reach's (`drawnRange`). The
+ * cross-section stays line of sight, and the words for the place looked at say what the reach says there too. With
+ * no reach (line of sight only, or an answer from before), it is the ground in sight, as it always was.
  */
 import {
   analyseSight,
@@ -16,6 +22,7 @@ import {
   rangeGrid,
   rangeRadio,
   reachGrid,
+  reachLevelOf,
   type SightRange,
   type SightVerdict,
   seenRunsOf,
@@ -24,19 +31,31 @@ import {
 import { type KeyboardEvent, type PointerEvent, useMemo, useState } from "react";
 import { Spinner } from "@/components/ui/misc";
 import {
+  drawnRange,
   formatKm,
   formatReach,
   furthestOf,
+  isIntoRepeater,
+  isReachDrawn,
+  RANGE_SHADE_OPACITY,
+  REACH_SHADE_DEPTHS,
+  REACH_STRENGTHS,
   rangeExtent,
   reachLevelAt,
   reachLevelWord,
+  reachMarginAt,
+  reachMarginField,
+  reachRampColour,
+  reachRampPosition,
   ringsFor,
   seenAt,
   typicalOf,
 } from "@/features/repeaters/map/range";
+import { REACH_RAMP_GRADIENT } from "@/features/repeaters/map/range-key";
 import { errorMessage } from "@/lib/api";
 import { useDebounced } from "@/lib/use-debounced";
 import { formatNumber } from "@/lib/utils";
+import { useReachRamp } from "../hooks";
 import { useTerrainProfile } from "./data";
 import { formatMeters } from "./sight";
 import { SightChart } from "./sight-chart";
@@ -108,6 +127,106 @@ export function discPaths(range: SightRange, grid: RangeGrid, max = discReach(ra
   return { seen, unknown };
 }
 
+/** How finely the disc's reach is coloured: one colour every this many dB of margin, as near smooth as a drawing needs. */
+const DISC_MARGIN_STEP_DB = 2;
+/** How solid the disc's reach is: the map's ramp over a plain disc, where nothing needs to show through, made deeper. */
+const DISC_REACH_OPACITY = 0.85;
+
+/** One colour of the disc's reach: its fill, how solid, and the wedges in it. */
+export interface DiscReachPath {
+  fill: string;
+  opacity: number;
+  /** The margin it stands for, in dB (the middle of its step). */
+  marginDb: number;
+  d: string;
+}
+
+/**
+ * A radio's reach on the disc, as the map colours it: for each `DISC_STEP_DEG` wedge and each pixel out, within reach
+ * where most of the wedge's bearings are (`reachMarginAt`, blended between bearings as the map's picture is), at the
+ * mean margin of those, in steps of `DISC_MARGIN_STEP_DB`. Along `ramp` (the map's `--map-reach-*`) each step its colour
+ * there; with no ramp (the night style) one colour at each strength's depth, as the map draws it. `outline` is all of
+ * the reach, for its edge. Empty without a reach.
+ */
+export function discReachPaths(
+  range: SightRange,
+  ramp: readonly string[] | null,
+  max = discReach(range),
+  colour = "var(--map-range)",
+): { paths: DiscReachPath[]; outline: string } {
+  const grid = range.reach && range.bearingCount > 0 ? reachGrid(range) : null;
+  if (!grid) return { paths: [], outline: "" };
+  const field = reachMarginField(range, grid);
+  const per = Math.max(1, Math.round((DISC_STEP_DEG * grid.bearingCount) / 360));
+  const point = (bearingDeg: number, radius: number) => {
+    const angle = bearingDeg * (Math.PI / 180);
+    return `${(CENTRE + radius * Math.sin(angle)).toFixed(1)},${(CENTRE - radius * Math.cos(angle)).toFixed(1)}`;
+  };
+  const wedge = (left: number, right: number, inner: number, outer: number) =>
+    `M${point(left, inner)}L${point(left, outer)}L${point(right, outer)}L${point(right, inner)}Z`;
+  const byStep = new Map<number, string>();
+  let outline = "";
+  for (let first = 0; first < grid.bearingCount; first += per) {
+    const left = (first * 360) / grid.bearingCount - 180 / grid.bearingCount;
+    const right = left + (per * 360) / grid.bearingCount;
+    let step: number | null = null;
+    let start = 0;
+    let reachFrom: number | null = null;
+    const close = (end: number) => {
+      if (step === null) return;
+      byStep.set(step, (byStep.get(step) ?? "") + wedge(left, right, start, end));
+    };
+    for (let pixel = 0; pixel <= RADIUS + 1; pixel += 1) {
+      let here: number | null = null;
+      if (pixel <= RADIUS) {
+        const meters = discMeters(pixel + 0.5, max);
+        let reached = 0;
+        let sum = 0;
+        let count = 0;
+        for (let offset = 0; offset < per; offset += 1) {
+          const at = reachMarginAt(range, grid, field, ((first + offset) * 360) / grid.bearingCount, meters);
+          if (!at) continue;
+          reached += at.reached;
+          sum += at.marginDb;
+          count += 1;
+        }
+        if (reached * 2 >= per && count > 0) {
+          const margin = sum / count;
+          // On the ramp one colour a step; in one colour, one depth a strength.
+          here = ramp ? Math.floor(Math.min(margin, 30) / DISC_MARGIN_STEP_DB) : reachLevelOf(margin);
+        }
+      }
+      if (here !== step) {
+        close(pixel);
+        step = here;
+        start = pixel;
+      }
+      if (here !== null && reachFrom === null) reachFrom = pixel;
+      if (here === null && reachFrom !== null) {
+        outline += wedge(left, right, reachFrom, pixel);
+        reachFrom = null;
+      }
+    }
+  }
+  const paths = [...byStep.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([step, d]): DiscReachPath => {
+      if (ramp) {
+        const marginDb = (step + 0.5) * DISC_MARGIN_STEP_DB;
+        const [red, green, blue] = reachRampColour(ramp, reachRampPosition(marginDb));
+        return {
+          fill: `rgb(${red}, ${green}, ${blue})`,
+          opacity: DISC_REACH_OPACITY,
+          marginDb,
+          d,
+        };
+      }
+      const level = Math.max(1, Math.min(3, step)) as 1 | 2 | 3;
+      return { fill: colour, opacity: RANGE_SHADE_OPACITY * REACH_SHADE_DEPTHS[level], marginDb: [0, 5, 15, 25][level]!, d };
+    });
+  return { paths, outline };
+}
+
 /**
  * Where the cross-section's verdict at the place looked at differs from the shading there, why: the shading (the
  * viewshed) is read at fixed steps along fixed bearings, and the cross-section along the exact direction from a finer
@@ -136,6 +255,16 @@ export function reachVerdict(range: SightRange, look: Look, verdict: SightVerdic
   if (!grid) return null;
   const name = rangeRadio(range.reach.radio).name;
   const level = reachLevelWord(reachLevelAt(range, grid, look.bearingDeg, look.meters));
+  if (range.reach.far === "repeater") {
+    // A handheld here, getting into the repeater.
+    if (sees)
+      return level
+        ? `A ${name} here should get into the repeater: ${level}.`
+        : `In sight, but a ${name} here is too weak this far out to get into the repeater.`;
+    return level
+      ? `Out of sight, but a ${name} here should still get into the repeater: ${level}.`
+      : `A ${name} here would not get into the repeater either.`;
+  }
   if (sees)
     return level
       ? `A ${name} should reach here: ${level}.`
@@ -151,10 +280,17 @@ export function describeLook(look: Look): string {
 /** `aerialName` is what the aerial is called in the words: "the aerial", "the repeater". */
 export function RangeWhy({ range, aerialName = "the aerial" }: { range: SightRange; aerialName?: string }) {
   const grid = useMemo(() => rangeGrid(range), [range]);
-  const max = discReach(range);
-  const rings = ringsFor(rangeExtent(range));
-  const typical = typicalOf(range);
-  const paths = useMemo(() => discPaths(range, grid, discReach(range)), [range, grid]);
+  // What the map draws: the reach where the answer has one. The disc, its rings and its typical range follow it; the
+  // cross-section and its verdict stay line of sight, from the answer itself.
+  const view = useMemo(() => drawnRange(range), [range]);
+  const reached = isReachDrawn(view);
+  const ramp = useReachRamp();
+  const max = discReach(view);
+  const rings = ringsFor(rangeExtent(view));
+  const typical = typicalOf(view);
+  const paths = useMemo(() => discPaths(range, grid, discReach(view)), [range, grid, view]);
+  const reach = useMemo(() => (reached ? discReachPaths(view, ramp, discReach(view)) : null), [reached, view, ramp]);
+  const radioName = reached && range.reach ? rangeRadio(range.reach.radio).name : null;
   const [look, setLook] = useState<Look>(() => {
     const far = furthestOf(range);
     return far ? { bearingDeg: far.bearingDeg, meters: far.meters } : { bearingDeg: 0, meters: 10_000 };
@@ -226,18 +362,26 @@ export function RangeWhy({ range, aerialName = "the aerial" }: { range: SightRan
           : "In sight: nothing stands in the way.";
   // A cross-section that just grazes the ground is "on the edge of sight" either way: nothing more to explain there.
   const grazing = Boolean(blocked && blocked.depthMeters < 2);
-  const differs = result && !grazing ? shadingDiffers(range, grid, chosen, result.verdict) : null;
+  // The disc shades the reach, not the ground in sight, so there is no shading of line of sight to differ from.
+  const differs = result && !grazing && !reached ? shadingDiffers(range, grid, chosen, result.verdict) : null;
   // With a radio, what its reach says here as well: the map shades the reach, and the two must agree.
   const reachWords = result ? reachVerdict(range, chosen, grazing ? "clear" : result.verdict) : null;
+  const reachedThere = useMemo(() => {
+    const levels = reached ? reachGrid(range) : null;
+    return levels ? reachLevelAt(range, levels, chosen.bearingDeg, chosen.meters) > 0 : false;
+  }, [reached, range, chosen]);
   const lookX = CENTRE + discRadius(look.meters, max) * Math.sin((look.bearingDeg * Math.PI) / 180);
   const lookY = CENTRE - discRadius(look.meters, max) * Math.cos((look.bearingDeg * Math.PI) / 180);
 
   return (
     <div className="grid gap-2">
       <p className="text-small text-ink-muted">
-        From above, north up: the ground in sight is shaded, out to {formatReach(max)}.
-        {range.reach && range.coverage !== "none" ? " This is line of sight only; the map shades the radio's reach." : ""} Press or drag on
-        the disc to look along one direction.
+        {radioName
+          ? isIntoRepeater(range)
+            ? `From above, north up: the ground from which a ${radioName} should get into ${aerialName} is coloured by strength, as on the map, out to ${formatReach(max)}.`
+            : `From above, north up: the ground a ${radioName} here should reach is coloured by strength, as on the map, out to ${formatReach(max)}.`
+          : `From above, north up: the ground in sight is shaded, out to ${formatReach(max)}.`}{" "}
+        Press or drag on the disc to look along one direction.
       </p>
       <div className="flex flex-wrap items-start gap-3">
         {/* A range input cannot hold the drawing, so this is the slider pattern on a div. */}
@@ -257,15 +401,36 @@ export function RangeWhy({ range, aerialName = "the aerial" }: { range: SightRan
           <svg aria-hidden viewBox={`0 0 ${SIZE} ${SIZE}`} className="block h-auto w-full">
             <circle cx={CENTRE} cy={CENTRE} r={RADIUS} className="fill-surface-strong" />
             <path d={paths.unknown} fill="var(--chart-grid)" />
-            {/* Edged as on the map, so that a sliver in sight a fraction of a degree wide still shows. */}
-            <path
-              d={paths.seen}
-              fill="var(--map-range)"
-              fillOpacity={0.7}
-              stroke="var(--map-range)"
-              strokeWidth={1.25}
-              strokeLinejoin="round"
-            />
+            {reach ? (
+              <g data-testid="disc-reach">
+                {/* The outside of the reach edged in muted ink, as the map edges it: the colours, each stroked in its own
+                    colour to close the hairlines between wedges, cover all of it but the half outside. */}
+                <path d={reach.outline} fill="none" stroke="var(--ink-muted)" strokeWidth={1.5} strokeLinejoin="round" />
+                {reach.paths.map((path) => (
+                  <path
+                    key={path.marginDb}
+                    d={path.d}
+                    data-margin={path.marginDb}
+                    fill={path.fill}
+                    fillOpacity={path.opacity}
+                    stroke={path.fill}
+                    strokeOpacity={path.opacity}
+                    strokeWidth={0.6}
+                    strokeLinejoin="round"
+                  />
+                ))}
+              </g>
+            ) : (
+              // Edged as on the map, so that a sliver in sight a fraction of a degree wide still shows.
+              <path
+                d={paths.seen}
+                fill="var(--map-range)"
+                fillOpacity={0.7}
+                stroke="var(--map-range)"
+                strokeWidth={1.25}
+                strokeLinejoin="round"
+              />
+            )}
             {rings.map((meters) => (
               <g key={meters}>
                 <circle cx={CENTRE} cy={CENTRE} r={discRadius(meters, max)} fill="none" stroke="var(--ink-muted)" strokeOpacity={0.85} />
@@ -298,13 +463,35 @@ export function RangeWhy({ range, aerialName = "the aerial" }: { range: SightRan
           </svg>
         </div>
         <ul className="grid gap-1 text-micro text-ink-muted" aria-label="What the disc shows">
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden className="inline-block size-3 rounded-sm border-2 border-[var(--map-range)] bg-[var(--map-range)]/70" /> In
-            sight
-          </li>
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden className="inline-block size-3 rounded-sm bg-surface-strong" /> Hidden by nearer ground
-          </li>
+          {reach ? (
+            <>
+              {/* The map's key: the ramp's bar, weakest at the left, each strength named where it begins. */}
+              <li className="w-40" data-testid="disc-reach-key">
+                <span aria-hidden className="block h-2.5 rounded-sm" style={{ background: REACH_RAMP_GRADIENT }} />
+                <ul aria-label="Strength, weakest first" className="mt-1 grid grid-cols-3 gap-x-1">
+                  {[...REACH_STRENGTHS].reverse().map((strength) => (
+                    <li key={strength.level} className="border-l border-border-strong pl-1 font-medium text-ink">
+                      {strength.name}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+              <li className="flex items-center gap-1.5">
+                <span aria-hidden className="inline-block size-3 rounded-sm border border-[var(--ink-muted)] bg-surface-strong" /> Out of
+                reach
+              </li>
+            </>
+          ) : (
+            <>
+              <li className="flex items-center gap-1.5">
+                <span aria-hidden className="inline-block size-3 rounded-sm border-2 border-[var(--map-range)] bg-[var(--map-range)]/70" />{" "}
+                In sight
+              </li>
+              <li className="flex items-center gap-1.5">
+                <span aria-hidden className="inline-block size-3 rounded-sm bg-surface-strong" /> Hidden by nearer ground
+              </li>
+            </>
+          )}
           {typical && typical > 0 ? (
             <li className="flex items-center gap-1.5">
               <svg aria-hidden viewBox="0 0 12 6" className="h-1.5 w-3">
@@ -338,7 +525,15 @@ export function RangeWhy({ range, aerialName = "the aerial" }: { range: SightRan
           names={{ from: aerialName, to: "There", title: `The ground ${compassWords(chosen.bearingDeg)} of ${aerialName}` }}
           seen={seen}
           fresnel={false}
-          mark={blocked && blocked.depthMeters >= 2 ? { distanceMeters: blocked.distanceMeters, label: "In the way" } : null}
+          mark={
+            blocked && blocked.depthMeters >= 2
+              ? {
+                  distanceMeters: blocked.distanceMeters,
+                  // Blocked, yet the reach says the signal still gets there: it bends over what is in the way.
+                  label: reachedThere ? "In the way; the signal bends over" : "In the way",
+                }
+              : null
+          }
           tone={blocked && blocked.depthMeters >= 2 ? "danger" : "success"}
           midBulgeMeters={result.midBulgeMeters}
           onScrub={noScrub}

@@ -79,6 +79,11 @@ test.describe("the household book", () => {
       place: "Book hill",
     });
     made.repeaters.push(repeater.id);
+    // Its range is asked as a 2 m handheld's reach into it.
+    const rangesAsked: URL[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/api/maps/sight-range")) rangesAsked.push(new URL(request.url()));
+    });
 
     // The binder's old address opens the book.
     await page.goto("/prepare/binder");
@@ -132,6 +137,9 @@ test.describe("the household book", () => {
     expect(prose).toContain("Repeaters: ");
     expect(prose).toContain("A rough guide:");
     expect(prose).toContain("Output: the frequency you listen on");
+    expect(prose).toContain("Likely range: how far out, typically, a handheld at head height should get into the repeater");
+    expect(rangesAsked.length).toBeGreaterThan(0);
+    for (const url of rangesAsked) expect([url.searchParams.get("radio"), url.searchParams.get("far")]).toEqual(["vhf", "repeater"]);
     expect(errors).toEqual([]);
   });
 });

@@ -191,5 +191,8 @@ until you add them. Each is drawn by the shape of its band (a circle for 2 m, a 
 operational), with its callsign and frequency as you zoom in; many are counted in discs.
 Press one for its card: frequencies, access, distance and bearing from where you are (when
 followed) or else from Home,
-**Check line of sight** and **Estimated range** (up to eight at once). Repeaters with no
-position are not drawn.
+**Check line of sight** and **Estimated range** (up to eight at once). On 2 m and 70 cm the
+estimated range is a handheld's reach into the repeater, coloured along the same ramp as a
+point's reach; with several on, one picture with the strongest at each place. Other bands,
+and **Line of sight only**, shade the ground in sight of its aerial
+([radio.md](radio.md#the-estimated-range)). Repeaters with no position are not drawn.

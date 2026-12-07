@@ -9,6 +9,8 @@
 
 import type { Bbox } from "@outpost/shared";
 import {
+  bandName,
+  bandOfHz,
   compassWords,
   destinationPoint,
   encodeBits,
@@ -17,15 +19,19 @@ import {
   RANGE_STATIONS,
   type RangeGrid,
   type RangeRadio,
+  type RangeRadioId,
   type RangeStationId,
   REACH_MARGIN_STEP_DB,
   REACH_MARGINS_DB,
+  REPEATER_END,
+  type ReachFarEnd,
   type ReachGrid,
   rangeGrid,
   rangeRadio,
   rangeSampleIndex,
   reachGrid,
   reachMarginDb,
+  repeaterReachRadio,
   type SightRange,
   typicalRangeMeters,
 } from "@outpost/shared";
@@ -43,16 +49,23 @@ export const RANGE_KEY = "outpost.maps.repeaters.range";
 export const RANGE_MOST = 8;
 /**
  * What this device remembers: the repeaters whose range is shown, the other station,
- * and the aerial height assumed where a list gives none. The station and the assumed
- * height apply to every range shown.
+ * the aerial height assumed where a list gives none, and whether a handheld's reach into
+ * the repeater is shown (`reach`) or line of sight only. All apply to every range shown.
  */
 export interface RangePrefs {
   chosen: string[];
   station: RangeStationId;
   assumedAerial: number;
+  /** A handheld's reach into each repeater on 2 m or 70 cm; false, line of sight only. Other bands are always line of sight. */
+  reach: boolean;
 }
 
-export const DEFAULT_RANGE_PREFS: RangePrefs = { chosen: [], station: "handheld", assumedAerial: RANGE_DEFAULT_AERIAL_METERS };
+export const DEFAULT_RANGE_PREFS: RangePrefs = {
+  chosen: [],
+  station: "handheld",
+  assumedAerial: RANGE_DEFAULT_AERIAL_METERS,
+  reach: true,
+};
 
 const isStation = (value: unknown): value is RangeStationId => RANGE_STATIONS.some((station) => station.id === value);
 const isHeight = (value: unknown): value is number =>
@@ -67,23 +80,45 @@ export function isRangePrefs(value: unknown): value is RangePrefs {
     prefs.chosen.every((id) => typeof id === "string") &&
     new Set(prefs.chosen).size === prefs.chosen.length &&
     isStation(prefs.station) &&
-    isHeight(prefs.assumedAerial)
+    isHeight(prefs.assumedAerial) &&
+    typeof prefs.reach === "boolean"
   );
 }
 
 /**
  * What is stored, made into the present shape. The first shape had one switch for the
  * device (`on`) in place of the repeaters chosen: its station and assumed height are kept,
- * and a range that was on is taken as none chosen, since it was never said for which.
+ * and a range that was on is taken as none chosen, since it was never said for which. The
+ * second had no choice of reach: it is kept whole, and opens as the reach, line of sight
+ * alone having been found far too strict.
  */
 export function migrateRangePrefs(value: unknown): RangePrefs {
   if (isRangePrefs(value)) return value;
   const old = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const withReach = { ...old, reach: typeof old.reach === "boolean" ? old.reach : DEFAULT_RANGE_PREFS.reach };
+  if (isRangePrefs(withReach)) return withReach;
   return {
     chosen: [],
     station: isStation(old.station) ? old.station : DEFAULT_RANGE_PREFS.station,
     assumedAerial: isHeight(old.assumedAerial) ? old.assumedAerial : DEFAULT_RANGE_PREFS.assumedAerial,
+    reach: withReach.reach,
   };
+}
+
+/**
+ * The handheld whose reach into this repeater is shown, by the band of its output (`repeaterReachRadio`: 2 m and 70 cm),
+ * or null where it is line of sight only: another band, or line of sight chosen.
+ */
+export function repeaterRadio(repeater: { outputHz?: number | null }, prefs: Pick<RangePrefs, "reach">): RangeRadioId | null {
+  if (!prefs.reach || typeof repeater.outputHz !== "number") return null;
+  return repeaterReachRadio(bandOfHz(repeater.outputHz));
+}
+
+/** The band of a repeater's output as words ("23 cm"), for saying why its range is line of sight only. */
+export function repeaterBandName(repeater: { outputHz?: number | null }): string | null {
+  if (typeof repeater.outputHz !== "number") return null;
+  const band = bandOfHz(repeater.outputHz);
+  return band === "other" ? null : bandName(band);
 }
 
 export const stationOf = (id: RangeStationId) => RANGE_STATIONS.find((station) => station.id === id) ?? RANGE_STATIONS[0];
@@ -165,10 +200,18 @@ export const TYPICAL_MEANS =
 export const TYPICAL_REACH_MEANS =
   "Typical is the middle of the furthest reach over all 720 directions: half reach further, half not as far.";
 
-/** A radio's assumed figures in one plain line: "145 MHz, 5 W, its own short aerial; the same kind of set at both ends". */
-export function radioAssumptions(radio: RangeRadio): string {
+/**
+ * A radio's assumed figures in one plain line: "145 MHz, 5 W, its own short aerial; the same kind of set at both ends",
+ * or, into a repeater (`far`), what is assumed at the repeater's end instead.
+ */
+export function radioAssumptions(radio: RangeRadio, far?: ReachFarEnd): string {
+  if (far === "repeater")
+    return `${formatNumber(radio.frequencyMHz)} MHz, ${radio.about}; at the repeater, an aerial a little better than a handheld's (${formatNumber(REPEATER_END.gainDbi)} dBi)`;
   return `${formatNumber(radio.frequencyMHz)} MHz, ${radio.about}; the same kind of set at both ends`;
 }
+
+/** Whether a range's reach is a handheld's into a repeater (`far=repeater`), not a set's to one of its own kind. */
+export const isIntoRepeater = (range: SightRange): boolean => range.reach?.far === "repeater";
 
 /** The strengths, strongest first, as the key names them: a few words each, nothing the model cannot stand behind. */
 export const REACH_STRENGTHS = [
@@ -303,10 +346,13 @@ function readReach(range: SightRange, radio: RangeRadio, where: "repeater" | "he
   const nearGood = shares.find((share) => share.withinMeters === 10_000)?.goodShare ?? null;
   const said = (share: number | null) => (share === null ? "not known" : formatShare(share));
   const good = near !== null && near > 0 && nearGood !== null ? ` (${formatShare(nearGood)} at good or strong)` : "";
+  const into = isIntoRepeater(range);
   const title =
     near === null && mid === null
       ? "No terrain is held around here to say what is within reach."
-      : `Within reach of a ${radio.name}: ${said(near)} of the ground within 10 km${good}, ${said(mid)} within 25 km.`;
+      : into
+        ? `A ${radio.name} should get into it from ${said(near)} of the ground within 10 km${good}, ${said(mid)} within 25 km.`
+        : `Within reach of a ${radio.name}: ${said(near)} of the ground within 10 km${good}, ${said(mid)} within 25 km.`;
   const far = furthestOf(range);
   const gap = far && far.widthDeg <= 6 ? `, through a gap about ${Math.max(1, Math.round(far.widthDeg))}° wide` : "";
   const typical = typicalOf(range) ?? 0;
@@ -318,19 +364,18 @@ function readReach(range: SightRange, radio: RangeRadio, where: "repeater" | "he
       : `In most directions nothing is within reach; ${farWordsLong}.`;
 
   const sentences: string[] = [];
+  const reaches = into ? `a ${radio.name} still gets into the repeater` : `the ${radio.name} still reaches`;
   const cut = range.bearings.filter((bearing) => bearing.limit === "terrain").length;
   if (range.coverage === "partial") {
     sentences.push(
       cut > 0
-        ? `Terrain is held for only part of the area within ${max}. On ${cut} of ${range.bearings.length} bearings it runs out while the ${radio.name} still reaches, so it may reach further.`
-        : `Terrain is held for only part of the area within ${max}. Where none is held, the ${radio.name} could reach high ground further out.`,
+        ? `Terrain is held for only part of the area within ${max}. On ${cut} of ${range.bearings.length} bearings it runs out while ${reaches}, so it may reach further.`
+        : `Terrain is held for only part of the area within ${max}. Where none is held, ${into ? `a ${radio.name} on high ground further out could get into the repeater` : `the ${radio.name} could reach high ground further out`}.`,
     );
   }
   const capped = range.bearings.filter((bearing) => bearing.limit === "max").length;
   if (capped > 0)
-    sentences.push(
-      `On ${capped} ${capped === 1 ? "bearing" : "bearings"} the ${radio.name} still reaches at ${max}, where the estimate stops looking.`,
-    );
+    sentences.push(`On ${capped} ${capped === 1 ? "bearing" : "bearings"} ${reaches} at ${max}, where the estimate stops looking.`);
   const partial = range.coverage === "partial";
   const nearWords = near === null ? null : `${formatShare(near)} in reach within 10 km`;
   const farWords = far
@@ -818,6 +863,102 @@ export function rangeShade(range: SightRange, colour: string, pixels = 1536, ram
     out[offset + 2] = b;
     out[offset + 3] = Math.round(255 * seen);
   });
+}
+
+/**
+ * Several reaches as one picture: at each place the strongest of them there, the highest margin (or, in one colour, the
+ * deepest strength), so that where repeaters' reaches overlap the colour still says how well a handheld should get into
+ * one of them from there, rather than two pictures' colours mixing. Each range is a `drawnRange` view with a reach; any
+ * other is left out (line of sight is drawn as its own picture). How much of a place is within reach is the most any of
+ * them gives, so the edges stay as smooth as one reach's. Null when none has anything within reach.
+ */
+export function strongestShade(
+  ranges: readonly SightRange[],
+  colour: string,
+  pixels = 1536,
+  ramp: readonly string[] | null = null,
+): ShadePicture | null {
+  const reaches = ranges.filter(
+    (range) => isReachDrawn(range) && range.coverage !== "none" && range.bearingCount > 0 && rangeExtent(range) > 0,
+  );
+  if (reaches.length === 0) return null;
+  if (reaches.length === 1) return rangeShade(reaches[0]!, colour, pixels, ramp);
+  const table = ramp && ramp.length > 0 ? rampTable(ramp) : null;
+  const each = reaches.map((range) => {
+    const grid = reachGrid(range)!;
+    return { range, grid, field: table ? reachMarginField(range, grid) : null, reach: rangeExtent(range) + 300 };
+  });
+  const boxes = reaches.map(rangeBounds);
+  const west = Math.min(...boxes.map((box) => box[0]));
+  const south = Math.min(...boxes.map((box) => box[1]));
+  const east = Math.max(...boxes.map((box) => box[2]));
+  const north = Math.max(...boxes.map((box) => box[3]));
+  const [r, g, b] = rgbOf(colour);
+  return paintShade({ west, south, east, north }, { pixels, finestMeters: 20 }, (lat, lon, out, offset) => {
+    let reached = 0;
+    let best = Number.NEGATIVE_INFINITY;
+    for (const one of each) {
+      const { lat: lat0, lon: lon0 } = one.range.at;
+      const dy = (lat - lat0) * DEG * EARTH;
+      const dx = (lon - lon0) * DEG * EARTH * Math.cos(((lat + lat0) / 2) * DEG);
+      const meters = Math.hypot(dx, dy);
+      if (meters > one.reach) continue;
+      const bearing = Math.atan2(dx, dy) / DEG;
+      if (one.field) {
+        const here = reachMarginAt(one.range, one.grid, one.field, bearing, meters);
+        if (!here) continue;
+        if (here.reached > reached) reached = here.reached;
+        if (here.marginDb > best) best = here.marginDb;
+      } else {
+        const depth = reachDepthAt(one.range, one.grid, bearing, meters);
+        if (depth > best) best = depth;
+      }
+    }
+    if (table) {
+      if (reached <= 0) return;
+      const shade = Math.round(reachRampPosition(best) * (RAMP_SHADES - 1)) * 3;
+      out[offset] = table[shade]!;
+      out[offset + 1] = table[shade + 1]!;
+      out[offset + 2] = table[shade + 2]!;
+      out[offset + 3] = Math.round(255 * reached * REACH_RAMP_DEPTH);
+      return;
+    }
+    if (!(best > 0)) return;
+    out[offset] = r;
+    out[offset + 1] = g;
+    out[offset + 2] = b;
+    out[offset + 3] = Math.round(255 * best);
+  });
+}
+
+/**
+ * The pictures for ranges drawn together: line of sight and each point's reach a picture of its own, as `rangeShade`
+ * paints them, and the reaches into repeaters (`isIntoRepeater`) one picture with the strongest at each place
+ * (`strongestShade`). `pixels` is told which range a picture is for, the first such for the reaches into repeaters.
+ */
+export function shadesOf<T extends { range: SightRange }>(
+  drawn: readonly T[],
+  colour: string,
+  ramp: readonly string[] | null,
+  pixels: (one: T, together: number) => number,
+): Array<{ of: T[]; picture: ShadePicture }> {
+  const together = drawn.filter(({ range }) => isReachDrawn(range) && isIntoRepeater(range));
+  const pictures: Array<{ of: T[]; picture: ShadePicture }> = [];
+  if (together.length > 0) {
+    const picture = strongestShade(
+      together.map(({ range }) => range),
+      colour,
+      pixels(together[0]!, together.length),
+      ramp,
+    );
+    if (picture) pictures.push({ of: together, picture });
+  }
+  for (const one of drawn) {
+    if (together.includes(one)) continue;
+    const picture = rangeShade(one.range, colour, pixels(one, 1), ramp);
+    if (picture) pictures.push({ of: [one], picture });
+  }
+  return pictures;
 }
 
 /** How many squares across the edge is traced in: fine enough to follow a glen, few enough to stay quick. */

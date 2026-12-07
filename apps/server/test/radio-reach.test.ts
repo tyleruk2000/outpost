@@ -10,6 +10,7 @@ import {
   encodeReachLevels,
   encodeReachMargins,
   freeSpaceLossDb,
+  isReachFarEnd,
   knifeEdgeLossDb,
   RANGE_BEARINGS,
   RANGE_RADIOS,
@@ -17,16 +18,19 @@ import {
   type RangeGround,
   REACH_MARGIN_STEP_DB,
   REACH_MARGINS_DB,
+  REPEATER_END,
   radioPathLossAlong,
   radioPathLossPartsAlong,
   radioReachOf,
   rangeDistances,
   rangeFromGround,
   rangeGrid,
+  reachBudgetDb,
   reachGrid,
   reachLevelOf,
   reachMarginDb,
   reachMarginStep,
+  repeaterReachRadio,
   smoothEarthLossDb,
   typicalRangeMeters,
   viewshedOf,
@@ -672,5 +676,59 @@ describe("the reach on every bearing", () => {
       furthestMeters: [],
       typicalMeters: null,
     });
+  });
+});
+
+describe("a handheld's reach into a repeater", () => {
+  it("has a repeater's aerial at the far end: 6 dB more on 2 m, 5 dB on 70 cm, the weakest usable signal kept", () => {
+    const vhf = RANGE_RADIOS.find((radio) => radio.id === "vhf")!;
+    const uhf = RANGE_RADIOS.find((radio) => radio.id === "uhf")!;
+    expect(REPEATER_END.gainDbi).toBe(3);
+    expect(reachBudgetDb(vhf)).toBe(vhf.eirpDbm + vhf.rxAerialDbi - vhf.weakestDbm);
+    expect(reachBudgetDb(vhf, "repeater") - reachBudgetDb(vhf)).toBe(6);
+    expect(reachBudgetDb(uhf, "repeater") - reachBudgetDb(uhf)).toBe(5);
+    expect(isReachFarEnd("repeater")).toBe(true);
+    expect(isReachFarEnd("satellite")).toBe(false);
+  });
+
+  it("chooses the handheld by the repeater's band, and none for a band with no handheld", () => {
+    expect(repeaterReachRadio("2m")).toBe("vhf");
+    expect(repeaterReachRadio("70cm")).toBe("uhf");
+    for (const band of ["10m", "6m", "4m", "23cm", "other"]) expect(repeaterReachRadio(band), band).toBeNull();
+  });
+
+  it("over flat ground reaches no less far, with every margin higher, and says what is at the far end", () => {
+    const distances = Float64Array.from(rangeDistances());
+    const samples = distances.length;
+    const heights = new Float32Array(RANGE_BEARINGS * samples).fill(60);
+    const ground: RangeGround = { at: { lat: 53, lon: -4 }, groundMeters: 60, distances, heights, filled: samples, terrain: null };
+    const handheld = rangeFromGround(ground, ground.at, 15, 1.5, "vhf");
+    const repeater = rangeFromGround(ground, ground.at, 15, 1.5, "vhf", "repeater");
+    // The line of sight is the same; only the reach says what is at the far end.
+    const { reach: into, ...sight } = repeater.range;
+    const { reach: between, ...handheldSight } = handheld.range;
+    expect(sight).toEqual(handheldSight);
+    expect(between).not.toHaveProperty("far");
+    expect(into!.far).toBe("repeater");
+    expect(into!.radio).toBe("vhf");
+    // On flat ground every bearing is the same: 6 dB further on, the reach goes further out.
+    expect(into!.typicalMeters!).toBeGreaterThan(between!.typicalMeters!);
+    for (let b = 0; b < RANGE_BEARINGS; b += 97) expect(into!.furthestMeters[b]!).toBeGreaterThanOrEqual(between!.furthestMeters[b]!);
+    let higher = 0;
+    for (let i = 0; i < samples; i += 1) {
+      const before = handheld.margins![i]!;
+      const after = repeater.margins![i]!;
+      expect(repeater.levels![i]!, `${distances[i]} m`).toBeGreaterThanOrEqual(handheld.levels![i]!);
+      expect(after, `${distances[i]} m`).toBeGreaterThanOrEqual(before);
+      // 6 dB is two steps of 3, short of the top step.
+      if (before > 0 && before <= 13) expect(after, `${distances[i]} m`).toBe(before + 2);
+      if (after > before) higher += 1;
+    }
+    expect(higher).toBeGreaterThan(100);
+    // A far end without a radio says nothing: the line of sight alone, as before.
+    expect(rangeFromGround(ground, ground.at, 15, 1.5, undefined, "repeater").range).toEqual(
+      rangeFromGround(ground, ground.at, 15, 1.5).range,
+    );
+    expect(rangeFromGround(null, ground.at, 15, 1.5, "vhf", "repeater").range.reach!.far).toBe("repeater");
   });
 });

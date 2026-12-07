@@ -18,19 +18,23 @@ test("a repeater's estimated range on a wide screen: fitted beside the card, whi
     await page.goto(`/maps?repeater=${repeaterId}&range=1`);
     // Drawn, the card folds to one line at the top right of the map.
     const folded = page.getByRole("region", { name: "QZ3RNG: estimated range" });
-    await expect(folded).toContainText(/QZ3RNG\s*.* in sight within 10 km, typical .* km, furthest .* km .*, terrain partial/);
+    await expect(folded).toContainText(
+      /QZ3RNG\s*2 m handheld: .* in reach within 10 km, typical .* km, furthest .* km .*, terrain partial/,
+    );
     await idle(page);
 
     // Opened out it stays short: the long account is behind a closed disclosure, and scrolls inside the card when open.
     await folded.getByRole("button", { name: "Show the details" }).click();
     const card = page.getByRole("region", { name: "Estimated range" });
-    await expect(card.getByText(/^In sight: .* of the ground within 10 km, .* within 25 km\./)).toBeVisible();
+    await expect(card.getByText(/^A 2 m handheld should get into it from .* of the ground within 10 km/)).toBeVisible();
+    await expect(card.getByRole("radio", { name: "A handheld's reach" })).toBeChecked();
+    await expect(card.getByTestId("reach-bar")).toBeVisible();
     const whole = card.locator("xpath=ancestor::*[contains(@class, 'outpost-map-card')][1]");
     const map = (await page.locator(".outpost-map").boundingBox())!;
     expect((await whole.boundingBox())!.height).toBeLessThan(map.height * 0.8);
-    await expect(card.getByText(/It takes no account of transmitter power/)).toBeHidden();
+    await expect(card.getByText(/At the repeater an aerial a little better/)).toBeHidden();
     await card.getByText("What this is, and is not").click();
-    await expect(card.getByText(/It takes no account of transmitter power/)).toBeVisible();
+    await expect(card.getByText(/At the repeater an aerial a little better/)).toBeVisible();
     expect((await whole.boundingBox())!.height).toBeLessThan(map.height * 0.9);
     await card.getByText("What this is, and is not").click();
 
@@ -84,7 +88,11 @@ test("two repeaters' ranges at once: each switched in its own card, both kept wi
     const folded = page.getByRole("region", { name: "QZ3RNH: estimated range" });
     await expect(folded).toContainText(/terrain partial/);
     await folded.getByRole("button", { name: "Show the details" }).click();
-    await expect(section.getByText("2 ranges are shown on the map.")).toBeVisible();
+    await expect(
+      section.getByText(
+        "2 ranges are shown on the map: QZ3RNG and QZ3RNH. Where their reaches overlap, the colour is the strongest of them.",
+      ),
+    ).toBeVisible();
     await expect(section.getByRole("button", { name: "Hide all ranges" })).toBeVisible();
 
     // Closed, the outlines stay on the map, and go only with the map's repeaters.
@@ -97,7 +105,7 @@ test("two repeaters' ranges at once: each switched in its own card, both kept wi
     // The first opened again shows its switch on; switched off there, the second's outline stays.
     await page.goto(`/maps?repeater=${repeaterId}`);
     await expect(section.getByRole("switch", { name: "Estimated range" })).toBeChecked();
-    await expect(section.getByText("2 ranges are shown on the map.")).toBeVisible();
+    await expect(section.getByText(/^2 ranges are shown on the map: QZ3RNG and QZ3RNH\./)).toBeVisible();
     await section.getByRole("switch", { name: "Estimated range" }).click();
     await expect(section.getByRole("switch", { name: "Estimated range" })).not.toBeChecked();
     await expect(section.getByText(/ranges are shown on the map/)).toBeHidden();

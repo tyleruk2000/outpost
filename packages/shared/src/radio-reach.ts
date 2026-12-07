@@ -91,6 +91,44 @@ export function rangeRadio(id: RangeRadioId): RangeRadio {
 /** What a radio is worked out from: one of the presets, or the same figures given directly (the tests use these). */
 export type RadioFigures = Pick<RangeRadio, "frequencyMHz" | "eirpDbm" | "rxAerialDbi" | "weakestDbm">;
 
+/**
+ * What can stand at the far end of a reach in place of a set of the same kind. `repeater`: the reach is a handheld's
+ * signal getting into a repeater's aerial (`REPEATER_END`), the weaker way of the two, since a repeater sends with far
+ * more power than a handheld. Path loss is the same both ways, so it is worked out from the repeater's aerial as any
+ * other reach is.
+ */
+export const REACH_FAR_ENDS = ["repeater"] as const;
+export type ReachFarEnd = (typeof REACH_FAR_ENDS)[number];
+
+export function isReachFarEnd(value: unknown): value is ReachFarEnd {
+  return typeof value === "string" && (REACH_FAR_ENDS as readonly string[]).includes(value);
+}
+
+/**
+ * The receiving end at a repeater, an assumption that may be tuned: an aerial better than a handheld's own, a collinear's
+ * gain less its feeder's loss, taken at a deliberately modest 3 dBi. It replaces the preset's `rxAerialDbi` (−3 dBi on
+ * 2 m, −2 on 70 cm), the preset's weakest usable signal being kept, so the budget is 6 dB more than handheld to
+ * handheld on 2 m and 5 dB more on 70 cm. A repeater's listing gives no power or gain to do better with.
+ */
+export const REPEATER_END = { gainDbi: 3 } as const;
+
+/**
+ * The repeaters a handheld's reach is worked out for, by the band of their output: a 2 m one with the 2 m handheld, a
+ * 70 cm one with the 70 cm handheld. Any other band has no handheld preset and stays line of sight.
+ */
+const REPEATER_BAND_RADIOS: Readonly<Record<string, RangeRadioId>> = { "2m": "vhf", "70cm": "uhf" };
+
+/** The handheld whose reach into a repeater on this band is worked out (`REPEATER_BAND_RADIOS`), or null for line of sight. */
+export function repeaterReachRadio(band: string): RangeRadioId | null {
+  return REPEATER_BAND_RADIOS[band] ?? null;
+}
+
+/** The margin a radio has to spend on path loss, in dB: its EIRP, the far end's aerial, less the weakest signal it can use. */
+export function reachBudgetDb(radio: RadioFigures, far?: ReachFarEnd): number {
+  const receiving = far === "repeater" ? REPEATER_END.gainDbi : radio.rxAerialDbi;
+  return radio.eirpDbm + receiving - radio.weakestDbm;
+}
+
 /** The strengths, by level: 0 is out of reach (or not known), 3 the strongest. */
 export const REACH_LEVELS = ["none", "weak", "good", "strong"] as const;
 export type ReachLevelName = (typeof REACH_LEVELS)[number];
@@ -651,13 +689,15 @@ export function radioReachOf(input: {
   distances: Float64Array;
   heights: Float32Array;
   radio: RangeRadioId | RadioFigures;
+  /** What is at the far end in place of the same kind of set (`REACH_FAR_ENDS`); none, the same kind of set. */
+  far?: ReachFarEnd;
   earthFactor?: number;
 }): RadioReachOf {
   const { distances, heights, bearings: count } = input;
   const radio = typeof input.radio === "string" ? rangeRadio(input.radio) : input.radio;
   const samples = distances.length;
   const walk = createLossWalker(distances, radio.frequencyMHz, input.earthFactor ?? RADIO_EARTH_FACTOR);
-  const budget = radio.eirpDbm + radio.rxAerialDbi - radio.weakestDbm;
+  const budget = reachBudgetDb(radio, input.far);
   const weight = new Float64Array(samples);
   for (let i = 0; i < samples; i += 1) {
     const d = distances[i]!;
@@ -718,10 +758,11 @@ export function radioReachOf(input: {
 }
 
 /** The reach as `SightRange.reach` carries it. */
-export function sightRangeReach(radio: RangeRadioId, reach: RadioReachOf | null): SightRangeReach {
+export function sightRangeReach(radio: RangeRadioId, reach: RadioReachOf | null, far?: ReachFarEnd): SightRangeReach {
   if (!reach)
     return {
       radio,
+      ...(far ? { far } : {}),
       levels: "",
       margins: "",
       marginStepDb: REACH_MARGIN_STEP_DB,
@@ -731,6 +772,7 @@ export function sightRangeReach(radio: RangeRadioId, reach: RadioReachOf | null)
     };
   return {
     radio,
+    ...(far ? { far } : {}),
     levels: encodeReachLevels(reach.levels),
     margins: encodeReachMargins(reach.margins),
     marginStepDb: REACH_MARGIN_STEP_DB,
@@ -742,10 +784,13 @@ export function sightRangeReach(radio: RangeRadioId, reach: RadioReachOf | null)
 
 /**
  * `SightRange.reach`: where the radio named would still reach, for a station of the same kind at the station height,
- * graded by strength. Given only when a radio is asked for.
+ * graded by strength; with `far`, where that radio at the station height would get into what `far` names at the aerial
+ * (a repeater). Given only when a radio is asked for.
  */
 export interface SightRangeReach {
   radio: RangeRadioId;
+  /** What is at the far end in place of a set of the same kind (`REACH_FAR_ENDS`); left out for a set of the same kind. */
+  far?: ReachFarEnd;
   /**
    * The level at every sample of every bearing (`REACH_LEVELS`: 0 none, 1 weak, 2 good, 3 strong), two bits a sample in
    * base64 (`reachGrid` reads them): bearing `b`, sample `i` is bit pair `b × samples + i`, the lowest bits of each

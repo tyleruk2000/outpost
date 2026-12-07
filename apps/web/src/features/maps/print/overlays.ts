@@ -28,7 +28,7 @@
 import type { Bbox, ImageryStyleSource, InstalledRegion, MapSources, MarkerDto, TrackDto, TrackWithGeometryDto } from "@outpost/shared";
 import { rangeRadio } from "@outpost/shared";
 import { heardSnapshot } from "@/features/heard/heard";
-import { isReachDrawn, rangesData, rangesShown } from "@/features/repeaters/map/range";
+import { isIntoRepeater, isReachDrawn, rangesData, rangesShown } from "@/features/repeaters/map/range";
 import { formatDateTime, plural } from "@/lib/utils";
 import { greyLineData } from "../grey-line/geometry";
 import { greyLineShown, momentText } from "../grey-line/grey-line";
@@ -327,14 +327,24 @@ export const PRINT_OVERLAYS: PrintOverlay[] = [
       const shade = shadeStyle({ range: paperShades(rangesShown(), context.theme.range, ramp) });
       Object.assign(draft.sources, shade.sources);
       draft.layers.push(...shade.layers);
-      // A point's range with a radio chosen is its reach, graded by strength; every other range is line of sight.
+      // A point's range with a radio chosen, or a repeater's on 2 m or 70 cm, is a reach graded by strength; any other, line of sight.
       const ranges = rangesShown();
       const reaches = ranges.filter(({ range }) => isReachDrawn(range));
       if (reaches.length < ranges.length)
         draft.notes.push(
           "Estimated radio range: line of sight only, over the terrain held. Shaded ground is in sight; the dashed circle is the typical range, the middle of the furthest ground in sight over every direction; the grey rings give the distance.",
         );
-      for (const name of new Set(reaches.map(({ range }) => rangeRadio(range.reach!.radio).name)))
+      // A repeater's range is a handheld's reach into it, said apart from a point's reach to a set of its own kind.
+      const intoRepeaters = reaches.filter(({ range }) => isIntoRepeater(range));
+      if (intoRepeaters.length > 0) {
+        const handhelds = [...new Set(intoRepeaters.map(({ range }) => rangeRadio(range.reach!.radio).name))].join(" or ");
+        draft.notes.push(
+          `Estimated repeater range: where a ${handhelds} should get into the repeater, over bare ground from a handheld's usual figures, with an aerial a little better than a handheld's at the repeater.${intoRepeaters.length > 1 ? " Where reaches overlap, the colour is the strongest of them." : ""} Shaded by strength from violet, weak (may be scratchy; a few steps can lose it), through blue and cyan to green, good, and yellow, orange and red, strong; clear ground is out of reach. Woods, buildings and a poor aerial take some away. The dashed circle is the typical range, the middle of the furthest reach over every direction; the grey rings give the distance.`,
+        );
+      }
+      for (const name of new Set(
+        reaches.filter(({ range }) => !isIntoRepeater(range)).map(({ range }) => rangeRadio(range.reach!.radio).name),
+      ))
         draft.notes.push(
           `Estimated radio range of a ${name}: an estimate over bare ground from the radio's usual figures, with the same kind of set at both ends. Shaded by strength from violet, weak (may be scratchy; a few steps can lose it), through blue and cyan to green, good, and yellow, orange and red, strong; clear ground is out of reach. Woods, buildings and a poor aerial take some away. The dashed circle is the typical range, the middle of the furthest reach over every direction; the grey rings give the distance.`,
         );

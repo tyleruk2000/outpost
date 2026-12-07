@@ -15,7 +15,7 @@ import { useLocation } from "react-router";
 import "@/features/maps/maps.css";
 import { Notice } from "@/components/page";
 import { Skeleton } from "@/components/ui/misc";
-import { useGeolocation, useIsDesktop, useMapTheme, useShadeColour, useStoredState } from "@/features/maps/hooks";
+import { useGeolocation, useIsDesktop, useMapTheme, useReachRamp, useShadeColour, useStoredState } from "@/features/maps/hooks";
 import { formatPosition, isReadoutFormat, type ReadoutFormat } from "@/features/maps/lib/coords";
 import { bboxUnion, formatDistance } from "@/features/maps/lib/geo";
 import { iconOf } from "@/features/maps/lib/place-icons";
@@ -208,9 +208,12 @@ export default function KeptMapScreen() {
     engine?.setOverlay(RANGE_SOURCE, outline ? rangesData([outline]) : EMPTY);
   }, [engine, outline]);
   const shadeColour = useShadeColour("range");
+  // Where the answer worked out here holds a radio's reach it is coloured along the ramp, as on the Maps screen (one
+  // red graded by depth in the night style); where it holds none (line of sight chosen), the ground in sight.
+  const ramp = useReachRamp();
   const pictures = useMemo(
-    () => (engine && outline && canShade() ? [rangeShade(outline.range, shadeColour)].flatMap((picture) => picture ?? []) : []),
-    [engine, outline, shadeColour],
+    () => (engine && outline && canShade() ? [rangeShade(outline.range, shadeColour, 1536, ramp)].flatMap((picture) => picture ?? []) : []),
+    [engine, outline, shadeColour, ramp],
   );
   useShades(engine, "range", pictures, RANGE_SHADE_OPACITY);
 

@@ -15,7 +15,15 @@
  * KML writes longitude before latitude ("lon,lat"); GPX gives each as an attribute.
  */
 import { rangeRadio, type SightRange } from "@outpost/shared";
-import { formatHeight, formatKm, isReachDrawn, radioAssumptions, rangeExtent, typicalOf } from "@/features/repeaters/map/range";
+import {
+  formatHeight,
+  formatKm,
+  isIntoRepeater,
+  isReachDrawn,
+  radioAssumptions,
+  rangeExtent,
+  typicalOf,
+} from "@/features/repeaters/map/range";
 import { escapeXml } from "../recording/gpx";
 import { closed, corner, type Ring, SEEN_MIN_SQUARE_METERS, SEEN_SIMPLIFY_METERS, type SeenGround, seenGround } from "./seen-ground";
 
@@ -87,6 +95,8 @@ export function rangeFileDescription({ range, aerialMeters, station }: RangeFile
   if (isReachDrawn(range)) {
     const radio = rangeRadio(range.reach!.radio);
     const share = ground && ground.leftOutShare >= 0.005 ? `, ${Math.round(ground.leftOutShare * 100)}% of the ground within reach` : "";
+    if (isIntoRepeater(range))
+      return `Estimated repeater range from Outpost: where a ${radio.name} (${radioAssumptions(radio, "repeater")}) should get into the repeater, for the repeater's aerial ${formatHeight(aerialMeters)} above the ground and the handheld (${station}). An estimate over bare ground from a handheld's usual figures, not a promise: woods, buildings and a poor aerial take some away. The ground within reach at weak signal or better is given as shapes, not graded by strength, with holes where it is out of reach, read along ${range.bearingCount} bearings; patches and holes under ${formatSquare(smallest)} are left out${share}, and edges simplified to within ${SEEN_SIMPLIFY_METERS} m. The outline joins the furthest reach on each bearing.`;
     return `Estimated radio range from Outpost: where a ${radio.name} (${radioAssumptions(radio)}) would reach, for an aerial ${formatHeight(aerialMeters)} above the ground and the other station (${station}). An estimate over bare ground from the radio's usual figures, not a promise: woods, buildings and a poor aerial take some away. The ground within reach at weak signal or better is given as shapes, not graded by strength, with holes where it is out of reach, read along ${range.bearingCount} bearings; patches and holes under ${formatSquare(smallest)} are left out${share}, and edges simplified to within ${SEEN_SIMPLIFY_METERS} m. The outline joins the furthest reach on each bearing.`;
   }
   const estimate = `Estimated radio range from Outpost: line of sight only, for an aerial ${formatHeight(aerialMeters)} above the ground and the other station (${station}). An estimate, not a promise.`;
@@ -98,7 +108,11 @@ export function rangeFileDescription({ range, aerialMeters, station }: RangeFile
 
 /** What the shaded ground is called in the files: in sight, or within a radio's reach. */
 const GROUND_NAME = (range: SightRange) =>
-  isReachDrawn(range) ? `Within reach of a ${rangeRadio(range.reach!.radio).name}` : "Ground in sight";
+  !isReachDrawn(range)
+    ? "Ground in sight"
+    : isIntoRepeater(range)
+      ? `Where a ${rangeRadio(range.reach!.radio).name} should get into the repeater`
+      : `Within reach of a ${rangeRadio(range.reach!.radio).name}`;
 
 /** "1 ha", "2.5 ha", "12 ha". */
 function formatSquare(squareMeters: number): string {

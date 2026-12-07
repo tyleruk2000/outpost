@@ -96,6 +96,22 @@ describe("heights out of reach, from kept terrain", () => {
     expect(wrong.body.error.message).toMatch(/meshtastic/);
   });
 
+  it("works out a handheld's reach into a repeater, as the server does, and refuses a far end it does not know", async () => {
+    const storage = new FakeCacheStorage();
+    await keptArea(storage);
+    const path = `/api/maps/sight-range?at=${latOf(TY + 0.5)},${lonOf(TX + 0.5)}&aerial=15&station=1.5&radio=vhf`;
+    const handheld = (await ask(storage, path)).body as SightRange;
+    const { reach, ...sight } = (await ask(storage, `${path}&far=repeater`)).body as SightRange;
+    const { reach: between, ...handheldSight } = handheld;
+    expect(sight).toEqual(handheldSight);
+    expect(between).not.toHaveProperty("far");
+    expect(reach!.far).toBe("repeater");
+    for (const [index, meters] of reach!.furthestMeters.entries()) expect(meters).toBeGreaterThanOrEqual(between!.furthestMeters[index]!);
+    const wrong = await ask(storage, `${path}&far=tower`);
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.error.message).toMatch(/repeater/);
+  });
+
   it("takes the extent of the kept terrain from the areas kept with it", () => {
     const area = (bbox: [number, number, number, number], zoom: number) => ({
       kind: "area" as const,

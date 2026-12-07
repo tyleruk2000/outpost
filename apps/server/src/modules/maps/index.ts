@@ -336,7 +336,11 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
     if (wantsLines(request)) return sendRangeLines(request, reply, sightRange, query);
     const signal = goneSignal(reply);
     try {
-      return await sightRange(query.at, query.aerial, query.station, { signal, ...(query.radio ? { radio: query.radio } : {}) });
+      return await sightRange(query.at, query.aerial, query.station, {
+        signal,
+        ...(query.radio ? { radio: query.radio } : {}),
+        ...(query.far ? { far: query.far } : {}),
+      });
     } catch (error) {
       // The person asked something else instead, or left: there is nobody to answer, and nothing went wrong.
       if (signal.aborted) return reply.code(499).send();

@@ -117,20 +117,28 @@ and the date of its data.
 A map follows for each place with repeaters of its own and for each journey, the full
 width of the page: the offline map, the place, and the repeaters with their callsigns,
 each label kept inside the frame and clear of the others. Round each repeater the map
-shades the ground in sight of its aerial for a handheld at head height (1.5 m), worked
-out from the terrain installed, as **Estimated radio range** on the map shades it. The
+shows the ground from which a handheld at head height (1.5 m) should get into it, worked
+out from the terrain installed, as **Estimated range** on the Maps screen draws it. On 2 m
+and 70 cm that is a typical handheld's reach into the repeater: hatched and outlined where
+it is good or better (10 dB or more to spare), and the weak fringe beyond a tint alone, with
+one entry in the key for the fringe. There is no colour ramp on paper: six overlapping round
+a city would be unreadable. On any other band it is the ground in sight of the aerial,
+hatched and outlined, and the caption names those repeaters with their band. The
 aerial is at the height the list gives, or 10 m where it gives none, and the caption
 names the repeaters whose height was assumed. Each repeater's ground has a light tint, a
 hatching at its own angle and an outline with its own dash, and the key under the map
 shows each one, so overlapping areas read apart in colour and on a black-and-white copy.
+The tables' **Likely range** is the reach's typical range, marked (reach); (in sight) for line
+of sight, unmarked for the radio horizon.
 Where a map is busy, **Repeaters on each map** (on the last step, with the paper) draws only
 the nearest 4, 3 or 2 round each place, or along each journey's line; the map closes in round
 them, the caption says how many further ones were left off, and every one stays in the tables.
 
-The book screen says how far it has got ("Working out repeater coverage, 3 of 6"). Where no terrain is installed under a
+The book screen says how far it has got ("Working out where a handheld reaches each repeater, 3 of 6"). Where no terrain is installed under a
 repeater, a circle at its radio horizon over flat ground stands in, and the caption says
-so. Either way it is line of sight only, a rough guide: buildings and trees block more,
-and a signal often reaches a little past a ridge. The map is drawn from the offline map
+so. Either way it is a rough guide: worked out over bare ground from a typical handheld's
+figures, not measured, so buildings and trees take more away and a particular set or aerial
+may do better or worse. The map is drawn from the offline map
 on the device the book is made on; with none installed, or none covering the place, the
 places and repeaters are drawn to scale on a plain grid with a scale bar and north.
 Nothing is fetched from the internet to make it.

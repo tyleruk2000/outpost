@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MapEngine } from "@/features/maps/map/engine";
-import { discPaths, discReach, reachVerdict, shadingDiffers } from "@/features/maps/radio/range-why";
+import { discPaths, discReach, discReachPaths, reachVerdict, shadingDiffers } from "@/features/maps/radio/range-why";
 import {
   aerialOf,
   DEFAULT_RANGE_PREFS,
@@ -30,9 +30,14 @@ import {
   rangeShade,
   reachMarginAt,
   reachMarginField,
+  reachRampColour,
+  reachRampPosition,
   readRange,
+  repeaterRadio,
   ringsFor,
   SIGHT_SHADE_DEPTH,
+  shadesOf,
+  strongestShade,
 } from "./range";
 import { rangeFixture } from "./range-fixture";
 import { RangeKey, REACH_RAMP_GRADIENT } from "./range-key";
@@ -84,11 +89,32 @@ describe("the estimate in words", () => {
   });
 
   it("keeps the station and assumed height from what an earlier version stored, and takes a range that was on as none chosen", () => {
-    expect(migrateRangePrefs({ on: true, station: "roof", assumedAerial: 20 })).toEqual({ chosen: [], station: "roof", assumedAerial: 20 });
+    expect(migrateRangePrefs({ on: true, station: "roof", assumedAerial: 20 })).toEqual({
+      chosen: [],
+      station: "roof",
+      assumedAerial: 20,
+      reach: true,
+    });
     expect(migrateRangePrefs({ on: false, station: "nonsense", assumedAerial: -1 })).toEqual(DEFAULT_RANGE_PREFS);
     expect(migrateRangePrefs(null)).toEqual(DEFAULT_RANGE_PREFS);
-    const present = { chosen: ["a", "b"], station: "car", assumedAerial: 12 };
+    // Stored before the reach could be chosen: kept whole, and opened as the reach.
+    expect(migrateRangePrefs({ chosen: ["a", "b"], station: "car", assumedAerial: 12 })).toEqual({
+      chosen: ["a", "b"],
+      station: "car",
+      assumedAerial: 12,
+      reach: true,
+    });
+    const present = { chosen: ["a"], station: "car", assumedAerial: 12, reach: false };
     expect(migrateRangePrefs(present)).toEqual(present);
+  });
+
+  it("chooses the handheld by the band of the repeater's output, and none for another band or line of sight chosen", () => {
+    expect(repeaterRadio({ outputHz: 145_725_000 }, { reach: true })).toBe("vhf");
+    expect(repeaterRadio({ outputHz: 433_200_000 }, { reach: true })).toBe("uhf");
+    expect(repeaterRadio({ outputHz: 1_297_500_000 }, { reach: true })).toBeNull();
+    expect(repeaterRadio({ outputHz: 29_620_000 }, { reach: true })).toBeNull();
+    expect(repeaterRadio({ outputHz: 145_725_000 }, { reach: false })).toBeNull();
+    expect(repeaterRadio({}, { reach: true })).toBeNull();
   });
 });
 
@@ -491,6 +517,7 @@ describe("a radio's reach, drawn and said as the ground in sight is", () => {
 // ── The switch in each repeater's card ──────────────────────────────────────
 
 const engine = { setOverlay: vi.fn(), fitBounds: vi.fn(), setShades: vi.fn() };
+const CM23 = 1_297_500_000;
 const fetched = vi.fn();
 const json = (body: unknown, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
@@ -501,17 +528,18 @@ interface Held {
   lat: number;
   lon: number;
   antennaMeters: number | null;
+  outputHz?: number;
 }
 /** The repeaters the server holds: r1 is QZ3RNG at AT, r2 to r9 are QZ3RN2 to QZ3RN9 further north. */
 let held: Record<string, Held> = {};
 /** How the server answers for an outline; by default, terrain all round at the place asked about. */
-let answerRange: (at: { lat: number; lon: number }) => Promise<Response> = (at) => json(range("terrain", {}, at));
+let answerRange: (at: { lat: number; lon: number }, query: URLSearchParams) => Promise<Response> = (at) => json(range("terrain", {}, at));
 
 function server(input: RequestInfo | URL) {
   const url = new URL(String(input), "http://outpost.test");
   if (url.pathname === "/api/maps/sight-range") {
     const [lat, lon] = url.searchParams.get("at")!.split(",").map(Number);
-    return answerRange({ lat: lat!, lon: lon! });
+    return answerRange({ lat: lat!, lon: lon! }, url.searchParams);
   }
   const one = /^\/api\/repeaters\/([^/]+)$/.exec(url.pathname);
   if (one) {
@@ -603,11 +631,12 @@ beforeEach(() => {
   engine.setOverlay.mockClear();
   engine.fitBounds.mockClear();
   held = {
-    r1: { id: "r1", callsign: "QZ3RNG", ...AT, antennaMeters: 15 },
+    // On 23 cm, which no handheld is modelled for: line of sight only, as every repeater's range was before.
+    r1: { id: "r1", callsign: "QZ3RNG", ...AT, antennaMeters: 15, outputHz: CM23 },
     ...Object.fromEntries(
       Array.from({ length: 8 }, (_, index) => [
         `r${index + 2}`,
-        { id: `r${index + 2}`, callsign: `QZ3RN${index + 2}`, lat: 57.2 + index * 0.1, lon: -3.4, antennaMeters: 20 },
+        { id: `r${index + 2}`, callsign: `QZ3RN${index + 2}`, lat: 57.2 + index * 0.1, lon: -3.4, antennaMeters: 20, outputHz: CM23 },
       ]),
     ),
   };
@@ -643,7 +672,7 @@ describe("the estimated range switch", () => {
     // The heights and the limit are said, the listed height as listed.
     expect(
       screen.getByText(
-        /Line of sight only\. Repeater aerial 15 m above the ground, as listed\. Handheld 1\.5 m: held at head height\. Out to 100 km/,
+        /Line of sight only: no handheld is modelled for the 23 cm band\. Repeater aerial 15 m above the ground, as listed\. Handheld 1\.5 m: held at head height\. Out to 100 km/,
       ),
     ).toBeInTheDocument();
 
@@ -765,7 +794,7 @@ describe("ranges chosen repeater by repeater", () => {
     // The first opened again shows its switch on, and switched off there it goes alone.
     await userEvent.click(screen.getByRole("button", { name: "Open QZ3RNG" }));
     expect(screen.getByRole("switch", { name: "Estimated range" })).toBeChecked();
-    expect(screen.getByText("2 ranges are shown on the map.")).toBeInTheDocument();
+    expect(screen.getByText("2 ranges are shown on the map: QZ3RNG and QZ3RN2.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("switch", { name: "Estimated range" }));
     expect(labelled()).toEqual(["QZ3RN2"]);
     expect(screen.queryByText(/ranges are shown on the map/)).toBeNull();
@@ -794,7 +823,7 @@ describe("ranges chosen repeater by repeater", () => {
     await userEvent.click(screen.getByRole("switch", { name: "Estimated range" }));
     await waitFor(() => expect(asked()).toHaveLength(1));
     expect(Object.fromEntries(asked()[0]!.searchParams)).toMatchObject({ aerial: "20", station: "8" });
-    expect(stored()).toEqual({ chosen: ["r1"], station: "roof", assumedAerial: 20 });
+    expect(stored()).toEqual({ chosen: ["r1"], station: "roof", assumedAerial: 20, reach: true });
   });
 
   it(`shows at most ${RANGE_MOST}, says so rather than refusing quietly, and hides them all`, async () => {
@@ -802,7 +831,7 @@ describe("ranges chosen repeater by repeater", () => {
     localStorage.setItem(RANGE_KEY, JSON.stringify({ chosen: eight, station: "handheld", assumedAerial: 10 }));
     show();
     await waitFor(() => expect(labelled()).toHaveLength(RANGE_MOST));
-    expect(screen.getByText(`${RANGE_MOST} ranges are shown on the map.`)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`^${RANGE_MOST} ranges are shown on the map: QZ3RN2, QZ3RN3`))).toBeInTheDocument();
     await userEvent.click(screen.getByRole("switch", { name: "Estimated range" }));
     expect(screen.getByRole("switch", { name: "Estimated range" })).not.toBeChecked();
     expect(
@@ -836,5 +865,206 @@ describe("ranges chosen repeater by repeater", () => {
     show(15, vi.fn(), false, { open: null, visible: false });
     expect(fetched).not.toHaveBeenCalled();
     expect(drawn()).toEqual([]);
+  });
+});
+
+// ── A handheld's reach into a repeater ──────────────────────────────────────
+
+/** An answer with a handheld's reach into the repeater, as the server gives it with `far=repeater`: made-up margins. */
+const intoRepeater = (at: { lat: number; lon: number }, radio: "vhf" | "uhf", margin: (bearing: number, meters: number) => number) => {
+  const answer = range("terrain", { reach: { radio, margin } }, at);
+  return { ...answer, reach: { ...answer.reach!, far: "repeater" as const } };
+};
+/** Strong near the aerial, weaker further out, out of reach beyond 15 km. */
+const falling = (_bearing: number, meters: number) => 30 - meters / 500;
+
+describe("a handheld's reach into a repeater", () => {
+  beforeEach(() => {
+    held.r1!.outputHz = 145_725_000;
+    held.r2!.outputHz = 433_200_000;
+    answerRange = (at, query) =>
+      json(query.get("radio") ? intoRepeater(at, query.get("radio") as "vhf", falling) : range("terrain", {}, at));
+  });
+
+  it("asks for the handheld of the repeater's band, into the repeater, and draws and says the reach", async () => {
+    show(15);
+    await userEvent.click(screen.getByRole("switch", { name: "Estimated range" }));
+    await waitFor(() => expect(asked()).toHaveLength(1));
+    expect(Object.fromEntries(asked()[0]!.searchParams)).toEqual({
+      at: "57.00000,-3.40000",
+      aerial: "15",
+      station: "1.5",
+      radio: "vhf",
+      far: "repeater",
+    });
+    await unfold();
+    // What it shows, in plain words, and what is assumed.
+    expect(
+      screen.getByText(/^Where a 2 m handheld should get into QZ3RNG\. 145 MHz, 5 W, its own short aerial; at the repeater/),
+    ).toBeVisible();
+    expect(screen.getByText(/^A 2 m handheld should get into it from all of the ground within 10 km/)).toBeVisible();
+    expect(screen.getByText(/^Typical range about 15 km/)).toBeVisible();
+    // The key is the reach's: the bar, and the strengths named.
+    expect(screen.getByTestId("reach-bar")).toBeInTheDocument();
+    expect(screen.getAllByRole("list", { name: "Strength, weakest first" })[0]).toHaveTextContent(/Weak.*Good.*Strong/);
+    expect(screen.getByRole("radio", { name: "A handheld's reach" })).toHaveAttribute("aria-checked", "true");
+    // The rings and the typical circle are the reach's: its typical range, not the ground in sight's 18 km.
+    expect(
+      overlay()
+        .features.filter((feature: { properties: { kind: string } }) => feature.properties.kind === "typical-label")
+        .map((feature: { properties: { label: string } }) => feature.properties.label),
+    ).toEqual(["Typical 15 km"]);
+    await userEvent.click(screen.getByText("What this is, and is not"));
+    expect(screen.getByText(/At the repeater an aerial a little better than a handheld's is assumed \(3 dBi\)/)).toBeVisible();
+  });
+
+  it("asks a 70 cm repeater for the 70 cm handheld, and leaves another band to line of sight, saying why", async () => {
+    show(15, vi.fn(), false, { open: "r2" });
+    await userEvent.click(screen.getByRole("switch", { name: "Estimated range" }));
+    await waitFor(() => expect(asked()).toHaveLength(1));
+    expect(asked()[0]!.searchParams.get("radio")).toBe("uhf");
+    expect(asked()[0]!.searchParams.get("far")).toBe("repeater");
+    await userEvent.click(screen.getByRole("button", { name: "Open QZ3RN3" }));
+    await userEvent.click(screen.getByRole("switch", { name: "Estimated range" }));
+    await waitFor(() => expect(asked()).toHaveLength(2));
+    expect(asked()[1]!.searchParams.has("radio")).toBe(false);
+    expect(asked()[1]!.searchParams.has("far")).toBe(false);
+    await unfold();
+    expect(screen.getByText(/^Line of sight only: no handheld is modelled for the 23 cm band\./)).toBeVisible();
+    expect(screen.queryByTestId("reach-bar")).toBeNull();
+  });
+
+  it("offers line of sight only instead, remembered, and the reach again", async () => {
+    show(15);
+    await userEvent.click(screen.getByRole("switch", { name: "Estimated range" }));
+    await unfold();
+    await userEvent.click(screen.getByRole("radio", { name: "Line of sight only" }));
+    await waitFor(() => expect(asked()).toHaveLength(2));
+    expect(asked()[1]!.searchParams.has("radio")).toBe(false);
+    expect(stored().reach).toBe(false);
+    expect(await screen.findByText(/^In sight: all of the ground within 10 km/)).toBeVisible();
+    expect(screen.getByText(/^Line of sight only\. Repeater aerial 15 m/)).toBeVisible();
+    expect(screen.queryByTestId("reach-bar")).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "A handheld's reach" }));
+    expect(stored().reach).toBe(true);
+    expect(await screen.findByText(/^A 2 m handheld should get into it/)).toBeVisible();
+  });
+
+  it("opens what was stored before the choice as the reach, the repeaters chosen kept", async () => {
+    localStorage.setItem(RANGE_KEY, JSON.stringify({ chosen: ["r1"], station: "handheld", assumedAerial: 10 }));
+    show(15, vi.fn(), false, { open: null });
+    await waitFor(() => expect(asked()).toHaveLength(1));
+    expect(asked()[0]!.searchParams.get("far")).toBe("repeater");
+    await waitFor(() => expect(labelled()).toEqual(["QZ3RNG"]));
+  });
+
+  it("draws an answer with no reach in it as line of sight, as before, and says the server gave line of sight only", async () => {
+    answerRange = (at) => json(range("terrain", {}, at));
+    show(15);
+    await userEvent.click(screen.getByRole("switch", { name: "Estimated range" }));
+    await unfold();
+    expect(screen.getByText(/^In sight: all of the ground within 10 km, 52% within 25 km\.$/)).toBeVisible();
+    expect(screen.getByText(/This Outpost's server worked out line of sight only/)).toBeVisible();
+    expect(screen.queryByTestId("reach-bar")).toBeNull();
+  });
+
+  it("with several chosen names them, and says the strongest is drawn where they overlap", async () => {
+    localStorage.setItem(RANGE_KEY, JSON.stringify({ chosen: ["r1", "r2"], station: "handheld", assumedAerial: 10, reach: true }));
+    show(15);
+    await waitFor(() => expect(labelled()).toEqual(["QZ3RN2", "QZ3RNG"]));
+    expect(
+      await screen.findByText(
+        "2 ranges are shown on the map: QZ3RNG and QZ3RN2. Where their reaches overlap, the colour is the strongest of them.",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("several reaches drawn as one picture", () => {
+  const REDS = [0, 42, 85, 128, 170, 213, 255];
+  const RAMP = REDS.map((red) => `#${red.toString(16).padStart(2, "0")}0000`);
+  /** Two repeaters at one place: one strong to the west and weak to the east, the other the other way round. */
+  const west = drawnRange(intoRepeater(AT, "vhf", (bearing, meters) => (meters > 12_000 ? -1 : bearing > 180 ? 26 : 4)));
+  const east = drawnRange(intoRepeater(AT, "uhf", (bearing, meters) => (meters > 12_000 ? -1 : bearing > 180 ? 4 : 26)));
+  /** The picture's pixel the given metres due east (or west, negative) of the aerial: its four bytes. */
+  const along = (picture: NonNullable<ReturnType<typeof strongestShade>>, meters: number) => {
+    const box = rangeBounds(west);
+    const middle = Math.floor(picture.width / 2);
+    const metersPerPixel = ((box[3]! - box[1]!) * 111_195) / picture.height;
+    const offset = (Math.floor(picture.height / 2) * picture.width + middle + Math.round(meters / metersPerPixel)) * 4;
+    return Array.from(picture.pixels.slice(offset, offset + 4));
+  };
+
+  it("takes the strongest at each place, along the ramp", () => {
+    const together = strongestShade([west, east], "#13905a", 400, RAMP)!;
+    const strong = (pixel: number[]) => pixel[0]!;
+    // Strong both ways: the west's strength to the west, the east's to the east; each alone is weak on its other side.
+    expect(strong(along(together, -6_000))).toBeGreaterThan(190);
+    expect(strong(along(together, 6_000))).toBeGreaterThan(190);
+    const alone = strongestShade([west], "#13905a", 400, RAMP)!;
+    expect(strong(along(alone, 6_000))).toBeLessThan(60);
+    expect(along(together, 6_000)[3]).toBe(Math.round(255 * REACH_RAMP_DEPTH));
+  });
+
+  it("in one colour (the night style), the deepest strength at each place", () => {
+    const together = strongestShade([west, east], "#13905a", 400, null)!;
+    expect(along(together, 6_000)).toEqual([0x13, 0x90, 0x5a, Math.round(255 * REACH_SHADE_DEPTHS[3])]);
+    expect(along(together, -6_000)).toEqual([0x13, 0x90, 0x5a, Math.round(255 * REACH_SHADE_DEPTHS[3])]);
+  });
+
+  it("paints the repeaters' reaches together and every other range apart", () => {
+    const sight = range("terrain", {}, { lat: 57.3, lon: -3.4 });
+    const point = drawnRange(range("terrain", { reach: { radio: "vhf", margin: falling } }, { lat: 57.5, lon: -3.4 }));
+    const pictures = shadesOf([{ range: west }, { range: sight }, { range: east }, { range: point }], "#13905a", RAMP, () => 200);
+    expect(pictures.map(({ of }) => of.map((one) => one.range))).toEqual([[west, east], [sight], [point]]);
+  });
+});
+
+describe("the why view's disc, with a reach", () => {
+  const REDS = [0, 42, 85, 128, 170, 213, 255];
+  const RAMP = REDS.map((red) => `#${red.toString(16).padStart(2, "0")}0000`);
+  /** Strong (26 dB) to the east, weak (4 dB) to the west, out of reach past 12 km. */
+  const halves = (bearing: number, meters: number) => (meters > 12_000 ? -1 : bearing < 180 ? 26 : 4);
+  const view = drawnRange(intoRepeater(AT, "vhf", halves));
+
+  it("colours the reach along the ramp by its margin, as the map does, and edges its outside", () => {
+    const { paths, outline } = discReachPaths(view, RAMP);
+    expect(outline).not.toBe("");
+    const margins = paths.map((path) => path.marginDb);
+    // Each colour is the ramp's at the margin it stands for, in the map's own sums.
+    for (const path of paths) {
+      const [red, green, blue] = reachRampColour(RAMP, reachRampPosition(path.marginDb));
+      expect(path.fill).toBe(`rgb(${red}, ${green}, ${blue})`);
+    }
+    // The strong half near 26 dB, the weak half near 4 dB.
+    expect(margins.some((margin) => margin >= 23 && margin <= 29)).toBe(true);
+    expect(margins.some((margin) => margin >= 1 && margin <= 7)).toBe(true);
+    const strongest = paths.find((path) => path.marginDb >= 23)!;
+    expect(Number(/rgb\((\d+)/.exec(strongest.fill)![1])).toBeGreaterThan(190);
+  });
+
+  it("in one colour (the night style), each strength at the map's depth", () => {
+    const { paths } = discReachPaths(view, null, undefined, "#c81300");
+    expect(paths.every((path) => path.fill === "#c81300")).toBe(true);
+    const depths = paths.map((path) => path.opacity);
+    expect(depths).toContain(RANGE_SHADE_OPACITY * REACH_SHADE_DEPTHS[1]);
+    expect(depths).toContain(RANGE_SHADE_OPACITY * REACH_SHADE_DEPTHS[3]);
+  });
+
+  it("has nothing to draw for an answer with no reach: line of sight is drawn as before", () => {
+    expect(discReachPaths(range("terrain"), RAMP)).toEqual({ paths: [], outline: "" });
+  });
+
+  it("says a handheld's way into the repeater in the words for the place looked at", () => {
+    const answer = intoRepeater(AT, "vhf", halves);
+    expect(reachVerdict(answer, { bearingDeg: 90, meters: 5_000 }, "blocked")).toBe(
+      "Out of sight, but a 2 m handheld here should still get into the repeater: strong.",
+    );
+    expect(reachVerdict(answer, { bearingDeg: 90, meters: 20_000 }, "blocked")).toBe(
+      "A 2 m handheld here would not get into the repeater either.",
+    );
+    expect(reachVerdict(answer, { bearingDeg: 270, meters: 5_000 }, "clear")).toBe(
+      "A 2 m handheld here should get into the repeater: weak.",
+    );
   });
 });

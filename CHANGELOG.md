@@ -893,6 +893,20 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Changed
 
+- **A repeater's estimated range is a handheld's reach into it** (owner's request, 7
+  December: the ranges did not take the new radio range). On the Maps screen a repeater on 2 m
+  or 70 cm shows where a typical 2 m or 70 cm handheld (by its output frequency) should get
+  into it, coloured along the ramp with its key, rings and typical range from the reach; the
+  repeater's aerial is taken as a little better than a handheld's (3 dBi). **Shown** offers
+  **A handheld's reach** (the default) or **Line of sight only**; other bands stay line of sight
+  and the card says so. Several ranges are one picture, the strongest at each place, and the
+  card names them. **Why this shape** draws the reach on its disc with the map's key and typical
+  range, and marks where the ray is blocked yet the signal bends over. GPX, KML and the printed
+  map say what is drawn. In the household book, the repeater maps hatch and outline where a
+  handheld should get in with signal to spare and tint the weak fringe alone, the tables' likely
+  range is the reach's, and the caption says what is assumed. The API takes `far=repeater`;
+  answers without it are unchanged, and links, preferences and kept answers from before open
+  as they were (old preferences as the reach, answers with no reach as line of sight).
 - **A radio's reach is coloured by strength along a ramp** (owner's request, 7 December,
   after a propagation plot they use). With a radio chosen, the map colours the ground within
   reach from violet for the weakest through blue, cyan, green and yellow to orange and red for

@@ -2,6 +2,14 @@
  * Estimated ranges on the map: a switch in each repeater's card, the heights they are
  * worked out with, the outlines on the map and what they mean.
  *
+ * What is shown is a handheld's reach into the repeater (`far=repeater`): for a 2 m
+ * repeater a 2 m handheld's, for a 70 cm one a 70 cm handheld's, graded by strength and
+ * drawn as a point's reach is (`drawnRange`, the ramp, the key's bar). Line of sight only
+ * can be chosen instead, and a repeater on any other band is line of sight only, since no
+ * handheld is modelled for it; an answer with no reach in it (a server from before) is
+ * drawn as line of sight too. With several reaches on the map they are one picture, the
+ * strongest at each place (`strongestShade`).
+ *
  * The switch belongs to the repeater. Each repeater switched on keeps its outline on
  * the map after its card is closed, until it is switched off in its card or all are
  * hidden; up to RANGE_MOST at once, remembered on this device. While none is chosen, or
@@ -15,8 +23,11 @@ import {
   RANGE_MAX_HEIGHT_METERS,
   RANGE_MAX_METERS,
   RANGE_STATIONS,
+  type RangeRadioId,
+  REPEATER_END,
   type RepeaterDetailResponse,
   type RepeaterDto,
+  rangeRadio,
   type SightRange,
 } from "@outpost/shared";
 import { type UseQueryResult, useQueries, useQuery } from "@tanstack/react-query";
@@ -42,9 +53,12 @@ import { repeaterQuery } from "../data";
 import {
   aerialOf,
   describeRangeTerrain,
+  drawnRange,
   formatHeight,
   formatReach,
+  isIntoRepeater,
   isRangePrefs,
+  isReachDrawn,
   migrateRangePrefs,
   RANGE_ACCURACY,
   RANGE_KEY,
@@ -53,11 +67,14 @@ import {
   RANGE_SOURCE,
   RANGE_STALE_FADE,
   type RangePrefs,
+  radioAssumptions,
   rangeFitBounds,
-  rangeShade,
   rangesData,
   readRange,
+  repeaterBandName,
+  repeaterRadio,
   setRangesShown,
+  shadesOf,
   stationOf,
 } from "./range";
 import { RangeKey } from "./range-key";
@@ -83,14 +100,23 @@ function cardClearance(inside: Element | null): { keepClear?: { top?: number; ri
   return { keepClear: room.reduce((best, next) => (next.area > best.area ? next : best)).keep };
 }
 
-type Placed = Pick<RepeaterDto, "id" | "callsign" | "lat" | "lon" | "antennaMeters">;
+type Placed = Pick<RepeaterDto, "id" | "callsign" | "lat" | "lon" | "antennaMeters"> & Partial<Pick<RepeaterDto, "outputHz">>;
 
-function sightRangeQuery(at: { lat: number; lon: number } | null, aerial: number, station: number) {
+/**
+ * A repeater's range as asked of the server: with a radio, that handheld's reach into the repeater (`far=repeater`) as
+ * well as the line of sight. Its key is the line of sight's with the radio and "repeater" after it, apart from a point's
+ * reach with the same radio (`use-range-lines.ts`), which is to a set of its own kind.
+ */
+function sightRangeQuery(at: { lat: number; lon: number } | null, aerial: number, station: number, radio: RangeRadioId | null = null) {
   const where = at ? `${at.lat.toFixed(5)},${at.lon.toFixed(5)}` : "";
   return {
-    queryKey: ["maps", "sight-range", where, aerial, station],
+    queryKey: radio ? ["maps", "sight-range", where, aerial, station, radio, "repeater"] : ["maps", "sight-range", where, aerial, station],
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<SightRange>("/api/maps/sight-range", { at: where, aerial: String(aerial), station: String(station) }, signal),
+      api.get<SightRange>(
+        "/api/maps/sight-range",
+        { at: where, aerial: String(aerial), station: String(station), ...(radio ? { radio, far: "repeater" } : {}) },
+        signal,
+      ),
     enabled: Boolean(at),
     // The answer changes only with the terrain installed, and installing it asks again.
     staleTime: Number.POSITIVE_INFINITY,
@@ -98,8 +124,8 @@ function sightRangeQuery(at: { lat: number; lon: number } | null, aerial: number
   };
 }
 
-export function useSightRange(at: { lat: number; lon: number } | null, aerial: number, station: number) {
-  return useQuery(sightRangeQuery(at, aerial, station));
+export function useSightRange(at: { lat: number; lon: number } | null, aerial: number, station: number, radio: RangeRadioId | null = null) {
+  return useQuery(sightRangeQuery(at, aerial, station, radio));
 }
 
 // Kept outside the hook: with a stable `combine`, each list keeps its identity until an answer changes, so the
@@ -167,14 +193,15 @@ export function useRepeaterRange({
   const chosen = useQueries({ queries: (visible ? prefs.chosen : []).map(repeaterQuery), combine: chosenRepeaters });
   const placedChosen = chosen.flatMap(({ repeater: one }) => (isPlaced(one) ? [one] : []));
   const outlines = useQueries({
-    queries: placedChosen.map((one) => sightRangeQuery(one, one.antennaMeters ?? assumed, station.meters)),
+    queries: placedChosen.map((one) => sightRangeQuery(one, one.antennaMeters ?? assumed, station.meters, repeaterRadio(one, prefs))),
     combine: outlinesOf,
   });
   const names = placedChosen.map((one) => one.callsign).join("\n");
   const drawn = useMemo(() => {
     const callsigns = names.split("\n");
+    // Each as the map draws it: its reach where the answer carries one, else its line of sight.
     const repeaters: Array<{ range: SightRange; name: string; dim?: boolean }> = outlines.flatMap((range, index) =>
-      range ? [{ range, name: callsigns[index] ?? "" }] : [],
+      range ? [{ range: drawnRange(range), name: callsigns[index] ?? "" }] : [],
     );
     return extra ? [...repeaters, extra] : repeaters;
   }, [outlines, names, extra]);
@@ -196,14 +223,16 @@ export function useRepeaterRange({
   const pictures = useMemo(
     () =>
       engine && canShade()
-        ? drawn.flatMap(({ range: one, dim }) => {
+        ? // The repeaters' reaches as one picture, the strongest at each place; line of sight and a point's range each their own.
+          shadesOf(drawn, colour, ramp, (one, together) =>
             // The near part of a range still being worked out (to 25 km, then 50 km) is painted coarser: it is replaced
-            // within a second or two, and painting it in full took a quarter of a second each time on a laptop.
-            const pixels = one.maxMeters < RANGE_MAX_METERS ? 768 : drawn.length > 2 ? 1024 : 1536;
-            const picture = rangeShade(one, colour, pixels, ramp);
+            // within a second or two, and painting it in full took a quarter of a second each time on a laptop. One
+            // picture for several reaches is painted in full: it stands for all of them.
+            one.range.maxMeters < RANGE_MAX_METERS ? 768 : together > 1 ? 1536 : drawn.length > 2 ? 1024 : 1536,
+          ).map(({ of, picture }) =>
             // The last answer, kept while other heights are worked out: faded, so it reads as not the answer yet.
-            return picture ? [dim ? { ...picture, fade: RANGE_STALE_FADE } : picture] : [];
-          })
+            of.length === 1 && of[0]!.dim ? { ...picture, fade: RANGE_STALE_FADE } : picture,
+          )
         : [],
     [engine, drawn, colour, ramp],
   );
@@ -226,8 +255,11 @@ export function useRepeaterRange({
   const aerial = aerialOf(repeater?.antennaMeters ?? null, prefs);
   const id = repeater?.id;
   const on = Boolean(id && prefs.chosen.includes(id));
-  const range = useSightRange(on && visible ? placed : null, repeater?.antennaMeters ?? assumed, station.meters);
-  const shown = on ? range.data : undefined;
+  const radio = repeater ? repeaterRadio(repeater, prefs) : null;
+  const range = useSightRange(on && visible ? placed : null, repeater?.antennaMeters ?? assumed, station.meters, radio);
+  // As the map draws it: the reach where the answer carries one.
+  const answer = range.data ? drawnRange(range.data) : undefined;
+  const shown = on ? answer : undefined;
 
   // Switched on: once the outline is known the card folds to one line, so that there is room to see it, and that
   // outline (not the others) is brought into the part of the map the card leaves clear.
@@ -287,11 +319,17 @@ export function useRepeaterRange({
     if (element) card.current = element;
   }, []);
 
-  const reading = range.data ? readRange(range.data) : null;
+  const reading = answer ? readRange(answer) : null;
   const control = placed ? (
     <RangeControl
       ref={keep}
       on={on}
+      callsign={repeater?.callsign ?? ""}
+      radio={radio}
+      band={repeater ? repeaterBandName(repeater) : null}
+      answer={answer}
+      shownNames={visible ? placedChosen.map((one) => one.callsign) : []}
+      reachesTogether={drawn.filter(({ range: one }) => isReachDrawn(one) && isIntoRepeater(one)).length}
       count={visible ? prefs.chosen.length : 0}
       full={full !== null && full === id}
       onHideAll={hideAll}
@@ -336,10 +374,24 @@ export function useRepeaterRange({
 }
 
 const STATION_OPTIONS = RANGE_STATIONS.map((station) => ({ value: station.id, label: station.name }));
+/** What is shown, cut down from the point range's choice of radio to two: the handheld is chosen by the repeater's band. */
+const SHOWN_OPTIONS = [
+  { value: "reach" as const, label: "A handheld's reach" },
+  { value: "sight" as const, label: "Line of sight only" },
+];
+
+/** "GB3AA", "GB3AA and GB3BB", "GB3AA, GB3BB and GB3CC". */
+const listed = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? ""));
 
 function RangeControl({
   ref,
   on,
+  callsign,
+  radio,
+  band,
+  answer,
+  shownNames,
+  reachesTogether,
   count,
   full,
   onHideAll,
@@ -353,6 +405,17 @@ function RangeControl({
   ref: Ref<HTMLElement | null> | ((element: HTMLElement | null) => void);
   /** This repeater's range is shown. */
   on: boolean;
+  callsign: string;
+  /** The handheld whose reach into it is asked for, or null for line of sight only (chosen, or its band). */
+  radio: RangeRadioId | null;
+  /** Its band in words, for saying why it is line of sight only; null when not known. */
+  band: string | null;
+  /** The answer as the map draws it (`drawnRange`). */
+  answer: SightRange | undefined;
+  /** The callsigns of the ranges shown, in the order chosen. */
+  shownNames: readonly string[];
+  /** How many of them are drawn as a handheld's reach, one picture with the strongest at each place. */
+  reachesTogether: number;
   /** How many ranges are shown, this one among them or not. */
   count: number;
   /** This one was switched on with as many shown as there can be. */
@@ -367,8 +430,16 @@ function RangeControl({
 }) {
   const id = useId();
   const station = stationOf(prefs.station);
-  const reading = range.data ? readRange(range.data) : null;
+  const reading = answer ? readRange(answer) : null;
   const terrain = range.data ? describeRangeTerrain(range.data) : null;
+  const reached = answer ? isReachDrawn(answer) : false;
+  const handheld = radio ? rangeRadio(radio) : null;
+  // What is shown, in plain words, before the figures.
+  const what = handheld
+    ? `Where a ${handheld.name} should get into ${callsign}.`
+    : prefs.reach
+      ? `Line of sight only: no handheld is modelled for ${band ? `the ${band} band` : "its band"}.`
+      : "Line of sight only.";
   return (
     <section ref={ref} aria-label="Estimated range" className="mt-3 border-t border-border pt-2.5">
       <div className="flex items-center gap-3">
@@ -383,7 +454,7 @@ function RangeControl({
         <p role="status" className="mt-0.5 text-small text-ink-muted">
           {full
             ? `${RANGE_MOST} ranges are shown, as many as can be at once. Switch one off in its card, or hide them all, to show this one.`
-            : `${count} ranges are shown on the map.`}{" "}
+            : `${count} ranges are shown on the map${shownNames.length === count ? `: ${listed(shownNames)}` : ""}.${reachesTogether > 1 ? " Where their reaches overlap, the colour is the strongest of them." : ""}`}{" "}
           <button
             type="button"
             onClick={onHideAll}
@@ -395,6 +466,12 @@ function RangeControl({
       ) : null}
       {on ? (
         <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-2.5">
+          <Segmented
+            label="Shown"
+            value={prefs.reach ? "reach" : "sight"}
+            onChange={(next) => onPrefs((current) => ({ ...current, reach: next === "reach" }))}
+            options={SHOWN_OPTIONS}
+          />
           <Segmented
             label="The other station"
             value={prefs.station}
@@ -414,10 +491,15 @@ function RangeControl({
             </div>
           )}
           <p className="tabular text-small text-ink-muted">
-            Line of sight only. Repeater aerial {formatHeight(aerial.meters)} above the ground,{" "}
-            {aerial.listed ? "as listed" : "assumed: its list gives no height"}. {station.name} {formatHeight(station.meters)}:{" "}
+            {what} {handheld ? `${radioAssumptions(handheld, "repeater")}. ` : ""}Repeater aerial {formatHeight(aerial.meters)} above the
+            ground, {aerial.listed ? "as listed" : "assumed: its list gives no height"}. {station.name} {formatHeight(station.meters)}:{" "}
             {station.about}. Out to {formatReach(RANGE_MAX_METERS)}.
           </p>
+          {handheld && range.data && !reached && range.data.coverage !== "none" ? (
+            <p className="text-small text-ink-muted">
+              This Outpost's server worked out line of sight only, so that is what is shown. Updating Outpost adds the handheld's reach.
+            </p>
+          ) : null}
 
           <div aria-live="polite">
             {range.isPending ? (
@@ -442,7 +524,7 @@ function RangeControl({
                 <p className="font-medium text-ink">{reading.title}</p>
                 {reading.furthest ? <p className="text-ink">{reading.furthest}</p> : null}
                 {reading.typicalMeans ? <p className="text-ink-muted">{reading.typicalMeans}</p> : null}
-                {range.data && range.data.coverage !== "none" ? <RangeKey typical={Boolean(reading.typicalMeans)} /> : null}
+                {range.data && range.data.coverage !== "none" ? <RangeKey typical={Boolean(reading.typicalMeans)} reach={reached} /> : null}
                 {reading.note ? (
                   <p className="text-ink-muted">
                     {reading.note}{" "}
@@ -474,25 +556,31 @@ function RangeControl({
               {reading?.sentences.map((sentence) => (
                 <p key={sentence}>{sentence}</p>
               ))}
-              <p>
-                An estimate of line of sight only: along {RANGE_BEARINGS} bearings, which ground a station at the height above would be in
-                sight of the repeater's aerial from, on an Earth of 4/3 radius, as the line-of-sight check uses.
-              </p>
-              <p>
-                It takes no account of transmitter power, aerial gain or pattern, frequency, buildings and trees, or signals bending over
-                ridges. A repeater may be heard from ground left clear and not heard from shaded ground.
-              </p>
-              <p>
-                The shaded ground is in sight of the aerial; ground left clear is hidden by nearer ground, or too far. The grey rings are
-                10, 25, 50 and 100 km from the aerial, drawn out to the first beyond the furthest ground in sight. The dashed circle is the
-                typical range: half the directions round the aerial reach further, half not as far.
-              </p>
+              {reached && answer?.reach ? (
+                <RepeaterReachWords radio={rangeRadio(answer.reach.radio).name} />
+              ) : (
+                <>
+                  <p>
+                    An estimate of line of sight only: along {RANGE_BEARINGS} bearings, which ground a station at the height above would be
+                    in sight of the repeater's aerial from, on an Earth of 4/3 radius, as the line-of-sight check uses.
+                  </p>
+                  <p>
+                    It takes no account of transmitter power, aerial gain or pattern, frequency, buildings and trees, or signals bending
+                    over ridges. A repeater may be heard from ground left clear and not heard from shaded ground.
+                  </p>
+                  <p>
+                    The shaded ground is in sight of the aerial; ground left clear is hidden by nearer ground, or too far. The grey rings
+                    are 10, 25, 50 and 100 km from the aerial, drawn out to the first beyond the furthest ground in sight. The dashed circle
+                    is the typical range: half the directions round the aerial reach further, half not as far.
+                  </p>
+                </>
+              )}
               <p>
                 With no terrain the dashed circle is the smooth-Earth radio horizon, about 4.12 × (√h1 + √h2) km for heights in metres above
                 the ground around them.
               </p>
               {terrain ? <p>{terrain}</p> : null}
-              {range.data && range.data.coverage !== "none" ? <p>{RANGE_ACCURACY}</p> : null}
+              {range.data && range.data.coverage !== "none" && !reached ? <p>{RANGE_ACCURACY}</p> : null}
             </ScrollBox>
           </details>
           {range.data && range.data.coverage !== "none" ? (
@@ -509,5 +597,40 @@ function RangeControl({
         </div>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * What a handheld's reach into a repeater is and is not, behind "What this is, and is not": the point range's account
+ * (`ReachWords` in maps/radio/point-range.tsx) for the way into a repeater, and the assumption made at its end.
+ */
+function RepeaterReachWords({ radio }: { radio: string }) {
+  return (
+    <>
+      <p>
+        Where a {radio} at the height above should get its signal into the repeater: along {RANGE_BEARINGS} bearings, from the handheld's
+        usual figures (its frequency, power and aerial) and the shape of the ground between, on an Earth of 4/3 radius. A signal bends over
+        a ridge and is still heard behind it, weaker, so the reach goes beyond the ground in sight.
+      </p>
+      <p>
+        The way in is the one worked out: a repeater sends with far more power than a handheld, so if it hears you, you will usually hear
+        it. At the repeater an aerial a little better than a handheld's is assumed ({REPEATER_END.gainDbi} dBi); its list gives no power or
+        gain to go on, and a real one may do better.
+      </p>
+      <p>
+        It is an estimate over bare ground, not a promise. Ground in sight is the surest part; reach over a ridge is a calculation. Woods,
+        buildings, a poor aerial or your own body in the way take some away, and a particular set may do better or worse.
+      </p>
+      <p>
+        Strength is shown by colour, as the key's bar names it: weak may be scratchy and a few steps can lose it; good should be clear;
+        strong has room to spare. Ground left clear is out of reach. The grey rings are 10, 25, 50 and 100 km from the aerial, drawn out to
+        the first beyond the furthest reach. The dashed circle is the typical range: half the directions round the aerial reach further,
+        half not as far. "Why this shape" shows the line of sight along one direction, and what the reach says there.
+      </p>
+      <p>
+        How close it is: the line of sight under it is checked against a careful reading of the same terrain; the strengths follow a
+        standard method for signals over hills (ITU-R P.526) and have not yet been checked against signals measured in the field.
+      </p>
+    </>
   );
 }

@@ -156,11 +156,23 @@ sight** and **Estimated range**. **Remove** is in its **More** menu.
 
 ### The estimated range
 
-**Estimated range** (a switch on a repeater's map card, a button on its screen) shades in
-green the ground from which a station at a chosen height would have line of sight to the
-repeater's aerial, over installed terrain, out to 100 km. The card gives the share in
-sight within 10 and 25 km, the typical range and the furthest ground in sight ("Typical
-range about 12 km; furthest 31 km to the north-east"); **Why this shape: look along one
+**Estimated range** (a switch on a repeater's map card, a button on its screen) shows, over
+installed terrain and out to 100 km, the ground from which a handheld should get into the
+repeater. On 2 m and 70 cm (by the repeater's output frequency) that is **a handheld's
+reach**: a typical 2 m or 70 cm handheld (5 W, its own short aerial) at the chosen height,
+reaching an aerial at the repeater a little better than a handheld's (3 dBi, so 6 dB more on
+2 m and 5 dB more on 70 cm than handheld to handheld), worked out with the same model as a
+point's reach ([map-sun-and-radio.md](map-sun-and-radio.md#the-radio)) and coloured by
+strength along the same ramp. The card says what it shows ("Where a 2 m handheld should get
+into GB3XX") and what is assumed. **Shown** offers **A handheld's reach** (the default) and
+**Line of sight only**, which shades in green the ground in sight of the repeater's aerial,
+as before. A repeater on any other band is line of sight only, and the card says so ("Line of
+sight only: no handheld is modelled for the 23 cm band"). With several ranges on, the
+repeaters' reaches are drawn as one picture, the strongest of them at each place, and the
+card names the repeaters drawn. A link or a kept answer from before the reach is drawn as
+line of sight. The card gives the share within reach (or in sight) within 10 and 25 km, the
+typical range and the furthest ground ("Typical range about 12 km; furthest 31 km to the
+north-east"); **Why this shape: look along one
 direction** shows the cross-section along any bearing. The cross-section is read more finely
 than the shading (every 10 to 250 m along 720 bearings), so right at the edge of a shaded
 patch the two can be a reading apart; where they are, the view says so under its verdict. Up to eight ranges can be on;

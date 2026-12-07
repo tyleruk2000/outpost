@@ -2,16 +2,19 @@
  * What the household book's repeaters need from this Outpost before the book is made: the
  * repeaters round every place (from Outpost's own list), the lists' names and dates, each
  * chosen repeater's typical range over the terrain installed (`/api/maps/sight-range`,
- * worked out on this Outpost from the heights installed), and the offline map under each
+ * worked out on this Outpost from the heights installed: a handheld's reach into the
+ * repeater on 2 m and 70 cm, line of sight on other bands), and the offline map under each
  * place's repeaters. Every request goes to this Outpost; none goes to the internet.
  */
 import {
+  bandOfHz,
   type InstalledRegion,
   type MapSources,
   RANGE_DEFAULT_AERIAL_METERS,
   type RepeaterDto,
   type RepeaterListResponse,
   type RepeatersOverview,
+  repeaterReachRadio,
   type SightRange,
   typicalRangeMeters,
 } from "@outpost/shared";
@@ -20,6 +23,7 @@ import { mapCoverage } from "@/features/maps/print/coverage";
 import { printedCredits } from "@/features/maps/print/credits";
 import { GET_A_MAP } from "@/features/nuclear/print-figures";
 import type { DrawMap } from "@/features/nuclear/print-maps";
+import { drawnRange, isReachDrawn } from "@/features/repeaters/map/range";
 import { api } from "@/lib/api";
 import {
   type BookRepeaterRange,
@@ -33,8 +37,13 @@ import {
 } from "./book-repeaters";
 import type { BookRepeaterMap } from "./repeater-figure";
 
-/** The most ranges worked out over terrain for one book: each is a viewshed on this Outpost, a second or so apiece. */
-const RANGES_MOST = 30;
+/**
+ * The most ranges worked out over terrain for one book. Each is a viewshed on this Outpost and, on 2 m and 70 cm, a
+ * handheld's reach as well: reading the ground is most of it (a second or two on a Raspberry Pi, less where the ground
+ * is kept), the reach 0.4 to 0.8 s more. Thirty is a minute or two at worst, said as it goes; beyond that the rest are
+ * drawn at their radio horizon.
+ */
+export const RANGES_MOST = 30;
 
 /** Every repeater the list holds round the places, once each. Null when the list could not be read. */
 export async function gatherRepeaters(
@@ -59,9 +68,11 @@ export async function gatherRepeaters(
 }
 
 /**
- * Each chosen repeater's ground in sight over the terrain installed, for a handheld at head height, and its typical
- * range; one with no terrain under it, or none in sight, is left to its radio horizon. Worked out one at a time on
- * this Outpost (a viewshed each, a second or so apiece), saying how far it has got.
+ * Each chosen repeater's range over the terrain installed, for a handheld at head height, and its typical range: on
+ * 2 m and 70 cm the handheld's reach into the repeater (`radio`, `far=repeater`), on any other band the ground in
+ * sight of its aerial. One with no terrain under it, or nothing within reach or in sight, is left to its radio
+ * horizon; an Outpost that answers with no reach is taken at its line of sight. Worked out one at a time on this
+ * Outpost, saying how far it has got.
  */
 export async function gatherRanges(
   groups: readonly RepeaterGroup[],
@@ -72,15 +83,27 @@ export async function gatherRanges(
   for (const [index, repeater] of chosen.entries()) {
     onProgress?.(index, chosen.length);
     const aerial = repeater.antennaMeters ?? RANGE_DEFAULT_AERIAL_METERS;
+    const radio = repeaterReachRadio(bandOfHz(repeater.outputHz));
     try {
       const range = await api.get<SightRange>("/api/maps/sight-range", {
         at: `${repeater.lat},${repeater.lon}`,
         aerial: String(aerial),
         station: String(HANDHELD_METERS),
+        ...(radio ? { radio, far: "repeater" } : {}),
       });
       if (range.coverage === "none" || range.bearings.length === 0) continue;
-      const typical = range.typicalMeters ?? typicalRangeMeters(range.bearings);
-      if (typical && typical > 0) ranges[repeater.id] = { ...horizonRange(repeater), meters: typical, basis: "terrain", sight: range };
+      // As the map draws it: the reach, with its own typical range, where the answer carries one.
+      const drawn = drawnRange(range);
+      const reached = isReachDrawn(drawn) && range.reach ? range.reach.radio : null;
+      const typical = drawn.typicalMeters ?? typicalRangeMeters(drawn.bearings);
+      if (typical && typical > 0)
+        ranges[repeater.id] = {
+          ...horizonRange(repeater),
+          meters: typical,
+          basis: "terrain",
+          sight: range,
+          ...(reached ? { radio: reached } : {}),
+        };
     } catch {
       // Left to its radio horizon.
     }

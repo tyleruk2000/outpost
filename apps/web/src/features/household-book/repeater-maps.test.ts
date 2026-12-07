@@ -218,3 +218,102 @@ describe("the offline map under it", () => {
     expect(drawn.missing).toContain("No offline map region covers some of these places");
   });
 });
+
+describe("a handheld's reach into a repeater", () => {
+  // In sight only to 3 km; within reach good or better to 6 km, and weak on to 10 km, all round.
+  const reached: SightRange = rangeFixture(
+    "terrain",
+    { seen: (_bearing, meters) => meters <= 3_000, reach: { radio: "vhf", margin: (_bearing, meters) => 25 - meters / 400 } },
+    first,
+  );
+  const into = { ...reached, reach: { ...reached.reach!, far: "repeater" as const } };
+  const ranges = {
+    [pool[0]!.id]: { ...horizonRange(pool[0]!), meters: 8_000, basis: "terrain" as const, sight: into, radio: "vhf" as const },
+  };
+  const { size, frame } = repeaterMapFrame(group!, MEASURE);
+  const left = (MEASURE - size.width) / 2;
+  const world = 512 * 2 ** frame.zoom * 0.6;
+  const mx = (lon: number) => (lon + 180) / 360;
+  const my = (lat: number) => (1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2;
+  const toPage = (point: { lat: number; lon: number }): [number, number] => [
+    left + size.width / 2 + (mx(point.lon) - mx(frame.center.lon)) * world,
+    size.height / 2 + (my(point.lat) - my(frame.center.lat)) * world,
+  ];
+  const fromPage = (x: number, y: number) => ({
+    lon: (mx(frame.center.lon) + (x - left - size.width / 2) / world) * 360 - 180,
+    lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * (my(frame.center.lat) + (y - size.height / 2) / world)))) * 180) / Math.PI,
+  });
+  const box = { x: left, y: 0, width: size.width, height: size.height };
+  const at = (east: number) => toPage({ lat: first.lat, lon: first.lon + east / KM_LON });
+
+  it("is traced by strength: good or better, and weak or better, both past the ground in sight", () => {
+    const good = coverageOutlines(into, box, fromPage, undefined, 2);
+    const weak = coverageOutlines(into, box, fromPage, undefined, 1);
+    expect(inside(good, at(5))).toBe(true);
+    expect(inside(good, at(8))).toBe(false);
+    expect(inside(weak, at(8))).toBe(true);
+    expect(inside(weak, at(12))).toBe(false);
+    // Line of sight alone stops at 3 km; and an answer with no reach has no reach to trace.
+    expect(inside(coverageOutlines(into, box, fromPage), at(5))).toBe(false);
+    expect(coverageOutlines(rangeFixture("terrain", {}, first), box, fromPage, undefined, 1)).toEqual([]);
+  });
+
+  it("is drawn hatched and outlined where good or better, the weak fringe a tint alone, with one key entry for it", () => {
+    const { svg, caption } = repeaterMapSvg({ group: group!, locations: [home], ranges, map: null, missing: null, measure: MEASURE });
+    expect(svg).toContain('data-reach="vhf"');
+    const fringe = /<g data-fringe="GB3KX">(.*?)<\/g>/.exec(svg)![1]!;
+    expect(fringe).not.toContain("url(#");
+    expect(fringe).not.toMatch(/stroke="(?!none)/);
+    expect(fringe).toMatch(/fill-opacity="0\.\d+"/);
+    const hatched = /<g data-hatched="GB3KX">(.*?)<\/g>/.exec(svg)![1]!;
+    expect(hatched).toContain('fill="url(#rh-p1-0)"');
+    expect(hatched).toMatch(/stroke="#[0-9a-f]{6}" stroke-width="1\.1"/);
+    expect(svg).toContain("Tint alone: weak, may be scratchy");
+    // What is drawn, the handheld and what is assumed, and the rough guide said rightly.
+    expect(caption).toContain("Hatched and outlined: where a handheld at head height should get into each repeater with signal to spare");
+    expect(caption).toContain("tinted alone, the weak fringe beyond");
+    expect(caption).toContain("a typical 2 m handheld on the repeater's band (5 W, its own short aerial)");
+    expect(caption).toContain("an aerial at the repeater a little better than a handheld's");
+    expect(caption).toContain("**A rough guide:** worked out over bare ground from a typical handheld's figures, not measured");
+    expect(caption).not.toContain("a signal often reaches a little past a ridge");
+    expect(caption).toMatch(/GB3XP, GB3BK, GB3LONGNAME: no terrain installed there/);
+  });
+
+  it("names a repeater on a band no handheld is modelled for as line of sight only, by its band", () => {
+    const high = repeater("GB3HI", 2, 2, { outputHz: 1_297_500_000, band: "23cm" });
+    const [both] = chooseRepeaters([home], [pool[0]!, high]);
+    const sight = rangeFixture("terrain", { seen: (_bearing, meters) => meters <= 3_000 }, { lat: high.lat!, lon: high.lon! });
+    const { svg, caption } = repeaterMapSvg({
+      group: both!,
+      locations: [home],
+      ranges: { ...ranges, [high.id]: { ...horizonRange(high), meters: 3_000, basis: "terrain", sight } },
+      map: null,
+      missing: null,
+      measure: MEASURE,
+    });
+    expect(svg).toContain("GB3HI (in sight)");
+    expect(caption).toContain("GB3HI (23 cm): line of sight only, as no handheld is modelled for its band");
+  });
+
+  it("is asked of this Outpost by the repeater's band, into the repeater, and keeps the reach's typical range", async () => {
+    const uhf = repeater("GB3UH", 3, 3, { outputHz: 433_050_000, inputHz: 434_650_000, band: "70cm" });
+    const high = repeater("GB3HJ", 4, 4, { outputHz: 1_297_500_000, band: "23cm" });
+    const [mixed] = chooseRepeaters([home], [pool[0]!, uhf, high]);
+    get.mockImplementation(async (_path: string, query: { at: string; radio?: string }) =>
+      query.radio ? { ...into, reach: { ...into.reach!, radio: query.radio } } : rangeFixture("terrain", {}, first),
+    );
+    const { gatherRanges } = await import("./repeater-gather");
+    const got = await gatherRanges([mixed!], () => {});
+    const asked = get.mock.calls.map(([, query]) => query as Record<string, string>);
+    const of = (who: RepeaterDto) => asked.find((query) => query.at === `${who.lat},${who.lon}`)!;
+    expect(of(pool[0]!)).toMatchObject({ radio: "vhf", far: "repeater" });
+    expect(of(uhf)).toMatchObject({ radio: "uhf", far: "repeater" });
+    expect(of(high).radio).toBeUndefined();
+    expect(of(high).far).toBeUndefined();
+    expect(got[pool[0]!.id]?.radio).toBe("vhf");
+    expect(got[uhf.id]?.radio).toBe("uhf");
+    expect(got[high.id]?.radio).toBeUndefined();
+    // The reach's typical range, well past the 3 km in sight.
+    expect(got[pool[0]!.id]!.meters).toBeGreaterThan(5_000);
+  });
+});

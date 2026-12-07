@@ -43,8 +43,8 @@ export const overlaps = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a
 
 /**
  * The box on screen that the outline takes, found as the pixels of the map that change when
- * it is switched off; with `shadingOnly`, only the green of the ground in sight, leaving out
- * the grey rings and the typical range's circle, which reach past it by design. Everything over the map (cards, the search box, the tools) is made
+ * it is switched off; with `shadingOnly`, only the coloured shading (a reach's ramp, or the green of the ground in
+ * sight), leaving out the grey rings, which reach past it by design. Everything over the map (cards, the search box, the tools) is made
  * see-through first, though it still takes presses: so that any part of the outline under a
  * card is counted, and a card or a column of tools that changes when the switch does is not.
  */
@@ -60,7 +60,7 @@ export async function outlineBox(page: Page, switchOff: () => Promise<void>, sha
   await idle(page);
   const off = await page.screenshot({ clip: map });
   const box = await page.evaluate(
-    async ([one, two, green]) => {
+    async ([one, two, shading]) => {
       const read = async (png: string) => {
         const bytes = Uint8Array.from(atob(png), (character) => character.charCodeAt(0));
         const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
@@ -79,7 +79,11 @@ export async function outlineBox(page: Page, switchOff: () => Promise<void>, sha
             Math.abs(a.data[index + 1]! - b.data[index + 1]!) +
             Math.abs(a.data[index + 2]! - b.data[index + 2]!);
           if (change <= 9) continue;
-          if (green && a.data[index + 1]! - Math.max(a.data[index]!, a.data[index + 2]!) <= 8) continue;
+          // Coloured, not the grey (a little blue) of the rings: the green of the ground in sight, or a reach's ramp.
+          const [red, green, blue] = [a.data[index]!, a.data[index + 1]!, a.data[index + 2]!];
+          const greenish = green - Math.max(red, blue) > 8;
+          const vivid = Math.max(red, green, blue) - Math.min(red, green, blue) > 40;
+          if (shading && !greenish && !vivid) continue;
           left = Math.min(left, x);
           right = Math.max(right, x);
           top = Math.min(top, y);
