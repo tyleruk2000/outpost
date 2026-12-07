@@ -9,17 +9,20 @@
  * archives. So where the phone holds the same tiles the answer is the same; where it
  * holds less (an area kept to a coarser zoom, or 30 km across when the range reaches
  * 100 km) the answer says the ground beyond is not known, as the server does at the edge
- * of its terrain. Plain functions on a `CacheStorage`, so they can be tested without a
- * worker.
+ * of its terrain. A radio named (`radio`) is worked out here too, by the same sums, so
+ * the reach is the same out of reach as in it. Plain functions on a `CacheStorage`, so
+ * they can be tested without a worker.
  */
 import {
   computeViewshed,
   createTileSampler,
   decodeLosslessWebp,
   type HeightTile,
+  isRangeRadioId,
   type PointHeight,
   pointHeightFrom,
   RANGE_MAX_HEIGHT_METERS,
+  RANGE_RADIO_IDS,
   type SightRange,
   type TerrainExtent,
   terrariumHeights,
@@ -123,6 +126,12 @@ export async function answerFromKept(url: URL, storage: CacheStorage): Promise<R
     const station = heightParam(url.searchParams.get("station"));
     if (!at || aerial === null || station === null)
       return json({ error: { code: "bad_request", message: "Give `at` as latitude,longitude and the two heights in metres." } }, 400);
+    const radio = url.searchParams.get("radio");
+    if (radio !== null && !isRangeRadioId(radio))
+      return json(
+        { error: { code: "bad_request", message: `\`radio\` is one of the radios the reach knows: ${RANGE_RADIO_IDS.join(", ")}.` } },
+        400,
+      );
     const kept = await keptSampler(storage);
     const shed = await computeViewshed(
       kept?.sampler ?? createTileSampler({ terrain: () => null, getTile: async () => null }),
@@ -130,6 +139,7 @@ export async function answerFromKept(url: URL, storage: CacheStorage): Promise<R
       at,
       aerial,
       station,
+      radio !== null ? { radio } : {},
     );
     const range: SightRange = shed.range;
     return json(range);

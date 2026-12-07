@@ -24,6 +24,7 @@ import {
   rangeGrid,
   rangeSampleIndex,
   reachAlong,
+  reachGrid,
   type SightRange,
   seenRunsOf,
   sightAlong,
@@ -444,6 +445,37 @@ describe("a repeater's estimated range", () => {
       expect(body.error.message, query).toBeTruthy();
     }
   });
+
+  it("with a radio named adds where it would still reach, the line of sight the same as without", async () => {
+    await installTerrain(
+      "ridge",
+      groundTiles(ridgeGround, { minZoom: 11, maxZoom: 11, bbox: [-4.4, 52.8, -3.7, 53.2] }),
+      [-4.4, 52.8, -3.7, 53.2],
+    );
+    const plain = (await rangeOf(AT, 10, 1.5)).body;
+    expect(plain).not.toHaveProperty("reach");
+    const { status, body } = await app.api<SightRange & Failure>(
+      "GET",
+      `/api/maps/sight-range?at=${AT.lat},${AT.lon}&aerial=10&station=1.5&radio=vhf`,
+    );
+    expect(status).toBe(200);
+    const { reach, ...sight } = body;
+    expect(sight).toEqual(plain);
+    expect(reach!.radio).toBe("vhf");
+    expect(reach!.furthestMeters).toHaveLength(RANGE_BEARINGS);
+    // Over the plain it reaches past the horizon of strict line of sight; behind the ridge it bends over the crest.
+    expect(reach!.furthestMeters[540]!).toBeGreaterThan(towards(plain, 270).furthestMeters);
+    expect(reach!.furthestMeters[180]!).toBeGreaterThan(towards(plain, 90).furthestMeters);
+    const grid = reachGrid(body)!;
+    expect(grid.distances).toEqual(rangeGrid(body).distances);
+    expect(grid.level(540, 0)).toBe(3);
+  });
+
+  it("refuses a radio it does not know, saying which it does", async () => {
+    const { status, body } = await app.api<Failure>("GET", "/api/maps/sight-range?at=53,-4&aerial=10&station=1.5&radio=wifi");
+    expect(status).toBe(400);
+    expect(body.error.message).toMatch(/vhf, uhf, pmr446, cb, meshtastic/);
+  });
 });
 
 describe("the relay planner", () => {
@@ -533,6 +565,22 @@ describe("the ground read once for a place, near first", () => {
     }
   });
 
+  it("works out another radio at the same place without reading the ground again", async () => {
+    const { read, sampler, ranger, terrain } = countingSampler();
+    const plain = await ranger(HERE, 10, 1.5);
+    const tilesRead = read.tiles;
+    const vhf = await ranger(HERE, 10, 1.5, { radio: "vhf" });
+    const meshtastic = await ranger(HERE, 10, 1.5, { radio: "meshtastic" });
+    expect(read.tiles).toBe(tilesRead);
+    expect(vhf.reach!.radio).toBe("vhf");
+    expect(meshtastic.reach!.radio).toBe("meshtastic");
+    expect(await ranger(HERE, 10, 1.5)).toBe(plain);
+    expect(ranger.known(HERE, 10, 1.5, "cb")).toBe(true);
+    expect(meshtastic).toEqual((await computeViewshed(sampler, terrain, HERE, 10, 1.5, { radio: "meshtastic" })).range);
+    // Asked again, kept.
+    expect(await ranger(HERE, 10, 1.5, { radio: "vhf" })).toBe(vhf);
+  });
+
   it("tells of each band as it is read, the near ground first, each part the same as the whole out to there", async () => {
     const { ranger } = countingSampler();
     const parts: Array<{ done: number; range?: SightRange }> = [];
@@ -619,6 +667,16 @@ describe("a range sent a line at a time", () => {
     // The last line is the plain answer.
     const plain = await rangeOf(AT, 10, 1.5);
     expect(lines.at(-1)!.range).toEqual(plain.body);
+
+    // With a radio, every part and the end carry its reach, the end the same as the plain request's.
+    const withRadio = await app.app.inject({
+      method: "GET",
+      url: `${url}&radio=uhf`,
+      headers: { host: "localhost", "x-outpost-request": "1", accept: "application/x-ndjson" },
+    });
+    const radioLines = linesOf(withRadio.body);
+    for (const line of radioLines.filter((each) => each.range)) expect(line.range!.reach!.radio).toBe("uhf");
+    expect(radioLines.at(-1)!.range).toEqual((await app.api<SightRange>("GET", `${url}&radio=uhf`)).body);
 
     // Elsewhere, the time the first took is given as what to expect.
     const elsewhere = await app.app.inject({

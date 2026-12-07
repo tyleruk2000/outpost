@@ -89,6 +89,8 @@ export * from "./radio-licences/index.ts";
 export * from "./radio-licences.ts";
 export * from "./radio-observations.ts";
 export * from "./radio-range.ts";
+// Where a named radio would still reach, graded by strength, beside the strict line of sight: on a line of its own.
+export * from "./radio-reach.ts";
 // The ration calculator under Tools, on a line of its own.
 export * from "./rations.ts";
 // Readiness (the log of events, routine checks, the offline drill), on a line of its own.

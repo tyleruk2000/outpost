@@ -75,6 +75,27 @@ describe("heights out of reach, from kept terrain", () => {
     expect(none.coverage).toBe("none");
   });
 
+  it("works out a radio's reach as the server does, the line of sight the same, and refuses a radio it does not know", async () => {
+    const storage = new FakeCacheStorage();
+    await keptArea(storage);
+    const lat = latOf(TY + 0.5);
+    const lon = lonOf(TX + 0.5);
+    const path = `/api/maps/sight-range?at=${lat},${lon}&aerial=10&station=2`;
+    const plain = (await ask(storage, path)).body as SightRange;
+    expect(plain).not.toHaveProperty("reach");
+    const { reach, ...sight } = (await ask(storage, `${path}&radio=meshtastic`)).body as SightRange;
+    expect(sight).toEqual(plain);
+    expect(reach!.radio).toBe("meshtastic");
+    expect(reach!.furthestMeters).toHaveLength(720);
+    // The ground beyond the kept tile is not known, so the reach ends where the line of sight's knowledge does.
+    plain.bearings.forEach((bearing, index) => {
+      expect(reach!.furthestMeters[index]!).toBeLessThan(bearing.unknownFromMeters!);
+    });
+    const wrong = await ask(storage, `${path}&radio=wifi`);
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.error.message).toMatch(/meshtastic/);
+  });
+
   it("takes the extent of the kept terrain from the areas kept with it", () => {
     const area = (bbox: [number, number, number, number], zoom: number) => ({
       kind: "area" as const,

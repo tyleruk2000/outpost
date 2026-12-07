@@ -27,6 +27,7 @@ import {
   smoothRangeMeters,
   typicalRangeMeters,
 } from "./radio-range.ts";
+import { type RadioReachOf, type RangeRadioId, radioReachOf, sightRangeReach } from "./radio-reach.ts";
 import type { ElevationSampler, StopSignal } from "./terrain-sampler.ts";
 
 const DEG = Math.PI / 180;
@@ -40,6 +41,8 @@ export interface Viewshed {
   heights: Float32Array;
   /** In sight or not, as in `SightRange.seen`. */
   bits: Uint8Array;
+  /** With a radio asked for: its level at every sample (0 to 3), one byte a sample, as in `SightRange.reach.levels`. */
+  levels?: Uint8Array;
 }
 
 const round = (value: number, digits: number) => Math.round(value * 10 ** digits) / 10 ** digits;
@@ -83,6 +86,9 @@ export function positionsAlong(at: RoutePoint, bearings: number, distances: Floa
  * The viewshed over heights already read: on each bearing in one pass outward, as `sightAlong` in the shared package
  * (the tests hold the two to the same answers). Seen from the aerial, with each height lowered by the Earth's curve, a
  * station is in sight when the slope up to it is at least the steepest slope up to any ground nearer in.
+ *
+ * With a radio named, `reach` is where that radio would still reach as well (`radioReachOf`): worked out beside the
+ * line of sight, which is the same with or without it.
  */
 export function viewshedOf(input: {
   groundMeters: number;
@@ -92,7 +98,8 @@ export function viewshedOf(input: {
   distances: Float64Array;
   heights: Float32Array;
   earthFactor?: number;
-}): { bits: Uint8Array; bearings: SightRangeBearing[]; shares: SightRange["shares"]; hiddenShare: number } {
+  radio?: RangeRadioId;
+}): { bits: Uint8Array; bearings: SightRangeBearing[]; shares: SightRange["shares"]; hiddenShare: number; reach?: RadioReachOf } {
   const { distances, heights, bearings: count } = input;
   const samples = distances.length;
   const curve = 2 * (input.earthFactor ?? RADIO_EARTH_FACTOR) * EARTH_RADIUS_METERS;
@@ -158,6 +165,7 @@ export function viewshedOf(input: {
     bearings: answer,
     shares: within.map((share) => ({ withinMeters: share.meters, share: share.known > 0 ? round(share.seen / share.known, 3) : null })),
     hiddenShare: inside > 0 ? round(hidden / inside, 3) : 0,
+    ...(input.radio ? { reach: radioReachOf({ ...input, radio: input.radio }) } : {}),
   };
 }
 
@@ -257,9 +265,15 @@ export async function readRangeGround(
  * The range for a pair of heights over ground already read (`readRangeGround`); null ground gives the answer for no
  * terrain, the smooth-Earth horizon. Over ground read only part of the way out (`filled` short of every sample) it is
  * the range out to there: the same answer for that ground as the whole would give, since each bearing is worked
- * outward, with `maxMeters` and `bands` saying how far it goes.
+ * outward, with `maxMeters` and `bands` saying how far it goes. With a radio named the answer has its `reach` too.
  */
-export function rangeFromGround(ground: RangeGround | null, at: RoutePoint, aerialMeters: number, stationMeters: number): Viewshed {
+export function rangeFromGround(
+  ground: RangeGround | null,
+  at: RoutePoint,
+  aerialMeters: number,
+  stationMeters: number,
+  radio?: RangeRadioId,
+): Viewshed {
   const horizonMeters = Math.round(smoothRangeMeters(aerialMeters, stationMeters));
   const samples = ground?.distances.length ?? 0;
   const filled = ground ? Math.min(ground.filled, samples) : 0;
@@ -286,6 +300,7 @@ export function rangeFromGround(ground: RangeGround | null, at: RoutePoint, aeri
         typicalMeters: null,
         hiddenShare: null,
         terrain: null,
+        ...(radio ? { reach: sightRangeReach(radio, null) } : {}),
       },
     };
   }
@@ -296,11 +311,20 @@ export function rangeFromGround(ground: RangeGround | null, at: RoutePoint, aeri
     heights = new Float32Array(RANGE_BEARINGS * filled);
     for (let b = 0; b < RANGE_BEARINGS; b += 1) heights.set(ground.heights.subarray(b * samples, b * samples + filled), b * filled);
   }
-  const shed = viewshedOf({ groundMeters: ground.groundMeters, aerialMeters, stationMeters, bearings: RANGE_BEARINGS, distances, heights });
+  const shed = viewshedOf({
+    groundMeters: ground.groundMeters,
+    aerialMeters,
+    stationMeters,
+    bearings: RANGE_BEARINGS,
+    distances,
+    heights,
+    ...(radio ? { radio } : {}),
+  });
   return {
     distances,
     heights,
     bits: shed.bits,
+    ...(shed.reach ? { levels: shed.reach.levels } : {}),
     range: {
       ...base,
       coverage: shed.bearings.some((bearing) => bearing.unknownFromMeters !== null) ? "partial" : "terrain",
@@ -312,6 +336,7 @@ export function rangeFromGround(ground: RangeGround | null, at: RoutePoint, aeri
       typicalMeters: typicalRangeMeters(shed.bearings),
       hiddenShare: shed.hiddenShare,
       terrain: ground.terrain,
+      ...(radio ? { reach: sightRangeReach(radio, shed.reach ?? null) } : {}),
     },
   };
 }
@@ -322,7 +347,7 @@ export async function computeViewshed(
   at: RoutePoint,
   aerialMeters: number,
   stationMeters: number,
-  options: { signal?: StopSignal; onBand?: (read: RangeBandRead) => void } = {},
+  options: { signal?: StopSignal; onBand?: (read: RangeBandRead) => void; radio?: RangeRadioId } = {},
 ): Promise<Viewshed> {
-  return rangeFromGround(await readRangeGround(sampler, terrain, at, options), at, aerialMeters, stationMeters);
+  return rangeFromGround(await readRangeGround(sampler, terrain, at, options), at, aerialMeters, stationMeters, options.radio);
 }

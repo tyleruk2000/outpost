@@ -17,6 +17,7 @@
  */
 import type { RouteElevation, RoutePoint } from "./maps.ts";
 import { EARTH_RADIUS_METERS, maxSightDistanceMeters, RADIO_EARTH_FACTOR } from "./radio.ts";
+import type { SightRangeReach } from "./radio-reach.ts";
 
 const DEG = Math.PI / 180;
 
@@ -454,6 +455,12 @@ export interface SightRange {
   hiddenShare: number | null;
   /** How fine the terrain that was read is, as in `TerrainProfile.terrain`. */
   terrain: { finestCellMeters: number; coarsestCellMeters: number; installedMaxZoom: number } | null;
+  /**
+   * Where the radio asked for (`radio`) would still reach, graded by strength, from the radio's frequency and power and
+   * the ground between (`radio-reach.ts`). Given only when a radio is asked for; the line-of-sight fields above mean
+   * the same with or without it. Over ground read only part of the way out, the reach out to there.
+   */
+  reach?: SightRangeReach;
 }
 
 /**
