@@ -213,7 +213,11 @@ test.describe("Tabs, fields and leaving with changes not saved", () => {
       const list = document.querySelector('[role="tablist"]')!;
       const before = [...document.querySelectorAll<HTMLElement>('main button, main a[href], main input, main [tabindex="0"]')].filter(
         (element) =>
-          !list.contains(element) && element.tabIndex >= 0 && list.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING,
+          // In sight: the phone's View picker stands just before the row in the page, hidden at this width.
+          !list.contains(element) &&
+          element.tabIndex >= 0 &&
+          element.getClientRects().length > 0 &&
+          list.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_PRECEDING,
       );
       before.at(-1)!.focus();
     });
