@@ -437,7 +437,9 @@ test.describe("Offline maps", () => {
       await page.evaluate((fontSize) => {
         document.documentElement.style.fontSize = fontSize;
       }, size);
-      await expect(placeRow(page, "MC").locator('[data-part="held-kinds"]')).toBeVisible();
+      await expect(placeRow(page, "MC").locator('[data-part="held-kinds-count"]')).toHaveText(/3 kinds of nearby places/);
+      await expect(placeRow(page, "MC").locator('[data-part="held-kinds-count"]')).toBeVisible();
+      await expect(placeRow(page, "MC").locator('[data-part="held-kinds"]')).toBeHidden();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     }
 

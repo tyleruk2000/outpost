@@ -582,14 +582,15 @@ function largestFirst(a: Pick<Holder, "records" | "bytes" | "line">, b: Pick<Hol
 
 /**
  * What a folded row's place holds of nearby places, in a few words, the kinds with most places first: "Food and
- * supplies, hospitals and 4 more". Only kinds held for the whole place are named; where none is, those held for less,
- * said so: "In part: food and supplies". Null where it holds none.
+ * supplies; hospitals; 4 more". Only kinds held for the whole place are named; where none is, those held for less,
+ * said so: "In part: food and supplies". Compact gives the count for phones. Null where it holds none.
  */
-export function heldKindsText(place: MapDataPlace): string | null {
+export function heldKindsText(place: MapDataPlace, compact = false): string | null {
   const lines = kindLinesFor(place);
   const whole = lines.filter((line) => line.held.length > 0);
   const named = whole.length > 0 ? whole : lines.filter(holdsAny);
   if (named.length === 0) return null;
+  if (compact) return `${whole.length > 0 ? "" : "In part: "}${named.length} ${named.length === 1 ? "kind" : "kinds"} of nearby places`;
   const count = (line: KindLine) =>
     [...line.held, ...line.partly].reduce((sum, each) => (each.records === null ? sum : sum + each.records), 0);
   const names = [...named]

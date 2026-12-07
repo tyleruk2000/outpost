@@ -57,11 +57,9 @@ only the pages done are counted.
   ([library.md](library.md#learning-progress-on-paper)) of what was done only: courses not
   started are left off it.
 - Under **Not started** it lists every other reference collection held, by title, with
-  its description and catalogue category. Where the archive's own count of its pages is
-  known (read once when it was installed, kept with the collection) it says "0 of 1,234
-  pages done"; that counts every page, menus and indexes too, so a course is done long
-  before all of them are. Where it is not known it says "Not started", never "0 of
-  unknown". For one learner **Start** opens it in the reader and makes that learner the
+  its description, catalogue category and **Not started**. Page counts are left off these
+  rows: archive totals can include menus and indexes rather than learning material.
+  For one learner **Start** opens it in the reader and makes that learner the
   device's, turning recording back on, as **Carry on** does. For **Everyone** the list is
   what no one has opened, once (not once per learner), and **Open** leaves the device's
   learner as it is. Where the device has no learner yet, **Open** first asks **Who is

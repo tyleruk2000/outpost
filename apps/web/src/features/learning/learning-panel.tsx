@@ -77,8 +77,8 @@ function CourseRow({ course, heading }: { course: LearningCourse; heading: "cour
 const categoryLabel = (slug: string | null) => CATALOG_CATEGORIES.find((category) => category.slug === slug)?.label ?? null;
 
 /**
- * A reference collection held that no one asked about has opened yet: what it is, how
- * many pages it has where that is known, and a way into the reader. For one learner it
+ * A reference collection held that no one asked about has opened yet: what it is, that
+ * it has not been started, and a way into the reader. For one learner it
  * is "Start", which makes this device record for them, as "Carry on" does; for everyone
  * it is "Open", which leaves the device's learner as it is, and where the device has no
  * learner yet asks who is learning first (`onAsk`), so that a collection is not read with
@@ -91,18 +91,7 @@ function UnstartedRow({ item, learner, onAsk }: { item: LearningUnstarted; learn
       <div className="min-w-0 flex-1 basis-64">
         <h3 className="font-title text-lead text-ink">{item.title}</h3>
         {item.description ? <p className="mt-0.5 line-clamp-2 max-w-[70ch] text-small text-ink">{item.description}</p> : null}
-        <Facts
-          parts={[
-            ...(what ? [what] : []),
-            item.pages === null ? (
-              "Not started"
-            ) : (
-              <span key="pages" className="tabular">
-                0 of {plural(item.pages, "page")} done
-              </span>
-            ),
-          ]}
-        />
+        <Facts parts={[...(what ? [what] : []), "Not started"]} />
         {item.available ? null : (
           <p className="mt-1 text-small text-ink-muted">The drive it is on is not connected, so it cannot be opened now.</p>
         )}

@@ -149,7 +149,7 @@ describe("what would count, not started", () => {
     pages: null,
   });
 
-  it("lists every collection held when nothing is started, with a total only where it is known, and starts one for the learner", async () => {
+  it("lists every collection held when nothing is started, without misleading zero-page progress, and starts one for the learner", async () => {
     chooseLearner("Sam");
     setRecording(false);
     fakeServer({
@@ -170,8 +170,9 @@ describe("what would count, not started", () => {
     expect(within(rows[0]!).getByText("Not started")).toBeInTheDocument();
     expect(within(rows[0]!).queryByText(/0 of/)).not.toBeInTheDocument();
     expect(within(rows[1]!).getByText("Interactive simulations in physics, chemistry and maths.")).toBeInTheDocument();
-    expect(within(rows[1]!).getByText("Science and education")).toBeInTheDocument();
-    expect(within(rows[1]!).getByText("0 of 1,234 pages done")).toBeInTheDocument();
+    expect(rows[1]).toHaveTextContent("Science and education");
+    expect(rows[1]).toHaveTextContent("Not started");
+    expect(within(list).queryByText(/0 of/)).not.toBeInTheDocument();
     // Recording is off here: starting one turns it on, for Sam, as "Carry on" does.
     expect(screen.getByText("Start opens one in the reader, and this device records for Sam from then on.")).toBeInTheDocument();
     const start = within(rows[1]!).getByRole("link", { name: "Start PhET simulations, recorded for Sam" });

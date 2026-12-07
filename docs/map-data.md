@@ -176,12 +176,16 @@ for less ("No kinds held for all of United States of America; 2 kinds held for l
 below."). Where nothing is held for the whole place, the folded row's Nearby places says **In
 part** rather than a tick, and the opened row "Held in part only".
 
-A folded row says which kinds it holds before it is opened, in one line under its name, the
-kinds with most places first: "Food and supplies, hospitals and 4 more" (beside a note such
-as "Home", the two share the line). On a phone the line is cut short rather than wrapped, so
-the row is no taller; on a wider screen it wraps in the Place column. The whole is in the
-opened row. A place holding nearby places only for
-less than the whole of it says "In part: …".
+A folded row says which kinds it holds before it is opened. On a phone it shows a count,
+for example "6 kinds of nearby places", which wraps rather than being cut short. On a
+wider screen it names the kinds with most places first: "Food and supplies; hospitals;
+4 more". The opened row lists them all. A place holding nearby places only for less than
+the whole of it says "In part: …".
+
+Sets requested for a drawn box are also listed on that area's row, beside its map, as well
+as under the country. The recorded box must match; a set for an overlapping area or the
+whole country is not counted as that area's own. Both rows refer to the same kept set,
+so removing it from either removes that set, not a separate copy.
 
 **From the map's Layers.** Every layer the Layers panel lists as held has **Manage** beside
 its switch ("Manage food and supplies on Offline maps" to a screen reader), as has population

@@ -2302,14 +2302,17 @@ describe("arriving from the map's Layers, and what a folded row holds", () => {
     expect(screen.queryByRole("region", { name: /in detail$/ })).not.toBeInTheDocument();
   });
 
-  it("says which kinds a folded row holds, the most places first, in one line cut short on a phone", async () => {
+  it("says which kinds a folded row holds, the most places first, with a count on a phone", async () => {
     serve(owners());
     renderScreen(<MapDataPage />, "/maps/data");
     const rows = await screen.findByRole("list", { name: "Places" });
     const uk = rows.querySelector<HTMLElement>('[data-place="country:GB"]')!;
     const words = uk.querySelector<HTMLElement>('[data-part="held-kinds"]')!;
     expect(words).toHaveTextContent("Food and supplies; police, fire and ambulance; 4 more");
-    expect(words).toHaveClass("max-md:truncate");
+    expect(words).toHaveClass("hidden", "md:block");
+    const count = uk.querySelector<HTMLElement>('[data-part="held-kinds-count"]')!;
+    expect(count).toHaveTextContent("6 kinds of nearby places");
+    expect(count).toHaveClass("md:hidden");
     expect(words).toHaveAttribute("title", "Food and supplies; police, fire and ambulance; 4 more");
     // Read with the row's button, after its name.
     expect(within(uk).getByRole("button", { name: /^United Kingdom.*Nearby places held:\s*Food and supplies/ })).toBeInTheDocument();

@@ -140,8 +140,9 @@ test.describe("learning progress in a course", () => {
     await expect(page.getByText(/Every reference collection counts/)).toBeVisible();
     const robins = page.getByRole("list", { name: "Reference collections Robin has not started" });
     await expect(robins.getByRole("heading", { name: "Number school" })).toBeVisible();
-    // The stand-in archive says it holds ten pages.
-    await expect(robins.getByText("0 of 10 pages done")).toBeVisible();
+    // Archive totals include menus and indexes; unstarted collections show their state only.
+    await expect(robins.getByText("Not started", { exact: true })).toBeVisible();
+    await expect(robins.getByText(/0 of .*pages done/)).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await robins.getByRole("link", { name: "Start Number school, recorded for Robin" }).click();
     await expect(page).toHaveURL(new RegExp(`/library/read/${id}/`));

@@ -309,6 +309,7 @@ export function PlaceRow({ place, context }: { place: MapDataPlace; context: Row
   const offered = (kind: MapDataBundleKind) => place.type === "country" || kind === "map" || kind === "nearby";
   const nearbyInPart = nearbyHeldInPart(place);
   const kinds = heldKindsText(place);
+  const kindCount = heldKindsText(place, true);
   return (
     // A narrow column for the text (a phone at large text; rem here follows the text): the size goes under the name, so the
     // name is not squeezed to a letter a line beside the size and the menu.
@@ -336,20 +337,29 @@ export function PlaceRow({ place, context }: { place: MapDataPlace; context: Row
                   <span className={cn("block text-small text-ink-muted", kinds && "sr-only")}>{note}</span>
                 </>
               ) : null}
-              {/* Which kinds of nearby places it holds, before it is opened. On a phone one line, cut short rather than
-                  wrapped, so the row is no taller; with a note ("Home") the two share it. The whole is its title, and opened.
-                  On a wide screen the Place column is narrow but the row has height to spare: it wraps. */}
+              {/* Phones show a count without cutting it short; desktop keeps the kind names. */}
               {kinds ? (
-                <span data-part="held-kinds" title={kinds} className="block text-small text-ink-muted max-md:truncate">
-                  {note ? (
-                    <span aria-hidden>
-                      {note}
-                      {" · "}
-                    </span>
-                  ) : null}
-                  <span className="sr-only"> · Nearby places held: </span>
-                  {kinds}
-                </span>
+                <>
+                  <span data-part="held-kinds-count" className="block text-small text-ink-muted md:hidden">
+                    {note ? (
+                      <span aria-hidden>
+                        {note}
+                        {" · "}
+                      </span>
+                    ) : null}
+                    {kindCount}
+                  </span>
+                  <span data-part="held-kinds" title={kinds} className="hidden text-small text-ink-muted md:block">
+                    {note ? (
+                      <span aria-hidden>
+                        {note}
+                        {" · "}
+                      </span>
+                    ) : null}
+                    <span className="sr-only"> · Nearby places held: </span>
+                    {kinds}
+                  </span>
+                </>
               ) : null}
               {place.parts.length > 0 ? <span className="block text-micro text-ink-muted">{place.parts.join(", ")}</span> : null}
             </span>

@@ -210,17 +210,29 @@ export function mapPlacesOf(
     const name = areaName(item.title);
     areas.set(name, [...(areas.get(name) ?? []), item]);
   }
-  // A drawn area offers a map and its nearby places, as Add a place does for an area.
+  // A set requested for this box belongs beside its map as well as under its country.
+  // Use the same rounding tolerance as coverageOf; overlap alone does not make it this area's set.
+  const areaSets = [
+    ...input.countries.flatMap((country) => country.rows.flatMap((row) => row.items)),
+    ...input.world,
+    ...input.other,
+  ].filter((item) => item.kind === "places" && item.covers?.type === "area" && item.covers.bbox);
   const drawn = [...areas.entries()]
-    .map(([name, items]) => ({
-      ...placeOf(
-        { key: `area:${items[0]!.key}`, type: "area", name, country: null, regionId: null, lastRead: null },
-        items,
-        ["map", "nearby"],
-        now,
-      ),
-      bbox: unionOf(items.flatMap((item) => (item.bbox ? [item.bbox] : []))),
-    }))
+    .map(([name, items]) => {
+      const bbox = unionOf(items.flatMap((item) => (item.bbox ? [item.bbox] : [])));
+      const nearby = bbox
+        ? areaSets.filter((item) => bbox.every((value, index) => Math.abs(value - item.covers!.bbox![index]!) < 1e-3))
+        : [];
+      return {
+        ...placeOf(
+          { key: `area:${items[0]!.key}`, type: "area", name, country: null, regionId: null, lastRead: null },
+          [...items, ...nearby],
+          ["map", "nearby"],
+          now,
+        ),
+        bbox,
+      };
+    })
     .sort((a, b) => a.name.localeCompare(b.name, "en"));
 
   const world =

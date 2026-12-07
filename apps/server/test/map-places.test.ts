@@ -110,6 +110,28 @@ describe("places from the rows", () => {
     ]);
   });
 
+  it("lists a drawn box's shops beside its map and under its country, without borrowing overlapping or country-wide sets", () => {
+    const box: [number, number, number, number] = [-3.2, 54.5, -3, 54.7];
+    const shops = item({ key: "shops", kind: "places", layers: ["food"], covers: { type: "area", name: "Valley", bbox: box } });
+    const overlapping = item({ key: "overlap", kind: "places", covers: { type: "area", name: "Valley", bbox: [-3.1, 54.5, -2.9, 54.7] } });
+    const whole = item({ key: "whole", kind: "places", covers: { type: "country", name: "United Kingdom" } });
+    const places = mapPlacesOf({
+      countries: [country("GB", "United Kingdom", [shops, overlapping, whole])],
+      other: [
+        item({ key: "valley", kind: "map", title: "Valley", bbox: box }),
+        item({ key: "terrain", kind: "terrain", title: "Valley (terrain)", bbox: box }),
+        item({ key: "elsewhere", kind: "map", title: "Elsewhere", bbox: [-4, 54.5, -3.8, 54.7] }),
+      ],
+      world: [],
+    });
+    const area = places.find((place) => place.name === "Valley")!;
+    expect(area.items.map((each) => each.key)).toEqual(["valley", "terrain", "shops"]);
+    expect(area.bundles.find((bundle) => bundle.kind === "nearby")).toMatchObject({ state: "ready", items: ["shops"] });
+    expect(area.sizeBytes).toBe(300);
+    expect(places[0]!.items.map((each) => each.key)).toEqual(["shops", "overlap", "whole"]);
+    expect(places.find((place) => place.name === "Elsewhere")!.items).toHaveLength(1);
+  });
+
   it("calls Map ready only where the map itself is held: names or hills without one are listed, not ticked", () => {
     // Street names read with a country's routes, and no map of it: Map is not held, and the names are still its items.
     const names = item({ key: "streets", kind: "names", namesDataset: "osm-streets" });
