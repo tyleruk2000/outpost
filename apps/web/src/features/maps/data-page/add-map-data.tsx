@@ -701,7 +701,8 @@ function Flow({
       ),
     );
     // What the place holds already arrives unticked, and says so: Add a place never adds a second copy of it by default.
-    const heldNow = (bundle: Choosable) => next.length > 0 && next.every((place) => heldOf(place, bundle) !== null);
+    // A larger map that only shows the place at less detail (the world's, over France) is not the place's own: not held.
+    const heldNow = (bundle: Choosable) => next.length > 0 && next.every((place) => heldOf(place, bundle)?.locked === true);
     const wanted: Choosable[] = asked
       ? (asked.filter((each) => (CHOOSABLE as string[]).includes(each)) as Choosable[]).filter((each) => !heldNow(each))
       : next[0]?.type === "country"
@@ -817,23 +818,62 @@ function Flow({
 
   const presetOf = (place: Chosen) => presetFor(place, allPresets);
   const boxOf = (place: Chosen) => presetOf(place)?.bbox ?? place.bbox;
-  const zoomOf = (place: Chosen) => zoom ?? (boxOf(place) ? defaultZoom(boxOf(place)!, presetOf(place)) : 10);
+  /** The most detailed map held that covers the place's area, or null. */
+  const coveringMap = (place: Chosen) => {
+    const box = boxOf(place);
+    if (!box) return null;
+    return (
+      (overview.data?.regions ?? [])
+        .filter((each) => each.tileType === "vector" && each.status === "installed" && each.available && boxCovers(each.bounds, box))
+        .sort((a, b) => b.maxZoom - a.maxZoom)[0] ?? null
+    );
+  };
+  /** The row the place has on Offline maps, where it has one. */
+  const rowOf = (place: Chosen) =>
+    known.find((each) => place.code && each.key === `country:${place.code}`) ??
+    (place.type === "world" ? known.find((each) => each.type === "world") : undefined);
+  /**
+   * A map held for somewhere larger that also shows this place (the world's map over France), not the place's own: the
+   * finding was France said to be "held already" with a row to open that it does not have, because the world's map
+   * covers it. Null where the map covering it is its own, or none covers it.
+   */
+  const largerMapOver = (place: Chosen) => {
+    const region = coveringMap(place);
+    if (!region || place.type === "area") return null;
+    const own = (rowOf(place)?.items ?? []).some((item) => item.kind === "map" && item.collectionId === region.id);
+    return own ? null : region;
+  };
+  /** The detail levels a place's map can be added at: those a larger map held does not show already. */
+  const detailsFor = (place: Chosen) => {
+    const larger = largerMapOver(place);
+    const all = detailChoices(presetOf(place)?.recommendedMaxZoom);
+    return larger ? all.filter((each) => each > larger.maxZoom && detailLabel(each) !== detailLabel(larger.maxZoom)) : all;
+  };
+  const zoomOf = (place: Chosen) => {
+    const usual = boxOf(place) ? defaultZoom(boxOf(place)!, presetOf(place)) : 10;
+    const offered = detailsFor(place);
+    if (zoom !== null && (offered.length === 0 || offered.includes(zoom))) return zoom;
+    // More than a larger map shows already: the usual detail where that is more, else the next level up.
+    return largerMapOver(place) ? (offered.find((each) => each >= usual) ?? offered[0] ?? usual) : usual;
+  };
   /**
    * What a place holds already of a bundle, in words, or null: the map that covers its area (the most detailed), the
    * routes read from the same source file, walking and cycling. Said under the tick, which arrives unticked; `locked`
    * where ticking it would only add a copy of what is held.
    */
   function heldOf(place: Chosen, bundle: Choosable): { text: string; locked: boolean } | null {
-    const have =
-      known.find((each) => place.code && each.key === `country:${place.code}`) ??
-      (place.type === "world" ? known.find((each) => each.type === "world") : undefined);
+    const have = rowOf(place);
     if (bundle === "map") {
       const box = boxOf(place);
-      if (!box) return null;
-      const region = (overview.data?.regions ?? [])
-        .filter((each) => each.tileType === "vector" && each.status === "installed" && each.available && boxCovers(each.bounds, box))
-        .sort((a, b) => b.maxZoom - a.maxZoom)[0];
-      if (!region) return null;
+      const region = coveringMap(place);
+      if (!box || !region) return null;
+      if (largerMapOver(place)) {
+        // Not the place's own map: more detail can be added, and there is no row of the place's to send anyone to.
+        const shown = `“${region.name}”, a map you hold, already shows ${place.name} at ${detailLabel(region.maxZoom)}`;
+        return detailsFor(place).length > 0
+          ? { text: `${shown}. Tick Map to add ${place.name} at more detail.`, locked: false }
+          : { text: `${shown}, the most there is. A map of ${place.name} would add nothing.`, locked: true };
+      }
       const facts = `Held already at ${detailLabel(region.maxZoom)}, ${formatBytes(region.sizeBytes)}, on ${region.locationName}.`;
       // A drawn area held only at less detail than it would be added at (the world's overview): not held, for this.
       if (place.type === "area" && region.maxZoom < defaultZoom(box, null)) return null;
@@ -1214,7 +1254,7 @@ function Flow({
     return BUNDLE_DETAILS[bundle];
   };
   const sizeOf = (bundle: Choosable): ReactNode => {
-    if (heldHere(bundle) && !ticks.has(bundle)) return "Held";
+    if (heldHere(bundle)?.locked && !ticks.has(bundle)) return "Held";
     if (bundle === "imagery") return first?.type === "world" && worldOption ? formatBytes(worldOption.transferBytes) : null;
     if (!found) return null;
     if (bundle === "map") return mapBytes > 0 ? formatBytes(mapBytes + namesBytes) : null;
@@ -1515,7 +1555,7 @@ function Flow({
                     label="Detail"
                     value={String(zoomOf(first))}
                     onChange={(value) => setZoom(Number(value))}
-                    options={detailChoices(presetOf(first)?.recommendedMaxZoom).map((each) => ({
+                    options={detailsFor(first).map((each) => ({
                       value: String(each),
                       label: detailLabel(each),
                     }))}

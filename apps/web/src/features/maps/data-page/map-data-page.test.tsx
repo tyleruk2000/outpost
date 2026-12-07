@@ -604,6 +604,41 @@ describe("Add a place for a place already held", () => {
     expect(within(dialog).getByText("Choose what to add.")).toBeInTheDocument();
   });
 
+  it("does not take the world's map for France's own: Map stays to be added, at more detail than the world's shows", async () => {
+    // The finding, on the owner's device: France, which was not held, was said to be "held already at Roads and towns"
+    // with a row to open that it does not have, because the map of the whole world covers it.
+    const worldMap = {
+      ...franceMap,
+      id: "world",
+      regionId: "world",
+      name: "World",
+      bounds: [-180, -85, 180, 85],
+      maxZoom: 10,
+      sizeBytes: 3_810_000_000,
+    };
+    serve(mapData(), { "GET /api/maps/overview": { ...overview, regions: [worldMap] } });
+    renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR");
+    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    await within(dialog).findByRole("heading", { name: "What for France?" });
+    const map = within(dialog).getByRole("checkbox", { name: /^Map/ });
+    expect(map).toBeEnabled();
+    expect(map).toBeChecked();
+    expect(map).toHaveAccessibleDescription(
+      /“World”, a map you hold, already shows France at Roads and towns\. Tick Map to add France at more detail\./,
+    );
+    expect(map).not.toHaveAccessibleDescription(/Change detail|Held$/);
+    // The detail the world's map shows already is not offered again.
+    await userEvent.click(within(dialog).getByText("More choices"));
+    const detail = within(dialog).getByRole("radiogroup", { name: "Detail" });
+    expect(within(detail).queryByRole("radio", { name: "Roads and towns" })).not.toBeInTheDocument();
+    expect(within(detail).getAllByRole("radio").length).toBeGreaterThan(0);
+    expect(
+      within(detail)
+        .getAllByRole("radio")
+        .some((radio) => (radio as HTMLInputElement).checked || radio.getAttribute("aria-checked") === "true"),
+    ).toBe(true);
+  });
+
   it("ticks Routes, not Map, where only the map is held", async () => {
     serve(mapData({ countries: [country("FR", "France", { map: [item({ key: "fr", collectionId: "fr", title: "France" })] })] }), {
       "GET /api/maps/overview": overview,

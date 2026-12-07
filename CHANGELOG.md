@@ -1066,6 +1066,13 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Add a place no longer takes the world's map for a country's own.** With the map of the
+  whole world held, a country that was not held (France) was said to be "held already at
+  Roads and towns", its Map tick locked, and the person sent to a row on Offline maps that
+  the country does not have. A larger map that only shows the place is now said to be that:
+  Map stays ticked, and the detail offered starts above what the larger map shows already.
+  Found by the owner.
+
 - **An address with its postcode finds the postcode.** Searching the map for a whole address
   ("12 Mill Brow, Ambleside LA22 9DB") found nothing: no list holds house numbers, and no
   place is named by every word of an address. The postcode is now read out of the text and
