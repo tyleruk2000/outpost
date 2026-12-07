@@ -9,6 +9,34 @@
  * deleted, as the person chose.
  */
 
+const DETAIL_LABELS: Array<[maxZoom: number, label: string]> = [
+  [5, "Continents and countries"],
+  [7, "Countries and cities"],
+  [9, "Main roads and large towns"],
+  [11, "Roads and towns"],
+  [13, "Villages and tracks"],
+  [14, "Footpaths and buildings"],
+  [15, "Everything"],
+];
+
+/** What a map downloaded to this zoom shows, in plain words ("Roads and towns", "Everything"). */
+export function mapDetailLabel(maxZoom: number): string {
+  return DETAIL_LABELS.find(([limit]) => maxZoom <= limit)?.[1] ?? "Everything";
+}
+
+/**
+ * Whether a held map's box holds the whole of another, to within about ten metres: an archive records its box in
+ * steps of a ten-millionth of a degree, so the same area asked for again can differ in its last places.
+ */
+export function boxCovers(held: readonly number[], asked: readonly number[], tolerance = 1e-4): boolean {
+  return (
+    held[0]! <= asked[0]! + tolerance &&
+    held[1]! <= asked[1]! + tolerance &&
+    held[2]! >= asked[2]! - tolerance &&
+    held[3]! >= asked[3]! - tolerance
+  );
+}
+
 /** The six rows each country has, in the order they are shown. */
 export const MAP_DATA_COUNTRY_KINDS = ["map", "terrain", "names", "roads", "places", "extract"] as const;
 
@@ -78,6 +106,15 @@ export interface MapDataItem {
   count: number | null;
   /** For places to find: the layers it holds ("hospitals", "food"). */
   layers: string[];
+  /**
+   * For a set of nearby places: who it comes from ("osm-extract" for a country's source file, "natural-earth",
+   * "ourairports", "worldpop", "import"), so a kind is matched to the set that holds it.
+   */
+  provider?: string;
+  /** For a set of nearby places: each kind it holds, with how many places and about what they take. */
+  byLayer?: Array<{ layer: string; records: number; sizeBytes: number }>;
+  /** For a set of nearby places: brought by the person from a file of their own (never deleted by Outpost). */
+  imported?: boolean;
   /** Geofabrik's region for roads, places and country files; the map region's id for a map. */
   regionId: string | null;
   /** Links for "Details" and the row menu. */

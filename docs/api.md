@@ -617,7 +617,9 @@ Types: `maps.ts` and the files named below. See [maps.md](maps.md).
 | --- | --- |
 | `GET /api/maps/regions` | Ready-made regions, with installed and downloading state. |
 | `POST /api/maps/estimate` | `{ bbox [w,s,e,n], maxZoom, minZoom?, tileType? }` → `MapEstimate` (exact size). Needs a connection. |
-| `POST /api/maps/regions` | `{ name, bbox, maxZoom, minZoom?, regionId?, locationId?, includeTerrain? }` → `{ downloads }`. |
+| `POST /api/maps/regions` | `{ name, bbox, maxZoom, minZoom?, regionId?, locationId?, includeTerrain? }` → `{ downloads }`. `409`, in words, where a connected map held already covers the box at the same or more detail (nothing is downloaded); hills and heights held for the box are left out rather than fetched again. |
+| `POST /api/maps/regions/:id/detail` | `{ maxZoom }`: the held map `:id` downloaded again at another detail → `{ download }`. The one held is used until the new one is in and read, then removed (`meta.replaces`); a download that fails or is cancelled leaves it as it was. `409` for the detail held. |
+| `POST /api/maps/regions/:id/terrain` | Hills and heights for the held map `:id`'s area, to where new terrain is set to go → `{ download }`. `409` where held already. |
 | `GET /api/maps/data` | Everything kept for the map, by country (six rows: map, terrain, names, roads, places, country file; a seventh, streets for routes, where the streets service is installed), world, other areas and kept country files, each with size, location, data date, state and its download or task (`MapDataResponse`). Asks nothing outside. |
 | `POST /api/maps/data/add` | `{ regionId?, kinds, keep?, locationId?, layers?, newerThan?, map?, country? }` → `{ countryFile, downloadIds, taskIds }`. `keep` is required whenever roads, places or the country file are asked. Remembers `keep` as `maps.countryFileKeep`. `409` while that region's country file is already coming. |
 | `POST /api/maps/import` | `{ locationId, relPath, name, tileType? }`: registers a `.pmtiles` file. |
@@ -666,6 +668,7 @@ server on the internet.
 | `POST /api/reference/regions` | Fetches and keeps that list (~500 kB). |
 | `GET /api/reference/packs` | `ReferencePackDto`s: source, layers, countries, version, dates, records, size, licence, location, `notes`. |
 | `DELETE /api/reference/packs/:id` | Removes a pack; `?deleteFiles=1` its file too. |
+| `DELETE /api/reference/packs/:id/layers/:layer` | Takes one kind (layer) out of a pack: its records are deleted and the pack no longer names it among the kinds read (`request.layers`, `layers`), so an update does not bring it back. Its last kind removes the pack, its file deleted only where Outpost downloaded it (never an imported file). 404 for a pack not held or a kind it does not hold; 409 while it is moved or its source file is read. → `ReferenceRemoveLayerResponse` `{ removed: "kind" \| "set", records, freedBytes, pack }`. Each `ReferencePackDto` has `byLayer` (records and about what they take, per kind). |
 | `POST /api/reference/imports` | Multipart: `format` (`features-csv`, `geojson`, `historical-csv`, `country-figures-csv`, `osm-pbf`, `worldpop-tif`), `title`, `options` (JSON: layer, provenance, publisher, licence, accuracy, source, date, CRS, country), `replaces?`, file ≤32 MB. Nothing stays on the drive if refused. `{ jobId }`; result `imported`, `skipped`, `duplicates`, `problems`. |
 | `POST /api/reference/imports/from-storage` | The same for a file on storage, left where it is. |
 | `GET /api/reference/templates/:format.csv` | A CSV form's columns. |

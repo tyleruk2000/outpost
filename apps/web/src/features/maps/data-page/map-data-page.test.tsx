@@ -266,40 +266,252 @@ describe("Offline maps", () => {
     expect(details).toHaveTextContent(/Source file/);
   });
 
-  it("names every kind of nearby place a country holds where the row is opened, and adds more kinds from there", async () => {
+  const calledWith = (method: string, path: string) =>
+    (fetch as unknown as { mock: { calls: Array<[string, RequestInit | undefined]> } }).mock.calls.some(
+      ([url, init]) => String(url).includes(path) && (init?.method ?? "GET") === method,
+    );
+
+  /** France holding one set read from its source file (three kinds, one with none found) and a population grid. */
+  function franceHolding() {
+    return mapData({
+      countries: [
+        country("FR", "France", {
+          map: [item({ key: "fr", collectionId: "fr", title: "France" })],
+          places: [
+            item({
+              key: "pack:fr",
+              kind: "places",
+              title: "France: nearby places",
+              collectionId: "frp",
+              packId: "frp",
+              provider: "osm-extract",
+              count: 2_010,
+              sizeBytes: 1_300_000,
+              layers: ["food", "hospitals"],
+              byLayer: [
+                { layer: "food", records: 2_000, sizeBytes: 1_200_000 },
+                { layer: "hospitals", records: 10, sizeBytes: 100_000 },
+                { layer: "shelters", records: 0, sizeBytes: 0 },
+              ],
+            }),
+            item({
+              key: "pack:pop",
+              kind: "places",
+              title: "Population of France",
+              collectionId: "pop",
+              packId: "pop",
+              provider: "worldpop",
+              sizeBytes: 9_000_000,
+              layers: [],
+              byLayer: [],
+            }),
+          ],
+        }),
+      ],
+    });
+  }
+
+  it("lists every kind of nearby place a country can have, held or not, each with its figures and Add or Remove", async () => {
+    const user = userEvent.setup();
+    serve(franceHolding());
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: /^France/ }));
+    const details = screen.getByRole("region", { name: "France in detail" });
+    // The set's own line stays, with its facts; the list under it names each kind.
+    expect(details).toHaveTextContent(/France: nearby places/);
+    expect(details).toHaveTextContent("4 kinds held of 9.");
+    const fromFile = within(details).getByRole("list", { name: "Kinds of nearby places from OpenStreetMap, read from the source file" });
+    const food = within(fromFile).getByText("Food and supplies").closest("li")!;
+    expect(food).toHaveTextContent("Food and supplies · Held");
+    expect(food).toHaveTextContent("Shops, markets, fuel, drinking water, food banks and pharmacies");
+    expect(food).toHaveTextContent(/2,000 places.*1\.20 MB.*from 17 Nov 2026.*Internal storage/);
+    const shelters = within(fromFile).getByText("Shelters and assembly points").closest("li")!;
+    expect(shelters).toHaveTextContent("Held");
+    expect(shelters).toHaveTextContent("No places of this kind in its source");
+    expect(within(fromFile).getByText("Military sites").closest("li")).toHaveTextContent("Military sites · Not held");
+    const population = within(details).getByRole("list", { name: "Kinds of nearby places from WorldPop, CC BY 4.0" });
+    expect(population).toHaveTextContent(/Population density · Held/);
+    // Each button says what it is for and where, for a screen reader, and is the height of a thumb.
+    expect(within(fromFile).getByRole("button", { name: "Remove food and supplies from France…" })).toHaveClass("max-md:min-h-11");
+    expect(within(fromFile).getByRole("button", { name: "Add military sites for France" })).toBeInTheDocument();
+    // Nothing of this is in the folded row.
+    await user.click(screen.getByRole("button", { name: /^France/ }));
+    expect(screen.queryByRole("list", { name: /Kinds of nearby places/ })).not.toBeInTheDocument();
+  });
+
+  it("opens Add a place for the place with Nearby places and that kind ticked, from Add", async () => {
+    const user = userEvent.setup();
+    serve(franceHolding());
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: /^France/ }));
+    await user.click(screen.getByRole("button", { name: "Add waymarked routes for France" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    await within(dialog).findByRole("heading", { name: "What for France?" });
+    expect(within(dialog).getByRole("checkbox", { name: /^Nearby places/ })).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: "Waymarked routes" })).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: "Hospitals" })).not.toBeChecked();
+  });
+
+  it("asks before taking one kind out of a set of several, saying what goes, what is freed and how it comes back", async () => {
+    const user = userEvent.setup();
+    serve(franceHolding(), {
+      "DELETE /api/reference/packs/frp/layers/food": { removed: "kind", records: 2_000, freedBytes: 1_200_000, pack: null },
+    });
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: /^France/ }));
+    await user.click(screen.getByRole("button", { name: "Remove food and supplies from France…" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove food and supplies from France?" });
+    expect(confirm).toHaveTextContent(
+      "Its 2,000 places leave the map and the lists of what is nearest: the food and supplies layer shows nothing for France.",
+    );
+    expect(confirm).toHaveTextContent("Frees about 1.20 MB in Outpost's own data.");
+    // No source file kept: it would be downloaded again.
+    expect(confirm).toHaveTextContent(/the source file is downloaded again and read/);
+    expect(calledWith("DELETE", "/layers/food")).toBe(false);
+    await user.click(within(confirm).getByRole("button", { name: "Remove food and supplies" }));
+    await waitFor(() => expect(calledWith("DELETE", "/api/reference/packs/frp/layers/food")).toBe(true));
+    // The set itself is not removed.
+    expect(calledWith("DELETE", "/api/reference/packs/frp?")).toBe(false);
+  });
+
+  it("lists World basics kind by kind, and removes a set of one kind whole after asking", async () => {
+    const user = userEvent.setup();
+    const pack = (key: string, provider: string, layer: string, title: string) =>
+      item({
+        key,
+        kind: "places",
+        title,
+        collectionId: key,
+        packId: key,
+        provider,
+        count: 100,
+        sizeBytes: 2_000_000,
+        layers: [layer],
+        byLayer: [{ layer, records: 100, sizeBytes: 2_000_000 }],
+      });
+    serve(
+      mapData({
+        world: [
+          item({ key: "world", collectionId: "world", title: "World" }),
+          pack("ne", "natural-earth", "boundaries", "Country boundaries"),
+          pack("air", "ourairports", "airports", "Airports"),
+        ],
+      }),
+      { "DELETE /api/reference/packs/air": { ok: true } },
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: /^World basics/ }));
+    const details = screen.getByRole("region", { name: "World basics in detail" });
+    expect(details).toHaveTextContent("2 kinds held of 5.");
+    expect(within(details).getByText("Country boundaries", { selector: "span" }).closest("li")).toHaveTextContent("Held");
+    expect(within(details).getByRole("button", { name: "Add regions for World basics" })).toBeInTheDocument();
+    expect(
+      within(details).getByRole("button", { name: "Add nuclear power stations and research reactors for World basics" }),
+    ).toBeInTheDocument();
+    await user.click(within(details).getByRole("button", { name: "Remove airports and airfields from World basics…" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Remove airports and airfields from World basics?" });
+    expect(confirm).toHaveTextContent(/downloaded again from OurAirports/);
+    await user.click(within(confirm).getByRole("button", { name: "Remove airports and airfields" }));
+    await waitFor(() => expect(calledWith("DELETE", "/api/reference/packs/air?deleteFiles=1")).toBe(true));
+  });
+
+  it("lists a drawn area's kinds, and Add opens Add a place for the same box with that kind ticked", async () => {
+    const user = userEvent.setup();
+    serve(
+      mapData({
+        other: [item({ key: "lake", kind: "imagery", title: "Lake shore", collectionId: "lake", bbox: [-3.1, 54.4, -3.0, 54.5] })],
+      }),
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: /^Lake shore/ }));
+    const details = screen.getByRole("region", { name: "Lake shore in detail" });
+    expect(details).toHaveTextContent("No kinds held yet.");
+    expect(within(details).getByText("Flood zones (England)").closest("li")).toHaveTextContent("For an area up to about 20 km across");
+    await user.click(within(details).getByRole("button", { name: "Add flood zones (England) for Lake shore" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    await within(dialog).findByRole("heading", { name: "What for Lake shore?" });
+    expect(within(dialog).getByRole("checkbox", { name: /^Nearby places/ })).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: "Flood zones (England)" })).toBeChecked();
+  });
+
+  it("says the detail of the map held in Add a place's words, and changes it with a new download after asking its size", async () => {
+    const user = userEvent.setup();
+    serve(franceHolding(), {
+      "GET /api/maps/overview": {
+        regions: [
+          {
+            id: "fr",
+            regionId: "country-fr",
+            name: "France",
+            tileType: "vector",
+            bounds: [-5, 41, 10, 51],
+            minZoom: 0,
+            maxZoom: 15,
+            sizeBytes: 3_000_000_000,
+            sourceBuild: null,
+            installedAt: 1,
+            locationId: "loc1",
+            locationName: "Internal storage",
+            available: true,
+            status: "installed",
+          },
+        ],
+        places: [],
+        counts: { markers: 0, tracks: 0, places: 0 },
+      },
+      "POST /api/maps/estimate": {
+        sizeBytes: 400_000_000,
+        tileCount: 1,
+        requests: 1,
+        sourceBuild: null,
+        sourceUrl: "https://build.protomaps.com/x.pmtiles",
+        minZoom: 0,
+        maxZoom: 10,
+        attribution: "",
+      },
+      "POST /api/maps/regions/fr/detail": { download: download({ id: "d9" }) },
+    });
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: /^France/ }));
+    const details = screen.getByRole("region", { name: "France in detail" });
+    expect(
+      await within(details).findByText(/Everything\. Also to be had: Roads and towns, Villages and tracks and Footpaths and buildings\./),
+    ).toBeInTheDocument();
+    expect(details).toHaveTextContent("Hills and heights: Not held.");
+    await user.click(within(details).getByRole("button", { name: "Change detail…" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Change the detail of France's map?" });
+    expect(within(confirm).getByRole("radio", { name: /Everything/ })).toBeDisabled();
+    await user.click(within(confirm).getByRole("radio", { name: /Roads and towns/ }));
+    await user.click(within(confirm).getByRole("button", { name: "Check size" }));
+    expect(
+      await within(confirm).findByText(
+        /Downloads the map of France at Roads and towns \(400 MB\) from build\.protomaps\.com, to Internal storage\. The map held now \(Everything, 3\.00 GB\) stays in use until the new one is in and read; then it is removed, freeing about 2\.60 GB\. If the download fails or is cancelled, the map held stays as it is\./,
+      ),
+    ).toBeInTheDocument();
+    expect(postedTimes("/detail")).toBe(0);
+    await user.click(within(confirm).getByRole("button", { name: "Download · 400 MB" }));
+    await waitFor(() => expect(posted("/api/maps/regions/fr/detail")).toEqual([{ maxZoom: 10 }]));
+  });
+
+  it("lets each of two maps of one place be removed on its own", async () => {
     const user = userEvent.setup();
     serve(
       mapData({
         countries: [
-          country("FR", "France", {
-            map: [item({ key: "fr", collectionId: "fr", title: "France" })],
-            places: [
-              item({
-                key: "pack:fr",
-                kind: "places",
-                title: "France: nearby places",
-                collectionId: null,
-                packId: "fr",
-                count: 89_326,
-                layers: ["food", "emergency", "hospitals", "military", "shelters", "nuclear"],
-              }),
+          country("GB", "United Kingdom", {
+            map: [
+              item({ key: "a", collectionId: "a", title: "United Kingdom" }),
+              item({ key: "b", collectionId: "b", title: "United Kingdom (roads and towns)", sizeBytes: 347_000_000 }),
             ],
           }),
         ],
       }),
     );
     renderScreen(<MapDataPage />, "/maps/data");
-    await user.click(await screen.findByRole("button", { name: /^France/ }));
-    const details = screen.getByRole("region", { name: "France in detail" });
-    // The line of facts keeps to three and a count; under it every kind is named, those with commas of their own kept apart.
-    expect(details).toHaveTextContent(/hospitals and 3 more/);
-    expect(details).toHaveTextContent(
-      "Kinds held: food and supplies; police, fire and ambulance; hospitals; military sites; shelters and assembly points; nuclear facilities.",
-    );
-    await user.click(within(details).getByRole("button", { name: "Add more kinds" }));
-    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
-    await within(dialog).findByRole("heading", { name: "What for France?" });
-    expect(within(dialog).getByRole("checkbox", { name: /^Nearby places/ })).toBeChecked();
+    await user.click(await screen.findByRole("button", { name: /^United Kingdom/ }));
+    const details = screen.getByRole("region", { name: "United Kingdom in detail" });
+    await user.click(within(details).getByRole("button", { name: "Remove United Kingdom (roads and towns) · map…" }));
+    expect(await screen.findByRole("alertdialog", { name: "Remove “United Kingdom (roads and towns)”?" })).toBeInTheDocument();
   });
 
   it("offers a drawn area its nearby places, opening Add a place for the same box with Nearby places ticked", async () => {
@@ -335,6 +547,134 @@ describe("Offline maps", () => {
     renderScreen(<MapDataPage />, "/maps/data");
     expect(await screen.findByRole("heading", { name: "No offline maps yet" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Add a place/ }).length).toBeGreaterThan(0);
+  });
+});
+
+describe("Add a place for a place already held", () => {
+  const franceMap = {
+    id: "fr",
+    regionId: "country-fr",
+    name: "France",
+    tileType: "vector",
+    bounds: [-5, 41, 10, 51],
+    minZoom: 0,
+    maxZoom: 15,
+    sizeBytes: 3_000_000_000,
+    sourceBuild: null,
+    installedAt: 1,
+    locationId: "loc1",
+    locationName: "Internal storage",
+    available: true,
+    status: "installed",
+  };
+  const overview = { regions: [franceMap], places: [], counts: { markers: 0, tracks: 0, places: 0 } };
+
+  it("arrives with nothing ticked when the map and the routes are held, each saying what is held and where to change it", async () => {
+    // The finding: with Map and Routes both held, the fallback ticked Routes, so Download rebuilt routes held already.
+    serve(
+      mapData({
+        countries: [
+          country("FR", "France", {
+            map: [item({ key: "fr", collectionId: "fr", title: "France" })],
+            roads: [
+              item({ key: "road-network:n1", kind: "roads", title: "France", collectionId: null, networkId: "n1", regionId: "france" }),
+            ],
+          }),
+        ],
+      }),
+      { "GET /api/maps/overview": overview },
+    );
+    renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR");
+    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    await within(dialog).findByRole("heading", { name: "What for France?" });
+    const map = within(dialog).getByRole("checkbox", { name: /^Map/ });
+    const routes = within(dialog).getByRole("checkbox", { name: /^Routes/ });
+    expect(map).not.toBeChecked();
+    expect(routes).not.toBeChecked();
+    // A copy would add nothing: not offered, and the place to change it is named.
+    expect(map).toBeDisabled();
+    expect(routes).toBeDisabled();
+    expect(map).toHaveAccessibleDescription(/Held already at Everything, 3\.00 GB, on Internal storage\..*Change detail…/);
+    expect(map).toHaveAccessibleDescription(/Held$/);
+    expect(routes).toHaveAccessibleDescription(
+      /Held already, roads from 17 Nov 2026\. To bring them up to date, use Update in France's menu/,
+    );
+    expect(within(dialog).getByRole("checkbox", { name: /^Nearby places/ })).not.toBeChecked();
+    expect(within(dialog).getByRole("button", { name: "Check size" })).toBeDisabled();
+    expect(within(dialog).getByText("Choose what to add.")).toBeInTheDocument();
+  });
+
+  it("ticks Routes, not Map, where only the map is held", async () => {
+    serve(mapData({ countries: [country("FR", "France", { map: [item({ key: "fr", collectionId: "fr", title: "France" })] })] }), {
+      "GET /api/maps/overview": overview,
+    });
+    renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR");
+    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    await within(dialog).findByRole("heading", { name: "What for France?" });
+    expect(within(dialog).getByRole("checkbox", { name: /^Map/ })).not.toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: /^Routes/ })).toBeChecked();
+  });
+
+  it("hides More choices when there is nothing in it, and says where routes and nearby places from the source file are kept", async () => {
+    const user = userEvent.setup();
+    serve(mapData({ countries: [country("FR", "France", { map: [item({ key: "fr", collectionId: "fr", title: "France" })] })] }), {
+      "GET /api/maps/overview": overview,
+    });
+    renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR");
+    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    await within(dialog).findByRole("heading", { name: "What for France?" });
+    // Only Routes ticked: no control that would open to nothing.
+    expect(within(dialog).queryByText("More choices")).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/^Routes is kept in Outpost's own data, in its database on the server's own disk/)).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/Move… in a row's menu moves files \(maps, hills and heights, a kept source file\), not these\./),
+    ).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("checkbox", { name: /^Nearby places/ }));
+    expect(
+      within(dialog).getByText(/^Routes and nearby places read from the source file are kept in Outpost's own data/),
+    ).toBeInTheDocument();
+  });
+
+  it("still offers the whole world while any of its sets is not held, naming those not held", async () => {
+    const user = userEvent.setup();
+    const held = (id: string, provider: string) => ({
+      id,
+      count: 10,
+      countries: [],
+      providers: [{ id: provider, name: provider, count: 10 }],
+      kinds: [],
+      provenance: [],
+    });
+    serve(
+      mapData({
+        world: [
+          item({ key: "world", collectionId: "world", title: "World" }),
+          item({ key: "ne", kind: "places", title: "Country boundaries", packId: "ne", provider: "natural-earth", layers: ["boundaries"] }),
+        ],
+      }),
+      {
+        "GET /api/reference/layers": {
+          layers: [
+            held("boundaries", "natural-earth"),
+            held("regions", "natural-earth"),
+            held("towns", "natural-earth"),
+            held("airports", "ourairports"),
+          ],
+          population: [],
+          credits: [],
+        },
+      },
+    );
+    renderScreen(<MapDataPage />, "/maps/data?add=1");
+    const dialog = await screen.findByRole("dialog", { name: "Add a place" });
+    const world = await within(dialog).findByRole("button", { name: /The whole world/ });
+    expect(world).toHaveTextContent("Some of it is held. Not held yet: nuclear power stations and research reactors");
+    await user.click(world);
+    await within(dialog).findByRole("heading", { name: "What for The whole world?" });
+    await user.click(within(dialog).getByRole("checkbox", { name: /^Nearby places/ }));
+    // The usual kinds are held: what is not held is ticked instead.
+    expect(within(dialog).getByRole("checkbox", { name: "Nuclear power stations and research reactors" })).toBeChecked();
+    expect(within(dialog).getByRole("checkbox", { name: "Country boundaries" })).not.toBeChecked();
   });
 });
 

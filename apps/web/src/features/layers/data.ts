@@ -14,6 +14,7 @@ import type {
   ReferenceOverlayResponse,
   ReferencePackDto,
   ReferenceRegionsResponse,
+  ReferenceRemoveLayerResponse,
   ReferenceStartRequest,
 } from "@outpost/shared";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -182,6 +183,19 @@ export function useRemovePack() {
       api.delete<{ ok: true }>(`/api/reference/packs/${id}?deleteFiles=${deleteFiles ? "1" : "0"}`),
     onSuccess: () => client.invalidateQueries({ queryKey: layersKeys.all }),
     onError: (error) => notify.error(errorMessage(error)),
+  });
+}
+
+/** One kind taken out of a set (food and supplies out of a country's set); its last kind removes the set. */
+export function useRemovePackLayer() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, layer }: { id: string; layer: string }) =>
+      api.delete<ReferenceRemoveLayerResponse>(`/api/reference/packs/${encodeURIComponent(id)}/layers/${encodeURIComponent(layer)}`),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["maps"] });
+      return client.invalidateQueries({ queryKey: layersKeys.all });
+    },
   });
 }
 

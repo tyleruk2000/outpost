@@ -24,6 +24,7 @@
  */
 import {
   type Bbox,
+  boxCovers,
   formatBytes,
   layerAllowance,
   type MapDataAddRequest,
@@ -36,6 +37,7 @@ import {
   type OsNamesCheck,
   type ReferenceEstimate,
   type ReferenceEstimateRequest,
+  type ReferenceLayersResponse,
   type ReferenceRegionDto,
   type ReferenceRegionsResponse,
 } from "@outpost/shared";
@@ -79,7 +81,7 @@ import { OwnRoadsFile } from "./own-roads-file";
 import { touchSize } from "./pattern";
 import { OWN, WalkDetails, walkCostLine } from "./streets-build";
 import { mapDataKeys, useAddMapData } from "./use-map-data";
-import { BUNDLE_DETAILS, BUNDLE_NAMES, keptFileFor, namesText, placesIn } from "./words";
+import { BUNDLE_DETAILS, BUNDLE_NAMES, dayText, keptFileFor, namesText, placesIn } from "./words";
 import { WorldPick } from "./world-pick";
 
 /** A road network kept is 1 to 2% of the source file it is read from (30 MB of Great Britain's 2.2 GB). */
@@ -232,6 +234,23 @@ function useTyped(text: string) {
   return settled;
 }
 
+/**
+ * Whether the whole world is still offered, and its note: while its map or any of its sets is not held. Once some are
+ * held, the note names those that are not ("Not held yet: nuclear power stations and research reactors").
+ */
+export function worldKindsMissing(
+  world: MapDataPlace | undefined,
+  summary: ReferenceLayersResponse | undefined,
+): { offered: boolean; note: string } {
+  const usual = "Countries, cities and main roads everywhere, at less detail; borders and airports";
+  if (!world) return { offered: true, note: usual };
+  const mapHeld = world.bundles.some((bundle) => bundle.kind === "map" && bundle.state !== "none");
+  const missing = nearbyKindsFor({ type: "world" }).filter((kind) => !heldKind(kind, { type: "world" }, summary));
+  const names = [...(mapHeld ? [] : ["the world map"]), ...missing.map((kind) => kind.name.charAt(0).toLowerCase() + kind.name.slice(1))];
+  if (names.length === 0) return { offered: false, note: usual };
+  return { offered: true, note: `Some of it is held. Not held yet: ${namesText(names)}` };
+}
+
 /** Step 1: Where? */
 function Where({
   data,
@@ -291,6 +310,8 @@ function Where({
   };
   const nowAt = here.data?.results[0] ?? null;
   const world = placesIn(data).find((place) => place.type === "world");
+  const layersHeld = useLayersSummary();
+  const worldMissing = worldKindsMissing(world, layersHeld.data);
   const results = typed.length >= 2 ? (found.data?.results ?? []) : [];
 
   return (
@@ -396,13 +417,8 @@ function Where({
             }
           />
         ) : null}
-        {!world || world.bundles.some((bundle) => (bundle.kind === "map" || bundle.kind === "nearby") && bundle.state === "none") ? (
-          <SuggestionButton
-            icon={<Globe />}
-            title="The whole world"
-            note="Countries, cities and main roads everywhere, at less detail; borders and airports"
-            onChoose={() => onChoose([WORLD])}
-          />
+        {worldMissing.offered ? (
+          <SuggestionButton icon={<Globe />} title="The whole world" note={worldMissing.note} onChoose={() => onChoose([WORLD])} />
         ) : null}
         <SuggestionButton
           icon={<SquareDashedMousePointer />}
@@ -677,26 +693,26 @@ function Flow({
       new Set(
         (layers?.length
           ? kinds.filter((kind) => layers.includes(kind.id))
-          : kinds.filter((kind) => kind.usual && !heldKind(kind, where, summary.data))
+          : // The usual kinds not held; where those are all held, every kind not held (the world's nuclear stations).
+            kinds.filter((kind) => kind.usual && !heldKind(kind, where, summary.data)).length > 0
+            ? kinds.filter((kind) => kind.usual && !heldKind(kind, where, summary.data))
+            : kinds.filter((kind) => !heldKind(kind, where, summary.data))
         ).map((kind) => kind.id),
       ),
     );
-    const held = (bundle: MapDataBundleKind) =>
-      next.every((place) => {
-        const have =
-          known.find((each) => place.code && each.key === `country:${place.code}`) ??
-          (place.type === "world" ? known.find((each) => each.type === "world") : undefined);
-        return have?.bundles.some((each) => each.kind === bundle && each.state !== "none") ?? false;
-      });
+    // What the place holds already arrives unticked, and says so: Add a place never adds a second copy of it by default.
+    const heldNow = (bundle: Choosable) => next.length > 0 && next.every((place) => heldOf(place, bundle) !== null);
     const wanted: Choosable[] = asked
-      ? (asked.filter((each) => (CHOOSABLE as string[]).includes(each)) as Choosable[])
+      ? (asked.filter((each) => (CHOOSABLE as string[]).includes(each)) as Choosable[]).filter((each) => !heldNow(each))
       : next[0]?.type === "country"
-        ? (["map", "routes"] as const).filter((each) => !held(each))
-        : next[0]?.type === "world" && held("map")
-          ? ["nearby"]
+        ? (["map", "routes"] as const).filter((each) => !heldNow(each))
+        : heldNow("map")
+          ? next[0]?.type === "world"
+            ? ["nearby"]
+            : []
           : ["map"];
-    // Asked for nothing (an area a map covers already): nothing ticked, rather than a map it has.
-    setTicks(new Set(asked?.length === 0 ? [] : wanted.length > 0 ? wanted : next[0]?.type === "country" ? ["routes"] : ["map"]));
+    // Nothing more is ticked in place of what is held: a country with its map and routes arrives with nothing ticked.
+    setTicks(new Set(wanted));
     setZoom(null);
     setLeftOut(new Set());
     setSizes(null);
@@ -802,6 +818,54 @@ function Flow({
   const presetOf = (place: Chosen) => presetFor(place, allPresets);
   const boxOf = (place: Chosen) => presetOf(place)?.bbox ?? place.bbox;
   const zoomOf = (place: Chosen) => zoom ?? (boxOf(place) ? defaultZoom(boxOf(place)!, presetOf(place)) : 10);
+  /**
+   * What a place holds already of a bundle, in words, or null: the map that covers its area (the most detailed), the
+   * routes read from the same source file, walking and cycling. Said under the tick, which arrives unticked; `locked`
+   * where ticking it would only add a copy of what is held.
+   */
+  function heldOf(place: Chosen, bundle: Choosable): { text: string; locked: boolean } | null {
+    const have =
+      known.find((each) => place.code && each.key === `country:${place.code}`) ??
+      (place.type === "world" ? known.find((each) => each.type === "world") : undefined);
+    if (bundle === "map") {
+      const box = boxOf(place);
+      if (!box) return null;
+      const region = (overview.data?.regions ?? [])
+        .filter((each) => each.tileType === "vector" && each.status === "installed" && each.available && boxCovers(each.bounds, box))
+        .sort((a, b) => b.maxZoom - a.maxZoom)[0];
+      if (!region) return null;
+      const facts = `Held already at ${detailLabel(region.maxZoom)}, ${formatBytes(region.sizeBytes)}, on ${region.locationName}.`;
+      // A drawn area held only at less detail than it would be added at (the world's overview): not held, for this.
+      if (place.type === "area" && region.maxZoom < defaultZoom(box, null)) return null;
+      return {
+        text:
+          place.type === "area"
+            ? `A map you hold already covers this view. ${facts} A map of the same or less detail would add nothing.`
+            : `${facts} To change its detail or add hills and heights, open ${have?.name ?? place.name} on Offline maps (Change detail…). Update in its menu brings it up to date.`,
+        locked: true,
+      };
+    }
+    if (bundle === "routes" && place.type === "country") {
+      const files = filesOf({ ...place, regionId: wholeRegion(place) });
+      const roads = (have?.items ?? []).find(
+        (item) =>
+          item.kind === "roads" &&
+          item.networkId !== null &&
+          item.state === "ready" &&
+          (files.length === 0 || files.includes(item.regionId ?? "")),
+      );
+      if (!roads) return null;
+      const day = dayText(roads.dataDate);
+      return {
+        text: `Held already${day ? `, roads from ${day}` : ""}. To bring them up to date, use Update in ${have?.name ?? place.name}'s menu on Offline maps.`,
+        locked: true,
+      };
+    }
+    if (bundle === "walk" && have?.bundles.some((each) => each.kind === "walk" && each.state === "ready"))
+      return { text: `Held already. To bring it up to date, use Update in ${have.name}'s menu on Offline maps.`, locked: true };
+    return null;
+  }
+  const heldHere = (bundle: Choosable) => (places.length === 1 && places[0] ? heldOf(places[0], bundle) : null);
   const wantsOsNames = ticks.has("map") && countries.some((place) => place.code === "GB");
 
   const signatureOf = (splitSet: ReadonlySet<string>) =>
@@ -1105,6 +1169,16 @@ function Flow({
             })),
         };
   const detailOf = (bundle: Choosable): ReactNode => {
+    const held = heldHere(bundle);
+    if (held)
+      return (
+        <>
+          {bundle === "map" && first?.type === "world"
+            ? "Countries, cities and main roads everywhere, and the world's towns by name"
+            : BUNDLE_DETAILS[bundle]}
+          <span className="block">{held.text}</span>
+        </>
+      );
     if (bundle === "map" && first?.type === "area" && first.bbox && mapped(first.bbox))
       return (
         <>
@@ -1140,6 +1214,7 @@ function Flow({
     return BUNDLE_DETAILS[bundle];
   };
   const sizeOf = (bundle: Choosable): ReactNode => {
+    if (heldHere(bundle) && !ticks.has(bundle)) return "Held";
     if (bundle === "imagery") return first?.type === "world" && worldOption ? formatBytes(worldOption.transferBytes) : null;
     if (!found) return null;
     if (bundle === "map") return mapBytes > 0 ? formatBytes(mapBytes + namesBytes) : null;
@@ -1326,6 +1401,16 @@ function Flow({
     </div>
   );
 
+  /** More choices holds the detail, the hills and where the map or the other sources' places are kept: shown only with one of those. */
+  const moreChoices = ticks.has("map") || otherBytes > 0;
+  const fromFileTicked = [
+    ticks.has("routes") ? "Routes" : null,
+    fileLayers.length > 0 ? "nearby places read from the source file" : null,
+  ].filter((each): each is string => each !== null);
+  const ownDataLine =
+    fromFileTicked.length > 0
+      ? `${namesText(fromFileTicked).replace(/^./, (letter) => letter.toUpperCase())} ${fromFileTicked.length > 1 ? "are" : "is"} kept in Outpost's own data, in its database on the server's own disk, wherever the source file is kept: there is nothing to choose. Move… in a row's menu moves files (maps, hills and heights, a kept source file), not these.`
+      : null;
   return (
     <>
       <DialogBody className="grid content-start gap-5">
@@ -1365,6 +1450,7 @@ function Flow({
                   })
                 }
                 trailing={sizeOf(bundle)}
+                disabled={heldHere(bundle)?.locked === true && !ticks.has(bundle)}
               >
                 {bundle === "walk" && ticks.has("walk") ? (
                   <WalkDetails request={walkRequest} where={workWhere} onWhere={setWorkWhere} />
@@ -1416,46 +1502,51 @@ function Flow({
 
         {fileLine}
 
-        <Disclosure summary="More choices">
-          <div className="grid gap-5">
-            {ticks.has("map") && first ? (
-              <div className="grid gap-2">
-                <h4 className="text-small font-semibold text-ink">Detail</h4>
-                <Segmented
-                  label="Detail"
-                  value={String(zoomOf(first))}
-                  onChange={(value) => setZoom(Number(value))}
-                  options={detailChoices(presetOf(first)?.recommendedMaxZoom).map((each) => ({
-                    value: String(each),
-                    label: detailLabel(each),
-                  }))}
-                />
-                <label
-                  htmlFor="add-hills"
-                  className="mt-1 flex min-h-11 cursor-pointer items-start gap-3 py-1 text-small text-ink md:min-h-0"
-                >
-                  <Checkbox id="add-hills" checked={hills} onCheckedChange={(on) => setHills(on === true)} className="mt-0.5" />
-                  <span>
-                    Hills and heights
-                    <span className="block text-ink-muted">Hill shading, contour lines and heights, with the map</span>
-                  </span>
-                </label>
-              </div>
-            ) : null}
-            {ticks.has("map") ? (
-              <div className="grid gap-2">
-                <h4 className="text-small font-semibold text-ink">Where the map is kept</h4>
-                <DestinationPicker destination={mapDestination} label="Where the map is kept" />
-              </div>
-            ) : null}
-            {otherBytes > 0 ? (
-              <div className="grid gap-2">
-                <h4 className="text-small font-semibold text-ink">Where nearby places are kept</h4>
-                <DestinationPicker destination={layersDestination} label="Where nearby places are kept" />
-              </div>
-            ) : null}
-          </div>
-        </Disclosure>
+        {/* What is kept in Outpost's own database has no place to choose: said in a line, not behind a control that opens to nothing. */}
+        {ownDataLine ? <p className="max-w-[70ch] text-small text-ink-muted">{ownDataLine}</p> : null}
+
+        {moreChoices ? (
+          <Disclosure summary="More choices">
+            <div className="grid gap-5">
+              {ticks.has("map") && first ? (
+                <div className="grid gap-2">
+                  <h4 className="text-small font-semibold text-ink">Detail</h4>
+                  <Segmented
+                    label="Detail"
+                    value={String(zoomOf(first))}
+                    onChange={(value) => setZoom(Number(value))}
+                    options={detailChoices(presetOf(first)?.recommendedMaxZoom).map((each) => ({
+                      value: String(each),
+                      label: detailLabel(each),
+                    }))}
+                  />
+                  <label
+                    htmlFor="add-hills"
+                    className="mt-1 flex min-h-11 cursor-pointer items-start gap-3 py-1 text-small text-ink md:min-h-0"
+                  >
+                    <Checkbox id="add-hills" checked={hills} onCheckedChange={(on) => setHills(on === true)} className="mt-0.5" />
+                    <span>
+                      Hills and heights
+                      <span className="block text-ink-muted">Hill shading, contour lines and heights, with the map</span>
+                    </span>
+                  </label>
+                </div>
+              ) : null}
+              {ticks.has("map") ? (
+                <div className="grid gap-2">
+                  <h4 className="text-small font-semibold text-ink">Where the map is kept</h4>
+                  <DestinationPicker destination={mapDestination} label="Where the map is kept" />
+                </div>
+              ) : null}
+              {otherBytes > 0 ? (
+                <div className="grid gap-2">
+                  <h4 className="text-small font-semibold text-ink">Where nearby places are kept</h4>
+                  <DestinationPicker destination={layersDestination} label="Where nearby places are kept" />
+                </div>
+              ) : null}
+            </div>
+          </Disclosure>
+        ) : null}
 
         <div ref={resultRef} aria-live="polite" className="grid scroll-mb-4 gap-2">
           {checking ? (

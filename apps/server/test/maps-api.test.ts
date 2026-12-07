@@ -318,7 +318,69 @@ describe("downloading a region", () => {
     // The same region from the same build cannot be started twice.
     const again = await app.api("POST", "/api/maps/regions", { name: "Lake District", bbox: REGION_BBOX, maxZoom: 6 });
     expect(again.status).toBe(409);
-    expect(again.body.error.message).toMatch(/already installed or downloading/);
+    expect(again.body.error.message).toMatch(/held already/);
+  });
+
+  it("refuses a copy of a map held at the same or less detail, in words, and leaves out the same hills and heights again", async () => {
+    const terrain = buildArchive({
+      tiles: labelledWorld("dem", 5).map((tile) => ({ ...tile, data: Buffer.concat([Buffer.from("RIFF\0\0\0\0WEBPVP8 "), tile.data]) })),
+      tileType: TileType.Webp,
+      tileCompression: Compression.None,
+      rootBudget: 300,
+      minLeafSize: 64,
+    });
+    const terrainServer = await serveBytes(terrain.bytes, { etag: '"dem-1"' });
+    extraServers.push(terrainServer);
+    configure({ "maps.terrainSource": terrainServer.url });
+    const held = await app.api("POST", "/api/maps/regions", { name: "Held", bbox: REGION_BBOX, maxZoom: 5, includeTerrain: true });
+    expect(held.status, JSON.stringify(held.body)).toBe(200);
+    await Promise.all(held.body.downloads.map((download: { id: string }) => settled(download.id)));
+    const count = () => app.ctx.services.downloads.list().length;
+    const before = count();
+
+    // The same area again, or a smaller part of it, at the same or less detail: nothing is downloaded, and the person is told why.
+    for (const ask of [
+      { bbox: REGION_BBOX, maxZoom: 5 },
+      { bbox: REGION_BBOX, maxZoom: 4 },
+      { bbox: [0, 30, 20, 50], maxZoom: 5 },
+    ]) {
+      const copy = await app.api("POST", "/api/maps/regions", { name: "Copy", ...ask, includeTerrain: true });
+      expect(copy.status).toBe(409);
+      expect(copy.body.error.message).toMatch(/“Held” is held already at Continents and countries \(.+, on Internal storage\)/);
+      expect(copy.body.error.message).toMatch(/use Update in its row's menu/);
+    }
+    expect(count()).toBe(before);
+
+    // More detail than is held is a real choice: the map comes, beside the one held; the same hills and heights are not fetched again.
+    const more = await app.api("POST", "/api/maps/regions", { name: "More", bbox: REGION_BBOX, maxZoom: 6, includeTerrain: true });
+    expect(more.status, JSON.stringify(more.body)).toBe(200);
+    expect(more.body.downloads.map((download: { kind: string }) => download.kind)).toEqual(["map"]);
+    await settled(more.body.downloads[0].id);
+    expect(
+      app.ctx.services.collections
+        .list({ kind: "map" })
+        .map((row) => row.title)
+        .sort(),
+    ).toEqual(["Held", "More"]);
+
+    // Hills and heights for a held map: refused where held already, added on their own where not.
+    const heldMap = app.ctx.services.collections.list({ kind: "map" }).find((row) => row.title === "Held")!;
+    const twice = await app.api("POST", `/api/maps/regions/${heldMap.id}/terrain`, {});
+    expect(twice.status).toBe(409);
+    expect(twice.body.error.message).toMatch(/held already/);
+    const bare = await app.api("POST", "/api/maps/regions", { name: "Bare", bbox: [-120, 20, -90, 40], maxZoom: 5 });
+    await settled(bare.body.downloads[0].id);
+    const bareMap = app.ctx.services.collections.list({ kind: "map" }).find((row) => row.title === "Bare")!;
+    const hills = await app.api("POST", `/api/maps/regions/${bareMap.id}/terrain`, {});
+    expect(hills.status, JSON.stringify(hills.body)).toBe(200);
+    expect(hills.body.download).toMatchObject({ kind: "terrain", title: "Terrain: Bare" });
+    expect((await settled(hills.body.download.id)).state).toBe("completed");
+    expect(
+      app.ctx.services.collections
+        .list({ kind: "terrain" })
+        .map((row) => row.title)
+        .sort(),
+    ).toEqual(["Bare (terrain)", "Held (terrain)"]);
   });
 
   it("downloads terrain alongside when asked, capped at the terrain source's zoom", async () => {
@@ -418,7 +480,7 @@ describe("downloading a region", () => {
       includeTerrain: true,
       locationId: ssd.id,
     });
-    expect(started.status).toBe(200);
+    expect(started.status, JSON.stringify(started.body)).toBe(200);
     // Both parts are told where to go: the terrain follows the map.
     expect(started.body.downloads.map((download: { kind: string; locationId: string }) => [download.kind, download.locationId])).toEqual([
       ["map", ssd.id],
@@ -442,7 +504,8 @@ describe("downloading a region", () => {
     ]);
 
     // Without a choice, a download still goes to the default location.
-    const fallback = await app.api("POST", "/api/maps/regions", { name: "Elsewhere", bbox: [-20, 20, 10, 40], maxZoom: 5 });
+    // (Somewhere the map held does not cover: a copy of what is held is refused, as below.)
+    const fallback = await app.api("POST", "/api/maps/regions", { name: "Elsewhere", bbox: [-120, 20, -90, 40], maxZoom: 5 });
     expect(fallback.status).toBe(200);
     expect(fallback.body.downloads[0].locationId).toBe(internal.id);
     await settled(fallback.body.downloads[0].id);

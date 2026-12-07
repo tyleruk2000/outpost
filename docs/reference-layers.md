@@ -39,11 +39,15 @@ mapped infrastructure and anything modelled are kept apart and never counted tog
   ✕ in the bar ends it. On a wider screen the search is in the Layers tab.
 - **A press on a record** opens its card: kind, class, source, dates, licence, accuracy,
   and every field the source gives.
-- **Maps → Offline maps** (also from Storage): the one place layer data is managed. What is
-  held is under **Nearby places** for each place and under **World basics**, with **Update**
-  and **Remove…** in each place's **⋯** menu; **Add a place** adds the kinds you tick for a
-  country, a part of one, an area you draw or the world; **Sources and licences** lists the
-  sources that are only linked, with why.
+- **Maps → Offline maps** (also from Storage): the one place layer data is managed. Open a
+  place's row (a country, a part of one, an area you draw, or **World basics**): under
+  **Nearby places** every kind it can have is listed, held or not, with how many places,
+  their size, the day and where for each held; **Add** beside a kind opens Add a place with
+  it ticked, and **Remove…** takes that kind away on its own after saying what goes and how it
+  comes back. **Update** in each place's **⋯** menu reads the kinds held again; **Remove…**
+  there removes all of them with the rest of the place. **Add a place** adds the kinds you
+  tick for a country, a part of one, an area you draw or the world; **Sources and licences**
+  lists the sources that are only linked, with why.
 - **Preparedness → Nuclear preparedness** shows the same layers
   ([nuclear-preparedness.md](nuclear-preparedness.md)). **Search** finds records by name.
 
@@ -59,6 +63,14 @@ Downloads resume and are checked where a checksum exists. A file that cannot be 
 leaves the installed set as it was. **Update** in the place's menu asks the source again
 (**Check**) and replaces the set (**Update**). If a set's drive is unplugged its records
 stay on the map.
+
+**One kind at a time.** From a place's opened row, **Add** beside a kind adds it (a country's
+from its source file: the kinds held are read again with it), and **Remove…** removes it. A
+country's kinds are one set: removing one deletes its places from the set, and the set
+remembers it no longer holds it, so **Update** does not bring it back; removing the last
+kind removes the set. A world set holds one kind and is removed whole, its downloaded file
+with it. A file you imported is never deleted. The whole world stays in Add a place's
+suggestions while any of its sets is not held.
 
 **Importing.** GeoJSON and CSV in WGS 84, Web Mercator, the British National Grid (to
 about 5 m) or the Swiss grids (about 1 m); others are refused. A WorldPop grid downloaded

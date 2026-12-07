@@ -88,21 +88,6 @@ export function layersText(layers: string[], shown = KINDS_IN_A_LINE): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/**
- * Every kind of nearby place these hold, for under the lines of facts, where one of them cut its kinds short ("and 3
- * more"): "Kinds held: food and supplies; police, fire and ambulance; hospitals." Semicolons, since a kind's name can
- * have commas of its own. Null where every line already names all of its kinds.
- */
-export function kindsHeldText(items: ReadonlyArray<Pick<MapDataItem, "kind" | "layers">>): string | null {
-  const places = items.filter((item) => item.kind === "places");
-  if (!places.some((item) => item.layers.length > KINDS_IN_A_LINE)) return null;
-  const names = [...new Set(places.flatMap((item) => item.layers))].map((layer) => {
-    const label = (REFERENCE_LAYER_INFO as Record<string, { label: string } | undefined>)[layer]?.label ?? layer;
-    return label.toLowerCase();
-  });
-  return `Kinds held: ${names.join("; ")}.`;
-}
-
 /** The facts of something that is here: what it holds, how big, where, and the day its data is from. */
 export function readyFacts(item: MapDataItem, detail?: string | null): string[] {
   const facts: string[] = [];

@@ -123,6 +123,48 @@ describe("updating a map area", () => {
     expect(app.ctx.services.collections.list({ kind: "map" })).toHaveLength(1);
   });
 
+  it("changes a map's detail with a new download that takes the place of the one held only once it is in", async () => {
+    const old = await installed();
+    const oldFile = app.ctx.services.collections.absolutePath(old.id);
+    const same = await app.api("POST", `/api/maps/regions/${old.id}/detail`, { maxZoom: 5 });
+    expect(same.status).toBe(409);
+    expect(same.body.error.message).toMatch(/held at Continents and countries already/);
+
+    const less = await app.api("POST", `/api/maps/regions/${old.id}/detail`, { maxZoom: 4 });
+    expect(less.status, JSON.stringify(less.body)).toBe(200);
+    expect(less.body.download).toMatchObject({ kind: "map", title: "Map: Somewhere at continents and countries" });
+    // Until it is in, the one held is there and used.
+    expect(app.ctx.services.collections.get(old.id)).toBeDefined();
+    const row = await settled(less.body.download.id);
+    expect(row.state).toBe("completed");
+    const fresh = app.ctx.services.collections.get(row.collectionId!)!;
+    expect(fresh).toMatchObject({ kind: "map", title: "Somewhere", meta: { regionId: "somewhere", map: { maxZoom: 4, bounds: BBOX } } });
+    expect(fresh.sizeBytes).toBeLessThan(old.sizeBytes);
+    expect(app.ctx.services.collections.get(old.id)).toBeUndefined();
+    expect(fs.existsSync(oldFile)).toBe(false);
+    expect(app.ctx.services.collections.list({ kind: "map" })).toHaveLength(1);
+  });
+
+  it("leaves the map held as it was when a change of detail fails or is cancelled part-way", async () => {
+    const old = await installed();
+    const oldFile = app.ctx.services.collections.absolutePath(old.id);
+    // Cancelled before it is in.
+    const cancelled = await app.api("POST", `/api/maps/regions/${old.id}/detail`, { maxZoom: 4 });
+    expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
+    app.ctx.services.downloads.cancel(cancelled.body.download.id);
+    expect((await settled(cancelled.body.download.id)).state).toMatch(/cancelled|failed/);
+    expect(app.ctx.services.collections.get(old.id)).toMatchObject({ status: "installed", meta: { map: { maxZoom: 5 } } });
+    await app.ctx.services.downloads.remove(cancelled.body.download.id);
+    // The source goes away mid-download.
+    server.failWith = 404;
+    const failed = await app.api("POST", `/api/maps/regions/${old.id}/detail`, { maxZoom: 3 });
+    if (failed.status === 200) expect((await settled(failed.body.download.id)).state).toBe("failed");
+    else expect(failed.status).toBeGreaterThanOrEqual(400);
+    expect(app.ctx.services.collections.get(old.id)).toMatchObject({ status: "installed", meta: { map: { maxZoom: 5 } } });
+    expect(fs.existsSync(oldFile)).toBe(true);
+    expect(app.ctx.services.collections.list({ kind: "map" })).toHaveLength(1);
+  });
+
   it("refuses what it cannot fetch again, before asking anyone", async () => {
     const missing = await app.api("POST", "/api/maps/data/update", { collectionId: "nope" });
     expect(missing.status).toBe(404);

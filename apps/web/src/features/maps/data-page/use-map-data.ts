@@ -4,6 +4,7 @@
  * "maps" so that `maps.changed` and `collections.changed` refresh them by themselves.
  */
 import type {
+  DownloadDto,
   MapDataAddRequest,
   MapDataAddResponse,
   MapDataCheckRequest,
@@ -52,6 +53,30 @@ export function useAddMapData() {
     onSuccess: () => {
       for (const key of [["maps"], ["downloads"], ["jobs"], ["roads"], ["layers"], ["settings"]])
         void client.invalidateQueries({ queryKey: key });
+    },
+  });
+}
+
+/** A held map at another detail: a new download that takes the place of the one held once it is in and read. */
+export function useChangeDetail() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ collectionId, maxZoom }: { collectionId: string; maxZoom: number }) =>
+      api.post<{ download: DownloadDto }>(`/api/maps/regions/${encodeURIComponent(collectionId)}/detail`, { maxZoom }),
+    onSuccess: () => {
+      for (const key of [["maps"], ["downloads"]]) void client.invalidateQueries({ queryKey: key });
+    },
+  });
+}
+
+/** Hills and heights for a held map's area, where none are held. */
+export function useAddTerrain() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (collectionId: string) =>
+      api.post<{ download: DownloadDto }>(`/api/maps/regions/${encodeURIComponent(collectionId)}/terrain`, {}),
+    onSuccess: () => {
+      for (const key of [["maps"], ["downloads"]]) void client.invalidateQueries({ queryKey: key });
     },
   });
 }

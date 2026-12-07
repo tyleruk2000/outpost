@@ -200,6 +200,7 @@ export default function MapDataPage() {
       home: home?.code ?? null,
       columns,
       onAdd: (place, bundle) => setAdding(startOfPlace(place, bundle)),
+      onAddKind: (place, kind) => setAdding({ ...startOfPlace(place, "nearby"), layers: [kind] }),
       onUpdate: (place) => setUpdating({ places: [place], review: false }),
       onRemove: (place) => setRemoving(place),
     }),

@@ -279,6 +279,10 @@ export interface ReferenceStore {
   summary(providerNames: Map<string, string>): ReferenceLayerSummary[];
   /** `heldBytes`: about what its rows take in the database (an estimate). */
   countsOf(collectionId: string): { records: number; duplicates: number; figures: number; layers: ReferenceLayerId[]; heldBytes: number };
+  /** Each layer a pack's records are in: how many, and about what they take in the database (as `heldBytes`, by layer). */
+  layersOf(collectionId: string): Array<{ layer: ReferenceLayerId; records: number; heldBytes: number }>;
+  /** Removes a pack's records of one layer, in batches; returns how many went. */
+  removeLayer(collectionId: string, layer: ReferenceLayerId): Promise<number>;
   figures(country?: string): CountryFigureDto[];
   /**
    * The nearest records of a layer to a point, from what is held: of one kind (by any of
@@ -346,6 +350,31 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
     held.set(key, bytes);
     return bytes;
   };
+
+  /** The same allowance, layer by layer, so that a pack's kinds add up to what the pack is said to take. */
+  const heldByLayer = new Map<string, Array<{ layer: ReferenceLayerId; records: number; heldBytes: number }>>();
+  const layersOf = (collectionId: string, rows: number) => {
+    const key = `${collectionId}:${rows}`;
+    const known = heldByLayer.get(key);
+    if (known) return known;
+    const found = (
+      prepared(
+        `SELECT layer, count(*) AS records, coalesce(sum(length(source_id) + length(kind) + 2 * (length(name) + length(alt_names))
+           + coalesce(length(geometry), 0) + length(props) + length(accuracy) + length(publisher) + length(license)
+           + coalesce(length(source_url), 0)), 0) AS text
+         FROM reference_features WHERE collection_id = ? GROUP BY layer ORDER BY layer`,
+      ).all(collectionId) as Array<{ layer: ReferenceLayerId; records: number; text: number }>
+    ).map(({ layer, records, text }) => ({ layer, records, heldBytes: text + records * ROW_ALLOWANCE }));
+    heldByLayer.set(key, found);
+    return found;
+  };
+
+  const deleteHistoricalOfLayer = sqlite.prepare(
+    "DELETE FROM historical_records WHERE feature_id IN (SELECT id FROM reference_features WHERE collection_id = ? AND layer = ? LIMIT ?)",
+  );
+  const deleteFeaturesOfLayer = sqlite.prepare(
+    "DELETE FROM reference_features WHERE id IN (SELECT id FROM reference_features WHERE collection_id = ? AND layer = ? LIMIT ?)",
+  );
 
   const insertFeature = sqlite.prepare(
     `INSERT INTO reference_features (collection_id, provider, source_id, layer, kind, name, alt_names, country, lat, lon, min_lon, min_lat,
@@ -963,6 +992,28 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
         }>
       ).map((row) => row.layer);
       return { records, duplicates, figures, layers, heldBytes: heldBytesOf(collectionId, records + figures) };
+    },
+
+    layersOf(collectionId) {
+      const records = (prepared("SELECT count(*) AS n FROM reference_features WHERE collection_id = ?").get(collectionId) as { n: number })
+        .n;
+      return layersOf(collectionId, records);
+    },
+
+    async removeLayer(collectionId, layer) {
+      forget();
+      let removed = 0;
+      for (;;) {
+        const { changes } = sqlite.transaction(() => {
+          deleteHistoricalOfLayer.run(collectionId, layer, DELETE_BATCH);
+          return deleteFeaturesOfLayer.run(collectionId, layer, DELETE_BATCH);
+        })();
+        removed += changes;
+        if (changes < DELETE_BATCH) break;
+        await yieldToEventLoop();
+      }
+      forget();
+      return removed;
     },
 
     figures(country) {

@@ -238,6 +238,20 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
     return { ok: true };
   });
 
+  /**
+   * One kind of nearby place taken out of a set (food and supplies out of a country's set): its places go, and the set
+   * no longer reads it on an update. The set's last kind removes the set. A file the person imported is never deleted.
+   */
+  app.delete<{ Params: { id: string; layer: string } }>("/api/reference/packs/:id/layers/:layer", async (request) => {
+    const { id, layer } = z
+      .object({
+        id: z.string().min(1).max(40),
+        layer: z.enum(REFERENCE_LAYERS, { message: "There is no kind of nearby place of that name." }),
+      })
+      .parse(request.params);
+    return service.removeLayer(id, layer);
+  });
+
   app.post("/api/reference/imports/from-storage", async (request) => startImport(importFromStorageSchema.parse(request.body)));
 
   await registerMultipart(app);

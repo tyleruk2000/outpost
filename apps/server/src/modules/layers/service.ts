@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   formatBytes,
+  REFERENCE_LAYER_INFO,
   type ReferenceCatalogueResponse,
   type ReferenceEstimate,
   type ReferenceEstimateRequest,
@@ -21,6 +22,7 @@ import {
   type ReferenceLayersResponse,
   type ReferencePackDto,
   type ReferenceRegionsResponse,
+  type ReferenceRemoveLayerResponse,
   type ReferenceStartRequest,
 } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
@@ -102,6 +104,12 @@ export interface LayersService {
   packs(): ReferencePackDto[];
   pack(id: string): ReferencePackDto;
   remove(id: string, deleteFiles: boolean): Promise<void>;
+  /**
+   * Takes one kind out of a set: its records go, and the set no longer names it among the kinds it was read for, so
+   * reading it again (an update) does not bring it back. Its last kind removes the set itself, its file deleted only
+   * where Outpost downloaded it (an imported file is the person's and stays).
+   */
+  removeLayer(id: string, layer: ReferenceLayerId): Promise<ReferenceRemoveLayerResponse>;
   importFile(
     input: ImportInput,
     signal: AbortSignal,
@@ -246,8 +254,14 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
     stopCounting.abort();
   });
 
+  /** The kinds a set was read for: those asked of its source, and any its records are in. */
+  const keptLayers = (meta: PackMeta, found: ReferenceLayerId[]): ReferenceLayerId[] => [
+    ...new Set([...(meta.request?.layers ?? meta.layers), ...found]),
+  ];
+
   function toPack(row: CollectionRow, meta: PackMeta): ReferencePackDto {
     const counts = store.countsOf(row.id);
+    const byLayer = store.layersOf(row.id);
     const location = (() => {
       try {
         return storage.get(row.locationId);
@@ -282,6 +296,13 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
       origin: meta.origin,
       request: meta.request,
       ...(meta.notes ? { notes: meta.notes } : {}),
+      byLayer: keptLayers(
+        meta,
+        byLayer.map((entry) => entry.layer),
+      ).map((layer) => {
+        const found = byLayer.find((entry) => entry.layer === layer);
+        return { layer, records: found?.records ?? 0, sizeBytes: found?.heldBytes ?? 0 };
+      }),
     };
   }
 
@@ -767,6 +788,59 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
       if (!row || !packMetaOf(row)) throw notFound("That reference pack is not installed.");
       if (collections.isBusy(id)) throw conflict("That pack is being moved or checked. Try again when that has finished.");
       await collections.remove(id, { deleteFiles: deleteFiles && storage.isAvailable(row.locationId) });
+    },
+
+    async removeLayer(id, layer) {
+      const row = collections.get(id);
+      const meta = row ? packMetaOf(row) : null;
+      if (!row || !meta) throw notFound("That set of nearby places is not held: it may have been removed already.");
+      const name = REFERENCE_LAYER_INFO[layer]?.label.toLowerCase() ?? layer;
+      const found = store.layersOf(id);
+      const kinds = keptLayers(
+        meta,
+        found.map((entry) => entry.layer),
+      );
+      if (!kinds.includes(layer)) throw notFound(`“${row.title}” does not hold ${name}.`);
+      if (collections.isBusy(id)) throw conflict("That set is being moved or checked. Try again when that has finished.");
+      // A read of the same source file under way would put the kind back when it finishes, from what it was asked to read.
+      const regionId = meta.request?.scope.regions?.[0];
+      if (regionId && ctx.services.countryFiles?.pending().some((entry) => entry.regionId === regionId && entry.state !== "failed"))
+        throw conflict(`${row.title.replace(/:.*$/, "")}'s source file is being read or downloaded. Try again once that has finished.`);
+      const of = found.find((entry) => entry.layer === layer);
+      const rest = kinds.filter((each) => each !== layer);
+      if (rest.length === 0) {
+        const before = toPack(row, meta);
+        // A file Outpost downloaded is its own to delete; a file the person imported is theirs and stays where it is.
+        await collections.remove(id, { deleteFiles: meta.origin === "download" && storage.isAvailable(row.locationId) });
+        return { removed: "set", records: of?.records ?? 0, freedBytes: before.sizeBytes, pack: null };
+      }
+      const records = await store.removeLayer(id, layer);
+      const without = (layers: ReferenceLayerId[]) => layers.filter((each) => each !== layer);
+      const reference: PackMeta = {
+        ...meta,
+        layers: without(meta.layers),
+        ...(meta.request ? { request: { ...meta.request, layers: without(meta.request.layers ?? meta.layers) } } : {}),
+        records: Math.max(0, meta.records - records),
+        // An imported source file says which lines it was read for: those left.
+        ...(meta.options?.lines !== undefined
+          ? {
+              options: {
+                ...meta.options,
+                lines: meta.options.lines
+                  .split(",")
+                  .filter((each) => each !== layer)
+                  .join(","),
+              },
+            }
+          : {}),
+      };
+      const updated = collections.update(id, {
+        meta: { ...row.meta, reference } as CollectionMeta,
+        description: `${(meta.records - records).toLocaleString("en-GB")} records for the map's reference layers`,
+      });
+      await store.releaseDuplicates();
+      changed();
+      return { removed: "kind", records, freedBytes: of?.heldBytes ?? 0, pack: toPack(updated, reference) };
     },
 
     async importFile(input, signal, progress) {

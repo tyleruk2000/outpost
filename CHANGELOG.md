@@ -1030,6 +1030,25 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Offline maps adds and removes nearby places one kind at a time, says a map's detail, and
+  no longer downloads what a place holds already.** An opened row now lists under **Nearby
+  places** every kind the place can have (a country, a part of one, World basics, an area
+  drawn), held or not, grouped by source: each held kind with how many places, about what
+  they take, the day and where; **Add** opens Add a place with that kind ticked, and
+  **Remove…** asks, saying what goes, what is freed and how it comes back, then takes that
+  kind alone out of a country's set (`DELETE /api/reference/packs/:id/layers/:layer`, which
+  an update does not undo) or removes a world set of one kind. The Map part says the detail
+  held in Add a place's four words, with **Change detail…** (a new download, its size asked
+  first, that takes the place of the map held only once it is in and read) and hills and
+  heights added or removed on their own; two maps or two copies of hills can each be removed.
+  In Add a place a map, routes or walking and cycling held already arrive unticked, say what
+  is held and point to the row (with both a map and routes held, Routes used to arrive
+  ticked and rebuilt them), and the server refuses a map of the same area at the same or
+  less detail and leaves out the same hills and heights again. **The whole world** stays
+  offered while any of its sets is not held, naming those. **More choices** is shown only
+  when it holds something; otherwise a line says routes and nearby places from the source
+  file are kept in Outpost's own data. Asked for by the owner.
+
 - **Offline maps says which nearby places a place holds, and adds more from the row.** An
   opened row named three kinds "and 3 more" and offered only Update and Remove, so there was
   no telling that hospitals were held nor where to add rights of way. Under **Nearby places**

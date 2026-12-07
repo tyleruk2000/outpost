@@ -417,6 +417,9 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
         // Its records in the database, not the few bytes left of a file read and deleted.
         sizeBytes: pack.sizeBytes,
         layers: pack.layers,
+        provider: pack.provider,
+        byLayer: pack.byLayer ?? [],
+        imported: pack.origin === "import",
         packId: pack.id,
         ageless: AGELESS_PROVIDERS.has(pack.provider),
         dataDate: pack.publishedAt?.slice(0, 10) ?? dayOf(pack.retrievedAt),

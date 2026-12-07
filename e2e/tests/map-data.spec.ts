@@ -159,6 +159,96 @@ test.describe("Offline maps", () => {
     expect(sealed.external).toEqual([]);
   });
 
+  test("lists a place's nearby places kind by kind, adds one from its row and removes one on its own, wide and on a phone", async ({
+    page,
+    sealed,
+  }, info) => {
+    test.setTimeout(120_000);
+    const errors = watchForErrors(page);
+    const shots = process.env.OUTPOST_E2E_OUTPUT ? `${process.env.OUTPOST_E2E_OUTPUT}/shots` : null;
+    const shoot = async (name: string, locator: import("@playwright/test").Locator) => {
+      // The bars fixed to the top and foot of a phone, and messages, are drawn over a tall part's picture: left out of it.
+      const body = await locator.screenshot({
+        style: "header, nav, [data-sonner-toaster], [data-sonner-toast] { visibility: hidden !important; }",
+      });
+      await info.attach(name, { body, contentType: "image/png" });
+      if (shots) {
+        const fs = await import("node:fs");
+        fs.mkdirSync(shots, { recursive: true });
+        fs.writeFileSync(`${shots}/${name}.png`, body);
+      }
+    };
+    await page.goto("/maps/data");
+    // Monaco's hospitals and food and supplies, read from its source file (kept); the world's airports from their stand-in.
+    await api(page, "POST", "/api/reference/regions", {});
+    await api(page, "POST", "/api/maps/data/add", { regionId: "monaco", kinds: ["places"], keep: true, layers: ["hospitals", "food"] });
+    const airports = await api<{ estimateId: string }>(page, "POST", "/api/reference/estimate", {
+      provider: "ourairports",
+      scope: { countries: ["GB"] },
+    });
+    await api(page, "POST", "/api/reference/downloads", { estimateId: airports.estimateId, keys: ["airports"] });
+    await expect
+      .poll(async () => (await api<{ packs: unknown[] }>(page, "GET", "/api/reference/packs")).packs.length, { timeout: 60_000 })
+      .toBe(2);
+    await page.reload();
+
+    const monaco = placeRow(page, "MC");
+    await monaco.getByRole("button", { name: /^Monaco/ }).click();
+    const detail = monaco.getByRole("region", { name: "Monaco in detail" });
+    const fromFile = detail.getByRole("list", { name: "Kinds of nearby places from OpenStreetMap, read from the source file" });
+    await expect(fromFile.locator('[data-kind="hospitals"]')).toContainText("Hospitals · Held");
+    await expect(fromFile.locator('[data-kind="military"]')).toContainText("Military sites · Not held");
+    await expect(detail).toContainText(/kinds held of 9/);
+    await shoot("monaco-kinds-wide", detail);
+
+    // Add opens Add a place for Monaco with that kind ticked, and nothing is downloaded until asked.
+    await fromFile.getByRole("button", { name: "Add shelters and assembly points for Monaco" }).click();
+    const dialog = page.getByRole("dialog", { name: "Add a place" });
+    await expect(dialog.getByRole("heading", { name: "What for Monaco?" })).toBeVisible();
+    await expect(dialog.getByRole("checkbox", { name: /^Nearby places/ })).toBeChecked();
+    await expect(dialog.getByRole("checkbox", { name: "Shelters and assembly points" })).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    // Removing one kind asks first, then takes it alone out of the set: hospitals stay.
+    await fromFile.getByRole("button", { name: "Remove food and supplies from Monaco…" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Remove food and supplies from Monaco?" });
+    await expect(confirm).toContainText(/leave the map and the lists of what is nearest/);
+    await expect(confirm).toContainText(/read again from the kept source file, with no download/);
+    await confirm.getByRole("button", { name: "Remove food and supplies" }).click();
+    await expect(confirm).toBeHidden();
+    await expect(fromFile.locator('[data-kind="food"]')).toContainText("Not held");
+    await expect(fromFile.locator('[data-kind="hospitals"]')).toContainText("Held");
+
+    // World basics, the same list: airports held, the rest to add.
+    const world = page.locator('[data-place="world"]');
+    await world.getByRole("button", { name: /^World basics/ }).click();
+    const worldDetail = world.getByRole("region", { name: "World basics in detail" });
+    await expect(worldDetail.locator('[data-kind="airports"]')).toContainText("Held");
+    await expect(worldDetail.getByRole("button", { name: "Add country boundaries for World basics" })).toBeVisible();
+    await shoot("world-kinds-wide", worldDetail);
+
+    // On a phone, at large text: the same, no sideways scroll, each button a thumb high.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "125%";
+    });
+    await expect(fromFile).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    const button = fromFile.getByRole("button", { name: "Add military sites for Monaco" });
+    expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await shoot("monaco-kinds-phone", detail);
+    await shoot("world-kinds-phone", worldDetail);
+    // By keyboard: the buttons are reached in order and pressed with Enter.
+    await button.focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog.getByRole("checkbox", { name: "Military sites" })).toBeChecked();
+    await page.keyboard.press("Escape");
+
+    expect(errors).toEqual([]);
+    expect(sealed.external).toEqual([]);
+  });
+
   test("adds walking and cycling through Add a place: the source file downloaded and kept first, the build said and queued", async ({
     page,
     sealed,

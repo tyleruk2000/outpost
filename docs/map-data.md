@@ -53,7 +53,11 @@ holds the steps below from step 2. **Another place** goes back to the field in t
    in France: Rhône-Alpes (smaller) or all of France". This is answered on the device: nothing
    is looked up elsewhere. Or tap a country on the small map of the world, or choose a
    suggestion: where the map is now, home, the whole world, **Draw an area on the map**, or
-   **Import a file**. Nothing is chosen for you. A region Geofabrik names in its own language
+   **Import a file**. Nothing is chosen for you. **The whole world** is offered while its map
+   or any of its sets (country boundaries, regions, populated places, airports, nuclear power
+   stations) is not held; once some are, its note names those that are not ("Some of it is
+   held. Not held yet: nuclear power stations and research reactors"), and choosing it ticks
+   them. A region Geofabrik names in its own language
    is found by its English name too: "Bavaria" finds Bayern, "Catalonia" Cataluña. Other parts
    of countries (a US state, England, Rhône-Alpes) are found once Geofabrik's list of its files
    has been read: until then a search says so under the box, with **Read the list of parts**
@@ -62,10 +66,22 @@ holds the steps below from step 2. **Another place** goes back to the field in t
    name, such as England, or the regions layer of Nearby places); otherwise it covers the
    whole country. Offline maps lists a map under the country most of its land is in, a map
    you imported or drew too; one across several countries is under **Other areas**.
-2. **What for France?** **Map** and **Routes** are ticked, **Nearby places** is not.
+2. **What for France?** **Map** and **Routes** are ticked, **Nearby places** is not. What
+   the place holds already arrives unticked and says **Held**, with what it is: "Held
+   already at Everything, 3.0 GB, on Internal storage", "Held already, roads from 21 Nov
+   2026". A map, routes or walking and cycling held cannot be ticked again here, as a second
+   copy would add nothing: the line says to change a map's detail or add its hills from the
+   place's row (**Change detail…**) and to bring it up to date with **Update** in its menu.
+   With a map and routes both held nothing is ticked. The server refuses a map of the same
+   area at the same or less detail than one held, in words, whatever asks it, and leaves out
+   hills and heights it holds for the area.
    Ticked, **Nearby places** opens to **Which kinds** (see below). The source file is one
    line under the ticks (see below). **More choices** has the detail of the map, hills and
-   heights, and where things are kept. A country Geofabrik also publishes in parts says so
+   heights, and where the map and nearby places from their own sources are kept; it is shown
+   only with a map ticked or such places sized. Routes and nearby places read from the source
+   file have nowhere to choose: a line says they are kept in Outpost's own data (its database
+   on the server's own disk), and that **Move…** in a row's menu moves files (maps, hills and
+   heights, a kept source file), not these. A country Geofabrik also publishes in parts says so
    ("Germany comes in 16 parts, 4.3 GB together. All are ticked."): untick the parts you do
    not need, and only those are read. A press anywhere on a row ticks it.
 3. **Check size** asks the map sources how large it is; the first time, it reads Geofabrik's
@@ -104,12 +120,49 @@ worked out from the source file's size ("up to 120 MB"): nothing more is downloa
 Wikidata and the Overpass servers ask to be told what is asking: tick **Send Outpost's name
 to …** (the name is shown word for word); nothing is asked of them until you do.
 
-To see or change what a place holds, open its row (press its name): under **Nearby places**
-every kind held is named, and **Add more kinds** opens Add a place for that place with Nearby
-places ticked, the kinds held marked **Held**. A kind is not removed on its own.
+To see or change what a place holds, open its row (press its name). Under **Nearby places**
+each set held keeps its line (what it holds, how many places, its size, where, the day), and
+under it every kind the place can have is listed, held or not, grouped by where it comes
+from as Add a place groups them ("Hospitals · Held · 1,204 places · 3.1 MB · from 21 Nov
+2026 · Internal storage"; "Military sites · Not held"). A kind read for that its source has
+none of says so. A kind held from elsewhere (a file you imported, a set an older Outpost
+read) is listed after them, so nothing held goes unsaid.
 
-Nearby places are updated and removed with the rest of the place: **Update** and **Remove…**
-in its **⋯** menu. A set from its own source is checked with **Check**, then **Update**.
+- **Add** beside a kind not held opens Add a place for that place with Nearby places and that
+  kind ticked. A country's kind is read from the kept source file with no download, or the
+  file is downloaded again.
+- **Remove…** beside a kind held asks first, saying what goes (its places leave the map and
+  the lists of what is nearest), what is freed (about what its places take in Outpost's own
+  data) and how it comes back (Add, read again from the kept source file with no download,
+  or downloaded again). A country's kinds are one set read from one file: the kind is taken
+  out of that set alone, the others stay, and **Update** no longer reads it; the set's last
+  kind removes the set. A world set holds one kind and is removed whole. A file you imported
+  is never deleted. While a place's nearby places are being read or downloaded, adding and
+  removing wait.
+
+Each kind's count and size are counted by the server kind by kind; its day and where it is
+kept are its set's, as every kind of a set is read at once.
+
+Nearby places are updated with the rest of the place: **Update** in its **⋯** menu, which
+reads the kinds held again. A set from its own source is checked with **Check**, then
+**Update**. **Remove…** in the menu removes everything of a kind of map data at once.
+
+### A place's map: its detail, and hills and heights
+
+The opened row's **Map** part says the detail held in the words Add a place uses ("Detail
+held: Everything. Also to be had: Roads and towns, Villages and tracks and Footpaths and
+buildings.") and whether hills and heights are held.
+
+- **Change detail…** offers the other details. **Check size** asks the map source how large
+  that is; then it says what is downloaded, from where and to which storage location, and
+  what goes afterwards ("The map held now (Everything, 3.00 GB) stays in use until the new
+  one is in and read; then it is removed, freeing about 2.60 GB"). **Download** fetches it
+  beside the one held. If that download fails or is cancelled, the map held stays as it was
+  and is still used; more detail needs room for both meanwhile.
+- **Add** beside hills and heights fetches them for the map's area after **Check size**;
+  **Remove…** removes them on their own, the map staying.
+- Where a place holds two maps, or two copies of its hills and heights, each has its own
+  **Remove…**.
 
 ### The source file
 

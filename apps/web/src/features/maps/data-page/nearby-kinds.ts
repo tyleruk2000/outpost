@@ -4,7 +4,15 @@
  * from their own publishers; World basics are the worldwide sets; a drawn area's are asked of
  * the sources that answer by area. Each kind says its source as a detail line.
  */
-import type { ReferenceEstimateRequest, ReferenceLayerId, ReferenceLayersResponse, ReferenceScope } from "@outpost/shared";
+import {
+  type MapDataItem,
+  type MapDataPlace,
+  REFERENCE_LAYER_INFO,
+  type ReferenceEstimateRequest,
+  type ReferenceLayerId,
+  type ReferenceLayersResponse,
+  type ReferenceScope,
+} from "@outpost/shared";
 
 /** The source file: read on this device for routes and nearby places, nothing more downloaded for these. */
 export const SOURCE_FILE = "osm-extract";
@@ -204,6 +212,108 @@ export function otherRequests(
 /** "Add hospitals for United Kingdom", "Add country boundaries for the whole world". */
 export function addLayerText(label: string, where: string): string {
   return `Add ${label.charAt(0).toLowerCase()}${label.slice(1)} for ${where}`;
+}
+
+// ── What a place holds, kind by kind: the opened row's list under Nearby places ──
+
+/** A set of nearby places that holds a kind, with that kind's own figures where the server gives them. */
+export interface HeldIn {
+  item: MapDataItem;
+  /** How many places of this kind are in the set; null where the server does not count them by kind. */
+  records: number | null;
+  /** About what they take; null where not known by kind. */
+  sizeBytes: number | null;
+  /** The set holds other kinds too: this one is taken out of it, rather than the set removed. */
+  shared: boolean;
+}
+
+/** One line of the list: a kind the place can have, or one it holds from elsewhere (an import, an older set). */
+export interface KindLine {
+  kind: NearbyKind;
+  held: HeldIn[];
+  /** Offered for the place: Add opens Add a place with it ticked. False for a kind held from elsewhere only. */
+  offered: boolean;
+}
+
+/** Where a place's kinds are offered from, as Add a place offers them. */
+export function nearbyPlaceOfRow(place: Pick<MapDataPlace, "type" | "country">): NearbyPlace {
+  if (place.type === "world") return { type: "world" };
+  if (place.type === "area") return { type: "area" };
+  return { type: "country", code: place.country };
+}
+
+/** The kinds a set holds: by the server's count of each, else the layers it names. */
+export const kindsOfSet = (item: MapDataItem): string[] =>
+  item.byLayer && item.byLayer.length > 0 ? item.byLayer.map((entry) => entry.layer) : item.layers;
+
+/** A set held here, not one on its way (its progress is said with the bundle). */
+const heldSet = (item: MapDataItem) => item.kind === "places" && item.packId !== null && !item.downloadId;
+
+/** Whether a set is from the source a kind comes from. An older server says no provider: matched by layer alone. */
+function fromSourceOf(kind: NearbyKind, item: MapDataItem): boolean {
+  if (!item.provider || item.provider === kind.provider) return true;
+  // A country's set read by an older Outpost from Overpass holds the same kinds of the same map.
+  return kind.provider === SOURCE_FILE && item.provider === "osm";
+}
+
+function heldIn(kind: NearbyKind, item: MapDataItem): HeldIn | null {
+  if (!fromSourceOf(kind, item)) return null;
+  const kinds = kindsOfSet(item);
+  if (kind.layers.length === 0) {
+    // Population: a grid, held by its source alone.
+    if (item.provider !== kind.provider) return null;
+    return { item, records: null, sizeBytes: item.sizeBytes, shared: false };
+  }
+  if (!kind.layers.every((layer) => kinds.includes(layer))) return null;
+  const entries = (item.byLayer ?? []).filter((entry) => (kind.layers as string[]).includes(entry.layer));
+  const counted = entries.length === kind.layers.length;
+  const onlyThis = kinds.every((layer) => (kind.layers as string[]).includes(layer));
+  return {
+    item,
+    records: counted ? entries.reduce((sum, entry) => sum + entry.records, 0) : onlyThis ? item.count : null,
+    sizeBytes: counted ? entries.reduce((sum, entry) => sum + entry.sizeBytes, 0) : onlyThis ? item.sizeBytes : null,
+    shared: !onlyThis,
+  };
+}
+
+const layerName = (layer: string) => (REFERENCE_LAYER_INFO as Record<string, { label: string } | undefined>)[layer]?.label ?? layer;
+
+/**
+ * Every kind a place can have, held or not, in Add a place's order; then any kind it holds that is not among them (a
+ * file imported, a set an older Outpost read), so that nothing held goes unsaid.
+ */
+export function kindLinesFor(place: MapDataPlace): KindLine[] {
+  const sets = place.items.filter(heldSet);
+  const lines: KindLine[] = nearbyKindsFor(nearbyPlaceOfRow(place)).map((kind) => ({
+    kind,
+    held: sets.flatMap((item) => heldIn(kind, item) ?? []),
+    offered: true,
+  }));
+  for (const item of sets) {
+    const lineHolds = (line: KindLine) => line.held.some((each) => each.item.key === item.key);
+    const claimed = new Set(lines.filter(lineHolds).flatMap((line) => line.kind.layers as string[]));
+    const kinds = kindsOfSet(item);
+    if (kinds.length === 0 && !lines.some(lineHolds)) {
+      lines.push({
+        kind: { id: `set:${item.key}`, name: item.title, source: item.title, provider: item.provider ?? "", layers: [] },
+        held: [{ item, records: item.count, sizeBytes: item.sizeBytes, shared: false }],
+        offered: false,
+      });
+      continue;
+    }
+    for (const layer of kinds.filter((each) => !claimed.has(each))) {
+      const kind: NearbyKind = {
+        id: layer,
+        name: layerName(layer),
+        source: item.imported ? `${item.title}, a file you imported` : item.title,
+        provider: item.provider ?? "",
+        layers: [layer as ReferenceLayerId],
+      };
+      const held = heldIn(kind, item);
+      lines.push({ kind, held: held ? [held] : [], offered: false });
+    }
+  }
+  return lines;
 }
 
 /** The link that opens Add a place with one kind ticked. */

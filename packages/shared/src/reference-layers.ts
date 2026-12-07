@@ -408,6 +408,30 @@ export interface ReferencePackDto {
   request: ReferenceEstimateRequest | null;
   /** What the person should know about this pack's contents (frequencies that could not be fetched). */
   notes?: string[];
+  /**
+   * Each kind (layer) the pack holds, read for or found: how many records, and about what they take in the
+   * database. A kind read for that the source had none of is listed with no records. The kinds' sizes add up
+   * to the pack's records in the database, not its file.
+   */
+  byLayer?: ReferencePackLayer[];
+}
+
+export interface ReferencePackLayer {
+  layer: ReferenceLayerId;
+  records: number;
+  sizeBytes: number;
+}
+
+/** `DELETE /api/reference/packs/:id/layers/:layer`: one kind taken out of a set, or the set removed with its last kind. */
+export interface ReferenceRemoveLayerResponse {
+  /** "kind": the set stays without it; "set": it was the set's last kind, so the set went. */
+  removed: "kind" | "set";
+  /** Records removed. */
+  records: number;
+  /** About what they took in the database (and, with the set, its own small file). */
+  freedBytes: number;
+  /** The set as it is now; null where it went. */
+  pack: ReferencePackDto | null;
 }
 
 export interface ReferenceLayerSummary {

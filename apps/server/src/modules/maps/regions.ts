@@ -4,7 +4,16 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import type { Bbox, MapEstimate, MapRegionPreset, MapRegionsResponse, MapTileType } from "@outpost/shared";
+import {
+  type Bbox,
+  boxCovers,
+  formatBytes,
+  type MapEstimate,
+  type MapRegionPreset,
+  type MapRegionsResponse,
+  type MapTileType,
+  mapDetailLabel,
+} from "@outpost/shared";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict } from "../../core/errors.ts";
@@ -109,6 +118,13 @@ export interface RegionsService {
   ): Promise<{ host: string; sizeBytes: number; build: string | null; newer: boolean | null }>;
   /** Downloads the same area again from the source's newest build; the one kept is replaced once the new one is in and checked. */
   update(collectionId: string, signal?: AbortSignal): Promise<DownloadRow>;
+  /**
+   * Downloads a held map's area again at another detail; the one held is used until the new one is in and read, and
+   * removed only then. A download that fails or is cancelled leaves the one held as it was.
+   */
+  changeDetail(collectionId: string, maxZoom: number, signal?: AbortSignal): Promise<DownloadRow>;
+  /** Hills and heights for a held map's area, where none held covers it: one download, beside the map. */
+  addTerrain(collectionId: string, signal?: AbortSignal): Promise<DownloadRow>;
 }
 
 /** "2026-11-15" from a build day "20261115". */
@@ -179,6 +195,22 @@ export function createRegionsService(ctx: AppContext, deps: { planner: Planner; 
     return { row, tileType, request };
   }
 
+  /**
+   * A map or hills and heights held already, here and connected, that hold the whole of what is asked at the same
+   * detail or more: another copy would add nothing.
+   */
+  function heldCovering(tileType: MapTileType, request: ExtractRequest): CollectionRow | null {
+    return (
+      collections.list({ kind: tileType === "terrain" ? "terrain" : "map" }).find((row) => {
+        const map = row.meta.map;
+        if (!map?.bounds || map.tileType === "imagery" || row.status !== "installed" || !storage.isAvailable(row.locationId)) return false;
+        return boxCovers(map.bounds, request.bbox) && map.maxZoom >= request.maxZoom && (map.minZoom ?? 0) <= request.minZoom;
+      }) ?? null
+    );
+  }
+
+  const locationName = (id: string) => storage.list().find((location) => location.id === id)?.name ?? "its storage location";
+
   const service: RegionsService = {
     presets() {
       presets ??= loadPresets(ctx);
@@ -224,6 +256,14 @@ export function createRegionsService(ctx: AppContext, deps: { planner: Planner; 
         const chosen = tileType === "terrain" ? (input.terrainLocationId ?? input.locationId) : input.locationId;
         return chosen ? storage.get(chosen) : storage.defaultFor(tileType === "terrain" ? "terrain" : "maps");
       };
+      // A copy of what is held adds nothing: the map is refused in words, the same hills and heights are left out.
+      const heldMap = heldCovering("vector", requestOf(input, "vector"));
+      if (heldMap) {
+        const held = heldMap.meta.map!;
+        throw conflict(
+          `“${heldMap.title}” is held already at ${mapDetailLabel(held.maxZoom)} (${formatBytes(heldMap.sizeBytes)}, on ${locationName(heldMap.locationId)}), which holds all of this at the same detail or more, so nothing was downloaded. To bring it up to date, use Update in its row's menu on Offline maps.`,
+        );
+      }
       const kinds: MapTileType[] = input.includeTerrain ? ["vector", "terrain"] : ["vector"];
       for (const tileType of kinds) {
         const location = locationOf(tileType);
@@ -236,8 +276,16 @@ export function createRegionsService(ctx: AppContext, deps: { planner: Planner; 
         }
       }
       const planned = [];
-      for (const tileType of kinds)
-        planned.push({ tileType, request: requestOf(input, tileType), ...(await plan(tileType, requestOf(input, tileType), signal)) });
+      for (const tileType of kinds) {
+        const part = { tileType, request: requestOf(input, tileType), ...(await plan(tileType, requestOf(input, tileType), signal)) };
+        // The same hills and heights again (to the deepest zoom the source has, where it stops short of what was asked): left out.
+        if (
+          tileType === "terrain" &&
+          heldCovering("terrain", { ...part.request, maxZoom: Math.min(part.request.maxZoom, part.summary.maxZoom) })
+        )
+          continue;
+        planned.push(part);
+      }
 
       // Both parts must fit before either starts, so a region is never left half there.
       const needed = new Map<string, number>();
@@ -349,6 +397,107 @@ export function createRegionsService(ctx: AppContext, deps: { planner: Planner; 
       } catch (error) {
         if (error instanceof AppError && error.code === "conflict")
           throw conflict(`An update of “${row.title}” is already on its way, or done. ${error.message}`);
+        throw error;
+      }
+      ctx.events.publish({ type: "maps.changed" });
+      return started;
+    },
+
+    async changeDetail(collectionId, maxZoom, signal) {
+      const { row, tileType, request } = updatable(collectionId);
+      if (tileType !== "vector") throw badRequest("Hills and heights come at one detail: add them or remove them.");
+      if (request.maxZoom === maxZoom)
+        throw conflict(`“${row.title}” is held at ${mapDetailLabel(maxZoom)} already. To bring it up to date, use Update.`);
+      if (!storage.isAvailable(row.locationId))
+        throw new AppError(
+          "storage_unavailable",
+          `“${locationName(row.locationId)}” is not connected. Reconnect it, then change the detail.`,
+          {
+            locationId: row.locationId,
+          },
+        );
+      const asked: ExtractRequest = { ...request, maxZoom };
+      const { source, summary } = await plan("vector", asked, signal);
+      // The new one is downloaded beside the one held, which goes only once the new one is in: both must fit meanwhile.
+      await storage.assertSpace(row.locationId, summary.sizeBytes);
+      const build = source.build ?? todayStamp();
+      const meta: ExtractMeta & { replaces: string } = {
+        bbox: asked.bbox,
+        minZoom: asked.minZoom,
+        maxZoom: asked.maxZoom,
+        tileType: "vector",
+        ...(typeof row.meta.regionId === "string" ? { regionId: row.meta.regionId } : {}),
+        regionName: row.title,
+        sourceBuild: source.build,
+        followsNewest: source.followsNewest,
+        replaces: row.id,
+      };
+      let started: DownloadRow;
+      try {
+        started = await downloads.start({
+          kind: "map",
+          title: `Map: ${row.title} at ${mapDetailLabel(maxZoom).toLowerCase()}`,
+          url: source.url,
+          locationId: row.locationId,
+          relPath: `collections/maps/${slugify(row.title)}-z${maxZoom}-${build}.pmtiles`,
+          sizeBytes: summary.sizeBytes,
+          fetcher: EXTRACT_FETCHER,
+          allowedHosts: [source.host],
+          meta,
+        });
+      } catch (error) {
+        if (error instanceof AppError && error.code === "conflict")
+          throw conflict(`“${row.title}” at ${mapDetailLabel(maxZoom)} is already on its way. ${error.message}`);
+        throw error;
+      }
+      ctx.events.publish({ type: "maps.changed" });
+      return started;
+    },
+
+    async addTerrain(collectionId, signal) {
+      const { row, tileType, request } = updatable(collectionId);
+      if (tileType !== "vector") throw badRequest("Choose the map to add hills and heights to.");
+      const asked = requestOf({ bbox: request.bbox, minZoom: request.minZoom, maxZoom: request.maxZoom }, "terrain");
+      const { source, summary } = await plan("terrain", asked, signal);
+      const held = heldCovering("terrain", { ...asked, maxZoom: Math.min(asked.maxZoom, summary.maxZoom) });
+      if (held)
+        throw conflict(
+          `Hills and heights for this area are held already (“${held.title}”, ${formatBytes(held.sizeBytes)}, on ${locationName(held.locationId)}), so nothing was downloaded.`,
+        );
+      const location = storage.defaultFor("terrain");
+      if (!storage.isAvailable(location.id))
+        throw new AppError(
+          "storage_unavailable",
+          storage.unavailableMessage(location, `"${location.name}" is not connected. Reconnect it, or choose another storage location.`),
+          { locationId: location.id },
+        );
+      await storage.assertSpace(location.id, summary.sizeBytes);
+      const build = source.build ?? todayStamp();
+      let started: DownloadRow;
+      try {
+        started = await downloads.start({
+          kind: "terrain",
+          title: `Terrain: ${row.title}`,
+          url: source.url,
+          locationId: location.id,
+          relPath: `collections/terrain/${slugify(row.title)}-${build}.pmtiles`,
+          sizeBytes: summary.sizeBytes,
+          fetcher: EXTRACT_FETCHER,
+          allowedHosts: [source.host],
+          meta: {
+            bbox: asked.bbox,
+            minZoom: asked.minZoom,
+            maxZoom: asked.maxZoom,
+            tileType: "terrain",
+            ...(typeof row.meta.regionId === "string" ? { regionId: row.meta.regionId } : {}),
+            regionName: `${row.title} (terrain)`,
+            sourceBuild: source.build,
+            followsNewest: source.followsNewest,
+          } satisfies ExtractMeta,
+        });
+      } catch (error) {
+        if (error instanceof AppError && error.code === "conflict")
+          throw conflict(`Hills and heights for “${row.title}” are already on their way. ${error.message}`);
         throw error;
       }
       ctx.events.publish({ type: "maps.changed" });

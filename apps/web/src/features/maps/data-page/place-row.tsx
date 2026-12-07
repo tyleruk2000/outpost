@@ -28,8 +28,10 @@ import { MoveItemsDialog } from "@/features/manage/item-dialogs";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { detailLabel } from "../lib/detail";
+import { MapDetail } from "./map-detail";
+import { NearbyKindsList } from "./nearby-list";
 import { isUnderWay, MapDataMenu, MapDataProgress, StateMark, touchSize } from "./pattern";
-import { removable } from "./remove-dialog";
+import { RemoveDialog, removable } from "./remove-dialog";
 import { useRepairSourceFile, useStreetsBuildAction } from "./use-map-data";
 import {
   BUNDLE_COLUMNS,
@@ -37,7 +39,6 @@ import {
   bundleStateText,
   isHere,
   KIND_NAMES,
-  kindsHeldText,
   notKeptLine,
   overAYearOld,
   readyFacts,
@@ -57,6 +58,8 @@ export interface RowContext {
   columns: MapDataBundleKind[];
   /** Add a place, at this place, with this bundle ticked. */
   onAdd: (place: MapDataPlace, bundle: MapDataBundleKind) => void;
+  /** Add a place, at this place, with Nearby places and this kind of nearby place ticked (`hospitals`, `population`). */
+  onAddKind: (place: MapDataPlace, kind: string) => void;
   onUpdate: (place: MapDataPlace) => void;
   onRemove: (place: MapDataPlace) => void;
 }
@@ -365,10 +368,37 @@ export function PlaceRow({ place, context }: { place: MapDataPlace; context: Row
   );
 }
 
+/** One thing in a bundle's details; where the bundle holds two of the same kind (two maps), each with its own Remove…. */
+function ItemLine({ item, context, alone }: { item: MapDataItem; context: RowContext; alone: boolean }) {
+  const [removing, setRemoving] = useState(false);
+  if (alone) return <ItemState item={item} context={context} title={itemTitle(item)} />;
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3">
+      <div className="min-w-0">
+        <ItemState item={item} context={context} title={itemTitle(item)} />
+      </div>
+      <Button
+        size="sm"
+        variant="ghost"
+        className={cn("text-danger", touchSize)}
+        onClick={() => setRemoving(true)}
+        aria-label={`Remove ${itemTitle(item)}…`}
+      >
+        Remove…
+      </Button>
+      <RemoveDialog item={item} open={removing} onOpenChange={setRemoving} />
+    </div>
+  );
+}
+
 function BundleDetail({ place, bundle, context }: { place: MapDataPlace; bundle: MapDataBundle; context: RowContext }) {
   const items = place.items.filter((item) => bundle.items.includes(item.key));
   const download = downloadOf(place, bundle, context.downloads);
-  const kinds = kindsHeldText(items);
+  // Two of one kind (two maps, or two copies of hills and heights): each can be removed on its own.
+  const twice = (item: MapDataItem) =>
+    (item.kind === "map" || item.kind === "terrain") &&
+    removable(item) &&
+    items.filter((other) => other.kind === item.kind && removable(other)).length > 1;
   return (
     <div className="grid gap-2 md:grid-cols-[10rem_minmax(0,1fr)] md:gap-x-6">
       <h4 className="text-small font-semibold text-ink">{BUNDLE_NAMES[bundle.kind]}</h4>
@@ -376,34 +406,30 @@ function BundleDetail({ place, bundle, context }: { place: MapDataPlace; bundle:
         {bundle.state === "none" ? (
           <p className="text-small text-ink-muted">
             Not added.{" "}
-            <button
-              type="button"
-              onClick={() => context.onAdd(place, bundle.kind)}
-              className="text-primary underline decoration-1 underline-offset-2"
-            >
-              Add {BUNDLE_NAMES[bundle.kind].toLowerCase()}
-            </button>
+            {bundle.kind === "nearby" ? (
+              "Add each kind below."
+            ) : (
+              <button
+                type="button"
+                onClick={() => context.onAdd(place, bundle.kind)}
+                className="text-primary underline decoration-1 underline-offset-2"
+              >
+                Add {BUNDLE_NAMES[bundle.kind].toLowerCase()}
+              </button>
+            )}
           </p>
         ) : isUnderWay(bundle) && !download ? (
           <MapDataProgress bundle={bundle} label={`${BUNDLE_NAMES[bundle.kind]} for ${place.name}`} />
         ) : (
           <p className="tabular text-small text-ink">{bundleStateText(bundle, download, context.now)}</p>
         )}
+        {bundle.kind === "map" && bundle.state !== "none" ? <MapDetail place={place} regions={context.regions} /> : null}
         {items.map((item) => (
-          <ItemState key={item.key} item={item} context={context} title={itemTitle(item)} />
+          <ItemLine key={item.key} item={item} context={context} alone={!twice(item)} />
         ))}
-        {/* What is held is changed where it is read: every kind named, and Add a place opened here with Nearby places ticked. */}
-        {bundle.kind === "nearby" && bundle.state !== "none" && !isUnderWay(bundle) ? (
-          <p className="text-small text-ink-muted">
-            {kinds ? <>{kinds} </> : null}
-            <button
-              type="button"
-              onClick={() => context.onAdd(place, bundle.kind)}
-              className="text-primary underline decoration-1 underline-offset-2"
-            >
-              Add more kinds
-            </button>
-          </p>
+        {/* Every kind the place can have, held or not: each added or removed on its own. */}
+        {bundle.kind === "nearby" ? (
+          <NearbyKindsList place={place} busy={isUnderWay(bundle)} onAdd={(kind) => context.onAddKind(place, kind)} />
         ) : null}
       </div>
     </div>

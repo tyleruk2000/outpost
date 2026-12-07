@@ -242,6 +242,21 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
     return { downloads: started.map((row) => downloads.toDto(row)) };
   });
 
+  /** A held map at another detail: downloaded beside it, and taking its place only once it is in and read. */
+  app.post<{ Params: { id: string } }>("/api/maps/regions/:id/detail", async (request) => {
+    const id = z.string().min(1).max(40).parse(request.params.id);
+    const { maxZoom } = z
+      .object({ maxZoom: z.number().int("Zoom levels are whole numbers.").min(0).max(15, "Zoom levels run from 0 to 15.") })
+      .parse(request.body);
+    return { download: downloads.toDto(await regions.changeDetail(id, maxZoom)) };
+  });
+
+  /** Hills and heights for a held map's area, where none are held. */
+  app.post<{ Params: { id: string } }>("/api/maps/regions/:id/terrain", async (request) => {
+    const id = z.string().min(1).max(40).parse(request.params.id);
+    return { download: downloads.toDto(await regions.addTerrain(id)) };
+  });
+
   app.post("/api/maps/import", async (request) => {
     const collection = await regions.importArchive(importSchema.parse(request.body));
     return { collection: collections.toDto(collection) };
