@@ -79,7 +79,8 @@ export function registerDocumentMoves(app: FastifyInstance, ctx: AppContext): vo
         signal.throwIfAborted();
         progress({ current: done, total, message: `Moving ${row.title}` });
         if (!storage.isAvailable(row.locationId)) {
-          left.push({ title: row.title, reason: `It is on "${storage.get(row.locationId).name}", which is not connected.` });
+          const from = storage.get(row.locationId);
+          left.push({ title: row.title, reason: storage.unavailableMessage(from, `It is on "${from.name}", which is not connected.`) });
           done += row.sizeBytes;
           continue;
         }
@@ -183,7 +184,11 @@ export function registerDocumentMoves(app: FastifyInstance, ctx: AppContext): vo
   async function start(locationId: string, ids?: string[]): Promise<{ job: JobRow; documents: number }> {
     const body = { locationId, ids };
     const target = storage.get(body.locationId);
-    if (target.status !== "available") throw new AppError("storage_unavailable", `"${target.name}" is not connected.`);
+    if (!storage.isAvailable(target.id)) {
+      throw new AppError("storage_unavailable", storage.unavailableMessage(target, `"${target.name}" is not connected.`), {
+        locationId: target.id,
+      });
+    }
     const rows = elsewhere(target.id, body.ids);
     if (rows.length === 0) {
       throw conflict(body.ids ? `Those documents are already on "${target.name}".` : `Every document is already on "${target.name}".`);

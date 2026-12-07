@@ -230,7 +230,7 @@ export function createRegionsService(ctx: AppContext, deps: { planner: Planner; 
         if (!storage.isAvailable(location.id)) {
           throw new AppError(
             "storage_unavailable",
-            `"${location.name}" is not connected. Reconnect it, or choose another storage location.`,
+            storage.unavailableMessage(location, `"${location.name}" is not connected. Reconnect it, or choose another storage location.`),
             { locationId: location.id },
           );
         }
@@ -306,8 +306,11 @@ export function createRegionsService(ctx: AppContext, deps: { planner: Planner; 
     async update(collectionId, signal) {
       const { row, tileType, request } = updatable(collectionId);
       if (!storage.isAvailable(row.locationId)) {
-        const name = storage.list().find((location) => location.id === row.locationId)?.name ?? "Its storage location";
-        throw new AppError("storage_unavailable", `"${name}" is not connected. Reconnect it, then update.`, { locationId: row.locationId });
+        const location = storage.list().find((candidate) => candidate.id === row.locationId);
+        const away = `"${location?.name ?? "Its storage location"}" is not connected. Reconnect it, then update.`;
+        throw new AppError("storage_unavailable", location ? storage.unavailableMessage(location, away) : away, {
+          locationId: row.locationId,
+        });
       }
       const { source, summary } = await plan(tileType, request, signal);
       const build = source.build ?? todayStamp();

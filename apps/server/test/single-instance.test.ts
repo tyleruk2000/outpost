@@ -415,7 +415,7 @@ describe("the lock while Outpost works", () => {
     for (const folder of [dir, dataDir]) {
       const refused = await app.api("POST", "/api/storage/locations", { name: "Everything", path: folder, kind: "internal" });
       expect(refused.status, folder).toBe(400);
-      expect(refused.body.error.message, folder).toMatch(/holds Outpost's own data/);
+      expect(refused.body.error.message, folder).toMatch(folder === dir ? /holds Outpost's own data/ : /is Outpost's own data folder/);
     }
     // The default library inside the data folder is still a location.
     expect(

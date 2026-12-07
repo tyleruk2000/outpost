@@ -429,7 +429,8 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
     if (input.workLocationId) {
       const location = ctx.services.storage.list().find((l) => l.id === input.workLocationId);
       if (!location) throw badRequest("That storage location is not known.");
-      if (!ctx.services.storage.isAvailable(location.id)) throw badRequest(`“${location.name}” is not connected.`);
+      if (!ctx.services.storage.isAvailable(location.id))
+        throw badRequest(ctx.services.storage.unavailableMessage(location, `“${location.name}” is not connected.`));
     }
     for (const f of files) {
       const row = ctx.services.collections.get(f.collectionId);
@@ -615,8 +616,9 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
         const files = next.files ?? [];
         for (const f of files) {
           if (!ctx.services.storage.isAvailable(f.locationId)) {
-            const name = ctx.services.storage.list().find((l) => l.id === f.locationId)?.name ?? "A storage location";
-            throw new PermanentJobError(`“${name}”, where a source file is kept, is not connected. Connect it and try again.`);
+            const location = ctx.services.storage.list().find((l) => l.id === f.locationId);
+            const away = `“${location?.name ?? "A storage location"}”, where a source file is kept, is not connected. Connect it and try again.`;
+            throw new PermanentJobError(location ? ctx.services.storage.unavailableMessage(location, away) : away);
           }
         }
         request.extracts = files.map((f) => ctx.services.storage.resolve(f.locationId, f.relPath));

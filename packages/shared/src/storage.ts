@@ -25,6 +25,17 @@ export interface StorageUsage {
   totalBytes: number;
 }
 
+/** A location's `statusDetail` when its folder holds Outpost's own data folder: never used, its entry kept for the person to remove. */
+export const HOLDS_DATA_FOLDER =
+  "This folder holds Outpost's own data folder, so Outpost does not use it as a storage location and opens nothing in it. The saved entry is kept: add a folder for your content (one inside this folder will do), then remove this entry.";
+
+/** A location's `statusDetail` when its folder is Outpost's own data folder: never used, its entry kept for the person to remove. */
+export const IS_DATA_FOLDER =
+  "This folder is Outpost's own data folder, so Outpost does not use it as a storage location and opens nothing in it. The saved entry is kept: add a separate folder for your content, then remove this entry.";
+
+/** Whether a location is not used because it is, or holds, the data folder: reconnecting it cannot help. */
+export const isDataFolderDetail = (detail: string | null | undefined): boolean => detail === HOLDS_DATA_FOLDER || detail === IS_DATA_FOLDER;
+
 export interface StorageLocation {
   id: string;
   name: string;

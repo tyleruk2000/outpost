@@ -280,7 +280,8 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
       if (row.status === "moving" || moving) state = "moving";
       else if (location?.status !== "available") {
         state = "location-offline";
-        reason = `“${location?.name ?? "Its storage location"}” is not connected.`;
+        const away = `“${location?.name ?? "Its storage location"}” is not connected.`;
+        reason = location ? storage.unavailableMessage(location, away) : away;
       } else if (row.status === "missing") {
         state = "missing";
         reason = "Its file is missing. Download it again.";

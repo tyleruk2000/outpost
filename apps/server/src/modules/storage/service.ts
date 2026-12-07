@@ -9,7 +9,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import type { ContentKind, ContentKindDefaults } from "@outpost/shared";
+import { type ContentKind, type ContentKindDefaults, HOLDS_DATA_FOLDER, IS_DATA_FOLDER } from "@outpost/shared";
 import { eq, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, notFound } from "../../core/errors.ts";
@@ -133,9 +133,15 @@ export async function isInsideRootsAsync(roots: readonly string[], target: strin
 export const NOT_ANSWERING =
   "The location is not answering. A network share whose server is switched off or out of reach does this. Outpost keeps looking, and picks it up again as soon as it answers.";
 
-/** Said of a saved location that holds the data folder: not used, and its entry kept for the person to remove. */
-export const HOLDS_DATA_FOLDER =
-  "This folder holds Outpost's own data folder, so Outpost does not use it as a storage location and opens nothing in it. The saved entry is kept: remove it, and add a folder for your content instead (one inside this folder will do).";
+export { HOLDS_DATA_FOLDER, IS_DATA_FOLDER };
+
+/** How a folder stands to the data folder when it cannot be a location: it is the data folder, or holds it. */
+type DataFolderRelation = "is" | "holds";
+
+function relationTo(folder: string, data: string): DataFolderRelation | undefined {
+  if (!isInside(folder, data)) return undefined;
+  return path.relative(folder, data) === "" ? "is" : "holds";
+}
 
 export interface BrowseEntry {
   name: string;
@@ -207,6 +213,18 @@ export interface StorageService {
    */
   openFollowingLinks(locationId: string, relPath: string): Promise<OpenedInLocation>;
   isAvailable(locationId: string): boolean;
+  /**
+   * What to say of a location that cannot be used now, from one place: when it is, or holds,
+   * Outpost's data folder, that and what to do (reconnecting cannot help); otherwise `away`,
+   * the caller's own words for a location that is not connected.
+   */
+  unavailableMessage(row: Pick<LocationRow, "name" | "path" | "kind">, away: string): string;
+  /**
+   * The location created on first start, so that uploads and downloads have somewhere to go.
+   * When its folder is, or holds, the data folder it is recorded as unavailable with the
+   * reason, as a location saved before that was refused is shown, and nothing is written in it.
+   */
+  addFirst(): Promise<LocationRow>;
   /** Throws `insufficient_space` unless the location has room for `bytes` plus a reserve. */
   assertSpace(locationId: string, bytes: number): Promise<void>;
   usage(): UsageBreakdown[];
@@ -384,19 +402,36 @@ export function createStorageService(ctx: AppContext): StorageService {
    * there): such a location is never used, whenever it was saved. By name, and for a folder on
    * this computer by real path; a share is not asked, as a share may be out of reach.
    */
-  function holdsDataFolder(row: { path: string; kind: string }): boolean {
-    if (isInside(path.resolve(row.path), path.resolve(config.dataDir))) return true;
-    const data = realPathOf(config.dataDir);
-    return isInside(row.kind === "network" ? path.resolve(row.path) : realPathOf(row.path), data);
+  function dataFolderRelation(row: { path: string; kind: string }): DataFolderRelation | undefined {
+    const named = relationTo(path.resolve(row.path), path.resolve(config.dataDir));
+    if (named) return named;
+    return relationTo(row.kind === "network" ? path.resolve(row.path) : realPathOf(row.path), realPathOf(config.dataDir));
   }
+  /** `dataFolderRelation`, for the regular check: links followed off the server's thread. */
+  async function dataFolderRelationAsync(folder: string, kind: string): Promise<DataFolderRelation | undefined> {
+    const named = relationTo(path.resolve(folder), path.resolve(config.dataDir));
+    if (named || kind === "network") return named;
+    return relationTo(await realPathOfAsync(folder), await realPathOfAsync(config.dataDir));
+  }
+  function holdsDataFolder(row: { path: string; kind: string }): boolean {
+    return dataFolderRelation(row) !== undefined;
+  }
+  /** Why a location that is, or holds, the data folder is not used, and what to do. */
+  function dataFolderReason(row: { name: string; path: string; kind: string }): string | undefined {
+    const relation = dataFolderRelation(row);
+    if (relation === "is") {
+      return `"${row.name}" is Outpost's own data folder, so Outpost does not use it as a storage location. Add a separate folder for your content under Storage, then remove this one.`;
+    }
+    if (relation === "holds") {
+      return `"${row.name}" holds Outpost's own data folder, so Outpost does not use it. Add a folder for your content under Storage, then remove this one.`;
+    }
+    return undefined;
+  }
+  const unavailableMessage = (row: { name: string; path: string; kind: string }, away: string) => dataFolderReason(row) ?? away;
   const holdsDataError = (row: LocationRow) =>
-    new AppError(
-      "storage_unavailable",
-      `"${row.name}" holds Outpost's own data folder, so Outpost does not use it. Add a folder for your content instead, and remove this one under Storage.`,
-      {
-        locationId: row.id,
-      },
-    );
+    new AppError("storage_unavailable", unavailableMessage(row, ""), {
+      locationId: row.id,
+    });
   const linkLeadsOut = (relPath: string, name: string) =>
     new AppError(
       "forbidden",
@@ -431,10 +466,14 @@ export function createStorageService(ctx: AppContext): StorageService {
     // change between starts. A folder outside them is not used, even if it is still
     // there with the right marker in it.
     const allowed = await isInsideRootsAsync(roots, row.path);
-    let marker = allowed ? await readMarker(currentPath) : undefined;
+    // A folder that is, or holds, the data folder is not opened at all: not even for its marker.
+    const relation = await dataFolderRelationAsync(row.path, row.kind);
+    let marker = allowed && !relation ? await readMarker(currentPath) : undefined;
     let detail: string | null = null;
 
-    if (marker?.id !== row.id && !search && row.status === "unavailable") {
+    if (relation) {
+      detail = relation === "is" ? IS_DATA_FOLDER : HOLDS_DATA_FOLDER;
+    } else if (marker?.id !== row.id && !search && row.status === "unavailable") {
       // Already away, and the roots were searched for it lately: only where it was is looked at.
       marker = undefined;
       detail = row.statusDetail;
@@ -469,13 +508,11 @@ export function createStorageService(ctx: AppContext): StorageService {
       }
     }
 
-    if (
-      marker &&
-      (isInside(path.resolve(currentPath), path.resolve(config.dataDir)) ||
-        isInside(await realPathOfAsync(currentPath), await realPathOfAsync(config.dataDir)))
-    ) {
+    // Found at a new path that is, or holds, the data folder.
+    const movedRelation = marker && currentPath !== row.path ? await dataFolderRelationAsync(currentPath, row.kind) : undefined;
+    if (movedRelation) {
       marker = undefined;
-      detail = HOLDS_DATA_FOLDER;
+      detail = movedRelation === "is" ? IS_DATA_FOLDER : HOLDS_DATA_FOLDER;
     }
 
     const space = marker ? await capacity(currentPath) : undefined;
@@ -607,16 +644,19 @@ export function createStorageService(ctx: AppContext): StorageService {
           "That folder is outside the storage roots this server allows. Ask whoever runs the server to mount it under one of them.",
         );
       }
-      await fs.promises.mkdir(target, { recursive: true }).catch((error: NodeJS.ErrnoException) => {
-        throw new AppError("storage_unavailable", `That folder could not be created: ${error.message}`);
-      });
+      // Everything is checked before anything is made: a refused folder leaves nothing behind.
       // A location is for content: never the data folder, nor a folder holding it (its lock and database are there).
       // A folder inside it, such as the default library, is a location like any other.
-      const [realTarget, realData] = await Promise.all([fs.promises.realpath(target), fs.promises.realpath(config.dataDir)]);
-      if (isInside(realTarget, realData)) {
+      const relation = await dataFolderRelationAsync(target, "internal");
+      if (relation === "is") throw badRequest("That folder is Outpost's own data folder. Choose a separate folder for your content.");
+      if (relation === "holds") {
         throw badRequest("That folder holds Outpost's own data. Choose a folder for your content instead, or one inside it.");
       }
-      if (!(await isWritable(target))) {
+      const existed = await fs.promises.stat(target).then(
+        () => true,
+        () => false,
+      );
+      if (existed && !(await isWritable(target))) {
         throw new AppError("storage_unavailable", "Outpost cannot write to that folder. Check its permissions.");
       }
 
@@ -632,10 +672,16 @@ export function createStorageService(ctx: AppContext): StorageService {
         // identity so collections that reference it line up again.
         id = existing.id;
       } else {
-        const overlapping = list().find((row) => isInside(row.path, target) || isInside(target, row.path));
+        // A saved entry that is never used because it holds the data folder may have a location inside it.
+        const overlapping = list().find((row) => (isInside(row.path, target) && !holdsDataFolder(row)) || isInside(target, row.path));
         if (overlapping) {
           throw conflict(`That folder overlaps "${overlapping.name}". Choose a separate folder.`);
         }
+      }
+      await fs.promises.mkdir(target, { recursive: true }).catch((error: NodeJS.ErrnoException) => {
+        throw new AppError("storage_unavailable", `That folder could not be created: ${error.message}`);
+      });
+      if (!existing) {
         const marker: Marker = { id, name: input.name, createdAt: now };
         // Whole or not at all, under a new name first: never through a link, never half written.
         await writeOwnFile(path.join(target, MARKER), `${JSON.stringify(marker, null, 2)}\n`).catch((error: NodeJS.ErrnoException) => {
@@ -668,7 +714,9 @@ export function createStorageService(ctx: AppContext): StorageService {
     },
 
     update(id, patch) {
-      get(id);
+      const row = get(id);
+      // A new default is never one that cannot be used; one that already is stays as it is.
+      if (patch.isDefault && !row.isDefault && holdsDataFolder(row)) throw holdsDataError(row);
       const set: Partial<LocationRow> = { updatedAt: Date.now() };
       if (patch.name !== undefined) set.name = patch.name;
       if (patch.kind !== undefined) set.kind = patch.kind;
@@ -750,12 +798,12 @@ export function createStorageService(ctx: AppContext): StorageService {
 
     resolve(locationId, relPath) {
       const row = get(locationId);
+      if (holdsDataFolder(row)) throw holdsDataError(row);
       if (row.status !== "available") {
         throw new AppError("storage_unavailable", `"${row.name}" is not connected. Reconnect it and try again.`, {
           locationId,
         });
       }
-      if (holdsDataFolder(row)) throw holdsDataError(row);
       const resolved = resolveInside(row.path, relPath);
       // On a network share a look at each folder can hold up the server for as long as the share takes to
       // answer, even when it has stopped: there the check is left to `resolveChecked`, which does not.
@@ -834,12 +882,43 @@ export function createStorageService(ctx: AppContext): StorageService {
       return row?.status === "available" && !holdsDataFolder(row);
     },
 
+    unavailableMessage,
+
+    async addFirst() {
+      const folder = defaultLocationPath(ctx);
+      const relation = await dataFolderRelationAsync(folder, "internal");
+      if (!relation) {
+        return service.add({ name: "Internal storage", path: folder, kind: "internal", makeDefault: true });
+      }
+      // Recorded and shown with the reason, as on the upgrade path; nothing is made or written in the folder.
+      const now = Date.now();
+      const id = newId();
+      db.insert(storageLocations)
+        .values({
+          id,
+          name: "Internal storage",
+          path: path.resolve(folder),
+          kind: "internal",
+          isDefault: true,
+          status: "unavailable",
+          statusDetail: relation === "is" ? IS_DATA_FOLDER : HOLDS_DATA_FOLDER,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+      ctx.log.warn(
+        { path: folder, dataDir: config.dataDir },
+        "the default storage location holds Outpost's data folder, so it is not used; add a storage location for content under Storage",
+      );
+      return get(id);
+    },
+
     async assertSpace(locationId, bytes) {
       const row = get(locationId);
+      if (holdsDataFolder(row)) throw holdsDataError(row);
       if (row.status !== "available") {
         throw new AppError("storage_unavailable", `"${row.name}" is not connected.`, { locationId });
       }
-      if (holdsDataFolder(row)) throw holdsDataError(row);
       const space = await capacity(row.path);
       if (!space) return;
       const needed = bytes + SPACE_RESERVE_BYTES;

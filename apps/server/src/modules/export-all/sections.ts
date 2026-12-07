@@ -608,20 +608,23 @@ function documentRows(ctx: AppContext): DocumentRow[] {
 /** Which documents can be read now, and words for the ones that cannot. */
 function documentPlan(ctx: AppContext): { readable: DocumentRow[]; leftOut: string[] } {
   const locations = new Map(ctx.services.storage.list().map((row) => [row.id, row]));
-  const away = new Map<string, number>();
+  const away = new Map<string, { count: number; location: ReturnType<typeof locations.get> }>();
   const readable: DocumentRow[] = [];
   for (const row of documentRows(ctx)) {
     const location = row.locationId ? locations.get(row.locationId) : undefined;
-    if (location?.status === "available") readable.push(row);
+    if (location && ctx.services.storage.isAvailable(location.id)) readable.push(row);
     else {
       const name = location?.name ?? "a storage location that has been removed";
-      away.set(name, (away.get(name) ?? 0) + 1);
+      away.set(name, { count: (away.get(name)?.count ?? 0) + 1, location });
     }
   }
-  const leftOut = [...away].map(
-    ([name, count]) =>
-      `${count} document${count === 1 ? "" : "s"} on "${name}", which is not connected. Connect it and export again to include ${count === 1 ? "it" : "them"}.`,
-  );
+  const leftOut = [...away].map(([name, { count, location }]) => {
+    const documents = `${count} document${count === 1 ? "" : "s"} on "${name}"`;
+    const notConnected = `${documents}, which is not connected. Connect it and export again to include ${count === 1 ? "it" : "them"}.`;
+    // One that is, or holds, the data folder cannot be connected: why it is not used, and what to do.
+    const reason = location ? ctx.services.storage.unavailableMessage(location, "") : "";
+    return reason ? `${documents} ${count === 1 ? "is" : "are"} left out. ${reason}` : notConnected;
+  });
   return { readable, leftOut };
 }
 

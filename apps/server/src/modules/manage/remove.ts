@@ -71,7 +71,9 @@ export async function removeEntry(ctx: AppContext, inventory: Inventory, entry: 
 
   const plan = foresee(ctx, { ...entry, item: { ...entry.item, busyReason: null } }, policy);
   if (plan === "leave") {
-    return { outcome: "left", file, reason: `"${entry.item.locationName}" is not connected, so its files cannot be deleted from here.` };
+    const away = `"${entry.item.locationName}" is not connected, so its files cannot be deleted from here.`;
+    const location = storage.list().find((row) => row.id === entry.item.locationId);
+    return { outcome: "left", file, reason: location ? storage.unavailableMessage(location, away) : away };
   }
   const deleteFiles = plan === "remove";
 

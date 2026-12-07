@@ -557,7 +557,9 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
           }
         }
       } else {
-        problems.push(`"${row.title}" is on a storage location that is not connected, so it cannot be copied.`);
+        const away = `"${row.title}" is on a storage location that is not connected, so it cannot be copied.`;
+        const reason = storage.unavailableMessage(storage.get(row.locationId), "");
+        problems.push(reason ? `"${row.title}" cannot be copied. ${reason}` : away);
       }
       collectionPlan.push({ id: row.id, title: row.title, kind: row.kind, bytes: row.sizeBytes, available, alreadyOnDrive });
     }
@@ -567,9 +569,13 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     const includedDocumentIds: string[] = [];
     let documentBytes = 0;
     let skippedDocuments = 0;
+    const unusedReasons = new Map<string, number>();
     for (const row of documentRows) {
       if (!storage.isAvailable(row.locationId)) {
-        skippedDocuments += 1;
+        // One that is, or holds, the data folder is said with its own reason, below.
+        const reason = storage.unavailableMessage(storage.get(row.locationId), "");
+        if (reason) unusedReasons.set(reason, (unusedReasons.get(reason) ?? 0) + 1);
+        else skippedDocuments += 1;
         continue;
       }
       const location = storage.get(row.locationId);
@@ -588,6 +594,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       warnings.push(
         `${skippedDocuments} document${skippedDocuments === 1 ? " is" : "s are"} on a storage location that is not connected and will be left out.`,
       );
+    for (const [reason, count] of unusedReasons) warnings.push(`${count} document${count === 1 ? " is" : "s are"} left out. ${reason}`);
 
     // Notes attachments and extracted text travel with the database, and so do the covers
     // kept for books from Calibre (named by the document's id), and the copy of VOACAP's

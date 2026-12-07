@@ -3,7 +3,7 @@
  * stay on the device's own drive (and work while the NAS is off) and everything else
  * go to the NAS. A kind with none of its own goes to the default location.
  */
-import { CONTENT_KINDS, type ContentKind, type StorageLocation } from "@outpost/shared";
+import { CONTENT_KINDS, type ContentKind, isDataFolderDetail, type StorageLocation } from "@outpost/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Section } from "@/components/page";
 import { Select } from "@/components/ui/misc";
@@ -38,7 +38,11 @@ export function KindDefaultsSection({ locations }: { locations: StorageLocation[
                 </label>
                 <p id={`${id}-detail`} className="text-small text-ink-muted">
                   {entry.detail}
-                  {own && own.status !== "available" ? `. ${own.name} is not connected, so these cannot be downloaded until it is.` : ""}
+                  {own && own.status !== "available"
+                    ? isDataFolderDetail(own.statusDetail)
+                      ? `. Outpost does not use ${own.name}, because of where its data folder is, so choose another location for these.`
+                      : `. ${own.name} is not connected, so these cannot be downloaded until it is.`
+                    : ""}
                 </p>
               </div>
               <Select
@@ -51,7 +55,12 @@ export function KindDefaultsSection({ locations }: { locations: StorageLocation[
                   { value: DEFAULT, label: fallback ? `The default (${fallback.name})` : "The default" },
                   ...locations.map((location) => ({
                     value: location.id,
-                    label: location.status === "available" ? location.name : `${location.name} (not connected)`,
+                    label:
+                      location.status === "available"
+                        ? location.name
+                        : `${location.name} (${isDataFolderDetail(location.statusDetail) ? "not used" : "not connected"})`,
+                    // Never a new choice: the server refuses it. One already chosen is shown as it is.
+                    disabled: isDataFolderDetail(location.statusDetail) && own?.id !== location.id,
                   })),
                 ]}
               />

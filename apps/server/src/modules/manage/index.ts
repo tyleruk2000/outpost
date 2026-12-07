@@ -98,7 +98,9 @@ export async function registerManage(app: FastifyInstance, ctx: AppContext): Pro
       .strict()
       .parse(request.body);
     const target = storage.get(body.locationId);
-    if (target.status !== "available") throw new AppError("storage_unavailable", `"${target.name}" is not connected.`);
+    if (!storage.isAvailable(target.id)) {
+      throw new AppError("storage_unavailable", storage.unavailableMessage(target, `"${target.name}" is not connected.`));
+    }
     const picked = inventory.pick(body.keys).entries;
     const refused: ManageMoveResponse["refused"] = [];
     const refuse = (entry: (typeof picked)[number], reason: string) =>
@@ -109,8 +111,11 @@ export async function registerManage(app: FastifyInstance, ctx: AppContext): Pro
       if (entry.roadNetworkId) refuse(entry, "Routes are kept with Outpost's own data, not on a storage location, so they are not moved.");
       else if (item.locationId === target.id) refuse(entry, `It is already on "${target.name}".`);
       else if (item.busyReason) refuse(entry, item.busyReason);
-      else if (!item.locationAvailable) refuse(entry, `"${item.locationName}" is not connected, so it cannot be copied from there.`);
-      else if (item.state === "missing") refuse(entry, "Its file is missing, so there is nothing to move.");
+      else if (!item.locationAvailable) {
+        const away = `"${item.locationName}" is not connected, so it cannot be copied from there.`;
+        const from = storage.list().find((row) => row.id === item.locationId);
+        refuse(entry, from ? storage.unavailableMessage(from, away) : away);
+      } else if (item.state === "missing") refuse(entry, "Its file is missing, so there is nothing to move.");
       else if (item.state === "damaged") refuse(entry, "It no longer matches its checksum. Check it before moving it.");
       else return true;
       return false;

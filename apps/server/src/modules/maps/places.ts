@@ -798,9 +798,14 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
         throw badRequest("OS Open Names is brought up to date with “Check for a newer edition”, under Place names.");
       if (!/^([A-Z]{2}|cities500|cities15000)$/.test(dataset)) throw badRequest("Outpost does not know where these place names came from.");
       if (!ctx.services.storage.isAvailable(row.locationId))
-        throw new AppError("storage_unavailable", "The storage location holding these place names is not connected. Reconnect it first.", {
-          locationId: row.locationId,
-        });
+        throw new AppError(
+          "storage_unavailable",
+          ctx.services.storage.unavailableMessage(
+            ctx.services.storage.get(row.locationId),
+            "The storage location holding these place names is not connected. Reconnect it first.",
+          ),
+          { locationId: row.locationId },
+        );
       const url = new URL(`${dataset}.zip`, baseUrl);
       const day = new Date().toISOString().slice(0, 10);
       try {

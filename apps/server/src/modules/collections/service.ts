@@ -281,7 +281,10 @@ export function createCollectionsService(ctx: AppContext): CollectionsService {
         if (!storage.isAvailable(row.locationId)) {
           throw new AppError(
             "storage_unavailable",
-            `The storage location holding "${row.title}" is not connected, so its file cannot be deleted. Reconnect it, or remove only Outpost's record and keep the file.`,
+            storage.unavailableMessage(
+              storage.get(row.locationId),
+              `The storage location holding "${row.title}" is not connected, so its file cannot be deleted. Reconnect it, or remove only Outpost's record and keep the file.`,
+            ),
             { locationId: row.locationId },
           );
         }

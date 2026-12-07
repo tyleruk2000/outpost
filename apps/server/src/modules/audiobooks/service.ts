@@ -116,7 +116,10 @@ export function createAudiobooksService(ctx: AppContext): AudiobooksService {
 
   async function runAdd(payload: AddPayload, signal: AbortSignal, progress: (message: string) => void): Promise<AudiobookAddResult> {
     if (!storage.isAvailable(payload.locationId)) {
-      throw new PermanentJobError(`"${storage.get(payload.locationId).name}" is not connected, so the audiobook could not be added.`);
+      const location = storage.get(payload.locationId);
+      throw new PermanentJobError(
+        storage.unavailableMessage(location, `"${location.name}" is not connected, so the audiobook could not be added.`),
+      );
     }
     const staging = await storage.resolveChecked(payload.locationId, payload.staging);
     let bookFolder: string | undefined;

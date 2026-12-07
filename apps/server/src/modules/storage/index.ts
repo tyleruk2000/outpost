@@ -2,7 +2,8 @@ import { CONTENT_KINDS, type ContentKind, type ContentKindDefaults, type Storage
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
-import { createStorageService, defaultLocationPath, type LocationRow } from "./service.ts";
+import { AppError } from "../../core/errors.ts";
+import { createStorageService, type LocationRow } from "./service.ts";
 import { registerShares } from "./shares/routes.ts";
 
 const SEARCH_EVERY_MS = 10 * 60 * 1000;
@@ -32,9 +33,7 @@ export async function registerStorage(app: FastifyInstance, ctx: AppContext): Pr
   const { settings } = ctx.services;
 
   // First start: create one location so that uploads and downloads have somewhere to go.
-  if (storage.list().length === 0) {
-    await storage.add({ name: "Internal storage", path: defaultLocationPath(ctx), kind: "internal", makeDefault: true });
-  }
+  if (storage.list().length === 0) await storage.addFirst();
   await storage.refresh();
   // Network shares remembered from before are connected again here, which can bring
   // locations back; registerShares re-checks them when it has.
@@ -128,7 +127,14 @@ export async function registerStorage(app: FastifyInstance, ctx: AppContext): Pr
       })
       .strict()
       .parse(request.body);
-    if (body.locationId !== null) storage.get(body.locationId);
+    if (body.locationId !== null) {
+      const location = storage.get(body.locationId);
+      // A new default is never a location that cannot be used; one set before that stays until changed.
+      if (location.id !== storage.kindDefaults()[body.kind]) {
+        const reason = storage.unavailableMessage(location, "");
+        if (reason) throw new AppError("storage_unavailable", reason, { locationId: location.id });
+      }
+    }
     const next: ContentKindDefaults = { ...storage.kindDefaults() };
     if (body.locationId === null) delete next[body.kind];
     else next[body.kind] = body.locationId;

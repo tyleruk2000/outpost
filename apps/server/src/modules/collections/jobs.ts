@@ -256,7 +256,10 @@ export function createCollectionJobs(ctx: AppContext, host: CollectionJobsHost) 
       if (!storage.isAvailable(row.locationId)) {
         throw new AppError(
           "storage_unavailable",
-          `The storage location holding "${row.title}" is not connected. Reconnect it, then check again.`,
+          storage.unavailableMessage(
+            storage.get(row.locationId),
+            `The storage location holding "${row.title}" is not connected. Reconnect it, then check again.`,
+          ),
           { locationId: row.locationId },
         );
       }

@@ -431,7 +431,10 @@ export function createCalibreService(ctx: AppContext): CalibreService {
         options = { mode: "copy", locationId: destination.id };
       } else {
         if (!storage.isAvailable(row.locationId))
-          throw new AppError("storage_unavailable", "The drive holding this library is not connected.");
+          throw new AppError(
+            "storage_unavailable",
+            storage.unavailableMessage(storage.get(row.locationId), "The drive holding this library is not connected."),
+          );
         options = { mode: "in-place" };
       }
       patch(id, { state: "importing", options: options as unknown as Record<string, unknown>, error: null });

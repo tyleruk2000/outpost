@@ -293,7 +293,12 @@ export function createDocumentOcr(ctx: AppContext, hooks: OcrHooks): DocumentOcr
       try {
         file = storage.resolve(row.locationId, row.relPath);
       } catch (error) {
-        throw new PermanentJobError(`${messageOf(error)} The scanned pages can be read once it is reconnected.`, "storage_unavailable");
+        // Reconnecting cannot help a location that is, or holds, the data folder: its own words say what will.
+        const unused = storage.unavailableMessage(storage.get(row.locationId), "");
+        throw new PermanentJobError(
+          unused || `${messageOf(error)} The scanned pages can be read once it is reconnected.`,
+          "storage_unavailable",
+        );
       }
       // By its own name: a link put in its place is not a file, and is not read.
       const stat = await fs.promises.lstat(file).catch(() => undefined);

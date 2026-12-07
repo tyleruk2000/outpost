@@ -265,7 +265,10 @@ export function registerAutomaticBackups(
   }
 
   function notConnected(location: LocationRow): string {
-    return `"${location.name}" is not connected. The backup will be made when it is connected again, and nothing is written anywhere else in the meantime.`;
+    return storage.unavailableMessage(
+      location,
+      `"${location.name}" is not connected. The backup will be made when it is connected again, and nothing is written anywhere else in the meantime.`,
+    );
   }
   const REMOVED = "The storage location backups were kept on is no longer one of this Outpost's locations. Choose where to keep them.";
 
@@ -302,7 +305,7 @@ export function registerAutomaticBackups(
     // Nothing owed, or a backup is being made (its end looks again): the next time is next.
     if (due === null || activeJob()) return next;
     const location = findLocation(settings.locationId);
-    if (location?.status !== "available") {
+    if (!location || !storage.isAvailable(location.id)) {
       // Skipped, not redirected: there is no second place a backup may go. A location
       // coming back is a storage change, which looks again.
       const key = `${due}|${location?.id ?? "removed"}`;
@@ -343,10 +346,13 @@ export function registerAutomaticBackups(
     await storage.refresh();
     const location = findLocation(id);
     if (!location) throw new AppError("not_found", REMOVED);
-    if (location.status !== "available") {
+    if (!storage.isAvailable(location.id)) {
       throw new AppError(
         "storage_unavailable",
-        `"${location.name}" is not connected, so no backup was made. Nothing was written anywhere else.`,
+        storage.unavailableMessage(
+          location,
+          `"${location.name}" is not connected, so no backup was made. Nothing was written anywhere else.`,
+        ),
       );
     }
     return location;
@@ -551,7 +557,7 @@ export function registerAutomaticBackups(
       return {
         frequency: settings.locationId ? settings.frequency : null,
         locationName: location?.name ?? null,
-        missing: due !== null && !activeJob() && location?.status !== "available" ? { dueAt: due } : null,
+        missing: due !== null && !activeJob() && !(location && storage.isAvailable(location.id)) ? { dueAt: due } : null,
         away: state.away,
         kept: state.kept,
         restoreTest: tests.last(),
@@ -592,7 +598,7 @@ export function registerAutomaticBackups(
     let waiting: BackupSchedule["waiting"] = null;
     if (due !== null && !active) {
       if (!location) waiting = { dueAt: due, reason: "location_removed", message: REMOVED };
-      else if (location.status !== "available") waiting = { dueAt: due, reason: "not_connected", message: notConnected(location) };
+      else if (!storage.isAvailable(location.id)) waiting = { dueAt: due, reason: "not_connected", message: notConnected(location) };
       else if (state.failure?.dueAt === due) {
         waiting = {
           dueAt: due,
@@ -605,7 +611,7 @@ export function registerAutomaticBackups(
     return {
       settings,
       folder: BACKUP_FOLDER,
-      location: location ? { id: location.id, name: location.name, connected: location.status === "available" } : null,
+      location: location ? { id: location.id, name: location.name, connected: storage.isAvailable(location.id) } : null,
       lastBackupAt: state.lastBackupAt,
       nextRunAt: settings.locationId ? nextBackupSlot(settings, now) : null,
       waiting,
@@ -629,8 +635,11 @@ export function registerAutomaticBackups(
     if (next.keep < current.keep) assertBackupRight(request, ctx, "Keeping fewer backups, which deletes older ones,");
     if (next.locationId && next.locationId !== current.locationId) {
       const location = storage.get(next.locationId);
-      if (location.status !== "available") {
-        throw new AppError("storage_unavailable", `"${location.name}" is not connected. Connect it, then choose it for backups.`);
+      if (!storage.isAvailable(location.id)) {
+        throw new AppError(
+          "storage_unavailable",
+          storage.unavailableMessage(location, `"${location.name}" is not connected. Connect it, then choose it for backups.`),
+        );
       }
       const writable = await fs.promises.access(location.path, fs.constants.W_OK).then(
         () => true,
@@ -653,10 +662,13 @@ export function registerAutomaticBackups(
     if (!settings.locationId) throw conflict("Choose where backups are kept first.");
     const location = findLocation(settings.locationId);
     if (!location) throw conflict(REMOVED);
-    if (location.status !== "available") {
+    if (!storage.isAvailable(location.id)) {
       throw new AppError(
         "storage_unavailable",
-        `"${location.name}" is not connected, so a backup cannot be made now. Nothing is written anywhere else instead.`,
+        storage.unavailableMessage(
+          location,
+          `"${location.name}" is not connected, so a backup cannot be made now. Nothing is written anywhere else instead.`,
+        ),
       );
     }
     if (activeJob()) throw conflict("A backup is already being made.");

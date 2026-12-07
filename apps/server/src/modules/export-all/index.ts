@@ -131,7 +131,9 @@ export async function registerExportAll(app: FastifyInstance, ctx: AppContext): 
       if (destination.kind === "location") {
         const location = storage.list().find((row) => row.id === destination.locationId);
         if (!location) throw new PermanentJobError("That storage location is no longer one of this Outpost's locations.");
-        if (location.status !== "available") throw new PermanentJobError(`"${location.name}" is not connected, so nothing was written.`);
+        if (!storage.isAvailable(location.id)) {
+          throw new PermanentJobError(storage.unavailableMessage(location, `"${location.name}" is not connected, so nothing was written.`));
+        }
         await storage.assertSpace(location.id, sized.totalBytes);
         const folder = await storage.resolveChecked(location.id, EXPORT_FOLDER);
         await fs.promises.mkdir(folder, { recursive: true });
@@ -218,8 +220,11 @@ export async function registerExportAll(app: FastifyInstance, ctx: AppContext): 
     if (activeJob()) throw conflict("An export is already being made.");
     if (body.destination.kind === "location") {
       const location = storage.get(body.destination.locationId);
-      if (location.status !== "available") {
-        throw new AppError("storage_unavailable", `"${location.name}" is not connected. Connect it, or choose another place.`);
+      if (!storage.isAvailable(location.id)) {
+        throw new AppError(
+          "storage_unavailable",
+          storage.unavailableMessage(location, `"${location.name}" is not connected. Connect it, or choose another place.`),
+        );
       }
     }
     const include = body.include ?? [...EXPORT_SECTIONS];

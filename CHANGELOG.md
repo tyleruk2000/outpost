@@ -1346,10 +1346,19 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   and the records kept beside backups are read only as regular files at their own names.
 - **A storage location cannot be Outpost's data folder or a folder that holds it** (a
   folder inside it, such as the default library, is still allowed). A location saved
-  earlier that holds the data folder is shown as unavailable with that reason, at start and
-  at every check; nothing in it is used or opened, and the entry is kept until removed. The
-  data folder's lock and its notes are never opened through a storage location, by any
-  path to them.
+  earlier that is, or holds, the data folder is shown as not used with that reason ("This
+  folder is Outpost's own data folder…" or "This folder holds Outpost's own data folder…"),
+  at start and at every check; nothing in it is used or opened, and the entry is kept until
+  removed. The data folder's lock and its notes are never opened through a storage
+  location, by any path to them. A first start whose default location would hold the data
+  folder (`OUTPOST_DATA_DIR=/storage/internal/outpost-data` in a container) starts, with
+  "Internal storage" recorded as not used and nothing written in it, rather than stopping
+  with an error and restarting for ever. Every refusal to use such a location (an upload,
+  with or without a location chosen, a move into it, a saved link, opening a file in it, a
+  backup, an export, a map download) gives that reason and what to do, never "is not
+  connected. Reconnect it"; it cannot be made the default or the place for a kind of
+  content. A refused new location leaves nothing behind: no folder is made before every
+  check has passed.
 - **A query parameter given twice is answered with a plain 400**, not a server error, on
   browsing storage, looking at a drive, and searching a reference collection.
 - **A file added to the library from a folder is not kept if something is swapped in for it

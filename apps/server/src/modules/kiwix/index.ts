@@ -1085,7 +1085,10 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
       : !up
         ? (connection.problem() ?? "The Kiwix server is not answering.")
         : !storage.isAvailable(row.locationId)
-          ? `This collection is on "${storage.get(row.locationId).name}", which is not connected.`
+          ? storage.unavailableMessage(
+              storage.get(row.locationId),
+              `This collection is on "${storage.get(row.locationId).name}", which is not connected.`,
+            )
           : missing.has(row.id)
             ? `Kiwix is running but is not serving this collection, although its file is installed. Outpost has asked Kiwix to load its library again, which usually takes under a minute. If this lasts, ${restartAdvice()}`
             : "This collection is not ready to read yet.";

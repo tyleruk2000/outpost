@@ -606,6 +606,11 @@ must lead to a location or under the roots. On a share it is made off the server
 and given up after a few seconds ("… is not answering"), so a share that has stopped holds
 up only what asked.
 
+A storage location is never Outpost's data folder nor a folder that holds it, where its
+database, lock and secrets are: such a folder is refused when added (and nothing is made
+for it), and one saved earlier is not used or opened, its entry kept with the reason. A
+folder inside the data folder, such as the default library, is allowed.
+
 ### Archives
 
 Archives are never trusted to say where contents go or how large they are. A restore

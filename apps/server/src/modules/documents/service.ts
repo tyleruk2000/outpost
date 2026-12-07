@@ -427,10 +427,13 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
 
   function uploadLocation(locationId?: string): LocationRow {
     const location = locationId ? storage.get(locationId) : storage.defaultFor("documents");
-    if (location.status !== "available") {
+    if (!storage.isAvailable(location.id)) {
       throw new AppError(
         "storage_unavailable",
-        `"${location.name}" is not connected. Reconnect it or choose another storage location, then try again.`,
+        storage.unavailableMessage(
+          location,
+          `"${location.name}" is not connected. Reconnect it or choose another storage location, then try again.`,
+        ),
         { locationId: location.id },
       );
     }
@@ -786,7 +789,10 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
       try {
         file = storage.resolve(row.locationId, row.relPath);
       } catch (error) {
-        const detail = `${messageOf(error)} The text of this document will be read when you choose "Read text again" after reconnecting.`;
+        // Reconnecting cannot help a location that is, or holds, the data folder: its own words say what will.
+        const unused = storage.unavailableMessage(storage.get(row.locationId), "");
+        const detail =
+          unused || `${messageOf(error)} The text of this document will be read when you choose "Read text again" after reconnecting.`;
         setExtraction(id, "failed", detail);
         throw new PermanentJobError(detail, "storage_unavailable");
       }
@@ -1002,10 +1008,13 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
     async remove(id, options = {}) {
       const row = requireRow(id);
       const location = storage.get(row.locationId);
-      if (!options.forget && location.status !== "available") {
+      if (!options.forget && !storage.isAvailable(location.id)) {
         throw new AppError(
           "storage_unavailable",
-          `"${location.name}" is not connected, so the file of "${row.title}" cannot be deleted. Reconnect it and try again, or remove only Outpost's record of this document and leave the file where it is.`,
+          storage.unavailableMessage(
+            location,
+            `"${location.name}" is not connected, so the file of "${row.title}" cannot be deleted. Reconnect it and try again, or remove only Outpost's record of this document and leave the file where it is.`,
+          ),
           { locationId: location.id, canForget: true },
         );
       }

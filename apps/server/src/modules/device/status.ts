@@ -5,7 +5,7 @@
  * (`hardware.ts`); the event-loop delay from `vitals.ts`.
  */
 import type { DatabaseStatus, DeviceCheck, RestoreTestResult, StorageLocation } from "@outpost/shared";
-import { formatBytes } from "@outpost/shared";
+import { formatBytes, isDataFolderDetail } from "@outpost/shared";
 import type { CardWear, Memory, Temperature, Throttling } from "./hardware.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -41,11 +41,14 @@ export function storageChecks(locations: StorageLocation[], reserveBytes: number
         ...base,
         state: location.isDefault ? "problem" : "attention",
         summary: location.statusDetail ?? (network ? "The network share is not answering." : "Not connected."),
-        advice: network
-          ? "See that the NAS or the computer sharing it is switched on and on the same network. Outpost picks the location up again by itself as soon as it answers."
-          : location.isDefault
-            ? "This is where new downloads go. Connect the drive again, or choose another location as the default on the Storage screen."
-            : "Connect the drive again. What is kept on it is unavailable until then; nothing has been lost.",
+        // One that is, or holds, the data folder cannot be connected: its detail says what to do.
+        advice: isDataFolderDetail(location.statusDetail)
+          ? "Add a folder for your content on the Storage screen and make it the default, then remove this entry."
+          : network
+            ? "See that the NAS or the computer sharing it is switched on and on the same network. Outpost picks the location up again by itself as soon as it answers."
+            : location.isDefault
+              ? "This is where new downloads go. Connect the drive again, or choose another location as the default on the Storage screen."
+              : "Connect the drive again. What is kept on it is unavailable until then; nothing has been lost.",
       };
     }
     const free = location.freeBytes;

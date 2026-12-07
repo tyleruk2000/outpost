@@ -238,7 +238,7 @@ export function registerEngineData(
     if (check() === null) throw conflict("VOACAP's data is already on this computer.");
     // A collection that is here but whose copy in the data directory went: put the copy back from it.
     if (await restore(true)) return { download: null, status: status() };
-    const locations = ctx.services.storage.list().filter((location) => location.status === "available");
+    const locations = ctx.services.storage.list().filter((location) => ctx.services.storage.isAvailable(location.id));
     const location = locations.find((candidate) => candidate.isDefault) ?? locations[0];
     if (!location) throw new AppError("storage_unavailable", "No storage location is connected to download VOACAP's data into.");
     const host = new URL(list.source.baseUrl).hostname;

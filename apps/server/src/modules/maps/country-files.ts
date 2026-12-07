@@ -376,8 +376,9 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
       const row = collections.get(payload.collectionId);
       if (!row) throw new PermanentJobError("The kept source file has been removed, so there is nothing to read. Add it again.");
       if (!storage.isAvailable(row.locationId)) {
-        const name = storage.list().find((candidate) => candidate.id === row.locationId)?.name ?? "Its storage location";
-        throw new PermanentJobError(`“${name}”, where the source file is kept, is not connected. Connect it and try again.`);
+        const location = storage.list().find((candidate) => candidate.id === row.locationId);
+        const away = `“${location?.name ?? "Its storage location"}”, where the source file is kept, is not connected. Connect it and try again.`;
+        throw new PermanentJobError(location ? storage.unavailableMessage(location, away) : away);
       }
       const filePath = await storage.resolveChecked(row.locationId, row.relPath);
       if (!fs.existsSync(filePath))

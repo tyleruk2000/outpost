@@ -1,6 +1,7 @@
 import {
   type BackupSchedule,
   formatBytes,
+  isDataFolderDetail,
   type NetworkShare,
   type StorageKind,
   type StorageLocation,
@@ -98,6 +99,8 @@ function LocationRow({
   const [name, setName] = useState(location.name);
   const kind = kindLabels[location.kind];
   const available = location.status === "available";
+  // Is, or holds, Outpost's own data folder: never used, and reconnecting cannot help. Its detail says what to do.
+  const unused = !available && isDataFolderDetail(location.statusDetail);
   const items = Object.values(location.usage.byKind).reduce((sum, bucket) => sum + bucket.count, 0);
 
   const invalidate = () => client.invalidateQueries({ queryKey: ["storage"] });
@@ -145,7 +148,7 @@ function LocationRow({
               </Badge>
             ) : (
               <Badge tone="warning">
-                <CircleAlert aria-hidden /> Disconnected
+                <CircleAlert aria-hidden /> {unused ? "Not used" : "Disconnected"}
               </Badge>
             )}
           </div>
@@ -212,6 +215,15 @@ function LocationRow({
               </Notice>
             ) : null}
           </>
+        ) : unused ? (
+          <Notice tone="warning" icon={<CircleAlert />} title="Outpost does not use this folder">
+            <p>{location.statusDetail}</p>
+            {items > 0 ? (
+              <p className="mt-1 text-ink-muted">
+                {plural(items, "item")} recorded here {items === 1 ? "is" : "are"} unavailable. Your library records are kept.
+              </p>
+            ) : null}
+          </Notice>
         ) : (
           <Notice tone="warning" icon={<CircleAlert />} title="This location cannot be reached">
             <p>
