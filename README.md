@@ -58,7 +58,7 @@ Each guide, also inside Outpost under **Help**, says what a feature does and doe
 | [Save a web page](docs/notes-and-imports.md) | Keep a readable copy of an article from its address. |
 | [Explore and packs](docs/sources.md) | A catalogue of 432 entries (Kiwix archives and official handbooks) in 24 packs, browsable offline; each states its size and licence first ([format](catalog/README.md)). |
 | [Reference collections](docs/architecture.md) | ZIM archives (Wikipedia and the like) read in the app through kiwix-serve behind a sandboxing proxy. |
-| [Learning progress](docs/learning.md) | Where each learner got to in the reference collections, and which of those held have not been started: every one read in the reader counts, and **Start** opens it for the learner chosen. |
+| [Learning progress](docs/learning.md) | Where each learner got to in the reference collections, and which of those held have not been started: every one read in the reader counts once someone has said who is learning on the device, and the tab asks. |
 | [Included with Outpost](docs/radio.md) | Nine radio reference sheets compiled from regulators' documents, and sixteen LogBook73 radio books. No download needed. |
 
 ![A shipped radio reference sheet in the reader](docs/screenshots/reader.webp)
@@ -74,7 +74,7 @@ Each guide, also inside Outpost under **Help**, says what a feature does and doe
 | [Directions](docs/road-routes.md) | Drive, Door to door, Walk or Cycle, worked out on this device and written as you would write it down: the road, the place on the signs, the junctions, the ferry or tunnel. Planned as soon as both ends are known; the last places chosen are kept on the device. Says which country still needs its roads. A printable route card and a plain-text copy. |
 | [Reachable from here](docs/map-getting-around.md) | How far you get in 15, 30 or 60 minutes from any point, over main roads or, with Walking and cycling, every street. |
 | [Find and record routes](docs/map-routes.md) | Look a named route up in OpenStreetMap, or record where you walk while the screen is on, over `https`. |
-| [Coordinates and place search](docs/map-places.md) | Grid references, UTM, MGRS and Maidenhead; offline place names, and every British postcode. An address typed whole is found by its postcode, with the street beside it where the place names have it. |
+| [Coordinates and place search](docs/map-places.md) | Grid references, UTM, MGRS and Maidenhead; offline place names, and every British postcode. An address typed whole is found by its postcode, with the street beside it where the place names have it. Street names can be read from a country's OpenStreetMap source file, for the streets other lists lack (no house numbers). |
 | [Sun, grey line, line of sight](docs/map-sun-and-radio.md) | Sunrise and twilight anywhere, day and night over the map, and whether two points can see each other. |
 | [Estimated radio range](docs/map-sun-and-radio.md) | From any point, the ground a handheld, PMR446, CB or mesh radio should reach over the hills installed: coloured from weak to strong, with a typical range and the share of ground in reach. It bends round ridges as radio does (ITU-R P.526) and, with **Surroundings**, allows for houses, trees or a town round the other radio (ITU-R P.2108). **Why this shape** shows the ground along any direction. A rough guide from typical figures, not a measurement. |
 | [Satellite imagery](docs/map-imagery.md) | NASA's Blue Marble for the world, 10 m Sentinel-2 for an area, and aerial photographs for New Zealand and the US. |
