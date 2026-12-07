@@ -79,6 +79,81 @@ function SomeoneElse({
 }
 
 /**
+ * Asks who is learning before something is opened from the Learning view on a device where no
+ * one has been chosen: the names on offer, one press each, another name, or reading without
+ * a record. Without it "Open" read a collection and recorded nothing, which looked broken.
+ */
+export function AskWhoDialog({
+  open,
+  onOpenChange,
+  what,
+  onChoose,
+  onUnrecorded,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Where the reading is, for the description: a collection's name, or "the reference collections". */
+  what: string;
+  onChoose: (name: string) => void;
+  /** Offered when something is about to be opened: read it and keep no record. */
+  onUnrecorded?: () => void;
+}) {
+  const names = useLearnerNames(null);
+  const [name, setName] = useState("");
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const tidy = learnerName(name);
+    if (!tidy) return;
+    setName("");
+    onChoose(tidy);
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        title="Who is learning?"
+        size="sm"
+        description={`What is read in ${what} is recorded for the name chosen, and this device remembers it. There is no password: anyone in the house can choose any name and see everyone's progress.`}
+      >
+        <DialogBody>
+          <ul className="grid gap-2" aria-label="Names to choose from">
+            {names.map((each) => (
+              <li key={each}>
+                <Button className="w-full justify-start" onClick={() => onChoose(each)}>
+                  <UserRound aria-hidden /> {each}
+                </Button>
+              </li>
+            ))}
+            <li>
+              <Button className="w-full justify-start" onClick={() => onChoose("")}>
+                <UserRound aria-hidden /> {JUST_ME}
+              </Button>
+            </li>
+          </ul>
+          <form onSubmit={submit} className="mt-4 grid gap-2">
+            <Field label="Someone else">
+              {(ids) => <Input {...ids} value={name} onChange={(event) => setName(event.target.value)} maxLength={40} autoComplete="off" />}
+            </Field>
+            <div>
+              <Button type="submit" disabled={!learnerName(name)}>
+                Use this name
+              </Button>
+            </div>
+          </form>
+        </DialogBody>
+        <DialogFooter>
+          <Button onClick={() => onOpenChange(false)}>Cancel</Button>
+          {onUnrecorded ? (
+            <Button variant="ghost" onClick={onUnrecorded}>
+              Read without recording
+            </Button>
+          ) : null}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
  * The learner of this device, in the reader's bar. It says when recording is off, and
  * when no one has been chosen yet (nothing is recorded until someone is).
  */

@@ -98,7 +98,7 @@ describe("the Learning view", () => {
     const section = await screen.findByRole("region", { name: "Number school" });
     expect(within(section).getByRole("heading", { name: "Sam" })).toBeInTheDocument();
     expect(within(section).getByRole("heading", { name: "Just me" })).toBeInTheDocument();
-    expect(screen.getByText(/No one has said who is learning on this device/)).toBeInTheDocument();
+    expect(screen.getByText("Nothing is recorded on this device yet")).toBeInTheDocument();
     expect(server.calls).toContain("GET /api/learning/progress?everyone=1");
   });
 
@@ -208,23 +208,89 @@ describe("what would count, not started", () => {
     expect(screen.getByRole("link", { name: "Explore" })).toHaveAttribute("href", "/explore");
   });
 
-  it("for everyone with no learner chosen, lists once what no one has opened, opens it without choosing anyone, and says nothing is recorded yet", async () => {
+  it("for everyone with no learner chosen, says up front that nothing is recorded and takes a name in one press", async () => {
     fakeServer({
       "GET /api/learning/progress": { courses: [course()], notStarted: [unstarted(), { ...guide, available: false }], weekFrom: 0 },
       "GET /api/learning/learners": learners,
     });
     renderScreen(<LearningPanel />);
+    expect(await screen.findByText("Nothing is recorded on this device yet")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Record for Robin on this device" }));
+    expect(JSON.parse(localStorage.getItem("outpost.learning.learner")!)).toEqual({ name: "Robin" });
+    // The view turns to that learner, and the notice has nothing left to ask.
+    expect(await screen.findByText("This device records progress for Robin.")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing is recorded on this device yet")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Showing Robin. Change" })).toBeInTheDocument();
+  });
+
+  it("for everyone with no learner chosen, Open asks who is learning before it reads anything, and can read without a record", async () => {
+    fakeServer({
+      "GET /api/learning/progress": { courses: [course()], notStarted: [unstarted(), { ...guide, available: false }], weekFrom: 0 },
+      "GET /api/learning/learners": learners,
+    });
+    renderScreen(
+      <Routes>
+        <Route path="/" element={<LearningPanel />} />
+        <Route path="/library/read/:id/*" element={<p>The reader</p>} />
+      </Routes>,
+    );
     const list = await screen.findByRole("list", { name: "Reference collections no one has started" });
-    expect(
-      screen.getByText(
-        "No one has opened these yet. Open reads one in the reader; nothing is recorded until someone is chosen in the reader's bar.",
-      ),
-    ).toBeInTheDocument();
-    await userEvent.click(within(list).getByRole("link", { name: "Open PhET simulations in the reader" }));
-    expect(localStorage.getItem("outpost.learning.learner")).toBeNull();
+    expect(screen.getByText("No one has opened these yet. Open asks who is learning, then reads one in the reader.")).toBeInTheDocument();
     // On a drive that is not connected: said, and no way in.
     expect(within(list).getByText(/drive it is on is not connected/)).toBeInTheDocument();
-    expect(within(list).queryByRole("link", { name: /A field guide/ })).not.toBeInTheDocument();
+    expect(within(list).queryByRole("button", { name: /A field guide/ })).not.toBeInTheDocument();
+
+    await userEvent.click(within(list).getByRole("button", { name: "Open PhET simulations in the reader" }));
+    const dialog = await screen.findByRole("dialog", { name: "Who is learning?" });
+    expect(within(dialog).getByText(/What is read in PhET simulations is recorded for the name chosen/)).toBeInTheDocument();
+    expect(screen.queryByText("The reader")).not.toBeInTheDocument();
+    expect(localStorage.getItem("outpost.learning.learner")).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Sam" }));
+    expect(await screen.findByText("The reader")).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem("outpost.learning.learner")!)).toEqual({ name: "Sam" });
+  });
+
+  it("reads without a record when that is what is asked for, and takes a name typed in", async () => {
+    fakeServer({
+      "GET /api/learning/progress": { courses: [], notStarted: [unstarted()], weekFrom: 0 },
+      "GET /api/learning/learners": { learners: [], household: [] },
+    });
+    renderScreen(
+      <Routes>
+        <Route path="/" element={<LearningPanel />} />
+        <Route path="/library/read/:id/*" element={<p>The reader</p>} />
+      </Routes>,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Someone else…" }));
+    const asked = await screen.findByRole("dialog", { name: "Who is learning?" });
+    // Asked for the device alone: there is nothing to read unrecorded.
+    expect(within(asked).queryByRole("button", { name: "Read without recording" })).not.toBeInTheDocument();
+    await userEvent.click(within(asked).getByRole("button", { name: "Cancel" }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Open PhET simulations in the reader" }));
+    const dialog = await screen.findByRole("dialog", { name: "Who is learning?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Read without recording" }));
+    expect(await screen.findByText("The reader")).toBeInTheDocument();
+    expect(localStorage.getItem("outpost.learning.learner")).toBeNull();
+  });
+
+  it("says when recording is off on this device, turns it on in one press, and until then Open reads with nothing recorded", async () => {
+    setRecording(false);
+    fakeServer({
+      "GET /api/learning/progress": { courses: [], notStarted: [unstarted()], weekFrom: 0 },
+      "GET /api/learning/learners": learners,
+    });
+    renderScreen(<LearningPanel />);
+    expect(await screen.findByText("Recording is off on this device")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "No one has opened these yet. Open reads one in the reader; nothing is recorded while recording is off on this device.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open PhET simulations in the reader" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Record on this device" }));
+    expect(localStorage.getItem("outpost.learning.recording")).toBeNull();
+    expect(await screen.findByText("Nothing is recorded on this device yet")).toBeInTheDocument();
   });
 });
 

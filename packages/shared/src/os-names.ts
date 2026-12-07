@@ -51,7 +51,7 @@ export function postcodeWithin(input: string): { postcode: ParsedPostcode; rest:
   for (let match = shaped.exec(raised); match; match = shaped.exec(raised)) last = match;
   if (!last) return null;
   const postcode = parsePostcode(last[0]);
-  if (!postcode || postcode.part !== "unit") return null;
+  if (postcode?.part !== "unit") return null;
   const rest = `${text.slice(0, last.index)} ${text.slice(last.index + last[0].length)}`
     .replace(/\s+/g, " ")
     .replace(/^[\s,;.]+|[\s,;.]+$/g, "");

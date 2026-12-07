@@ -23,6 +23,11 @@ switch in two presses. The choice is remembered on the device.
 **Nothing is recorded on a device until someone is chosen there**, nor while recording is
 off ("Not recording").
 
+The Library's **Learning** tab asks too, so that this is not missed: on a device where no
+one has been chosen it says "Nothing is recorded on this device yet" with a button for each
+name on offer, **Just me** and **Someone else…**; with recording off it says so, with
+**Record on this device**.
+
 **A name is not proof of anything.** There are no accounts: anyone with the device can
 pick any name, and anyone in the house can see and remove everyone's progress.
 
@@ -59,7 +64,9 @@ only the pages done are counted.
   unknown". For one learner **Start** opens it in the reader and makes that learner the
   device's, turning recording back on, as **Carry on** does. For **Everyone** the list is
   what no one has opened, once (not once per learner), and **Open** leaves the device's
-  learner as it is. A collection on a drive that is not connected is listed without a way
+  learner as it is. Where the device has no learner yet, **Open** first asks **Who is
+  learning?** (the names on offer, another name, or **Read without recording**), so a
+  collection is never read with nothing recorded and nothing said. A collection on a drive that is not connected is listed without a way
   in. With no reference collection held, the tab points to **Explore**.
 
 Progress is never put in search or sent to a model server.

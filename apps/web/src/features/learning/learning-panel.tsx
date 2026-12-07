@@ -5,9 +5,9 @@
  * started, since every one of them counts. Printable, for a household that wants a
  * record on paper (what was done only). See docs/learning.md.
  */
-import { aboutTime, CATALOG_CATEGORIES, type LearningCourse, type LearningUnstarted, learnerLabel } from "@outpost/shared";
+import { aboutTime, CATALOG_CATEGORIES, JUST_ME, type LearningCourse, type LearningUnstarted, learnerLabel } from "@outpost/shared";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { EmptyState, ErrorState, Joined, Notice, Rows, Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
@@ -16,8 +16,8 @@ import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { deviceRegion, likelyPaperFor } from "@/lib/region";
 import { plural, timeAgo } from "@/lib/utils";
 import { readerAt, useProgress } from "./data";
-import { type LearningDevice, useLearningDevice } from "./device";
-import { WhoseSwitch } from "./learner-switch";
+import { type LearningDevice, setRecording, useLearningDevice } from "./device";
+import { AskWhoDialog, useLearnerNames, WhoseSwitch } from "./learner-switch";
 import { progressKitDocument, progressTitle, topicsWords } from "./progress-document";
 import { choose } from "./reader-controls";
 
@@ -80,9 +80,11 @@ const categoryLabel = (slug: string | null) => CATALOG_CATEGORIES.find((category
  * A reference collection held that no one asked about has opened yet: what it is, how
  * many pages it has where that is known, and a way into the reader. For one learner it
  * is "Start", which makes this device record for them, as "Carry on" does; for everyone
- * it is "Open", which leaves the device's learner as it is.
+ * it is "Open", which leaves the device's learner as it is, and where the device has no
+ * learner yet asks who is learning first (`onAsk`), so that a collection is not read with
+ * nothing recorded and no word said.
  */
-function UnstartedRow({ item, learner }: { item: LearningUnstarted; learner: string | null }) {
+function UnstartedRow({ item, learner, onAsk }: { item: LearningUnstarted; learner: string | null; onAsk?: () => void }) {
   const what = categoryLabel(item.category);
   return (
     <li className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3.5">
@@ -105,7 +107,11 @@ function UnstartedRow({ item, learner }: { item: LearningUnstarted; learner: str
           <p className="mt-1 text-small text-ink-muted">The drive it is on is not connected, so it cannot be opened now.</p>
         )}
       </div>
-      {item.available ? (
+      {!item.available ? null : learner === null && onAsk ? (
+        <Button size="sm" onClick={onAsk} aria-label={`Open ${item.title} in the reader`}>
+          Open
+        </Button>
+      ) : (
         <Button asChild size="sm">
           {learner === null ? (
             <Link to={readerAt(item.collectionId, "")} aria-label={`Open ${item.title} in the reader`}>
@@ -121,7 +127,7 @@ function UnstartedRow({ item, learner }: { item: LearningUnstarted; learner: str
             </Link>
           )}
         </Button>
-      ) : null}
+      )}
     </li>
   );
 }
@@ -138,11 +144,14 @@ function NotStarted({
   whose,
   device,
   anyHeld,
+  onAsk,
 }: {
   items: LearningUnstarted[];
   whose: string | null;
   device: LearningDevice;
   anyHeld: boolean;
+  /** Asks who is learning before opening one, where this device has no learner yet. */
+  onAsk: (item: LearningUnstarted) => void;
 }) {
   const name = whose === null ? null : learnerLabel(whose);
   if (items.length === 0) {
@@ -162,11 +171,11 @@ function NotStarted({
   const recordsHere = device.recording && device.learner !== null;
   const description =
     whose === null
-      ? `No one has opened these yet. Open reads one in the reader; ${
-          recordsHere
-            ? `this device records it for ${learnerLabel(device.learner!)}.`
-            : "nothing is recorded until someone is chosen in the reader's bar."
-        }`
+      ? recordsHere
+        ? `No one has opened these yet. Open reads one in the reader; this device records it for ${learnerLabel(device.learner!)}.`
+        : device.recording
+          ? "No one has opened these yet. Open asks who is learning, then reads one in the reader."
+          : "No one has opened these yet. Open reads one in the reader; nothing is recorded while recording is off on this device."
       : recordsHere && device.learner === whose
         ? `Start opens one in the reader, where what ${name} reads is recorded.`
         : `Start opens one in the reader, and this device records for ${name} from then on.`;
@@ -174,7 +183,12 @@ function NotStarted({
     <Section className="mt-8" title="Not started" description={description}>
       <Rows aria-label={whose === null ? "Reference collections no one has started" : `Reference collections ${name} has not started`}>
         {items.map((item) => (
-          <UnstartedRow key={item.archive} item={item} learner={whose} />
+          <UnstartedRow
+            key={item.archive}
+            item={item}
+            learner={whose}
+            onAsk={whose === null && device.recording && device.learner === null ? () => onAsk(item) : undefined}
+          />
         ))}
       </Rows>
     </Section>
@@ -216,18 +230,53 @@ export default function LearningPanel() {
     return [...groups.values()];
   }, [courses]);
 
-  const deviceLine = !device.recording
-    ? "Recording is off on this device: the reader keeps nothing here until it is turned on again from its bar."
-    : device.learner === null
-      ? "No one has said who is learning on this device, so nothing is recorded here yet. Choose a name in the reader's bar."
-      : `This device records progress for ${learnerLabel(device.learner)}.`;
+  const navigate = useNavigate();
+  const names = useLearnerNames(null);
+  /** What "Who is learning?" is being asked for: a collection about to be opened, or the device alone. */
+  const [asking, setAsking] = useState<LearningUnstarted | "device" | null>(null);
+  /** This device records for them from now on, and the view shows theirs. */
+  const pick = (name: string) => {
+    choose(name);
+    setWhose(name);
+  };
 
   return (
     <div className="mt-6">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <WhoseSwitch value={whose} onChange={setWhose} />
-        <p className="min-w-0 flex-1 basis-64 text-small text-ink-muted">{deviceLine}</p>
+        {device.recording && device.learner !== null ? (
+          <p className="min-w-0 flex-1 basis-64 text-small text-ink-muted">
+            This device records progress for {learnerLabel(device.learner)}.
+          </p>
+        ) : null}
       </div>
+      {!device.recording ? (
+        <Notice tone="warning" className="mt-3 max-w-[70ch]" title="Recording is off on this device">
+          <p>Nothing read on this device is recorded until it is turned on again.</p>
+          <div className="mt-2">
+            <Button size="sm" onClick={() => setRecording(true)}>
+              Record on this device
+            </Button>
+          </div>
+        </Notice>
+      ) : device.learner === null ? (
+        <Notice tone="warning" className="mt-3 max-w-[70ch]" title="Nothing is recorded on this device yet">
+          <p>Say who is learning on it. What they read in the reference collections is recorded from then on.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {names.map((name) => (
+              <Button key={name} size="sm" onClick={() => pick(name)} aria-label={`Record for ${name} on this device`}>
+                {name}
+              </Button>
+            ))}
+            <Button size="sm" onClick={() => pick("")} aria-label={`Record for ${JUST_ME} on this device`}>
+              {JUST_ME}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setAsking("device")}>
+              Someone else…
+            </Button>
+          </div>
+        </Notice>
+      ) : null}
       <p className="mt-3 max-w-[70ch] text-small text-ink">
         Every reference collection counts: a page read in the reader is recorded, in an encyclopaedia, a video channel or a manual as in a
         course. Books, PDFs, maps and other documents are not.
@@ -265,7 +314,7 @@ export default function LearningPanel() {
           </h2>
           <p className="mt-0.5 max-w-[70ch] text-small text-ink-muted">
             {whose === null
-              ? "Open any collection below, and choose who is learning in the reader's bar. The pages opened, and those marked done, are then listed here."
+              ? "Open any collection below and say who is learning. The pages opened, and those marked done, are then listed here."
               : `Start any collection below. The pages ${learnerLabel(whose)} opens, and those marked done, are then listed here.`}
           </p>
         </div>
@@ -291,8 +340,30 @@ export default function LearningPanel() {
       )}
 
       {progress.isSuccess && (courses.length > 0 || notStarted.length > 0) ? (
-        <NotStarted items={notStarted} whose={whose} device={device} anyHeld={anyHeld} />
+        <NotStarted items={notStarted} whose={whose} device={device} anyHeld={anyHeld} onAsk={setAsking} />
       ) : null}
+      <AskWhoDialog
+        open={asking !== null}
+        onOpenChange={(open) => {
+          if (!open) setAsking(null);
+        }}
+        what={asking !== null && asking !== "device" ? asking.title : "the reference collections"}
+        onChoose={(name) => {
+          const opening = asking !== null && asking !== "device" ? asking : null;
+          setAsking(null);
+          pick(name);
+          if (opening) navigate(readerAt(opening.collectionId, ""));
+        }}
+        onUnrecorded={
+          asking !== null && asking !== "device"
+            ? () => {
+                const opening = asking;
+                setAsking(null);
+                navigate(readerAt(opening.collectionId, ""));
+              }
+            : undefined
+        }
+      />
 
       {courses.length > 0 ? (
         <Section className="mt-8" title="On paper" description="A record of what has been covered, as a PDF to print or keep.">

@@ -1086,6 +1086,14 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Library → Learning asks who is learning, instead of quietly recording nothing** (owner,
+  7 December: "I've gone to a couple and it's not making progress"). Nothing is recorded on
+  a device until someone is chosen there, and the only place to choose was a small button in
+  the reader's bar. On a device with no learner the tab now says "Nothing is recorded on
+  this device yet" with a button for each name on offer, **Just me** and **Someone else…**;
+  **Open** on a collection asks **Who is learning?** first, with **Read without recording**
+  for anyone who wants none; and with recording off it says so, with **Record on this
+  device**. What is recorded, and when, is unchanged.
 - **Offline maps no longer calls a part's, a drawn area's or the Food Standards Agency's
   food (or any other kind) held for the whole country** (owner's request, 7 December). Each
   set of nearby places now says what it covers (`covers` on `MapDataItem`: the country, a
