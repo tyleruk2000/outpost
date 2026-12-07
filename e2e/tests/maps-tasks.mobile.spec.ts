@@ -268,6 +268,7 @@ for (const setUp of SET_UPS) {
       await name.fill("Task spec ridge");
       await taskBar(page).getByRole("button", { name: "Save" }).tap();
       await expect(page.getByText("“Task spec ridge” is saved to your routes.")).toBeVisible();
+      await hideMessages(page);
       await expect(taskBar(page)).toHaveCount(0);
       await expect(page.getByLabel("Search the map")).toBeVisible();
       await page
