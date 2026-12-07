@@ -94,8 +94,9 @@ export const neverUsed = (host: string) =>
  */
 export function placeOf(hostname: string): ModelServerPlace {
   const host = bare(hostname);
-  if (services.has(host)) return "beside-outpost";
+  // This computer first: without Docker a service beside Outpost is reached on it (127.0.0.1), and so is a model server.
   if (hereAsWritten(host)) return "this-computer";
+  if (services.has(host)) return "beside-outpost";
   const family = net.isIP(host);
   if (family === 4 || family === 6) return inList(privateRanges, host) ? "local-network" : "elsewhere";
   // A bare name, or one in a zone that only exists on a home or office network.
@@ -487,11 +488,12 @@ export async function assertMaySetServers(
     const host = bare(new URL(address.base).hostname);
     if (held === "service") {
       // A service beside Outpost is held at any port: the port says nothing about what it is.
-      const what = services.has(host)
-        ? "is a service Outpost runs beside it"
-        : net.isIP(host)
-          ? "is the address of a service Outpost runs beside it"
-          : "leads to a service Outpost runs beside it";
+      const what =
+        services.has(host) && !net.isIP(host)
+          ? "is a service Outpost runs beside it"
+          : net.isIP(host)
+            ? "is the address of a service Outpost runs beside it"
+            : "leads to a service Outpost runs beside it";
       throw heldToComputerRefusal(
         `${name}, ${address.host}, ${what}, not a model server. An address there can only be set`,
         "only Outpost is meant to reach those services",

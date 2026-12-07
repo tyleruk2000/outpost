@@ -1055,7 +1055,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   itself), otherwise `http://127.0.0.1:11434/v1`.
 - A service Outpost runs beside it (`kiwix`, `valhalla`) is called that in Settings and
   in the refusal, not "on this computer" or "a machine on your network", and is no longer
-  refused at a model server's port as not ending in `/v1`. A name that leads to this
+  refused at a model server's port as not ending in `/v1`. Where such a service is reached
+  on this computer itself (Kiwix at `127.0.0.1` without Docker), a model server there is
+  still "on this computer". A name that leads to this
   computer is said to lead there; this computer's own addresses, and `0.0.0.0`, are shown
   as this computer (an address at `0.0.0.0` was saved, then called "on the internet").
 - The refusal for a setting held to the computer says what is true for how Outpost runs:

@@ -559,6 +559,17 @@ describe("what a refusal says", () => {
     expect(parseModelServerAddress("http://kiwix:8080/v1").place).toBe("beside-outpost");
   });
 
+  it("still calls this computer this computer when a service beside Outpost is reached on it", async () => {
+    // As without Docker: Kiwix beside Outpost at 127.0.0.1, and a model server there too.
+    await app({ OUTPOST_KIWIX_URL: "http://127.0.0.1:8081" });
+    expect(parseModelServerAddress("http://127.0.0.1:11434/v1").place).toBe("this-computer");
+    expect(parseModelServerAddress("http://localhost:1234/v1").place).toBe("this-computer");
+    const outpost = await app({ OUTPOST_KIWIX_URL: "http://127.0.0.1:8081" });
+    const refused = await outpost.api("PATCH", "/api/settings", { "answers.endpoint": "http://127.0.0.1:8081/v1" }, phone);
+    expect(refused.status).toBe(403);
+    expect(refused.body.error.message).toMatch(/127\.0\.0\.1:8081, is the address of a service Outpost runs beside it, not a model server/);
+  });
+
   it("says a name leads to this computer, and an address written as this computer is on it", async () => {
     const outpost = await app();
     const named = await outpost.api("PATCH", "/api/settings", { "answers.endpoint": "http://mybox.lan:8002/v1" }, phone);
