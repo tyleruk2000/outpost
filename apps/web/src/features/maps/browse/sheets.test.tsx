@@ -103,6 +103,30 @@ describe("the buttons over the map on a phone", () => {
     expect(buttonsFit(20, 89, 0, true)).toBe("row");
   });
 
+  it("keep clear of the cross at the centre of the map: Tools gives up its name, or the two icons stand one over the other", () => {
+    // A 320 px phone with the text at 200%: the room is 296 px across, the cross 40 px in its middle with 8 px round it,
+    // 20 px under the top of the room. Tools named is 79 px wide and 100 tall.
+    const cross = { right: 120, top: 20, bottom: 76 };
+    // Where I am beside Tools named reached 131 px in, 11 px over the cross: Tools is its icon alone, and they reach 96.
+    expect(buttonsFit(114, 152, 100, false, { named: 79, count: 1, cross })).toBe("compact");
+    // The same room with the cross lower than the buttons, or none drawn: the row as it was.
+    expect(buttonsFit(114, 152, 100, false, { named: 79, count: 1, cross: { right: 120, top: 104, bottom: 160 } })).toBe("row");
+    expect(buttonsFit(114, 152, 100, false, { named: 79, count: 1 })).toBe("row");
+    // The largest text of the app's own (150%) with the map turned: Where I am and North up in a row beside Tools reached
+    // 156 px in, the cross 125 px from the edge. One over the other beside Tools, 112 px, and Tools keeps its name.
+    expect(buttonsFit(117, 168, 72, false, { named: 60, count: 2, cross: { right: 125, top: 25, bottom: 71 } })).toBe("row-stacked");
+    // At 200% Tools named is too wide even so: its icon alone beside the two, one over the other.
+    expect(buttonsFit(114, 196, 100, false, { named: 79, count: 2, cross })).toBe("compact-stacked");
+    // No height for two icons one over the other: the narrowest row stands, over the cross's edge as before. The cross
+    // chooses between fits; it puts nothing away. Tools alone is for no room at all.
+    expect(buttonsFit(60, 196, 100, false, { named: 79, count: 2, cross })).toBe("compact");
+    expect(buttonsFit(30, 196, 100, false, { named: 79, count: 2, cross })).toBe("tools");
+    // Room for the column: it stands at the edge, well clear of the middle.
+    expect(buttonsFit(200, 152, 100, false, { named: 79, count: 1, cross })).toBe("column");
+    // During a task the two are all that is left, 88 px at the edge: a row whatever the room.
+    expect(buttonsFit(20, 89, 0, true, { named: 0, count: 2, cross })).toBe("row");
+  });
+
   it("hides Tools while a task is in hand, and keeps Where I am and North up", () => {
     render(withTooltips(<PhoneMapButtons tools={mapTools(input({ rotated: true }))} onTools={() => {}} task />));
     expect(screen.queryByRole("button", { name: "Tools" })).toBeNull();

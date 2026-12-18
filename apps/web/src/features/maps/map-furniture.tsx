@@ -44,8 +44,38 @@ import { cn } from "@/lib/utils";
  */
 type Room = "all" | "sun" | "none";
 
-/** The least height of clear map kept before anything of the readout is shown: room for the cross and a little round it. */
-const CLEAR_MIN = 56;
+/**
+ * The least height of clear map kept before anything of the readout is shown: room for the cross and a little round it.
+ * Where the map is that short the camera keeps the centre 48 px under the top of what is clear (use-map-padding.ts), and
+ * the cross is 1.25rem across (centre-mark.tsx): 56 px holds it up to the app's largest text, with the 8 px between the
+ * clear map and the readout; at 200% text the cross is 40 px and its foot lay 4 px over the readout (outpost-yhga).
+ */
+export const clearMin = (rem: number) => Math.max(56, 42 + 0.625 * rem);
+
+/**
+ * The clear map kept before the magnetic line is given a line of its own under the sun's times, in rem: the height of
+ * Tools with its name under its icon (browse/map-buttons.tsx), so that the line never costs the button its name.
+ */
+const CLEAR_FOR_A_LINE_REM = 3.5;
+
+/**
+ * What of the readout shows in `free` px (what is left of the column once the search box, the credits and the least of
+ * clear map are taken out), given the heights of the coordinates, of the line of sun times, and of what the magnetic
+ * line adds where it has gone under the times (`extra`; nothing where it is beside them).
+ *
+ * That line of its own is the first thing to step aside, before the coordinates: it shows where there is room for it
+ * with the buttons' names still in theirs. Then the coordinates with the scale, then the sun's times.
+ */
+export function readoutRoom(sizes: { free: number; coordinates: number; sun: number; extra: number; rem: number }): {
+  room: Room;
+  magnetic: boolean;
+} {
+  const { free, coordinates, sun, extra, rem } = sizes;
+  const room: Room = free >= coordinates + sun ? "all" : sun > 0 && free >= sun ? "sun" : "none";
+  const shown = room === "all" ? coordinates + sun : sun;
+  const spare = Math.max(0, CLEAR_FOR_A_LINE_REM * rem - clearMin(rem));
+  return { room, magnetic: extra <= 0 || (room !== "none" && free >= shown + extra + spare) };
+}
 
 export interface ClearSpace {
   /** From the top of the map to the top of the clear part of it. */
@@ -90,11 +120,17 @@ export function MapFurniture({
   const column = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
+  const dock = useRef<HTMLDivElement>(null);
   const latest = useRef(onClear);
   latest.current = onClear;
   const [room, setRoom] = useState<Room>("all");
-  /** The heights of the coordinates and of the sun line as last seen, for when they are out of sight and cannot be measured. */
-  const natural = useRef({ coordinates: 0, sun: 0 });
+  /** The magnetic line has gone under the sun's times and there is no room for a line of its own: it steps aside. */
+  const [magneticAside, setMagneticAside] = useState(false);
+  /**
+   * The heights of the coordinates and of the sun line as last seen, for when they are out of sight and cannot be
+   * measured; `extra` is what the magnetic line added under the sun line, and `where` the width and readout that was seen in.
+   */
+  const natural = useRef({ coordinates: 0, sun: 0, extra: 0, where: "" });
 
   useLayoutEffect(() => {
     // With the sheet at its full height the map is out of sight; what was measured before still stands for when it comes back.
@@ -109,18 +145,42 @@ export function MapFurniture({
       if (all) {
         const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
         const height = (selector: string) => all.querySelector<HTMLElement>(selector)?.offsetHeight ?? 0;
-        const sunLine = all.querySelector(".outpost-sun-line") !== null;
+        // The line under the coordinates: the sun's times, with the magnetic line beside them or, where its longest word
+        // does not fit there, under them on a line of its own (compass/magnetic-glance.tsx).
+        const lines = all.querySelector<HTMLElement>(".outpost-centre-lines, .outpost-sun-line");
+        const sunLine = lines !== null;
         if (height(".outpost-readout-coords") > 0) natural.current.coordinates = height(".outpost-readout-coords");
-        if (height(".outpost-sun-line") > 0) natural.current.sun = height(".outpost-sun-line") + 1;
+        // What the magnetic line adds to the times' height, where it is in sight to be measured.
+        let seen: number | null = null;
+        if (lines && lines.offsetHeight > 0) {
+          const times = all.querySelector<HTMLElement>(".outpost-sun-line");
+          const magnetic = lines.querySelector<HTMLElement>("[data-magnetic-glance]");
+          if (!magnetic) seen = 0;
+          else if (magnetic.offsetHeight > 0) {
+            const under = times !== null && magnetic.getBoundingClientRect().top >= times.getBoundingClientRect().bottom - 1;
+            seen = under ? magnetic.offsetHeight : 0;
+          }
+          natural.current.sun = lines.offsetHeight - (seen ?? 0) + 1;
+        }
         const coordinates = natural.current.coordinates || 3 * rem;
         const sun = sunLine ? natural.current.sun || 3 * rem : 0;
         // What is left once the search box, the credits (which have a line of their own on a phone) and the least
-        // of clear map are taken out, with the gaps between them. None of these depends on the answer.
-        const free = all.clientHeight - top - 16 - height(".outpost-credits") - 6 - CLEAR_MIN;
-        setRoom(free >= coordinates + sun ? "all" : sunLine && free >= sun ? "sun" : "none");
+        // of clear map are taken out, with the gaps between them (8 px each side of the clear map; 0.375rem between the
+        // readout and the credits, map-footer.tsx). None of these depends on the answer.
+        const free = all.clientHeight - top - 16 - height(".outpost-credits") - 0.375 * (rem || 16) - clearMin(rem || 16);
+        const sizes = { free, coordinates, sun, rem: rem || 16 };
+        // What the magnetic line adds is remembered while it is aside, as the other heights are. It holds for the width
+        // and the readout it was seen in: in another (the coordinates and the scale gone, the phone turned) it may fit
+        // beside the times, so it is forgotten there, the line shown, and the answer worked out from what is seen.
+        const where = `${all.clientWidth} ${readoutRoom({ ...sizes, extra: 0 }).room}`;
+        if (seen !== null) natural.current.extra = seen;
+        else if (where !== natural.current.where) natural.current.extra = 0;
+        natural.current.where = where;
+        const fits = readoutRoom({ ...sizes, extra: sunLine ? natural.current.extra : 0 });
+        setRoom(fits.room);
+        setMagneticAside(!fits.magnetic);
       }
       // The insets and gaps of the column: 12 px above the search box, 8 px between rows, 16 px above the sheet (the
-  const dock = useRef<HTMLDivElement>(null);
       // sheet's handle reaches 8 px up, and the credits' "N more" reaches 8 px down to be 44 px to touch).
       latest.current?.({ top: 12 + top + 8, bottom: bottom > 0 ? 16 + bottom + 8 : 16 });
       // Messages (toasts) stand above the readout and the credits as well as the sheet (main.tsx), not over them.
@@ -129,6 +189,23 @@ export function MapFurniture({
     report();
     const observer = new ResizeObserver(report);
     for (const part of [column.current, head.current, foot.current]) if (part) observer.observe(part);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--map-foot-lift");
+    };
+  }, [phone, covered, docked]);
+
+  // A card in the sheet's place lifts messages as the sheet does. The Maps list is out of sight then and lifts nothing
+  // (side-panel.tsx), and the readout's lift above is let go, so a message stood on the bar of screens, over the card's
+  // title and its close button (outpost-8q97). It stands on the whole block at the foot: the credits and the card.
+  useLayoutEffect(() => {
+    const block = dock.current;
+    if (!phone || covered || !docked || !block || typeof ResizeObserver === "undefined") return;
+    const report = () =>
+      document.documentElement.style.setProperty("--map-foot-lift", `${Math.round(block.getBoundingClientRect().height)}px`);
+    report();
+    const observer = new ResizeObserver(report);
+    observer.observe(block);
     return () => {
       observer.disconnect();
       document.documentElement.style.removeProperty("--map-foot-lift");
@@ -160,6 +237,7 @@ export function MapFurniture({
     <div
       ref={column}
       data-room={room}
+      data-magnetic={magneticAside ? "aside" : undefined}
       data-docked={docked && !covered ? "" : undefined}
       className={cn(
         "outpost-furniture pointer-events-none absolute inset-x-[12px] top-[12px] flex flex-col gap-[8px]",
@@ -195,23 +273,6 @@ export function MapFurniture({
           </div>
           <div ref={foot} className="shrink-0">
             {footer}
-  // A card in the sheet's place lifts messages as the sheet does. The Maps list is out of sight then and lifts nothing
-  // (side-panel.tsx), and the readout's lift above is let go, so a message stood on the bar of screens, over the card's
-  // title and its close button (outpost-8q97). It stands on the whole block at the foot: the credits and the card.
-  useLayoutEffect(() => {
-    const block = dock.current;
-    if (!phone || covered || !docked || !block || typeof ResizeObserver === "undefined") return;
-    const report = () =>
-      document.documentElement.style.setProperty("--map-foot-lift", `${Math.round(block.getBoundingClientRect().height)}px`);
-    report();
-    const observer = new ResizeObserver(report);
-    observer.observe(block);
-    return () => {
-      observer.disconnect();
-      document.documentElement.style.removeProperty("--map-foot-lift");
-    };
-  }, [phone, covered, docked]);
-
           </div>
         </>
       )}

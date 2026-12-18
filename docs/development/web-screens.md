@@ -288,7 +288,14 @@ of the sheet:
   sheet's first line.
 - **As room shrinks**, the icons step aside first, then the centre's coordinates with the
   scale bar, then the sun times. `MapFurniture` measures and sets `data-room` (`all`,
-  `sun`, `none`) for `maps.css`; everything stays reachable elsewhere.
+  `sun`, `none`) for `maps.css`; everything stays reachable elsewhere. The magnetic line
+  is beside the sun times; where its longest word does not fit there it has a line of its
+  own under them, and where there is not the room for that line it steps aside before the
+  coordinates do (`data-magnetic="aside"`, `readoutRoom`). It is never cut off.
+- **Nothing lies over the cross.** The buttons under the search bar grow leftwards from
+  the edge; where a row of them would reach the cross, Tools gives up its name or Where I
+  am and North up stand one over the other (`buttonsFit` in `browse/map-buttons.tsx`).
+  The least clear map kept grows with the cross (`clearMin`).
 - **A message stands on what is at the foot**: the sheet and the readout, or a card in
   the sheet's place with its credits (`--sheet-toast-lift`, `--map-foot-lift`), and never
   with its top off the screen (`main.tsx`). A message a finger has touched goes when its

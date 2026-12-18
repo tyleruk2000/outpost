@@ -63,4 +63,6 @@ that came of it are in `web-screens.md`, "Things over a map". The states are hel
   and go as the page scrolls; how a docked card's bearing fields sit with the keyboard
   up has not been seen.
 - VoiceOver. The order and names above are read from the page, not heard.
-- Text at 200%. Checked to 125%; the map has little room left beyond that.
+- Text at 200% beyond the screen at rest. At rest (north up and the map turned) a 320 px
+  phone is held to the layout audit at 100%, 150% and 200% (`phone-layout.mobile.spec.ts`);
+  the tools and cards are checked to 150%.

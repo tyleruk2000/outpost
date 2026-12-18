@@ -1766,6 +1766,8 @@ export default function MapsPage() {
         : phoneTask === "place"
           ? !draft || placeTask.choosing || moving !== null
           : phoneTask === "measure" || phoneTask === "draw";
+  /** The cross at the centre is drawn: always on a wide screen; on a phone not under a raised sheet, nor in a task that puts no point there. */
+  const crossDrawn = isDesktop || (inTask ? taskCross && (side || !taskFull) : side || detent !== "full");
   // On a phone, a recording's open card gives way to the card of whatever is taken up next, by folding to its one line.
   const cardUp = Boolean(card);
   useEffect(() => {
@@ -1835,7 +1837,7 @@ export default function MapsPage() {
         {/* The point "the centre of the map" means, wherever something on screen is reading it: the readout while it
             says "Centre", the Sun tab, and a route drawn from the keyboard, where it is where the next point will go. */}
         {/* Not over a route being read: only while a point of it is chosen on the map, where the cross is the point. */}
-        {engine && (isDesktop || (inTask ? taskCross && (side || !taskFull) : side || detent !== "full")) ? (
+        {engine && crossDrawn ? (
           <CentreMark
             engine={engine}
             always={
@@ -1915,7 +1917,8 @@ export default function MapsPage() {
             ) : (
               // On a phone: Where I am, North up and Tools; the layers are behind the Layers button at the end of the
               // search bar. While a task is in hand Tools is put away with the search bar.
-              <PhoneMapButtons tools={tools} onTools={() => browse.setToolsOpen(true)} task={inTask} />
+              // They keep clear of the cross while one is drawn (outpost-yhga).
+              <PhoneMapButtons tools={tools} onTools={() => browse.setToolsOpen(true)} task={inTask} engine={crossDrawn ? engine : null} />
             )
           }
           notice={

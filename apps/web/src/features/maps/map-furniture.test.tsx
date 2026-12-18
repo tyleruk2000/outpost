@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MapCard, type MapToolsInput, mapTools } from "./map-chrome";
-import { MapFurniture } from "./map-furniture";
+import { clearMin, MapFurniture, readoutRoom } from "./map-furniture";
 
 function input(overrides: Partial<MapToolsInput> = {}): MapToolsInput {
   return {
@@ -159,6 +159,36 @@ describe("where things sit over the map", () => {
     } finally {
       measured.mockRestore();
     }
+  });
+
+  it("keeps enough clear map for the cross, which grows with the text, before anything of the readout is shown", () => {
+    // The centre is kept 48 px under the top of what is clear, the cross is 1.25rem across, and 8 px lie between the
+    // clear map and the readout: the foot of the cross must not reach past them.
+    for (const rem of [14, 16, 20, 24, 32]) expect(48 + 0.625 * rem).toBeLessThanOrEqual(clearMin(rem) + 8);
+    // As it was at every size of text the app offers but the largest, where it is a pixel more.
+    expect([14, 16, 20, 24].map(clearMin)).toEqual([56, 56, 56, 57]);
+    expect(clearMin(32)).toBe(62);
+  });
+
+  it("gives way in order as the room shrinks: the magnetic line's own line, the coordinates, then the sun's times", () => {
+    // A 320 px phone with the largest text: coordinates 73 px, the sun's times 76, the magnetic line under them 44 more.
+    const sizes = { coordinates: 73, sun: 76, extra: 44, rem: 24 };
+    // Room for all of it with the buttons' names still in theirs (3.5rem of clear map, 57 px of it already kept).
+    expect(readoutRoom({ ...sizes, free: 73 + 76 + 44 + 27 })).toEqual({ room: "all", magnetic: true });
+    // A pixel less: the magnetic line steps aside first, whole, and the rest stays.
+    expect(readoutRoom({ ...sizes, free: 73 + 76 + 44 + 26 })).toEqual({ room: "all", magnetic: false });
+    expect(readoutRoom({ ...sizes, free: 73 + 76 })).toEqual({ room: "all", magnetic: false });
+    // Then the coordinates; where that leaves room for the magnetic line again, it is back under the times.
+    expect(readoutRoom({ ...sizes, free: 148 })).toEqual({ room: "sun", magnetic: true });
+    expect(readoutRoom({ ...sizes, free: 100 })).toEqual({ room: "sun", magnetic: false });
+    // Then everything, and the magnetic line with it.
+    expect(readoutRoom({ ...sizes, free: 75 })).toEqual({ room: "none", magnetic: false });
+    // Beside the times it adds nothing and is never put aside for room.
+    expect(readoutRoom({ ...sizes, extra: 0, free: 73 + 76 })).toEqual({ room: "all", magnetic: true });
+    expect(readoutRoom({ ...sizes, extra: 0, free: 76 })).toEqual({ room: "sun", magnetic: true });
+    // No line of sun times at all (a map set into another screen): the coordinates or nothing.
+    expect(readoutRoom({ coordinates: 44, sun: 0, extra: 0, rem: 16, free: 44 })).toEqual({ room: "all", magnetic: true });
+    expect(readoutRoom({ coordinates: 44, sun: 0, extra: 0, rem: 16, free: 43 })).toEqual({ room: "none", magnetic: true });
   });
 
   it("on a phone keeps the search box's list of results above the tools under it", () => {

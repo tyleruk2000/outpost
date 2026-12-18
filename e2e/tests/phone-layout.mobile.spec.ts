@@ -350,3 +350,98 @@ test.describe("saving a place on a phone", () => {
     expect(errors).toEqual([]);
   });
 });
+
+/**
+ * A 320 px phone as the text grows, to 200% (outpost-yhga). With the text at 200% Where I am stood beside Tools with its
+ * name, 4 px over the cross at the centre, and the magnetic line under the coordinates was cut off at the edge of its
+ * card ("Magneti"), as it was at the usual size of text wherever the scale bar stood beside the card. Now the buttons
+ * keep clear of the cross (Tools gives up its name, or Where I am and North up stand one over the other), and the
+ * magnetic line is whole: beside the sun's times, on a line of its own under them, or, where there is not the room for
+ * that, not there.
+ */
+for (const setUp of [
+  { root: 16, height: 568 },
+  { root: 16, height: 664 },
+  { root: 24, height: 568 },
+  { root: 24, height: 664 },
+  { root: 32, height: 568 },
+  { root: 32, height: 664 },
+]) {
+  test.describe(`Maps on a 320 by ${setUp.height} phone with the text at ${(setUp.root / 16) * 100}%`, () => {
+    test.use({ viewport: { width: 320, height: setUp.height } });
+    let maps: InstalledTestMaps | undefined;
+
+    test.beforeEach(async ({ page }) => {
+      await page.clock.setFixedTime(new Date("2026-06-21T09:00:00Z"));
+      await agreeClocks(page, new Date("2026-06-21T09:00:00Z"));
+      await page.addInitScript((size) => {
+        const apply = () => document.documentElement.style.setProperty("font-size", `${size}px`, "important");
+        if (document.documentElement) apply();
+        document.addEventListener("DOMContentLoaded", apply);
+      }, setUp.root);
+      maps = await installTestMaps(page);
+    });
+    test.afterEach(async ({ page }) => {
+      await removeTestMaps(page, maps);
+    });
+
+    /** How far the magnetic line's words run past the edge of the line or of its card, in px; null where the line is not shown. */
+    const magneticPastTheEdge = (page: Page) =>
+      page.evaluate(() => {
+        const line = document.querySelector<HTMLElement>("[data-magnetic-glance]");
+        if (!line || line.getClientRects().length === 0) return null;
+        const words = document.createRange();
+        words.selectNodeContents(line);
+        const card = line.parentElement!.getBoundingClientRect();
+        return Math.round(words.getBoundingClientRect().right - Math.min(line.getBoundingClientRect().right, card.right));
+      });
+
+    /** Whether a button over the map lies over the cross at the centre. */
+    const overTheCross = async (page: Page, name: string): Promise<boolean> => {
+      const button = await page.getByRole("button", { name, exact: true }).boundingBox();
+      const mark = await page.locator("[data-centre-mark]").boundingBox();
+      if (!button || !mark) return false;
+      return (
+        button.x < mark.x + mark.width &&
+        mark.x < button.x + button.width &&
+        button.y < mark.y + mark.height &&
+        mark.y < button.y + button.height
+      );
+    };
+
+    test("nothing lies over the cross and the magnetic line is whole, with north up and with the map turned", async ({ page }, info) => {
+      await page.goto(VIEW);
+      await atRest(page);
+      await page.waitForTimeout(400);
+      const folder = process.env.OUTPOST_E2E_SHOTS;
+      const shot = async (name: string) => {
+        await info.attach(name, { body: await page.screenshot(), contentType: "image/png" });
+        if (folder) await page.screenshot({ path: `${folder}/${info.project.name}-320x${setUp.height}-${setUp.root}-${name}.png` });
+      };
+      await shot("north-up");
+      expect(await wrong(page), "at rest").toEqual([]);
+      expect(await overTheCross(page, "Show where I am"), "Where I am over the cross").toBe(false);
+      await expect(page.getByRole("button", { name: "Show where I am" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Tools", exact: true })).toBeVisible();
+      const past = await magneticPastTheEdge(page);
+      if (past !== null) expect(past, "the magnetic line's words past its edge").toBeLessThanOrEqual(0);
+      // At the usual size of text there is room for it on a line of its own: it is there, whole.
+      if (setUp.root === 16) await expect(page.locator("[data-magnetic-glance]")).toBeVisible();
+      // Where it is not shown it has stepped aside by rule, not gone missing.
+      else if (past === null) await expect(page.locator('.outpost-furniture[data-magnetic="aside"]')).toBeVisible();
+
+      // The map turned from the keyboard: North up comes beside Where I am, and the two with Tools still miss the cross.
+      await page.locator("canvas").first().focus();
+      await page.keyboard.press("Shift+ArrowRight");
+      await page.keyboard.press("Shift+ArrowRight");
+      await expect(page.getByRole("button", { name: "North up" })).toBeVisible();
+      await atRest(page);
+      await page.waitForTimeout(400);
+      await shot("turned");
+      expect(await wrong(page), "with the map turned").toEqual([]);
+      expect(await overTheCross(page, "Show where I am"), "Where I am over the cross, the map turned").toBe(false);
+      expect(await overTheCross(page, "North up"), "North up over the cross").toBe(false);
+      await expect(page.getByRole("button", { name: "Tools", exact: true })).toBeVisible();
+    });
+  });
+}

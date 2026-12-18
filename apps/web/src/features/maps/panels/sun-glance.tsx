@@ -52,7 +52,8 @@ export function SunGlance({
       // Not "Sun …": that is the name of the Sun line of a place, which can be on screen at the same time.
       aria-label={`${where ?? "Today at the centre of the map"}: ${pieces.join(", ")}${where ? ", today" : ""}. Show all of the day’s sun times`}
       className={cn(
-        "outpost-sun-line flex min-h-[44px] w-full items-center gap-2 px-2.5 py-1 text-left hover:bg-surface-strong",
+        // The focus ring inside its edge: the card it is a line of cuts off whatever is drawn outside it.
+        "outpost-sun-line flex min-h-[44px] w-full items-center gap-2 px-2.5 py-1 text-left hover:bg-surface-strong focus-visible:-outline-offset-2",
         className,
       )}
     >
