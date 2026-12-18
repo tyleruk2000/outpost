@@ -289,6 +289,12 @@ of the sheet:
 - **As room shrinks**, the icons step aside first, then the centre's coordinates with the
   scale bar, then the sun times. `MapFurniture` measures and sets `data-room` (`all`,
   `sun`, `none`) for `maps.css`; everything stays reachable elsewhere.
+- **A message stands on what is at the foot**: the sheet and the readout, or a card in
+  the sheet's place with its credits (`--sheet-toast-lift`, `--map-foot-lift`), and never
+  with its top off the screen (`main.tsx`). A message a finger has touched goes when its
+  time is over (`lib/toast-touch.ts`). In a phone spec press with `tap`, not `click`: a
+  click leaves the browser's mouse resting where it was made, and a message that comes up
+  under it is held for as long as it rests there.
 - **Touch targets 44 px in pixels** on map screens (`outpost-touch`); icon controls do
   not grow with text.
 - **A map inside another screen** (`features/propagation/map/plan-map.tsx`) uses the same

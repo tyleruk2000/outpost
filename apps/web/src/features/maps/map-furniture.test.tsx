@@ -138,6 +138,29 @@ describe("where things sit over the map", () => {
     expect(dock.previousElementSibling).toHaveTextContent("Credits");
   });
 
+  it("on a phone lifts messages above the card in the sheet's place, credits and all, and lets them down when it goes", () => {
+    // The block at the foot, as the browser would measure it: the credits and the card under them, 276 px.
+    const measured = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const height = this.querySelector(":scope > .outpost-furniture-dock") ? 276 : 0;
+      return { x: 0, y: 0, top: 0, left: 0, right: 0, bottom: height, width: 0, height, toJSON: () => ({}) };
+    });
+    const lift = () => document.documentElement.style.getPropertyValue("--map-foot-lift");
+    try {
+      const { rerender, unmount } = render(<MapFurniture phone covered={false} docked dockRoom={300} {...parts} />);
+      // Messages stand on the whole of it (main.tsx): the Maps list is out of sight and lifts nothing while a card has its place.
+      expect(lift()).toBe("276px");
+      // The card closed: what is at the foot is the readout and credits again (nothing to measure here).
+      rerender(<MapFurniture phone covered={false} {...parts} />);
+      expect(lift()).toBe("0px");
+      rerender(<MapFurniture phone covered={false} docked dockRoom={300} {...parts} />);
+      expect(lift()).toBe("276px");
+      unmount();
+      expect(lift()).toBe("");
+    } finally {
+      measured.mockRestore();
+    }
+  });
+
   it("on a phone keeps the search box's list of results above the tools under it", () => {
     render(<MapFurniture phone covered={false} {...parts} />);
     // The head of the column is stacked over the rest: a finger on the end of a result chooses it, not "Show where I am".

@@ -120,6 +120,7 @@ export function MapFurniture({
         setRoom(free >= coordinates + sun ? "all" : sunLine && free >= sun ? "sun" : "none");
       }
       // The insets and gaps of the column: 12 px above the search box, 8 px between rows, 16 px above the sheet (the
+  const dock = useRef<HTMLDivElement>(null);
       // sheet's handle reaches 8 px up, and the credits' "N more" reaches 8 px down to be 44 px to touch).
       latest.current?.({ top: 12 + top + 8, bottom: bottom > 0 ? 16 + bottom + 8 : 16 });
       // Messages (toasts) stand above the readout and the credits as well as the sheet (main.tsx), not over them.
@@ -179,7 +180,7 @@ export function MapFurniture({
           <div className="flex min-h-[56px] flex-1 flex-col">{tools}</div>
           {/* The foot of the map, edge to edge: the credits, then the card in the sheet's place. Never above the
               centre: what does not fit scrolls inside the card, under its title and close button. */}
-          <div className="-mx-[12px] flex min-h-0 shrink flex-col gap-[6px]" style={{ maxHeight: dockRoom }}>
+          <div ref={dock} className="-mx-[12px] flex min-h-0 shrink flex-col gap-[6px]" style={{ maxHeight: dockRoom }}>
             <div className="shrink-0 px-[12px]">{footer}</div>
             <div className="outpost-furniture-dock flex min-h-0 flex-col">{cards}</div>
           </div>
@@ -194,6 +195,23 @@ export function MapFurniture({
           </div>
           <div ref={foot} className="shrink-0">
             {footer}
+  // A card in the sheet's place lifts messages as the sheet does. The Maps list is out of sight then and lifts nothing
+  // (side-panel.tsx), and the readout's lift above is let go, so a message stood on the bar of screens, over the card's
+  // title and its close button (outpost-8q97). It stands on the whole block at the foot: the credits and the card.
+  useLayoutEffect(() => {
+    const block = dock.current;
+    if (!phone || covered || !docked || !block || typeof ResizeObserver === "undefined") return;
+    const report = () =>
+      document.documentElement.style.setProperty("--map-foot-lift", `${Math.round(block.getBoundingClientRect().height)}px`);
+    report();
+    const observer = new ResizeObserver(report);
+    observer.observe(block);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--map-foot-lift");
+    };
+  }, [phone, covered, docked]);
+
           </div>
         </>
       )}
