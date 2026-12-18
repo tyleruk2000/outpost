@@ -5,7 +5,7 @@
  * nDCG@5, success@3, the zero-result rate and p95 time over the set. Results are graded
  * by the patterns in the set, so any library can be measured. Only GET requests are sent.
  *
- *   node scripts/search-eval.mjs [base URL] [--rescore] [--json file]
+ *   node scripts/search-eval.mjs [base URL] [--rescore] [--json file] [--record file | --replay file]
  *
  * --rescore also takes the candidates the server returns for the words that matter
  * (and, when they can be said another way, for that too: "tire pressure" for "tyre
@@ -16,12 +16,17 @@
  * a search that found nothing is taken at its word, as a person would.
  * The fixture library and its numbers are in the server's tests (search-quality.test.ts).
  *
+ * --record (with --rescore) also writes what the server gave for each question (its candidates and how many items
+ * hold each word) to a file; --replay puts a file written so in order with this checkout's scorer and asks no server
+ * at all: a change to the scorer is measured in a second instead of a quarter of an hour of a small server's time.
+ * A change to how a question is read (query.ts) asks for other candidates, so needs recording again.
+ *
  * --reference measures the reference collections instead, as the search screen gets them
  * (scripts/search-eval/reference-stream.mjs): when the first article and the first useful
  * one came, when the search ended, and how good the list shown is; and the time of
  * Outpost's own results asked without them. Searches run one after another, as a person's do.
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { adjusted, adjustFor, intentOf } from "../apps/server/src/modules/search/intent.ts";
 import { alternateQuery, expandQuery, parseQuery, plainQuery, titleWords } from "../apps/server/src/modules/search/query.ts";
 import { inverseFrequency, reasonFor, scoreFields, scoringTerms } from "../apps/server/src/modules/search/score.ts";
@@ -41,6 +46,10 @@ const args = process.argv.slice(2);
 const base = (args.find((arg) => /^https?:/.test(arg)) ?? "http://localhost:8080").replace(/\/$/, "");
 const rescoreToo = args.includes("--rescore");
 const jsonAt = args.includes("--json") ? args[args.indexOf("--json") + 1] : null;
+const recordAt = args.includes("--record") ? args[args.indexOf("--record") + 1] : null;
+const replayAt = args.includes("--replay") ? args[args.indexOf("--replay") + 1] : null;
+/** What the server gave for each question, by question: written by --record, read by --replay. */
+const recorded = replayAt ? JSON.parse(readFileSync(replayAt, "utf8")) : {};
 const PLACES = new Set(["map-feature", "repeater"]);
 
 async function get(path) {
@@ -64,8 +73,13 @@ async function itemsHolding(term) {
   return counted.get(term);
 }
 
-async function rescore(q) {
-  const { parsed } = expandQuery(parseQuery(q));
+/** A question's candidates as the server gives them, how many items there are, and how many hold each word. */
+async function candidatesFor(q, parsed) {
+  if (replayAt) {
+    const kept = recorded[q];
+    if (!kept) throw new Error(`${replayAt} has nothing for “${q}”: record again`);
+    return kept;
+  }
   const { body, ms } = await search(plainQuery(parsed) || q, 60);
   // The same said the other way, and the words a title would hold as this checkout chooses them (what its title
   // search would ask the collections for): their candidates join the first, once each.
@@ -84,18 +98,32 @@ async function rescore(q) {
   }
   const stats = (await get("/api/search/stats")).body;
   const items = Object.values(stats.entities).reduce((sum, n) => sum + n, 0);
+  const holding = {};
+  for (const form of parsed.required.flatMap((term, index) => [term, ...(parsed.alternatives?.[index] ?? [])]))
+    holding[form] = await itemsHolding(form);
+  const kept = { results: body.results, ms, items, holding };
+  if (recordAt) recorded[q] = kept;
+  return kept;
+}
+
+async function rescore(q) {
+  const { parsed } = expandQuery(parseQuery(q));
+  const { results: candidates, ms, items, holding } = await candidatesFor(q, parsed);
+  const held = (form) => {
+    if (holding[form] === undefined) throw new Error(`nothing recorded for the word “${form}” of “${q}”: record again`);
+    return holding[form];
+  };
   // A term said several ways is as common as its commonest way.
-  const weights = await Promise.all(
-    parsed.required.map(async (term, index) =>
-      Math.max(...(await Promise.all([term, ...(parsed.alternatives?.[index] ?? [])].map((form) => itemsHolding(form))))),
-    ),
-  );
+  const weights = parsed.required.map((term, index) => Math.max(...[term, ...(parsed.alternatives?.[index] ?? [])].map(held)));
   const terms = scoringTerms(parsed, (_, index) => (parsed.required.length < 2 ? 1 : inverseFrequency(items, weights[index])));
+  // As the server reads the question (service.ts `intentFor`).
   const intent = intentOf({
     words: parsed.required.flatMap((term, index) => [term, ...(parsed.alternatives?.[index] ?? [])]),
     ignored: parsed.ignored ?? [],
+    practical: parsed.practical,
+    typed: parsed.required,
   });
-  const results = body.results
+  const results = candidates
     .filter((result) => !PLACES.has(result.kind))
     .map((result) => {
       const text = resultText(result);
@@ -135,6 +163,17 @@ if (args.includes("--reference")) {
   if (jsonAt) writeFileSync(jsonAt, JSON.stringify({ reference: rows, ownMs: own, ownServerMs: ownServer }, null, 1));
   process.exit(0);
 }
+if (replayAt) {
+  // No server: the recorded candidates in this checkout's order, and nothing to compare them with but themselves.
+  const runs = [];
+  for (const query of queries) runs.push({ query, ...(await rescore(query.q)) });
+  const replayed = rows(runs);
+  console.log(formatTable(replayed));
+  console.log(`\n${formatSummary(`${replayAt}, recorded candidates in this checkout's order`, summarise(replayed))}`);
+  console.log(bySet(`${replayAt}, this checkout's order`, replayed));
+  if (jsonAt) writeFileSync(jsonAt, JSON.stringify({ before: null, after: replayed }, null, 1));
+  process.exit(0);
+}
 const before = [];
 const after = [];
 for (const query of queries) {
@@ -145,6 +184,7 @@ for (const query of queries) {
   process.stderr.write(".");
 }
 process.stderr.write("\n");
+if (recordAt) writeFileSync(recordAt, JSON.stringify(recorded));
 
 /** The best grades to be had: all that either run found. */
 function rows(runs, others = []) {
@@ -183,12 +223,13 @@ const now = rows(before, after);
 console.log(formatTable(now));
 console.log(`\n${formatSummary(`${base}, as it ranks`, summarise(now))}`);
 /** The everyday searches and the first household questions (queries.json `sets`), apart. */
-const bySet = (label, list) =>
-  [
+function bySet(label, list) {
+  return [
     formatSummary(`${label}, everyday searches`, summarise(list.filter((row) => row.sets.includes("everyday")))),
     formatSummary(`${label}, household questions`, summarise(list.filter((row) => !row.sets.length || row.sets.includes("household")))),
     formatSummary(`${label}, persona questions`, summarise(list.filter((row) => row.sets.includes("persona")))),
   ].join("\n");
+}
 if (rescoreToo) {
   const next = rows(after, before);
   console.log(`\n${formatTable(next)}`);

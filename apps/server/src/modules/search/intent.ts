@@ -43,6 +43,15 @@ export const OTHER_SUBJECT = 0.9;
  * condition is about that one. Only articles: a first aid manual's title never names the question.
  */
 export const NAMES_ANOTHER = 0.85;
+/**
+ * What a result keeps of its score when a medical question asks what to do, and the result is no medical source and
+ * names nothing the question is about in its title. Asked "what to do for a burn", a person's note on an orbit's
+ * "post-burn cleanup" came first on a real library: one word of the question in a heading, the best match the words
+ * can make of a question with one word that matters. Nothing but its title says what a note is about, so a title
+ * naming the injury keeps it whole ("Burns: what we do"), as does a medical source or a collection for the whole
+ * household. A result already lowered for its collection's subject is not lowered twice.
+ */
+export const NOT_A_MEDICAL_SOURCE = 0.9;
 /** Subjects every household question may belong to: a collection about one of them is never off the subject. */
 const EVERY_SUBJECT = new Set(["preparedness", "outdoors", "repair", "water"]);
 const subjectStems = TOPICS.map((topic) => new Set(topic.query.split(" ").map((word) => stem(word))));
@@ -146,8 +155,14 @@ const ENCYCLOPAEDIA = /\b(wikipedia|wikimed|encyclopa?edias?)\b/i;
  * ("what to do for a burn", "treat a snake bite", "how to change a car battery"): its article on a burn says what a
  * burn is, and a first aid manual what to do. Every burn article's title holds "burn", as "Ken Burns" does, and came
  * before the first aid manual.
+ *
+ * 0.88, not 0.9: a question with one word that matters gives an article titled for it 0.94 and a manual with the word
+ * in its text 0.80, which being a favoured first aid source lifts to 0.83. At 0.9 the article keeps 0.85 and still
+ * leads, as "Friction burn", "Low-temperature burn" and "Radiation burn" did on a real library (18 December 2026); at
+ * 0.88 it keeps 0.83 and comes just after. Tried on that library's recorded candidates for the 165 evaluation
+ * questions: 0.88 and 0.85 change nothing for the worse, 0.8 does (scripts/search-eval.mjs --replay).
  */
-export const SAYS_WHAT_IT_IS = 0.9;
+export const SAYS_WHAT_IT_IS = 0.88;
 const HOW_TO_SOURCE =
   /\b(questions and answers|q&a|stack ?exchange|manuals?|handbooks?|guides?|how[- ]to|wikihow|instructions|instructables|ifixit)\b/i;
 const VEHICLE_SOURCE = /\b(motor|vehicles?|mechanics?|cars?|automotive|driving|highway code)\b/i;
@@ -254,6 +269,12 @@ function offSubject(intent: Intent, collection: string | null): boolean {
   return !about.some((id) => intent.subjects!.has(id));
 }
 
+/** True when `collection` is for the whole household (preparedness, outdoors, repair, water): about every question. */
+function forEveryQuestion(collection: string | null): boolean {
+  if (!collection) return false;
+  return TOPICS.some((topic) => EVERY_SUBJECT.has(topic.id) && topic.archive.test(collection.toLowerCase()));
+}
+
 /**
  * Asked how to do something or what to do (`Intent.practical`), whatever the subject, an encyclopaedia's article says
  * what the thing is (`SAYS_WHAT_IT_IS`): its title naming the thing does not make it the answer, and for an injury or
@@ -301,19 +322,26 @@ export function adjustFor(intent: Intent, source: IntentSource): IntentAdjustmen
   const notes = kinds.length > 0 ? [`favoured: ${kinds[0]}`] : [];
   let factor = Math.min(MOST_FAVOUR, favour);
   const shown = `${source.title} \n ${source.collection ?? ""} \n ${source.text ?? ""}`;
+  const namesIt = () =>
+    source.title
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}]+/u)
+      .some((word) => intent.about!.has(stem(word)));
   if (offSubject(intent, source.collection)) {
     factor *= OTHER_SUBJECT;
     notes.push("on another subject");
-  }
-  if (
-    trusted &&
-    source.article &&
+  } else if (
+    intent.medical &&
+    intent.practical &&
     intent.about?.size &&
-    !source.title
-      .toLowerCase()
-      .split(/[^\p{L}\p{N}]+/u)
-      .some((word) => intent.about!.has(stem(word)))
+    !MEDICAL_SOURCE.test(kind) &&
+    !forEveryQuestion(source.collection) &&
+    !namesIt()
   ) {
+    factor *= NOT_A_MEDICAL_SOURCE;
+    notes.push("not a medical source");
+  }
+  if (trusted && source.article && intent.about?.size && !namesIt()) {
     factor *= NAMES_ANOTHER;
     notes.push("about something else");
   }

@@ -7,7 +7,16 @@
 import { type EmergencyPlanInput, emptyPlanBody, type PlanBody } from "@outpost/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { collapseSameTitles, sameTitleKey } from "../src/modules/search/cards.ts";
-import { adjusted, adjustFor, intentOf, MOST_FAVOUR, NAMES_ANOTHER, OTHER_SENSE, OTHER_SUBJECT } from "../src/modules/search/intent.ts";
+import {
+  adjusted,
+  adjustFor,
+  intentOf,
+  MOST_FAVOUR,
+  NAMES_ANOTHER,
+  NOT_A_MEDICAL_SOURCE,
+  OTHER_SENSE,
+  OTHER_SUBJECT,
+} from "../src/modules/search/intent.ts";
 import { createOwners } from "../src/modules/search/owners.ts";
 import { expandQuery, parseQuery } from "../src/modules/search/query.ts";
 import { reasonFor, scoreFields, scoringTerms } from "../src/modules/search/score.ts";
@@ -117,6 +126,36 @@ describe("the kind of question", () => {
       article: true,
     });
     expect(garage.notes).toEqual(["favoured: vehicle source"]);
+  });
+
+  it("lowers what is no medical source and is not named for it, asked what to do about an injury", () => {
+    const burn = intent("what to do for a burn");
+    // A note with the word in a heading and nothing else to say what it is about (seen first on a real library).
+    const orbit = adjustFor(burn, { title: "Autopilot Accuracy Campaign — Can We Hit 1 km Everywhere?", collection: null, tags: [] });
+    expect(orbit.factor).toBe(NOT_A_MEDICAL_SOURCE);
+    expect(orbit.notes).toEqual(["not a medical source"]);
+    expect(adjustFor(burn, { title: "Chemistry, Volume 2", collection: "Science and education", tags: [] }).factor).toBe(
+      NOT_A_MEDICAL_SOURCE,
+    );
+    // Named for it, the person's own page is whole: nothing else says what a note is about.
+    expect(adjustFor(burn, { title: "Burns: what we do", collection: null, tags: [] }).factor).toBe(1);
+    expect(
+      adjustFor(burn, { title: "Scalds in the kitchen", collection: "Cooking Q&A (Seasoned Advice)", tags: [], article: true }).notes,
+    ).not.toContain("not a medical source");
+    // A medical source is favoured as before, by its title, its tag or its collection.
+    expect(adjustFor(burn, { title: "First aid notes", collection: null, tags: [] }).factor).toBeGreaterThan(1);
+    expect(adjustFor(burn, { title: "Camping list", collection: null, tags: ["first aid"] }).factor).toBeGreaterThan(1);
+    expect(adjustFor(burn, { title: "Basic Emergency Care", collection: "Medicine and first aid", tags: [] }).factor).toBeGreaterThan(1);
+    // A collection for the whole household is about every question.
+    expect(adjustFor(burn, { title: "Are You Ready?", collection: "Disaster preparedness", tags: [] }).factor).toBe(1);
+    // Lowered for its collection's subject already: not twice.
+    const radio = adjustFor(burn, { title: "Operating procedures", collection: "Radio communications", tags: [] });
+    expect(radio.notes).not.toContain("not a medical source");
+    expect(radio.factor).toBeGreaterThanOrEqual(OTHER_SUBJECT);
+    // Only a question that asks what to do: "burn" alone, or what a burn is, is asked of every source alike.
+    expect(adjustFor(intent("burn"), { title: "Autopilot Accuracy Campaign", collection: null, tags: [] }).factor).toBe(1);
+    // And only a medical one: a note is as good a place as any for how to change a tyre.
+    expect(adjustFor(intent("how to change a tyre"), { title: "Garage jobs", collection: null, tags: [] }).factor).toBe(1);
   });
 
   it("lowers a collection plainly about another subject, but never one for the whole household", () => {

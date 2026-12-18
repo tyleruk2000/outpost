@@ -46,6 +46,19 @@ little less, and says "on another subject": a radio manual for "car battery flat
 forum for "first aid kit list". Collections for the whole household (preparedness, the
 outdoors, repairs, water) are never another subject.
 
+Asked how to do something or what to do ("what to do for a burn", "treat a snake bite"),
+an encyclopaedia's article counts a little less, and says "says what it is, not what to
+do": its article on a burn tells you what a burn is, and a first aid manual what to do
+about one. Asked what something is, how it works or how long it takes, an encyclopaedia is
+judged as any other source.
+
+When such a question is a medical one, a result that is no medical source and names
+nothing the question is about in its title also counts a little less, and says "not a
+medical source": a note of your own with "burn" in a heading about something else, or a
+chemistry handbook. A page of yours named for it ("Burns: what we do") is left whole,
+since its title is all that says what a note is about, and so is anything tagged or filed
+as first aid or medicine.
+
 Some words have a medical sense and another. "Bleeding", "shock", "stroke" and "strain" are
 taken as medical unless the question names the other sense: "bleeding gums" and "person in
 shock" are medical, "bleed the radiator", "shock absorber" and "electric shock" are not.
