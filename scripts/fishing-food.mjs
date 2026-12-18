@@ -121,7 +121,7 @@ function bestRaw(foods) {
 // ---------- edibility and safety notes: judgement, in edibility.json ----------
 
 /** The order the notes are said in. */
-const NOTES = ["ciguatera", "mercury", "roe", "parasites"];
+const NOTES = ["ciguatera", "ciguatera-related", "mercury", "roe", "parasites"];
 
 /**
  * Who each safety note is for, from edibility.json: species by name, "genus:<Genus>" or "family:<Family>" for every

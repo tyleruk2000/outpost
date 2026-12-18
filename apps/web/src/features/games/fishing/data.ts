@@ -104,8 +104,9 @@ export interface TackleItem {
 
 /** A safety note on eating a fish: why it is not eaten, or eaten with care. */
 /** A safety note on eating a fish. Conservation is not one: that is the fish's IUCN status, said on its own. */
-export type FoodNote = "ciguatera" | "mercury" | "roe" | "parasites";
-export const FOOD_NOTES: readonly FoodNote[] = ["ciguatera", "mercury", "roe", "parasites"];
+/** `ciguatera-related` is this project's own judgement: no authority read names the fish, only its close relatives. */
+export type FoodNote = "ciguatera" | "ciguatera-related" | "mercury" | "roe" | "parasites";
+export const FOOD_NOTES: readonly FoodNote[] = ["ciguatera", "ciguatera-related", "mercury", "roe", "parasites"];
 
 /**
  * A fish as food (`data/food.json`): kcal per 100 g of raw flesh from USDA FoodData Central where it lists the

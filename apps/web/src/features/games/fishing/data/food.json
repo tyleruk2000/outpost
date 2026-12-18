@@ -1110,7 +1110,7 @@
     "gnathanodon-speciosus": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": ["ciguatera-related"]
     },
     "oncorhynchus-aguabonita": {
       "food": null,
@@ -1289,7 +1289,7 @@
     "seriola-quinqueradiata": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": ["ciguatera-related"]
     },
     "tribolodon-hakonensis": {
       "food": null,
@@ -1619,7 +1619,7 @@
     "lutjanus-analis": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": ["ciguatera-related"]
     },
     "scomberomorus-commerson": {
       "food": null,
@@ -2070,7 +2070,7 @@
     "seriola-hippos": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": ["ciguatera-related"]
     },
     "lithognathus-mormyrus": {
       "food": null,

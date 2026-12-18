@@ -155,8 +155,9 @@
       "genus:Lethrinus",
       "genus:Caranx",
       "genus:Aprion",
-      "genus:Seriola",
-      "Golden trevally",
+      "Greater amberjack",
+      "Almaco jack",
+      "Yellowtail amberjack",
       "Great barracuda",
       "Hogfish",
       "Rainbow runner",
@@ -166,9 +167,9 @@
       "Cubera snapper",
       "Grey snapper",
       "Emperor red snapper",
-      "Yellowtail snapper",
-      "Mutton snapper"
+      "Yellowtail snapper"
     ],
+    "ciguatera-related": ["Samsonfish", "Japanese amberjack", "Golden trevally", "Mutton snapper"],
     "mercury": [
       "@sharks",
       "@billfish",

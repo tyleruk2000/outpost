@@ -224,6 +224,8 @@ const EAT_WORDS: Record<"yes" | "seldom", string> = { yes: "Eaten.", seldom: "No
 export const FOOD_NOTE_WORDS: Record<FoodNote, string> = {
   ciguatera:
     "Some reef and coastal predators can carry ciguatera, a toxin from tiny reef algae that cooking does not destroy; where it occurs, local health advice says which fish, places and sizes to avoid.",
+  "ciguatera-related":
+    "Fish closely related to this one are known to carry ciguatera, a toxin from tiny reef algae that cooking does not destroy. None of the health authorities read for this game names this fish itself, so this caution is the game's own judgement; where ciguatera occurs, local health advice says which fish, places and sizes to avoid.",
   mercury:
     "A big, long-lived predator holds more mercury: health advice in many countries limits how often to eat it, especially for children and in pregnancy.",
   roe: "Its roe (eggs) is poisonous, cooked or not, and is not eaten.",

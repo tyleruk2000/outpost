@@ -463,7 +463,8 @@ what the rules do: sooner at dawn and dusk (as for every fish), at the depth its
 less often where people brought it, and less often for a big fish. **As food** says whether
 it is commonly eaten or not usually eaten (or nothing, where that is not sure), with plain safety
 notes that each say what the caution is and defer to local health advice: ciguatera in named reef
-predators, mercury in big predators (sharks, swordfish, marlins, tilefish, king mackerel and the
+predators (four fish noted on the game's own judgement, because close relatives carry it, say so),
+mercury in big predators (sharks, swordfish, marlins, tilefish, king mackerel and the
 big tunas), parasites if eaten raw or undercooked (fish of fresh water, and trout and salmon), and
 poisonous roe (barbel, gars, cabezon). Conservation is said apart, from the IUCN status: a
 threatened fish's page says many places limit or ban taking it, and to check the local rules. For

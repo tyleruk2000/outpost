@@ -332,7 +332,7 @@ const Food = z
             .refine((value) => (value.match === "synonym") === (value.synonym !== null), "a synonym match says which kind")
             .nullable(),
           eat: z.enum(["yes", "seldom"]).nullable(),
-          notes: z.array(z.enum(["ciguatera", "mercury", "roe", "parasites"])),
+          notes: z.array(z.enum(["ciguatera", "ciguatera-related", "mercury", "roe", "parasites"])),
         })
         .strict(),
     ),
@@ -442,7 +442,7 @@ describe("food.json", () => {
   });
 
   it("gives each safety note to every genus, family and species its written rule in SOURCES.md names", () => {
-    for (const note of ["ciguatera", "mercury", "roe", "parasites"]) {
+    for (const note of ["ciguatera", "ciguatera-related", "mercury", "roe", "parasites"]) {
       const rule = sourcesText.split("\n").find((line) => line.startsWith(`- \`${note}\``));
       expect(rule, `SOURCES.md has no rule for ${note}`).toBeDefined();
       const names = [...rule!.matchAll(/\*([A-Z][a-z]+(?: [a-z]+)?)\*/g)].map(([, name]) => name!);
@@ -488,14 +488,27 @@ describe("food.json", () => {
       "Narrow-barred Spanish mackerel",
       "King mackerel",
       "Yellowtail amberjack",
-      "Samsonfish",
-      "Japanese amberjack",
-      "Golden trevally",
+      "Greater amberjack",
+      "Almaco jack",
       "Blue runner",
       "Rainbow runner",
       "Grey snapper",
     ])
       expect(byName(name).notes, name).toContain("ciguatera");
+  });
+
+  it("says apart the fish noted for ciguatera on this project's own judgement, which no authority read names", () => {
+    const judged = ["Samsonfish", "Japanese amberjack", "Golden trevally", "Mutton snapper"];
+    for (const name of judged) {
+      expect(byName(name).notes, name).toContain("ciguatera-related");
+      // Never both: the cited note says more than the sources do for these.
+      expect(byName(name).notes, name).not.toContain("ciguatera");
+    }
+    const withNote = parsed.filter((each) => foodData.species[each.id]!.notes.includes("ciguatera-related")).map((each) => each.name);
+    expect(withNote.sort()).toEqual([...judged].sort());
+    const rule = sourcesText.split("\n").find((line) => line.startsWith("- `ciguatera-related`"))!;
+    expect(rule).toMatch(/this project's own judgement/);
+    expect(sourcesText.split("\n").find((line) => line.startsWith("- `ciguatera`"))).not.toMatch(/judgement/);
   });
 
   it("names in its judgement only species and groups that are in the data", () => {

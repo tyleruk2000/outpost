@@ -986,6 +986,9 @@ describe("Fishing, for learning", () => {
     // Ciguatera is said no more strongly than the sources: some reef and coastal predators, not all large ones.
     expect(FOOD_NOTE_WORDS.ciguatera).toMatch(/^Some reef and coastal predators can carry ciguatera/);
     expect(FOOD_NOTE_WORDS.ciguatera).not.toMatch(/Large reef predators/);
+    // A caution that rests on the game's own judgement says so, and does not claim the fish itself is named.
+    expect(FOOD_NOTE_WORDS["ciguatera-related"]).toMatch(/^Fish closely related to this one are known to carry ciguatera/);
+    expect(FOOD_NOTE_WORDS["ciguatera-related"]).toMatch(/the game's own judgement/);
   });
 
   it("links a fish's page to what this Outpost's library holds on it", async () => {
