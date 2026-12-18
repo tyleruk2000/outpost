@@ -210,7 +210,8 @@ answers line of sight only, and the card says so.
 ### How quickly
 
 A new point takes longer than another height at the same one, since the ground is read out to
-100 km (about 0.6 s on a laptop; not yet timed on a Raspberry Pi).
+100 km (about 0.6 s on a laptop; 2.3 s on a Raspberry Pi 5, and a quarter of a second for
+another height there).
 A bar on the card fills as it goes, and the range is drawn out to 25 km first, then
 50 km, then all of it. Other heights, or another radio, at the same point come back quickly: the ground is kept.
 While they are worked out, the last answer stays on the map, faded. Heights are asked for once

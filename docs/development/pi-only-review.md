@@ -45,8 +45,8 @@ is capped ([deployment.md](../deployment.md#raspberry-pi-4-and-5)).
 | Reading documents (text extraction) | Works, unmeasured (bounded) | Workers with a 1 GB heap each (`documents/extract-host.ts:17`). Since 28 Nov a PDF is read in pieces as its pages need them (`documents/pdf-source.ts`): a scan's pictures are not read at all for its text. The PDFs being read at once, here and by OCR, hold at most 512 MB between them by their sizes; one that would go past waits, with "Waiting for memory" on its task (`documents/pdf-budget.ts`). **Documents processed at once** defaults to 1 on every computer (`settings/service.ts:25`) and goes to 8; at more than 1 the budget and the memory check still apply. | M8 | Done in code (jk7k); measure M8. |
 | Downloads | Works, unmeasured (bounded) | Default 2 at once, up to 8 (`settings/service.ts:16`); checksums streamed in 1 MB pieces (`core/hashing.ts`); 16 file threads so a stalled NAS does not stop the map (`core/threadpool.ts:13`). | — | None. |
 | Map data: country files, nearby places, reference layers | Works, unmeasured | The PBF reader's memory grows with what matched, not with the file (`layers/adapters/pbf.ts:13`); Ohio took 650 MB on a Mac. [reference-layers.md](../reference-layers.md) had "a few minutes on a Raspberry Pi" with nothing behind it. A whole country's food and supplies (the United States, 12.3 GB) is untried anywhere. | M9 | Guide now says untimed (this review). |
-| OS place names for Great Britain | Works, unmeasured | 103 MB, 519 MB in the database; "five to ten minutes on a Pi" in [map-places.md](../map-places.md) had nothing behind it; search speed on a Pi is unmeasured. | M10 | Guide now says untimed (this review). |
-| Radio range and line of sight | Works, unmeasured | About 0.6 s for a new point on a laptop (commit 1ff843c); [map-sun-and-radio.md](../map-sun-and-radio.md) and [radio.md](../radio.md) said "a second or two on a Raspberry Pi". | M11 | Guides now say untimed (this review). |
+| OS place names for Great Britain | Works, unmeasured | 103 MB, 519 MB in the database; "five to ten minutes on a Pi" in [map-places.md](../map-places.md) had nothing behind it; search speed on a Pi was unmeasured. | M10 | Searches measured 18 Dec (0.02 to 0.29 s on a Pi 5); the time to read the names in is still untimed, and the guide says so. |
+| Radio range and line of sight | Works, unmeasured | About 0.6 s for a new point on a laptop (commit 1ff843c); [map-sun-and-radio.md](../map-sun-and-radio.md) and [radio.md](../radio.md) said "a second or two on a Raspberry Pi". | M11 | Measured 18 Dec: 2.3 s for a new point on a Pi 5, 0.25 s for another height; the guides say so. |
 | HF propagation: P.533 engine built on the device | Works on a Pi | Compiled by a job on the device, about 860 MB free, 25 s on a Pi 5 on a fast line ([hf-propagation.md](../hf-propagation.md)); `scripts/build-p533-engine.mjs` is the optional alternative. | — | None. |
 | Satellite imagery | Works, unmeasured | The encoder was tried only on macOS arm64 ([testing-status.md](../testing-status.md)). | M12 | None until measured. |
 | Kiwix reference collections | Works, unmeasured | kiwix-serve reads archives in place, capped at 512 MB when the cgroup is on; search on the owner's Pi asked its collections during the search tuning. Reading a collection from a NAS share on a Pi is untried ([testing-status.md](../testing-status.md)). | M15 | None until measured. |
@@ -103,8 +103,17 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
 - [ ] **M10. OS place names.** Add Great Britain's OS place names under **Offline maps**: record the
   time to read them, then the time of ten searches on the map ("SY23 3", "Box Hill",
   "Afon Rheidol").
-- [ ] **M11. Radio range.** On the map, a radio range at a new point with terrain
+  *Searches measured 18 December 2026 on a Pi 5 (8 GB) with OS place names and the United
+  Kingdom's street names installed, one request each, timed from the same network: "SY23 3"
+  0.11 s, "Box Hill" 0.04 s, "Afon Rheidol" 0.07 s, "Leatherhead" 0.02 s, "Ben Nevis"
+  0.04 s, "KT22 8" 0.09 s, "High Street" 0.29 s, "Olney" 0.05 s, "Snowdon" 0.03 s, "Loch
+  Ness" 0.02 s. The time to read the names in is still to be taken: they were already
+  installed.*
+- [x] **M11. Radio range.** On the map, a radio range at a new point with terrain
   installed: time to the full range, then another height at the same point.
+  *Measured 18 December 2026 on a Pi 5 (8 GB), timed from the same network: Box Hill with
+  a 10 m aerial 2.3 s to the full range; a 25 m aerial at the same point 0.25 s; the first
+  asked again 0.03 s; a second new point (Leith Hill) 0.7 s.*
 - [ ] **M12. Satellite imagery.** Download a small imagery area (a town) and record the
   time of its encoding step on **Downloads and tasks**.
 - [ ] **M13. Heavy jobs together.** On a 4 GB board with the memory cgroup on: start a
