@@ -137,6 +137,8 @@ export function BackupSection() {
         id="backup"
         title="Backup"
         description="Notes, tags, saved places, settings and the library index. Collections, maps and original documents stay where they are stored and are not copied."
+        // Whether this device may download and restore changes what is said and offered.
+        loading={access.isPending}
       >
         <SettingRow
           label="Save a backup"

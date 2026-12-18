@@ -130,7 +130,12 @@ the quick search's "Go to" and the "g then a letter" shortcuts are drawn from it
 - **Give it `keywords`** people use ("food" for Supplies), and add a line to the table
   in `components/command-palette-words.test.ts`.
 - **A Settings section** is an entry of `settingsSections`, opened as
-  `/settings#<id>`.
+  `/settings#<id>`. Settings is drawn from the top down: a section is drawn once those
+  above it have filled in, so that nothing grows above what a person is reading
+  (`features/settings/section-order.tsx`). A `Skeleton` in a section says it is still
+  loading; a part that draws nothing until its answer is in says so with
+  `useStillLoading`, or the section's `loading`. `e2e/tests/settings-steady.ts` holds
+  every section still through a slow cold load.
 
 `components/nav.test.tsx` fails on a parameterless route in neither list or an entry
 with no route. `e2e/tests/every-screen*.spec.ts` press from Home to every screen at

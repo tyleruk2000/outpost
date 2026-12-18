@@ -6,6 +6,7 @@
 import type { HttpsStatus } from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { useStillLoading } from "@/components/ui/misc";
 import { addressesFor } from "@/features/contacts/phones-page";
 import { encodeQr } from "@/features/qr/encoder";
 import { CodePicture } from "@/features/qr/qr-output";
@@ -17,6 +18,8 @@ export function PhoneAddress({ origin = window.location.origin }: { origin?: str
   const best = addressesFor(https.data, origin, "/")[0]?.url ?? null;
   const code = useMemo(() => (best ? encodeQr(best, { ecLevel: "M" }) : null), [best]);
 
+  // Nothing stands for it until then, so it says that it is still to come: in Settings the sections below wait for it.
+  useStillLoading(https.isPending);
   if (https.isPending) return null;
   if (!best || !code) {
     return (

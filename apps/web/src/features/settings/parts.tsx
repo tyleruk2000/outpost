@@ -1,25 +1,76 @@
 import { SETUP_GUIDE_PATH } from "@outpost/shared";
 import { ChevronRight, CircleAlert } from "lucide-react";
-import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Notice } from "@/components/page";
 import { Input } from "@/components/ui/input";
+import { StillLoading } from "@/components/ui/misc";
+import { PATIENCE_MS, SectionOrderContext } from "./section-order";
 
 export function SettingsSection({
   id,
   title,
   description,
+  loading = false,
   children,
 }: {
   id: string;
   title: string;
   description?: ReactNode;
+  /**
+   * That something which decides the section's size has not been answered yet, where no `Skeleton` inside the
+   * section already says so (a part drawn only once its answer is in). The sections below wait for it.
+   */
+  loading?: boolean;
   children: ReactNode;
 }) {
+  // On the Settings screen a section is drawn once those above it have filled in, and says here whether it has
+  // itself: see section-order.tsx. How many things inside it are still loading is counted as they come and go.
+  const order = useContext(SectionOrderContext);
+  // The two functions stay the same for as long as the screen is open; only `shown` changes.
+  const report = order?.report;
+  const leave = order?.leave;
+  const marks = useRef(0);
+  const patience = useRef<number | undefined>(undefined);
+  const waitedLongEnough = useRef(false);
+  const gone = useRef(false);
+  const tell = useCallback(() => {
+    if (!gone.current) report?.(id, marks.current > 0 && !waitedLongEnough.current);
+  }, [report, id]);
+  const mark = useCallback(() => {
+    marks.current += 1;
+    if (marks.current === 1) {
+      patience.current = window.setTimeout(() => {
+        waitedLongEnough.current = true;
+        tell();
+      }, PATIENCE_MS);
+    }
+    tell();
+    return () => {
+      marks.current -= 1;
+      if (marks.current === 0) {
+        window.clearTimeout(patience.current);
+        waitedLongEnough.current = false;
+      }
+      tell();
+    };
+  }, [tell]);
+  useLayoutEffect(() => (loading ? mark() : undefined), [loading, mark]);
+  // After everything inside it has been counted (their effects run first), and again if the screen changes.
+  useLayoutEffect(() => {
+    gone.current = false;
+    tell();
+    return () => {
+      gone.current = true;
+      leave?.(id);
+    };
+  }, [leave, id, tell]);
+
   return (
     <section
       id={id}
       aria-labelledby={`${id}-title`}
+      hidden={order ? !order.shown.has(id) : undefined}
       // Reached at /settings#id: on a phone it comes to rest just below the top bar, by the page's scroll padding (base.css).
       className="@container border-t border-border py-8 first:border-t-0 first:pt-0"
     >
@@ -32,7 +83,9 @@ export function SettingsSection({
           </h2>
           {description ? <p className="mt-1 text-small text-ink-muted">{description}</p> : null}
         </div>
-        <div className="grid max-w-[40rem] grid-cols-[minmax(0,1fr)] gap-5">{children}</div>
+        <div className="grid max-w-[40rem] grid-cols-[minmax(0,1fr)] gap-5">
+          <StillLoading.Provider value={mark}>{children}</StillLoading.Provider>
+        </div>
       </div>
     </section>
   );

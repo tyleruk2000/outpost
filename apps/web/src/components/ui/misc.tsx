@@ -11,7 +11,7 @@ import {
   ToggleGroup as TogglePrimitive,
   Tooltip as TooltipPrimitive,
 } from "radix-ui";
-import { type ComponentProps, type ReactNode, useId, useRef } from "react";
+import { type ComponentProps, createContext, type ReactNode, useContext, useId, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { bodySized } from "./input";
 import { floating } from "./menu";
@@ -443,7 +443,22 @@ export function Kbd({ className, ...props }: ComponentProps<"kbd">) {
   );
 }
 
+/**
+ * How something still loading says so to whatever holds it: called when the loading starts, and what it gives back
+ * is called when it is over. A section of Settings provides it, and keeps the sections below it out of sight until
+ * nothing inside it is loading, so that they do not move when it fills in (features/settings/section-order.tsx).
+ * Nothing provides it anywhere else.
+ */
+export const StillLoading = createContext<(() => () => void) | null>(null);
+
+/** Says that something is still loading where no skeleton stands for it (a part that is simply absent until then). */
+export function useStillLoading(loading: boolean): void {
+  const mark = useContext(StillLoading);
+  useLayoutEffect(() => (loading && mark ? mark() : undefined), [loading, mark]);
+}
+
 /** A shape that stands for content still loading. Its shimmer stops after a few seconds (the `skeleton` rule). */
 export function Skeleton({ className, ...props }: ComponentProps<"div">) {
+  useStillLoading(true);
   return <div aria-hidden className={cn("skeleton h-4", className)} {...props} />;
 }

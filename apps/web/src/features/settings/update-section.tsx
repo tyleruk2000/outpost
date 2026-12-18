@@ -121,6 +121,8 @@ export function UpdateSection() {
       id="updates"
       title="Updates"
       description="A newer version from the release page, or from a release file for a house with no internet. Each is checked against Outpost's release key before anything is installed."
+      // Release files found on storage are offered in a list once they have been looked for.
+      loading={files.isLoading}
     >
       {status.isPending ? (
         <div className="grid gap-3" aria-busy>

@@ -24,8 +24,9 @@ import { ClockSetting } from "./clock-setting";
 import { ExportSection } from "./export-section";
 import { HeightSetting } from "./height-setting";
 import { HttpsSection } from "./https-section";
-import { NumberSetting, SettingFailureContext, SettingRow, SettingsSection, TextSetting } from "./parts";
+import { NumberSetting, type SettingFailure, SettingFailureContext, SettingRow, SettingsSection, TextSetting } from "./parts";
 import { FACE_OPTIONS, SPACING_OPTIONS } from "./reading-text";
+import { type SectionOrder, SectionOrderContext, useSectionOrder } from "./section-order";
 import { SemanticSection } from "./semantic-section";
 import { TextSizeSetting } from "./text-size-setting";
 import { ToolsSection } from "./tools-section";
@@ -75,6 +76,15 @@ const GROUPS = settingsGroups.map((group) => ({
   items: settingsSections.filter((section) => section.inContents && section.group === group.id),
 }));
 
+/** What every section is given: the setting the server last refused, and the order the sections are drawn in. */
+function Provided({ failure, order, children }: { failure: SettingFailure | null; order: SectionOrder; children: ReactNode }) {
+  return (
+    <SettingFailureContext.Provider value={failure}>
+      <SectionOrderContext.Provider value={order}>{children}</SectionOrderContext.Provider>
+    </SettingFailureContext.Provider>
+  );
+}
+
 export default function SettingsPage() {
   const settings = useSettings();
   const system = useSystem();
@@ -91,23 +101,38 @@ export default function SettingsPage() {
   const s = settings.data;
   const info = system.data;
 
+  // The sections are drawn from the top down, each once those above it have filled in, so that nothing above a
+  // section that is on the page changes size while the screen loads (section-order.tsx).
+  const { order, waiting } = useSectionOrder();
+
   // A link such as /settings#backup (the quick search's "Settings: Backup") lands on that section once it has been
-  // drawn, and stays on it while the sections above it fill in, until the person scrolls or presses a key.
+  // drawn, which is once the sections above it have filled in, and stays on it for a moment more in case one of them
+  // was too slow to be waited for, until the person scrolls or presses a key.
   const { hash } = useLocation();
   const drawn = settings.isSuccess;
   useEffect(() => {
     if (!hash || !drawn) return;
-    const land = () => document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: "start" });
+    const id = decodeURIComponent(hash.slice(1));
+    let done: number | undefined;
+    let watch: ResizeObserver | undefined;
+    const stop = () => {
+      watch?.disconnect();
+      window.clearTimeout(done);
+    };
+    const land = () => {
+      const target = document.getElementById(id);
+      // Still out of sight, in a section waiting for those above it: landed on when it is drawn, which makes the page longer.
+      if (!target || target.closest("[hidden]")) return;
+      target.scrollIntoView({ block: "start" });
+      done ??= window.setTimeout(stop, 2000);
+    };
     land();
     if (typeof ResizeObserver === "undefined") return;
-    const watch = new ResizeObserver(land);
+    watch = new ResizeObserver(land);
     watch.observe(document.getElementById("content") ?? document.body);
-    const stop = () => watch.disconnect();
-    const done = window.setTimeout(stop, 2000);
     const leave = ["wheel", "touchstart", "keydown"] as const;
     for (const event of leave) window.addEventListener(event, stop, { once: true, passive: true });
     return () => {
-      window.clearTimeout(done);
       stop();
       for (const event of leave) window.removeEventListener(event, stop);
     };
@@ -119,6 +144,8 @@ export default function SettingsPage() {
       id="access"
       title="Who can use this library"
       description="Set when the server starts, not from this screen, so that nobody on the network can open Outpost up from a browser."
+      // What is said here, and whether the address for phones is shown, depend on both answers.
+      loading={system.isPending || access.isPending}
     >
       <dl>
         <Fact label="Reachable from" value={info?.lanAccess ? "Every device on your local network" : "This device only"} />
@@ -146,7 +173,7 @@ export default function SettingsPage() {
   );
 
   return (
-    <SettingFailureContext.Provider value={failure}>
+    <Provided failure={failure} order={order}>
       <Page>
         <PageHeader
           title="Settings"
@@ -194,13 +221,7 @@ export default function SettingsPage() {
           <HeightSetting />
         </SettingsSection>
 
-        {settings.isPending ? (
-          <div className="grid gap-4 border-t border-border py-8" aria-busy>
-            <Skeleton className="h-10" />
-            <Skeleton className="h-10" />
-            <Skeleton className="h-10" />
-          </div>
-        ) : settings.isError || !s ? (
+        {settings.isPending ? null : settings.isError || !s ? (
           <>
             <ErrorState error={settings.error} onRetry={() => settings.refetch()} />
             {accessSection}
@@ -402,45 +423,57 @@ export default function SettingsPage() {
           </>
         )}
 
-        <SettingsSection id="about" title="This installation" description="What Outpost is using on this device right now.">
-          {info ? (
-            <dl>
-              <Fact label="Version" value={`${info.version}${info.portable ? ", portable" : ""}`} />
-              <Fact label="Running on" value={`${info.platform}, Node ${info.node.replace(/^v/, "")}`} />
-              <Fact
-                label="Memory used by Outpost"
-                value={`${formatBytes(info.resources.processRssBytes)} of ${formatBytes(info.resources.systemTotalBytes)}`}
-              />
-              <Fact
-                label="Processor load (1 min)"
-                value={`${info.resources.loadAverage[0]?.toFixed(2)} across ${plural(info.resources.cpuCount, "core")}`}
-              />
-              <Fact label="Database size" value={formatBytes(info.resources.databaseBytes)} />
-              <Fact
-                label="Background work"
-                value={
-                  Object.keys(info.queues).length === 0
-                    ? "Nothing waiting"
-                    : Object.entries(info.queues)
-                        .map(([queue, counts]) => queueText(queue, counts))
-                        .join("; ")
-                }
-              />
-            </dl>
-          ) : (
-            <div className="grid gap-2" aria-busy>
-              <Skeleton />
-              <Skeleton />
-              <Skeleton />
-            </div>
-          )}
-          <p className="text-small text-ink-muted">
-            Outpost sends no telemetry, and reaches the internet only when you press something that says it will: a download, a refresh of
-            the catalogue or the weather, and the like.
-          </p>
-          <GuidesLine />
-        </SettingsSection>
+        {/* Not while the settings are still being fetched: their sections come above it, and would push it down the page. */}
+        {settings.isPending ? null : (
+          <SettingsSection id="about" title="This installation" description="What Outpost is using on this device right now.">
+            {info ? (
+              <dl>
+                <Fact label="Version" value={`${info.version}${info.portable ? ", portable" : ""}`} />
+                <Fact label="Running on" value={`${info.platform}, Node ${info.node.replace(/^v/, "")}`} />
+                <Fact
+                  label="Memory used by Outpost"
+                  value={`${formatBytes(info.resources.processRssBytes)} of ${formatBytes(info.resources.systemTotalBytes)}`}
+                />
+                <Fact
+                  label="Processor load (1 min)"
+                  value={`${info.resources.loadAverage[0]?.toFixed(2)} across ${plural(info.resources.cpuCount, "core")}`}
+                />
+                <Fact label="Database size" value={formatBytes(info.resources.databaseBytes)} />
+                <Fact
+                  label="Background work"
+                  value={
+                    Object.keys(info.queues).length === 0
+                      ? "Nothing waiting"
+                      : Object.entries(info.queues)
+                          .map(([queue, counts]) => queueText(queue, counts))
+                          .join("; ")
+                  }
+                />
+              </dl>
+            ) : (
+              <div className="grid gap-2" aria-busy>
+                <Skeleton />
+                <Skeleton />
+                <Skeleton />
+              </div>
+            )}
+            <p className="text-small text-ink-muted">
+              Outpost sends no telemetry, and reaches the internet only when you press something that says it will: a download, a refresh of
+              the catalogue or the weather, and the like.
+            </p>
+            <GuidesLine />
+          </SettingsSection>
+        )}
+
+        {/* For the settings themselves, then for the sections not yet drawn, which wait for those above them to fill in. */}
+        {settings.isPending || waiting ? (
+          <div className="grid gap-4 border-t border-border py-8" aria-busy>
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
+          </div>
+        ) : null}
       </Page>
-    </SettingFailureContext.Provider>
+    </Provided>
   );
 }

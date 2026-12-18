@@ -36,6 +36,11 @@ of what each feature does are in its own guide.
 - No real iPhone or Android phone has been used. Phone sizes were tried in Chromium's emulation (Pixel 7
   profile, 390 × 844 and 320 px) with touch.
 - Screens are built and tested in Chromium. Safari and Firefox are untried except where a section says.
+- Settings holding still while it loads (`e2e/tests/settings-steady.ts`) is checked by where each section
+  starts on the page, in Chromium and in WebKit 27.2 at an iPhone's size. Both of those keep a reader's
+  place by themselves when the page grows above it (scroll anchoring); a Safari that does not, on a real
+  iPhone, is untried. A section whose answer takes more than three seconds is no longer waited for, and
+  may still move what is below it when it comes.
 - At 125% and 150% text on 320–375 px phones, some map cards reach the centre cross, some panels scroll
   sideways, and the shared dialog's buttons fall below the screen at 150% on 320 × 568.
 - No screen reader has been used; spoken names are checked by tests.
