@@ -114,7 +114,12 @@ when home has no room for it at all.
   A partial download of something no longer ticked is removed when the drive is next
   written.
 - **Updating** the drive offers the step again, with what was got before ticked and kept
-  as it is. Unticked, it stays in `library` but leaves the drive's library index.
+  as it is. Unticked, it stays in `library` but leaves the drive's library index. An
+  item got for the drive that you have since got at home too, and tick with the
+  collections, is listed once, as copied; where the copy is the very same file (by its
+  SHA-256), the earlier download is removed from `collections/zim` or `collections/files`
+  so the drive does not hold it twice. A file put at its name since, a different edition,
+  or one the drive's Outpost has taken into its documents stays.
 - **Bringing changes back** lists these under "Downloaded on the drive", not copied
   unless ticked, like anything downloaded on the drive itself.
 - **Licences.** As for copied collections: Outpost gets what you tick without checking

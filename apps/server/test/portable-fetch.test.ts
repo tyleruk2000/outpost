@@ -713,6 +713,93 @@ describe("getting catalogue items for a drive", () => {
     );
   });
 
+  describe("got for the drive before, and now copied from home as well", () => {
+    /** The drive holds the guide as fetched; home has since got a file under another name, ticked with the collections. */
+    const fetchedThenAtHome = async (atHome: Buffer) => {
+      const made = await setup();
+      const { app, drive, location } = made;
+      expect((await build(app, request(drive, { fetchEntryIds: ["test.guide"] }))).state).toBe("succeeded");
+      fs.writeFileSync(path.join(location.path, "collections/files/guide-home.pdf"), atHome);
+      const collection = await app.ctx.services.collections.create({
+        kind: "file",
+        title: "Glimmerstoat guide",
+        locationId: location.id,
+        relPath: "collections/files/guide-home.pdf",
+        catalogEntryId: "test.guide",
+        meta: {},
+      });
+      const again = request(drive, { collectionIds: [collection.id], fetchEntryIds: ["test.guide"], replaceExisting: true });
+      const files = () => fs.readdirSync(path.join(drive, "library/collections/files")).sort();
+      const listed = async () =>
+        (await app.api("GET", `/api/portable/inspect?path=${encodeURIComponent(drive)}`)).body.fetched.map(
+          (item: { entryId: string }) => item.entryId,
+        );
+      return { ...made, again, files, listed };
+    };
+
+    it("leaves one file on the drive, not two: the earlier download goes once the same file is there as copied", async () => {
+      const { app, drive, again, files, listed } = await fetchedThenAtHome(PDF);
+      expect(files()).toEqual(["guide.pdf"]);
+      const job = await build(app, again);
+      expect(job.state, job.error).toBe("succeeded");
+      expect(files()).toEqual(["guide-home.pdf"]);
+      expect(fs.readFileSync(path.join(drive, "library/collections/files/guide-home.pdf")).equals(PDF)).toBe(true);
+      expect(job.result.duplicatesRemoved).toEqual([{ title: "Glimmerstoat guide", relPath: "collections/files/guide.pdf" }]);
+      // No longer on the drive's list of what was got for it: it is a copied collection now.
+      expect(await listed()).toEqual([]);
+      readDrive(drive, (db) =>
+        expect(db.prepare("SELECT rel_path AS r FROM collections WHERE catalog_entry_id = 'test.guide'").all()).toEqual([
+          { r: "collections/files/guide-home.pdf" },
+        ]),
+      );
+    });
+
+    it("clears a duplicate an earlier version left, when the drive is written again", async () => {
+      const { app, drive, again, files } = await fetchedThenAtHome(PDF);
+      // As an earlier version left the drive: both files there, the copy from home up to date.
+      fs.copyFileSync(
+        path.join(drive, "library/collections/files/guide.pdf"),
+        path.join(drive, "library/collections/files/guide-home.pdf"),
+      );
+      const job = await build(app, again);
+      expect(job.state, job.error).toBe("succeeded");
+      expect(files()).toEqual(["guide-home.pdf"]);
+    });
+
+    it("keeps the earlier download when the file from home is not the same file", async () => {
+      const { app, again, files, listed } = await fetchedThenAtHome(Buffer.from("%PDF-1.4 a later edition of the guide\n%%EOF\n"));
+      const job = await build(app, again);
+      expect(job.state, job.error).toBe("succeeded");
+      expect(files()).toEqual(["guide-home.pdf", "guide.pdf"]);
+      expect(job.result.duplicatesRemoved).toEqual([]);
+      expect(await listed()).toEqual(["test.guide"]);
+    });
+
+    it("keeps a file at the earlier download's name that is no longer what was downloaded", async () => {
+      const { app, drive, again, files } = await fetchedThenAtHome(PDF);
+      // Replaced on the drive since, by a file of the same size: not Outpost's download any more.
+      const theirs = Buffer.alloc(PDF.length, "x");
+      fs.writeFileSync(path.join(drive, "library/collections/files/guide.pdf"), theirs);
+      const job = await build(app, again);
+      expect(job.state, job.error).toBe("succeeded");
+      expect(files()).toEqual(["guide-home.pdf", "guide.pdf"]);
+      expect(fs.readFileSync(path.join(drive, "library/collections/files/guide.pdf")).equals(theirs)).toBe(true);
+      expect(job.result.duplicatesRemoved).toEqual([]);
+    });
+
+    it("keeps a download the drive's own Outpost has taken into its documents", async () => {
+      const { app, drive, again } = await fetchedThenAtHome(PDF);
+      // As the drive's Outpost moves a document it adopts: out of collections/files, into documents/<id>/.
+      const taken = path.join(drive, "library/documents/doc-on-drive/guide.pdf");
+      fs.mkdirSync(path.dirname(taken), { recursive: true });
+      fs.renameSync(path.join(drive, "library/collections/files/guide.pdf"), taken);
+      const job = await build(app, again);
+      expect(job.state, job.error).toBe("succeeded");
+      expect(fs.readFileSync(taken).equals(PDF)).toBe(true);
+      expect(job.result.duplicatesRemoved).toEqual([]);
+    });
+  });
+
   it("tries a dropped connection again, from where it stopped", async () => {
     const { app, server, drive } = await setup();
     server.routes.set("/files/guide.pdf", { body: PDF, dropAfterBytes: 10, drops: 1 });

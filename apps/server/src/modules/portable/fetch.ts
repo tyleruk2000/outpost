@@ -303,6 +303,54 @@ export async function removePartial(library: string, relPath: string): Promise<v
   }
 }
 
+/**
+ * Removes a download Outpost made onto the drive once the same file is on the drive a second time, copied from home
+ * with the collections (the entry was got at home after the drive had fetched it). The drive's database lists the
+ * copy, so the download would only take room. It goes only when all of this holds, and otherwise stays as it is:
+ *  - it is on the drive's own list of what was fetched (`item`), and still where the download put it, in
+ *    `collections/zim` or `collections/files`: one the drive's own Outpost has taken into its documents is a
+ *    document of that library now, and is not looked for;
+ *  - it is a regular file whose SHA-256, read from the drive now, is the one noted when it was downloaded: a file
+ *    put at its name since is someone's own;
+ *  - the copy at `copiedRelPath` is another file (not the same one under a second name, as on a drive that ignores
+ *    case) with that same SHA-256, so nothing is lost with it.
+ * Both are read as streams. Returns whether the download was removed.
+ */
+export async function removeFetchedDuplicate(
+  library: string,
+  item: FetchedItem,
+  copiedRelPath: string,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  const folder = path.posix.dirname(item.relPath);
+  if (!(FETCH_FOLDERS as readonly string[]).includes(folder) || item.relPath === copiedRelPath) return false;
+  let fetchedPath: string;
+  let copiedPath: string;
+  try {
+    fetchedPath = fileInLibrary(library, item.relPath);
+    copiedPath = fileInLibrary(library, copiedRelPath);
+  } catch {
+    return false;
+  }
+  const regular = async (file: string) => {
+    const stat = await fs.promises.lstat(file, { bigint: true }).catch(() => undefined);
+    return stat?.isFile() && stat.size === BigInt(item.sizeBytes) ? stat : undefined;
+  };
+  const [fetched, copied] = [await regular(fetchedPath), await regular(copiedPath)];
+  if (!fetched || !copied) return false;
+  // One file under two names (a drive that ignores case, a hard link): removing one name could remove the file.
+  if (fetched.dev === copied.dev && fetched.ino === copied.ino) return false;
+  for (const file of [fetchedPath, copiedPath]) {
+    // What the drive holds, not what this computer remembers of a file it has just written.
+    if ((await hashFile(file, ["sha256"], { signal, fromStorage: true })).sha256 !== item.sha256) return false;
+  }
+  // Looked at once more by its own name: only the regular file that was read goes.
+  const now = await regular(fetchedPath);
+  if (!now || now.ino !== fetched.ino || now.mtimeMs !== fetched.mtimeMs) return false;
+  await fs.promises.unlink(fetchedPath);
+  return true;
+}
+
 export async function freeBytesOf(folder: string): Promise<number | null> {
   return fs.promises.statfs(folder).then(
     (stats) => stats.bavail * stats.bsize,

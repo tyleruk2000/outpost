@@ -61,6 +61,7 @@ import {
   NOT_OFFERED,
   partialsOnDrive,
   readFetchRecord,
+  removeFetchedDuplicate,
   removePartial,
   writeFetchRecord,
 } from "./fetch.ts";
@@ -523,6 +524,8 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       : [];
     const collectionPlan: PortablePlan["collections"] = [];
     const includedCollectionIds: string[] = [];
+    /** Catalogue entries copied from home as one file, with where each goes in the drive's library. */
+    const copiedFiles: Array<{ entryId: string; relPath: string }> = [];
     for (const row of wanted) {
       const available = storage.isAvailable(row.locationId) && row.status === "installed";
       let alreadyOnDrive = false;
@@ -545,6 +548,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
           alreadyOnDrive = (await Promise.all(mine.map(isCurrent))).every(Boolean);
           copies.push(...mine);
           includedCollectionIds.push(row.id);
+          if (row.catalogEntryId && !stat.isDirectory()) copiedFiles.push({ entryId: row.catalogEntryId, relPath: row.relPath });
           for (const file of files) {
             if (file.bytes <= FAT32_LIMIT) continue;
             if (fileSystem === "fat")
@@ -708,6 +712,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       reader,
       collectionPlan,
       includedCollectionIds,
+      copiedFiles,
       includedDocumentIds,
       documentBytes,
       problems,
@@ -997,6 +1002,28 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       if (!wanted.has(entryId) || gathered.located.has(entryId)) await removePartial(library, partial.relPath);
     }
     const record = new Map(gathered.record.map((item) => [item.entryId, item]));
+    // Got for the drive by an earlier write, and since got at home too and copied above with the collections: the
+    // drive lists the copy, and the earlier download, where it is the very same file, would only take room
+    // (`removeFetchedDuplicate` says when it goes; anything else at its name stays).
+    const duplicatesRemoved: Array<{ title: string; relPath: string }> = [];
+    for (const copied of gathered.copiedFiles) {
+      const item = record.get(copied.entryId);
+      if (!item) continue;
+      signal.throwIfAborted();
+      await stillOnTheDrive();
+      const removed = await removeFetchedDuplicate(library, item, copied.relPath, signal).catch((error: unknown) => {
+        if (signal.aborted) throw error;
+        // Not read just now (a failing drive, say): it stays, and the next step says so if the drive has gone.
+        log.warn({ entry: item.entryId, err: error }, "an earlier download on a portable drive could not be compared with its copy");
+        return false;
+      });
+      if (!removed) continue;
+      record.delete(item.entryId);
+      gathered.located.delete(item.entryId);
+      await writeFetchRecord(library, [...record.values()]);
+      duplicatesRemoved.push({ title: item.title, relPath: item.relPath });
+      progress({ stage: `Removed the earlier download of ${item.title}: the copy from home is the same file` });
+    }
     const outcomes: PortableFetchOutcome[] = [];
     const lastAttempt = job.attempts >= job.maxAttempts;
     const limiter = new RateLimiter();
@@ -1143,7 +1170,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       message: failed.length > 0 ? `Drive is ready, without ${failed.map((item) => item.title).join(", ")}` : "Drive is ready",
     });
     ctx.events.publish({ type: "portable.changed" });
-    return { target, ...summary, platforms, bytes: total, removedEarlier, fetched: outcomes };
+    return { target, ...summary, platforms, bytes: total, removedEarlier, fetched: outcomes, duplicatesRemoved };
   }
 
   jobs.register<{ platforms: PortablePlatform[] }>("portable.runtimes", {
