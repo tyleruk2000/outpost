@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type PgpEngine, PgpError, parseUserId, type UnlockedKey } from "./engine";
 import { createOpenpgpEngine } from "./engine-openpgp";
 
@@ -282,9 +282,21 @@ describe("signatures", () => {
 });
 
 describe("expired and revoked keys", () => {
+  // The date a key expires by is the test's to move, and nothing waits for it: with a key good for two seconds of
+  // the machine's clock, a loaded machine took longer than that to encrypt to it, and it had expired. Only the date
+  // is stood in for; the engine reads it as it always does.
+  const ownDate = () => vi.useFakeTimers({ toFake: ["Date"] });
+  /** The date moved on, as if that long had passed. */
+  const later = (ms: number) => vi.advanceTimersByTime(ms);
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("reports an expired key as expired and will not encrypt to it", async () => {
+    ownDate();
     const made = await make("Soon Gone", "gone@example.org", 1);
-    await new Promise((resolve) => setTimeout(resolve, 2100));
+    expect(await engine.readPublicKey(made.publicKey)).toMatchObject({ status: "valid", canEncrypt: true });
+    later(2100);
     const info = await engine.readPublicKey(made.publicKey);
     expect(info).toMatchObject({ status: "expired", canEncrypt: false, canSign: false });
     expect(info.expiresAt).toBeLessThan(Date.now());
@@ -292,9 +304,10 @@ describe("expired and revoked keys", () => {
   });
 
   it("still decrypts with an expired key what was encrypted to it before", async () => {
+    ownDate();
     const made = await make("Brief", "brief@example.org", 2);
     const armored = await engine.encryptText("in time", { recipients: [made.publicKey] });
-    await new Promise((resolve) => setTimeout(resolve, 2100));
+    later(2100);
     expect((await engine.readPublicKey(made.publicKey)).status).toBe("expired");
     const key = await engine.unlock(made.privateKey, PASSPHRASE);
     expect((await engine.decryptText(armored, { keys: [key] })).text).toBe("in time");
