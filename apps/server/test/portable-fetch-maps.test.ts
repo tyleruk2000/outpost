@@ -178,7 +178,7 @@ describe("getting a map for a drive", () => {
     // Without its size, a map stops the plan: the drive's room could not be checked.
     const unsized = (await app.api("POST", "/api/portable/plan", request(drive, [MAP]))).body;
     expect(unsized.problems).toEqual([
-      "The size of “Testland” has not been checked, so the drive's free space cannot be. Go back a step and press Check size.",
+      "The size of “Testland” has not been checked, so the drive’s free space cannot be. Go back a step and press Check size.",
     ]);
     expect((await app.api("POST", "/api/portable/build", request(drive, [MAP]))).status).toBe(409);
     // Nothing so far has asked anyone anything.
@@ -229,7 +229,7 @@ describe("getting a map for a drive", () => {
     expect(answer.items).toEqual([
       { ...MAP, sizeBytes: expect.any(Number), error: null },
       { ...HILLS, sizeBytes: null, error: expect.stringMatching(/refused the request/) },
-      { regionId: "nowhere", part: "map", sizeBytes: null, error: expect.stringMatching(/no longer in Outpost's list of areas/) },
+      { regionId: "nowhere", part: "map", sizeBytes: null, error: expect.stringMatching(/no longer in Outpost’s list of areas/) },
     ]);
     expect((await app.api("POST", "/api/portable/map-sizes", { items: [{ regionId: "testland", part: "roads" }] })).status).toBe(400);
   });
@@ -239,7 +239,7 @@ describe("getting a map for a drive", () => {
     const problemsOf = async (maps: Array<Record<string, unknown>>) =>
       (await app.api("POST", "/api/portable/plan", request(drive, maps))).body.problems;
     expect(await problemsOf([{ regionId: "nowhere", part: "map", sizeBytes: 10 }])).toEqual([
-      "One of the maps chosen to get for the drive is no longer in Outpost's list of areas. Go back and choose again.",
+      "One of the maps chosen to get for the drive is no longer in Outpost’s list of areas. Go back and choose again.",
     ]);
     expect(await problemsOf([{ regionId: "homeland", part: "map", sizeBytes: 10 }])).toEqual([
       "“Homeland” is already here at home. Tick it under collections and maps to copy it instead.",

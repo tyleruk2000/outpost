@@ -106,7 +106,7 @@ export const kindOfEntry = (entry: { format: string }): PortableFetchKind => (en
 
 /** Said in the wizard about what it does not offer. */
 export const NOT_OFFERED = [
-  "Place names, nearby places, routes, walking and cycling and satellite pictures are not offered: Offline maps reads them into this Outpost's own database, which cannot be done for a drive's yet. Get them on the drive's own Outpost when it has a connection; what is held here travels when ticked on the step before, except routes.",
+  "Place names, nearby places, routes, walking and cycling and satellite pictures are not offered: Offline maps makes them in this Outpost’s own database and data folder, which cannot be done for a drive’s yet. Get them on the drive’s own Outpost when it has a connection. What is held here travels when ticked on the step before, except routes and walking and cycling.",
   "Things that ship with Outpost are not listed: the drive's Outpost adds them from Explore with no connection.",
 ];
 

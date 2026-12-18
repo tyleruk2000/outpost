@@ -707,7 +707,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         if (mapsToFetch.has(key)) continue;
         const preset = presets.get(choice.regionId);
         if (!preset) {
-          problems.push("One of the maps chosen to get for the drive is no longer in Outpost's list of areas. Go back and choose again.");
+          problems.push("One of the maps chosen to get for the drive is no longer in Outpost’s list of areas. Go back and choose again.");
           continue;
         }
         // Copied from home with the collections: the drive lists it once, as copied.
@@ -726,7 +726,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         const bytes = onDrive ? (record.find((item) => item.entryId === key)?.sizeBytes ?? null) : (choice.sizeBytes ?? null);
         if (!onDrive && bytes === null) {
           problems.push(
-            `The size of “${title}” has not been checked, so the drive's free space cannot be. Go back a step and press Check size.`,
+            `The size of “${title}” has not been checked, so the drive’s free space cannot be. Go back a step and press Check size.`,
           );
           continue;
         }
@@ -1419,7 +1419,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     for (const item of body.items) {
       const preset = presets.get(item.regionId);
       if (!preset) {
-        items.push({ ...item, sizeBytes: null, error: "This area is no longer in Outpost's list of areas. Choose again." });
+        items.push({ ...item, sizeBytes: null, error: "This area is no longer in Outpost’s list of areas. Choose again." });
         continue;
       }
       try {
