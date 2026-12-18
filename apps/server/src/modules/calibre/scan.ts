@@ -74,14 +74,16 @@ const notOrdinary = (relative: string) =>
  * folder and the file an ordinary file, no link anywhere. The library is read again when
  * books are added, perhaps long after the plan, and anything in it may have changed since.
  */
-export async function ordinaryFile(root: string, relative: string): Promise<{ path: string; stat: fs.Stats }> {
+export async function ordinaryFile(root: string, relative: string): Promise<{ path: string; stat: fs.BigIntStats }> {
   const realRoot = await fs.promises.realpath(root);
   const target = resolveInside(realRoot, relative);
   const parts = path.relative(realRoot, target).split(path.sep);
   let current = realRoot;
   for (const [index, part] of parts.entries()) {
     current = path.join(current, part);
-    const stat = await fs.promises.lstat(current).catch(() => undefined);
+    // File numbers as bigints: exFAT on macOS and SMB shares number files past 2^53, where neighbours
+    // compare equal as JavaScript numbers and a swapped file would pass as the one checked.
+    const stat = await fs.promises.lstat(current, { bigint: true }).catch(() => undefined);
     const last = index === parts.length - 1;
     if (!stat || (last ? !stat.isFile() : !stat.isDirectory())) throw notOrdinary(relative);
     // Named under the root as given (which may itself be reached through a link), as the rest of Outpost names it.
@@ -100,7 +102,7 @@ export async function readOrdinaryFile(root: string, relative: string, maxBytes:
   if (checked.stat.size > maxBytes) throw new AppError("bad_request", `“${relative}” is too large.`);
   const handle = await fs.promises.open(checked.path, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
   try {
-    const stat = await handle.stat();
+    const stat = await handle.stat({ bigint: true });
     if (!stat.isFile() || stat.ino !== checked.stat.ino || stat.dev !== checked.stat.dev) throw notOrdinary(relative);
     if (stat.size > maxBytes) throw new AppError("bad_request", `“${relative}” is too large.`);
     return await handle.readFile();
