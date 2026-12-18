@@ -93,9 +93,26 @@ export interface SearchQueue<T> {
   close(): void;
 }
 
+/**
+ * The clock the queue's waits run on. The seam a test stands in for, to let a wait run out at
+ * a moment of its own choosing rather than by the machine's clock (as `referenceClock` in
+ * search/service.ts is for a whole search's budget).
+ */
+export const queueClock = {
+  /** A caller's limit: calls `expired` once `ms` have passed, and returns what calls that off. */
+  limit(ms: number, expired: () => void): () => void {
+    const timer = setTimeout(expired, ms);
+    timer.unref();
+    return () => clearTimeout(timer);
+  },
+  /** A search's ceiling: a signal that fires once `ms` have passed. */
+  ceiling: (ms: number): AbortSignal => AbortSignal.timeout(ms),
+};
+
 interface Waiter<T> {
   settle(answer: Asked<T>): void;
-  timer?: NodeJS.Timeout;
+  /** Calls off the wait's limit, once it has begun. */
+  stopLimit?: () => void;
 }
 
 interface Task<T> {
@@ -141,8 +158,7 @@ export function createSearchQueue<T>(options: SearchQueueOptions): SearchQueue<T
 
   /** The limit runs from when the search begins, or from when a caller joins one already begun. */
   function startLimit(waiter: Waiter<T>): void {
-    waiter.timer = setTimeout(() => waiter.settle({ status: "slow" }), options.limitMs);
-    waiter.timer.unref();
+    waiter.stopLimit = queueClock.limit(options.limitMs, () => waiter.settle({ status: "slow" }));
   }
 
   const { places } = options;
@@ -155,7 +171,7 @@ export function createSearchQueue<T>(options: SearchQueueOptions): SearchQueue<T
       running += 1;
       places?.take();
       for (const waiter of task.waiters) startLimit(waiter);
-      const signal = AbortSignal.any([shutdown.signal, AbortSignal.timeout(options.ceilingMs)]);
+      const signal = AbortSignal.any([shutdown.signal, queueClock.ceiling(options.ceilingMs)]);
       // The place is given back before anyone is told, so that whoever hears the answer sees the queue as it now is.
       const finish = (answer: Asked<T>) => {
         tasks.delete(task.key);
@@ -201,7 +217,7 @@ export function createSearchQueue<T>(options: SearchQueueOptions): SearchQueue<T
         const waiter: Waiter<T> = {
           settle(answer) {
             if (!joined.waiters.delete(waiter)) return;
-            clearTimeout(waiter.timer);
+            waiter.stopLimit?.();
             signal?.removeEventListener("abort", leave);
             // Nobody wants it and it has not begun: it never needs to reach kiwix-serve.
             if (joined.waiters.size === 0 && !joined.running) {
