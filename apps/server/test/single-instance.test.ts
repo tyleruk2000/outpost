@@ -7,11 +7,13 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { openRegularFile } from "../src/core/fs-safe.ts";
 import {
   AlreadyRunning,
+  answersAt,
   folderInUse,
   INSTANCE_FILE,
   LOCK_FILE,
@@ -148,7 +150,7 @@ function freshDataDir(): string {
  * A stand-in for a running Outpost's health check. Given the data folder, it answers a
  * challenge with the proof the Outpost holding that folder would give; without, it cannot.
  */
-async function healthServer(dataDir?: string): Promise<{ url: string; close(): Promise<void> }> {
+async function healthServer(dataDir?: string, host = "127.0.0.1"): Promise<{ url: string; close(): Promise<void> }> {
   const server = http.createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://localhost");
     if (url.pathname !== "/api/health") return response.writeHead(404).end();
@@ -157,10 +159,34 @@ async function healthServer(dataDir?: string): Promise<{ url: string; close(): P
     const proof = challenge && token ? proofFor(token, challenge) : "0".repeat(64);
     response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ status: "ok", proof }));
   });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => server.listen(0, host, resolve));
   const { port } = server.address() as AddressInfo;
-  return { url: `http://127.0.0.1:${port}`, close: () => new Promise((resolve) => server.close(() => resolve())) };
+  return { url: serverAddress(host, port), close: () => new Promise((resolve) => server.close(() => resolve())) };
 }
+
+/**
+ * An address of one network link on this machine that can be listened on, the link named after
+ * a "%" as a server is given it ("fe80::1%lo0"); undefined where there is none (a container
+ * without IPv6), and the tests that listen on one are skipped.
+ */
+async function linkAddress(): Promise<string | undefined> {
+  for (const [name, addresses] of Object.entries(os.networkInterfaces())) {
+    for (const entry of addresses ?? []) {
+      if (entry.family !== "IPv6" || !/^fe80:/i.test(entry.address) || !/^[A-Za-z0-9._~-]+$/.test(name)) continue;
+      const host = `${entry.address}%${name}`;
+      const server = http.createServer();
+      const listens = await new Promise<boolean>((resolve) => {
+        server.once("error", () => resolve(false));
+        server.listen(0, host, () => resolve(true));
+      });
+      if (!listens) continue;
+      await new Promise((resolve) => server.close(resolve));
+      return host;
+    }
+  }
+  return undefined;
+}
+const LINK = await linkAddress();
 
 const refusal = (dataDir: string): AlreadyRunning => {
   try {
@@ -216,6 +242,24 @@ describe("what the running one says of itself", () => {
     lock.release();
   });
 
+  it("notes an address of one network link with the link in it, as a URL writes it, and names it to a second start", () => {
+    // "fe80::1%en0" is reached only through the link named after the "%", which a URL writes as "%25" (RFC 6874).
+    expect(serverAddress("fe80::1%en0", 8080)).toBe("http://[fe80::1%25en0]:8080");
+    expect(serverAddress("fe80::1c2d:3e4f:5a6b:7c8d%12", 8081)).toBe("http://[fe80::1c2d:3e4f:5a6b:7c8d%2512]:8081");
+    for (const host of ["fe80::1%en0", "fe80::1%lo0", "fe80::1c2d:3e4f:5a6b:7c8d%12", "fe80::1%br-1f2e3d.4_5"]) {
+      const address = serverAddress(host, 8080);
+      expect(safeAddress(address), host).toBe(address);
+    }
+    const dataDir = freshDataDir();
+    const lock = takeInstanceLock(dataDir);
+    lock.noteAddress(serverAddress("fe80::1%en0", 8080));
+    expect(readInstanceRecord(dataDir)).toMatchObject({ state: "ready", address: "http://[fe80::1%25en0]:8080" });
+    const refused = refusal(dataDir);
+    expect(refused.address).toBe("http://[fe80::1%25en0]:8080");
+    expect(refused.message).toContain(", at http://[fe80::1%25en0]:8080. Use that one");
+    lock.release();
+  });
+
   it("reads its note only when it is a small regular file", () => {
     const tooLarge = freshDataDir();
     fs.writeFileSync(path.join(tooLarge, INSTANCE_FILE), `{"pid":1,"state":"ready","pad":"${"x".repeat(64 * 1024)}"}`);
@@ -250,6 +294,7 @@ describe("what the running one says of itself", () => {
     expect(safeAddress("http://localhost:8080")).toBe("http://localhost:8080");
     expect(safeAddress("https://192.168.1.20:8443/")).toBe("https://192.168.1.20:8443");
     expect(safeAddress("http://[::1]:8080")).toBe("http://[::1]:8080");
+    expect(safeAddress("https://[FE80::1%25en0]:8443/")).toBe("https://[fe80::1%25en0]:8443");
     for (const bad of [
       "file:///etc/passwd",
       "http://a@localhost:8080",
@@ -258,6 +303,19 @@ describe("what the running one says of itself", () => {
       "http://localhost:8080/#a",
       "javascript:alert(1)",
       "http://localhost:8080 & calc",
+      // An address of one network link, other than as Outpost writes it.
+      "http://[fe80::1%en0]:8080",
+      "http://[fe80::1%25en0]:8080/x",
+      "http://[fe80::1%25en0]:8080?a=1",
+      "http://a@[fe80::1%25en0]:8080",
+      "http://[fe80::1%25]:8080",
+      "http://[fe80::1%25en0%26calc]:8080",
+      "http://[fe80::1%25en0 & calc]:8080",
+      "http://[fe80::1%25%USERNAME%]:8080",
+      "http://[not-an-address%25en0]:8080",
+      "http://[fe80::1%25en0]:99999",
+      "http://[fe80::1%25en0]:8080 & calc",
+      "file://[fe80::1%25en0]:8080",
       8080,
       null,
     ]) {
@@ -284,6 +342,36 @@ describe("a second start", () => {
     expect(outcome.lines.join(" ")).toMatch(/already running with this data folder.*Opening it in your browser/s);
     expect(opened).toEqual([health.url]);
     await health.close();
+  });
+
+  it.skipIf(!LINK)("opens the running one at an address of one network link (fe80::…%en0)", async () => {
+    const dataDir = freshDataDir();
+    const health = await healthServer(dataDir, LINK);
+    expect(health.url).toMatch(/^http:\/\/\[fe80:[0-9a-f:]*%25[A-Za-z0-9._~-]+\]:\d+$/);
+    await holder(dataDir, health.url);
+    const refused = refusal(dataDir);
+    expect(refused.address).toBe(health.url);
+    const outcome = await secondStart(refused, { openWanted: true, open });
+    expect(outcome).toMatchObject({ exitCode: 0, opened: health.url });
+    expect(outcome.lines[0]).toContain(`, at ${health.url}.`);
+    expect(opened).toEqual([health.url]);
+    await health.close();
+    // Nothing answering there any more: said so, with the address, and nothing opened.
+    const after = await secondStart(refused, { openWanted: false, open });
+    expect(after.exitCode).toBe(1);
+    expect(after.lines.join(" ")).toContain(`It noted ${health.url} as its address, but no Outpost holding this folder answered`);
+  });
+
+  it.skipIf(!LINK)("is answered by a real server listening on such an address, and by no other holder's token", async () => {
+    const app = await createTestApp({ OUTPOST_LOG_LEVEL: "silent", OUTPOST_HOST: LINK as string, OUTPOST_LAN_ACCESS: "true" });
+    apps.push(app);
+    await app.app.listen({ host: LINK, port: 0 });
+    const address = serverAddress(LINK as string, (app.app.server.address() as AddressInfo).port);
+    app.instance.noteAddress(address);
+    const record = readInstanceRecord(app.ctx.config.dataDir);
+    expect(record).toMatchObject({ state: "ready", address });
+    expect(await answersAt(address, record?.token ?? null)).toBe(true);
+    expect(await answersAt(address, "0".repeat(64))).toBe(false);
   });
 
   it("names the running one and fails, when no browser was asked for", async () => {

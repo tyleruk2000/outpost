@@ -28,6 +28,9 @@
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
+import https from "node:https";
+import { isIPv6 } from "node:net";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { AppError } from "./errors.ts";
@@ -97,6 +100,38 @@ export interface InstanceLock {
 }
 
 /**
+ * An address of one network link in a URL, as `serverAddress` writes it: an IPv6 address, "%25",
+ * the link's name or number, in brackets (RFC 6874). Read here because `URL` reads no such
+ * address. The link's name is letters, digits and `. _ ~ -` only, so the one "%" in what is
+ * written is the "%25" itself.
+ */
+const LINK_ADDRESS = /^(https?):\/\/\[([0-9a-f:.]+)%25([a-z0-9._~-]+)\](?::(\d{1,5}))?\/?$/i;
+
+interface LinkAddress {
+  protocol: "http" | "https";
+  /** As a socket is given it: the address, "%", the link ("fe80::1%en0"). */
+  host: string;
+  port: number | null;
+  /** As a URL writes it. */
+  written: string;
+}
+
+function linkAddress(raw: string): LinkAddress | null {
+  const [, scheme, ip, link, digits] = LINK_ADDRESS.exec(raw) ?? [];
+  if (!scheme || !ip || !link || !isIPv6(ip)) return null;
+  const port = digits === undefined ? null : Number(digits);
+  if (port !== null && port > 65_535) return null;
+  const protocol = scheme.toLowerCase() as "http" | "https";
+  const address = ip.toLowerCase();
+  return {
+    protocol,
+    host: `${address}%${link}`,
+    port,
+    written: `${protocol}://[${address}%25${link}]${port === null ? "" : `:${port}`}`,
+  };
+}
+
+/**
  * An address as Outpost writes it, or null: http or https, a host and a port, nothing else
  * (no name and password, path, query or fragment). Rewritten from its parts, so what goes to
  * the computer's browser opener is only ever a plain address.
@@ -107,7 +142,8 @@ export function safeAddress(raw: unknown): string | null {
   try {
     url = new URL(raw);
   } catch {
-    return null;
+    // `URL` takes no address of one network link ("[fe80::1%25en0]"); Outpost's own form of one is read by hand.
+    return linkAddress(raw)?.written ?? null;
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   if (url.username || url.password || url.search || url.hash || (url.pathname !== "/" && url.pathname !== "")) return null;
@@ -117,11 +153,18 @@ export function safeAddress(raw: unknown): string | null {
 
 /**
  * The address a server listening on `host` and `port` is reached at in a browser on this
- * computer: localhost for every address, an IPv6 address in brackets.
+ * computer: localhost for every address, an IPv6 address in brackets. An address of one
+ * network link ("fe80::1%en0") keeps the link, without which it leads nowhere, its "%"
+ * written "%25" as a URL has it (RFC 6874).
  */
 export function serverAddress(host: string, port: number): string {
   if (host === "0.0.0.0" || host === "::") return `http://localhost:${port}`;
-  return host.includes(":") ? `http://[${host}]:${port}` : `http://${host}:${port}`;
+  if (!host.includes(":")) return `http://${host}:${port}`;
+  const at = host.indexOf("%");
+  if (at === -1) return `http://[${host}]:${port}`;
+  // Anything in a link's name that a URL does not take as it stands is escaped; `safeAddress` then reads only plain names.
+  const link = host.slice(at + 1).replace(/[^A-Za-z0-9._~-]/g, (char) => encodeURIComponent(char));
+  return `http://[${host.slice(0, at)}%25${link}]:${port}`;
 }
 
 /** The most instance.json is read to: what Outpost writes there is well under it. */
@@ -269,6 +312,50 @@ export function driveRunning(dataDir: string, ownDataDir: string): boolean {
 /** What building onto, or merging from, a drive whose own Outpost is running is refused with. */
 export const DRIVE_RUNNING_MESSAGE = "Outpost is running from this drive. Stop it there first (close its window), then try again.";
 
+/** The most of a health check's answer that is read: the real one is a few hundred bytes. */
+const HEALTH_LIMIT = 16 * 1024;
+
+/**
+ * A GET of `pathAndQuery` at an address of one network link, its answer as JSON. `fetch` takes
+ * no such address, so the request is made with the address as a socket takes it. No redirect
+ * is followed, and anything but a 200 is an error, as for `fetch` in `answersAt`.
+ */
+function getAtLink(link: LinkAddress, pathAndQuery: string, timeoutMs: number): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const request = (link.protocol === "https" ? https : http).request(
+      {
+        host: link.host,
+        port: link.port ?? (link.protocol === "https" ? 443 : 80),
+        path: pathAndQuery,
+        method: "GET",
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+      (response) => {
+        if (response.statusCode !== 200) {
+          response.resume();
+          return reject(new Error(`answered ${response.statusCode}`));
+        }
+        let text = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk: string) => {
+          text += chunk;
+          if (text.length > HEALTH_LIMIT) request.destroy(new Error("answered with too much"));
+        });
+        response.on("error", reject);
+        response.on("end", () => {
+          try {
+            resolve(JSON.parse(text));
+          } catch (error) {
+            reject(error);
+          }
+        });
+      },
+    );
+    request.on("error", reject);
+    request.end();
+  });
+}
+
 /**
  * Whether the Outpost holding the folder answers at `address`, asked once with a short limit:
  * it must answer a fresh challenge with the proof only the holder of `token` can give, so
@@ -277,13 +364,17 @@ export const DRIVE_RUNNING_MESSAGE = "Outpost is running from this drive. Stop i
 export async function answersAt(address: string, token: string | null, timeoutMs = 1000): Promise<boolean> {
   if (!token) return false;
   const challenge = randomBytes(16).toString("hex");
+  const pathAndQuery = `/api/health?challenge=${challenge}`;
   try {
-    const response = await fetch(`${address}/api/health?challenge=${challenge}`, {
-      signal: AbortSignal.timeout(timeoutMs),
-      redirect: "error",
-    });
-    if (!response.ok) return false;
-    const body = (await response.json()) as { status?: unknown; proof?: unknown };
+    const link = linkAddress(address);
+    let answer: unknown;
+    if (link) answer = await getAtLink(link, pathAndQuery, timeoutMs);
+    else {
+      const response = await fetch(`${address}${pathAndQuery}`, { signal: AbortSignal.timeout(timeoutMs), redirect: "error" });
+      if (!response.ok) return false;
+      answer = await response.json();
+    }
+    const body = (answer ?? {}) as { status?: unknown; proof?: unknown };
     if (body.status !== "ok" || typeof body.proof !== "string" || !TOKEN.test(body.proof)) return false;
     return timingSafeEqual(Buffer.from(body.proof, "hex"), Buffer.from(proofFor(token, challenge), "hex"));
   } catch {
