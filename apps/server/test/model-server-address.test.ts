@@ -397,6 +397,32 @@ describe("the address actually connected to", () => {
     expect(agentsKept()).toBeLessThanOrEqual(4);
   });
 
+  it("answers a request whose agent is closed for being the oldest before the request reaches it", async () => {
+    // Eight addresses asked in the same moment, four agents kept: each later one puts an earlier one's agent out
+    // just after that request took it. The request is handed to its agent in the same turn as the agent is taken
+    // (nothing is awaited between), so closing the agent lets it finish. Probed on 18 Dec with the others started
+    // 0 to 59 turns after the first: none failed. This holds that: an await put between the two would fail here.
+    const servers = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(() => server()));
+    for (let round = 0; round < 5; round += 1) {
+      const answers = await Promise.allSettled(
+        servers.map(({ port }, index) =>
+          modelServerFetch(parseModelServerAddress(`http://127.0.0.1:${port}/v1`))(
+            `http://127.0.0.1:${port}/v1/${index % 2 ? "chat/completions" : "models"}`,
+            // A question is sent with a body, a list of models is asked without: both are handed over at once.
+            index % 2
+              ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messages: [] }) }
+              : undefined,
+          ),
+        ),
+      );
+      expect(
+        answers.map((answer) => (answer.status === "fulfilled" ? answer.value.status : String(answer.reason?.cause ?? answer.reason))),
+      ).toEqual(servers.map(() => 200));
+      for (const answer of answers) if (answer.status === "fulfilled") await answer.value.arrayBuffer();
+    }
+    expect(agentsKept()).toBeLessThanOrEqual(4);
+  });
+
   it("is the check every request to the model and embedding servers goes through", async () => {
     const { port, seen } = await server();
     const chat = openAiChatProvider(parseModelServerAddress(`http://loops.lan:${port}/v1`), "stand-in");
