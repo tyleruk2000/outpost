@@ -152,7 +152,10 @@ export const PastVisits = memo(function PastVisits({
   );
 });
 
-/** Asked before going back to a past visit's place packs up the visit in progress here. */
+/**
+ * Asked before going to another place packs up the visit in progress here: back to a past visit's place, or to the
+ * place the browser's Back button would show.
+ */
 export function GoThereDialog({
   to,
   here,
@@ -160,12 +163,13 @@ export function GoThereDialog({
   onCancel,
   onGo,
 }: {
-  to: Visit | null;
+  /** The place to go to; null when nothing is asked. */
+  to: { name: string; seed: number } | null;
   here: string;
   /** Whether the visit here is kept under Past visits (it has had a cast): a visit with none is not. */
   kept: boolean;
   onCancel: () => void;
-  onGo: (visit: Visit) => void;
+  onGo: () => void;
 }) {
   return (
     <ConfirmDialog
@@ -176,7 +180,7 @@ export function GoThereDialog({
       title="Pack up here and go there?"
       description={
         to
-          ? `Your rods are out at ${here}. Going to ${to.place.name}, place ${to.place.seed}, packs them up; ${
+          ? `Your rods are out at ${here}. Going to ${to.name}, place ${to.seed}, packs them up; ${
               kept ? "the visit is kept under Past visits." : "nothing has been cast here, so no visit is kept."
             }`
           : ""
@@ -185,7 +189,7 @@ export function GoThereDialog({
       confirmLabel="Pack up and go"
       confirmVariant="primary"
       onConfirm={() => {
-        if (to) onGo(to);
+        if (to) onGo();
       }}
     />
   );

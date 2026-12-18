@@ -476,6 +476,8 @@ with a link to search for more; nothing is asked of it until then, and nothing o
 
 **Past visits** lists each visit with a cast, newest first: the place and its number, the pace,
 the dates and times, and what was caught (each fish's kind and size). **Go back** opens the place again;
+with rods out here it asks first, since going packs them up, and the browser's Back button asks in
+the same way when it would show another place (leaving for another screen keeps the rods out).
 **Remove** takes one visit away for good. The last 100 are kept, those with nothing caught
 dropped first.
 

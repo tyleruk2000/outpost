@@ -19,8 +19,8 @@
  * while it lasts, and two preferences (session.ts).
  */
 import { Backpack, Pause, Play, Plus, RefreshCw } from "lucide-react";
-import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useSearchParams } from "react-router";
+import { type PointerEvent, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { UNSAFE_DataRouterContext, useBlocker, useSearchParams } from "react-router";
 import { ErrorState, Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Segmented, Skeleton, Switch } from "@/components/ui/misc";
@@ -196,13 +196,14 @@ export default function FishingPage() {
   return <AtTheWater data={data} catchLog={catchLog} visits={visits} prefs={prefs} setPrefs={setPrefs} />;
 }
 
-/** The place from the address; with none, the visit in progress, or else the first place: a lake in the home region. */
-function usePlace(kept: VisitPlace | null): [Place, (next: { region: Region; water: Water; kind?: Kind; seed?: number }) => void] {
-  const [params, setParams] = useSearchParams();
-  const first = useRef(newSeed());
-  const fallback = useRef(kept);
+/** What an address says of the place: with none, the visit in progress (`kept`), or else a lake in the home region, numbered `firstSeed`. */
+function readPlace(
+  params: URLSearchParams,
+  kept: VisitPlace | null,
+  firstSeed: number,
+): { seed: number; region: Region; water: Water; kind: Kind | undefined } {
   const fresh = !params.has("region");
-  const back = fresh ? fallback.current : null;
+  const back = fresh ? kept : null;
   const regionParam = (params.get("region") ?? back?.region) as Region;
   const region = REGIONS.includes(regionParam) ? regionParam : homeRegion();
   const waterParam = (params.get("water") ?? back?.water) as Water;
@@ -217,7 +218,21 @@ function usePlace(kept: VisitPlace | null): [Place, (next: { region: Region; wat
           : undefined
         : undefined;
   const seedParam = Number(params.get("place") ?? back?.seed);
-  const seed = Number.isInteger(seedParam) && seedParam > 0 && seedParam <= 0xffffffff ? seedParam : first.current;
+  const seed = Number.isInteger(seedParam) && seedParam > 0 && seedParam <= 0xffffffff ? seedParam : firstSeed;
+  return { seed, region, water, kind };
+}
+
+/**
+ * The place from the address; with none, the visit in progress, or else the first place: a lake in the home region.
+ * Also how to choose another, and the place another address of this screen would show (`placeAt`).
+ */
+function usePlace(
+  kept: VisitPlace | null,
+): [Place, (next: { region: Region; water: Water; kind?: Kind; seed?: number }) => void, (search: string) => Place] {
+  const [params, setParams] = useSearchParams();
+  const first = useRef(newSeed());
+  const fallback = useRef(kept);
+  const { seed, region, water, kind } = readPlace(params, fallback.current, first.current);
   const place = useMemo(() => makePlace(seed, region, water, kind), [seed, region, water, kind]);
 
   // The place goes into the address, so that a reload, or the address shared, finds it again.
@@ -233,7 +248,68 @@ function usePlace(kept: VisitPlace | null): [Place, (next: { region: Region; wat
     },
     [setParams],
   );
-  return [place, choose];
+  const placeAt = useCallback((search: string) => {
+    const read = readPlace(new URLSearchParams(search), fallback.current, first.current);
+    return makePlace(read.seed, read.region, read.water, read.kind);
+  }, []);
+  return [place, choose, placeAt];
+}
+
+const samePlace = (a: Place, b: Place) => a.seed === b.seed && a.region === b.region && a.water === b.water && a.kind === b.kind;
+
+/**
+ * Asks before the address changes to another place while a visit is in progress here: the browser's Back or Forward,
+ * or a link to this screen. The page shows the place its address names, so such a move would pack the visit up
+ * unasked; it is asked as Go back asks (`GoThereDialog`), and packed up only on a yes. A move to another screen is
+ * not asked about (the rods stay out), nor one the page makes itself, which has packed up first.
+ *
+ * Needs the data router (main.tsx), like `LeaveGuard`: it is drawn only inside one.
+ */
+function AskBeforeAnotherPlace({
+  fishing,
+  here,
+  placeAt,
+  kept,
+  onPackUp,
+}: {
+  /** Whether a visit is in progress here. */
+  fishing: boolean;
+  here: Place;
+  placeAt: (search: string) => Place;
+  /** Whether the visit here is kept under Past visits (it has had a cast). */
+  kept: boolean;
+  /** Packs the visit up and says so; false, and says why, when a cast or a fight is under way. */
+  onPackUp: () => boolean;
+}) {
+  // Read at the moment of the move: a move made by the page itself comes after it has packed up.
+  const now = useRef({ fishing, here });
+  now.current = { fishing, here };
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      now.current.fishing &&
+      nextLocation.pathname === currentLocation.pathname &&
+      !samePlace(placeAt(nextLocation.search), now.current.here),
+  );
+  // The visit ended while asking (packed up in another tab, say): nothing is left to ask about.
+  useEffect(() => {
+    if (blocker.state === "blocked" && !fishing) blocker.proceed();
+  }, [blocker, fishing]);
+  const to = blocker.state === "blocked" ? placeAt(blocker.location.search) : null;
+  return (
+    <GoThereDialog
+      to={to}
+      here={here.name}
+      kept={kept}
+      onCancel={() => {
+        if (blocker.state === "blocked") blocker.reset();
+      }}
+      onGo={() => {
+        if (blocker.state !== "blocked") return;
+        if (onPackUp()) blocker.proceed();
+        else blocker.reset();
+      }}
+    />
+  );
 }
 
 /** A change written by another tab under one of the game's keys, read; or undefined if it is not that key. */
@@ -389,7 +465,8 @@ function AtTheWater({
   otherTabRef.current = otherTab;
   /** Whether the visit offered is still held by the other tab, or was left by it. */
   const [offerHeld, setOfferHeld] = useState(otherTab !== null);
-  const [place, choosePlace] = usePlace(otherTab ? null : (kept?.place ?? null));
+  const [place, choosePlace, placeAt] = usePlace(otherTab ? null : (kept?.place ?? null));
+  const inDataRouter = useContext(UNSAFE_DataRouterContext) !== null;
   /** A visit in progress at another place than this one: offered, and packed up only if fishing starts here. */
   const [elsewhere, setElsewhere] = useState<SavedSession | null>(() => (kept && !otherTab && !sessionAt(kept, place) ? kept : null));
   const elsewhereRef = useRef(elsewhere);
@@ -1132,19 +1209,29 @@ function AtTheWater({
     setGoingTo(visit);
     return true;
   }, []);
+  /** A cast or a fight begun while asking: nothing is packed up mid-fight, and that is said. */
+  const cannotGoNow = useCallback(() => {
+    const state = rodsRef.current!;
+    if (state.rods.some((round) => round.phase === "playing")) {
+      sayPolite("Not gone: a fish is on the line here. Go back once it is landed or lost.");
+      return true;
+    }
+    if (state.rods.some((round) => round.phase === "charging")) {
+      sayPolite("Not gone: a cast was begun here. Go back once it is out.");
+      return true;
+    }
+    return false;
+  }, [sayPolite]);
+  /** Packs up because the address is about to name another place (the browser's Back, say), once asked. */
+  const packUpToGo = useCallback(() => {
+    if (cannotGoNow()) return false;
+    packUp();
+    return true;
+  }, [cannotGoNow, packUp]);
   const goBackNow = useCallback(
     (visit: Visit) => {
       setGoingTo(null);
-      const state = rodsRef.current!;
-      // A cast or a fight begun while asking: nothing is packed up mid-fight.
-      if (state.rods.some((round) => round.phase === "playing")) {
-        sayPolite("Not gone: a fish is on the line here. Go back once it is landed or lost.");
-        return;
-      }
-      if (state.rods.some((round) => round.phase === "charging")) {
-        sayPolite("Not gone: a cast was begun here. Go back once it is out.");
-        return;
-      }
+      if (cannotGoNow()) return;
       goTo({
         region: visit.place.region as Region,
         water: visit.place.water as Water,
@@ -1152,7 +1239,7 @@ function AtTheWater({
         seed: visit.place.seed,
       });
     },
-    [goTo, sayPolite],
+    [cannotGoNow, goTo],
   );
 
   // ── The one button ──
@@ -1696,7 +1783,18 @@ function AtTheWater({
         onRemove={removeVisit}
         onAskReset={() => setAsking(true)}
       />
-      <GoThereDialog to={goingTo} here={place.name} kept={begun.current} onCancel={() => setGoingTo(null)} onGo={goBackNow} />
+      <GoThereDialog
+        to={goingTo?.place ?? null}
+        here={place.name}
+        kept={begun.current}
+        onCancel={() => setGoingTo(null)}
+        onGo={() => {
+          if (goingTo) goBackNow(goingTo);
+        }}
+      />
+      {inDataRouter ? (
+        <AskBeforeAnotherPlace fishing={session !== null} here={place} placeAt={placeAt} kept={begun.current} onPackUp={packUpToGo} />
+      ) : null}
       <ResetDialog open={asking} onOpenChange={setAsking} log={log} visits={visits.visits} onReset={reset} />
 
       <GameAbout>
