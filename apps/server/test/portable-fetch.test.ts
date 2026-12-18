@@ -11,6 +11,7 @@ import Database from "better-sqlite3";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PermanentJobError } from "../src/core/jobs.ts";
 import { inLibrary, writeFetchRecord } from "../src/modules/portable/fetch.ts";
+import { driveFileSystem } from "../src/modules/portable/file-system.ts";
 import { cachePath } from "../src/modules/portable/runtimes.ts";
 import { type FileServer, startFileServer, waitFor } from "./fixtures/downloads/file-server.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
@@ -297,11 +298,22 @@ describe("getting catalogue items for a drive", () => {
         source: { type: "http", url: server.url("/zim/huge.zim"), sizeBytes: huge },
       },
     ]);
+    // Where the drive's format cannot be told (a share, a FUSE volume; anything but FAT32 on Linux), it is a warning.
+    const told = vi.spyOn(driveFileSystem, "of").mockResolvedValue(null);
     const tooBig = (await app.api("POST", "/api/portable/plan", request(drive, { fetchEntryIds: ["test.huge"] }))).body;
     expect(tooBig.enoughSpace).toBe(false);
     expect(tooBig.problems).toContain("The drive does not have enough free space for this selection.");
+    expect(tooBig.fileSystem).toBeNull();
     expect(tooBig.warnings.join(" ")).toMatch(/"Everything" is larger than 4 GB/);
     expect((await app.api("POST", "/api/portable/build", request(drive, { fetchEntryIds: ["test.huge"] }))).status).toBe(409);
+
+    // Where it is seen to be a format without the limit (exFAT on a Mac), nothing is said of FAT32.
+    told.mockResolvedValue("other");
+    const exfat = (await app.api("POST", "/api/portable/plan", request(drive, { fetchEntryIds: ["test.huge"] }))).body;
+    expect(exfat.fileSystem).toBe("other");
+    expect(exfat.warnings.join(" ")).not.toMatch(/FAT32/);
+    expect(exfat.problems).toContain("The drive does not have enough free space for this selection.");
+    told.mockRestore();
 
     // On a FAT32 drive it is said plainly, and refused.
     const statfs = fs.promises.statfs;

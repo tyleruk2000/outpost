@@ -72,6 +72,7 @@ import type { LoadedEntry } from "../catalog/manifest.ts";
 import type { DownloadResolution } from "../catalog/service.ts";
 import { createHttpFetcher, mostBytes } from "../downloads/http-fetcher.ts";
 import type { DownloadRow } from "../downloads/types.ts";
+import type { DriveFileSystem } from "./file-system.ts";
 
 /** FAT32 cannot hold a file of 4 GiB or more. */
 export const FAT32_LIMIT = 4 * 1024 ** 3 - 1;
@@ -302,15 +303,6 @@ export async function removePartial(library: string, relPath: string): Promise<v
   }
 }
 
-/** The drive's file system, where Node can tell: "fat" for FAT12/16/32 (vfat on Linux), else null. */
-export async function fileSystemOf(folder: string): Promise<"fat" | null> {
-  let probe = folder;
-  while (!fs.existsSync(probe) && path.dirname(probe) !== probe) probe = path.dirname(probe);
-  const stats = await fs.promises.statfs(probe).catch(() => undefined);
-  // MSDOS_SUPER_MAGIC. exFAT, NTFS and the rest have no such limit; a FUSE mount cannot be told and says nothing.
-  return stats?.type === 0x4d44 ? "fat" : null;
-}
-
 export async function freeBytesOf(folder: string): Promise<number | null> {
   return fs.promises.statfs(folder).then(
     (stats) => stats.bavail * stats.bsize,
@@ -367,7 +359,7 @@ export interface FetchOneOptions {
   resolve(): Promise<DownloadResolution>;
   client: HttpClient;
   allowedHosts: string[];
-  fileSystem: "fat" | null;
+  fileSystem: DriveFileSystem;
   signal: AbortSignal;
   throttle(bytes: number): Promise<void>;
   /** Refuses when the drive is no longer there, or no longer the drive being written: called before anything is written. */

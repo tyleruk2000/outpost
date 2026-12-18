@@ -92,7 +92,8 @@ when home has no room for it at all.
   estimate; with no size, more than the drive can spare): a server that offers or sends
   more is stopped and the part removed. Where the drive is seen to be FAT32, an item of
   4 GB or more is refused before starting; where the format cannot be told, it is a
-  warning. A drive that fills up anyway says so, and keeps what it held.
+  warning (Linux says only whether a drive is FAT32; on a Mac an exFAT, APFS or Mac OS
+  Extended drive is known to have no such limit, and there is no warning). A drive that fills up anyway says so, and keeps what it held.
 - **Where it goes.** Into `library/collections/zim` or `library/collections/files` on
   the drive. The partial file (`<name>.part`, with a small `<name>.fetch.json` beside it)
   is on the drive too, never on this computer. A file already on the drive is never

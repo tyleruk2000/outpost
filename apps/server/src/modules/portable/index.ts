@@ -55,7 +55,6 @@ import {
   FETCH_FOLDERS,
   FETCH_RECORD,
   fetchOne,
-  fileSystemOf,
   isFetchable,
   kindOfEntry,
   locateOnDrive,
@@ -65,6 +64,7 @@ import {
   removePartial,
   writeFetchRecord,
 } from "./fetch.ts";
+import { type DriveFileSystem, driveFileSystem } from "./file-system.ts";
 import {
   currentPlatform,
   linuxLauncher,
@@ -201,7 +201,7 @@ export interface PortablePlan {
   collections: Array<{ id: string; title: string; kind: string; bytes: number; available: boolean; alreadyOnDrive: boolean }>;
   documents: { count: number; bytes: number };
   fetch: PortablePlanFetch[];
-  fileSystem: "fat" | null;
+  fileSystem: DriveFileSystem;
   /** Bytes that still have to be written, after skipping what is already on the drive. */
   bytesToWrite: number;
   enoughSpace: boolean;
@@ -476,7 +476,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       (stats) => ({ freeBytes: stats.bavail * stats.bsize, totalBytes: stats.blocks * stats.bsize }),
       () => ({ freeBytes: null, totalBytes: null }),
     );
-    const fileSystem = await fileSystemOf(target);
+    const fileSystem = await driveFileSystem.of(target);
 
     const copies: FileCopy[] = [];
 
@@ -551,7 +551,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
               problems.push(
                 `"${row.title}" is 4 GB or larger, and this drive is formatted as FAT32, which cannot hold a file that large. Untick it, or reformat the drive as exFAT.`,
               );
-            else
+            else if (fileSystem !== "other")
               warnings.push(
                 `"${row.title}" is larger than 4 GB. If the drive is formatted as FAT32 it cannot hold it; exFAT, NTFS, APFS and ext4 can.`,
               );
@@ -660,7 +660,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
           problems.push(
             `"${entry.name}" is 4 GB or larger, and this drive is formatted as FAT32, which cannot hold a file that large. Untick it, or reformat the drive as exFAT.`,
           );
-        else
+        else if (fileSystem !== "other")
           warnings.push(
             `"${entry.name}" is larger than 4 GB. If the drive is formatted as FAT32 it cannot hold it; exFAT, NTFS, APFS and ext4 can.`,
           );

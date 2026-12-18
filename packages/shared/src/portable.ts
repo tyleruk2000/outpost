@@ -131,8 +131,11 @@ export interface PortablePlan {
   documents: { count: number; bytes: number };
   /** Catalogue entries to download straight onto the drive. */
   fetch: PortablePlanFetch[];
-  /** "fat" where the drive's file system was seen to be FAT (no file of 4 GB or more); null when it could not be told. */
-  fileSystem: "fat" | null;
+  /**
+   * "fat" where the drive's file system was seen to be FAT (no file of 4 GB or more); "other" where it was
+   * seen to be one without that limit (exFAT, APFS or Mac OS Extended, on a Mac); null when it could not be told.
+   */
+  fileSystem: "fat" | "other" | null;
   bytesToWrite: number;
   enoughSpace: boolean;
   needsConnection: boolean;
