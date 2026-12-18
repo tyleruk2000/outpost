@@ -53,6 +53,7 @@ Only actions that fetch something new, each started by a person pressing a butto
 | Satellites: **Get orbital elements**; **Read about it on Wikipedia** for one satellite | `celestrak.org` and `db.satnogs.org`; `en.wikipedia.org`, sent the satellite's names ([satellites.md](satellites.md)) |
 | Devices on this network: **Fetch the registry from the IEEE** | `standards-oui.ieee.org` ([tools-qr-and-network.md](tools-qr-and-network.md#who-made-each-device)) |
 | The first portable drive for a kind of computer | `nodejs.org` and `download.kiwix.org`; cached after that |
+| A portable drive with things to get for it: **Check size** for a map, and **Write drive** | The catalogue's hosts and the map sources ([portable.md](portable.md#getting-things-for-the-drive-only)) |
 
 Audiobook links under Explore are your browser following a link to `archive.org` or
 `librivox.org`; Outpost fetches nothing.

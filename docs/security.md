@@ -388,6 +388,20 @@ files, launchers, README, manifest) are written under new, unguessable names tha
 never opened through a link, then renamed into place, so a link left at a name is replaced,
 never followed.
 
+**Getting a map for a portable drive** ([portable.md](portable.md#maps-for-the-drive-only))
+runs the fetcher a map download at home runs, against a file on the drive: range requests
+to the map source, the first only to the source's host. The source is asked twice, each at
+a person's press: **Check size** (the archive's index only; nothing is kept), and **Write
+drive**. The address is the one the source gives at that moment. A partial map on the drive
+is continued only when the address noted beside it is that same address; an address read
+from the drive is never requested. The fetcher's working files beside the partial file
+are the drive's, so they are checked not to be links before each attempt, like the file
+itself. **What is checked:** FAT32's limit and the drive's free space against the size the
+source gives at Write; what the drive gives back against what was written; that the file
+opens as an archive of the right kind of tile. **What is not:** the map sources publish no
+checksum, and the plan says so before Write; and a partial map altered on the drive between
+two attempts is not detected, since there is nothing to hold it against.
+
 **Saving a link or a web page**
 ([notes-and-imports.md](notes-and-imports.md#saving-a-web-page)) fetches from a host no
 manifest lists, so: rule 2 on every hop; private literals and `localhost` refused before
@@ -971,6 +985,7 @@ server opens:
 | **Fetch the registry from the IEEE** | `standards-oui.ieee.org` (`OUTPOST_IEEE_OUI_URL`) |
 | Satellites: **Get orbital elements**; **Read about it on Wikipedia** | `celestrak.org`, `db.satnogs.org`; `en.wikipedia.org`, sent the satellite's names |
 | A portable drive for another kind of computer | `nodejs.org`, `download.kiwix.org` |
+| A portable drive: **Check size** for a map to get for it, and **Write drive** with catalogue items or maps to get | The map sources as for map regions; the catalogue's hosts as for a download |
 | Answers, Chat, **Test**, **Look for Ollama**, model lists | `answers.endpoint`; `127.0.0.1:11434`, `host.docker.internal:11434` |
 | Indexing new passages with an embedding server; **Test** | `search.semantic.endpoint` |
 | **Scan** under Devices on this network | Private addresses on the computer's networks |

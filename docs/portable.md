@@ -26,8 +26,8 @@ installed and no internet needed.
   plans, nuclear scenarios, reference layers, network devices, games, and PGP keys (a
   private key only in its passphrase-protected form).
 - **Your choice:** all documents or none (books from Calibre with their covers), contacts (on by default), the collections
-  and maps you tick, and catalogue items not held at home, downloaded straight onto the
-  drive ([getting things for the drive only](#getting-things-for-the-drive-only)).
+  and maps you tick, and catalogue items and maps not held at home, downloaded straight
+  onto the drive ([getting things for the drive only](#getting-things-for-the-drive-only)).
 - **Never copied:** the mesh radio set-up and radios heard, the MCP switch, Heard on the
   radio's receivers and what they heard, download history, jobs, earlier versions of
   pages, import and merge records, network shares, [Chat](ai.md#chat) conversations, the
@@ -69,17 +69,20 @@ first with `node scripts/build-app.mjs`.
    included as written, with any names and numbers typed into them** (a name or number in
    an emergency plan's own text travels with the plan).
 3. **Also get for this drive.** Catalogue items that are not held at home, grouped and
-   sized as in Explore: see [below](#getting-things-for-the-drive-only).
+   sized as in Explore, and the maps of countries and areas that are not: see
+   [below](#getting-things-for-the-drive-only).
 4. **Check and write.** It shows what will be written, the free space and any warnings.
 
 ### Getting things for the drive only
 
 The third step lists Explore's reference collections (ZIM) and files (PDF, EPUB, HTML,
-Markdown and others) that this Outpost does not hold. What you tick is downloaded
+Markdown and others) that this Outpost does not hold, and
+[maps](#maps-for-the-drive-only) of the countries and areas it does not. What you tick is downloaded
 straight onto the drive while it is written, and nothing of it is kept here: it works
 when home has no room for it at all.
 
-- **Only when you press Write.** Nothing is asked of the internet before then; sizes are
+- **Only when you press Write.** Nothing is asked of the internet before then (but for a
+  map's size, when you press **Check size**); sizes are
   the catalogue's as last refreshed ("about" where only estimated). Downloads go through
   the same fetcher as Explore's (the first request to the catalogue's hosts, each
   redirect only to a public address) and are checked against the catalogue's checksum
@@ -95,7 +98,7 @@ when home has no room for it at all.
   warning (Linux says only whether a drive is FAT32; on a Mac an exFAT, APFS or Mac OS
   Extended drive is known to have no such limit, and there is no warning). A drive that fills up anyway says so, and keeps what it held.
 - **Where it goes.** Into `library/collections/zim` or `library/collections/files` on
-  the drive. The partial file (`<name>.part`, with a small `<name>.fetch.json` beside it)
+  the drive (maps: [below](#maps-for-the-drive-only)). The partial file (`<name>.part`, with a small `<name>.fetch.json` beside it)
   is on the drive too, never on this computer. A file already on the drive is never
   replaced: the download takes another name. `library/.outpost-fetched.json` lists what
   was got, so a later update knows.
@@ -126,13 +129,70 @@ when home has no room for it at all.
   licences, and names the items whose catalogue entry notes conditions; an item already on
   the drive shows its note in its row too.
 
-**Not offered yet:** map regions, terrain, imagery, place names, map layers and road and
-street files. They are not catalogue entries but cut from remote archives and queries by
-Offline maps, and their indexes (place names, reference features, the road graph) can
-only be built in this Outpost's own database for now; a drive leaves road networks
-behind in any case. Get them on the drive's own Outpost when it has a connection. Items
-that ship with Outpost are not listed: the drive adds them from Explore with no
-connection. Language models are not in the catalogue.
+#### Maps for the drive only
+
+Under **Maps** on the same step, type the name of a country or area from Outpost's list
+of ready-made map areas (`catalog/map-regions.json`) and tick it. Its **map** is got at
+the detail Outpost suggests for the area; one tick, **Hills and heights for these maps**,
+adds those for every map ticked. An area whose map is held at home is not listed: tick it
+on the step before, and it is copied.
+
+- **Check size.** A map has no size until the map source is asked: it is cut from one
+  very large archive, and how much of that an area takes is read from the archive's own
+  index. **Check size** asks, on that press, the source named beside the button
+  (`build.protomaps.com` for maps, `download.mapterhorn.com` for hills and heights, or
+  the sources set under **Settings → Maps**); it reads the index only, and nothing of the
+  map is downloaded. This is the one thing on the step that uses the connection before
+  **Write drive**, and only when pressed. The step cannot be left with a map ticked and
+  not sized, and the size goes into the total, the free-space check and the FAT32 check
+  on the last step like any other.
+- **When you press Write** the source is asked again, since a newer daily build may have
+  been published, and the drive's free space and FAT32's 4 GB limit are checked against
+  that answer before anything of the map is written. The map is then cut by the same
+  fetcher a map download at home uses (range requests through the guarded client, the
+  first only to the source's host), into a file on the drive.
+- **Where it goes.** `library/collections/maps/<area>-<build>.pmtiles` and
+  `library/collections/terrain/<area>-<build>.pmtiles`. While it is cut, the partial file
+  (`<name>.part`) has `<name>.fetch.json` and three working files beside it
+  (`<name>.part.plan.json`, `.part.head`, `.part.progress.json`); all are on the drive,
+  none on this computer, and all go when the map is whole. Nothing is added to this
+  Outpost's database, search index or downloads.
+- **Continuing.** A lost connection, a pause, a restart or a pulled drive continues from
+  the requests already written, as long as the source still offers the archive the map
+  was started from. With a newer daily build published since, the partial is let go and
+  the map starts again from that build. The address is always the one the source gives
+  now: one written in a file on the drive is never asked for.
+- **What is checked.** The map sources publish no checksum, and the last step says so.
+  What was written is compared with what the drive gives back, the finished file must
+  open as an archive of the right kind of tile, and its bounds and detail are read from
+  the file itself. Its SHA-256 as read from the drive is recorded in the drive's database.
+- **On the drive** each is recorded as the same download at home would be, so the
+  drive's Outpost lists it under **Offline maps**, draws it, and knows which area it is.
+  Updating the drive keeps it while it stays ticked; unticked, the file stays in `library`
+  and leaves the drive's library index.
+- **A part that fails** is named with the reason, and the drive is finished without it.
+
+**What cannot be got for a drive, and why.** Each of these is made at home by reading a
+download into this Outpost's own database or data folder, and nothing yet does that for a
+drive's. What is held at home travels when ticked on the step before, except where said.
+
+| Kind | Why not | What it would take |
+| --- | --- | --- |
+| Place names (GeoNames, OS Open Names) and street names | The download is a zip, or a country's road file; what search uses is the rows read from it into `places`, by code tied to this Outpost's database. A zip on a drive would be found by nothing. | The readers taking a database to write to, run against the drive's staged database in a worker; or the drive's Outpost reading a zip it finds when it first starts. |
+| Nearby places and map layers | The same: features, records and figures are rows read into this Outpost's database, and the population grid is a file in its data folder (which a drive does not carry today, even when copied). | As above, and the population grid carried in the drive's data folder. |
+| Routes | A road network is built in three passes from a country file of several GB into `<data directory>/roads/`, and a drive carries neither that folder nor its records (copied drives leave routes behind too). | Drives carrying road networks at all, first; then building one into a drive's data folder. |
+| Walking and cycling | Needs the Valhalla service, which a drive does not have. | A drive that can run Valhalla. |
+| Satellite pictures | A picture is chosen by date and cloud and rendered here from many source files; the step has no way to choose one. It would travel as one file once made. | The chooser in the wizard, and the renderer writing to the drive. |
+| A map at another detail, or a box of your own | The step offers each area at the detail Outpost suggests. | Add it under Offline maps and tick it on the step before. |
+| Language models | Not in the catalogue. | |
+
+Get these on the drive's own Outpost when it has a connection. Items that ship with
+Outpost are not listed: the drive adds them from Explore with no connection.
+
+A drive that holds a map got this way lists it in `library/.outpost-fetched.json` beside
+the catalogue items. An Outpost from before this was added does not read that list when
+it updates such a drive, and so does not offer to keep what was got for it: update a
+drive with the Outpost that made it, or a newer one.
 
 Writing runs as a task under **Downloads and tasks**; you can close the window. An interrupted
 write continues where it stopped; `outpost-portable.json` is written last. Eject the
