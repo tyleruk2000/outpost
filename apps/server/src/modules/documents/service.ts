@@ -63,6 +63,7 @@ import {
   newPartPath,
   putBack,
   readHead,
+  replacedSinceChecked,
   type StagedFile,
   tooLarge,
 } from "./staging.ts";
@@ -122,6 +123,13 @@ export interface IngestInput extends CommitOptions {
    * stay together in the book's folder.
    */
   inPlace?: boolean;
+  /**
+   * Which file the caller checked before asking (its device and file number, as bigints): the
+   * file opened here must be that very one, or nothing is added. For a caller whose check says
+   * more than the name can (every folder above the file an ordinary folder, as the Calibre
+   * import's is), so a file or a folder swapped between that check and this open is refused.
+   */
+  checked?: { dev: bigint; ino: bigint };
 }
 
 export interface IngestOutcome {
@@ -607,6 +615,9 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
       stat = await handle.stat();
       identity = identityOf(await handle.stat({ bigint: true }));
       if (!stat.isFile()) throw badRequest(`"${originalName}" could not be found, so it was not added to the library.`);
+      // What the caller checked is what is open: from here on everything is read through this handle.
+      if (input.checked && (identity.dev !== input.checked.dev || identity.ino !== input.checked.ino))
+        throw replacedSinceChecked(originalName);
       if (stat.size > ctx.config.maxUploadBytes) throw tooLarge(originalName, ctx.config.maxUploadBytes);
 
       head = await readHead(handle);

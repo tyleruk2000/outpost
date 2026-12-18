@@ -205,6 +205,10 @@ export async function isSameFile(file: string, expected: FileIdentity): Promise<
 export const changedWhileRead = (name: string) =>
   new AppError("conflict", `"${name}" changed while it was being read. Try again once it is no longer being written.`);
 
+/** Said when the file opened is not the one its caller had checked a moment before (`IngestInput.checked`). */
+export const replacedSinceChecked = (name: string) =>
+  new AppError("conflict", `"${name}" was replaced by something else while it was being added, so it was not added to the library.`);
+
 /** Said when what was moved in could not be put back without replacing something: where it is now. */
 export const leftWhereMoved = (name: string, whereNow: string) =>
   new AppError(

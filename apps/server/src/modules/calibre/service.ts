@@ -267,9 +267,12 @@ export function createCalibreService(ctx: AppContext): CalibreService {
       }
       run.progress({ current: index, total, message: `Adding ${book.title}`, unit: "books" });
       try {
+        // Checked by name, folder by folder; the library then opens it by name. `checked` ties the two:
+        // the file it opens must be the one looked at here, so nothing swapped in between is read or recorded.
         const file = await ordinaryFile(root, path.join(book.folder, book.file.name));
         const outcome = await documents.ingestFile({
           sourcePath: file.path,
+          checked: { dev: file.stat.dev, ino: file.stat.ino },
           originalName: book.file.name,
           title: book.title,
           tags: tagsFor(book),

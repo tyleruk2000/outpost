@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { plainDescription, readOpf } from "../src/modules/calibre/opf.ts";
 import { buildEpub, tinyPng } from "./fixtures/documents/builders.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
@@ -92,7 +92,10 @@ describe("bringing in a Calibre library", () => {
     fs.writeFileSync(path.join(library, "metadata.db"), "SQLite format 3\0");
     fs.mkdirSync(path.join(library, ".caltrash"));
   });
-  afterEach(() => app.close());
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await app.close();
+  });
 
   async function read(relPath = "Calibre Library") {
     const started = await app.api("POST", "/api/calibre", { locationId, relPath });
@@ -339,6 +342,70 @@ describe("bringing in a Calibre library", () => {
       expect(fs.readFileSync(path.join(covers, name)).equals(secret)).toBe(false);
     const document = (await app.api("GET", `/api/documents/${docs[0]!.id}`)).body;
     expect(JSON.stringify(document)).not.toContain("private notes");
+  });
+
+  /**
+   * Runs `swap` once, just after the import has looked at the book's file (the last look of
+   * `ordinaryFile`) and before the library opens it: the moment between the check and the use.
+   */
+  function swapAfterTheCheck(fileName: string, swap: () => void): { done: () => boolean } {
+    let done = false;
+    const realLstat = fs.promises.lstat.bind(fs.promises) as (
+      file: fs.PathLike,
+      options?: fs.StatOptions,
+    ) => Promise<fs.Stats | fs.BigIntStats>;
+    vi.spyOn(fs.promises, "lstat").mockImplementation((async (file: fs.PathLike, options?: fs.StatOptions) => {
+      const stat = await realLstat(file, options);
+      if (!done && path.basename(String(file)) === fileName) {
+        done = true;
+        swap();
+      }
+      return stat;
+    }) as typeof fs.promises.lstat);
+    return { done: () => done };
+  }
+
+  it("refuses a book whose folder becomes a link between the check and the open", async () => {
+    const dto = await read();
+    const outside = path.join(app.dir, "private");
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(outside, "Knots for Sailors - Jane Doe.txt"), "The private notes of someone else.");
+    const knots = path.join(library, "Jane Doe", "Knots for Sailors (2)");
+    const swapped = swapAfterTheCheck("Knots for Sailors - Jane Doe.txt", () => {
+      fs.renameSync(knots, path.join(app.dir, "moved-aside"));
+      fs.symlinkSync(outside, knots);
+    });
+
+    await app.api("POST", `/api/calibre/${dto.id}/commit`, { mode: "copy" });
+    await app.ctx.jobs.whenIdle();
+    expect(swapped.done()).toBe(true);
+    const report = (await app.api("GET", `/api/calibre/${dto.id}`)).body.import.report;
+    expect(report.failed).toEqual([{ title: expect.stringContaining("Knots for Sailors"), reason: expect.stringContaining("replaced") }]);
+    const docs = (await app.api("GET", "/api/documents")).body.documents as Array<{ title: string }>;
+    expect(docs.map((doc) => doc.title)).toEqual(["Dune"]);
+    // Nothing of the private file was copied into the library, and the file itself is as it was.
+    const kept = snapshot(path.join(app.ctx.services.storage.getDefault().path, "documents"));
+    expect(Object.keys(kept).filter((name) => name.endsWith(".txt"))).toEqual([]);
+    expect(fs.readFileSync(path.join(outside, "Knots for Sailors - Jane Doe.txt"), "utf8")).toBe("The private notes of someone else.");
+  });
+
+  it("refuses a book whose file is swapped for another between the check and the open, kept where it is too", async () => {
+    const dto = await read();
+    const knots = path.join(library, "Jane Doe", "Knots for Sailors (2)");
+    const book = path.join(knots, "Knots for Sailors - Jane Doe.txt");
+    const other = path.join(knots, "another.txt");
+    fs.writeFileSync(other, "Another file altogether, put at the book's name.");
+    const swapped = swapAfterTheCheck("Knots for Sailors - Jane Doe.txt", () => fs.renameSync(other, book));
+
+    await app.api("POST", `/api/calibre/${dto.id}/commit`, { mode: "in-place" });
+    await app.ctx.jobs.whenIdle();
+    expect(swapped.done()).toBe(true);
+    const report = (await app.api("GET", `/api/calibre/${dto.id}`)).body.import.report;
+    expect(report.failed).toEqual([{ title: expect.stringContaining("Knots for Sailors"), reason: expect.stringContaining("replaced") }]);
+    const docs = (await app.api("GET", "/api/documents")).body.documents as Array<{ title: string }>;
+    expect(docs.map((doc) => doc.title)).toEqual(["Dune"]);
+    // What is at the name now is left exactly as it is.
+    expect(fs.readFileSync(book, "utf8")).toBe("Another file altogether, put at the book's name.");
   });
 
   it("can be discarded before anything is added", async () => {
