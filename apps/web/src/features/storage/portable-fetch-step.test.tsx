@@ -46,7 +46,8 @@ const catalogue = (change: Partial<PortableFetchable> = {}): PortableFetchable =
       ],
     },
   ],
-  notOffered: ["Map regions are not offered."],
+  maps: { sources: { map: "build.protomaps.com", terrain: null }, groups: [] },
+  notOffered: ["Place names are not offered."],
   unavailable: 0,
   ...change,
 });
@@ -82,6 +83,10 @@ function Harness({ targetPath = "/storage/usb/Outpost", initial = [] }: { target
       targetPath={targetPath}
       chosen={chosen}
       onChange={setChosen}
+      maps={[]}
+      onMapsChange={() => {}}
+      mapSizes={{}}
+      onMapSizes={() => {}}
       earlierLeftOut={leftOut}
       onLeaveEarlierOut={() => setLeftOut(true)}
     />
@@ -107,7 +112,7 @@ describe("Also get for this drive", () => {
     expect(screen.getByText("Food preservation and cooking")).toBeInTheDocument();
     expect(screen.getByText("About 1.20 GB")).toBeInTheDocument();
     expect(screen.getByText("Nothing chosen to download.")).toBeInTheDocument();
-    expect(screen.getByText("Map regions are not offered.")).toBeInTheDocument();
+    expect(screen.getByText("Place names are not offered.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: "WikiMed" }));
     expect(chosenNow.ids).toEqual(["wikimed"]);
     expect(screen.getByTestId("fetch-total")).toHaveTextContent("To download: 1 item, about 1.20 GB.");

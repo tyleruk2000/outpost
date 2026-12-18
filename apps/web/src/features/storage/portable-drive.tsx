@@ -11,6 +11,7 @@ import {
   type JobDto,
   type PortableFetchable,
   type PortableFetchOutcome,
+  type PortableMapChoice,
   type PortablePlan,
   type PortablePlatform,
   type PortableRequest,
@@ -32,7 +33,8 @@ import { usePageVisible } from "@/lib/page-visible";
 import { cn, formatDate, plural } from "@/lib/utils";
 import { FolderPicker, type PickedFolder } from "./folder-picker";
 import { CheckRow, dialogColumn, phoneSheet, phoneSheetFooter, SwitchRow } from "./parts";
-import { FetchStep, fat32Words, totalWords, useDriveFetched } from "./portable-fetch-step";
+import { FetchStep, fat32Words, mapsOnDrive, totalWords, useDriveFetched } from "./portable-fetch-step";
+import { type MapSizes, mapChoiceKey, mapsToGet } from "./portable-map-step";
 
 const steps = ["Where", "What to take", "Also get for this drive", "Check and write"] as const;
 const CHECK = steps.length - 1;
@@ -219,6 +221,10 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
   const [collectionIds, setCollectionIds] = useState<string[]>([]);
   /** Catalogue items not held here, to download straight onto the drive. */
   const [fetchEntryIds, setFetchEntryIds] = useState<string[]>([]);
+  /** Maps, and hills and heights, of ready-made areas not held here, to cut from the map source straight onto the drive. */
+  const [fetchMaps, setFetchMaps] = useState<PortableMapChoice[]>([]);
+  /** What the map source said each of them is, when Check size was pressed: the same whichever drive is chosen. */
+  const [mapSizes, setMapSizes] = useState<MapSizes>({});
   /** The drive whose earlier fetches have been ticked: once for each drive, and after that the person decides. */
   const [tickedFor, setTickedFor] = useState<string>();
   /** Going on although what the drive already holds could not be read. */
@@ -227,6 +233,7 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset whenever the folder changes
   useEffect(() => {
     setFetchEntryIds([]);
+    setFetchMaps([]);
     setTickedFor(undefined);
     setEarlierLeftOut(false);
   }, [folder.path]);
@@ -255,9 +262,28 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
   useEffect(() => {
     if (!fetchedBefore.data || !folder.path || tickedFor === folder.path) return;
     setTickedFor(folder.path);
-    const earlier = fetchedBefore.data.fetched.map((item) => item.entryId);
+    // A map is named by its area, not by an entry of the catalogue.
+    const earlier = fetchedBefore.data.fetched.filter((item) => !item.map).map((item) => item.entryId);
     if (earlier.length > 0) setFetchEntryIds((list) => [...new Set([...list, ...earlier])]);
+    const earlierMaps = fetchedBefore.data.fetched.flatMap((item) => (item.map ? [item.map] : []));
+    if (earlierMaps.length > 0) {
+      setFetchMaps((list) => [...list, ...earlierMaps.filter((map) => !list.some((choice) => mapChoiceKey(choice) === mapChoiceKey(map)))]);
+    }
   }, [fetchedBefore.data, folder.path, tickedFor]);
+  const heldMaps = useMemo(() => mapsOnDrive(fetchedBefore.data), [fetchedBefore.data]);
+  // A map to download goes with the size the map source gave for it; one kept on the drive needs none.
+  const mapsRequested = useMemo<PortableMapChoice[]>(
+    () =>
+      fetchMaps.map((choice) => {
+        const size = heldMaps.has(mapChoiceKey(choice)) ? undefined : mapSizes[mapChoiceKey(choice)];
+        return size === undefined
+          ? { regionId: choice.regionId, part: choice.part }
+          : { regionId: choice.regionId, part: choice.part, sizeBytes: size };
+      }),
+    [fetchMaps, heldMaps, mapSizes],
+  );
+  // The plan checks the drive's room against those sizes, so the step is not left before each is known.
+  const mapsUnsized = mapsToGet(fetchMaps, heldMaps).some((choice) => mapSizes[mapChoiceKey(choice)] === undefined);
   const referenceToGet = new Set([
     ...(fetchable.data?.groups ?? []).flatMap((group) =>
       group.entries.filter((entry) => entry.kind === "reference").map((entry) => entry.id),
@@ -277,9 +303,21 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
       reader: takesReference,
       replaceExisting,
       fetchEntryIds,
+      fetchMaps: mapsRequested,
       ...(removeEarlier === undefined ? {} : { earlierCopy: removeEarlier ? ("remove" as const) : ("keep" as const) }),
     }),
-    [folder.path, platforms, collectionIds, allDocuments, takeContacts, takesReference, replaceExisting, removeEarlier, fetchEntryIds],
+    [
+      folder.path,
+      platforms,
+      collectionIds,
+      allDocuments,
+      takeContacts,
+      takesReference,
+      replaceExisting,
+      removeEarlier,
+      fetchEntryIds,
+      mapsRequested,
+    ],
   );
 
   const plan = useQuery({
@@ -490,6 +528,10 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
             targetPath={folder.path}
             chosen={fetchEntryIds}
             onChange={setFetchEntryIds}
+            maps={fetchMaps}
+            onMapsChange={setFetchMaps}
+            mapSizes={mapSizes}
+            onMapSizes={setMapSizes}
             earlierLeftOut={earlierLeftOut}
             onLeaveEarlierOut={() => setEarlierLeftOut(true)}
           />
@@ -651,7 +693,9 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
           <Button
             variant="primary"
             disabled={
-              step === 0 ? !folder.path || !folder.writable : platforms.length === 0 || (step === 2 && (earlierUnread || earlierPending))
+              step === 0
+                ? !folder.path || !folder.writable
+                : platforms.length === 0 || (step === 2 && (earlierUnread || earlierPending || mapsUnsized))
             }
             onClick={() => setStep(step + 1)}
           >

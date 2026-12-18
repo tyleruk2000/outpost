@@ -835,7 +835,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       const asked = [...new Set(mapsToFetch.map((item) => (item.kind === "terrain" ? hosts.terrain : hosts.map)))].filter(Boolean);
       const n = mapsToFetch.length;
       gathered.warnings.push(
-        `${n === 1 ? `“${mapsToFetch[0]!.title}” is` : `The ${n} maps to get for this drive are`} cut from the map source (${asked.join(", ")}) straight onto the drive while it is written, and not kept here. No checksum is published for ${n === 1 ? "it, so it" : "them, so each"} is checked against what was written to the drive and opened as a map before the drive lists it. This step needs a connection.`,
+        `${n === 1 ? `“${mapsToFetch[0]!.title}” is` : `The ${n} maps to get for this drive are`} cut from the map ${asked.length === 1 ? "source" : "sources"} (${asked.join(" and ")}) straight onto the drive while it is written, and not kept here. No checksum is published for ${n === 1 ? "it, so it" : "them, so each"} is checked against what was written to the drive and opened as a map before the drive lists it. This step needs a connection.`,
       );
     }
     if (missingRuntimes.length > 0) {

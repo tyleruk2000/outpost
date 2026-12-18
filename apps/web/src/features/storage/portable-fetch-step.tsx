@@ -1,8 +1,9 @@
 /**
- * "Also get for this drive": catalogue items that are not held here, downloaded
- * straight onto the drive while it is written and never kept on this computer. Grouped
- * and sized as Explore shows them. What an earlier write got for the drive comes first,
- * ticked (by the wizard, once for each drive), so that updating the drive keeps it.
+ * "Also get for this drive": catalogue items and maps that are not held here, downloaded
+ * straight onto the drive while it is written and never kept on this computer. Catalogue
+ * items are grouped and sized as Explore shows them; maps are found by name and sized by
+ * asking the map source (portable-map-step.tsx). What an earlier write got for the drive
+ * comes first, ticked (by the wizard, once for each drive), so that updating the drive keeps it.
  */
 import {
   FAT32_LIMIT,
@@ -11,6 +12,8 @@ import {
   type PortableFetchable,
   type PortableFetchableEntry,
   type PortableInspection,
+  type PortableMapChoice,
+  portableMapTitle,
 } from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
@@ -20,6 +23,7 @@ import { Skeleton } from "@/components/ui/misc";
 import { api, errorMessage } from "@/lib/api";
 import { formatNumber, plural } from "@/lib/utils";
 import { CheckRow } from "./parts";
+import { type MapSizes, MapsToGet, mapChoiceKey, mapsToGet } from "./portable-map-step";
 
 /** A size as Explore says it: "about" for the catalogue's estimate, and plainly when nobody knows. */
 export function sizeWords(entry: { sizeBytes: number | null; sizeIsEstimate: boolean }): string {
@@ -72,6 +76,11 @@ export function useDriveFetched(targetPath: string | undefined) {
   });
 }
 
+/** The parts of map areas an earlier write got for a drive, by `mapChoiceKey`. */
+export function mapsOnDrive(inspection: PortableInspection | undefined): Set<string> {
+  return new Set((inspection?.fetched ?? []).flatMap((item) => (item.map ? [mapChoiceKey(item.map)] : [])));
+}
+
 /** What to say when nothing is left to offer, and why. */
 export function emptyWords(fetchable: Pick<PortableFetchable, "groups" | "unavailable">, onDriveCount: number): string {
   const offered = fetchable.groups.reduce((sum, group) => sum + group.entries.length, 0);
@@ -88,12 +97,22 @@ export function FetchStep({
   targetPath,
   chosen,
   onChange,
+  maps,
+  onMapsChange,
+  mapSizes,
+  onMapSizes,
   earlierLeftOut,
   onLeaveEarlierOut,
 }: {
   targetPath: string | undefined;
   chosen: string[];
   onChange: (ids: string[]) => void;
+  /** The maps, and hills and heights, ticked: those to get and those an earlier write got that are kept. */
+  maps: PortableMapChoice[];
+  onMapsChange: (maps: PortableMapChoice[]) => void;
+  /** What the map source said each is, since Check size was pressed. */
+  mapSizes: MapSizes;
+  onMapSizes: (update: (current: MapSizes) => MapSizes) => void;
   /** The person chose to go on although what the drive holds could not be read. */
   earlierLeftOut: boolean;
   onLeaveEarlierOut: () => void;
@@ -115,17 +134,35 @@ export function FetchStep({
     const entry = entries.get(id);
     return entry ? [entry] : [];
   });
+  const heldMaps = mapsOnDrive(onDrive.data);
+  const areaNames = new Map((fetchable.data?.maps.groups ?? []).flatMap((group) => group.areas.map((area) => [area.regionId, area.name])));
+  // A map's size is what the map source said when asked; until then it is not known, and the step is not left.
+  const mapsGot = mapsToGet(maps, heldMaps).map((choice) => ({
+    name: portableMapTitle(areaNames.get(choice.regionId) ?? choice.regionId, choice.part),
+    sizeBytes: mapSizes[mapChoiceKey(choice)] ?? null,
+    sizeIsEstimate: true,
+  }));
+  const getting = [...toGet, ...mapsGot];
   const fat32 = fat32Words(
-    toGet.map((entry) => ({ name: entry.name, bytes: entry.sizeBytes })),
+    // A map without its size is asked about before the step is left, so it is not said twice here.
+    [...toGet, ...mapsGot.filter((map) => map.sizeBytes !== null)].map((entry) => ({ name: entry.name, bytes: entry.sizeBytes })),
     false,
   );
+  const isKept = (item: PortableInspection["fetched"][number]) =>
+    item.map ? maps.some((choice) => mapChoiceKey(choice) === mapChoiceKey(item.map!)) : chosen.includes(item.entryId);
+  const keep = (item: PortableInspection["fetched"][number], on: boolean) => {
+    const map = item.map;
+    if (!map) return toggle(item.entryId, on);
+    const rest = maps.filter((choice) => mapChoiceKey(choice) !== mapChoiceKey(map));
+    onMapsChange(on ? [...rest, map] : rest);
+  };
 
   return (
     <fieldset>
       <legend className="text-small font-semibold text-ink">Also get for this drive</legend>
       <p className="mt-0.5 text-small text-ink-muted">
-        Things from the catalogue that are not here. They are downloaded straight onto the drive while it is written, and nothing of them is
-        kept on this computer. This needs a connection.
+        Things from the catalogue, and maps, that are not here. They are downloaded straight onto the drive while it is written, and nothing
+        of them is kept on this computer. This needs a connection.
       </p>
       {targetPath && onDrive.isPending ? (
         // Until it is known, going on would leave what an earlier write got out of the drive's library.
@@ -184,10 +221,10 @@ export function FetchStep({
                   <CheckRow
                     key={item.entryId}
                     id={`fetched-${item.entryId}`}
-                    checked={chosen.includes(item.entryId)}
-                    onChange={(on) => toggle(item.entryId, on)}
+                    checked={isKept(item)}
+                    onChange={(on) => keep(item, on)}
                     title={item.title}
-                    detail={chosen.includes(item.entryId) ? "Kept" : "Left on the drive, not in its library"}
+                    detail={isKept(item) ? "Kept" : "Left on the drive, not in its library"}
                     trailing={formatBytes(item.sizeBytes)}
                     note={item.licenseNote ?? undefined}
                   />
@@ -196,8 +233,17 @@ export function FetchStep({
             </div>
           ) : null}
 
+          <MapsToGet
+            offered={fetchable.data.maps}
+            onDrive={heldMaps}
+            maps={maps}
+            onChange={onMapsChange}
+            sizes={mapSizes}
+            onSizes={onMapSizes}
+          />
+
           {groups.length === 0 ? (
-            <p className="mt-3 text-small text-ink-muted">{emptyWords(fetchable.data!, already.length)}</p>
+            <p className="mt-3 text-small text-ink-muted">{emptyWords(fetchable.data, already.length)}</p>
           ) : (
             groups.map((group) => (
               <div key={group.slug} className="mt-4">
@@ -221,10 +267,15 @@ export function FetchStep({
           )}
 
           <p className="tabular mt-3 text-small text-ink" aria-live="polite" data-testid="fetch-total">
-            {toGet.length === 0
+            {getting.length === 0
               ? "Nothing chosen to download."
-              : `To download: ${plural(toGet.length, "item")}, ${totalWords(toGet.map((entry) => ({ bytes: entry.sizeBytes, sizeIsEstimate: entry.sizeIsEstimate })))}. The drive's free space is checked on the next step.`}
+              : `To download: ${plural(getting.length, "item")}, ${totalWords(getting.map((entry) => ({ bytes: entry.sizeBytes, sizeIsEstimate: entry.sizeIsEstimate })))}. The drive's free space is checked on the next step.`}
           </p>
+          {mapsGot.some((map) => map.sizeBytes === null) ? (
+            <p className="mt-2 text-small text-ink" data-testid="fetch-maps-unsized">
+              Press Check size under Maps before going on: the drive’s free space is checked against what the maps take.
+            </p>
+          ) : null}
           {fat32.map((line) => (
             <p key={line} className="mt-2 text-small text-ink-muted">
               {line}

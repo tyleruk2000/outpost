@@ -73,7 +73,12 @@ function serve({ hold = false }: { hold?: boolean } = {}) {
         case "/api/contacts":
           return json({ all: 0, contacts: [] });
         case "/api/portable/fetchable":
-          return json({ groups: [], notOffered: [], unavailable: 0 });
+          return json({
+            groups: [],
+            maps: { sources: { map: "build.protomaps.com", terrain: null }, groups: [] },
+            notOffered: [],
+            unavailable: 0,
+          });
         case "/api/portable/inspect":
           if (hold) await held;
           return json(url.searchParams.get("path") === OTHER ? otherInspection : inspection);
