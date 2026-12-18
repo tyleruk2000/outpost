@@ -1159,6 +1159,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   that is anything else is left.
 - **Items already on a portable drive show their licence note** in the drive wizard, as
   new ones do.
+- **Started a second time, Outpost finds the one already running on an address of a single
+  network link** (an IPv6 address such as `fe80::1%en0`). It noted no address for such a
+  server, so the second start could not say where the first was or open it.
 - **Fishing: the browser's Back button asks before it packs up a visit in progress**, as
   **Go back** does. With a fish on the line nothing is packed up.
 - **Fishing: four fish are no longer said to carry ciguatera on the strength of a
