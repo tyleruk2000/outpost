@@ -43,10 +43,100 @@ function realPathOf(target: string): string {
     existing = parent;
   }
   try {
-    return path.join(fs.realpathSync(existing), ...tail);
+    return path.join(realPathNative(existing), ...tail);
   } catch {
     return path.resolve(target);
   }
+}
+
+/**
+ * The real path as the system gives it, which is also how the disk spells it: Node's own
+ * `realpathSync` follows links but keeps each name in the letter case it was asked in, so on a
+ * disk that takes no notice of case two spellings of one folder came back as two paths. The
+ * same call `realPathOfAsync` makes. Paths too long for it are followed the other way.
+ */
+function realPathNative(existing: string): string {
+  try {
+    return fs.realpathSync.native(existing);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENAMETOOLONG") throw error;
+    return fs.realpathSync(existing);
+  }
+}
+
+/** Names that a disk which ignores letter case (and the form accents are written in) takes for one name. */
+const sameNameIgnoringCase = (a: string, b: string) => a === b || a.normalize("NFC").toLowerCase() === b.normalize("NFC").toLowerCase();
+
+/**
+ * `target` as the disk spells it. Where names are compared without regard to letter case
+ * (macOS by default, Windows, exFAT and FAT drives) a folder answers to any spelling of its
+ * name; each part of the path that exists is given the name it really has, so that one folder
+ * is one path. No link is followed: a part that is a link stays that link, under its own name.
+ * Parts that do not exist yet stay as written. On a disk that tells case apart nothing changes.
+ */
+export function asSpelledOnDisk(target: string): string {
+  const resolved = path.resolve(target);
+  const { root } = path.parse(resolved);
+  const parts = resolved.slice(root.length).split(path.sep).filter(Boolean);
+  let spelled = root;
+  for (const [index, part] of parts.entries()) {
+    const typed = path.join(spelled, part);
+    let stat: fs.BigIntStats;
+    try {
+      stat = fs.lstatSync(typed, { bigint: true });
+    } catch {
+      return path.join(spelled, ...parts.slice(index));
+    }
+    let name = part;
+    try {
+      if (!stat.isSymbolicLink()) {
+        // Not a link, so the last part of its real path is its own name.
+        const real = path.basename(fs.realpathSync.native(typed));
+        if (sameNameIgnoringCase(real, part)) name = real;
+      } else {
+        // A link's own name is only in its folder's list.
+        for (const listed of fs.readdirSync(spelled)) {
+          if (listed === part || !sameNameIgnoringCase(listed, part)) continue;
+          const other = fs.lstatSync(path.join(spelled, listed), { bigint: true });
+          if (other.dev === stat.dev && other.ino === stat.ino) name = listed;
+        }
+      }
+    } catch {
+      // A folder that cannot be listed or followed: the name stays as written.
+    }
+    spelled = path.join(spelled, name);
+  }
+  return spelled;
+}
+
+/** `asSpelledOnDisk` without holding up the server. */
+export async function asSpelledOnDiskAsync(target: string): Promise<string> {
+  const resolved = path.resolve(target);
+  const { root } = path.parse(resolved);
+  const parts = resolved.slice(root.length).split(path.sep).filter(Boolean);
+  let spelled = root;
+  for (const [index, part] of parts.entries()) {
+    const typed = path.join(spelled, part);
+    const stat = await fs.promises.lstat(typed, { bigint: true }).catch(() => undefined);
+    if (!stat) return path.join(spelled, ...parts.slice(index));
+    let name = part;
+    try {
+      if (!stat.isSymbolicLink()) {
+        const real = path.basename(await fs.promises.realpath(typed));
+        if (sameNameIgnoringCase(real, part)) name = real;
+      } else {
+        for (const listed of await fs.promises.readdir(spelled)) {
+          if (listed === part || !sameNameIgnoringCase(listed, part)) continue;
+          const other = await fs.promises.lstat(path.join(spelled, listed), { bigint: true });
+          if (other.dev === stat.dev && other.ino === stat.ino) name = listed;
+        }
+      }
+    } catch {
+      // As in `asSpelledOnDisk`.
+    }
+    spelled = path.join(spelled, name);
+  }
+  return spelled;
 }
 
 /**
@@ -93,7 +183,11 @@ async function passesThroughLinkAsync(root: string, resolved: string): Promise<b
  */
 export function isInsideRoots(roots: readonly string[], target: string): boolean {
   const resolved = path.resolve(target);
-  if (!roots.some((root) => isInside(root, resolved))) return false;
+  if (!roots.some((root) => isInside(root, resolved))) {
+    // Not as written; perhaps as the disk spells it, where it takes no notice of letter case.
+    const spelled = asSpelledOnDisk(resolved);
+    if (!roots.some((root) => isInside(asSpelledOnDisk(root), spelled))) return false;
+  }
   const real = realPathOf(resolved);
   return roots.some((root) => isInside(realPathOf(root), real));
 }
@@ -123,7 +217,12 @@ async function realPathOfAsync(target: string): Promise<string> {
 /** `isInsideRoots`, for what is done often (the regular check of every location) and may meet a share that is out of reach. */
 export async function isInsideRootsAsync(roots: readonly string[], target: string): Promise<boolean> {
   const resolved = path.resolve(target);
-  if (!roots.some((root) => isInside(root, resolved))) return false;
+  if (!roots.some((root) => isInside(root, resolved))) {
+    const spelled = await asSpelledOnDiskAsync(resolved);
+    let inside = false;
+    for (const root of roots) inside ||= isInside(await asSpelledOnDiskAsync(root), spelled);
+    if (!inside) return false;
+  }
   const real = await realPathOfAsync(resolved);
   for (const root of roots) if (isInside(await realPathOfAsync(root), real)) return true;
   return false;
@@ -641,7 +740,8 @@ export function createStorageService(ctx: AppContext): StorageService {
     kindDefaults,
 
     async add(input) {
-      const target = path.resolve(input.path);
+      // Under the names the disk has for the folders that exist, so that one folder is one location however it was typed.
+      const target = await asSpelledOnDiskAsync(input.path);
       if (!insideRoots(target)) {
         throw new AppError(
           "forbidden",

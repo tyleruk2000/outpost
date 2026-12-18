@@ -597,7 +597,9 @@ Content is recorded as *(storage location, relative path)*; locations can be cre
 inside the storage roots set at start-up. Every path from a request goes through
 `resolveInside`; `safeFileName` reduces any name to one safe segment. Whether a folder is
 inside the roots is checked as written and again with links followed (on a Mac
-`/Volumes/Macintosh HD` links to `/`). A file read from a location may be a link to
+`/Volumes/Macintosh HD` links to `/`). Where a disk takes no notice of letter case, a
+folder typed in another case is the same folder: it is compared, and recorded, under the
+names the disk has, found without following any link. A file read from a location may be a link to
 another place under the roots, never elsewhere. Nor is a file in a location read or
 written through a folder on the way that is a link leading out of every location and root
 (one planted on a drive, say): the path to it is refused. A file a person keeps is opened
