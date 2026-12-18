@@ -2,6 +2,7 @@
  * Road downloads started by earlier versions (`meta.roads`, installed by the roads module's own installer) are
  * converted or cleared once, on the first start of a version without that installer.
  */
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { eq } from "drizzle-orm";
@@ -231,6 +232,72 @@ describe("road downloads from earlier versions", () => {
     expect(app.ctx.sqlite.prepare("SELECT count(*) FROM test_writes").pluck().get()).toBe(0);
     expect(fs.readFileSync(path.join(root, "collections/roads/kept.osm.pbf.part"), "utf8")).toBe("extract");
     app.ctx.sqlite.exec("DROP TRIGGER test_written; DROP TABLE test_writes;");
+  });
+
+  it("removes an extract an install stopped part-way left under its own name, only when it is the file Outpost downloaded", async () => {
+    const dir = tempDir("roads-old-downloads-midinstall-");
+    app = await createTestApp({}, dir, { voacapData: false });
+    const locationId = app.ctx.services.storage.getDefault().id;
+    const root = app.ctx.services.storage.getDefault().path;
+    const extract = Buffer.concat([Buffer.from("an extract, fetched whole"), Buffer.alloc(3 * 1024 * 1024, 5)]);
+    const sha256Actual = createHash("sha256").update(extract).digest("hex");
+    // Stopped (the power went) while the extract was being read: fetched, verified, given its own name, no `.part`.
+    const midInstall = (id: string, keepExtract: boolean, state: State = "running") => ({
+      id,
+      kind: "dataset" as const,
+      title: `Roads ${id}`,
+      url: "https://download.geofabrik.de/x.osm.pbf",
+      locationId,
+      relPath: `collections/roads/${id}.osm.pbf`,
+      state,
+      totalBytes: extract.length,
+      receivedBytes: extract.length,
+      sha256Actual,
+      meta: { roads: { regionId: `europe/${id}`, name: id, country: null, keepExtract, sourceUrl: "x" } },
+      createdAt: 1_000,
+      updatedAt: 1_000,
+      finishedAt: null,
+    });
+    const file = (id: string) => path.join(root, `collections/roads/${id}.osm.pbf`);
+    fs.mkdirSync(path.join(root, "collections/roads"), { recursive: true });
+    // Outpost's own: fetched to be read and deleted, and the very file it downloaded.
+    fs.writeFileSync(file("ours"), extract);
+    // The same size under that name, but not what was downloaded: someone's own file.
+    const theirs = Buffer.alloc(extract.length, 9);
+    fs.writeFileSync(file("theirs"), theirs);
+    // The person asked to keep this one: it has its own name already, and stays.
+    fs.writeFileSync(file("kept"), extract);
+    // The very file, but a finished download has that place too: its file is in the library, never touched.
+    fs.writeFileSync(file("claimed"), extract);
+    app.ctx.db
+      .insert(downloads)
+      .values([
+        midInstall("ours", false),
+        midInstall("theirs", false, "verifying"),
+        midInstall("kept", true),
+        midInstall("claimed", false),
+        { ...midInstall("claimed", false, "completed"), id: "newer", meta: {}, finishedAt: 2_000 },
+      ])
+      .run();
+    app.ctx.sqlite.prepare("DELETE FROM library_meta WHERE key = ?").run(OLD_ROAD_DOWNLOADS_KEY);
+    await app.close();
+
+    app = await createTestApp({}, dir, { voacapData: false });
+    const ids = () =>
+      app!.ctx.db
+        .select()
+        .from(downloads)
+        .all()
+        .map((download) => download.id)
+        .sort();
+    // Read as a stream after start-up, not in its way: the records go once each file has been looked at.
+    const deadline = Date.now() + 10_000;
+    while (ids().length > 1 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(ids()).toEqual(["newer"]);
+    expect(fs.readdirSync(path.join(root, "collections/roads")).sort()).toEqual(["claimed.osm.pbf", "kept.osm.pbf", "theirs.osm.pbf"]);
+    expect(fs.readFileSync(file("theirs")).equals(theirs)).toBe(true);
+    expect(fs.readFileSync(file("kept")).equals(extract)).toBe(true);
+    expect(app.ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = ?").pluck().get(OLD_ROAD_DOWNLOADS_KEY)).toBe("1");
   });
 
   it("is recorded as done on a new installation, with nothing to do", async () => {
