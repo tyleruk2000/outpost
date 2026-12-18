@@ -71,6 +71,11 @@ export interface PortableFetchedOnDrive {
   title: string;
   sizeBytes: number;
   kind: PortableFetchKind;
+  /**
+   * What the catalogue notes about its licence (conditions on passing it on, say): as noted on the drive when it
+   * was got, else as the catalogue says now. Null when there is no note.
+   */
+  licenseNote: string | null;
 }
 
 /** `GET /api/portable/inspect`. */

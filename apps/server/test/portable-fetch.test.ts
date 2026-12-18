@@ -894,6 +894,26 @@ describe("getting catalogue items for a drive", () => {
     expect(fs.existsSync(path.join(first.drive, ".outpost-writing.json"))).toBe(false);
   }, 30_000);
 
+  it("says what the catalogue notes about the licence of each item already on the drive", async () => {
+    const { app, drive } = await setup();
+    expect((await build(app, request(drive))).state).toBe("succeeded");
+    const inspect = async () =>
+      Object.fromEntries(
+        (await app.api("GET", `/api/portable/inspect?path=${encodeURIComponent(drive)}`)).body.fetched.map(
+          (item: { entryId: string; licenseNote: string | null }) => [item.entryId, item.licenseNote],
+        ),
+      );
+    // As noted on the drive when each was got: one has a note, the other none.
+    expect(await inspect()).toEqual({ "test.medicine": "Check the publisher's terms before passing it on.", "test.guide": null });
+
+    // A drive whose list does not carry the note (it was written before notes were kept there): the catalogue's is said.
+    const list = path.join(drive, "library/.outpost-fetched.json");
+    const record = JSON.parse(fs.readFileSync(list, "utf8")) as { items: Array<{ meta: Record<string, unknown> }> };
+    for (const item of record.items) delete item.meta.licenseNote;
+    fs.writeFileSync(list, JSON.stringify(record));
+    expect(await inspect()).toEqual({ "test.medicine": "Check the publisher's terms before passing it on.", "test.guide": null });
+  });
+
   it("keeps what it fetched before when the drive is updated, and a merge lists it as downloaded on the drive", async () => {
     const { app, server, drive } = await setup();
     expect((await build(app, request(drive))).state).toBe("succeeded");

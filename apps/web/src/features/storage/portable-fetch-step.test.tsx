@@ -149,7 +149,7 @@ describe("Also get for this drive", () => {
       inspection: {
         path: "/storage/usb/Outpost",
         drive: {},
-        fetched: [{ entryId: "wikimed", title: "WikiMed", sizeBytes: 1.1 * GB, kind: "reference" }],
+        fetched: [{ entryId: "wikimed", title: "WikiMed", sizeBytes: 1.1 * GB, kind: "reference", licenseNote: null }],
       },
     });
     // The wizard ticks it (see portable-drive.test.tsx); the step shows it.
@@ -226,6 +226,31 @@ describe("licences", () => {
     expect(box).toHaveAccessibleDescription(expect.stringContaining(note));
     // Only where there is one.
     expect(screen.getByRole("checkbox", { name: "WikiMed" })).not.toHaveAccessibleDescription(expect.stringContaining(note));
+  });
+});
+
+describe("licences of what is already on the drive", () => {
+  const note = "Kept for personal use only; not to be passed on.";
+  const onDrive = (licenseNote: string | null): PortableInspection => ({
+    path: "/storage/usb/Outpost",
+    drive: {},
+    fetched: [{ entryId: "old-guide", title: "Old guide", sizeBytes: GB, kind: "document", licenseNote }],
+  });
+
+  it("shows the note in the item's row, as for an item got now", async () => {
+    serve({ inspection: onDrive(note) });
+    show(["old-guide"]);
+    const box = await screen.findByRole("checkbox", { name: "Old guide" });
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(box).toHaveAccessibleDescription(expect.stringContaining(note));
+    expect(screen.getByText(/Read the notes on licences above, and check/)).toBeInTheDocument();
+  });
+
+  it("says nothing more where there is none", async () => {
+    serve({ inspection: onDrive(null) });
+    show(["old-guide"]);
+    expect(await screen.findByRole("checkbox", { name: "Old guide" })).not.toHaveAccessibleDescription(expect.stringContaining(note));
+    expect(screen.queryByText(/Read the notes on licences above/)).not.toBeInTheDocument();
   });
 });
 

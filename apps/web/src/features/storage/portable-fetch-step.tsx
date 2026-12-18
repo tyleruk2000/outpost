@@ -187,6 +187,7 @@ export function FetchStep({
                     title={item.title}
                     detail={chosen.includes(item.entryId) ? "Kept" : "Left on the drive, not in its library"}
                     trailing={formatBytes(item.sizeBytes)}
+                    note={item.licenseNote ?? undefined}
                   />
                 ))}
               </ul>
@@ -229,7 +230,7 @@ export function FetchStep({
           ))}
           <p className="mt-2 text-small text-ink-muted">
             Outpost gets what you tick without checking licences, and a few catalogue items may be kept but not passed on.
-            {groups.some((group) => group.entries.some((entry) => entry.licenseNote))
+            {already.some((item) => item.licenseNote) || groups.some((group) => group.entries.some((entry) => entry.licenseNote))
               ? " Read the notes on licences above, and check"
               : " Check"}{" "}
             before you hand the drive to someone else.

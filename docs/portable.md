@@ -123,7 +123,8 @@ when home has no room for it at all.
 - **Bringing changes back** lists these under "Downloaded on the drive", not copied
   unless ticked, like anything downloaded on the drive itself.
 - **Licences.** As for copied collections: Outpost gets what you tick without checking
-  licences, and names the items whose catalogue entry notes conditions.
+  licences, and names the items whose catalogue entry notes conditions; an item already on
+  the drive shows its note in its row too.
 
 **Not offered yet:** map regions, terrain, imagery, place names, map layers and road and
 street files. They are not catalogue entries but cut from remote archives and queries by

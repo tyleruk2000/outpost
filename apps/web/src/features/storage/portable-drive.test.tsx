@@ -26,13 +26,13 @@ const status: PortableStatus = {
 const inspection: PortableInspection = {
   path: DRIVE,
   drive: {},
-  fetched: [{ entryId: "wikimed", title: "WikiMed", sizeBytes: 1.1 * GB, kind: "reference" }],
+  fetched: [{ entryId: "wikimed", title: "WikiMed", sizeBytes: 1.1 * GB, kind: "reference", licenseNote: null }],
 };
 
 const otherInspection: PortableInspection = {
   path: OTHER,
   drive: {},
-  fetched: [{ entryId: "canning", title: "Home canning", sizeBytes: 0.2 * GB, kind: "document" }],
+  fetched: [{ entryId: "canning", title: "Home canning", sizeBytes: 0.2 * GB, kind: "document", licenseNote: null }],
 };
 
 const json = (body: unknown, code = 200) =>
