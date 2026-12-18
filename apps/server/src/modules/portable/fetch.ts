@@ -5,15 +5,17 @@
  * What is offered. Explore's own entries with a source to download from: reference
  * collections (ZIM, read by the drive's kiwix-serve) and files (PDF, EPUB, HTML, Markdown
  * and others, which the drive's Outpost makes documents of when it first starts, as it
- * does a file downloaded there). Left out, and said so in the wizard:
+ * does a file downloaded there). And, in `fetch-map.ts`, the map and the hills and heights
+ * of a ready-made map area: each is one archive and one row in `collections`, with no
+ * index beside it, so it is cut from its source straight onto the drive and listed in the
+ * drive's database as a copied one is. Left out, and said so in the wizard:
  *  - entries that ship with Outpost: there is nothing to download, and the drive's own
  *    Outpost adds them from Explore with no connection;
- *  - map regions, terrain, imagery, place names, map layers and road or street files:
- *    they are not catalogue entries but cut from remote archives and queries by the maps,
- *    layers and roads modules, whose installers build their indexes (places, reference
- *    features, the road graph) in this Outpost's own database. Doing that for a drive
- *    means building those indexes in another database, which those installers cannot do
- *    yet, and a drive leaves road networks behind in any case;
+ *  - place names, nearby places (map layers), routes, walking and cycling and satellite
+ *    pictures: their installers read what is downloaded into this Outpost's own database
+ *    (`places`, `reference_features`) or data folder (the road graph, which a drive does
+ *    not carry at all), through services bound to it; none can be pointed at the database
+ *    of a drive (docs/portable.md says what each would take);
  *  - language models: the catalogue does not list them.
  *
  * What runs where. Everything happens inside the `portable.build` job, after the copies
@@ -76,11 +78,11 @@ import type { DriveFileSystem } from "./file-system.ts";
 
 /** The list, in the drive's library folder, of what earlier writes fetched onto it. */
 export const FETCH_RECORD = ".outpost-fetched.json";
-const SIDECAR = ".fetch.json";
-const PART = ".part";
+export const SIDECAR = ".fetch.json";
+export const PART = ".part";
 const MAX_RECORD_BYTES = 4 * 1024 * 1024;
 const MAX_CHECKSUM_REFETCHES = 1;
-const MAX_STORAGE_REPAIRS = 2;
+export const MAX_STORAGE_REPAIRS = 2;
 /**
  * How often, in bytes received, a download checks that the drive is still the one being written. Held in an object
  * so that a test can ask for the check sooner than a file of its own size would meet it.
@@ -89,8 +91,11 @@ export const driveCheck = { everyBytes: 64 * 1024 * 1024 };
 /** Room always left free on the drive, as on a storage location. */
 export const DRIVE_RESERVE_BYTES = 256 * 1024 * 1024;
 
-/** The catalogue formats that are documents on the drive; everything else but ZIM is a plain file. */
-export const FETCH_FOLDERS = ["collections/zim", "collections/files"] as const;
+/**
+ * Where what is got for a drive goes in its library, by kind: reference collections, files, and (`fetch-map.ts`)
+ * maps and hills and heights, in the folders home keeps each in.
+ */
+export const FETCH_FOLDERS = ["collections/zim", "collections/files", "collections/maps", "collections/terrain"] as const;
 
 /** Whether an entry can be fetched for a drive: one with a source to download from. */
 export function isFetchable(entry: LoadedEntry): boolean {
@@ -101,14 +106,14 @@ export const kindOfEntry = (entry: { format: string }): PortableFetchKind => (en
 
 /** Said in the wizard about what it does not offer. */
 export const NOT_OFFERED = [
-  "Map regions, terrain, imagery, place names, map layers and road and street files are not offered: they are made by Offline maps from remote archives, and their indexes can only be built in this Outpost's own database for now. Get them on the drive's own Outpost when it has a connection.",
+  "Place names, nearby places, routes, walking and cycling and satellite pictures are not offered: Offline maps reads them into this Outpost's own database, which cannot be done for a drive's yet. Get them on the drive's own Outpost when it has a connection; what is held here travels when ticked on the step before, except routes.",
   "Things that ship with Outpost are not listed: the drive's Outpost adds them from Explore with no connection.",
 ];
 
 const fetchedItemSchema = z.object({
   id: z.string().min(1).max(64),
   entryId: z.string().min(1).max(120),
-  kind: z.enum(["zim", "file"]),
+  kind: z.enum(["zim", "file", "map", "terrain"]),
   relPath: z.string().min(1).max(1000),
   sizeBytes: z.number().int().nonnegative(),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
@@ -125,9 +130,10 @@ const fetchedItemSchema = z.object({
 });
 export type FetchedItem = z.infer<typeof fetchedItemSchema>;
 
-const recordSchema = z.object({ format: z.literal("outpost-drive-fetched"), items: z.array(fetchedItemSchema).max(5000) });
+/** The list as a whole; each item is read on its own, so one this version does not know leaves the rest standing. */
+const recordSchema = z.object({ format: z.literal("outpost-drive-fetched"), items: z.array(z.unknown()).max(5000) });
 
-const partialSchema = z.object({
+export const partialSchema = z.object({
   format: z.literal("outpost-drive-fetch"),
   entryId: z.string().min(1).max(120),
   url: z.string().max(2000),
@@ -137,10 +143,10 @@ const partialSchema = z.object({
   lastModified: z.string().max(200).nullable(),
   meta: z.record(z.string(), z.unknown()),
 });
-type PartialState = z.infer<typeof partialSchema>;
+export type PartialState = z.infer<typeof partialSchema>;
 
 /** Reads a small JSON file Outpost wrote on the drive: never through a link, never a large one. */
-async function readOwnJson(file: string): Promise<unknown> {
+export async function readOwnJson(file: string): Promise<unknown> {
   let opened: Awaited<ReturnType<typeof openRegularFile>>;
   try {
     opened = await openRegularFile(file);
@@ -158,7 +164,7 @@ async function readOwnJson(file: string): Promise<unknown> {
 }
 
 /** Writes one of Outpost's own small files on the drive: whole or not at all, never through a link (`writeOwnFile`). */
-async function writeOwnJson(file: string, value: unknown): Promise<void> {
+export async function writeOwnJson(file: string, value: unknown): Promise<void> {
   await writeOwnFile(file, `${JSON.stringify(value, null, 2)}\n`);
 }
 
@@ -197,7 +203,11 @@ export async function readFetchRecord(library: string): Promise<FetchedItem[]> {
     return [];
   }
   const parsed = recordSchema.safeParse(await readOwnJson(file));
-  return parsed.success ? parsed.data.items : [];
+  if (!parsed.success) return [];
+  return parsed.data.items.flatMap((item) => {
+    const read = fetchedItemSchema.safeParse(item);
+    return read.success ? [read.data] : [];
+  });
 }
 
 /** Writes the list into the drive's library, which the write has made: never makes it, nor a folder above it. */
@@ -205,8 +215,14 @@ export async function writeFetchRecord(library: string, items: FetchedItem[]): P
   await writeOwnJson(fileInLibrary(library, FETCH_RECORD), { format: "outpost-drive-fetched", items });
 }
 
-/** A regular file (never a link) at `relPath` in the drive's library, with its size. */
-async function regularFileIn(library: string, relPath: string): Promise<{ file: string; size: number; mtimeMs: number } | null> {
+/**
+ * A regular file (never a link) at `relPath` in the drive's library, with its size, and how much of the drive it
+ * takes (`held`): less than its size for a file with holes in it, as a map being cut is until it is whole.
+ */
+export async function regularFileIn(
+  library: string,
+  relPath: string,
+): Promise<{ file: string; size: number; mtimeMs: number; held: number } | null> {
   let file: string;
   try {
     file = fileInLibrary(library, relPath);
@@ -214,7 +230,10 @@ async function regularFileIn(library: string, relPath: string): Promise<{ file: 
     return null;
   }
   const stat = await fs.promises.lstat(file).catch(() => undefined);
-  return stat?.isFile() ? { file, size: stat.size, mtimeMs: stat.mtimeMs } : null;
+  // `blocks` counts 512-byte units whatever the file system's own block is; where it is not told, the size stands.
+  return stat?.isFile()
+    ? { file, size: stat.size, mtimeMs: stat.mtimeMs, held: stat.blocks > 0 ? Math.min(stat.size, stat.blocks * 512) : stat.size }
+    : null;
 }
 
 /**
@@ -222,7 +241,7 @@ async function regularFileIn(library: string, relPath: string): Promise<{ file: 
  * and the documents a drive moved are not read through each time. Bounded.
  */
 const checksums = new Map<string, string>();
-async function checksumOf(found: { file: string; size: number; mtimeMs: number }): Promise<string> {
+export async function checksumOf(found: { file: string; size: number; mtimeMs: number }): Promise<string> {
   const key = `${found.file}\0${found.size}\0${found.mtimeMs}`;
   const known = checksums.get(key);
   if (known) return known;
@@ -266,7 +285,10 @@ export async function locateOnDrive(library: string, item: FetchedItem): Promise
   return null;
 }
 
-/** A partial download on the drive: where it is, what it is, and how much of it is there. */
+/**
+ * A partial download on the drive: where it is, what it is, and how much of it is there. For a file downloaded
+ * start to end that is its length; for a map, filled in by position, what its partial file takes on the drive.
+ */
 export interface Partial {
   relPath: string;
   state: PartialState;
@@ -290,15 +312,25 @@ export async function partialsOnDrive(library: string): Promise<Map<string, Part
       const parsed = partialSchema.safeParse(await readOwnJson(path.join(where, entry.name)));
       if (!parsed.success) continue;
       const part = await regularFileIn(library, `${relPath}${PART}`);
-      found.set(parsed.data.entryId, { relPath, state: parsed.data, bytes: part?.size ?? 0 });
+      const filledIn = folder === "collections/maps" || folder === "collections/terrain";
+      found.set(parsed.data.entryId, { relPath, state: parsed.data, bytes: (filledIn ? part?.held : part?.size) ?? 0 });
     }
   }
   return found;
 }
 
-/** Removes a partial download Outpost left: its part file and the note beside it, and only those. */
+/**
+ * The names a map being cut keeps beside its partial file (`maps/pmtiles/extract.ts`): its plan, its finished
+ * header and its progress, each also under `.tmp` for the moment it is rewritten.
+ */
+export const EXTRACT_WORKING = [".plan.json", ".head", ".progress.json"].flatMap((name) => [`${PART}${name}`, `${PART}${name}.tmp`]);
+
+/**
+ * Removes a partial download Outpost left: its part file, the note beside it and a map's working files, and only
+ * those, each only where it is a regular file.
+ */
 export async function removePartial(library: string, relPath: string): Promise<void> {
-  for (const suffix of [PART, SIDECAR]) {
+  for (const suffix of [PART, SIDECAR, ...EXTRACT_WORKING]) {
     const found = await regularFileIn(library, `${relPath}${suffix}`);
     if (found) await fs.promises.rm(found.file, { force: true });
   }
@@ -378,7 +410,7 @@ export function fitName(stem: string, suffix: string, extension: string): string
 }
 
 /** A name in the folder nothing has: the file's own, then with the version, then numbered. */
-async function freeName(library: string, folder: string, fileName: string, version: string | undefined): Promise<string> {
+export async function freeName(library: string, folder: string, fileName: string, version: string | undefined): Promise<string> {
   const extension = path.extname(fileName).slice(0, 12);
   const stem = fileName.slice(0, fileName.length - path.extname(fileName).length);
   const suffixes = ["", ...(version ? [`_${safeFileName(version, "")}`] : []), ...Array.from({ length: 49 }, (_, n) => `_${n + 2}`)];
@@ -421,6 +453,21 @@ export interface FetchOneOptions {
   placed(item: FetchedItem): Promise<void>;
 }
 
+/**
+ * Makes a folder in the drive's library. Resolved first, links and all, then made one level at a time below the
+ * library, which the write has made: a folder made through a link would be made outside the drive, and a library
+ * missing is a drive that is not there.
+ */
+export async function makeInLibrary(library: string, folder: string): Promise<void> {
+  let below = "";
+  for (const part of folder.split("/")) {
+    below = below ? `${below}/${part}` : part;
+    await fs.promises.mkdir(inLibrary(library, below)).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "EEXIST") throw error;
+    });
+  }
+}
+
 /** What a failure of one entry means for the write. */
 export type FetchFailure = { kind: "item"; message: string } | { kind: "retry"; error: unknown };
 
@@ -451,15 +498,7 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
   const folder = isZim ? FETCH_FOLDERS[0] : FETCH_FOLDERS[1];
   // Asking the source took a while: is the drive still there, before anything is made on it?
   await options.check();
-  // Resolved first, links and all, then made one level at a time below the library, which the write has made: a
-  // folder made through a link would be made outside the drive, and a library missing is a drive that is not there.
-  let below = "";
-  for (const part of folder.split("/")) {
-    below = below ? `${below}/${part}` : part;
-    await fs.promises.mkdir(inLibrary(library, below)).catch((error: NodeJS.ErrnoException) => {
-      if (error.code !== "EEXIST") throw error;
-    });
-  }
+  await makeInLibrary(library, folder);
 
   // An earlier attempt at the same file continues; one at an older edition is let go.
   const earlier = (await partialsOnDrive(library)).get(entry.id);

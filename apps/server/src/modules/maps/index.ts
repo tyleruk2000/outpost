@@ -15,6 +15,7 @@ import { AppError, badRequest } from "../../core/errors.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
 import { contentDisposition } from "../documents/http.ts";
+import type { Fetcher } from "../downloads/types.ts";
 import { countryOfPoint } from "../roads/countries.ts";
 import {
   type AnnotationsService,
@@ -67,6 +68,11 @@ export interface MapsService {
   terrainProfile: TerrainProfiler;
   /** Heights from installed terrain (a walk or a ride on streets is re-timed over them). */
   elevation: ElevationSampler;
+  /**
+   * The fetcher that cuts an area from a remote archive, as registered with the download manager: for a write that
+   * is not a download to a storage location (a portable drive cuts a map straight onto itself with it).
+   */
+  extractFetcher: Fetcher;
   overview(): MapOverview;
 }
 
@@ -132,6 +138,7 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
   const imagery = registerImagery(app, ctx, { client, ...ctx.config.imagery });
   tiles.setImagery(() => imagery.styleSources());
 
+  const extractFetcher = createExtractFetcher({ client, planner, sources });
   const service: MapsService = {
     regions,
     tiles,
@@ -140,6 +147,7 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
     imagery,
     terrainProfile,
     elevation,
+    extractFetcher,
     overview() {
       return {
         regions: tiles.regions(),
@@ -151,7 +159,7 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
   ctx.services.maps = service;
 
   // ── Downloads ──
-  downloads.registerFetcher(EXTRACT_FETCHER, createExtractFetcher({ client, planner, sources }));
+  downloads.registerFetcher(EXTRACT_FETCHER, extractFetcher);
   // A satellite imagery set is a map collection too; its downloads say so in their meta.
   const installMap = createTilesInstaller(ctx, "map");
   const installImagery = createImageryInstaller(ctx, ctx.config.imagery?.worldEntries);

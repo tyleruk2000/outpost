@@ -21,12 +21,12 @@ import { defaultCatalogDir } from "../../core/paths.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import type { DownloadRow } from "../downloads/types.ts";
 import { describeArchive, EXTRACT_FETCHER, type ExtractMeta, tileTypeMatches } from "./extract-download.ts";
-import { assertDownloadable, assertPlannable, type Planner } from "./planner.ts";
+import { assertDownloadable, assertPlannable, type Planner, type PlanSummary } from "./planner.ts";
 import { PmtilesError, type PmtilesHeader } from "./pmtiles/header.ts";
 import type { ExtractRequest } from "./pmtiles/plan.ts";
 import { readLocalHeader } from "./pmtiles/reader.ts";
 import { MAX_LATITUDE } from "./pmtiles/tiles.ts";
-import { attributionFor, type SourceResolver, todayStamp } from "./source.ts";
+import { attributionFor, BUILD_BASE_URL, hostOf, type SourceResolver, type TileSource, todayStamp } from "./source.ts";
 
 /** The terrain source stops at zoom 12; asking for more only wastes a request. */
 export const TERRAIN_MAX_ZOOM = 12;
@@ -125,6 +125,20 @@ export interface RegionsService {
   changeDetail(collectionId: string, maxZoom: number, signal?: AbortSignal): Promise<DownloadRow>;
   /** Hills and heights for a held map's area, where none held covers it: one download, beside the map. */
   addTerrain(collectionId: string, signal?: AbortSignal): Promise<DownloadRow>;
+  /**
+   * What cutting this area from its source would give right now, asked of the source: for a write somewhere other than a
+   * storage location (a portable drive), which checks its own room. Only on a person's press, or in a write they started.
+   */
+  planOf(
+    tileType: MapTileType,
+    input: { bbox: Bbox; minZoom?: number; maxZoom: number },
+    signal?: AbortSignal,
+  ): Promise<{ source: TileSource; request: ExtractRequest; summary: PlanSummary }>;
+  /**
+   * The hosts the map and the hills and heights are cut from, as set now, to be said before anything is asked of them.
+   * Reads no network. `terrain` is null when no source of hills and heights is set.
+   */
+  sourceHosts(): { map: string; terrain: string | null };
 }
 
 /** "2026-11-15" from a build day "20261115". */
@@ -242,6 +256,26 @@ export function createRegionsService(ctx: AppContext, deps: { planner: Planner; 
         groups.set(preset.group, group);
       }
       return { groups: [...groups.values()] };
+    },
+
+    async planOf(tileType, input, signal) {
+      const request = requestOf(input, tileType);
+      return { request, ...(await plan(tileType, request, signal)) };
+    },
+
+    sourceHosts() {
+      const hostOrNull = (url: string) => {
+        try {
+          return hostOf(url);
+        } catch {
+          return null;
+        }
+      };
+      const terrain = settings.get("maps.terrainSource").trim();
+      return {
+        map: hostOrNull(settings.get("maps.tileSource").trim() || BUILD_BASE_URL) ?? hostOf(BUILD_BASE_URL),
+        terrain: terrain ? hostOrNull(terrain) : null,
+      };
     },
 
     async estimate(input, signal) {

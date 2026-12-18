@@ -36,6 +36,31 @@ export interface PortableRequest {
    * written ("Also get for this drive"). Nothing of them is kept at home.
    */
   fetchEntryIds?: string[];
+  /**
+   * Ready-made map areas not held at home, each cut from the map source straight onto the drive while it is
+   * written: the map to look at, or its hills and heights. Nothing of them is kept at home.
+   */
+  fetchMaps?: PortableMapChoice[];
+}
+
+/** One part of a ready-made map area to get for a drive. */
+export interface PortableMapChoice {
+  /** The area's id in Outpost's list of ready-made areas (`catalog/map-regions.json`). */
+  regionId: string;
+  /** "map": the map to look at. "terrain": its hills and heights. */
+  part: PortableMapPart;
+  /**
+   * The size the map source gave when it was asked (`POST /api/portable/map-sizes`): what the drive's free space
+   * is checked against before writing starts. Left out for a part an earlier write put on the drive.
+   */
+  sizeBytes?: number;
+}
+
+export type PortableMapPart = "map" | "terrain";
+
+/** The name a part of a map area goes by in the wizard, the plan and the task: "France", "France: hills and heights". */
+export function portableMapTitle(name: string, part: PortableMapPart): string {
+  return part === "map" ? name : `${name}: hills and heights`;
 }
 
 /** The largest file FAT32 holds, in bytes: it cannot hold one of 4 GiB or more. */
@@ -63,8 +88,8 @@ export function fat32CannotHoldWords(name: string, when: "planning" | "writing")
   }`;
 }
 
-/** What a catalogue entry fetched for a drive is, in the wizard's words. */
-export type PortableFetchKind = "reference" | "document";
+/** What a thing fetched for a drive is, in the wizard's words: a catalogue entry, or a part of a map area. */
+export type PortableFetchKind = "reference" | "document" | PortableMapPart;
 
 /** One catalogue entry the wizard offers to download straight onto a drive. */
 export interface PortableFetchableEntry {
@@ -81,9 +106,35 @@ export interface PortableFetchableEntry {
   licenseNote: string | null;
 }
 
-/** Catalogue entries not held at home, grouped as Explore groups them. */
+/** A ready-made map area the wizard offers to cut from the map source straight onto a drive. */
+export interface PortableFetchableMap {
+  regionId: string;
+  name: string;
+  /** The detail its map comes at: the one Outpost suggests for the area (`mapDetailLabel` says it in words). */
+  maxZoom: number;
+  /** The parts not held at home, and so offered. Never empty. */
+  parts: PortableMapPart[];
+}
+
+/** `POST /api/portable/map-sizes`: what the map source said of each part asked about, on that press. */
+export interface PortableMapSizes {
+  items: Array<{
+    regionId: string;
+    part: PortableMapPart;
+    /** Null when the source could not say; `error` then says why. */
+    sizeBytes: number | null;
+    error: string | null;
+  }>;
+}
+
+/** Catalogue entries not held at home, grouped as Explore groups them; and the map areas not held at home. */
 export interface PortableFetchable {
   groups: Array<{ slug: string; label: string; entries: PortableFetchableEntry[] }>;
+  maps: {
+    /** The hosts asked, on Check size and on Write; `terrain` is null when no source of hills and heights is set. */
+    sources: { map: string; terrain: string | null };
+    groups: Array<{ name: string; areas: PortableFetchableMap[] }>;
+  };
   /** Kinds of thing that cannot be fetched for a drive yet, and why, in plain words. */
   notOffered: string[];
   /** Entries not held here that their source did not have when the catalogue was last refreshed: not offered. */
@@ -92,7 +143,10 @@ export interface PortableFetchable {
 
 /** An item fetched for a drive by an earlier write, recorded on the drive itself. */
 export interface PortableFetchedOnDrive {
+  /** The catalogue entry's id; for a part of a map area, `map:<area>` or `terrain:<area>`. */
   entryId: string;
+  /** Set for a part of a map area: what to send in `fetchMaps` to keep it. */
+  map?: { regionId: string; part: PortableMapPart };
   title: string;
   sizeBytes: number;
   kind: PortableFetchKind;
@@ -112,12 +166,13 @@ export interface PortableInspection {
   fetched: PortableFetchedOnDrive[];
 }
 
-/** How one ticked catalogue entry stands, before writing. */
+/** How one ticked catalogue entry or part of a map area stands, before writing. */
 export interface PortablePlanFetch {
+  /** The catalogue entry's id; for a part of a map area, `map:<area>` or `terrain:<area>`. */
   entryId: string;
   title: string;
   kind: PortableFetchKind;
-  /** Size as the catalogue knows it; null when it is not known until the download starts. */
+  /** Size as the catalogue knows it (for a map, as its source said when asked); null when it is not known until the download starts. */
   bytes: number | null;
   sizeIsEstimate: boolean;
   /** Fetched by an earlier write and still on the drive: kept, not downloaded again. */

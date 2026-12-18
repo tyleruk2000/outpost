@@ -24,7 +24,9 @@ import {
   type PortableFetchable,
   type PortableFetchOutcome,
   type PortableInspection,
+  type PortableMapSizes,
   type PortablePlanFetch,
+  portableMapTitle,
 } from "@outpost/shared";
 import { inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
@@ -48,7 +50,8 @@ import { newId } from "../../core/ids.ts";
 import { DRIVE_RUNNING_MESSAGE, driveRunning } from "../../core/instance-lock.ts";
 import { type JobRun, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { RateLimiter } from "../../core/throttle.ts";
-import { collections, documents } from "../../db/schema.ts";
+import { type CollectionMeta, collections, documents } from "../../db/schema.ts";
+import { ATTRIBUTIONS } from "../maps/source.ts";
 import { isInsideRoots, SPACE_RESERVE_BYTES } from "../storage/service.ts";
 import { VERSION } from "../system/index.ts";
 import { prepareDriveDatabase } from "./database.ts";
@@ -56,6 +59,7 @@ import {
   classifyFetchFailure,
   FETCH_FOLDERS,
   FETCH_RECORD,
+  type FetchedItem,
   fetchOne,
   isFetchable,
   kindOfEntry,
@@ -67,6 +71,7 @@ import {
   removePartial,
   writeFetchRecord,
 } from "./fetch.ts";
+import { fetchMapOne, type MapToFetch, mapKey } from "./fetch-map.ts";
 import { type DriveFileSystem, driveFileSystem } from "./file-system.ts";
 import {
   currentPlatform,
@@ -116,6 +121,11 @@ const OWN_NAMES = new Set([
 /** Rough size of one downloaded runtime, for space planning before it is cached. */
 const RUNTIME_ESTIMATE_BYTES = 120 * 1024 * 1024;
 
+const mapChoiceSchema = z.object({
+  regionId: z.string().min(1).max(100),
+  part: z.enum(["map", "terrain"]),
+});
+
 const requestSchema = z.object({
   targetPath: z.string().min(1).max(1000),
   platforms: z.array(z.enum(PORTABLE_PLATFORMS)).min(1).max(PORTABLE_PLATFORMS.length),
@@ -131,6 +141,15 @@ const requestSchema = z.object({
   earlierCopy: z.enum(["remove", "keep"]).optional(),
   /** Catalogue entries not held at home, downloaded straight onto the drive (`fetch.ts`). */
   fetchEntryIds: z.array(z.string().min(1).max(120)).max(500).default([]),
+  /**
+   * Parts of ready-made map areas not held at home, cut from the map source straight onto the drive (`fetch-map.ts`).
+   * `sizeBytes` is what the source said when asked (`/api/portable/map-sizes`): what the plan checks the drive's room
+   * against. The write asks again and checks against that.
+   */
+  fetchMaps: z
+    .array(mapChoiceSchema.extend({ sizeBytes: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional() }))
+    .max(200)
+    .default([]),
 });
 export type PortableRequest = z.infer<typeof requestSchema>;
 
@@ -675,6 +694,68 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         licenseNote: entry.licenseNote ?? null,
       });
     }
+    // Parts of ready-made map areas to cut from the map source straight onto the drive. Nothing here asks the
+    // network either: each size is the one the source gave when the person pressed Check size.
+    const mapsToFetch = new Map<string, MapToFetch>();
+    if (request.fetchMaps.length > 0) {
+      const { regions } = ctx.services.maps;
+      const presets = new Map(regions.presets().map((preset) => [preset.id, preset]));
+      const hosts = regions.sourceHosts();
+      const regionOf = (row: { meta: CollectionMeta }) => (typeof row.meta.regionId === "string" ? row.meta.regionId : null);
+      for (const choice of request.fetchMaps) {
+        const key = mapKey(choice.regionId, choice.part);
+        if (mapsToFetch.has(key)) continue;
+        const preset = presets.get(choice.regionId);
+        if (!preset) {
+          problems.push("One of the maps chosen to get for the drive is no longer in Outpost's list of areas. Go back and choose again.");
+          continue;
+        }
+        // Copied from home with the collections: the drive lists it once, as copied.
+        if (wanted.some((row) => includedCollectionIds.includes(row.id) && row.kind === choice.part && regionOf(row) === preset.id))
+          continue;
+        const title = portableMapTitle(preset.name, choice.part);
+        const onDrive = located.has(key);
+        if (!onDrive && ctx.services.collections.list({ kind: choice.part }).some((row) => regionOf(row) === preset.id)) {
+          problems.push(`“${title}” is already here at home. Tick it under collections and maps to copy it instead.`);
+          continue;
+        }
+        if (!onDrive && choice.part === "terrain" && hosts.terrain === null) {
+          problems.push(`No source of hills and heights is set (Settings, Maps), so “${title}” cannot be got.`);
+          continue;
+        }
+        const bytes = onDrive ? (record.find((item) => item.entryId === key)?.sizeBytes ?? null) : (choice.sizeBytes ?? null);
+        if (!onDrive && bytes === null) {
+          problems.push(
+            `The size of “${title}” has not been checked, so the drive's free space cannot be. Go back a step and press Check size.`,
+          );
+          continue;
+        }
+        if (!onDrive && bytes !== null && bytes > FAT32_LIMIT) {
+          if (fileSystem === "fat") problems.push(fat32CannotHoldWords(title, "planning"));
+          else if (fileSystem !== "other") warnings.push(fat32MayNotHoldWords([title]));
+        }
+        mapsToFetch.set(key, {
+          key,
+          regionId: preset.id,
+          part: choice.part,
+          name: preset.name,
+          bbox: preset.bbox,
+          maxZoom: preset.recommendedMaxZoom,
+        });
+        fetchPlan.push({
+          entryId: key,
+          title,
+          kind: choice.part,
+          bytes,
+          // As the source said when asked: a newer day's build may come a little larger or smaller.
+          sizeIsEstimate: !onDrive,
+          alreadyOnDrive: onDrive,
+          partialBytes: onDrive ? 0 : Math.min(partials.get(key)?.bytes ?? 0, bytes ?? 0),
+          license: (choice.part === "map" ? ATTRIBUTIONS.basemap : ATTRIBUTIONS.terrain).license,
+          licenseNote: null,
+        });
+      }
+    }
     if (unchecked.length > 0) {
       warnings.push(
         `The catalogue gives no checksum for ${unchecked.map((name) => `"${name}"`).join(", ")}, so ${unchecked.length === 1 ? "it is" : "they are"} taken as ${unchecked.length === 1 ? "it arrives" : "they arrive"}, checked only for size and against what was written to the drive.`,
@@ -697,6 +778,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       located,
       partials,
       fetchPlan,
+      mapsToFetch,
       copies,
       runtimes,
       reader,
@@ -740,9 +822,20 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         `The size of ${unsized.map((item) => `"${item.title}"`).join(", ")} is not known until the download starts, so it is not counted above. The drive's free space is checked again then.`,
       );
     }
-    if (toFetch.length > 0) {
+    const entriesToFetch = toFetch.filter((item) => !gathered.mapsToFetch.has(item.entryId));
+    const mapsToFetch = toFetch.filter((item) => gathered.mapsToFetch.has(item.entryId));
+    if (entriesToFetch.length > 0) {
+      const n = entriesToFetch.length;
       gathered.warnings.push(
-        `${toFetch.length === 1 ? "The catalogue item" : `The ${toFetch.length} catalogue items`} to get for this drive ${toFetch.length === 1 ? "is" : "are"} downloaded from ${toFetch.length === 1 ? "its publisher" : "their publishers"} straight onto the drive while it is written, and not kept here. This step needs a connection.`,
+        `${n === 1 ? "The catalogue item" : `The ${n} catalogue items`} to get for this drive ${n === 1 ? "is" : "are"} downloaded from ${n === 1 ? "its publisher" : "their publishers"} straight onto the drive while it is written, and not kept here. This step needs a connection.`,
+      );
+    }
+    if (mapsToFetch.length > 0) {
+      const hosts = ctx.services.maps.regions.sourceHosts();
+      const asked = [...new Set(mapsToFetch.map((item) => (item.kind === "terrain" ? hosts.terrain : hosts.map)))].filter(Boolean);
+      const n = mapsToFetch.length;
+      gathered.warnings.push(
+        `${n === 1 ? `“${mapsToFetch[0]!.title}” is` : `The ${n} maps to get for this drive are`} cut from the map source (${asked.join(", ")}) straight onto the drive while it is written, and not kept here. No checksum is published for ${n === 1 ? "it, so it" : "them, so each"} is checked against what was written to the drive and opened as a map before the drive lists it. This step needs a connection.`,
       );
     }
     if (missingRuntimes.length > 0) {
@@ -1025,27 +1118,43 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       }
       signal.throwIfAborted();
       await stillOnTheDrive();
-      const entry = ctx.services.catalog.getEntry(item.entryId)!;
       const before = done;
       progress({ current: done, total, message: `Downloading ${item.title}`, stage: `Downloading ${item.title}` });
+      const shared = {
+        library,
+        fileSystem: gathered.fileSystem,
+        signal,
+        throttle: (bytes: number) => limiter.take(bytes, signal),
+        check: stillOnTheDrive,
+        progress: (received: number, _total: number | null, message?: string) => progress({ current: before + received, total, message }),
+        // On the drive's list before the download's note beside it goes.
+        placed: async (item: FetchedItem) => {
+          record.set(item.entryId, item);
+          await writeFetchRecord(library, [...record.values()]);
+        },
+      };
+      const map = gathered.mapsToFetch.get(item.entryId);
       try {
-        const fetched = await fetchOne({
-          library,
-          entry,
-          resolve: () => ctx.services.catalog.resolveForDownload(entry.id, { record: false }),
-          client: client(),
-          allowedHosts: ctx.services.catalog.allowedHosts(),
-          fileSystem: gathered.fileSystem,
-          signal,
-          throttle: (bytes) => limiter.take(bytes, signal),
-          check: stillOnTheDrive,
-          progress: (received, _total, message) => progress({ current: before + received, total, message }),
-          // On the drive's list before the download's note beside it goes.
-          placed: async (item) => {
-            record.set(item.entryId, item);
-            await writeFetchRecord(library, [...record.values()]);
-          },
-        });
+        const fetched = map
+          ? await fetchMapOne({
+              ...shared,
+              map,
+              // Asked of the map source now, because the person pressed Write.
+              plan: () =>
+                ctx.services.maps.regions.planOf(
+                  map.part === "map" ? "vector" : "terrain",
+                  { bbox: map.bbox, maxZoom: map.maxZoom },
+                  signal,
+                ),
+              fetcher: ctx.services.maps.extractFetcher,
+            })
+          : await fetchOne({
+              ...shared,
+              entry: ctx.services.catalog.getEntry(item.entryId)!,
+              resolve: () => ctx.services.catalog.resolveForDownload(item.entryId, { record: false }),
+              client: client(),
+              allowedHosts: ctx.services.catalog.allowedHosts(),
+            });
         gathered.located.set(fetched.entryId, fetched.relPath);
         done = before + fetched.sizeBytes;
         outcomes.push({ entryId: item.entryId, title: item.title, state: "fetched", bytes: fetched.sizeBytes });
@@ -1215,6 +1324,21 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         if (!(await locateOnDrive(library, item))) continue;
         // The note kept with the item when it was got; a drive's list from before notes were kept has the catalogue's.
         const noted = item.meta.licenseNote;
+        if (item.kind === "map" || item.kind === "terrain") {
+          // A part of a map area: named as the wizard names it, with what to send to keep it.
+          const regionId = typeof item.meta.regionId === "string" ? item.meta.regionId : null;
+          if (regionId === null || item.entryId !== mapKey(regionId, item.kind)) continue;
+          const preset = ctx.services.maps.regions.presets().find((candidate) => candidate.id === regionId);
+          fetched.push({
+            entryId: item.entryId,
+            map: { regionId, part: item.kind },
+            title: preset ? portableMapTitle(preset.name, item.kind) : item.title,
+            sizeBytes: item.sizeBytes,
+            kind: item.kind,
+            licenseNote: null,
+          });
+          continue;
+        }
         fetched.push({
           entryId: item.entryId,
           title: item.title,
@@ -1258,13 +1382,60 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       });
       groups.set(dto.category, group);
     }
+    // Ready-made map areas: the map of each, and its hills and heights, where home holds neither. In the list's own order.
+    const { regions } = ctx.services.maps;
+    const sources = regions.sourceHosts();
+    const held = { map: new Set<string>(), terrain: new Set<string>() };
+    for (const part of ["map", "terrain"] as const) {
+      for (const row of installed.list({ kind: part })) if (typeof row.meta.regionId === "string") held[part].add(row.meta.regionId);
+    }
+    const mapGroups = new Map<string, PortableFetchable["maps"]["groups"][number]>();
+    for (const preset of regions.presets()) {
+      const parts = (["map", "terrain"] as const).filter(
+        (part) => !held[part].has(preset.id) && (part === "map" || sources.terrain !== null),
+      );
+      if (parts.length === 0) continue;
+      const group = mapGroups.get(preset.group) ?? { name: preset.group, areas: [] };
+      group.areas.push({ regionId: preset.id, name: preset.name, maxZoom: preset.recommendedMaxZoom, parts });
+      mapGroups.set(preset.group, group);
+    }
     // In Explore's order of categories.
     const order: string[] = CATALOG_CATEGORIES.map((category) => category.slug);
     return {
       groups: [...groups.values()].sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug)),
+      maps: { sources, groups: [...mapGroups.values()] },
       notOffered: NOT_OFFERED,
       unavailable,
     };
+  });
+
+  // "Check size", for the maps ticked in that step: asks the map source how large each would be, on that press only.
+  // Nothing is downloaded, and nothing is kept of the answer here: the wizard sends it back with what it asks to write.
+  app.post("/api/portable/map-sizes", async (request): Promise<PortableMapSizes> => {
+    const body = z.object({ items: z.array(mapChoiceSchema).min(1).max(200) }).parse(request.body);
+    const { regions } = ctx.services.maps;
+    const presets = new Map(regions.presets().map((preset) => [preset.id, preset]));
+    const items: PortableMapSizes["items"] = [];
+    for (const item of body.items) {
+      const preset = presets.get(item.regionId);
+      if (!preset) {
+        items.push({ ...item, sizeBytes: null, error: "This area is no longer in Outpost's list of areas. Choose again." });
+        continue;
+      }
+      try {
+        const { summary } = await regions.planOf(
+          item.part === "map" ? "vector" : "terrain",
+          { bbox: preset.bbox, maxZoom: preset.recommendedMaxZoom },
+          ctx.stopping,
+        );
+        items.push({ ...item, sizeBytes: summary.sizeBytes, error: null });
+      } catch (error) {
+        // Said beside the area it is about; the others are still asked.
+        if (!(error instanceof AppError)) throw error;
+        items.push({ ...item, sizeBytes: null, error: error.message });
+      }
+    }
+    return { items };
   });
 
   app.post("/api/portable/plan", async (request) => {

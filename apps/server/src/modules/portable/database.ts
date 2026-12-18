@@ -23,7 +23,9 @@ type Sqlite = InstanceType<typeof Database>;
 /**
  * The collections fetched for the drive, each as the collections service would record
  * it (a row, and a search entry with its passages: the full-text index follows the
- * passages by trigger). Nothing of them goes into home's database.
+ * passages by trigger). Nothing of them goes into home's database. A map or hills and
+ * heights (`fetch-map.ts`) needs no more than this row: the drive's Outpost serves its
+ * tiles from the archive the row points at, as home does.
  */
 function insertFetched(db: Sqlite, contents: DriveContents, now: number): void {
   const insertCollection = db.prepare(
@@ -44,7 +46,8 @@ function insertFetched(db: Sqlite, contents: DriveContents, now: number): void {
     insertCollection.run({
       id: item.id,
       kind: item.kind,
-      entryId: item.entryId,
+      // A map or hills and heights is no catalogue entry: home records the same archive with none.
+      entryId: item.kind === "map" || item.kind === "terrain" ? null : item.entryId,
       title: item.title,
       description: item.description,
       category: item.category,
@@ -84,7 +87,7 @@ export interface DriveContents {
   /** False leaves the contacts off the drive. They travel unless that was asked for. */
   contacts?: boolean;
   /**
-   * Catalogue entries downloaded straight onto the drive (`fetch.ts`), with where each is in
+   * Catalogue entries and maps downloaded straight onto the drive (`fetch.ts`, `fetch-map.ts`), with where each is in
    * the drive's library now. Recorded as installed there, with their search entries; home
    * never had them.
    */
