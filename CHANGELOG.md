@@ -1162,6 +1162,12 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - **Started a second time, Outpost finds the one already running on an address of a single
   network link** (an IPv6 address such as `fe80::1%en0`). It noted no address for such a
   server, so the second start could not say where the first was or open it.
+- **Maps on a phone: a message stands above a card instead of over its title and Close
+  button, and goes when its time is up after being touched.** A tap on a message's words,
+  or a touch the phone took over, could hold the message on the screen for good.
+- **Maps on a narrow phone with large text: Where I am keeps clear of the cross, and the
+  magnetic line is no longer cut off.** It goes under the sun times, or steps aside where
+  there is no room (at 320 px it was cut to "Magneti" even at the usual text size).
 - **Fishing: the browser's Back button asks before it packs up a visit in progress**, as
   **Go back** does. With a fish on the line nothing is packed up.
 - **Fishing: four fish are no longer said to carry ciguatera on the strength of a
