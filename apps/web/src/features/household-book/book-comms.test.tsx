@@ -9,9 +9,11 @@
  */
 import {
   type BookFacts,
+  type CommsResponse,
   type CommunicationPlan,
   DEFAULT_BOOK_ANSWERS,
   type EmergencyPlanResponse,
+  emptyCommsPlan,
   emptyPlanBody,
   type Household,
   type PlanResult,
@@ -286,6 +288,73 @@ describe("radio plans in the book", () => {
       makeBook(inputs({ answers: { ...inputs().answers, radioPlanChoice: "some", radioPlanIds: [] } })).document.content,
     );
     expect(left).toContain("Radio plan: Family net, in Outpost under Radio › Plans");
+  });
+});
+
+describe("Keeping in touch in the book, with a radio plan linked from a radio step", () => {
+  const comms = (radioPlans: CommsResponse["resolved"]["radioPlans"], radioPlanId = "rp1"): CommsResponse => ({
+    householdId: "household",
+    plan: {
+      ...emptyCommsPlan(),
+      updatedAt: 1,
+      situations: [
+        {
+          id: "s",
+          name: "Phones down",
+          checkIn: "",
+          contactIds: [],
+          steps: [
+            {
+              id: "c",
+              level: "contingency",
+              means: "radio",
+              contactId: null,
+              frequency: null,
+              repeaterId: null,
+              meshChannel: null,
+              markerId: null,
+              radioPlanId,
+              when: "On the hour",
+              text: "Call on 40 m",
+            },
+          ],
+        },
+      ],
+    },
+    resolved: { contacts: {}, places: {}, repeaters: {}, mesh: {}, radioPlans },
+  });
+  const linked = comms({ rp1: { name: "Family net", stations: ["Home base", "Remote shelter"], bands: ["80m", "40m"] } });
+
+  it("names the plan under its step and points at the book's own Radio plans when the plan is in the book", () => {
+    const all = contentText(makeBook(inputs({ comms: linked })).document.content);
+    expect(all).toContain("Radio channel: Call on 40 m, On the hour. Radio plan “Family net”, between Home base and Remote shelter");
+    expect(all).toContain("which band to try at which hour is in the plan, under Radio plans in this book.");
+    // And the radio plan's own part says who names it.
+    expect(all).toContain("Named in Keeping in touch: Phones down");
+  });
+
+  it("points at Outpost when the plan is not in the book", () => {
+    const left = contentText(
+      makeBook(inputs({ comms: linked, answers: { ...inputs().answers, radioPlanChoice: "some", radioPlanIds: ["rp2"] } })).document
+        .content,
+    );
+    expect(left).toContain("which band to try at which hour is in the plan, in Outpost under Radio › Communication plans.");
+    expect(left).not.toContain("Named in Keeping in touch");
+    const off = contentText(
+      makeBook(
+        inputs({
+          comms: linked,
+          answers: { ...inputs().answers, sections: DEFAULT_BOOK_ANSWERS.sections.filter((id) => id !== "radio-plans") },
+        }),
+      ).document.content,
+    );
+    expect(off).toContain("in Outpost under Radio › Communication plans.");
+  });
+
+  it("says a plan deleted since is gone, with the step as written", () => {
+    const all = contentText(makeBook(inputs({ comms: comms({ deleted: null }, "deleted") })).document.content);
+    expect(all).toContain("Radio channel: Call on 40 m, On the hour (the linked radio plan is no longer in Outpost)");
+    expect(all).not.toContain("Named in Keeping in touch");
   });
 });
 

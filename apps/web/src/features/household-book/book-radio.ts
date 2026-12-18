@@ -9,6 +9,7 @@
  * them and says how to work it out. Pure: plans in, content out.
  */
 import {
+  type CommsPlan,
   type CommunicationPlan,
   type ContactDto,
   type EmergencyPlanResponse,
@@ -27,6 +28,7 @@ import {
   utcLabel,
 } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
+import { situationsNaming } from "@/features/household-papers/comms-words";
 import { PRINT_COLOURS as C, callout, dataTable, drawing, figure, heading, label, note, para, round, svgText } from "@/features/print-kit";
 import { planDocument } from "@/features/propagation/plans/document";
 import { pairGrid } from "@/features/propagation/print/plan-print";
@@ -42,6 +44,8 @@ export interface RadioPlansInput {
   plans: BookRadioPlan[];
   /** The household's emergency plans in the book, to say which of them name a radio plan. */
   emergencyPlans: EmergencyPlanResponse[];
+  /** The household's plan for keeping in touch, when it has one, to say which of its situations name a radio plan. */
+  comms?: CommsPlan | null;
   /** Contacts whose call sign may be a station's. */
   contacts: ContactDto[];
   /** The time zone local times are given in: the device's the book is made on. */
@@ -370,6 +374,8 @@ function planContent(own: BookRadioPlan, input: RadioPlansInput, first: boolean,
     content.push(
       note(`Named in our emergency ${naming.length === 1 ? "plan" : "plans"}: ${naming.map((each) => each.plan.name).join(", ")}.`),
     );
+  const situations = input.comms ? situationsNaming(input.comms, plan.id) : [];
+  if (situations.length > 0) content.push(note(`Named in Keeping in touch: ${situations.join(", ")}.`));
   if (plan.notes.trim())
     content.push(
       label("The plan's notes"),

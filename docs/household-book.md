@@ -181,6 +181,13 @@ An emergency plan's own **Keeping in touch** (its words, the frequency, when, an
 radio plan it names) is printed on its fridge sheet and with the plan in full, each part
 named, with where the radio plan is in the book.
 
+A radio plan linked from a radio step of **Keeping in touch**
+([household-papers.md](household-papers.md#a-radio-plan-beside-a-radio-step)) is named
+after that step, with its stations, its bands and where it is: under Radio plans in this
+book, or in Outpost when the book leaves that plan out. The radio plan's own part lists
+the situations that name it. A radio plan renamed or deleted since the book was made
+makes the book older than its radio plans.
+
 ## Names in other scripts
 
 The book's typeface has Latin letters only. A name in Greek, Cyrillic, Arabic, Hebrew,

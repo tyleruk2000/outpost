@@ -170,6 +170,12 @@ its rule, limits and notes. They are made in the browser; nothing is sent anywhe
 
 **Linked notes and documents** ties a plan to a net procedure or frequency list.
 
+A plan can be linked the other way, from an emergency plan's **If the phones fail** and
+from a radio step of **Keeping in touch**
+([household-papers.md](household-papers.md#a-radio-plan-beside-a-radio-step)). Each
+follows the plan's name, and says so if the plan is deleted; deleting a plan changes
+nothing in either.
+
 ## The contact log
 
 **Radio**, **Contact log** records contacts made, stations heard and calls unanswered. **Log an

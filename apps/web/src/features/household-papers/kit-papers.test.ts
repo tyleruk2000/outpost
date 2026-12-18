@@ -103,6 +103,37 @@ describe("keeping in touch with the print kit", () => {
     expect(words).toContain("send a check-in".replace("send", "Send"));
   });
 
+  it("names a linked radio plan under its step with where to find it, and says when it has gone", () => {
+    const [radio, ...rest] = comms.situations[0]!.steps;
+    const linked = {
+      ...comms,
+      situations: [{ ...comms.situations[0]!, steps: [{ ...radio!, radioPlanId: "rp", text: "Say who you are" }, ...rest] }],
+    };
+    const page = (radioPlans: typeof resolvedComms.radioPlans) =>
+      contentText(
+        commsDocument({
+          plan: linked,
+          resolved: { ...resolvedComms, radioPlans },
+          people: [],
+          entries: RADIO_FREQUENCIES,
+          checkIn: false,
+          made: MADE,
+        }).content,
+      );
+    const words = page({ rp: { name: "Family HF net", stations: ["Home", "Gran's"], bands: ["40m"] } });
+    expect(words).toContain("Say who you are, on the hour");
+    expect(words).toContain(
+      "Radio plan “Family HF net”, between Home and Gran's, on 40 m: which band to try at which hour is in the plan, in Outpost under Radio › Communication plans.",
+    );
+    expect(words).not.toMatch(/\/radio\/plans|https?:/);
+    const gone = page({ rp: null });
+    expect(gone).toContain("Say who you are, on the hour");
+    expect(gone).toContain("(the linked radio plan is no longer in Outpost)");
+    expect(gone).not.toContain("Radio plan “");
+    // A plan that links none prints as it always did.
+    expect(contentText(make().content)).not.toMatch(/radio plan/i);
+  });
+
   it("prints a page a person, with a name in Greek as words a reader finds", async () => {
     const printed = await renderPdf(make());
     writeSample("comms-after", printed.bytes);

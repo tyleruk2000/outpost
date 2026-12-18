@@ -83,7 +83,7 @@ import { CARD_HEIGHT, CARD_WIDTH } from "@/features/emergency-plans/cards";
 import { readableOf } from "@/features/emergency-plans/printable";
 import { frequencyBlocks } from "@/features/frequencies/document";
 import { binderPlaces } from "@/features/household-papers/binder-places";
-import { commsBlocks, usedEntries } from "@/features/household-papers/comms-words";
+import { commsBlocks, RADIO_PLAN_IN_OUTPOST, usedEntries } from "@/features/household-papers/comms-words";
 import { type GrabHousehold, type GrabPerson, gridLines } from "@/features/household-papers/grab-cards";
 import type { PaperPerson } from "@/features/household-papers/household-data";
 import type { OpenedSheet } from "@/features/household-papers/medical-crypto";
@@ -663,7 +663,14 @@ function keepingInTouch(c: Context): Section {
   if (c.comms?.plan.updatedAt) {
     const { plan, resolved } = c.comms;
     content.push(heading("When the phones are down"));
-    content.push(...fromBlocks(c, commsBlocks(plan, resolved, null, c.entries, { checkIn: false, title: false })));
+    // A radio plan a step links is in this book under Radio plans, or only in Outpost: the page says which.
+    const inBook = c.answers.sections.includes("radio-plans") ? new Set(bookRadioPlans(c).map((each) => each.plan.id)) : new Set<string>();
+    const options = {
+      checkIn: false,
+      title: false,
+      radioPlanWhere: (id: string) => (inBook.has(id) ? "under Radio plans in this book" : RADIO_PLAN_IN_OUTPOST),
+    };
+    content.push(...fromBlocks(c, commsBlocks(plan, resolved, null, c.entries, options)));
     // A page for each person, with their own part of the plan, as the binder had.
     const people = c.people
       .map((person) => plan.people.find((entry) => entry.memberId === person.memberId && person.memberId) ?? null)
@@ -671,7 +678,7 @@ function keepingInTouch(c: Context): Section {
     for (const person of people)
       content.push(
         { ...(heading(`For ${person.name}`) as object), pageBreak: "before" } as Content,
-        ...fromBlocks(c, commsBlocks(plan, resolved, person, c.entries, { checkIn: false, title: false })),
+        ...fromBlocks(c, commsBlocks(plan, resolved, person, c.entries, options)),
       );
     summary.push(...plan.situations.map((situation) => `Situation: ${situation.name}`));
   } else {
@@ -1970,6 +1977,7 @@ function radioPlans(c: Context): Section {
   const made = radioPlansContent({
     plans,
     emergencyPlans: bookPlans(c),
+    comms: c.comms?.plan.updatedAt ? c.comms.plan : null,
     contacts: c.emergencyContacts,
     timeZone: c.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC",
     made: c.made,

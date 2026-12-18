@@ -630,6 +630,7 @@ describe("what the binder held, now in the book", () => {
                 repeaterId: null,
                 meshChannel: null,
                 markerId: null,
+                radioPlanId: null,
                 when: "on the hour",
                 text: "",
               },
@@ -641,7 +642,7 @@ describe("what the binder held, now in the book", () => {
         notes: "",
         updatedAt: 1,
       },
-      resolved: { contacts: {}, places: {}, repeaters: {}, mesh: {} },
+      resolved: { contacts: {}, places: {}, repeaters: {}, mesh: {}, radioPlans: {} },
     } as unknown as BookInputs["comms"];
     const withPlan = texts(makeBook(inputs({ comms })));
     expect(withPlan).toMatch(/Our communication plan's channels Name Frequency Licence Our plan: PMR446/);

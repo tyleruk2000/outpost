@@ -28,7 +28,9 @@ Every part may be empty.
 - **Who to contact, in order**, one marked as the out-of-area contact.
 - **Where to meet** if the home or the neighbourhood cannot be used.
 - **If the phones fail**: what you will do, a radio channel and when to listen, and a
-  communication plan under Radio.
+  communication plan under Radio. The household's fuller plan, **Keeping in touch**, can
+  link one from a radio step too
+  ([household-papers.md](household-papers.md#a-radio-plan-beside-a-radio-step)).
 - **Supplies**, for the household or each person, for the whole time or each day.
 - **Power**: a power plan, with how long its batteries run its loads.
 - **Where things are**: the stopcock, the fuse board, the gas valve, the torch.

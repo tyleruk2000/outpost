@@ -11,8 +11,8 @@
  * message (`MEDICAL_PAYLOAD`), and nothing of the record can be searched, read by a tool
  * or counted down until it is opened again on a device.
  *
- * Contacts, saved places, repeaters and mesh channels are linked by id, never copied:
- * each screen and printable reads them as they are now, and says when one has gone.
+ * Contacts, saved places, repeaters, mesh channels and radio plans are linked by id, never
+ * copied: each screen and printable reads them as they are now, and says when one has gone.
  */
 
 import type { ResolvedContact, ResolvedPlace } from "./emergency-plans.ts";
@@ -235,6 +235,12 @@ export interface PaceStep {
   meshChannel: string | null;
   /** Where to meet: a saved place, or only described in `text`. */
   markerId: string | null;
+  /**
+   * For a radio channel: a communication plan under Radio (Radio › Communication plans) with the detail, by its id, so
+   * that a rename follows. That plan says which HF band serves which hour between stations; it never stands in for the
+   * step's own `when` and `text`, which are the household's instructions. Null for none, as in a plan saved before this.
+   */
+  radioPlanId: string | null;
   /** When: "on the hour for five minutes", "at noon". */
   when: string;
   /** Anything else, in the household's words. */
@@ -282,6 +288,15 @@ export interface ResolvedRepeater {
   place: string;
 }
 
+/** A linked radio plan as it is now: its name, and enough to say on paper what it is a plan of. */
+export interface ResolvedRadioPlan {
+  name: string;
+  /** Its stations' names, in the plan's order. */
+  stations: string[];
+  /** Its bands, as ids of `HF_BANDS`, in the order bands are listed. */
+  bands: string[];
+}
+
 /** What the plan's links point at now. A deleted one is null, never dropped. */
 export interface CommsResolved {
   contacts: Record<string, ResolvedContact | null>;
@@ -289,6 +304,8 @@ export interface CommsResolved {
   repeaters: Record<string, ResolvedRepeater | null>;
   /** A mesh channel's label as the mesh set-up names it, or null when that channel is no longer set up. */
   mesh: Record<string, string | null>;
+  /** Radio plans by id (they are kept for every household); empty when no step links one. */
+  radioPlans: Record<string, ResolvedRadioPlan | null>;
 }
 
 export interface CommsResponse {

@@ -66,7 +66,8 @@ const invalidations: Record<string, string[][]> = {
   "database.changed": [["database"]],
   "https.changed": [["https"]],
   "encryption.changed": [["encryption"]],
-  "propagation.changed": [["propagation"]],
+  // A radio plan renamed or deleted is named anew wherever Keeping in touch links it.
+  "propagation.changed": [["propagation"], ["household-papers", "comms"]],
   "power.changed": [["power"]],
   "supplies.changed": [["supplies"], ["manage"], ["household-papers", "binder"], ["household-book", "answers"]],
   "nuclear.changed": [["nuclear"]],

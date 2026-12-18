@@ -5,9 +5,14 @@
  * printed as a page for each person.
  *
  * It is built from what Outpost already holds, linked by id: contacts, saved places,
- * repeaters, mesh channels, and channels from the list of frequencies (which is part of
- * Outpost itself, so it is read by the screens and not resolved here). The answer says
- * what each link is now, and null for one that has gone.
+ * repeaters, mesh channels, communication plans under Radio, and channels from the list
+ * of frequencies (which is part of Outpost itself, so it is read by the screens and not
+ * resolved here). The answer says what each link is now, and null for one that has gone.
+ *
+ * A radio plan is linked from a radio step, never copied into it and never needed: it is
+ * read by its id each time (so a rename follows), and a step whose plan was deleted keeps
+ * its link and its words until the household changes them. Radio plans are kept for every
+ * household, so there is none of another household's to keep out.
  */
 import {
   COMMS_LIMITS,
@@ -23,7 +28,7 @@ import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict } from "../../core/errors.ts";
-import { commsPlans, markers } from "../../db/schema.ts";
+import { commsPlans, communicationPlans, markers } from "../../db/schema.ts";
 
 const L = COMMS_LIMITS;
 const itemId = z.string().min(1).max(64);
@@ -56,6 +61,7 @@ export const commsSchema = z
                     repeaterId: ref,
                     meshChannel: ref,
                     markerId: ref,
+                    radioPlanId: ref,
                     when: text(L.short),
                     text: text(L.text),
                   })
@@ -108,7 +114,16 @@ export function createCommsService(ctx: AppContext, changed: () => void): CommsS
   const read = (): CommsPlan => {
     const row = db.select().from(commsPlans).where(eq(commsPlans.id, rowId())).get();
     if (!row) return emptyCommsPlan();
-    return { ...(row.body as unknown as Omit<CommsPlan, "updatedAt">), updatedAt: row.updatedAt };
+    const body = row.body as unknown as Omit<CommsPlan, "updatedAt">;
+    return {
+      ...body,
+      // A step saved before one could link a radio plan links none.
+      situations: body.situations.map((situation) => ({
+        ...situation,
+        steps: situation.steps.map((step) => ({ ...step, radioPlanId: step.radioPlanId ?? null })),
+      })),
+      updatedAt: row.updatedAt,
+    };
   };
 
   function resolve(plan: CommsPlan): CommsResolved {
@@ -156,7 +171,26 @@ export function createCommsService(ctx: AppContext, changed: () => void): CommsS
     const mesh: CommsResolved["mesh"] = {};
     for (const id of new Set(steps.map((step) => step.meshChannel).filter((id): id is string => !!id)))
       mesh[id] = channels.find((channel) => channel.id === id)?.label ?? null;
-    return { contacts, places, repeaters, mesh };
+    // Asked only when a step links one: a household with no radio plan linked reads nothing of Radio's.
+    const radioPlanIds = [...new Set(steps.map((step) => step.radioPlanId).filter((id): id is string => !!id))];
+    const radioPlans: CommsResolved["radioPlans"] = Object.fromEntries(radioPlanIds.map((id) => [id, null]));
+    if (radioPlanIds.length > 0)
+      for (const row of db
+        .select({
+          id: communicationPlans.id,
+          name: communicationPlans.name,
+          stations: communicationPlans.stations,
+          bands: communicationPlans.bands,
+        })
+        .from(communicationPlans)
+        .where(inArray(communicationPlans.id, radioPlanIds))
+        .all())
+        radioPlans[row.id] = {
+          name: row.name,
+          stations: row.stations.map((station) => String(station.name ?? "")).filter(Boolean),
+          bands: row.bands,
+        };
+    return { contacts, places, repeaters, mesh, radioPlans };
   }
 
   const service: CommsService = {

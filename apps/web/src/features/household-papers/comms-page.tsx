@@ -2,8 +2,9 @@
  * Keeping in touch: the household's communication plan. For each situation, what to
  * try first and what next (primary, alternate, contingency, emergency), when to check
  * in and who to contact, built from what Outpost already holds: contacts, channels from
- * the list of frequencies, repeaters, mesh channels and saved places. Printed as a page
- * for each person, with what is theirs alone at the top.
+ * the list of frequencies, repeaters, mesh channels and saved places. A radio channel step
+ * may also link a communication plan kept under Radio, for its detail; nothing here needs
+ * a radio. Printed as a page for each person, with what is theirs alone at the top.
  */
 import {
   type CommsInput,
@@ -30,7 +31,7 @@ import { SAVE_BAR_ROOM, SaveBar } from "@/components/save-bar";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Select, Skeleton } from "@/components/ui/misc";
-import { useMarkers, useSupplies } from "@/features/emergency-plans/data";
+import { useCommPlans, useMarkers, useSupplies } from "@/features/emergency-plans/data";
 import { move, RowTools, removeAt, replaceAt } from "@/features/emergency-plans/list-edit";
 import { ContactPicker } from "@/features/emergency-plans/people-section";
 import { ForHousehold } from "@/features/households/for-household";
@@ -43,7 +44,7 @@ import { api, errorMessage } from "@/lib/api";
 import { appLocale } from "@/lib/region";
 import { useDebounced } from "@/lib/use-debounced";
 import { localId } from "@/lib/utils";
-import { CHECK_IN_PATH, channelKey, contactLines, stepText, TRANSMIT_KINDS } from "./comms-words";
+import { CHECK_IN_PATH, channelKey, contactLines, RADIO_PLANS_PATH, radioPlanPath, stepText, TRANSMIT_KINDS } from "./comms-words";
 import { useComms, useSaveComms } from "./data";
 import { commsDocument } from "./kit-papers";
 import { libraryQuestion, PaperPreview } from "./paper-pdf";
@@ -64,6 +65,7 @@ const blankStep = (level: PaceLevel, means: PaceMeans): PaceStep => ({
   repeaterId: null,
   meshChannel: null,
   markerId: null,
+  radioPlanId: null,
   when: "",
   text: "",
 });
@@ -123,6 +125,68 @@ function RepeaterChoice({ value, label, onChange }: { value: string | null; labe
   );
 }
 
+/**
+ * For a radio channel step: a communication plan kept under Radio, linked by its id and shown by the name it has now.
+ * Drawn (and Radio's plans read) only for such a step, so a household with no radio is asked nothing. The plan is
+ * detail beside the step, which band to try at which hour; when and how to call stay the step's own words. A plan
+ * deleted since is said to be gone and stays linked until the person chooses another or clears it.
+ */
+function RadioPlanChoice({ value, onChange }: { value: string | null; onChange(id: string | null): void }) {
+  const plans = useCommPlans();
+  if (plans.isPending) return <Skeleton className="h-9" />;
+  if (plans.isError) return <p className="text-small text-danger">The radio plans could not be read. {errorMessage(plans.error)}</p>;
+  const chosen = value ? plans.data.find((plan) => plan.id === value) : undefined;
+  if (plans.data.length === 0 && !value)
+    return (
+      <p className="text-small text-ink-muted">
+        No radio plan is kept, and none is needed. One made under{" "}
+        <Link to={RADIO_PLANS_PATH} className="text-primary underline underline-offset-2">
+          Radio › Communication plans
+        </Link>{" "}
+        can be linked here.
+      </p>
+    );
+  return (
+    <div className="grid gap-1.5">
+      <Field
+        label="Radio plan"
+        optional
+        hint="A communication plan from Radio, for which band to try at which hour. It adds to this step: when and how to call stay in the step’s own words."
+      >
+        {(ids) => (
+          <Select
+            {...ids}
+            value={value ?? NONE}
+            onChange={(next) => onChange(next === NONE ? null : next)}
+            options={[
+              { value: NONE, label: "No plan linked" },
+              ...plans.data.map((plan) => ({ value: plan.id, label: plan.name })),
+              ...(value && !chosen ? [{ value, label: "A plan no longer in Outpost" }] : []),
+            ]}
+          />
+        )}
+      </Field>
+      {chosen ? (
+        <Link to={radioPlanPath(chosen.id)} className="text-small text-primary underline underline-offset-2">
+          Open “{chosen.name}”
+        </Link>
+      ) : null}
+      {value && !chosen ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="flex items-start gap-1.5 text-small text-warning">
+            <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+            The radio plan this step linked to was removed from Outpost. Choose another, or clear the link. The step’s own words are as you
+            wrote them.
+          </p>
+          <Button size="sm" onClick={() => onChange(null)}>
+            Clear the link
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function StepEditor({
   level,
   step,
@@ -139,7 +203,8 @@ function StepEditor({
   const markers = useMarkers(step?.means === "meet");
   const set = (patch: Partial<PaceStep>) => step && onChange({ ...step, ...patch });
   const entry = step?.frequency ? ENTRIES.find((each) => each.id === step.frequency?.entryId) : undefined;
-  const summary = step ? stepText(step, resolved, ENTRIES) : null;
+  // What has gone is said under the step; a radio plan that has gone is said beside its own picker, with what to do.
+  const summary = step ? stepText({ ...step, radioPlanId: null }, resolved, ENTRIES) : null;
   return (
     <li className="grid gap-3 py-4">
       <div className="flex flex-wrap items-end gap-3">
@@ -255,6 +320,7 @@ function StepEditor({
           ) : null}
         </div>
       ) : null}
+      {step?.means === "radio" ? <RadioPlanChoice value={step.radioPlanId} onChange={(radioPlanId) => set({ radioPlanId })} /> : null}
       {step?.means === "repeater" ? (
         <RepeaterChoice
           value={step.repeaterId}

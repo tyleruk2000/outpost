@@ -80,6 +80,7 @@ export const comms: CommsPlan = {
           repeaterId: null,
           meshChannel: null,
           markerId: null,
+          radioPlanId: null,
           when: "on the hour",
           text: "",
         },
@@ -92,6 +93,7 @@ export const comms: CommsPlan = {
           repeaterId: null,
           meshChannel: null,
           markerId: null,
+          radioPlanId: null,
           when: "",
           text: "",
         },
@@ -104,6 +106,7 @@ export const comms: CommsPlan = {
           repeaterId: null,
           meshChannel: null,
           markerId: null,
+          radioPlanId: null,
           when: "",
           text: "",
         },
@@ -116,6 +119,7 @@ export const comms: CommsPlan = {
           repeaterId: null,
           meshChannel: null,
           markerId: "gone-place",
+          radioPlanId: null,
           when: "noon",
           text: "",
         },
@@ -136,6 +140,7 @@ export const comms: CommsPlan = {
           repeaterId: null,
           meshChannel: null,
           markerId: null,
+          radioPlanId: null,
           when: "",
           text: "",
         },
@@ -149,6 +154,7 @@ export const resolvedComms: CommsResolved = {
   places: { "gone-place": null },
   repeaters: {},
   mesh: {},
+  radioPlans: {},
 };
 
 const DAY = 24 * 60 * 60 * 1000;

@@ -5,6 +5,7 @@
  * when what is in it has changed since it was made.
  */
 import type { BinderStatus, CommsResponse, MedicalSheet, MedicalSheetsResponse, SearchResult } from "@outpost/shared";
+import { ANTENNA_PRESETS } from "@outpost/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
@@ -176,9 +177,103 @@ describe("keeping in touch", () => {
     expect(saved.resolved.contacts.gone).toBeNull();
     expect(saved.resolved.places[markerId]?.name).toBe("Church");
     expect(saved.resolved.mesh["meshtastic:longfast"]).toBeNull();
+    // No step links a radio plan: nothing is asked of Radio, and every step says so.
+    expect(saved.resolved.radioPlans).toEqual({});
+    expect(saved.plan.situations[0]!.steps.map((step) => step.radioPlanId)).toEqual([null, null, null, null]);
 
     const stale = await app.api("PUT", "/api/keeping-in-touch", { baseUpdatedAt: saved.plan.updatedAt! - 1, situations: [] });
     expect(stale.status).toBe(409);
+  });
+
+  it("links a radio step to a plan under Radio by its id: a rename follows, and one deleted is said to be gone with the step kept", async () => {
+    const station = (id: string, name: string, lat: number) => ({
+      id,
+      name,
+      lat,
+      lon: -1,
+      powerWatts: 10,
+      antenna: ANTENNA_PRESETS[0]!.spec,
+      antennaName: "",
+      noise: "residential",
+    });
+    const radioPlan = {
+      name: "Family net",
+      notes: "",
+      stations: [station("home", "Home", 51.5), station("gran", "Gran's", 54.4)],
+      date: "2026-11-16",
+      fromUtc: 8,
+      toUtc: 17,
+      bands: ["80m", "40m"],
+      mode: "ssb",
+      requiredSnrDb: null,
+      referenceBandwidthHz: null,
+      solar: { source: "table" },
+      links: [],
+    };
+    const added = (await ok<{ plan: { id: string; updatedAt: number } }>("POST", "/api/radio/communication-plans", radioPlan)).plan;
+    const before = await ok<CommsResponse>("GET", "/api/keeping-in-touch");
+    const step = {
+      id: "c",
+      level: "contingency",
+      means: "radio",
+      radioPlanId: added.id,
+      when: "On the hour, for five minutes",
+      text: "Call on 40 m, say who you are",
+    };
+    const saved = await ok<CommsResponse>("PUT", "/api/keeping-in-touch", {
+      baseUpdatedAt: before.plan.updatedAt,
+      situations: [{ id: "s1", name: "Phones down", steps: [step] }],
+    });
+    expect(saved.plan.situations[0]!.steps[0]).toMatchObject(step);
+    // What the plan is now, by its id: its name, who it is between and its bands, for the printed page.
+    expect(saved.resolved.radioPlans).toEqual({ [added.id]: { name: "Family net", stations: ["Home", "Gran's"], bands: ["80m", "40m"] } });
+
+    await ok("PATCH", `/api/radio/communication-plans/${added.id}`, {
+      ...radioPlan,
+      name: "Family HF net",
+      baseUpdatedAt: added.updatedAt,
+    });
+    const renamed = await ok<CommsResponse>("GET", "/api/keeping-in-touch");
+    expect(renamed.resolved.radioPlans[added.id]?.name).toBe("Family HF net");
+    // Following a rename is not a change to the household's plan.
+    expect(renamed.plan.updatedAt).toBe(saved.plan.updatedAt);
+
+    await ok("DELETE", `/api/radio/communication-plans/${added.id}`);
+    const after = await ok<CommsResponse>("GET", "/api/keeping-in-touch");
+    expect(after.resolved.radioPlans).toEqual({ [added.id]: null });
+    // The step is as the household wrote it, link and all: nothing is dropped for them.
+    expect(after.plan.situations[0]!.steps[0]).toMatchObject(step);
+    expect(after.plan.updatedAt).toBe(saved.plan.updatedAt);
+
+    // The link is cleared by a save that says so, and by nothing else.
+    const cleared = await ok<CommsResponse>("PUT", "/api/keeping-in-touch", {
+      baseUpdatedAt: after.plan.updatedAt,
+      situations: [{ id: "s1", name: "Phones down", steps: [{ ...step, radioPlanId: null }] }],
+    });
+    expect(cleared.resolved.radioPlans).toEqual({});
+    expect(cleared.plan.situations[0]!.steps[0]).toMatchObject({ radioPlanId: null, text: step.text, when: step.when });
+  });
+
+  it("reads a plan saved before a step could link a radio plan as linking none", async () => {
+    const stored = { situations: [{ id: "s", name: "Phones down", checkIn: "", contactIds: [], steps: [] as unknown[] }] };
+    stored.situations[0]!.steps.push({
+      id: "1",
+      level: "primary",
+      means: "radio",
+      contactId: null,
+      frequency: null,
+      repeaterId: null,
+      meshChannel: null,
+      markerId: null,
+      when: "Noon",
+      text: "Channel 3",
+    });
+    app.ctx.sqlite
+      .prepare("UPDATE comms_plans SET body = ? WHERE id = 'household'")
+      .run(JSON.stringify({ ...stored, checkIns: "", people: [], notes: "" }));
+    const read = await ok<CommsResponse>("GET", "/api/keeping-in-touch");
+    expect(read.plan.situations[0]!.steps[0]).toMatchObject({ radioPlanId: null, text: "Channel 3", when: "Noon" });
+    expect(read.resolved.radioPlans).toEqual({});
   });
 
   it("refuses a step of a kind it does not know", async () => {

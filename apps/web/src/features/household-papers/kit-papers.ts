@@ -224,8 +224,8 @@ export function paceLadder(width: number): Drawing {
   return drawing(width, height, parts.join(""));
 }
 
-/** A step: its level's letter in a disc of its colour, the level and what to do. */
-function paceStep(level: PaceLevel, text: string, missing: string | null): Content {
+/** A step: its level's letter in a disc of its colour, the level and what to do; under it, the radio plan it links. */
+function paceStep(level: PaceLevel, text: string, missing: string | null, radioPlan: string | null = null): Content {
   return {
     columns: [
       { svg: stepDisc(levelLabel(level)[0] ?? "", LEVEL_COLOUR[level]), width: 14, height: 14, margin: [0, 0, 0, 0] },
@@ -236,6 +236,7 @@ function paceStep(level: PaceLevel, text: string, missing: string | null): Conte
           { text: `${levelLabel(level)}  `, bold: true, color: LEVEL_COLOUR[level] === C.warn ? C.warnInk : LEVEL_COLOUR[level] },
           printable(text),
           ...(missing ? [{ text: ` (${missing})`, color: C.muted }] : []),
+          ...(radioPlan ? [`\n${printable(radioPlan)}`] : []),
         ],
       },
     ],
@@ -273,8 +274,8 @@ export function commsContent(
     const ordered = PACE_LEVELS.flatMap((level) => situation.steps.filter((step) => step.level === level.id));
     if (ordered.length === 0) block.push(para("No steps yet."));
     for (const step of ordered) {
-      const { text, missing } = stepText(step, resolved, entries);
-      block.push(paceStep(step.level, text, missing));
+      const { text, missing, radioPlan } = stepText(step, resolved, entries);
+      block.push(paceStep(step.level, text, missing, radioPlan));
     }
     const who = contactLines(situation.contactIds, resolved);
     const aside: Content[] = [];

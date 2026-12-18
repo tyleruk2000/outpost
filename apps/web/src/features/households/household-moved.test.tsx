@@ -95,7 +95,7 @@ describe("the communication plan, saved after another household was made current
   const home: CommsResponse = {
     householdId: "household",
     plan: { ...emptyCommsPlan(), notes: "Meet at the church", updatedAt: 5 },
-    resolved: { contacts: {}, places: {}, repeaters: {}, mesh: {} },
+    resolved: { contacts: {}, places: {}, repeaters: {}, mesh: {}, radioPlans: {} },
   };
 
   it("keeps the text typed, says why nothing was saved, and saves it once switched back", async () => {
@@ -335,7 +335,11 @@ describe("the household book's questions, when another device makes Caravan curr
       if (path === "/api/contacts/emergency") return { body: { contacts: [] } };
       if (path === "/api/keeping-in-touch")
         return {
-          body: { householdId: state.current, plan: emptyCommsPlan(), resolved: { contacts: {}, places: {}, repeaters: {}, mesh: {} } },
+          body: {
+            householdId: state.current,
+            plan: emptyCommsPlan(),
+            resolved: { contacts: {}, places: {}, repeaters: {}, mesh: {}, radioPlans: {} },
+          },
         };
       return undefined;
     });

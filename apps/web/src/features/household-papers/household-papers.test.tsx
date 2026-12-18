@@ -207,6 +207,7 @@ const comms: CommsPlan = {
           repeaterId: null,
           meshChannel: null,
           markerId: null,
+          radioPlanId: null,
           when: "on the hour",
           text: "",
         },
@@ -219,6 +220,7 @@ const comms: CommsPlan = {
           repeaterId: null,
           meshChannel: null,
           markerId: null,
+          radioPlanId: null,
           when: "",
           text: "",
         },
@@ -231,6 +233,7 @@ const comms: CommsPlan = {
           repeaterId: null,
           meshChannel: null,
           markerId: "gone-place",
+          radioPlanId: null,
           when: "noon",
           text: "",
         },
@@ -243,6 +246,7 @@ const resolvedComms: CommsResolved = {
   places: { "gone-place": null },
   repeaters: {},
   mesh: {},
+  radioPlans: {},
 };
 
 describe("keeping in touch", () => {
@@ -267,6 +271,67 @@ describe("keeping in touch", () => {
   it("says a step's missing link rather than dropping it", () => {
     const step = { ...comms.situations[0]!.steps[1]!, contactId: "gone" };
     expect(stepText(step, resolvedComms, RADIO_FREQUENCIES).missing).toBe("the contact is no longer in Contacts");
+  });
+
+  describe("a radio plan linked from a radio step", () => {
+    const radio = { ...comms.situations[0]!.steps[0]!, radioPlanId: "rp", text: "Say who you are" };
+    const linked: CommsPlan = {
+      ...comms,
+      situations: [{ ...comms.situations[0]!, steps: [radio, ...comms.situations[0]!.steps.slice(1)] }],
+    };
+    const withPlan: CommsResolved = {
+      ...resolvedComms,
+      radioPlans: { rp: { name: "Family HF net", stations: ["Home", "Gran's", "The caravan"], bands: ["80m", "40m"] } },
+    };
+
+    it("names the plan as it is called now, says what it is a plan of and where it is, in words paper can carry", () => {
+      const said = stepText(radio, withPlan, RADIO_FREQUENCIES);
+      expect(said.missing).toBeNull();
+      // The step's own words are as they were: the plan adds to them.
+      expect(said.text).toMatch(/^Radio channel: PMR446.*channel 3, 446\.03125 MHz, Say who you are, on the hour$/);
+      expect(said.radioPlan).toBe(
+        "Radio plan “Family HF net”, between Home, Gran's and The caravan, on 80 m and 40 m: which band to try at which hour is in the plan, in Outpost under Radio › Communication plans.",
+      );
+      const page = JSON.stringify(commsBlocks(linked, withPlan, null, RADIO_FREQUENCIES, { checkIn: false }));
+      expect(page).toContain("Say who you are, on the hour. Radio plan “Family HF net”");
+      // No address: a page cannot follow one, and the plan's hours are not when the household checks in.
+      expect(page).not.toMatch(/\/radio\/plans|https?:/);
+      // Renamed, the page made next says the new name: nothing of the plan is kept in the step but its id.
+      const renamed = { ...withPlan, radioPlans: { rp: { ...withPlan.radioPlans.rp!, name: "Winter net" } } };
+      expect(stepText(radio, renamed, RADIO_FREQUENCIES).radioPlan).toContain("Radio plan “Winter net”");
+    });
+
+    it("says where the plan is in the book when the book says so", () => {
+      const page = JSON.stringify(
+        commsBlocks(linked, withPlan, null, RADIO_FREQUENCIES, { checkIn: false, radioPlanWhere: () => "under Radio plans in this book" }),
+      );
+      expect(page).toContain("which band to try at which hour is in the plan, under Radio plans in this book.");
+      expect(page).not.toContain("in Outpost under Radio");
+    });
+
+    it("says a plan deleted since is gone, and keeps every word of the step", () => {
+      const gone = { ...resolvedComms, radioPlans: { rp: null } };
+      const said = stepText(radio, gone, RADIO_FREQUENCIES);
+      expect(said.missing).toBe("the linked radio plan is no longer in Outpost");
+      expect(said.radioPlan).toBeNull();
+      expect(said.text).toMatch(/Say who you are, on the hour$/);
+      const page = JSON.stringify(commsBlocks(linked, gone, null, RADIO_FREQUENCIES, { checkIn: false }));
+      expect(page).toContain("Say who you are, on the hour (the linked radio plan is no longer in Outpost)");
+    });
+
+    it("says both when the channel and the plan have gone", () => {
+      const step = { ...radio, frequency: { entryId: "not-in-the-list", channel: "1" } };
+      expect(stepText(step, { ...resolvedComms, radioPlans: { rp: null } }, RADIO_FREQUENCIES).missing).toBe(
+        "the channel is not in this version's list of frequencies; the linked radio plan is no longer in Outpost",
+      );
+    });
+
+    it("adds nothing to a step with no plan, or to one that is not a radio channel", () => {
+      expect(stepText(comms.situations[0]!.steps[0]!, withPlan, RADIO_FREQUENCIES).radioPlan).toBeNull();
+      const phone = { ...comms.situations[0]!.steps[1]!, radioPlanId: "rp" };
+      expect(stepText(phone, withPlan, RADIO_FREQUENCIES)).toMatchObject({ radioPlan: null, missing: null });
+      expect(JSON.stringify(commsBlocks(comms, resolvedComms, null, RADIO_FREQUENCIES, { checkIn: false }))).not.toMatch(/radio plan/i);
+    });
   });
 });
 

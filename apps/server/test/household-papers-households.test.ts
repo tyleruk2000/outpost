@@ -15,7 +15,7 @@ import type {
   MedicalSheetsResponse,
   PersonResponse,
 } from "@outpost/shared";
-import { emptyPlanBody } from "@outpost/shared";
+import { ANTENNA_PRESETS, emptyPlanBody } from "@outpost/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { builtInInstallation, defaultModelDir } from "../src/modules/semantic/built-in-model.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
@@ -289,6 +289,62 @@ describe("several households", () => {
     expect(app.ctx.services.householdPapers.kept.count()).toBe(5);
     app.ctx.services.householdPapers.kept.eraseAll();
     expect(app.ctx.services.householdPapers.kept.count()).toBe(0);
+  });
+
+  it("lets each household link a radio plan, which is everyone's, and keeps each household's link its own", async () => {
+    const station = (id: string, lat: number) => ({
+      id,
+      name: id,
+      lat,
+      lon: -1,
+      powerWatts: 10,
+      antenna: ANTENNA_PRESETS[0]!.spec,
+      antennaName: "",
+      noise: "residential",
+    });
+    const radio = (
+      await ok<{ plan: { id: string } }>("POST", "/api/radio/communication-plans", {
+        name: "Family net",
+        notes: "",
+        stations: [station("home", 51.5), station("gran", 54.4)],
+        date: "2026-11-16",
+        fromUtc: 8,
+        toUtc: 17,
+        bands: ["40m"],
+        mode: "ssb",
+        requiredSnrDb: null,
+        referenceBandwidthHz: null,
+        solar: { source: "table" },
+        links: [],
+      })
+    ).plan.id;
+    const linking = (householdId: string) => ({
+      householdId,
+      baseUpdatedAt: null,
+      situations: [{ id: "s", name: "Phones down", steps: [{ id: "1", level: "primary", means: "radio", radioPlanId: radio }] }],
+    });
+    const family = await household({ name: "Family" });
+    const home = await ok<CommsResponse>("PUT", "/api/keeping-in-touch", linking("household"));
+    expect(home.resolved.radioPlans[radio]?.name).toBe("Family net");
+
+    // Family's plan is its own: Home's link is not in it, and nothing of the radio plan is answered until Family links it.
+    await use(family.id);
+    const fresh = await ok<CommsResponse>("GET", "/api/keeping-in-touch");
+    expect(fresh.plan.situations).toEqual([]);
+    expect(fresh.resolved.radioPlans).toEqual({});
+    // A save opened for Home is refused once Family is current, so a link never lands in the wrong household.
+    expect((await app.api("PUT", "/api/keeping-in-touch", linking("household"))).status).toBe(409);
+    // Radio plans are kept for every household, so Family may link the same one.
+    const theirs = await ok<CommsResponse>("PUT", "/api/keeping-in-touch", linking(family.id));
+    expect(theirs.resolved.radioPlans[radio]?.name).toBe("Family net");
+
+    // Deleted, it is gone for both, and each household's step stays.
+    await ok("DELETE", `/api/radio/communication-plans/${radio}`);
+    expect((await ok<CommsResponse>("GET", "/api/keeping-in-touch")).resolved.radioPlans).toEqual({ [radio]: null });
+    await use("household");
+    const back = await ok<CommsResponse>("GET", "/api/keeping-in-touch");
+    expect(back.resolved.radioPlans).toEqual({ [radio]: null });
+    expect(back.plan.situations[0]!.steps[0]!.radioPlanId).toBe(radio);
   });
 
   it("says one household's book is out of date for its own sheets, not another's", async () => {

@@ -94,6 +94,32 @@ what is theirs alone ("Wait at the school office"), printed at the top of their 
 Transmitting needs the rules or licence of where you are; the frequencies list says whose
 apply. **Print** makes a page for each person.
 
+### A radio plan beside a radio step
+
+A **Radio channel** step may link one of the communication plans kept under **Radio →
+Communication plans** ([HF propagation](hf-propagation.md#communication-plans)), under
+**Radio plan**, with **Open** beside it. Nothing needs it: a household with no radio step
+is not asked, and with no radio plan kept the step says so in one line and is whole
+without one. A repeater or mesh step has no radio plan, which is of HF bands between
+stations.
+
+The radio plan adds detail and replaces nothing. It says which band serves which hour
+between your stations for the month it was worked out for; **When** and **In your
+words** stay the household's own instructions for checking in. The plan is linked, not
+copied: renamed, it is shown and printed under its new name. Radio plans are kept for
+every household, so each household may link any of them, in its own plan.
+
+**If the radio plan is deleted,** the step keeps its words and its link, and says that
+the plan it linked to was removed from Outpost. Choose another, or press **Clear the
+link**; nothing is changed until you do.
+
+**On paper** the step is followed by the plan's name, the stations it is between, its
+bands, and where to find it: "in Outpost under Radio › Communication plans", or "under
+Radio plans in this book" when the household book has that plan in it. A page cannot
+follow a link, so none is printed, and the plan's hours are left off so that they are
+not read as check-in times. A plan deleted since is said to be gone, beside the step as
+written. Grab cards carry the first steps as before, without the plan's name.
+
 ## Grab cards
 
 **Grab cards** makes a card for each person to carry. **On this phone**, at the top,
