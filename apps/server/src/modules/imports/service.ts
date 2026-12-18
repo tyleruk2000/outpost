@@ -224,11 +224,25 @@ export async function createImportsService(ctx: AppContext): Promise<ImportsServ
    */
   async function close(id: string): Promise<void> {
     await removeStaging(id);
+    markClosed(id);
+  }
+
+  /** What `close` says of the import, without touching its files. */
+  function markClosed(id: string): void {
     const row = find(id);
     if (!row || row.state === "completed" || row.state === "discarded") return;
     if (hasImported(row.report as ImportReport | null)) patch(id, { state: "completed", completedAt: Date.now(), error: null });
     else patch(id, { state: "discarded" });
   }
+
+  /**
+   * Imports discarded while the job reading them was still running. A job told to stop ends in
+   * its own time, and until it has it may still be writing into the staging folder: removed
+   * under it, the folder either cannot be removed (ENOTEMPTY, when the job makes something in
+   * it between the listing and the removal) or comes back with whatever the job writes next.
+   * So the folder goes when the job has ended (`settle`).
+   */
+  const removeWhenStopped = new Set<string>();
 
   // ── Analysis ──
 
@@ -294,7 +308,7 @@ export async function createImportsService(ctx: AppContext): Promise<ImportsServ
           onProgress: (current, total) => run.progress({ current, total, message: "Reading the pages", unit: "pages" }),
         },
       );
-      // Discarded while it was being read: `discard` has already cleaned up.
+      // Discarded while it was being read: the staged files go when this job has ended (`settle`).
       if (find(id)?.state !== "analysing") return undefined;
       patch(id, { state: "ready", analysis: analysis as unknown as Record<string, unknown>, kind: kindOf(analysis) });
       return { items: analysis.items.length };
@@ -350,6 +364,8 @@ export async function createImportsService(ctx: AppContext): Promise<ImportsServ
   /** A job that ended without its handler finishing the import's state: stopped by a person, or failed outright. */
   async function settle(job: JobRow): Promise<void> {
     const id = (job.payload as JobPayload).importId;
+    // Discarded while this job was running: it has ended now, however it ended, so nothing writes into the folder any more.
+    if (job.type === ANALYSE_JOB && removeWhenStopped.delete(id)) await removeStaging(id);
     const row = find(id);
     if (!row || job.state === "succeeded") return;
     if (job.type === ANALYSE_JOB && (row.state === "uploaded" || row.state === "analysing")) {
@@ -501,14 +517,19 @@ export async function createImportsService(ctx: AppContext): Promise<ImportsServ
       if (row.state === "completed") throw conflict("This import has finished and its report is kept. There is nothing left to discard.");
       if (row.state === "importing") throw conflict("This import is running. Stop it first, then discard it.");
       const job = activeJob(id);
+      let stillRunning = false;
       if (job) {
         try {
-          ctx.jobs.cancel(job.id);
+          // A job that is waiting is cancelled at once; one that is running is only told to stop here.
+          stillRunning = ctx.jobs.cancel(job.id).state === "running";
         } catch (error) {
           ctx.log.debug({ err: messageOf(error) }, "import job had already ended");
         }
       }
-      await close(id);
+      if (stillRunning) {
+        removeWhenStopped.add(id);
+        markClosed(id);
+      } else await close(id);
       return toDto(mustFind(id));
     },
   };

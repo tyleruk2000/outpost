@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { encryptedNoteDoc } from "@outpost/shared";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { analyse, buildZip, commit, findNote, getImport, notionZip, titleTree, uploadImport } from "./fixtures/imports/builders.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
@@ -12,7 +12,10 @@ let app: TestApp;
 beforeEach(async () => {
   app = await createTestApp();
 });
-afterEach(() => app.close());
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await app.close();
+});
 
 const notion = async () => [{ name: "Export-trip.zip", content: await notionZip() }];
 const allNotes = () =>
@@ -320,6 +323,53 @@ describe("discarding and listing", () => {
     await app.ctx.jobs.whenIdle();
     expect((await getImport(app, uploaded.body.import.id)).state).toBe("discarded");
     expect(fs.existsSync(app.ctx.services.imports.stagingDir(uploaded.body.import.id))).toBe(false);
+  });
+
+  it("is discarded cleanly while the job reading it is still writing into its folder", async () => {
+    // The reading job is held just as it is about to make the folder it unpacks into, as a job caught
+    // in the middle of a write is when the stop reaches it.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let holding = false;
+    const realMkdir = fs.promises.mkdir.bind(fs.promises);
+    vi.spyOn(fs.promises, "mkdir").mockImplementation((async (dir: fs.PathLike, options?: fs.MakeDirectoryOptions) => {
+      if (!holding && path.basename(String(dir)) === "tree") {
+        holding = true;
+        await held;
+      }
+      return realMkdir(dir, options);
+    }) as typeof fs.promises.mkdir);
+
+    const uploaded = await uploadImport(app, await notion());
+    const id = uploaded.body.import.id as string;
+    await expect.poll(() => holding).toBe(true);
+    // Enough in the folder that removing it takes a while between listing it and removing it.
+    const staging = app.ctx.services.imports.stagingDir(id);
+    const upload = path.join(staging, "upload");
+    for (let n = 0; n < 2000; n += 1) fs.writeFileSync(path.join(upload, `filler-${n}`), "");
+    const before = fs.readdirSync(upload).length;
+
+    const answered = app.api("DELETE", `/api/imports/${id}`);
+    // The job writes again once the folder is being removed under it, or once the answer is out.
+    const beingRemoved = (async () => {
+      for (;;) {
+        const now = await fs.promises.readdir(upload).catch(() => [] as string[]);
+        if (now.length < before) return;
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    })();
+    await Promise.race([answered, beingRemoved]);
+    release();
+
+    const discarded = await answered;
+    expect(discarded.body.error?.message).toBeUndefined();
+    expect(discarded.status).toBe(200);
+    expect(discarded.body.import.state).toBe("discarded");
+    await app.ctx.jobs.whenIdle();
+    expect((await getImport(app, id)).state).toBe("discarded");
+    expect(fs.existsSync(staging)).toBe(false);
   });
 
   it("a finished import keeps its row and report, and cannot be discarded", async () => {
