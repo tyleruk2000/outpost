@@ -73,7 +73,9 @@ cannot block a start. A second server on the same folder stops with a message na
 address of the first, read from `instance.json`; a portable drive's launcher opens that
 address instead, once the server there proves with `GET /api/health?challenge=` that it
 holds the folder. No storage location may be the data folder or hold it, and the open
-helpers refuse the lock files whatever path reaches them.
+helpers refuse the lock files whatever path reaches them (`openRegularFile`,
+`openFollowingLinks`); code that opens a file in a location or on a drive by a call of its
+own asks the same check first (`assertMayOpen`), in worker threads too.
 
 **Who may act on a job.** Every job type declares `access` where it is registered:
 anyone, or a check that refuses a request from another device (erasing everything,

@@ -16,6 +16,7 @@ import fs from "node:fs";
 import zlib from "node:zlib";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
+import { assertMayOpen } from "../../core/fs-safe.ts";
 import type { HttpClient } from "../../core/http.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
 import { Proto } from "../layers/adapters/pbf.ts";
@@ -70,6 +71,7 @@ function blockIsWhole(bytes: Uint8Array): boolean {
  * end unknown: `UNKNOWN_STRETCH` from its start), or the file ending before `bytes`.
  */
 export async function findDamage(filePath: string, bytes: number, from = 0, signal?: AbortSignal): Promise<Stretch | null> {
+  assertMayOpen(filePath);
   const handle = await fs.promises.open(filePath, "r");
   try {
     const size = (await handle.stat()).size;
@@ -172,6 +174,7 @@ async function fetchStretch(
 
 async function md5Of(filePath: string, signal?: AbortSignal): Promise<string> {
   const hash = crypto.createHash("md5");
+  assertMayOpen(filePath);
   for await (const chunk of fs.createReadStream(filePath, { highWaterMark: 1 << 20, signal })) hash.update(chunk as Buffer);
   return hash.digest("hex");
 }
@@ -184,6 +187,7 @@ const UNDO_MAGIC = "OUTPOST-REPAIR-UNDO 1\n";
 async function writeUndo(filePath: string, originalSize: number, undo: Array<{ start: number; bytes: Buffer }>): Promise<void> {
   const head = Buffer.from(`${UNDO_MAGIC}${JSON.stringify({ originalSize, stretches: undo.map((u) => [u.start, u.bytes.length]) })}\n`);
   const target = undoPathOf(filePath);
+  assertMayOpen(`${target}.tmp`);
   const handle = await fs.promises.open(`${target}.tmp`, "w");
   try {
     await handle.writeFile(Buffer.concat([head, ...undo.map((u) => u.bytes)]));
@@ -202,6 +206,9 @@ async function writeUndo(filePath: string, originalSize: number, undo: Array<{ s
 export async function restoreFromUndo(filePath: string): Promise<boolean> {
   const target = undoPathOf(filePath);
   await fs.promises.rm(`${target}.tmp`, { force: true });
+  // Neither the file nor the undo beside it is opened when it is the data folder's lock under another name.
+  assertMayOpen(filePath);
+  assertMayOpen(target);
   let data: Buffer;
   try {
     data = await fs.promises.readFile(target);
@@ -270,6 +277,7 @@ export async function repairCountryFile(input: {
         throw new AppError("bad_request", "Too much of the file is damaged to repair a stretch at a time. Download it again.");
       input.progress?.(`Fetching ${stretch.end - stretch.start} bytes from ${stretch.start}`);
       const fresh = await fetchStretch(input.client, input.url, stretch, bytes, input.allowedHosts, signal);
+      assertMayOpen(filePath);
       const handle = await fs.promises.open(filePath, "r+");
       try {
         const old = Buffer.alloc(stretch.end - stretch.start);

@@ -14,6 +14,7 @@
 import fs from "node:fs";
 import zlib from "node:zlib";
 import type { TessBaseAPI, TesseractModule } from "tesseract.js-core/*";
+import { assertMayOpen } from "../../core/fs-safe.ts";
 import { type OcrEngine, type OcrEngineOptions, OcrError, type OcrImage, type OcrProvider, type OcrResult } from "./types.ts";
 
 /** A tiny WebAssembly module that uses one SIMD instruction; it only validates where SIMD is supported. */
@@ -169,6 +170,7 @@ export const tesseract: OcrProvider = {
 
     core.FS.mkdir(DATA_DIR);
     for (const language of options.languages) {
+      assertMayOpen(language.path);
       let data: Uint8Array = await fs.promises.readFile(language.path);
       if (data[0] === 0x1f && data[1] === 0x8b) data = zlib.gunzipSync(data);
       core.FS.writeFile(`${DATA_DIR}/${language.code}.traineddata`, data);

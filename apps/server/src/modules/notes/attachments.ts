@@ -18,7 +18,7 @@ import type { AttachmentDto } from "@outpost/shared";
 import { eq } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, notFound } from "../../core/errors.ts";
-import { resolveInside, safeFileName } from "../../core/fs-safe.ts";
+import { assertMayOpen, resolveInside, safeFileName } from "../../core/fs-safe.ts";
 import { newId } from "../../core/ids.ts";
 import { attachments, notes } from "../../db/schema.ts";
 import { attachmentHref } from "./content/schema.ts";
@@ -197,6 +197,7 @@ export function createAttachmentStore(ctx: AppContext): AttachmentStore {
     async saveFile({ sourcePath, filename, noteId }) {
       const stat = await fs.promises.stat(sourcePath).catch(() => undefined);
       if (!stat?.isFile()) throw badRequest(`"${filename}" could not be read.`);
+      assertMayOpen(sourcePath);
       return store.saveStream({ stream: fs.createReadStream(sourcePath), filename, noteId });
     },
 

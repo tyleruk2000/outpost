@@ -17,6 +17,7 @@
 
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import { assertMayOpen } from "../../../core/fs-safe.ts";
 import { HEADER_BYTES } from "./header.ts";
 import { type CopyRange, type ExtractPlan, type ExtractRequest, type FetchRange, type PlanOptions, planExtract } from "./plan.ts";
 import { type RemoteArchive, SourceChangedError } from "./remote.ts";
@@ -101,6 +102,7 @@ function sameRequest(a: ExtractRequest, b: ExtractRequest): boolean {
 
 async function readJson<T>(file: string): Promise<T | undefined> {
   try {
+    assertMayOpen(file);
     return JSON.parse(await fs.promises.readFile(file, "utf8")) as T;
   } catch {
     return undefined;
@@ -239,6 +241,7 @@ export async function extractArchive(options: ExtractOptions): Promise<ExtractRe
     }
   }
 
+  assertMayOpen(partPath);
   const handle = await fs.promises.open(partPath, fs.constants.O_RDWR | fs.constants.O_CREAT);
   const stopper = new AbortController();
   const onOuterAbort = () => stopper.abort(signal?.reason);
@@ -318,6 +321,7 @@ export async function extractArchive(options: ExtractOptions): Promise<ExtractRe
 
     // Everything is in place; now, and only now, the file gets its header and index.
     await handle.datasync();
+    assertMayOpen(headPathOf(partPath));
     const head = await fs.promises.readFile(headPathOf(partPath));
     await handle.write(head, 0, head.length, 0);
     const recorded = options.written?.run();

@@ -18,6 +18,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { AppError, classifyNetworkError } from "../../../core/errors.ts";
+import { assertMayOpen } from "../../../core/fs-safe.ts";
 import type { HttpClient } from "../../../core/http.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { hostOf } from "../source.ts";
@@ -157,6 +158,7 @@ export function createRangeFetcher(options: RangeFetcherOptions): RangeFetcher {
     if (length <= 0) return new Uint8Array(0);
     const cached = cachePath(url, offset, length);
     if (cached) {
+      assertMayOpen(cached);
       const kept = await fs.promises.readFile(cached).catch(() => undefined);
       if (kept && kept.length > 0 && kept.length <= length) return kept;
     }

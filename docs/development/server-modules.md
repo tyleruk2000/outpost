@@ -46,6 +46,7 @@ it. Clean up with `ctx.onClose.push(fn)`.
 | Settings | `ctx.services.settings.get("indexing.chunkSize")` |
 | Files in a location | `ctx.services.storage.resolve(locationId, relPath)`, `getDefault()`, `assertSpace()` |
 | Safe paths and names | `resolveInside`, `safeFileName` (`core/fs-safe.ts`) |
+| Opening a file a person keeps | `openRegularFile` (never through a link) or `storage.openFollowingLinks`; before any other open of a file in a location or on a drive (a stream, a whole-file read, a zip or database library given the path), `assertMayOpen(file)` |
 | Hashing | `sha256File` (`core/hashing.ts`) |
 | Long work | `ctx.jobs.register(type, { queue, access, run })`, `ctx.jobs.enqueue(type, payload, { title })` |
 | Your own jobs | `ctx.jobs.list({ states, types: [MY_JOB] })`, always with `types`, or newer jobs of other kinds hide yours |

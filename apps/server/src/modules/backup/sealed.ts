@@ -37,6 +37,7 @@ import {
 import fs from "node:fs";
 import os from "node:os";
 import { Readable, Transform } from "node:stream";
+import { assertMayOpen } from "../../core/fs-safe.ts";
 
 export const MAGIC = Buffer.from("OPBACKUP", "ascii");
 export const FORMAT_VERSION = 1;
@@ -343,6 +344,7 @@ async function headerOf(handle: fs.promises.FileHandle): Promise<SealedHeader | 
  * whose header does not read. No passphrase is needed.
  */
 export async function readSealedHeader(file: string): Promise<SealedHeader | undefined> {
+  assertMayOpen(file);
   const handle = await fs.promises.open(file, "r");
   try {
     return await headerOf(handle);
@@ -452,6 +454,7 @@ const CUT_OR_ALTERED = "Part of it does not open with its key: the file has been
  * are opened in memory as they are asked for.
  */
 export async function openSealed(file: string, access: SealedAccess): Promise<SealedFile> {
+  assertMayOpen(file);
   const handle = await fs.promises.open(file, "r");
   try {
     const header = await headerOf(handle);

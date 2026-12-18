@@ -5,6 +5,7 @@
  */
 import fs from "node:fs";
 import type { Bbox } from "@outpost/shared";
+import { assertMayOpen } from "../../../core/fs-safe.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { type Crs, CrsError, crsFromName, geoJsonCrs, mapCoordinates, toWgs84 } from "../crs.ts";
 import { containsPoint, geometryBbox } from "../store.ts";
@@ -75,6 +76,7 @@ export async function readGeoJsonFile(
     );
   }
   let parsed: unknown;
+  assertMayOpen(filePath);
   try {
     parsed = JSON.parse(await fs.promises.readFile(filePath, "utf8"));
   } catch {

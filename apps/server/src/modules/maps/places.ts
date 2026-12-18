@@ -38,6 +38,7 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict } from "../../core/errors.ts";
 import { yieldToEventLoop } from "../../core/event-loop.ts";
+import { assertMayOpen } from "../../core/fs-safe.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
 import { places } from "../../db/schema.ts";
 import type { DownloadRow, Installer } from "../downloads/types.ts";
@@ -360,6 +361,7 @@ export function searchTokens(query: string): string[] {
 
 /** Opens the one data file in a GeoNames zip as a stream, with its unpacked size. */
 function openDataFile(zipPath: string, preferred: string): Promise<{ stream: NodeJS.ReadableStream; size: number; close(): void }> {
+  assertMayOpen(zipPath);
   return new Promise((resolve, reject) => {
     yauzl.open(zipPath, { lazyEntries: true, autoClose: false }, (openError, zip) => {
       if (openError || !zip) {

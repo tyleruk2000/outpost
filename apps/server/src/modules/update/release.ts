@@ -22,6 +22,7 @@ import { pipeline } from "node:stream/promises";
 import type { ReleaseInfo } from "@outpost/shared";
 import yauzl from "yauzl";
 import { z } from "zod";
+import { assertMayOpen } from "../../core/fs-safe.ts";
 import { type PublicKey, parsePublicKey, SignatureError, verifyBytes } from "./minisign.ts";
 
 export const MANIFEST = "release.json";
@@ -129,6 +130,7 @@ export function checkManifest(
 }
 
 function openZip(file: string): Promise<yauzl.ZipFile> {
+  assertMayOpen(file);
   return new Promise((resolve, reject) =>
     yauzl.open(file, { lazyEntries: true, validateEntrySizes: true, strictFileNames: true }, (error, zip) =>
       error ? reject(new ReleaseRefused("It is not a release file (it does not open as one).")) : resolve(zip),

@@ -11,7 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { AppError } from "../../core/errors.ts";
-import { linkExactly, openRegularFile, READ_NO_FOLLOW } from "../../core/fs-safe.ts";
+import { assertMayOpen, linkExactly, openRegularFile, READ_NO_FOLLOW } from "../../core/fs-safe.ts";
 import { assertContentMatches, type FileFormat, formatForName, SNIFF_BYTES } from "./file-types.ts";
 
 export const INCOMING_DIR = "documents/.incoming";
@@ -268,6 +268,7 @@ export async function moveOriginal(
     await fs.promises.rename(from, to);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
+    assertMayOpen(from);
     const handle = await fs.promises.open(from, READ_NO_FOLLOW).catch(() => {
       throw changedWhileRead(name);
     });

@@ -20,7 +20,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, messageOf } from "../../core/errors.ts";
-import { placeWithoutReplacing, safeFileName } from "../../core/fs-safe.ts";
+import { assertMayOpen, placeWithoutReplacing, safeFileName } from "../../core/fs-safe.ts";
 import { sha256File } from "../../core/hashing.ts";
 import { newId } from "../../core/ids.ts";
 import { dateInWords } from "../../core/locale.ts";
@@ -970,6 +970,7 @@ export async function applyMerge(ctx: AppContext, input: ApplyInput): Promise<vo
       await fs.promises.mkdir(path.dirname(target), { recursive: true });
       const partial = `${target}.part`;
       try {
+        assertMayOpen(source.file);
         await pipeline(
           fs.createReadStream(source.file, { highWaterMark: 1024 * 1024 }),
           async function* (chunks) {

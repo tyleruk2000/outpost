@@ -9,7 +9,7 @@ import path from "node:path";
 import { type ExportSection, type ExportSectionEstimate, FIRST_HOUSEHOLD_ID } from "@outpost/shared";
 import type { ZipArchive } from "archiver";
 import type { AppContext } from "../../core/context.ts";
-import { safeFileName } from "../../core/fs-safe.ts";
+import { assertMayOpen, safeFileName } from "../../core/fs-safe.ts";
 import { VERSION } from "../../core/version.ts";
 import { addEntry } from "../notes/export.ts";
 import { toCsv as suppliesCsv } from "../supplies/csv.ts";
@@ -657,6 +657,7 @@ const documents: Section = {
       names.set(category, name);
       const extension = row.ext ? `.${row.ext.replace(/^\./, "")}` : path.extname(row.originalName);
       const entry = `${category}/${name(path.parse(row.originalName).name || row.title, extension)}`;
+      assertMayOpen(file);
       await addEntry(archive, fs.createReadStream(file), `${folder}/${entry}`, new Date(row.createdAt));
       listed.push(csvLine([entry, row.title, row.category, iso(row.createdAt)]));
       count += 1;

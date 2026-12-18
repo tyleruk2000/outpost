@@ -11,6 +11,7 @@ import fs from "node:fs";
 import type { PropagationDataset, PropagationDatasets } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict } from "../../core/errors.ts";
+import { assertMayOpen } from "../../core/fs-safe.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
 import type { DownloadRow, Installer } from "../downloads/types.ts";
 import type { EngineData } from "./engine-data.ts";
@@ -144,6 +145,7 @@ export function createDatasetsService(ctx: AppContext, engineData: EngineData): 
     if ((download.meta as Record<string, unknown> | null)?.dataset !== SOLAR)
       throw new PermanentJobError("Outpost does not know what kind of data this download is.");
     if (sizeBytes > MAX_TABLE_BYTES) throw new PermanentJobError("The file is far larger than a solar cycle table, so it was not used.");
+    assertMayOpen(filePath);
     const text = await fs.promises.readFile(filePath, "utf8");
     let months: ReturnType<typeof parseSolarTable>;
     try {

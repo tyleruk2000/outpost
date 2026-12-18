@@ -16,6 +16,7 @@ import { ZipArchive } from "archiver";
 import Database from "better-sqlite3";
 import yauzl from "yauzl";
 import type { AppContext } from "../../core/context.ts";
+import { assertMayOpen } from "../../core/fs-safe.ts";
 import { VERSION } from "../system/index.ts";
 import { readProtection } from "./protection.ts";
 import { BackupDamaged, BackupLocked, openSealed, readSealedHeader, type SealedAccess, type SealedFile, seal } from "./sealed.ts";
@@ -87,6 +88,7 @@ export interface OpenedBackup {
 export async function openBackup(file: string, access?: SealedAccess, signal?: AbortSignal): Promise<OpenedBackup> {
   const header = await readSealedHeader(file);
   if (!header) {
+    assertMayOpen(file);
     const zip = await new Promise<yauzl.ZipFile>((resolve, reject) => {
       yauzl.open(file, ZIP_OPTIONS, (error, opened) => (error ? reject(error) : resolve(opened)));
     });

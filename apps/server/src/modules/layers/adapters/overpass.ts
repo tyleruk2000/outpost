@@ -11,6 +11,7 @@
 import fs from "node:fs";
 import type { Bbox, ReferenceEstimateItem, ReferenceEstimateRequest } from "@outpost/shared";
 import { AppError } from "../../../core/errors.ts";
+import { assertMayOpen } from "../../../core/fs-safe.ts";
 import type { HttpClient } from "../../../core/http.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { loadRouteSources, type RouteSource } from "../../maps/route-finder/sources.ts";
@@ -242,6 +243,7 @@ export function createOverpassAdapter({ ctx, client }: AdapterDeps): ReferenceAd
     },
     async read({ filePath, meta, sink }) {
       let body: { elements?: unknown[]; remark?: unknown; osm3s?: { timestamp_osm_base?: unknown } };
+      assertMayOpen(filePath);
       try {
         body = JSON.parse(await fs.promises.readFile(filePath, "utf8")) as typeof body;
       } catch {

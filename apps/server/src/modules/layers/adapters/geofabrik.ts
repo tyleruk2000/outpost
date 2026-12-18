@@ -18,6 +18,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import { databaseAllowance } from "@outpost/shared";
 import { AppError } from "../../../core/errors.ts";
+import { assertMayOpen } from "../../../core/fs-safe.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { countryOf } from "../countries.ts";
 import { PROVIDERS } from "../providers.ts";
@@ -83,6 +84,7 @@ export function readGeofabrikIndex(text: string, base = GEOFABRIK_BASE): IndexEn
 
 export async function md5File(filePath: string, signal?: AbortSignal): Promise<string> {
   const hash = crypto.createHash("md5");
+  assertMayOpen(filePath);
   for await (const chunk of fs.createReadStream(filePath, { start: 0, highWaterMark: 1 << 20, signal })) hash.update(chunk as Buffer);
   return hash.digest("hex");
 }

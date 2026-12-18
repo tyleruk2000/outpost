@@ -21,6 +21,7 @@ import { z } from "zod";
 import type { AppContext } from "../../../core/context.ts";
 import { AppError, conflict } from "../../../core/errors.ts";
 import { yieldToEventLoop } from "../../../core/event-loop.ts";
+import { assertMayOpen } from "../../../core/fs-safe.ts";
 import type { HttpClient } from "../../../core/http.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import type { DownloadRow, Installer } from "../../downloads/types.ts";
@@ -61,6 +62,7 @@ export function isOsNamesDownload(download: DownloadRow): boolean {
 
 async function md5File(filePath: string, signal: AbortSignal): Promise<string> {
   const hash = crypto.createHash("md5");
+  assertMayOpen(filePath);
   for await (const chunk of fs.createReadStream(filePath, { signal })) hash.update(chunk as Buffer);
   return hash.digest("hex");
 }
@@ -72,6 +74,7 @@ interface ZipFile {
 }
 
 function openZip(filePath: string): Promise<ZipFile> {
+  assertMayOpen(filePath);
   return new Promise((resolve, reject) => {
     yauzl.open(filePath, { lazyEntries: true, autoClose: false }, (openError, zip) => {
       if (openError || !zip) {

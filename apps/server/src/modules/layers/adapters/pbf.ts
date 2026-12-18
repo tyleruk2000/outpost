@@ -19,6 +19,7 @@
 import fs from "node:fs";
 import zlib from "node:zlib";
 import type { Bbox } from "@outpost/shared";
+import { assertMayOpen } from "../../../core/fs-safe.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { classifyFood } from "./food-tags.ts";
 import type { OsmObject } from "./osm-read.ts";
@@ -115,6 +116,7 @@ export interface Blob {
 }
 
 export async function* blobs(filePath: string, signal?: AbortSignal): AsyncGenerator<Blob> {
+  assertMayOpen(filePath);
   const handle = await fs.promises.open(filePath, "r");
   try {
     const size = (await handle.stat()).size;

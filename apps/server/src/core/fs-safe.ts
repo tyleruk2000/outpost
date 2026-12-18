@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { getEnvironmentData, isMainThread, setEnvironmentData } from "node:worker_threads";
 import { AppError } from "./errors.ts";
 
 /** True when `child` is `parent` or lies beneath it. Purely lexical; resolve first. */
@@ -90,15 +91,23 @@ const replacedByNonFile = () =>
  * let go of the lock. Kept here, where every open of a person's file passes. A file is refused
  * when it is one of them by device and inode (so also under another name: a hard link, or a
  * different letter case where names are compared without it), or by real path.
+ *
+ * The lock belongs to the process, so a worker thread closing the file lets go of it as surely
+ * as the server's own thread: the list is handed to every worker started while it holds
+ * (`setEnvironmentData`), and a worker begins with the list as it was when it started.
  */
-const neverOpened = new Set<string>();
+const NEVER_OPENED = "outpost.neverOpened";
+const neverOpened = new Set<string>(isMainThread ? [] : ((getEnvironmentData(NEVER_OPENED) as string[] | undefined) ?? []));
+const tellWorkers = () => setEnvironmentData(NEVER_OPENED, [...neverOpened]);
 
 export function keepFromOpening(files: readonly string[]): void {
   for (const file of files) neverOpened.add(realOrResolved(file));
+  tellWorkers();
 }
 
 export function allowOpening(files: readonly string[]): void {
   for (const file of files) neverOpened.delete(realOrResolved(file));
+  tellWorkers();
 }
 
 function realOrResolved(file: string): string {
@@ -120,7 +129,15 @@ function realOrResolved(file: string): string {
  */
 const identity = (stat: fs.BigIntStats) => `${stat.dev}:${stat.ino}`;
 
-function assertMayOpen(file: string): void {
+/**
+ * Refuses a path that is one of the files no route may open (above), by real path or by device
+ * and file number. `openRegularFile` and `openFollowingLinks` ask it themselves. Anything else
+ * that opens a file a person supplied, or one in a storage location or on a drive, by a call of
+ * its own (a stream, a whole-file read, a zip or database library given the path) calls it
+ * with that path just before: the storage-location rule keeps such paths out of the data
+ * folder, and this is the second line behind it. Costs nothing while no lock is held.
+ */
+export function assertMayOpen(file: string): void {
   if (neverOpened.size === 0) return;
   const refuse = () => new AppError("forbidden", "That is the lock Outpost keeps on its data folder while it runs, so it is not opened.");
   if (neverOpened.has(realOrResolved(file))) throw refuse();

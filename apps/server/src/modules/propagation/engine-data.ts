@@ -18,6 +18,7 @@ import type { EngineDataStatus } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict } from "../../core/errors.ts";
+import { assertMayOpen } from "../../core/fs-safe.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import type { DownloadRow, Installer } from "../downloads/types.ts";
@@ -148,7 +149,9 @@ export function registerEngineData(
     const list = manifest();
     for (const row of ourCollections()) {
       try {
-        const files = splitBundle(new Uint8Array(fs.readFileSync(ctx.services.collections.absolutePath(row.id))), list);
+        const bundle = ctx.services.collections.absolutePath(row.id);
+        assertMayOpen(bundle);
+        const files = splitBundle(new Uint8Array(fs.readFileSync(bundle)), list);
         writeWorkingCopy(dataDir, list, (entry) => files.get(entry.path)!, {
           how: "downloaded",
           from: list.source.baseUrl,
@@ -193,6 +196,7 @@ export function registerEngineData(
     if (sizeBytes !== list.bytes || sha256 !== list.sha256)
       throw new PermanentJobError("The downloaded VOACAP data is not the set Outpost expects, so it was not used.");
     let files: Map<string, Uint8Array>;
+    assertMayOpen(filePath);
     try {
       files = splitBundle(new Uint8Array(await fs.promises.readFile(filePath)), list);
     } catch (error) {

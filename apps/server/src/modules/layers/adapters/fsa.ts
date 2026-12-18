@@ -19,6 +19,7 @@
 import fs from "node:fs";
 import type { Bbox } from "@outpost/shared";
 import { AppError, badRequest } from "../../../core/errors.ts";
+import { assertMayOpen } from "../../../core/fs-safe.ts";
 import { USER_AGENT } from "../../../core/http.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { PROVIDERS } from "../providers.ts";
@@ -141,6 +142,7 @@ export function createFsaAdapter({ ctx, client }: AdapterDeps): ReferenceAdapter
     },
     async read({ filePath, meta, sink, retrievedAt }) {
       let body: { meta?: { extractDate?: unknown; totalCount?: unknown; itemCount?: unknown }; establishments?: unknown[] };
+      assertMayOpen(filePath);
       try {
         body = JSON.parse(await fs.promises.readFile(filePath, "utf8")) as typeof body;
       } catch {

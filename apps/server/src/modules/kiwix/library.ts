@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ownValue } from "@outpost/shared";
+import { assertMayOpen } from "../../core/fs-safe.ts";
 
 export interface LibraryBook {
   /** UUID from the archive's header. */
@@ -117,6 +118,7 @@ const ZIM_MAGIC = 0x044d495a;
 export async function readZimUuid(file: string): Promise<string | undefined> {
   let handle: fs.promises.FileHandle | undefined;
   try {
+    assertMayOpen(file);
     handle = await fs.promises.open(file, "r");
     const header = Buffer.alloc(24);
     const { bytesRead } = await handle.read(header, 0, 24, 0);

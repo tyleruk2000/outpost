@@ -1,10 +1,12 @@
 /** Reading a CSV file row by row as records keyed by its header, without holding the file in memory. */
 import fs from "node:fs";
 import { parse } from "csv-parse";
+import { assertMayOpen } from "../../../core/fs-safe.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 
 export async function* csvRecords(filePath: string, signal?: AbortSignal): AsyncGenerator<{ row: Record<string, string>; line: number }> {
   // From a given position (`start`), so a file opened for it more than once is read from its start each time (see openFollowingLinks).
+  assertMayOpen(filePath);
   const source = fs.createReadStream(filePath, { start: 0 });
   const parser = source.pipe(
     parse({

@@ -11,7 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { CalibreBook, CalibreLeftOut } from "@outpost/shared";
 import { AppError } from "../../core/errors.ts";
-import { resolveInside } from "../../core/fs-safe.ts";
+import { assertMayOpen, resolveInside } from "../../core/fs-safe.ts";
 import { naturalCompare } from "../imports/names.ts";
 import { readOpf } from "./opf.ts";
 
@@ -100,6 +100,7 @@ export async function ordinaryFile(root: string, relative: string): Promise<{ pa
 export async function readOrdinaryFile(root: string, relative: string, maxBytes: number): Promise<Buffer> {
   const checked = await ordinaryFile(root, relative);
   if (checked.stat.size > maxBytes) throw new AppError("bad_request", `“${relative}” is too large.`);
+  assertMayOpen(checked.path);
   const handle = await fs.promises.open(checked.path, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
   try {
     const stat = await handle.stat({ bigint: true });

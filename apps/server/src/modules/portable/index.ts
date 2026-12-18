@@ -29,6 +29,7 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict } from "../../core/errors.ts";
 import {
+  assertMayOpen,
   CREATE_NEW_NO_FOLLOW,
   isInside,
   openRegularFile,
@@ -958,6 +959,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       await fs.promises.rm(partial, { force: true });
       const before = done;
       try {
+        assertMayOpen(copy.from);
         await pipeline(
           copy.ownFile
             ? (await openRegularFile(copy.from)).handle.createReadStream({ highWaterMark: 1024 * 1024 })

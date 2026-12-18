@@ -14,6 +14,7 @@
 import fs from "node:fs";
 import type { ReferenceEstimateItem } from "@outpost/shared";
 import { AppError } from "../../../core/errors.ts";
+import { assertMayOpen } from "../../../core/fs-safe.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { boxOfCountries } from "../countries.ts";
 import { checkDegrees } from "../crs.ts";
@@ -119,6 +120,7 @@ export function createWikidataAdapter({ client }: AdapterDeps): ReferenceAdapter
     },
     async read({ filePath, meta, sink, retrievedAt }) {
       let bindings: Binding[];
+      assertMayOpen(filePath);
       try {
         bindings = (JSON.parse(await fs.promises.readFile(filePath, "utf8")) as { results: { bindings: Binding[] } }).results.bindings;
         if (!Array.isArray(bindings)) throw new Error("no bindings");

@@ -13,6 +13,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { assertMayOpen } from "../../../core/fs-safe.ts";
 import type { WorldEntry } from "./catalogue.ts";
 import { type ByteSource, Cog } from "./cog.ts";
 import type { ImageArchiveWriter } from "./pmtiles-writer.ts";
@@ -45,6 +46,7 @@ export async function fetchWorldFiles(
       await fs.promises.rm(target, { force: true });
       have = 0;
     }
+    assertMayOpen(target);
     const handle = await fs.promises.open(target, have > 0 ? "r+" : "w");
     try {
       while (have < file.bytes) {
@@ -65,6 +67,7 @@ export async function fetchWorldFiles(
 
 /** A local file as something the GeoTIFF reader can read. */
 async function localSource(filePath: string): Promise<{ source: ByteSource; close: () => Promise<void> }> {
+  assertMayOpen(filePath);
   const handle = await fs.promises.open(filePath, "r");
   return {
     source: {

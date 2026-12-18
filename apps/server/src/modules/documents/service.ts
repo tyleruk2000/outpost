@@ -27,7 +27,7 @@ import type {
 import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, messageOf, notFound } from "../../core/errors.ts";
-import { openRegularFile, READ_NO_FOLLOW, resolveInside, safeFileName } from "../../core/fs-safe.ts";
+import { assertMayOpen, openRegularFile, READ_NO_FOLLOW, resolveInside, safeFileName } from "../../core/fs-safe.ts";
 import { sha256File } from "../../core/hashing.ts";
 import { newId } from "../../core/ids.ts";
 import { type JobRow, PermanentJobError } from "../../core/jobs.ts";
@@ -599,6 +599,7 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
     // checked and hashed is one file. What is then kept is chosen by name, so the name is checked again
     // after the file is moved or recorded (commit); a name swapped in between is not kept.
     // O_NONBLOCK: a pipe put in its place cannot hold up every other file waiting to be added.
+    assertMayOpen(source);
     const handle = await fs.promises.open(source, READ_NO_FOLLOW).catch((error: unknown) => {
       const code = (error as NodeJS.ErrnoException).code;
       if (code === "ELOOP" || code === "EMLINK")

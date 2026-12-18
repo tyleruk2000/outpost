@@ -17,6 +17,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { pipeline } from "node:stream/promises";
+import { assertMayOpen } from "../../core/fs-safe.ts";
 
 export class SignatureError extends Error {}
 
@@ -95,6 +96,7 @@ export async function verifyFile(file: string, signatureText: string, key: Publi
     throw new SignatureError("Large files must be signed in minisign's hashed form (minisign -S makes it).");
   const hash = crypto.createHash("blake2b512");
   // From a given position, so a file opened more than once is read from its start each time (see openFollowingLinks).
+  assertMayOpen(file);
   await pipeline(fs.createReadStream(file, { start: 0 }), hash);
   return check(signature, key, hash.digest());
 }

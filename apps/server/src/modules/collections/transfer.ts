@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
+import { assertMayOpen } from "../../core/fs-safe.ts";
 import { sha256File } from "../../core/hashing.ts";
 import { isInstanceFile } from "../../core/instance-lock.ts";
 import { syncedWriteStream } from "../../core/synced-write.ts";
@@ -109,6 +110,7 @@ async function copyFileHashed(
   onBytes: (count: number) => void,
 ): Promise<string> {
   const hash = createHash("sha256");
+  assertMayOpen(source);
   await pipeline(
     fs.createReadStream(source, { highWaterMark: 1024 * 1024 }),
     async function* tap(chunks: AsyncIterable<Buffer>) {

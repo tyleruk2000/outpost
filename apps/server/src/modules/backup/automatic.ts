@@ -45,7 +45,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, messageOf, notFound } from "../../core/errors.ts";
-import { openRegularFile, resolveInside, sizeOnDisk } from "../../core/fs-safe.ts";
+import { assertMayOpen, openRegularFile, resolveInside, sizeOnDisk } from "../../core/fs-safe.ts";
 import { type JobRow, type JobRun, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { syncedWriteStream } from "../../core/synced-write.ts";
 import { settings as settingsTable } from "../../db/schema.ts";
@@ -375,6 +375,7 @@ export function registerAutomaticBackups(
 
   /** Asks the system to put the file on the disk or the server now. Some network filesystems cannot; the read-back still checks it. */
   async function flushToDisk(file: string): Promise<void> {
+    assertMayOpen(file);
     const handle = await fs.promises.open(file, "r+");
     try {
       await handle.sync();

@@ -7,6 +7,7 @@
  * same leaf directory.
  */
 import fs from "node:fs";
+import { assertMayOpen } from "../../../core/fs-safe.ts";
 import { type Directory, decodeDirectory, decompress, findEntryIndex } from "./directory.ts";
 import { HEADER_BYTES, PmtilesError, type PmtilesHeader, parseHeader } from "./header.ts";
 import { zxyToTileId } from "./tiles.ts";
@@ -35,6 +36,7 @@ export class LocalArchive {
 
   /** Opens an archive and checks its header. Throws `PmtilesError` if it is not one. */
   static async open(filePath: string): Promise<LocalArchive> {
+    assertMayOpen(filePath);
     const handle = await fs.promises.open(filePath, "r");
     try {
       const bytes = Buffer.alloc(HEADER_BYTES);

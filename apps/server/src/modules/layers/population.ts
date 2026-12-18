@@ -16,6 +16,7 @@ import path from "node:path";
 import type { Bbox, PopulationCell, PopulationGridResponse, PopulationSetDto, PopulationSumResponse } from "@outpost/shared";
 import { haversineMeters } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
+import { assertMayOpen } from "../../core/fs-safe.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
 import { type ByteSource, Cog, CogError } from "../maps/imagery/cog.ts";
 
@@ -60,6 +61,7 @@ interface Grid {
 }
 
 function fileSource(filePath: string): ByteSource & { close(): Promise<void> } {
+  assertMayOpen(filePath);
   const opened = fs.promises.open(filePath, "r");
   return {
     async read(offset, length) {

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import { assertMayOpen } from "./fs-safe.ts";
 import { readFromStorage } from "./storage-read.ts";
 
 type HashOptions = {
@@ -26,6 +27,8 @@ export async function hashFile<Algorithm extends string>(
 ): Promise<Record<Algorithm, string>> {
   const hashes = algorithms.map((algorithm) => createHash(algorithm));
   let seen = 0;
+  // By its path, the file is opened here (as a stream, or from the storage): never the data folder's lock.
+  if (typeof file === "string") assertMayOpen(file);
   // A handle already open is read from its start and left open for whoever opened it.
   const stream =
     typeof file === "string" && options.fromStorage
