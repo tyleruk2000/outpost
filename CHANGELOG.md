@@ -12,6 +12,17 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Added
 
+- Keeping in touch can link a radio plan: a **Radio channel** step may choose one of the
+  communication plans kept under **Radio → Communication plans**, with **Open** beside it,
+  for which band to try at which hour. It adds to the step and replaces nothing: when and
+  how to call stay the household's own words. Nothing needs it: a household with no radio
+  step is not asked, and with no radio plan kept the step says so in one line. The plan is
+  linked, not copied, so a renamed plan is shown and printed under its new name. If it is
+  deleted, the step keeps its words and says the plan was removed, with **Clear the link**
+  or another plan to choose. On paper the step is followed by the plan's name, its
+  stations, its bands and where to find it ("in Outpost under Radio › Communication plans",
+  or "under Radio plans in this book" when the household book has it); the radio plan's
+  part of the book lists the situations that name it. Grab cards are unchanged.
 - Street names from OpenStreetMap: every named street in a country's source file can be read
   into place search, so a street that OS Open Names or GeoNames lacks can be found by name.
   This includes streets outside Great Britain and the street of an address typed with its
