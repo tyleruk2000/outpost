@@ -13,6 +13,7 @@ import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 import { type BuiltApp, buildApp } from "../src/app.ts";
 import { loadConfig } from "../src/config.ts";
+import { LOCK_FILE, takeInstanceLock } from "../src/core/instance-lock.ts";
 import { collections } from "../src/db/schema.ts";
 import { cleanTrack, safeTags } from "../src/modules/merge/apply.ts";
 import { diffLibraries } from "../src/modules/merge/diff.ts";
@@ -312,6 +313,33 @@ describe("looking at a drive", () => {
     }
     expect((await preview(world)).state).toBe("ready");
   });
+
+  // Permissions do not stop the administrator, and Windows has none of this kind.
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "does not read a drive when it could not tell whether Outpost runs from it, and says so",
+    async () => {
+      const world = await makeWorld();
+      const data = path.join(world.drive, "data");
+      // A drive Outpost has run from, whose lock cannot be opened now: whether one runs from it is not known.
+      takeInstanceLock(data).release();
+      const lock = path.join(data, LOCK_FILE);
+      fs.chmodSync(lock, 0);
+      try {
+        const refused = await world.home.api("POST", "/api/merge", { path: world.drive });
+        expect(refused.status).toBe(503);
+        expect(refused.body.error.code).toBe("storage_unavailable");
+        const said: string = refused.body.error.message;
+        expect(said.startsWith(`Outpost could not tell whether another Outpost is using ${data} (`), said).toBe(true);
+        expect(said).toMatch(/\)\. Check the drive, then try again\.$/);
+        expect(said).not.toMatch(/Outpost is running from this drive/);
+        // No reading of the drive was begun.
+        expect(world.home.ctx.sqlite.prepare("SELECT count(*) AS n FROM drive_merges").get()).toEqual({ n: 0 });
+      } finally {
+        fs.chmodSync(lock, 0o600);
+      }
+      expect((await preview(world)).state).toBe("ready");
+    },
+  );
 
   it("finds nothing to bring back from a drive nobody has used", async () => {
     const world = await makeWorld();

@@ -10,6 +10,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AppError } from "../src/core/errors.ts";
 import { openRegularFile } from "../src/core/fs-safe.ts";
 import {
   AlreadyRunning,
@@ -490,6 +491,54 @@ describe("whether another Outpost holds a drive's data folder", () => {
     }
     // The held lock the link pointed at is still held.
     expect(takenFromOutside(held)).toBe(true);
+  });
+
+  // Permissions do not stop the administrator, and Windows has none of this kind.
+  const permissionsHold = process.platform !== "win32" && process.getuid?.() !== 0;
+
+  it.skipIf(!permissionsHold)("says it could not tell, and gives no answer, when the lock cannot be looked at or opened", async () => {
+    /** What the check says, with the folder or the lock put out of reach by `shut` and back in reach afterwards. */
+    const asked = (dataDir: string, shut: string): unknown => {
+      const mode = fs.statSync(shut).mode & 0o777;
+      fs.chmodSync(shut, 0);
+      try {
+        return folderInUse(dataDir);
+      } catch (error) {
+        return error;
+      } finally {
+        fs.chmodSync(shut, mode);
+      }
+    };
+    const couldNotTell = (answer: unknown, dataDir: string, what: string) => {
+      expect(answer, what).toBeInstanceOf(AppError);
+      expect((answer as AppError).code, what).toBe("storage_unavailable");
+      const said = (answer as AppError).message;
+      expect(said.startsWith(`Outpost could not tell whether another Outpost is using ${dataDir} (`), `${what}: ${said}`).toBe(true);
+      expect(said, what).toMatch(/\)\. Check the drive, then try again\.$/);
+    };
+
+    // A data folder that cannot be looked into: whether it holds a lock is not known.
+    const closed = freshDataDir();
+    const closedAnswer = asked(closed, closed);
+    couldNotTell(closedAnswer, closed, "a folder that cannot be looked into");
+    expect((closedAnswer as AppError).message).toMatch(/EACCES/);
+    expect(folderInUse(closed)).toBe(false);
+
+    // A lock that is there but cannot be opened, whether or not an Outpost holds it: neither "in use" nor "free".
+    const free = freshDataDir();
+    takeInstanceLock(free).release();
+    couldNotTell(asked(free, path.join(free, LOCK_FILE)), free, "a lock nobody holds that cannot be opened");
+    expect(folderInUse(free)).toBe(false);
+
+    const held = freshDataDir();
+    const child = await holder(held);
+    couldNotTell(asked(held, path.join(held, LOCK_FILE)), held, "a held lock that cannot be opened");
+    // The check let go of nothing: the other Outpost still holds its folder, and once the lock can be opened that is the answer.
+    expect(folderInUse(held)).toBe(true);
+    expect(takenFromOutside(held)).toBe(true);
+    child.kill("SIGKILL");
+    await new Promise((resolve) => child.once("exit", resolve));
+    expect(folderInUse(held)).toBe(false);
   });
 });
 

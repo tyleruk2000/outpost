@@ -8,6 +8,7 @@ import { gzipSync } from "node:zlib";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
 import { createHttpClient } from "../src/core/http.ts";
+import { LOCK_FILE, takeInstanceLock } from "../src/core/instance-lock.ts";
 import { collections, documents } from "../src/db/schema.ts";
 import {
   cachePath,
@@ -580,6 +581,40 @@ describe("writing a portable drive", () => {
     // Once it has stopped, the drive can be written.
     expect((await app.api("POST", "/api/portable/plan", request(drive))).status).toBe(200);
   });
+
+  // Permissions do not stop the administrator, and Windows has none of this kind.
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "refuses to write a drive when it could not tell whether Outpost runs from it, and says so",
+    async () => {
+      const { app, drive } = await setup();
+      const data = path.join(drive, "data");
+      // A drive Outpost has run from, whose lock cannot be opened now: whether one runs from it is not known.
+      takeInstanceLock(data).release();
+      const lock = path.join(data, LOCK_FILE);
+      const before = fs.readdirSync(data).sort();
+      fs.chmodSync(lock, 0);
+      try {
+        for (const route of ["plan", "build"]) {
+          const refused = await app.api("POST", `/api/portable/${route}`, request(drive));
+          expect(refused.status, route).toBe(503);
+          expect(refused.body.error.code, route).toBe("storage_unavailable");
+          const said: string = refused.body.error.message;
+          expect(said.startsWith(`Outpost could not tell whether another Outpost is using ${data} (`), `${route}: ${said}`).toBe(true);
+          expect(said, route).toMatch(/\)\. Check the drive, then try again\.$/);
+          // Not taken for "nothing runs from it", nor for "one does".
+          expect(said, route).not.toMatch(/Outpost is running from this drive/);
+        }
+        // Nothing was written, and nothing was set going to write it.
+        expect(fs.readdirSync(drive).sort()).toEqual(["data"]);
+        expect(fs.readdirSync(data).sort()).toEqual(before);
+        expect(app.ctx.sqlite.prepare("SELECT count(*) AS n FROM jobs WHERE type = 'portable.build'").get()).toEqual({ n: 0 });
+      } finally {
+        fs.chmodSync(lock, 0o600);
+      }
+      // Once the lock can be opened again, the drive can be written.
+      expect((await app.api("POST", "/api/portable/plan", request(drive))).status).toBe(200);
+    },
+  );
 
   it("writes a drive whose data folder holds a file of the lock's name that is not a lock, and keeps that file", async () => {
     const { app, drive } = await setup();
