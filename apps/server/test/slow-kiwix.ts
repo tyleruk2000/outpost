@@ -60,6 +60,13 @@ export interface SlowKiwix {
   suggested: string[];
   /** The most title searches being worked on at one moment (books with a `titleDelayMs`). */
   titlesPeak(): number;
+  /**
+   * The longest run of title searches each begun only after the one before it had ended (books
+   * with a `titleDelayMs`): all of them when they go one at a time, a quarter as many when four
+   * go at once. How long the title searches took, counted in searches rather than read off a
+   * clock, so that a busy machine does not lengthen it.
+   */
+  titlesInARow(): number;
   /** Searches being worked on now. */
   running(): number;
   /** Searches waiting for one of the program's places. */
@@ -113,6 +120,9 @@ export async function startSlowKiwix(options: {
   let wasted = 0;
   let titlesRunning = 0;
   let titlesPeak = 0;
+  // The longest run that ends with a title search already ended, and the longest of all.
+  let titlesEndedRun = 0;
+  let titlesLongestRun = 0;
   let idleWaiters: Array<() => void> = [];
 
   const settle = () => {
@@ -143,6 +153,7 @@ export async function startSlowKiwix(options: {
     started: [],
     suggested: [],
     titlesPeak: () => titlesPeak,
+    titlesInARow: () => titlesLongestRun,
     running: () => running,
     waiting: () => queue.length,
     peak: () => peak,
@@ -239,7 +250,10 @@ export async function startSlowKiwix(options: {
         await place();
         titlesRunning += 1;
         titlesPeak = Math.max(titlesPeak, titlesRunning);
+        const run = titlesEndedRun + 1;
+        titlesLongestRun = Math.max(titlesLongestRun, run);
         await new Promise((resolve) => setTimeout(resolve, book.titleDelayMs));
+        titlesEndedRun = Math.max(titlesEndedRun, run);
         titlesRunning -= 1;
         leave();
       }
