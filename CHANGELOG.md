@@ -1108,6 +1108,53 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Asked what to do for a burn, the first aid books come before an encyclopaedia's burn
+  articles and before a note that only mentions the word.** On a real library (a Raspberry
+  Pi, 18 December) a note of the household's with "burn" in a heading about something else
+  came first, then three encyclopaedia articles, then Basic Emergency Care. For a question
+  about what to do, an encyclopaedia's article now counts slightly less than before, and
+  for a medical one so does a result that is no medical source and is not named for what
+  was asked (the result says "not a medical source" beside it). A page of your own named
+  for it is left whole. Tried on that library's results for 165 test questions: nothing
+  moved for the worse.
+- **Settings no longer jumps while it loads.** Its sections are drawn from the top down,
+  each once those above it have filled in, so nothing grows above what you are reading. On
+  a new installation at iPhone size the Downloads section moved by more than 4,000 px as
+  Tools, Mesh and nine other sections filled in; a switch could move from under a thumb.
+  A section that takes more than three seconds is no longer waited for.
+- **A satellite's Wikipedia summary kept under older rules is thrown away if those rules
+  were wrong.** A summary found only by an amateur satellite's "OSCAR" name could be about
+  something else (FUNcube-1, AO-73, was shown a navy oiler's). Such kept summaries are
+  removed when Outpost starts; **Look up** fetches the right one.
+- **Calibre books on exFAT and network drives are checked by their full file numbers.**
+  Such drives give files numbers too large for ordinary arithmetic, so two neighbouring
+  files could look like the same one to the check made between looking at a book and
+  reading it.
+- **Discarding an import while it is still reading no longer fails now and then.** The
+  import's working folder is removed once its task has stopped, not while it may still be
+  writing there.
+- **A storage folder typed in another letter case is known to be the same folder** on a
+  disk that ignores case (a Mac's, exFAT, FAT32), instead of being offered as a second
+  location.
+- **On a Mac, the portable drive plan knows FAT32 from exFAT.** A file of 4 GB or more is
+  refused for a FAT32 drive before anything is written, and no longer warned about on
+  exFAT, APFS or Mac OS Extended, which can hold it. The warning itself reads the same at
+  every step.
+- **A portable drive is not left with two copies of the same file.** An item downloaded
+  for a drive and later got at home was copied to the drive a second time. The earlier
+  download is now removed, but only once the copy is proved to be the same file by its
+  SHA-256 and to be a different file on the drive; anything else at that name is left.
+- **An old road download stopped part-way no longer leaves its extract behind.** It is
+  removed when its checksum shows it is the file Outpost downloaded; a file of that name
+  that is anything else is left.
+- **Items already on a portable drive show their licence note** in the drive wizard, as
+  new ones do.
+- **Fishing: the browser's Back button asks before it packs up a visit in progress**, as
+  **Go back** does. With a fish on the line nothing is packed up.
+- **Fishing: four fish are no longer said to carry ciguatera on the strength of a
+  relative.** Samsonfish, Japanese amberjack, golden trevally and mutton snapper now say
+  that close relatives are known to carry it and that the caution is the game's own
+  judgement; the three amberjacks health authorities name keep the plain warning.
 - **Offline maps no longer ticks Map for a country whose map is not held.** Street names from
   OpenStreetMap are read with a country's routes and listed under Map, and place names or
   hills alone counted as "Map: Ready", so a country added for routes only showed a tick
@@ -1587,6 +1634,11 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Security
 
+- **A file is added only if it is the one that was checked.** Adding a Calibre book checks
+  the file, then reads it; a link or another file put at its name between the two is now
+  refused ("was replaced by something else while it was being added"). Every other direct
+  read of a file in a storage location or on a drive (44 places) now asks the same guard
+  that keeps Outpost's own lock files from being opened by name.
 - **Outpost's own files on a storage location or drive are never read or written through
   a link.** Adding a storage location refuses a folder where a link, or anything that is not
   a file, has the name of Outpost's marker (`.outpost-location.json`), and leaves it as it
