@@ -17,6 +17,9 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import {
   CATALOG_CATEGORIES,
+  FAT32_LIMIT,
+  fat32CannotHoldWords,
+  fat32MayNotHoldWords,
   type PortableEarlierCopy,
   type PortableFetchable,
   type PortableFetchOutcome,
@@ -51,7 +54,6 @@ import { VERSION } from "../system/index.ts";
 import { prepareDriveDatabase } from "./database.ts";
 import {
   classifyFetchFailure,
-  FAT32_LIMIT,
   FETCH_FOLDERS,
   FETCH_RECORD,
   fetchOne,
@@ -551,14 +553,8 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
           if (row.catalogEntryId && !stat.isDirectory()) copiedFiles.push({ entryId: row.catalogEntryId, relPath: row.relPath });
           for (const file of files) {
             if (file.bytes <= FAT32_LIMIT) continue;
-            if (fileSystem === "fat")
-              problems.push(
-                `"${row.title}" is 4 GB or larger, and this drive is formatted as FAT32, which cannot hold a file that large. Untick it, or reformat the drive as exFAT.`,
-              );
-            else if (fileSystem !== "other")
-              warnings.push(
-                `"${row.title}" is larger than 4 GB. If the drive is formatted as FAT32 it cannot hold it; exFAT, NTFS, APFS and ext4 can.`,
-              );
+            if (fileSystem === "fat") problems.push(fat32CannotHoldWords(row.title, "planning"));
+            else if (fileSystem !== "other") warnings.push(fat32MayNotHoldWords([row.title]));
           }
         }
       } else {
@@ -660,14 +656,8 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       }
       const bytes = onDrive ? (record.find((item) => item.entryId === entryId)?.sizeBytes ?? dto.sizeBytes) : dto.sizeBytes;
       if (!onDrive && bytes !== null && bytes > FAT32_LIMIT) {
-        if (fileSystem === "fat")
-          problems.push(
-            `"${entry.name}" is 4 GB or larger, and this drive is formatted as FAT32, which cannot hold a file that large. Untick it, or reformat the drive as exFAT.`,
-          );
-        else if (fileSystem !== "other")
-          warnings.push(
-            `"${entry.name}" is larger than 4 GB. If the drive is formatted as FAT32 it cannot hold it; exFAT, NTFS, APFS and ext4 can.`,
-          );
+        if (fileSystem === "fat") problems.push(fat32CannotHoldWords(entry.name, "planning"));
+        else if (fileSystem !== "other") warnings.push(fat32MayNotHoldWords([entry.name]));
       }
       if (!onDrive && dto.availability === "unavailable")
         warnings.push(`"${entry.name}" was not available from its source when the catalogue was last refreshed: ${dto.unavailableReason}`);

@@ -59,7 +59,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import type { PortableFetchKind } from "@outpost/shared";
+import { FAT32_LIMIT, fat32CannotHoldWords, type PortableFetchKind } from "@outpost/shared";
 import { z } from "zod";
 import { AppError } from "../../core/errors.ts";
 import { entryExists, openRegularFile, placeWithoutReplacing, resolveInsideReal, safeFileName, writeOwnFile } from "../../core/fs-safe.ts";
@@ -74,8 +74,6 @@ import { createHttpFetcher, mostBytes } from "../downloads/http-fetcher.ts";
 import type { DownloadRow } from "../downloads/types.ts";
 import type { DriveFileSystem } from "./file-system.ts";
 
-/** FAT32 cannot hold a file of 4 GiB or more. */
-export const FAT32_LIMIT = 4 * 1024 ** 3 - 1;
 /** The list, in the drive's library folder, of what earlier writes fetched onto it. */
 export const FETCH_RECORD = ".outpost-fetched.json";
 const SIDECAR = ".fetch.json";
@@ -447,9 +445,7 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
   const resolution = await options.resolve();
   const size = resolution.sizeBytes ?? null;
   if (options.fileSystem === "fat" && size !== null && size > FAT32_LIMIT) {
-    throw new PermanentJobError(
-      `"${entry.name}" is 4 GB or larger, and this drive is formatted as FAT32, which cannot hold a file that large. Reformat the drive as exFAT to take it.`,
-    );
+    throw new PermanentJobError(fat32CannotHoldWords(entry.name, "writing"));
   }
   const isZim = entry.format === "zim";
   const folder = isZim ? FETCH_FOLDERS[0] : FETCH_FOLDERS[1];
@@ -527,11 +523,7 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
   if (options.fileSystem === "fat") maxBytes = Math.min(maxBytes ?? FAT32_LIMIT, FAT32_LIMIT);
   // When the limit that holds the file is FAT32's own, a file past it is too large for the drive, not the wrong file.
   const heldByFat32 = options.fileSystem === "fat" && maxBytes === FAT32_LIMIT;
-  const tooLargeForFat32 = () =>
-    new PermanentJobError(
-      `"${entry.name}" is 4 GB or larger, and this drive is formatted as FAT32, which cannot hold a file that large. Reformat the drive as exFAT to take it.`,
-      "too_large",
-    );
+  const tooLargeForFat32 = () => new PermanentJobError(fat32CannotHoldWords(entry.name, "writing"), "too_large");
   // Again just before the first thing is written for this download.
   await options.check();
   await writeOwnJson(sidecarPath, state);

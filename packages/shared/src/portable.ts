@@ -38,6 +38,31 @@ export interface PortableRequest {
   fetchEntryIds?: string[];
 }
 
+/** The largest file FAT32 holds, in bytes: it cannot hold one of 4 GiB or more. */
+export const FAT32_LIMIT = 4 * 1024 ** 3 - 1;
+
+/** Names in a sentence, each in quotes: “A”, “B”. */
+const quoted = (names: readonly string[]) => names.map((name) => `“${name}”`).join(", ");
+
+/**
+ * Said of what is 4 GB or larger where the drive's format is not known: a warning. The one wording for the
+ * server's plan and the wizard's own line.
+ */
+export function fat32MayNotHoldWords(names: readonly string[]): string {
+  const one = names.length === 1;
+  return `${quoted(names)} ${one ? "is" : "are"} 4 GB or larger: a drive formatted as FAT32 cannot hold ${one ? "it" : "them"}. exFAT, NTFS, APFS and ext4 can.`;
+}
+
+/**
+ * Said of an item of 4 GB or more where the drive is seen to be FAT32: a refusal, with what to do while the
+ * drive is planned (untick it, or reformat) or once it is being written (reformat).
+ */
+export function fat32CannotHoldWords(name: string, when: "planning" | "writing"): string {
+  return `${quoted([name])} is 4 GB or larger, and this drive is formatted as FAT32, which cannot hold a file that large. ${
+    when === "planning" ? "Untick it, or reformat the drive as exFAT." : "Reformat the drive as exFAT to take it."
+  }`;
+}
+
 /** What a catalogue entry fetched for a drive is, in the wizard's words. */
 export type PortableFetchKind = "reference" | "document";
 

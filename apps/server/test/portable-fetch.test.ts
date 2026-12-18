@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
+import { fat32CannotHoldWords, fat32MayNotHoldWords } from "@outpost/shared";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PermanentJobError } from "../src/core/jobs.ts";
@@ -304,7 +305,11 @@ describe("getting catalogue items for a drive", () => {
     expect(tooBig.enoughSpace).toBe(false);
     expect(tooBig.problems).toContain("The drive does not have enough free space for this selection.");
     expect(tooBig.fileSystem).toBeNull();
-    expect(tooBig.warnings.join(" ")).toMatch(/"Everything" is larger than 4 GB/);
+    // One wording with the wizard's own line for it, quoted as the rest of the app quotes.
+    expect(tooBig.warnings).toContain(
+      "“Everything” is 4 GB or larger: a drive formatted as FAT32 cannot hold it. exFAT, NTFS, APFS and ext4 can.",
+    );
+    expect(tooBig.warnings).toContain(fat32MayNotHoldWords(["Everything"]));
     expect((await app.api("POST", "/api/portable/build", request(drive, { fetchEntryIds: ["test.huge"] }))).status).toBe(409);
 
     // Where it is seen to be a format without the limit (exFAT on a Mac), nothing is said of FAT32.
@@ -323,7 +328,13 @@ describe("getting catalogue items for a drive", () => {
     })) as typeof fs.promises.statfs);
     const fat = (await app.api("POST", "/api/portable/plan", request(drive, { fetchEntryIds: ["test.huge", "test.guide"] }))).body;
     expect(fat.fileSystem).toBe("fat");
-    expect(fat.problems.join(" ")).toMatch(/"Everything" is 4 GB or larger, and this drive is formatted as FAT32/);
+    expect(fat.problems).toContain(
+      "“Everything” is 4 GB or larger, and this drive is formatted as FAT32, which cannot hold a file that large. Untick it, or reformat the drive as exFAT.",
+    );
+    expect(fat.problems).toContain(fat32CannotHoldWords("Everything", "planning"));
+    // No line about FAT32 quotes a name any other way.
+    const aboutFat32 = [...fat.problems, ...fat.warnings, ...tooBig.warnings].filter((line: string) => line.includes("FAT32"));
+    expect(aboutFat32.join(" ")).not.toMatch(/"Everything"/);
     expect(server.requests).toEqual([]);
   });
 
@@ -1025,8 +1036,11 @@ describe("what a server cannot do to a drive", () => {
     expect(job.state, job.error).toBe("succeeded");
     expect(job.result.fetched[0]).toMatchObject({
       state: "failed",
-      error: expect.stringMatching(/formatted as FAT32, which cannot hold a file that large/),
+      error: fat32CannotHoldWords("Entry test.vast", "writing"),
     });
+    expect(job.result.fetched[0].error).toBe(
+      "“Entry test.vast” is 4 GB or larger, and this drive is formatted as FAT32, which cannot hold a file that large. Reformat the drive as exFAT to take it.",
+    );
     expect(job.result.fetched[0].error).not.toMatch(/not the one expected/);
     expect(filesUnder(path.join(drive, "library")).filter((file) => file.includes("vast"))).toEqual([]);
   });
@@ -1037,7 +1051,7 @@ describe("what a server cannot do to a drive", () => {
     onFat32();
     const refused = await app.api("POST", "/api/portable/build", request(drive, { fetchEntryIds: ["test.huge"] }));
     expect(refused.status).toBe(409);
-    expect(refused.body.error.message).toMatch(/formatted as FAT32, which cannot hold a file that large/);
+    expect(refused.body.error.message).toBe(fat32CannotHoldWords("Entry test.huge", "planning"));
     expect(server.requests).toEqual([]);
   });
 

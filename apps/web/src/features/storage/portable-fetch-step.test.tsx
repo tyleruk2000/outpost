@@ -1,4 +1,4 @@
-import type { PortableFetchable, PortableInspection, PortablePlanFetch } from "@outpost/shared";
+import { fat32MayNotHoldWords, type PortableFetchable, type PortableInspection, type PortablePlanFetch } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -257,8 +257,19 @@ describe("licences of what is already on the drive", () => {
 describe("what FAT32 cannot hold", () => {
   it("names what is 4 GB or larger, and what has no known size, on a drive whose format is not known", () => {
     expect(fat32Words([{ name: "Big", bytes: 5 * GB }], false)).toEqual([
-      "“Big” is 4 GB or larger: a drive formatted as FAT32 cannot hold it. exFAT can.",
+      "“Big” is 4 GB or larger: a drive formatted as FAT32 cannot hold it. exFAT, NTFS, APFS and ext4 can.",
     ]);
+    // The words the server's plan uses for the same thing: one source for both.
+    expect(fat32Words([{ name: "Big", bytes: 5 * GB }], false)).toEqual([fat32MayNotHoldWords(["Big"])]);
+    expect(
+      fat32Words(
+        [
+          { name: "Big", bytes: 5 * GB },
+          { name: "Bigger", bytes: 9 * GB },
+        ],
+        false,
+      ),
+    ).toEqual(["“Big”, “Bigger” are 4 GB or larger: a drive formatted as FAT32 cannot hold them. exFAT, NTFS, APFS and ext4 can."]);
     expect(
       fat32Words(
         [

@@ -4,7 +4,14 @@
  * and sized as Explore shows them. What an earlier write got for the drive comes first,
  * ticked (by the wizard, once for each drive), so that updating the drive keeps it.
  */
-import { formatBytes, type PortableFetchable, type PortableFetchableEntry, type PortableInspection } from "@outpost/shared";
+import {
+  FAT32_LIMIT,
+  fat32MayNotHoldWords,
+  formatBytes,
+  type PortableFetchable,
+  type PortableFetchableEntry,
+  type PortableInspection,
+} from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { Notice } from "@/components/page";
@@ -13,9 +20,6 @@ import { Skeleton } from "@/components/ui/misc";
 import { api, errorMessage } from "@/lib/api";
 import { formatNumber, plural } from "@/lib/utils";
 import { CheckRow } from "./parts";
-
-/** FAT32 holds no file of 4 GB or more. */
-const FAT32_LIMIT = 4 * 1024 ** 3 - 1;
 
 /** A size as Explore says it: "about" for the catalogue's estimate, and plainly when nobody knows. */
 export function sizeWords(entry: { sizeBytes: number | null; sizeIsEstimate: boolean }): string {
@@ -39,17 +43,15 @@ export function totalWords(sizes: Array<{ bytes: number | null; sizeIsEstimate: 
 /**
  * What a FAT32 drive may not hold, in plain words: anything 4 GB or larger, and anything whose
  * size nobody knows. On a drive seen to be FAT32 (`fat`), only the unknown ones: the plan already
- * stops what is too large.
+ * stops what is too large. What is too large is said in the words the server's plan uses for it
+ * (`fat32MayNotHoldWords`).
  */
 export function fat32Words(items: Array<{ name: string; bytes: number | null }>, fat: boolean): string[] {
   const names = (list: typeof items) => list.map((item) => `“${item.name}”`).join(", ");
   const large = items.filter((item) => item.bytes !== null && item.bytes > FAT32_LIMIT);
   const unknown = items.filter((item) => item.bytes === null);
   const lines: string[] = [];
-  if (!fat && large.length > 0)
-    lines.push(
-      `${names(large)} ${large.length === 1 ? "is" : "are"} 4 GB or larger: a drive formatted as FAT32 cannot hold ${large.length === 1 ? "it" : "them"}. exFAT can.`,
-    );
+  if (!fat && large.length > 0) lines.push(fat32MayNotHoldWords(large.map((item) => item.name)));
   if (unknown.length > 0) {
     const they = unknown.length === 1 ? "it" : "they";
     lines.push(
