@@ -10,7 +10,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PermanentJobError } from "../src/core/jobs.ts";
-import { inLibrary, writeFetchRecord } from "../src/modules/portable/fetch.ts";
+import { driveCheck, inLibrary, writeFetchRecord } from "../src/modules/portable/fetch.ts";
 import { driveFileSystem } from "../src/modules/portable/file-system.ts";
 import { cachePath } from "../src/modules/portable/runtimes.ts";
 import { type FileServer, startFileServer, waitFor } from "./fixtures/downloads/file-server.ts";
@@ -426,6 +426,64 @@ describe("getting catalogue items for a drive", () => {
     expect(failed.errorKind).toBe("storage_unavailable");
     expect(fs.readdirSync(drive)).toEqual([]);
   }, 30_000);
+
+  describe("the check, every 64 MB a download streams, that the drive is still the one being written", () => {
+    const EVERY = 64 * 1024 * 1024;
+    /** A download under way with the check made every 32 KB, so that a file of 300 KB meets it several times. */
+    const streaming = async () => {
+      const made = await setup();
+      expect(driveCheck.everyBytes).toBe(EVERY);
+      driveCheck.everyBytes = 32 * 1024;
+      cleanups.push(() => {
+        driveCheck.everyBytes = EVERY;
+      });
+      made.server.routes.set("/zim/medicine_2026-11.zim", { body: ZIM, chunkBytes: 16 * 1024, delayMs: 40 });
+      const started = await made.app.api("POST", "/api/portable/build", request(made.drive, { fetchEntryIds: ["test.medicine"] }));
+      const part = path.join(made.drive, "library/collections/zim/medicine_2026-11.zim.part");
+      await waitFor(() => fs.existsSync(part) && fs.statSync(part).size > 64 * 1024, "part of the download");
+      const away = `${made.drive}-away`;
+      return {
+        ...made,
+        id: started.body.job.id as string,
+        away,
+        awayPart: path.join(away, "library/collections/zim/medicine_2026-11.zim.part"),
+      };
+    };
+
+    it("lets a download through while the drive stays", async () => {
+      const { app, drive, id } = await streaming();
+      await waitFor(() => app.ctx.jobs.get(id)?.state === "succeeded", "the write to finish", 15_000);
+      expect(fs.readFileSync(path.join(drive, "library/collections/zim/medicine_2026-11.zim")).equals(ZIM)).toBe(true);
+    });
+
+    it("stops the download when the drive has gone, though the stream could still write the file it has open", async () => {
+      const { app, drive, id, away, awayPart } = await streaming();
+      // Pulled out. The download's file is still open, so the stream itself would go on to the end.
+      fs.renameSync(drive, away);
+      await waitFor(() => app.ctx.jobs.get(id)?.state === "failed", "the write to stop", 15_000);
+      const failed = app.ctx.jobs.get(id)!;
+      expect(failed.error).toMatch(/The drive was disconnected while it was being written/);
+      expect(failed.errorKind).toBe("storage_unavailable");
+      // Stopped by the check part-way, not after the last byte: what was written is kept, to carry on from.
+      const kept = fs.statSync(awayPart).size;
+      expect(kept).toBeGreaterThan(64 * 1024);
+      expect(kept).toBeLessThan(ZIM.length);
+      expect(fs.existsSync(drive)).toBe(false);
+    });
+
+    it("stops the download when another folder is at the drive's place, and writes nothing there", async () => {
+      const { app, drive, id, away, awayPart } = await streaming();
+      // Unmounted under the download: an empty folder of the computer's own is where the drive's folder was.
+      fs.renameSync(drive, away);
+      fs.mkdirSync(drive);
+      await waitFor(() => app.ctx.jobs.get(id)?.state === "failed", "the write to stop", 15_000);
+      const failed = app.ctx.jobs.get(id)!;
+      expect(failed.error).toMatch(/no longer the drive this write started on/);
+      expect(failed.errorKind).toBe("storage_unavailable");
+      expect(fs.statSync(awayPart).size).toBeLessThan(ZIM.length);
+      expect(fs.readdirSync(drive)).toEqual([]);
+    });
+  });
 
   it("refuses to write where the folder is on another drive than the one chosen, and makes no folder", async () => {
     const { app, drive } = await setup();

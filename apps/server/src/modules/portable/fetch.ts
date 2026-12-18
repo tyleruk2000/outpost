@@ -83,8 +83,11 @@ const PART = ".part";
 const MAX_RECORD_BYTES = 4 * 1024 * 1024;
 const MAX_CHECKSUM_REFETCHES = 1;
 const MAX_STORAGE_REPAIRS = 2;
-/** How often, in bytes received, a download checks that the drive is still the one being written. */
-const CHECK_EVERY_BYTES = 64 * 1024 * 1024;
+/**
+ * How often, in bytes received, a download checks that the drive is still the one being written. Held in an object
+ * so that a test can ask for the check sooner than a file of its own size would meet it.
+ */
+export const driveCheck = { everyBytes: 64 * 1024 * 1024 };
 /** Room always left free on the drive, as on a storage location. */
 export const DRIVE_RESERVE_BYTES = 256 * 1024 * 1024;
 
@@ -541,7 +544,7 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
   let gone: unknown;
   let checkedAt = 0;
   const checkNowAndThen = (received: number) => {
-    if (received - checkedAt < CHECK_EVERY_BYTES) return;
+    if (received - checkedAt < driveCheck.everyBytes) return;
     checkedAt = received;
     options.check().catch((error: unknown) => {
       gone ??= error;
