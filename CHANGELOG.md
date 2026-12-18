@@ -12,6 +12,16 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Added
 
+- **Portable drives: get maps for the drive only.** The wizard's "Also get for this drive"
+  step now offers the map of any ready-made country or area that is not held at home, and
+  its hills and heights. Type a name, tick it, and press **Check size**: Outpost asks the
+  map source how large it is (nothing is downloaded yet) and counts it in the total and in
+  the drive's free-space and FAT32 checks. When the drive is written, the map is cut
+  straight onto it and nothing is kept at home; it can be paused or cancelled, continues
+  after a lost connection, a restart or a pulled drive, and a map that fails is named
+  while the rest of the drive is finished. Place names, nearby places, routes, walking and
+  cycling and satellite pictures still cannot be got for a drive;
+  [docs/portable.md](docs/portable.md) says why.
 - Keeping in touch can link a radio plan: a **Radio channel** step may choose one of the
   communication plans kept under **Radio → Communication plans**, with **Open** beside it,
   for which band to try at which hour. It adds to the step and replaces nothing: when and
