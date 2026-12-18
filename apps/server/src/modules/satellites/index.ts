@@ -55,6 +55,7 @@ import {
   createWikimediaClient,
   type Found,
   findArticle,
+  isOscarDesignation,
   NoArticleError,
   type Subject,
   WIKIMEDIA_SPACING_MS,
@@ -137,6 +138,18 @@ export function createSatellitesService(ctx: AppContext, http: HttpClient): Sate
   let wikimediaBusyUntil = 0;
   let fetching: Promise<SatellitesFetchResponse> | null = null;
   const reading = new Map<number, Promise<SatelliteWikipedia>>();
+
+  // A summary kept before an OSCAR number alone stopped being tried as a title ("AO-73" is also USS Millicoma, a navy
+  // oiler) is one today's rules would never keep. It is what Outpost fetched, not the person's own writing, so it is
+  // dropped; "Read about it on Wikipedia" finds the right article by the satellite's catalogue number.
+  for (const kept of ctx.db
+    .select({ noradId: satelliteWikipedia.noradId, foundBy: satelliteWikipedia.foundBy, searchedFor: satelliteWikipedia.searchedFor })
+    .from(satelliteWikipedia)
+    .all()) {
+    if (kept.foundBy === "name" && isOscarDesignation(kept.searchedFor)) {
+      ctx.db.delete(satelliteWikipedia).where(eq(satelliteWikipedia.noradId, kept.noradId)).run();
+    }
+  }
 
   function sources(): SatelliteSourceState[] {
     const rows = new Map(

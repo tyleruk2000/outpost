@@ -9,9 +9,11 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { satelliteWikipedia } from "../src/db/schema.ts";
 import { isOscarDesignation, isSeriesTitle, retryAfterMs } from "../src/modules/satellites/wikipedia.ts";
 import { infoboxNumbers, leadText } from "../src/modules/satellites/wikipedia-offline.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { tempDir } from "./temp.ts";
 
 interface Row {
   noradId: number;
@@ -342,6 +344,40 @@ function zimHeader(): Buffer {
   Buffer.from(UUID.replace(/-/g, ""), "hex").copy(header, 8);
   return header;
 }
+
+describe("a summary kept under older rules", () => {
+  it("is no longer shown when it was found by an OSCAR number alone, which a navy ship shares", async () => {
+    const dir = tempDir("outpost-satellites-kept-");
+    const first = await createTestApp({}, dir, { voacapData: false });
+    const row = {
+      title: "USS Millicoma",
+      url: "https://en.wikipedia.org/wiki/USS_Millicoma",
+      description: "Oiler of the United States Navy",
+      extract: "USS Millicoma (AO-73) was a United States Navy fleet oiler.",
+      wikidataId: null,
+      editedAt: null,
+      fetchedAt: 1795495755005,
+    };
+    first.ctx.db
+      .insert(satelliteWikipedia)
+      .values([
+        { ...row, noradId: 39444, foundBy: "name", searchedFor: "AO-73" },
+        // Found by its own name, not an OSCAR number: kept.
+        { ...row, noradId: 25544, title: "International Space Station", foundBy: "name", searchedFor: "ISS (ZARYA)" },
+        // Tied by its catalogue number: kept whatever was asked for.
+        { ...row, noradId: 27607, title: "SaudiSat-1C", foundBy: "number", searchedFor: "SO-50" },
+      ])
+      .run();
+    await first.close();
+    const second = await createTestApp({}, dir, { voacapData: false });
+    try {
+      const kept = (await second.api("GET", "/api/satellites")).body.wikipedia.map((item: { noradId: number }) => item.noradId).sort();
+      expect(kept).toEqual([25544, 27607]);
+    } finally {
+      await second.close();
+    }
+  });
+});
 
 describe("with a Wikipedia copy on this Outpost", () => {
   let kiwix: http.Server;
