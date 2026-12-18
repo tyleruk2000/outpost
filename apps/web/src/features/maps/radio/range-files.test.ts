@@ -3,6 +3,7 @@ import { destinationPoint, haversineMeters, RANGE_BEARINGS, rangeDistances } fro
 import { describe, expect, it } from "vitest";
 import { drawnRange } from "@/features/repeaters/map/range";
 import { rangeFixture } from "@/features/repeaters/map/range-fixture";
+import { costInUnits } from "../../../../../server/test/work-cost";
 import {
   pointInRing,
   type Ring,
@@ -248,17 +249,31 @@ const speckleRule = (across: number, deep: number, share: number) => (bearing: n
   return ((hash ^ (hash >>> 16)) >>> 0) % 100 < share;
 };
 
+/**
+ * What making both files of that speckle may cost, in calibration units. It costs about 110 (80 to 140 as measured,
+ * on a machine busy with other work); traced once for each file with every patch kept, as it was when a page took
+ * 19 s over it, it cost over 800.
+ */
+const SPECKLE_BUDGET_UNITS = 450;
+
 /** Square metres in a ring near the test's point, from its area in degrees. */
 const squareMeters = (ring: Ring) => Math.abs(ringArea(ring)) * 0.5 * 111_320 * 111_320 * Math.cos((AT.lat * Math.PI) / 180);
 
 describe("the range files for broken ground", () => {
   it("are made quickly from a speckled viewshed, of a sensible size, with nothing under the smallest patch kept", () => {
     const range = rangeFixture("terrain", { seen: speckleRule(2, 100, 40) });
-    const started = performance.now();
-    const files = rangeFiles(input(range))!;
-    const took = performance.now() - started;
-    // A desktop does it in a fraction of a second; the guard is loose for a loaded test machine.
-    expect(took).toBeLessThan(3_000);
+    // Measured in units of a calibration loop run beside it, in this thread's CPU time (the server tests'
+    // `work-cost.ts`), not in milliseconds: "under 3 s" judged the machine, and one busy with other work took 3.8 s
+    // over a third of a second's work. What it costs here is printed as the test runs.
+    // Made once, as before: the test's own limit is on the clock, and the work is a third of a second each time.
+    let files!: NonNullable<ReturnType<typeof rangeFiles>>;
+    const cost = costInUnits(() => {
+      files = rangeFiles(input(range))!;
+    }, 1);
+    console.info(
+      `range files of a speckled viewshed: ${cost.units.toFixed(0)} units (${cost.ms.toFixed(0)} ms; a unit ${cost.unitMs.toFixed(1)} ms)`,
+    );
+    expect(cost.units).toBeLessThan(SPECKLE_BUDGET_UNITS);
     expect(files.gpx.length).toBeLessThan(2_000_000);
     expect(files.kml.length).toBeLessThan(1_000_000);
     expect(files.gpx).toBe(rangeGpx(input(range)));
