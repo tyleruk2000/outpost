@@ -32,12 +32,12 @@ Argyrosomus regius	Meagre	yes	English Wikipedia "Argyrosomus regius" (revision 1
 Ariopsis felis	Hardhead catfish	yes	English Wikipedia "Hardhead catfish" (revision 1387346449); GBIF occurrence counts (taxon 5202927)	water, habitats, regions, baits, diet, about	methods	-	-
 Arripis trutta	Kahawai	yes	English Wikipedia "Arripis trutta" (revision 1354732303); GBIF occurrence counts (taxon 2380565)	water, habitats, regions, diet, about	methods, baits	-	-
 Astronotus ocellatus	Oscar	yes	English Wikipedia "Oscar (fish)" (revision 1385961747); GBIF occurrence counts (taxon 2370243)	water, habitats, diet	methods, baits	regions: +oceania added (article: feral in northern Australia); about: "ringed in orange" changed to "ringed" (article: the wild fish's ring is yellow)	-
-Atractoscion aequidens	Geelbek	yes	English Wikipedia "Geelbeck croaker" (revision 1354753369); GBIF occurrence counts (taxon 2400366)	water, habitats, diet	methods, baits	regions: oceania and atlantic removed, and about: "and eastern Australia" removed (article: the species is confined to the south-western Indian Ocean off south-east Africa; Australian fish are now another species)	-
+Atractoscion aequidens	Geelbek	yes	English Wikipedia "Geelbeck croaker" (revision 1354753369); GBIF occurrence counts (taxon 2400366)	water, habitats, diet	methods, baits	regions: oceania removed, and about: "and eastern Australia" removed (article: confined to south-east Africa; Australian fish are now another species). The article gives no Atlantic range, but 490 of 1,215 GBIF records lie in the Atlantic off south-west Africa, so atlantic is kept	-
 Atractoscion nobilis	White seabass	yes	English Wikipedia "White seabass" (revision 1358983571); GBIF occurrence counts (taxon 2400362)	regions, methods, baits, about	diet	habitats: reef added (article: schools over deep rocky bottoms and in kelp beds)	-
 Atractosteus spatula	Alligator gar	yes	English Wikipedia "Alligator gar" (revision 1390880878); GBIF occurrence counts (taxon 2346754)	water, habitats, diet, about	methods, baits	-	regions: Asia not added (article: invasive in China, but breeding there is not said)
 Bagarius yarrelli	Goonch	yes	English Wikipedia "Bagarius yarrelli" (revision 1377825277); GBIF occurrence counts (taxon 2341213)	water, habitats, regions, about	methods, baits, diet	-	-
 Bagre marinus	Gafftopsail catfish	yes	English Wikipedia "Gafftopsail catfish" (revision 1385361632); GBIF occurrence counts (taxon 5202981)	water, habitats, regions, diet, about	-	methods: lure added, baits: spoon and soft plastic added (article: also taken on plugs, spoons, spinners and soft plastics)	-
-Bagrus docmak	Semutundu	no	GBIF occurrence counts (taxon 5201728)	-	water, habitats, regions, methods, baits, diet, about	-	-
+Bagrus docmak	Semutundu	partly	GBIF occurrence counts (taxon 5201728); Spanish Wikipedia "Bagrus docmak" (revision 157032354)	water, regions	habitats, methods, baits, diet, about	-	The Spanish article gives only the range (Nile, Niger, Senegal and Lake Chad basins) and a size.
 Balistes capriscus	Grey triggerfish	yes	English Wikipedia "Grey triggerfish" (revision 1388036275); GBIF occurrence counts (taxon 2407107)	water, habitats, regions, baits, diet, about	methods	-	-
 Barbonymus gonionotus	Silver barb	yes	English Wikipedia "Java barb" (revision 1392025672); GBIF occurrence counts (taxon 2366114)	water, habitats, regions, diet, about	methods, baits	-	-
 Barbus barbus	Barbel	yes	English Wikipedia "Common barbel" (revision 1387132336); GBIF occurrence counts (taxon 5739539)	water, habitats, baits, about	methods, diet	-	regions: Africa not added (article names Morocco among introductions; GBIF has 13 records)
@@ -52,8 +52,8 @@ Brachymystax lenok	Lenok	yes	English Wikipedia "Brachymystax lenok" (revision 13
 Brachyplatystoma filamentosum	Piraíba	yes	English Wikipedia "Brachyplatystoma filamentosum" (revision 1378575293); GBIF occurrence counts (taxon 2338822)	regions, diet, about	methods, baits	water: brackish and habitats: estuary added (article: fresh and brackish water; rivers and estuaries of the Amazon and Orinoco)	-
 Brachyplatystoma rousseauxii	Dourada	yes	English Wikipedia "Brachyplatystoma rousseauxii" (revision 1369636608); GBIF occurrence counts (taxon 2338831)	regions, diet, about	methods, baits	water: brackish and habitats: estuary added (article: the young grow up in the estuary)	-
 Brosme brosme	Tusk	yes	English Wikipedia "Brosme" (revision 1386044886); GBIF occurrence counts (taxon 2415505)	water, regions	methods, baits	about: "member of the cod family" corrected (article: ling family, Lotidae)	-
-Brycon amazonicus	Matrinxã	no	GBIF occurrence counts (taxon 2353493)	-	water, habitats, regions, methods, baits, diet, about	-	-
-Brycon guatemalensis	Machaca	no	GBIF occurrence counts (taxon 2353514)	-	water, habitats, regions, methods, baits, diet, about	-	-
+Brycon amazonicus	Matrinxã	partly	GBIF occurrence counts (taxon 2353493); Portuguese Wikipedia "Brycon amazonicus" (revision 73551571)	water, habitats, regions, diet	methods, baits, about	-	The Portuguese article: Amazon and Orinoco basins, a migratory river fish, omnivorous. It says nothing of angling.
+Brycon guatemalensis	Machaca	partly	GBIF occurrence counts (taxon 2353514); Spanish Wikipedia "Brycon guatemalensis" (revision 174336739)	water, habitats, regions	methods, baits, diet, about	diet: small fish removed, seeds and leaves added (Spanish article: young eat insects, leaves, fruit and seeds; adults are mainly plant-eaters)	-
 Caranx crysos	Blue runner	yes	English Wikipedia "Blue runner" (revision 1390512566); GBIF occurrence counts (taxon 2390762)	water, regions	methods, baits	habitats: reef added (article: predominantly over reefs); diet: crustaceans and plankton added; about: "small" changed to "medium-sized" (article: moderately large)	-
 Caranx hippos	Crevalle jack	yes	English Wikipedia "Crevalle jack" (revision 1390643182); GBIF occurrence counts (taxon 2390778)	water, habitats, regions, diet, about	methods, baits	-	-
 Caranx ignobilis	Giant trevally	yes	English Wikipedia "Giant trevally" (revision 1390646290); GBIF occurrence counts (taxon 2390805)	regions, diet, about	methods, baits	water: brackish and habitats: estuary added (article: young live in estuaries and waters of very low salinity)	-
@@ -103,7 +103,7 @@ Coryphaena hippurus	Dolphinfish	yes	English Wikipedia "Mahi-mahi" (revision 1392
 Ctenopharyngodon idella	Grass carp	yes	English Wikipedia "Grass carp" (revision 1386491101); GBIF occurrence counts (taxon 2362030)	water, habitats, diet, about	methods, baits	-	regions: South America not added (article: introduced there, but few self-reproducing populations)
 Culter alburnus	Topmouth culter	yes	English Wikipedia "Culter alburnus" (revision 1360184633); GBIF occurrence counts (taxon 2367642)	water, habitats, regions	methods, baits, diet, about	-	-
 Cymatoceps nasutus	Black musselcracker	yes	English Wikipedia "Black musselcracker" (revision 1354743554); GBIF occurrence counts (taxon 2392615)	water, habitats, regions, diet, about	methods, baits	-	-
-Cynoscion guatucupa	Striped weakfish	no	GBIF occurrence counts (taxon 2400029)	-	water, habitats, regions, methods, baits, diet, about	-	-
+Cynoscion guatucupa	Striped weakfish	partly	GBIF occurrence counts (taxon 2400029); Spanish Wikipedia "Cynoscion guatucupa" (revision 157035058)	water, regions, about	habitats, methods, baits, diet	-	The Spanish article gives only the range (Brazil, Uruguay, Argentina), the name pescadilla de red and a depth.
 Cynoscion nebulosus	Spotted seatrout	yes	English Wikipedia "Cynoscion nebulosus" (revision 1372341895); GBIF occurrence counts (taxon 2400015)	water, habitats, regions, diet, about	methods, baits	-	-
 Cynoscion regalis	Weakfish	yes	English Wikipedia "Cynoscion regalis" (revision 1368171992); GBIF occurrence counts (taxon 2399985)	water, habitats, diet, about	methods, baits	regions: +europe added (article: established in the Gulf of Cadiz; GBIF has Portuguese and Spanish records)	-
 Cyprinus carpio	Common carp	yes	English Wikipedia "Common carp" (revision 1391114279); GBIF occurrence counts (taxon 4286975)	water, habitats, regions, diet, about	methods, baits	-	-
@@ -142,7 +142,7 @@ Gadus morhua	Atlantic cod	yes	English Wikipedia "Atlantic cod" (revision 1391397
 Galeocerdo cuvier	Tiger shark	yes	English Wikipedia "Tiger shark" (revision 1390970689); GBIF occurrence counts (taxon 2418234)	water, habitats, regions, diet, about	methods, baits	-	-
 Galeorhinus galeus	Tope	yes	English Wikipedia "School shark" (revision 1362369066); GBIF occurrence counts (taxon 2418259)	water, habitats, diet, about	methods, baits	regions: north-america added (article: British Columbia to Baja California; most GBIF records are from the United States)	-
 Girella nigricans	Opaleye	yes	English Wikipedia "Girella nigricans" (revision 1384236292); GBIF occurrence counts (taxon 2381219)	water, habitats, regions, diet, about	methods, baits	-	-
-Girella punctata	Largescale blackfish	no	GBIF occurrence counts (taxon 2381231)	-	water, habitats, regions, methods, baits, diet, about	-	-
+Girella punctata	Largescale blackfish	yes	GBIF occurrence counts (taxon 2381231); Japanese Wikipedia "メジナ" (revision 110000640)	water, habitats, regions, methods, baits, diet, about	-	-	The Japanese article names Japan, China and Taiwan, not Korea; kept.
 Girella tricuspidata	Luderick	yes	English Wikipedia "Girella tricuspidata" (revision 1392275847); GBIF occurrence counts (taxon 2381233)	water, habitats, regions, diet, about	methods, baits	-	-
 Glaucosoma hebraicum	West Australian dhufish	yes	English Wikipedia "Glaucosoma hebraicum" (revision 1387215662); GBIF occurrence counts (taxon 2374651)	water, habitats, regions, about	methods, baits, diet	-	-
 Gnathanodon speciosus	Golden trevally	yes	English Wikipedia "Golden trevally" (revision 1389179415); GBIF occurrence counts (taxon 2391331)	water, habitats, diet, about	methods, baits	regions: south-america added (article: Gulf of California to Colombia)	-
@@ -155,7 +155,7 @@ Hephaestus fuliginosus	Sooty grunter	yes	English Wikipedia "Sooty grunter" (revi
 Hepsetus odoe	African pike	yes	English Wikipedia "Hepsetus odoe" (revision 1384633590); GBIF occurrence counts (taxon 2352194)	water, habitats, regions, diet, about	methods, baits	-	-
 Heterobranchus longifilis	Vundu	yes	English Wikipedia "Vundu" (revision 1317707635); GBIF occurrence counts (taxon 5202831)	water, habitats, regions, diet, about	methods, baits	-	-
 Hexagrammos decagrammus	Kelp greenling	yes	English Wikipedia "Kelp greenling" (revision 1386834854); GBIF occurrence counts (taxon 2336472)	water, habitats, regions, methods, diet, about	baits	-	-
-Hexagrammos otakii	Fat greenling	no	GBIF occurrence counts (taxon 2336496)	-	water, habitats, regions, methods, baits, diet, about	-	-
+Hexagrammos otakii	Fat greenling	yes	GBIF occurrence counts (taxon 2336496); Japanese Wikipedia "アイナメ" (revision 110757196)	water, habitats, regions, methods, baits, about	diet	diet: small fish added (Japanese article)	-
 Hiodon alosoides	Goldeye	yes	English Wikipedia "Goldeye" (revision 1376658280); GBIF occurrence counts (taxon 2402320)	water, habitats, regions, methods, diet, about	baits	-	-
 Hiodon tergisus	Mooneye	yes	English Wikipedia "Hiodon tergisus" (revision 1323159874); GBIF occurrence counts (taxon 2402318)	water, habitats, regions, diet, about	methods, baits	-	-
 Hippoglossus hippoglossus	Atlantic halibut	yes	English Wikipedia "Atlantic halibut" (revision 1390408985); GBIF occurrence counts (taxon 2409218)	water, regions, diet, about	methods, baits	-	habitats: open sea questioned for a bottom fish; kept, as the game uses open sea for offshore boat grounds
@@ -269,214 +269,214 @@ Mycteroperca microlepis	Gag	yes	English Wikipedia "Mycteroperca microlepis" (rev
 Myliobatis aquila	Common eagle ray	yes	English Wikipedia "Common eagle ray" (revision 1387132557); GBIF occurrence counts (taxon 2419310)	water, habitats, diet, about	methods, baits	regions: indian added (article: round South Africa into the south-western Indian Ocean)	-
 Mylopharyngodon piceus	Black carp	yes	English Wikipedia "Black carp" (revision 1392095848); GBIF occurrence counts (taxon 2362110)	water, habitats, regions, diet, about	methods, baits	-	-
 Myoxocephalus scorpius	Shorthorn sculpin	yes	English Wikipedia "Myoxocephalus scorpius" (revision 1387346674); GBIF occurrence counts (taxon 2333785)	habitats, regions, diet, about	methods, baits	water: brackish added (article: also in brackish waters such as the Baltic)	-
-Negaprion brevirostris	Lemon shark	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Nematistius pectoralis	Roosterfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Notemigonus crysoleucas	Golden shiner	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Notothenia rossii	Marbled rockcod	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Oblada melanura	Saddled seabream	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Ocyurus chrysurus	Yellowtail snapper	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Odontesthes bonariensis	Pejerrey	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Oncorhynchus aguabonita	Golden trout	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Oncorhynchus clarkii	Cutthroat trout	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Oncorhynchus gorbuscha	Pink salmon	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Oncorhynchus keta	Chum salmon	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Oncorhynchus kisutch	Coho salmon	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Oncorhynchus masou	Cherry salmon	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Oncorhynchus mykiss	Rainbow trout	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Oncorhynchus nerka	Sockeye salmon	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Oncorhynchus tshawytscha	Chinook salmon	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Ophiodon elongatus	Lingcod	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Oplegnathus fasciatus	Barred knifejaw	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Opsariichthys platypus	Pale chub	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Oreochromis andersonii	Three-spotted tilapia	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Oreochromis mossambicus	Mozambique tilapia	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Oreochromis niloticus	Nile tilapia	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Osmerus eperlanus	European smelt	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Osmerus mordax	Rainbow smelt	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Osphronemus goramy	Giant gourami	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Osteoglossum bicirrhosum	Silver arowana	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Otolithes ruber	Tigertooth croaker	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pachymetopon blochii	Hottentot seabream	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pagellus bogaraveo	Blackspot sea bream	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pagellus erythrinus	Common pandora	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pagothenia borchgrevinki	Bald notothen	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pagrus major	Red seabream	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pagrus pagrus	Red porgy	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pangasianodon gigas	Mekong giant catfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pangasianodon hypophthalmus	Striped catfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Parachromis dovii	Wolf cichlid	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Parachromis managuensis	Jaguar guapote	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Parahucho perryi	Sakhalin taimen	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Paralabrax clathratus	Kelp bass	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Paralabrax nebulifer	Barred sand bass	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Paralichthys californicus	California halibut	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Paralichthys dentatus	Summer flounder	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Paralichthys lethostigma	Southern flounder	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Paralichthys olivaceus	Olive flounder	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Parapercis colias	Blue cod	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Perca flavescens	Yellow perch	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Perca fluviatilis	Perch	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Percichthys trucha	Creole perch	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Petrus rupestris	Red steenbras	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Phoxinus phoxinus	Minnow	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Phractocephalus hemioliopterus	Redtail catfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Piaractus brachypomus	Pirapitinga	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Piaractus mesopotamicus	Pacu	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pimelodus maculatus	Spotted pimelodus	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Plagioscion squamosissimus	South American silver croaker	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Platichthys flesus	Flounder	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Platichthys stellatus	Starry flounder	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Platycephalus fuscus	Dusky flathead	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Platycephalus indicus	Bartail flathead	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Plecoglossus altivelis	Ayu	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Plectropomus leopardus	Leopard coral grouper	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pleuronectes platessa	Plaice	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pogonias cromis	Black drum	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pollachius pollachius	Pollack	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pollachius virens	Coalfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Polydactylus macrochir	King threadfin	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Polydactylus quadrifilis	Giant African threadfin	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Polyprion americanus	Wreckfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Polyprion oxygeneios	Hāpuku	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pomadasys commersonnii	Spotted grunter	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pomatomus saltatrix	Bluefish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pomoxis annularis	White crappie	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pomoxis nigromaculatus	Black crappie	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Prionace glauca	Blue shark	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Prionotus carolinus	Northern searobin	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Prochilodus lineatus	Curimbatá	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Prosopium williamsoni	Mountain whitefish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Protopterus aethiopicus	Marbled lungfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pseudocaranx georgianus	Silver trevally	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pseudoplatystoma corruscans	Spotted sorubim	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pseudoplatystoma fasciatum	Barred sorubim	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pseudoplatystoma tigrinum	Tiger sorubim	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pseudopleuronectes americanus	Winter flounder	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Ptychocheilus oregonensis	Northern pikeminnow	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pygocentrus nattereri	Red-bellied piranha	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Pylodictis olivaris	Flathead catfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Rachycentron canadum	Cobia	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Raja brachyura	Blonde ray	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Raja clavata	Thornback ray	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Raja microocellata	Small-eyed ray	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Raja undulata	Undulate ray	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Rastrelliger kanagurta	Indian mackerel	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Reinhardtius hippoglossoides	Greenland halibut	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Rhabdosargus globiceps	White stumpnose	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Rhaphiodon vulpinus	Dogtooth characin	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Rhomboplites aurorubens	Vermilion snapper	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Rutilus rutilus	Roach	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Salminus brasiliensis	Golden dorado	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Salmo marmoratus	Marble trout	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Salmo salar	Atlantic salmon	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Salmo trutta	Brown trout	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Salvelinus alpinus	Arctic char	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Salvelinus confluentus	Bull trout	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Salvelinus fontinalis	Brook trout	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Salvelinus leucomaenis	White-spotted char	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Salvelinus malma	Dolly Varden	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Salvelinus namaycush	Lake trout	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sander canadensis	Sauger	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sander lucioperca	Zander	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sander vitreus	Walleye	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sander volgensis	Volga zander	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sarda chiliensis	Eastern Pacific bonito	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sarda sarda	Atlantic bonito	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sarpa salpa	Salema	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scardinius erythrophthalmus	Rudd	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Schizothorax richardsonii	Snow trout	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sciaena umbra	Brown meagre	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sciaenops ocellatus	Red drum	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scleropages jardinii	Gulf saratoga	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scleropages leichardti	Southern saratoga	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scomber colias	Atlantic chub mackerel	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scomber japonicus	Pacific chub mackerel	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scomber scombrus	Atlantic mackerel	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scomberoides commersonnianus	Talang queenfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scomberomorus cavalla	King mackerel	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scomberomorus commerson	Narrow-barred Spanish mackerel	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scomberomorus maculatus	Atlantic Spanish mackerel	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scomberomorus sierra	Pacific sierra	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scophthalmus maximus	Turbot	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scophthalmus rhombus	Brill	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scorpaena porcus	Black scorpionfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scorpaena scrofa	Red scorpionfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scorpaenichthys marmoratus	Cabezon	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scyliorhinus canicula	Small-spotted catshark	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Scyliorhinus stellaris	Nursehound	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sebastes caurinus	Copper rockfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sebastes flavidus	Yellowtail rockfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sebastes melanops	Black rockfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sebastes miniatus	Vermilion rockfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sebastes mystinus	Blue rockfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sebastes norvegicus	Golden redfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sebastes pinniger	Canary rockfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sebastes ruberrimus	Yelloweye rockfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sebastiscus marmoratus	False kelpfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Semicossyphus pulcher	California sheephead	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Semotilus atromaculatus	Creek chub	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Seriola dumerili	Greater amberjack	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Seriola hippos	Samsonfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Seriola lalandi	Yellowtail amberjack	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Seriola quinqueradiata	Japanese amberjack	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Seriola rivoliana	Almaco jack	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Serranochromis angusticeps	Thinface largemouth	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Serranochromis robustus	Nembwe	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Serranus cabrilla	Comber	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Serrasalmus rhombeus	Redeye piranha	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sillaginodes punctatus	King George whiting	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sillago ciliata	Sand whiting	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sillago japonica	Japanese sillago	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Silurus asotus	Amur catfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Silurus glanis	Wels catfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Siniperca chuatsi	Mandarin fish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Solea solea	Common sole	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sparodon durbanensis	White musselcracker	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sparus aurata	Gilthead bream	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sphyraena argentea	Pacific barracuda	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sphyraena barracuda	Great barracuda	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sphyraena sphyraena	European barracuda	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Sphyraena viridensis	Yellowmouth barracuda	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Spondyliosoma cantharus	Black sea bream	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Squalius cephalus	Chub	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Squalus acanthias	Spurdog	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Squalus suckleyi	Pacific spiny dogfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Stenodus leucichthys	Inconnu	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Stenotomus chrysops	Scup	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Symphodus melops	Corkwing wrasse	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Tandanus tandanus	Eel-tailed catfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Tautoga onitis	Tautog	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Tautogolabrus adspersus	Cunner	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Thunnus alalunga	Albacore	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Thunnus albacares	Yellowfin tuna	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Thunnus atlanticus	Blackfin tuna	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Thunnus maccoyii	Southern bluefin tuna	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Thunnus obesus	Bigeye tuna	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Thunnus orientalis	Pacific bluefin tuna	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Thunnus thynnus	Atlantic bluefin tuna	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Thunnus tonggol	Longtail tuna	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Thymallus arcticus	Arctic grayling	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Thymallus thymallus	Grayling	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Thyrsites atun	Snoek	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Tinca tinca	Tench	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Tor khudree	Deccan mahseer	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Tor putitora	Golden mahseer	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Tor tambroides	Malaysian mahseer	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Toxotes chatareus	Seven-spot archerfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Toxotes jaculatrix	Banded archerfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Trachinotus carolinus	Florida pompano	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Trachinotus falcatus	Permit	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Trachinotus ovatus	Pompano	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Trachinus draco	Greater weever	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Trachurus japonicus	Japanese jack mackerel	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Trachurus trachurus	Atlantic horse mackerel	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Triakis semifasciata	Leopard shark	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Tribolodon hakonensis	Japanese dace	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Trisopterus luscus	Pouting	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Trisopterus minutus	Poor cod	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Umbrina cirrosa	Shi drum	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Vimba vimba	Vimba bream	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Wallago attu	Wallago	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Xiphias gladius	Swordfish	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Zeus faber	John Dory	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
-Zungaro zungaro	Jaú	no	none	-	water, habitats, regions, methods, baits, diet, about	-	-
+Negaprion brevirostris	Lemon shark	yes	English Wikipedia "Lemon shark" (revision 1390212958); GBIF occurrence counts (taxon 2417919)	water, habitats, regions, diet, about	methods, baits	-	-
+Nematistius pectoralis	Roosterfish	yes	English Wikipedia "Roosterfish" (revision 1362847460); GBIF occurrence counts (taxon 2369683)	water, regions, methods, baits, diet, about	-	-	habitats: open sea questioned (article: inshore flats and beaches); kept
+Notemigonus crysoleucas	Golden shiner	yes	English Wikipedia "Golden shiner" (revision 1380222732); GBIF occurrence counts (taxon 2363714)	water, habitats, regions, diet, about	methods, baits	-	-
+Notothenia rossii	Marbled rockcod	yes	English Wikipedia "Marbled rockcod" (revision 1354928029); GBIF occurrence counts (taxon 7935919)	water, habitats, about	methods, baits, diet	regions: south-america removed (article: Southern Ocean, the Antarctic Peninsula and sub-Antarctic islands; no South American coast)	-
+Oblada melanura	Saddled seabream	yes	English Wikipedia "Saddled seabream" (revision 1387143700); GBIF occurrence counts (taxon 2392603)	water, habitats, regions, diet, about	methods, baits	-	-
+Ocyurus chrysurus	Yellowtail snapper	yes	English Wikipedia "Yellowtail snapper" (revision 1392035838); GBIF occurrence counts (taxon 2385282)	water, habitats, regions, methods, baits, diet, about	-	-	-
+Odontesthes bonariensis	Pejerrey	yes	English Wikipedia "Odontesthes bonariensis" (revision 1380991481); GBIF occurrence counts (taxon 2412370)	habitats, regions, diet, about	methods, baits	water: salt added (article: native to fresh, brackish and salt water)	-
+Oncorhynchus aguabonita	Golden trout	yes	English Wikipedia "Golden trout" (revision 1383294702); GBIF occurrence counts (taxon 5204029)	water, habitats, regions	methods, baits, diet	about: "the state fish of California" narrowed (article: the official state freshwater fish)	-
+Oncorhynchus clarkii	Cutthroat trout	yes	English Wikipedia "Cutthroat trout" (revision 1389680652); GBIF occurrence counts (taxon 5711980)	water, habitats, regions, methods, diet, about	baits	-	-
+Oncorhynchus gorbuscha	Pink salmon	yes	English Wikipedia "Pink salmon" (revision 1390973009); GBIF occurrence counts (taxon 5204037)	water, habitats, diet, about	methods, baits	regions: +atlantic added (GBIF: 1,351 European records, Norway, Denmark, Sweden and Britain; the fish that reach those rivers come in from the Atlantic side)	-
+Oncorhynchus keta	Chum salmon	yes	English Wikipedia "Chum salmon" (revision 1390642179); GBIF occurrence counts (taxon 5204014)	water, habitats, regions, diet, about	methods, baits	-	-
+Oncorhynchus kisutch	Coho salmon	yes	English Wikipedia "Coho salmon" (revision 1390412137); GBIF occurrence counts (taxon 5204034)	water, regions, diet, about	methods, baits	habitats: lake added (article: introduced to all the Great Lakes and many reservoirs)	-
+Oncorhynchus masou	Cherry salmon	yes	English Wikipedia "Oncorhynchus masou" (revision 1377887139); GBIF occurrence counts (taxon 5711979)	water, habitats, regions, about	methods, baits	diet: crustaceans added (article: at sea it feeds mostly on crustaceans)	-
+Oncorhynchus mykiss	Rainbow trout	yes	English Wikipedia "Rainbow trout" (revision 1390427010); GBIF occurrence counts (taxon 5204019)	water, habitats	methods, baits, diet	regions: asia made native, not introduced, and about: native range widened (article: native to Pacific tributaries of North America and Asia)	-
+Oncorhynchus nerka	Sockeye salmon	yes	English Wikipedia "Sockeye salmon" (revision 1390660817); GBIF occurrence counts (taxon 5204039)	water, habitats, regions, diet, about	methods, baits	-	-
+Oncorhynchus tshawytscha	Chinook salmon	yes	English Wikipedia "Chinook salmon" (revision 1390411427); GBIF occurrence counts (taxon 5204024)	water, regions, about	methods, baits, diet	habitats: lake added (article: thriving in Lake Michigan and fished for in the Great Lakes)	-
+Ophiodon elongatus	Lingcod	yes	English Wikipedia "Lingcod" (revision 1386708060); GBIF occurrence counts (taxon 2336521)	water, habitats, regions, diet, about	methods, baits	-	-
+Oplegnathus fasciatus	Barred knifejaw	yes	English Wikipedia "Barred knifejaw" (revision 1390640594); GBIF occurrence counts (taxon 2392240)	water, habitats, regions, diet, about	methods, baits	-	-
+Opsariichthys platypus	Pale chub	yes	English Wikipedia "Zacco platypus" (revision 1384357937)	water, habitats, regions, methods, about	baits	diet: was insects only (article: an omnivore taking zooplankton, algae and small fish)	-
+Oreochromis andersonii	Three-spotted tilapia	partly	English Wikipedia "Oreochromis andersonii" (revision 1386245590); GBIF occurrence counts (taxon 2372323)	habitats, regions, about	water, methods, baits, diet	-	-
+Oreochromis mossambicus	Mozambique tilapia	yes	English Wikipedia "Mozambique tilapia" (revision 1391980149); GBIF occurrence counts (taxon 2372396)	water, habitats, regions, diet, about	methods, baits	-	-
+Oreochromis niloticus	Nile tilapia	yes	English Wikipedia "Nile tilapia" (revision 1388041646); GBIF occurrence counts (taxon 4285694)	water, habitats, diet, about	methods, baits	-	regions: Asia is native in the Levant (article) but introduced over the rest of Asia, so the mark is kept; Europe named among introductions, not added
+Osmerus eperlanus	European smelt	yes	English Wikipedia "European smelt" (revision 1387346386); GBIF occurrence counts (taxon 2410854)	water, habitats, regions, diet, about	methods, baits	-	-
+Osmerus mordax	Rainbow smelt	yes	English Wikipedia "Rainbow smelt" (revision 1390427004); GBIF occurrence counts (taxon 4283983)	water, habitats, diet, about	methods, baits	-	regions: Arctic drainages named in the article; not added
+Osphronemus goramy	Giant gourami	yes	English Wikipedia "Giant gourami" (revision 1386045754); GBIF occurrence counts (taxon 2394154)	water, habitats, regions, diet, about	methods, baits	-	-
+Osteoglossum bicirrhosum	Silver arowana	yes	English Wikipedia "Silver arowana" (revision 1354935591); GBIF occurrence counts (taxon 5212838)	water, habitats, regions, diet, about	methods, baits	-	-
+Otolithes ruber	Tigertooth croaker	yes	English Wikipedia "Otolithes ruber" (revision 1354747146); GBIF occurrence counts (taxon 2400242)	water, habitats, regions, diet, about	methods, baits	-	-
+Pachymetopon blochii	Hottentot seabream	yes	English Wikipedia "Pachymetopon blochii" (revision 1355354739); GBIF occurrence counts (taxon 2392589)	water, habitats, methods, diet, about	baits	regions: indian removed (article: south-east Atlantic from Angola to Cape Agulhas; only vagrants farther east)	-
+Pagellus bogaraveo	Blackspot sea bream	yes	English Wikipedia "Blackspot seabream" (revision 1390040997); GBIF occurrence counts (taxon 2392557)	water, habitats, regions, diet, about	methods, baits	-	-
+Pagellus erythrinus	Common pandora	yes	English Wikipedia "Common pandora" (revision 1387141611); GBIF occurrence counts (taxon 2392554)	water, habitats, regions, diet, about	methods, baits	-	-
+Pagothenia borchgrevinki	Bald notothen	yes	English Wikipedia "Bald notothen" (revision 1355304713); GBIF occurrence counts (taxon 2385946)	water, habitats, regions, diet, about	methods, baits	-	-
+Pagrus major	Red seabream	yes	English Wikipedia "Pagrus major" (revision 1384703676); GBIF occurrence counts (taxon 5210935)	water, habitats, regions, diet, about	methods, baits	-	-
+Pagrus pagrus	Red porgy	yes	English Wikipedia "Red porgy" (revision 1387143517); GBIF occurrence counts (taxon 5210913)	water, regions, diet	methods, baits	about: "over rocky and hard ground in deeper water" corrected (article: over rock and soft sediment alike, mostly in fairly shallow shelf water)	habitats: deep questioned (article: mostly on the shelf); kept
+Pangasianodon gigas	Mekong giant catfish	yes	English Wikipedia "Mekong giant catfish" (revision 1380239590); GBIF occurrence counts (taxon 2340710)	water, habitats, regions, diet, about	methods, baits	-	-
+Pangasianodon hypophthalmus	Striped catfish	yes	English Wikipedia "Iridescent shark" (revision 1379208497); GBIF occurrence counts (taxon 2340714)	water, habitats, diet, about	methods, baits	-	regions: South America doubted from GBIF only; kept
+Parachromis dovii	Wolf cichlid	yes	English Wikipedia "Parachromis dovii" (revision 1314615748); GBIF occurrence counts (taxon 5208207)	water, habitats, regions, diet, about	methods, baits	-	-
+Parachromis managuensis	Jaguar guapote	yes	English Wikipedia "Parachromis managuensis" (revision 1326862669); GBIF occurrence counts (taxon 5208202)	water, habitats, regions, diet, about	methods, baits	-	-
+Parahucho perryi	Sakhalin taimen	yes	English Wikipedia "Sakhalin taimen" (revision 1358836143); GBIF occurrence counts (taxon 2351406)	water, regions, diet, about	methods, baits	habitats: lake added (article: lakes and large rivers)	-
+Paralabrax clathratus	Kelp bass	yes	English Wikipedia "Paralabrax clathratus" (revision 1375784725); GBIF occurrence counts (taxon 2387731)	water, regions, about	methods, baits, diet	-	habitats: estuaries named once in the article; not added
+Paralabrax nebulifer	Barred sand bass	yes	English Wikipedia "Barred sand bass" (revision 1314203337); GBIF occurrence counts (taxon 2387738)	water, regions, about	habitats, methods, baits, diet	-	-
+Paralichthys californicus	California halibut	yes	English Wikipedia "California halibut" (revision 1358983520); GBIF occurrence counts (taxon 2408903)	water, habitats, regions, about	methods, baits	diet: squid and crustaceans added (article)	-
+Paralichthys dentatus	Summer flounder	yes	English Wikipedia "Summer flounder" (revision 1387166108); GBIF occurrence counts (taxon 2408866)	water, habitats, regions, methods, diet, about	-	baits: live bait added (article: live or cut baits on a bottom rig)	-
+Paralichthys lethostigma	Southern flounder	yes	English Wikipedia "Paralichthys lethostigma" (revision 1315106526); GBIF occurrence counts (taxon 2408881)	water, habitats, regions, methods, baits, diet, about	-	-	-
+Paralichthys olivaceus	Olive flounder	yes	English Wikipedia "Olive flounder" (revision 1390425030); GBIF occurrence counts (taxon 2408877)	water, habitats, regions, about	methods, baits	diet: crustaceans and worms added (article)	-
+Parapercis colias	Blue cod	yes	English Wikipedia "Blue cod" (revision 1358484850); GBIF occurrence counts (taxon 5210010)	water, habitats, regions, diet, about	methods, baits	-	-
+Perca flavescens	Yellow perch	yes	English Wikipedia "Yellow perch" (revision 1368448045); GBIF occurrence counts (taxon 2382004)	water, habitats, regions, about	methods, baits, diet	-	-
+Perca fluviatilis	Perch	yes	English Wikipedia "European perch" (revision 1387132953); GBIF occurrence counts (taxon 8140485)	water, habitats, regions, methods, baits, diet, about	-	-	-
+Percichthys trucha	Creole perch	no	GBIF occurrence counts (taxon 2380438)	-	water, habitats, regions, methods, baits, diet, about	-	No English article; the French one is a single line. Only its continent was compared with GBIF.
+Petrus rupestris	Red steenbras	yes	English Wikipedia "Red steenbras" (revision 1318528465); GBIF occurrence counts (taxon 2392611)	water, habitats, diet, about	methods, baits	regions: atlantic added (article: from Table Bay, on the Atlantic side of the Cape)	-
+Phoxinus phoxinus	Minnow	yes	English Wikipedia "Phoxinus phoxinus" (revision 1390579026); GBIF occurrence counts (taxon 4409653)	water, habitats, about	methods, baits, diet	regions: asia removed (article: the old Eurasian minnow is split, and this species is restricted to western Europe)	-
+Phractocephalus hemioliopterus	Redtail catfish	yes	English Wikipedia "Redtail catfish" (revision 1380583596); GBIF occurrence counts (taxon 2338793)	water, habitats, about	methods, baits, diet	regions: +asia added (article: invasive in Malaysian rivers)	-
+Piaractus brachypomus	Pirapitinga	yes	English Wikipedia "Piaractus brachypomus" (revision 1390234657); GBIF occurrence counts (taxon 2353225)	water, habitats, diet	methods, baits	about: "and Orinoco" removed (article: the Orinoco fish are now a separate species)	regions: North America (Florida) named in the article; breeding not shown, not added
+Piaractus mesopotamicus	Pacu	yes	English Wikipedia "Piaractus mesopotamicus" (revision 1354730905); GBIF occurrence counts (taxon 2353219)	water, habitats, diet, about	methods, baits	-	regions: +asia doubted (GBIF has 14 records; the article names no place); kept
+Pimelodus maculatus	Spotted pimelodus	partly	English Wikipedia "Pimelodus maculatus" (revision 1386052231); GBIF occurrence counts (taxon 2338908)	regions	water, habitats, methods, baits, diet, about	-	-
+Plagioscion squamosissimus	South American silver croaker	partly	GBIF occurrence counts (taxon 2399821); Spanish Wikipedia "Plagioscion squamosissimus" (revision 174829019)	water, regions, diet	habitats, methods, baits, about	-	-
+Platichthys flesus	Flounder	yes	English Wikipedia "European flounder" (revision 1387132923); GBIF occurrence counts (taxon 2409330)	water, habitats, diet, about	methods, baits	regions: +north-america added (article and USGS: established off eastern Canada and the United States; GBIF 232 records)	regions: North African coast named in the article; GBIF has one record, not added
+Platichthys stellatus	Starry flounder	yes	English Wikipedia "Starry flounder" (revision 1386249455); GBIF occurrence counts (taxon 2409327)	water, regions, about	methods, baits	diet: molluscs added (article: clams are the main food of adults)	habitats: rivers (article: well into fresh water); not added
+Platycephalus fuscus	Dusky flathead	yes	English Wikipedia "Platycephalus fuscus" (revision 1387329676); GBIF occurrence counts (taxon 5201404)	water, habitats, regions, methods, baits, diet, about	-	-	-
+Platycephalus indicus	Bartail flathead	yes	English Wikipedia "Bartail flathead" (revision 1387140892); GBIF occurrence counts (taxon 5201390)	habitats, regions, diet, about	methods, baits	-	water: young enter fresh water (article); not added
+Plecoglossus altivelis	Ayu	yes	English Wikipedia "Ayu sweetfish" (revision 1386250004); GBIF occurrence counts (taxon 4283980)	water, regions, baits, about	-	habitats: lake added (article: lakes and rivers; landlocked in Lake Biwa); diet: widened from algae (article: an omnivore)	methods: fly fishing named in the article; not added, as no fly is named
+Plectropomus leopardus	Leopard coral grouper	yes	English Wikipedia "Leopard coral grouper" (revision 1386040578); GBIF occurrence counts (taxon 5210114)	water, habitats, regions, diet, about	methods, baits	-	-
+Pleuronectes platessa	Plaice	yes	English Wikipedia "European plaice" (revision 1387132985); GBIF occurrence counts (taxon 7700106)	diet, about	methods, baits	water: brackish and habitats: estuary added (article: young fish in estuaries and on sandy coasts)	regions: the Barents Sea (Arctic) named in the article; not added
+Pogonias cromis	Black drum	yes	English Wikipedia "Black drum" (revision 1387140948); GBIF occurrence counts (taxon 5212349)	water, habitats, regions, methods, diet, about	-	baits: prawn and squid added (article: shrimp the usual bait, squid another)	-
+Pollachius pollachius	Pollack	yes	English Wikipedia "Pollachius pollachius" (revision 1387346842); GBIF occurrence counts (taxon 2415872)	water, regions, about	habitats, methods, baits, diet	-	-
+Pollachius virens	Coalfish	yes	English Wikipedia "Pollachius virens" (revision 1387165887); GBIF occurrence counts (taxon 2415861)	water, habitats, regions, about	methods, baits, diet	-	-
+Polydactylus macrochir	King threadfin	yes	English Wikipedia "King threadfin" (revision 1355317929); GBIF occurrence counts (taxon 2393266)	water, habitats, diet, about	methods, baits	regions: asia removed (article: southern New Guinea and northern Australia only)	-
+Polydactylus quadrifilis	Giant African threadfin	yes	English Wikipedia "Giant African threadfin" (revision 1355550586); GBIF occurrence counts (taxon 2393307)	water, habitats, regions, diet, about	methods, baits	-	-
+Polyprion americanus	Wreckfish	yes	English Wikipedia "Atlantic wreckfish" (revision 1366833868); GBIF occurrence counts (taxon 5211265)	water, habitats, regions, diet, about	methods, baits	-	-
+Polyprion oxygeneios	Hāpuku	yes	English Wikipedia "Hāpuku" (revision 1386056504); GBIF occurrence counts (taxon 5211261)	water, habitats, diet, about	methods, baits	regions: indian added (article: southern Indian Ocean and Pacific)	-
+Pomadasys commersonnii	Spotted grunter	yes	English Wikipedia "Pomadasys commersonnii" (revision 1355083267); GBIF occurrence counts (taxon 2382906)	water, habitats, diet, about	methods, baits	regions: asia added (article: Asian coast from Yemen to India; GBIF 49 records)	-
+Pomatomus saltatrix	Bluefish	yes	English Wikipedia "Bluefish" (revision 1391201041); GBIF occurrence counts (taxon 5208090)	water, habitats, diet, about	methods, baits	-	regions: Asia named in the article (south-east Asia); GBIF has 42 records, not added
+Pomoxis annularis	White crappie	yes	English Wikipedia "White crappie" (revision 1382467490); GBIF occurrence counts (taxon 2394534)	water, habitats, regions, diet, about	methods, baits	-	-
+Pomoxis nigromaculatus	Black crappie	yes	English Wikipedia "Black crappie" (revision 1382465321); GBIF occurrence counts (taxon 2394526)	water, habitats, methods, baits, diet, about	-	regions: +europe removed (article: introductions only in the Americas; GBIF has no European record among 76,265)	-
+Prionace glauca	Blue shark	yes	English Wikipedia "Blue shark" (revision 1391008138); GBIF occurrence counts (taxon 2417940)	water, habitats, regions, diet, about	methods, baits	-	-
+Prionotus carolinus	Northern searobin	yes	English Wikipedia "Prionotus carolinus" (revision 1387143410); GBIF occurrence counts (taxon 5201557)	regions, about	methods, baits	water: brackish and habitats: estuary added (article: estuaries to the shelf edge); diet: squid, molluscs and worms added	-
+Prochilodus lineatus	Curimbatá	yes	English Wikipedia "Prochilodus lineatus" (revision 1383032759); GBIF occurrence counts (taxon 2352154)	water, habitats, regions, diet	methods, baits	-	about: "silvery" doubted (article: greenish-grey); kept
+Prosopium williamsoni	Mountain whitefish	yes	English Wikipedia "Mountain whitefish" (revision 1378566035); GBIF occurrence counts (taxon 2351530)	water, regions, diet, about	methods, baits	habitats: stream added (article: mountain streams and lakes)	-
+Protopterus aethiopicus	Marbled lungfish	yes	English Wikipedia "Marbled lungfish" (revision 1364191796); GBIF occurrence counts (taxon 4287144)	water, habitats, regions, diet, about	methods, baits	-	-
+Pseudocaranx georgianus	Silver trevally	yes	English Wikipedia "Pseudocaranx georgianus" (revision 1355368896); GBIF occurrence counts (taxon 2391175)	about	methods, baits, diet	water: brackish and habitats: estuary added (article: estuarine and coastal waters)	regions: Indian Ocean (Western Australia) not added; the article does not name the ocean
+Pseudoplatystoma corruscans	Spotted sorubim	yes	English Wikipedia "Pseudoplatystoma corruscans" (revision 1379208465); GBIF occurrence counts (taxon 2338660)	water, habitats, regions, diet, about	methods, baits	-	-
+Pseudoplatystoma fasciatum	Barred sorubim	yes	English Wikipedia "Pseudoplatystoma fasciatum" (revision 1387346888); GBIF occurrence counts (taxon 2338673)	water, habitats, regions, diet, about	methods, baits	-	-
+Pseudoplatystoma tigrinum	Tiger sorubim	partly	English Wikipedia "Pseudoplatystoma tigrinum" (revision 1367802871); GBIF occurrence counts (taxon 2338667)	water, regions, about	habitats, methods, baits, diet	-	-
+Pseudopleuronectes americanus	Winter flounder	yes	English Wikipedia "Winter flounder" (revision 1390667147); GBIF occurrence counts (taxon 2409062)	water, habitats, regions, diet, about	methods, baits	-	-
+Ptychocheilus oregonensis	Northern pikeminnow	yes	English Wikipedia "Northern pikeminnow" (revision 1391129998); GBIF occurrence counts (taxon 5205686)	water, habitats, regions, diet, about	methods, baits	-	-
+Pygocentrus nattereri	Red-bellied piranha	yes	English Wikipedia "Red-bellied piranha" (revision 1385494155); GBIF occurrence counts (taxon 2352479)	water, habitats, diet, about	methods, baits	-	regions: Asia not added (one unreferenced sentence on China)
+Pylodictis olivaris	Flathead catfish	yes	English Wikipedia "Flathead catfish" (revision 1390046392); GBIF occurrence counts (taxon 2341077)	water, habitats, regions, diet, about	methods, baits	-	-
+Rachycentron canadum	Cobia	yes	English Wikipedia "Cobia" (revision 1390412102); GBIF occurrence counts (taxon 2391729)	regions, diet, about	methods, baits	water: brackish added (USGS: brackish and marine; article: enters estuaries and mangroves)	-
+Raja brachyura	Blonde ray	yes	English Wikipedia "Blonde ray" (revision 1366525414); GBIF occurrence counts (taxon 5216059)	water, habitats, regions, about	methods, baits	diet: crustaceans and squid added (article: cephalopods, small bony fish and crustaceans)	-
+Raja clavata	Thornback ray	yes	English Wikipedia "Thornback ray" (revision 1351548488); GBIF occurrence counts (taxon 5216024)	habitats, diet, about	methods, baits	water: brackish added (article: found in estuarine pools; estuary was already a habitat)	regions: southern Africa and the Indian Ocean hedged in the article; not added
+Raja microocellata	Small-eyed ray	yes	English Wikipedia "Smalleyed ray" (revision 1386109956); GBIF occurrence counts (taxon 5216051)	diet	methods, baits	regions: africa added and about: range widened (article: from south-west Britain and Ireland to Western Sahara)	habitats: enters estuaries (article); not added
+Raja undulata	Undulate ray	yes	English Wikipedia "Undulate ray" (revision 1386040672); GBIF occurrence counts (taxon 5216046)	water, habitats, regions, diet, about	methods, baits	-	-
+Rastrelliger kanagurta	Indian mackerel	yes	English Wikipedia "Indian mackerel" (revision 1391427367); GBIF occurrence counts (taxon 2374317)	water, habitats, regions, diet, about	methods, baits	-	-
+Reinhardtius hippoglossoides	Greenland halibut	yes	English Wikipedia "Greenland halibut" (revision 1380467528); GBIF occurrence counts (taxon 2409383)	water, habitats, regions, diet, about	methods, baits	-	-
+Rhabdosargus globiceps	White stumpnose	yes	English Wikipedia "Rhabdosargus globiceps" (revision 1367802896); GBIF occurrence counts (taxon 2392338)	water, regions, diet, about	methods, baits	habitats: reef added (article: shallow reefs)	-
+Rhaphiodon vulpinus	Dogtooth characin	yes	English Wikipedia "Biara" (revision 1358273997); GBIF occurrence counts (taxon 5204138)	water, regions, diet, about	methods, baits	habitats: lake added (article: river channels, flooded forest, lakes and reservoirs)	-
+Rhomboplites aurorubens	Vermilion snapper	yes	English Wikipedia "Vermilion snapper" (revision 1389123135); GBIF occurrence counts (taxon 2384721)	water, habitats, regions, diet, about	methods, baits	-	-
+Rutilus rutilus	Roach	yes	English Wikipedia "Common roach" (revision 1389775950); GBIF occurrence counts (taxon 2359706)	water, habitats, regions, about	methods, baits, diet	-	-
+Salminus brasiliensis	Golden dorado	yes	English Wikipedia "Salminus brasiliensis" (revision 1370583469); GBIF occurrence counts (taxon 2354769)	water, habitats, regions, diet, about	methods, baits	-	-
+Salmo marmoratus	Marble trout	yes	English Wikipedia "Salmo marmoratus" (revision 1315195863); GBIF occurrence counts (taxon 2351630)	water, habitats, regions	methods, baits, diet	about: range widened from "the northern Adriatic, best known from Slovenia and northern Italy" (article: Italy, Slovenia, Croatia, Bosnia and Herzegovina, and Montenegro)	-
+Salmo salar	Atlantic salmon	yes	English Wikipedia "Atlantic salmon" (revision 1390640227); GBIF occurrence counts (taxon 7595433)	water, regions, diet, about	methods, baits	habitats: lake added (article: some populations migrate only to large lakes)	-
+Salmo trutta	Brown trout	yes	English Wikipedia "Brown trout" (revision 1387130958); GBIF occurrence counts (taxon 8215487)	water, habitats, about	methods, baits, diet	regions: africa made native, not introduced (article: native to the Atlas Mountains of North Africa)	-
+Salvelinus alpinus	Arctic char	yes	English Wikipedia "Arctic char" (revision 1387140670); GBIF occurrence counts (taxon 4284021)	water, habitats, regions, diet, about	methods, baits	-	-
+Salvelinus confluentus	Bull trout	yes	English Wikipedia "Bull trout" (revision 1384499770); GBIF occurrence counts (taxon 2351244)	habitats, regions, diet, about	methods, baits	-	water: some coastal fish go to sea (article); kept as fresh water, as USGS has it
+Salvelinus fontinalis	Brook trout	yes	English Wikipedia "Brook trout" (revision 1384498994); GBIF occurrence counts (taxon 2351271)	water, habitats, regions, diet, about	methods, baits	-	-
+Salvelinus leucomaenis	White-spotted char	yes	English Wikipedia "Salvelinus leucomaenis" (revision 1386249446); GBIF occurrence counts (taxon 4284019)	water, habitats, regions, about	methods, baits, diet	-	-
+Salvelinus malma	Dolly Varden	yes	English Wikipedia "Dolly Varden trout" (revision 1390510655); GBIF occurrence counts (taxon 4284020)	water, regions, diet, about	methods, baits	habitats: lake added (article: one form lives in deep, cold lakes)	-
+Salvelinus namaycush	Lake trout	yes	English Wikipedia "Lake trout" (revision 1389714965); GBIF occurrence counts (taxon 2351327)	water, habitats, diet, about	methods, baits	regions: +europe added (article: widely introduced, mainly to Europe; GBIF 1,635 European records)	-
+Sander canadensis	Sauger	yes	English Wikipedia "Sauger" (revision 1386442378); GBIF occurrence counts (taxon 2382152)	water, habitats, regions, about	methods, baits	diet: insect larvae added (article: mayfly nymphs in summer)	-
+Sander lucioperca	Zander	yes	English Wikipedia "Zander" (revision 1387546904); GBIF occurrence counts (taxon 2382155)	water, diet, about	methods, baits	habitats: estuary added (article: uses coastal lakes and estuaries)	regions: North Africa named among introductions; GBIF has 6 records, not added
+Sander vitreus	Walleye	yes	English Wikipedia "Walleye" (revision 1388839123); GBIF occurrence counts (taxon 2382172)	water, habitats, regions, baits, diet, about	methods	-	-
+Sander volgensis	Volga zander	yes	English Wikipedia "Volga pikeperch" (revision 1315273394); GBIF occurrence counts (taxon 9733865)	water, regions, diet, about	methods, baits	habitats: estuary added (article: rivers, lakes and brackish estuaries)	-
+Sarda chiliensis	Eastern Pacific bonito	partly	English Wikipedia "Sarda chiliensis" (revision 1342523040); GBIF occurrence counts (taxon 5712278)	-	water, habitats, methods, baits, diet	-	regions and about: the article confines this name to Ecuador to Chile and gives the fish of California and Mexico to Sarda lineolata; GBIF and other sources still file those here, so kept and left for a decision
+Sarda sarda	Atlantic bonito	yes	English Wikipedia "Atlantic bonito" (revision 1314240528); GBIF occurrence counts (taxon 5208593)	water, habitats, regions, methods, diet, about	baits	-	-
+Sarpa salpa	Salema	yes	English Wikipedia "Salema porgy" (revision 1387143729); GBIF occurrence counts (taxon 2392628)	water, habitats, about	methods, baits	regions: indian added (article: south-western Indian Ocean; GBIF 554 South African records); diet: seagrass added	-
+Scardinius erythrophthalmus	Rudd	yes	English Wikipedia "Common rudd" (revision 1387132624); GBIF occurrence counts (taxon 2362635)	water, diet, about	methods, baits	regions: +oceania added (article: established and spreading in New Zealand; GBIF 1,546 records); habitats: river added (article: lakes and river backwaters)	-
+Schizothorax richardsonii	Snow trout	yes	English Wikipedia "Common snowtrout" (revision 1389253438); GBIF occurrence counts (taxon 2363585)	water, habitats, regions, about	methods, baits	diet: insects removed (article: a herbivore feeding on algae, plants and detritus)	-
+Sciaena umbra	Brown meagre	yes	English Wikipedia "Brown meagre" (revision 1387131494); GBIF occurrence counts (taxon 2399670)	regions, diet, about	methods, baits	-	water and habitats: young enter estuaries (article); not added
+Sciaenops ocellatus	Red drum	yes	English Wikipedia "Red drum" (revision 1387776829); GBIF occurrence counts (taxon 2400222)	water, habitats, regions, about	methods, baits, diet	-	-
+Scleropages jardinii	Gulf saratoga	yes	English Wikipedia "Scleropages jardinii" (revision 1386509828); GBIF occurrence counts (taxon 2402234)	water, habitats, regions, diet, about	methods, baits	-	-
+Scleropages leichardti	Southern saratoga	yes	English Wikipedia "Southern saratoga" (revision 1389033961); GBIF occurrence counts (taxon 2402237)	water, habitats, regions, about	methods, baits, diet	-	-
+Scomber colias	Atlantic chub mackerel	yes	English Wikipedia "Atlantic chub mackerel" (revision 1378232824); GBIF occurrence counts (taxon 2374161)	water, habitats, regions, about	methods, baits, diet	-	-
+Scomber japonicus	Pacific chub mackerel	yes	English Wikipedia "Chub mackerel" (revision 1383885688); GBIF occurrence counts (taxon 7599552)	water, habitats, diet, about	methods, baits	regions: africa and indian added (article: South Africa from KwaZulu-Natal to the Western Cape; GBIF 443 South African records)	-
+Scomber scombrus	Atlantic mackerel	yes	English Wikipedia "Atlantic mackerel" (revision 1390409021); GBIF occurrence counts (taxon 2374149)	water, habitats, diet, about	methods, baits	regions: africa added (article: south to Mauritania)	-
+Scomberoides commersonnianus	Talang queenfish	yes	English Wikipedia "Scomberoides commersonnianus" (revision 1388172206); GBIF occurrence counts (taxon 2390863)	water, habitats, regions, diet, about	methods, baits	-	-
+Scomberomorus cavalla	King mackerel	yes	English Wikipedia "King mackerel" (revision 1375701148); GBIF occurrence counts (taxon 2374282)	water, habitats, regions, methods, baits, diet, about	-	-	-
+Scomberomorus commerson	Narrow-barred Spanish mackerel	yes	English Wikipedia "Narrow-barred Spanish mackerel" (revision 1389247540); GBIF occurrence counts (taxon 2374255)	water, habitats, regions, methods, baits, diet, about	-	-	-
+Scomberomorus maculatus	Atlantic Spanish mackerel	yes	English Wikipedia "Atlantic Spanish mackerel" (revision 1382139258); GBIF occurrence counts (taxon 2374268)	water, habitats, regions, methods, baits, diet, about	-	-	-
+Scomberomorus sierra	Pacific sierra	partly	English Wikipedia "Pacific sierra" (revision 1373102895); GBIF occurrence counts (taxon 2374269)	regions, about	water, habitats, methods, baits, diet	-	-
+Scophthalmus maximus	Turbot	yes	English Wikipedia "Turbot" (revision 1389527731); GBIF occurrence counts (taxon 2409418)	habitats, regions, about	methods, baits, diet	water: brackish added (article: marine or brackish waters, the Baltic among them)	-
+Scophthalmus rhombus	Brill	yes	English Wikipedia "Brill (fish)" (revision 1387165417); GBIF occurrence counts (taxon 2409403)	water, habitats, regions, about	methods, baits, diet	-	-
+Scorpaena porcus	Black scorpionfish	yes	English Wikipedia "Black scorpionfish" (revision 1387132224); GBIF occurrence counts (taxon 2334600)	water, habitats, regions, diet, about	methods, baits	-	-
+Scorpaena scrofa	Red scorpionfish	yes	English Wikipedia "Scorpaena scrofa" (revision 1387278958); GBIF occurrence counts (taxon 2334574)	habitats, diet, about	methods, baits	water: brackish added (article: marine and brackish environments); regions: indian added (article: western Indian Ocean round South Africa)	-
+Scorpaenichthys marmoratus	Cabezon	yes	English Wikipedia "Cabezon (fish)" (revision 1390410709); GBIF occurrence counts (taxon 5201222)	water, habitats, regions, diet, about	methods, baits	-	-
+Scyliorhinus canicula	Small-spotted catshark	yes	English Wikipedia "Small-spotted catshark" (revision 1387166076); GBIF occurrence counts (taxon 2418684)	water, habitats, regions, diet, about	methods, baits	-	-
+Scyliorhinus stellaris	Nursehound	yes	English Wikipedia "Nursehound" (revision 1383648278); GBIF occurrence counts (taxon 2418670)	water, habitats, regions, diet, about	methods, baits	-	-
+Sebastes caurinus	Copper rockfish	yes	English Wikipedia "Copper rockfish" (revision 1380582725); GBIF occurrence counts (taxon 2335455)	water, habitats, regions, diet, about	methods, baits	-	-
+Sebastes flavidus	Yellowtail rockfish	yes	English Wikipedia "Yellowtail rockfish" (revision 1390223419); GBIF occurrence counts (taxon 2335500)	water, habitats, regions, diet, about	methods, baits	-	-
+Sebastes melanops	Black rockfish	yes	English Wikipedia "Black rockfish" (revision 1392114198); GBIF occurrence counts (taxon 2335569)	water, habitats, regions, about	methods, baits, diet	-	-
+Sebastes miniatus	Vermilion rockfish	yes	English Wikipedia "Sebastes miniatus" (revision 1390427871); GBIF occurrence counts (taxon 2335381)	water, habitats, regions, diet, about	methods, baits	-	-
+Sebastes mystinus	Blue rockfish	yes	English Wikipedia "Blue rockfish" (revision 1354926077); GBIF occurrence counts (taxon 2335366)	water, habitats, regions, diet, about	methods, baits	-	-
+Sebastes norvegicus	Golden redfish	yes	English Wikipedia "Sebastes norvegicus" (revision 1386384410); GBIF occurrence counts (taxon 9787268)	water, habitats, regions, diet, about	methods, baits	-	-
+Sebastes pinniger	Canary rockfish	yes	English Wikipedia "Canary rockfish" (revision 1390410819); GBIF occurrence counts (taxon 2335525)	water, habitats, regions, diet, about	methods, baits	-	-
+Sebastes ruberrimus	Yelloweye rockfish	yes	English Wikipedia "Yelloweye rockfish" (revision 1390432632); GBIF occurrence counts (taxon 2335415)	water, habitats, regions, diet, about	methods, baits	-	-
+Sebastiscus marmoratus	False kelpfish	yes	English Wikipedia "Sebastiscus marmoratus" (revision 1378598963); GBIF occurrence counts (taxon 2335355)	water, habitats, regions, diet, about	methods, baits	-	-
+Semicossyphus pulcher	California sheephead	yes	English Wikipedia "California sheephead" (revision 1385820608); GBIF occurrence counts (taxon 2384402)	water, habitats, regions, diet, about	methods, baits	-	-
+Semotilus atromaculatus	Creek chub	yes	English Wikipedia "Semotilus atromaculatus" (revision 1365792405); GBIF occurrence counts (taxon 2360481)	water, regions, about	methods, baits, diet	habitats: river added (article: small and medium rivers and streams)	-
+Seriola dumerili	Greater amberjack	yes	English Wikipedia "Greater amberjack" (revision 1378480671); GBIF occurrence counts (taxon 5961696)	water, habitats, methods, diet, about	baits	regions: south-america added (article: south as far as Brazil; GBIF 83 records)	-
+Seriola hippos	Samsonfish	partly	English Wikipedia "Samson fish" (revision 1315226950); GBIF occurrence counts (taxon 5961706)	regions	water, habitats, methods, baits, diet, about	-	-
+Seriola lalandi	Yellowtail amberjack	yes	English Wikipedia "Yellowtail amberjack" (revision 1379070031); GBIF occurrence counts (taxon 5961708)	water, habitats, diet, about	methods, baits	-	regions: the article says genetic work limits the species proper to the Southern Hemisphere, but is not consistent; the broad range is kept and left for a decision
+Seriola quinqueradiata	Japanese amberjack	yes	English Wikipedia "Japanese amberjack" (revision 1386250089); GBIF occurrence counts (taxon 5961724)	water, regions, about	habitats, methods, baits, diet	-	-
+Seriola rivoliana	Almaco jack	yes	English Wikipedia "Longfin yellowtail" (revision 1367802625); GBIF occurrence counts (taxon 5961682)	water, habitats, diet, about	methods, baits	regions: europe added (article: Madeira and mainland Portugal; GBIF 299 European records)	-
+Serranochromis angusticeps	Thinface largemouth	partly	English Wikipedia "Serranochromis angusticeps" (revision 1330646381); GBIF occurrence counts (taxon 2369975)	water, regions, diet, about	habitats, methods, baits	-	-
+Serranochromis robustus	Nembwe	partly	English Wikipedia "Serranochromis robustus" (revision 1318485715); GBIF occurrence counts (taxon 4285703)	water, regions, diet, about	habitats, methods, baits	-	-
+Serranus cabrilla	Comber	yes	English Wikipedia "Comber (fish)" (revision 1388822968); GBIF occurrence counts (taxon 2388710)	water, habitats, diet, about	methods, baits	regions: indian added (article: Cape of Good Hope to KwaZulu-Natal, south-western Indian Ocean)	-
+Serrasalmus rhombeus	Redeye piranha	yes	English Wikipedia "Redeye piranha" (revision 1387143546); GBIF occurrence counts (taxon 2354124)	water, habitats, regions, about	methods, baits	diet: insects and fruit added (article: an opportunistic omnivore)	-
+Sillaginodes punctatus	King George whiting	yes	English Wikipedia "King George whiting" (revision 1390224130); GBIF occurrence counts (taxon 2391982)	habitats, regions, baits, diet, about	methods	water: brackish added (article: tidal bays, estuaries and creeks; estuary was already a habitat)	-
+Sillago ciliata	Sand whiting	yes	English Wikipedia "Sand whiting" (revision 1386244682); GBIF occurrence counts (taxon 8231523)	water, habitats, regions, diet, about	methods, baits	-	-
+Sillago japonica	Japanese sillago	yes	English Wikipedia "Japanese whiting" (revision 1314918266); GBIF occurrence counts (taxon 2391948)	water, habitats, regions, methods, diet, about	baits	-	-
+Silurus asotus	Amur catfish	yes	English Wikipedia "Amur catfish" (revision 1387131703); GBIF occurrence counts (taxon 2337594)	water, habitats, regions, diet, about	methods, baits	-	-
+Silurus glanis	Wels catfish	yes	English Wikipedia "Wels catfish" (revision 1387912445); GBIF occurrence counts (taxon 2337607)	water, habitats, regions, diet, about	methods, baits	-	-
+Siniperca chuatsi	Mandarin fish	yes	English Wikipedia "Siniperca chuatsi" (revision 1386118838); GBIF occurrence counts (taxon 2380448)	water, habitats, regions, diet, about	methods, baits	-	-
+Solea solea	Common sole	yes	English Wikipedia "Common sole" (revision 1387706878); GBIF occurrence counts (taxon 5214139)	water, habitats, regions, diet, about	methods, baits	-	-
+Sparodon durbanensis	White musselcracker	yes	English Wikipedia "Sparodon" (revision 1328266349); GBIF occurrence counts (taxon 2392315)	water, habitats, diet, about	methods, baits	regions: atlantic added (article: south-east Atlantic; GBIF 71 Namibian records)	-
+Sparus aurata	Gilthead bream	yes	English Wikipedia "Gilt-head bream" (revision 1387172717); GBIF occurrence counts (taxon 2392508)	water, habitats, regions, diet, about	methods, baits	-	-
+Sphyraena argentea	Pacific barracuda	yes	English Wikipedia "Pacific barracuda" (revision 1362847354); GBIF occurrence counts (taxon 2394265)	habitats, regions, diet, about	methods, baits	-	water: young sometimes in brackish shallows (article); not added
+Sphyraena barracuda	Great barracuda	yes	English Wikipedia "Great barracuda" (revision 1387588200); GBIF occurrence counts (taxon 9784990)	water, habitats, regions, about	methods, baits, diet	-	-
+Sphyraena sphyraena	European barracuda	yes	English Wikipedia "Sphyraena sphyraena" (revision 1387347360); GBIF occurrence counts (taxon 2394271)	water, habitats, regions, diet, about	methods, baits	-	-
+Sphyraena viridensis	Yellowmouth barracuda	yes	English Wikipedia "Sphyraena viridensis" (revision 1367899147); GBIF occurrence counts (taxon 2394222)	water, habitats, regions, about	methods, baits, diet	-	-
+Spondyliosoma cantharus	Black sea bream	yes	English Wikipedia "Black seabream" (revision 1387141070); GBIF occurrence counts (taxon 2392356)	water, habitats, regions, diet, about	methods, baits	-	-
+Squalius cephalus	Chub	yes	English Wikipedia "Squalius cephalus" (revision 1388203926); GBIF occurrence counts (taxon 2365685)	water, regions, diet, about	methods, baits	habitats: lake added (article: canals, lakes and still waters too)	-
+Squalus acanthias	Spurdog	yes	English Wikipedia "Spiny dogfish" (revision 1390661093); GBIF occurrence counts (taxon 5216368)	water, diet, about	methods, baits	regions: africa, south-america and oceania added (article: most temperate seas of the world; GBIF 22,159 records from Oceania, 12,868 from South America, 1,119 from Africa)	habitats: also inshore (article); not added
+Squalus suckleyi	Pacific spiny dogfish	yes	English Wikipedia "Pacific spiny dogfish" (revision 1390658464); GBIF occurrence counts (taxon 5216380)	habitats, regions, diet, about	methods, baits	-	water: tolerates brackish water (article); not added
+Stenodus leucichthys	Inconnu	yes	English Wikipedia "Stenodus leucichthys" (revision 1390661322); GBIF occurrence counts (taxon 2351343)	water, habitats, diet	methods, baits	-	name, regions and about: the article keeps this name for the Caspian fish only and gives the Arctic and North American sheefish, which the entry describes, to Stenodus nelma (sometimes treated as a subspecies). Changing the scientific name would change the fish's id in the game, so nothing is changed; left for a decision
+Stenotomus chrysops	Scup	yes	English Wikipedia "Scup" (revision 1387347169); GBIF occurrence counts (taxon 2392447)	water, habitats, regions, baits, diet, about	methods	-	-
+Symphodus melops	Corkwing wrasse	yes	English Wikipedia "Corkwing wrasse" (revision 1387132678); GBIF occurrence counts (taxon 2383978)	water, habitats, regions, about	methods, baits, diet	-	-
+Tandanus tandanus	Eel-tailed catfish	yes	English Wikipedia "Eel-tailed catfish" (revision 1368855504); GBIF occurrence counts (taxon 2341877)	water, habitats, regions, diet, about	methods, baits	-	-
+Tautoga onitis	Tautog	yes	English Wikipedia "Tautog" (revision 1387166152); GBIF occurrence counts (taxon 2383615)	water, habitats, regions, baits, diet, about	methods	-	-
+Tautogolabrus adspersus	Cunner	yes	English Wikipedia "Cunner" (revision 1386238216); GBIF occurrence counts (taxon 2382945)	water, habitats, regions, about	methods, baits, diet	-	-
+Thunnus alalunga	Albacore	yes	English Wikipedia "Albacore" (revision 1390639448); GBIF occurrence counts (taxon 9694948)	water, habitats, regions, diet, about	methods, baits	-	-
+Thunnus albacares	Yellowfin tuna	yes	English Wikipedia "Yellowfin tuna" (revision 1389122630); GBIF occurrence counts (taxon 2374013)	water, habitats, regions, diet, about	methods, baits	-	-
+Thunnus atlanticus	Blackfin tuna	yes	English Wikipedia "Blackfin tuna" (revision 1332265880); GBIF occurrence counts (taxon 2373969)	water, habitats, regions, methods, baits, diet	-	about: "dark finlets tinged with yellow" corrected (article: brownish finlets with white edges)	-
+Thunnus maccoyii	Southern bluefin tuna	yes	English Wikipedia "Southern bluefin tuna" (revision 1391722436); GBIF occurrence counts (taxon 2373941)	water, habitats, regions, diet, about	methods, baits	-	-
+Thunnus obesus	Bigeye tuna	yes	English Wikipedia "Bigeye tuna" (revision 1390640897); GBIF occurrence counts (taxon 2373996)	water, habitats, diet, about	methods, baits	-	regions: Europe suggested from GBIF (Portugal, with the Azores and Madeira); the article names no European coast, kept
+Thunnus orientalis	Pacific bluefin tuna	yes	English Wikipedia "Pacific bluefin tuna" (revision 1392109471); GBIF occurrence counts (taxon 2374058)	water, habitats, regions, diet	methods, baits	about: recovery added (article: a later assessment found the stock no longer overfished)	-
+Thunnus thynnus	Atlantic bluefin tuna	yes	English Wikipedia "Atlantic bluefin tuna" (revision 1390408977); GBIF occurrence counts (taxon 2373980)	water, habitats, regions, diet, about	methods, baits	-	-
+Thunnus tonggol	Longtail tuna	partly	English Wikipedia "Thunnus tonggol" (revision 1332265911); GBIF occurrence counts (taxon 2373933)	water, regions, about	habitats, methods, baits, diet	-	-
+Thymallus arcticus	Arctic grayling	yes	English Wikipedia "Arctic grayling" (revision 1391722855); GBIF occurrence counts (taxon 5711974)	water, habitats, diet, about	methods, baits	regions: europe added (article: tributaries of the Pechora in European Russia)	-
+Thymallus thymallus	Grayling	yes	English Wikipedia "Thymallus thymallus" (revision 1387347541); GBIF occurrence counts (taxon 5203999)	water, methods, baits, about	diet	regions: asia removed (article: Britain and France to the Urals; GBIF has 1 Asian record of 62,714); habitats: lake added (article: also in lakes)	-
+Thyrsites atun	Snoek	yes	English Wikipedia "Leionura atun" (revision 1367838542); GBIF occurrence counts (taxon 2397805)	water, habitats, diet, about	methods, baits	regions: southern removed (article: temperate coasts of the Southern Hemisphere, in mild water; nothing in the Southern Ocean)	-
+Tinca tinca	Tench	yes	English Wikipedia "Tench" (revision 1387144458); GBIF occurrence counts (taxon 2362524)	habitats, methods, baits, diet, about	-	water: brackish added (article: a fresh- and brackish-water fish); regions: +north-america added (USGS: exotic in the United States; GBIF 1,461 records)	-
+Tor khudree	Deccan mahseer	yes	English Wikipedia "Tor khudree" (revision 1358127632); GBIF occurrence counts (taxon 2364516)	water, regions, diet, about	methods, baits	habitats: stream and lake added (article: rivers and reservoirs, the largest in rocky streams)	-
+Tor putitora	Golden mahseer	yes	English Wikipedia "Tor putitora" (revision 1387852747); GBIF occurrence counts (taxon 2364530)	water, about	methods, baits, diet	habitats: stream and lake added (article: rapid streams, river pools and lakes)	regions: escaped into the Sepik in Papua New Guinea (article); establishment not shown, not added
+Tor tambroides	Malaysian mahseer	yes	English Wikipedia "Tor tambroides" (revision 1346139917); GBIF occurrence counts (taxon 2364503)	water, habitats, regions, diet, about	methods, baits	-	-
+Toxotes chatareus	Seven-spot archerfish	yes	English Wikipedia "Toxotes chatareus" (revision 1381500174); GBIF occurrence counts (taxon 2382430)	water, habitats, regions, diet, about	methods, baits	-	-
+Toxotes jaculatrix	Banded archerfish	yes	English Wikipedia "Banded archerfish" (revision 1349375341); GBIF occurrence counts (taxon 2382436)	water, habitats, regions, diet, about	methods, baits	-	-
+Trachinotus carolinus	Florida pompano	yes	English Wikipedia "Florida pompano" (revision 1390645566); GBIF occurrence counts (taxon 5210681)	water, habitats, regions, methods, baits, diet, about	-	-	-
+Trachinotus falcatus	Permit	yes	English Wikipedia "Permit (fish)" (revision 1390426176); GBIF occurrence counts (taxon 9819074)	habitats, regions, diet, about	methods, baits	water: brackish added (article: some brackish areas)	-
+Trachinotus ovatus	Pompano	yes	English Wikipedia "Trachinotus ovatus" (revision 1387144526); GBIF occurrence counts (taxon 5210674)	habitats, regions, diet, about	methods, baits	water: brackish added (article: sometimes in lagoons and estuaries)	-
+Trachinus draco	Greater weever	yes	English Wikipedia "Greater weever" (revision 1387133741); GBIF occurrence counts (taxon 2386475)	water, habitats, regions, diet, about	methods, baits	-	-
+Trachurus japonicus	Japanese jack mackerel	yes	English Wikipedia "Japanese jack mackerel" (revision 1360694248); GBIF occurrence counts (taxon 5210503)	water, habitats, regions, diet, about	methods, baits	-	-
+Trachurus trachurus	Atlantic horse mackerel	yes	English Wikipedia "Atlantic horse mackerel" (revision 1390004984); GBIF occurrence counts (taxon 5210473)	water, habitats, regions, about	methods, baits, diet	-	-
+Triakis semifasciata	Leopard shark	yes	English Wikipedia "Leopard shark" (revision 1389468621); GBIF occurrence counts (taxon 2418369)	water, habitats, regions, diet, about	methods, baits	-	-
+Tribolodon hakonensis	Japanese dace	partly	English Wikipedia "Big-scaled redfin" (revision 1320563261); GBIF occurrence counts (taxon 5205566)	regions, methods, baits, about	water, habitats, diet	-	-
+Trisopterus luscus	Pouting	yes	English Wikipedia "Trisopterus luscus" (revision 1387166173); GBIF occurrence counts (taxon 2415916)	water, habitats, regions, about	methods, baits	diet: worms and shellfish added (article)	-
+Trisopterus minutus	Poor cod	yes	English Wikipedia "Poor cod" (revision 1387346869); GBIF occurrence counts (taxon 2415906)	water, diet	methods, baits	regions: mediterranean removed (article: Norway to Portugal and Atlantic Morocco only); about: "over rough ground" corrected (article: small shoals over muddy or sandy bottoms)	habitats: reef questioned (article: muddy or sandy bottoms); kept
+Umbrina cirrosa	Shi drum	yes	English Wikipedia "Umbrina cirrosa" (revision 1387347623); GBIF occurrence counts (taxon 2399669)	water, habitats, regions, diet	methods, baits	-	about: "wavy golden lines" doubted (article: dark lines along the back; description cut short); kept
+Vimba vimba	Vimba bream	yes	English Wikipedia "Vimba vimba" (revision 1387144707); GBIF occurrence counts (taxon 2360504)	water, regions, diet, about	methods, baits	habitats: estuary and lake added (article: largely in brackish water, estuaries, and some larger lakes)	-
+Wallago attu	Wallago	yes	English Wikipedia "Wallago attu" (revision 1365309118); GBIF occurrence counts (taxon 2337824)	water, habitats, regions, diet, about	methods, baits	-	-
+Xiphias gladius	Swordfish	yes	English Wikipedia "Swordfish" (revision 1391435463); GBIF occurrence counts (taxon 2397850)	water, habitats, regions, methods, about	baits, diet	-	-
+Zeus faber	John Dory	yes	English Wikipedia "John Dory" (revision 1392366801); GBIF occurrence counts (taxon 7744449)	water, habitats, regions, diet, about	methods, baits	-	-
+Zungaro zungaro	Jaú	yes	English Wikipedia "Gilded catfish" (revision 1389249822); GBIF occurrence counts (taxon 2338770)	water, habitats, regions, diet, about	methods, baits	-	-
