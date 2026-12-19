@@ -58,6 +58,11 @@ GitHub repository's latest release).
 
 ## Making a release
 
+Before building, on the commit being released: the checks in
+[CONTRIBUTING.md](../../CONTRIBUTING.md#checks) have passed, with the unit suites run in
+strict mode (`OUTPOST_TEST_STRICT=1`, so that nothing needed was skipped), and
+`pnpm audit --prod --audit-level=high` reports nothing.
+
 ```sh
 docker buildx build --platform linux/arm64 -t outpost:0.2.0 --load .
 docker save outpost:0.2.0 | gzip > image.tar.gz

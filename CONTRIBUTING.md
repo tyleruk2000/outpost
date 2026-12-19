@@ -45,8 +45,17 @@ collections need `kiwix-serve`, with `OUTPOST_KIWIX_BIN` set to its path.
 
 ## Checks
 
-There is no build service: run every check yourself, from the repository root, in this
-order (`pnpm e2e` tests the app `build-app.mjs` has just written):
+**What runs by itself.** On every pull request and every push to `main`, GitHub Actions
+(`.github/workflows/ci.yml`) runs lint, typecheck, catalogue validation, `pnpm check:links`,
+the two Raspberry Pi script checks, `pnpm audit --prod --audit-level=high`, and the server
+and web unit suites in four shards each, in strict mode (below). Dependabot's pull requests
+get the same checks.
+
+**What does not, yet.** The packaged app and the browser tests (`build-app.mjs`, `pnpm e2e`),
+the Docker image builds and the WebKit (iPhone) specs run on nobody's machine but yours.
+Run them before a change that could touch them, and run the rest before you push rather
+than waiting to be told. From the repository root, in this order (`pnpm e2e` tests the app
+`build-app.mjs` has just written):
 
 ```bash
 pnpm lint                              # Biome; `pnpm format` fixes
@@ -60,6 +69,7 @@ pnpm check:pi:helpers                  # the Pi's root helpers, as root in a Deb
 node scripts/build-app.mjs
 pnpm --filter @outpost/e2e exec playwright install chromium   # once
 pnpm e2e                               # the packaged app, internet blocked
+pnpm audit --prod --audit-level=high   # known advisories in the packages that ship (asks the registry)
 ```
 
 One server test file: `cd apps/server && pnpm exec vitest run test/search.test.ts`. The

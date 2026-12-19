@@ -7,7 +7,20 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+  # The runtime image (Dockerfile) and the streets service's (docker/valhalla/Dockerfile).
   - package-ecosystem: docker
+    directories:
+      - /
+      - /docker/valhalla
+    schedule:
+      interval: monthly
+  # Images named in compose.yaml (kiwix-serve).
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+  # The actions the workflows in .github/workflows use.
+  - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly

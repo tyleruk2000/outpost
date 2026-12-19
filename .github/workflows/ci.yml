@@ -1,0 +1,129 @@
+# Checks on every pull request and on every push to main.
+#
+# What runs: lint, typecheck, catalogue validation, the link checker, the Raspberry Pi
+# scripts' own tests, `pnpm audit` for the packages that ship, and the server and web unit
+# suites, each cut into four shards.
+#
+# The suites run in strict mode (OUTPOST_TEST_STRICT=1, apps/server/test/gates.ts): a test
+# that needs VOACAP's coefficients, the embedding model, openssl, curl, bash or gpg FAILS
+# when the thing is missing, where on a developer's machine it would be skipped and counted.
+# The two sets of data are fetched once in a set-up step and kept in the cache. No test
+# reaches the internet: only the set-up steps (installing packages, fetching that data,
+# pulling the Debian image for the Pi helpers' check) do.
+#
+# Not here yet: the packaged app and the end-to-end suite, Docker builds for both
+# architectures, and WebKit on macOS (docs/audit/README.md, TM-1 stage 3).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  OUTPOST_TEST_STRICT: "1"
+
+jobs:
+  checks:
+    name: Lint, typecheck, catalogue, links, Pi scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Lint
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Catalogue manifests
+        run: pnpm catalog:validate
+      - name: Links in the README and docs
+        run: pnpm check:links
+      - name: One instructions file for agents (CLAUDE.md is a link to AGENTS.md)
+        run: test "$(readlink CLAUDE.md)" = "AGENTS.md"
+      - name: Raspberry Pi scripts
+        run: pnpm check:pi
+      - name: Raspberry Pi root helpers, in a Debian container
+        run: pnpm check:pi:helpers
+
+  audit:
+    name: Advisories in the packages that ship
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod --audit-level=high
+
+  server:
+    name: Server tests (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: VOACAP's coefficients, from the cache
+        id: voacap
+        uses: actions/cache@v4
+        with:
+          path: engines/voacap/.cache
+          key: voacap-${{ hashFiles('engines/voacap/coefficients.json') }}
+      - name: Fetch VOACAP's coefficients
+        if: steps.voacap.outputs.cache-hit != 'true'
+        run: node scripts/fetch-voacap-data.mjs --cache
+      - name: The embedding model, from the cache
+        id: model
+        uses: actions/cache@v4
+        with:
+          path: apps/server/models
+          key: embedding-model-${{ hashFiles('apps/server/src/modules/semantic/built-in-model.json', 'scripts/fetch-embedding-model.mjs') }}
+      - name: Fetch the embedding model
+        if: steps.model.outputs.cache-hit != 'true'
+        run: node scripts/fetch-embedding-model.mjs
+      - name: Server tests, strict
+        run: pnpm --filter @outpost/server exec vitest run --shard=${{ matrix.shard }}/4
+
+  web:
+    name: Web tests (${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Web tests, strict
+        run: pnpm --filter @outpost/web exec vitest run --shard=${{ matrix.shard }}/4
