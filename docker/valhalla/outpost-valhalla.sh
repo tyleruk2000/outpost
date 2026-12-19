@@ -11,7 +11,9 @@
 #   request.json   written by Outpost, one of
 #                  {"id": "...", "name": "United Kingdom", "extracts": ["/storage/internal/…/great-britain.osm.pbf", …],
 #                   "regions": [{"regionId", "name", "country", "dataDate"}, …],   optional, copied into tileset.json
-#                   "work": "/storage/usb-ssd/outpost-streets-work"}                 optional, see below
+#                   "work": "/storage/usb-ssd/outpost-streets-work",                 optional, see below
+#                   "elevation": "home" | "work",                                    optional, see below
+#                   "hills": {"terrain": ["Great Britain (terrain)"]}}               optional, copied into tileset.json
 #                  {"id": "...", "name": "United Kingdom", "import": "/storage/internal/…/streets-2026-11-23.tar"}
 #                  {"id": "...", "remove": true}   stops serving and deletes the streets in use
 #                  Taken once: it is renamed to last-request.json when work starts. "id" is
@@ -24,6 +26,13 @@
 #                  in that folder instead of /tiles/work: a USB SSD rather than an SD card. Its
 #                  last part must be "outpost-streets-work" (it is deleted afterwards), and the
 #                  storage it is on must be mounted read-write in this service.
+#                  "elevation" says Outpost has made heights for this build from its own installed terrain
+#                  (.hgt files, one a square of a degree, as Valhalla reads them): "home" in /tiles/elevation,
+#                  "work" in the "work" folder's elevation folder. The streets are then built with them
+#                  (each street knows how steep it is), and tileset.json says so ("hills"). The folder is
+#                  removed when the build ends, however it ends; the streets are served without it. Nothing
+#                  is ever fetched for heights: no address for them is configured, and without "elevation"
+#                  the streets are built without heights, as before.
 #   cancel         the id of the build to stop (the tiles in use stay); one naming another id
 #                  is left over and stops nothing (an empty one, from an older Outpost, stops
 #                  whatever is building). Looked for before each step, every 5 s during one,
@@ -37,7 +46,8 @@
 #                  that could be). "ready" with stage "cancel-too-late": a cancel came once the
 #                  swap had begun, and the new streets are in use.
 #   current/       tiles.tar, valhalla.json, tileset.json: what is served
-#                  tileset.json: {"name", "extracts": [{"file", "bytes"}], "builtAt", "tarBytes", "valhalla", "regions"}
+#                  tileset.json: {"name", "extracts": [{"file", "bytes"}], "builtAt", "tarBytes", "valhalla", "regions",
+#                                 "hills": {"terrain": [...], "squares": 61} or null}
 #
 # A build works in /tiles/work and replaces current/ only when it has finished; a failed
 # or stopped build leaves the tiles in use as they were, and its work folders (here, and
@@ -133,20 +143,22 @@ keep_serving() {
   fi
 }
 
-# write_config DIR: a Valhalla configuration reading DIR/tiles.tar, with nothing fetched:
-# no timezones, no elevation, no traffic. Reachable areas go up to 8 hours on foot, so the
+# write_config DIR [HEIGHTS]: a Valhalla configuration reading DIR/tiles.tar, with nothing fetched:
+# no timezones, no traffic, and no heights but those in the folder HEIGHTS, which Outpost made from
+# its own terrain for a build (none when serving, and none without it: no address to fetch heights
+# from is ever configured). Reachable areas go up to 8 hours on foot, so the
 # longest isochrone allowed is 480 minutes (Valhalla's default is 120), at most 4 at once
 # (Outpost asks for 3). Written again every time the service starts, so a rebuilt image
 # takes it up over the tiles already built.
 write_config() {
-  local dir="$1"
+  local dir="$1" heights="${2:-}"
   valhalla_build_config \
     --mjolnir-tile-dir "$dir/tiles" \
     --mjolnir-tile-extract "$dir/tiles.tar" \
     --mjolnir-admin "$dir/admins.sqlite" \
     --mjolnir-timezone "$dir/no-timezones.sqlite" \
     --mjolnir-traffic-extract "" \
-    --additional-data-elevation "" \
+    --additional-data-elevation "$heights" \
     --mjolnir-concurrency "$BUILD_THREADS" \
     --httpd-service-listen "tcp://*:$PORT" \
     --httpd-service-loopback "ipc:///tmp/loopback" \
@@ -213,7 +225,9 @@ run_stage() {
   fi
 }
 
-# build OUT NAME PBF...: tiles.tar, valhalla.json and tileset.json in OUT.
+# build OUT NAME PBF...: tiles.tar, valhalla.json and tileset.json in OUT. With ELEVATION_DIR set
+# (a folder of .hgt files Outpost made), the streets are built with those heights.
+ELEVATION_DIR=""
 build() {
   local out="$1" name="$2"
   shift 2
@@ -234,7 +248,8 @@ build() {
     REASON="Not enough free space: building needs about $((need / 1000000000 + 1)) GB, and $((free / 1000000000)) GB is free."
     return 1
   fi
-  write_config "$out"
+  write_config "$out" "$ELEVATION_DIR"
+  if [ -n "$ELEVATION_DIR" ]; then log "building with heights from $ELEVATION_DIR"; fi
   local pbf="${extracts[0]}"
   if [ "${#extracts[@]}" -gt 1 ]; then
     pbf="$out/joined.osm.pbf"
@@ -244,14 +259,26 @@ build() {
   run_stage "$out" tiles "Building streets (the long part)" valhalla_build_tiles -c "$out/valhalla.json" "$pbf" || return 1
   run_stage "$out" extract "Packing tiles" valhalla_build_extract -c "$out/valhalla.json" --overwrite || return 1
   rm -rf "$out/tiles" "$out/joined.osm.pbf" "$out/admins.sqlite"
-  NAME="$name" OUT="$out" REQUEST="${REQUEST_FILE:-}" python3 - "${extracts[@]}" <<'EOF'
+  NAME="$name" OUT="$out" REQUEST="${REQUEST_FILE:-}" ELEVATION="$ELEVATION_DIR" python3 - "${extracts[@]}" <<'EOF'
 import json, os, sys, time
 out = os.environ["OUT"]
 regions = []
+said = {}
 try:
-    regions = json.load(open(os.environ["REQUEST"])).get("regions") or []
+    request = json.load(open(os.environ["REQUEST"]))
+    regions = request.get("regions") or []
+    said = request.get("hills") or {}
 except (OSError, ValueError, KeyError, AttributeError):
     pass
+# Hills: only when the streets were built with heights, and counted from the files that were there.
+hills = None
+elevation = os.environ.get("ELEVATION", "")
+if elevation:
+    squares = sum(1 for _, _, files in os.walk(elevation) for f in files if f.endswith(".hgt"))
+    terrain = said.get("terrain") if isinstance(said, dict) else None
+    terrain = [t[:200] for t in terrain if isinstance(t, str)][:50] if isinstance(terrain, list) else []
+    if squares > 0:
+        hills = {"terrain": terrain, "squares": squares}
 tileset = {
     "name": os.environ["NAME"],
     "extracts": [{"file": os.path.basename(p), "bytes": os.path.getsize(p)} for p in sys.argv[1:]],
@@ -259,6 +286,7 @@ tileset = {
     "tarBytes": os.path.getsize(os.path.join(out, "tiles.tar")),
     "valhalla": "3.9.3",
     "regions": regions if isinstance(regions, list) else [],
+    "hills": hills,
 }
 with open(os.path.join(out, "tileset.json"), "w") as f:
     json.dump(tileset, f, indent=1)
@@ -334,7 +362,10 @@ name = " ".join(control.sub(" ", name).split())[:400] if isinstance(name, str) e
 extracts = r.get("extracts") or []
 if not isinstance(extracts, list) or any(not isinstance(p, str) or not p or control.search(p) for p in extracts):
     raise ValueError("extracts")
-fields = [rid, name or "Streets", text("import"), text("work"), "yes" if r.get("remove") is True else ""] + extracts
+elevation = r.get("elevation")
+if elevation is not None and elevation not in ("home", "work"):
+    raise ValueError("elevation")
+fields = [rid, name or "Streets", text("import"), text("work"), "yes" if r.get("remove") is True else "", elevation or ""] + extracts
 with open(sys.argv[2], "w") as f:
     f.write("".join(field + "\0" for field in fields))
 EOF
@@ -352,8 +383,8 @@ EOF
   local field
   while IFS= read -r -d '' field; do fields+=("$field"); done <"$fields_file"
   rm -f "$fields_file"
-  local id="${fields[0]}" name="${fields[1]}" import_from="${fields[2]}" work_from="${fields[3]}" remove="${fields[4]}"
-  local -a extracts=("${fields[@]:5}")
+  local id="${fields[0]}" name="${fields[1]}" import_from="${fields[2]}" work_from="${fields[3]}" remove="${fields[4]}" elevation="${fields[5]}"
+  local -a extracts=("${fields[@]:6}")
   STATUS_ID="$id" STATUS_NAME="$name" STATUS_STARTED=$(now_ms) STATUS_FINISHED=null
   if [ -n "$left_cancel" ] && [ "$left_cancel" != "$id" ]; then rm -f "$HOME_DIR/cancel"; fi
   if [ "$remove" = "yes" ]; then
@@ -384,12 +415,34 @@ EOF
     fi
   fi
   rm -rf "$work"
+  # Heights Outpost made for this build: only ever its own folder, here or in the work folder on another disk.
+  # heights-in-use names it from now until it is removed, so that a restart part of the way through removes it too.
+  local heights=""
+  if [ -z "$import_from" ]; then
+    if [ "$elevation" = "home" ]; then heights="$HOME_DIR/elevation"; fi
+    if [ "$elevation" = "work" ] && [ -n "$work_from" ] && [ "$(basename "$work_from")" = "outpost-streets-work" ]; then heights="$work_from/elevation"; fi
+    if [ -n "$elevation" ] && [ -z "$heights" ]; then
+      ok=false
+      REASON="The heights for hills were asked for in a work folder that was not given."
+    elif [ -n "$heights" ]; then
+      printf %s "$heights" >"$HOME_DIR/heights-in-use" 2>/dev/null || true
+      if $ok && [ ! -r "$heights/heights.json" ]; then
+        ok=false
+        REASON="The heights for hills were not found where Outpost made them. The walking and cycling in use are as they were. Try again: they are made afresh."
+      fi
+    fi
+  fi
   if $ok; then
     if [ -n "$import_from" ]; then
       import_tar "$work" "$name" "$import_from" || ok=false
     else
-      REQUEST_FILE="$HOME_DIR/last-request.json" build "$work" "$name" "${extracts[@]}" || ok=false
+      ELEVATION_DIR="$heights" REQUEST_FILE="$HOME_DIR/last-request.json" build "$work" "$name" "${extracts[@]}" || ok=false
     fi
+  fi
+  # The heights have done their work, or the build has failed or been stopped: removed either way.
+  if [ -n "$heights" ]; then
+    rm -rf "$heights"
+    rm -f "$HOME_DIR/heights-in-use"
   fi
   # Built on another disk: bring the finished streets onto the streets' volume before the swap,
   # when there is room for them there. The copy's log stays on the other disk, which has room.
@@ -463,6 +516,13 @@ w = json.load(open(sys.argv[1])).get("work")
 print(w if isinstance(w, str) and "\n" not in w else "")
 ' "$HOME_DIR/last-request.json" 2>/dev/null || true)
   if [ -n "$work_from" ] && [ "$(basename "$work_from")" = "outpost-streets-work" ]; then rm -rf "$work_from/build"; fi
+  # The heights of a build cut short: the folder it had taken, only one called elevation, here or in such a work folder.
+  local heights
+  heights=$(head -c 4000 "$HOME_DIR/heights-in-use" 2>/dev/null || true)
+  if [ "$heights" = "$HOME_DIR/elevation" ] || { [ "$(basename "$heights")" = "elevation" ] && [ "$(basename "$(dirname "$heights")")" = "outpost-streets-work" ]; }; then
+    rm -rf "$heights"
+  fi
+  rm -f "$HOME_DIR/heights-in-use"
   # A swap cut short: previous/ is the last complete set.
   if [ ! -d "$HOME_DIR/current" ] && [ -d "$HOME_DIR/previous" ]; then mv "$HOME_DIR/previous" "$HOME_DIR/current"; fi
 }

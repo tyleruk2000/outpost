@@ -104,7 +104,9 @@ bash.describe("the streets sidecar taking a request", () => {
     // Writes a configuration; for serving the new streets (after the swap), a cancel arrives then, if asked.
     put(
       "valhalla_build_config",
-      'case "$2" in */current/tiles) if [ -n "$CANCEL_AT_SERVE" ]; then printf %s "$CANCEL_AT_SERVE" > "$VALHALLA_HOME/cancel"; fi ;; esac\necho \'{}\'',
+      // Every configuration asked for is written down, one option to a "|", to see where heights were read from.
+      '(IFS="|"; echo "$*") >> "$VALHALLA_HOME/config.log"\n' +
+        'case "$2" in */current/tiles) if [ -n "$CANCEL_AT_SERVE" ]; then printf %s "$CANCEL_AT_SERVE" > "$VALHALLA_HOME/cancel"; fi ;; esac\necho \'{}\'',
     );
     // Making the streets' own work folder finds the disk full, when asked.
     put(
@@ -130,7 +132,7 @@ bash.describe("the streets sidecar taking a request", () => {
     // The script runs in a Linux container with GNU's stat and df. Where those are not GNU's (macOS),
     // stand-ins answer the two questions it asks them in GNU's words: a file's size, and the space free (plenty).
     if (!GNU_STAT_AND_DF) {
-      put("stat", 'if [ "$1" = -c ] && [ "$2" = %s ]; then exec wc -c < "$3" | tr -d " "; fi\nexec /usr/bin/stat "$@"');
+      put("stat", 'if [ "$1" = -c ] && [ "$2" = %s ]; then wc -c < "$3" | tr -d " "; exit 0; fi\nexec /usr/bin/stat "$@"');
       put("df", 'if [ "$1" = -B1 ] && [ "$2" = --output=avail ]; then echo Avail; echo 1000000000000; exit 0; fi\nexec /bin/df "$@"');
     }
     return dir;
@@ -274,6 +276,109 @@ bash.describe("the streets sidecar taking a request", () => {
     fs.writeFileSync(path.join(dir, "last-request.json"), JSON.stringify({ id: "job11", work: other }));
     run(dir, "clean_up_after_restart");
     expect(fs.existsSync(path.join(other, "build"))).toBe(true);
+  });
+
+  /** Heights as Outpost leaves them for a build: a marker and one square's file (its content does not matter here). */
+  function heightsIn(dir: string) {
+    fs.mkdirSync(path.join(dir, "N51"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "N51", "N51E000.hgt"), "heights");
+    fs.writeFileSync(path.join(dir, "heights.json"), JSON.stringify({ key: "k", written: ["N51/N51E000.hgt"], skipped: 0 }));
+  }
+  /** The heights folder each configuration was written with: the build's, then the one the new streets are served with. */
+  const heightsConfigured = (dir: string) =>
+    fs
+      .readFileSync(path.join(dir, "config.log"), "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => {
+        const options = line.split("|");
+        return options[options.indexOf("--additional-data-elevation") + 1];
+      });
+
+  it("builds with the heights Outpost made, says so in the tileset, removes them and serves without them", () => {
+    const { dir, pbf } = home();
+    const heights = path.join(dir, "elevation");
+    heightsIn(heights);
+    ask(dir, { id: "hills1", name: "Kent", extracts: [pbf], elevation: "home", hills: { terrain: ["Kent (terrain)"], squares: 99 } });
+    run(dir, "handle_request; stop_service");
+    expect(statusOf(dir)).toMatchObject({ state: "ready", id: "hills1" });
+    // Built with the heights; served with none. No option names an address to fetch heights from.
+    expect(heightsConfigured(dir)).toEqual([heights, ""]);
+    expect(fs.readFileSync(path.join(dir, "config.log"), "utf8")).not.toMatch(/elevation-url|elevation_url|https?:/);
+    // The squares are counted from the files that were there, not taken from the request.
+    expect(statusOf(dir).current.hills).toEqual({ terrain: ["Kent (terrain)"], squares: 1 });
+    expect(fs.existsSync(heights)).toBe(false);
+    expect(fs.existsSync(path.join(dir, "heights-in-use"))).toBe(false);
+  });
+
+  it("builds without heights exactly as before when none are named, and says the streets have no hills", () => {
+    const { dir, pbf } = home();
+    // A folder that happens to be there is not read unless the request names it.
+    heightsIn(path.join(dir, "elevation"));
+    ask(dir, { id: "flat1", name: "Kent", extracts: [pbf] });
+    run(dir, "handle_request; stop_service");
+    expect(heightsConfigured(dir)).toEqual(["", ""]);
+    expect(statusOf(dir).current.hills).toBeNull();
+    expect(fs.existsSync(path.join(dir, "elevation"))).toBe(true);
+  });
+
+  it("reads heights from the work folder on another disk, and removes them there", () => {
+    const { dir, pbf } = home();
+    const work = path.join(tempDir("outpost-sidecar-usb-"), "outpost-streets-work");
+    heightsIn(path.join(work, "elevation"));
+    ask(dir, { id: "hills2", name: "Kent", extracts: [pbf], work, elevation: "work", hills: { terrain: ["A", "B"] } });
+    run(dir, "handle_request; stop_service");
+    expect(statusOf(dir)).toMatchObject({ state: "ready", id: "hills2" });
+    expect(heightsConfigured(dir)[0]).toBe(path.join(work, "elevation"));
+    expect(statusOf(dir).current.hills).toEqual({ terrain: ["A", "B"], squares: 1 });
+    expect(fs.existsSync(path.join(work, "elevation"))).toBe(false);
+  });
+
+  it("fails, keeping the streets in use, when the heights named are not there, and refuses any folder but its own", () => {
+    const { dir, pbf } = home();
+    ask(dir, { id: "hills3", name: "Kent", extracts: [pbf], elevation: "home" });
+    run(dir, "handle_request; stop_service");
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: "hills3" });
+    expect(statusOf(dir).message).toMatch(/heights for hills were not found/);
+    expect(inUse(dir)).toBe("In use");
+    // "work" with no work folder given, and a path in place of the two words: nothing of either is read or removed.
+    ask(dir, { id: "hills4", name: "Kent", extracts: [pbf], elevation: "work" });
+    run(dir, "handle_request; stop_service");
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: "hills4" });
+    const photos = path.join(tempDir("outpost-sidecar-usb-"), "photos");
+    heightsIn(photos);
+    ask(dir, { id: "hills5", name: "Kent", extracts: [pbf], elevation: photos });
+    run(dir, "handle_request; stop_service");
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: "hills5", stage: "request" });
+    expect(fs.existsSync(path.join(photos, "heights.json"))).toBe(true);
+    expect(inUse(dir)).toBe("In use");
+  });
+
+  it("removes the heights when the build is stopped, and on starting again after a restart cut one short", () => {
+    const { dir, pbf } = home();
+    const heights = path.join(dir, "elevation");
+    heightsIn(heights);
+    ask(dir, { id: "hills6", name: "Kent", extracts: [pbf], elevation: "home" });
+    run(dir, "handle_request; stop_service", { CANCEL_AS_PACKED: "hills6" });
+    expect(statusOf(dir)).toMatchObject({ state: "failed", id: "hills6", message: "Stopped." });
+    expect(fs.existsSync(heights)).toBe(false);
+    // Cut short: the folder the build had taken is named in heights-in-use, and goes.
+    const work = path.join(tempDir("outpost-sidecar-usb-"), "outpost-streets-work");
+    heightsIn(path.join(work, "elevation"));
+    fs.writeFileSync(path.join(dir, "heights-in-use"), path.join(work, "elevation"));
+    run(dir, "clean_up_after_restart");
+    expect(fs.existsSync(path.join(work, "elevation"))).toBe(false);
+    expect(fs.existsSync(path.join(dir, "heights-in-use"))).toBe(false);
+    // Heights Outpost is making for a build not yet asked for are not named there, and stay.
+    heightsIn(heights);
+    run(dir, "clean_up_after_restart");
+    expect(fs.existsSync(heights)).toBe(true);
+    // Never a folder not so named.
+    const other = path.join(tempDir("outpost-sidecar-usb-"), "photos", "elevation");
+    heightsIn(other);
+    fs.writeFileSync(path.join(dir, "heights-in-use"), other);
+    run(dir, "clean_up_after_restart");
+    expect(fs.existsSync(other)).toBe(true);
   });
 
   it("starts the streets service again during a build if it stops", () => {
