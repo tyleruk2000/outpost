@@ -100,6 +100,8 @@ export interface MapDataItem {
   progress: MapDataProgress | null;
   /** Why it failed or what is wrong, in words for the person; null otherwise. */
   reason: string | null;
+  /** Something more to say of it while it is ready, in one sentence: for walking and cycling, whether hills are in the build. */
+  note?: string | null;
   /** For "waiting": how many downloads are ahead of it. */
   ahead: number | null;
   /** How many places, names or road junctions it holds, where that is counted. */

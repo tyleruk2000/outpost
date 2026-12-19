@@ -23,6 +23,31 @@ export const COSTING_OPTIONS: Record<Costing, Record<string, number>> = {
   auto: { use_ferry: 0 },
 };
 
+/**
+ * How willing a walk or a ride is to take hills, where the streets in use were built with heights (tiles.ts):
+ * Valhalla's `use_hills`, 0 (avoid hills and steep ways, though longer) to 1 (does not mind them). 0.5 for both,
+ * which is Valhalla's own default for each, said here so that it does not move with a new Valhalla: a way round a
+ * steep hill is taken where it costs little, and a long way round is not. Sent only when the streets have heights:
+ * without them every street counts as flat and the setting does nothing. A drive is not asked for it.
+ */
+export const USE_HILLS: Partial<Record<Costing, number>> = { pedestrian: 0.5, bicycle: 0.5 };
+
+/**
+ * Whether the time Valhalla gives already counts the hills, once its streets have heights. A ride: yes, its speed on
+ * every street follows the street's grade (`kGradeBasedSpeedFactor` in src/sif/bicyclecost.cc), so Outpost must not
+ * slow it again. A walk: taken as no: the pedestrian costing uses the grade to choose the way (`use_hills`), and its
+ * time is the walking speed over the length. NOT YET CHECKED against a real Valhalla with heights: the real test
+ * (test/streets-valhalla.test.ts) compares the same walk and ride on streets built with and without heights and
+ * fails if either line here is wrong.
+ */
+export const VALHALLA_TIMES_HILLS = { walk: false, cycle: true } as const;
+
+/** The costing options for a way of travelling: with `use_hills` where the streets in use have heights. */
+export function costingOptions(costing: Costing, hills: boolean): Record<string, number> {
+  const useHills = USE_HILLS[costing];
+  return hills && useHills !== undefined ? { ...COSTING_OPTIONS[costing], use_hills: useHills } : COSTING_OPTIONS[costing];
+}
+
 const ROUTE_TIMEOUT_MS = 20_000;
 /**
  * Measured on a Pi 5: a 60-minute drive area takes about 5 s; three areas in one ask about
@@ -147,13 +172,20 @@ async function readCapped(response: Response, max: number): Promise<string> {
 }
 
 export interface StreetsClient {
-  route(input: { points: Array<{ lat: number; lon: number }>; costing: Costing; signal?: AbortSignal }): Promise<RouteReply>;
+  /** `hills`: the streets in use were built with heights, so the way is chosen with them in mind (`use_hills`). */
+  route(input: {
+    points: Array<{ lat: number; lon: number }>;
+    costing: Costing;
+    hills?: boolean;
+    signal?: AbortSignal;
+  }): Promise<RouteReply>;
   isochrone(input: {
     point: { lat: number; lon: number };
     costing: Costing;
     minutes: number[];
     denoise: number;
     generalizeM: number;
+    hills?: boolean;
     signal?: AbortSignal;
   }): Promise<IsochroneReply>;
 }
@@ -204,13 +236,13 @@ export function createStreetsClient(baseUrl: () => string): StreetsClient {
   }
 
   return {
-    route({ points, costing, signal }) {
+    route({ points, costing, hills, signal }) {
       return post(
         "/route",
         {
           locations: points.map((p) => ({ lat: p.lat, lon: p.lon, type: "break" })),
           costing,
-          costing_options: { [costing]: COSTING_OPTIONS[costing] },
+          costing_options: { [costing]: costingOptions(costing, hills === true) },
           units: "kilometers",
           language: "en-GB",
         },
@@ -220,13 +252,13 @@ export function createStreetsClient(baseUrl: () => string): StreetsClient {
         signal,
       );
     },
-    isochrone({ point, costing, minutes, denoise, generalizeM, signal }) {
+    isochrone({ point, costing, minutes, denoise, generalizeM, hills, signal }) {
       return post(
         "/isochrone",
         {
           locations: [{ lat: point.lat, lon: point.lon }],
           costing,
-          costing_options: { [costing]: COSTING_OPTIONS[costing] },
+          costing_options: { [costing]: costingOptions(costing, hills === true) },
           contours: minutes.map((time) => ({ time })),
           polygons: true,
           denoise,

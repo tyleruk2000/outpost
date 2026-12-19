@@ -50,6 +50,14 @@ export interface StreetsTileset {
   valhalla: string | null;
   /** The newest data date among the regions, or null. */
   dataDate: string | null;
+  /**
+   * Hills in these streets: built with heights made from installed terrain (how many squares of one degree, and the
+   * terrain's names), so routes are chosen with the hills in mind. Null where they were built without; absent from
+   * an Outpost older than hills in builds.
+   */
+  hills?: { terrain: string[]; squares: number } | null;
+  /** Whether hills are in these streets, and what to do where they are not, in one plain sentence. */
+  hillsNote?: string;
 }
 
 /** A build or import under way, or the last one that failed. */
@@ -58,7 +66,7 @@ export interface StreetsBuildState {
   /** The places being built ("Kent and East Sussex"), where known. */
   name?: string | null;
   state: "waiting" | "building" | "failed";
-  /** The step ("merge", "admins", "tiles", "extract", "import", "swap"), and its words. */
+  /** The step ("heights", "merge", "admins", "tiles", "extract", "import", "swap"), and its words. */
   stage: string | null;
   stageLabel: string | null;
   /** Step `at` of `of`, counting only the steps this build has. */
@@ -144,6 +152,23 @@ export interface StreetsEstimate {
   measured: boolean;
   /** Plain sentences to show before the button. */
   warnings: string[];
+  /** Whether hills will be in the build; the last of `warnings` says the same in words. Absent from an older Outpost. */
+  hills?: StreetsHillsEstimate;
+}
+
+/** Hills in a build, said before it starts. */
+export interface StreetsHillsEstimate {
+  /** True where installed terrain reaches the area: heights are made from it first, and routes then count the hills. */
+  included: boolean;
+  /** The terrain the heights are made from, as Offline maps names it. */
+  terrain: string[];
+  /** Squares of one degree to make at most, and the room they take while the build works (removed afterwards). */
+  squares: number;
+  bytes: number;
+  /** About how long making them takes on a Raspberry Pi 5, in minutes: a guess until measured. */
+  minutes: number;
+  /** The same in one plain sentence. */
+  line: string;
 }
 
 export interface StreetsBuildResponse {
@@ -254,8 +279,13 @@ export interface StreetsRouteHills {
   descentM: number;
   highestM: number;
   lowestM: number;
-  /** The time the streets service gave, as on the flat, before the hills were counted. */
-  flatDurationS: number;
+  /**
+   * The time the streets service gave, as on the flat, before the hills were counted; null where the streets were
+   * built with hills and the service's own time already counts them (a ride).
+   */
+  flatDurationS: number | null;
+  /** True where the way itself was chosen with the hills in mind: the streets in use were built with heights. */
+  chosenWithHills?: boolean;
   /**
    * The steepest stretch of about 250 m, in the direction of travel (uphill positive), and the line of the
    * directions it is on; null where none reaches 3%.

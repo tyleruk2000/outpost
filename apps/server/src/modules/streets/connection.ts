@@ -47,6 +47,15 @@ const tilesetFileSchema = z
       .max(50)
       .optional()
       .catch(undefined),
+    /** Heights the streets were built with: how many squares of them, and from which installed terrain. Absent without. */
+    hills: z
+      .object({
+        terrain: z.array(z.string().max(200)).max(50).catch([]),
+        squares: z.number().int().nonnegative().catch(0),
+      })
+      .nullable()
+      .optional()
+      .catch(undefined),
   })
   .passthrough();
 export type TilesetFile = z.infer<typeof tilesetFileSchema>;

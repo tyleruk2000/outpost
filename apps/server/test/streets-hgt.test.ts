@@ -48,9 +48,22 @@ describe("the names of the squares", () => {
       "N50E000.hgt",
     ]);
     // Terrain for a part of it only: the squares the terrain is in.
-    expect(cellsFor([[-8, 49, 2, 61]], [[-4.3, 52.9, -3.7, 53.1]]).map(hgtName)).toEqual(["N53W005.hgt", "N53W004.hgt", "N52W005.hgt", "N52W004.hgt"]);
+    expect(cellsFor([[-8, 49, 2, 61]], [[-4.3, 52.9, -3.7, 53.1]]).map(hgtName)).toEqual([
+      "N53W005.hgt",
+      "N53W004.hgt",
+      "N52W005.hgt",
+      "N52W004.hgt",
+    ]);
     // A box that ends on a whole degree stays out of the next square; two terrains over the same square count once.
-    expect(cellsFor([[-1, 51, 0, 52]], [[-8, 49, 2, 61], [-2, 50, 1, 53]]).map(hgtName)).toEqual(["N51W001.hgt"]);
+    expect(
+      cellsFor(
+        [[-1, 51, 0, 52]],
+        [
+          [-8, 49, 2, 61],
+          [-2, 50, 1, 53],
+        ],
+      ).map(hgtName),
+    ).toEqual(["N51W001.hgt"]);
     // Terrain elsewhere, or none: no squares.
     expect(cellsFor([[-1, 51, 0, 52]], [[10, 40, 12, 42]])).toEqual([]);
     expect(cellsFor([[-1, 51, 0, 52]], [])).toEqual([]);
@@ -72,7 +85,7 @@ describe("one square written as a .hgt file", () => {
     // The first height is the north-west corner (54° N, 4° W), the last the south-east (53° N, 3° W).
     expect(file.readInt16BE(0)).toBe(1100);
     expect(file.readInt16BE((HGT_DIM - 1) * 2)).toBe(1600);
-    expect(file.readInt16BE((HGT_DIM * (HGT_DIM - 1)) * 2)).toBe(100);
+    expect(file.readInt16BE(HGT_DIM * (HGT_DIM - 1) * 2)).toBe(100);
     expect(file.readInt16BE(HGT_BYTES - 2)).toBe(600);
     // High byte first: 1100 is 0x044C.
     expect([file[0], file[1]]).toEqual([0x04, 0x4c]);
@@ -105,9 +118,33 @@ describe("one square written as a .hgt file", () => {
 
   it("is left out, with nothing behind, where there is no terrain or none of it is above the sea", async () => {
     const dir = tempDir("outpost-hgt-");
-    expect((await writeHgt(samplerOf(() => null), cell, dir)).written).toBe(false);
-    expect((await writeHgt(samplerOf(() => 0), cell, dir)).written).toBe(false);
-    expect((await writeHgt(samplerOf(() => -40), cell, dir)).written).toBe(false);
+    expect(
+      (
+        await writeHgt(
+          samplerOf(() => null),
+          cell,
+          dir,
+        )
+      ).written,
+    ).toBe(false);
+    expect(
+      (
+        await writeHgt(
+          samplerOf(() => 0),
+          cell,
+          dir,
+        )
+      ).written,
+    ).toBe(false);
+    expect(
+      (
+        await writeHgt(
+          samplerOf(() => -40),
+          cell,
+          dir,
+        )
+      ).written,
+    ).toBe(false);
     expect(fs.readdirSync(dir)).toEqual([]);
   });
 

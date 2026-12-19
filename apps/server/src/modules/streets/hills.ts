@@ -17,6 +17,11 @@
  * The climb and the descent are the rises and falls of the smoothed heights; the steepest stretch is the steepest
  * 250 m of them, either way. Where terrain runs out along the route those stretches keep their flat time, and the
  * answer says the terrain was partial.
+ *
+ * Streets built with heights (tiles.ts) change two things. The way itself is then chosen with the hills in mind, by
+ * the streets service. And a ride's time from the service already counts the hills, by the same table as step 3
+ * uses, so it is kept as it came (`timed: false`): the climb, the descent and the profile are still read here. A
+ * walk's time from the service is still as on the flat (client.ts, VALHALLA_TIMES_HILLS), and is put right as above.
  */
 import { cycleGradeFactor, EARTH_RADIUS_METERS, type StreetDirections, type StreetsRouteHills, walkGradeFactor } from "@outpost/shared";
 
@@ -107,6 +112,8 @@ export async function retime(
   heightsAt: (points: Array<[number, number]>, step: number) => Promise<Array<number | null>>,
   mode: HillsMode,
   terrain: string | null,
+  /** False where the times given already count the hills: they are kept, and only the hills along the way are read. */
+  timed = true,
 ): Promise<Retimed> {
   const unchanged = { directions, hills: null };
   if (line.length < 2) return unchanged;
@@ -135,7 +142,7 @@ export async function retime(
     if (rise > 0) climb += rise;
     else descent -= rise;
     const slope = Math.max(-STEEPEST_SLOPE, Math.min(STEEPEST_SLOPE, rise / run));
-    slow.push(1 / factorOf(slope));
+    slow.push(timed ? 1 / factorOf(slope) : 1);
   }
 
   // Each line covers its share of the route in turn; its distance is the streets service's, scaled to the line drawn.
@@ -205,7 +212,7 @@ export async function retime(
       descentM: Math.round(descent),
       highestM: Math.round(Math.max(...values)),
       lowestM: Math.round(Math.min(...values)),
-      flatDurationS: directions.durationS,
+      flatDurationS: timed ? directions.durationS : null,
       steepest,
       profile,
       terrain,

@@ -9,6 +9,11 @@
  * only once they are finished, so a failed or stopped build leaves the streets in use as
  * they were. Nothing is downloaded: the country files are already in storage.
  *
+ * Hills: where terrain is installed for the area, Outpost first makes heights from it for the
+ * service to build with (heights.ts, hgt.ts), in the build's work folder; the service removes
+ * them when the build ends, and so does Outpost when its task ends. Without terrain the build
+ * is as it always was, and the streets in use say that hills are not in them.
+ *
  * Cancelling the task leaves a `cancel` file, which stops the build. Outpost stopping
  * (a restart, an update) does not: the build goes on, and the task follows it again when
  * Outpost is back.
@@ -17,11 +22,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  type Bbox,
   formatBytes,
   type StreetsBuildState,
   type StreetsCountryFile,
   type StreetsEstimate,
   type StreetsEstimateRequest,
+  type StreetsHillsEstimate,
   type StreetsRegion,
   type StreetsTileset,
 } from "@outpost/shared";
@@ -30,10 +37,27 @@ import { AppError, badRequest, conflict } from "../../core/errors.ts";
 import { resolveInside } from "../../core/fs-safe.ts";
 import { type JobProgress, type JobRow, PermanentJobError, StoppedWithResult } from "../../core/jobs.ts";
 import type { SidecarStatus, StreetsConnection, TilesetFile } from "./connection.ts";
+import { areaOfCountry, areaOfFile, type HeightsPlan, planHeights } from "./heights.ts";
+import { HEIGHTS_MARKER, heightsWhole } from "./heights-convert.ts";
+import { type MakeHeights, makeHeightsInWorker } from "./heights-host.ts";
 
 export const STREETS_BUILD_JOB = "streets.build";
 /** Outpost's own folder for a build's working files on another storage location. The service deletes it when done. */
 export const WORK_FOLDER = "outpost-streets-work";
+/** The folder a build's heights are made in: in the streets' own folder, or in the work folder on another location. */
+export const HEIGHTS_FOLDER = "elevation";
+/** What a build's heights are made with and the room read for them. Tests put stand-ins here; nothing else changes them. */
+export const streetsHeights: { make: MakeHeights; freeBytes: (dir: string) => Promise<number | null> } = {
+  make: makeHeightsInWorker,
+  freeBytes: async (dir) => {
+    try {
+      const stats = await fs.promises.statfs(dir);
+      return stats.bavail * stats.bsize;
+    } catch {
+      return null;
+    }
+  },
+};
 /** The numbers that decide how a build is followed. Tests shorten them; nothing else changes them. */
 export const streetsTimings = {
   /** How often status.json is read while a build is followed. */
@@ -131,6 +155,31 @@ function minutesWords(minutes: number): string {
   return hours === 1 ? "about an hour" : `about ${hours.toLocaleString("en-GB")} hours`;
 }
 
+/**
+ * Whether a build will have hills in it, said before it starts: what the heights are made from and what making
+ * them takes, or that there is no terrain for the area and what to do about it.
+ */
+export function hillsEstimate(plan: HeightsPlan | null): StreetsHillsEstimate {
+  if (!plan)
+    return {
+      included: false,
+      terrain: [],
+      squares: 0,
+      bytes: 0,
+      minutes: 0,
+      line: "Hills are not in this build: no hills and heights are installed for this area, so routes are chosen as if the ground were flat. Add hills and heights for the place first, then build, to have them.",
+    };
+  const from = plan.terrain.length === 1 ? `“${plan.terrain[0]}”` : "the installed hills and heights";
+  return {
+    included: true,
+    terrain: plan.terrain,
+    squares: plan.cells.length,
+    bytes: plan.bytes,
+    minutes: plan.minutes,
+    line: `Hills are in this build: heights are made first from ${from}, with nothing downloaded, so that routes prefer gentler ways. That takes about ${plan.minutes} more minute${plan.minutes === 1 ? "" : "s"} on a Raspberry Pi 5 (a guess: not measured yet) and up to ${gb(plan.bytes)} more room where the build works, freed afterwards.`,
+  };
+}
+
 export function estimateBuild(regions: StreetsRegion[], inputBytes: number, joined: boolean, totalMemory = os.totalmem()): StreetsEstimate {
   const minutes = Math.max(1, Math.ceil(along(inputBytes, "seconds") / 60) + (joined ? Math.ceil(inputBytes / (500 * MB)) : 0));
   const writtenBytes = Math.round(along(inputBytes, "written"));
@@ -193,9 +242,12 @@ export interface StreetsBuildPayload {
   sent?: string | null;
   /** How many requests this task has made, for the next one's id. */
   sends?: number;
+  /** Heights made from installed terrain for this build: how many squares at most, from which terrain. Null with none. */
+  heights?: { squares: number; terrain: string[] } | null;
 }
 
 const STAGES: Record<string, string> = {
+  heights: "Making heights from the terrain",
   merge: "Joining the source files",
   admins: "Reading boundaries",
   tiles: "Building walking and cycling (the long part)",
@@ -223,7 +275,14 @@ export function timeLeftText(words: string, stages: string[], at: number, expect
 
 function stagesOf(payload: StreetsBuildPayload): string[] {
   if (payload.import) return ["import", "swap"];
-  return [...((payload.files?.length ?? 0) > 1 ? ["merge"] : []), "admins", "tiles", "extract", "swap"];
+  return [
+    ...(payload.heights ? ["heights"] : []),
+    ...((payload.files?.length ?? 0) > 1 ? ["merge"] : []),
+    "admins",
+    "tiles",
+    "extract",
+    "swap",
+  ];
 }
 
 export function tilesetOf(file: TilesetFile | null | undefined): StreetsTileset | null {
@@ -250,6 +309,7 @@ export function tilesetOf(file: TilesetFile | null | undefined): StreetsTileset 
     sizeBytes: file.tarBytes,
     valhalla: file.valhalla,
     dataDate: dates.at(-1) ?? null,
+    hills: file.hills && file.hills.squares > 0 ? { terrain: file.hills.terrain, squares: file.hills.squares } : null,
   };
 }
 
@@ -269,6 +329,10 @@ const sleep = (ms: number, signal?: AbortSignal) =>
 export interface StreetsTiles {
   countryFiles(): StreetsCountryFile[];
   estimate(regionIds: string[], coming?: StreetsEstimateRequest["coming"]): StreetsEstimate;
+  /** The same, with whether hills will be in the build (read from the source files' headers and the installed terrain). */
+  estimateWithHills(regionIds: string[], coming?: StreetsEstimateRequest["coming"]): Promise<StreetsEstimate>;
+  /** Whether installed terrain reaches the streets in use: for saying what building again would add. */
+  terrainForCurrent(): boolean;
   build(input: { regions: string[]; workLocationId?: string }): { jobId: string; estimate: StreetsEstimate };
   /**
    * A build asked for as a consequence of something else (Add a place, once the source file is kept):
@@ -376,6 +440,36 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
       files.length > 1,
     );
   }
+
+  /** The area of each kept file (its header's box, else its country's), and each country's box for files on their way. */
+  async function areasOf(
+    kept: Array<{ path: string; country: string | null }>,
+    coming: Array<{ country: string | null }> = [],
+  ): Promise<Bbox[]> {
+    const areas: Bbox[] = [];
+    for (const each of kept) {
+      const box = (await areaOfFile(each.path)) ?? areaOfCountry(each.country);
+      if (box) areas.push(box);
+    }
+    for (const each of coming) {
+      const box = areaOfCountry(each.country);
+      if (box) areas.push(box);
+    }
+    return areas;
+  }
+
+  async function estimateWithHills(regionIds: string[], coming: NonNullable<StreetsEstimateRequest["coming"]> = []) {
+    const base = estimate(regionIds, coming);
+    const kept = (regionIds.length > 0 || coming.length === 0 ? chosen(regionIds) : []).map((f) => ({
+      path: ctx.services.collections.absolutePath(f.collectionId),
+      country: f.country,
+    }));
+    const hills = hillsEstimate(planHeights(ctx, await areasOf(kept, coming)));
+    return { ...base, hills, warnings: [...base.warnings, hills.line] };
+  }
+
+  /** The squares being made for a build's heights now, by task: Offline maps shows it as building, not waiting. */
+  const making = new Map<string, { done: number; total: number; since: number }>();
 
   /** Builds under way or waiting, oldest first: the queue runs one at a time, in this order. */
   function activeJobs() {
@@ -628,6 +722,28 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
           await fs.promises.mkdir(work, { recursive: true });
           request.work = work;
         }
+        // Hills: heights made from the installed terrain, where it reaches the area, before the service is asked.
+        const countries = new Map((next.regions ?? []).map((r, index) => [index, r.country]));
+        const plan = planHeights(
+          ctx,
+          await areasOf((request.extracts as string[]).map((each, index) => ({ path: each, country: countries.get(index) ?? null }))),
+        );
+        const heightsDir = heightsDirOf(next, request.work as string | undefined);
+        next = { ...next, heights: plan ? { squares: plan.cells.length, terrain: plan.terrain } : null };
+        if (!plan) await fs.promises.rm(heightsDir, { recursive: true, force: true }).catch(() => undefined);
+        else {
+          keep(next);
+          stages = stagesOf(next);
+          const made = await makeHeights(plan, heightsDir, next);
+          if (made.written.length > 0) {
+            request.elevation = next.workLocationId ? "work" : "home";
+            request.hills = { terrain: plan.terrain, squares: made.written.length };
+          } else {
+            // Terrain that turned out to hold nothing above the sea here: built as without it.
+            await fs.promises.rm(heightsDir, { recursive: true, force: true }).catch(() => undefined);
+            next = { ...next, heights: null };
+          }
+        }
       }
       for (const path of [request.import, request.work, ...((request.extracts as string[] | undefined) ?? [])])
         if (typeof path === "string" && CONTROL.test(path)) throw new PermanentJobError(CONTROL_IN_PATH);
@@ -644,6 +760,71 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
       fs.rmSync(file("cancel"), { force: true });
       ask({ id: payload.sent, ...request });
       progress({ current: 0, total: stages.length, message: "Waiting for the streets service", stage: "Waiting for the streets service" });
+    }
+
+    /** Where this build's heights are made: with its working files on another location, or in the streets' own folder. */
+    function heightsDirOf(of: StreetsBuildPayload, work?: string) {
+      if (of.workLocationId) return path.join(work ?? ctx.services.storage.resolve(of.workLocationId, WORK_FOLDER), HEIGHTS_FOLDER);
+      return file(HEIGHTS_FOLDER);
+    }
+
+    /**
+     * The heights for this build, made now unless the folder holds them whole already (a second request for the
+     * same build). The room is checked first, for the heights and for the build after them, and said in words.
+     */
+    async function makeHeights(plan: HeightsPlan, dir: string, of: StreetsBuildPayload) {
+      const had = heightsWhole(dir, plan.key);
+      if (had) return had;
+      await fs.promises.rm(dir, { recursive: true, force: true });
+      const where = of.workLocationId
+        ? `“${ctx.services.storage.list().find((l) => l.id === of.workLocationId)?.name ?? "the storage location it works on"}”`
+        : "the streets' own disk (the valhalla-tiles volume)";
+      const inputBytes = (of.files ?? []).reduce((sum, f) => {
+        try {
+          return sum + fs.statSync(ctx.services.storage.resolve(f.locationId, f.relPath)).size;
+        } catch {
+          return sum;
+        }
+      }, 0);
+      const buildBytes = inputBytes * ((of.files?.length ?? 0) > 1 ? 4 : 3);
+      const free = await streetsHeights.freeBytes(path.dirname(dir));
+      if (free !== null && free < plan.bytes + buildBytes)
+        throw new PermanentJobError(
+          `Not enough free space on ${where}: the heights for hills need up to ${gb(plan.bytes)} and the build about ${gb(buildBytes)} more, and ${gb(free)} is free. ${AS_THEY_WERE} Free some space there, or choose another disk under Where it works, then try again.`,
+        );
+      const total = plan.cells.length;
+      const say = (done: number) => {
+        making.set(jobId, { done, total, since: making.get(jobId)?.since ?? Date.now() });
+        const message = `${STAGES.heights}: ${done} of ${total} square${total === 1 ? "" : "s"}`;
+        progress({ current: 0, total: stages.length, message, ...(done === 0 ? { stage: STAGES.heights } : {}) });
+      };
+      say(0);
+      ctx.events.publish({ type: "streets.changed" });
+      try {
+        const made = await streetsHeights.make({ archives: plan.archives, cells: plan.cells, dir }, { signal, progress: say });
+        await fs.promises.writeFile(path.join(dir, HEIGHTS_MARKER), JSON.stringify({ key: plan.key, ...made }));
+        return made;
+      } catch (error) {
+        await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+        if (signal.aborted) throw new DOMException("Stopped.", "AbortError");
+        ctx.log.error({ err: error, job: jobId }, "the heights for a walking and cycling build could not be made");
+        throw new PermanentJobError(
+          `The heights for hills could not be made from the installed terrain: ${error instanceof Error ? error.message : String(error)} ${AS_THEY_WERE}`,
+        );
+      } finally {
+        making.delete(jobId);
+        ctx.events.publish({ type: "streets.changed" });
+      }
+    }
+
+    /** Removes this build's heights: the service does when its build ends; this is for a build that never reached it. */
+    async function dropHeights() {
+      if (!payload.heights) return;
+      try {
+        await fs.promises.rm(heightsDirOf(payload), { recursive: true, force: true });
+      } catch {
+        // Its location is away, or the service has it: the service removes it as it starts.
+      }
     }
 
     /**
@@ -767,9 +948,13 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
       }
     } catch (error) {
       // Ended (failed or cancelled): Try again asks afresh. Paused or shutting down: followed again, as it is.
-      if (!signal.aborted || signal.reason === "cancelled") keep({ ...payload, sent: null });
+      if (!signal.aborted || signal.reason === "cancelled") {
+        await dropHeights();
+        keep({ ...payload, sent: null });
+      }
       throw error;
     }
+    await dropHeights();
     connection.forget();
     progress({ current: stages.length, total: stages.length, message: "Ready" });
     ctx.events.publish({ type: "streets.changed" });
@@ -795,6 +980,12 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
   return {
     countryFiles,
     estimate,
+    estimateWithHills,
+    terrainForCurrent() {
+      const regions = tilesetOf(connection.status()?.current)?.regions ?? [];
+      const areas = regions.map((r) => areaOfCountry(r.country)).filter((box): box is Bbox => box !== null);
+      return planHeights(ctx, areas) !== null;
+    },
     build,
     buildOrWait,
     queue: activeJobs,
@@ -841,6 +1032,19 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
         const stages = stagesOf(payload);
         const ours = said?.id === (payload.sent ?? job.id) && said.state === "building";
         const stage = ours ? (said.stage ?? null) : null;
+        const heights = making.get(job.id);
+        if (heights)
+          return {
+            jobId: job.id,
+            name: payload.name ?? null,
+            state: "building",
+            stage: "heights",
+            stageLabel: STAGES.heights!,
+            step: { at: 1, of: stages.length },
+            message: job.progressMessage ?? null,
+            startedAt: heights.since,
+            expectedMs: null,
+          };
         return {
           jobId: job.id,
           name: payload.name ?? null,

@@ -22,7 +22,7 @@
  * None counts traffic, junction waits, stops or rests: free-flowing traffic, a steady pace.
  */
 import type { StreetsReachFeature, StreetsReachMode } from "@outpost/shared";
-import type { Costing, IsochroneReply, StreetsClient } from "./client.ts";
+import { type Costing, type IsochroneReply, type StreetsClient, VALHALLA_TIMES_HILLS } from "./client.ts";
 import type { MainRoadsReach, Ring } from "./main-roads-reach.ts";
 
 const BASE: Record<StreetsReachMode, { costing: Costing; generalizeM: number; growsFrom: number }> = {
@@ -47,8 +47,14 @@ export const MAIN_ROADS_NOTE =
  * What the times leave out, for the way and the longest time asked. The streets carry no
  * heights (nothing is fetched to add them), so hills are not counted on foot or by bicycle.
  */
-export function reachNote(mode: StreetsReachMode, longest: number): string {
+export function reachNote(mode: StreetsReachMode, longest: number, hills = false): string {
   if (mode === "drive") return FREE_FLOWING;
+  // Streets built with heights: a ride's time counts the hills (the streets service's own); a walk's is still as on
+  // the flat, though both keep to gentler ways (client.ts, VALHALLA_TIMES_HILLS).
+  if (mode === "cycle" && hills && VALHALLA_TIMES_HILLS.cycle)
+    return longest > 60
+      ? "A steady pace with no stops, slower uphill and faster down, and no rests counted: real rides take longer."
+      : "A steady pace with no stops, slower uphill and faster down: real rides take longer.";
   if (mode === "cycle")
     return longest > 60
       ? "A steady pace on the flat with no stops, and no rests counted: real rides take longer."
@@ -83,7 +89,7 @@ export function featuresFromIsochrone(reply: IsochroneReply): StreetsReachFeatur
 
 export async function streetsReach(
   client: StreetsClient,
-  input: { point: { lat: number; lon: number }; mode: StreetsReachMode; minutes: number[]; signal?: AbortSignal },
+  input: { point: { lat: number; lon: number }; mode: StreetsReachMode; minutes: number[]; hills?: boolean; signal?: AbortSignal },
 ): Promise<StreetsReachFeature[]> {
   const minutes = [...new Set(input.minutes)].sort((a, b) => a - b);
   const settings = reachSettings(input.mode, minutes);
@@ -93,6 +99,7 @@ export async function streetsReach(
     minutes,
     denoise: settings.denoise,
     generalizeM: settings.generalizeM,
+    ...(input.hills ? { hills: true } : {}),
     ...(input.signal ? { signal: input.signal } : {}),
   });
   return featuresFromIsochrone(reply);

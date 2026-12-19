@@ -30,7 +30,15 @@ import { markers } from "../../db/schema.ts";
 import { countryOf } from "../layers/countries.ts";
 import { OSM_CREDIT } from "../maps/route-finder/sources.ts";
 import { countryLookup, roadCredit } from "../roads/plan.ts";
-import { createStreetsClient, decodePolyline6, NO_STREETS_NEAR, type RouteReply, type StreetsClient, ValhallaRefusal } from "./client.ts";
+import {
+  createStreetsClient,
+  decodePolyline6,
+  NO_STREETS_NEAR,
+  type RouteReply,
+  type StreetsClient,
+  VALHALLA_TIMES_HILLS,
+  ValhallaRefusal,
+} from "./client.ts";
 import { createStreetsConnection, type StreetsConnection } from "./connection.ts";
 import { doorToDoor, type Point } from "./door-to-door.ts";
 import { type HillsMode, retime } from "./hills.ts";
@@ -166,6 +174,42 @@ export function hillsWarning(mode: "walk" | "cycle", hills: StreetsRouteHills | 
   return hills.coverage === "partial" ? `${how} Terrain runs out along part of the way; there it is timed as on the flat.` : how;
 }
 
+/**
+ * The same, as a ride's time is said where the streets were built with heights and the streets service's own time
+ * counts the hills; then how the way itself was chosen: with the hills in mind (streets built with heights), or as
+ * on the flat although terrain is installed along it (built before the terrain was added: building again adds them).
+ */
+export function hillsWarnings(
+  mode: "walk" | "cycle",
+  hills: StreetsRouteHills | null,
+  terrainInstalled: boolean,
+  builtWithHills: boolean,
+): string[] {
+  const servicesTime = builtWithHills && VALHALLA_TIMES_HILLS[mode];
+  const time = servicesTime
+    ? `The time counts the hills, from the heights walking and cycling were built with, but no stops${mode === "walk" ? " or rests" : ""}.`
+    : hillsWarning(mode, hills, terrainInstalled);
+  if (builtWithHills) return [time, "The way was chosen with the hills in mind: a gentler way is taken where it costs little."];
+  if (hills)
+    return [
+      time,
+      "The way itself was chosen as if the ground were flat: hills are not in the walking and cycling built here. Build it again on Offline maps to have them.",
+    ];
+  return [time];
+}
+
+/** Whether hills are in the streets in use, and what to do where they are not: one sentence for Offline maps. */
+export function hillsBuildNote(tileset: StreetsTileset, terrainNow: boolean): string {
+  if (tileset.hills) {
+    const from = tileset.hills.terrain.length === 1 ? `“${tileset.hills.terrain[0]}”` : "the installed hills and heights";
+    return `Hills are in this build: walks and rides prefer gentler ways, from the heights of ${from} when it was built.`;
+  }
+  const flat = "Hills are not in this build: walks and rides are chosen as if the ground were flat.";
+  return terrainNow
+    ? `${flat} Hills and heights are installed now: build walking and cycling again to have them.`
+    : `${flat} Add hills and heights for the place, then build walking and cycling again, to have them.`;
+}
+
 function streetsCredit(tileset: StreetsTileset | null): string {
   const when = tileset?.dataDate ? ` as of ${tileset.dataDate}` : "";
   return `Streets ${OSM_CREDIT.attribution}, ${OSM_CREDIT.license}${when}, from Geofabrik's extracts; ${VALHALLA_CREDIT}.`;
@@ -248,11 +292,12 @@ export function createStreetsService(ctx: AppContext): StreetsService {
     const installed = state !== "not-installed";
     const ready = state === "ready";
     const roadsInstalled = (ctx.services.roads?.list().networks.length ?? 0) > 0;
+    const tileset = installed ? tiles.tileset() : null;
     return {
       state,
       installed,
       message,
-      tileset: installed ? tiles.tileset() : null,
+      tileset: tileset ? { ...tileset, hillsNote: hillsBuildNote(tileset, tiles.terrainForCurrent()) } : null,
       build: installed ? tiles.buildState() : null,
       modes: {
         driveDoor: ready,
@@ -266,7 +311,7 @@ export function createStreetsService(ctx: AppContext): StreetsService {
   }
 
   /** A walk or a ride re-timed over the installed terrain (hills.ts); as it came, with null hills, where none covers it. */
-  async function hillsFor(mode: HillsMode, flat: StreetDirections, reply: RouteReply) {
+  async function hillsFor(mode: HillsMode, flat: StreetDirections, reply: RouteReply, timed: boolean) {
     const maps = ctx.services.maps;
     const line: Array<[number, number]> = [];
     for (const leg of reply.trip.legs) {
@@ -285,7 +330,7 @@ export function createStreetsService(ctx: AppContext): StreetsService {
           start[1] <= region.bounds[3],
       ) ?? terrains[0];
     if (!terrain || !maps.tiles.sources().sources.terrain) return { directions: flat, hills: null, terrainInstalled: false };
-    const retimed = await retime(flat, line, (positions, step) => maps.elevation.sample(positions, step), mode, terrain.name);
+    const retimed = await retime(flat, line, (positions, step) => maps.elevation.sample(positions, step), mode, terrain.name, timed);
     return { ...retimed, terrainInstalled: true };
   }
 
@@ -300,15 +345,21 @@ export function createStreetsService(ctx: AppContext): StreetsService {
     if (request.mode === "walk" || request.mode === "cycle") {
       assertCovered(points, tileset);
       const costing = request.mode === "walk" ? "pedestrian" : "bicycle";
+      // Streets built with heights: the way is chosen with the hills in mind.
+      const builtWithHills = Boolean(tileset.hills);
       let reply: Awaited<ReturnType<StreetsClient["route"]>>;
       try {
-        reply = await client.route({ points, costing, ...(signal ? { signal } : {}) });
+        reply = await client.route({ points, costing, ...(builtWithHills ? { hills: true } : {}), ...(signal ? { signal } : {}) });
       } catch (error) {
         refusal(error, points, tileset);
       }
       const flat = streetDirections(reply, { units, costing, viaNames: points.slice(1, -1).map((p) => p.name) });
-      // The streets carry no heights: the line is kept and its times are put right over the installed terrain.
-      const { directions: streets, hills, terrainInstalled } = await hillsFor(request.mode, flat, reply);
+      // The line is kept and its times are put right over the installed terrain, unless the streets were built with
+      // heights and the service's own time counts them already (a ride): then only the hills along it are read.
+      const timed = !(builtWithHills && VALHALLA_TIMES_HILLS[request.mode]);
+      const found = await hillsFor(request.mode, flat, reply, timed);
+      const { directions: streets, terrainInstalled } = found;
+      const hills = found.hills ? { ...found.hills, chosenWithHills: builtWithHills } : null;
       return {
         mode: request.mode,
         spine: null,
@@ -320,7 +371,7 @@ export function createStreetsService(ctx: AppContext): StreetsService {
         geometry: { type: "MultiLineString", coordinates: lines(streets.geometry.coordinates) },
         warnings: [
           ...ferryWarnings([streets], request.mode === "walk" ? "This walk" : "This ride", units),
-          hillsWarning(request.mode, hills, terrainInstalled),
+          ...hillsWarnings(request.mode, hills, terrainInstalled, builtWithHills),
         ],
         hills,
         credit: streetsCredit(tileset),
@@ -381,7 +432,13 @@ export function createStreetsService(ctx: AppContext): StreetsService {
       assertCovered([point!], tileset);
       let features: Awaited<ReturnType<typeof streetsReach>>;
       try {
-        features = await streetsReach(client, { point: point!, mode: request.mode, minutes, ...(signal ? { signal } : {}) });
+        features = await streetsReach(client, {
+          point: point!,
+          mode: request.mode,
+          minutes,
+          ...(tileset.hills ? { hills: true } : {}),
+          ...(signal ? { signal } : {}),
+        });
       } catch (error) {
         refusal(error, [point!], tileset);
       }
@@ -390,7 +447,7 @@ export function createStreetsService(ctx: AppContext): StreetsService {
         mode: request.mode,
         source: "streets",
         label: "Streets",
-        note: reachNote(request.mode, minutes.at(-1)!),
+        note: reachNote(request.mode, minutes.at(-1)!, Boolean(tileset.hills)),
         point: where,
         areas: { type: "FeatureCollection", features },
         settings: { denoise: settings.denoise, generalizeM: settings.generalizeM, gridM: null },
@@ -483,6 +540,7 @@ export function createStreetsService(ctx: AppContext): StreetsService {
             ...base("streets:current", `Streets for routes: ${tileset.name}`),
             state: said?.state === "building" ? "processing" : "ready",
             sizeBytes: tileset.sizeBytes,
+            note: hillsBuildNote(tileset, tiles.terrainForCurrent()),
             locationName: "Streets for routes",
             dataDate:
               regions
@@ -582,7 +640,7 @@ export async function registerStreets(app: FastifyInstance, ctx: AppContext): Pr
   app.post("/api/streets/reach", async (request, reply) => service.reach(streetsReachSchema.parse(request.body), goneSignal(reply)));
   app.post("/api/streets/tiles/estimate", async (request) => {
     const body = estimateSchema.parse(request.body);
-    return service.tiles.estimate(body.regions, body.coming);
+    return service.tiles.estimateWithHills(body.regions, body.coming);
   });
   /** Build streets from kept country files, or bring in a set built elsewhere: a task either way. */
   app.post("/api/streets/tiles", async (request) => {

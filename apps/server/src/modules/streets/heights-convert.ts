@@ -134,7 +134,11 @@ export async function convertHeights(
 /** Whether a folder's heights are whole: its marker is there, for the same squares, and every file it names. */
 export function heightsWhole(dir: string, key: string): HeightsResult | null {
   try {
-    const marker = JSON.parse(fs.readFileSync(path.join(dir, HEIGHTS_MARKER), "utf8")) as { key?: string; written?: string[]; skipped?: number };
+    const marker = JSON.parse(fs.readFileSync(path.join(dir, HEIGHTS_MARKER), "utf8")) as {
+      key?: string;
+      written?: string[];
+      skipped?: number;
+    };
     if (marker.key !== key || !Array.isArray(marker.written)) return null;
     for (const file of marker.written) if (!fs.existsSync(path.join(dir, file))) return null;
     return { written: marker.written, skipped: marker.skipped ?? 0 };
