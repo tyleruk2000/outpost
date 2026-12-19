@@ -58,12 +58,17 @@ export function templatesWhereLine(
  */
 export const planCountry = (country: { code: string } | null): string | null => country?.code ?? null;
 
+/** The countries templates mark steps for, as they are said in a sentence. */
+const ONLY_IN_NAMES: Record<string, string> = { GB: "the UK", AU: "Australia", NL: "the Netherlands" };
+
 /** "For the UK only: it names the UK's own services", for a template step marked for some countries; null for one for anywhere. */
 export function onlyInWords(onlyIn: string[] | undefined): string | null {
   if (!onlyIn || onlyIn.length === 0) return null;
-  const names = onlyIn.map((code) => (code === "GB" ? "the UK" : code));
+  const names = onlyIn.map((code) => ONLY_IN_NAMES[code] ?? code);
   const list = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-  return `For ${list} only: it names ${names.length === 1 ? `${list}'s` : "their"} own services`;
+  // "the Netherlands' own", not "the Netherlands's".
+  const own = names.length === 1 ? (list.endsWith("s") ? `${list}'` : `${list}'s`) : "their";
+  return `For ${list} only: it names ${own} own services`;
 }
 
 /** The templates in the order the new-plan dialog lists them, by Home's country (else the device's region). */

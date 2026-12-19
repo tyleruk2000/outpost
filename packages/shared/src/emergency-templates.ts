@@ -82,9 +82,11 @@ export interface TemplateStep {
   /**
    * The countries (ISO 3166 codes) whose own services, bodies or pages are the step's
    * substance: 105, Floodline, the NHS, the Met Office, GOV.UK, Ofcom, Gas Safe, the British
-   * Red Cross's pages (safety advice that only mentions 999 is for anywhere). A
-   * plan started for a home elsewhere leaves it out, and lists it as taken out, to be put
-   * back if it does apply. Absent: the step is for anywhere.
+   * Red Cross's pages (safety advice that only mentions 999 is for anywhere); in the Queensland
+   * templates the SES and Triple Zero, in the Dutch one the regional public broadcasters. Always
+   * the country whose government the template is from. A plan started for a home elsewhere
+   * leaves it out, and lists it as taken out, to be put back if it does apply. Absent: the
+   * step is for anywhere.
    */
   onlyIn?: string[];
 }

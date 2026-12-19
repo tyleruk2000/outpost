@@ -71,6 +71,22 @@ listed with the steps taken out, "For the UK only", to be put back if it does ap
 Safety advice that only mentions 999 ("get out, stay out, call 999") is kept everywhere.
 With no home country known, every step is kept, wherever the device is set to.
 
+The Australian and Dutch templates are marked the same way, each for its own country: in
+*Leaving home* (Queensland) the two steps that are the SES number, 132 500, and Triple Zero
+(000); in *The first 72 hours at home* (Netherlands) the two about the regional public
+broadcaster and its FM frequency. They are left out of a plan started for a home in another
+country and listed as "For Australia only" or "For the Netherlands only". *Storm or cyclone*
+names none of Australia's own services and is whole anywhere. The Dutch step on cash keeps its
+figure in euros everywhere: it is advice for anywhere, to be put in your own money.
+
+**Water figures.** A government's figure for water to keep is sourced for the UK (3 litres
+a person a day to drink, Be Ready) and the United States (a US gallon, FEMA and the CDC),
+and no other country: for Australia, the Netherlands and everywhere else it remains
+unsourced. The water calculator (Tools) starts on FEMA's figure in the United States and on
+the UK's everywhere else, and says so; the WHO's figures, which are for anywhere, are beside
+it. Neither the Queensland nor the Dutch template carries a water figure (the Dutch
+government's is in an infographic whose words may not be copied).
+
 Outpost writes no safety advice of its own: where no
 usable official source covers something, the template asks you under **For you to
 decide**. The radiation emergency template is in

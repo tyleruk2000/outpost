@@ -199,10 +199,10 @@ describe("steps for the UK only", () => {
     expect(stepAppliesIn(step, "")).toBe(true);
   });
 
-  it("are marked only on the UK's own templates, with country codes", () => {
+  it("are marked only for the country whose government the template is from, with its country code", () => {
     for (const template of PLAN_TEMPLATES)
       for (const step of template.steps.filter((each) => each.onlyIn)) {
-        expect(templateCountry(template), step.id).toBe("GB");
+        expect(step.onlyIn, step.id).toEqual([templateCountry(template)]);
         for (const code of step.onlyIn!) expect(code).toMatch(/^[A-Z]{2}$/);
       }
   });
@@ -221,9 +221,66 @@ describe("steps for the UK only", () => {
     expect(stepsTakenOut(template.id, abroad.body.steps).map((step) => step.id)).toEqual(
       template.steps.filter((step) => step.onlyIn).map((step) => step.id),
     );
-    // A template from another government is the household's to choose, and is never cut.
-    const queensland = PLAN_TEMPLATES.find((each) => each.country === "AU")!;
-    expect(planFromTemplate(queensland, id, "000", "GB").body.steps).toHaveLength(queensland.steps.length);
+  });
+});
+
+describe("steps for Australia only, and for the Netherlands only", () => {
+  /** Words that name a service or number of Australia's own: the State Emergency Service and its number, Triple Zero. */
+  const AU_ONLY = /\bSES\b|132 500|Triple Zero/;
+  /**
+   * Words that name the Netherlands' own: its regional public broadcasters, which carry the government's
+   * word in an emergency, each with a frequency listed on Denk vooruit.
+   */
+  const NL_ONLY = /regional (public )?broadcaster|Every region has its own radio station/;
+  const stepsOf = (country: string) =>
+    PLAN_TEMPLATES.filter((template) => template.country === country).flatMap((template) => template.steps);
+
+  it("are marked so wherever an Australian or Dutch template's step or its source's words name that country's own services", () => {
+    for (const [country, words, ids] of [
+      ["AU", AU_ONLY, ["qld-evacuate.before.7", "qld-evacuate.before.8"]],
+      ["NL", NL_ONLY, ["nl-72-hours.before.7", "nl-72-hours.during.1"]],
+    ] as const) {
+      const steps = stepsOf(country);
+      const named = steps.filter((step) => words.test(step.text) || words.test(step.quote));
+      expect(named.map((step) => step.id).sort(), country).toEqual([...ids].sort());
+      for (const step of named) expect(step.onlyIn, `${step.id}: ${step.text}`).toEqual([country]);
+      // And nothing else.
+      expect(
+        steps
+          .filter((step) => step.onlyIn)
+          .map((step) => step.id)
+          .sort(),
+        country,
+      ).toEqual([...ids].sort());
+    }
+  });
+
+  it("are left out of a plan started from that template for a home in another country, and listed as taken out", () => {
+    let n = 0;
+    const id = () => `s${++n}`;
+    for (const [templateId, country, left] of [
+      ["qld-evacuate", "AU", ["qld-evacuate.before.7", "qld-evacuate.before.8"]],
+      ["nl-72-hours", "NL", ["nl-72-hours.before.7", "nl-72-hours.during.1"]],
+    ] as const) {
+      const template = PLAN_TEMPLATES.find((each) => each.id === templateId)!;
+      const all = template.steps.map((step) => step.id);
+      // At home, and with no home country known, every step is kept.
+      expect(planFromTemplate(template, id, "", country).body.steps.map((step) => step.origin)).toEqual(all);
+      expect(planFromTemplate(template, id, "", null).body.steps.map((step) => step.origin)).toEqual(all);
+      // In the UK the plan is the template without them, and they can be put back.
+      const elsewhere = planFromTemplate(template, id, "999", "GB");
+      expect(elsewhere.body.steps.map((step) => step.origin)).toEqual(all.filter((step) => !left.includes(step as never)));
+      expect(stepsTakenOut(template.id, elsewhere.body.steps).map((step) => step.id)).toEqual(left);
+    }
+    // The other Queensland template names none of Australia's own services, and is whole anywhere.
+    const storm = PLAN_TEMPLATES.find((each) => each.id === "qld-storm")!;
+    expect(planFromTemplate(storm, id, "999", "GB").body.steps).toHaveLength(storm.steps.length);
+  });
+
+  it("keep the Dutch template's step on cash, which is advice for anywhere with a figure in euros", () => {
+    const cash = stepsOf("NL").find((step) => step.id === "nl-72-hours.before.8")!;
+    expect(cash.text).toContain("€70");
+    expect(cash.onlyIn).toBeUndefined();
   });
 });
 

@@ -287,6 +287,7 @@ export const WORLD_TEMPLATES: PlanTemplate[] = [
       },
       {
         id: "qld-evacuate.before.7",
+        onlyIn: ["AU"],
         phase: "before",
         text: "Write the SES number, 132 500, on the plan with Triple Zero (000).",
         source: "qld-emergency-plan",
@@ -294,6 +295,7 @@ export const WORLD_TEMPLATES: PlanTemplate[] = [
       },
       {
         id: "qld-evacuate.before.8",
+        onlyIn: ["AU"],
         phase: "before",
         text: "Teach children how and when to call Triple Zero (000); 112 from mobile phones.",
         source: "qld-emergency-plan",
@@ -633,6 +635,7 @@ export const WORLD_TEMPLATES: PlanTemplate[] = [
       },
       {
         id: "nl-72-hours.before.7",
+        onlyIn: ["NL"],
         phase: "before",
         text: "Look up your regional broadcaster's FM frequency and tune the radio to it now.",
         source: "dv-radio",
@@ -679,6 +682,7 @@ export const WORLD_TEMPLATES: PlanTemplate[] = [
       },
       {
         id: "nl-72-hours.during.1",
+        onlyIn: ["NL"],
         phase: "during",
         text: "With no power or internet, listen to the regional public broadcaster on the radio.",
         source: "dv-radio",

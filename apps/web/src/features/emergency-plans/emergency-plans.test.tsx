@@ -32,7 +32,7 @@ import { readableOf } from "./printable";
 import ReadPlanPage from "./read-page";
 import UsePlanPage from "./use-page";
 import { warningLineOf } from "./warning-line";
-import { guessEmergencyNumber, templatesWhereLine } from "./words";
+import { guessEmergencyNumber, onlyInWords, templatesWhereLine } from "./words";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -935,6 +935,14 @@ describe("plans for a household", () => {
     const out = await screen.findByText(/steps of the template were taken out of this plan/);
     const call = within(out.closest("details")!).getByText("Call 105 free to report it in England, Wales or Scotland.").closest("li")!;
     expect(call).toHaveTextContent("For the UK only: it names the UK's own services");
+  });
+
+  it("says which country a step taken out is for, in that country's name", () => {
+    expect(onlyInWords(["GB"])).toBe("For the UK only: it names the UK's own services");
+    expect(onlyInWords(["AU"])).toBe("For Australia only: it names Australia's own services");
+    expect(onlyInWords(["NL"])).toBe("For the Netherlands only: it names the Netherlands' own services");
+    expect(onlyInWords(["GB", "AU"])).toBe("For the UK and Australia only: it names their own services");
+    expect(onlyInWords(undefined)).toBeNull();
   });
 
   it("says which household a plan is for, and adds its people with one press", async () => {
