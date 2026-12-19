@@ -25,6 +25,14 @@ async function sunAndMagneticApart(page: Page) {
   const magnetic = page.getByRole("link", { name: /^Magnetic / });
   await expect(sun).toBeVisible();
   const [a, b] = [(await sun.boundingBox())!, (await magnetic.boundingBox())!];
+  // Where the magnetic line's longest word does not fit beside the sun times (320 px), it goes under them on a
+  // line of its own: apart then means below, and whole means inside the screen.
+  if (b.y >= a.y + a.height - 0.5) {
+    const width = page.viewportSize()!.width;
+    expect(b.x, "the magnetic line starts off the screen").toBeGreaterThanOrEqual(0);
+    expect(b.x + b.width, "the magnetic line is cut off").toBeLessThanOrEqual(width + 0.5);
+    return;
+  }
   expect(a.x + a.width).toBeLessThanOrEqual(b.x + 0.5);
   for (const piece of await sun.locator("span.whitespace-nowrap").all()) {
     const box = (await piece.boundingBox())!;

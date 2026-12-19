@@ -140,8 +140,10 @@ test.describe("learning progress in a course", () => {
     await expect(page.getByText(/Every reference collection counts/)).toBeVisible();
     const robins = page.getByRole("list", { name: "Reference collections Robin has not started" });
     await expect(robins.getByRole("heading", { name: "Number school" })).toBeVisible();
-    // Archive totals include menus and indexes; unstarted collections show their state only.
-    await expect(robins.getByText("Not started", { exact: true })).toBeVisible();
+    // Archive totals include menus and indexes; unstarted collections show their state only. Another spec's
+    // collection may be listed too (in a run of the whole suite), so the row is the one named for this course.
+    const row = robins.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Number school" }) });
+    await expect(row.getByText("Not started", { exact: true })).toBeVisible();
     await expect(robins.getByText(/0 of .*pages done/)).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     await robins.getByRole("link", { name: "Start Number school, recorded for Robin" }).click();

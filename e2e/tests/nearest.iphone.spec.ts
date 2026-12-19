@@ -38,6 +38,9 @@ test.describe("Nearest on an iPhone", () => {
         timeout: 20_000,
       })
       .toBe(12);
+    // The first map is let finish before the page is left: WebKit cancels map workers still loading at a reload, and
+    // the page being left then logs "Worker failed to load" three times (seen 2 runs in 8; the reloaded map is whole).
+    await expect(page.locator('.outpost-map[data-map-idle="true"]')).toBeVisible({ timeout: 20_000 });
     await page.reload();
     await expect(page.locator("canvas").first()).toBeVisible({ timeout: 15_000 });
 
