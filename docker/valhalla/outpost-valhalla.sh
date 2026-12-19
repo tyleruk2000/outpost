@@ -39,7 +39,10 @@
 #                  and once more before the swap; once the swap has begun it is too late.
 # Answering:
 #   status.json    {"state": "idle"|"building"|"ready"|"failed", "id", "name", "stage", "message",
-#                   "startedAt", "finishedAt", "current": tileset.json or null, "heartbeatS": 30}
+#                   "startedAt", "finishedAt", "current": tileset.json or null, "heartbeatS": 30,
+#                   "heights": true}
+#                  "heights": this service builds with heights when a request names them ("elevation").
+#                  Outpost makes none for a service that does not say so (one older than this).
 #                  Touched every heartbeatS seconds while the service runs (see heartbeat):
 #                  Outpost takes one untouched for minutes as the service not running.
 #                  "failed" with stage "request": the request could not be read (its id, when
@@ -104,6 +107,7 @@ status = {
     "finishedAt": num("FINISHED"),
     "current": current,
     "heartbeatS": int(os.environ["HEARTBEAT_S"]),
+    "heights": True,
 }
 tmp = os.path.join(home, "status.json.part")
 with open(tmp, "w") as f:

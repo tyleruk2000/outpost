@@ -158,8 +158,10 @@ volumes:
   outpost-library:
   kiwix-library:
   # Streets for routes: the tiles in use (2.7 GB for Great Britain) and, while a new set is
-  # built, its working files (5.2 GB at the end of a Great Britain build). Keep it on a
-  # disk of the computer's own: a build writes about 50 GB to it (see the measurements).
+  # built, its working files (5.2 GB at the end of a Great Britain build) and, where hills
+  # and heights are installed, the heights made from them for the build (about 2 GB more for
+  # Great Britain, expected; removed when the build ends). Keep it on a disk of the
+  # computer's own: a build writes about 50 GB to it (see the measurements).
   valhalla-tiles:
 
   # A NAS share mounted by Docker itself. Credentials stay in Docker's configuration

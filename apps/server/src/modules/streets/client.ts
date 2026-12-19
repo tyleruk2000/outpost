@@ -37,7 +37,7 @@ export const USE_HILLS: Partial<Record<Costing, number>> = { pedestrian: 0.5, bi
  * every street follows the street's grade (`kGradeBasedSpeedFactor` in src/sif/bicyclecost.cc), so Outpost must not
  * slow it again. A walk: taken as no: the pedestrian costing uses the grade to choose the way (`use_hills`), and its
  * time is the walking speed over the length. NOT YET CHECKED against a real Valhalla with heights: the real test
- * (test/streets-valhalla.test.ts) compares the same walk and ride on streets built with and without heights and
+ * (test/streets-valhalla-hills.test.ts) compares the same walk and ride on streets built with and without heights and
  * fails if either line here is wrong.
  */
 export const VALHALLA_TIMES_HILLS = { walk: false, cycle: true } as const;

@@ -1,6 +1,6 @@
 /**
- * A walk or a ride re-timed over the installed terrain. The streets service is built without heights, so it times
- * every street as if it were flat; its line is kept (it follows real paths and streets) and its times are put right
+ * A walk or a ride re-timed over the installed terrain. Streets built without heights (all of them, before hills in
+ * a build; see the end of this note) are timed by the streets service as if every street were flat; its line is kept (it follows real paths and streets) and its times are put right
  * here, stretch by stretch, from the heights under the line.
  *
  * How:

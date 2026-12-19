@@ -82,6 +82,12 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   **Add a place → United Kingdom → Walking and cycling**, once on the card and once with
   **Where it works** on a NAS connected by `nas-share.sh`. Record time, lowest available
   memory and `docker stats outpost-valhalla-1`.
+- [ ] **M5b. Walking and cycling with hills.** With hills and heights installed for Great
+  Britain: the same build with **Where it works** on the NAS. Record the minutes of
+  "Making heights from the terrain", the size of `outpost-streets-work/elevation` at its
+  end, each stage's time, the tiles' size, lowest available memory and what was written,
+  as listed under [Hills in a build](street-routes-measurements.md#hills-in-a-build).
+  *Not measured: the guide's "15 to 20 minutes" and "about 2 GB" are expectations.*
 - [ ] **M6. Walking and cycling on 4 GB.** On a 4 GB board, the same for Greater London,
   then for Great Britain; record whether Great Britain finishes or the service stops it
   for memory, and what the screen said before the button.

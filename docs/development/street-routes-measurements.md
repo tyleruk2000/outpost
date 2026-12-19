@@ -155,6 +155,96 @@ walk is an area about 2.5 km in radius. Our own 60 minute reach
 over main roads covers almost the same extent as Valhalla's 60 minute area, so a drive-
 only reach on our network would be a fair cheaper option; walking would not.
 
+## Hills in a build
+
+Added 19 Dec 2026. **Nothing in this section has been measured on a Pi yet, and the real
+Valhalla test for it has not been run**: no Valhalla image was on the computer it was
+written on, and fetching one was not allowed there. What is below is what the code does,
+what was timed on a Mac without Valhalla, and what to run and record.
+
+**What it does.** Where hills and heights (terrain) are installed for the area of a build,
+Outpost first makes heights from its own terrain tiles in the form Valhalla reads: `.hgt`
+files as the Shuttle Radar Topography Mission has them, one a square of one degree, 3,601
+by 3,601 heights (one every arc second, about 30 m), whole metres, two bytes each with the
+high byte first, from the north-west corner, -32768 where the terrain does not say;
+25,934,402 bytes a square, in `N51/N51W001.hgt` under the build's work folder
+(`<work>/outpost-streets-work/elevation`, or `elevation` in the `valhalla-tiles` volume
+when it works on the device's own disk). Nothing is downloaded: the squares are those that
+hold some of the source files' area (the box in each file's header, else its country's)
+and some installed terrain, read at the zoom whose cells are about 30 m, and a square with
+no terrain in it, or none of it above the sea, is not written. The sidecar builds with
+`additional_data.elevation` set to that folder and removes it when the build ends, however
+it ends; the streets are served with no heights folder, and no address to fetch heights
+from is ever configured (and the service's network has no way out). The tileset says
+`hills: { terrain, squares }`. Walks and rides are then asked for with `use_hills` 0.5
+(Valhalla's own default for both, sent explicitly), so a way round a steep hill is taken
+where it costs little. A ride's time from such streets already counts the hills and is
+kept as it came; a walk's is still put right by Outpost over the terrain (Tobler's rule),
+as before. The climb, the descent and the profile are read from Outpost's own terrain in
+both cases: Valhalla returns none of them with a route unless it holds the heights while
+serving, which it does not here.
+
+**Without terrain** a build, its request to the sidecar and every request to Valhalla are
+exactly as they were, and the screen says "Hills are not in this build". **Terrain added
+after a build**: times are put right over it as before (that never needed a rebuild), the
+route says its way "was chosen as if the ground were flat", and Offline maps says to build
+again to have the hills in the choice.
+
+**Timed on a Mac (Apple silicon), without Valhalla, 19 Dec 2026**: one square wholly
+covered by made-up terrain (66 PNG tiles of 512 cells at zoom 11) took 4.6 s to make, in a
+process of 0.4 GB; a square the terrain does not reach is skipped after one look.
+
+**Expected on a Pi 5 for Great Britain, not measured**: Geofabrik's box for Great Britain
+holds about 140 squares, of which about 75 have land. At a guess of 12 s a square with
+land, 15 to 20 minutes before the build proper, at `nice` 19 (and `ionice` idle where the
+container allows it); about 2 GB of `.hgt` files in the work folder while the build runs
+(the check before it starts asks for the upper bound, every square, 3.6 GB, plus the
+build's own three times the source file). How much longer Valhalla's own build takes with
+heights, how much more it writes and how much memory it takes are **not known**. The
+estimate shown before the button says "about N more minutes … (a guess: not measured
+yet)" from `HEIGHTS_SECONDS_PER_CELL` in `apps/server/src/modules/streets/heights.ts`; the
+countdown during the build still uses the figures measured without heights, so it will
+say "taking longer than usual" towards the end until the table above is measured again.
+
+**To run on a computer with the image** (a few minutes; builds a made-up village round a
+made-up hill twice, without and with heights, and prints a table):
+
+```bash
+docker build -t outpost-valhalla:local docker/valhalla
+OUTPOST_TEST_VALHALLA=1 pnpm --filter @outpost/server exec vitest run test/streets-valhalla-hills.test.ts
+```
+
+It fails if a walk or a ride over the hill does not go round it once the streets have
+heights, if Valhalla's configuration names anywhere to fetch heights from, or if either
+line of `VALHALLA_TIMES_HILLS` (`client.ts`: a ride's time counts the hills, a walk's does
+not) is wrong; that last is taken from reading Valhalla's source, not yet from a run.
+
+**To measure on the Pi** (Great Britain, terrain for it installed, work folder on the NAS):
+
+1. Before: `free -m`; `cat /sys/block/mmcblk0/stat` (seventh field, sectors written); the
+   NAS share's free space; `docker compose --profile routes up -d --build valhalla` so the
+   sidecar is this branch's.
+2. **Offline maps → Add a place → Great Britain → Walking and cycling**, **Where it works**
+   on the NAS. Write down the last line under "What building it takes" (the squares'
+   minutes and room it guesses).
+3. While "Making heights from the terrain: n of N squares" runs: the time from the first
+   square to the last (Downloads and tasks shows the step); `top` for the
+   `streets-heights` process (its `NI` should be 19, and its memory); `du -sh` of
+   `outpost-streets-work/elevation` on the NAS at the end and the count of `.hgt` files;
+   whether Outpost's `/api/health` still answers in milliseconds.
+4. While Valhalla builds: the time of each stage as before (boundaries, tiles, packing),
+   lowest `MemAvailable`, `docker stats outpost-valhalla-1`, and from
+   `docker compose logs valhalla` the line "building with heights from …".
+5. After: the tiles tar's size (was 2.73 GB); that `outpost-streets-work` holds neither
+   `build` nor `elevation`; sectors written; Offline maps says "Hills are in this build";
+   then three routes each way (Leatherhead → Box Hill on foot, Leatherhead → Dorking by
+   bicycle, a walk across the Lake District or Snowdonia) with their times in the table
+   under Serving, and the same routes' distance and climb against the build without
+   heights, if their figures were kept.
+6. Put the figures in the tables above, set `HEIGHTS_SECONDS_PER_CELL` to what was
+   measured, add Great Britain with heights to `MEASURED` in `tiles.ts`, and take "not
+   measured" out of the estimate's sentence.
+
 ## The sidecar
 
 `docker/valhalla/` (image pinned by digest, plus osmium-tool to join neighbouring country

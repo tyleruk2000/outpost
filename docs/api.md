@@ -735,10 +735,10 @@ installed road networks ("Main roads only"). Shapes and behaviour:
 
 | Method and path | Purpose |
 | --- | --- |
-| `GET /api/streets/status` | `state`, `installed`, `message`, the streets in use, a build under way, the modes available, kept country files to build from. |
+| `GET /api/streets/status` | `state`, `installed`, `message`, the streets in use (with `hills`, null where they were built without heights, and `hillsNote`, one sentence saying so), a build under way, the modes available, kept country files to build from. |
 | `POST /api/streets/route` | `{ points, mode: drive-door \| walk \| cycle, units?, crossing? }` → Outpost's road route with streets at each end, or streets all the way, as turn-by-turn lines. A walk or a ride is re-timed over installed terrain and carries `hills` (climb, descent, highest, lowest, steepest 250 m, a profile of at most 200 points, the time on the flat); null with no terrain along it, and a warning says so. `400` "Streets are not installed for France". |
 | `POST /api/streets/reach` | `{ point, mode: drive \| walk \| cycle, minutes: one to three of 15, 30, 60, 90, 120 (drive, cycle) or 30, 60, 120, 240, 360, 480 (walk), source? }` → GeoJSON areas, smallest time first, labelled "Streets" or "Main roads only". |
-| `POST /api/streets/tiles/estimate` | `{ regions }` → time, memory, disk writes and space a build takes, with the warnings to show. |
+| `POST /api/streets/tiles/estimate` | `{ regions }` → time, memory, disk writes and space a build takes, with the warnings to show; `hills` and the last warning say whether hills will be in the build (heights made first from installed terrain, nothing downloaded) or not. |
 | `POST /api/streets/tiles` | `{ regions, workLocationId? }` or `{ import: { locationId, relPath } }` → `{ jobId, estimate }` (task `streets.build`). `409` while one runs. |
 | `DELETE /api/streets/tiles` | Deletes the streets in use. |
 

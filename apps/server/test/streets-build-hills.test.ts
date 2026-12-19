@@ -16,9 +16,9 @@ import { waitFor } from "./fixtures/downloads/file-server.ts";
 import { buildArchive } from "./fixtures/maps/archive.ts";
 import { type Ground, groundTiles, worldOf } from "./fixtures/maps/terrain.ts";
 import {
+  sidecarStatus as anySidecarStatus,
   createValhallaStandIn,
   GB_TILESET,
-  sidecarStatus,
   type ValhallaStandIn,
   writeSidecarStatus,
 } from "./fixtures/streets/valhalla-stand-in.ts";
@@ -28,6 +28,9 @@ import { tempDir } from "./temp.ts";
 const LEATHERHEAD = { lat: 51.2965, lon: -0.3303, name: "Leatherhead" };
 const BOX_HILL = { lat: 51.2556, lon: -0.3106, name: "Box Hill" };
 const KENT = "europe/great-britain/england/kent";
+
+/** The status of a service that builds with heights, as this Outpost's own does. */
+const sidecarStatus = (overrides: Record<string, unknown> = {}) => anySidecarStatus({ heights: true, ...overrides });
 
 const timings = { ...streetsTimings };
 const heights = { ...streetsHeights };
@@ -319,6 +322,25 @@ describe("a build where terrain is installed", () => {
     // The terrain itself is as it was.
     expect(fs.existsSync(path.join(location.path, "imports/hills.pmtiles"))).toBe(true);
   }, 90_000);
+
+  it("makes no heights for a service older than this Outpost, and says to rebuild it", async () => {
+    // A service from before heights: its status does not say it builds with them.
+    writeSidecarStatus(dir, anySidecarStatus({ current: { ...GB_TILESET, name: "Kent" } }));
+    const said = await estimate();
+    expect(said.hills).toMatchObject({ included: false, squares: 0 });
+    expect(said.warnings.at(-1)).toBe(
+      "Hills are not in this build: the walking and cycling service on this device is older than Outpost and cannot use heights. Rebuild and restart it (with Docker: “docker compose --profile routes up -d --build valhalla”), then build, to have them.",
+    );
+    expect((await status()).tileset!.hillsNote).toMatch(
+      /Hills and heights are installed now, but the walking and cycling service on this device is older than Outpost/,
+    );
+    const { body } = await app.api("POST", "/api/streets/tiles", { regions: [KENT] });
+    await waitFor(() => fs.existsSync(requestFile()), "the streets service's side", 5_000);
+    expect(Object.keys(JSON.parse(fs.readFileSync(requestFile(), "utf8"))).sort()).toEqual(["extracts", "id", "name", "regions"]);
+    expect(fs.existsSync(path.join(dir, "elevation"))).toBe(false);
+    // Put back as the build with hills left it, from a service that knows of heights.
+    await finish(body.jobId, { terrain: ["Surrey hills"], squares: 1 });
+  });
 
   it("then says hills are in the build, asks for ways that mind them, and does not slow a ride twice", async () => {
     const s = await status();

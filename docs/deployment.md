@@ -162,7 +162,10 @@ It downloads Valhalla's image (about 700 MB) once and builds the streets image o
 Then **Add a place** again with **Walking and cycling** ticked, and under **Where it
 works** choose the NAS to spare the card. On the Pi 5 measured, the build took **91
 minutes for the United Kingdom** (56 for Great Britain); routes keep working on what is
-in use meanwhile.
+in use meanwhile. Those times are without hills: where hills and heights are installed for
+the place, heights are made from them first and the build uses them, which takes longer
+and needs about 2 GB more where it works for Great Britain (expected; not measured on a Pi
+yet). The screen says which it will be before you start.
 
 ### 9. A reference library
 
@@ -541,6 +544,17 @@ in the `valhalla` service: a NAS connected with `deploy/pi/nas-share.sh` is (if 
 connected by an older copy of the script, run it again with the same options); for a USB
 disk, add the mount to the `valhalla` service in `compose.override.yaml`. Drives keep
 planning on Outpost's own routes whether or not the add-on is there.
+
+Where hills and heights are installed for the place, the build has hills in it: Outpost
+makes heights from its own terrain in the work folder first (nothing is downloaded, and the
+streets service is never given an address to fetch any from), the service builds with them
+and removes them. Walks and rides then prefer gentler ways. The figures above were measured
+without hills; with them, expect 15 to 20 minutes more on a Pi 5 for Great Britain and
+about 2 GB more in the work folder while it builds (not measured yet:
+[the measurements](development/street-routes-measurements.md#hills-in-a-build)). A streets
+service older than this Outpost does not know of heights: Outpost then makes none, builds
+as before, and says where the build is started and on Offline maps to rebuild and restart
+the service, as below, to have hills.
 
 Outpost's own updates do not touch the streets service. When a release changes it (its notes
 say so), rebuild and restart it from the checkout; the streets already built are kept:

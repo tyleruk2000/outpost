@@ -301,7 +301,8 @@ bash.describe("the streets sidecar taking a request", () => {
     heightsIn(heights);
     ask(dir, { id: "hills1", name: "Kent", extracts: [pbf], elevation: "home", hills: { terrain: ["Kent (terrain)"], squares: 99 } });
     run(dir, "handle_request; stop_service");
-    expect(statusOf(dir)).toMatchObject({ state: "ready", id: "hills1" });
+    // It says it builds with heights: Outpost makes none for a service that does not.
+    expect(statusOf(dir)).toMatchObject({ state: "ready", id: "hills1", heights: true });
     // Built with the heights; served with none. No option names an address to fetch heights from.
     expect(heightsConfigured(dir)).toEqual([heights, ""]);
     expect(fs.readFileSync(path.join(dir, "config.log"), "utf8")).not.toMatch(/elevation-url|elevation_url|https?:/);

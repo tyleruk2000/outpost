@@ -3,7 +3,8 @@
 # starts it only with the "routes" profile. See docs/development/street-routes-measurements.md.
 #
 # The plain image, not valhalla-scripted: nothing here fetches timezones, speeds or
-# elevation from the internet. Pinned by digest (3.9.3, linux/amd64 and linux/arm64).
+# elevation from the internet. Heights, where a build has them, are files Outpost made from
+# its own installed terrain (outpost-valhalla.sh). Pinned by digest (3.9.3, linux/amd64 and linux/arm64).
 FROM ghcr.io/valhalla/valhalla:3.9.3@sha256:cf618ccafdead96829282acc81a70aa00947c2f28ddcf118f0194acf2fbc7e9d
 
 RUN apt-get update \

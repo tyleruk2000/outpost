@@ -265,8 +265,15 @@ type and a box to tick. Routes on streets are saved like a drive (see
 
 ### Hills on a walk or a ride
 
-The streets hold no heights, so the way is chosen as if the land were flat. Where terrain
-is installed (**Offline maps**), the times are then put right over it: under the totals,
+Whether the way itself minds the hills depends on how walking and cycling was built for the
+place. Built where hills and heights were installed, the streets hold their steepness, a
+gentler way is taken where it costs little, and the route says "The way was chosen with the
+hills in mind"; Offline maps says "Hills are in this build". Built without, the way is
+chosen as if the land were flat, and where terrain has been added since, the route says so
+and says to build walking and cycling again
+([Walking and cycling](map-getting-around.md#walking-and-cycling)).
+
+Either way, where terrain is installed (**Offline maps**) the times count the hills: under the totals,
 the climb and the descent ("↑ 310 m ↓ 280 m") and the steepest stretch ("Steepest: 14%
 uphill for 250 m, 1.2 km from the start"). Each turn keeps the streets' own time for its
 stretch (steps and rough paths are slower) and is slowed or sped by its slopes:
@@ -274,7 +281,8 @@ stretch (steps and rough paths are slower) and is slowed or sped by its slopes:
 - **On foot**, by Tobler's hiking function, as **Reachable from here** walks: 10% uphill
   takes about 1.4 times as long as the flat, a gentle descent a little less.
 - **By bicycle**, by the streets service's own table of speed for each slope: half speed
-  up 10%, 2.2 times as fast down 10% or steeper.
+  up 10%, 2.2 times as fast down 10% or steeper. Where the streets were built with hills
+  the service has already timed the ride by that table, and its time is kept as it came.
 
 The heights are read every 25 m and smoothed over about 100 m, so the terrain's noise and a
 building are not counted as climbing; a bridge over a deep valley can still read as a dip.

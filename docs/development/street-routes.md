@@ -56,7 +56,8 @@ POST /api/streets/tiles ─▶ tiles.ts: task streets.build writes request.json,
 | `request.json` | Outpost | `{ id, name, extracts: [absolute paths], regions: [StreetsRegion], work? }` to build; `{ id, name, import: path }` to bring in a `.tar`; `{ id, remove: true }` to delete the streets in use. Taken once (renamed `last-request.json`). `id` is the task's id for its first request and `<task id>~2`, `~3` for each after (Try again, or asked again after the service lost it), skipping any id `status.json` already shows (a failure left by an Outpost from before tries were named). The service refuses a request with a control character in an id, a path or `work` (Outpost refuses such paths first, at the route), answering `failed` with stage `request` under the request's id when it could read that (Outpost says "could not read the request", never a lost build); makes one in `name` a space, counts `remove` only as JSON `true`, and passes the fields to the shell NUL-separated, so a line break in a name cannot become a path or "remove". |
 | `cancel` | Outpost | The id of the request to stop. One naming another id is left over and stops nothing. Looked for before each step, every 5 s during one, and before the swap. |
 | `status.json` | the service | `{ state: idle \| building \| ready \| failed, id, name, stage, message, startedAt, finishedAt, current, heartbeatS }`. `id` is the request's. `heartbeatS` (30): the service touches the file that often for as long as it runs, from a process of its own. |
-| `current/tileset.json` | the service | `{ name, extracts, builtAt, tarBytes, valhalla, regions }`. |
+| `current/tileset.json` | the service | `{ name, extracts, builtAt, tarBytes, valhalla, regions, hills }`. `hills` is `{ terrain: [names], squares }` where the streets were built with heights, else null. |
+| `elevation/` (or `<work>/elevation/`) | Outpost | Heights for one build, made from installed terrain: `.hgt` files and `heights.json`. Named in the request as `elevation: "home"` (this folder) or `"work"` (the work folder's), never as a path; the request's `hills: { terrain }` is copied into the tileset. The service builds with them and removes the folder when the build ends, and after a restart cut one short (`heights-in-use` names the folder it had taken). |
 
 The country files' paths are Outpost's own (`storage.resolve`): the service must mount
 every storage location at the same path, as `compose.yaml` does for `/storage/...`.
@@ -143,6 +144,33 @@ status, so a full disk has room for the status that says so ("The disk ran out o
 space…"). During a build it starts `valhalla_service` again if it stops, so the streets in
 use keep answering.
 
+### Hills
+
+Where installed terrain reaches the area of a build (`heights.ts`: the box in each source
+file's header, else its country's, against the installed terrain's boxes), the task's
+first step makes heights from it (`hgt.ts`, `heights-convert.ts`): `.hgt` files as Valhalla
+reads them, one a square of one degree, in a process of its own at the lowest priority
+(`streets-heights.worker.ts`), with the room checked first and said in words ("Not enough
+free space on …: the heights for hills need up to …"). The task says "Making heights from
+the terrain: 12 of 80 squares" and counts it as step 1; `status.build` is `building` with
+stage `heights` meanwhile. A cancel stops the process and removes the folder; so does the
+end of the task, however it ends, and the service itself once its build has ended. Heights
+whole from an earlier request of the same build (`heights.json` names the squares and the
+terrain) are not made again.
+
+The streets in use then carry `tileset.hills`, and `tileset.hillsNote` and the row's `note`
+on `GET /api/maps/data` say in a sentence whether hills are in the build and, where they
+are not, whether to add hills and heights first or only to build again. With hills, walks,
+rides and their reachable areas are asked for with `use_hills` (`USE_HILLS` in `client.ts`,
+0.5 for both; never for a drive), and a route's warnings say how its way was chosen. A
+ride's time from such streets is the service's own, kept as it came
+(`VALHALLA_TIMES_HILLS`); a walk's is still put right over the terrain. Without terrain
+nothing of this happens: the request to the service and every request to Valhalla are as
+they were. The same with a service older than this Outpost (its `status.json` has no
+`heights: true`): no heights are made, and the estimate and Offline maps say to rebuild and
+restart it. See [the measurements](street-routes-measurements.md#hills-in-a-build) for what
+is and is not measured.
+
 ### What a build costs
 
 `POST /api/streets/tiles/estimate` and the build's own answer give the figures the screen
@@ -153,7 +181,10 @@ written, 77 MB result), Greater London 131 MB (142 s, 2.3 GB, 185 MB) and Great 
 size; free space is the service's own check, three times the country files (four when
 several are joined). Past Great Britain's size `measured` is false and the warnings say
 the figures are guesses. On a computer with under 6 GB of memory, a large area gets a
-warning to choose a smaller one.
+warning to choose a smaller one. `hills` (`StreetsHillsEstimate`) and the last warning say
+whether hills will be in the build: the squares to make at most, their room and a guess
+at the minutes (not measured on a Pi yet), or that no hills and heights are installed for
+the area.
 
 ## Door to door
 
@@ -222,7 +253,7 @@ heights); over an hour by bicycle or 2 hours on foot it adds "no rests counted".
 | `GET /api/streets/status` | `StreetsStatusResponse`: `state` (`not-installed`, `no-streets`, `ready`, `not-answering`, `problem`), `installed`, `message`, the streets in use (`tileset`: name, regions, countries, size, data date, Valhalla's version), a build under way or the last failed one (`build`), the `modes` available now, kept `countryFiles` to build from, `reachMinutes`. |
 | `POST /api/streets/route` | `{ points (2–12: {lat, lon, name?} or {placeId}), mode: drive-door \| walk \| cycle, units?: km \| miles, crossing? }` → `StreetsRouteResult`: `spine`, `road` (Outpost's `RoadRouteResult`), `start`, `end` or `streets` (each `{ lines, distanceM, durationS, geometry }`), `summary`, `geometry`, `warnings`, `credit`. `415` not installed; `400` "Streets are not installed for France", no way, too far; `503` the service not answering; `502` a bad or late reply. |
 | `POST /api/streets/reach` | `{ point, mode: drive \| walk \| cycle, minutes: [one to three of the way's times], source?: auto \| main-roads }` → `StreetsReachResult`: `source`, `label` ("Streets" or "Main roads only"), `note`, `areas` (a FeatureCollection, smallest time first, `properties.minutes`), `settings`, `credit`. Walking and cycling without the add-on: `415`; installed with none built: `400`; built but the service not answering: `503` with its sentence (a drive's area then comes from the main roads). |
-| `POST /api/streets/tiles/estimate` | `{ regions: [Geofabrik ids of kept country files] }` → `StreetsEstimate`. |
+| `POST /api/streets/tiles/estimate` | `{ regions: [Geofabrik ids of kept country files] }` → `StreetsEstimate`, with `hills` (whether heights will be made from installed terrain, how many squares, their room and minutes) and the same as its last warning. |
 | `POST /api/streets/tiles` | `{ regions, workLocationId? }` builds one set from those country files, joined, replacing the set in use; `{ import: { locationId, relPath, name? } }` brings in a `.tar` from `deploy/valhalla/build-tiles.sh`. → `{ jobId, estimate }`. `409` while one is under way. |
 | `DELETE /api/streets/tiles` | Stops serving and deletes the streets in use. `409` while building. |
 
@@ -251,12 +282,23 @@ Valhalla's refusals 442/443, 154/155 and 171 in words, an unknown one kept as Va
 it (`502`), an answer that is not JSON, and the service stopping between two questions.
 `streets-hills.test.ts` re-times walks and rides over made-up terrain (Tobler's rule, the
 bicycle table, gaps in the terrain, noise not counted as climbing).
+`streets-hgt.test.ts` checks the heights made for Valhalla against grounds whose height is
+known everywhere: the squares' names and which are needed, a file's size, order and bytes,
+what the terrain does not know, squares left out, a stop, and the same read from a terrain
+archive, in-process and in the process that makes them on a Pi.
+`streets-build-hills.test.ts` plays the service's side for a build without terrain (as
+before, to the field), with terrain added after it, and with terrain: the estimate's words,
+no room, a cancel while the heights are made, the heights made for real in the work folder
+and named in the request, then `use_hills` on routes and areas, a ride not slowed twice,
+and the words on the route and on Offline maps.
 `streets-sidecar.test.ts` runs the sidecar script's `priority` with stand-ins for `nice`
 and `ionice` (there, missing, refused), and its handling of a request with stand-ins for
 Valhalla's tools on a temporary folder: a build and swap, a line break in a name, control
 characters refused, a request taken back, a cancel for this build and one left over, a
 cancel as the build ends, a full disk on the copy back, clean-up after a restart,
-`valhalla_service` started again mid-build, and the heartbeat. Not covered by a stand-in: a reply slower than the
+`valhalla_service` started again mid-build, the heartbeat, and heights: built with them and
+served without, none read unless named, the work folder's, missing ones and any folder but
+its own refused, removed on a stop and after a restart. Not covered by a stand-in: a reply slower than the
 20 s and 30 s limits (the limits are fixed, so a test would wait that long). `streets-valhalla.test.ts` starts the real sidecar image with Docker, builds from the
 road-route fixture's country file on a work folder, routes, draws an area and removes the
 streets. It is off unless asked for, and needs Docker and the image built first (the build
@@ -269,3 +311,8 @@ OUTPOST_TEST_VALHALLA=1 pnpm --filter @outpost/server exec vitest run test/stree
 ```
 
 `OUTPOST_TEST_VALHALLA_IMAGE` names another image (a release's). It takes a minute or two.
+`streets-valhalla-hills.test.ts`, behind the same switch, builds a made-up village round a
+made-up hill twice, without and with heights, and checks that walks and rides then go round
+the hill, that nothing names an address to fetch heights from, whose time counts the hills,
+and the walk beside Outpost's own over the terrain. **It has not been run yet** (19 Dec
+2026): see [the measurements](street-routes-measurements.md#hills-in-a-build).

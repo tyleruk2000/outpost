@@ -85,8 +85,23 @@ country's source file; nothing more is downloaded once that file is kept.
    the NAS or a USB disk to spare it (the streets service must be able to write there; a
    NAS connected with `deploy/pi/nas-share.sh` can). The finished streets are copied back. Several countries are joined into one
    set, which replaces the one in use.
+   The last line says whether **hills** will be in the build. Where hills and heights are
+   installed for the place, heights are made from them first, with nothing downloaded, and
+   walks and rides then prefer gentler ways; the line says about how long that adds and
+   how much more room it needs where the build works (freed afterwards). On a Raspberry
+   Pi 5 that is expected to be 15 to 20 minutes and about 2 GB for Great Britain, which
+   has not been measured yet. Without hills and heights the line says "Hills are not in
+   this build": routes are then chosen as if the ground were flat. Add hills and heights
+   for the place first to have them.
 3. Press the button that starts it. The row shows each stage with its progress (step 3 of 5)
-   and the time left; routes keep working on what is in use meanwhile.
+   and the time left; routes keep working on what is in use meanwhile. With hills, the
+   first stage is "Making heights from the terrain", counted in squares of the map.
+
+Afterwards the place's walking and cycling on Offline maps says "Hills are in this build" or
+"Hills are not in this build". Hills and heights added after a build do not change it: the
+times of walks and rides count the hills at once, as they always have where terrain is
+installed, but the way itself is still chosen as on the flat until walking and cycling is
+built again, and both the route and Offline maps say so.
 
 One build runs at a time. Asked for while another is under way (a second country added
 while the first builds, or a source file that finishes downloading during a build), it is

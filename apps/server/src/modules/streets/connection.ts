@@ -74,6 +74,8 @@ const statusSchema = z.object({
    * for some minutes is a service that is not running. Null from a service that does not say.
    */
   heartbeatS: z.number().int().positive().max(3600).nullable().catch(null),
+  /** True from a service that builds with heights Outpost makes for it; absent from one older than that. */
+  heights: z.boolean().optional().catch(undefined),
 });
 export type SidecarStatus = z.infer<typeof statusSchema>;
 

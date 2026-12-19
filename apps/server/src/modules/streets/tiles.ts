@@ -109,6 +109,10 @@ const OLD_SERVICE = `The walking and cycling service has said nothing for 3 hour
 const REQUEST_UNREAD = `The walking and cycling service could not read the request for this build, so nothing was built. ${AS_THEY_WERE} A storage location's or a source file's path may have a character in it the service refuses: check its log (with Docker: “docker compose logs valhalla”).`;
 const LOST_AGAIN = `The walking and cycling service restarted during this build ${MOST_SENDS} times, so it was not asked again. ${AS_THEY_WERE} Look at what it says (with Docker: “docker compose logs valhalla”), then choose Try again on Offline maps.`;
 
+/** Said where terrain is installed but the service is one from before it could build with heights. */
+export const OLD_FOR_HILLS =
+  "the walking and cycling service on this device is older than Outpost and cannot use heights. Rebuild and restart it (with Docker: “docker compose --profile routes up -d --build valhalla”)";
+
 /** A control character (a line break, a tab): never in a path the service is asked to read. */
 const CONTROL = /\p{Cc}/u;
 const CONTROL_IN_PATH =
@@ -159,7 +163,16 @@ function minutesWords(minutes: number): string {
  * Whether a build will have hills in it, said before it starts: what the heights are made from and what making
  * them takes, or that there is no terrain for the area and what to do about it.
  */
-export function hillsEstimate(plan: HeightsPlan | null): StreetsHillsEstimate {
+export function hillsEstimate(plan: HeightsPlan | null, oldService = false): StreetsHillsEstimate {
+  if (plan && oldService)
+    return {
+      included: false,
+      terrain: [],
+      squares: 0,
+      bytes: 0,
+      minutes: 0,
+      line: `Hills are not in this build: ${OLD_FOR_HILLS}, then build, to have them.`,
+    };
   if (!plan)
     return {
       included: false,
@@ -333,6 +346,8 @@ export interface StreetsTiles {
   estimateWithHills(regionIds: string[], coming?: StreetsEstimateRequest["coming"]): Promise<StreetsEstimate>;
   /** Whether installed terrain reaches the streets in use: for saying what building again would add. */
   terrainForCurrent(): boolean;
+  /** Whether the service builds with heights; false for one older than this Outpost. */
+  canHeights(): boolean;
   build(input: { regions: string[]; workLocationId?: string }): { jobId: string; estimate: StreetsEstimate };
   /**
    * A build asked for as a consequence of something else (Add a place, once the source file is kept):
@@ -464,9 +479,12 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
       path: ctx.services.collections.absolutePath(f.collectionId),
       country: f.country,
     }));
-    const hills = hillsEstimate(planHeights(ctx, await areasOf(kept, coming)));
+    const hills = hillsEstimate(planHeights(ctx, await areasOf(kept, coming)), !canHeights());
     return { ...base, hills, warnings: [...base.warnings, hills.line] };
   }
+
+  /** Whether the service builds with heights: one older than this Outpost does not say so, and is made none. */
+  const canHeights = () => connection.status()?.heights === true;
 
   /** The squares being made for a build's heights now, by task: Offline maps shows it as building, not waiting. */
   const making = new Map<string, { done: number; total: number; since: number }>();
@@ -724,10 +742,12 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
         }
         // Hills: heights made from the installed terrain, where it reaches the area, before the service is asked.
         const countries = new Map((next.regions ?? []).map((r, index) => [index, r.country]));
-        const plan = planHeights(
-          ctx,
-          await areasOf((request.extracts as string[]).map((each, index) => ({ path: each, country: countries.get(index) ?? null }))),
-        );
+        const plan = canHeights()
+          ? planHeights(
+              ctx,
+              await areasOf((request.extracts as string[]).map((each, index) => ({ path: each, country: countries.get(index) ?? null }))),
+            )
+          : null;
         const heightsDir = heightsDirOf(next, request.work as string | undefined);
         next = { ...next, heights: plan ? { squares: plan.cells.length, terrain: plan.terrain } : null };
         if (!plan) await fs.promises.rm(heightsDir, { recursive: true, force: true }).catch(() => undefined);
@@ -981,6 +1001,7 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
     countryFiles,
     estimate,
     estimateWithHills,
+    canHeights,
     terrainForCurrent() {
       const regions = tilesetOf(connection.status()?.current)?.regions ?? [];
       const areas = regions.map((r) => areaOfCountry(r.country)).filter((box): box is Bbox => box !== null);

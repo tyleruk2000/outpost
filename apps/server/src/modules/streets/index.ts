@@ -45,7 +45,7 @@ import { type HillsMode, retime } from "./hills.ts";
 import { mainRoadsReach } from "./main-roads-reach.ts";
 import { ferryWarnings, streetDirections } from "./narrative.ts";
 import { featuresFromMainRoads, MAIN_ROADS_NOTE, reachNote, reachSettings, streetsReach } from "./reach.ts";
-import { createStreetsTiles, STREETS_BUILD_JOB, type StreetsBuildPayload, type StreetsTiles } from "./tiles.ts";
+import { createStreetsTiles, OLD_FOR_HILLS, STREETS_BUILD_JOB, type StreetsBuildPayload, type StreetsTiles } from "./tiles.ts";
 
 export interface StreetsService {
   connection: StreetsConnection;
@@ -199,12 +199,14 @@ export function hillsWarnings(
 }
 
 /** Whether hills are in the streets in use, and what to do where they are not: one sentence for Offline maps. */
-export function hillsBuildNote(tileset: StreetsTileset, terrainNow: boolean): string {
+export function hillsBuildNote(tileset: StreetsTileset, terrainNow: boolean, oldService = false): string {
   if (tileset.hills) {
     const from = tileset.hills.terrain.length === 1 ? `“${tileset.hills.terrain[0]}”` : "the installed hills and heights";
     return `Hills are in this build: walks and rides prefer gentler ways, from the heights of ${from} when it was built.`;
   }
   const flat = "Hills are not in this build: walks and rides are chosen as if the ground were flat.";
+  if (terrainNow && oldService)
+    return `${flat} Hills and heights are installed now, but ${OLD_FOR_HILLS}, then build walking and cycling again, to have them.`;
   return terrainNow
     ? `${flat} Hills and heights are installed now: build walking and cycling again to have them.`
     : `${flat} Add hills and heights for the place, then build walking and cycling again, to have them.`;
@@ -297,7 +299,7 @@ export function createStreetsService(ctx: AppContext): StreetsService {
       state,
       installed,
       message,
-      tileset: tileset ? { ...tileset, hillsNote: hillsBuildNote(tileset, tiles.terrainForCurrent()) } : null,
+      tileset: tileset ? { ...tileset, hillsNote: hillsBuildNote(tileset, tiles.terrainForCurrent(), !tiles.canHeights()) } : null,
       build: installed ? tiles.buildState() : null,
       modes: {
         driveDoor: ready,
@@ -540,7 +542,7 @@ export function createStreetsService(ctx: AppContext): StreetsService {
             ...base("streets:current", `Streets for routes: ${tileset.name}`),
             state: said?.state === "building" ? "processing" : "ready",
             sizeBytes: tileset.sizeBytes,
-            note: hillsBuildNote(tileset, tiles.terrainForCurrent()),
+            note: hillsBuildNote(tileset, tiles.terrainForCurrent(), !tiles.canHeights()),
             locationName: "Streets for routes",
             dataDate:
               regions
