@@ -7,9 +7,11 @@ import path from "node:path";
 import type { ElevationSampler } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
 import { Compression, TileType } from "../src/modules/maps/pmtiles/header.ts";
+import { areaOfCountry, areaOfFile } from "../src/modules/streets/heights.ts";
 import { convertHeights } from "../src/modules/streets/heights-convert.ts";
 import { makeHeightsInWorker } from "../src/modules/streets/heights-host.ts";
 import { cellsFor, HGT_BYTES, HGT_DIM, HGT_NO_DATA, hgtName, hgtRelPath, readHgt, writeHgt } from "../src/modules/streets/hgt.ts";
+import { buildPbf } from "./fixtures/layers/builders.ts";
 import { buildArchive } from "./fixtures/maps/archive.ts";
 import { type Ground, groundTiles, positionOf, worldOf } from "./fixtures/maps/terrain.ts";
 import { tempDir } from "./temp.ts";
@@ -67,6 +69,31 @@ describe("the names of the squares", () => {
     // Terrain elsewhere, or none: no squares.
     expect(cellsFor([[-1, 51, 0, 52]], [[10, 40, 12, 42]])).toEqual([]);
     expect(cellsFor([[-1, 51, 0, 52]], [])).toEqual([]);
+  });
+});
+
+describe("the area of a build", () => {
+  it("is the box its source file says it covers, and is not known for a file that does not say or is not one", async () => {
+    const dir = tempDir("outpost-hgt-area-");
+    const node = { id: 1, lat: 51.2, lon: 0.5 };
+    const says = path.join(dir, "kent.osm.pbf");
+    fs.writeFileSync(says, buildPbf({ nodes: [node], ways: [], relations: [], bbox: [0.03, 50.9, 1.46, 51.5] }));
+    const box = (await areaOfFile(says))!;
+    expect(box.map((edge) => Math.round(edge * 1e6) / 1e6)).toEqual([0.03, 50.9, 1.46, 51.5]);
+    // West of Greenwich and south of the equator, as written.
+    fs.writeFileSync(says, buildPbf({ nodes: [node], ways: [], relations: [], bbox: [-9.41, -1.5, 2.05, 61.06] }));
+    expect((await areaOfFile(says))!.map((edge) => Math.round(edge * 1e6) / 1e6)).toEqual([-9.41, -1.5, 2.05, 61.06]);
+    const silent = path.join(dir, "silent.osm.pbf");
+    fs.writeFileSync(silent, buildPbf({ nodes: [node], ways: [], relations: [] }));
+    expect(await areaOfFile(silent)).toBeNull();
+    fs.writeFileSync(silent, Buffer.alloc(16));
+    expect(await areaOfFile(silent)).toBeNull();
+    expect(await areaOfFile(path.join(dir, "not-there.osm.pbf"))).toBeNull();
+    // A file that says nothing is taken by its country's box; one of no known country has none.
+    expect(areaOfCountry("gb")).toEqual(areaOfCountry("GB"));
+    expect(areaOfCountry("GB")![1]).toBeLessThan(51);
+    expect(areaOfCountry(null)).toBeNull();
+    expect(areaOfCountry("ZZ")).toBeNull();
   });
 });
 

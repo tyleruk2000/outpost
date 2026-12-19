@@ -75,6 +75,8 @@ function village(): Buffer {
     ways: ways.sort((a, b) => a.id - b.id),
     relations: [],
     timestamp: Date.parse("2026-12-01T21:00:00Z") / 1000,
+    // As Geofabrik's files say what they cover: the heights are made for the squares of this box, not the country's.
+    bbox: [-3.7, 53.3, -3.5, 53.5],
   });
 }
 

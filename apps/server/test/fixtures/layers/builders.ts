@@ -271,8 +271,15 @@ export function buildPbf(data: {
   relations: PbfRelation[];
   timestamp?: number;
   features?: string[];
+  /** The box the file says it covers, [west, south, east, north], as Geofabrik's extracts say theirs in the header. */
+  bbox?: [number, number, number, number];
 }): Buffer {
   const header = new Writer();
+  if (data.bbox) {
+    // HeaderBBox: left, right, top, bottom, in billionths of a degree.
+    const [west, south, east, north] = data.bbox.map((degrees) => Math.round(degrees * 1e9)) as [number, number, number, number];
+    header.field(1, new Writer().sint(1, west).sint(2, east).sint(3, north).sint(4, south).bytes);
+  }
   for (const feature of data.features ?? ["OsmSchema-V0.6", "DenseNodes"]) header.field(4, Buffer.from(feature, "utf8"));
   if (data.timestamp) header.uint(32, data.timestamp);
 
