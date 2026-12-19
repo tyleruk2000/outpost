@@ -74,11 +74,22 @@ size, and two look like errors on one side. This is why Wikipedia comes last in 
   (HTTP 403), so it was not read and its terms were not checked. Not used.
 - **UK Environment Agency, Cefas, Marine Management Organisation**: Open Government Licence would
   allow reuse with attribution, but no per-species size data were found to use. Not used.
-- **Fisheries and Oceans Canada**: Open Government Licence – Canada would allow reuse with
-  attribution; not fetched in this pass, as its fish pages mostly cover species already sized by
-  USGS or NOAA. A candidate for a later pass.
-- **New Zealand (NIWA, Department of Conservation)** and **South Africa (SAIAB)**: licences not
-  checked, so not used.
+- **Fisheries and Oceans Canada**: looked at again on 19 December 2026. Its species profiles
+  (`dfo-mpo.gc.ca/species-especes/profiles-profils/`) give sizes and depths, but they are web pages,
+  not open data: the site's terms allow copying for non-commercial use and forbid reproducing its
+  material "for the purposes of commercial redistribution" without written permission, and do not
+  mention the Open Government Licence – Canada (that licence covers datasets published under it on the
+  federal open data portal, which was not searched for fish sizes). An open project cannot carry that
+  condition, so nothing is taken. The earlier line here, that the Open Government Licence would allow
+  it, was wrong for these pages.
+- **New Zealand Department of Conservation**: checked 19 December 2026. Crown copyright, reusable
+  under CC BY 4.0 with credit to the department unless a page says otherwise. Usable, and its eel page
+  gives sizes for the two New Zealand eels, but no figure is taken yet: the build has no entry for it.
+- **NIWA (since July 2025 Earth Sciences New Zealand)**: checked 19 December 2026. Its terms license
+  web material under CC BY 4.0 (photographs and third-party content apart), but bar scraping and text
+  and data mining without written permission, so the script must not read it. Not used.
+- **South Africa (SAIAB)**: checked 19 December 2026. The site says "All rights reserved" and no
+  page of reuse terms was found. Not used.
 - **FAO species fact sheets**: CC BY-NC-SA, which this project cannot carry. Not used.
 
 ## Field by field
@@ -90,14 +101,52 @@ size, and two look like errors on one side. This is why Wikipedia comes last in 
 | `scientific` | Written by hand and checked: each name must find a Wikidata item of rank species whose taxon name (P225) matches. *Opsariichthys platypus* is filed in Wikidata as *Zacco platypus* (see `overrides.json`). |
 | `family` | Wikidata: the nearest ancestor of rank family. Where Wikidata gives two (an older and a newer arrangement for *Chondrostoma* and *Girella*), `overrides.json` picks one of them. |
 | `group` | Written by hand: a plain-word grouping for the catch log, not a classification. |
-| `water`, `habitats` | Judgement, from general knowledge of each species, kept to the obvious. |
-| `regions`, `native` | Judgement, from general knowledge of each species' range; not taken from a source. Fresh-water fish are placed on continents. Sea fish are placed in their ocean or sea and, where they are caught near land, on the continents whose coasts they live off. Regions marked "+" in the curated lines are where the fish was introduced by people; `native` lists only the others. |
+| `water`, `habitats` | Judgement, from general knowledge of each species, kept to the obvious, then read against a source for each species in December 2026 (see "The check of December 2026"). `open-sea` also stands for offshore ground fished from a boat, so a bottom fish may carry it. |
+| `regions`, `native` | Judgement, from general knowledge of each species' range, then read against a source for each species in December 2026 (see below); the wording and the coarse placing are still ours. Fresh-water fish are placed on continents. Sea fish are placed in their ocean or sea and, where they are caught near land, on the continents whose coasts they live off. Regions marked "+" in the curated lines are where the fish was introduced by people; `native` lists only the others. The eastern Mediterranean and Black Sea coasts are covered by `mediterranean`, not by `asia`; strays and fish known only from farms earn no region. |
 | `lengthCm`, `weightKg`, `depthM` | Each takes the first source in this order that gives it: a figure read by hand in `overrides.json`; NOAA; USGS; Fishes of Australia; a Wikidata statement qualified as a maximum; Wikipedia (fact only). Lengths are as each source gives them: some are standard or fork length rather than total length. Inches and feet are converted and rounded to the nearest centimetre or metre, pounds to 0.1 kg. Where a depth gives only the deepest point, `min` is `null`. A `common` figure above its `max` is dropped. No source → `null`. |
-| `diet` | Judgement: a short, plain list from general knowledge, kept to what is well known. |
-| `methods`, `baits` | Judgement, from general angling knowledge of the species and its family, kept to the obvious. Every bait, lure and fly named is explained in `tackle.json`. |
+| `diet` | Judgement: a short, plain list from general knowledge, kept to what is well known; read against a source in December 2026 where the source spoke of food (376 of 481). |
+| `methods`, `baits` | Judgement, from general angling knowledge of the species and its family, kept to the obvious. Every bait, lure and fly named is explained in `tackle.json`. Still mostly unchecked: the sources read in December 2026 say how a fish is angled for in only 62 cases (methods) and 44 (baits). |
 | `status` | Wikidata P141 (best rank), mapped to LC, NT, VU, EN, CR or DD. Any other value, or none, → `null`. |
-| `about` | Written for this project in our own words, two to four sentences, British spelling, no figures. Statements about decline or recovery were checked against the IUCN status, and words about size against the sourced figures (six were changed in this pass, where an about called a fish "small" that the sources show is not). It avoids superlatives we cannot back, and says nothing about the law. |
+| `about` | Written for this project in our own words, two to four sentences, British spelling, no figures. Statements about decline or recovery were checked against the IUCN status, and words about size against the sourced figures (six were changed in this pass, where an about called a fish "small" that the sources show is not). It avoids superlatives we cannot back, and says nothing about the law. Each was read against a source in December 2026 and 33 were corrected. |
 | `sources` | Wikidata for every species, then NOAA, USGS, Fishes of Australia and Wikipedia where used. Each entry lists in `fields` the fields it supplied (`family`, `status`, `lengthCm.max`, `lengthCm.common`, `weightKg.max`, `weightKg.common`, `depthM`), so every number can be traced; Fishes of Australia and Wikipedia entries also carry a `credit` with the attribution to show. |
+
+## The check of December 2026
+
+The fields written from general knowledge (`water`, `habitats`, `regions`, `methods`, `baits`, `diet`
+and `about`) were read, species by species, against a source on 19 December 2026. The ledger is
+[`VERIFICATION.tsv`](VERIFICATION.tsv), one line per species: whether it was checked, what was read,
+which fields the source supports, which it says nothing on (those are **not checked**, not confirmed),
+what was changed and why, and what was raised and kept as it was.
+
+| Source | Licence | How it was used |
+| --- | --- | --- |
+| English Wikipedia, each species' article at the revision the ledger names (API `en.wikipedia.org/w/api.php`, at least 1.2 seconds between requests) | Text CC BY-SA 4.0 | Read to check facts only. Nothing is copied and no figure was added; every corrected sentence is our own. |
+| Spanish, Portuguese and Japanese Wikipedia, for seven fish with no English article | Text CC BY-SA 4.0 | The same. |
+| [GBIF](https://www.gbif.org/) occurrence search API (`api.gbif.org`): for each species the count of records by country, and for about 200 sea fish the count inside rough boxes drawn round each ocean | Each dataset carries its own licence (CC0, CC BY or CC BY-NC) | Counts only, to weigh a range against: a continent with no records, or with many where none was claimed. No record, name or figure is taken into the data. |
+
+How it was done: for each species the article's lead and its sections on range, habitat, food,
+description and fishing were put beside the game's fields, with the GBIF counts, and read by a
+reviewing agent that was told to mark a field supported only where the text says so, and "nothing
+said" otherwise. Every point it raised (319 in all) was then judged one by one against the article, the
+quoted phrase being searched for in the fetched text, and either applied through the curated lines or
+recorded in the ledger as kept. Six species where nothing was raised were read again as a sample and
+agreed.
+
+Result: 458 species checked, 22 checked in part (the article is a stub, or only another language's
+short article exists), 1 not checked (*Percichthys trucha*: no usable article). 178 species were
+changed: regions for 58 (34 native regions added, 16 introduced ones added, 14 removed), habitats 57,
+water 40, the about text 33, diet 23, baits 11, methods 3. Among the fields the source supports:
+water 420 species, regions 374, habitats 374, diet 376, about 434, methods 62, baits 44.
+
+What it does not show. An English Wikipedia article is a secondary source of uneven quality, and it
+was the only text read for most fish: "checked" means "agrees with that article", not "proven".
+Methods and baits remain this project's judgement for most species. Three fish are left for a
+decision because the source and the entry disagree about which species the name covers: the inconnu
+(*Stenodus leucichthys*; the article keeps that name for the Caspian fish and calls the Arctic one
+*Stenodus nelma*), the eastern Pacific bonito (*Sarda chiliensis*; the article gives the fish of
+California and Mexico to *Sarda lineolata*) and the yellowtail amberjack (*Seriola lalandi*). Adding
+fresh water to four sea fish that enter rivers (yellowfin bream, thick-lipped grey mullet, fourfinger
+threadfin and grey snapper) also gave them the `parasites` note, by its rule.
 
 ## Coverage (build of 29 November 2026)
 
@@ -202,7 +251,7 @@ Nothing in play depends on this file, and no total is ever made for a catch.
 
 Coverage (build of 19 December 2026): kcal for 56 of 481 species (40 by the same name, 10 by a former
 name, rank or spelling, 6 from entries shared by two species); eaten 407, not usually eaten 25, not said 49;
-notes: parasites 225, mercury 31, ciguatera 32, ciguatera by relation (our judgement) 4, roe 5.
+notes: parasites 229, mercury 31, ciguatera 32, ciguatera by relation (our judgement) 4, roe 5.
 
 ## Known weak spots
 
@@ -210,5 +259,6 @@ notes: parasites 225, mercury 31, ciguatera 32, ciguatera by relation (our judge
   South America and Asia have the fewest.
 - Many weights are angling records, which are the largest fish caught on a rod, not the largest
   that exist.
-- Regions, habitats, methods, baits and diet are judgement, not sourced, and are coarse.
+- Regions, habitats, methods, baits and diet are judgement and coarse. They were read against a source
+  in December 2026 (above), but methods and baits could be checked for few species.
 - The Southern Ocean has very few fish that people catch on a line.

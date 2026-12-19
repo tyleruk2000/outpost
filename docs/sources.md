@@ -823,7 +823,7 @@ and how often it rains.
 
 The computer's piece-square values are Outpost's own plain rules, not a published table.
 
-## The fishing game's fish (read 2026-11-29 and 2026-12-06)
+## The fishing game's fish (read 2026-11-29, 2026-12-06 and 2026-12-19)
 
 **Games → Fishing** ([games.md](games.md#fishing)). Shipped with the web app; nothing is
 fetched in play. Every field, how it is made and the coverage are in the data's own
@@ -834,10 +834,11 @@ fetched in play. Every field, how it is made and the coverage are in the data's 
 | Species items, families, IUCN status | [Wikidata](https://www.wikidata.org/) | CC0 1.0 | Each species links its item. |
 | Sizes and depths | USGS Nonindigenous Aquatic Species database; NOAA Fisheries species directory; [Fishes of Australia](https://fishesofaustralia.net.au/) (Museums Victoria) | US federal works, public domain; CC BY 3.0 Australia, credited on each fish's page | Figures only, each naming its source. |
 | Sizes and depths where none of the above gives one | English Wikipedia | Single measurements taken as facts, each with the revision read; no text copied, and no figure from a sentence that cites FishBase or SeaLifeBase | Checked by hand against rules set out in SOURCES.md. |
+| Where each fish lives, its waters, food and description (written for this project) | English Wikipedia (and Spanish, Portuguese and Japanese for seven fish); GBIF occurrence counts | Read to check facts only: no text, record or figure taken | 458 of 481 species checked, 22 in part, 1 not; 178 corrected. The ledger is `VERIFICATION.tsv` beside SOURCES.md. How each is angled for is still mostly this project's judgement. |
 | Energy, kcal per 100 g raw | USDA FoodData Central, SR Legacy | CC0 1.0 | 56 of 481 species, matched by scientific name. |
 | Safety notes (ciguatera, mercury) | US FDA, *Fish and Fishery Products Hazards and Controls Guidance* (2022), Table 3-2, and its advice with the EPA on eating fish; Queensland Government, "Naturally occurring seafood toxins"; Japan's Ministry of Health, Labour and Welfare, ciguatera risk profile; and two published papers, each for one fish (Randall 1980, *Fishery Bulletin* 78(2), dogtooth tuna; Ramos-Sosa and others 2022, *Toxins* 14(1): 46, Mediterranean moray) | Only which species each names is used; no wording copied | The notes on parasites and poisonous roe, the ciguatera caution for four fish no source names (worded apart: close relatives carry it), whether a fish is eaten, the kinds of fishing and the tackle are this project's own judgement, said so. |
 
-Not used: FishBase and SeaLifeBase, whose data are CC BY-NC.
+Not used: FishBase and SeaLifeBase, whose data are CC BY-NC. Fisheries and Oceans Canada's species profiles are not used either: their terms bar commercial redistribution.
 
 ## Mesh radio (read 2026-11-17)
 
