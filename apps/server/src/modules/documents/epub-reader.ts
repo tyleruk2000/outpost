@@ -172,7 +172,7 @@ export function createEpubReader(ctx: AppContext, documents: DocumentsService): 
   async function withBook<T>(id: string, use: (open: OpenBook, zip: ZipReader, document: DocumentDto) => Promise<T>): Promise<T> {
     const document = documents.get(id);
     if (document.type !== "epub") throw new AppError("unsupported", `"${document.title}" is not an EPUB book.`);
-    const file = documents.absolutePath(id);
+    const file = await documents.pathForReading(id);
     const stat = await fs.promises.stat(file).catch(() => undefined);
     if (!stat?.isFile()) {
       throw new AppError(

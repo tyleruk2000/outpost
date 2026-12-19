@@ -295,6 +295,90 @@ describe("a symbolic link inside a storage location", () => {
     expect(await storage.resolveChecked(id, "plain/new.zim")).toBe(path.join(nas, "plain", "new.zim"));
   });
 
+  it("on a network share, is checked where a recorded file is read too, without holding up the server", async () => {
+    const server = await start("media");
+    const nas = path.join(dir, "media", "nas-share");
+    const usb = path.join(dir, "media", "usb");
+    const elsewhere = path.join(dir, "home-folder");
+    for (const folder of [path.join(nas, "plain"), usb, elsewhere]) fs.mkdirSync(folder, { recursive: true });
+    const add = async (name: string, at: string, kind: string) =>
+      (await server.api("POST", "/api/storage/locations", { name, path: at, kind })).body.location.id as string;
+    const nasId = await add("NAS", nas, "network");
+    const usbId = await add("USB", usb, "external");
+    fs.symlinkSync(elsewhere, path.join(nas, "escape"));
+    fs.symlinkSync(usb, path.join(nas, "to-the-usb"));
+    fs.symlinkSync(elsewhere, path.join(usb, "escape"));
+    const { storage } = server.ctx.services;
+    // A folder on the way that is a link out of every storage location is not read through...
+    await expect(storage.resolveForReading(nasId, "escape/secret.txt")).rejects.toThrow(/symbolic link to a folder outside/);
+    await expect(storage.resolveForReading(nasId, "escape/deeper/secret.txt")).rejects.toThrow(/symbolic link to a folder outside/);
+    // ...an ordinary folder is, and so is a link to another location, as people set things up.
+    expect(await storage.resolveForReading(nasId, "plain/book.epub")).toBe(path.join(nas, "plain", "book.epub"));
+    expect(await storage.resolveForReading(nasId, "to-the-usb/book.epub")).toBe(path.join(nas, "to-the-usb", "book.epub"));
+    // The last part is left to the open, which never follows a link there.
+    expect(await storage.resolveForReading(nasId, "escape")).toBe(path.join(nas, "escape"));
+    // Off a share it says what `resolve` says.
+    await expect(storage.resolveForReading(usbId, "escape/secret.txt")).rejects.toThrow(/symbolic link to a folder outside/);
+    expect(await storage.resolveForReading(usbId, "book.epub")).toBe(path.join(usb, "book.epub"));
+
+    // A share that has stopped answering holds up only what asked, and not for long.
+    const lstat = vi.spyOn(fs.promises, "lstat").mockImplementation(() => new Promise(() => {}));
+    try {
+      const started = Date.now();
+      await expect(storage.resolveForReading(nasId, "deep/folder/file.epub")).rejects.toThrow(
+        '"NAS" is not answering, so nothing was read from it. Try again in a moment.',
+      );
+      expect(Date.now() - started).toBeLessThan(10_000);
+    } finally {
+      lstat.mockRestore();
+    }
+  });
+
+  it("on a network share, hands out nothing of a document whose folder has become a link that leads out", async () => {
+    const server = await start("media");
+    const nas = path.join(dir, "media", "nas-share");
+    const elsewhere = path.join(dir, "home-folder");
+    for (const folder of [path.join(nas, "papers"), elsewhere]) fs.mkdirSync(folder, { recursive: true });
+    const nasId = (await server.api("POST", "/api/storage/locations", { name: "NAS", path: nas, kind: "network" })).body.location
+      .id as string;
+    fs.writeFileSync(path.join(nas, "papers", "notes.txt"), "A note kept on the share.");
+    fs.writeFileSync(path.join(elsewhere, "notes.txt"), "A file of the computer's own.");
+    const { documents } = server.ctx.services;
+    const { document } = await documents.ingestFile({
+      sourcePath: path.join(nas, "papers", "notes.txt"),
+      originalName: "notes.txt",
+      locationId: nasId,
+      inPlace: true,
+    });
+    const id = document.id;
+    await server.ctx.jobs.whenIdle();
+    const serve = () => server.app.inject({ method: "GET", url: `/api/documents/${id}/file`, headers: { host: "localhost" } });
+    expect((await serve()).body).toBe("A note kept on the share.");
+
+    // Someone who can write to the share swaps the folder for a link into the computer.
+    fs.renameSync(path.join(nas, "papers"), path.join(nas, "papers-aside"));
+    fs.symlinkSync(elsewhere, path.join(nas, "papers"));
+    const refused = await serve();
+    expect(refused.statusCode).toBe(403);
+    expect(refused.body).toMatch(/symbolic link to a folder outside/);
+    expect(refused.body).not.toContain("computer's own");
+    // Nor is it read for its text again.
+    await server.api("POST", `/api/documents/${id}/reextract`);
+    await server.ctx.jobs.whenIdle();
+    const text = await server.api("GET", `/api/documents/${id}/text`);
+    expect(JSON.stringify(text.body)).not.toContain("computer's own");
+    const exported = await server.api("POST", "/api/export-all", { destination: { kind: "download" }, include: ["documents"] });
+    await server.ctx.jobs.whenIdle();
+    const zip = await server.app.inject({
+      method: "GET",
+      url: `/api/export-all/${exported.body.job.id}/download`,
+      headers: { host: "localhost" },
+    });
+    expect(zip.statusCode).toBe(200);
+    expect(zip.rawPayload.includes(Buffer.from("computer's own"))).toBe(false);
+    expect(fs.readFileSync(path.join(elsewhere, "notes.txt"), "utf8")).toBe("A file of the computer's own.");
+  });
+
   it("where a file is written or deleted, looks at the last part too, and gives up on a share that does not answer", async () => {
     const server = await start("media");
     const usb = path.join(dir, "media", "usb");

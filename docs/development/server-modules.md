@@ -44,7 +44,7 @@ it. Clean up with `ctx.onClose.push(fn)`.
 | Ids and time | `newId()` (`core/ids.ts`); `Date.now()` milliseconds |
 | Errors | throw `AppError` (or `notFound`, `badRequest`, `conflict`) from `core/errors.ts` |
 | Settings | `ctx.services.settings.get("indexing.chunkSize")` |
-| Files in a location | `ctx.services.storage.resolve(locationId, relPath)`, `getDefault()`, `assertSpace()` |
+| Files in a location | `ctx.services.storage.resolve(locationId, relPath)`, `getDefault()`, `assertSpace()`; before writing, moving or deleting, `resolveChecked`; before reading a recorded file to hand it on, `resolveForReading` (a document: `documents.pathForReading(id)`). On a network share `resolve` looks at no folder on the way, so only these two refuse a folder that has become a link leading out |
 | Safe paths and names | `resolveInside`, `safeFileName` (`core/fs-safe.ts`) |
 | Opening a file a person keeps | `openRegularFile` (never through a link) or `storage.openFollowingLinks`; before any other open of a file in a location or on a drive (a stream, a whole-file read, a zip or database library given the path), `assertMayOpen(file)` |
 | Hashing | `sha256File` (`core/hashing.ts`) |

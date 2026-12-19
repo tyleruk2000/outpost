@@ -193,7 +193,7 @@ export async function registerWebPages(app: FastifyInstance, ctx: AppContext): P
   /** Whether a document's own file says it is a page saved from one of these addresses. */
   async function isSavedCopyOf(documentId: string, urls: string[]): Promise<boolean> {
     // A saved page may be kept where a person put it: by its own name, not through a link put there.
-    const { handle } = await openRegularFile(documents.absolutePath(documentId));
+    const { handle } = await openRegularFile(await documents.pathForReading(documentId));
     try {
       const head = Buffer.alloc(16_384);
       const { bytesRead } = await handle.read(head, 0, head.length, 0);

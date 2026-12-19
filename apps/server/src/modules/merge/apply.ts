@@ -623,7 +623,7 @@ export async function applyMerge(ctx: AppContext, input: ApplyInput): Promise<vo
         });
         return;
       }
-      if ((await sha256File(documents.absolutePath(id), { signal })) !== theirs.sha256) {
+      if ((await sha256File(await documents.pathForReading(id), { signal })) !== theirs.sha256) {
         await documents.remove(id);
         documentIds.delete(theirs.id);
         throw badRequest("The copy did not match the file on the drive, so it was removed again. Try once more.");

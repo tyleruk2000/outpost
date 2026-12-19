@@ -291,7 +291,7 @@ export function createDocumentOcr(ctx: AppContext, hooks: OcrHooks): DocumentOcr
 
       let file: string;
       try {
-        file = storage.resolve(row.locationId, row.relPath);
+        file = await storage.resolveForReading(row.locationId, row.relPath);
       } catch (error) {
         // Reconnecting cannot help a location that is, or holds, the data folder: its own words say what will.
         const unused = storage.unavailableMessage(storage.get(row.locationId), "");

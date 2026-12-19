@@ -312,7 +312,7 @@ export function createAudiobooksService(ctx: AppContext): AudiobooksService {
     if (singleSeconds.has(document.sha256)) return singleSeconds.get(document.sha256)!;
     let seconds: number | null = null;
     try {
-      seconds = (await readAudioFacts(documents.absolutePath(document.id), document.ext)).seconds ?? null;
+      seconds = (await readAudioFacts(await documents.pathForReading(document.id), document.ext)).seconds ?? null;
     } catch {
       return null; // its storage is away; ask again next time
     }

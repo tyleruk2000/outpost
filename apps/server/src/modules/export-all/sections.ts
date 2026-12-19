@@ -647,9 +647,18 @@ const documents: Section = {
     let count = 0;
     let missing = 0;
     let replaced = 0;
+    let ledOut = 0;
     for (const row of readable) {
       signal.throwIfAborted();
-      const file = ctx.services.storage.resolve(row.locationId!, row.relPath);
+      // On a share, with the folders above it looked at: one swapped for a link that leads out is not read through.
+      let file: string;
+      try {
+        file = await ctx.services.storage.resolveForReading(row.locationId!, row.relPath);
+      } catch (error) {
+        if (!(error instanceof AppError) || error.code !== "forbidden") throw error;
+        ledOut += 1;
+        continue;
+      }
       // Opened once, by its own name and only if it is a file, and read through that open: a document kept
       // where a person put it may since have had a link put at its name, which is not followed.
       let handle: fs.promises.FileHandle;
@@ -686,6 +695,10 @@ const documents: Section = {
     if (replaced > 0)
       leftOut.push(
         `${replaced} document${replaced === 1 ? " whose file has" : "s whose files have"} been replaced by a link or by something that is not a file, so ${replaced === 1 ? "it was" : "they were"} not opened.`,
+      );
+    if (ledOut > 0)
+      leftOut.push(
+        `${ledOut} document${ledOut === 1 ? "" : "s"} kept in a folder that is now a link leading out of every storage location, so ${ledOut === 1 ? "it was" : "they were"} not read.`,
       );
     return { count, leftOut };
   },

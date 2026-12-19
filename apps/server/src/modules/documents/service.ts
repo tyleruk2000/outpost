@@ -164,6 +164,12 @@ export interface DocumentsService {
   /** Absolute path of the original. Throws `storage_unavailable` while its location is disconnected. */
   absolutePath(id: string): string;
   /**
+   * `absolutePath`, for reading the original: on a network share the folders above it are looked
+   * at first (`storage.resolveForReading`), so one swapped for a link that leads out of every
+   * storage location is not read through. Open it with `openRegularFile`.
+   */
+  pathForReading(id: string): Promise<string>;
+  /**
    * Adds a file that is already on disk, with the same validation, hashing, duplicate
    * detection and text extraction as an upload. Throws `AppError` when it is refused.
    */
@@ -799,7 +805,8 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
       // searchable, and the file is assumed to be coming back with its drive.
       let file: string;
       try {
-        file = storage.resolve(row.locationId, row.relPath);
+        // On a share, with the folders above it looked at: one swapped for a link that leads out is not read through.
+        file = await storage.resolveForReading(row.locationId, row.relPath);
       } catch (error) {
         // Reconnecting cannot help a location that is, or holds, the data folder: its own words say what will.
         const unused = storage.unavailableMessage(storage.get(row.locationId), "");
@@ -931,6 +938,11 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
     absolutePath(id) {
       const row = requireRow(id);
       return storage.resolve(row.locationId, row.relPath);
+    },
+
+    async pathForReading(id) {
+      const row = requireRow(id);
+      return storage.resolveForReading(row.locationId, row.relPath);
     },
 
     ingestFile,

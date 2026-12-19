@@ -152,7 +152,7 @@ export async function registerDocuments(app: FastifyInstance, ctx: AppContext): 
     if (document.type !== "markdown") throw new AppError("unsupported", `"${document.title}" is not a Markdown file.`);
     // Links into Outpost's catalogue are looked up as the file is read, so they follow what is in the library now.
     const resolve: LinkResolver = (entryId, chapterKey) => ctx.services.catalog?.linkTarget(entryId, chapterKey);
-    return { documentId: document.id, ...(await readMarkdownDocument(service.absolutePath(document.id), { resolve })) };
+    return { documentId: document.id, ...(await readMarkdownDocument(await service.pathForReading(document.id), { resolve })) };
   });
 
   /**
@@ -172,7 +172,7 @@ export async function registerDocuments(app: FastifyInstance, ctx: AppContext): 
       // A document's bytes never change, so its pictures do not either.
       .header("Cache-Control", "private, max-age=86400");
     if (matchesEtag(request.headers["if-none-match"], etag)) return reply.status(304).send();
-    const picture = await readPicture(service.absolutePath(document.id), number);
+    const picture = await readPicture(await service.pathForReading(document.id), number);
     return reply.type(picture.mime).header("Content-Length", picture.bytes.length).send(picture.bytes);
   });
 
@@ -182,7 +182,7 @@ export async function registerDocuments(app: FastifyInstance, ctx: AppContext): 
    */
   app.get<IdParams>("/api/documents/:id/file", async (request, reply) => {
     const document = service.get(request.params.id);
-    const file = service.absolutePath(document.id);
+    const file = await service.pathForReading(document.id);
     // Opened once, not through a link put at its name, and only if it is a file; everything sent is read through this handle.
     const { handle, stat } = await openRegularFile(file).catch((error: unknown) => {
       if (error instanceof AppError) throw error;

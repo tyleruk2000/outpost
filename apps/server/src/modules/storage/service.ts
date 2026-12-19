@@ -305,6 +305,15 @@ export interface StorageService {
    */
   resolveChecked(locationId: string, relPath: string): Promise<string>;
   /**
+   * `resolve`, with the check of folders on the way that are links made on a network share too,
+   * without holding up the server: for a file Outpost has on record (a document's original) that
+   * is about to be read and handed to whoever asked. On a share `resolve` looks at nothing, so a
+   * folder swapped for a link by someone who can write to the share would be read through, into
+   * the rest of this computer. The last part is left to the open (`openRegularFile`), which never
+   * follows a link there. Gives up with `storage_unavailable` after `storageProbeTimeoutMs`.
+   */
+  resolveForReading(locationId: string, relPath: string): Promise<string>;
+  /**
    * Opens what a request names in a location (a file or a folder) and checks, as
    * `resolveFollowingLinks` does, where what was opened really is. Read it through `handle`
    * or `readPath`, never by `path`: a link swapped in at its name later is not followed.
@@ -725,6 +734,49 @@ export function createStorageService(ctx: AppContext): StorageService {
     );
   }
 
+  /**
+   * `resolve`, then the looks it leaves out, made off the server's thread and given up after
+   * `storageProbeTimeoutMs`: on a share, the folders on the way; and before a write, a move or a
+   * delete (not a read, whose open never follows a link at the name), the last part.
+   */
+  async function resolveLooking(locationId: string, relPath: string, purpose: "write" | "read"): Promise<string> {
+    const resolved = service.resolve(locationId, relPath);
+    const row = get(locationId);
+    // Off a share `resolve` has looked at the folders on the way already, and a read needs no more.
+    if (purpose === "read" && row.kind !== "network") return resolved;
+    const leadsHere = async (target: string) => {
+      const real = await realPathOfAsync(target);
+      for (const place of placesAmong(row.path)) if (isInside(await realPathOfAsync(place), real)) return true;
+      return false;
+    };
+    const check = async () => {
+      // The folders on the way: `resolve` has looked at them already, except on a share.
+      if (row.kind === "network" && (await passesThroughLinkAsync(row.path, resolved)) && !(await leadsHere(path.dirname(resolved))))
+        throw linkLeadsOut(relPath, row.name);
+      // And the last part: a folder or file that is a link is written into, or deleted, where it leads.
+      if (purpose === "write" && resolved !== row.path && (await fs.promises.lstat(resolved).catch(() => undefined))?.isSymbolicLink()) {
+        // Read as written: a link to something not there yet is judged by where it points.
+        const to = await fs.promises.readlink(resolved).catch(() => null);
+        if (to === null || !(await leadsHere(path.resolve(path.dirname(resolved), to)))) throw linkLeadsOut(relPath, row.name);
+      }
+      return resolved;
+    };
+    // A share or disk that has stopped answering holds up only what asked, and for a few seconds at most.
+    const words =
+      purpose === "write"
+        ? `"${row.name}" is not answering, so nothing was written there. Try again in a moment.`
+        : `"${row.name}" is not answering, so nothing was read from it. Try again in a moment.`;
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new AppError("storage_unavailable", words, { locationId })), config.storageProbeTimeoutMs);
+    });
+    try {
+      return await Promise.race([check(), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   const service: StorageService = {
     list,
     get,
@@ -917,45 +969,9 @@ export function createStorageService(ctx: AppContext): StorageService {
       throw linkLeadsOut(relPath, row.name);
     },
 
-    async resolveChecked(locationId, relPath) {
-      const resolved = service.resolve(locationId, relPath);
-      const row = get(locationId);
-      const leadsHere = async (target: string) => {
-        const real = await realPathOfAsync(target);
-        for (const place of placesAmong(row.path)) if (isInside(await realPathOfAsync(place), real)) return true;
-        return false;
-      };
-      const check = async () => {
-        // The folders on the way: `resolve` has looked at them already, except on a share.
-        if (row.kind === "network" && (await passesThroughLinkAsync(row.path, resolved)) && !(await leadsHere(path.dirname(resolved))))
-          throw linkLeadsOut(relPath, row.name);
-        // And the last part: a folder or file that is a link is written into, or deleted, where it leads.
-        if (resolved !== row.path && (await fs.promises.lstat(resolved).catch(() => undefined))?.isSymbolicLink()) {
-          // Read as written: a link to something not there yet is judged by where it points.
-          const to = await fs.promises.readlink(resolved).catch(() => null);
-          if (to === null || !(await leadsHere(path.resolve(path.dirname(resolved), to)))) throw linkLeadsOut(relPath, row.name);
-        }
-        return resolved;
-      };
-      // A share or disk that has stopped answering holds up only what asked, and for a few seconds at most.
-      let timer: NodeJS.Timeout | undefined;
-      const late = new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () =>
-            reject(
-              new AppError("storage_unavailable", `"${row.name}" is not answering, so nothing was written there. Try again in a moment.`, {
-                locationId,
-              }),
-            ),
-          config.storageProbeTimeoutMs,
-        );
-      });
-      try {
-        return await Promise.race([check(), late]);
-      } finally {
-        clearTimeout(timer);
-      }
-    },
+    resolveChecked: (locationId, relPath) => resolveLooking(locationId, relPath, "write"),
+
+    resolveForReading: (locationId, relPath) => resolveLooking(locationId, relPath, "read"),
 
     async resolveFollowingLinks(locationId, relPath) {
       const resolved = service.resolve(locationId, relPath);
