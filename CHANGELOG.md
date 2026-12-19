@@ -1118,15 +1118,18 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
-- **Asked what to do for a burn, the first aid books come before an encyclopaedia's burn
-  articles and before a note that only mentions the word.** On a real library (a Raspberry
-  Pi, 18 December) a note of the household's with "burn" in a heading about something else
-  came first, then three encyclopaedia articles, then Basic Emergency Care. For a question
-  about what to do, an encyclopaedia's article now counts slightly less than before, and
-  for a medical one so does a result that is no medical source and is not named for what
-  was asked (the result says "not a medical source" beside it). A page of your own named
-  for it is left whole. Tried on that library's results for 165 test questions: nothing
-  moved for the worse.
+- **Asked what to do for a burn, medical and first aid books come before an encyclopaedia's
+  burn articles, and a note that only mentions the word is no longer first.** On a real
+  library (a Raspberry Pi, 18 December) a note of the household's with "burn" in a heading
+  about something else came first, then three encyclopaedia articles, then Basic Emergency
+  Care. For a question about what to do, an encyclopaedia's article now counts slightly
+  less than before, and for a medical one so does a result that is no medical source and is
+  not named for what was asked (the result says "not a medical source" beside it). A page
+  of your own named for it is left whole. Not yet solved: on that library the books now
+  first show passages about how deep a burn is, and the leaflet that says to cool it under
+  cold water is still twelfth. Over 165 test questions the library's results were not
+  worse than before (nDCG@5 0.827 against 0.803 to 0.808), but this question itself is
+  graded lower (0.06 against 0.28), because those passages do not say what to do.
 - **Settings no longer jumps while it loads.** Its sections are drawn from the top down,
   each once those above it have filled in, so nothing grows above what you are reading. On
   a new installation at iPhone size the Downloads section moved by more than 4,000 px as

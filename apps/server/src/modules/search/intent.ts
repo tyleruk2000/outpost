@@ -161,6 +161,13 @@ const ENCYCLOPAEDIA = /\b(wikipedia|wikimed|encyclopa?edias?)\b/i;
  * leads, as "Friction burn", "Low-temperature burn" and "Radiation burn" did on a real library (18 December 2026); at
  * 0.88 it keeps 0.83 and comes just after. Tried on that library's recorded candidates for the 165 evaluation
  * questions: 0.88 and 0.85 change nothing for the worse, 0.8 does (scripts/search-eval.mjs --replay).
+ *
+ * What the replay could not show, seen on that library once it ran this (19 December 2026): the replay does not lift
+ * documents by meaning as the server does. Live, "what to do for a burn" puts Basic Emergency Care, War Surgery and a
+ * nursing textbook first, then the burn articles, and the note that led is gone; but the passages those books show
+ * say how deep a burn is, not what to do, so the evaluation grades them 0 and the question fell from 0.28 to 0.06
+ * (nDCG@5), while the leaflet that says "cool with cold water" stayed twelfth. The order is the one meant; the
+ * answer is not yet the one wanted. The whole set was not worse (0.827 against 0.803 and 0.808 before).
  */
 export const SAYS_WHAT_IT_IS = 0.88;
 const HOW_TO_SOURCE =
