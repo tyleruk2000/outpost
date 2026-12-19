@@ -54,6 +54,9 @@ pnpm typecheck
 pnpm --filter @outpost/server test     # a real server on temporary folders, no network
 pnpm --filter @outpost/web test
 pnpm catalog:validate
+pnpm check:links                       # every relative link in the README and docs leads somewhere
+pnpm check:pi                          # the Raspberry Pi scripts, in scratch copies (bash; uses Docker if running)
+pnpm check:pi:helpers                  # the Pi's root helpers, as root in a Debian container (needs Docker)
 node scripts/build-app.mjs
 pnpm --filter @outpost/e2e exec playwright install chromium   # once
 pnpm e2e                               # the packaged app, internet blocked

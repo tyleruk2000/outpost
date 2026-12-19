@@ -6,6 +6,8 @@
  *
  *   node scripts/check-readme-links.mjs [file.md ...]
  *
+ * `pnpm check:links` runs it over the README, CONTRIBUTING.md, SECURITY.md, AGENTS.md and docs/.
+ *
  * Exits 1 and lists what is broken, 0 when nothing is.
  */
 import fs from "node:fs";

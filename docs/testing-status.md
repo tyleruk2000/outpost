@@ -24,7 +24,8 @@ of what each feature does are in its own guide.
 - `on-this-pi.sh` (opening Outpost as the Pi, through SSH) was tried against the server on a Mac
   with a stand-in for Docker, not on a Pi. Walking and cycling building on a NAS connected by
   `nas-share.sh` (the streets service may now write there) is untried: the one Pi built its streets
-  on its own disk. The scripts' checks run with `deploy/pi/test/scripts.sh`.
+  on its own disk. The scripts' checks run with `pnpm check:pi`
+  (`deploy/pi/test/scripts.sh`), and the root helpers' with `pnpm check:pi:helpers`.
 - Walking and cycling builds going wrong (Try again, the service's container stopped mid-build, a
   power cut with the service restarting, a full disk on the copy back, a cancel as the build ends)
   are tested against a stand-in for the service and the sidecar script with stand-ins for
