@@ -540,38 +540,48 @@ export function createRegionsService(ctx: AppContext, deps: { planner: Planner; 
 
     async importArchive(input) {
       if (!/\.pmtiles$/i.test(input.relPath)) throw badRequest("Choose a file that ends in .pmtiles.");
-      const filePath = await storage.resolveFollowingLinks(input.locationId, input.relPath);
-      const stat = await fs.promises.stat(filePath).catch(() => undefined);
-      if (!stat?.isFile()) throw badRequest("There is no file at that place in the storage location.");
-
-      let header: PmtilesHeader;
-      try {
-        header = await readLocalHeader(filePath);
-      } catch (error) {
-        if (error instanceof PmtilesError) throw badRequest(error.message);
+      // Opened once, checked as opened (where a link at the name really leads), and read through that
+      // open: a check made by name and a read made by name afterwards can be given two different files.
+      const noFile = () => badRequest("There is no file at that place in the storage location.");
+      const opened = await storage.openFollowingLinks(input.locationId, input.relPath).catch((error: unknown) => {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "ENOENT" || code === "ENOTDIR") throw noFile();
         throw error;
-      }
-      const tileType: MapTileType = input.tileType ?? "vector";
-      if (!tileTypeMatches(header, tileType)) {
-        throw badRequest(
-          tileType === "vector"
-            ? "This archive holds image tiles, not vector map tiles. If it is elevation data in Terrarium encoding, import it as terrain instead."
-            : "This archive does not hold WebP or PNG image tiles, so it cannot be used as terrain.",
-        );
-      }
-      const attribution = attributionFor(tileType);
-      const collection = await collections.create({
-        kind: tileType === "vector" ? "map" : "terrain",
-        title: input.name,
-        description: "Imported map archive",
-        category: "Maps",
-        // Outpost cannot know who made an imported archive; the map still credits the usual source.
-        attribution: attribution.html,
-        locationId: input.locationId,
-        relPath: input.relPath,
-        sizeBytes: stat.size,
-        meta: { map: await describeArchive(filePath, tileType, undefined), imported: true },
       });
+      let collection: CollectionRow;
+      try {
+        if (!opened.stat.isFile()) throw noFile();
+        let header: PmtilesHeader;
+        try {
+          header = await readLocalHeader(opened.readPath);
+        } catch (error) {
+          if (error instanceof PmtilesError) throw badRequest(error.message);
+          throw error;
+        }
+        const tileType: MapTileType = input.tileType ?? "vector";
+        if (!tileTypeMatches(header, tileType)) {
+          throw badRequest(
+            tileType === "vector"
+              ? "This archive holds image tiles, not vector map tiles. If it is elevation data in Terrarium encoding, import it as terrain instead."
+              : "This archive does not hold WebP or PNG image tiles, so it cannot be used as terrain.",
+          );
+        }
+        const attribution = attributionFor(tileType);
+        collection = await collections.create({
+          kind: tileType === "vector" ? "map" : "terrain",
+          title: input.name,
+          description: "Imported map archive",
+          category: "Maps",
+          // Outpost cannot know who made an imported archive; the map still credits the usual source.
+          attribution: attribution.html,
+          locationId: input.locationId,
+          relPath: input.relPath,
+          sizeBytes: opened.stat.size,
+          meta: { map: await describeArchive(opened.readPath, tileType, undefined), imported: true },
+        });
+      } finally {
+        await opened.close();
+      }
       ctx.events.publish({ type: "maps.changed" });
       return collection;
     },

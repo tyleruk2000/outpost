@@ -226,6 +226,33 @@ describe("taking everything out", () => {
     expect(entries.get("README.md")).toContain("Not chosen for this export: Contacts");
   });
 
+  it("leaves out a document whose file has been replaced by a link, and says so", async () => {
+    const { documents, storage } = app.ctx.services;
+    const file = path.join(storage.getDefault().path, "kept-here.txt");
+    fs.writeFileSync(file, "Kept where it was put.");
+    await documents.ingestFile({ sourcePath: file, originalName: "kept-here.txt", inPlace: true });
+    await app.ctx.jobs.whenIdle();
+    const secret = path.join(app.dir, "someone-elses.txt");
+    fs.writeFileSync(secret, "Quartermaster passwords for the boathouse.");
+    fs.rmSync(file);
+    fs.symlinkSync(secret, file);
+
+    const started = await app.api("POST", "/api/export-all", { destination: { kind: "download" }, include: ["documents"] });
+    const job = await finished(started.body.job);
+    const zip = await app.app.inject({ method: "GET", url: `/api/export-all/${job.id}/download` });
+    const entries = await readZip(zip.rawPayload);
+    // The other document is there; nothing the link leads to is.
+    expect(entries.get("documents/Uncategorised/stove.txt")).toBe("Remember the spare stove jet.");
+    expect([...entries.values()].join("\n")).not.toContain("Quartermaster");
+    expect([...entries.keys()].filter((name) => name.includes("kept-here"))).toEqual([]);
+    expect(entries.get("documents/documents.csv")).not.toContain("kept-here");
+    expect(entries.get("README.md")).toContain(
+      "1 document whose file has been replaced by a link or by something that is not a file, so it was not opened.",
+    );
+    expect(fs.readFileSync(secret, "utf8")).toBe("Quartermaster passwords for the boathouse.");
+    expect(fs.lstatSync(file).isSymbolicLink()).toBe(true);
+  });
+
   it("refuses a second export while one is under way, and a location that is not there", async () => {
     expect((await app.api("POST", "/api/export-all", { destination: { kind: "location", locationId: "nope" } })).status).toBe(404);
     expect((await app.api("POST", "/api/export-all", { destination: { kind: "elsewhere" } })).status).toBe(400);

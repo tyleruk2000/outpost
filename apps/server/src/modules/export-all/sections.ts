@@ -9,7 +9,8 @@ import path from "node:path";
 import { type ExportSection, type ExportSectionEstimate, FIRST_HOUSEHOLD_ID } from "@outpost/shared";
 import type { ZipArchive } from "archiver";
 import type { AppContext } from "../../core/context.ts";
-import { assertMayOpen, safeFileName } from "../../core/fs-safe.ts";
+import { AppError } from "../../core/errors.ts";
+import { openRegularFile, safeFileName } from "../../core/fs-safe.ts";
 import { VERSION } from "../../core/version.ts";
 import { addEntry } from "../notes/export.ts";
 import { toCsv as suppliesCsv } from "../supplies/csv.ts";
@@ -645,11 +646,20 @@ const documents: Section = {
     const listed = [csvLine(["file", "title", "category", "added"])];
     let count = 0;
     let missing = 0;
+    let replaced = 0;
     for (const row of readable) {
       signal.throwIfAborted();
       const file = ctx.services.storage.resolve(row.locationId!, row.relPath);
-      if (!fs.existsSync(file)) {
-        missing += 1;
+      // Opened once, by its own name and only if it is a file, and read through that open: a document kept
+      // where a person put it may since have had a link put at its name, which is not followed.
+      let handle: fs.promises.FileHandle;
+      try {
+        handle = (await openRegularFile(file)).handle;
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code;
+        if (error instanceof AppError) replaced += 1;
+        else if (code === "ENOENT" || code === "ENOTDIR") missing += 1;
+        else throw error;
         continue;
       }
       const category = row.category ? safeFileName(row.category, "Other") : "Uncategorised";
@@ -657,8 +667,14 @@ const documents: Section = {
       names.set(category, name);
       const extension = row.ext ? `.${row.ext.replace(/^\./, "")}` : path.extname(row.originalName);
       const entry = `${category}/${name(path.parse(row.originalName).name || row.title, extension)}`;
-      assertMayOpen(file);
-      await addEntry(archive, fs.createReadStream(file), `${folder}/${entry}`, new Date(row.createdAt));
+      // The stream closes the handle when it ends or fails; a way out before it is read closes it here.
+      const stream = handle.createReadStream();
+      try {
+        await addEntry(archive, stream, `${folder}/${entry}`, new Date(row.createdAt));
+      } catch (error) {
+        stream.destroy();
+        throw error;
+      }
       listed.push(csvLine([entry, row.title, row.category, iso(row.createdAt)]));
       count += 1;
     }
@@ -666,6 +682,10 @@ const documents: Section = {
     if (missing > 0)
       leftOut.push(
         `${missing} document${missing === 1 ? " whose file is" : "s whose files are"} missing from where ${missing === 1 ? "it was" : "they were"} kept.`,
+      );
+    if (replaced > 0)
+      leftOut.push(
+        `${replaced} document${replaced === 1 ? " whose file has" : "s whose files have"} been replaced by a link or by something that is not a file, so ${replaced === 1 ? "it was" : "they were"} not opened.`,
       );
     return { count, leftOut };
   },

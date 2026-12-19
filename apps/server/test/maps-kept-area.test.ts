@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import { countRectTiles, deepestKeptZoom, MAX_KEPT_AREA_TILES, type MapAreaSize, tileRects } from "@outpost/shared";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tooLarge as keptTooLarge } from "../src/modules/maps/kept-area.ts";
 import { Compression, TileType } from "../src/modules/maps/pmtiles/header.ts";
 import { LocalArchive } from "../src/modules/maps/pmtiles/reader.ts";
@@ -186,5 +186,70 @@ describe("the length of a tile, read without reading the tile", () => {
     } finally {
       await archive.close();
     }
+  });
+});
+
+describe("recording an archive where it is", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("reads the header of the file it checked, not of one a link put at the name leads to afterwards", async () => {
+    // An archive outside every storage location, and one inside with other bounds.
+    const outside = path.join(app.dir, "private");
+    fs.mkdirSync(outside);
+    fs.writeFileSync(path.join(outside, "elsewhere.pmtiles"), overview.bytes);
+    place("imports/swapped.pmtiles", detail.bytes);
+    const inside = path.join(app.ctx.services.storage.getDefault().path, "imports", "swapped.pmtiles");
+
+    // The name is a link out of the location only while the file is being opened, and the archive
+    // again before and after: every check made by name finds nothing wrong.
+    let swaps = 0;
+    const aside = path.join(app.dir, "moved-aside.pmtiles");
+    const realOpen = fs.promises.open.bind(fs.promises);
+    vi.spyOn(fs.promises, "open").mockImplementation((async (file: fs.PathLike, ...rest: [flags?: string | number, mode?: fs.Mode]) => {
+      if (String(file) !== inside) return realOpen(file, ...rest);
+      swaps += 1;
+      fs.renameSync(inside, aside);
+      fs.symlinkSync(path.join(outside, "elsewhere.pmtiles"), inside);
+      try {
+        return await realOpen(file, ...rest);
+      } finally {
+        fs.unlinkSync(inside);
+        fs.renameSync(aside, inside);
+      }
+    }) as typeof fs.promises.open);
+
+    const before = app.ctx.services.collections.list().length;
+    const { status, body } = await app.api("POST", "/api/maps/import", {
+      locationId: app.ctx.services.storage.getDefault().id,
+      relPath: "imports/swapped.pmtiles",
+      name: "Swapped",
+    });
+    expect(swaps).toBeGreaterThan(0);
+    // What was opened is what is checked: it is outside every storage location (said where the system can
+    // name an open file), or no longer what the name leads to. Either way nothing of it is recorded.
+    expect([403, 409], JSON.stringify(body)).toContain(status);
+    expect(body.error.message).toMatch(/symbolic link|changed while Outpost was opening it/);
+    expect(app.ctx.services.collections.list()).toHaveLength(before);
+  });
+
+  it("still records an archive reached through a link that stays inside the location", async () => {
+    place("imports/real.pmtiles", detail.bytes);
+    const root = app.ctx.services.storage.getDefault().path;
+    fs.symlinkSync(path.join(root, "imports", "real.pmtiles"), path.join(root, "imports", "linked.pmtiles"));
+    await importArchive("imports/linked.pmtiles", "Linked");
+    const row = app.ctx.services.collections.list().find((one) => one.title === "Linked");
+    expect((row?.meta as { map?: { bounds: number[] } } | undefined)?.map?.bounds).toEqual(REGION);
+    expect(row?.sizeBytes).toBe(detail.bytes.length);
+  });
+
+  it("says so when there is no file, or a folder, at the name", async () => {
+    const locationId = app.ctx.services.storage.getDefault().id;
+    const missing = await app.api("POST", "/api/maps/import", { locationId, relPath: "imports/none.pmtiles", name: "None" });
+    expect(missing.status).toBe(400);
+    expect(missing.body.error.message).toBe("There is no file at that place in the storage location.");
+    fs.mkdirSync(path.join(app.ctx.services.storage.getDefault().path, "imports", "folder.pmtiles"));
+    const folder = await app.api("POST", "/api/maps/import", { locationId, relPath: "imports/folder.pmtiles", name: "Folder" });
+    expect(folder.status).toBe(400);
+    expect(folder.body.error.message).toBe("There is no file at that place in the storage location.");
   });
 });
