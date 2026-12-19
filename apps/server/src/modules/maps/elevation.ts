@@ -32,7 +32,8 @@ export { terrainCellMeters, terrariumHeights } from "@outpost/shared";
  */
 const KEPT_TILES = 48;
 
-function decodeTile(tile: ServedTile): HeightTile | null {
+/** A terrain tile as an archive holds it, as heights; null where it is not an image this reads. */
+export function decodeTile(tile: Pick<ServedTile, "data" | "contentType" | "contentEncoding">): HeightTile | null {
   let data: Uint8Array = tile.data;
   if (tile.contentEncoding === "gzip") data = zlib.gunzipSync(tile.data);
   else if (tile.contentEncoding === "br") data = zlib.brotliDecompressSync(tile.data);
