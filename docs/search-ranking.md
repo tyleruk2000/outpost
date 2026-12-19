@@ -59,6 +59,52 @@ chemistry handbook. A page of yours named for it ("Burns: what we do") is left w
 since its title is all that says what a note is about, and so is anything tagged or filed
 as first aid or medicine.
 
+Asked what to do about an injury or an illness, a first aid source is told from a book
+written for those who treat people for a living. The question may ask it outright ("what to
+do for a burn", "how to treat hypothermia", "first aid for a sprained ankle", "sunburn
+treatment") or only say what has happened ("someone is choking", "bitten by a snake",
+"bleeding wont stop"); "signs of hypothermia", "snake bite" and "first aid kit list" do not
+ask it. A source of your own titled or tagged first aid, and anything in a collection that
+is first aid and nothing wider, says "favoured: first aid source"; a nursing or
+pharmacology textbook or a surgical manual says "favoured: medical source", wherever it is
+filed. Both are favoured as much as before. Until 19 December 2026 a leaflet and a nursing
+textbook filed together under "Medicine and first aid" were both called a first aid source.
+
+For such a question each result of your own shows first the passage that says what to do,
+from where it begins to say so, and opens at its page: "Cool the affected part with cold
+water…", not the page on how deep burns are, which says "burn" more often. A passage says
+what to do when it gives at least two instructions ("Cool…", "Keep…", "Do not…", "seek
+medical help", "immediately") within a few sentences of a word the question is about, and
+holds everything the question is about: it may lack "stop", "someone" or "wont", which say
+what to do, for whom, or that something is wrong, and not "snake" or "child". A long book is searched for such a passage beyond its
+best by words. A result's score is still that of its best passage by words: only what is
+shown changes. Measured on 19 December 2026 with a library made for it (a leaflet, a
+nursing textbook and a surgical manual; a burn, a snake bite, choking and a broken arm): the
+textbook's page of instructions is shown first for the question that asks what to do, and
+its pages of description for "burn" alone. On a real library this could not be measured
+before it ran there: what a server shows of its passages is all a recording holds.
+
+A first aid source with such a passage is the answer, as an article whose title is the
+question is, and is lifted by as much (0.15 added before it is favoured). It says "says
+what to do". Both are needed: a first aid kit list that mentions burns is not lifted, and
+neither is a surgical manual, whose instructions are for a surgeon. Measured on 19 December
+2026. On the evaluation library, of 146 questions one changed, for the better ("bleeding
+wont stop", the first aid manual first: nDCG@5 0.55 to 0.62), and every set's nDCG@5 and
+success@3 stayed the same or rose (persona questions 0.656 to 0.661). On a real library's
+recorded searches, put in the order its server would give them (165 questions, of which the
+replay gave the server's own order for 150 with nothing changed, the burn question among
+them to three places, and the other 15 are not medical), two changed: "what to do for a
+burn" has the leaflet that says to cool it first instead of twelfth (0.06 to 0.47), and
+"treat a burn" has it third instead of fifth (1.00 before and after); the persona questions
+went from 0.781 to 0.812 and success in the first three from 85% to 92%, the everyday and
+household questions stayed at 0.909 and 0.907, and none was worse. That library holds one
+first aid source, a short leaflet: of fourteen further questions about injuries
+("someone is choking", "how to stop severe bleeding", "broken arm what do I do") it holds
+every word of only the burn question, so only that one moved. "How to stop severe bleeding"
+does not find the leaflet's "Severe bleeding: apply direct pressure" because the leaflet
+never says "stop", and "someone is choking" asks every result for "someone": words that say
+what to do or who is hurt are still asked of every passage, which is the next thing to mend.
+
 Some words have a medical sense and another. "Bleeding", "shock", "stroke" and "strain" are
 taken as medical unless the question names the other sense: "bleeding gums" and "person in
 shock" are medical, "bleed the radiator", "shock absorber" and "electric shock" are not.
@@ -74,5 +120,5 @@ less. A question that names the other meaning ("CPR railway") is taken at its wo
 ## Why each result is there
 
 Beside each result a few words say why: "All 3 words in the title", "All 3 words, side by
-side", "All 3 words, far apart", "2 of 3 words, not “sand”", "also matched tire", "favoured: first aid source",
+side", "All 3 words, far apart", "2 of 3 words, not “sand”", "also matched tire", "favoured: first aid source", "says what to do",
 "another meaning of “cpr”", "Found by meaning".

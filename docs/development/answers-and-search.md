@@ -121,7 +121,7 @@ BM25 column weights: title 8, tags 4, heading 3, body 1. Intent priors (`intent.
 medical × 1.25 (medical and first aid sources; `readsMedical`: "bleeding", "shock", "stroke", "strain" (`LEANS_MEDICAL`) are medical unless a typed word names their other sense (`OTHER_SENSES`: absorber, electric, radiator, engine, pasta…); "cut", "set", "dress", "break", "drain" (`NEEDS_MEDICAL`) only beside the body, a person or an animal (`BODY`); a word in neither list never changes the answer), safety × 1.25 (official guidance on
 generators, heaters, stoves, fuel, carbon monoxide), vehicle × 1.2, how-to × 1.1 (Q&A,
 manuals, guides); together at most × 1.3, applied so a high score rises by less (0.9 to
-0.92). Fuel alone is not a vehicle word. A medical-source article whose title holds none of the question's words less its action words (`Intent.about`) × `NAMES_ANOTHER` (0.85), "about something else". "Bleeding" is in the household's sense unless the question names the other. Contractions typed without an apostrophe ("wont") are read with one (`CONTRACTIONS`, query.ts). Another sense of an ambiguous word × 0.75. A collection plainly about another subject × 0.9 ("on another subject"): the subjects are routing.ts `TOPICS`, the question's from its words, the source's from its collection name alone; preparedness, outdoors, repair and water count as every question's, and a question or collection naming no subject is left alone. Asked what to do or how to do something (`Intent.practical`), an encyclopaedia's article × `SAYS_WHAT_IT_IS` (0.88), "says what it is, not what to do", and is not favoured as a medical source; when the question is also medical, a source that is no medical source, is not in a collection for every question, is not already "on another subject" and names nothing of `Intent.about` in its title × `NOT_A_MEDICAL_SOURCE` (0.9), "not a medical source". Both were set against a real library's recorded candidates (`scripts/search-eval.mjs --record` once against the server, then `--replay` offline for each change).
+0.92). Fuel alone is not a vehicle word. A medical-source article whose title holds none of the question's words less its action words (`Intent.about`) × `NAMES_ANOTHER` (0.85), "about something else". "Bleeding" is in the household's sense unless the question names the other. Contractions typed without an apostrophe ("wont") are read with one (`CONTRACTIONS`, query.ts). Another sense of an ambiguous word × 0.75. A collection plainly about another subject × 0.9 ("on another subject"): the subjects are routing.ts `TOPICS`, the question's from its words, the source's from its collection name alone; preparedness, outdoors, repair and water count as every question's, and a question or collection naming no subject is left alone. Asked what to do or how to do something (`Intent.practical`), an encyclopaedia's article × `SAYS_WHAT_IT_IS` (0.88), "says what it is, not what to do", and is not favoured as a medical source; when the question is also medical, a source that is no medical source, is not in a collection for every question, is not already "on another subject" and names nothing of `Intent.about` in its title × `NOT_A_MEDICAL_SOURCE` (0.9), "not a medical source". Both were set against a real library's recorded candidates (`scripts/search-eval.mjs --record` once against the server, then `--replay` offline for each change). Asked what to do about an injury or an illness (`Intent.whatToDo`: medical by a word of its own, and practical, or saying "first aid", "treat" or "treatment", or naming a person or what has happened: `PEOPLE`, `HAPPENED`), a first aid source (`firstAidSource`: its own title or tags say first aid, or its collection is first aid and nothing wider, and its title is no clinician's, `CLINICAL_TITLE`) is noted "first aid source" and any other medical source "medical source", both × 1.25 as before; each own item's passages that say what to do about `Intent.subject` (`instructions.ts` `saysWhatToDo`: two instructions within 160 characters before or 480 after a word of the subject, in a passage lacking no word of the subject, which is `Intent.about` without "someone" and the like, contractions and the words "first aid") are shown first, from where the instructions begin (`instructionsShown`, 40 words), found among the item's passages by a second full-text query for the question's words and a word instructions are given in (`INSTRUCTION_MATCH`; four more passages an item, for the items that could be on the page), without changing the item's score; and a first aid source with such a passage has `SAYS_WHAT_TO_DO` (0.15) added before the favour, "says what to do" (`applied`).
 
 "Did you mean": a word in no passage (or, when nothing holds every word, in one or two) is
 matched to the nearest library word within edit distance 2 (1 for four letters or fewer),
@@ -426,6 +426,26 @@ word).
   and sugar drink for dehydration", written from the fixture's oral rehydration page) was
   removed after review because it is almost word for word a blind-b question; on the 42
   left: 0.355, own items 0.550 (with meaning 0.398, own items 0.661).
+- `scripts/search-eval/what-to-do.json`: 14 questions about injuries and emergencies written on
+  19 December 2026 for outpost-1cws ("someone is choking", "how to stop severe bleeding",
+  "broken arm what do I do"), with their patterns, before their results were seen (but for the
+  burn question, which the main set holds too). Patterns only: the fixture library has no
+  grades for them and no test reads them. Run with `--queries what-to-do.json`. They are
+  development questions. On the Raspberry Pi that day: nDCG@5 0.555, success@3 64%.
+- `--record file` keeps, beside the candidates, the server's own list for each question, its
+  results by words alone (`mode=keyword`, with the prior this checkout works out for each)
+  and by meaning alone (`mode=semantic`); `--replay file` then also puts each question in the
+  order the server would give it with this checkout's `intent.ts`
+  (`scripts/search-eval/as-server.mjs`: the server's word scores with the recorded prior taken
+  off and this checkout's put on, blended with meaning by the server's own `blendMeaning`),
+  says how many questions it puts in the server's own order with the priors recorded (150 of
+  165 and 13 of 14 on 19 December 2026; the rest had other reference articles in the two
+  requests), and lists each question a change moves, the worse first. Record with a checkout
+  of the build the server runs. It does not know passages the server did not show: a rule that
+  reads passages is given the recorded snippets, and finds less than the server will. The
+  older offline rescoring (from what each candidate shows, with no lift by meaning) is still
+  printed first; on 19 December 2026 it had said "nothing worse" of a change that, live, put
+  three books' passages on the depth of a burn first.
 - `node scripts/search-eval.mjs http://host:8080` runs it against a running Outpost with
   GET requests only and grades by pattern, each set apart as well (a dropped connection is
   asked once more); `--rescore` also orders that server's
