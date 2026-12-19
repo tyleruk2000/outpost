@@ -175,6 +175,8 @@ export function ItemState({ item, context, title }: { item: MapDataItem; context
       <p className="tabular text-small text-ink-muted">
         <Joined parts={[heading, ...readyFacts(item, detail)]} />
       </p>
+      {/* Something more the server says of it while it is ready: for walking and cycling, whether hills are in the build. */}
+      {item.state === "ready" && item.note ? <p className="max-w-[70ch] text-small text-ink-muted">{item.note}</p> : null}
       {item.state === "location-offline" ? (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-ink-muted">
           <Badge tone="warning">

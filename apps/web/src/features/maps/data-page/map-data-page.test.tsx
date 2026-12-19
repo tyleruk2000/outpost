@@ -1325,7 +1325,19 @@ describe("Add a place", () => {
         freeSpaceBytes: 14.7e9,
         resultBytes: 6e9,
         measured: false,
-        warnings: ["This takes about 2 hours on a Raspberry Pi 5.", "It writes about 110 GB to the disk it works on."],
+        warnings: [
+          "This takes about 2 hours on a Raspberry Pi 5.",
+          "It writes about 110 GB to the disk it works on.",
+          "Hills are not in this build: no hills and heights are installed for this area, so routes are chosen as if the ground were flat. Add hills and heights for the place first, then build, to have them.",
+        ],
+        hills: {
+          included: false,
+          terrain: [],
+          squares: 0,
+          bytes: 0,
+          minutes: 0,
+          line: "Hills are not in this build: no hills and heights are installed for this area, so routes are chosen as if the ground were flat. Add hills and heights for the place first, then build, to have them.",
+        },
       },
     });
     renderScreen(<MapDataPage />, "/maps/data?add=1&country=FR&kinds=streets");
@@ -1338,6 +1350,10 @@ describe("Add a place", () => {
     await within(dialog).findByRole("button", { name: /^Download · / });
     // The build's own figures, inside the flow: the time on a Raspberry Pi and the writes to the disk.
     expect(await within(dialog).findByText("It writes about 110 GB to the disk it works on.")).toBeInTheDocument();
+    // Whether hills will be in the build, said where it is started, once.
+    expect(
+      within(within(dialog).getByRole("region", { name: "What building it takes" })).getAllByText(/^Hills are not in this build: /),
+    ).toHaveLength(1);
     expect(posted("/api/streets/tiles/estimate")).toEqual([
       { regions: [], coming: [{ regionId: "france", name: "France", country: "FR", bytes: 4_900_000_000 }] },
     ]);
@@ -1384,6 +1400,47 @@ describe("Add a place", () => {
     await within(dialog).findByRole("heading", { name: "What for France?" });
     expect(await within(dialog).findByText(title)).toBeInTheDocument();
     expect(within(dialog).getByText(new RegExp(`Walking and cycling for Kent ${words}.*can be cancelled there`))).toBeInTheDocument();
+  });
+
+  it("says on a place's walking and cycling whether hills are in the build, and not while it is building", async () => {
+    const user = userEvent.setup();
+    const note =
+      "Hills are not in this build: walks and rides are chosen as if the ground were flat. Hills and heights are installed now: build walking and cycling again to have them.";
+    const built = item({
+      key: "streets:current",
+      kind: "streets",
+      title: "Streets for routes: Kent",
+      collectionId: null,
+      note,
+    });
+    const building = item({
+      key: "task:j9:streets",
+      kind: "streets",
+      title: "Streets for routes: Kent",
+      state: "processing",
+      collectionId: null,
+      sizeBytes: null,
+      taskId: "j9",
+      note: "Never shown while it builds.",
+      progress: { current: 0, total: 5, unit: null, message: "Making heights from the terrain: 12 of 80 squares", step: { at: 1, of: 5 } },
+    });
+    serve(
+      mapData({
+        streetsInstalled: true,
+        countries: [
+          country("GB", "United Kingdom", { map: [item()], streets: [built] }),
+          country("FR", "France", { map: [item({ key: "f" })], streets: [building] }),
+        ],
+      }),
+      { "GET /api/jobs": { jobs: [] } },
+    );
+    renderScreen(<MapDataPage />, "/maps/data");
+    await user.click(await screen.findByRole("button", { name: "United Kingdom" }));
+    expect(await screen.findByText(note)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "France" }));
+    // The step of the build that makes the heights is said as the server says it.
+    expect(await screen.findByText(/Making heights from the terrain: 12 of 80 squares/)).toBeInTheDocument();
+    expect(screen.queryByText("Never shown while it builds.")).not.toBeInTheDocument();
   });
 
   it("cancels a walking and cycling build waiting from its row, and tries again or dismisses one that failed", async () => {

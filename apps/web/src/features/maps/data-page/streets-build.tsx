@@ -3,6 +3,8 @@
  * (about an hour for a large country on a Raspberry Pi 5, the memory, what it writes to the disk it
  * works on), with the choice to work on another storage location to spare an SD card; and the one
  * line shown where the optional add-on is not installed, saying what it is and how to turn it on.
+ * Whether hills will be in the build is said with the rest: they are where hills and heights are
+ * installed for the place, and the last line says what making them takes, or that they are not.
  *
  * Nothing more is downloaded for it: it is built on this device from the place's source file,
  * which is kept (and downloaded first where it is not held).
@@ -35,6 +37,8 @@ export function estimateLines(estimate: StreetsEstimate): string[] {
     `Uses about ${formatBytes(estimate.memoryBytes)} of memory while it builds.`,
     `Writes about ${formatBytes(estimate.writtenBytes)} to the disk it works on, and needs ${formatBytes(estimate.freeSpaceBytes)} free there.`,
     `Walking and cycling then take ${formatBytes(estimate.resultBytes)}.`,
+    // Whether hills are in the build, in the server's words.
+    ...(estimate.hills ? [estimate.hills.line] : []),
   ];
 }
 
