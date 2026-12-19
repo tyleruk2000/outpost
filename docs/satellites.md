@@ -125,8 +125,11 @@ another satellite under that number, so its frequencies and article need checkin
 **Read about it on Wikipedia** finds the article by the satellite's catalogue number, not its
 names: names are a poor key ("AO-73", FUNcube-1's OSCAR number, is also a US Navy oiler).
 
-- **With a Wikipedia copy on this Outpost** (an English Wikipedia, WikiMed or a selection in the
-  reference collections), it looks there first and needs no internet. An article whose title is
+- **With a Wikipedia copy on this Outpost** (an English or Simple English Wikipedia in the
+  reference collections: all of it, Best of Wikipedia, the top million or Wikipedia 100), it looks
+  there first and needs no internet. A selection on one subject (WikiMed, Knots by Wikipedia,
+  chemistry) is not counted as a copy: the archive's own name says which it is
+  (`wikipedia_en_all`, `wikipedia_en_knots`), not its title. An article whose title is
   one of the satellite's names is taken when its infobox gives the satellite's SATCAT number or
   COSPAR ID, and rejected when it gives another's. The summary says "From the Wikipedia copy on
   this Outpost" with the copy's name and date, and links to the article in the reader. If the copy

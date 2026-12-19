@@ -36,6 +36,7 @@ import { type ArchiveProfile, createRouteMemory, routeArchives, routeWords, TITL
 import { createSearchHealth, type SearchMark } from "./search-health.ts";
 import { type Asked, createPlaces, createSearchQueue } from "./search-queue.ts";
 import { createKiwixConnection, type KiwixConnection } from "./server.ts";
+import { isGeneralWikipedia } from "./wikipedia-selection.ts";
 
 interface KiwixMeta {
   name?: string;
@@ -85,7 +86,10 @@ export interface KiwixService {
   searchLoad(): { running: number; waiting: number };
   /** Forgets which archives answered well for which words: what people searched for. For erasing everything. */
   forgetSearches(): void;
-  /** The English Wikipedia copies, for other modules to look an article up in (Satellites: About this satellite). */
+  /**
+   * The English Wikipedia copies, for other modules to look an article up in (Satellites: About this satellite):
+   * general selections only (wikipedia-selection.ts), largest first.
+   */
   wikipedia: WikipediaArchives;
 }
 
@@ -605,16 +609,17 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     },
     wikipedia: {
       list() {
-        return zimCollections()
-          .filter(servable)
-          .filter((row) => {
-            const extra = kiwixOf(row);
-            const language = extra.language ?? row.language ?? "";
-            const named = `${zimOf(row)?.bookName ?? ""} ${extra.name ?? ""} ${row.title}`;
-            return /^(en|eng)\b/i.test(language || "en") && /wikipedia|wikimed/i.test(named);
-          })
-          .sort((a, b) => (zimOf(b)?.articleCount ?? 0) - (zimOf(a)?.articleCount ?? 0))
-          .map((row) => ({ collectionId: row.id, title: row.title, date: kiwixOf(row).date ?? null }));
+        return (
+          zimCollections()
+            .filter(servable)
+            // General selections only: one on a single subject ("Knots by Wikipedia", WikiMed) is not a copy of Wikipedia.
+            .filter((row) => {
+              const extra = kiwixOf(row);
+              return isGeneralWikipedia({ name: extra.name, bookName: zimOf(row)?.bookName, language: extra.language ?? row.language });
+            })
+            .sort((a, b) => (zimOf(b)?.articleCount ?? 0) - (zimOf(a)?.articleCount ?? 0))
+            .map((row) => ({ collectionId: row.id, title: row.title, date: kiwixOf(row).date ?? null }))
+        );
       },
       async suggest(collectionId, term, count) {
         const row = collections.get(collectionId);

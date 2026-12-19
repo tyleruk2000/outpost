@@ -309,6 +309,7 @@ describe("the 44 satellites of the review", () => {
 
 const UUID = "b37270fd-f267-39ba-fc4f-9f3c720e5d8f";
 const BOOK = "wikipedia_en_all_maxi_2026-10";
+const KNOTS = "wikipedia_en_knots_maxi_2026-10";
 const infobox = (rows: Array<[string, string]>) =>
   `<table class="infobox"><tbody>${rows.map(([head, cell]) => `<tr><th scope="row">${head}</th><td>${cell}</td></tr>`).join("")}</tbody></table>`;
 const page = (title: string, box: string, lead: string) =>
@@ -336,12 +337,12 @@ const ZIM_PAGES: Record<string, string> = {
   CSS: page("CSS", "", "<b>CSS</b> (Cascading Style Sheets) is a style sheet language used for describing the presentation of a document."),
 };
 
-function zimHeader(): Buffer {
+function zimHeader(uuid = UUID): Buffer {
   const header = Buffer.alloc(80);
   header.writeUInt32LE(0x044d495a, 0);
   header.writeUInt16LE(6, 4);
   header.writeUInt16LE(3, 6);
-  Buffer.from(UUID.replace(/-/g, ""), "hex").copy(header, 8);
+  Buffer.from(uuid.replace(/-/g, ""), "hex").copy(header, 8);
   return header;
 }
 
@@ -383,6 +384,7 @@ describe("with a Wikipedia copy on this Outpost", () => {
   let kiwix: http.Server;
   let offline: TestApp;
   let collectionId: string;
+  let knotsId: string;
   const asked: string[] = [];
 
   beforeAll(async () => {
@@ -395,13 +397,23 @@ describe("with a Wikipedia copy on this Outpost", () => {
       Date: "2026-10-01",
       Counter: "text/html=7000000",
     };
+    // A small selection on one subject, as the catalogue's "Knots by Wikipedia" is.
+    const knotsMeta: Record<string, string> = {
+      Title: "Knots by Wikipedia",
+      Description: "The Wikipedia articles about knots",
+      Language: "eng",
+      Name: "wikipedia_en_knots",
+      Flavour: "maxi",
+      Date: "2026-10-02",
+      Counter: "text/html=300",
+    };
     kiwix = http.createServer((request, response) => {
       const url = request.url ?? "";
       asked.push(url);
       if (url === "/catalog/v2/root.xml") return response.end("<feed/>");
-      const metaMatch = new RegExp(`^/raw/${BOOK}/meta/(\\w+)$`).exec(url);
+      const metaMatch = new RegExp(`^/raw/(${BOOK}|${KNOTS})/meta/(\\w+)$`).exec(url);
       if (metaMatch) {
-        const value = meta[metaMatch[1]!];
+        const value = (metaMatch[1] === KNOTS ? knotsMeta : meta)[metaMatch[2]!];
         if (value === undefined) return response.writeHead(404, { "content-type": "text/html" }).end("<html></html>");
         return response.writeHead(200, { "content-type": "text/plain" }).end(value);
       }
@@ -431,6 +443,11 @@ describe("with a Wikipedia copy on this Outpost", () => {
     const imported = await offline.api("POST", "/api/kiwix/import", { locationId: location.id, relPath });
     expect(imported.status).toBe(200);
     collectionId = imported.body.collection.id;
+    const knotsPath = `collections/zim/${KNOTS}.zim`;
+    fs.writeFileSync(path.join(location.path, knotsPath), zimHeader(UUID.replace(/^.{8}/, "0badc0de")));
+    const knots = await offline.api("POST", "/api/kiwix/import", { locationId: location.id, relPath: knotsPath });
+    expect(knots.status).toBe(200);
+    knotsId = knots.body.collection.id;
     const until = Date.now() + 4000;
     while (offline.ctx.services.kiwix.wikipedia.list().length === 0 || !offline.ctx.services.kiwix.wikipedia.list()[0]!.date) {
       if (Date.now() > until) throw new Error("the Wikipedia copy was not read in time");
@@ -442,6 +459,17 @@ describe("with a Wikipedia copy on this Outpost", () => {
   afterAll(async () => {
     await offline.close();
     await new Promise((resolve) => kiwix.close(resolve));
+  });
+
+  it("does not take a selection on one subject for a copy of Wikipedia", async () => {
+    // Read from the archive itself, as the general one was: its title says Wikipedia, its name says knots.
+    const until = Date.now() + 4000;
+    while (!(offline.ctx.services.collections.get(knotsId)?.meta.kiwix as { enriched?: boolean } | undefined)?.enriched) {
+      if (Date.now() > until) throw new Error("the knots archive was not read in time");
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    expect(offline.ctx.services.collections.get(knotsId)?.title).toBe("Knots by Wikipedia");
+    expect(offline.ctx.services.kiwix.wikipedia.list().map((copy) => copy.collectionId)).toEqual([collectionId]);
   });
 
   it("reads an infobox's numbers and an article's first paragraphs", () => {
