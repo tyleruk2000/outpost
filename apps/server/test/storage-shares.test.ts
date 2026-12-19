@@ -677,6 +677,8 @@ describe("connecting a share on a Mac", () => {
       // After the wait, the right password works and the count is forgotten.
       clock += 61_000;
       expect((await app.api("POST", "/api/storage/shares", connectBody())).status).toBe(200);
+      // (Ten minutes on, so that the five above no longer count towards the server's eight.)
+      clock += 600_000;
       for (let guess = 1; guess <= 4; guess += 1) {
         expect((await app.api("POST", "/api/storage/shares", connectBody({ share: "other", password: "no" }))).status).toBe(403);
       }
@@ -1042,6 +1044,7 @@ describe("holding back wrong passwords", () => {
     wrongTimes(limit, "walker", 5, 0);
     for (let i = 0; i < 1000; i += 1) wrongTimes(limit, `someone${i}`, 1, 1000, `10.0.${i % 250}.${Math.floor(i / 250) + 1}:445`);
     expect(limit.size()).toBeLessThanOrEqual(10 + 64 + 1);
+    expect(limit.snapshot(1000).servers?.length).toBeLessThanOrEqual(256 + 1);
     expect(limit.take(S, "walker", 1000).wait).toBeGreaterThan(0);
     // Once a user's last wrong try is longer ago than the longest wait, it can make room.
     const later = 1000 + 3_600_000;
@@ -1080,13 +1083,15 @@ describe("holding back wrong passwords", () => {
     // The shared count for this server is spent by others...
     wrongTimes(limit, "stranger", 5, 0);
     expect(limit.take(S, "stranger", 0).wait).toBe(60);
-    // ...but walker, who has given the right password here, is counted on their own, with their own five.
+    // ...but walker, who has given the right password here, is counted on their own, with their own five
+    // (ten minutes on, when the server's own eight are free again).
+    const later = 600_000;
     for (let i = 0; i < 5; i += 1) {
-      const guess = limit.take(S, "walker", 0);
+      const guess = limit.take(S, "walker", later);
       expect(guess.wait).toBe(0);
-      guess.settle("wrong", 0);
+      guess.settle("wrong", later);
     }
-    expect(limit.take(S, "walker", 0).wait).toBe(60);
+    expect(limit.take(S, "walker", later)).toMatchObject({ wait: 60, everyUser: false });
   });
 
   it("writes every spelling of an address one way", () => {
@@ -1107,13 +1112,14 @@ describe("holding back wrong passwords", () => {
   it("carries its counts, and who has signed in, into a new limit", () => {
     const limit = createGuessLimit({ most: 2 });
     limit.take(S, "walker", 0).settle("right", 0);
+    const elsewhere = "192.168.1.30:445";
     wrongTimes(limit, "held", 6, 0);
-    wrongTimes(limit, "once", 1, 0);
+    wrongTimes(limit, "once", 1, 0, elsewhere);
     const again = createGuessLimit({ most: 2, restored: limit.snapshot(1000) });
     expect(again.take(S, "held", 1000).wait).toBe(59);
     // "once" still has four left, not five.
-    for (let i = 0; i < 4; i += 1) again.take(S, "once", 1000).settle("wrong", 1000);
-    expect(again.take(S, "once", 1000).wait).toBe(60);
+    for (let i = 0; i < 4; i += 1) again.take(elsewhere, "once", 1000).settle("wrong", 1000);
+    expect(again.take(elsewhere, "once", 1000).wait).toBe(60);
     // walker is still known, so counted on their own though the table is full.
     expect(again.take(S, "walker", 1000).wait).toBe(0);
   });
@@ -1124,6 +1130,83 @@ describe("holding back wrong passwords", () => {
     limit.take(S, "a", 0);
     const again = createGuessLimit({ restored: limit.snapshot(0) });
     expect(again.take(S, "a", 0).wait).toBe(60);
+  });
+
+  it("holds a server to eight wrong tries in ten minutes, whatever the user names", () => {
+    const limit = createGuessLimit();
+    // Each made-up name has five tries of its own; the server has eight for all of them.
+    let sent = 0;
+    for (let i = 0; i < 20; i += 1) {
+      const guess = limit.take(S, `made-up-${i}`, i * 1000);
+      if (guess.wait > 0) continue;
+      sent += 1;
+      guess.settle("wrong", i * 1000);
+    }
+    expect(sent).toBe(8);
+    // The wait is until the oldest of the eight is ten minutes old, and is said to be the server's.
+    expect(limit.take(S, "walker", 20_000)).toMatchObject({ wait: 580, busy: false, everyUser: true });
+    // Another server is not held up.
+    expect(limit.take("192.168.1.30:445", "walker", 20_000).wait).toBe(0);
+    // One comes free as each of the eight leaves the window.
+    const next = limit.take(S, "walker", 600_000);
+    expect(next.wait).toBe(0);
+    next.settle("wrong", 600_000);
+    expect(limit.take(S, "walker", 600_000)).toMatchObject({ wait: 1, everyUser: true });
+  });
+
+  it("does not let a right password clear the server's count, nor count one towards it", () => {
+    const limit = createGuessLimit();
+    for (let i = 0; i < 7; i += 1) wrongTimes(limit, `made-up-${i}`, 1, 0);
+    for (let i = 0; i < 10; i += 1) limit.take(S, "walker", 0).settle("right", 0);
+    limit.take(S, "walker", 0).settle("unknown", 0);
+    wrongTimes(limit, "made-up-8", 1, 0);
+    expect(limit.take(S, "walker", 0)).toMatchObject({ wait: 600, everyUser: true });
+  });
+
+  it("counts tries sent at once towards the server's eight", () => {
+    const limit = createGuessLimit();
+    const tries = Array.from({ length: 12 }, (_, i) => limit.take(S, `made-up-${i}`, 0));
+    expect(tries.filter((guess) => guess.wait === 0)).toHaveLength(8);
+    expect(tries[8]).toMatchObject({ wait: 5, busy: true });
+    for (const guess of tries) guess.settle("unknown", 0);
+    // None was wrong after all, so the server's count is clear and nothing is kept.
+    expect(limit.take(S, "made-up-9", 0).wait).toBe(0);
+  });
+
+  it("says the user's wait when that is the longer one", () => {
+    const held = createGuessLimit();
+    wrongTimes(held, "a", 3, 0);
+    wrongTimes(held, "walker", 5, 590_000);
+    // Eight on the server, the oldest gone in 5 s; walker's own wait is the minute.
+    expect(held.take(S, "walker", 595_000)).toMatchObject({ wait: 55, everyUser: false });
+    expect(held.take(S, "someone", 595_000)).toMatchObject({ wait: 5, everyUser: true });
+  });
+
+  it("carries a server's count into a new limit, an unanswered try as a wrong one, and a clock set back as now", () => {
+    const limit = createGuessLimit();
+    for (let i = 0; i < 7; i += 1) wrongTimes(limit, `made-up-${i}`, 1, 1000);
+    limit.take(S, "made-up-7", 2000);
+    const again = createGuessLimit({ restored: limit.snapshot(2000) });
+    expect(again.take(S, "walker", 3000)).toMatchObject({ wait: 598, everyUser: true });
+    // A clock set back by a year holds the server for at most the ten minutes.
+    const back = createGuessLimit({ restored: limit.snapshot(2000) });
+    expect(back.take(S, "walker", -31_536_000_000).wait).toBe(600);
+    // A file kept before servers were counted is read as before.
+    const { servers: _servers, ...older } = limit.snapshot(2000);
+    expect(createGuessLimit({ restored: older }).take(S, "walker", 3000).wait).toBe(0);
+  });
+
+  it("keeps the servers it counts to a bounded number, sharing one count past it", () => {
+    const limit = createGuessLimit({ counted: 3 });
+    for (let i = 0; i < 50; i += 1) wrongTimes(limit, "a", 1, 0, `10.0.0.${i}:445`);
+    expect(limit.snapshot(0).servers).toHaveLength(4);
+    // The first three are counted each; the other 47 shared one count, so only eight of their tries were sent.
+    expect(limit.snapshot(0).servers?.at(-1)?.[1]).toHaveLength(8);
+    expect(limit.take("10.0.0.49:445", "b", 0)).toMatchObject({ wait: 600, everyUser: true });
+    limit.take("10.0.0.0:445", "b", 0).settle("right", 0);
+    // Once their windows are over they make room.
+    wrongTimes(limit, "a", 1, 600_000, "10.0.0.60:445");
+    expect(limit.snapshot(600_000).servers).toEqual([["10.0.0.60:445", [600_000]]]);
   });
 
   it("keeps nothing for a user whose count is clear", () => {
@@ -1326,7 +1409,44 @@ describe("exploring a server instead of typing a share's name", () => {
       expect((await app.api("POST", "/api/storage/shares/list", listBody())).body.error.details.retryAfterSeconds).toBe(120);
       clock += 121_000;
       expect((await app.api("POST", "/api/storage/shares/list", listBody())).status).toBe(200);
+      // (Ten minutes on, so that the seven above no longer count towards the server's eight.)
+      clock += 600_000;
       for (let guess = 1; guess <= 4; guess += 1) await app.api("POST", "/api/storage/shares/list", listBody({ password: "again" }));
+      expect((await app.api("POST", "/api/storage/shares/list", listBody())).status).toBe(200);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("stops passing guesses to a server after eight wrong ones in ten minutes, whatever the user names", async () => {
+    const { app, mac } = await macApp();
+    const now = vi.spyOn(Date, "now");
+    let clock = 1_800_000_000_000;
+    now.mockImplementation(() => clock);
+    try {
+      // Two made-up names, four wrong tries each: neither has used its own five.
+      for (const userName of ["made-up", "another"]) {
+        for (let guess = 1; guess <= 4; guess += 1) {
+          const refused = await app.api("POST", "/api/storage/shares/list", listBody({ userName, password: `guess ${guess}` }));
+          expect(refused.body.error.message).toBe("The server did not accept that user name and password.");
+          clock += 1000;
+        }
+      }
+      const reached = signIns(mac) + mountsAsked(mac);
+      // A third name is turned away without the server hearing of it, and so is the real user with the right password.
+      const held = await app.api("POST", "/api/storage/shares/list", listBody({ userName: "third", password: "wrong" }));
+      expect(held.status).toBe(403);
+      expect(held.body.error.message).toBe("Too many wrong passwords on this server, whatever the user name. Try again in 592 seconds.");
+      expect(held.body.error.details).toEqual({ reason: "wrong_password", retryAfterSeconds: 592, everyUser: true });
+      expect((await app.api("POST", "/api/storage/shares/list", listBody())).status).toBe(403);
+      expect((await app.api("POST", "/api/storage/shares", connectBody())).status).toBe(403);
+      // The same server under another name is the same server; a guest offers no password and is not held up.
+      expect((await app.api("POST", "/api/storage/shares/list", listBody({ server: "192.168.1.20" }))).status).toBe(403);
+      expect(signIns(mac) + mountsAsked(mac)).toBe(reached);
+      mac.state.guests = true;
+      expect((await app.api("POST", "/api/storage/shares/list", { server: "nas.local", guest: true })).status).toBe(200);
+      // Ten minutes after the first wrong try, the right password is passed on again.
+      clock += 592_000;
       expect((await app.api("POST", "/api/storage/shares/list", listBody())).status).toBe(200);
     } finally {
       now.mockRestore();
@@ -1408,10 +1528,17 @@ describe("exploring a server instead of typing a share's name", () => {
       ],
       { server: "zone-c.local" },
     );
-    await heldAfter(
-      [{ userName: "Sam" }, { userName: "SAM" }, { userName: "sam@nas" }, { userName: "Sam@WORKGROUP" }, { userName: "sam." }],
-      { userName: "sam", server: "mapped.local" },
-    );
+    // (Ten minutes on: the five wrong tries above for another user on this server no longer count towards its eight.)
+    const later = Date.now() + 600_000;
+    const now = vi.spyOn(Date, "now").mockImplementation(() => later);
+    try {
+      await heldAfter(
+        [{ userName: "Sam" }, { userName: "SAM" }, { userName: "sam@nas" }, { userName: "Sam@WORKGROUP" }, { userName: "sam." }],
+        { userName: "sam", server: "mapped.local" },
+      );
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it("counts wrong passwords sent at once before the server answers any of them", async () => {

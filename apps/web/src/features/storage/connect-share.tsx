@@ -121,6 +121,17 @@ function useWait(error: unknown): number {
 
 const waitText = (seconds: number) => (seconds >= 90 ? `${Math.ceil(seconds / 60)} minutes` : plural(seconds, "second"));
 
+/**
+ * What to say while a refused password has to wait, counting down. The wait is this
+ * user's own (five wrong tries), or the server's for every user name (eight in ten minutes).
+ */
+export function heldBackText(error: unknown, wait: number): string {
+  const everyUser = error instanceof ApiError && error.details?.everyUser === true;
+  return everyUser
+    ? `Too many wrong passwords on this server, whatever the user name. Try again in ${waitText(wait)}.`
+    : `Too many wrong passwords for this user on this server. Try again in ${waitText(wait)}.`;
+}
+
 // ── Step 1: which server ────────────────────────────────────────────────────
 
 function ServerStep({
@@ -354,9 +365,7 @@ function SignInStep({
         <div ref={outcome} className="empty:hidden">
           {look.isError && !(look.error instanceof ApiError && look.error.details?.reason === "cannot_list") ? (
             <Notice tone="danger" icon={<CircleAlert />} title="Not signed in">
-              {wait > 0
-                ? `Too many wrong passwords for this user on this server. Try again in ${waitText(wait)}.`
-                : errorMessage(look.error)}
+              {wait > 0 ? heldBackText(look.error, wait) : errorMessage(look.error)}
             </Notice>
           ) : null}
         </div>
@@ -546,9 +555,7 @@ function SharesStep({
         <div ref={outcome} className="empty:hidden">
           {connect.isError ? (
             <Notice tone="danger" icon={<CircleAlert />} title="Not connected">
-              {wait > 0
-                ? `Too many wrong passwords for this user on this server. Try again in ${waitText(wait)}.`
-                : errorMessage(connect.error)}
+              {wait > 0 ? heldBackText(connect.error, wait) : errorMessage(connect.error)}
             </Notice>
           ) : null}
         </div>

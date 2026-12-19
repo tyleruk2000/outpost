@@ -1014,7 +1014,13 @@ use this.**
   share", and read there by the helper when reconnecting.
 - **Wrong passwords are held back**: after five for one user on one server, tries are
   refused for a minute, doubling to an hour. This stops guessing through Outpost and
-  locking you out of the NAS. The server is counted by the address Outpost connects to,
+  locking you out of the NAS. A server is also sent no more than eight wrong tries in any
+  ten minutes, whatever the user names ("Too many wrong passwords on this server,
+  whatever the user name"): a NAS that blocks an address after repeated failed sign-ins
+  counts by address, so five tries for each made-up name would otherwise get this
+  computer, and the shares it already has connected, blocked. A right password does not
+  clear the server's count; only time does. Up to 256 servers are counted each, then one
+  count for the rest. The server is counted by the address Outpost connects to,
   written one way (IPv6 in full, an IPv4 address inside IPv6 as IPv4, no interface), so
   another name or spelling for it is the same server; the user by the account the name
   stands for (any case or letter width, `name@domain` as `name`, trailing dots dropped),

@@ -59,6 +59,10 @@ const keptGuessesSchema = z.object({
   users: z.array(keptGuess).max(2000),
   shared: z.array(keptGuess).max(200),
   known: z.array(z.tuple([z.string().max(600), z.number()])).max(1000),
+  servers: z
+    .array(z.tuple([z.string().max(600), z.array(z.number()).max(64)]))
+    .max(300)
+    .optional(),
 });
 
 import { detectHost, shareHostMode } from "./host.ts";
@@ -193,7 +197,9 @@ export function createSharesService(ctx: AppContext, overrides: Partial<SharesDe
   // sign-in, so without this anyone who can open it could try passwords against the
   // file server through it, and could lock the real owner's account on that server.
   // The count is per server and user, whichever way the password was tried: looking at
-  // a server's shares and connecting one of them draw on the same five tries.
+  // a server's shares and connecting one of them draw on the same five tries. Every wrong
+  // try also counts for the server, whatever the user name: eight in ten minutes, so that
+  // made-up names cannot add up to the server blocking this computer's address.
   // The rules are in guesses.ts. The counts are kept across a restart, written as they change.
   const keptGuesses = openHeldBackFile(ctx, "share-passwords.json", keptGuessesSchema);
   let guessesChanged = () => {};
@@ -210,8 +216,15 @@ export function createSharesService(ctx: AppContext, overrides: Partial<SharesDe
     if (guess.wait === 0) return guess;
     const message = guess.busy
       ? `A password is being checked. Try again in ${guess.wait} seconds.`
-      : `Too many wrong passwords for this user on this server. Try again in ${guess.wait} seconds.`;
-    throw new AppError("forbidden", message, { reason: "wrong_password", retryAfterSeconds: guess.wait });
+      : guess.everyUser
+        ? `Too many wrong passwords on this server, whatever the user name. Try again in ${guess.wait} seconds.`
+        : `Too many wrong passwords for this user on this server. Try again in ${guess.wait} seconds.`;
+    throw new AppError("forbidden", message, {
+      reason: "wrong_password",
+      retryAfterSeconds: guess.wait,
+      // Said only when it is so, for the page to word the wait.
+      ...(guess.everyUser && !guess.busy ? { everyUser: true } : {}),
+    });
   }
 
   // One mount or unmount at a time: they change the same rows and the same folders.

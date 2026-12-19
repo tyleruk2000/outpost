@@ -16,6 +16,15 @@
  * one more is shared by all. A user who has given the right password on a server in the
  * last 30 days (the newest 200 are remembered) is always counted on their own.
  *
+ * Besides the count per user, every wrong try on a server is counted for that server,
+ * whatever the user name: eight in ten minutes, then no more until the oldest of the
+ * eight is ten minutes old. A file server that blocks an address after repeated failed
+ * sign-ins (Synology's auto-block) counts by address, not by user, so five tries for each
+ * made-up name would otherwise add up to a block on this computer, and on the mounts its
+ * owner already has. A right password does not clear it (that was one user's), and a try
+ * still unanswered counts as a wrong one until it is answered. At most `counted` servers
+ * are counted; past that, one count is shared by the rest.
+ *
  * Kept across a restart (`core/held-back.ts`): `snapshot` gives every count that is not
  * clear and who has signed in lately, `restored` takes them back, and `onChange` is told
  * whenever either changes, a try being taken included. A try still unanswered is written
@@ -49,6 +58,9 @@ const FIRST_WAIT_MS = 60_000;
 const LONGEST_WAIT_MS = 3_600_000;
 /** How long a try is told to wait while another for the same user is still unanswered. */
 const BUSY_SECONDS = 5;
+/** Wrong tries a server is sent in any `SERVER_WINDOW_MS`, across all user names. */
+export const SERVER_GUESSES = 8;
+export const SERVER_WINDOW_MS = 600_000;
 
 export type GuessOutcome = "wrong" | "right" | "unknown";
 
@@ -57,6 +69,8 @@ export interface GuessTry {
   wait: number;
   /** True when the wait is only for tries still unanswered, not for wrong ones. */
   busy: boolean;
+  /** True when the wait is the server's, for every user name, not this user's alone. */
+  everyUser: boolean;
   /** Says how the try went: once, and only for a try that was taken. */
   settle(outcome: GuessOutcome, now?: number): void;
 }
@@ -71,7 +85,20 @@ interface Entry {
 }
 
 const waitAfter = (count: number) => Math.min(FIRST_WAIT_MS * 2 ** (count - FREE_GUESSES), LONGEST_WAIT_MS);
-const refused = (wait: number, busy: boolean): GuessTry => ({ wait, busy, settle: () => {} });
+const refused = (wait: number, busy: boolean, everyUser = false): GuessTry => ({ wait, busy, everyUser, settle: () => {} });
+
+/** A server's wrong tries in the last while, whoever they were for. */
+interface ServerEntry {
+  /** When each wrong try was answered, oldest first; only those still inside the window. */
+  wrongAt: number[];
+  /** Tries taken and not yet settled. */
+  open: number;
+}
+
+/** Drops wrong tries older than the window, and brings times "later" than now back to now. */
+function current(entry: ServerEntry, now: number): void {
+  entry.wrongAt = entry.wrongAt.map((at) => Math.min(at, now)).filter((at) => now - at < SERVER_WINDOW_MS);
+}
 
 /** A count as kept: its key, wrong tries, held back until, last wrong try. */
 export type KeptGuess = [key: string, count: number, blockedUntil: number, lastWrongAt: number];
@@ -80,6 +107,8 @@ export interface KeptGuesses {
   shared: KeptGuess[];
   /** Who gave the right password lately, by `server/user`, oldest first. */
   known: Array<[key: string, at: number]>;
+  /** Each server's wrong tries inside the window, whoever for, oldest first. Absent in a file kept before these were counted. */
+  servers?: Array<[key: string, wrongAt: number[]]>;
 }
 
 /** Brings times "later" than now back to now, and a wait to no more than the count earned. */
@@ -89,9 +118,13 @@ function steady(entry: Entry, now: number): void {
   if (entry.blockedUntil > now + longest) entry.blockedUntil = now + longest;
 }
 
-export function createGuessLimit(options: { most?: number; servers?: number; restored?: KeptGuesses; onChange?: () => void } = {}) {
+export function createGuessLimit(
+  options: { most?: number; servers?: number; counted?: number; restored?: KeptGuesses; onChange?: () => void } = {},
+) {
   const most = options.most ?? 500;
   const mostServers = options.servers ?? 64;
+  const mostCounted = options.counted ?? 256;
+  const perServer = new Map<string, ServerEntry>();
   const changed = options.onChange ?? (() => {});
   const users = new Map<string, Entry>();
   const shared = new Map<string, Entry>();
@@ -122,6 +155,28 @@ export function createGuessLimit(options: { most?: number; servers?: number; res
   restore(shared, options.restored?.shared ?? [], mostServers + 1);
   for (const [key, at] of (options.restored?.known ?? []).slice(-KNOWN_USERS)) if (Number.isFinite(at)) known.set(key, at);
 
+  for (const [key, wrongAt] of options.restored?.servers ?? []) {
+    if (perServer.size >= mostCounted + 1) break;
+    const times = wrongAt.filter((at) => Number.isFinite(at)).slice(-SERVER_GUESSES);
+    if (times.length > 0) perServer.set(key, { wrongAt: times.sort((a, b) => a - b), open: 0 });
+  }
+
+  /** The count every try on this server draws on. One with nothing left in its window makes room. */
+  function serverCount(server: string, now: number): { key: string; entry: ServerEntry } {
+    const fresh = (): ServerEntry => ({ wrongAt: [], open: 0 });
+    const had = perServer.get(server);
+    if (had) return { key: server, entry: had };
+    const others = () => perServer.size - (perServer.has(LAST) ? 1 : 0);
+    if (others() >= mostCounted) {
+      for (const [key, entry] of perServer) {
+        current(entry, now);
+        if (key !== LAST && entry.open === 0 && entry.wrongAt.length === 0) perServer.delete(key);
+      }
+    }
+    const key = others() < mostCounted ? server : LAST;
+    return { key, entry: perServer.get(key) ?? fresh() };
+  }
+
   const forgettable = (entry: Entry, now: number) => {
     steady(entry, now);
     return entry.open === 0 && entry.blockedUntil <= now && now - entry.lastWrongAt >= LONGEST_WAIT_MS;
@@ -148,21 +203,37 @@ export function createGuessLimit(options: { most?: number; servers?: number; res
       const { table, key, isShared } = countedAs(server, user, now);
       const entry = table.get(key) ?? { count: 0, blockedUntil: 0, open: 0, lastWrongAt: 0 };
       steady(entry, now);
-      if (entry.blockedUntil > now) return refused(Math.ceil((entry.blockedUntil - now) / 1000), false);
+      const { key: serverKey, entry: all } = serverCount(server, now);
+      current(all, now);
+      const userWait = entry.blockedUntil > now ? Math.ceil((entry.blockedUntil - now) / 1000) : 0;
+      // The server has had its eight: nothing more until the oldest of them leaves the window.
+      const spent = all.wrongAt.length >= SERVER_GUESSES;
+      const serverWait = spent ? Math.ceil((all.wrongAt[all.wrongAt.length - SERVER_GUESSES]! + SERVER_WINDOW_MS - now) / 1000) : 0;
+      // The longer wait is the one a person has to sit out, so that is the one said.
+      if (serverWait > userWait) return refused(serverWait, false, true);
+      if (userWait > 0) return refused(userWait, false);
       // Were every unanswered try wrong, this many more could go ahead without a wait.
       if (entry.open > 0 && entry.open >= Math.max(1, FREE_GUESSES - entry.count)) return refused(BUSY_SECONDS, true);
+      if (all.open > 0 && all.wrongAt.length + all.open >= SERVER_GUESSES) return refused(BUSY_SECONDS, true, true);
       entry.open += 1;
       table.set(key, entry);
+      all.open += 1;
+      perServer.set(serverKey, all);
       changed();
       let settled = false;
       return {
         wait: 0,
         busy: false,
+        everyUser: false,
         settle(outcome, at = Date.now()) {
           if (settled) return;
           settled = true;
           entry.open -= 1;
+          all.open -= 1;
           if (outcome === "wrong") {
+            all.wrongAt.push(at);
+            current(all, at);
+            all.wrongAt = all.wrongAt.slice(-SERVER_GUESSES);
             entry.count += 1;
             entry.lastWrongAt = at;
             if (entry.count >= FREE_GUESSES) entry.blockedUntil = Math.max(entry.blockedUntil, at + waitAfter(entry.count));
@@ -176,6 +247,7 @@ export function createGuessLimit(options: { most?: number; servers?: number; res
           }
           const idle = entry.open === 0 && entry.count === 0 && entry.blockedUntil === 0;
           if (idle && table.get(key) === entry) table.delete(key);
+          if (all.open === 0 && all.wrongAt.length === 0 && perServer.get(serverKey) === all) perServer.delete(serverKey);
           changed();
         },
       };
@@ -198,9 +270,14 @@ export function createGuessLimit(options: { most?: number; servers?: number; res
         users: keep(users),
         shared: keep(shared),
         known: [...known].filter(([key]) => isKnown(key, now)),
+        servers: [...perServer].flatMap(([key, entry]): Array<[string, number[]]> => {
+          current(entry, now);
+          const wrongAt = [...entry.wrongAt, ...Array.from({ length: entry.open }, () => now)].slice(-SERVER_GUESSES);
+          return wrongAt.length > 0 ? [[key, wrongAt]] : [];
+        }),
       };
     },
-    /** How many counts are kept. */
+    /** How many counts of users are kept (a server's own count is in `snapshot().servers`). */
     size(): number {
       return users.size + shared.size;
     },
