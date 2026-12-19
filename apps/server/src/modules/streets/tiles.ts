@@ -34,7 +34,7 @@ import {
 } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict } from "../../core/errors.ts";
-import { resolveInside } from "../../core/fs-safe.ts";
+import { assertMayOpen, resolveInside } from "../../core/fs-safe.ts";
 import { type JobProgress, type JobRow, PermanentJobError, StoppedWithResult } from "../../core/jobs.ts";
 import type { SidecarStatus, StreetsConnection, TilesetFile } from "./connection.ts";
 import { areaOfCountry, areaOfFile, type HeightsPlan, planHeights } from "./heights.ts";
@@ -812,6 +812,8 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
         throw new PermanentJobError(
           `Not enough free space on ${where}: the heights for hills need up to ${gb(plan.bytes)} and the build about ${gb(buildBytes)} more, and ${gb(free)} is free. ${AS_THEY_WERE} Free some space there, or choose another disk under Where it works, then try again.`,
         );
+      // The archives are read by a process of its own: the same refusal the server's own readers give, before it starts.
+      for (const archive of plan.archives) assertMayOpen(archive.path);
       const total = plan.cells.length;
       const say = (done: number) => {
         making.set(jobId, { done, total, since: making.get(jobId)?.since ?? Date.now() });
