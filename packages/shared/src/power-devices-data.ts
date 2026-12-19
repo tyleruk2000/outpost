@@ -527,6 +527,13 @@ const KX3 = source(
 );
 const X6100 = source("Xiegu", "X6100 Operation Manual, V1.6 (in Chinese)", "https://www.cqxiegu.com/filedownload/2988637");
 const G90S = source("Xiegu", "G90S Operation Manual, Rev.05 (in Chinese)", "https://www.cqxiegu.com/filedownload/2988690");
+/** From the English list of Xiegu's own download page (cqxiegu.com, "G90 User Manual-V05-English.pdf"), read 19 December 2026. */
+const G90: DeviceSource = {
+  publisher: "Xiegu (Dongguan Weisheng Communication Technology)",
+  document: "G90 Operation Manual, Rev.05 (in English)",
+  url: "https://www.cqxiegu.com/filedownload/2988687",
+  read: "2026-12-19",
+};
 const TRUSDX = source("DL2MAN (the designer)", "(tr)uSDX, home page", "https://dl2man.de/");
 const FT60 = source(
   "Yaesu Musen",
@@ -807,12 +814,38 @@ const RADIOS: CommonDevice[] = [
     sources: [X6100],
   }),
   radio({
+    id: "xiegu-g90",
+    name: "Xiegu G90",
+    aliases: ["xiegu", "g90", "hf", "transceiver"],
+    mode: "ssb",
+    hoursPerDay: 2,
+    note: "From the G90 manual in English on Xiegu's own download page. The manual says a supply for it should give at least 8 A.",
+    receive: amps(
+      0.7,
+      16.5,
+      "at-most",
+      "Current consumption: receiving: 700mA@Max",
+      0,
+      TOP_OF_RANGE("10.5 to 16.5 V DC (“Supply voltage: 10.5~16.5VDC”)"),
+    ),
+    transmit: [
+      tx(
+        "20w",
+        "20 W out",
+        20,
+        amps(6, 16.5, "at-most", "Sending: 6A@Max", 0, `Output “RF output power: 20W (SSB/CW/NFM)”. ${TOP_OF_RANGE("10.5 to 16.5 V DC")}`),
+      ),
+    ],
+    fullPowerOnly: true,
+    sources: [G90],
+  }),
+  radio({
     id: "xiegu-g90s",
     name: "Xiegu G90S",
     aliases: ["xiegu", "g90", "hf", "transceiver"],
     mode: "ssb",
     hoursPerDay: 2,
-    note: "For the G90S. Xiegu publishes no manual for the first G90 (its download page has the G90S and G90N manuals only); the G90S is the nearest figure for it.",
+    note: "For the G90S, from Xiegu's manual in Chinese. Its manual in English for the G90 gives the same supply voltage and currents.",
     receive: amps(
       0.7,
       16.5,

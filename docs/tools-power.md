@@ -171,7 +171,7 @@ documents or an official body, read on 16 or 23 November 2026, never a retailer 
 | Raspberry Pi and computers | Pi 5, 500, 4, 400, 3B+, 3B, Zero 2 W; the camera, case fan and displays |
 | Phones and things you charge | iPhones, Pixel 10, 9a, 9 and 8, Galaxy S25, iPads, MacBook Airs; Anker power banks (25K, 737, Nano 10K); head torches (Petzl CORE and SWIFT RL, Fenix HM65R); eneloop AA and AAA; a BioLite lantern; handheld radios' batteries (Yaesu, Icom, Kenwood, Baofeng, AnyTone, Elecraft, Xiegu); Garmin inReach Mini 2; emergency radios |
 | Cells, batteries and power stations | 18650 and 21700 cells (Murata VTC6, Molicel P28A and P42A); two vapes with built-in batteries (VOOPOO ARGUS G3, GeekVape Aegis Hero 5); a Victron 12,8 V 100 Ah LiFePO4 battery; power stations (Anker SOLIX C2000 Gen 2, C1000 Gen 2, C1000, C800, C300, C300 DC; Jackery Explorer 1000 v2, 2000 Plus, 300 Plus; EcoFlow RIVER 2; Goal Zero Yeti 500); a Victron MPPT controller's own draw |
-| Radios | HF: Yaesu FT-891, FT-710, FT-991A, FT-818ND; Icom IC-705, IC-7300, IC-7100, IC-7610, IC-9700; Elecraft KX2, KX3; Xiegu X6100, G90S; (tr)uSDX. VHF/UHF: Yaesu FT-60, FT-65, FT-70D, FT5DR, FT-2980, FTM-6000; Icom ID-52; Kenwood TH-D75; Baofeng UV-5R. Meshtastic nodes (Heltec V3, RAK4631), SDR dongles, a shortwave receiver, a CB set |
+| Radios | HF: Yaesu FT-891, FT-710, FT-991A, FT-818ND; Icom IC-705, IC-7300, IC-7100, IC-7610, IC-9700; Elecraft KX2, KX3; Xiegu X6100, G90, G90S; (tr)uSDX. VHF/UHF: Yaesu FT-60, FT-65, FT-70D, FT5DR, FT-2980, FTM-6000; Icom ID-52; Kenwood TH-D75; Baofeng UV-5R. Meshtastic nodes (Heltec V3, RAK4631), SDR dongles, a shortwave receiver, a CB set |
 | Internet, network and screens | Routers, mesh, switches, NAS boxes, a monitor; Starlink Mini and Standard |
 | Light, warmth, food and health | A LED bulb, a cool box, a kettle, a microwave, a USB fan, a diesel air heater (its electricity), CPAP guides |
 
@@ -193,14 +193,24 @@ it says otherwise.
   says that it and your clinician govern.
 - A kettle and a microwave are there to show what an inverter must supply.
 
-- Searching "G90" finds the G90S: the first G90 has no manual from Xiegu. Where a maker
+- Searching "G90" finds the G90 and the G90S. The G90's figures are from the manual in
+  English on Xiegu's own download page (its Chinese list has the G90S and G90N manuals
+  only), read on 19 December 2026; the two manuals give the same currents. Where a maker
   gives two figures (the Kenwood TH-D75's transmit current, the Jackery 1000 v2's
   capacity), the more cautious one is used. A vape's entry is a battery to charge, nothing
   more.
 
 Some devices are left out because their makers publish no figure (among them the Yaesu
-FT-817ND, Quansheng UV-K5, PMR446 handhelds, most CB sets, Samsung and LG cells, Apple
+FT-817ND, PMR446 handhelds, most CB sets, Samsung and LG cells, Apple
 Watch and Kindle). Add one from its label as your own device.
+
+The Quansheng UV-K5 is left out for now. Quansheng's own
+[product page](https://en.qsfj.com/products/3002) gives "Battery Capacity 1600mAh",
+"Transmitting Power ≤5W" and "Emission Current ≤1.5A", with no voltage and no current
+while receiving, so neither watts nor watt-hours can be had from it. The page links
+Quansheng's manuals as files on Dropbox, whose `robots.txt` keeps automated readers out of
+shared files, so they were not read (19 December 2026); a person can read them in a
+browser.
 
 Product names are their owners' trade marks, used only to say which device a figure is
 for. Outpost is not connected with or endorsed by any of them.
