@@ -247,7 +247,7 @@ map's "near home" (heard, range), and the chat tools (`homePlace`/`noHomeText` i
 - Web: `features/households/home.tsx` has `useHome()` (home, household, country, `several`),
   `<HomeAsOf home />` (the "as of 3 hours ago" line, nothing for a saved place) and
   `<NoHome />` (no home: the home icon and Maps for the first household, else a link to
-  /prepare/households). `NoHomePlace` (maps/home-place.tsx) is the same line.
+  /prepare/households).
 - Shared: `homeAsOf`, `homeLabel` and `noHomeWords` (`home-place.ts`).
 - The map: `features/households/map.ts` draws every household's home, labelled with its
   name, a portable one's as a ringed dot with its age (source `o-households`). With one
