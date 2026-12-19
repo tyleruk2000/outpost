@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "official-publications",
   "name": "Official publications",
-  "description": "Individual handbooks, guides, leaflets and textbooks as PDF files, each fetched from its publisher's own website at the moment you ask for it: aviation handbooks from the FAA, preparedness guides from Ready.gov, FEMA and the National Weather Service, health and safety sheets from the CDC, a mould clean-up guide from the EPA, the USDA guide to home canning, farming manuals from the FAO, references from NASA, NOAA, NIST and the US Geological Survey, training handbooks from the US Department of Energy, UK weather factsheets from the Met Office, safety guidance from the Health and Safety Executive, UK government guides from GOV.UK, household emergency plans from Be Ready, Ready Scotland and nidirect, hand-tool and trail manuals from the US Forest Service, old-building repair briefs from the US National Park Service, a soil book from SARE, a surgery manual from the ICRC, history books from NASA, mountain medicine papers and climbing safety notes from the UIAA, a boating safety guide from the US Coast Guard, an avalanche handbook and two wartime survival manuals digitised on GovInfo, a foraging leaflet from Mississippi State University Extension, health manuals from the WHO, textbooks from OpenStax, and Lessons In Electric Circuits. Every file was downloaded and its checksum recorded on the date given as last verified; if a publisher later replaces a file, the download is refused until the entry is updated.",
+  "description": "Individual handbooks, guides, leaflets and textbooks as PDF files, each fetched from its publisher's own website at the moment you ask for it: aviation handbooks from the FAA, preparedness guides from Ready.gov, FEMA and the National Weather Service, health and safety sheets from the CDC, a mould clean-up guide from the EPA, the USDA guide to home canning, guides to smoking, salting and drying fish from Pacific Northwest Extension, NOAA and the FAO, farming manuals from the FAO, references from NASA, NOAA, NIST and the US Geological Survey, training handbooks from the US Department of Energy, UK weather factsheets from the Met Office, safety guidance from the Health and Safety Executive, UK government guides from GOV.UK, household emergency plans from Be Ready, Ready Scotland and nidirect, hand-tool and trail manuals from the US Forest Service, old-building repair briefs from the US National Park Service, a soil book from SARE, a surgery manual from the ICRC, history books from NASA, mountain medicine papers and climbing safety notes from the UIAA, a boating safety guide from the US Coast Guard, an avalanche handbook and two wartime survival manuals digitised on GovInfo, a foraging leaflet from Mississippi State University Extension, health manuals from the WHO, textbooks from OpenStax, and Lessons In Electric Circuits. Every file was downloaded and its checksum recorded on the date given as last verified; if a publisher later replaces a file, the download is refused until the entry is updated.",
   "maintainers": ["Outpost maintainers"],
   "downloadHosts": [
     "assets.openstax.org",
@@ -36,7 +36,10 @@
     "shop.icrc.org",
     "www.govinfo.gov",
     "www.uscgboating.org",
-    "extension.msstate.edu"
+    "extension.msstate.edu",
+    "verso.uidaho.edu",
+    "spo.nmfs.noaa.gov",
+    "www.fao.org"
   ],
   "entries": [
     {
@@ -820,6 +823,98 @@
         "sha256": "6023faf9ea45f8e20078c54c5d273a7717ce17c66eba57a18f363ba54021e411",
         "sizeBytes": 1300368,
         "version": "Revised 2015"
+      }
+    },
+    {
+      "id": "pnw-extension.smoking-fish-at-home-safely",
+      "name": "Smoking Fish at Home—Safely",
+      "description": "A four-page guide from the three Pacific Northwest extension services to hot-smoking fish so that it is safe to eat: preparing the fish, how much salt and how long to brine, smoking, heating the fish to 160°F (71°C) inside for at least 30 minutes, and why smoked fish must then be kept in a refrigerator or freezer. Temperatures are in Fahrenheit. It does not cover cold smoking.",
+      "category": "food",
+      "publisher": "Pacific Northwest Extension (Washington State University, Oregon State University and the University of Idaho)",
+      "language": "en",
+      "format": "pdf",
+      "license": "Reprinting allowed, not to endorse a commercial product, with credit",
+      "licenseNote": "The publication says: \"Pacific Northwest Extension publications contain material written and produced for public distribution. You may reprint written material, provided you do not use it to endorse a commercial product. Please reference by title and credit Pacific Northwest Extension publications.\" The permission names written material; the drawings and photographs are not mentioned. The file comes from the University of Idaho's research repository, whose record marks it open access; the address answers with a redirect to the repository's file store.",
+      "attribution": "Rasco, B., Raab, C., McCurdy, S. and Hilderbrand, K. S. Smoking Fish at Home—Safely. Pacific Northwest Extension publication PNW 238, revised November 2009.",
+      "homepage": "https://verso.uidaho.edu/esploro/outputs/report/Smoking-Fish-at-Home-Safely/996749736701851",
+      "lastVerified": "2026-12-19",
+      "tags": ["fish", "smoking fish", "food preservation", "food safety"],
+      "sizeBytes": 218225,
+      "source": {
+        "type": "http",
+        "url": "https://verso.uidaho.edu/view/pdfCoverPage?instCode=01ALLIANCE_UID&filePid=13325577970001851&download=true",
+        "sha256": "bdb54eeadae9a23895c65e1425d39cca46583ea1a9c1f200b8faf37600080aaa",
+        "sizeBytes": 218225,
+        "version": "PNW 238, revised November 2009"
+      }
+    },
+    {
+      "id": "noaa.home-preservation-of-fishery-products",
+      "name": "Home Preservation of Fishery Products: Salting, Smoking and Other Methods of Curing Fish at Home",
+      "description": "A US Fish and Wildlife Service leaflet of 1945 on keeping fish without a freezer: corning for a few days, brine salting, dry salting, drying, hot and cold smoking, and pickling, with recipes by kind of fish and drawings of a home smokehouse. It is a scan of a typescript, so searching inside it is poor, and it is older than today's food safety advice: for smoking, follow the temperatures in a current guide. 22 pages.",
+      "category": "food",
+      "publisher": "US Fish and Wildlife Service (scanned by the National Marine Fisheries Service, NOAA)",
+      "language": "en",
+      "format": "pdf",
+      "license": "Public domain (US Government work)",
+      "licenseNote": "Written by a technologist of the US Fish and Wildlife Service and issued by the US Department of the Interior; works of the US Government are not subject to copyright in the United States. The leaflet carries no copyright notice; its illustrations are credited to Katherine L. Howe with no separate rights statement. The pages of NOAA's Scientific Publications Office that offer the scan carry no reuse statement of their own.",
+      "attribution": "Jarvis, N. D. Home Preservation of Fishery Products: Salting, Smoking, and Other Methods of Curing Fish at Home. Fishery Leaflet 18. US Department of the Interior, Fish and Wildlife Service, 1945. Scanned by the NOAA National Marine Fisheries Service Scientific Publications Office.",
+      "homepage": "https://spo.nmfs.noaa.gov/content/home-preservation-fishery-products-salting-smoking-and-other-methods-curing-fish-home",
+      "lastVerified": "2026-12-19",
+      "tags": ["fish", "salting fish", "drying fish", "smoking fish", "pickling", "food preservation"],
+      "sizeBytes": 9127644,
+      "source": {
+        "type": "http",
+        "url": "https://spo.nmfs.noaa.gov/sites/default/files/legacy-pdfs/leaflet18.pdf",
+        "sha256": "1e1e7d782cf2fb601011348266363218ba42e154835a329542743bcef37579c9",
+        "sizeBytes": 9127644,
+        "version": "Fishery Leaflet 18 (1945, a later re-issue)"
+      }
+    },
+    {
+      "id": "noaa.sportsmans-guide-handling-smoking-preserving-coho-salmon",
+      "name": "Sportsman's Guide to Handling, Smoking, and Preserving Coho Salmon",
+      "description": "A National Marine Fisheries Service booklet of 1973 for anglers: bleeding, gutting and icing a salmon as soon as it is caught, steaking and filleting, brining and smoking, and keeping the fish afterwards, with photographs of each step. Written for coho salmon; the handling holds for other fish of that size. It is a scan and older than today's food safety advice: for smoking, follow the temperatures in a current guide. 35 pages.",
+      "category": "food",
+      "publisher": "National Marine Fisheries Service (NOAA)",
+      "language": "en",
+      "format": "pdf",
+      "license": "Public domain (US Government work)",
+      "licenseNote": "Written by staff of the National Marine Fisheries Service and published by the US Department of Commerce, National Oceanic and Atmospheric Administration; works of the US Government are not subject to copyright in the United States. The booklet carries no copyright notice and no outside credits were seen. The pages of NOAA's Scientific Publications Office that offer the scan carry no reuse statement of their own.",
+      "attribution": "Dudley, S., Graikoski, J. T., Seagran, H. L. and Earl, P. M. Sportsman's Guide to Handling, Smoking, and Preserving Coho Salmon. Fishery Facts 5. National Marine Fisheries Service, NOAA, Seattle, June 1973.",
+      "homepage": "https://spo.nmfs.noaa.gov/content/sportsmans-guide-handling-smoking-and-preserving-coho-salmon",
+      "lastVerified": "2026-12-19",
+      "tags": ["fish", "salmon", "smoking fish", "filleting", "food preservation"],
+      "sizeBytes": 7225524,
+      "source": {
+        "type": "http",
+        "url": "https://spo.nmfs.noaa.gov/Fishery%20Facts/fishfact05.pdf",
+        "sha256": "de8641cf4a94445f73c73a3458653d9c1ea1285a38241c9955f72eef07c57fe6",
+        "sizeBytes": 7225524,
+        "version": "Fishery Facts 5 (June 1973)"
+      }
+    },
+    {
+      "id": "fao.guide-to-small-scale-trout-processing-methods",
+      "name": "Guide to Small Scale Trout Processing Methods",
+      "description": "A guide from the FAO's Regional Office for Europe and Central Asia to preparing and keeping trout: stunning, gutting, cleaning and filleting, then salting, cold, warm and hot smoking, freezing, drying, marinating and preparing roe, with packaging and hygiene. Written for small processors rather than a household, in metric units. 22 pages.",
+      "category": "food",
+      "publisher": "Food and Agriculture Organization of the United Nations",
+      "language": "en",
+      "format": "pdf",
+      "license": "FAO website terms: free for private study, research, teaching and non-commercial use, with acknowledgement",
+      "licenseNote": "The file prints FAO's disclaimer but no reproduction terms of its own, so FAO's website terms apply (https://www.fao.org/contact-us/terms/en/): content on the FAO website \"may be copied, printed and downloaded for private study, research and teaching purposes, and for use in non-commercial products or services, provided that appropriate acknowledgement of FAO as the source and copyright holder is given\" and its endorsement is not implied. Commercial use needs FAO's permission. Photographs must not be modified; they are by courtesy of one of the authors, and one figure uses photographs credited to Coldfin (Finland).",
+      "attribution": "Hoitsy, G., Woynarovich, A., Moth-Poulsen, T. and Avento, R. Guide to Small Scale Trout Processing Methods. FAO Regional Office for Europe and Central Asia, Budapest, 2012. © FAO.",
+      "homepage": "https://www.fao.org/fishery/docs/DOCUMENT/sec/CACFish/publications/trout_processing_en.pdf",
+      "lastVerified": "2026-12-19",
+      "tags": ["fish", "trout", "salting fish", "smoking fish", "drying fish", "food preservation"],
+      "sizeBytes": 947553,
+      "source": {
+        "type": "http",
+        "url": "https://www.fao.org/fishery/docs/DOCUMENT/sec/CACFish/publications/trout_processing_en.pdf",
+        "sha256": "43fe980f3ad5ed498af95d59a9e4db5886e6da97d275028c123cba8e884ab1b5",
+        "sizeBytes": 947553,
+        "version": "2012"
       }
     },
     {

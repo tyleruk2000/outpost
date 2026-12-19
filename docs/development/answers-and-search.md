@@ -317,8 +317,12 @@ a family", "storm warning"; five are in both), and 17 asked in the persona tests
 2026 ("persona": "can I take paracetamol and ibuprofen together", "bleeding wont stop", four
 keyboard-mashings marked `nonsense`), and 5 on preserving fish ("fish", 28 November 2026:
 "how to preserve fish" and smoking, salting, drying and canning it, graded against the
-catalogue's USDA canning guide for seafood; nothing in the catalogue covers salting or drying
-fish, and the recorded collections were not recorded for these questions). A query's `titleNeeds` caps a title without it at grade 1;
+catalogue's USDA canning guide for seafood; the catalogue had nothing on salting or drying
+fish until 19 December 2026, when four documents on smoking, salting and drying it were
+listed ([sources.md](../sources.md), rows F1 to F3). Their titles match the questions' patterns, so a
+library that holds them is graded on them; the fixture library was left as it was, because
+the owner's blind set asks about preserving fish. The recorded collections were not recorded
+for these questions). A query's `titleNeeds` caps a title without it at grade 1;
 `not` grades a title in another sense 0. A title-only hit (no snippet, from a title search)
 whose title holds the first pattern and nothing but the question's words ("Burn" for "what to
 do for a burn") is graded 2: it has no text that could hold the other patterns, so it could
