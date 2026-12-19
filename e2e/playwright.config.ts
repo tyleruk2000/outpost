@@ -276,6 +276,8 @@ export default defineConfig({
   outputDir,
   fullyParallel: false,
   workers: 1,
+  // On the build service a test.only left in by mistake fails the run; it would otherwise pass with one test.
+  forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: reportDir }]] : "list",
   timeout: 45_000,
