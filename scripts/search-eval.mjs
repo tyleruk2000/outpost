@@ -5,7 +5,7 @@
  * nDCG@5, success@3, the zero-result rate and p95 time over the set. Results are graded
  * by the patterns in the set, so any library can be measured. Only GET requests are sent.
  *
- *   node scripts/search-eval.mjs [base URL] [--rescore] [--json file] [--record file | --replay file]
+ *   node scripts/search-eval.mjs [base URL] [--rescore] [--json file] [--record file | --replay file] [--queries file]
  *
  * --rescore also takes the candidates the server returns for the words that matter
  * (and, when they can be said another way, for that too: "tire pressure" for "tyre
@@ -21,6 +21,20 @@
  * at all: a change to the scorer is measured in a second instead of a quarter of an hour of a small server's time.
  * A change to how a question is read (query.ts) asks for other candidates, so needs recording again.
  *
+ * That replay scores each candidate from the little it shows, and does not lift what search by meaning found as the
+ * server does: on 19 December 2026 it said "nothing worse" of a change that, live, put three books' passages on the
+ * depth of a burn first. So --record also keeps, for each question, the server's own list, its results by words alone
+ * with their scores, and how similar in meaning each result is (two more GET requests a question: `mode=keyword` and
+ * `mode=semantic`); and --replay then also prints the list **as the server would rank it** (scripts/search-eval/
+ * as-server.mjs): the server's own word scores with the priors of the build recorded taken off and this checkout's put
+ * on, blended with meaning by the server's own rule. Record with a checkout of the build the server runs, before
+ * changing intent.ts: the priors taken off are worked out by the checkout that records. The replay says how many
+ * questions it puts in the server's own order with nothing changed; trust it as far as that. It cannot know passages
+ * the server did not show.
+ *
+ * --queries reads another file of questions (in scripts/search-eval/, or a path): `what-to-do.json` for the questions
+ * about an injury or an emergency.
+ *
  * --reference measures the reference collections instead, as the search screen gets them
  * (scripts/search-eval/reference-stream.mjs): when the first article and the first useful
  * one came, when the search ended, and how good the list shown is; and the time of
@@ -30,12 +44,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { adjusted, adjustFor, intentOf } from "../apps/server/src/modules/search/intent.ts";
 import { alternateQuery, expandQuery, parseQuery, plainQuery, titleWords } from "../apps/server/src/modules/search/query.ts";
 import { inverseFrequency, reasonFor, scoreFields, scoringTerms } from "../apps/server/src/modules/search/score.ts";
+import { asServer, recordLive, sameOrder } from "./search-eval/as-server.mjs";
 import {
   formatSummary,
   formatTable,
   foundByWords,
   gradeByPattern,
   loadQueries,
+  ndcg,
   percentile,
   resultText,
   summarise,
@@ -48,6 +64,7 @@ const rescoreToo = args.includes("--rescore");
 const jsonAt = args.includes("--json") ? args[args.indexOf("--json") + 1] : null;
 const recordAt = args.includes("--record") ? args[args.indexOf("--record") + 1] : null;
 const replayAt = args.includes("--replay") ? args[args.indexOf("--replay") + 1] : null;
+const queriesAt = args.includes("--queries") ? args[args.indexOf("--queries") + 1] : undefined;
 /** What the server gave for each question, by question: written by --record, read by --replay. */
 const recorded = replayAt ? JSON.parse(readFileSync(replayAt, "utf8")) : {};
 const PLACES = new Set(["map-feature", "repeater"]);
@@ -142,7 +159,7 @@ async function rescore(q) {
   return { results, ms };
 }
 
-const queries = loadQueries().filter((query) => query.pi.length > 0);
+const queries = loadQueries(queriesAt).filter((query) => query.pi.length > 0);
 
 if (args.includes("--reference")) {
   const rows = [];
@@ -166,12 +183,51 @@ if (args.includes("--reference")) {
 if (replayAt) {
   // No server: the recorded candidates in this checkout's order, and nothing to compare them with but themselves.
   const runs = [];
-  for (const query of queries) runs.push({ query, ...(await rescore(query.q)) });
+  for (const query of queries) if (recorded[query.q]?.results) runs.push({ query, ...(await rescore(query.q)) });
   const replayed = rows(runs);
-  console.log(formatTable(replayed));
-  console.log(`\n${formatSummary(`${replayAt}, recorded candidates in this checkout's order`, summarise(replayed))}`);
-  console.log(bySet(`${replayAt}, this checkout's order`, replayed));
-  if (jsonAt) writeFileSync(jsonAt, JSON.stringify({ before: null, after: replayed }, null, 1));
+  if (runs.length > 0) {
+    console.log(formatTable(replayed));
+    console.log(`\n${formatSummary(`${replayAt}, recorded candidates in this checkout's order`, summarise(replayed))}`);
+    console.log(bySet(`${replayAt}, this checkout's order`, replayed));
+  }
+  // As the server would rank them: its own word scores under this checkout's priors, blended with meaning as it does.
+  const kept = queries.filter((query) => recorded[query.q]?.live);
+  let asServerRows = null;
+  if (kept.length > 0) {
+    const live = kept.map((query) => ({ query, results: recorded[query.q].live.asRanked, ms: 0 }));
+    const then = kept.map((query) => ({ query, results: asServer(query.q, recorded[query.q].live, { asRecorded: true }), ms: 0 }));
+    const now = kept.map((query) => ({ query, results: asServer(query.q, recorded[query.q].live), ms: 0 }));
+    const same = kept.filter((_, index) => sameOrder(live[index].results, then[index].results));
+    const before = rows(then, now);
+    asServerRows = rows(now, then);
+    console.log(`\n${formatTable(asServerRows)}`);
+    console.log(`\n${formatSummary(`${replayAt}, as the server ranked it when recorded`, summarise(rows(live)))}`);
+    console.log(formatSummary(`${replayAt}, replayed with the priors recorded`, summarise(before)));
+    console.log(bySet(`${replayAt}, with the priors recorded`, before));
+    console.log(formatSummary(`${replayAt}, as the server would rank it with this checkout`, summarise(asServerRows)));
+    console.log(bySet(`${replayAt}, with this checkout`, asServerRows));
+    // The check of the replay itself: with the priors recorded it should give the server's own list again.
+    console.log(
+      `${same.length} of ${kept.length} questions replay in the order the server gave (first ten) with the priors recorded: that is how far this replay can be trusted.`,
+    );
+    const differ = kept.filter((query) => !same.includes(query)).map((query) => query.q);
+    if (differ.length > 0) console.log(`Not replayed in the server's order: ${differ.join("; ")}`);
+    // Each question the change moves, the worse ones first.
+    const moved = before
+      .map((row, index) => ({
+        q: row.q,
+        was: ndcg(row.grades, row.ideal) ?? 0,
+        is: ndcg(asServerRows[index].grades, asServerRows[index].ideal) ?? 0,
+      }))
+      .filter((row) => Math.abs(row.is - row.was) >= 0.005)
+      .sort((a, b) => a.is - a.was - (b.is - b.was));
+    for (const row of moved)
+      console.log(`${row.is < row.was ? "worse " : "better"} ${row.q}: ${row.was.toFixed(2)} → ${row.is.toFixed(2)}`);
+    console.log(
+      `${moved.filter((row) => row.is < row.was).length} questions worse, ${moved.filter((row) => row.is > row.was).length} better, by this replay.`,
+    );
+    if (jsonAt) writeFileSync(jsonAt, JSON.stringify({ before, after: asServerRows, rescored: replayed }, null, 1));
+  } else if (jsonAt) writeFileSync(jsonAt, JSON.stringify({ before: null, after: replayed }, null, 1));
   process.exit(0);
 }
 const before = [];
@@ -181,6 +237,7 @@ for (const query of queries) {
   if (!foundByWords(body.results) && body.didYouMean) ({ body } = await search(body.didYouMean.query));
   before.push({ query, results: body.results, ms });
   if (rescoreToo) after.push({ query, ...(await rescore(query.q)) });
+  if (recordAt) recorded[query.q] = { ...recorded[query.q], live: await recordLive(get, query.q, body.results) };
   process.stderr.write(".");
 }
 process.stderr.write("\n");

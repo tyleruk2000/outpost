@@ -1,0 +1,74 @@
+{
+  "about": "Questions asking what to do about an injury or an emergency, in the ways people put them (\"what to do for…\", \"how to treat…\", \"first aid for…\", or only what has happened: \"someone is choking\"). Written on 19 December 2026 for outpost-1cws, with their patterns, before any of their results were seen except those of \"what to do for a burn\" (which is also in queries.json). Graded by pattern only, as a real library's results are (`pi`: what it is about, then what a first aid answer says); they have no grades for the fixture library and the server's tests do not read this file. They are development questions: rules were written with their results in view, so a gain on them is not a blind result. Run with `node scripts/search-eval.mjs http://host:8080 --queries what-to-do.json`.",
+  "queries": [
+    { "q": "what to do for a burn", "grades": {}, "pi": ["burn|scald", "cool|running water|first aid|treat"], "sets": ["what-to-do"] },
+    { "q": "bitten by a snake", "grades": {}, "pi": ["snake|bitten", "immobil|still|first aid|antivenom|treat"], "sets": ["what-to-do"] },
+    {
+      "q": "someone is choking",
+      "grades": {},
+      "pi": ["chok", "back blows|abdominal thrust|heimlich|cough|first aid"],
+      "sets": ["what-to-do"]
+    },
+    {
+      "q": "broken arm what do I do",
+      "grades": {},
+      "pi": ["fractur|broken|break", "splint|sling|immobil|support|first aid|treat"],
+      "sets": ["what-to-do"]
+    },
+    {
+      "q": "how to stop severe bleeding",
+      "grades": {},
+      "pi": ["bleed|haemorrhag|hemorrhag", "pressure|dressing|tourniquet|first aid"],
+      "sets": ["what-to-do"]
+    },
+    {
+      "q": "what to do if someone swallowed poison",
+      "grades": {},
+      "pi": ["poison", "vomit|poison (control|centre|center)|first aid|treat|emergency"],
+      "sets": ["what-to-do"]
+    },
+    {
+      "q": "what to do for heat stroke",
+      "grades": {},
+      "pi": ["heat.?stroke|heat exhaustion|heat illness", "cool|shade|water|first aid|treat"],
+      "sets": ["what-to-do"]
+    },
+    { "q": "how to treat hypothermia", "grades": {}, "pi": ["hypotherm", "warm|blanket|shelter|first aid|treat"], "sets": ["what-to-do"] },
+    {
+      "q": "what to do when someone has a seizure",
+      "grades": {},
+      "pi": ["seizure|convuls|epilep", "protect|cushion|recovery position|do not|first aid"],
+      "sets": ["what-to-do"]
+    },
+    {
+      "q": "what to do if someone is drowning",
+      "grades": {},
+      "pi": ["drown", "rescue|cpr|breath|resuscitat|first aid"],
+      "sets": ["what-to-do"]
+    },
+    {
+      "q": "first aid for a sprained ankle",
+      "grades": {},
+      "pi": ["sprain", "rest|ice|elevat|compress|support|first aid"],
+      "sets": ["what-to-do"]
+    },
+    {
+      "q": "what to do for a nosebleed",
+      "grades": {},
+      "pi": ["nose.?bleed|epistaxis|bleeding nose", "pinch|lean forward|pressure|first aid"],
+      "sets": ["what-to-do"]
+    },
+    {
+      "q": "how to treat frostbite",
+      "grades": {},
+      "pi": ["frostbite|frostnip", "warm|do not rub|first aid|treat"],
+      "sets": ["what-to-do"]
+    },
+    {
+      "q": "someone fainted what do I do",
+      "grades": {},
+      "pi": ["faint|syncope|unconscious", "legs|lie|lay|recovery position|first aid"],
+      "sets": ["what-to-do"]
+    }
+  ]
+}
