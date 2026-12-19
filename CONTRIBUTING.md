@@ -20,10 +20,19 @@ restarting on change, reading `.env` if present) and the web app on
 <http://localhost:5173>, which proxies `/api` and `/kiwix`. Data goes to
 `apps/server/data`, which git ignores.
 
-Optional: `node scripts/fetch-map-assets.mjs` (map labels and icons) and
-`node scripts/fetch-embedding-model.mjs` (search by meaning, 24 MB; without it the tests
-that need it are skipped). Reference collections need `kiwix-serve`, with
-`OUTPOST_KIWIX_BIN` set to its path.
+Two sets of data are not in the repository and the tests need them. Fetch each once,
+with the internet:
+
+```bash
+node scripts/fetch-voacap-data.mjs --cache   # VOACAP's coefficients, into engines/voacap/.cache (559 kB)
+node scripts/fetch-embedding-model.mjs       # the search-by-meaning model (24 MB)
+```
+
+Without the first, 167 tests of the HF engine are skipped and the browser tests will not
+start; without the second, 13 tests of search by meaning are skipped.
+
+Optional: `node scripts/fetch-map-assets.mjs` (map labels and icons). Reference
+collections need `kiwix-serve`, with `OUTPOST_KIWIX_BIN` set to its path.
 
 ## Where things are
 
@@ -56,6 +65,28 @@ source after `pnpm build`. To run two suites at once, give the second ports of i
 (`OUTPOST_E2E_PORT=8910 OUTPOST_E2E_FILES_PORT=8912`): it then writes its traces and
 screenshots to `e2e/test-results-8910` rather than `e2e/test-results`, which each run
 empties when it starts. `OUTPOST_E2E_OUTPUT` names another folder. If you could not run a check, say so in the pull request.
+
+**Skipped tests and strict mode.** A server test that needs something a machine may not
+have goes through a gate (`apps/server/test/gates.ts`): `voacap`, `model`, `openssl`,
+`curl`, `bash`, `p533`, `valhalla`, `scale`. A run ends with one line naming each closed
+gate and how many tests it skipped, so a skip count is never a bare number. On a machine
+with both sets of data above, the only skips left are `p533` (13: the ITU's engine and
+maps, built by `node scripts/build-p533-engine.mjs` with Docker), `valhalla` (3: a running
+streets service) and `scale` (1: `OUTPOST_SCALE=1`): 17 on a Mac. Linux skips a few more that
+no gate covers (macOS's own trust check, a disk that ignores letter case); the line lists
+them by file under "no gate".
+
+`OUTPOST_TEST_STRICT=1` makes the gates a script or a package manager can open (`voacap`,
+`model`, `openssl`, `curl`, `bash`, and `gpg` in the web suite) **fail** when closed,
+saying what is missing. `OUTPOST_TEST_REQUIRE=p533,valhalla` requires the gates it names as
+well. Run the suites strictly before a release, and before reporting that they pass:
+
+```bash
+OUTPOST_TEST_STRICT=1 pnpm --filter @outpost/server test
+OUTPOST_TEST_STRICT=1 pnpm --filter @outpost/web test
+```
+
+A new test that can only run on some machines takes a gate, not a bare `skipIf`.
 
 Tests must not reach the internet: use a local `http.createServer` fixture,
 `createTestApp()` from `apps/server/test/helpers.ts`, and `tempDir()` from

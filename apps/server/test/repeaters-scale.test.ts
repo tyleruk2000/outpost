@@ -9,8 +9,9 @@
  * It prints the time each thing took and checks only that the answers are right.
  */
 import type { RepeaterImportResult, RepeaterListResponse, RepeaterOverlayResponse, SearchResponse } from "@outpost/shared";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import { multipart } from "./fixtures/documents/builders.ts";
+import { gate } from "./gates.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
 const COUNT = 50_000;
@@ -53,7 +54,9 @@ function worldwideList(changed = false): string {
   return `${lines.join("\n")}\n`;
 }
 
-describe.runIf(process.env.OUTPOST_SCALE === "1")("repeaters at the size of a worldwide list", () => {
+const scale = gate("scale", process.env.OUTPOST_SCALE === "1" ? null : "OUTPOST_SCALE is not 1");
+
+scale.describe("repeaters at the size of a worldwide list", () => {
   let app: TestApp;
   const timings: Array<[string, number]> = [];
 

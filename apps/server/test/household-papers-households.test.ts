@@ -17,8 +17,8 @@ import type {
 } from "@outpost/shared";
 import { ANTENNA_PRESETS, emptyPlanBody } from "@outpost/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { builtInInstallation, defaultModelDir } from "../src/modules/semantic/built-in-model.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { modelGate } from "./model-gate.ts";
 
 let app: TestApp;
 beforeEach(async () => {
@@ -388,7 +388,7 @@ describe("several households", () => {
 });
 
 // With the model that comes with Outpost, when its files are here.
-describe.skipIf(!builtInInstallation(defaultModelDir()).installed)("several households, with search by meaning on", () => {
+modelGate.describe("several households, with search by meaning on", () => {
   it("finds by meaning only the current household's sheets, and another's take none of its places", { timeout: 120_000 }, async () => {
     await ok("PATCH", "/api/settings", { "medical.inSearch": true });
     const family = await household({ name: "Family" });

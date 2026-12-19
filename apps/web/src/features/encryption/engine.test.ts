@@ -508,6 +508,15 @@ const home = gpgVersion ? gpgHome() : null;
 // longer than the usual five. It does not race, so it has a limit sized to that work.
 const LIVE_MS = 60_000;
 
+// Under strict mode (the build service, a release) a machine without gpg fails here, where it would have skipped.
+if (!home && process.env.OUTPOST_TEST_STRICT === "1") {
+  it("needs gpg (OUTPOST_TEST_STRICT=1)", () => {
+    throw new Error(
+      "This run is strict (OUTPOST_TEST_STRICT=1) and gpg is not on this computer, so the live exchange with gpg cannot be tested.",
+    );
+  });
+}
+
 describe.skipIf(!home)(`a live exchange with ${gpgVersion ?? "gpg (not installed here)"}`, { timeout: LIVE_MS }, () => {
   const work = home ? path.join(home, "work") : "";
   const gpg = (args: string[], input?: string | Buffer): Buffer =>

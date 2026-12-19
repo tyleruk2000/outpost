@@ -7,11 +7,13 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { expect, it } from "vitest";
+import { programGate } from "./gates.ts";
 import { tempDir } from "./temp.ts";
 
 const SCRIPT = path.resolve(import.meta.dirname, "../../../docker/valhalla/outpost-valhalla.sh");
 const BASH = ["/bin/bash", "/usr/bin/bash"].find((file) => fs.existsSync(file));
+const bash = programGate("bash", BASH !== undefined);
 /** Whether this system's stat and df take GNU's options, as the container's do (Linux); not on macOS. */
 const GNU_STAT_AND_DF =
   spawnSync("stat", ["-c", "%s", SCRIPT]).status === 0 && spawnSync("df", ["-B1", "--output=avail", path.dirname(SCRIPT)]).status === 0;
@@ -42,7 +44,7 @@ const priority = (pathDir: string) =>
     .toString()
     .trim();
 
-describe.skipIf(!BASH)("the streets sidecar's build priority", () => {
+bash.describe("the streets sidecar's build priority", () => {
   it("builds at the lowest processor and idle disk priority where both tools work", () => {
     expect(priority(tools({ nice: "works", ionice: "works" }))).toBe("nice -n 19 ionice -c 3");
   });
@@ -95,7 +97,7 @@ describe.skipIf(!BASH)("the streets sidecar's build priority", () => {
  * succeeds at once, and the packing step writes a small tiles.tar. Python, tar and the
  * rest are the real ones.
  */
-describe.skipIf(!BASH)("the streets sidecar taking a request", () => {
+bash.describe("the streets sidecar taking a request", () => {
   function standIns(): string {
     const dir = tempDir("outpost-sidecar-tools-");
     const put = (name: string, body: string) => fs.writeFileSync(path.join(dir, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });

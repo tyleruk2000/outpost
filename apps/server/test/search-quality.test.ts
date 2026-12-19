@@ -13,8 +13,8 @@ import { library } from "../../../scripts/search-eval/library.mjs";
 import * as metrics from "../../../scripts/search-eval/metrics.mjs";
 // @ts-expect-error: as above
 import { formatReference, measureReference, readReference, summariseReference } from "../../../scripts/search-eval/reference-stream.mjs";
-import { builtInInstallation, defaultModelDir } from "../src/modules/semantic/built-in-model.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { modelGate } from "./model-gate.ts";
 import { type SlowKiwix, startSlowKiwix, uuidFor, writeArchives } from "./slow-kiwix.ts";
 
 interface Query {
@@ -96,7 +96,6 @@ const ownOnly = (rows: Row[]) =>
     expects: row.own.ideal.length > 0,
     count: row.own.grades.length,
   }));
-const modelPresent = builtInInstallation(defaultModelDir()).installed;
 
 describe("search quality on the household evaluation set", () => {
   let app: TestApp;
@@ -281,7 +280,7 @@ ${formatSummary("owner-29-nov, the library's own items alone", summarise(ownOnly
   });
 
   // With the model that comes with Outpost, when its files are here: the index is built, then the same searches.
-  describe.skipIf(!modelPresent)("with search by meaning on", () => {
+  modelGate.describe("with search by meaning on", () => {
     // biome-ignore lint/suspicious/noDuplicateTestHooks: a hook of its own on purpose, with its own time (see the first)
     beforeAll(async () => {
       if (!keywordDone) throw new Error("Not tried: the keyword passes before these did not finish (see the first hook's error).");

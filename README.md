@@ -269,7 +269,8 @@ pnpm install
 node scripts/fetch-map-assets.mjs        # map fonts and icons, once
 node scripts/fetch-embedding-model.mjs   # search-by-meaning model (24 MB), once
 pnpm build
-node scripts/fetch-voacap-data.mjs --data-dir apps/server/data   # optional HF data
+node scripts/fetch-voacap-data.mjs --data-dir apps/server/data   # the HF planner's data (559 kB)
+node scripts/fetch-voacap-data.mjs --cache   # the same for the tests: without it 167 are skipped
 pnpm start
 ```
 

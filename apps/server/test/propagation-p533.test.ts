@@ -32,6 +32,7 @@ import { type P533Circuit, questionOf } from "../src/modules/propagation/p533/en
 import { MapsBundle, type MapsManifest, P533_MANIFEST } from "../src/modules/propagation/p533/files.ts";
 import { checkQuestion, figure, inputFile, NOISE_NAMES, parseReport, wattsToDbKw } from "../src/modules/propagation/p533/input.ts";
 import { createP533Wasi, normalisePath, ProgramExit } from "../src/modules/propagation/p533/wasi.ts";
+import { gate } from "./gates.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
 
@@ -431,9 +432,9 @@ const realAbsent = !fs.existsSync(path.join(home, "engine", P533_MANIFEST.wasm.f
   : P533_MANIFEST.maps.files.some((file) => !fs.existsSync(path.join(mapsDir, file.name)))
     ? `the ITU's maps are not in ${mapsDir} (node scripts/build-p533-engine.mjs --maps)`
     : null;
-if (realAbsent) console.warn(`[p533 with real data] skipped: ${realAbsent}`);
+const p533 = gate("p533", realAbsent);
 
-describe.skipIf(realAbsent !== null)("on a real server, with the ITU's engine and maps", () => {
+p533.describe("on a real server, with the ITU's engine and maps", () => {
   let app: TestApp;
   let server: http.Server;
   const scratch = tempDir("outpost-p533-real-");

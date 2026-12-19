@@ -22,8 +22,9 @@ import {
   STARTING_MODEL,
 } from "@outpost/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { BUILT_IN_MODEL_ID, builtInInstallation, defaultModelDir } from "../src/modules/semantic/built-in-model.ts";
+import { BUILT_IN_MODEL_ID } from "../src/modules/semantic/built-in-model.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { modelGate } from "./model-gate.ts";
 import { startModelServer } from "./model-server.ts";
 
 const cleanups: Array<() => Promise<void> | void> = [];
@@ -197,8 +198,6 @@ describe("search by meaning: one switch", () => {
   });
 });
 
-const modelPresent = builtInInstallation(defaultModelDir()).installed;
-
 describe("search by meaning: repairing a set-up that cannot work", () => {
   it("refuses, and changes nothing, when the built-in model is not part of the installation", async () => {
     const app = await testApp();
@@ -217,7 +216,7 @@ describe("search by meaning: repairing a set-up that cannot work", () => {
     });
   });
 
-  it.skipIf(!modelPresent)(
+  modelGate.it(
     "switches to the built-in model in one request, from off or from a server that does not answer, and builds the index",
     { timeout: 90_000 },
     async () => {

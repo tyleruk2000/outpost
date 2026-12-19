@@ -74,6 +74,8 @@ server build step in development.
 
 ```bash
 pnpm install
+node scripts/fetch-voacap-data.mjs --cache # HF engine data for the tests (once; needs network)
+node scripts/fetch-embedding-model.mjs     # search-by-meaning model for the tests (once; needs network)
 pnpm dev                                   # API on :8080, web app on :5173 (proxying /api)
 pnpm typecheck                             # all packages
 pnpm lint                                  # Biome; `pnpm format` to fix
@@ -82,11 +84,17 @@ pnpm --filter @outpost/web test            # Vitest + Testing Library
 pnpm catalog:validate                      # catalogue manifests (add --online to resolve them)
 node scripts/fetch-map-assets.mjs          # map fonts and sprites (once; needs network)
 node scripts/build-app.mjs                 # packaged app in dist/app (web build + server bundle)
+pnpm --filter @outpost/e2e exec playwright install chromium   # once; needs network
 pnpm e2e                                   # Playwright against dist/app, internet blocked
 docker compose build && docker compose up -d
 ```
 
 Run one server test file: `cd apps/server && pnpm exec vitest run test/search.test.ts`.
+
+Tests that need something a machine may lack go through a gate (`apps/server/test/gates.ts`).
+Without the two fetched sets above, 180 server tests skip (167 of them the HF engine's) and
+the e2e suite will not start; the run ends with a line naming each closed gate and its count.
+`OUTPOST_TEST_STRICT=1` makes a closed gate fail instead: use it before saying the suite passed.
 
 ## Architecture Overview
 

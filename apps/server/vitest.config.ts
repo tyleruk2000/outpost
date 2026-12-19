@@ -8,6 +8,8 @@ export default defineConfig({
     setupFiles: ["./test/no-ollama.ts", "./test/temp-setup.ts"],
     // A temporary directory for the run, and a failure if a test left anything in it (test/global-temp.ts).
     globalSetup: ["./test/global-temp.ts"],
+    // After vitest's own report: which gates were closed and how many tests each skipped (test/gates.ts).
+    reporters: ["default", "./test/skip-summary.ts"],
     testTimeout: 20_000,
     hookTimeout: 20_000,
     pool: "forks",

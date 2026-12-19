@@ -39,7 +39,9 @@ Routes are in [api.md](../api.md#hf-propagation). What a person sees is in
   (`engines/voacap/data/itshfbc/coeffs/`) or `<data dir>/propagation/voacap-data/itshfbc/` is
   adopted with no download.
 - Tests need the real files: `node scripts/fetch-voacap-data.mjs --cache` fills
-  `engines/voacap/.cache/` (git-ignored). Without it the engine tests are skipped by name.
+  `engines/voacap/.cache/` (git-ignored). Without it the engine tests (167) are skipped, and counted in
+  the line that ends the run; under `OUTPOST_TEST_STRICT=1` they fail instead
+  (`apps/server/test/gates.ts`).
 - Not offered: SILSO sunspot numbers (CC BY-NC), GIRO ionosonde data (CC BY-NC-SA, account
   only), URSI-88 maps.
 

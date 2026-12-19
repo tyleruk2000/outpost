@@ -13,12 +13,13 @@ import { contextual, integer, octetString, oid, sequence } from "../src/modules/
 import { type ReachableName, reachableNames } from "../src/modules/https/names.ts";
 import { expiryOf, inspectOwn, REMOVE_PASSPHRASE, Refused, type Surroundings } from "../src/modules/https/own.ts";
 import { looksLikePkcs12, Pkcs12Error, readPkcs12 } from "../src/modules/https/pkcs12.ts";
+import { programGate } from "./gates.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { type Made, make, makeAuthority } from "./https-certs.ts";
 import { tempDir } from "./temp.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
-const OPENSSL = spawnSync("openssl", ["version"], { stdio: "ignore" }).error === undefined;
+const openssl = programGate("openssl", spawnSync("openssl", ["version"], { stdio: "ignore" }).error === undefined);
 const FIXTURES = path.join(import.meta.dirname, "fixtures", "https");
 /** The four PKCS#12 fixtures hold this one certificate, made with OpenSSL 3.6 and valid for a century. */
 const FIXTURE_FINGERPRINT = "5C:78:51:0A:42:F0:0A:CA:A1:C7:A6:B2:5D:B6:55:FA:40:EA:6E:6C:C0:09:A4:D7:11:D7:D1:D5:D8:88:1E:7F";
@@ -242,7 +243,7 @@ describe("reading a certificate of your own", () => {
     }
   });
 
-  it.skipIf(!OPENSSL)("gives a command for removing a passphrase that works", () => {
+  openssl.it("gives a command for removing a passphrase that works", () => {
     const dir = scratch();
     const locked = (leaf.key as KeyObject).export({ type: "pkcs8", format: "pem", cipher: "aes-256-cbc", passphrase: "hunter2" }) as string;
     fs.writeFileSync(path.join(dir, "privkey.pem"), locked);
@@ -451,7 +452,7 @@ describe("PKCS#12 files", () => {
     }
   });
 
-  it.skipIf(!OPENSSL)("reads what openssl exports today, with a chain inside and an RSA key", () => {
+  openssl.it("reads what openssl exports today, with a chain inside and an RSA key", () => {
     const dir = scratch();
     const rsa = make({ name: "nas.lan", issuer: house.intermediate, names: ["nas.lan"], key: "rsa2048" });
     fs.writeFileSync(path.join(dir, "cert.pem"), rsa.pem);

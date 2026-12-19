@@ -17,6 +17,7 @@ import { type EmbeddingProvider, normalise } from "../src/modules/semantic/provi
 import { stretchesOf } from "../src/modules/semantic/stretches.ts";
 import reference from "./fixtures/embedding-reference.json" with { type: "json" };
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { modelGate } from "./model-gate.ts";
 import { tempDir } from "./temp.ts";
 
 /**
@@ -25,10 +26,8 @@ import { tempDir } from "./temp.ts";
  *
  *   node scripts/fetch-embedding-model.mjs
  */
-const modelPresent = builtInInstallation(defaultModelDir()).installed;
+const modelPresent = modelGate.closed === null;
 const NEEDS_MODEL = "run `node scripts/fetch-embedding-model.mjs` once to include these";
-if (!modelPresent)
-  console.warn(`\nThe built-in embedding model is not on this machine, so the tests that run it are skipped: ${NEEDS_MODEL}.\n`);
 
 /** The id of the built-in model as first shipped, when a passage was cut at 256 word pieces. */
 const EARLIER_MODEL_ID = "built-in:all-MiniLM-L6-v2-q8-84769597";
@@ -332,7 +331,7 @@ describe("the index build, as the settings screen sees it", () => {
   });
 });
 
-describe.skipIf(!modelPresent)(`the built-in embedding model, run for real (${modelPresent ? "model present" : NEEDS_MODEL})`, () => {
+modelGate.describe(`the built-in embedding model, run for real (${modelPresent ? "model present" : NEEDS_MODEL})`, () => {
   it("gives the vectors the model's own library gives", { timeout: 60_000 }, async () => {
     const provider = embedder();
     const vectors = await provider.embed(reference.sentences, "passage");

@@ -23,6 +23,7 @@ import { describe, expect, it } from "vitest";
 import { appRoot } from "../src/core/paths.ts";
 import { P533_MANIFEST } from "../src/modules/propagation/p533/files.ts";
 import { compileProgram, runProgram } from "../src/modules/propagation/p533/program.ts";
+import { gate } from "./gates.ts";
 
 const home = path.join(appRoot, "engines/p533");
 const wasmFile = path.join(home, "engine", P533_MANIFEST.wasm.file);
@@ -42,7 +43,7 @@ function missing(): string | null {
 }
 
 const absent = missing();
-if (absent) console.warn(`[p533 reference] skipped: ${absent}`);
+const p533 = gate("p533", absent);
 
 describe("P.533 against the ITU's own reference outputs", () => {
   const program = absent ? null : compileProgram(new Uint8Array(fs.readFileSync(wasmFile)));
@@ -60,7 +61,7 @@ describe("P.533 against the ITU's own reference outputs", () => {
   }
 
   for (const reference of P533_MANIFEST.references) {
-    it.skipIf(absent !== null)(`prints what the ITU committed: ${reference.name}`, () => {
+    p533.it(`prints what the ITU committed: ${reference.name}`, () => {
       const input = path.join(bin, `${reference.name}.in`);
       const output = path.join(bin, `${reference.name}.out`);
       expect(sha(input)).toBe(reference.input.sha256);

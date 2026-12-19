@@ -21,6 +21,7 @@ import {
   SERVER_DAYS,
 } from "../src/modules/https/certificates.ts";
 import { inBlock, PRIVATE_BLOCKS, PRIVATE_SUFFIXES, parseName, reachableNames, type ServerName } from "../src/modules/https/names.ts";
+import { programGate } from "./gates.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
 
@@ -43,8 +44,8 @@ const named = (...texts: string[]): ServerName[] =>
   });
 
 const has = (command: string) => spawnSync(command, ["--version"], { stdio: "ignore" }).error === undefined;
-const OPENSSL = has("openssl");
-const CURL = has("curl");
+const openssl = programGate("openssl", has("openssl"));
+const curl = programGate("curl", has("curl"));
 const MACOS = process.platform === "darwin" && fs.existsSync("/usr/bin/security");
 
 const cleanups: Array<() => Promise<void> | void> = [];
@@ -298,7 +299,7 @@ describe("the certificates", () => {
     );
   });
 
-  it.skipIf(!OPENSSL)("verifies with openssl, strictly, and openssl refuses a name outside the limits", async () => {
+  openssl.it("verifies with openssl, strictly, and openssl refuses a name outside the limits", async () => {
     const authority = await homeAuthority();
     const dir = scratch();
     const file = (name: string, text: string) => {
@@ -610,7 +611,7 @@ describe("HTTPS on the home network", () => {
     expect(page.headers["x-frame-options"]).toBeUndefined();
   });
 
-  it.skipIf(!CURL)("is accepted by curl given the authority's certificate, and not without it", async () => {
+  curl.it("is accepted by curl given the authority's certificate, and not without it", async () => {
     const w = await start();
     const { port } = await w.on();
     const file = path.join(w.dir, "authority.pem");

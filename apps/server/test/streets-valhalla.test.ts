@@ -21,10 +21,11 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import type { StreetsReachResult, StreetsRouteResult, StreetsStatusResponse } from "@outpost/shared";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it } from "vitest";
 import { waitFor } from "./fixtures/downloads/file-server.ts";
 import { greatBritain } from "./fixtures/roads/channel-trip.ts";
 import { freePort } from "./free-port.ts";
+import { gate } from "./gates.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
 
@@ -64,7 +65,9 @@ function becomeOutpost(user: { uid: number; gid: number }, dir: string) {
   process.setuid?.(user.uid);
 }
 
-describe.skipIf(!enabled)("a real streets service", () => {
+const valhalla = gate("valhalla", enabled ? null : "OUTPOST_TEST_VALHALLA is not 1");
+
+valhalla.describe("a real streets service", () => {
   let app: TestApp;
   let dir: string;
   let container = "";
