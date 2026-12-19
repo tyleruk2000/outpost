@@ -126,10 +126,11 @@ export const SOURCE_TERMS_DATA: SourceTerms[] = [
     url: "https://www.canada.ca/en/transparency/terms.html",
     quote:
       "Unless otherwise specified you may reproduce the materials in whole or in part for non-commercial purposes, and in any format, without charge or further permission",
-    read: "24 November 2026",
+    read: "24 November 2026 and again on 19 December 2026",
     cleared: false,
     adapt: false,
-    licence: "Non-commercial reproduction only: the number 911 is given as a fact, cited, with none of the page's words",
+    licence:
+      "Non-commercial reproduction only, and nothing said about adapting: the number 911 is given as a fact, cited, with none of the page's words, and there is no template from Get Prepared",
     attribution: null,
   },
   {

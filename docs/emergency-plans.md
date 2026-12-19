@@ -107,7 +107,8 @@ those come first in the list, and the dialog says whose they are:
 
 Elsewhere the dialog says the templates are mostly UK guidance, and to check every step
 against your own government's advice. Germany's BBK allows no copying without permission;
-the New Zealand, Irish, Canadian and Australian federal guidance could not be read.
+Canada's allows non-commercial copies only, so Get Prepared is not quoted; the New Zealand,
+Irish and Australian federal sites refuse automated readers and have not been read.
 
 ### Whose words are used
 
