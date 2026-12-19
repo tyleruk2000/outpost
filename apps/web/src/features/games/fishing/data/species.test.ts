@@ -410,6 +410,9 @@ describe("food.json", () => {
     expect(byName("Barbel").notes).toContain("roe");
     // A small sea bass is not a reef grouper.
     expect(byName("Black sea bass").notes).not.toContain("ciguatera");
+    // Each named by a published paper (SOURCES.md [4] and [5]); the two roes have no source and so no note.
+    for (const name of ["Dogtooth tuna", "Mediterranean moray"]) expect(byName(name).notes, name).toContain("ciguatera");
+    for (const name of ["Snow trout", "Iberian barbel"]) expect(byName(name).notes, name).not.toContain("roe");
     expect(byName("Pacific herring").food?.match).toBe("synonym");
   });
 

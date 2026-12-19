@@ -860,7 +860,7 @@
     "gymnosarda-unicolor": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "salvelinus-malma": {
       "food": null,
@@ -1567,7 +1567,7 @@
     "muraena-helena": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["ciguatera"]
     },
     "pangasianodon-gigas": {
       "food": null,
