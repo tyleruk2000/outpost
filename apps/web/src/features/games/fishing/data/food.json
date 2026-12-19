@@ -996,7 +996,7 @@
     "eleutheronema-tetradactylum": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "aplodinotus-grunniens": {
       "food": {
@@ -1197,7 +1197,7 @@
     "lutjanus-griseus": {
       "food": null,
       "eat": "yes",
-      "notes": ["ciguatera"]
+      "notes": ["ciguatera", "parasites"]
     },
     "balistes-capriscus": {
       "food": null,
@@ -2432,7 +2432,7 @@
     "chelon-labrosus": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "chelon-ramada": {
       "food": null,
@@ -2766,7 +2766,7 @@
     "acanthopagrus-australis": {
       "food": null,
       "eat": "yes",
-      "notes": []
+      "notes": ["parasites"]
     },
     "thunnus-albacares": {
       "food": {
