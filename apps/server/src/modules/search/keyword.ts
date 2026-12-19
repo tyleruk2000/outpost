@@ -16,9 +16,11 @@
  *    after them, and the answer says so.
  */
 import type Database from "better-sqlite3";
+import { INSTRUCTION_MATCH, instructionsShown, saysWhatToDo } from "./instructions.ts";
 import { belongsTo, type Owners } from "./owners.ts";
 import { ACTION_WORDS, groupExpression, HIT_CLOSE, HIT_OPEN, PARTICLES, type ParsedQuery, toFtsQuery } from "./query.ts";
 import { inverseFrequency, type ScoreParts, type ScoringTerm, scoreFields, scoringTerms } from "./score.ts";
+import { stem } from "./stem.ts";
 
 /** How many items, at least, are scored again: enough that BM25's order only decides what is looked at. */
 export const RESCORE_POOL = 200;
@@ -42,12 +44,17 @@ export interface RankedPassage {
   page: number | null;
   heading: string;
   parts: ScoreParts;
+  /** It says what to do about what the question asks (instructions.ts), when the question asks that (`whatToDo`). */
+  does?: boolean;
 }
 
 export interface RankedItem {
   entityRowId: number;
   kind: string;
-  /** The best passage first, then the others that matched, best first. */
+  /**
+   * The best passage first, then the others that matched, best first. For a question asking what to do about an
+   * injury (`whatToDo`), those that say what to do come before those that do not: `parts` is still the best by words.
+   */
   passages: RankedPassage[];
   parts: ScoreParts;
   /** Holds every word of the query. */
@@ -168,6 +175,11 @@ export function rankKeyword(
     hidden?: ReadonlySet<number>;
     /** True for a term no passage holds that looks like a slip for a word some do ("purifiy"): it still counts in full. */
     misspelt?: (index: number) => boolean;
+    /**
+     * The question asks what to do about this (intent.ts `Intent.subject`, when `Intent.whatToDo`): each item's
+     * passages that say what to do about it are looked for and put first.
+     */
+    whatToDo?: ReadonlySet<string>;
   },
 ): KeywordRanking {
   const counts = parsed.required.length > 1 ? (options.counts ?? countTerms(sqlite, parsed, options.hidden)) : undefined;
@@ -229,9 +241,24 @@ export function rankKeyword(
     return hits.flatMap((hit) => {
       const row = texts.get(hit.chunkId);
       if (!row) return [];
-      return [{ chunkId: hit.chunkId, page: row.page, heading: row.heading, parts: scoreFields(terms, row) }];
+      const parts = scoreFields(terms, row);
+      // Only a passage holding everything the question is about: one that lacks such a word may be about another
+      // injury ("dog bite" for a snake's). Lacking "stop", "someone" or "won't", it can still say what to do.
+      const subject = options.whatToDo;
+      const lacks = (term: string) => term.split(/[^\p{L}\p{N}]+/u).some((word) => subject?.has(stem(word.toLowerCase())));
+      const does = subject ? { does: !(parts.missing ?? []).some(lacks) && saysWhatToDo(`${row.heading}. ${row.text}`, subject) } : {};
+      return [{ chunkId: hit.chunkId, page: row.page, heading: row.heading, parts, ...does }];
     });
   };
+  /**
+   * Asked what to do, each item's passages most likely to say so: those holding every word and a word instructions are
+   * given in, best first by the index. A long book's best passages by words are those that say the word most, and the
+   * page that says what to do is seldom one of them. Only for what could be on the page asked for.
+   */
+  const told = new Map<number, Hit[]>();
+  if (options.whatToDo?.size) {
+    for (const item of group(`(${strictMatch}) AND ${INSTRUCTION_MATCH}${tagClause}`)) told.set(item.entityRowId, item.hits);
+  }
   /**
    * Each candidate is scored by its best passage in BM25's order first; then those that
    * could be on the page asked for (`REFINED`, or more for a later page) have their next
@@ -251,6 +278,14 @@ export function rankKeyword(
     const more = new Map(
       scorePassages(refined.flatMap((item) => item.hits.slice(1, PASSAGES_SCORED))).map((passage) => [passage.chunkId, passage]),
     );
+    // Passages that may say what to do, of those items: read as the others are, and never an item's score.
+    const further = everyWord
+      ? refined.flatMap((item) => {
+          const scored = new Set(item.hits.slice(0, PASSAGES_SCORED).map((hit) => hit.chunkId));
+          return (told.get(item.entityRowId) ?? []).filter((hit) => !scored.has(hit.chunkId));
+        })
+      : [];
+    const instructing = new Map(scorePassages(further).map((passage) => [passage.chunkId, passage]));
     for (const item of refined) {
       for (const hit of item.hits.slice(1, PASSAGES_SCORED)) {
         const passage = more.get(hit.chunkId);
@@ -258,6 +293,13 @@ export function rankKeyword(
       }
       item.passages.sort((a, b) => b.parts.score - a.parts.score);
       item.parts = item.passages[0]!.parts;
+      if (!options.whatToDo?.size) continue;
+      for (const hit of told.get(item.entityRowId) ?? []) {
+        const passage = instructing.get(hit.chunkId);
+        if (passage?.does) item.passages.push(passage);
+      }
+      // What says what to do first, each kind in its order by words; the sort keeps that order.
+      item.passages.sort((a, b) => Number(b.does ?? false) - Number(a.does ?? false));
     }
     return ranked.map(({ hits: _hits, ...item }) => item);
   };
@@ -386,4 +428,29 @@ export function markPassages(
     }
   }
   return marked;
+}
+
+/**
+ * What to show of passages that say what to do about `subject` (instructions.ts): each from where its instructions
+ * begin, the question's words marked as in a snippet. A passage that turns out not to say so is left out, and keeps
+ * the index's snippet.
+ */
+export function markInstructions(
+  sqlite: Database.Database,
+  match: string,
+  chunkIds: number[],
+  subject: ReadonlySet<string>,
+): Map<number, string> {
+  const shown = new Map<number, string>();
+  if (chunkIds.length === 0) return shown;
+  const one = sqlite.prepare(
+    `SELECT highlight(chunks_fts, 2, '${HIT_OPEN}', '${HIT_CLOSE}') AS marked
+     FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid = CAST(? AS INTEGER)`,
+  );
+  for (const chunkId of new Set(chunkIds)) {
+    const row = one.get(match, chunkId) as { marked: string } | undefined;
+    const part = row ? instructionsShown(row.marked, subject, HIT_OPEN, HIT_CLOSE) : null;
+    if (part) shown.set(chunkId, part);
+  }
+  return shown;
 }

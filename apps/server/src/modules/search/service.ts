@@ -21,11 +21,12 @@ import { BUILT_IN_MODEL_ID } from "../semantic/built-in-model.ts";
 import { type AlsoIn, type CardSource, cardQuery, collapseSameTitles, firstCard, type SearchCard, waterCard } from "./cards.ts";
 import { type ChunkOptions, chunkSections, type Section } from "./chunker.ts";
 import { reciprocalRankFusion } from "./fusion.ts";
-import { adjusted, adjustFor, type Intent, intentOf, plainIntent, saysWhatItIs } from "./intent.ts";
+import { adjusted, adjustFor, applied, type Intent, intentOf, plainIntent, saysWhatItIs } from "./intent.ts";
 import {
   countTerms,
   FEW,
   forgetPassageCount,
+  markInstructions,
   markPassages,
   passageCount,
   type RankedItem,
@@ -1081,7 +1082,9 @@ export function createSearchService(ctx: AppContext): SearchService {
   } {
     // Passages holding each word: for its weight, and to see whether a word is in the library at all.
     const counts = parsed.required.length > 1 ? countTerms(sqlite, parsed, unseen()) : undefined;
+    const intent = intentFor(parsed);
     const ranking = rankKeyword(sqlite, parsed, {
+      whatToDo: intent.whatToDo ? intent.subject : undefined,
       kinds: params.kinds,
       tag: params.tag,
       window,
@@ -1136,18 +1139,19 @@ export function createSearchService(ctx: AppContext): SearchService {
         }>
       ).map((row) => [row.id, row]),
     );
-    const intent = intentFor(parsed);
     const adjustments = new Map(
       ranking.items.map((item) => {
         const entity = entities.get(item.entityRowId);
         const tags = entity?.tags ? entity.tags.split(TAG_SEPARATOR) : [];
+        // Whether a passage of it says what to do, for a question that asks (keyword.ts `whatToDo`).
+        const saysWhatToDo = item.passages.some((passage) => passage.does);
         return [
           item.entityRowId,
-          entity ? adjustFor(intent, { title: entity.title, collection: entity.collection, tags }) : { factor: 1, notes: [] },
+          entity ? adjustFor(intent, { title: entity.title, collection: entity.collection, tags, saysWhatToDo }) : { factor: 1, notes: [] },
         ];
       }),
     );
-    const scoreOf = (item: RankedItem) => adjusted(item.parts.score, adjustments.get(item.entityRowId)?.factor ?? 1);
+    const scoreOf = (item: RankedItem) => applied(item.parts.score, adjustments.get(item.entityRowId) ?? { factor: 1 });
     // The priors reorder within each part of the list only: what can be opened now before what must be downloaded,
     // items with every word before those with most, the word as typed before words it begins.
     const part = (item: RankedItem) =>
@@ -1169,6 +1173,20 @@ export function createSearchService(ctx: AppContext): SearchService {
       for (const [chunkId, mark] of markPassages(sqlite, toFtsQuery(parsed, "all", undefined, true)!, shownOf(begun)))
         marked.set(chunkId, mark);
     }
+    // A passage that says what to do (for a question that asks) is shown from where it says so.
+    const instructions = intent.whatToDo
+      ? markInstructions(
+          sqlite,
+          toFtsQuery(parsed, "any", undefined, false)!,
+          page.flatMap((item) =>
+            item.passages
+              .slice(0, 3)
+              .filter((passage) => passage.does)
+              .map((passage) => passage.chunkId),
+          ),
+          intent.subject ?? new Set(),
+        )
+      : new Map<number, string>();
     const held: WordsHeld = { everyWord: new Set(), trusted: new Set(), otherSense: new Set() };
     const results = page.flatMap((item): SearchResult[] => {
       const entity = entities.get(item.entityRowId);
@@ -1181,7 +1199,7 @@ export function createSearchService(ctx: AppContext): SearchService {
       if (adjustments.get(item.entityRowId)?.otherSense) held.otherSense?.add(key);
       const best = item.passages[0]!;
       const shown = item.passages.slice(0, 3).flatMap((passage) => {
-        const snippet = marked.get(passage.chunkId)?.snippet ?? "";
+        const snippet = instructions.get(passage.chunkId) ?? marked.get(passage.chunkId)?.snippet ?? "";
         return snippet.trim()
           ? [{ chunkId: passage.chunkId, segments: toSegments(snippet), page: passage.page, heading: passage.heading || null }]
           : [];
