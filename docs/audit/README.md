@@ -203,6 +203,37 @@ without the AR-1 guard and TM-3, the household refactor in Phase 2 would have no
 **Dependencies:** TM-13 needs the PR workflow. TM-2 has no dependencies and should land before
 or with the PR workflow, so CI runs in strict mode from the start.
 
+**Done, 19 December 2026** (authorised by the owner that day). Decisions taken and what remains:
+
+- **TM-2.** Gated tests go through `apps/server/test/gates.ts`; a reporter
+  (`test/skip-summary.ts`, not a `globalSetup`, because only a reporter sees each test's
+  result) ends the run with the count per closed gate. `OUTPOST_TEST_STRICT=1` requires
+  `voacap`, `model`, `openssl`, `curl`, `bash` (and `gpg` in the web suite);
+  `p533`, `valhalla` and `scale` are required only when named in `OUTPOST_TEST_REQUIRE`,
+  because a plain machine cannot be asked to open them. Measured on macOS: 197 skipped on a
+  fresh clone (voacap 167, model 13, p533 13, valhalla 3, scale 1); 17 with the two fetched
+  sets. Remaining: the platform skips (`skipIf` on the operating system, root, a
+  case-insensitive disk, a link-local address) are counted under "no gate" and are not
+  gates; the e2e suite still throws without the VOACAP cache, as before.
+- **TM-3.** `apps/server/test/tools-households.test.ts`, a file of its own, not a block in
+  `tools.test.ts`, so that it does not wait for that file's filled server. No leak was found.
+- **AR-1 step 1.** `apps/server/test/household-tables.test.ts`. All ten tables with
+  `household_id` were already listed or handled; `power_plans` is in the list today, so the
+  exceptions are `medical_sheets`, `household_people` and `household_positions`. Remaining:
+  the one-row tables (`HOUSEHOLD_SINGLETON_TABLES`) are keyed by `id` and cannot be found
+  from the schema, so a new one that is not listed is still not caught; steps 2-3 stand.
+- **TM-16.** Biome does not flag `test.only` in this configuration (tried), so
+  `forbidOnly` is the only guard, and only where `CI` is set.
+- **TM-7.** `AGENTS.md` holds the text and `CLAUDE.md` is a symbolic link to it (CI checks
+  the link). If a tool rewrites `CLAUDE.md` as a file, that check fails.
+- **TM-13.** `pnpm check:links` (extended from the README to all of `docs/`),
+  `pnpm check:pi`, `pnpm check:pi:helpers`.
+- **TM-1 + DP-2.** `.github/workflows/ci.yml`. It has been parsed and its commands run
+  locally, but **it has not run on GitHub**: the first run there may show Linux-only
+  failures, and `pnpm audit` will fail until DP-1 (DOMPurify) is fixed. The checks become
+  "required" only when the owner marks them so in the repository's branch protection.
+  Remaining: stage 3 (`outpost-p5g8.60`).
+
 ### Phase 1: small, low-risk fixes
 
 **Findings:**
