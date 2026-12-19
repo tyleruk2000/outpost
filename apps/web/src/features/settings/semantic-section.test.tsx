@@ -440,6 +440,11 @@ describe("search by meaning in Settings: more options", () => {
     await openMoreOptions();
 
     expect(await screen.findByLabelText("Server address")).toHaveValue("http://127.0.0.1:11434/v1");
+    expect(screen.getByLabelText("Server address")).toHaveAccessibleDescription(
+      expect.stringContaining(
+        "A name on your network that leads back to this computer can be saved from another device, but is refused when Outpost connects.",
+      ),
+    );
     expect(screen.getByLabelText("Model")).toHaveValue("nomic-embed-text");
     expect(screen.getByText(/such as Ollama or llama.cpp. Use it for a larger model, or one trained on other languages/)).toBeVisible();
     expect(screen.queryByText(/The built-in model is/)).not.toBeInTheDocument();

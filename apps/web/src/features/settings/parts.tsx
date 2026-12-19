@@ -121,6 +121,15 @@ function describedBy(hint: string | undefined, ...own: Array<string | false | un
   return [hint, ...own].filter(Boolean).join(" ") || undefined;
 }
 
+/**
+ * Said under a model server's address, for answers and for search by meaning. The server holds a
+ * request to where its name really leads as it connects: a name on the network that comes back
+ * to this computer passes the check made when it is saved from another device (the port is one
+ * a model server uses) and is then refused, so the way to write it is said before it is tried.
+ */
+export const MODEL_SERVER_HERE_NOTE =
+  "For a model server on this computer, write 127.0.0.1 or localhost (in Docker, host.docker.internal). A name on your network that leads back to this computer can be saved from another device, but is refused when Outpost connects.";
+
 export function SettingRow({
   label,
   hint,

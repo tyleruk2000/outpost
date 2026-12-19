@@ -417,6 +417,19 @@ describe("Answers from your library, in Settings: more options", () => {
     expect(screen.getByText(/“Look for Ollama on this computer” asks this address first/)).toBeVisible();
   });
 
+  it("says under the address how to write a model server on this computer, and that a network name for it is refused on connecting", async () => {
+    serve({});
+    show(base);
+    await ready();
+    await openMoreOptions();
+    const address = await screen.findByLabelText("Server address");
+    const note =
+      "For a model server on this computer, write 127.0.0.1 or localhost (in Docker, host.docker.internal). A name on your network that leads back to this computer can be saved from another device, but is refused when Outpost connects.";
+    expect(screen.getByText(note, { exact: false })).toBeVisible();
+    // Read with the field, not only by someone reading line by line.
+    expect(address).toHaveAccessibleDescription(expect.stringContaining(note));
+  });
+
   it("says under the address why the server refused it", async () => {
     serve({});
     const refusal =

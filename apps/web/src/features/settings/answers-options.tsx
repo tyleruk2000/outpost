@@ -15,7 +15,7 @@ import { Select } from "@/components/ui/misc";
 import { RecommendedModels } from "@/features/setup/recommended-models";
 import { api, errorMessage } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
-import { NumberSetting, SettingRefused, SettingRow, TextSetting } from "./parts";
+import { MODEL_SERVER_HERE_NOTE, NumberSetting, SettingRefused, SettingRow, TextSetting } from "./parts";
 
 export const PLACE: Record<NonNullable<AnswersStatus["place"]>, string> = {
   "this-computer": "this computer",
@@ -63,7 +63,7 @@ export function AnswersOptions({
       <SettingRow
         htmlFor="answers-endpoint"
         label="Server address"
-        hint="Ollama is usually at http://127.0.0.1:11434/v1, LM Studio at http://127.0.0.1:1234/v1. llama.cpp’s server prints its address when it starts. “Look for Ollama on this computer” asks this address first."
+        hint={`Ollama is usually at http://127.0.0.1:11434/v1, LM Studio at http://127.0.0.1:1234/v1. llama.cpp’s server prints its address when it starts. “Look for Ollama on this computer” asks this address first. ${MODEL_SERVER_HERE_NOTE}`}
         control={
           <TextSetting
             id="answers-endpoint"

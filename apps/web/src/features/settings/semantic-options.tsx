@@ -17,7 +17,7 @@ import { Progress, Segmented } from "@/components/ui/misc";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { formatNumber, plural } from "@/lib/utils";
-import { NumberSetting, SettingRefused, SettingRow, TextSetting } from "./parts";
+import { MODEL_SERVER_HERE_NOTE, NumberSetting, SettingRefused, SettingRow, TextSetting } from "./parts";
 
 /**
  * Seconds the built-in model takes for every thousand passages on a recent laptop,
@@ -163,7 +163,7 @@ export function SemanticOptions({
           <SettingRow
             htmlFor="semantic-endpoint"
             label="Server address"
-            hint="For Ollama this is usually http://127.0.0.1:11434/v1"
+            hint={`For Ollama this is usually http://127.0.0.1:11434/v1. ${MODEL_SERVER_HERE_NOTE}`}
             control={
               <TextSetting
                 id="semantic-endpoint"
