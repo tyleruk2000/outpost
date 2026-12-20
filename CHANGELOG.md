@@ -7,8 +7,516 @@ Releases are tagged `v<major>.<minor>.<patch>`.
 
 ## [Unreleased]
 
-The full text of this section, as it was written while the work was done, is in
-[CHANGELOG-in-full.md](CHANGELOG-in-full.md).
+Everything below is the first version of Outpost. It will be released as 0.1.0. These
+notes are for someone deciding whether to install it. The full record, every entry as it
+was written while the work was done, is kept unchanged in
+[CHANGELOG-in-full.md](CHANGELOG-in-full.md). Nothing was released before, so there is no
+"Fixed" section: a fault found on the way is part of its feature's entry.
+
+**Not yet tried.** What has not been tried with real hardware, real data or a real
+browser is listed by feature in [docs/testing-status.md](docs/testing-status.md). Each
+entry below says so where it applies; in short:
+
+- Highlights on pages of reference collections have not been tried in a real browser.
+- Place names got for a portable drive, and routes carried on one, have not been tried
+  against the real sources or a real USB drive.
+- Hills in a walking and cycling build have not been run against a real Valhalla or
+  measured on a Raspberry Pi.
+- The Raspberry Pi installer was run on a Raspberry Pi 5, and `nas-share.sh` was tried
+  against a Synology NAS; no other hardware is recorded.
+- The models for answers and Chat were compared on a Mac. The 45 questions that measure
+  real models are run by hand; the test suites never contact a model server.
+- For first aid questions, the order of results was measured by replaying a real
+  library's recorded searches; which passages that library's books now show was not.
+
+### Added
+
+**Outpost as a whole**
+
+- **One program for a household.** One server gives the web app to the devices on your
+  home network from one SQLite database and a set of folders. It runs as a packaged app
+  that needs only Node (26 or later; on an older Node it says so and stops), or in Docker
+  on `linux/amd64` and `linux/arm64` with kiwix-serve beside it.
+- **A web app from phone width up**, with light and dark themes, a keyboard command
+  palette, and every screen reachable from the navigation on any screen size. Quick
+  search finds screens and Settings sections by everyday words, and lists the shortcuts.
+- **Text size and units.** **Settings → Appearance** sets the text size, a 24-hour or
+  12-hour clock (UTC is always 24-hour) and heights in metres or feet. Screens fit at
+  150% and 200% text, and controls on phones are 44 px. One limit: on a 320 px phone at
+  200% the journey diagram on **How search works** is drawn at the normal size with some
+  labels cut short; the sections below it say the same at the chosen size.
+- **Households.** One Outpost can hold several households, with one current at a time.
+  Each has its people, country, home place, plans, supplies and medical sheets. A screen
+  opened for one household refuses to save into another made current since on a
+  different device, keeps what was typed and offers to switch back.
+- **Background tasks you can see.** Long work is a task that can be paused, resumed and
+  cancelled, is retried, survives a restart and says what it counts ("3 of 12 files"). A
+  power cut does not use up an attempt; a task running when the server died three times
+  in a row is not started again. Work that needs a lot of memory waits while less than
+  1 GB is free (or less than 35% of a container's limit) and says what it waits for.
+- **One Outpost to a data folder.** A second one started on a folder in use stops and
+  says where the first is running. The lock goes with the process, so a crash or power
+  cut does not leave Outpost refusing to start.
+- **Close to no cost at rest.** Screens and the server do not poll or draw while idle; a
+  background tab asks the server for nothing and closes its live stream after a minute.
+  The first load is 262 kB gzip (it was 1.1 MB).
+- **Help inside the app.** Every documentation page, grouped, offline and found by quick
+  search, with quick starts for maps and radio for whoever did not set Outpost up, and
+  set-up guides for the Raspberry Pi and for search and chat.
+- **Finding and choosing.** Wherever a country is chosen the drop-down can be typed into.
+  A failing screen offers **Reload** and **Home**. Plans, devices and scenario sets
+  refuse a save from an older copy and offer a choice, so a change saved elsewhere is
+  not overwritten.
+
+**Library**
+
+- **Documents.** Upload PDF, EPUB, Word (.docx), Markdown, text, CSV, JSON, HTML and
+  images. The type is checked by content, duplicates are found by checksum, and
+  originals are kept unchanged, with titles, authors, categories, descriptions and tags.
+- **Reading PDFs.** A PDF viewer that loads by byte range; a book found by its words says
+  which chapter matched, from the PDF's bookmarks. PDFs are read for text in pieces, not
+  loaded whole; those being read at once hold at most 512 MB between them, and one that
+  would go past that waits and says so.
+- **An EPUB reader** with contents, cover, chapters in order, pictures, footnotes, tables
+  and links between chapters; the place reached is kept per device. Books with DRM are
+  refused; fixed layouts, audio, video, MathML and scripts are not supported.
+- **Markdown documents and books.** Markdown is shown formatted, with `mermaid` diagrams
+  and signal figures drawn as images that follow the theme. A book can be a folder of
+  chapters with contents and previous and next links; chapters are found by search.
+- **Word documents.** Words, headings, lists and tables are read for search and shown as
+  text; pictures, hidden, deleted and moved-away text and comments are not. A document of
+  up to 512 kB of XML a part is read with mammoth, measured at under 200 MB at that
+  size; a larger one is read a piece at a time (under 200 MB measured), as text with its
+  headings, and only its first 4 million characters are kept.
+- **OCR for scanned PDFs and images**, optional and off by default: Tesseract in
+  WebAssembly as a resumable task, English built in, other languages from a data file.
+- **Save a web page.** One page is fetched and its article kept as a searchable document
+  with its address and date, previewed first. Nothing is crawled or fetched again, and
+  pages drawn by script are refused.
+- **Audiobooks** from a zip or audio files, played from the server with speed, skips,
+  lock-screen controls and the place kept per device. **Explore → Audiobooks** links to
+  15 public-domain LibriVox recordings; Outpost never fetches them itself.
+- **Import from Calibre.** Copy the books or use them in place; the Calibre folder is
+  only read. Search and the library's list find a book by its series.
+- **Pages made in Outpost on paper.** Map pages, HF predictions, coverage maps,
+  communication plans, the contacts sheet and sun times offer **Save as PDF**, **Add to
+  library** and, where possible, **Share**. The PDFs carry their words as hidden text so
+  search finds them, and Arabic and Hebrew paragraphs wrap in the right order.
+- **Reference collections.** Kiwix (ZIM) archives such as Wikipedia are read through
+  kiwix-serve behind a sandboxing proxy, with search and title suggestions. PDFs inside a
+  collection open in the viewer and can be copied into the library, where they stay when
+  the collection is removed. An archive already on a storage location can be registered,
+  and a collection updated to a newer version. A collection is called ready only when
+  Kiwix is serving it; when it is not, the reader says so and Outpost asks Kiwix to load
+  its library again.
+- **Highlights on reference pages**, with a note, from the reader: listed for the page
+  and the collection, found by search, copied to Notes, and kept when a collection is
+  updated or removed and added again. A passage whose words are gone from the page stays
+  listed but is not marked. Not yet tried in a real browser.
+- **Learning.** Progress through reference collections is kept per learner (pages, time,
+  done), through updates, and can be printed. **Library → Learning** asks who is
+  learning before anything is recorded, lists collections not yet started by category,
+  and counts videos watched apart from pages marked done. Books, PDFs and maps do not
+  count.
+- **A catalogue to download from.** Kiwix archives, official handbooks and textbooks
+  fetched as PDFs from their publishers and pinned by size and SHA-256, and radio
+  reference sheets and books from LogBook73 that ship with Outpost and need no
+  connection, with 22 packs fetched together. Kiwix's `robots.txt` disallows every
+  client; its archives are kept by the owner's decision, and Outpost fetches only when a
+  person presses Download. [docs/sources.md](docs/sources.md) records every source
+  considered, its licence and its use.
+- **Downloads.** Pause, resume and retry; transfers that carry on across mirrors;
+  checksum checks; a shared speed limit; a queue forecast and history. A download is held
+  to the catalogue's size, and what is written to storage is read back against a checksum
+  per megabyte, with a bad part fetched again.
+
+**Notes**
+
+- **Pages.** Nested pages with headings, lists, task lists, quotes, code, tables, images,
+  callouts, toggles, page links and document embeds, in a block editor with a slash menu,
+  Markdown shortcuts and a formatting bar above a phone keyboard.
+- **Keeping pages in order.** A page tree with drag and drop, moving by touch or
+  keyboard with undo, backlinks, favourites, recent pages, templates, a trash with
+  restore, and **Filter by name** across every page.
+- **Saving.** Autosave detects a conflict; there is no live co-editing. Attachments have
+  their types checked by content. A page or the whole workspace exports as Markdown with
+  links and attachments.
+- **Imports.** Markdown, HTML, text and CSV as pages and PDFs as documents, singly or in
+  a ZIP, including Notion's "Markdown & CSV" export. A plan is shown before anything is
+  written, and hand-written pages are never overwritten. Each file is converted in a
+  process of its own with a minute and 1 GB; an import can be stopped and continued
+  without duplicates.
+
+**Search, answers and chat**
+
+- **Search across everything**: documents, notes, collections, catalogue entries, places
+  and tracks, with phrases, exclusions, prefixes, English word forms and no need for
+  accents. Titles, tags and headings weigh more; passages are highlighted and PDFs open
+  at the matching page.
+- **Questions in plain words.** Irregular word forms and other names for a thing are
+  joined ("bicarbonate of soda" finds "baking soda"). When no page holds every word, the
+  closest are shown under "No result has every word; showing results with some", and the
+  empty screen says which words nothing in your library mentions.
+- **First aid questions.** Asked what to do about an injury, the first aid source that
+  says what to do comes first and each result shows the passage that says it. By replay
+  of a real library's recorded searches (19 December 2026) the leaflet that says to cool
+  a burn is first for "what to do for a burn" instead of twelfth, and no question of 165
+  is worse; which passages that library's books now show was not measured. A first aid
+  source is still not found when it lacks a word that only says what to do ("stop" in
+  "how to stop severe bleeding"). See [docs/search-ranking.md](docs/search-ranking.md).
+- **Reference collections in search.** Their articles are added below your own results
+  as each collection answers: three archives at a time, 8 seconds each and 30 in all,
+  with a note naming any left out. Title searches, a tenth of a second each on a Pi, no
+  longer go one at a time (never more than four at once); thirty archives had waited
+  three to six seconds for their titles alone.
+- **Search by meaning**, optional, as one switch. The built-in model (all-MiniLM-L6-v2,
+  23.7 MB) is small and English-only, runs in WebAssembly and downloads nothing at run
+  time. Reference articles cannot be read by meaning at all.
+- **Answers from your library.** A model you run yourself (Ollama, llama.cpp's server,
+  LM Studio) writes a short answer from passages of your documents, notes and chapters,
+  with citations, the passages listed and a warning on medical, first-aid and
+  food-preserving sources. Outpost includes and downloads no model; this is off until
+  set up, and answers do not read reference collections.
+- **Chat** with a model you run yourself. Conversations are kept on the server for every
+  device; with no accounts, anyone who can open Outpost can read them, and the screen
+  says so. **Use my library**, off by default, answers from your passages with
+  citations.
+- **Looking things up in Outpost.** Chat can let a model read places, layers, supplies,
+  plans, weather, sun and compass, radio, the catalogue and the library, citing where
+  each fact came from: read only, off by default, by area. Contacts, keys, encrypted
+  pages and board files are never readable. The same tools are offered at an MCP
+  endpoint, `/mcp`, off by default.
+- **Which model.** Seven models were compared on a Mac for answers and looking things up.
+  The one to start with is `lfm3:1.7b`; `llama3.2:3b` stays as the most reliable on
+  answers from the library.
+- **How search works**, a screen that shows the real prompt and how sources are fenced
+  off. **Run the full check** under Storage checks the search index against the passages
+  it was built from and offers to build it again.
+
+**Maps**
+
+- **Offline maps of the places you choose.** A map is cut from a remote archive for a
+  ready-made region or a box you draw, with the exact size shown first, and served with
+  styles, fonts and icons that ship with Outpost. A `.pmtiles` file can be imported.
+  New downloads depend on the map source staying available.
+- **Offline maps, managed place by place.** Each place lists what it holds (the map and
+  its detail, hills and heights, routes, nearby places by kind) with how much, how old
+  and where; each kind is added or removed on its own, and **Remove…** says what goes and
+  how it comes back. A set held for part of a country is said to be for that part.
+- **Finding places** offline from GeoNames; for Great Britain from OS Open Names, with
+  postcodes however typed; and by street name from OpenStreetMap, read from a country's
+  source file. Street names only: no list holds house numbers, and a whole address finds
+  its postcode and street and says so.
+- **Hills, heights and contours** from a terrain download: hill shading, contour lines
+  traced in the browser, and the height of the ground under the pointer.
+- **Satellite and aerial pictures** from local files: NASA's Blue Marble for the world,
+  Sentinel-2 scenes for small areas (day, cloud, size, licence and cost shown first), and
+  aerial photographs for small areas in New Zealand (LINZ) and the lower 48 United
+  States (USDA NAIP).
+- **Your own places and routes.** Saved places with sixteen icons, routes with elevation
+  profiles, measuring, markers, and GPX import and export; coordinates include British
+  National Grid and Maidenhead locators. A track can be recorded as you walk; it runs
+  only while the screen is on.
+- **Directions by road.** Routes are built on your computer from a country's
+  OpenStreetMap source file, downloaded or one of your own, and planned as soon as both
+  ends are known, with stops. A damaged source file can have only its damaged part
+  fetched again. A point that cannot be joined to a kept road is told it is too far from
+  a main road.
+- **Walking and cycling**, built by a separate streets service (Valhalla), with the area
+  reachable from a point. A build asked for while another runs waits behind it as a task.
+  Where hills and heights are installed a build uses them, so walks and rides prefer
+  gentler ways where that costs little, and Directions shows the climb and the steepest
+  stretch. Hills in the build have not yet been run against a real Valhalla or measured
+  on a Raspberry Pi.
+- **Sun and daylight.** First and last light, sunrise, sunset, noon, day length, nautical
+  twilight and moon phase for any place and date, worked out on the device; the grey line
+  over the map; and sun times on paper for two weeks, a month or a year.
+- **Line of sight** between two points over installed terrain, with the Earth's curve and
+  the first Fresnel zone. It is geometry, not a coverage prediction.
+- **Estimated radio range from a point.** Line of sight alone, or the reach of one of
+  five radios (2 m and 70 cm handhelds, PMR446, CB, Meshtastic at 868 MHz), coloured by
+  strength with a key in words, and counting the repeaters held inside it. It is an
+  estimate over bare ground from each radio's usual figures. **Surroundings** takes an
+  allowance off for houses, trees or a town (about 11 and 15 dB on 2 m for a handheld,
+  16 and 19 dB on 70 cm): one figure for the whole map, not read from land cover. The
+  rainbow of colours is hard to read with some colour blindness; the key's words and the
+  card's figures say the same.
+- **Print or save part of the map** on A4, A3 or US Letter at a fixed scale or to fit,
+  with scale bars, north, a grid, credits and optional magnetic north. Nothing is sent
+  to the server.
+- **Find a route by name** in OpenStreetMap: the one map feature that needs the
+  internet. It names the server first and asks nothing until **Search**.
+- **Maps on a phone, a tablet and a wide screen.** On a phone the map is a search bar,
+  the map and a sheet, and each tool (Directions, Measure, Line of sight, Print, Draw a
+  route, Save a place) has a bar and sheet of its own. **Back** closes the last thing
+  opened rather than leaving Maps, and a place or route being changed is asked about
+  before anything puts it away.
+- **Reference layers over the map**: published data, each layer on its own switch, with
+  publisher, dates, licence and accuracy on every record. Sources are fetched only on a
+  press after the size is shown (Natural Earth, OurAirports, OpenStreetMap, Wikidata,
+  WorldPop, Switzerland's emergency meeting points), and CSV and GeoJSON can be imported.
+- **Food, water and fuel nearby**: shops, markets, food banks, water, fuel and pharmacies
+  from OpenStreetMap, with the nearest of each kind offline, plus the Food Standards
+  Agency's registered shops in the UK. Flood zones are for England only (Environment
+  Agency, with its own caveat). Airport radio frequencies are marked not for navigation.
+
+**Radio**
+
+- **Repeaters.** A repeater database of your own, used offline; Outpost ships none.
+  Import from the RSGB ETCC's lists, CHIRP, the WIA, Hearham or any CSV or JSON,
+  previewed first, or fetch a list on a press where the source allows it. Outpost
+  scrapes no page and gets round no sign-in. Export as CHIRP CSV (check before
+  transmitting).
+- **A repeater's estimated range.** On 2 m and 70 cm it is where a typical handheld
+  should get into the repeater, with the repeater's aerial taken as a little better than
+  a handheld's (3 dBi), or **Line of sight only**. Other bands stay line of sight and the
+  card says so.
+- **HF propagation.** Reliability, signal-to-noise, MUF, FOT, HPF and LUF, hops and
+  take-off angle for every band from 80 m to 10 m and four modes, from VOACAP in
+  WebAssembly. Every answer names the source of its sunspot number and is never called
+  live; bands an antenna model cannot cover are marked **Not modelled**, and long wires
+  are labelled approximate. VOACAP's data is one checked download, not shipped.
+- **HF coverage maps, communication plans and a contact log.** Coverage is the engine
+  run for each cell of a grid over the map view (up to 2,304 cells, no smoothing). Plans
+  set stations, hours and bands with primary and alternate bands by a stated rule. The
+  log takes contacts typed or imported from ADIF and sets them beside the predictions.
+- **A second HF model (ITU P.533)**, optional: built on your computer from the ITU's
+  source, with its 137 MB of maps downloaded on request. Nothing of the ITU's ships with
+  Outpost.
+- **Morse trainer.** 40 Koch lessons, callsign, word and phrase drills, a send trainer
+  for straight key, paddles and bug with timing coaching, and practice contacts, with
+  on-screen keys and wired keys where the browser allows.
+- **Frequencies to listen to**: time signals, news, emergency broadcasts, weather,
+  distress and calling channels, emergency nets and licence-free channels by kind and
+  country, each with the page and date it was checked against. Nothing is fetched.
+- **Satellites, the night sky and celestial navigation.** A satellite's Wikipedia summary
+  is fetched on **Look up**; the night sky's chart names the Moon, the planets and the
+  bright stars; celestial navigation's plotting sheet draws a line of position.
+
+**Prepare**
+
+- **Supplies.** Food, water, fuel, medicine, batteries and equipment with quantity, place
+  and dates. Outpost works out how many days the food and water last from named official
+  figures you can change, what runs out first and what to use first, and writes a
+  shopping list in whole packs. A barcode scanner looks nothing up.
+- **Weather and hazards.** Forecasts, warnings, flood warnings and climate averages for
+  saved places, kept for reading offline with their source and age, and fetched only on
+  **Update now** or on opening the screen if ticked. Positions are rounded to two
+  decimals. River and sea levels are for England only. A barometer log is included.
+- **Emergency plans** from templates whose steps quote dated official sources where
+  their terms allow it, or blank: steps, people, places, communication, supplies and
+  power, a "Use now" view, and wallet cards, a fridge sheet and a grab list to print.
+  The Queensland and Dutch steps that apply only there are left out of a plan started
+  for a home in another country and listed to put back. There is no template from
+  Canada's Get Prepared, whose terms allow non-commercial copies only.
+- **Keeping in touch.** A radio channel step can link one of the communication plans, on
+  screen and on paper; it replaces none of the household's own words.
+- **The household book.** A printed book for a household. Each place you would go to has
+  a page with the straight line from home drawn on the offline map, on A4 and US Letter;
+  where no offline map covers the journey the page says so. Its repeater maps show where
+  a handheld should get in, with the same **Surroundings** choice as the map, and Home
+  says when the book is older than the repeaters.
+- **Nuclear preparedness.** An educational effects simulator over the offline map, from
+  Glasstone and Dolan (1977), each figure cited and rounded to two significant figures.
+  People inside each ring come from WorldPop, rounded, and are not a prediction of harm.
+
+**Tools**
+
+- **Power and batteries.** Calculators that each state their formula and source, and
+  power plans worked into runtime, autonomy and break-even solar, with a library of
+  common devices from makers' published figures. The Xiegu G90 has an entry; the
+  Quansheng UV-K5 is left out, and the help page says what its maker publishes.
+- **Solar clock**: the sun's position, sundial time and solar noon, clock time recovered
+  from a shadow with an error range, and templates for a sundial and a nocturnal. Stars
+  are for the northern hemisphere only.
+- **Compass**: magnetic north from the World Magnetic Model 2025 (to the end of 2029),
+  grid north and conversions, and a live compass on phones over HTTPS.
+- **Calculators** for water, outdoors, radio, building and cooking, each with units, a
+  sentence answer, its formula and dated source.
+- **QR codes** made in the browser, and **Devices on this network**: what answers on the
+  computer's private networks, with one ping and two ports per address and no port
+  scanning.
+
+**Contacts, messages and games**
+
+- **Contacts** with labelled numbers, addresses, tags, an emergency mark, a callsign and
+  links to a saved place and notes; a large-type view and a printable emergency sheet.
+  vCard import and export, and a read-only CardDAV address book for phones, off until
+  turned on.
+- **Messages.** A household board on the home network: messages, check-ins with an
+  optional position, and files for another device. There are no push notifications, and
+  a name on it proves nothing.
+- **Mesh radio.** The board reaches a LoRa radio running Meshtastic or MeshCore.
+- **Games**: Allotment, Solitaire, Peg solitaire, Sudoku, Draughts and Pairs, playable by
+  touch, mouse and keyboard with spoken names.
+- **Fishing**, a game that teaches: fresh water and the sea in any region, eight kinds of
+  fishing, visits paced from quick to hours on the wall clock, and a page of sourced
+  facts for each fish. The 481 fish were read against Wikipedia and GBIF and 178
+  corrected; how each fish is angled for is still mostly our judgement. Safety notes are
+  not a complete list, and no note does not mean a fish is safe to eat. There are no
+  notifications.
+
+**Encryption**
+
+- **OpenPGP in the browser.** Keys (Curve25519 or RSA 4096), text and files up to 537 MB,
+  compatible with GnuPG; it needs HTTPS or the computer itself. Private keys are kept
+  only in passphrase-protected form.
+- **Encrypted pages, medical sheets and plan steps.** What they said is erased from the
+  database file and the search index, and the freed space is written over with zeros, as
+  a task that is tried until it finishes. Apart from these, protected backups and
+  private keys, nothing is encrypted at rest.
+- **Ciphers by hand** (Caesar, ROT13, Vigenère, Playfair, rail fence, columnar, one-time
+  pad), with pads and a Vigenère square to print.
+
+**On a phone, out of reach of the server**
+
+- **The app opens out of reach** and can go on the Home Screen (HTTPS needed). **Keep on
+  this phone** holds notes, routes, saved places, a map area and an emergency plan. Out
+  of reach the app is read-only and says so, except that kept pages can be edited and
+  sync back, asking when both sides changed.
+
+**Storage, backups and portable drives**
+
+- **Storage locations** on any mounted folder: internal disks, external drives, network
+  shares and Docker volumes. A drive is known by a marker file wherever it is mounted,
+  and nothing is removed while a drive is away. Free space is checked, with a reserve,
+  before every download, upload and move.
+- **Moving and cleaning up.** Collections and documents are copied, read back and checked
+  before the original is deleted, and a move never replaces a file already there.
+  **Storage → Manage and clean up** shows space by kind and location. "Erase everything"
+  needs a typed phrase and offers a backup first.
+- **The database in plain words**: its size and what is in it, a quick or full check, and
+  **Reclaim unused space**.
+- **Backups.** One file holding the database, attachments and extracted text. A restore
+  is staged and checked before it is applied and keeps what it replaces; a power cut
+  part-way is finished at the next start.
+- **Scheduled backups**, daily or weekly, off until a location is chosen. Each is read
+  back and checked. A disconnected location is skipped, never replaced by another, and a
+  backup slept through is made on waking. The newest seven scheduled and seven
+  hand-started are kept by default, and only files Outpost can read as its own backups
+  are ever removed.
+- **Protected backups**, encrypted to a public key with a passphrase. Outpost keeps
+  nothing that opens them.
+- **Portable drives.** A standalone Outpost written to a removable drive: the app, Node
+  runtimes, launchers for macOS, Windows and Linux, and the content you choose, updated
+  in place. The reader for reference collections is for macOS and Linux; on Windows
+  they cannot be opened. A drive pulled out while it is written is never written onto
+  the computer's own disk instead.
+- **Get things for the drive only.** Catalogue items, maps, hills and heights, and place
+  names not held at home are downloaded straight onto the drive, resumably, after the
+  drive's free space and FAT32's 4 GB limit are checked; routes held at home travel when
+  ticked. Nearby places, walking and cycling and satellite pictures cannot be got for a
+  drive. Place names and routes on a drive have not yet been tried against the real
+  sources or a real USB drive.
+- **Bring back changes from a drive**: a preview by kind, conflicts kept both ways unless
+  chosen, nothing removed at home unless ticked, and the whole merge can be undone.
+  Highlights and earlier versions of pages travel and come home. Words since removed
+  from a page are therefore on the drive in its earlier versions;
+  [docs/portable.md](docs/portable.md) says how to clear them.
+- **Network shares.** A NAS that is switched off does not stop the map: on the first Pi
+  with its NAS blocked, health answered within 21 ms and tiles within 70 ms over 90
+  seconds (the map had stalled 10 to 25 seconds at a time).
+
+**Raspberry Pi and running it**
+
+- **Raspberry Pi installer.** `install.sh` built and started Outpost on a Raspberry Pi 5
+  in about three minutes. It announces the Pi as `outpost.local` with `--lan`, keeps the
+  Pi's time zone, and warns that memory limits are off on Raspberry Pi OS. `hotspot.sh`
+  makes a Wi-Fi network of the Pi's own; `nas-share.sh` connects an SMB share and was
+  tried against a Synology NAS.
+- **Radio decoders on a Pi.** `--decoders --no-readsb` installs Dire Wolf and the switch
+  service without running readsb's install script; the help says what that step
+  downloads and runs as root.
+- **Server status** in words under Settings: storage, database, last backup, card wear,
+  memory, temperature, power, clock and tasks. The server's clock is checked against the
+  browser's and can be set from it. `/metrics` for Prometheus is optional.
+- **HTTPS on the home network**, optional, on port 8443, with an authority Outpost makes
+  for itself or a certificate of your own, and steps to trust it on each system.
+
+### Changed
+
+For anyone who ran a build made before this release.
+
+- **Node 26 or later is needed.** Started on an older one, Outpost says so and stops.
+- **VOACAP's coefficient files are no longer shipped**: one checked download from the HF
+  planner or at set-up.
+- **Search indexes are built again once** at the update (a few seconds on a Pi), which
+  also repairs one broken by encrypting a page.
+- **Where anything was encrypted earlier**, the first start merges the search index once
+  and erases freed space, without changing what is encrypted. Compact the database once
+  (**Storage → Manage and clean up**) to remove what may still be inside parts in use.
+- **Backups no longer hold the household PIN.** Earlier ones held its hash, from which a
+  four-digit PIN can be found in minutes on any computer. If a backup made before this
+  version has left your hands, choose a new PIN.
+- **Hills in walking and cycling need the streets service rebuilt once** (`docker compose
+  --profile routes up -d --build valhalla`); until then Outpost builds without hills and
+  says so.
+- **A repeater's estimated range is now a handheld's reach into it**, and the range from
+  a point defaults to a 2 m handheld. Links and kept answers from before open as they
+  were.
+- **A kept satellite summary found under older rules is thrown away** at start where
+  those rules were wrong; **Look up** fetches the right one.
+
+### Removed
+
+- **The old way of installing a region's roads.** Routes come only from a country's
+  source file. On the first start an old road download that never finished is cleared
+  with its partial file; a finished one stays in the history, and kept files are never
+  removed.
+- **Radio Romania International's and Radio Exterior de España's schedules**: their
+  terms allow personal use only.
+- **Three Ordnance Survey map-reading guides** from the catalogue: not openly licensed,
+  and a portable drive could copy them.
+
+### Security
+
+- **Local-only by default.** Sharing with the network is a start-up setting
+  (`OUTPOST_LAN_ACCESS`); the server will not listen on a reachable address without it.
+- **No accounts.** Everyone who can reach Outpost can do everything, and there are no
+  per-page permissions. An optional household PIN guards changes; wrong tries are held
+  to five then one a minute per address, counted across a restart and a power cut.
+  [docs/security.md](docs/security.md) says what the PIN does and does not protect.
+- **Some things only the computer Outpost runs on may do**: erase everything, restore or
+  delete a backup, delete several of your own files at once, install an update, reclaim
+  space in the database, and switch on the MCP endpoint or the mesh radio link. Erasing,
+  restoring and deleting backups can be opened to other devices with
+  `OUTPOST_ALLOW_REMOTE_ERASE=true`.
+- **No telemetry, and no outbound request unless a person asks.** Wikidata and Overpass
+  show the client name they are sent and wait for the person to agree. A test fails when
+  the server asks a host the security and offline guides do not both name.
+- **Protections for the browser**: cross-site request protection, a Host allow-list and
+  a strict Content Security Policy.
+- **Downloads** refuse private addresses unless allowed, never reach a link-local
+  address, keep catalogue downloads to their listed hosts, and stop as soon as more
+  arrives than should.
+- **Reference pages run in a sandbox**, framed at a secret per-installation address and
+  only by Outpost itself. One consequence: an archive page that shows another of its own
+  pages in a frame shows that frame empty. A page's own scripts can learn which passages
+  of that page you highlighted, never notes, other pages or documents.
+- **Files are never read or written through a link.** A symbolic link in a storage
+  location, on a drive or on a network share that leads out of every location is refused,
+  and a file is added only if it is the one that was checked. On macOS two of these
+  guards did not hold and now do; both needed someone able to write to the storage
+  location. Linux and the Docker image were not affected.
+- **A storage location cannot be Outpost's data folder** or a folder that holds it.
+- **A model server must be on this computer or a private network** unless
+  `OUTPOST_ALLOW_REMOTE_MODEL_SERVER=true`. From another device, an address on the
+  computer itself is accepted only where a model server usually listens. Questions go
+  only to the configured server, sources are fenced as data, and replies are drawn as
+  words: links shown as words, pictures never fetched.
+- **What a person searches for does not go into the log.** A request is logged by its
+  method and route, not its whole address.
+- **A portable drive written without contacts, documents or a collection holds no word
+  of them**: its search indexes are built again from what it carries. An update that
+  leaves them off removes the earlier copy it would have kept on the drive.
+- **Network shares.** A file server is sent no more than eight wrong passwords in any
+  ten minutes, whatever user names are tried, and five for each user, so made-up names
+  cannot get this computer blocked by a NAS.
+- **Hostile files.** Imports are converted under limits in a process of their own,
+  archive extraction is limited (a Word file that is a zip bomb is read in bounded memory
+  or refused), and imported Markdown and HTML are sanitised into a fixed model.
+- **The mesh radio link** keeps passwords out of the database, and a restore or a
+  portable drive does not carry it or the MCP switch to another machine.
 
 ## Known limitations
 

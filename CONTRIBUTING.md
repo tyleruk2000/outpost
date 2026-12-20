@@ -135,6 +135,25 @@ Say what changes, why, how you tested it and on which system; screenshots in lig
 and phone width help. Update `docs/` and [CHANGELOG.md](CHANGELOG.md) when behaviour
 changes. Catalogue entries follow [catalog/README.md](catalog/README.md).
 
+### The changelog
+
+[CHANGELOG.md](CHANGELOG.md) is release notes for someone deciding whether to install or
+update Outpost, not a record of commits.
+
+- Add to **Unreleased**, under Added, Changed, Removed, Fixed or Security, beside the
+  entries for the same part of Outpost (Library, Maps, Radio and so on). Where an entry
+  for the feature is already there and unreleased, change that entry rather than add a
+  second: a fault mended in something not yet released is part of its entry, not a line
+  under Fixed.
+- Write what a person can now do, in a few lines and plain words. Leave out tests,
+  refactoring, tooling and how it was built; those belong in the commit message and
+  `docs/`.
+- Keep what is true and unwelcome: what is not yet tried, what was tried on one device
+  only, and each limit. Quote a measurement exactly or leave it out.
+- [CHANGELOG-in-full.md](CHANGELOG-in-full.md) is the long record written before 0.1.0.
+  It is kept as it was, and new work goes in `CHANGELOG.md` only. The one thing that may
+  be appended to it is a long entry written before 20 December 2026 and merged after.
+
 ## Issues
 
 Use GitHub issues. For a bug give the version, how you run Outpost, your operating
