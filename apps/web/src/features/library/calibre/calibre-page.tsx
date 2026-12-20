@@ -7,15 +7,16 @@
  */
 import { type CalibreImportDto, type CalibreOptions, type CalibrePlan, formatBytes } from "@outpost/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, CircleAlert, CircleCheck } from "lucide-react";
+import { CircleAlert, CircleCheck } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Disclosure, EmptyState, ErrorState, Joined, Notice, Page, PageHeader, Rows, Section } from "@/components/page";
+import { StepList } from "@/components/step-list";
 import { Button } from "@/components/ui/button";
 import { Progress, Skeleton } from "@/components/ui/misc";
 import { errorMessage } from "@/lib/api";
 import { useStorage } from "@/lib/queries";
-import { cn, formatDateTime, formatNumber, plural } from "@/lib/utils";
+import { formatDateTime, formatNumber, plural } from "@/lib/utils";
 import { ChoiceList } from "../../downloads/choice-list";
 import { LocationPicker, preferredLocation } from "../../downloads/location-picker";
 import { FolderPicker, type PickedFolder } from "../../storage/folder-picker";
@@ -29,31 +30,6 @@ function stepOf(dto: CalibreImportDto | undefined): number {
   if (dto.state === "ready") return 1;
   if ((dto.state === "failed" || dto.state === "discarded") && !dto.report) return dto.plan ? 1 : 0;
   return 2;
-}
-
-function StepList({ current }: { current: number }) {
-  return (
-    <ol className="mb-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-border py-3 text-small">
-      {STEPS.map((label, index) => (
-        <li
-          key={label}
-          aria-current={index === current ? "step" : undefined}
-          className={cn("flex items-center gap-2", index === current ? "font-semibold text-ink" : "text-ink-muted")}
-        >
-          <span
-            className={cn(
-              "tabular grid size-5 place-content-center rounded-full text-micro",
-              index < current ? "bg-primary text-primary-ink" : index === current ? "bg-ink text-page" : "border border-border-strong",
-            )}
-          >
-            {index < current ? <Check aria-hidden className="size-3" strokeWidth={3} /> : index + 1}
-          </span>
-          {label}
-          {index < current ? <span className="sr-only">(done)</span> : null}
-        </li>
-      ))}
-    </ol>
-  );
 }
 
 const STATE_WORDS: Record<CalibreImportDto["state"], string> = {
@@ -457,7 +433,7 @@ export default function CalibrePage() {
         title="Import from Calibre"
         description="Bring the books you keep in Calibre into the library, with their authors, series, tags and covers. You see how many and how much space first, and the Calibre folder is never changed."
       />
-      <StepList current={stepOf(id ? current.data : undefined)} />
+      <StepList steps={STEPS} current={stepOf(id ? current.data : undefined)} />
       {!id ? (
         <ChooseStep onStarted={onStarted} />
       ) : current.isPending ? (

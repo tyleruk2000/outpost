@@ -19,10 +19,11 @@ import {
   type PortableStatus,
 } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, CircleAlert, CircleCheck, CornerDownLeft, TriangleAlert, Usb } from "lucide-react";
+import { CircleAlert, CircleCheck, CornerDownLeft, TriangleAlert, Usb } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Notice, Section } from "@/components/page";
+import { StepList } from "@/components/step-list";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Checkbox, Progress, Skeleton } from "@/components/ui/misc";
@@ -77,7 +78,7 @@ export function usePortableJob(jobId: string | undefined) {
   });
 }
 
-function StepList({ current }: { current: number }) {
+function WizardSteps({ current }: { current: number }) {
   return (
     <>
       {/* Four steps do not fit across a phone, so there it says where you are in words. */}
@@ -88,32 +89,8 @@ function StepList({ current }: { current: number }) {
         </span>
         <span className="font-semibold text-ink">{steps[current]}</span>
       </p>
-      <StepNumbers current={current} />
+      <StepList steps={steps} current={current} className="gap-x-5 gap-y-1 border-b border-border px-5 py-3 max-md:hidden" />
     </>
-  );
-}
-
-function StepNumbers({ current }: { current: number }) {
-  return (
-    <ol className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-border px-5 py-3 text-small max-md:hidden">
-      {steps.map((label, index) => (
-        <li
-          key={label}
-          aria-current={index === current ? "step" : undefined}
-          className={cn("flex items-center gap-2", index === current ? "font-semibold text-ink" : "text-ink-muted")}
-        >
-          <span
-            className={cn(
-              "tabular grid size-5 place-content-center rounded-full text-micro",
-              index < current ? "bg-primary text-primary-ink" : index === current ? "bg-ink text-page" : "border border-border-strong",
-            )}
-          >
-            {index < current ? <Check className="size-3" strokeWidth={3} /> : index + 1}
-          </span>
-          {label}
-        </li>
-      ))}
-    </ol>
   );
 }
 
@@ -447,7 +424,7 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
 
   return (
     <>
-      <StepList current={step} />
+      <WizardSteps current={step} />
       <DialogBody className={dialogColumn}>
         {step === 0 ? (
           <>

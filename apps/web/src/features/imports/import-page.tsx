@@ -8,12 +8,12 @@
  */
 import type { ImportDto } from "@outpost/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, CircleAlert } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { ErrorState, Notice, Page, PageHeader } from "@/components/page";
+import { StepList } from "@/components/step-list";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
-import { cn } from "@/lib/utils";
 import { ChooseStep } from "./choose-step";
 import { importKeys, useImport } from "./import-data";
 import { PreviewStep } from "./preview-step";
@@ -29,31 +29,6 @@ function stepOf(dto: ImportDto | undefined): number {
   // A failed read has no plan and no report: the person is back at choosing files.
   if ((dto.state === "failed" || dto.state === "discarded") && !dto.report) return dto.analysis ? 1 : 0;
   return 2;
-}
-
-function StepList({ current }: { current: number }) {
-  return (
-    <ol className="mb-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-border py-3 text-small">
-      {STEPS.map((label, index) => (
-        <li
-          key={label}
-          aria-current={index === current ? "step" : undefined}
-          className={cn("flex items-center gap-2", index === current ? "font-semibold text-ink" : "text-ink-muted")}
-        >
-          <span
-            className={cn(
-              "tabular grid size-5 place-content-center rounded-full text-micro",
-              index < current ? "bg-primary text-primary-ink" : index === current ? "bg-ink text-page" : "border border-border-strong",
-            )}
-          >
-            {index < current ? <Check aria-hidden className="size-3" strokeWidth={3} /> : index + 1}
-          </span>
-          {label}
-          {index < current ? <span className="sr-only">(done)</span> : null}
-        </li>
-      ))}
-    </ol>
-  );
 }
 
 const startAgain = (
@@ -116,7 +91,7 @@ export default function ImportPage() {
         title="Import"
         description="Bring in notes you already have, from Markdown files, a Notion export or other files. You see exactly what would be created before anything is added."
       />
-      <StepList current={stepOf(id ? current.data : undefined)} />
+      <StepList steps={STEPS} current={stepOf(id ? current.data : undefined)} />
 
       {!id ? (
         <ChooseStep onUploaded={onUploaded} />

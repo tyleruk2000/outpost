@@ -19,6 +19,7 @@ apps/web/src/
   components/page.tsx    Page, PageHeader, Section, EmptyState, Notice, Rows, ErrorState,
                          BackLink, Joined, JumpLinks, Disclosure
   components/save-bar.tsx SaveBar and SAVE_BAR_ROOM: Save at the foot of a long form
+  components/step-list.tsx StepList: the numbered steps across the top of a wizard
   components/nav.ts      every screen and where it belongs
   lib/api.ts             the only way to call the server ({ keepalive: true } for a save on close)
   lib/notify.tsx         notify.error: every error toast, also said at once to a screen reader

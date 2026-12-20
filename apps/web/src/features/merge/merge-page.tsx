@@ -9,15 +9,16 @@
 import type { DriveSource, MergeDto } from "@outpost/shared";
 import { formatBytes } from "@outpost/shared";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, CircleAlert, CircleCheck } from "lucide-react";
+import { CircleAlert, CircleCheck } from "lucide-react";
 import { RadioGroup } from "radix-ui";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { EmptyState, ErrorState, Notice, Page, PageHeader, Rows, Section } from "@/components/page";
+import { StepList } from "@/components/step-list";
 import { Button } from "@/components/ui/button";
 import { Progress, RadioItem, Skeleton } from "@/components/ui/misc";
 import { errorMessage } from "@/lib/api";
-import { cn, formatDate, formatDateTime, formatNumber } from "@/lib/utils";
+import { formatDate, formatDateTime, formatNumber } from "@/lib/utils";
 import { FolderPicker, type PickedFolder } from "../storage/folder-picker";
 import { mergeKeys, useDriveInspection, useMerge, useMergeActions, useMerges, useStartMerge } from "./merge-data";
 import { PreviewStep } from "./preview-step";
@@ -30,31 +31,6 @@ function stepOf(merge: MergeDto | undefined): number {
   if (merge.state === "ready") return 1;
   if ((merge.state === "failed" || merge.state === "discarded") && !merge.report) return 0;
   return 2;
-}
-
-function StepList({ current }: { current: number }) {
-  return (
-    <ol className="mb-8 flex flex-wrap items-center gap-x-6 gap-y-2 border-y border-border py-3 text-small">
-      {STEPS.map((label, index) => (
-        <li
-          key={label}
-          aria-current={index === current ? "step" : undefined}
-          className={cn("flex items-center gap-2", index === current ? "font-semibold text-ink" : "text-ink-muted")}
-        >
-          <span
-            className={cn(
-              "tabular grid size-5 place-content-center rounded-full text-micro",
-              index < current ? "bg-primary text-primary-ink" : index === current ? "bg-ink text-page" : "border border-border-strong",
-            )}
-          >
-            {index < current ? <Check aria-hidden className="size-3" strokeWidth={3} /> : index + 1}
-          </span>
-          {label}
-          {index < current ? <span className="sr-only">(done)</span> : null}
-        </li>
-      ))}
-    </ol>
-  );
 }
 
 const STATE_WORDS: Record<MergeDto["state"], string> = {
@@ -316,7 +292,7 @@ export default function MergePage() {
         title="Bring back changes from a drive"
         description="Bring home what you wrote and added while running Outpost from a portable drive. You see everything first, you choose what happens where both sides changed, and the drive itself is never changed."
       />
-      <StepList current={stepOf(id ? current.data : undefined)} />
+      <StepList steps={STEPS} current={stepOf(id ? current.data : undefined)} />
 
       {!id ? (
         <ChooseStep onStarted={onStarted} />
