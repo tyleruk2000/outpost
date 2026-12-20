@@ -21,7 +21,7 @@
     "catalog:import-logbook73": "node apps/server/src/cli/import-logbook73.ts",
     "setup:dev": "node scripts/setup-dev.mjs",
     "doctor": "node apps/server/src/cli/doctor.ts",
-    "check:links": "node scripts/check-readme-links.mjs README.md CONTRIBUTING.md SECURITY.md AGENTS.md docs/*.md docs/development/*.md docs/audit/*.md",
+    "check:links": "node scripts/check-readme-links.mjs README.md CONTRIBUTING.md CHANGELOG.md CHANGELOG-in-full.md SECURITY.md AGENTS.md docs/*.md docs/development/*.md docs/audit/*.md",
     "check:pi": "bash deploy/pi/test/scripts.sh",
     "check:pi:helpers": "sh deploy/pi/test/run.sh",
     "e2e": "pnpm --filter @outpost/e2e test"

@@ -49,7 +49,7 @@ describe("links into the guides", () => {
   }, 60_000);
 
   it("leads every relative link in the README and the other Markdown files somewhere", () => {
-    const pages = ["README.md", "CONTRIBUTING.md", "CHANGELOG.md", "catalog/README.md"].filter((file) =>
+    const pages = ["README.md", "CONTRIBUTING.md", "CHANGELOG.md", "CHANGELOG-in-full.md", "catalog/README.md"].filter((file) =>
       fs.existsSync(path.join(repo, file)),
     );
     const docs = (dir: string): string[] =>
