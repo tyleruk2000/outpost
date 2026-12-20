@@ -873,7 +873,8 @@ export const libraryMeta = sqliteTable("library_meta", {
 export const driveBaseline = sqliteTable(
   "drive_baseline",
   {
-    kind: text("kind", { enum: ["page", "document", "place", "track"] }).notNull(),
+    // "highlight" (its hash is of its note) and "version" (no hash) say which were there: modules/merge/alongside.ts.
+    kind: text("kind", { enum: ["page", "document", "place", "track", "highlight", "version"] }).notNull(),
     itemId: text("item_id").notNull(),
     /** Fingerprint of what the person made: see modules/merge/fingerprint.ts. */
     hash: text("hash").notNull(),
@@ -928,7 +929,7 @@ export const driveMergeActions = sqliteTable(
     seq: integer("seq").notNull(),
     /** The item of the preview this row answers; a stopped merge that carries on skips what it has done. */
     itemKey: text("item_key"),
-    kind: text("kind", { enum: ["page", "document", "place", "track", "collection", "attachment"] }).notNull(),
+    kind: text("kind", { enum: ["page", "document", "place", "track", "collection", "attachment", "highlight", "version"] }).notNull(),
     outcome: text("outcome", {
       enum: ["added", "updated", "copied", "trashed", "removed", "moved", "kept", "already", "skipped", "failed"],
     }).notNull(),

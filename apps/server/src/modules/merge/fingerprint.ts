@@ -29,6 +29,9 @@ export const LIMITS = {
   tracks: 20_000,
   attachments: 200_000,
   collections: 5_000,
+  /** Passages marked in documents and on archive pages, and earlier versions of pages: they come with the rest. */
+  highlights: 200_000,
+  versions: 500_000,
   /** A page's stored content; the same limit a page has at home. */
   pageBytes: 5 * 1024 * 1024,
   /** A track's geometry; the same limit a GPX file has. */
@@ -158,7 +161,7 @@ export class TooManyRows extends Error {
 
 class BadRow extends Error {}
 
-const isId = (value: unknown): value is string => typeof value === "string" && ID_ONLY.test(value);
+export const isId = (value: unknown): value is string => typeof value === "string" && ID_ONLY.test(value);
 
 function idOf(value: unknown): string {
   if (!isId(value)) throw new BadRow();
@@ -281,7 +284,7 @@ async function walk(
   }
 }
 
-const tableExists = (db: Sqlite, name: string): boolean =>
+export const tableExists = (db: Sqlite, name: string): boolean =>
   db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name) !== undefined;
 
 function tagsBy(db: Sqlite, table: "note_tags" | "document_tags", column: "note_id" | "document_id"): Map<string, string[]> {
@@ -570,7 +573,19 @@ export interface Baseline {
   documents: Map<string, BaselineEntry>;
   places: Map<string, BaselineEntry>;
   tracks: Map<string, BaselineEntry>;
+  /**
+   * Each highlight's note as it was (its fingerprint), and the earlier versions of pages there were. Absent when
+   * the drive was written before these were recorded: what is new on it is then told by dates (alongside.ts).
+   */
+  highlights?: Map<string, string>;
+  versions?: Set<string>;
 }
+
+/** A highlight's part that can change: its note. */
+export const highlightNoteHash = (note: string): string => fingerprint(["highlight", note]);
+
+/** In `library_meta` of a drive whose record covers highlights and earlier versions. */
+const ALONGSIDE_KEY = "drive.baseline.alongside";
 
 /**
  * Records in a drive's database what everything is at this moment. Called while the
@@ -661,7 +676,15 @@ export function writeBaseline(db: Sqlite, header: { madeFrom: string; writtenAt:
     10,
   );
 
+  // Highlights and earlier versions are not compared item by item; the record says which were there and what each note was.
+  for (const table of ["document_highlights", "reference_highlights"]) {
+    if (!tableExists(db, table)) continue;
+    each(table, "id, note", (row) => insert.run("highlight", row.id, highlightNoteHash(String(row.note)), null, 0));
+  }
+  each("note_versions", "id", (row) => insert.run("version", row.id, "", null, 0));
+
   const set = db.prepare("INSERT INTO library_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+  set.run(ALONGSIDE_KEY, "1");
   set.run("drive.madeFrom", header.madeFrom);
   set.run("drive.writtenAt", String(header.writtenAt));
   set.run("drive.baseline", BASELINE_VERSION);
@@ -686,8 +709,14 @@ export function readBaseline(db: Sqlite): Baseline | null {
     places: new Map(),
     tracks: new Map(),
   };
+  const alongside = meta.get(ALONGSIDE_KEY) === "1";
+  if (alongside) {
+    baseline.highlights = new Map();
+    baseline.versions = new Set();
+  }
   const total = (db.prepare("SELECT count(*) AS n FROM drive_baseline").get() as { n: number }).n;
-  if (total > LIMITS.pages + LIMITS.documents + LIMITS.places + LIMITS.tracks) throw new TooManyRows("recorded items", total);
+  if (total > LIMITS.pages + LIMITS.documents + LIMITS.places + LIMITS.tracks + LIMITS.highlights + LIMITS.versions)
+    throw new TooManyRows("recorded items", total);
   const byKind = new Map<unknown, Map<string, BaselineEntry>>([
     ["page", baseline.pages],
     ["document", baseline.documents],
@@ -698,8 +727,11 @@ export function readBaseline(db: Sqlite): Baseline | null {
     Record<string, unknown>
   >;
   for (const row of rows) {
+    if (!isId(row.item_id) || typeof row.hash !== "string" || row.hash.length > 128) continue;
+    if (row.kind === "highlight") baseline.highlights?.set(row.item_id, row.hash);
+    else if (row.kind === "version") baseline.versions?.add(row.item_id);
     const target = byKind.get(row.kind);
-    if (!target || !isId(row.item_id) || typeof row.hash !== "string" || row.hash.length > 128) continue;
+    if (!target) continue;
     target.set(row.item_id, { hash: row.hash, parentId: optionalId(row.parent_id), trashed: flag(row.trashed) });
   }
   return baseline;

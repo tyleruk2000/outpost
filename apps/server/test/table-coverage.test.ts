@@ -94,7 +94,8 @@ const TABLES: Record<string, Decision> = {
   notes: { group: "notes", drive: true },
   note_tags: { group: "notes", drive: true },
   note_links: { group: "notes", drive: true },
-  note_versions: { group: "notes", drive: "Earlier versions of pages are not copied (docs/portable.md)." },
+  // Earlier versions of pages go with the pages, and those made on the drive come back (modules/merge/alongside.ts).
+  note_versions: { group: "notes", drive: true },
   attachments: { group: "notes", drive: true },
   imports: { group: "notes", drive: "The records of past imports are not copied (docs/portable.md)." },
   search_entities: { group: "search", drive: true },

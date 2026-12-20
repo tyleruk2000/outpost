@@ -130,7 +130,6 @@ export function prepareDriveDatabase(
         DELETE FROM jobs;
         DELETE FROM imports;
         DELETE FROM calibre_imports;
-        DELETE FROM note_versions;
         DELETE FROM network_shares;
         DELETE FROM drive_merges;
         DELETE FROM settings WHERE key = 'backup.schedule';

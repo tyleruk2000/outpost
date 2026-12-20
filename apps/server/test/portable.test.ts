@@ -395,7 +395,8 @@ describe("writing a portable drive", () => {
     fs.writeFileSync(path.join(ctx.config.dataDir, "extracted", "d-tides.ocr.json"), JSON.stringify([{ text: "Snarbleduck" }]));
     fs.mkdirSync(path.join(ctx.config.dataDir, "covers"), { recursive: true });
     fs.writeFileSync(path.join(ctx.config.dataDir, "covers", "d-tides.jpg"), "Snarbleduck cover");
-    // An old version of a page that travels, and a conversation; neither goes.
+    // A conversation does not go. An old version of a page that travels goes with its page (since earlier versions
+    // are carried and brought back, merge-alongside.test.ts), in the table only: versions are not in search.
     const note = (await app.api("POST", "/api/notes", { title: "Shopping", content: { type: "doc", content: [] } })).body.note;
     ctx.sqlite
       .prepare(
@@ -431,7 +432,6 @@ describe("writing a portable drive", () => {
       "vortlemig",
       "dover",
       "snarbleduck",
-      "grimblestock",
       "wobblethorpe",
     ];
     const found: string[] = [];
@@ -447,6 +447,8 @@ describe("writing a portable drive", () => {
       expect(db.pragma("integrity_check", { simple: true })).toBe("ok");
       for (const index of ["chunks_fts", "chunks_words", "places_fts", "reference_features_fts"])
         expect(() => db.prepare(`INSERT INTO ${index}(${index}, rank) VALUES ('integrity-check', 1)`).run(), index).not.toThrow();
+      expect(db.prepare("SELECT title FROM note_versions").all()).toEqual([{ title: "Grimblestock" }]);
+      expect(db.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH 'grimblestock'").get()).toEqual({ n: 0 });
       expect(db.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH 'ebb'").get()).toEqual({ n: 1 });
       expect(db.prepare("SELECT count(*) AS n FROM chunks_words WHERE chunks_words MATCH 'knots'").get()).toEqual({ n: 1 });
     } finally {
