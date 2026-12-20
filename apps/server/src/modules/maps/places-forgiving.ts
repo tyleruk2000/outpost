@@ -79,7 +79,7 @@ const NEAREST_PHRASES: ReadonlyArray<{ kind: NearestKind; phrases: readonly stri
 export function nearestKindOf(query: string): NearestKind | null {
   const words = query
     .toLowerCase()
-    .replace(/[’']/g, "")
+    .replace(/[\u2019']/g, "")
     .replace(/[?!.,]/g, " ")
     .replace(/\s+/g, " ")
     .trim()

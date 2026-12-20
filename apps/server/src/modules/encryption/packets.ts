@@ -44,7 +44,10 @@ const refuse = (what: string): never => {
 
 /** Bytes of the one armoured block in `text`. Anything before, after or beside it is refused. */
 export function dearmor(text: string, kind: ArmorKind): Uint8Array {
-  const lines = text.replace(/^﻿/, "").trim().split(/\r?\n/);
+  const lines = text
+    .replace(/^\ufeff/, "")
+    .trim()
+    .split(/\r?\n/);
   const head = `-----BEGIN PGP ${kind}-----`;
   const tail = `-----END PGP ${kind}-----`;
   const what = kind === "PUBLIC KEY BLOCK" ? "public key" : "private key";

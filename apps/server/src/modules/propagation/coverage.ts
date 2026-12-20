@@ -221,9 +221,9 @@ export function registerCoverage(app: FastifyInstance, ctx: AppContext, service:
       const plain = (words: string, spec: CoverageRequest["txAntenna"], whom: string) =>
         turned(spec)
           ? words
-              .replace(/, broadside towards \d+° \(the other station\)/, `, broadside turned towards ${whom}`)
-              .replace(/, the wire running \d+° to \d+°/, "")
-              .replace(/, its high end towards \d+° \(away from the other station\)/, `, its low end turned towards ${whom}`)
+              .replace(/, broadside towards \d+\u00b0 \(the other station\)/, `, broadside turned towards ${whom}`)
+              .replace(/, the wire running \d+\u00b0 to \d+\u00b0/, "")
+              .replace(/, its high end towards \d+\u00b0 \(away from the other station\)/, `, its low end turned towards ${whom}`)
           : words;
       const result: CoverageResult = {
         key,

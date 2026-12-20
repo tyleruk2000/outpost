@@ -47,7 +47,11 @@ const toDto = (row: KeyRow): StoredKey => ({
 });
 
 /** One trailing newline, so that a key saved to a file is a well-formed text file. */
-const tidy = (text: string) => `${text.replace(/^﻿/, "").trim().replace(/\r\n/g, "\n")}\n`;
+const tidy = (text: string) =>
+  `${text
+    .replace(/^\ufeff/, "")
+    .trim()
+    .replace(/\r\n/g, "\n")}\n`;
 
 export async function registerEncryption(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const { db } = ctx;

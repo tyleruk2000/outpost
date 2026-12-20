@@ -25,7 +25,11 @@ export function mapFileFormat(filename: string | undefined, bytes: Buffer): MapF
   if (extension === "kmz") return "kmz";
   if (extension === "geojson" || extension === "json") return "geojson";
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) return "kmz";
-  const start = bytes.subarray(0, 1024).toString("utf8").replace(/^﻿/, "").trimStart();
+  const start = bytes
+    .subarray(0, 1024)
+    .toString("utf8")
+    .replace(/^\ufeff/, "")
+    .trimStart();
   if (start.startsWith("{")) return "geojson";
   if (start.startsWith("<")) {
     if (/<(\w+:)?kml[\s>]/.test(start)) return "kml";

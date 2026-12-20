@@ -142,7 +142,7 @@ export function previewCsv(text: string, existing: SupplyItem[]): Omit<ImportPre
   let delimiter: string;
   try {
     // Semicolons are what a spreadsheet set to European number formats writes.
-    const firstLine = text.replace(/^﻿/, "").split(/\r?\n/, 1)[0] ?? "";
+    const firstLine = text.replace(/^\ufeff/, "").split(/\r?\n/, 1)[0] ?? "";
     delimiter =
       (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0)
         ? ";"

@@ -10,7 +10,13 @@ export async function* csvRecords(filePath: string, signal?: AbortSignal): Async
   const source = fs.createReadStream(filePath, { start: 0 });
   const parser = source.pipe(
     parse({
-      columns: (header: string[]) => header.map((name) => name.trim().toLowerCase().replace(/^﻿/, "")),
+      columns: (header: string[]) =>
+        header.map((name) =>
+          name
+            .trim()
+            .toLowerCase()
+            .replace(/^\ufeff/, ""),
+        ),
       bom: true,
       relax_column_count: true,
       skip_empty_lines: true,

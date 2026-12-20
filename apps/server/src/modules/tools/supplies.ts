@@ -21,7 +21,11 @@ import { defineTool, pageOf, type ToolDefinition } from "./types.ts";
 const NOTHING = "No supplies are recorded in Outpost. They are added under Preparedness → Supplies.";
 
 const days = (value: number | null) => (value === null ? "not known (no daily need set)" : `${value.toFixed(1)} days`);
-const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const fold = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 
 function stockLine(item: SupplyItem): string {
   const date = item.date && item.dateKind ? `, ${item.dateKind === "use-by" ? "use by" : "best before"} ${item.date}` : "";

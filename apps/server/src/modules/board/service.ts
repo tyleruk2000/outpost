@@ -49,7 +49,7 @@ const META_MAX_BYTES = 4096;
 
 /** Control characters other than a line break and a tab. */
 // biome-ignore lint/suspicious/noControlCharactersInRegex: removing them is the point
-const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f​-‏‪-‮⁦-⁩]/g;
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g;
 
 /** A name as it is kept: one line, spaces collapsed, at most the limit. */
 export function cleanName(value: string): string {

@@ -107,7 +107,7 @@ export function pictureType(bytes: Buffer): { mime: string; svg: boolean } | nul
   // A drawing is a file whose outermost element is `<svg>`; a page that merely holds one is not.
   const start = bytes
     .toString("utf8", 0, 4096)
-    .replace(/^﻿/, "")
+    .replace(/^\ufeff/, "")
     .replace(/^\s*<\?xml[^>]*\?>/, "")
     .replace(/^(?:\s*<!--[\s\S]*?-->|\s*<!DOCTYPE[^>[]*(?:\[[^\]]*\])?\s*>)*/i, "")
     .trimStart();
@@ -118,7 +118,9 @@ export function pictureType(bytes: Buffer): { mime: string; svg: boolean } | nul
 export function decodeMarkup(bytes: Buffer): string {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes.subarray(2));
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes.subarray(2));
-  const declared = /^<\?xml[^>]*\sencoding\s*=\s*["']([\w.:-]{1,40})["']/i.exec(bytes.toString("latin1", 0, 200).replace(/^ï»¿/, ""));
+  const declared = /^<\?xml[^>]*\sencoding\s*=\s*["']([\w.:-]{1,40})["']/i.exec(
+    bytes.toString("latin1", 0, 200).replace(/^\u00ef\u00bb\u00bf/, ""),
+  );
   let text: string | undefined;
   try {
     if (declared) text = new TextDecoder(declared[1]).decode(bytes);

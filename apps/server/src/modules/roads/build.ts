@@ -1010,7 +1010,7 @@ export async function buildNetwork(filePath: string, options: BuildOptions = {})
 
 /** "Dover (UK) - Calais (F)" as ["Dover", "Calais"]; nothing when the name is not two places. */
 export function endsFromName(name: string): [string | null, string | null] {
-  const parts = name.split(/\s+[-–—↔]\s+|\s*<->\s*/);
+  const parts = name.split(/\s+[-\u2013\u2014\u2194]\s+|\s*<->\s*/);
   if (parts.length !== 2) return [null, null];
   const tidy = (part: string) =>
     part

@@ -116,6 +116,9 @@ const common = {
   external: ["better-sqlite3", "pino-pretty"],
   banner,
   legalComments: "none",
+  // Comments and indentation are a quarter of the bundle, and Node keeps a module's whole source in
+  // memory for as long as it runs. Names are kept, so a stack trace still reads.
+  minifyWhitespace: true,
   logLevel: "warning",
   define: { "process.env.OUTPOST_BUILD_VERSION": JSON.stringify(version) },
 };
@@ -140,6 +143,23 @@ if (workers.length > 0) {
     outdir: path.join(out, "server/workers"),
     outExtension: { ".js": ".mjs" },
   });
+}
+
+// One character that is not ASCII makes Node hold the whole file at two bytes a character for as
+// long as it runs: 10 MB more for the server (measured on Node 26: a file of Latin-1 alone is
+// still held so). esbuild writes such characters in strings as escapes, and comments are gone;
+// it leaves a regular expression as written, so there they must be escapes in the source.
+for (const dir of ["server", "server/workers"]) {
+  for (const name of fs.readdirSync(path.join(out, dir)).filter((file) => file.endsWith(".mjs"))) {
+    const text = fs.readFileSync(path.join(out, dir, name), "utf8");
+    let at = 0;
+    while (at < text.length && text.charCodeAt(at) < 0x80) at += 1;
+    if (at === text.length) continue;
+    const code = text.charCodeAt(at).toString(16).padStart(4, "0");
+    throw new Error(
+      `${dir}/${name} has a character that is not ASCII (U+${code.toUpperCase()}), most likely in a regular expression: write it as \\u${code}. It is in: ${JSON.stringify(text.slice(Math.max(0, at - 60), at + 20))}`,
+    );
+  }
 }
 
 copyDir(path.join(serverSrc, "db/migrations"), path.join(out, "server/migrations"));

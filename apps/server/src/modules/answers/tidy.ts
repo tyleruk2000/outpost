@@ -55,7 +55,7 @@ export interface TidiedReply {
 /** "[2]", and "[1, 3]" as some models write it. The same rule as `checkCitations`. */
 const MARKER = /\[(\d{1,3}(?:\s*[,;]\s*\d{1,3})*)\]/g;
 /** "[1-8]": a model citing a run of passages in one go. */
-const RANGE = /\[(\d{1,3})\s*[-–]\s*(\d{1,3})\]/g;
+const RANGE = /\[(\d{1,3})\s*[-\u2013]\s*(\d{1,3})\]/g;
 
 /**
  * How a small model says the passages hold no answer. Tested against the first sentence
@@ -71,7 +71,7 @@ const RANGE = /\[(\d{1,3})\s*[-–]\s*(\d{1,3})\]/g;
 const SOURCE = String.raw`(?:passages?|sources?|library|texts?|documents?|context|manual|information\s+(?:provided|given))`;
 /** The start of a sentence about the passages: "The provided passages", "The wood stove manual", "These sources above". */
 const ABOUT_SOURCES = new RegExp(
-  String.raw`^(?:(?:the|these|those|this|your|my)\s+)?(?:(?!(?:of|from|in|with|for|at|on|by|to|into|if|when|unless|where)\b)[\p{L}\d'’-]+\s+){0,3}?${SOURCE}\b(?:(?![^.!?\n]*\b(?:that|which|who|where)\b)[^.!?\n]){0,80}?\b(?:do(?:es)?\s+not|don['’]t|doesn['’]t|did\s+not|didn['’]t)\s+(?:seem\s+to\s+)?(?:answer|contain|mention|provide|cover|include|say|specify|state|address|give|have|discuss|hold)\b`,
+  String.raw`^(?:(?:the|these|those|this|your|my)\s+)?(?:(?!(?:of|from|in|with|for|at|on|by|to|into|if|when|unless|where)\b)[\p{L}\d'\u2019-]+\s+){0,3}?${SOURCE}\b(?:(?![^.!?\n]*\b(?:that|which|who|where)\b)[^.!?\n]){0,80}?\b(?:do(?:es)?\s+not|don['\u2019]t|doesn['\u2019]t|did\s+not|didn['\u2019]t)\s+(?:seem\s+to\s+)?(?:answer|contain|mention|provide|cover|include|say|specify|state|address|give|have|discuss|hold)\b`,
   "iu",
 );
 const IN_SOURCES = String.raw`\b(?:in|from|by|within)\s+(?:the\s+|these\s+|those\s+|your\s+)?(?:(?:provided|given|above|available|following)\s+)?${SOURCE}\b`;
@@ -79,7 +79,7 @@ const REFUSALS: RegExp[] = [
   ABOUT_SOURCES,
   // "There is no information about X in the provided sources."
   new RegExp(
-    String.raw`^(?:there\s+is|there['’]s|there\s+are|there\s+was)\s+no\s+(?:information|mention|answer|reference|details?|data|record)\b[^.!?\n]{0,160}${IN_SOURCES}`,
+    String.raw`^(?:there\s+is|there['\u2019]s|there\s+are|there\s+was)\s+no\s+(?:information|mention|answer|reference|details?|data|record)\b[^.!?\n]{0,160}${IN_SOURCES}`,
     "iu",
   ),
   // "No information about X is given in the sources."
@@ -90,7 +90,7 @@ const REFUSALS: RegExp[] = [
     "iu",
   ),
   // The model about itself: "I could not find…", "I have no information…", "I don't know."
-  /^(?:(?:sorry|unfortunately|i['’]m\s+sorry)[,\s]+)?i\s+(?:cannot|can['’]t|could\s+not|couldn['’]t|am\s+unable\s+to|was\s+unable\s+to|am\s+not\s+able\s+to|was\s+not\s+able\s+to|did\s+not|didn['’]t|do\s+not|don['’]t)\s+(?:find|answer|determine|provide|say|see|know|have)\b/iu,
+  /^(?:(?:sorry|unfortunately|i['\u2019]m\s+sorry)[,\s]+)?i\s+(?:cannot|can['\u2019]t|could\s+not|couldn['\u2019]t|am\s+unable\s+to|was\s+unable\s+to|am\s+not\s+able\s+to|was\s+not\s+able\s+to|did\s+not|didn['\u2019]t|do\s+not|don['\u2019]t)\s+(?:find|answer|determine|provide|say|see|know|have)\b/iu,
   /^(?:(?:sorry|unfortunately)[,\s]+)?i\s+(?:found|see|have|could\s+find|can\s+find)\s+no\s+(?:information|mention|answer|reference|passages?|details?)\b/iu,
 ];
 /** "The sources do not say exactly, but…": the refusal is a caveat in front of an answer. */
@@ -101,7 +101,7 @@ function opening(text: string): string {
   const start = text
     .trim()
     .replace(/^(\s*\[[^\]\n]{0,12}\]\s*)+/, "")
-    .replace(/^[\s"'“”*_>-]+/, "");
+    .replace(/^[\s"'\u201c\u201d*_>-]+/, "");
   const end = /[.!?](\s|$)|\n/.exec(start);
   return (end ? start.slice(0, end.index + 1) : start).slice(0, 260);
 }
@@ -135,9 +135,9 @@ const words = (text: string) =>
   text
     .toLowerCase()
     .replace(/\[[^\]\n]{0,40}\]/g, " ")
-    .replace(/[’]/g, "'")
+    .replace(/[\u2019]/g, "'")
     .replace(/(\d),(\d)/g, "$1$2")
-    .replace(/[^\p{L}\p{N}'%°]+/gu, " ")
+    .replace(/[^\p{L}\p{N}'%\u00b0]+/gu, " ")
     .trim()
     .split(/\s+/)
     .filter(Boolean);
@@ -185,7 +185,7 @@ function wordsUnder(text: string, at: number, length: number): string[] {
   const before = text.slice(0, at).replace(/(\s*\[[^\]\n]{0,12}\])*\s*$/, "");
   const end = before.length;
   // A marker after the closing stop belongs to the sentence that stop closes.
-  const stop = /[.!?]["'”)]*$/.exec(before);
+  const stop = /[.!?]["'\u201d)]*$/.exec(before);
   let start = stop ? stop.index : end;
   while (start > lineStart && !/[.!?\n]/.test(text[start - 1]!)) start -= 1;
   return words(text.slice(start, end));

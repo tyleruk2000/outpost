@@ -130,7 +130,7 @@ function delimiterOf(text: string): string {
  * time, so a large file never holds the server up for longer than one batch.
  */
 export async function readTable(text: string): Promise<RepeaterTable> {
-  const source = text.replace(/^﻿/, "");
+  const source = text.replace(/^\ufeff/, "");
   if (!source.trim()) throw badRequest("That file is empty.");
   // A file that is not text at all (a spreadsheet, a radio's memory image) shows as control characters.
   // biome-ignore lint/suspicious/noControlCharactersInRegex: looking for exactly these

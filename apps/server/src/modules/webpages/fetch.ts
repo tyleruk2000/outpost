@@ -194,7 +194,8 @@ function looksLikeHtml(bytes: Buffer): boolean {
   const start = bytes
     .subarray(0, 2048)
     .toString("latin1")
-    .replace(/^ï»¿/, "")
+    // The byte order mark, as its three bytes read here.
+    .replace(/^\u00ef\u00bb\u00bf/, "")
     .replace(/<!--[\s\S]*?-->/g, "")
     .trimStart()
     .toLowerCase();

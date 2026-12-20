@@ -9,7 +9,12 @@ import { PLACE_ROLES, PLAN_PHASES, planKindLabel } from "@outpost/shared";
 import { z } from "zod";
 import { dayOf, defineTool, pageOf, type ToolDefinition } from "./types.ts";
 
-const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const fold = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 
 export const emergencyPlans = defineTool({
   name: "emergency_plans",

@@ -30,7 +30,8 @@ export const fold = (text: string): string =>
     .normalize("NFKD")
     .replace(/\p{M}+/gu, "")
     .toLowerCase()
-    .replace(/[łøđðßæœþı]/g, (letter) => PLAIN[letter] ?? letter)
+    // ł ø đ ð ß æ œ þ ı
+    .replace(/[\u0142\u00f8\u0111\u00f0\u00df\u00e6\u0153\u00fe\u0131]/g, (letter) => PLAIN[letter] ?? letter)
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 

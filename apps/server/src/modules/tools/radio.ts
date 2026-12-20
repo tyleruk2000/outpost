@@ -40,7 +40,12 @@ import { propagationSaved } from "../../db/schema.ts";
 import { dayOf, defineTool, pageOf, type ToolDefinition } from "./types.ts";
 import { homePlace, resolveNear, unknownPlace, type Where } from "./where.ts";
 
-const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const fold = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 
 /** Places the set names, by code and by name; "UK" is what most people call GB. */
 function placeOf(ctx: AppContext, text: string): { code: string; how: string } | { unknown: true } {

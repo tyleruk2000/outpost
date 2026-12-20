@@ -72,7 +72,7 @@ export interface GpxCredit {
 export function gpxCredit(source: TrackSource): GpxCredit {
   return {
     // GPX puts the © itself in front of the author when it is shown.
-    copyright: { author: source.attribution.replace(/^©\s*/, ""), year: source.fetchedAt.slice(0, 4), license: source.licenseUrl },
+    copyright: { author: source.attribution.replace(/^\u00a9\s*/, ""), year: source.fetchedAt.slice(0, 4), license: source.licenseUrl },
     link: { href: source.creditUrl, text: `${source.attribution}, ${source.license}` },
     src: creditLine(source),
     trackLink: source.url ? { href: source.url, text: `OpenStreetMap ${source.element}` } : null,

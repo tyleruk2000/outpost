@@ -128,7 +128,7 @@ export interface ReadCsvOptions {
 }
 
 export function readReadingsCsv(text: string, options: ReadCsvOptions): ReadingImportResult {
-  const firstLine = text.replace(/^﻿/, "").split(/\r?\n/, 1)[0] ?? "";
+  const firstLine = text.replace(/^\ufeff/, "").split(/\r?\n/, 1)[0] ?? "";
   const delimiter =
     (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0)
       ? ";"

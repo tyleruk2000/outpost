@@ -11,7 +11,12 @@ import { MEDICAL_CAVEAT, medicineLeft } from "@outpost/shared";
 import { z } from "zod";
 import { dayOf, defineTool, type ToolDefinition } from "./types.ts";
 
-const fold = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const fold = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 
 export const medicalSheets = defineTool({
   name: "medical_sheets",

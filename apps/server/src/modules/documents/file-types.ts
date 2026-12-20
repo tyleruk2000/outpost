@@ -79,7 +79,10 @@ const isWav = (head: Buffer) => startsWith(head, "RIFF") && startsWith(head, "WA
 
 function isSvg(head: Buffer, complete: boolean): boolean {
   if (!looksLikeUtf8Text(head, complete)) return false;
-  const text = head.toString("utf8").replace(/^﻿/, "").trimStart();
+  const text = head
+    .toString("utf8")
+    .replace(/^\ufeff/, "")
+    .trimStart();
   return /<svg[\s>]/i.test(text) || text.startsWith("<?xml");
 }
 
@@ -208,7 +211,7 @@ export function isEpubHead(head: Buffer): boolean {
 }
 
 export function isEpubMimetype(content: string): boolean {
-  return content.replace(/^﻿/, "").trim() === EPUB_MIME;
+  return content.replace(/^\ufeff/, "").trim() === EPUB_MIME;
 }
 
 /**

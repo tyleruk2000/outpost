@@ -328,7 +328,7 @@ export function intentOf(query: IntentQuery): Intent {
   // anyone), without "won't" and its like, which say only that something is wrong, and without the words "first aid".
   const subject = new Set(
     query.words
-      .filter((word) => !/['’]/.test(word))
+      .filter((word) => !/['\u2019]/.test(word))
       .flatMap((word) => word.toLowerCase().split(/[^\p{L}\p{N}]+/u))
       .filter((word) => word && !ACTION_WORDS.has(word) && !ANYONE.has(word))
       .map((word) => stem(word))

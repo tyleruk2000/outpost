@@ -831,14 +831,15 @@ function parseEastingNorthing(text: string): ParsedCoordinate | null {
 
 function parseLatLon(text: string): ParsedCoordinate | null {
   const normalised = text
-    .replace(/[−–—]/g, "-")
-    .replace(/[′’‘`´]/g, "'")
-    .replace(/[″“”]/g, '"')
+    // The minus sign and the dashes; the prime and the curly quotes; the double prime and the curly double quotes.
+    .replace(/[\u2212\u2013\u2014]/g, "-")
+    .replace(/[\u2032\u2019\u2018`\u00b4]/g, "'")
+    .replace(/[\u2033\u201c\u201d]/g, '"')
     .replace(/''/g, '"')
-    .replace(/º/g, "°")
+    .replace(/\u00ba/g, "°")
     .toUpperCase();
   // Anything other than numbers, hemisphere letters and angle marks means it is a name.
-  if (!/^[\s\d.,;+\-°'"NSEW]+$/.test(normalised)) return null;
+  if (!/^[\s\d.,;+\-\u00b0'"NSEW]+$/.test(normalised)) return null;
 
   const tokens = normalised.match(/[+-]?\d+(?:\.\d+)?|[NSEW]|[,;]/g) ?? [];
   const letters = tokens.filter((token) => /^[NSEW]$/.test(token));

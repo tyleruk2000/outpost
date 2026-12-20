@@ -198,7 +198,7 @@ export async function readOsNames(
         read += (chunk as Buffer).length;
         let text = rest + decoder.decode(chunk as Buffer, { stream: true });
         if (first) {
-          text = text.replace(/^﻿/, "");
+          text = text.replace(/^\ufeff/, "");
           first = false;
         }
         const lines = text.split("\n");

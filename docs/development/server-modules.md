@@ -177,6 +177,11 @@ A module with tens of thousands of small things (repeaters) registers its own so
    `isLocalRequest`; that is not a permission, and nothing else should lean on it
    without as strong a reason.
 8. **Messages are for people**: what happened and what to do next.
+9. **Regular expressions are written in ASCII**: a character outside it as an escape
+   (`/[\u2013\u2014]/`, not the dashes themselves). One such character in the packaged
+   server makes Node hold all of its source at two bytes a character, 10 MB more for as
+   long as it runs; `scripts/build-app.mjs` fails on one and names it. Strings and comments
+   may hold anything.
 
 ## Names
 

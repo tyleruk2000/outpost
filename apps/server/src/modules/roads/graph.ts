@@ -104,7 +104,7 @@ const normalName = (name: string) =>
   name
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/\([^)]*\)/g, "")
     .replace(/[^a-z]+/g, " ")
     .trim();

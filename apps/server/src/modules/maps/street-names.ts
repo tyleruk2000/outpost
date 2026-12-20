@@ -48,7 +48,7 @@ export function osmStreetLabel(featureCode: string): string {
 }
 
 /** Plain letters, for the `ascii_name` the ranking compares with. */
-const plain = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "");
+const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 export interface StreetNamesMeta {
   regionId: string;

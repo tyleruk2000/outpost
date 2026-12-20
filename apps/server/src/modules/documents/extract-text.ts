@@ -27,7 +27,7 @@ export const MAX_MARKUP_BYTES = 8 * 1024 * 1024;
 export function decodeText(bytes: Buffer): string {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes.subarray(2));
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes.subarray(2));
-  return new TextDecoder("utf-8").decode(bytes).replace(/^﻿/, "");
+  return new TextDecoder("utf-8").decode(bytes).replace(/^\ufeff/, "");
 }
 
 async function readStart(file: string, maxBytes: number): Promise<{ text: string; note?: string }> {

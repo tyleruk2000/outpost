@@ -29,7 +29,7 @@ export interface MarkdownToDocResult {
 
 const processor = unified().use(remarkParse).use(remarkGfm).freeze();
 
-const FRONTMATTER = /^﻿?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+const FRONTMATTER = /^\ufeff?---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 
 /** Front matter must look like YAML; a page that merely starts with a rule is left alone. */
 function splitFrontmatter(markdown: string): { body: string; frontmatter?: string } {

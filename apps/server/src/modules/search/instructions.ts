@@ -24,15 +24,16 @@ const VERBS =
 /**
  * A verb of `VERBS` where a clause begins: at the start, after a full stop, a colon, a bullet or a list's number, or
  * after a comma, "then", "and", "not", "immediately" and the like ("if in doubt, seek…", "Do not apply…").
+ * The bullets are • ■ ▪ ● ◦, then the en and em dashes.
  */
 const IMPERATIVE = new RegExp(
-  String.raw`(?:^|[.!?:;,•■▪●◦\u2013\u2014\n]|\b\d+[.)]|\b(?:then|and|or|not|never|always|immediately|gently|quickly|carefully|first|next|now|please))\s*(${VERBS.split(" ").join("|")})\b`,
+  String.raw`(?:^|[.!?:;,\u2022\u25a0\u25aa\u25cf\u25e6\u2013\u2014\n]|\b\d+[.)]|\b(?:then|and|or|not|never|always|immediately|gently|quickly|carefully|first|next|now|please))\s*(${VERBS.split(" ").join("|")})\b`,
   "giu",
 );
 
 /** The words instructions are given in. */
 const DIRECTIVE =
-  /\b(?:do not|don['’]t|never|immediately|at once|straight away|as soon as possible|make sure|if in doubt|should|must|seek (?:medical|urgent|immediate|emergency|expert)|call (?:for|999|911|112|000|an ambulance|the emergency))\b/giu;
+  /\b(?:do not|don['\u2019]t|never|immediately|at once|straight away|as soon as possible|make sure|if in doubt|should|must|seek (?:medical|urgent|immediate|emergency|expert)|call (?:for|999|911|112|000|an ambulance|the emergency))\b/giu;
 
 /** How far before and after a word of the subject an instruction may be, in characters: its own sentence and the few after it. */
 const BEFORE = 160;
@@ -106,8 +107,8 @@ export function instructionsShown(marked: string, subject: ReadonlySet<string>, 
   if (first === null) return null;
   // Back to where its sentence begins, if that is near.
   let start = first;
-  while (start > 0 && first - start < 240 && !/[.!?•■▪●◦\n]/u.test(plain[start - 1]!)) start -= 1;
-  if (start > 0 && !/[.!?•■▪●◦\n]/u.test(plain[start - 1]!)) start = first;
+  while (start > 0 && first - start < 240 && !/[.!?\u2022\u25a0\u25aa\u25cf\u25e6\n]/u.test(plain[start - 1]!)) start -= 1;
+  if (start > 0 && !/[.!?\u2022\u25a0\u25aa\u25cf\u25e6\n]/u.test(plain[start - 1]!)) start = first;
   while (start < first && /\s/.test(plain[start]!)) start += 1;
   let end = start;
   let words = 0;

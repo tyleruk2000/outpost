@@ -103,7 +103,7 @@ function clean(term: string): string {
   // Keep letters, numbers and inner apostrophes/hyphens; everything else is a separator.
   return term
     .normalize("NFKC")
-    .replace(/[^\p{L}\p{N}\s'’_-]/gu, " ")
+    .replace(/[^\p{L}\p{N}\s'\u2019_-]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -126,7 +126,7 @@ export function parseQuery(input: string): ParsedQuery {
     const negative = token.startsWith("-") && token.length > 1;
     if (negative) token = token.slice(1);
     const term = clean(token.replace(/"/g, ""));
-    if (!term || /^[-'’_]+$/.test(term)) continue;
+    if (!term || /^[-'\u2019_]+$/.test(term)) continue;
     if (negative) excluded.push(term);
     else {
       const quoted = token.includes('"') || term.includes(" ");

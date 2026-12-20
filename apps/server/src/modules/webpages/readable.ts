@@ -371,7 +371,7 @@ function describe(root: Root, pageUrl: string): Described {
 }
 
 /** What stands between an article's name and its site's in a window title. A colon is not one: it belongs to too many real titles. */
-const SEPARATORS = /\s+[|\-–—·»]+\s+/;
+const SEPARATORS = /\s+[|\-\u2013\u2014\u00b7\u00bb]+\s+/;
 
 /** The article's own name: what the page calls it, without the site's name tacked on. */
 function chooseTitle(described: Described, root: Root): string | undefined {
@@ -447,7 +447,8 @@ function measureAll(root: Nodes): Map<Nodes, Measure> {
       const text = node.value.replace(/\s+/g, " ");
       own.chars = text.trim() ? text.length : 0;
       if (inLink) own.linkChars = own.chars;
-      own.commas = own.chars ? (text.match(/[,،﹐︐︑⹁⸴⸲，、]/g)?.length ?? 0) : 0;
+      // The comma of each script: , ، ﹐ ︐ ︑ ⹁ ⸴ ⸲ ， 、
+      own.commas = own.chars ? (text.match(/[,\u060c\ufe50\ufe10\ufe11\u2e41\u2e34\u2e32\uff0c\u3001]/g)?.length ?? 0) : 0;
     } else if ("children" in node && depth <= MAX_DEPTH) {
       const link = inLink || (isElement(node) && node.tagName === "a");
       for (const child of node.children) {
@@ -660,7 +661,7 @@ function clean(root: Element): void {
     for (const inner of elementsIn(element)) if (/^h[1-6]$/.test(inner.tagName)) headingChars += tidy(textOf(inner)).length;
     if (text.length > 0 && headingChars / text.length >= 0.5) return false;
     if (weight < 0) return true;
-    const commas = text.match(/[,،，、]/g)?.length ?? 0;
+    const commas = text.match(/[,\u060c\uff0c\u3001]/g)?.length ?? 0;
     if (commas >= 10) return false;
     const list = element.tagName === "ul" || element.tagName === "ol" || element.tagName === "dl";
     const paragraphs = count(element, (inner) => inner.tagName === "p");

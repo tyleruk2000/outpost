@@ -605,7 +605,10 @@ export interface FrequencyFilter {
 
 /** Lower case, accents gone, so "reunion" finds "Réunion". */
 export function foldText(text: string): string {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
 }
 
 /** Whether the entry applies to a place: named itself, through a region with that country in it, or worldwide. */

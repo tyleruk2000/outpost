@@ -80,7 +80,7 @@ export const escapeXml = (text: string): string =>
     .replace(/"/g, "&quot;")
     // Characters XML 1.0 cannot hold at all.
     // biome-ignore lint/suspicious/noControlCharactersInRegex: these are exactly the characters being removed
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, "");
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "");
 
 /** Reads the little XML a client sends. Throws `XmlSyntaxError` for anything that is not well-formed. */
 export function readDavRequest(body: string): DavRequest {

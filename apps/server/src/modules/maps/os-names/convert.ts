@@ -52,7 +52,7 @@ export const OS_NAMES_HEADER =
 
 /** Where each needed column is, from the header line; null if one is missing. */
 export function columnIndex(header: string): ColumnIndex | null {
-  const names = parseCsvLine(header.replace(/^﻿/, "").trim()).map((name) => name.trim().toUpperCase());
+  const names = parseCsvLine(header.replace(/^\ufeff/, "").trim()).map((name) => name.trim().toUpperCase());
   const index = {} as ColumnIndex;
   for (const column of NEEDED) {
     const at = names.indexOf(column);
@@ -275,7 +275,7 @@ export type PlaceValues = [
 
 /** Plain letters, for the `ascii_name` the ranking compares with. */
 function plain(text: string): string {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "");
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
 function position(easting: number, northing: number): { lat: number; lon: number } | null {
@@ -410,7 +410,7 @@ export function statementFromLicence(text: string): string | null {
     .find((entry) => /^Contains OS data\b/i.test(entry));
   if (!line) return null;
   const tidy = line.replace(/\s+/g, " ").replace(/\.$/, "");
-  return /^Contains OS data © Crown copyright and database rights? \d{4}$/i.test(tidy) ? tidy : null;
+  return /^Contains OS data \u00a9 Crown copyright and database rights? \d{4}$/i.test(tidy) ? tidy : null;
 }
 
 /** The statement OS asks for on its OpenData page, with the year of the edition. */

@@ -77,16 +77,16 @@ const SMALL_WORDS = new Set(
 /** The words of a question that say what it is about. The same text back when nothing can be dropped. */
 export function subjectOf(question: string): string {
   // Quoted phrases and excluded words are search syntax the person meant; leave such a question alone.
-  if (/["“”]/.test(question) || /(^|\s)-\S/.test(question)) return question;
+  if (/["\u201c\u201d]/.test(question) || /(^|\s)-\S/.test(question)) return question;
   // "How long", "how many": the second word asks for an amount, it does not name the subject.
   const words = question
     .replace(/\bhow\s+(long|much|many|often|far|big|old)\b/gi, " ")
     .split(/\s+/)
     .filter(Boolean);
   const kept = words
-    .filter((word) => !SMALL_WORDS.has(word.toLowerCase().replace(/[^\p{L}\p{N}'’-]/gu, "")))
+    .filter((word) => !SMALL_WORDS.has(word.toLowerCase().replace(/[^\p{L}\p{N}'\u2019-]/gu, "")))
     // "The generator's oil" is about the generator: the index holds no word "generator's".
-    .map((word) => word.replace(/(\p{L})['’]s(?=$|[^\p{L}])/giu, "$1"));
+    .map((word) => word.replace(/(\p{L})['\u2019]s(?=$|[^\p{L}])/giu, "$1"));
   const subject = kept.join(" ").replace(/[?!.,;:]+$/g, "");
   return subject && subject !== question ? subject : question;
 }
@@ -97,7 +97,7 @@ export function subjectOf(question: string): string {
  * its own, because there is nothing in it to search for.
  */
 export function namesNoSubject(question: string): boolean {
-  const words = question.split(/\s+/).map((word) => word.toLowerCase().replace(/[^\p{L}\p{N}'’-]/gu, ""));
+  const words = question.split(/\s+/).map((word) => word.toLowerCase().replace(/[^\p{L}\p{N}'\u2019-]/gu, ""));
   return words.filter(Boolean).every((word) => SMALL_WORDS.has(word) || FOLLOW_UP_WORDS.has(word));
 }
 

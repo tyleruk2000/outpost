@@ -326,7 +326,11 @@ const titleOf = (words: readonly string[]) => words.map((word) => word.charAt(0)
 
 /** Lower case, without accents: how names are compared when ranking. */
 function fold(text: string): string {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 }
 
 /** What is said when an address is answered with its postcode: why, and what else is shown. */

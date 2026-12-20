@@ -169,7 +169,12 @@ function unionOf(boxes: Array<[number, number, number, number]>): [number, numbe
 /** An area's own name: a map and its terrain are one area ("Cairngorms" and "Cairngorms (terrain)"). */
 const areaName = (title: string) => title.replace(/\s*\(terrain\)$/i, "").trim();
 
-const fold = (text: string) => text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const fold = (text: string) =>
+  text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 
 /**
  * Every place, countries by name, then drawn areas, then the world's basics last. `streets`: the

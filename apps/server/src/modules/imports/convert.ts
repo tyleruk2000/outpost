@@ -106,7 +106,7 @@ function takeTitle(doc: NoteDoc, known: string | undefined): { title?: string; d
 /** Plain text as paragraphs: a blank line starts a new one, and line breaks inside one are kept. */
 function textToDoc(text: string): NoteDoc {
   const paragraphs = text
-    .replace(/^﻿/, "")
+    .replace(/^\ufeff/, "")
     .split(/\r?\n[ \t]*(?:\r?\n[ \t]*)+/)
     .map((part) => part.replace(/\s+$/, ""))
     .filter((part) => part.trim())

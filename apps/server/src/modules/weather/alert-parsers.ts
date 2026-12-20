@@ -569,10 +569,11 @@ const JMA_WARNINGS_TITLE = "気象特別警報・警報・注意報";
  * when all it says is that what was in force is lifted.
  */
 export function jmaLevel(headline: string): JmaLevel | null {
-  const body = headline.replace(/^【[^】]*】/, "");
+  // The title is between 【 and 】.
+  const body = headline.replace(/^\u3010[^\u3011]*\u3011/, "");
   if (body.includes("特別警報")) return "特別警報";
   if (body.includes("危険警報")) return "危険警報";
-  if (body.replace(/注意報/g, "").includes("警報") && !/警報を解除/.test(body)) return "警報";
+  if (body.replaceAll("注意報", "").includes("警報") && !body.includes("警報を解除")) return "警報";
   if (body.includes("解除") && !body.includes("注意してください") && !body.includes("警戒してください")) return "解除";
   if (body.includes("注意")) return "注意報";
   return null;
