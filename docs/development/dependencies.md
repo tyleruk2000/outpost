@@ -59,6 +59,7 @@ it is next updated and its tests pass, or write its reason here:
 | Override | Why |
 |---|---|
 | `mermaid>dompurify: ^3.5.1` | Mermaid 12.3.0 asks for `dompurify ^3.4.17`, which resolved to 3.4.18, a version with a high-severity advisory (GHSA-hrxw-jjj6-2g2j, fixed in 3.5.0). Remove the override when Mermaid itself asks for 3.5 or later. |
+| `archiver>readdir-glob: ^4.0.0` | archiver 8.0.0 asks for `readdir-glob ^3.0.0`, which needs minimatch 10, and minimatch 10 has two moderate advisories (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). readdir-glob 4.0.0 is the same source as 3.0.0 (compared file by file on 20 December 2026); it differs only in asking for minimatch 11 and Node 20. Remove the override when archiver asks for readdir-glob 4 itself. |
 | `xml-js>sax: 1.2.4` | See below. |
 
 ### The `sax` override
@@ -66,3 +67,19 @@ it is next updated and its tests pass, or write its reason here:
 `tsdav` (tests only) reads XML with `xml-js`, which reads it with `sax`. The override was
 added with `tsdav` (commit c41104b1) to hold that parser at 1.2.4, the last release under
 the ISC licence; later releases are under BlueOak-1.0.0.
+
+## Advisories
+
+CI runs `pnpm audit --prod --audit-level=high` and fails on a high or critical advisory
+in anything that ships. Run `pnpm audit` (with the development packages) before a
+release. On 20 December 2026 `pnpm audit --prod` found nothing, and `pnpm audit` found
+the one below. An advisory that is left in place is listed here with the reason:
+
+| Advisory | Package | Why it is left |
+|---|---|---|
+| GHSA-67mh-4wv8-2f99 (moderate) | `esbuild` 0.18.20, through `drizzle-kit` > `@esbuild-kit/esm-loader` > `@esbuild-kit/core-utils` | Development only: `drizzle-kit` runs for `db:generate` and nothing of it ships. The advisory is about esbuild's development server answering any website, and drizzle-kit does not start that server. The two `@esbuild-kit` packages are also marked deprecated ("Merged into tsx"). drizzle-kit 0.31.11, the newest release on 20 December 2026, still asks for them; the 1.0 line was at a release candidate. Look again at each drizzle-kit update, and remove this line when the loader is gone. |
+
+To move a package that only other packages ask for (as minimatch was moved from 11.0.8
+to 11.0.19), do not use `pnpm update --depth Infinity`: it also moves packages you did
+not name. Add a temporary override for the version wanted, run `pnpm install`, take the
+override out and run `pnpm install` again; the lockfile keeps the new version.
