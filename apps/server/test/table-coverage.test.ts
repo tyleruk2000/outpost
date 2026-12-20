@@ -94,8 +94,12 @@ const TABLES: Record<string, Decision> = {
   notes: { group: "notes", drive: true },
   note_tags: { group: "notes", drive: true },
   note_links: { group: "notes", drive: true },
-  // Earlier versions of pages go with the pages, and those made on the drive come back (modules/merge/alongside.ts).
-  note_versions: { group: "notes", drive: true },
+  // Earlier versions of pages go with the pages only on a drive said to be encrypted (docs/portable.md); those
+  // made on any drive come back (modules/merge/alongside.ts).
+  note_versions: {
+    group: "notes",
+    drive: "Earlier versions of pages travel only on a drive said to be encrypted (docs/portable.md).",
+  },
   attachments: { group: "notes", drive: true },
   imports: { group: "notes", drive: "The records of past imports are not copied (docs/portable.md)." },
   search_entities: { group: "search", drive: true },
@@ -462,6 +466,34 @@ describe("every table", () => {
     } finally {
       drive.close();
     }
+  });
+
+  it("carries earlier versions of pages on a portable drive said to be encrypted, and on no other", async () => {
+    const written = (earlierVersions?: boolean) => {
+      const file = path.join(tempDir("outpost-coverage-drive-"), "outpost.db");
+      return app.ctx.sqlite.backup(file).then(() => {
+        const summary = prepareDriveDatabase(file, {
+          locationId: "drive-location",
+          locationName: "This drive",
+          locationPath: "/drive/library",
+          collectionIds: [],
+          documentIds: [],
+          madeFrom: "home",
+          ...(earlierVersions === undefined ? {} : { earlierVersions }),
+        });
+        const drive = new Database(file, { readonly: true });
+        try {
+          return { rows: countIn(drive, "note_versions"), counted: summary.versions };
+        } finally {
+          drive.close();
+        }
+      });
+    };
+    const atHome = filled.get("note_versions")!;
+    expect(atHome).toBeGreaterThan(0);
+    expect(await written()).toEqual({ rows: 0, counted: 0 });
+    expect(await written(false)).toEqual({ rows: 0, counted: 0 });
+    expect(await written(true)).toEqual({ rows: atHome, counted: atHome });
   });
 
   it("is emptied by erase everything unless kept on purpose, and the words in it leave the search indexes too", async () => {

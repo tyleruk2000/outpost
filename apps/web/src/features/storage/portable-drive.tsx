@@ -115,6 +115,28 @@ export function ContactsChoice({ count, take, onChange }: { count: number; take:
   );
 }
 
+/**
+ * Whether the drive is encrypted, which only the person can say: Outpost does not encrypt a drive and cannot tell
+ * that something else has. Earlier versions of pages hold words since deleted from them, so they go only then.
+ */
+export function EncryptedChoice({ encrypted, onChange }: { encrypted: boolean; onChange: (encrypted: boolean) => void }) {
+  return (
+    <>
+      <SwitchRow
+        label="This drive is encrypted"
+        description="Turn on only for a drive locked with BitLocker, FileVault, LUKS or VeraCrypt. Outpost cannot tell, so it goes by what you say here."
+        checked={encrypted}
+        onCheckedChange={onChange}
+      />
+      <p className="pb-2 text-small text-ink-muted">
+        {encrypted
+          ? "Earlier versions of your pages go on the drive too, with the words you have since deleted from them."
+          : "Pages go as they are now. Their earlier versions stay at home, so words you deleted from a page are not on the drive."}
+      </p>
+    </>
+  );
+}
+
 /** The catalogue items got for the drive, in one line for the last step. */
 export function fetchSummary(plan: Pick<PortablePlan, "fetch">): string {
   const toGet = plan.fetch.filter((item) => !item.alreadyOnDrive);
@@ -198,6 +220,9 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
   const [platforms, setPlatforms] = useState<PortablePlatform[]>(() => (status.thisComputer ? [status.thisComputer] : ["win-x64"]));
   const [allDocuments, setAllDocuments] = useState(true);
   const [takeContacts, setTakeContacts] = useState(true);
+  // Said by the person, for the drive chosen: another folder starts from "not encrypted" again.
+  const [encryptedFolder, setEncryptedFolder] = useState<string>();
+  const driveEncrypted = folder.path !== undefined && encryptedFolder === folder.path;
   const [collectionIds, setCollectionIds] = useState<string[]>([]);
   /** Routes held here to take: the road networks ticked. */
   const [roadNetworkIds, setRoadNetworkIds] = useState<string[]>([]);
@@ -300,6 +325,7 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
       roadNetworkIds,
       documents: allDocuments ? "all" : "none",
       contacts: takeContacts ? "all" : "none",
+      driveEncrypted,
       reader: takesReference,
       replaceExisting,
       fetchEntryIds,
@@ -314,6 +340,7 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
       roadNetworkIds,
       allDocuments,
       takeContacts,
+      driveEncrypted,
       takesReference,
       replaceExisting,
       removeEarlier,
@@ -470,6 +497,7 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
                   onCheckedChange={setAllDocuments}
                 />
                 {contacts.data ? <ContactsChoice count={contacts.data.all} take={takeContacts} onChange={setTakeContacts} /> : null}
+                <EncryptedChoice encrypted={driveEncrypted} onChange={(on) => setEncryptedFolder(on ? folder.path : undefined)} />
               </div>
               <DriveHouseholds />
 
@@ -574,6 +602,10 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
                       ? "None"
                       : `${data.collections.length}, ${formatBytes(data.collections.reduce((sum, item) => sum + item.bytes, 0))}`
                   }
+                />
+                <Fact
+                  label="Earlier versions of pages"
+                  value={driveEncrypted ? "On the drive, which you said is encrypted" : "Stay at home: the drive is not encrypted"}
                 />
                 {data.roads.length > 0 ? (
                   <Fact

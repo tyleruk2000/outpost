@@ -146,6 +146,11 @@ const requestSchema = z.object({
   documents: z.enum(["all", "none"]).default("all"),
   /** Contacts travel as notes do unless they are left off: a drive may be handed to someone else. */
   contacts: z.enum(["all", "none"]).default("all"),
+  /**
+   * The person says the drive is encrypted (BitLocker, FileVault, LUKS, VeraCrypt); Outpost cannot tell. Only then
+   * do earlier versions of pages travel: they hold words since taken out of a page.
+   */
+  driveEncrypted: z.boolean().default(false),
   /** Also put kiwix-serve on the drive, so reference collections can be read from it. */
   reader: z.boolean().default(false),
   /** Required when the folder is already an Outpost drive: its notes and index will be replaced. */
@@ -189,8 +194,16 @@ interface DriveManifest {
   platforms: PortablePlatform[];
   locationId: string;
   /** `contacts` is left out by drives written before it was recorded. */
-  contents: { collections: number; documents: number; notes: number; contacts?: number; bytes: number };
+  contents: { collections: number; documents: number; notes: number; contacts?: number; versions?: number; bytes: number };
+  /**
+   * True when home put earlier versions of pages on the drive and they may still be there: in its data, or in an
+   * earlier copy of its data kept on the drive. Left out by drives written before versions travelled.
+   */
+  earlierVersions?: boolean;
 }
+
+/** What a drive may carry that a write leaves off, in the words the plan and the wizard use. */
+type LeftOff = "contacts" | "documents" | "earlier versions of pages";
 
 /** Outpost's own earlier copy of a drive's data, set aside by an update: only these are ever removed. */
 const EARLIER_COPY = /^data-before-update-(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})$/;
@@ -212,11 +225,12 @@ async function earlierCopiesIn(target: string): Promise<PortableEarlierCopy[]> {
  * What the drive carries now that this write leaves off. A drive written before contacts
  * were counted may hold them, so it is taken to.
  */
-function leftOffBy(manifest: DriveManifest | undefined, request: PortableRequest): Array<"contacts" | "documents"> {
+function leftOffBy(manifest: DriveManifest | undefined, request: PortableRequest): LeftOff[] {
   if (!manifest) return [];
-  const left: Array<"contacts" | "documents"> = [];
+  const left: LeftOff[] = [];
   if (request.contacts === "none" && (manifest.contents.contacts ?? 1) > 0) left.push("contacts");
   if (request.documents === "none" && manifest.contents.documents > 0) left.push("documents");
+  if (!request.driveEncrypted && manifest.earlierVersions === true) left.push("earlier versions of pages");
   return left;
 }
 
@@ -261,7 +275,7 @@ export interface PortablePlan {
   bytesToWrite: number;
   enoughSpace: boolean;
   needsConnection: boolean;
-  earlierCopies: { copies: PortableEarlierCopy[]; leftOff: Array<"contacts" | "documents">; removeByDefault: boolean };
+  earlierCopies: { copies: PortableEarlierCopy[]; leftOff: LeftOff[]; removeByDefault: boolean };
   problems: string[];
   warnings: string[];
 }
@@ -558,9 +572,17 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     }
     const earlier = await earlierCopiesIn(target);
     const leftOff = leftOffBy(manifest, request);
-    const removeEarlier = request.earlierCopy ? request.earlierCopy === "remove" : leftOff.length > 0;
+    // Earlier versions are never left on a drive that is not said to be encrypted: the earlier copy that holds them
+    // cannot be kept. Asked to keep it, the write is refused, not the copy removed against what was asked.
+    const versionsLeftOff = leftOff.includes("earlier versions of pages");
+    if (versionsLeftOff && request.earlierCopy === "keep") {
+      problems.push(
+        'This drive carries earlier versions of pages, which travel only on an encrypted drive. The earlier copy of the drive\'s data still holds them, so it cannot be kept: choose "Remove the earlier copy", or say that the drive is encrypted.',
+      );
+    }
+    const removeEarlier = versionsLeftOff || (request.earlierCopy ? request.earlierCopy === "remove" : leftOff.length > 0);
     if (manifest) {
-      const what = leftOff.join(" and ");
+      const what = leftOff.length > 2 ? `${leftOff.slice(0, -1).join(", ")} and ${leftOff.at(-1)}` : leftOff.join(" and ");
       warnings.push(
         leftOff.length > 0
           ? removeEarlier
@@ -1412,6 +1434,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       roadNetworkIds: gathered.includedRoadIds,
       madeFrom: libraryId(),
       contacts: request.contacts !== "none",
+      earlierVersions: request.driveEncrypted,
       // What was got for the drive, where it is on the drive now; and the list of it brought up to date.
       fetched: [...wanted].flatMap((entryId) => {
         const item = record.get(entryId);
@@ -1519,6 +1542,8 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       platforms,
       locationId,
       contents: { ...summary, bytes: total },
+      // Still on the drive: written now, or in an earlier copy of its data that this write did not remove.
+      earlierVersions: summary.versions > 0 || (gathered.manifest?.earlierVersions === true && !gathered.removeEarlier),
     };
     await writeOwnFile(onDrive(MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
     await fs.promises.rm(path.join(target, WRITING_MARKER), { force: true });

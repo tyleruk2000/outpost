@@ -395,8 +395,8 @@ describe("writing a portable drive", () => {
     fs.writeFileSync(path.join(ctx.config.dataDir, "extracted", "d-tides.ocr.json"), JSON.stringify([{ text: "Snarbleduck" }]));
     fs.mkdirSync(path.join(ctx.config.dataDir, "covers"), { recursive: true });
     fs.writeFileSync(path.join(ctx.config.dataDir, "covers", "d-tides.jpg"), "Snarbleduck cover");
-    // A conversation does not go. An old version of a page that travels goes with its page (since earlier versions
-    // are carried and brought back, merge-alongside.test.ts), in the table only: versions are not in search.
+    // A conversation does not go. Nor does an earlier version of a page that travels, on a drive not said to be
+    // encrypted: it holds words since taken out of the page.
     const note = (await app.api("POST", "/api/notes", { title: "Shopping", content: { type: "doc", content: [] } })).body.note;
     ctx.sqlite
       .prepare(
@@ -433,6 +433,7 @@ describe("writing a portable drive", () => {
       "dover",
       "snarbleduck",
       "wobblethorpe",
+      "grimblestock",
     ];
     const found: string[] = [];
     for (const file of files) {
@@ -447,7 +448,9 @@ describe("writing a portable drive", () => {
       expect(db.pragma("integrity_check", { simple: true })).toBe("ok");
       for (const index of ["chunks_fts", "chunks_words", "places_fts", "reference_features_fts"])
         expect(() => db.prepare(`INSERT INTO ${index}(${index}, rank) VALUES ('integrity-check', 1)`).run(), index).not.toThrow();
-      expect(db.prepare("SELECT title FROM note_versions").all()).toEqual([{ title: "Grimblestock" }]);
+      expect(db.prepare("SELECT count(*) AS n FROM note_versions").get()).toEqual({ n: 0 });
+      expect(db.prepare("SELECT count(*) AS n FROM drive_baseline WHERE kind = 'version'").get()).toEqual({ n: 0 });
+      expect(db.prepare("SELECT title FROM notes").all()).toEqual([{ title: "Shopping" }]);
       expect(db.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH 'grimblestock'").get()).toEqual({ n: 0 });
       expect(db.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH 'ebb'").get()).toEqual({ n: 1 });
       expect(db.prepare("SELECT count(*) AS n FROM chunks_words WHERE chunks_words MATCH 'knots'").get()).toEqual({ n: 1 });
@@ -538,6 +541,124 @@ describe("writing a portable drive", () => {
       expect(removed.status).toBe(200);
       expect(removed.body.earlierCopies).toEqual([]);
       expect(holding(drive, ["zyxquorvate", "flimbertwist", "900461"])).toEqual([]);
+    });
+  });
+
+  describe("earlier versions of pages", () => {
+    const filesUnder = (dir: string, found: string[] = []) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) filesUnder(full, found);
+        else if (entry.isFile()) found.push(full);
+      }
+      return found;
+    };
+    /** Every file on the drive that holds the word only an earlier version has. */
+    const holdingTheWord = (drive: string) =>
+      filesUnder(drive)
+        .filter((file) => fs.readFileSync(file).toString("latin1").toLowerCase().includes("grimblestock"))
+        .map((file) => path.relative(drive, file));
+    /** A page whose earlier version holds a word the page no longer has. */
+    const withVersion = async (app: TestApp) => {
+      const note = (await app.api("POST", "/api/notes", { title: "Shopping", content: { type: "doc", content: [] } })).body.note;
+      app.ctx.sqlite
+        .prepare(
+          "INSERT INTO note_versions (id, note_id, title, content, saved_at) VALUES ('v1', ?, 'Grimblestock', '{\"text\":\"Grimblestock\"}', ?)",
+        )
+        .run(note.id, Date.now());
+    };
+    const build = async (app: TestApp, body: Record<string, unknown>) => {
+      const started = await app.api("POST", "/api/portable/build", body);
+      expect(started.status, JSON.stringify(started.body)).toBe(200);
+      await app.ctx.jobs.whenIdle();
+      const job = (await app.api("GET", `/api/jobs/${started.body.job.id}`)).body.job;
+      expect(job.state, job.error).toBe("succeeded");
+      return job;
+    };
+    const versionsOn = (drive: string) => {
+      const db = new Database(path.join(drive, "data/outpost.db"), { readonly: true });
+      try {
+        return {
+          rows: (db.prepare("SELECT title FROM note_versions").all() as Array<{ title: string }>).map((row) => row.title),
+          recorded: (db.prepare("SELECT count(*) AS n FROM drive_baseline WHERE kind = 'version'").get() as { n: number }).n,
+        };
+      } finally {
+        db.close();
+      }
+    };
+    const manifestOf = (drive: string) => JSON.parse(fs.readFileSync(path.join(drive, "outpost-portable.json"), "utf8"));
+    const earlierCopiesOn = (drive: string) => fs.readdirSync(drive).filter((name) => /^data-before-update-\d/.test(name));
+
+    it("stay at home unless the drive is said to be encrypted, and travel when it is", async () => {
+      const { app, drive } = await setup();
+      await withVersion(app);
+      await build(app, request(drive));
+      expect(versionsOn(drive)).toEqual({ rows: [], recorded: 0 });
+      expect(holdingTheWord(drive)).toEqual([]);
+      expect(manifestOf(drive)).toMatchObject({ earlierVersions: false, contents: { versions: 0 } });
+      // Home keeps them.
+      expect(app.ctx.sqlite.prepare("SELECT title FROM note_versions").all()).toEqual([{ title: "Grimblestock" }]);
+
+      const { app: other, drive: encrypted } = await setup();
+      await withVersion(other);
+      await build(other, request(encrypted, { driveEncrypted: true }));
+      expect(versionsOn(encrypted)).toEqual({ rows: ["Grimblestock"], recorded: 1 });
+      expect(manifestOf(encrypted)).toMatchObject({ earlierVersions: true, contents: { versions: 1 } });
+    });
+
+    it("leave a drive updated without saying it is encrypted, the earlier copy that holds them with them", async () => {
+      const { app, drive } = await setup();
+      await withVersion(app);
+      await build(app, request(drive, { driveEncrypted: true }));
+      // Updated as an encrypted drive, the earlier copy is kept as ever, and holds them too.
+      await build(app, request(drive, { driveEncrypted: true, replaceExisting: true }));
+      expect(earlierCopiesOn(drive)).toHaveLength(1);
+      expect(holdingTheWord(drive)).toHaveLength(2);
+
+      const update = request(drive, { replaceExisting: true });
+      const plan = (await app.api("POST", "/api/portable/plan", update)).body;
+      expect(plan.problems).toEqual([]);
+      expect(plan.earlierCopies).toMatchObject({ leftOff: ["earlier versions of pages"], removeByDefault: true });
+      expect(plan.warnings.join(" ")).toContain("This write leaves off the earlier versions of pages");
+
+      // Keeping the earlier copy would keep them on the drive: refused, and nothing on the drive is touched.
+      const keep = { ...update, earlierCopy: "keep" };
+      const keepPlan = (await app.api("POST", "/api/portable/plan", keep)).body;
+      expect(keepPlan.problems.join(" ")).toContain("it cannot be kept");
+      const refused = await app.api("POST", "/api/portable/build", keep);
+      expect(refused.status).toBe(409);
+      expect(earlierCopiesOn(drive)).toHaveLength(1);
+      expect(versionsOn(drive).rows).toEqual(["Grimblestock"]);
+
+      const job = await build(app, update);
+      expect(job.result.removedEarlier).toHaveLength(2);
+      expect(earlierCopiesOn(drive)).toEqual([]);
+      expect(versionsOn(drive)).toEqual({ rows: [], recorded: 0 });
+      expect(holdingTheWord(drive)).toEqual([]);
+      expect(manifestOf(drive).earlierVersions).toBe(false);
+      // Nothing is left to leave off: the next update keeps its earlier copy, as any other does.
+      const next = (await app.api("POST", "/api/portable/plan", update)).body;
+      expect(next.earlierCopies).toMatchObject({ leftOff: [], removeByDefault: false });
+    });
+
+    it("are remembered while an earlier copy may hold them, and come when a drive is later said to be encrypted", async () => {
+      const { app, drive } = await setup();
+      await withVersion(app);
+      await build(app, request(drive));
+      await build(app, request(drive, { driveEncrypted: true, replaceExisting: true }));
+      expect(versionsOn(drive)).toEqual({ rows: ["Grimblestock"], recorded: 1 });
+
+      // Home's versions are removed, and the drive written again as encrypted: its data holds none now, but the
+      // earlier copy kept beside it does, so the drive still counts as holding them.
+      app.ctx.sqlite.prepare("DELETE FROM note_versions").run();
+      await build(app, request(drive, { driveEncrypted: true, replaceExisting: true }));
+      expect(versionsOn(drive).rows).toEqual([]);
+      expect(holdingTheWord(drive)).not.toEqual([]);
+      expect(manifestOf(drive)).toMatchObject({ earlierVersions: true, contents: { versions: 0 } });
+
+      const job = await build(app, request(drive, { replaceExisting: true }));
+      expect(job.result.removedEarlier.length).toBeGreaterThan(0);
+      expect(holdingTheWord(drive)).toEqual([]);
     });
   });
 

@@ -19,7 +19,7 @@ installed and no internet needed.
   library/                   documents, collections and maps
 ```
 
-- **Always copied:** notes with attachments and tags and their earlier versions,
+- **Always copied:** notes with attachments and tags, as they are now,
   highlights on pages of reference collections (whether or not the collection is on the
   drive), map markers and tracks, settings,
   the search index (with vectors for search by meaning, if built), and your other
@@ -27,6 +27,9 @@ installed and no internet needed.
   progress, power plans, every household with its people (the drive screen names them), supplies, weather places and barometer readings, emergency
   plans, nuclear scenarios, reference layers, network devices, games, and PGP keys (a
   private key only in its passphrase-protected form).
+- **Only on a drive you say is encrypted:** the [earlier versions](notes-and-imports.md#earlier-versions)
+  of your pages. They hold words you have since deleted from a page, so on any other drive
+  they stay at home: see [earlier versions and encrypted drives](#earlier-versions-and-encrypted-drives).
 - **Your choice:** all documents or none (with their highlights; books from Calibre with their covers), contacts (on by default), the collections
   and maps you tick, the [routes](#routes-on-a-drive) you tick, and catalogue items, maps and place names not held at home, downloaded straight
   onto the drive ([getting things for the drive only](#getting-things-for-the-drive-only)).
@@ -43,9 +46,8 @@ installed and no internet needed.
   also records what every page, document, place and track was when written, so changes
   can be [brought back](#bringing-changes-back-from-a-drive) exactly.
 
-**A drive is not encrypted.** A page's earlier versions travel with it, so words since
-taken out of a page are on the drive too (**Storage → Earlier versions → Remove** at home
-first if that matters; an encrypted page keeps only encrypted versions). Turn **Contacts** off for a drive you will hand on: they are
+**Outpost does not encrypt a drive.** Anyone who holds it can read what is on it, unless
+you have encrypted the drive yourself (BitLocker, FileVault, LUKS, VeraCrypt). Turn **Contacts** off for a drive you will hand on: they are
 other people's details. Saved web pages travel with documents; they belong to their
 publishers, so think before passing them on. Outpost copies what you tick without
 checking licences, and a few catalogue entries may be kept but not passed on: see
@@ -55,6 +57,28 @@ If your backups are [protected with a passphrase](storage.md#protecting-backups-
 a drive carries the backup key wrapped under that passphrase, as every protected backup file
 does, so backups made from the drive are protected too. Choose a strong backup passphrase
 and do not use it anywhere else.
+
+### Earlier versions and encrypted drives
+
+A page's earlier versions hold what the page used to say, words you have since deleted
+among it. So a drive carries your pages as they are now, and their earlier versions stay
+at home, unless you turn on **This drive is encrypted** when you make or update it.
+
+- Outpost cannot tell whether a drive is encrypted, and does not encrypt it: it goes by
+  what you say, each time the drive is written. Left off (as it starts), no earlier
+  version is on the drive, in its database or anywhere else, and the last step says so.
+- Turned on, the earlier versions go with their pages, as they are at home (an encrypted
+  page keeps only encrypted versions). Anyone who can unlock the drive can read them.
+- **Updating a drive that carried them, without saying it is encrypted, takes them off.**
+  The [earlier copy](#updating-a-drive) of the drive's data still holds them, so it is
+  removed once the new copy is in place, with any earlier copies before it; the last step
+  says so before you write. Keeping the earlier copy is refused in that case. Bring back
+  what was written on the drive first.
+- Either way, a version saved **on the drive** while you work from it is the drive's own
+  and stays on it, and comes home with the drive's changes. Bringing changes back never
+  removes a version held at home, whether or not the drive carried any.
+- Pictures and files attached to pages travel with the notes as before, whichever version
+  uses them.
 
 ## Making a drive
 
@@ -68,13 +92,15 @@ first with `node scripts/build-app.mjs`.
    Outpost writes only there, and refuses a folder with other files, Outpost's own
    data, or one overlapping a storage location.
 2. **What to take.** The kinds of computer to start on, documents or not, contacts or
-   not, which collections and maps, and which routes. With contacts left off it says so: **plans are
+   not, whether [the drive is encrypted](#earlier-versions-and-encrypted-drives) (only then
+   do earlier versions of pages go; the step says in words which it will be), which collections and maps, and which routes. With contacts left off it says so: **plans are
    included as written, with any names and numbers typed into them** (a name or number in
    an emergency plan's own text travels with the plan).
 3. **Also get for this drive.** Catalogue items that are not held at home, grouped and
    sized as in Explore, and the maps and place names of countries and areas that are not: see
    [below](#getting-things-for-the-drive-only).
-4. **Check and write.** It shows what will be written, the free space and any warnings.
+4. **Check and write.** It shows what will be written (whether earlier versions of pages
+   go among it), the free space and any warnings.
 
 ### Getting things for the drive only
 
@@ -354,8 +380,11 @@ already there are not copied again; collections no longer included are left in
 
 That earlier copy still holds everything that was on the drive before, contacts and
 documents included. Before it starts, the update says so, and offers **Remove the earlier
-copy**: ticked when this write leaves off contacts or documents the drive carried, so
-that a drive written without them really is without them; unticked otherwise. Removing it
+copy**: ticked when this write leaves off contacts, documents or
+[earlier versions of pages](#earlier-versions-and-encrypted-drives) the drive carried, so
+that a drive written without them really is without them; unticked otherwise. (For
+earlier versions it cannot be unticked: the write is refused until it is ticked, or the
+drive is said to be encrypted.) Removing it
 also removes any earlier copies before it, and anything written on the drive and not yet
 brought back goes with them. The last step of the update lists the earlier copies on the
 drive, each with its date and **Remove**. Only folders by exactly that name, which Outpost
@@ -401,7 +430,8 @@ else changed. Only ever added to, never removed:
 - A highlight deleted on the drive **stays at home**; one deleted at home is not brought
   back.
 - Earlier versions saved on the drive are added to their page's history, also when you
-  keep home's text of a page. Pictures in an old version that are not at home show as
+  keep home's text of a page. None held at home is removed, also when the drive carried
+  none of them ([a drive not said to be encrypted](#earlier-versions-and-encrypted-drives)). Pictures in an old version that are not at home show as
   missing. An encrypted page takes only encrypted versions.
 - The record lists each highlight (not each version); **Undo this merge** takes back the
   highlights and versions it added and puts notes back, unless a note was changed since.
@@ -448,7 +478,9 @@ unplugged, looking again carries on.
 - From a drive, Outpost listens on `127.0.0.1` only, and writes nothing to the host
   computer.
 - **Anyone with the drive can read everything on it.** If that matters, use an encrypted
-  drive (BitLocker, FileVault, LUKS, VeraCrypt) and unlock it before starting.
+  drive (BitLocker, FileVault, LUKS, VeraCrypt) and unlock it before starting. Earlier
+  versions of pages go only on a drive you say is encrypted
+  ([above](#earlier-versions-and-encrypted-drives)).
 - A drive that comes home is read defensively and never written to
   ([security.md](security.md#bringing-a-drive-back)).
 

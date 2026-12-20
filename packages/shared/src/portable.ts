@@ -20,6 +20,12 @@ export interface PortableRequest {
   documents: "all" | "none";
   /** Contacts travel with the notes unless "none" is asked for. */
   contacts?: "all" | "none";
+  /**
+   * The person says the drive is encrypted (BitLocker, FileVault, LUKS, VeraCrypt): Outpost cannot tell. Only then
+   * do earlier versions of pages travel, which hold words since taken out of a page; left out or false, the drive
+   * carries pages as they are now.
+   */
+  driveEncrypted?: boolean;
   /** Routes held at home to take: the ids of their road networks. */
   roadNetworkIds?: string[];
   /** Also put the reader for reference collections (kiwix-serve) on the drive. */
@@ -29,8 +35,10 @@ export interface PortableRequest {
   /**
    * Updating a drive: whether Outpost's earlier copies of the drive's data (the
    * `data-before-update-…` folders, the one this update makes included) are removed once the
-   * new data is in place. Left out, they are removed when this write leaves off contacts or
-   * documents the drive carried (`PortablePlan.earlierCopies.removeByDefault`), kept otherwise.
+   * new data is in place. Left out, they are removed when this write leaves off contacts,
+   * documents or earlier versions of pages the drive carried
+   * (`PortablePlan.earlierCopies.removeByDefault`), kept otherwise. "keep" is refused when
+   * earlier versions are left off: they are never left on a drive not said to be encrypted.
    */
   earlierCopy?: "remove" | "keep";
   /**
@@ -286,8 +294,8 @@ export interface PortablePlan {
   /** For a drive being updated: the earlier copies on it, and what this write leaves off that the drive carries. */
   earlierCopies: {
     copies: PortableEarlierCopy[];
-    /** What the drive carries now that this write leaves off: "contacts", "documents". */
-    leftOff: Array<"contacts" | "documents">;
+    /** What the drive carries now that this write leaves off, in words that read in a sentence. */
+    leftOff: Array<"contacts" | "documents" | "earlier versions of pages">;
     removeByDefault: boolean;
   };
   /** Things that stop the drive being written. */

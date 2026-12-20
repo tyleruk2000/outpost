@@ -115,6 +115,54 @@ async function toFetchStep() {
 
 afterEach(() => vi.unstubAllGlobals());
 
+describe("earlier versions of pages", () => {
+  /** Goes on from the step that asks to the check step and gives what the plan was asked. */
+  const planned = async (server: ReturnType<typeof serve>) => {
+    await waitFor(() => expect(next()).toBeEnabled());
+    await userEvent.click(next());
+    await waitFor(() => expect(next()).toBeEnabled());
+    const before = server.plans.length;
+    await userEvent.click(next());
+    await waitFor(() => expect(server.plans.length).toBeGreaterThan(before));
+    return server.plans.at(-1);
+  };
+  const toContents = async () => {
+    await waitFor(() => expect(next()).toBeEnabled());
+    await userEvent.click(next());
+    return screen.findByRole("switch", { name: "This drive is encrypted" });
+  };
+
+  it("stay at home unless the person says the drive is encrypted, and the wizard says which", async () => {
+    const server = serve();
+    show();
+    const encrypted = await toContents();
+    expect(encrypted).not.toBeChecked();
+    expect(
+      screen.getByText(/Their earlier versions stay at home, so words you deleted from a page are not on the drive\./),
+    ).toBeInTheDocument();
+    expect((await planned(server))?.driveEncrypted).toBe(false);
+  });
+
+  it("go on a drive the person says is encrypted", async () => {
+    const server = serve();
+    show();
+    await userEvent.click(await toContents());
+    expect(screen.getByText(/Earlier versions of your pages go on the drive too/)).toBeInTheDocument();
+    expect((await planned(server))?.driveEncrypted).toBe(true);
+  });
+
+  it("are asked about again for another drive", async () => {
+    const server = serve();
+    show();
+    await userEvent.click(await toContents());
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Up one folder" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Other" }));
+    expect(await toContents()).not.toBeChecked();
+    expect((await planned(server))?.driveEncrypted).toBe(false);
+  });
+});
+
 describe("what an earlier write got for the drive", () => {
   it("cannot be skipped before it is known, and goes into the plan ticked", async () => {
     const server = serve({ hold: true });

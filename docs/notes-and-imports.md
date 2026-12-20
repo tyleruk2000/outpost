@@ -79,8 +79,9 @@ of each day. Tags, icon, cover and favourites are not versioned.
 **Clear earlier versions** under Storage erases them all. Encrypting a page erases its
 plain-text versions.
 
-Earlier versions travel with their pages onto a [portable drive](portable.md), and those
-saved on the drive come home with its changes.
+Earlier versions travel with their pages onto a [portable drive](portable.md#earlier-versions-and-encrypted-drives)
+only when you say the drive is encrypted; otherwise the drive has the pages as they are
+now. Those saved on a drive come home with its changes.
 
 ### Encrypted pages
 

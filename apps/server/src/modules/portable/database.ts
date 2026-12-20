@@ -6,7 +6,9 @@
  * drive's own library folder) and only the collections and documents that were chosen.
  * Machine-specific state (job and download history, the schedule of automatic backups)
  * is cleared, and so are conversations with a language model: a drive is made to be
- * handed on, and they are not part of the library.
+ * handed on, and they are not part of the library. Earlier versions of pages, which hold
+ * words since taken out of a page, are cleared too unless the person said the drive is
+ * encrypted.
  *
  * Last, the copy records what everything in it is at this moment (see
  * modules/merge/fingerprint.ts). When the drive comes home, that record is how Outpost
@@ -91,6 +93,11 @@ export interface DriveContents {
   /** False leaves the contacts off the drive. They travel unless that was asked for. */
   contacts?: boolean;
   /**
+   * True takes the earlier versions of pages. They hold words since taken out of a page, so they travel only on a
+   * drive the person said is encrypted (Outpost cannot tell); left out, the drive carries pages as they are now.
+   */
+  earlierVersions?: boolean;
+  /**
    * Catalogue entries and maps downloaded straight onto the drive (`fetch.ts`, `fetch-map.ts`), with where each is in
    * the drive's library now. Recorded as installed there, with their search entries; home
    * never had them.
@@ -103,7 +110,7 @@ export interface DriveContents {
 export function prepareDriveDatabase(
   file: string,
   contents: DriveContents,
-): { collections: number; documents: number; notes: number; contacts: number } {
+): { collections: number; documents: number; notes: number; contacts: number; versions: number } {
   const db = new Database(file);
   try {
     db.pragma("journal_mode = DELETE");
@@ -168,6 +175,10 @@ export function prepareDriveDatabase(
         db.exec("DELETE FROM search_entities WHERE kind = 'contact'; DELETE FROM contacts;");
       }
 
+      // Earlier versions of pages: the one place the rule is applied. Before the record of what the drive holds is
+      // written below, so that it names none; VACUUM at the end leaves no page of the file holding their words.
+      if (contents.earlierVersions !== true) db.exec("DELETE FROM note_versions");
+
       // Everything that remains lives in the drive's one location, at the same relative paths.
       db.exec("PRAGMA defer_foreign_keys = ON");
       db.prepare("UPDATE collections SET location_id = ?, status = 'installed', updated_at = ?").run(contents.locationId, now);
@@ -197,6 +208,7 @@ export function prepareDriveDatabase(
       documents: count("documents"),
       notes: count("notes"),
       contacts: count("contacts"),
+      versions: count("note_versions"),
     };
     db.exec("VACUUM");
     return summary;

@@ -62,7 +62,8 @@ interface World {
   travel(work: (away: BuiltApp, api: TestApp["api"]) => Promise<void>): Promise<void>;
 }
 
-async function makeWorld(): Promise<World> {
+/** `encrypted`: the drive is written as one said to be encrypted, so earlier versions of pages travel on it. */
+async function makeWorld(options: { encrypted?: boolean } = {}): Promise<World> {
   const bundle = tempDir("outpost-bundle-");
   cleanups.push(() => fs.rmSync(bundle, { recursive: true, force: true }));
   fs.mkdirSync(path.join(bundle, "server"), { recursive: true });
@@ -83,6 +84,7 @@ async function makeWorld(): Promise<World> {
       platforms: ["linux-x64"],
       collectionIds: [],
       documents: "all",
+      driveEncrypted: options.encrypted === true,
       replaceExisting: written,
     });
     expect(started.status, JSON.stringify(started.body)).toBe(200);
@@ -183,8 +185,8 @@ describe("what comes home with the pages and documents", () => {
     expect(decide(theirs("n", 500), undefined, { baseline: null, otherLibrary: true, writtenAt: null })).toBe("add");
   });
 
-  it("carries highlights and earlier versions onto a drive, brings back what was made there, and undoes it", async () => {
-    const world = await makeWorld();
+  it("carries highlights and earlier versions onto an encrypted drive, brings back what was made there, and undoes it", async () => {
+    const world = await makeWorld({ encrypted: true });
     const { home } = world;
     const { highlights } = home.ctx.services;
     const sql = home.ctx.sqlite;
@@ -301,6 +303,74 @@ describe("what comes home with the pages and documents", () => {
     expect(left.filter((id) => !homeVersions.includes(id)).length).toBeLessThan(versions.length - homeVersions.length);
     const textsLeft = left.map((id) => JSON.stringify(home.ctx.services.notes.versions.get(plan, id).content));
     expect(textsLeft.some((text) => text.includes("Zennorquay by dusk"))).toBe(false);
+  }, 120_000);
+
+  it("keeps home's earlier versions when a drive that carried none comes back, and adds those made on it", async () => {
+    const world = await makeWorld();
+    const { home } = world;
+    const { versions } = home.ctx.services.notes;
+    const plan = (await home.api("POST", "/api/notes", { title: "Passage plan", content: textDoc("Leave on the ebb. Grimblestock.") })).body
+      .note.id;
+    await home.api("PATCH", `/api/notes/${plan}`, { content: textDoc("Leave on the ebb.") });
+    const untouched = (await home.api("POST", "/api/notes", { title: "Stores", content: textDoc("Wobblethorpe biscuits.") })).body.note.id;
+    await home.api("PATCH", `/api/notes/${untouched}`, { content: textDoc("Biscuits.") });
+    const before = {
+      plan: versions.list(plan).map((version) => version.id),
+      untouched: versions.list(untouched).map((version) => version.id),
+    };
+    expect(before.plan).toHaveLength(1);
+    expect(before.untouched).toHaveLength(1);
+
+    await world.writeDrive();
+    // The drive is not said to be encrypted: it has the pages as they are now, and no earlier version or word of one.
+    const onDrive = new Database(path.join(world.drive, "data", "outpost.db"), { readonly: true });
+    try {
+      expect((onDrive.prepare("SELECT count(*) AS n FROM note_versions").get() as Json).n).toBe(0);
+      expect((onDrive.prepare("SELECT count(*) AS n FROM drive_baseline WHERE kind = 'version'").get() as Json).n).toBe(0);
+      expect((onDrive.prepare("SELECT count(*) AS n FROM notes").get() as Json).n).toBe(2);
+    } finally {
+      onDrive.close();
+    }
+    const holding: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (/grimblestock|wobblethorpe/i.test(fs.readFileSync(full).toString("latin1")))
+          holding.push(path.relative(world.drive, full));
+      }
+    };
+    walk(world.drive);
+    expect(holding).toEqual([]);
+
+    await world.travel(async (away, api) => {
+      expect(away.ctx.services.notes.versions.list(plan)).toEqual([]);
+      await api("PATCH", `/api/notes/${plan}`, { content: textDoc("Leave on the ebb. Zennorquay by dusk.") });
+      await api("PATCH", `/api/notes/${plan}`, { content: textDoc("Leave on the ebb. Zennorquay by dark.") });
+      expect(away.ctx.services.notes.versions.list(plan).length).toBeGreaterThan(0);
+    });
+
+    const ready = await preview(world);
+    expect(ready.state).toBe("ready");
+    expect(ready.analysis!.alongside!.versions).toBeGreaterThan(0);
+    const merged = await commit(world, ready);
+    expect(merged.state, merged.error ?? "").toBe("completed");
+
+    // Home's text is the drive's now; every version home had is still there, and those made on the drive beside them.
+    expect(JSON.stringify((await home.api("GET", `/api/notes/${plan}`)).body.note.content)).toContain("Zennorquay by dark");
+    const after = versions.list(plan).map((version) => version.id);
+    expect(after).toEqual(expect.arrayContaining(before.plan));
+    expect(after.length).toBeGreaterThan(before.plan.length);
+    expect(JSON.stringify(versions.get(plan, before.plan[0]!).content)).toContain("Grimblestock");
+    expect(versions.list(untouched).map((version) => version.id)).toEqual(before.untouched);
+    expect(JSON.stringify(versions.get(untouched, before.untouched[0]!).content)).toContain("Wobblethorpe");
+
+    // Undoing the merge takes back only what it added.
+    const undone = (await home.api("POST", `/api/merge/${merged.id}/undo`, {})).body.merge as MergeDto;
+    await home.ctx.jobs.whenIdle();
+    expect(undone.error ?? null).toBeNull();
+    expect(versions.list(plan).map((version) => version.id)).toEqual(expect.arrayContaining(before.plan));
+    expect(versions.list(untouched).map((version) => version.id)).toEqual(before.untouched);
   }, 120_000);
 
   it("reads a drive written before highlights were recorded by dates, and takes nothing a drive's database cannot back up", async () => {
