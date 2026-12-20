@@ -28,7 +28,7 @@ figure names the source it came from.
 | File | What it is |
 | --- | --- |
 | `scripts/fishing-species/curated/*.txt` | One line per species, written by hand: the common name, group, water, habitats, regions (with introduced ones marked), angling methods, baits, diet and the "about" text. |
-| `scripts/fishing-species/overrides.json` | Hand corrections, each with its reason: a Wikidata name when the scientific name used here is filed under another; a family where Wikidata gives two; a NOAA page found under another name; a figure dropped because the automatic reading took the wrong number (for example a size at maturity) or because it disagrees badly with other sources; and two figures read by hand from a source page, quoted. |
+| `scripts/fishing-species/overrides.json` | Hand corrections, each with its reason: a Wikidata name when the scientific name used here is filed under another; a family where Wikidata gives two; a NOAA page found under another name; a figure dropped because the automatic reading took the wrong number (for example a size at maturity) or because it disagrees badly with other sources; two figures read by hand from a source page, quoted; and another common name for three fish (`alsoCalled`). |
 | `scripts/fishing-species/wikipedia-figures.json` | The figures taken from Wikipedia, chosen by hand (see below): for each, the value, the unit and which size sentence of the recorded revision it was read from. |
 | `scripts/fishing-species/extract.json` | What `fetch` kept from each source: Wikidata item, labels, English names, IUCN status item, families and measurement statements; USGS species number, water type and fact-sheet "Size" line; NOAA page name, its "Quick Facts" length and weight text, and the page's own sentences about size and depth; the Fishes of Australia page number, its "Max Size", "Max weight" and "Depth" facts and its citation line; and for Wikipedia only the article title, revision id and date, and for each size sentence its figures and the names of the sources it cites, never its wording. Small enough to commit, so the table can be rebuilt and audited offline. |
 
@@ -98,6 +98,7 @@ size, and two look like errors on one side. This is why Wikipedia comes last in 
 | --- | --- |
 | `id` | The scientific name in lower case with a hyphen for the space. |
 | `name` | Written by hand: the usual English name in British usage (for example "Pike", not "Northern pike"; "Coalfish", not "Pollock"). Checked against Wikidata's English labels and common names. Where a fish is better known by a local name (kahawai, snoek, roman), that name is used and the about text gives the others. |
+| `alsoCalled` | Optional, written by hand in `overrides.json` with its reason: another common name as accepted as the one that leads, shown as "Also called" in the catch log and on the fish's page. Three fish have one (see "The check of December 2026"); the name that leads is the one the fish's article in the ledger uses first. |
 | `scientific` | Written by hand and checked: each name must find a Wikidata item of rank species whose taxon name (P225) matches. *Opsariichthys platypus* is filed in Wikidata as *Zacco platypus* (see `overrides.json`). |
 | `family` | Wikidata: the nearest ancestor of rank family. Where Wikidata gives two (an older and a newer arrangement for *Chondrostoma* and *Girella*), `overrides.json` picks one of them. |
 | `group` | Written by hand: a plain-word grouping for the catch log, not a classification. |
@@ -140,11 +141,16 @@ water 420 species, regions 374, habitats 374, diet 376, about 434, methods 62, b
 
 What it does not show. An English Wikipedia article is a secondary source of uneven quality, and it
 was the only text read for most fish: "checked" means "agrees with that article", not "proven".
-Methods and baits remain this project's judgement for most species. Three fish are left for a
-decision because the source and the entry disagree about which species the name covers: the inconnu
+Methods and baits remain this project's judgement for most species. For three fish the source and
+the entry disagree about which species the name covers: the inconnu
 (*Stenodus leucichthys*; the article keeps that name for the Caspian fish and calls the Arctic one
 *Stenodus nelma*), the eastern Pacific bonito (*Sarda chiliensis*; the article gives the fish of
-California and Mexico to *Sarda lineolata*) and the yellowtail amberjack (*Seriola lalandi*). Adding
+California and Mexico to *Sarda lineolata*) and the yellowtail amberjack (*Seriola lalandi*). The
+three also go by two common names each. Decided on 20 December 2026: each leads with the common name
+its article in the ledger uses first (inconnu, eastern Pacific bonito, yellowtail amberjack), and the
+other is shown beside it as "also called" (sheefish, Pacific bonito, yellowtail kingfish; the articles
+were read again that day at the ledger's revisions, and "Pacific Bonito" is Wikidata's English common
+name, the article giving one name only). Scientific names, ids and regions are as they were. Adding
 fresh water to four sea fish that enter rivers (yellowfin bream, thick-lipped grey mullet, fourfinger
 threadfin and grey snapper) also gave them the `parasites` note, by its rule.
 

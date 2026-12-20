@@ -187,6 +187,9 @@ export const CatchLog = memo(function CatchLog({ data, log, onAskReset }: { data
                   </span>
                   <span className="grid min-w-0 gap-0.5">
                     <span className={entry ? "font-medium text-ink" : "font-medium text-ink-muted"}>{species.name}</span>
+                    {species.alsoCalled.length > 0 ? (
+                      <span className="text-small text-ink-muted">Also called {species.alsoCalled.join(" or ")}</span>
+                    ) : null}
                     <span className="tabular text-small text-ink">
                       {entry ? `Caught ${formatNumber(entry.caught)}${bestWords(entry) ? ` · ${bestWords(entry)}` : ""}` : "Not yet caught"}
                     </span>
@@ -325,7 +328,16 @@ function SpeciesPage({ data, species, entry }: { data: FishData; species: Specie
   if (species.baits.length > 0) facts.push(["Takes", capital(listWords(species.baits))]);
   facts.push(["Family", species.family]);
   return (
-    <DialogContent title={species.name} description={<i>{species.scientific}</i>} size="lg">
+    <DialogContent
+      title={species.name}
+      description={
+        <>
+          {species.alsoCalled.length > 0 ? `Also called ${species.alsoCalled.join(" or ")}. ` : null}
+          <i>{species.scientific}</i>
+        </>
+      }
+      size="lg"
+    >
       <DialogBody className="grid gap-4">
         <p className="font-title text-[1.0625rem] leading-[1.72] text-ink">{species.about}</p>
         {species.status ? (

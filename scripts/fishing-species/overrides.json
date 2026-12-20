@@ -58,5 +58,17 @@
   "Galeocerdo cuvier": {
     "dropFoaSize": true,
     "why": "Fishes of Australia gives 740 cm, well above the largest sizes other sources report; left out as doubtful"
+  },
+  "Stenodus leucichthys": {
+    "alsoCalled": ["sheefish"],
+    "why": "the article the ledger cites (English Wikipedia \"Stenodus leucichthys\", revision 1390661322) names it \"the inconnu, sheefish\": inconnu leads, as there; Wikidata's English common names give Sheefish too"
+  },
+  "Sarda chiliensis": {
+    "alsoCalled": ["Pacific bonito"],
+    "why": "the article the ledger cites (English Wikipedia \"Sarda chiliensis\", revision 1342523040) names it \"the eastern Pacific bonito\", which leads; Pacific Bonito is the English common name Wikidata gives (P1843)"
+  },
+  "Seriola lalandi": {
+    "alsoCalled": ["yellowtail kingfish"],
+    "why": "the article the ledger cites (English Wikipedia \"Yellowtail amberjack\", revision 1379070031) opens \"yellowtail amberjack, yellowtail kingfish\": the first leads, as there"
   }
 }

@@ -60,6 +60,8 @@ export function sourcesOf(species: Species, field: string): string[] {
 export interface Species {
   id: string;
   name: string;
+  /** Other common names the fish goes by, shown as "Also called"; empty for most. */
+  alsoCalled: string[];
   scientific: string;
   family: string;
   group: string;
@@ -214,6 +216,7 @@ function readSpecies(raw: unknown): Species | null {
   return {
     id,
     name,
+    alsoCalled: words(raw.alsoCalled).filter((each) => each.trim() !== "" && each.toLowerCase() !== name.toLowerCase()),
     scientific: text(raw.scientific) ?? "",
     family: text(raw.family) ?? "",
     group: text(raw.group) ?? "other fish",

@@ -13,7 +13,8 @@
  *   curated/*.txt   one species per line, written by hand: names, group, water, habitats, regions,
  *                   methods, baits, diet and the "about" text (see the header of 01-fresh-europe.txt)
  *   overrides.json  per species: the Wikidata item when the scientific name does not find it, a NOAA
- *                   page, a family, or a figure to drop because the parse was wrong
+ *                   page, a family, a figure to drop because the parse was wrong, or another common
+ *                   name the fish goes by (`alsoCalled`; the curated name leads)
  *   extract.json    what fetch kept from each source, as published (text and numbers before conversion)
  *
  * Sources and their licences are in apps/web/src/features/games/fishing/data/SOURCES.md:
@@ -834,6 +835,8 @@ function build() {
     return {
       id: slug(each.scientific),
       name: each.name,
+      // Other common names, for the few fish that have one as accepted as the name that leads.
+      ...(Array.isArray(override.alsoCalled) && override.alsoCalled.length > 0 ? { alsoCalled: override.alsoCalled } : {}),
       scientific: each.scientific,
       family,
       group: each.group,

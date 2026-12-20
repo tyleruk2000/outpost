@@ -81,6 +81,8 @@ const Species = z
   .object({
     id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
     name: z.string().min(2),
+    // Optional: other common names, only where a fish has one as accepted as the name that leads.
+    alsoCalled: z.array(z.string().min(2)).min(1).refine(unique, "has a repeated value").optional(),
     scientific: z.string().regex(/^[A-Z][a-z]+ [a-z]+$/),
     family: z.string().regex(/^[A-Z][a-z]+idae$/),
     group: z.enum(GROUPS),
@@ -176,6 +178,18 @@ describe("species.json", () => {
     expect(parsed.length).toBeGreaterThanOrEqual(400);
     expect(unique(parsed.map((each) => each.id))).toBe(true);
     expect(unique(parsed.map((each) => each.scientific))).toBe(true);
+  });
+
+  it("gives another common name only to the three fish that have one, and leads with the cited source's", () => {
+    // Decided on 20 December 2026: the name the fish's cited article leads with comes first (SOURCES.md).
+    const named = parsed.filter((each) => each.alsoCalled).map((each) => [each.scientific, each.name, each.alsoCalled]);
+    expect(named).toEqual([
+      ["Sarda chiliensis", "Eastern Pacific bonito", ["Pacific bonito"]],
+      ["Stenodus leucichthys", "Inconnu", ["sheefish"]],
+      ["Seriola lalandi", "Yellowtail amberjack", ["yellowtail kingfish"]],
+    ]);
+    // Said once: the page gives the other name beside the first, so the about text does not repeat it word for word.
+    for (const each of parsed) for (const other of each.alsoCalled ?? []) expect(each.about, each.id).not.toContain(`also called ${other}`);
   });
 
   it("makes each id the slug of the scientific name", () => {

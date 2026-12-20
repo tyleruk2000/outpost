@@ -219,6 +219,19 @@ describe("Fishing", () => {
     expect(screen.getByText(`1 of ${species.length} kinds caught, 2 fish in all.`)).toBeInTheDocument();
   });
 
+  it("gives a fish's other common name in the list and on its page", async () => {
+    await show();
+    showAll();
+    const row = within(log()).getByRole("button", { name: /^Inconnu/ });
+    expect(row).toHaveTextContent("Also called sheefish");
+    fireEvent.click(row);
+    const page = screen.getByRole("dialog", { name: "Inconnu" });
+    expect(page).toHaveTextContent("Also called sheefish. Stenodus leucichthys");
+    fireEvent.keyDown(page, { key: "Escape" });
+    // A fish with one name says nothing more.
+    expect(within(log()).getByRole("button", { name: /^Barramundi/ })).not.toHaveTextContent("Also called");
+  });
+
   it("says where each figure on a fish's page comes from, as about, and credits its sources", async () => {
     await show();
     showAll();
