@@ -571,6 +571,9 @@ describe.skipIf(!home)(`a live exchange with ${gpgVersion ?? "gpg (not installed
       [
         "--homedir",
         home!,
+        "--no-tty",
+        "--command-fd",
+        "0",
         "--yes",
         "--pinentry-mode",
         "loopback",
@@ -579,7 +582,8 @@ describe.skipIf(!home)(`a live exchange with ${gpgVersion ?? "gpg (not installed
         "--import",
         path.join(work, "alice-private.asc"),
       ],
-      { stdio: ["pipe", "pipe", "pipe"] },
+      // Newer gpg asks whether to rewrite the key's preferences (it lacks two of the digests named): no.
+      { input: "n\n", stdio: ["pipe", "pipe", "pipe"] },
     );
     const listed = gpg(["--list-secret-keys", "--with-colons", alice.fingerprint]).toString();
     expect(listed.toLowerCase()).toContain(alice.fingerprint);
