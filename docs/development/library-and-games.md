@@ -46,6 +46,27 @@ Routes are in [api.md](../api.md). This page holds what the guides leave out.
 - Markdown, HTML and text are converted in a child process (4 MB input, one minute, 1 GB).
 - Replace needs `replaceConfirmed`. Upload size: `OUTPOST_MAX_UPLOAD_MB`.
 
+## Highlights
+
+- Documents: `document_highlights`, `apps/server/src/modules/highlights/index.ts`,
+  `apps/web/src/features/library/highlights/` (a text quote: `exact`, `prefix`, `suffix`;
+  found again by `quote.ts`, painted with the CSS Custom Highlight API).
+- Archive pages: `reference_highlights`, keyed by `archiveKey` (the archive's name without
+  its date, as learning progress) and the page's path; `modules/highlights/reference.ts`.
+  No foreign key to `collections`: they outlive the archive. `collections.changed` writes
+  their search entries again (the archive's title is in them).
+- The reader cannot look into its sandboxed frame, so the text work is done in the page by
+  `READER_MARKS_SCRIPT` (`packages/shared/src/reader-marks.ts`, added by the Kiwix proxy
+  after `BRIDGE`): `outpost:selection` up, `outpost:marks` down (the only message a page
+  takes; from `parent` at the page's own origin, for its own path), `outpost:marked` up
+  with the ids found and missing. The reader's side is
+  `apps/web/src/features/reader/page-highlights.tsx`. The script is ES5 text in the shared
+  package so that the web tests run it in jsdom (`page-highlights.test.tsx`) and the
+  server tests in `node:vm` (`highlights-reference.test.ts`).
+- One address for either kind, `/library/highlights/:id` (`highlight-page.tsx`), which is
+  what search entries and pages in Notes hold: it leads to the document, or to the page in
+  whichever copy of the archive is installed.
+
 ## Audiobooks
 
 - Tags and running times: `apps/server/src/modules/documents/audio-tags.ts` (ID3 1 to

@@ -320,6 +320,29 @@ links, and when a video ended, only to a window at the page's own origin; it lis
 nothing, and the reader takes a report only from the frame it made (whose origin is
 `null`), checks every field and acts only on a press.
 
+**Highlights on archive pages.** A second script of Outpost's follows the first. It reports
+the words selected on the page, with 48 characters either side, to the reader in the same
+way; and it is the one thing Outpost puts on a page that **takes a message**: the passages
+to mark on that page. It takes it only from the window that frames the page, only when
+that window is at the page's own address (Outpost's reader), only for the page it is, and
+does nothing with it but find the words and paint them (the CSS Custom Highlight API and
+one `<style>`; nothing is evaluated and the page's text is not changed). The sandbox and
+the policy are exactly as before. What this changes:
+
+- **An archive's own scripts can learn which passages of the page on show the household
+  marked**: the reader hands the page each highlight's id, words and the words either
+  side, for that page only. Never a note, and nothing of other pages, other archives or
+  documents. The frame has no origin to address, so the reader sends this to whatever is
+  in its frame once that has reported being a page of the archive; a hostile archive that
+  sent its frame elsewhere could have that page ask for the same. An archive's scripts
+  cannot reach the internet by a request (the policy), though like any page they can open
+  a link in a new tab.
+- **A page can lie about what is selected**, so the words of a highlight are whatever the
+  page said: kept as plain text (control characters removed, 4,000 characters), shown as
+  text, saved only when a person presses **Highlight** and then **Save highlight** with
+  the words in front of them.
+- Highlights are in the database, backups and portable drives, and in search.
+
 **Archives that are small web apps.** A sandboxed page (origin `null`) is refused its own
 archive's module scripts, fonts and data unless the server allows them. Allowing that at
 the plain address would let any site read the library, so the reader frames pages at

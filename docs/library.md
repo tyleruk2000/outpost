@@ -66,8 +66,37 @@ note if you like, and **Save highlight**. The document's file is never changed.
 - **Copy all to a page in Notes** makes a page of quotes with notes and links back.
 
 A highlight whose words are no longer in the file stays listed but is not marked. Not
-available on reference archives, plain text, HTML or pictures. Browsers without the CSS
+available on plain text, HTML or pictures. Browsers without the CSS
 Custom Highlight API list highlights but cannot mark them.
+
+### On pages of reference collections
+
+On a page of Wikipedia or another reference collection, select words and press
+**Highlight** at the foot of the page, add a note if you like, and **Save highlight**.
+The collection's file is never changed.
+
+- **Highlights** (the pen in the reader's bar, with the number on this page) lists this
+  page's highlights and those on other pages of the collection; press one to go to it.
+  **Edit note**, **Delete highlight** and **Copy this collection's highlights to a page in
+  Notes** are there too.
+- Search finds them by their words or notes, beside documents' highlights.
+- They are kept for the household under the collection's name, not its date, so
+  **updating a collection keeps them**, and so does removing it and adding it again. While
+  it is not installed they are still found by search and shown with their notes, with why
+  the page cannot be opened.
+- A passage is found again by its words and the words either side. After an update:
+  if the words are still on the page, anywhere on it, it is marked (where the same words
+  come twice, the one whose surroundings match best); if the words were rewritten, or
+  the passage moved to another page, or the page is gone, the highlight **stays listed
+  with its words and note but is not marked**, and the list says so. Outpost does not
+  look for it on other pages.
+- Up to 4,000 characters a highlight and 500 highlights a page. Words a page keeps hidden
+  until a press (a folded section) can be marked only while shown. Not available in a
+  collection's PDFs and EPUBs opened from the reader, or in a collection shown as a list
+  of documents.
+
+What a collection's page can learn of this is in
+[security.md](security.md#reference-zim-content).
 
 ## Audiobooks
 
