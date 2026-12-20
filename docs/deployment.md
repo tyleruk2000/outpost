@@ -450,6 +450,9 @@ docker compose logs -f kiwix
 One JSON object per line; set `OUTPOST_LOG_LEVEL` in the `environment:` block of
 `compose.yaml`. A request is logged by its route, without what was searched for
 ([what the log holds](security.md#what-the-log-holds)).
+Map tiles, the health probe and the events stream are logged only at `debug`, unless one
+failed or took a second or more: they were most of the log, and say little. Docker keeps three files of 10 MB for each container (`logging:` in `compose.yaml`),
+so the log cannot fill the disk.
 
 ## Stopping and removing
 

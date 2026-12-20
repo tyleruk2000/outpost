@@ -13,12 +13,23 @@
 
 name: outpost
 
+# Docker keeps what each container prints in a file that otherwise only grows, on the same
+# disk as everything else (on a Raspberry Pi, the SD card). Three files of 10 MB each, the
+# oldest dropped; `docker compose logs` shows what those hold. It takes effect when a
+# container is next made (`docker compose up -d`).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   outpost:
     image: ${OUTPOST_IMAGE:-outpost:local}
     build: .
     restart: unless-stopped
     init: true
+    logging: *logging
     environment:
       # The server's time zone: when scheduled backups run, and the local times and dates the
       # server itself writes (see TZ in .env.example). Backup file names and logs stay UTC.
@@ -92,6 +103,7 @@ services:
     image: ghcr.io/kiwix/kiwix-serve:3.8.2@sha256:e478554a9920412eeb5ce1d73f24e4b28445ebed233187cdd03c623c32be46a5
     restart: unless-stopped
     init: true
+    logging: *logging
     command: ["--library", "--monitorLibrary", "--nodatealiases", "/kiwix/library.xml"]
     depends_on:
       outpost:
@@ -126,6 +138,7 @@ services:
     build: docker/valhalla
     restart: unless-stopped
     init: true
+    logging: *logging
     environment:
       VALHALLA_BUILD_THREADS: ${VALHALLA_BUILD_THREADS:-2}
       VALHALLA_SERVE_THREADS: ${VALHALLA_SERVE_THREADS:-2}

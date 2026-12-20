@@ -6,7 +6,7 @@ import { setMaxListeners } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import fastifyStatic from "@fastify/static";
-import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest, LogController } from "fastify";
 import { ZodError } from "zod";
 import type { Config } from "./config.ts";
 import { registerJsonCompression } from "./core/compress.ts";
@@ -90,6 +90,52 @@ export function serializeRequest(request: FastifyRequest): Record<string, unknow
   };
 }
 
+/** A request that took this long is logged at the default level whatever it was for. */
+const SLOW_REQUEST_MS = 1000;
+
+/**
+ * Whether a route is one asked many times over with nothing in it to tell one request from
+ * the next: a map moved across the screen asks for dozens of tiles, and every open tab asks
+ * after the server's health and holds the events stream open. At the default level these
+ * were most of the log, and the log is written to an SD card.
+ *
+ * The web app's own files (the route "/*", the map's fonts among them) are not counted: a
+ * browser keeps them, so they are asked for once, and a request there that finds no file is
+ * handed on to another route before it is answered, so the two lines could not be told to
+ * be of one kind.
+ */
+function quietRoute(route: string | undefined): boolean {
+  // Map tiles of every kind end this way.
+  return route === "/api/health" || route === "/api/events" || (route?.endsWith("/:z/:x/:file") ?? false);
+}
+
+/** Whether a finished request is logged only at `debug`: one to a quiet route that was answered, and in good time. */
+export function quietRequest(route: string | undefined, statusCode: number, elapsedMs: number): boolean {
+  return quietRoute(route) && statusCode < 400 && elapsedMs < SLOW_REQUEST_MS;
+}
+
+/**
+ * What is logged of each request: Fastify's two lines, one when it arrives and one when it
+ * is answered, except to a quiet route. There the arrival is logged at `debug`, and so is
+ * the answer unless the request failed or was slow; that one is logged like any other, and
+ * says what was asked as well, its arrival not having been.
+ */
+class RequestLog extends LogController {
+  override incomingRequest(request: FastifyRequest, reply: FastifyReply): void {
+    if (quietRoute(request.routeOptions?.url)) request.log.debug({ req: request }, "incoming request");
+    else super.incomingRequest(request, reply);
+  }
+
+  override requestCompleted(error: Error | null | undefined, request: FastifyRequest, reply: FastifyReply): void {
+    const route = request.routeOptions?.url;
+    const fields = { req: request, res: reply, responseTime: reply.elapsedTime };
+    if (!quietRoute(route)) super.requestCompleted(error, request, reply);
+    else if (error) reply.log.error({ ...fields, err: error }, "request errored");
+    else if (quietRequest(route, reply.statusCode, reply.elapsedTime)) reply.log.debug(fields, "request completed");
+    else reply.log.info(fields, "request completed");
+  }
+}
+
 export interface BuiltApp {
   app: FastifyInstance;
   ctx: AppContext;
@@ -136,6 +182,7 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
               ? { transport: { target: "pino-pretty", options: { translateTime: "HH:MM:ss", ignore: "pid,hostname" } } }
               : {}),
           },
+    logController: new RequestLog(),
     bodyLimit: 20 * 1024 * 1024,
     // Behind a reverse proxy, client addresses come from X-Forwarded-For only when asked.
     trustProxy: false,
@@ -192,7 +239,7 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
       const code = status === 413 ? "too_large" : status === 404 ? "not_found" : "bad_request";
       return reply.status(status).send({ error: { code, message: (error as Error).message } });
     }
-    request.log.error({ err: error }, "unhandled error");
+    request.log.error({ err: error, req: request }, "unhandled error");
     return reply.status(500).send({ error: { code: "internal", message: "Something went wrong on the server. The log has the details." } });
   });
 
