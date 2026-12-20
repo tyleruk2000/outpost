@@ -20,10 +20,11 @@
  * a line saying why there is no map and how to get one.
  */
 import type { Bbox, InstalledRegion, MapSources, MarkerDto, ScenarioLetter } from "@outpost/shared";
+import type { FeatureCollection } from "@/features/maps/lib/feature-collection";
 import { FALLBACK_THEME } from "@/features/maps/lib/palette";
 import { buildStyle } from "@/features/maps/lib/style";
 import type { StyleSpecification } from "@/features/maps/lib/style-types";
-import { type FeatureCollection, markersData, overlayLayers } from "@/features/maps/map/overlays";
+import { markersData, overlayLayers } from "@/features/maps/map/overlays";
 import { creditsFor } from "@/features/maps/map-footer";
 import { mapCoverage, readable } from "@/features/maps/print/coverage";
 import { printedCredits } from "@/features/maps/print/credits";

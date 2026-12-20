@@ -32,6 +32,7 @@ import {
   moveBoxHandle,
 } from "../lib/box-handles";
 import { CONTOUR_PROTOCOL } from "../lib/contours";
+import { EMPTY, type FeatureCollection } from "../lib/feature-collection";
 import { type BoxResult, boxFromCorners, type LatLon, wrapLongitude } from "../lib/geo";
 import { arrowNudge } from "../lib/nudge";
 import { midpoints } from "../lib/route-edit";
@@ -43,8 +44,6 @@ import {
   boxData,
   type DrawState,
   drawData,
-  EMPTY,
-  type FeatureCollection,
   middleMinZoom,
   OVERLAY_LAYERS,
   type OverlaySource,

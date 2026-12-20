@@ -6,8 +6,8 @@
 import { useEffect } from "react";
 import { useStoredState } from "../hooks";
 import type { MapEngine } from "../map/engine";
-import { EMPTY, type FeatureCollection } from "../map/overlays";
 import { UTM_SOURCE, utmGrid } from "../print/utm-grid";
+import { EMPTY, type FeatureCollection } from "./feature-collection";
 import { readStored } from "./view";
 
 const KEY = "outpost.maps.utmGrid";

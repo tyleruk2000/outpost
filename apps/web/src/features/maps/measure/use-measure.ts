@@ -4,10 +4,11 @@
  * map adds one; so do Enter on the map and "Add the centre", at the cross.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { EMPTY } from "../lib/feature-collection";
 import type { LatLon } from "../lib/geo";
 import { type Measurement, measure } from "../lib/measure";
 import type { MapEngine } from "../map/engine";
-import { EMPTY, measureData } from "../map/overlays";
+import { measureData } from "../map/overlays";
 
 export interface Measure {
   points: LatLon[];

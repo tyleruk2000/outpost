@@ -5,8 +5,8 @@
  * to hold its own name. Pure, so it can be tested without a map.
  */
 import { type Bbox, LOCATOR_CELLS, type LocatorLength, toMaidenhead } from "@outpost/shared";
+import type { FeatureCollection } from "../lib/feature-collection";
 import { MAX_LATITUDE, wrapLongitude } from "../lib/geo";
-import type { FeatureCollection } from "../map/overlays";
 
 /**
  * The zoom from which each size of cell is drawn. Fields are drawn from as far out as

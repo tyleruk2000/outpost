@@ -35,9 +35,10 @@
  *
  * Pure, so it can be tested without a map.
  */
+
+import type { FeatureCollection } from "../lib/feature-collection";
 import type { LatLon } from "../lib/geo";
 import { SUNRISE_ALTITUDE, solarPosition } from "../lib/sun";
-import type { FeatureCollection } from "../map/overlays";
 
 const DEG = Math.PI / 180;
 const DAY = 86_400_000;

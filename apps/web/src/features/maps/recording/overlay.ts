@@ -3,9 +3,10 @@
  * while it is live. Kept apart from saved routes, which are drawn in their own colours:
  * this line is ink, and the dot is the lamp, which in Outpost means "alive right now".
  */
+
+import type { FeatureCollection } from "../lib/feature-collection";
 import type { MapTheme } from "../lib/style";
 import type { LayerSpecification } from "../lib/style-types";
-import type { FeatureCollection } from "../map/overlays";
 
 export const RECORDING_SOURCE = "o-recording";
 

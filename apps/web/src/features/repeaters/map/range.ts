@@ -37,9 +37,9 @@ import {
   type SightRange,
   typicalRangeMeters,
 } from "@outpost/shared";
+import type { FeatureCollection } from "@/features/maps/lib/feature-collection";
 import { MAP_FONTS, type MapTheme } from "@/features/maps/lib/style";
 import type { LayerSpecification } from "@/features/maps/lib/style-types";
-import type { FeatureCollection } from "@/features/maps/map/overlays";
 import { paintShade, rgbOf, type ShadePicture } from "@/features/maps/map/shades";
 import { formatHeight as formatFineHeight } from "@/lib/heights";
 import { formatNumber } from "@/lib/utils";

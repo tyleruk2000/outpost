@@ -5,8 +5,8 @@
  */
 import { type ReactNode, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { EMPTY } from "@/features/maps/lib/feature-collection";
 import type { MapEngine } from "@/features/maps/map/engine";
-import { EMPTY } from "@/features/maps/map/overlays";
 import { MapCard } from "@/features/maps/map-chrome";
 import { readPref } from "@/features/tools/kit/device-pref";
 import { CELNAV_SOURCE, celnavData } from "./map-layers";

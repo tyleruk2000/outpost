@@ -6,10 +6,10 @@
  * give way to the map's own, so switching them on never buries the map.
  */
 import { formatMHz, type RepeaterOverlayResponse } from "@outpost/shared";
+import type { FeatureCollection } from "@/features/maps/lib/feature-collection";
 import { circleRing } from "@/features/maps/lib/geo";
 import { MAP_FONTS, type MapTheme } from "@/features/maps/lib/style";
 import type { LayerSpecification } from "@/features/maps/lib/style-types";
-import type { FeatureCollection } from "@/features/maps/map/overlays";
 import { formatNumber } from "@/lib/utils";
 import { bandShape } from "./band-shapes";
 

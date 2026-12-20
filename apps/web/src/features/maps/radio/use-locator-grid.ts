@@ -1,9 +1,9 @@
 /** The Maidenhead grid on the map: whether it is switched on (remembered in this browser), and keeping it drawn for the view. */
 import { useEffect } from "react";
 import { useStoredState } from "../hooks";
+import { EMPTY } from "../lib/feature-collection";
 import { readStored } from "../lib/view";
 import type { MapEngine } from "../map/engine";
-import { EMPTY } from "../map/overlays";
 import { locatorGrid } from "./locator-grid";
 
 const KEY = "outpost.maps.locatorGrid";

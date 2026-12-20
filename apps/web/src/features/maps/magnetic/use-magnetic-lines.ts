@@ -1,8 +1,8 @@
 /** Magnetic north lines on the map: whether they are switched on (remembered in this browser, off at first), and keeping them drawn for the view. */
 import { useEffect } from "react";
 import { useStoredState } from "../hooks";
+import { EMPTY } from "../lib/feature-collection";
 import type { MapEngine } from "../map/engine";
-import { EMPTY } from "../map/overlays";
 import { declinationAt, magneticLines } from "./lines";
 
 const KEY = "outpost.maps.magneticLines";

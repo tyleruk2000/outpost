@@ -80,6 +80,7 @@ import { KeepBar, KeepSheet } from "./keep/keep-task";
 import { useKeepMap } from "./keep/use-keep-map";
 import { type ContourReach, contourReach, contoursSupported } from "./lib/contours";
 import { formatPosition, isReadoutFormat, type ReadoutFormat } from "./lib/coords";
+import { EMPTY } from "./lib/feature-collection";
 import { formatDistance, type LatLon } from "./lib/geo";
 import { isMapFile } from "./lib/map-files";
 import {
@@ -102,7 +103,7 @@ import { useUtmGrid } from "./lib/use-utm-grid";
 import { type CameraView, DEFAULT_VIEW, isCameraView, parseView, readStored, STORAGE_KEYS, withView, writeStored } from "./lib/view";
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
 import type { MapEngine, MapHit } from "./map/engine";
-import { coverageData, EMPTY, locationData, markersData, pointData, tracksData } from "./map/overlays";
+import { coverageData, locationData, markersData, pointData, tracksData } from "./map/overlays";
 import { CONTOUR_NOTES, ContextMenu, DrawCard, MapCard, MeasureCard, MoveCard, mapTools, PinCard, type Tool } from "./map-chrome";
 import { creditsFor, MapFooter } from "./map-footer";
 import { type ClearSpace, MapFurniture } from "./map-furniture";

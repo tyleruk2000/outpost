@@ -12,8 +12,8 @@ import { type HeardSourceId, type HeardStation, type MeshPosition, RECEIVER_KIND
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useStoredState } from "@/features/maps/hooks";
+import { EMPTY, type FeatureCollection } from "@/features/maps/lib/feature-collection";
 import type { MapEngine } from "@/features/maps/map/engine";
-import { EMPTY, type FeatureCollection } from "@/features/maps/map/overlays";
 import { radioName } from "@/features/mesh/map";
 import { usePageVisible } from "@/lib/page-visible";
 import { HeardCard, type HeardTools } from "./card";

@@ -15,6 +15,7 @@ import { repeaterLayers } from "@/features/repeaters/map/layers";
 import { rangeLayers } from "@/features/repeaters/map/range";
 import { satelliteLayers } from "@/features/satellites/map";
 import { greyLineLineLayers, greyLineShadeLayers } from "../grey-line/layers";
+import { EMPTY, type FeatureCollection } from "../lib/feature-collection";
 import { bboxRing, circleRing, formatDistance, type LatLon, metersPerPixel } from "../lib/geo";
 import { measure } from "../lib/measure";
 import { MAGNETIC_HEX, MARKER_HEX } from "../lib/palette";
@@ -90,18 +91,6 @@ export const OVERLAY_LAYERS = {
   drawPointsSmall: "o-draw-points-small",
   drawMiddles: "o-draw-middles",
 } as const;
-
-export interface FeatureCollection {
-  type: "FeatureCollection";
-  features: Array<{
-    type: "Feature";
-    id?: number;
-    properties: Record<string, string | number | boolean | null>;
-    geometry: { type: string; coordinates: unknown };
-  }>;
-}
-
-export const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
 
 const colorOf = (name: string) => MARKER_HEX[name as keyof typeof MARKER_HEX] ?? MARKER_HEX.teal;
 

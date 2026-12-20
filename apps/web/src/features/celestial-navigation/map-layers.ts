@@ -1,8 +1,8 @@
 /** Lines of position, the fix and its error ellipse from Celestial navigation, as map data and the layers that draw them. */
 import { offset } from "@outpost/shared/sky";
+import type { FeatureCollection } from "@/features/maps/lib/feature-collection";
 import { MAP_FONTS, type MapTheme } from "@/features/maps/lib/style";
 import type { LayerSpecification } from "@/features/maps/lib/style-types";
-import type { FeatureCollection } from "@/features/maps/map/overlays";
 import type { CelnavPlot } from "./sights";
 
 export const CELNAV_SOURCE = "o-celnav";

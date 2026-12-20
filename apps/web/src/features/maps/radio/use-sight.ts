@@ -11,9 +11,9 @@
 import { analyseSight, greatCirclePoint, type MarkerDto, type SightResult, type SightSample, sightSamples } from "@outpost/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStoredState } from "../hooks";
+import { EMPTY } from "../lib/feature-collection";
 import type { LatLon } from "../lib/geo";
 import type { MapEngine } from "../map/engine";
-import { EMPTY } from "../map/overlays";
 import { useTerrainProfile } from "./data";
 import { sightData } from "./layers";
 import {

@@ -11,9 +11,9 @@ import { type FeatureProvenance, REFERENCE_LAYERS, type ReferenceFilter, type Re
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { useStoredState } from "@/features/maps/hooks";
+import { EMPTY } from "@/features/maps/lib/feature-collection";
 import type { LatLon } from "@/features/maps/lib/geo";
 import type { MapEngine } from "@/features/maps/map/engine";
-import { EMPTY } from "@/features/maps/map/overlays";
 import type { Credit } from "@/features/maps/map-footer";
 import { overlayBox } from "@/features/repeaters/map/layers";
 import { notify } from "@/lib/notify";

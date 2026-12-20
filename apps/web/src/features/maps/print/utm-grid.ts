@@ -8,9 +8,9 @@
  * worked out from the grid, so they bend as the grid does. Pure arithmetic.
  */
 import { type Bbox, fromUps, fromUtm, toGrid, toUps, toUtm } from "@outpost/shared";
+import type { FeatureCollection } from "../lib/feature-collection";
 import { MAP_FONTS, type MapTheme } from "../lib/style";
 import type { LayerSpecification } from "../lib/style-types";
-import type { FeatureCollection } from "../map/overlays";
 
 /** The source the map on screen draws the grid from (lib/use-utm-grid.ts). */
 export const UTM_SOURCE = "o-utm";

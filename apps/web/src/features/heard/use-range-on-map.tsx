@@ -7,8 +7,8 @@
 import { type ReactNode, useEffect, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
+import { EMPTY, type FeatureCollection } from "@/features/maps/lib/feature-collection";
 import type { MapEngine } from "@/features/maps/map/engine";
-import { EMPTY, type FeatureCollection } from "@/features/maps/map/overlays";
 import { MapCard } from "@/features/maps/map-chrome";
 import type { HeardTools } from "./card";
 import { useReports } from "./data";

@@ -8,7 +8,7 @@
  * Pure arithmetic.
  */
 import type { Bbox } from "@outpost/shared";
-import type { FeatureCollection } from "../map/overlays";
+import type { FeatureCollection } from "../lib/feature-collection";
 import { mercatorX, mercatorY } from "./scale";
 
 /** How positions are written: as the readout on the map does, apart from grid references, which have no lines here. */

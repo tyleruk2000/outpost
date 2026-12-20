@@ -19,9 +19,9 @@ import { RANGE_SHADE_OPACITY, rangeShade, SURROUNDINGS_CHOICES } from "@/feature
 import { api, errorMessage } from "@/lib/api";
 import { cn, formatNumber as formatDecimal } from "@/lib/utils";
 import { useShadeColour, useStoredState } from "../hooks";
+import { EMPTY, type FeatureCollection } from "../lib/feature-collection";
 import { formatDistance, formatHeight, type LatLon } from "../lib/geo";
 import type { MapEngine } from "../map/engine";
-import { EMPTY, type FeatureCollection } from "../map/overlays";
 import { canShade } from "../map/shades";
 import { useShades } from "../map/use-shades";
 import { NumberField } from "./sight-panel";

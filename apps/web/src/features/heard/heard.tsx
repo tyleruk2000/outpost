@@ -20,10 +20,11 @@ import type { HeardSourceId } from "@outpost/shared";
 import type { ReactNode } from "react";
 import { useId } from "react";
 import { Switch } from "@/components/ui/misc";
+import type { FeatureCollection } from "@/features/maps/lib/feature-collection";
 import type { MapTheme } from "@/features/maps/lib/style";
 import { MAP_FONTS } from "@/features/maps/lib/style";
 import type { LayerSpecification } from "@/features/maps/lib/style-types";
-import type { FeatureCollection, OverlaySource } from "@/features/maps/map/overlays";
+import type { OverlaySource } from "@/features/maps/map/overlays";
 import { cn, timeAgo } from "@/lib/utils";
 
 export const HEARD_SOURCES: Record<HeardSourceId, OverlaySource> = {
