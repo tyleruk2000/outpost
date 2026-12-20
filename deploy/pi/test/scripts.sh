@@ -170,6 +170,64 @@ else
   fail "install.sh without --lan on a fresh checkout does not say only this Pi can open it"
 fi
 
+# ── install.sh --decoders, with and without readsb ───────────────────────────
+# readsb comes from a third party's script, downloaded and run as root; --no-readsb leaves that step out.
+dir="$(checkout decoders)"
+READSB_SCRIPT="https://github.com/wiedehopf/adsb-scripts/raw/master/readsb-install.sh"
+# As on a Pi that has no readsb yet: this computer's own, if it has one, is kept off the path.
+bare_path=""
+old_ifs="$IFS"
+IFS=:
+for entry in $PATH; do
+  [ -x "$entry/readsb" ] || bare_path="${bare_path:+$bare_path:}$entry"
+done
+IFS="$old_ifs"
+out="$(cd "$dir" && PATH="$SCRATCH/docker:$bare_path" bash deploy/pi/install.sh --dry-run --decoders 2>&1)"
+status=$?
+if [ $status -eq 0 ] && printf '%s' "$out" | grep -q "would run: sudo apt-get install -y direwolf" &&
+  printf '%s' "$out" | grep -qF "would run: sudo bash -c \"\$(wget -O - $READSB_SCRIPT)\"" &&
+  printf '%s' "$out" | grep -q "downloads .* and runs it as root" &&
+  printf '%s' "$out" | grep -q "would run: sudo systemctl enable --now outpost-decoders.path"; then
+  pass "install.sh --decoders shows Dire Wolf from apt, readsb's script and that it is run as root, and the switch service"
+else
+  fail "install.sh --decoders ($status): $(printf '%s' "$out" | grep -iE 'readsb|direwolf|decoders.path' | tail -5)"
+fi
+# readsb already there: nothing is downloaded, and it is not installed again.
+mkdir -p "$SCRATCH/has-readsb"
+printf '#!/bin/sh\nexit 0\n' >"$SCRATCH/has-readsb/readsb"
+chmod +x "$SCRATCH/has-readsb/readsb"
+out="$(cd "$dir" && PATH="$SCRATCH/docker:$SCRATCH/has-readsb:$bare_path" bash deploy/pi/install.sh --dry-run --decoders 2>&1)"
+status=$?
+if [ $status -eq 0 ] && printf '%s' "$out" | grep -q "would run: sudo apt-get install -y direwolf" && ! printf '%s' "$out" | grep -qE "wget|readsb-install"; then
+  pass "install.sh --decoders with readsb already installed downloads no script"
+else
+  fail "install.sh --decoders with readsb already installed ($status): $(printf '%s' "$out" | grep -iE 'readsb|wget' | tail -4)"
+fi
+out="$(cd "$dir" && PATH="$SCRATCH/docker:$bare_path" bash deploy/pi/install.sh --dry-run --decoders --no-readsb 2>&1)"
+status=$?
+if [ $status -eq 0 ] && printf '%s' "$out" | grep -q "would run: sudo apt-get install -y direwolf" &&
+  printf '%s' "$out" | grep -q "would run: sudo systemctl enable --now outpost-decoders.path" &&
+  printf '%s' "$out" | grep -q "would write /etc/systemd/system/outpost-direwolf.service" &&
+  ! printf '%s' "$out" | grep -qE "wget|adsb-scripts|readsb-install|systemctl disable --now readsb" &&
+  printf '%s' "$out" | grep -q "readsb (aircraft) is left out"; then
+  pass "install.sh --decoders --no-readsb installs Dire Wolf and the switch service, downloads no script, and says readsb is left out"
+else
+  fail "install.sh --decoders --no-readsb ($status): $(printf '%s' "$out" | grep -iE 'readsb|wget|direwolf|decoders.path' | tail -6)"
+fi
+out="$(cd "$dir" && PATH="$SCRATCH/docker:$PATH" bash deploy/pi/install.sh --dry-run --no-readsb 2>&1)"
+status=$?
+if [ $status -eq 0 ] && printf '%s' "$out" | grep -q -- "--no-readsb does nothing without --decoders" && ! printf '%s' "$out" | grep -q "direwolf"; then
+  pass "install.sh --no-readsb alone installs no decoder and says the option did nothing"
+else
+  fail "install.sh --no-readsb alone ($status): $(printf '%s' "$out" | grep -iE 'readsb|direwolf' | tail -3)"
+fi
+out="$(cd "$dir" && bash deploy/pi/install.sh --help 2>&1)"
+if printf '%s' "$out" | grep -q -- "--no-readsb" && printf '%s' "$out" | grep -qF "$READSB_SCRIPT" && printf '%s' "$out" | grep -q "as root"; then
+  pass "install.sh --help names --no-readsb, the script readsb's step downloads, and that it runs as root"
+else
+  fail "install.sh --help does not say what the readsb step downloads and runs, or how to leave it out"
+fi
+
 # ── install.sh gives the container the Pi's time zone ────────────────────────
 mkdir -p "$SCRATCH/zone"
 printf '#!/bin/sh\n[ "$1 $2 $3" = "show -p Timezone" ] && echo Europe/London\n' >"$SCRATCH/zone/timedatectl"

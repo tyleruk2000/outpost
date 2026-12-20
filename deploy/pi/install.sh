@@ -61,6 +61,19 @@
 #                     that lets Outpost switch each on and off and nothing else (see
 #                     decoders.sh). AIS-catcher (ships) is used if you install it yourself.
 #                     Outpost reads them at host.docker.internal. Not yet tried on a Pi.
+#                     Dire Wolf, rtl-sdr, alsa-utils and usbutils come from apt. readsb is
+#                     not in apt: unless it is already installed, this downloads its
+#                     author's install script from
+#                     https://github.com/wiedehopf/adsb-scripts/raw/master/readsb-install.sh
+#                     and runs it as root. That script is not Outpost's and is not checked
+#                     against a signature; it installs build tools, downloads readsb's
+#                     source, compiles it on this Pi and adds readsb's own service, which
+#                     this installer then switches off. Read it first, or leave it out
+#                     with --no-readsb.
+#   --no-readsb       With --decoders: leave readsb out, so nothing but apt packages and
+#                     Outpost's own files is installed. You get Dire Wolf (APRS) and the
+#                     service that switches decoders on and off; Settings → Receivers says
+#                     readsb is not installed. Run again with --decoders alone to add it.
 #   --aprs-frequency=F  The frequency Dire Wolf tunes an SDR to, such as 144.80M (Europe,
 #                     the default) or 144.39M (North America). Only with --decoders.
 #   --street-routes   Add streets for routes (Valhalla, beside Outpost): door-to-door
@@ -93,6 +106,7 @@ CLOCK_FROM_NETWORK=false
 METRICS=false
 UPDATES=true
 DECODERS=false
+READSB=true
 STREET_ROUTES=false
 APRS_FREQUENCY=144.80M
 for arg in "$@"; do
@@ -110,6 +124,7 @@ for arg in "$@"; do
     --metrics) METRICS=true ;;
     --no-updates) UPDATES=false ;;
     --decoders) DECODERS=true ;;
+    --no-readsb) READSB=false ;;
     --street-routes) STREET_ROUTES=true ;;
     --aprs-frequency=*) APRS_FREQUENCY="${arg#--aprs-frequency=}" ;;
     -h | --help)
@@ -536,13 +551,23 @@ fi
 # request in the "decoders" folder of its data volume, and does nothing else. Every one
 # only listens: Dire Wolf is given no PTT, no beacon and a null audio output.
 # NOT TESTED ON A RASPBERRY PI.
+if ! $DECODERS && ! $READSB; then
+  say "--no-readsb does nothing without --decoders: no decoder is installed."
+fi
 if $DECODERS; then
-  say "Installing the radio decoders, switched off: Dire Wolf for APRS and readsb for aircraft."
+  if $READSB; then
+    say "Installing the radio decoders, switched off: Dire Wolf for APRS and readsb for aircraft."
+  else
+    say "Installing the radio decoders, switched off: Dire Wolf for APRS. readsb (aircraft) is left out, as asked with --no-readsb."
+  fi
   run sudo apt-get install -y direwolf rtl-sdr alsa-utils usbutils
-  if ! command -v readsb >/dev/null 2>&1; then
+  if ! $READSB; then
+    : # Nothing is downloaded but apt's packages; decoders.sh reports readsb as not installed unless it is here already.
+  elif ! command -v readsb >/dev/null 2>&1; then
     # readsb's own install script, as its README recommends; it starts readsb's own service, which is then switched off
-    # so that Outpost's button is the only switch.
-    say "Installing readsb with its own install script (github.com/wiedehopf/adsb-scripts)."
+    # so that Outpost's button is the only switch. It is a third party's script run as root: said before it is run,
+    # and left out with --no-readsb.
+    say "Installing readsb: this downloads https://github.com/wiedehopf/adsb-scripts/raw/master/readsb-install.sh and runs it as root. It is readsb's author's script, not Outpost's; it compiles readsb on this Pi. Leave it out with --no-readsb."
     if $DRY_RUN; then
       printf '  would run: %s\n' 'sudo bash -c "$(wget -O - https://github.com/wiedehopf/adsb-scripts/raw/master/readsb-install.sh)"'
     else
@@ -618,7 +643,11 @@ ExecStart=/usr/local/lib/outpost/decoders.sh ${decoders_dir}"
     run sudo systemctl enable --now outpost-decoders.path
     # A first look at what is plugged in, so that Settings has a list before anything is pressed.
     run sudo /usr/local/lib/outpost/decoders.sh "$decoders_dir"
-    say "The decoders are installed and switched off. Switch one on in Outpost: Settings, Receivers. Then add a receiver with the address host.docker.internal."
+    if $READSB; then
+      say "The decoders are installed and switched off. Switch one on in Outpost: Settings, Receivers. Then add a receiver with the address host.docker.internal."
+    else
+      say "Dire Wolf is installed and switched off; readsb was left out. Switch Dire Wolf on in Outpost: Settings, Receivers. Then add a receiver with the address host.docker.internal."
+    fi
   fi
 fi
 

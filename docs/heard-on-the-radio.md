@@ -44,8 +44,17 @@ keep the computer awake and let the decoder through the firewall.
 
 **Decoders on the Pi.** `deploy/pi/install.sh --decoders` installs Dire Wolf and readsb,
 switched off (`--aprs-frequency=144.39M` sets the SDR's frequency; 144.80M by default).
-In **Settings → Receivers** each then has **Switch on** and a list of the sound devices and
-SDRs found. Set the radio's volume so most stations show an audio level of about 50 in
+Dire Wolf, rtl-sdr, alsa-utils and usbutils come from apt. readsb is not in apt: unless it
+is already on the Pi, the installer downloads its author's install script from
+`https://github.com/wiedehopf/adsb-scripts/raw/master/readsb-install.sh` and runs it as
+root. That script is not Outpost's and is not checked against a signature; it installs
+build tools, downloads readsb's source and compiles it on the Pi. Read it first, or add
+`--no-readsb` to leave it out: you then get Dire Wolf and the service that switches
+decoders on and off, from apt packages and Outpost's own files only.
+In **Settings → Receivers** each decoder installed then has **Switch on** and a list of the
+sound devices and SDRs found; one that is not (readsb after `--no-readsb`, AIS-catcher
+unless you installed it yourself) says **Not installed on this Pi** with how to add it, and
+has no switch. Set the radio's volume so most stations show an audio level of about 50 in
 Dire Wolf's last lines.
 
 **LoRa boards.** CA2RXU's LoRa_APRS_iGate firmware serves KISS on port 8001 once its `tnc`

@@ -4,6 +4,10 @@
  * --decoders). The helper does the starting and stopping; Outpost leaves it a request and
  * shows what it says back: what is running, the devices it found, and the decoder's last
  * lines, which for Dire Wolf give the audio level to set the radio's volume by.
+ *
+ * What is installed is what the helper reports (it looks for each program on the Pi). One
+ * it does not find has no switch: it is said to be not installed, with how to get it. The
+ * installer's --no-readsb leaves readsb out, so that is the usual case for it.
  */
 import { PI_DECODERS, type PiDecoder, type PiDecodersStatus } from "@outpost/shared";
 import { RefreshCw } from "lucide-react";
@@ -14,10 +18,31 @@ import { ScrollBox } from "@/features/radio/scroll-box";
 import { timeAgo } from "@/lib/utils";
 import { usePiDecoder } from "./data";
 
-const NAMES: Record<PiDecoder, { name: string; what: string; kind: "sound" | "sdr"; port: string }> = {
-  direwolf: { name: "Dire Wolf", what: "APRS, from a radio on a sound interface or an SDR", kind: "sound", port: "KISS on port 8001" },
-  readsb: { name: "readsb", what: "Aircraft, from an SDR on 1090 MHz", kind: "sdr", port: "SBS on port 30003" },
-  "ais-catcher": { name: "AIS-catcher", what: "Ships, from an SDR on the marine band", kind: "sdr", port: "NMEA on port 10110" },
+/** `missing`: how a decoder the Pi does not have is got, said after "Not installed on this Pi." */
+const NAMES: Record<PiDecoder, { name: string; what: string; kind: "sound" | "sdr"; port: string; missing: string }> = {
+  direwolf: {
+    name: "Dire Wolf",
+    what: "APRS, from a radio on a sound interface or an SDR",
+    kind: "sound",
+    port: "KISS on port 8001",
+    missing: "Run the installer again with --decoders, which installs it from apt.",
+  },
+  readsb: {
+    name: "readsb",
+    what: "Aircraft, from an SDR on 1090 MHz",
+    kind: "sdr",
+    port: "SBS on port 30003",
+    // The installer says the same before it runs that script (deploy/pi/install.sh).
+    missing:
+      "The installer leaves it out when run with --no-readsb; run it with --decoders alone to add it, which downloads readsb's own install script and runs it as root.",
+  },
+  "ais-catcher": {
+    name: "AIS-catcher",
+    what: "Ships, from an SDR on the marine band",
+    kind: "sdr",
+    port: "NMEA on port 10110",
+    missing: "The installer does not install it: Outpost uses it once you install it yourself, with its own script.",
+  },
 };
 
 export function PiDecoders({ status, disabled }: { status: PiDecodersStatus; disabled: boolean }) {
@@ -52,11 +77,13 @@ export function PiDecoders({ status, disabled }: { status: PiDecodersStatus; dis
                     {about.name} <span className="font-normal text-ink-muted">· {about.what}</span>
                   </p>
                   <p className="text-small text-ink">
-                    {!decoder.installed
-                      ? "Not installed on this Pi."
-                      : decoder.running
-                        ? `Running${decoder.device ? ` on ${decoder.device}` : ""}, offering ${about.port}.`
-                        : "Installed, switched off."}
+                    {status.at === null
+                      ? "Not known until the Pi reports."
+                      : !decoder.installed
+                        ? `Not installed on this Pi. ${about.missing}`
+                        : decoder.running
+                          ? `Running${decoder.device ? ` on ${decoder.device}` : ""}, offering ${about.port}.`
+                          : "Installed, switched off."}
                   </p>
                 </div>
                 {decoder.installed ? (
