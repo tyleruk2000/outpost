@@ -959,7 +959,7 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - `docs/development/pi-only-review.md`: what works on a Raspberry Pi alone, what is
   unmeasured or risky there, and a checklist of what to measure on the Pi.
 
-### Raspberry Pi, first run on real hardware (17 November 2026)
+#### Raspberry Pi, first run on real hardware (17 November 2026)
 
 - `install.sh` built and started Outpost on a Raspberry Pi 5 in about three minutes. It
   now says when `docker` is a rootless one (`--sudo` uses the system's), warns that
@@ -1901,7 +1901,7 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 - A test fails when the server asks a host that `docs/security.md` and `docs/offline.md`
   do not both name.
 
-### Who is told what is asking
+#### Who is told what is asking
 
 - Wikidata and Overpass show the client name they are sent, word for word, and wait for
   the person to agree.
