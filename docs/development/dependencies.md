@@ -144,3 +144,32 @@ checked against the same types. What that means here:
   to need one, declare it in a local `better-sqlite3.d.ts` and do not cast.
 
 When `@types/better-sqlite3` catches up, move to it and take this section out.
+
+## Mermaid: kept whole
+
+Mermaid draws the diagrams in documents (`features/library/figures/mermaid-render.ts`).
+It is the largest dependency of the web app: the audit of 6 December 2026 measured 120 MB
+installed and about 3.8 MB of JavaScript in the built app, about 16% of it, and the
+catalogue's own pages use only two of its diagram types (flowcharts and sequence
+diagrams). The question was whether to ship fewer types. The decision, recorded on
+20 December 2026 (audit finding DP-10), is **to keep Mermaid as it is**:
+
+- **The size is not paid when a page opens.** Mermaid 12 loads each kind of diagram when
+  one is first drawn, and the build keeps that: one file for each kind, fetched only by a
+  page that has such a diagram. Leaving kinds out would save room on the disk and in the
+  image (2 to 3 MB), not time.
+- **Mermaid 12 has no supported way to leave built-in kinds out.** Its public interface
+  adds diagram types (`registerExternalDiagrams`) and cannot remove them: every built-in
+  kind is registered inside `mermaid.core` the first time anything is drawn. Leaving one
+  out would mean pointing Mermaid's internal files at stand-ins, as is done for `elkjs`,
+  once for each kind and again whenever Mermaid renames them.
+- **The "tiny" build is not for this.** `@mermaid-js/tiny` (12.4.1 looked at) is one file
+  made to be loaded from a CDN, which its own notes say not to install from npm; it has
+  no loading on demand and leaves out only mind maps, architecture diagrams and KaTeX.
+- **A person's own Markdown may use any kind of diagram**, and a kind left out would
+  show as its source text.
+
+What stays in place: `elkjs` (EPL-2.0) is replaced by a stand-in and not shipped
+(`apps/web/vite.config.ts`), and the override for Mermaid's `dompurify` is above. Look at
+this again if a Mermaid release offers choosing diagram types, or if a second advisory
+arrives through one of the kinds nobody uses.
