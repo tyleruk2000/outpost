@@ -30,6 +30,7 @@ const course = (over: Partial<LearningCourse> = {}): LearningCourse => ({
   last: { path: "lessons/quarters", title: "Quarters", at: Date.now() - 60_000 },
   pagesOpened: 4,
   pagesDone: 2,
+  videosWatched: 0,
   secondsThisWeek: 2 * 3600 + 120,
   secondsInAll: 3 * 3600,
   topics: [{ path: "topics/fractions", title: "Fractions", listed: 3, done: 2 }],
@@ -74,6 +75,20 @@ describe("the Learning view", () => {
     expect(screen.getByRole("button", { name: /Add to library/ })).toBeInTheDocument();
     expect(server.calls).toContain("GET /api/learning/progress?learner=Sam");
   }, 30_000);
+
+  it("counts the videos watched apart from the pages marked done", async () => {
+    chooseLearner("Sam");
+    fakeServer({
+      "GET /api/learning/progress": { courses: [course({ pagesOpened: 9, pagesDone: 5, videosWatched: 2 })], weekFrom: 0 },
+      "GET /api/learning/learners": learners,
+    });
+    renderScreen(<LearningPanel />);
+    const list = await screen.findByRole("list", { name: "Courses Sam has opened" });
+    expect(within(list).getByText("9 pages opened")).toBeInTheDocument();
+    expect(within(list).getByText("3 pages marked done")).toBeInTheDocument();
+    expect(within(list).getByText("2 videos watched")).toBeInTheDocument();
+    expect(within(list).queryByText("5 done")).not.toBeInTheDocument();
+  });
 
   it("says a course no longer installed is kept, and offers no way into it", async () => {
     chooseLearner("Sam");
@@ -164,15 +179,25 @@ describe("what would count, not started", () => {
     );
     expect(await screen.findByRole("heading", { name: "Nothing recorded for Sam yet" })).toBeInTheDocument();
     expect(screen.getByText(/Recording is off on this device/)).toBeInTheDocument();
-    const list = screen.getByRole("list", { name: "Reference collections Sam has not started" });
-    const rows = within(list).getAllByRole("listitem");
-    expect(within(rows[0]!).getByRole("heading", { name: "A field guide" })).toBeInTheDocument();
+    const part = screen.getByRole("heading", { level: 2, name: "Not started" }).closest("section")!;
+    // Grouped by the catalogue's categories, in its order; what has none comes last. Each is a list of its own.
+    expect(
+      within(part)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Science and education", "Other collections"]);
+    const science = within(part).getByRole("list", { name: "Reference collections Sam has not started: Science and education" });
+    const other = within(part).getByRole("list", { name: "Reference collections Sam has not started: Other collections" });
+    const rows = [...within(other).getAllByRole("listitem"), ...within(science).getAllByRole("listitem")];
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]!).getByRole("heading", { level: 4, name: "A field guide" })).toBeInTheDocument();
     expect(within(rows[0]!).getByText("Not started")).toBeInTheDocument();
     expect(within(rows[0]!).queryByText(/0 of/)).not.toBeInTheDocument();
     expect(within(rows[1]!).getByText("Interactive simulations in physics, chemistry and maths.")).toBeInTheDocument();
-    expect(rows[1]).toHaveTextContent("Science and education");
+    // The heading says the category once; a row does not say it again.
+    expect(rows[1]).not.toHaveTextContent("Science and education");
     expect(rows[1]).toHaveTextContent("Not started");
-    expect(within(list).queryByText(/0 of/)).not.toBeInTheDocument();
+    expect(within(part).queryByText(/0 of/)).not.toBeInTheDocument();
     // Recording is off here: starting one turns it on, for Sam, as "Carry on" does.
     expect(screen.getByText("Start opens one in the reader, and this device records for Sam from then on.")).toBeInTheDocument();
     const start = within(rows[1]!).getByRole("link", { name: "Start PhET simulations, recorded for Sam" });
@@ -183,6 +208,40 @@ describe("what would count, not started", () => {
     expect(localStorage.getItem("outpost.learning.recording")).toBeNull();
   });
 
+  it("groups what is not started by category in the catalogue's order, by title inside each, with a count where there are several", async () => {
+    chooseLearner("Sam");
+    fakeServer({
+      "GET /api/learning/progress": {
+        courses: [],
+        // As the server sends them: by title.
+        notStarted: [
+          guide,
+          unstarted({ archive: "khan_en", collectionId: "c4", title: "Khan Academy", category: "science" }),
+          unstarted({ archive: "medline_en", collectionId: "c5", title: "MedlinePlus", category: "medicine" }),
+          unstarted(),
+          unstarted({ archive: "old_en", collectionId: "c6", title: "Something older", category: "a-category-since-dropped" }),
+        ],
+        weekFrom: 0,
+      },
+      "GET /api/learning/learners": learners,
+    });
+    renderScreen(<LearningPanel />);
+    const part = (await screen.findByRole("heading", { level: 2, name: "Not started" })).closest("section")!;
+    expect(
+      within(part)
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Medicine and first aid", "Science and education", "Other collections"]);
+    const titles = (name: string) =>
+      within(within(part).getByRole("list", { name: `Reference collections Sam has not started: ${name}` }))
+        .getAllByRole("heading", { level: 4 })
+        .map((heading) => heading.textContent);
+    expect(titles("Medicine and first aid")).toEqual(["MedlinePlus"]);
+    expect(titles("Science and education")).toEqual(["Khan Academy", "PhET simulations"]);
+    expect(titles("Other collections")).toEqual(["A field guide", "Something older"]);
+    expect(screen.getByText("5 collections in 3 groups.", { exact: false })).toBeInTheDocument();
+  });
+
   it("puts what was started first, unchanged, then what was not", async () => {
     chooseLearner("Sam");
     fakeServer({
@@ -191,7 +250,7 @@ describe("what would count, not started", () => {
     });
     renderScreen(<LearningPanel />);
     const started = await screen.findByRole("list", { name: "Courses Sam has opened" });
-    const later = screen.getByRole("list", { name: "Reference collections Sam has not started" });
+    const later = screen.getByRole("list", { name: "Reference collections Sam has not started: Science and education" });
     expect(started.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(started).getByText("4 pages opened")).toBeInTheDocument();
     expect(screen.getByText("Start opens one in the reader, where what Sam reads is recorded.")).toBeInTheDocument();
@@ -235,7 +294,8 @@ describe("what would count, not started", () => {
         <Route path="/library/read/:id/*" element={<p>The reader</p>} />
       </Routes>,
     );
-    const list = await screen.findByRole("list", { name: "Reference collections no one has started" });
+    const list = (await screen.findByRole("heading", { level: 2, name: "Not started" })).closest("section")!;
+    expect(within(list).getByRole("list", { name: "Reference collections no one has started: Science and education" })).toBeInTheDocument();
     expect(screen.getByText("No one has opened these yet. Open asks who is learning, then reads one in the reader.")).toBeInTheDocument();
     // On a drive that is not connected: said, and no way in.
     expect(within(list).getByText(/drive it is on is not connected/)).toBeInTheDocument();

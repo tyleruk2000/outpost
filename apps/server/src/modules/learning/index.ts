@@ -347,6 +347,7 @@ export async function registerLearning(app: FastifyInstance, ctx: AppContext, op
         last: { path: first.path, title: first.title || first.path, at: first.updated_at },
         pagesOpened: list.length,
         pagesDone: done.size,
+        videosWatched: list.filter((row) => row.done_at !== null && row.done_how === "watched").length,
         secondsThisWeek: days
           .filter((day) => day.learner === first.learner && day.archive === first.archive && day.day >= thisWeek)
           .reduce((sum, day) => sum + day.seconds, 0),

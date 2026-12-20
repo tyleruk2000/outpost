@@ -45,9 +45,21 @@ function CourseRow({ course, heading }: { course: LearningCourse; heading: "cour
             <span key="opened" className="tabular">
               {plural(course.pagesOpened, "page")} opened
             </span>,
-            <span key="done" className="tabular">
-              {course.pagesDone} done
-            </span>,
+            // Videos played through are among the pages done: said apart where there are any.
+            ...(course.videosWatched > 0
+              ? [
+                  <span key="done" className="tabular">
+                    {plural(course.pagesDone - course.videosWatched, "page")} marked done
+                  </span>,
+                  <span key="videos" className="tabular">
+                    {plural(course.videosWatched, "video")} watched
+                  </span>,
+                ]
+              : [
+                  <span key="done" className="tabular">
+                    {course.pagesDone} done
+                  </span>,
+                ]),
             course.secondsThisWeek === 0 ? "not opened this week" : `${aboutTime(course.secondsThisWeek)} this week`,
           ]}
         />
@@ -73,25 +85,44 @@ function CourseRow({ course, heading }: { course: LearningCourse; heading: "cour
   );
 }
 
-/** What a catalogue category is called, or null for an archive added by hand. */
-const categoryLabel = (slug: string | null) => CATALOG_CATEGORIES.find((category) => category.slug === slug)?.label ?? null;
+/** What the group is called for collections the catalogue gives no category: added by hand, or under one since dropped. */
+const OTHER_COLLECTIONS = "Other collections";
+
+/**
+ * Collections by the catalogue's categories, in the catalogue's own order, each in the
+ * order given (the server sends them by title); what has no category comes last. A
+ * category with nothing in it is left out.
+ */
+function byCategory(items: LearningUnstarted[]): Array<{ slug: string; label: string; items: LearningUnstarted[] }> {
+  const known = new Set<string>(CATALOG_CATEGORIES.map((category) => category.slug));
+  const groups = [
+    ...CATALOG_CATEGORIES.map((category) => ({
+      slug: category.slug as string,
+      label: category.label as string,
+      items: items.filter((item) => item.category === category.slug),
+    })),
+    { slug: "other", label: OTHER_COLLECTIONS, items: items.filter((item) => item.category === null || !known.has(item.category)) },
+  ];
+  return groups.filter((group) => group.items.length > 0);
+}
 
 /**
  * A reference collection held that no one asked about has opened yet: what it is, that
- * it has not been started, and a way into the reader. For one learner it
+ * it has not been started, and a way into the reader. Its category is the heading it is
+ * listed under. For one learner it
  * is "Start", which makes this device record for them, as "Carry on" does; for everyone
  * it is "Open", which leaves the device's learner as it is, and where the device has no
  * learner yet asks who is learning first (`onAsk`), so that a collection is not read with
  * nothing recorded and no word said.
  */
 function UnstartedRow({ item, learner, onAsk }: { item: LearningUnstarted; learner: string | null; onAsk?: () => void }) {
-  const what = categoryLabel(item.category);
   return (
     <li className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3.5">
       <div className="min-w-0 flex-1 basis-64">
-        <h3 className="font-title text-lead text-ink">{item.title}</h3>
+        {/* Under "Not started" and its category. */}
+        <h4 className="font-title text-lead text-ink">{item.title}</h4>
         {item.description ? <p className="mt-0.5 line-clamp-2 max-w-[70ch] text-small text-ink">{item.description}</p> : null}
-        <Facts parts={[...(what ? [what] : []), "Not started"]} />
+        <Facts parts={["Not started"]} />
         {item.available ? null : (
           <p className="mt-1 text-small text-ink-muted">The drive it is on is not connected, so it cannot be opened now.</p>
         )}
@@ -168,18 +199,42 @@ function NotStarted({
       : recordsHere && device.learner === whose
         ? `Start opens one in the reader, where what ${name} reads is recorded.`
         : `Start opens one in the reader, and this device records for ${name} from then on.`;
+  const groups = byCategory(items);
+  const listName = whose === null ? "Reference collections no one has started" : `Reference collections ${name} has not started`;
   return (
-    <Section className="mt-8" title="Not started" description={description}>
-      <Rows aria-label={whose === null ? "Reference collections no one has started" : `Reference collections ${name} has not started`}>
-        {items.map((item) => (
-          <UnstartedRow
-            key={item.archive}
-            item={item}
-            learner={whose}
-            onAsk={whose === null && device.recording && device.learner === null ? () => onAsk(item) : undefined}
-          />
-        ))}
-      </Rows>
+    <Section
+      className="mt-8"
+      title="Not started"
+      description={
+        groups.length > 1 ? (
+          <>
+            {description}{" "}
+            <span className="tabular">
+              {plural(items.length, "collection")} in {groups.length} groups.
+            </span>
+          </>
+        ) : (
+          description
+        )
+      }
+    >
+      {groups.map((group) => (
+        <section key={group.slug} className="mt-6 first-of-type:mt-0" aria-labelledby={`learning-not-started-${group.slug}`}>
+          <h3 id={`learning-not-started-${group.slug}`} className="mb-1.5 text-body font-semibold text-ink">
+            {group.label}
+          </h3>
+          <Rows aria-label={`${listName}: ${group.label}`}>
+            {group.items.map((item) => (
+              <UnstartedRow
+                key={item.archive}
+                item={item}
+                learner={whose}
+                onAsk={whose === null && device.recording && device.learner === null ? () => onAsk(item) : undefined}
+              />
+            ))}
+          </Rows>
+        </section>
+      ))}
     </Section>
   );
 }

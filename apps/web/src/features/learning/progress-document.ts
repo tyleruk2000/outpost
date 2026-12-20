@@ -71,6 +71,8 @@ function courseBlock(course: LearningCourse): Content {
         margin: [0, 2, 0, 0],
       }) as Content,
   );
+  // Videos played through are among the pages done; said apart, since watching is not reading.
+  const videos = course.videosWatched > 0 ? ` (${course.videosWatched} ${course.videosWatched === 1 ? "video" : "videos"} watched)` : "";
   return {
     stack: [
       {
@@ -86,7 +88,7 @@ function courseBlock(course: LearningCourse): Content {
             width: BAR,
             stack: [
               { svg: progressBar(course.pagesDone, course.pagesOpened, BAR, C.accent), margin: [0, 3, 0, 2] },
-              { text: `${course.pagesDone} of ${course.pagesOpened} pages opened done`, fontSize: T.small, color: C.muted },
+              { text: `${course.pagesDone} of ${course.pagesOpened} pages opened done${videos}`, fontSize: T.small, color: C.muted },
             ],
           },
           {

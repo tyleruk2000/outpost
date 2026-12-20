@@ -67,7 +67,14 @@ export interface LearningCourse {
   /** Where they got to: the page recorded last. */
   last: { path: string; title: string; at: number };
   pagesOpened: number;
+  /** Every page done, however it came to be: marked by hand, or its video played through. */
   pagesDone: number;
+  /**
+   * How many of `pagesDone` are done because a video on the page played through. A page
+   * marked by hand first stays counted as marked when its video then ends, and a video
+   * in a frame of its own is not seen, so this is the least there were.
+   */
+  videosWatched: number;
   secondsThisWeek: number;
   secondsInAll: number;
   /** Only the topic pages whose lists could be read; empty when the archive's shape is not known. */

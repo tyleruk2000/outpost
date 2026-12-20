@@ -52,13 +52,21 @@ only the pages done are counted.
 
 - A collection's page says "Carry on where Sam left off".
 - **Library → Learning** shows, for the learner chosen or **Everyone**, each course: where
-  they got to, pages opened and done, time this week, and topic lines. **Carry on** opens
+  they got to, pages opened and done, time this week, and topic lines. Where a video was
+  played through, the videos watched are counted apart from the pages marked done ("9
+  pages opened · 3 pages marked done · 2 videos watched"), and the paper record says how
+  many of the pages done were videos. A page marked done by hand before its video ended
+  stays counted as marked, and a video in a frame of its own is not seen, so the count of
+  videos is the least there were. **Carry on** opens
   that page and makes that learner the device's. **On paper** makes a PDF
   ([library.md](library.md#learning-progress-on-paper)) of what was done only: courses not
   started are left off it.
-- Under **Not started** it lists every other reference collection held, by title, with
-  its description, catalogue category and **Not started**. Page counts are left off these
-  rows: archive totals can include menus and indexes rather than learning material.
+- Under **Not started** it lists every other reference collection held, grouped by
+  catalogue category in the catalogue's own order and by title inside each, with its
+  description and **Not started**. A collection added by hand, or under a category the
+  catalogue no longer has, is listed last under **Other collections**. Page counts are
+  left off these rows: archive totals can include menus and indexes rather than learning
+  material.
   For one learner **Start** opens it in the reader and makes that learner the
   device's, turning recording back on, as **Carry on** does. For **Everyone** the list is
   what no one has opened, once (not once per learner), and **Open** leaves the device's

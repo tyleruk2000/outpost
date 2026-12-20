@@ -14,6 +14,7 @@ const course = (over: Partial<LearningCourse> = {}): LearningCourse => ({
   last: { path: "lessons/quarters", title: "Quarters", at: NOW - 3_600_000 },
   pagesOpened: 4,
   pagesDone: 2,
+  videosWatched: 0,
   secondsThisWeek: 2 * 3600 + 120,
   secondsInAll: 3 * 3600,
   topics: [{ path: "topics/fractions", title: "Fractions", listed: 3, done: 2 }],
@@ -63,6 +64,13 @@ describe("learning progress on paper", () => {
     expect(words).toContain("Bleeding 6 of 6 done");
     expect(words).toContain("about 2 hours this week about 3 hours in all");
     expect(contentText(progressKitDocument([COURSES[0]!], "Sam", NOW, "a4").content)).not.toContain("Robin");
+  });
+
+  it("says how many of the pages done were videos watched, and nothing of videos where none was", () => {
+    const words = contentText(progressKitDocument([course({ pagesOpened: 9, pagesDone: 5, videosWatched: 2 })], "Sam", NOW, "a4").content);
+    expect(words).toContain("5 of 9 pages opened done (2 videos watched)");
+    expect(contentText(progressKitDocument([course({ videosWatched: 1 })], "Sam", NOW, "a4").content)).toContain("(1 video watched)");
+    expect(contentText(progressKitDocument([course()], "Sam", NOW, "a4").content)).not.toContain("watched)");
   });
 
   it("prints learners and courses named in Greek, Cyrillic and Chinese as words a reader finds", async () => {

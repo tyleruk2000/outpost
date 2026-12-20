@@ -138,7 +138,8 @@ test.describe("learning progress in a course", () => {
     await page.reload();
     await expect(page.getByRole("heading", { name: "Nothing recorded for Robin yet" })).toBeVisible();
     await expect(page.getByText(/Every reference collection counts/)).toBeVisible();
-    const robins = page.getByRole("list", { name: "Reference collections Robin has not started" });
+    // One list for each category held; the course is in whichever its catalogue entry names.
+    const robins = page.getByRole("list", { name: /^Reference collections Robin has not started: / });
     await expect(robins.getByRole("heading", { name: "Number school" })).toBeVisible();
     // Archive totals include menus and indexes; unstarted collections show their state only. Another spec's
     // collection may be listed too (in a run of the whole suite), so the row is the one named for this course.

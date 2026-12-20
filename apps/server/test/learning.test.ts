@@ -161,6 +161,20 @@ describe("done", () => {
     expect((await done("Sam", "lessons/quarters", true, "watched")).body.page).toMatchObject({ doneHow: "marked" });
     expect((await progress("learner=Sam")).courses[0]).toMatchObject({ pagesDone: 2, pagesOpened: 3 });
   });
+
+  it("counts the videos watched apart from the pages marked done", async () => {
+    await done("Sam", "lessons/halves");
+    await done("Sam", "videos/adding-fractions", true, "watched");
+    await done("Sam", "videos/taking-away", true, "watched");
+    await visit("Sam", "lessons/quarters", 5);
+    // Every page done is still counted in `pagesDone`; `videosWatched` says how many of them were videos played through.
+    expect((await progress("learner=Sam")).courses[0]).toMatchObject({ pagesOpened: 4, pagesDone: 3, videosWatched: 2 });
+    // Undone, a video is no longer counted.
+    await done("Sam", "videos/taking-away", false);
+    expect((await progress("learner=Sam")).courses[0]).toMatchObject({ pagesDone: 2, videosWatched: 1 });
+    await visit("Robin", "lessons/halves", 5);
+    expect((await progress("learner=Robin")).courses[0]).toMatchObject({ pagesDone: 0, videosWatched: 0 });
+  });
 });
 
 describe("a course's shape", () => {

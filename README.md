@@ -58,7 +58,7 @@ Each guide, also inside Outpost under **Help**, says what a feature does and doe
 | [Save a web page](docs/notes-and-imports.md) | Keep a readable copy of an article from its address. |
 | [Explore and packs](docs/sources.md) | A catalogue of 432 entries (Kiwix archives and official handbooks) in 24 packs, browsable offline; each states its size and licence first ([format](catalog/README.md)). |
 | [Reference collections](docs/architecture.md) | ZIM archives (Wikipedia and the like) read in the app through kiwix-serve behind a sandboxing proxy. |
-| [Learning progress](docs/learning.md) | Where each learner got to in the reference collections, and which of those held have not been started: every one read in the reader counts once someone has said who is learning on the device, and the tab asks. Unstarted collections say **Not started**, without page counts. |
+| [Learning progress](docs/learning.md) | Where each learner got to in the reference collections, and which of those held have not been started: every one read in the reader counts once someone has said who is learning on the device, and the tab asks. Unstarted collections are grouped by category and say **Not started**, without page counts; videos watched are counted apart from pages marked done. |
 | [Included with Outpost](docs/radio.md) | Nine radio reference sheets compiled from regulators' documents, and sixteen LogBook73 radio books. No download needed. |
 
 ![A shipped radio reference sheet in the reader](docs/screenshots/reader.webp)
