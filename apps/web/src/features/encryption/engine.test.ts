@@ -562,7 +562,25 @@ describe.skipIf(!home)(`a live exchange with ${gpgVersion ?? "gpg (not installed
 
   it("a key made in Outpost imports into gpg, public and private, under the same fingerprint", () => {
     gpg(["--import", path.join(work, "alice-public.asc")]);
-    gpg(["--passphrase", PASSPHRASE, "--import", path.join(work, "alice-private.asc")]);
+    // Imported as a person does, without --batch: gpg then unlocks and checks the key at the import, so a
+    // wrong passphrase fails here and not at the first decryption. With --batch the agent stores the key
+    // as it came, and libgcrypt 1.12.0 (Ubuntu 26.04 as shipped) then refuses the Curve25519 subkey with
+    // "Bad passphrase" (its regressions T8080 and T8094, mended in 1.12.1; found on CI, 20 December 2026).
+    execFileSync(
+      "gpg",
+      [
+        "--homedir",
+        home!,
+        "--yes",
+        "--pinentry-mode",
+        "loopback",
+        "--passphrase",
+        PASSPHRASE,
+        "--import",
+        path.join(work, "alice-private.asc"),
+      ],
+      { stdio: ["pipe", "pipe", "pipe"] },
+    );
     const listed = gpg(["--list-secret-keys", "--with-colons", alice.fingerprint]).toString();
     expect(listed.toLowerCase()).toContain(alice.fingerprint);
     expect(listed).toContain("Alice Example <alice@example.org>");

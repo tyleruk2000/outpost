@@ -228,7 +228,9 @@ of what each feature does are in its own guide.
 
 - Only Chromium; not Firefox, Safari or a phone. Not tried: printing or saving the PDF on an iPhone
   (or whether `beforeprint` arrives on iOS); HTTPS on a real home network (tested on `localhost`); long
-  pages on a slow device; any OpenPGP program but GnuPG 2.5.18. Outpost's use of OpenPGP.js has not been
+  pages on a slow device; any OpenPGP program but GnuPG (2.5 on a Mac by the tests; by hand on 20 December 2026, a Curve25519 key
+  made as Outpost makes them imported, decrypted and signed in GnuPG 2.2.40, 2.4.4, 2.4.7, 2.4.8 and
+  2.4.9 on Debian and Ubuntu, except with libgcrypt 1.12.0: see [encryption.md](encryption.md#working-with-gnupg)). Outpost's use of OpenPGP.js has not been
   audited.
 - A 1 GiB file did not complete in Chromium (the browser cancelled the save), so the limit is 512 MiB.
 

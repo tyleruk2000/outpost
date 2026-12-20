@@ -184,6 +184,11 @@ again.
 | Check a signature made in Outpost | `gpg --verify signed.asc` |
 | Revoke | `gpg --import name-revocation-….asc` |
 
+On a computer with libgcrypt 1.12.0 (Ubuntu 26.04 as it shipped), GnuPG can answer "Bad
+passphrase" for a Curve25519 key from Outpost that was imported with `--batch`, though the
+passphrase is right: a fault in that library, mended in 1.12.1. Import the key without
+`--batch`, as above, or update libgcrypt. An RSA 4096 key is not affected.
+
 ## By hand
 
 Six ciphers, each with a tool, its steps worked with your own message, and paper aids.
