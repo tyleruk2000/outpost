@@ -123,8 +123,10 @@ entry below says so where it applies; in short:
   reference sheets and books from LogBook73 that ship with Outpost and need no
   connection, with 22 packs fetched together. Kiwix's `robots.txt` disallows every
   client; its archives are kept by the owner's decision, and Outpost fetches only when a
-  person presses Download. [docs/sources.md](docs/sources.md) records every source
-  considered, its licence and its use.
+  person presses Download. Entries whose terms allow non-commercial use only say so in
+  their licence line, on the row, in the download dialog and on a portable drive: among
+  them three Health Canada guides to extreme heat. [docs/sources.md](docs/sources.md)
+  records every source considered, its licence and its use.
 - **Downloads.** Pause, resume and retry; transfers that carry on across mirrors;
   checksum checks; a shared speed limit; a queue forecast and history. A download is held
   to the catalogue's size, and what is written to storage is read back against a checksum
@@ -360,7 +362,10 @@ entry below says so where it applies; in short:
 
 - **OpenPGP in the browser.** Keys (Curve25519 or RSA 4096), text and files up to 537 MB,
   compatible with GnuPG; it needs HTTPS or the computer itself. Private keys are kept
-  only in passphrase-protected form.
+  only in passphrase-protected form. A Curve25519 key made as Outpost makes them was
+  imported, decrypted with and signed with in GnuPG 2.2.40 to 2.5.24; with libgcrypt
+  1.12.0 (Ubuntu 26.04 as shipped) GnuPG answers "Bad passphrase" for one imported with
+  `--batch`, a fault in that library: [docs/encryption.md](docs/encryption.md).
 - **Encrypted pages, medical sheets and plan steps.** What they said is erased from the
   database file and the search index, and the freed space is written over with zeros, as
   a task that is tried until it finishes. Apart from these, protected backups and
@@ -410,9 +415,11 @@ entry below says so where it applies; in short:
   sources or a real USB drive.
 - **Bring back changes from a drive**: a preview by kind, conflicts kept both ways unless
   chosen, nothing removed at home unless ticked, and the whole merge can be undone.
-  Highlights and earlier versions of pages travel and come home. Words since removed
-  from a page are therefore on the drive in its earlier versions;
-  [docs/portable.md](docs/portable.md) says how to clear them.
+  Highlights travel and come home. Earlier versions of pages travel only when the wizard's
+  **This drive is encrypted** switch is on (off by default; Outpost takes your word and
+  does not check), because words since removed from a page are in its earlier versions.
+  With the switch off a later update takes them off the drive again;
+  [docs/portable.md](docs/portable.md) says what stays.
 - **Network shares.** A NAS that is switched off does not stop the map: on the first Pi
   with its NAS blocked, health answered within 21 ms and tiles within 70 ms over 90
   seconds (the map had stalled 10 to 25 seconds at a time).
@@ -420,13 +427,19 @@ entry below says so where it applies; in short:
 **Raspberry Pi and running it**
 
 - **Raspberry Pi installer.** `install.sh` built and started Outpost on a Raspberry Pi 5
-  in about three minutes. It announces the Pi as `outpost.local` with `--lan`, keeps the
-  Pi's time zone, and warns that memory limits are off on Raspberry Pi OS. `hotspot.sh`
+  in about three minutes. It announces the Pi as `outpost.local` with `--lan` (from a
+  Mac, looking that name up took 5 s with `curl`, because it is announced for IPv4 only;
+  the address has no such wait), keeps the Pi's time zone, and warns that memory limits are off on Raspberry Pi OS. `hotspot.sh`
   makes a Wi-Fi network of the Pi's own; `nas-share.sh` connects an SMB share and was
   tried against a Synology NAS.
 - **Radio decoders on a Pi.** `--decoders --no-readsb` installs Dire Wolf and the switch
   service without running readsb's install script; the help says what that step
-  downloads and runs as root.
+  downloads and runs as root. On a Pi 5 the switch in Outpost reached the Pi's helper and
+  said so when no sound device was plugged in; no radio has been attached yet.
+- **Less memory and quieter logs.** The packaged server starts sooner and holds less
+  (on a Mac, warm start 499 ms to 295 ms and idle memory about 290 MB to about 205 MB;
+  not yet measured on a Pi). Map tiles, health checks and the events stream are no longer
+  logged unless they fail or take a second, and Docker's logs are kept to 30 MB.
 - **Server status** in words under Settings: storage, database, last backup, card wear,
   memory, temperature, power, clock and tasks. The server's clock is checked against the
   browser's and can be set from it. `/metrics` for Prometheus is optional.
