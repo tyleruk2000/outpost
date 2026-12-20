@@ -25,7 +25,9 @@ type Sqlite = InstanceType<typeof Database>;
  * it (a row, and a search entry with its passages: the full-text index follows the
  * passages by trigger). Nothing of them goes into home's database. A map or hills and
  * heights (`fetch-map.ts`) needs no more than this row: the drive's Outpost serves its
- * tiles from the archive the row points at, as home does.
+ * tiles from the archive the row points at, as home does. A list of place names
+ * (`fetch-names.ts`) gets its row here and its places afterwards, read from its zip
+ * on the drive into this same file.
  */
 function insertFetched(db: Sqlite, contents: DriveContents, now: number): void {
   const insertCollection = db.prepare(
@@ -46,8 +48,8 @@ function insertFetched(db: Sqlite, contents: DriveContents, now: number): void {
     insertCollection.run({
       id: item.id,
       kind: item.kind,
-      // A map or hills and heights is no catalogue entry: home records the same archive with none.
-      entryId: item.kind === "map" || item.kind === "terrain" ? null : item.entryId,
+      // A map, hills and heights or a list of place names is no catalogue entry: home records the same with none.
+      entryId: item.kind === "map" || item.kind === "terrain" || item.kind === "places" ? null : item.entryId,
       title: item.title,
       description: item.description,
       category: item.category,

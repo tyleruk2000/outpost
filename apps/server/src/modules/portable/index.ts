@@ -20,19 +20,22 @@ import {
   FAT32_LIMIT,
   fat32CannotHoldWords,
   fat32MayNotHoldWords,
+  formatBytes,
   type PortableEarlierCopy,
   type PortableFetchable,
+  type PortableFetchableNames,
   type PortableFetchOutcome,
   type PortableInspection,
   type PortableMapSizes,
   type PortablePlanFetch,
   portableMapTitle,
+  portableNamesTitle,
 } from "@outpost/shared";
 import { inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
-import { AppError, badRequest, conflict } from "../../core/errors.ts";
+import { AppError, badRequest, classifyNetworkError, conflict } from "../../core/errors.ts";
 import {
   assertMayOpen,
   CREATE_NEW_NO_FOLLOW,
@@ -51,7 +54,8 @@ import { DRIVE_RUNNING_MESSAGE, driveRunning } from "../../core/instance-lock.ts
 import { type JobRun, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { RateLimiter } from "../../core/throttle.ts";
 import { type CollectionMeta, collections, documents } from "../../db/schema.ts";
-import { ATTRIBUTIONS } from "../maps/source.ts";
+import { COUNTRIES } from "../layers/countries.ts";
+import { ATTRIBUTIONS, hostOf } from "../maps/source.ts";
 import { isInsideRoots, SPACE_RESERVE_BYTES } from "../storage/service.ts";
 import { VERSION } from "../system/index.ts";
 import { prepareDriveDatabase } from "./database.ts";
@@ -72,6 +76,7 @@ import {
   writeFetchRecord,
 } from "./fetch.ts";
 import { fetchMapOne, type MapToFetch, mapKey } from "./fetch-map.ts";
+import { datasetOf, fetchNamesOne, NAMES_DATABASE_FACTOR, type NamesToFetch, namesKey, readNamesIntoDrive } from "./fetch-names.ts";
 import { type DriveFileSystem, driveFileSystem } from "./file-system.ts";
 import {
   currentPlatform,
@@ -126,6 +131,8 @@ const mapChoiceSchema = z.object({
   part: z.enum(["map", "terrain"]),
 });
 
+const namesChoiceSchema = z.object({ dataset: z.string().regex(/^([A-Z]{2}|cities500)$/, "That is not a list of place names.") });
+
 const requestSchema = z.object({
   targetPath: z.string().min(1).max(1000),
   platforms: z.array(z.enum(PORTABLE_PLATFORMS)).min(1).max(PORTABLE_PLATFORMS.length),
@@ -149,6 +156,14 @@ const requestSchema = z.object({
   fetchMaps: z
     .array(mapChoiceSchema.extend({ sizeBytes: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional() }))
     .max(200)
+    .default([]),
+  /**
+   * Lists of place names not held at home, downloaded straight onto the drive and read into its database
+   * (`fetch-names.ts`). `sizeBytes` as for a map: what the publisher said when asked.
+   */
+  fetchNames: z
+    .array(namesChoiceSchema.extend({ sizeBytes: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional() }))
+    .max(300)
     .default([]),
 });
 export type PortableRequest = z.infer<typeof requestSchema>;
@@ -422,6 +437,29 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
   let http: HttpClient | undefined;
   const client = () => (http ??= createHttpClient({ allowPrivate: config.allowPrivateDownloads }));
   ctx.onClose.push(() => http?.close());
+
+  /**
+   * The lists of place names a drive can be given, by GeoNames' own name for each: the world's towns and cities, and
+   * each country of Outpost's own list of countries. The address of each is worked out here, never taken from a request.
+   */
+  function namesLists(): Map<string, PortableFetchableNames & { url: string }> {
+    const lists = new Map<string, PortableFetchableNames & { url: string }>();
+    const add = (dataset: string, name: string, detail: string, world: boolean) => {
+      const url = ctx.services.maps.places.sourceUrl(dataset);
+      lists.set(dataset, { dataset, name, detail, source: "geonames", host: hostOf(url), world, url });
+    };
+    add("cities500", "Towns and cities of the world", "Every town of more than 500 people · GeoNames, CC BY 4.0", true);
+    for (const country of COUNTRIES) {
+      if (!/^[A-Z]{2}$/.test(country.code)) continue;
+      add(country.code, country.name, "Towns, villages, hills, lakes and landmarks · GeoNames, CC BY 4.0", false);
+    }
+    return lists;
+  }
+  /** The lists of place names home holds, by GeoNames' name for each. */
+  const namesAtHome = () =>
+    new Set(
+      ctx.services.collections.list({ kind: "places" }).flatMap((row) => (typeof row.meta.dataset === "string" ? [row.meta.dataset] : [])),
+    );
 
   const bundleAvailable = () => fs.existsSync(path.join(config.appBundleDir, "server", "outpost.mjs"));
 
@@ -756,6 +794,54 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         });
       }
     }
+    // Lists of place names to download onto the drive and read into its database. Nothing here asks the network.
+    const namesToFetch = new Map<string, NamesToFetch>();
+    if (request.fetchNames.length > 0) {
+      const lists = namesLists();
+      const atHome = namesAtHome();
+      for (const choice of request.fetchNames) {
+        const key = namesKey(choice.dataset);
+        if (namesToFetch.has(key)) continue;
+        const list = lists.get(choice.dataset);
+        if (!list) {
+          problems.push("One of the lists of place names chosen to get for the drive is not one Outpost knows. Go back and choose again.");
+          continue;
+        }
+        // Copied from home with the collections: the drive lists it once, as copied.
+        if (wanted.some((row) => includedCollectionIds.includes(row.id) && row.kind === "places" && row.meta.dataset === list.dataset))
+          continue;
+        const title = portableNamesTitle(list.name);
+        const onDrive = located.has(key);
+        if (!onDrive && atHome.has(list.dataset)) {
+          problems.push(`“${title}” is already here at home. Tick it under collections and maps to copy it instead.`);
+          continue;
+        }
+        const bytes = onDrive ? (record.find((item) => item.entryId === key)?.sizeBytes ?? null) : (choice.sizeBytes ?? null);
+        if (!onDrive && bytes === null) {
+          problems.push(
+            `The size of “${title}” has not been checked, so the drive’s free space cannot be. Go back a step and press Check size.`,
+          );
+          continue;
+        }
+        if (!onDrive && bytes !== null && bytes > FAT32_LIMIT) {
+          if (fileSystem === "fat") problems.push(fat32CannotHoldWords(title, "planning"));
+          else if (fileSystem !== "other") warnings.push(fat32MayNotHoldWords([title]));
+        }
+        namesToFetch.set(key, { key, dataset: list.dataset, source: list.source, name: title, url: list.url, sizeBytes: bytes });
+        fetchPlan.push({
+          entryId: key,
+          title,
+          kind: "places",
+          bytes,
+          // As its publisher said when asked: the list is made again each day.
+          sizeIsEstimate: !onDrive,
+          alreadyOnDrive: onDrive,
+          partialBytes: onDrive ? 0 : Math.min(partials.get(key)?.bytes ?? 0, bytes ?? 0),
+          license: ATTRIBUTIONS.places.license,
+          licenseNote: null,
+        });
+      }
+    }
     if (unchecked.length > 0) {
       warnings.push(
         `The catalogue gives no checksum for ${unchecked.map((name) => `"${name}"`).join(", ")}, so ${unchecked.length === 1 ? "it is" : "they are"} taken as ${unchecked.length === 1 ? "it arrives" : "they arrive"}, checked only for size and against what was written to the drive.`,
@@ -779,6 +865,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       partials,
       fetchPlan,
       mapsToFetch,
+      namesToFetch,
       copies,
       runtimes,
       reader,
@@ -813,7 +900,10 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     const runtimeBytes = gathered.runtimes.length * RUNTIME_ESTIMATE_BYTES;
     const toFetch = gathered.fetchPlan.filter((item) => !item.alreadyOnDrive);
     const fetchBytes = toFetch.reduce((sum, item) => sum + Math.max(0, (item.bytes ?? 0) - item.partialBytes), 0);
-    const bytesToWrite = pending + databaseBytes + runtimeBytes + fetchBytes;
+    // Place names are read into the drive's database each time it is made, those kept from an earlier write too.
+    const names = gathered.fetchPlan.filter((item) => gathered.namesToFetch.has(item.entryId));
+    const namesBytes = names.reduce((sum, item) => sum + (item.bytes ?? 0) * NAMES_DATABASE_FACTOR, 0);
+    const bytesToWrite = pending + databaseBytes + runtimeBytes + fetchBytes + namesBytes;
     const enoughSpace = gathered.space.freeBytes === null || gathered.space.freeBytes >= bytesToWrite + SPACE_RESERVE_BYTES;
     if (!enoughSpace) gathered.problems.push("The drive does not have enough free space for this selection.");
     const unsized = toFetch.filter((item) => item.bytes === null);
@@ -822,7 +912,8 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         `The size of ${unsized.map((item) => `"${item.title}"`).join(", ")} is not known until the download starts, so it is not counted above. The drive's free space is checked again then.`,
       );
     }
-    const entriesToFetch = toFetch.filter((item) => !gathered.mapsToFetch.has(item.entryId));
+    const entriesToFetch = toFetch.filter((item) => !gathered.mapsToFetch.has(item.entryId) && !gathered.namesToFetch.has(item.entryId));
+    const namesToFetch = toFetch.filter((item) => gathered.namesToFetch.has(item.entryId));
     const mapsToFetch = toFetch.filter((item) => gathered.mapsToFetch.has(item.entryId));
     if (entriesToFetch.length > 0) {
       const n = entriesToFetch.length;
@@ -836,6 +927,18 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       const n = mapsToFetch.length;
       gathered.warnings.push(
         `${n === 1 ? `“${mapsToFetch[0]!.title}” is` : `The ${n} maps to get for this drive are`} cut from the map ${asked.length === 1 ? "source" : "sources"} (${asked.join(" and ")}) straight onto the drive while it is written, and not kept here. No checksum is published for ${n === 1 ? "it, so it" : "them, so each"} is checked against what was written to the drive and opened as a map before the drive lists it. This step needs a connection.`,
+      );
+    }
+    if (namesToFetch.length > 0) {
+      const n = namesToFetch.length;
+      const hosts = [...new Set(namesToFetch.map((item) => hostOf(gathered.namesToFetch.get(item.entryId)!.url)))];
+      gathered.warnings.push(
+        `${n === 1 ? `“${namesToFetch[0]!.title}” is` : `The ${n} lists of place names to get for this drive are`} downloaded from ${hosts.join(" and ")} straight onto the drive while it is written, and not kept here. No checksum is published for ${n === 1 ? "it, so it" : "them, so each"} is checked against what was written to the drive and read through as place names before the drive lists it. This step needs a connection.`,
+      );
+    }
+    if (names.length > 0) {
+      gathered.warnings.push(
+        `Place names are read into the drive’s own database as it is written, which takes a few minutes and up to ${formatBytes(namesBytes)} more of the drive than the ${names.length === 1 ? "download" : "downloads"}: that room is counted above.`,
       );
     }
     if (missingRuntimes.length > 0) {
@@ -1134,27 +1237,30 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         },
       };
       const map = gathered.mapsToFetch.get(item.entryId);
+      const names = gathered.namesToFetch.get(item.entryId);
       try {
-        const fetched = map
-          ? await fetchMapOne({
-              ...shared,
-              map,
-              // Asked of the map source now, because the person pressed Write.
-              plan: () =>
-                ctx.services.maps.regions.planOf(
-                  map.part === "map" ? "vector" : "terrain",
-                  { bbox: map.bbox, maxZoom: map.maxZoom },
-                  signal,
-                ),
-              fetcher: ctx.services.maps.extractFetcher,
-            })
-          : await fetchOne({
-              ...shared,
-              entry: ctx.services.catalog.getEntry(item.entryId)!,
-              resolve: () => ctx.services.catalog.resolveForDownload(item.entryId, { record: false }),
-              client: client(),
-              allowedHosts: ctx.services.catalog.allowedHosts(),
-            });
+        const fetched = names
+          ? await fetchNamesOne({ ...shared, names, client: client(), allowedHosts: [hostOf(names.url)] })
+          : map
+            ? await fetchMapOne({
+                ...shared,
+                map,
+                // Asked of the map source now, because the person pressed Write.
+                plan: () =>
+                  ctx.services.maps.regions.planOf(
+                    map.part === "map" ? "vector" : "terrain",
+                    { bbox: map.bbox, maxZoom: map.maxZoom },
+                    signal,
+                  ),
+                fetcher: ctx.services.maps.extractFetcher,
+              })
+            : await fetchOne({
+                ...shared,
+                entry: ctx.services.catalog.getEntry(item.entryId)!,
+                resolve: () => ctx.services.catalog.resolveForDownload(item.entryId, { record: false }),
+                client: client(),
+                allowedHosts: ctx.services.catalog.allowedHosts(),
+              });
         gathered.located.set(fetched.entryId, fetched.relPath);
         done = before + fetched.sizeBytes;
         outcomes.push({ entryId: item.entryId, title: item.title, state: "fetched", bytes: fetched.sizeBytes });
@@ -1214,6 +1320,28 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         return at ? [{ ...item, relPath: at }] : [];
       }),
     );
+    // Place names got for the drive, by this write or an earlier one: read from their zips on the drive into the
+    // drive's staged database, and no other (`fetch-names.ts`). One that cannot be read is said, and left out.
+    const notRead = await readNamesIntoDrive({
+      database: stagedDb,
+      library,
+      items: [...wanted].flatMap((entryId) => {
+        const item = record.get(entryId);
+        const at = gathered.located.get(entryId);
+        return item && at && item.kind === "places" ? [{ ...item, at }] : [];
+      }),
+      signal,
+      check: stillOnTheDrive,
+      progress: (message) => progress({ current: done, total, message }),
+    });
+    for (const failure of notRead) {
+      const outcome = outcomes.find((item) => item.entryId === failure.entryId);
+      if (!outcome) continue;
+      log.warn({ entry: failure.entryId, reason: failure.error }, "place names could not be read into a portable drive's database");
+      progress({ stage: `Could not read ${outcome.title}: ${failure.error}` });
+      Object.assign(outcome, { state: "failed", bytes: 0, error: failure.error });
+      summary.collections -= 1;
+    }
 
     // 5. Swap the data folder in. Whatever the drive held is kept beside it.
     const dataDir = path.join(target, "data");
@@ -1339,6 +1467,21 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
           });
           continue;
         }
+        if (item.kind === "places") {
+          // A list of place names: named as the wizard names it, with what to send to keep it.
+          const dataset = datasetOf(item);
+          const list = dataset === null ? undefined : namesLists().get(dataset);
+          if (!list) continue;
+          fetched.push({
+            entryId: item.entryId,
+            names: { dataset: list.dataset },
+            title: portableNamesTitle(list.name),
+            sizeBytes: item.sizeBytes,
+            kind: "places",
+            licenseNote: null,
+          });
+          continue;
+        }
         fetched.push({
           entryId: item.entryId,
           title: item.title,
@@ -1404,6 +1547,10 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     return {
       groups: [...groups.values()].sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug)),
       maps: { sources, groups: [...mapGroups.values()] },
+      names: (() => {
+        const atHome = namesAtHome();
+        return [...namesLists().values()].filter((list) => !atHome.has(list.dataset)).map(({ url: _url, ...list }) => list);
+      })(),
       notOffered: NOT_OFFERED,
       unavailable,
     };
@@ -1412,7 +1559,10 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
   // "Check size", for the maps ticked in that step: asks the map source how large each would be, on that press only.
   // Nothing is downloaded, and nothing is kept of the answer here: the wizard sends it back with what it asks to write.
   app.post("/api/portable/map-sizes", async (request): Promise<PortableMapSizes> => {
-    const body = z.object({ items: z.array(mapChoiceSchema).min(1).max(200) }).parse(request.body);
+    const body = z
+      .object({ items: z.array(mapChoiceSchema).max(200).default([]), names: z.array(namesChoiceSchema).max(300).default([]) })
+      .refine((value) => value.items.length + value.names.length > 0, "Say what to check the size of.")
+      .parse(request.body);
     const { regions } = ctx.services.maps;
     const presets = new Map(regions.presets().map((preset) => [preset.id, preset]));
     const items: PortableMapSizes["items"] = [];
@@ -1435,7 +1585,32 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         items.push({ ...item, sizeBytes: null, error: error.message });
       }
     }
-    return { items };
+    // A list of place names: its publisher is asked for the file's size alone (a HEAD request), as an update at home asks.
+    const lists = namesLists();
+    const names: PortableMapSizes["names"] = [];
+    for (const { dataset } of body.names) {
+      const list = lists.get(dataset);
+      if (!list) {
+        names.push({ dataset, sizeBytes: null, error: "This is not a list of place names Outpost knows. Choose again." });
+        continue;
+      }
+      try {
+        const { response } = await client().fetch(list.url, { method: "HEAD", allowedHosts: [list.host], signal: ctx.stopping });
+        await response.body?.cancel().catch(() => undefined);
+        const length = Number(response.headers.get("content-length"));
+        if (!response.ok)
+          names.push({ dataset, sizeBytes: null, error: `${list.host} answered ${response.status} for this list. Try again later.` });
+        else if (!Number.isFinite(length) || length <= 0)
+          names.push({ dataset, sizeBytes: null, error: `${list.host} did not say how large this list is. Try again later.` });
+        else names.push({ dataset, sizeBytes: length, error: null });
+      } catch (error) {
+        if (error instanceof AppError) names.push({ dataset, sizeBytes: null, error: error.message });
+        else if (classifyNetworkError(error) === "offline")
+          names.push({ dataset, sizeBytes: null, error: `Outpost could not reach ${list.host}. Checking a size needs a connection.` });
+        else names.push({ dataset, sizeBytes: null, error: `${list.host} could not be asked. Try again later.` });
+      }
+    }
+    return { items, names };
   });
 
   app.post("/api/portable/plan", async (request) => {

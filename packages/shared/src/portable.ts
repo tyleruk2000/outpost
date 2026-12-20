@@ -41,7 +41,38 @@ export interface PortableRequest {
    * written: the map to look at, or its hills and heights. Nothing of them is kept at home.
    */
   fetchMaps?: PortableMapChoice[];
+  /**
+   * Lists of place names not held at home, each downloaded from its publisher straight onto the drive and read
+   * into the drive's own database while it is written. Nothing of them is kept at home.
+   */
+  fetchNames?: PortableNamesChoice[];
 }
+
+/** One list of place names to get for a drive. */
+export interface PortableNamesChoice {
+  /** The list: "cities500" (the world's towns and cities), or a country's two letters ("FR"). */
+  dataset: string;
+  /**
+   * The size its publisher gave when it was asked (`POST /api/portable/map-sizes`): what the drive's free space
+   * is checked against before writing starts. Left out for a list an earlier write put on the drive.
+   */
+  sizeBytes?: number;
+}
+
+/** Who publishes a list of place names. */
+export type PortableNamesSource = "geonames";
+
+/** The name a list of place names goes by in the wizard, the plan and the task: "Place names: France". */
+export function portableNamesTitle(name: string): string {
+  return `Place names: ${name}`;
+}
+
+/**
+ * The room a list's rows may take in a drive's database, beside the download itself: so many times the size of
+ * the download. An allowance worked out from the shape of the lists, not a measurement (the server's
+ * `portable/fetch-names.ts` says how).
+ */
+export const PORTABLE_NAMES_DATABASE_FACTOR = 8;
 
 /** One part of a ready-made map area to get for a drive. */
 export interface PortableMapChoice {
@@ -89,7 +120,7 @@ export function fat32CannotHoldWords(name: string, when: "planning" | "writing")
 }
 
 /** What a thing fetched for a drive is, in the wizard's words: a catalogue entry, or a part of a map area. */
-export type PortableFetchKind = "reference" | "document" | PortableMapPart;
+export type PortableFetchKind = "reference" | "document" | PortableMapPart | "places";
 
 /** One catalogue entry the wizard offers to download straight onto a drive. */
 export interface PortableFetchableEntry {
@@ -116,7 +147,21 @@ export interface PortableFetchableMap {
   parts: PortableMapPart[];
 }
 
-/** `POST /api/portable/map-sizes`: what the map source said of each part asked about, on that press. */
+/** A list of place names the wizard offers to download straight onto a drive. */
+export interface PortableFetchableNames {
+  dataset: string;
+  /** "Towns and cities of the world", or a country's name. */
+  name: string;
+  /** What it holds, in a few words. */
+  detail: string;
+  source: PortableNamesSource;
+  /** The host asked, on Check size and on Write. */
+  host: string;
+  /** True for the list of the whole world: offered as a row of its own, the rest found by typing. */
+  world: boolean;
+}
+
+/** `POST /api/portable/map-sizes`: what each source said of what was asked about, on that press. */
 export interface PortableMapSizes {
   items: Array<{
     regionId: string;
@@ -125,6 +170,8 @@ export interface PortableMapSizes {
     sizeBytes: number | null;
     error: string | null;
   }>;
+  /** The same for each list of place names asked about. */
+  names: Array<{ dataset: string; sizeBytes: number | null; error: string | null }>;
 }
 
 /** Catalogue entries not held at home, grouped as Explore groups them; and the map areas not held at home. */
@@ -135,6 +182,8 @@ export interface PortableFetchable {
     sources: { map: string; terrain: string | null };
     groups: Array<{ name: string; areas: PortableFetchableMap[] }>;
   };
+  /** The lists of place names not held at home. */
+  names: PortableFetchableNames[];
   /** Kinds of thing that cannot be fetched for a drive yet, and why, in plain words. */
   notOffered: string[];
   /** Entries not held here that their source did not have when the catalogue was last refreshed: not offered. */
@@ -143,10 +192,12 @@ export interface PortableFetchable {
 
 /** An item fetched for a drive by an earlier write, recorded on the drive itself. */
 export interface PortableFetchedOnDrive {
-  /** The catalogue entry's id; for a part of a map area, `map:<area>` or `terrain:<area>`. */
+  /** The catalogue entry's id; for a part of a map area, `map:<area>` or `terrain:<area>`; for place names, `names:<list>`. */
   entryId: string;
   /** Set for a part of a map area: what to send in `fetchMaps` to keep it. */
   map?: { regionId: string; part: PortableMapPart };
+  /** Set for a list of place names: what to send in `fetchNames` to keep it. */
+  names?: { dataset: string };
   title: string;
   sizeBytes: number;
   kind: PortableFetchKind;

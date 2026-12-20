@@ -11,11 +11,12 @@
  * drive's database as a copied one is. Left out, and said so in the wizard:
  *  - entries that ship with Outpost: there is nothing to download, and the drive's own
  *    Outpost adds them from Explore with no connection;
- *  - place names, nearby places (map layers), routes, walking and cycling and satellite
+ *  - street names, nearby places (map layers), routes, walking and cycling and satellite
  *    pictures: their installers read what is downloaded into this Outpost's own database
  *    (`places`, `reference_features`) or data folder (the road graph, which a drive does
- *    not carry at all), through services bound to it; none can be pointed at the database
- *    of a drive (docs/portable.md says what each would take);
+ *    not carry at all), through services bound to it (docs/portable.md says what each
+ *    would take). Place names are offered (`fetch-names.ts`): their reader takes the
+ *    database to write to, and is handed the drive's;
  *  - language models: the catalogue does not list them.
  *
  * What runs where. Everything happens inside the `portable.build` job, after the copies
@@ -95,7 +96,14 @@ export const DRIVE_RESERVE_BYTES = 256 * 1024 * 1024;
  * Where what is got for a drive goes in its library, by kind: reference collections, files, and (`fetch-map.ts`)
  * maps and hills and heights, in the folders home keeps each in.
  */
-export const FETCH_FOLDERS = ["collections/zim", "collections/files", "collections/maps", "collections/terrain"] as const;
+export const FETCH_FOLDERS = [
+  "collections/zim",
+  "collections/files",
+  "collections/maps",
+  "collections/terrain",
+  // Place names (`fetch-names.ts`): the zip as its publisher sends it, read into the drive's database when that is made.
+  "collections/places",
+] as const;
 
 /** Whether an entry can be fetched for a drive: one with a source to download from. */
 export function isFetchable(entry: LoadedEntry): boolean {
@@ -106,14 +114,14 @@ export const kindOfEntry = (entry: { format: string }): PortableFetchKind => (en
 
 /** Said in the wizard about what it does not offer. */
 export const NOT_OFFERED = [
-  "Place names, nearby places, routes, walking and cycling and satellite pictures are not offered: Offline maps makes them in this Outpost’s own database and data folder, which cannot be done for a drive’s yet. Get them on the drive’s own Outpost when it has a connection. What is held here travels when ticked on the step before, except routes and walking and cycling.",
+  "Street names, nearby places, routes, walking and cycling and satellite pictures are not offered: Offline maps makes them in this Outpost’s own database and data folder, which cannot be done for a drive’s yet. Get them on the drive’s own Outpost when it has a connection. What is held here travels when ticked on the step before, except routes and walking and cycling.",
   "Things that ship with Outpost are not listed: the drive's Outpost adds them from Explore with no connection.",
 ];
 
 const fetchedItemSchema = z.object({
   id: z.string().min(1).max(64),
   entryId: z.string().min(1).max(120),
-  kind: z.enum(["zim", "file", "map", "terrain"]),
+  kind: z.enum(["zim", "file", "map", "terrain", "places"]),
   relPath: z.string().min(1).max(1000),
   sizeBytes: z.number().int().nonnegative(),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
@@ -433,13 +441,31 @@ function causeOf(error: unknown): AppError | undefined {
   return undefined;
 }
 
-export interface FetchOneOptions {
+/** One file to download onto a drive: what it is called, where it goes, and how the drive's list records it. */
+export interface FileToFetch {
+  /** How it is known on the drive's list: a catalogue entry's id, or a key of its kind (`names:FR`). */
+  key: string;
+  /** Its name in messages. */
+  name: string;
+  /** The folder of the drive's library it goes to: one of `FETCH_FOLDERS`. */
+  folder: (typeof FETCH_FOLDERS)[number];
+  /**
+   * Looks at the file once it is whole and has read back as written, before it is put in place: throws a
+   * `PermanentJobError` when it is not what it should be (the partial then goes). What it returns is given to `item`.
+   */
+  inspect?(file: string, signal: AbortSignal): Promise<unknown>;
+  /** Its record for the drive's list, and so its row in the drive's database. */
+  item(resolution: DownloadResolution, relPath: string, sizeBytes: number, sha256: string, inspected: unknown): FetchedItem;
+}
+
+interface FetchShared {
   library: string;
-  entry: LoadedEntry;
   /** Asks the source for the file's address and checksum: the network, at the person's request. */
   resolve(): Promise<DownloadResolution>;
   client: HttpClient;
   allowedHosts: string[];
+  /** Hold every redirect to `allowedHosts` too (a publisher whose files come from its own hosts alone). */
+  everyHop?: boolean;
   fileSystem: DriveFileSystem;
   signal: AbortSignal;
   throttle(bytes: number): Promise<void>;
@@ -451,6 +477,14 @@ export interface FetchOneOptions {
    * the next write finds the note beside the whole file and takes it as fetched (`fetchOne`).
    */
   placed(item: FetchedItem): Promise<void>;
+}
+
+export interface FetchOneOptions extends FetchShared {
+  entry: LoadedEntry;
+}
+
+export interface FetchFileOptions extends FetchShared {
+  what: FileToFetch;
 }
 
 /**
@@ -487,15 +521,32 @@ export function classifyFetchFailure(error: unknown): FetchFailure {
 }
 
 /** Downloads one catalogue entry onto the drive, continuing a partial file left there, and returns its record. */
-export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
-  const { library, entry, signal } = options;
+export function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
+  const { entry } = options;
+  return fetchFile({
+    ...options,
+    what: {
+      key: entry.id,
+      name: entry.name,
+      folder: entry.format === "zim" ? FETCH_FOLDERS[0] : FETCH_FOLDERS[1],
+      item: (resolution, relPath, sizeBytes, sha256) => fetchedItem(entry, resolution, relPath, sizeBytes, sha256),
+    },
+  });
+}
+
+/**
+ * Downloads one file onto the drive, continuing a partial file left there, and returns its record: a catalogue
+ * entry (`fetchOne`), or a list of place names (`fetch-names.ts`). Every rule at the top of this file holds for both.
+ */
+export async function fetchFile(options: FetchFileOptions): Promise<FetchedItem> {
+  const { library, signal } = options;
+  const entry = { id: options.what.key, name: options.what.name };
   const resolution = await options.resolve();
   const size = resolution.sizeBytes ?? null;
   if (options.fileSystem === "fat" && size !== null && size > FAT32_LIMIT) {
     throw new PermanentJobError(fat32CannotHoldWords(entry.name, "writing"));
   }
-  const isZim = entry.format === "zim";
-  const folder = isZim ? FETCH_FOLDERS[0] : FETCH_FOLDERS[1];
+  const { folder } = options.what;
   // Asking the source took a while: is the drive still there, before anything is made on it?
   await options.check();
   await makeInLibrary(library, folder);
@@ -511,10 +562,14 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
     const found = await regularFileIn(library, earlier.relPath);
     const sha256 = found && earlier.state.sha256 !== null && found.size === earlier.state.sizeBytes ? await checksumOf(found) : undefined;
     if (found && sha256 === earlier.state.sha256) {
-      const item = fetchedItem(entry, resolution, earlier.relPath, found.size, sha256);
-      await options.placed(item);
-      await removePartial(library, earlier.relPath);
-      return item;
+      // Looked at as a new download is: one that is not what it should be is no file of Outpost's, and stays.
+      const inspected = await inspectOr(found.file, undefined);
+      if (inspected.ok) {
+        const item = options.what.item(resolution, earlier.relPath, found.size, sha256, inspected.value);
+        await options.placed(item);
+        await removePartial(library, earlier.relPath);
+        return item;
+      }
     }
   }
   if (earlier && continuing && (earlier.bytes > 0 || !(await entryExists(fileInLibrary(library, earlier.relPath))))) {
@@ -533,6 +588,16 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
       lastModified: null,
       meta: {},
     };
+  }
+  /** `inspect`, where there is one: its refusal either thrown (`orThrow`), or told. */
+  async function inspectOr(file: string, orThrow: true | undefined): Promise<{ ok: true; value: unknown } | { ok: false }> {
+    if (!options.what.inspect) return { ok: true, value: undefined };
+    try {
+      return { ok: true, value: await options.what.inspect(file, signal) };
+    } catch (error) {
+      if (orThrow || !(error instanceof PermanentJobError)) throw error;
+      return { ok: false };
+    }
   }
   // Through the checked resolution: no link on the drive may lead the write elsewhere.
   const finalPath = fileInLibrary(library, relPath);
@@ -609,7 +674,7 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
         partPath,
         allowedHosts: options.allowedHosts,
         // As home downloads: the first request to the catalogue's hosts, later redirect hops to public addresses only.
-        everyHop: false,
+        everyHop: options.everyHop === true,
         network: false,
         ...(maxBytes !== undefined ? { maxBytes } : {}),
         signal: stopped.signal,
@@ -680,13 +745,18 @@ export async function fetchOne(options: FetchOneOptions): Promise<FetchedItem> {
       break;
     }
     signal.throwIfAborted();
+    // Not what it should be, and trying again will not make it so: what was written of it only takes room.
+    const inspected = await inspectOr(partPath, true).catch(async (error: unknown) => {
+      if (error instanceof PermanentJobError) await removePartial(library, relPath);
+      throw error;
+    });
     // Never over a file put there meanwhile, not even in the instant before the rename.
     await placeWithoutReplacing(partPath, finalPath).catch((error: NodeJS.ErrnoException) => {
       if (error.code === "EEXIST")
         throw new PermanentJobError(`A file named ${path.basename(finalPath)} is already on the drive. Outpost will not replace it.`);
       throw error;
     });
-    const item = fetchedItem(entry, resolution, relPath, sizeBytes, sha256);
+    const item = options.what.item(resolution, relPath, sizeBytes, sha256, inspected.ok ? inspected.value : undefined);
     // On the drive's list first, then the note goes: stopped between the two, the next write lets the note go.
     await options.placed(item);
     await fs.promises.rm(sidecarPath, { force: true });

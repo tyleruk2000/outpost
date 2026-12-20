@@ -173,7 +173,7 @@ describe("getting a map for a drive", () => {
       // Its map is at home (copied from there, if wanted); its hills and heights are not.
       { name: "At home", areas: [{ regionId: "homeland", name: "Homeland", maxZoom: 3, parts: ["terrain"] }] },
     ]);
-    expect(fetchable.notOffered.join(" ")).toMatch(/Place names, nearby places, routes/);
+    expect(fetchable.notOffered.join(" ")).toMatch(/Street names, nearby places, routes/);
 
     // Without its size, a map stops the plan: the drive's room could not be checked.
     const unsized = (await app.api("POST", "/api/portable/plan", request(drive, [MAP]))).body;
