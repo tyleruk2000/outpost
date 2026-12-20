@@ -148,23 +148,46 @@ describe("maps to get for a drive", () => {
     wrap(<Harness />);
     expect(await screen.findByText("Maps")).toBeInTheDocument();
     // Nothing is listed until a name is typed: there are a couple of hundred areas.
-    expect(screen.getByText("4 areas to choose from. Type a name to find one.")).toBeInTheDocument();
+    expect(screen.getByText("5 areas to choose from. Type a name to find one.")).toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: "France" })).not.toBeInTheDocument();
     await userEvent.type(await field(), "fran");
     const france = screen.getByRole("checkbox", { name: "France" });
     expect(france).toHaveAccessibleDescription("Map · Villages and tracks");
     expect(screen.getByRole("checkbox", { name: "Franconia" })).toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: "Spain" })).not.toBeInTheDocument();
-    // An area whose map is held here is not listed: its map is copied on the step before.
+    // No hills and heights are offered for an area until its map is ticked.
+    expect(screen.queryByRole("checkbox", { name: "France: hills and heights" })).not.toBeInTheDocument();
     await userEvent.clear(await field());
+    await userEvent.type(await field(), "atlantis");
+    expect(screen.getByText("No area by that name with a map, or hills and heights, still to get.")).toBeInTheDocument();
+  });
+
+  it("lists an area whose map is held here for its hills and heights alone", async () => {
+    const served = serve();
+    wrap(<Harness />);
     await userEvent.type(await field(), "iceland");
-    expect(screen.getByText("No area by that name whose map is not here already.")).toBeInTheDocument();
+    // Its map is copied on the step before: it is not offered a second time.
+    expect(screen.queryByRole("checkbox", { name: "Iceland" })).not.toBeInTheDocument();
+    const hills = screen.getByRole("checkbox", { name: "Iceland: hills and heights" });
+    expect(hills).not.toBeChecked();
+    expect(hills).toHaveAccessibleDescription("Shaded hills, contour lines and heights · its map is held here");
+    await userEvent.click(hills);
+    expect(now.maps).toEqual([{ regionId: "iceland", part: "terrain" }]);
+    // Kept in view when the name typed no longer matches, and sized like any other.
+    await userEvent.clear(await field());
+    expect(screen.getByRole("checkbox", { name: "Iceland: hills and heights" })).toBeChecked();
+    await userEvent.click(screen.getByRole("button", { name: "Check size" }));
+    await waitFor(() => expect(now.sizes).toEqual({ "terrain:iceland": 0.4 * GB }));
+    expect(served.sizeRequests).toEqual([[{ regionId: "iceland", part: "terrain" }]]);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Iceland: hills and heights" }));
+    expect(now.maps).toEqual([]);
   });
 
   it("matches a name without its accents or capitals, the start of a word first", () => {
     const areas = [area("a", "Côte d’Ivoire"), area("b", "Ireland"), area("c", "Northern Ireland"), area("d", "Iceland", 12, ["terrain"])];
     expect(areasMatching(areas, "cote").map((found) => found.name)).toEqual(["Côte d’Ivoire"]);
     expect(areasMatching(areas, "IRE").map((found) => found.name)).toEqual(["Ireland", "Northern Ireland"]);
+    expect(areasMatching(areas, "ice").map((found) => found.name)).toEqual(["Iceland"]);
     expect(areasMatching(areas, "  ")).toEqual([]);
   });
 
@@ -191,8 +214,8 @@ describe("maps to get for a drive", () => {
     expect(screen.queryByRole("button", { name: "Check size" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("fetch-maps-unsized")).not.toBeInTheDocument();
 
-    // Hills and heights for the maps ticked: one tick, another source, and only what has no size yet is asked about.
-    await userEvent.click(screen.getByRole("checkbox", { name: "Hills and heights for these maps" }));
+    // Hills and heights for a map ticked: its own row, another source, and only what has no size yet is asked about.
+    await userEvent.click(screen.getByRole("checkbox", { name: "France: hills and heights" }));
     expect(now.maps).toEqual([
       { regionId: "france", part: "map" },
       { regionId: "france", part: "terrain" },
@@ -203,13 +226,31 @@ describe("maps to get for a drive", () => {
     await userEvent.click(screen.getByRole("button", { name: "Check size" }));
     await waitFor(() => expect(now.sizes[mapChoiceKey({ regionId: "france", part: "terrain" })]).toBe(0.4 * GB));
     expect(served.sizeRequests[1]).toEqual([{ regionId: "france", part: "terrain" }]);
+    expect(screen.getByRole("checkbox", { name: "France: hills and heights" })).toHaveAccessibleDescription(
+      /^Shaded hills, contour lines and heights\s*About 400 MB$/,
+    );
     expect(screen.getByTestId("fetch-total")).toHaveTextContent("To download: 2 items, about 1.90 GB.");
+  });
 
-    // A map ticked with hills and heights on takes its own; unticked, both go.
-    await userEvent.click(screen.getByRole("checkbox", { name: "Franconia" }));
-    expect(now.maps.map(mapChoiceKey)).toEqual(["map:france", "terrain:france", "map:franconia", "terrain:franconia"]);
+  it("takes hills and heights area by area: one area's are not another's", async () => {
+    serve();
+    wrap(<Harness />);
+    await userEvent.type(await field(), "fran");
     await userEvent.click(screen.getByRole("checkbox", { name: "France" }));
-    expect(now.maps.map(mapChoiceKey)).toEqual(["map:franconia", "terrain:franconia"]);
+    await userEvent.click(screen.getByRole("checkbox", { name: "France: hills and heights" }));
+    // Another map ticked brings no hills of its own until they are ticked.
+    await userEvent.click(screen.getByRole("checkbox", { name: "Franconia" }));
+    expect(now.maps.map(mapChoiceKey)).toEqual(["map:france", "terrain:france", "map:franconia"]);
+    expect(screen.getByRole("checkbox", { name: "Franconia: hills and heights" })).not.toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Franconia: hills and heights" }));
+    expect(now.maps.map(mapChoiceKey)).toEqual(["map:france", "terrain:france", "map:franconia", "terrain:franconia"]);
+    // One area's hills unticked: the other's stay.
+    await userEvent.click(screen.getByRole("checkbox", { name: "France: hills and heights" }));
+    expect(now.maps.map(mapChoiceKey)).toEqual(["map:france", "map:franconia", "terrain:franconia"]);
+    // A map unticked takes its own hills with it, and their row.
+    await userEvent.click(screen.getByRole("checkbox", { name: "Franconia" }));
+    expect(now.maps.map(mapChoiceKey)).toEqual(["map:france"]);
+    expect(screen.queryByRole("checkbox", { name: "Franconia: hills and heights" })).not.toBeInTheDocument();
   });
 
   it("keeps a ticked area in view when the name typed no longer matches it", async () => {
@@ -239,6 +280,30 @@ describe("maps to get for a drive", () => {
     expect(screen.getByRole("button", { name: "Check size" })).toBeEnabled();
   });
 
+  it("leaves out the one thing a source could not size, on a press beside it, and nothing else", async () => {
+    serve({ sizeOf: (item) => (item.regionId === "spain" && item.part === "terrain" ? "The source of hills refused the request." : GB) });
+    wrap(<Harness />);
+    await userEvent.type(await field(), "fran");
+    await userEvent.click(screen.getByRole("checkbox", { name: "France" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "France: hills and heights" }));
+    await userEvent.clear(await field());
+    await userEvent.type(await field(), "spain");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Spain" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Spain: hills and heights" }));
+    await userEvent.click(screen.getByRole("button", { name: "Check size" }));
+    const said = await screen.findByRole("alert");
+    expect(said).toHaveTextContent("Spain: hills and heights: The source of hills refused the request.");
+    expect(said).toHaveTextContent("Press Check size to ask again, or leave out what cannot be sized: the rest is not held up by it.");
+    expect(screen.getByTestId("fetch-maps-unsized")).toBeInTheDocument();
+    await userEvent.click(within(said).getByRole("button", { name: "Leave out Spain: hills and heights" }));
+    // Spain's map and France's hills stay; nothing is left to size, so nothing holds the step up.
+    expect(now.maps.map(mapChoiceKey)).toEqual(["map:france", "terrain:france", "map:spain"]);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Check size" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("fetch-maps-unsized")).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Spain: hills and heights" })).not.toBeChecked();
+  });
+
   it("says so when the question itself fails", async () => {
     serve({ sizesFail: true });
     wrap(<Harness />);
@@ -258,7 +323,7 @@ describe("maps to get for a drive", () => {
     wrap(<Harness />);
     await userEvent.type(await field(), "spain");
     await userEvent.click(screen.getByRole("checkbox", { name: "Spain" }));
-    expect(screen.queryByRole("checkbox", { name: "Hills and heights for these maps" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Spain: hills and heights" })).not.toBeInTheDocument();
   });
 
   it("shows a map an earlier write got for the drive with the rest of what the drive holds, kept while ticked", async () => {
@@ -285,6 +350,10 @@ describe("maps to get for a drive", () => {
     // Held already: no size to check, nothing to download, and not offered a second time.
     expect(screen.getByTestId("fetch-total")).toHaveTextContent("Nothing chosen to download.");
     expect(screen.queryByRole("button", { name: "Check size" })).not.toBeInTheDocument();
+    // Its hills and heights can still be got, on their own row.
+    expect(screen.getByRole("checkbox", { name: "France: hills and heights" })).toHaveAccessibleDescription(
+      "Shaded hills, contour lines and heights · its map is on the drive",
+    );
     await userEvent.type(await field(), "fran");
     expect(screen.getAllByRole("checkbox", { name: "France" })).toHaveLength(1);
     await userEvent.click(held.getByRole("checkbox", { name: "France" }));

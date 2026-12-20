@@ -3,6 +3,10 @@
  * source straight onto the drive while it is written. An area is found by typing its name (there are a couple of
  * hundred), ticked, and its size asked of the map source on a press of Check size: nothing is asked of anyone before
  * that, and nothing is downloaded before the drive is written.
+ *
+ * Hills and heights are ticked area by area, each on its own row under its map: for an area whose map is ticked
+ * here, kept on the drive, or held at home already (then the hills are all there is to get for it). What a source
+ * could not size is left out with one press beside it, so one area never holds up the rest.
  */
 import {
   formatBytes,
@@ -43,8 +47,8 @@ const plain = (text: string) =>
     .trim();
 
 /**
- * The areas whose map can be got and whose name, or a word of it, starts with what was typed: without its accents
- * or capitals, those whose name starts with it first.
+ * Of the areas given, those whose name, or a word of it, starts with what was typed: without its accents or
+ * capitals, those whose name starts with it first.
  */
 export function areasMatching(areas: PortableFetchableMap[], typed: string): PortableFetchableMap[] {
   const query = plain(typed);
@@ -52,7 +56,6 @@ export function areasMatching(areas: PortableFetchableMap[], typed: string): Por
   const starts: PortableFetchableMap[] = [];
   const within: PortableFetchableMap[] = [];
   for (const area of areas) {
-    if (!area.parts.includes("map")) continue;
     const name = plain(area.name);
     if (name.startsWith(query)) starts.push(area);
     else if (name.split(/[^\p{L}\p{N}]+/u).some((word) => word.startsWith(query))) within.push(area);
@@ -103,38 +106,53 @@ export function MapsToGet({
       }),
   });
 
-  // An area is offered for its map: one already on the drive is listed with what the drive holds.
-  const areas = offered.groups
-    .flatMap((group) => group.areas)
-    .filter((area) => area.parts.includes("map") && !onDrive.has(mapChoiceKey({ regionId: area.regionId, part: "map" })));
   const byId = new Map(offered.groups.flatMap((group) => group.areas).map((area) => [area.regionId, area]));
+  const held = (regionId: string, part: PortableMapChoice["part"]) => onDrive.has(mapChoiceKey({ regionId, part }));
   const has = (regionId: string, part: PortableMapChoice["part"]) =>
     maps.some((choice) => choice.regionId === regionId && choice.part === part);
+  /** Whether an area's map can be got: home does not hold it, nor does the drive. */
+  const mapFor = (area: PortableFetchableMap) => area.parts.includes("map") && !held(area.regionId, "map");
   /** Whether hills and heights can be got for an area: a source is set, home does not hold them, nor does the drive. */
-  const hillsFor = (regionId: string) =>
-    Boolean(byId.get(regionId)?.parts.includes("terrain")) && !onDrive.has(mapChoiceKey({ regionId, part: "terrain" }));
+  const hillsFor = (area: PortableFetchableMap) => area.parts.includes("terrain") && !held(area.regionId, "terrain");
+  /** An area whose map is held here already, so that its hills and heights are what there is to get. */
+  const hillsAlone = (area: PortableFetchableMap) => hillsFor(area) && !area.parts.includes("map");
+  /** Whether an area's hills and heights have a row: beside a map that is ticked, kept on the drive, or held here. */
+  const hillsRow = (area: PortableFetchableMap) => hillsFor(area) && (hillsAlone(area) || has(area.regionId, "map"));
 
-  const ticked = areas.filter((area) => has(area.regionId, "map"));
+  // An area is offered for what can still be got of it: what the drive holds already is listed with the drive's own.
+  const all = offered.groups.flatMap((group) => group.areas);
+  const areas = all.filter((area) => mapFor(area) || hillsAlone(area));
+  // Kept in view whatever is typed: an area with something ticked, and one whose map the drive keeps and whose hills it could have.
+  const pinned = all.filter(
+    (area) =>
+      (mapFor(area) && has(area.regionId, "map")) || (hillsFor(area) && (has(area.regionId, "terrain") || has(area.regionId, "map"))),
+  );
   const found = areasMatching(areas, typed);
-  const matches = found.filter((area) => !has(area.regionId, "map"));
-  const listed = [...ticked, ...matches.slice(0, MOST_LISTED)];
-  // Hills and heights go with the maps ticked, those kept on the drive among them.
-  const withMap = [...new Set(maps.filter((choice) => choice.part === "map").map((choice) => choice.regionId))].filter(hillsFor);
-  const hills = withMap.length > 0 && withMap.every((regionId) => has(regionId, "terrain"));
+  const matches = found.filter((area) => !pinned.includes(area));
+  const listed = [...pinned, ...matches.slice(0, MOST_LISTED)];
 
   const toggleMap = (area: PortableFetchableMap, on: boolean) => {
+    // Unticked, its hills and heights go with it; what the drive holds already is kept or not on its own row.
     const rest = maps.filter((choice) => choice.regionId !== area.regionId || onDrive.has(mapChoiceKey(choice)));
-    if (!on) return onChange(rest);
-    const added: PortableMapChoice[] = [{ regionId: area.regionId, part: "map" }];
-    if (hills && hillsFor(area.regionId)) added.push({ regionId: area.regionId, part: "terrain" });
-    onChange([...rest, ...added]);
+    onChange(on ? [...rest, { regionId: area.regionId, part: "map" }] : rest);
   };
-  const toggleHills = (on: boolean) => {
-    const rest = maps.filter((choice) => choice.part !== "terrain" || onDrive.has(mapChoiceKey(choice)));
+  const toggleHills = (area: PortableFetchableMap, on: boolean) => {
+    const rest = maps.filter((choice) => choice.regionId !== area.regionId || choice.part !== "terrain");
     if (!on) return onChange(rest);
-    // Each beside its map, so that the list reads area by area.
+    // Beside its map, so that the list reads area by area.
+    const at = rest.findIndex((choice) => choice.regionId === area.regionId && choice.part === "map");
+    const hills: PortableMapChoice = { regionId: area.regionId, part: "terrain" };
+    onChange(at === -1 ? [...rest, hills] : [...rest.slice(0, at + 1), hills, ...rest.slice(at + 1)]);
+  };
+  /** Takes out one thing a source could not size, and only that (a map's own hills go with it). */
+  const leaveOut = (item: { map: PortableMapChoice | null; dataset: PortableNamesChoice["dataset"] | null }) => {
+    if (item.dataset !== null) return onNamesChange(names.filter((choice) => choice.dataset !== item.dataset));
+    const choice = item.map;
+    if (!choice) return;
     onChange(
-      rest.flatMap((choice) => (choice.part === "map" && hillsFor(choice.regionId) ? [choice, { ...choice, part: "terrain" }] : [choice])),
+      maps.filter((other) =>
+        other.regionId !== choice.regionId ? true : choice.part === "map" ? onDrive.has(mapChoiceKey(other)) : other.part !== "terrain",
+      ),
     );
   };
 
@@ -154,18 +172,23 @@ export function MapsToGet({
   const unanswered = [
     ...(check.data?.items ?? [])
       .filter((item) => item.error && unsized.some((choice) => mapChoiceKey(choice) === mapChoiceKey(item)))
-      .map((item) => ({ key: mapChoiceKey(item), name: nameOf(item), error: item.error, map: true })),
+      .map((item) => ({
+        key: mapChoiceKey(item),
+        name: nameOf(item),
+        error: item.error,
+        map: { regionId: item.regionId, part: item.part } as PortableMapChoice | null,
+        dataset: null as PortableNamesChoice["dataset"] | null,
+      })),
     ...(check.data?.names ?? [])
       .filter((item) => item.error && namesUnsized.some((choice) => choice.dataset === item.dataset))
       .map((item) => ({
         key: namesChoiceKey(item),
         name: portableNamesTitle(listOf(item.dataset)?.name ?? item.dataset),
         error: item.error,
-        map: false,
+        map: null,
+        dataset: item.dataset,
       })),
   ];
-  const hillsToGet = getting.filter((choice) => choice.part === "terrain");
-  const hillsBytes = hillsToGet.reduce((sum, choice) => sum + (sizeOf(sizes, choice) ?? 0), 0);
 
   const namesPart = <NamesToGet offered={offeredNames} onDrive={onDrive} names={names} onChange={onNamesChange} sizes={sizes} />;
   const asked = unsized.length + namesUnsized.length;
@@ -201,21 +224,26 @@ export function MapsToGet({
     <Notice
       tone="danger"
       icon={<CircleAlert />}
-      title={`The size of ${plural(unanswered.length, unanswered.every((item) => item.map) ? "map" : "item")} could not be checked`}
+      title={`The size of ${plural(unanswered.length, unanswered.every((item) => item.map !== null) ? "map" : "item")} could not be checked`}
       className="mt-2"
     >
       <ul>
         {unanswered.map((item) => (
-          <li key={item.key}>
-            {item.name}: {item.error}
+          <li key={item.key} className="flex flex-wrap items-baseline gap-x-3">
+            <span className="min-w-0">
+              {item.name}: {item.error}
+            </span>
+            <Button variant="link" size="sm" aria-label={`Leave out ${item.name}`} onClick={() => leaveOut(item)}>
+              Leave it out
+            </Button>
           </li>
         ))}
       </ul>
-      <p className="mt-1">Press Check size to ask again, or untick what cannot be sized.</p>
+      <p className="mt-1">Press Check size to ask again, or leave out what cannot be sized: the rest is not held up by it.</p>
     </Notice>
   ) : null;
 
-  if (areas.length === 0 && getting.length === 0)
+  if (areas.length === 0 && pinned.length === 0 && getting.length === 0)
     return (
       <>
         {namesPart}
@@ -227,8 +255,8 @@ export function MapsToGet({
     <div className="mt-4" data-testid="fetch-maps">
       <p className="text-small font-medium text-ink">Maps</p>
       <p className="mt-0.5 text-small text-ink-muted">
-        The map of a country or area, at the detail Outpost suggests for it. For another detail, or a box of your own, add it on Offline
-        maps and tick it on the step before.
+        The map of a country or area, at the detail Outpost suggests for it, and its hills and heights if you tick them. For another detail,
+        or a box of your own, add it on Offline maps and tick it on the step before.
       </p>
       <Field
         label="Country or area"
@@ -239,48 +267,54 @@ export function MapsToGet({
       </Field>
       {listed.length > 0 ? (
         <ul className="mt-2 divide-y divide-border border-y border-border">
-          {listed.map((area) => {
-            const on = has(area.regionId, "map");
-            const size = sizeOf(sizes, { regionId: area.regionId, part: "map" });
-            return (
-              <CheckRow
-                key={area.regionId}
-                id={`fetch-map-${area.regionId}`}
-                checked={on}
-                onChange={(value) => toggleMap(area, value)}
-                title={area.name}
-                detail={`Map · ${mapDetailLabel(area.maxZoom)}`}
-                trailing={size !== null ? `About ${formatBytes(size)}` : on ? "Size not checked" : undefined}
-              />
-            );
+          {listed.flatMap((area) => {
+            const rows = [];
+            if (mapFor(area)) {
+              const on = has(area.regionId, "map");
+              const size = sizeOf(sizes, { regionId: area.regionId, part: "map" });
+              rows.push(
+                <CheckRow
+                  key={`map-${area.regionId}`}
+                  id={`fetch-map-${area.regionId}`}
+                  checked={on}
+                  onChange={(value) => toggleMap(area, value)}
+                  title={area.name}
+                  detail={`Map · ${mapDetailLabel(area.maxZoom)}`}
+                  trailing={size !== null ? `About ${formatBytes(size)}` : on ? "Size not checked" : undefined}
+                />,
+              );
+            }
+            if (hillsRow(area)) {
+              const on = has(area.regionId, "terrain");
+              const size = sizeOf(sizes, { regionId: area.regionId, part: "terrain" });
+              rows.push(
+                <CheckRow
+                  key={`hills-${area.regionId}`}
+                  id={`fetch-hills-${area.regionId}`}
+                  checked={on}
+                  onChange={(value) => toggleHills(area, value)}
+                  title={portableMapTitle(area.name, "terrain")}
+                  detail={
+                    hillsAlone(area)
+                      ? "Shaded hills, contour lines and heights · its map is held here"
+                      : mapFor(area)
+                        ? "Shaded hills, contour lines and heights"
+                        : "Shaded hills, contour lines and heights · its map is on the drive"
+                  }
+                  trailing={size !== null ? `About ${formatBytes(size)}` : on ? "Size not checked" : undefined}
+                />,
+              );
+            }
+            return rows;
           })}
         </ul>
       ) : null}
       {typed.trim() && found.length === 0 ? (
-        <p className="mt-2 text-small text-ink-muted">No area by that name whose map is not here already.</p>
+        <p className="mt-2 text-small text-ink-muted">No area by that name with a map, or hills and heights, still to get.</p>
       ) : matches.length > MOST_LISTED ? (
         <p className="mt-2 text-small text-ink-muted">
           {plural(matches.length - MOST_LISTED, "more area")} by that name. Type more of it to find one.
         </p>
-      ) : null}
-
-      {withMap.length > 0 ? (
-        <ul className="mt-2">
-          <CheckRow
-            id="fetch-map-hills"
-            checked={hills}
-            onChange={toggleHills}
-            title="Hills and heights for these maps"
-            detail="Shaded hills, contour lines and heights"
-            trailing={
-              hillsToGet.length === 0
-                ? undefined
-                : hillsToGet.some((choice) => sizeOf(sizes, choice) === null)
-                  ? "Size not checked"
-                  : `About ${formatBytes(hillsBytes)}`
-            }
-          />
-        </ul>
       ) : null}
 
       {namesPart}
