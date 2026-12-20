@@ -440,6 +440,9 @@ the drive's staged database by that same reader, handed a handle on that file an
 this Outpost's own database is not given to it and gains no row. On a later write the zip on
 the drive is read again only when its size and SHA-256 are those noted when it was
 downloaded; a zip changed on the drive since is not read, and the write says so.
+OS Open Names for a drive asks Ordnance Survey's Downloads API on the same two presses, as
+the download at home does: the address, size and MD5 are the API's at Write, every redirect
+is held to `api.os.uk` and OS's file store, and the zip must match the MD5 before it is read.
 
 **Saving a link or a web page**
 ([notes-and-imports.md](notes-and-imports.md#saving-a-web-page)) fetches from a host no
@@ -1032,7 +1035,7 @@ server opens:
 | **Fetch the registry from the IEEE** | `standards-oui.ieee.org` (`OUTPOST_IEEE_OUI_URL`) |
 | Satellites: **Get orbital elements**; **Read about it on Wikipedia** | `celestrak.org`, `db.satnogs.org`; `en.wikipedia.org`, sent the satellite's names |
 | A portable drive for another kind of computer | `nodejs.org`, `download.kiwix.org` |
-| A portable drive: **Check size** for a map or place names to get for it, and **Write drive** with catalogue items, maps or place names to get | The map sources as for map regions; the catalogue's hosts as for a download; `download.geonames.org` for place names |
+| A portable drive: **Check size** for a map or place names to get for it, and **Write drive** with catalogue items, maps or place names to get | The map sources as for map regions; the catalogue's hosts as for a download; `download.geonames.org` and, for OS Open Names, `api.os.uk` and its file store for place names |
 | Answers, Chat, **Test**, **Look for Ollama**, model lists | `answers.endpoint`; `127.0.0.1:11434`, `host.docker.internal:11434` |
 | Indexing new passages with an embedding server; **Test** | `search.semantic.endpoint` |
 | **Scan** under Devices on this network | Private addresses on the computer's networks |

@@ -180,7 +180,9 @@ on the step before, and it is copied.
 
 Under **Place names** on the same step: **Towns and cities of the world** (every town of
 more than 500 people), and a country's own list, found by typing the country's name
-(towns, villages, hills, lakes and landmarks). Both are GeoNames' (CC BY 4.0). A list held
+(towns, villages, hills, lakes and landmarks). Both are GeoNames' (CC BY 4.0). Typing
+"Great" also finds **Great Britain (OS Open Names)**: Ordnance Survey's list of every road,
+village, hill and postcode ([below](#os-open-names-for-a-drive)). A list held
 at home is not offered: tick it on the step before, and it is copied with its places.
 
 - **Check size** is the same press as for maps: it asks `download.geonames.org` how large
@@ -210,13 +212,29 @@ at home is not offered: tick it on the step before, and it is copied with its pl
 - **A list that fails** to download or to be read is named with the reason, and the drive
   is finished without it.
 
+##### OS Open Names for a drive
+
+The same, with what differs for Ordnance Survey's list, as at home
+([map-places.md](map-places.md)):
+
+- **Check size** asks Ordnance Survey's Downloads API (`api.os.uk`) for the current
+  edition and its size, and **Write** asks again, for that and the file's MD5: a newer
+  edition may have been published.
+- The download is held to `api.os.uk` and OS's file store at every redirect, may be no
+  larger than OS said, and must match OS's MD5 before it is read through; one that does not
+  is removed and named. A partial file of an earlier edition is let go, not continued.
+- It goes to `library/collections/places/os-open-names-<edition>.zip`, and is read with its
+  streets and numbered roads. At home the October 2026 edition was 103 MB to download and
+  519 MB in the database; the last step allows eight times the download.
+- The drive lists it as home would, with OS's own attribution statement from the zip.
+
 **What cannot be got for a drive, and why.** Each of these is made at home by reading a
 download into this Outpost's own database or data folder, and nothing yet does that for a
 drive's. What is held at home travels when ticked on the step before, except where said.
 
 | Kind | Why not | What it would take |
 | --- | --- | --- |
-| OS Open Names and street names | The download is a zip, or a country's road file; what search uses is the rows read from it into `places`, by code tied to this Outpost's database. | The readers taking a database to write to, as GeoNames' does now ([above](#place-names-for-the-drive-only)). |
+| Street names | Read from a country's road file of up to several GB, in a worker thread tied to this Outpost's database. | The street-names reader taking a database to write to, as the two readers of place names do now ([above](#place-names-for-the-drive-only)), and the country's road file fetched for the drive. |
 | Nearby places and map layers | The same: features, records and figures are rows read into this Outpost's database, and the population grid is a file in its data folder (which a drive does not carry today, even when copied). | As above, and the population grid carried in the drive's data folder. |
 | Routes | A road network is built in three passes from a country file of several GB into `<data directory>/roads/`, and a drive carries neither that folder nor its records (copied drives leave routes behind too). | Drives carrying road networks at all, first; then building one into a drive's data folder. |
 | Walking and cycling | Needs the Valhalla service, which a drive does not have. | A drive that can run Valhalla. |
