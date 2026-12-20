@@ -7,6 +7,7 @@ import { MAP_FILE_LIMITS, plainText } from "../src/modules/maps/map-file-limits.
 import { mapFileFormat } from "../src/modules/maps/map-files.ts";
 import { buildZip, multipart } from "./fixtures/documents/builders.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { threadMs } from "./thread-time.ts";
 
 const KML = `<?xml version="1.0" encoding="UTF-8"?>
 <kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
@@ -263,10 +264,11 @@ describe("telling formats apart", () => {
   it("reads a name of unclosed angle brackets in a moment", () => {
     // A GeoJSON name is not capped before it is made plain; each unclosed "<" once sent
     // the search to the end of the text.
-    const started = performance.now();
+    // This thread's own time (`thread-time.ts`), not the clock's, which a busy machine runs on.
+    const started = threadMs();
     plainText("<".repeat(200_000));
     plainText("<br".repeat(100_000));
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(threadMs() - started).toBeLessThan(2000);
   });
 });
 

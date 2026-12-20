@@ -17,6 +17,7 @@ import { programGate } from "./gates.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { type Made, make, makeAuthority } from "./https-certs.ts";
 import { tempDir } from "./temp.ts";
+import { threadMs } from "./thread-time.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 const openssl = programGate("openssl", spawnSync("openssl", ["version"], { stdio: "ignore" }).error === undefined);
@@ -446,9 +447,10 @@ describe("PKCS#12 files", () => {
     for (const method of [pbes2, tripleDes]) {
       const file = sealed(method);
       expect(looksLikePkcs12(file)).toBe(true);
-      const started = Date.now();
+      // This thread's own time (`thread-time.ts`), not the clock's, which a busy machine runs on.
+      const started = threadMs();
       expect(() => readPkcs12(file, "x")).toThrow(/asks for more work to open than any real one does/);
-      expect(Date.now() - started).toBeLessThan(500);
+      expect(threadMs() - started).toBeLessThan(500);
     }
   });
 

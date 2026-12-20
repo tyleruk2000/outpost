@@ -47,6 +47,7 @@ import {
   wetDay,
 } from "@outpost/shared/games/allotment";
 import { describe, expect, it } from "vitest";
+import { threadMs } from "./thread-time.ts";
 
 /** 1 January 2026, winter in the north. */
 const T0 = Date.UTC(2026, 0, 1);
@@ -560,9 +561,10 @@ describe("time", () => {
       for (const bed of [1, 12, 13]) plot = act(plot, { type: "water", bed }, start, hemisphere);
       // A short horizon catches the crops mid-growth as beds dry and rain comes; the long one spans every season.
       for (const horizon of [3 * DAY + 7 * HOUR, 40 * DAY, 400 * DAY]) {
-        const began = performance.now();
+        // This thread's own time (`thread-time.ts`), not the clock's, which a busy machine runs on.
+        const began = threadMs();
         const once = advance(plot, start + horizon, hemisphere);
-        expect(performance.now() - began).toBeLessThan(100);
+        expect(threadMs() - began).toBeLessThan(100);
         let stepped = plot;
         const steps = 1000;
         for (let i = 1; i <= steps; i++) stepped = advance(stepped, start + Math.round((horizon * i) / steps), hemisphere);

@@ -335,6 +335,7 @@ describe("what is looked up when an address is saved", () => {
     setModelServerResolver(() => new Promise(() => {}));
     const started = Date.now();
     expect(await heldToThisComputer("http://quiet.lan:8000/v1", [], false)).toBe(false);
+    // The clock's time: the limit is a timer, and a wait is not work that CPU time (`work-cost.ts`) measures.
     expect(Date.now() - started).toBeLessThan(LOOKUP_LIMIT_MS + 1000);
   });
 

@@ -326,6 +326,8 @@ describeWithVoacapData("a plan", () => {
     const worked = (await app.api("POST", `/api/radio/communication-plans/${made.id}/matrix`)).body.matrix as PlanResult;
     expect(worked.pairs).toHaveLength(28);
     expect(worked.pairs.every((pair) => pair.problem === null && pair.bands.length === 3)).toBe(true);
+    // The server's own figure, which it takes by the clock and the plan's result carries: not one this test
+    // can take again in CPU time (`work-cost.ts`). Ten seconds is generous, for a busy machine.
     expect(worked.tookMs).toBeLessThan(10_000);
     expect((await app.api("DELETE", `/api/radio/communication-plans/${made.id}`)).status).toBe(200);
     expect((await app.api("GET", `/api/radio/communication-plans/${made.id}`)).status).toBe(404);

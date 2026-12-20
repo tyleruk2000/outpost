@@ -57,6 +57,7 @@ import {
 } from "./fixtures/maps/overpass-answers.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
+import { threadMs } from "./thread-time.ts";
 
 const p = (point: { lat: number; lon: number }): Point => [point.lon, point.lat];
 const limits = { maxRelations: 10, maxWays: 10, maxMembers: 100, maxPoints: 1000 };
@@ -275,11 +276,12 @@ describe("joining the ways of a route", () => {
         [index * 0.0001, 0],
         [(index + 1) * 0.0001, 0],
       ]);
-    const started = performance.now();
+    // This thread's own time (`thread-time.ts`), not the clock's, which a busy machine runs on.
+    const started = threadMs();
     const lines = joinWays(ways, { ordered: true });
     expect(lines).toHaveLength(1);
     expect(lines[0]).toHaveLength(10001);
-    expect(performance.now() - started).toBeLessThan(1000);
+    expect(threadMs() - started).toBeLessThan(1000);
   });
 });
 
@@ -1089,6 +1091,8 @@ describe("when the source cannot be reached or may not be asked", () => {
       await expect(
         overpass.ask(source, searchQuery({ pattern: "slow", maxRoutes: 5, maxWays: 5 }), { ...ask, timeoutMs: 200 }),
       ).rejects.toThrow(`127.0.0.1:${port} did not answer within 0 seconds. It may be busy: try again in a minute, or ask another server.`);
+      // The clock's time: what is held is that the 200 ms limit ended the wait, and a wait is not work
+      // that this thread's CPU time (`work-cost.ts`) could measure.
       expect(Date.now() - started).toBeLessThan(1200);
       // An answer larger than will be read is stopped part of the way, not swallowed whole.
       await expect(

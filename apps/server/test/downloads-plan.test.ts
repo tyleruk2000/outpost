@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RateLimiter } from "../src/core/throttle.ts";
 import { forecastQueue } from "../src/modules/downloads/plan.ts";
 import type { DownloadRow, StartDownload } from "../src/modules/downloads/types.ts";
@@ -30,44 +30,65 @@ const request = (server: FileServer, route: string, relPath: string, extra: Part
 });
 
 describe("the speed limit", () => {
+  // The limiter takes its time from `Date.now` and waits with `setTimeout`, so these three run on a clock the
+  // test moves: what is checked is the waiting the limiter asks for, to the millisecond, not how long a busy
+  // machine took to get round to it (which "under 700 ms" and "under 50 ms" also judged).
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("costs nothing when there is no limit", async () => {
+    vi.useFakeTimers();
     const limiter = new RateLimiter();
     const started = Date.now();
-    for (let index = 0; index < 1000; index += 1) await limiter.take(1_000_000);
-    expect(Date.now() - started).toBeLessThan(50);
+    for (let index = 0; index < 1000; index += 1) {
+      await limiter.take(1_000_000);
+      // Nothing was waited for: no timer was set, and the clock was not needed.
+      expect(vi.getTimerCount()).toBe(0);
+    }
+    expect(Date.now()).toBe(started);
   });
 
   it("holds transfers to the configured rate, shared between them", async () => {
+    vi.useFakeTimers();
     const limiter = new RateLimiter();
     limiter.setLimit(100_000);
-    const started = Date.now();
-    // Two "transfers" taking turns: 40 kB in total at 100 kB/s is about 0.3 s of waiting
+    // Two "transfers" taking turns: 40 kB in total at 100 kB/s is 0.3 s of waiting
     // (the first chunk goes at once).
-    await Promise.all([
+    let done = false;
+    const both = Promise.all([
       (async () => {
         for (let i = 0; i < 2; i += 1) await limiter.take(10_000);
       })(),
       (async () => {
         for (let i = 0; i < 2; i += 1) await limiter.take(10_000);
       })(),
-    ]);
-    const elapsed = Date.now() - started;
-    expect(elapsed).toBeGreaterThanOrEqual(250);
-    expect(elapsed).toBeLessThan(700);
+    ]).then(() => {
+      done = true;
+    });
+    await vi.advanceTimersByTimeAsync(299);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    await both;
+    expect(done).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("stops waiting when the transfer is cancelled, and forgets debt when the limit changes", async () => {
+    vi.useFakeTimers();
     const limiter = new RateLimiter();
     limiter.setLimit(1000);
     await limiter.take(1000);
     const controller = new AbortController();
     const waiting = limiter.take(50_000, controller.signal);
+    expect(vi.getTimerCount()).toBe(1);
     controller.abort(new Error("cancelled"));
     await expect(waiting).rejects.toThrow("cancelled");
+    // The cancelled wait is no longer waited for.
+    expect(vi.getTimerCount()).toBe(0);
     limiter.setLimit(null);
-    const started = Date.now();
     await limiter.take(10_000_000);
-    expect(Date.now() - started).toBeLessThan(20);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("slows a real download to roughly the limit set in Settings", async () => {
@@ -82,9 +103,10 @@ describe("the speed limit", () => {
     );
     await waitFor(() => app!.ctx.services.downloads.get(row.id)?.state === "completed", "the limited download", 15_000);
     const seconds = (Date.now() - started) / 1000;
-    // 600 kB at 300 kB/s is two seconds; allow for the first chunk and for timer slack.
+    // 600 kB at 300 kB/s is two seconds; allow for the first chunk and for timer slack. Only "no sooner" is held
+    // here: how much longer it took is the machine's doing, and the rate itself is held exactly in "holds
+    // transfers to the configured rate" above. `waitFor` ends a download that never finishes.
     expect(seconds).toBeGreaterThan(1.4);
-    expect(seconds).toBeLessThan(5);
     const detail = (await app.api("GET", `/api/downloads/${row.id}`)).body;
     expect(detail.rateLimitBytesPerSecond).toBe(300_000);
     expect(detail.integrity.verified).toBe(true);
@@ -104,9 +126,8 @@ describe("the speed limit", () => {
     );
     await waitFor(() => app!.ctx.services.downloads.get(row.id)?.state === "completed", "the limited small download", 15_000);
     const seconds = (Date.now() - started) / 1000;
-    // 300 kB at 100 kB/s is three seconds.
+    // 300 kB at 100 kB/s is three seconds. No sooner, as above; no upper bound read off the clock.
     expect(seconds).toBeGreaterThan(2.4);
-    expect(seconds).toBeLessThan(6);
   });
 });
 

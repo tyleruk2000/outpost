@@ -38,6 +38,7 @@ import {
   worldTiles,
 } from "./fixtures/maps/archive.ts";
 import { tempDir } from "./temp.ts";
+import { threadMs } from "./thread-time.ts";
 
 /** Deterministic pseudo-random numbers, so a failure can be reproduced. */
 function randomSource(seed: number): () => number {
@@ -118,7 +119,8 @@ describe("bbox to tile ranges", () => {
 
   it("stays compact for a continent at high zoom", () => {
     const europe: [number, number, number, number] = [-25, 34, 45, 72];
-    const started = Date.now();
+    // This thread's own time (`thread-time.ts`), not the clock's, which a busy machine runs on.
+    const started = threadMs();
     const ranges = bboxToTileRanges(europe, 0, 15);
     let tiles = 0;
     for (let z = 0; z <= 15; z += 1) {
@@ -128,7 +130,7 @@ describe("bbox to tile ranges", () => {
     expect(countTiles(ranges)).toBe(tiles);
     expect(tiles).toBeGreaterThan(40_000_000);
     expect(ranges.length).toBeLessThan(60_000);
-    expect(Date.now() - started).toBeLessThan(5_000);
+    expect(threadMs() - started).toBeLessThan(5_000);
   });
 
   it("covers both sides of the antimeridian when west is greater than east", () => {

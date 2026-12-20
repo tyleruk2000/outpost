@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { plainDescription, readOpf } from "../src/modules/calibre/opf.ts";
 import { buildEpub, tinyPng } from "./fixtures/documents/builders.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { threadMs } from "./thread-time.ts";
 
 /** A metadata.opf as Calibre writes it (OPF 2.0, `calibre:` metas, a guide reference to the cover). */
 function calibreOpf(book: { title: string; authors: string[]; series?: string; index?: string; tags?: string[]; uuid: string }) {
@@ -123,9 +124,10 @@ describe("bringing in a Calibre library", () => {
     // Read on the server's thread: a metadata.opf of its largest size, every character an
     // escaped "<" with no ">" after it, once took minutes to turn into plain words.
     const xml = `<?xml version="1.0"?><package><metadata><dc:title>T</dc:title><dc:description>${"&lt;".repeat(250_000)}</dc:description></metadata></package>`;
-    const started = performance.now();
+    // This thread's own time (`thread-time.ts`), not the clock's, which a busy machine runs on.
+    const started = threadMs();
     const book = readOpf(xml);
-    expect(performance.now() - started).toBeLessThan(3000);
+    expect(threadMs() - started).toBeLessThan(3000);
     expect(book.title).toBe("T");
     expect(plainDescription("<p>A <b>bold</b> claim<br/>that 1 < 2</p>")).toBe("A bold claim\nthat 1 < 2");
   });

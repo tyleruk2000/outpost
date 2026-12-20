@@ -27,6 +27,7 @@ import {
 } from "./fixtures/streets/valhalla-stand-in.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
+import { costInUnits } from "./work-cost.ts";
 
 const FETCHAM = { lat: 51.2905, lon: -0.3555, name: "Fetcham" };
 const DOVER = { lat: 51.1265, lon: 1.3135, name: "Dover" };
@@ -392,13 +393,17 @@ describe("without the streets service", () => {
 
   it("keeps a 2 hour drive over main roads bounded", async () => {
     const graph = await app.ctx.services.roads.loadGraph();
-    const started = performance.now();
-    const both = mainRoadsReach(graph, LEATHERHEAD, [15, 60, 120])!;
-    const ms = performance.now() - started;
+    // What it costs is this thread's work against a calibration loop's (`work-cost.ts`), not the clock's
+    // five seconds, which a busy machine or a Pi can use up on its own. About 60 units where this was
+    // written (140 ms of work), so the bound is twenty times that.
+    let both!: NonNullable<ReturnType<typeof mainRoadsReach>>;
+    const cost = costInUnits(() => {
+      both = mainRoadsReach(graph, LEATHERHEAD, [15, 60, 120])!;
+    }, 1);
     // The 15 minute cell would make a grid about 1,280 cells across for 2 hours: it is held to 1,200 across.
     expect(both.gridM).toBeGreaterThan(375);
     expect(Math.ceil((2 * (both.join.distanceM + 120 * 60 * (120 / 3.6))) / both.gridM)).toBeLessThanOrEqual(MAX_CELLS_ACROSS);
-    expect(ms).toBeLessThan(5_000);
+    expect(cost.units).toBeLessThan(1_200);
     const alone = mainRoadsReach(graph, LEATHERHEAD, [120])!;
     expect(alone.gridM).toBe(3_000);
     // The same 2 hours whether or not 15 minutes is asked with it: drawn at its own 3 km.

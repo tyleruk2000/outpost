@@ -6,6 +6,7 @@ import yauzl from "yauzl";
 import { MAX_ATTACHMENT_BYTES } from "../src/modules/notes/attachments.ts";
 import { createNamer, planPaths, relativeLink } from "../src/modules/notes/export.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { threadMs } from "./thread-time.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: responses are read loosely in tests, as in helpers.ts
 type Json = Record<string, any>;
@@ -532,10 +533,12 @@ describe("Markdown export", () => {
         content: doc(p(text(`Body of page ${index}. `.repeat(20)))),
       });
     }
-    const started = Date.now();
+    // This thread's own time (`thread-time.ts`): the request is answered on it, and the clock runs on
+    // while a busy machine does other things.
+    const started = threadMs();
     const treeResponse = await app.api("GET", "/api/notes/tree");
     expect(treeResponse.body.notes).toHaveLength(610);
-    expect(Date.now() - started).toBeLessThan(500);
+    expect(threadMs() - started).toBeLessThan(500);
 
     const response = await app.app.inject({ method: "GET", url: "/api/notes/export.zip", headers: { host: "localhost" } });
     const zip = await readZip(response.rawPayload);

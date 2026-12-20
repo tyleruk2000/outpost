@@ -80,6 +80,8 @@ describe("a Word document that is damaged or hostile", () => {
     const started = Date.now();
     const result = await extractDocx(write("bomb.docx", bomb), noProgress);
     expect(result.sections).toEqual([]);
+    // The clock's time: zlib inflates the part off this thread, so this thread's CPU time (`work-cost.ts`)
+    // would leave that out. Ten seconds is generous, for a machine busy with other tests.
     expect(Date.now() - started).toBeLessThan(10_000);
   });
 

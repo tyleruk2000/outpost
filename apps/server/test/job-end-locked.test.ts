@@ -155,7 +155,8 @@ describe("emptying the write-ahead log after an erase", () => {
     eraser.pragma("busy_timeout = 10000");
     const started = performance.now();
     expect(emptyLog(eraser, [0])).toBe(false);
-    // It gives up at once, not after its connection's busy timeout spent holding the lock.
+    // It gives up at once, not after its connection's busy timeout spent holding the lock. The clock's
+    // time, because waiting for a lock is not work this thread's CPU time would show: one second against ten.
     expect(performance.now() - started).toBeLessThan(1000);
     // And it leaves the connection's own busy timeout as it was.
     expect(eraser.pragma("busy_timeout", { simple: true })).toBe(10000);

@@ -152,6 +152,8 @@ describe("converting in a process of its own", () => {
       "This file took too long to convert, so Outpost stopped.",
     );
     loop.disable();
+    // The clock's time, not this thread's: the work is in another process and what is held is that the
+    // 1.5 s limit ended it (it would have run for fourteen seconds), which is a matter of the clock.
     expect(performance.now() - started).toBeLessThan(5_000);
     // This thread went on answering all the while. Generous, for a machine busy with other tests.
     expect(loop.max / 1e6).toBeLessThan(1_000);

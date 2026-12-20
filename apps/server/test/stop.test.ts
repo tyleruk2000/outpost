@@ -210,6 +210,7 @@ describe("stopping the server process", () => {
     });
     // 75 is what the supervisors (the launcher, the container's restart policy) take as "start me again".
     expect(restarted).toMatchObject({ code: 75, signal: null });
+    // The clock's time, as for the stop above: the limit is one the server keeps by the clock.
     expect(restarted.ms).toBeLessThan(EXIT_LIMIT_MS);
     expect(again.text()).toContain("event: server.stopping");
   }, 120_000);
@@ -237,6 +238,10 @@ describe("closing the server with requests in flight", () => {
     await app.app.close();
     const took = performance.now() - asked;
     expect(took).toBeGreaterThanOrEqual(DRAIN_LIMIT_MS - 100);
+    // Read off the clock, because this is a wait on a timer and not work: the thread does nothing while it
+    // waits, so its CPU time against a calibration loop (`work-cost.ts`) would say nothing. The lower bound
+    // is the exact one; this one only tells "cut at the limit" from "left until something else ended it",
+    // with four seconds over for a machine busy with other tests.
     expect(took).toBeLessThan(DRAIN_LIMIT_MS + 4_000);
     await waitFor(() => closed, "the unfinished connection to be closed");
     fs.rmSync(app.dir, { recursive: true, force: true });
