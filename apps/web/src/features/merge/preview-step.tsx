@@ -257,8 +257,14 @@ export function PreviewStep({ dto, analysis, onDiscarded }: { dto: MergeDto; ana
   const groups = useMemo(() => groupItems(analysis.items), [analysis.items]);
   const result = useMemo(() => tally(analysis.items, choices), [analysis.items, choices]);
   const baseline = BASELINE_WORDS[analysis.baseline];
-  const nothing = analysis.items.length === 0;
-  const canCommit = result.changes > 0 || result.keep.length > 0;
+  // Highlights and earlier versions of pages made on the drive come with the rest, and on their own when there is no rest.
+  const alongside = analysis.alongside ?? { highlights: 0, versions: 0 };
+  const comingToo = [
+    alongside.highlights > 0 ? `up to ${plural(alongside.highlights, "highlight")}` : "",
+    alongside.versions > 0 ? `up to ${plural(alongside.versions, "earlier version")} of pages` : "",
+  ].filter(Boolean);
+  const nothing = analysis.items.length === 0 && comingToo.length === 0;
+  const canCommit = result.changes > 0 || result.keep.length > 0 || comingToo.length > 0;
 
   const choose = (item: MergeItem, choice: MergeChoice) => setChoices((current) => ({ ...current, [item.key]: choice }));
   const chooseAll = (items: MergeItem[], choice: MergeChoice) =>
@@ -315,6 +321,11 @@ export function PreviewStep({ dto, analysis, onDiscarded }: { dto: MergeDto; ana
                   <li key={line}>{line}</li>
                 ))}
               </ul>
+              {comingToo.length > 0 ? (
+                <p className="tabular mt-2 text-small text-ink-muted">
+                  Made on the drive, and added with them: {comingToo.join(" and ")}. Nothing at home is removed for these.
+                </p>
+              ) : null}
               {result.bytes > 0 || analysis.attachments.count > 0 ? (
                 <p className="tabular mt-2 text-small text-ink-muted">
                   {[
@@ -359,7 +370,7 @@ export function PreviewStep({ dto, analysis, onDiscarded }: { dto: MergeDto; ana
               onClick={submit}
               className="max-sm:w-full"
             >
-              {actionLabel(result)}
+              {result.changes === 0 && result.keep.length === 0 && comingToo.length > 0 ? "Bring these back" : actionLabel(result)}
             </Button>
             <Button
               variant="ghost"

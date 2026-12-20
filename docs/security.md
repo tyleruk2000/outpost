@@ -341,7 +341,9 @@ the policy are exactly as before. What this changes:
   page said: kept as plain text (control characters removed, 4,000 characters), shown as
   text, saved only when a person presses **Highlight** and then **Save highlight** with
   the words in front of them.
-- Highlights are in the database, backups and portable drives, and in search.
+- Highlights are in the database, backups and portable drives, and in search. Brought
+  back from a drive they are read as any drive's rows are: ids, lengths and characters
+  checked, a page's address never one that climbs out, and nothing taken that fails.
 
 **Archives that are small web apps.** A sandboxed page (origin `null`) is refused its own
 archive's module scripts, fonts and data unless the server allows them. Allowing that at
@@ -927,7 +929,9 @@ A drive from a newer Outpost is refused. Every row is checked; bad rows are coun
 out. Limits: 100,000 pages, documents and places, 20,000 tracks, 200,000 attachments, a
 32 GB database. Paths must stay inside the drive's `library` or `attachments` folder after
 links are followed; files are checked against their checksums and then like uploads; page
-content is sanitised; tracks are rebuilt and read by the GPX reader. Nothing at home is
+content is sanitised, and so is each earlier version of a page; tracks are rebuilt and read
+by the GPX reader. Highlights and earlier versions are read under the same checks (up to
+200,000 and 500,000) and only ever added. Nothing at home is
 removed unless ticked and confirmed by name, and anything changed at home since the preview
 is left alone.
 

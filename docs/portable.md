@@ -19,18 +19,20 @@ installed and no internet needed.
   library/                   documents, collections and maps
 ```
 
-- **Always copied:** notes with attachments and tags, map markers and tracks, settings,
+- **Always copied:** notes with attachments and tags and their earlier versions,
+  highlights on pages of reference collections (whether or not the collection is on the
+  drive), map markers and tracks, settings,
   the search index (with vectors for search by meaning, if built), and your other
   records: repeaters and the radio planner's plans, log, profiles and predictions, Morse
   progress, power plans, every household with its people (the drive screen names them), supplies, weather places and barometer readings, emergency
   plans, nuclear scenarios, reference layers, network devices, games, and PGP keys (a
   private key only in its passphrase-protected form).
-- **Your choice:** all documents or none (books from Calibre with their covers), contacts (on by default), the collections
+- **Your choice:** all documents or none (with their highlights; books from Calibre with their covers), contacts (on by default), the collections
   and maps you tick, and catalogue items and maps not held at home, downloaded straight
   onto the drive ([getting things for the drive only](#getting-things-for-the-drive-only)).
 - **Never copied:** the mesh radio set-up and radios heard, the MCP switch, Heard on the
-  radio's receivers and what they heard, download history, jobs, earlier versions of
-  pages, import and merge records, network shares, [Chat](ai.md#chat) conversations, the
+  radio's receivers and what they heard, download history, jobs,
+  import and merge records, network shares, [Chat](ai.md#chat) conversations, the
   household board, the setting that shares contacts with phones, and routes
   (add them again under Offline maps on the computer the drive is used with; saved road routes are
   copied, with their directions).
@@ -42,7 +44,9 @@ installed and no internet needed.
   also records what every page, document, place and track was when written, so changes
   can be [brought back](#bringing-changes-back-from-a-drive) exactly.
 
-**A drive is not encrypted.** Turn **Contacts** off for a drive you will hand on: they are
+**A drive is not encrypted.** A page's earlier versions travel with it, so words since
+taken out of a page are on the drive too (**Storage → Earlier versions → Remove** at home
+first if that matters; an encrypted page keeps only encrypted versions). Turn **Contacts** off for a drive you will hand on: they are
 other people's details. Saved web pages travel with documents; they belong to their
 publishers, so think before passing them on. Outpost copies what you tick without
 checking licences, and a few catalogue entries may be kept but not passed on: see
@@ -304,6 +308,27 @@ Each item can be opened, and conflicts shown side by side. Choose **Keep both**,
 home's** or **Use the drive's** per item or for all; untick new or changed items to
 leave them for next time. A removed page goes to the trash with its sub-pages. **A
 removed document's file is deleted for good**: the one thing a merge cannot undo.
+
+**Highlights and earlier versions of pages** made on the drive come with the rest without
+being asked about one by one; the preview says how many, and they come even when nothing
+else changed. Only ever added to, never removed:
+
+- A highlight made on the drive is added, in a document or on a page of a reference
+  collection (the collection need not be installed at home). One in a document that
+  stayed on the drive waits for the document.
+- A note changed on the drive replaces home's if home's was not changed. Changed on both
+  sides, home's is kept and the drive's added under it ("From the drive: …"); if the two
+  together pass 2,000 characters home's is kept alone and the record says so.
+- A highlight deleted on the drive **stays at home**; one deleted at home is not brought
+  back.
+- Earlier versions saved on the drive are added to their page's history, also when you
+  keep home's text of a page. Pictures in an old version that are not at home show as
+  missing. An encrypted page takes only encrypted versions.
+- The record lists each highlight (not each version); **Undo this merge** takes back the
+  highlights and versions it added and puts notes back, unless a note was changed since.
+- A drive written before this (it has no record of its highlights) is read by dates:
+  highlights made or changed after it was written count as the drive's. A wrong clock on
+  the away computer can mislead that; write the drive again to fix it.
 
 What comes across: pages with their tree, tags, dates and links pointed at home's
 copies; pictures, files and documents, each checked against its checksum and not copied

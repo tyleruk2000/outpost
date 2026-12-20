@@ -35,6 +35,7 @@ const hrefOf = (action: MergeActionDto): string | null => {
   if (action.kind === "collection") return `/library/collections/${action.homeItemId}`;
   if (action.kind === "place") return `/maps?marker=${action.homeItemId}`;
   if (action.kind === "track") return `/maps?track=${action.homeItemId}`;
+  if (action.kind === "highlight") return `/library/highlights/${action.homeItemId}`;
   return null;
 };
 

@@ -171,6 +171,16 @@ describe("the preview of a drive's changes", () => {
   });
 });
 
+describe("highlights and earlier versions made on the drive", () => {
+  it("are said in the preview and can be brought back when nothing else changed", async () => {
+    const requests = renderPreview(analysis({ items: [], attachments: { count: 0, bytes: 0 }, alongside: { highlights: 3, versions: 1 } }));
+    expect(screen.queryByRole("heading", { name: "Nothing to bring back" })).not.toBeInTheDocument();
+    expect(screen.getByText(/up to 3 highlights and up to 1 earlier version of pages/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Bring these back" }));
+    expect(requests.some((request) => request.url === "/api/merge/m1/commit" && request.method === "POST")).toBe(true);
+  });
+});
+
 describe("the record of a merge", () => {
   const report = {
     actions: [
