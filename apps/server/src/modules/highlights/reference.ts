@@ -25,10 +25,12 @@ import { newId } from "../../core/ids.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import { archiveKey } from "../learning/index.ts";
 
+type Row = ReferenceHighlightRow;
+
 export const REFERENCE_SEARCH_KIND = "highlight";
 const TITLE_MAX = 200;
 
-interface Row {
+export interface ReferenceHighlightRow {
   id: string;
   archive: string;
   archiveTitle: string;
@@ -77,6 +79,11 @@ export interface ReferenceHighlights {
   update(id: string, note: string, baseUpdatedAt?: number): ReferenceHighlightDto;
   remove(id: string): void;
   toNotes(collection: string, path?: string): { id: string; title: string };
+  /**
+   * Takes in a highlight made elsewhere (on a portable drive), as it was, whether or not its archive is here.
+   * The caller has checked every field and that no such passage is marked already.
+   */
+  adopt(highlight: Omit<ReferenceHighlightRow, "updatedAt">): ReferenceHighlightDto;
   /** Writes every search entry again: an archive was added, renamed or taken away. */
   reindex(): void;
   /** Deletes every one, with its place in search ("erase everything"). How many there were. */
@@ -216,6 +223,17 @@ export function createReferenceHighlights(ctx: AppContext): ReferenceHighlights 
       if ((countStatement.get(row.archive, row.path) as { n: number }).n >= MAX_REFERENCE_HIGHLIGHTS_PER_PAGE) {
         throw badRequest(`A page can carry up to ${MAX_REFERENCE_HIGHLIGHTS_PER_PAGE} highlights. Delete one from this page first.`);
       }
+      insert.run(row);
+      index(row);
+      ctx.events.publish({ type: "highlights.changed" });
+      return toDto(row);
+    },
+
+    adopt(highlight) {
+      const taken =
+        getStatement.get(highlight.id) !== undefined ||
+        sqlite.prepare("SELECT 1 FROM document_highlights WHERE id = ?").get(highlight.id) !== undefined;
+      const row: Row = { ...highlight, id: taken ? newId() : highlight.id, updatedAt: Date.now() };
       insert.run(row);
       index(row);
       ctx.events.publish({ type: "highlights.changed" });

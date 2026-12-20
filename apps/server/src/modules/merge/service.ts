@@ -33,6 +33,7 @@ import { newId } from "../../core/ids.ts";
 import { DRIVE_RUNNING_MESSAGE, driveRunning } from "../../core/instance-lock.ts";
 import { PermanentJobError, StoppedWithResult } from "../../core/jobs.ts";
 import { driveMergeActions, driveMerges } from "../../db/schema.ts";
+import { countAlongside } from "./alongside.ts";
 import { applyMerge, driveIsThere, type MergeRow, undoMerge } from "./apply.ts";
 import { diffLibraries, type MemoryEntry, toAnalysis } from "./diff.ts";
 import { fileInside, inspectDrive, openStaged, sourceFolderOf, stageDatabase } from "./drive.ts";
@@ -164,8 +165,9 @@ export function createMergeService(ctx: AppContext): MergeService {
     let documentsAdded = 0;
     let cannotUndo = 0;
     for (const row of rows) {
-      // Lines that only say "this went with the page above" would bury the ones that matter.
-      if (!row.itemKey && row.kind !== "attachment") continue;
+      // Lines that only say "this went with the page above" would bury the ones that matter. A highlight is shown:
+      // it is something a person made. An earlier version of a page is not, though an undo takes it back.
+      if (!row.itemKey && row.kind !== "attachment" && row.kind !== "highlight") continue;
       const undo = undoOf(row);
       if (row.kind !== "attachment") counts[row.outcome] += 1;
       if (row.kind === "document" && row.outcome === "added" && row.undoneAt === null) documentsAdded += 1;
@@ -329,10 +331,17 @@ export function createMergeService(ctx: AppContext): MergeService {
               `${unreadable} record${unreadable === 1 ? "" : "s"} on the drive could not be read and ${unreadable === 1 ? "was" : "were"} left out.`,
             );
           }
+          // What comes with the rest: highlights and earlier versions of pages made on the drive.
+          const coming = countAlongside(sqlite, staged.db, {
+            baseline: recorded,
+            otherLibrary: result.mode === "other-library",
+            writtenAt,
+          });
           analysis = toAnalysis(result, {
             driveWrittenAt: writtenAt,
             driveAppVersion: inspection.drive.appVersion,
             attachments: { count: needed.size, bytes: [...needed.values()].reduce((sum, bytes) => sum + Math.max(0, bytes), 0) },
+            ...(coming.highlights + coming.versions > 0 ? { alongside: coming } : {}),
             warnings,
           });
         } finally {

@@ -113,6 +113,11 @@ export interface MergeAnalysis {
   items: MergeItem[];
   /** Attachments (pictures and files in pages) that would be copied with the pages. */
   attachments: { count: number; bytes: number };
+  /**
+   * Highlights and earlier versions of pages made on the drive, which come with the rest without being
+   * asked about one by one (at most these many). Absent when there are none.
+   */
+  alongside?: { highlights: number; versions: number };
   /** The same on both sides. */
   unchanged: MergeCounts;
   /** Changed or added at home since the drive was written. Nothing to bring back; updating the drive carries these. */
@@ -130,7 +135,7 @@ export type MergeUndo = "can" | "cannot" | "nothing" | "done" | "left";
 
 export interface MergeActionDto {
   seq: number;
-  kind: MergeItemKind | "attachment";
+  kind: MergeItemKind | "attachment" | "highlight" | "version";
   outcome: MergeOutcome;
   title: string;
   /** A sentence saying what was done, or why it was not. */

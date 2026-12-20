@@ -36,6 +36,13 @@ export interface NoteVersions {
   space(): NoteVersionsSpace;
   /** Removes every earlier version of every page. Returns how many went. */
   clear(): number;
+  /**
+   * Takes in a version made elsewhere (on a portable drive) as it was, without thinning. The caller has
+   * checked the content. Returns its id, or null when the page already has it.
+   */
+  adopt(version: { id: string; noteId: string; title: string; content: unknown; savedAt: number }): string | null;
+  /** Removes these versions of a page (a merge undone). Returns how many went. */
+  remove(noteId: string, ids: string[]): number;
 }
 
 interface VersionRow {
@@ -123,6 +130,28 @@ export function createNoteVersions(ctx: AppContext): NoteVersions {
 
     clear() {
       return clearStatement.run().changes;
+    },
+
+    adopt(version) {
+      if (sqlite.prepare("SELECT 1 FROM note_versions WHERE id = ?").get(version.id)) return null;
+      const content = JSON.stringify(version.content);
+      insert.run({
+        id: version.id,
+        noteId: version.noteId,
+        title: version.title,
+        content,
+        encrypted: encryptedNoteArmor(version.content) !== null ? 1 : 0,
+        savedAt: version.savedAt,
+        sizeBytes: Buffer.byteLength(content) + Buffer.byteLength(version.title),
+      });
+      return version.id;
+    },
+
+    remove(noteId, ids) {
+      const statement = sqlite.prepare("DELETE FROM note_versions WHERE note_id = ? AND id = ?");
+      let gone = 0;
+      for (const id of ids) gone += statement.run(noteId, id).changes;
+      return gone;
     },
   };
 }

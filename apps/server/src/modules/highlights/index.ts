@@ -45,7 +45,7 @@ const SEARCH_KIND = "highlight";
 /** The document types a passage can be marked in. */
 const MARKABLE = new Set(["pdf", "epub", "markdown"]);
 
-interface HighlightRow {
+export interface HighlightRow {
   id: string;
   documentId: string;
   page: number | null;
@@ -66,6 +66,11 @@ export interface HighlightsService {
   remove(id: string): void;
   /** Makes a page in Notes of the document's highlights (all, or those named). */
   toNotes(documentId: string, ids?: string[]): { id: string; title: string };
+  /**
+   * Takes in a highlight made elsewhere (on a portable drive), as it was. The caller has checked every field
+   * and that no such passage is marked already. It gets a new id when its own is taken.
+   */
+  adopt(highlight: Omit<HighlightRow, "updatedAt">): HighlightDto;
   /** Passages marked on pages of reference archives. */
   reference: ReferenceHighlights;
 }
@@ -215,6 +220,16 @@ export async function registerHighlights(app: FastifyInstance, ctx: AppContext):
       insert.run(row);
       index(row);
       ctx.events.publish({ type: "highlights.changed", id: documentId });
+      return toDto(row);
+    },
+
+    adopt(highlight) {
+      documents.get(highlight.documentId);
+      const taken = getStatement.get(highlight.id) !== undefined || reference.find(highlight.id) !== null;
+      const row: HighlightRow = { ...highlight, id: taken ? newId() : highlight.id, updatedAt: Date.now() };
+      insert.run(row);
+      index(row);
+      ctx.events.publish({ type: "highlights.changed", id: row.documentId });
       return toDto(row);
     },
 

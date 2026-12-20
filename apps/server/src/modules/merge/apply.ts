@@ -26,6 +26,7 @@ import { newId } from "../../core/ids.ts";
 import { dateInWords } from "../../core/locale.ts";
 import { driveMergeActions, type driveMerges } from "../../db/schema.ts";
 import { buildGpx, splitCollection, type TrackCollection, type TrackFeature } from "../maps/gpx.ts";
+import { alongsideOptions, bringAlongside } from "./alongside.ts";
 import { GONE, type MemoryEntry } from "./diff.ts";
 import { fileInside, openStaged } from "./drive.ts";
 import {
@@ -33,6 +34,7 @@ import {
   currentPageHash,
   currentPlaceHash,
   currentTrackHash,
+  highlightNoteHash,
   LIMITS,
   type PageState,
   type PlaceState,
@@ -1193,6 +1195,16 @@ export async function applyMerge(ctx: AppContext, input: ApplyInput): Promise<vo
       }
       current += 1;
     }
+    // Last, what comes with the pages and documents: highlights and earlier versions of pages (alongside.ts).
+    input.progress({ current: work.length, total: work.length, message: "Bringing highlights and earlier versions of pages" });
+    await bringAlongside(ctx, {
+      drive: staged.db,
+      options: alongsideOptions(staged.db, analysis),
+      resolvePage,
+      resolveDocument,
+      record,
+      signal,
+    });
     input.progress({ current: work.length, total: work.length, message: "Done" });
   } finally {
     staged.close();
@@ -1236,6 +1248,31 @@ export async function undoMerge(ctx: AppContext, merge: MergeRow, options: { rem
   };
   const CHANGED = "It has been changed since the merge, so it was left as it is.";
 
+  /** A highlight or an earlier version that came with the merge (alongside.ts). */
+  function undoAlongside(action: ActionRow, id: string, undo: Record<string, unknown> | null) {
+    if (action.kind === "version") {
+      const ids = Array.isArray(undo?.ids) ? undo.ids.filter((entry): entry is string => typeof entry === "string") : [];
+      notes.versions.remove(id, ids);
+      return settle(action, true, null);
+    }
+    const { highlights } = ctx.services;
+    const inDocument = sqlite.prepare("SELECT note FROM document_highlights WHERE id = ?").get(id) as { note: string } | undefined;
+    const row =
+      inDocument ?? (sqlite.prepare("SELECT note FROM reference_highlights WHERE id = ?").get(id) as { note: string } | undefined);
+    if (!row) return settle(action, true, "It was already gone.");
+    if (highlightNoteHash(row.note) !== action.homeHash)
+      return settle(action, false, "Its note has been changed since the merge, so it was left as it is.");
+    if (action.outcome === "added") {
+      if (inDocument) highlights.remove(id);
+      else highlights.reference.remove(id);
+      return settle(action, true, "Removed.");
+    }
+    const before = typeof undo?.note === "string" ? undo.note : "";
+    if (inDocument) highlights.update(id, before);
+    else highlights.reference.update(id, before);
+    return settle(action, true, "Its note was put back as it was before the merge.");
+  }
+
   async function undoOne(action: ActionRow): Promise<void> {
     const id = action.homeItemId;
     const undo = action.undo as Record<string, unknown> | null;
@@ -1245,6 +1282,7 @@ export async function undoMerge(ctx: AppContext, merge: MergeRow, options: { rem
       return;
     }
     if (!id) return settle(action, true, null);
+    if (action.kind === "highlight" || action.kind === "version") return undoAlongside(action, id, undo);
 
     if (action.kind === "page") {
       const row = pageRow(id);

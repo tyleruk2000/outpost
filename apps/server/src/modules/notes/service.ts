@@ -142,7 +142,7 @@ export interface NotesService {
   /** The stored row, for code in this module that needs more than the DTO. */
   getRow(id: string): NoteRow;
   /** Earlier versions of pages: listed, read and measured here; kept by `update`. */
-  versions: Pick<NoteVersions, "list" | "get" | "space">;
+  versions: Pick<NoteVersions, "list" | "get" | "space" | "adopt" | "remove">;
   /** Makes an earlier version the page's newest, keeping what it says now as a version. */
   restoreVersion(id: string, versionId: string, options: { baseUpdatedAt: number; origin?: string }): NoteSaveResult;
   /** Removes every earlier version of every page, erasing the space they took. */

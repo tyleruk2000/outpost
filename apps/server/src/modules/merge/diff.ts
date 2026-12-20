@@ -718,7 +718,7 @@ export function diffLibraries(input: DiffInput): DiffResult {
 /** The part of a result that is shown: everything but what the server works out later. */
 export function toAnalysis(
   result: DiffResult,
-  extra: Pick<MergeAnalysis, "driveWrittenAt" | "driveAppVersion" | "attachments"> & { warnings: string[] },
+  extra: Pick<MergeAnalysis, "driveWrittenAt" | "driveAppVersion" | "attachments" | "alongside"> & { warnings: string[] },
 ): MergeAnalysis {
   return {
     baseline: result.mode,
@@ -726,6 +726,7 @@ export function toAnalysis(
     driveAppVersion: extra.driveAppVersion,
     items: result.items,
     attachments: extra.attachments,
+    ...(extra.alongside ? { alongside: extra.alongside } : {}),
     unchanged: result.unchanged,
     homeOnly: result.homeOnly,
     alreadyMerged: result.alreadyMerged,
