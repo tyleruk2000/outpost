@@ -222,6 +222,19 @@ describe("getting a map for a drive", () => {
     expect([mapSource.requests.length, terrainSource.requests.length]).toEqual(asked);
   });
 
+  it("asks a source once for a part named more than once, and answers for it once", async () => {
+    // What one of each costs, on an Outpost that has asked nothing yet.
+    const plain = await setup();
+    const once = await sized(plain.app, [MAP, HILLS]);
+    const asked = [plain.mapSource.requests.length, plain.terrainSource.requests.length];
+    expect(asked.every((count) => count > 0)).toBe(true);
+    // The same, each named several times, on another that has asked nothing yet.
+    const { app, mapSource, terrainSource } = await setup();
+    const answer = (await app.api("POST", "/api/portable/map-sizes", { items: [MAP, HILLS, MAP, MAP, HILLS] })).body;
+    expect(answer.items).toEqual(once.map((item) => ({ ...item, error: null })));
+    expect([mapSource.requests.length, terrainSource.requests.length]).toEqual(asked);
+  });
+
   it("says, area by area, what the source could not answer", async () => {
     const { app, terrainSource } = await setup();
     terrainSource.failWith = 403;

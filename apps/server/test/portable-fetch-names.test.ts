@@ -276,6 +276,11 @@ describe("getting place names for a drive", () => {
         { dataset: "cities500", sizeBytes: WORLD.length, error: null },
       ],
     });
+    // A list named twice is asked of its publisher once, and answered once.
+    const before = geonames.requests.length;
+    const twice = (await app.api("POST", "/api/portable/map-sizes", { names: [{ dataset: "cities500" }, { dataset: "cities500" }] })).body;
+    expect(twice.names).toEqual([{ dataset: "cities500", sizeBytes: WORLD.length, error: null }]);
+    expect(geonames.requests.length - before).toBe(1);
     // An address is never made from what a request says.
     expect((await app.api("POST", "/api/portable/map-sizes", { names: [{ dataset: "../etc" }] })).status).toBe(400);
     expect((await app.api("POST", "/api/portable/map-sizes", { names: [{ dataset: "ZZ" }] })).body.names[0].error).toMatch(

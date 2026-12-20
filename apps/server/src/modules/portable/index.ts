@@ -1698,7 +1698,10 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     const { regions } = ctx.services.maps;
     const presets = new Map(regions.presets().map((preset) => [preset.id, preset]));
     const items: PortableMapSizes["items"] = [];
-    for (const item of body.items) {
+    // Each thing once, however often it was named: a source is never asked twice for the same answer on one press.
+    const distinctItems = [...new Map(body.items.map((item) => [mapKey(item.regionId, item.part), item])).values()];
+    const distinctNames = [...new Map(body.names.map((item) => [item.dataset, item])).values()];
+    for (const item of distinctItems) {
       const preset = presets.get(item.regionId);
       if (!preset) {
         items.push({ ...item, sizeBytes: null, error: "This area is no longer in Outpost’s list of areas. Choose again." });
@@ -1720,7 +1723,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     // A list of place names: its publisher is asked for the file's size alone (a HEAD request), as an update at home asks.
     const lists = namesLists();
     const names: PortableMapSizes["names"] = [];
-    for (const { dataset } of body.names) {
+    for (const { dataset } of distinctNames) {
       const list = lists.get(dataset);
       if (!list) {
         names.push({ dataset, sizeBytes: null, error: "This is not a list of place names Outpost knows. Choose again." });
