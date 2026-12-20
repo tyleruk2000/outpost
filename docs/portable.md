@@ -159,9 +159,11 @@ source file.
 
 Under **Maps** on the same step, type the name of a country or area from Outpost's list
 of ready-made map areas (`catalog/map-regions.json`) and tick it. Its **map** is got at
-the detail Outpost suggests for the area; one tick, **Hills and heights for these maps**,
-adds those for every map ticked. An area whose map is held at home is not listed: tick it
-on the step before, and it is copied.
+the detail Outpost suggests for the area. Under each map ticked is a row for that area's
+**hills and heights** ("France: hills and heights"), ticked area by area: take them for
+one area and not another. An area whose map is held at home is listed for its hills and
+heights alone, where those are not held too (tick its map on the step before, and it is
+copied); so is one whose map an earlier write put on the drive.
 
 - **Check size.** A map has no size until the map source is asked: it is cut from one
   very large archive, and how much of that an area takes is read from the archive's own
@@ -171,7 +173,10 @@ on the step before, and it is copied.
   map is downloaded. This is the one thing on the step that uses the connection before
   **Write drive**, and only when pressed. The step cannot be left with a map ticked and
   not sized, and the size goes into the total, the free-space check and the FAT32 check
-  on the last step like any other.
+  on the last step like any other. What a source could not size is named with the reason
+  and a **Leave it out** beside it, which unticks that one thing (a map's own hills go
+  with it) and nothing else, so one area's hills never hold up the rest. Each thing is
+  asked about once on a press, however often it was named.
 - **When you press Write** the source is asked again, since a newer daily build may have
   been published, and the drive's free space and FAT32's 4 GB limit are checked against
   that answer before anything of the map is written. The map is then cut by the same

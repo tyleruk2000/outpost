@@ -425,7 +425,13 @@ itself. **What is checked:** FAT32's limit and the drive's free space against th
 source gives at Write; what the drive gives back against what was written; that the file
 opens as an archive of the right kind of tile. **What is not:** the map sources publish no
 checksum, and the plan says so before Write; and a partial map altered on the drive between
-two attempts is not detected, since there is nothing to hold it against.
+two attempts is not detected. This is left as it is on purpose. A checksum of the partial
+noted on the drive would sit beside the file it vouches for, and whoever can alter one can
+alter the other; one noted at home would have this Outpost keep a record of what a drive
+holds, which it does not; and a drive pulled mid-write leaves a partial that no note
+describes. What an altered partial can do is bounded by the checks on the finished file
+(it must open as an archive of the right kind of tile, with its bounds and detail read from
+the file itself): wrong tiles would be drawn, nothing more.
 
 **Getting place names for a portable drive**
 ([portable.md](portable.md#place-names-for-the-drive-only)) downloads a zip from GeoNames
