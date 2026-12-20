@@ -129,6 +129,17 @@ describe("wording", () => {
     );
   });
 
+  it("says in words when something may not be used commercially", () => {
+    expect(
+      licenceText(
+        entry({
+          license: "Non-commercial use only (Government of Canada terms)",
+          licenseNote: "Commercial redistribution needs written permission from the copyright administrator.",
+        }),
+      ),
+    ).toBe("Licence: Non-commercial use only (Government of Canada terms).");
+  });
+
   it("does not call a licence unverified just because a note explains its terms", () => {
     expect(licenceText(entry({ license: "CC BY-NC-SA 4.0", licenseNote: "Stated inside the file. Non-commercial use only." }))).toBe(
       "Licence: CC BY-NC-SA 4.0.",

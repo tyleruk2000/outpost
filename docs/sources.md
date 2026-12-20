@@ -11,7 +11,7 @@ The catalogue lives in [`catalog/manifests/`](../catalog/manifests):
 | `kiwix-essentials.json` | A starter selection of Kiwix archives | 61 |
 | `kiwix-more.json` | Further Kiwix archives: programming documentation, Project Gutenberg shelves, medicine and science, courses, preparedness, question-and-answer sites, literature, picture books, sheet music | 107 |
 | `kiwix-languages.json` | Wikipedia in twelve more languages | 12 |
-| `official-publications.json` | PDF handbooks, guides, leaflets and textbooks, each from its publisher's own website (or, for scanned US Government books, GovInfo) | 188 |
+| `official-publications.json` | PDF handbooks, guides, leaflets and textbooks, each from its publisher's own website (or, for scanned US Government books, GovInfo) | 191 |
 | `radio.json` | Radio rules, frequency tables, field guides and band plans (38 PDFs) and five Kiwix archives | 43 |
 | `outpost-reference.json` | Reference sheets written for Outpost and shipped with it ([radio.md](radio.md)) | 9 |
 | `logbook73.json` | The Radio Engineering Handbook and fifteen radio guides by this project's author for LogBook73 (MIT), generated and shipped as books ([radio.md](radio.md)) | 16 |
@@ -39,6 +39,14 @@ and rules for entries are in [`catalog/README.md`](../catalog/README.md).
 - Several licences do not allow commercial use: CC BY-NC-SA (OpenStax, WHO), FAO's terms,
   SARE's, the ICRC's and the EPA's. That does not affect downloading and reading; it
   matters if you pass the files on.
+- Government of Canada publications allow non-commercial reproduction only. The owner
+  decided on 20 December 2026 to list them with that said on each entry: the licence
+  line reads "Non-commercial use only (Government of Canada terms)", which Explore shows
+  on the entry's row and in its download dialog, the library shows on the collection's
+  page, and a [portable drive](portable.md) shows beside the item and keeps in its copy
+  of the library; the note quotes the terms. A test holds every entry fetched from a
+  `canada.ca` or `gc.ca` address to that wording
+  ([Canada's official publications](#canadas-official-publications-read-on-2026-12-20)).
 - Outpost never redistributes anything: a download goes from the publisher to your disk,
   and the file's licence governs what you do with it.
 - Everything listed may be kept and, as far as its licence note says, passed on. A
@@ -241,7 +249,7 @@ FAO, W19 USGS, W29 OpenStax, W30 NASA) are folded into those rows.
 | W3 | Ready Scotland (ready.campaign.gov.scot) | **Listed: 1**: Home Emergency Plan (March 2026). | Open Government Licence v3.0 "except for graphic assets"; the entry says so. |
 | W4 | nidirect | **Listed: 2**: Household Emergency Life-Saving Plan; Household Severe Weather Plan. Ten-second crawl delay kept. | [Crown copyright](https://www.nidirect.gov.uk/articles/crown-copyright): reuse under the Open Government Licence, logos and images excepted. |
 | W8 | US EPA (epa.gov) | **Listed: 1**: *Homeowner's and Renter's Guide to Mold Cleanup After Disasters* (2015). | [Disclaimers](https://www.epa.gov/web-policies-and-procedures/epa-disclaimers): "may be freely distributed and used for non-commercial, scientific and educational purposes". |
-| W10 | Government of Canada (*Your emergency preparedness guide*) | **Candidate**: canada.ca pages are HTML only; the PDF is on publications.gc.ca, not yet asked. | [Terms](https://www.canada.ca/en/transparency/terms.html): reproduction for non-commercial purposes without charge or permission. |
+| W10 | Government of Canada (*Your emergency preparedness guide*) | **Not listed**: canada.ca's Get Prepared pages are HTML only, and the PDF on publications.gc.ca is not served to a plain request (row CA4 under [Canada's official publications](#canadas-official-publications-read-on-2026-12-20)). | [Terms](https://www.canada.ca/en/transparency/terms.html): reproduction for non-commercial purposes without charge or permission. |
 | W11 | New Zealand NEMA (getready.govt.nz) | **Not listed**: refused (403). | Could not be read. |
 | W12 | St John Ambulance | **Not listed.** | [Legal page](https://www.sja.org.uk/legal-and-site-information/): no copying "without the prior written permission". |
 | W14 | Electrical Safety First, NFCC, London Fire Brigade | **Not listed**: ESF's terms page not found; NFCC's `robots.txt` disallows PDFs; LFB has no terms page. The Home Office booklet (W2) covers the ground. | As said. |
@@ -580,6 +588,37 @@ Programs, not content; none is in the catalogue.
 | 37 | hfcast-engine (github.com/jonathanmcsweet/hfcast-engine), commit `bf34e8f9f375` | VOACAP in Rust; the HF planner's engine is built from it (shipped). **Its 13 coefficient files are not shipped** (CCIR Reports 322 and 340, NTIA/ITS tables, two short-whip patterns, 559 kB): they are fetched from `raw.githubusercontent.com` at that commit, one request per file, when a person presses Download ([hf-propagation.md](hf-propagation.md)). | Code Apache-2.0. Its `NOTICE`: Apache-2.0 "does not cover these data files, which are the work of other bodies". The CCIR part is the ITU's (RA9). |
 | 38 | Calibre | Outpost reads the `metadata.opf` Calibre writes beside each book: `dc:creator` (role `aut`), `dc:subject`, `dc:description`, `calibre:series`, `calibre:series_index`, the `uuid` and the cover reference, as in `metadata_to_opf` (read 2026-11-21). No code taken. | [GPL-3.0](https://github.com/kovidgoyal/calibre/blob/master/LICENSE). |
 
+### Canada's official publications, read on 2026-12-20
+
+Canada's publications were left out on 19 and 20 December because the Government of
+Canada's terms allow non-commercial reproduction only. The owner decided on 20 December
+2026 to include them, each marked as not for commercial use
+([how the catalogue treats licences](#how-the-catalogue-treats-licences)). The
+[terms and conditions](https://www.canada.ca/en/transparency/terms.html) were read again
+that day (page modified 2025-09-05): "Unless otherwise specified you may reproduce the
+materials in whole or in part for non-commercial purposes, and in any format, without
+charge or further permission, provided you do the following: exercise due diligence in
+ensuring the accuracy of the materials reproduced; indicate both the complete title of the
+materials reproduced, as well as the author (where available); indicate that the
+reproduction is a copy of the version available at [URL where original document is
+available]". "Unless otherwise specified, you may not reproduce materials on this site, in
+whole or in part, for the purposes of commercial redistribution without prior written
+permission from the copyright administrator." The official symbols (the Canada wordmark,
+the Arms of Canada and the flag symbol) "may not be reproduced, whether for commercial or
+non-commercial purposes, without prior written authorization"; they appear inside the
+whole documents, which are fetched unchanged. Each entry's attribution gives the title,
+the author and the address the copy is from, as the terms ask. Only documents whose terms
+were read and whose files are served at a fixed address were added. Pages and files were
+read with a plain client (curl, under its own name), one request at a time, after each
+host's `robots.txt`; addresses came from a search engine and the publishers' pages.
+
+| # | Source | How Outpost uses it | Licence and terms |
+| --- | --- | --- | --- |
+| CA1 | Health Canada, heat health publications (www.canada.ca) | **Listed: 3**, all dated August 2026: *It's Much Too Hot! Protect Yourself from Extreme Heat* (12 pages, Cat. H144-61/2026E-PDF), *Keep Children Cool! Protect Your Child from Extreme Heat* (12 pages, Cat. H144-62/2026E-PDF) and *Fact Sheet: Staying Healthy in the Heat* (3 pages, Cat. H144-57/2026E-PDF). `robots.txt` does not bar the publication pages or `/content/dam/hc-sc/`. Health Canada's well water pages are HTML only. | The two brochures print: "Information contained in this publication or product may be reproduced, in whole or in part, and by any means, for personal or public non-commercial purposes without charge or further permission, unless otherwise specified. Commercial reproduction and distribution are prohibited except with written permission from Health Canada." The fact sheet prints a copyright line only, so the site's terms above apply. Non-commercial. |
+| CA2 | Transport Canada, *Safe Boating Guide* (TP 511E, 2026), tc.canada.ca | **Not listed**: the boating safety resources page answered 403 to a plain client, and `robots.txt` names Claude's agents among those kept out. Left for a person to read. | Could not be read. |
+| CA3 | Natural Resources Canada, *Keeping the Heat In* (2012, Cat. M144-41/2012E-PDF) | **Not listed**: found only on publications.gc.ca (see CA4). | Not read in the file. |
+| CA4 | Government of Canada Publications (publications.gc.ca): Public Safety Canada's *Your emergency preparedness guide: 72 hours, is your family prepared?* (2012, 24 pages, Cat. PS4-26/1-1-2012E-PDF; [record](https://publications.gc.ca/site/eng/9.695019/publication.html)) | **Not listed.** A request for a PDF in `/collections/` is answered with a redirect (307) to a page headed "Information Archived on the Web", whose "Continue to publication" link is the same address; a second request with the session's cookie got the same redirect. Outpost's download would receive that page and refuse it by its checksum, and the file was not fetched another way, so its own terms were not read. The old getprepared.gc.ca addresses redirect to canada.ca's HTML pages. The owner can read the guide by hand; listing it would need the publisher to serve the file directly. | The record links canada.ca's terms above. |
+
 ## Wanted, and not yet possible
 
 | What is wanted | Best source known | What stands in the way |
@@ -596,7 +635,7 @@ Programs, not content; none is in the catalogue.
 | Children's picture books as single files | African Storybook, StoryWeaver, Global Digital Library | W32. Book Dash through Kiwix fills part of it. |
 | Open scholarship, literature in translation | Open Book Publishers | Refused (W32). |
 | Generator, electrical and fire safety, UK | Electrical Safety First; NFCC | W14. |
-| New Zealand's and Canada's household guides | NEMA; Public Safety Canada | W11 refused; W10 not yet asked. |
+| New Zealand's and Canada's household guides | NEMA; Public Safety Canada | W11 refused. W10: the PDF is behind publications.gc.ca's "Information Archived on the Web" page (CA4); the owner can read it by hand. |
 | Current military survival and mountaineering manuals (ATP 3-50.21, TC 3-97.61, AFH 10-644) | Army Publishing Directorate; ALSSA; Air Force e-Publishing | `robots.txt` disallows, or the hosts refuse (O5). **Ask** the Army Publishing Directorate, or try another day. |
 | Avalanche education and current mountain safety advice | EAWS, SAIS, Avalanche.org, the BMC, Mountain Rescue England and Wales | Personal use only, or rights reserved (O6). **Ask** them. |
 

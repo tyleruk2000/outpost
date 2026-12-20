@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "official-publications",
   "name": "Official publications",
-  "description": "Individual handbooks, guides, leaflets and textbooks as PDF files, each fetched from its publisher's own website at the moment you ask for it: aviation handbooks from the FAA, preparedness guides from Ready.gov, FEMA and the National Weather Service, health and safety sheets from the CDC, a mould clean-up guide from the EPA, the USDA guide to home canning, guides to smoking, salting and drying fish from Pacific Northwest Extension, NOAA and the FAO, farming manuals from the FAO, references from NASA, NOAA, NIST and the US Geological Survey, training handbooks from the US Department of Energy, UK weather factsheets from the Met Office, safety guidance from the Health and Safety Executive, UK government guides from GOV.UK, household emergency plans from Be Ready, Ready Scotland and nidirect, hand-tool and trail manuals from the US Forest Service, old-building repair briefs from the US National Park Service, a soil book from SARE, a surgery manual from the ICRC, history books from NASA, mountain medicine papers and climbing safety notes from the UIAA, a boating safety guide from the US Coast Guard, an avalanche handbook and two wartime survival manuals digitised on GovInfo, a foraging leaflet from Mississippi State University Extension, health manuals from the WHO, textbooks from OpenStax, and Lessons In Electric Circuits. Every file was downloaded and its checksum recorded on the date given as last verified; if a publisher later replaces a file, the download is refused until the entry is updated.",
+  "description": "Individual handbooks, guides, leaflets and textbooks as PDF files, each fetched from its publisher's own website at the moment you ask for it: aviation handbooks from the FAA, preparedness guides from Ready.gov, FEMA and the National Weather Service, health and safety sheets from the CDC, a mould clean-up guide from the EPA, the USDA guide to home canning, guides to smoking, salting and drying fish from Pacific Northwest Extension, NOAA and the FAO, farming manuals from the FAO, references from NASA, NOAA, NIST and the US Geological Survey, training handbooks from the US Department of Energy, UK weather factsheets from the Met Office, safety guidance from the Health and Safety Executive, UK government guides from GOV.UK, household emergency plans from Be Ready, Ready Scotland and nidirect, hand-tool and trail manuals from the US Forest Service, old-building repair briefs from the US National Park Service, a soil book from SARE, a surgery manual from the ICRC, history books from NASA, mountain medicine papers and climbing safety notes from the UIAA, a boating safety guide from the US Coast Guard, an avalanche handbook and two wartime survival manuals digitised on GovInfo, a foraging leaflet from Mississippi State University Extension, health manuals from the WHO, heat health brochures from Health Canada, textbooks from OpenStax, and Lessons In Electric Circuits. Every file was downloaded and its checksum recorded on the date given as last verified; if a publisher later replaces a file, the download is refused until the entry is updated.",
   "maintainers": ["Outpost maintainers"],
   "downloadHosts": [
     "assets.openstax.org",
@@ -39,7 +39,8 @@
     "extension.msstate.edu",
     "verso.uidaho.edu",
     "spo.nmfs.noaa.gov",
-    "www.fao.org"
+    "www.fao.org",
+    "www.canada.ca"
   ],
   "entries": [
     {
@@ -4440,6 +4441,78 @@
         "sizeBytes": 2545583,
         "version": "Revised November 2023",
         "published": "2023-11-08"
+      }
+    },
+    {
+      "id": "health-canada.its-much-too-hot-extreme-heat",
+      "name": "It's Much Too Hot! Protect Yourself from Extreme Heat (Canada)",
+      "description": "Health Canada's 12-page brochure on extreme heat: knowing your risks, preparing for the heat, paying attention to how you and those around you feel, staying hydrated, keeping your home cool and avoiding very hot temperatures. Written for Canada, where the emergency number is 911. May not be used commercially.",
+      "category": "medicine",
+      "publisher": "Health Canada",
+      "language": "en",
+      "format": "pdf",
+      "license": "Non-commercial use only (Government of Canada terms)",
+      "licenseNote": "The file says: “Information contained in this publication or product may be reproduced, in whole or in part, and by any means, for personal or public non-commercial purposes without charge or further permission, unless otherwise specified. Commercial reproduction and distribution are prohibited except with written permission from Health Canada.” Canada.ca's terms and conditions (read 2026-12-20) say the same of the whole site, and ask that a copy give the complete title and the author and say that it is a copy of the version at the address the original is available from. The Government of Canada's official symbols may not be reproduced separately.",
+      "attribution": "Health Canada. It's Much Too Hot! Protect Yourself from Extreme Heat. © His Majesty the King in Right of Canada, as represented by the Minister of Health, 2026. Cat. H144-61/2026E-PDF. A copy of the version available at https://www.canada.ca/en/health-canada/services/publications/healthy-living/too-hot-protect-yourself-extreme-heat.html",
+      "homepage": "https://www.canada.ca/en/health-canada/services/publications/healthy-living/too-hot-protect-yourself-extreme-heat.html",
+      "lastVerified": "2026-12-20",
+      "tags": ["hot weather", "heatwave", "heat stroke", "Canada"],
+      "sizeBytes": 2446086,
+      "source": {
+        "type": "http",
+        "url": "https://www.canada.ca/content/dam/hc-sc/documents/services/publications/healthy-living/too-hot-protect-yourself-extreme-heat/extreme-heat-brochure-its-way-too-hot-en.pdf",
+        "sha256": "01335bd1158df4612544497e46c342f064ff0b81ce62b6a902919fc4f825d3dd",
+        "sizeBytes": 2446086,
+        "version": "August 2026 (H144-61/2026E-PDF)",
+        "published": "2026-08-01"
+      }
+    },
+    {
+      "id": "health-canada.keep-children-cool-extreme-heat",
+      "name": "Keep Children Cool! Protect Your Child from Extreme Heat (Canada)",
+      "description": "Health Canada's 12-page brochure for parents and carers of infants and young children: why children are at risk in extreme heat, preparing for it, watching a child's health closely, keeping a child hydrated, keeping the home cool and avoiding exposure. Written for Canada, where the emergency number is 911. May not be used commercially.",
+      "category": "medicine",
+      "publisher": "Health Canada",
+      "language": "en",
+      "format": "pdf",
+      "license": "Non-commercial use only (Government of Canada terms)",
+      "licenseNote": "The file says: “Information contained in this publication or product may be reproduced, in whole or in part, and by any means, for personal or public non-commercial purposes without charge or further permission, unless otherwise specified. Commercial reproduction and distribution are prohibited except with written permission from Health Canada.” Canada.ca's terms and conditions (read 2026-12-20) say the same of the whole site, and ask that a copy give the complete title and the author and say that it is a copy of the version at the address the original is available from. The Government of Canada's official symbols may not be reproduced separately.",
+      "attribution": "Health Canada. Keep Children Cool! Protect Your Child from Extreme Heat. © His Majesty the King in Right of Canada, as represented by the Minister of Health, 2026. Cat. H144-62/2026E-PDF. A copy of the version available at https://www.canada.ca/en/health-canada/services/publications/healthy-living/keep-children-cool-extreme-heat.html",
+      "homepage": "https://www.canada.ca/en/health-canada/services/publications/healthy-living/keep-children-cool-extreme-heat.html",
+      "lastVerified": "2026-12-20",
+      "tags": ["hot weather", "heatwave", "children", "babies", "Canada"],
+      "sizeBytes": 3039704,
+      "source": {
+        "type": "http",
+        "url": "https://www.canada.ca/content/dam/hc-sc/documents/services/publications/healthy-living/keep-children-cool-extreme-heat/extreme-heat-brochure-keep-children-cool-en.pdf",
+        "sha256": "62a617f0c6143c4daf9664370d9bdf72a1ce28e1793ddfb9d8468dec5eab5819",
+        "sizeBytes": 3039704,
+        "version": "August 2026 (H144-62/2026E-PDF)",
+        "published": "2026-08-01"
+      }
+    },
+    {
+      "id": "health-canada.staying-healthy-in-the-heat",
+      "name": "Fact Sheet: Staying Healthy in the Heat (Canada)",
+      "description": "Health Canada's three-page sheet on heat illness: the signs of heat exhaustion and heat stroke and what to do, who is most at risk, and five tips: prepare for the heat, know the signs, pay attention to how you and those around you feel, drink water and stay cool. Written for Canada, where the emergency number is 911. May not be used commercially.",
+      "category": "medicine",
+      "publisher": "Health Canada",
+      "language": "en",
+      "format": "pdf",
+      "license": "Non-commercial use only (Government of Canada terms)",
+      "licenseNote": "The file carries a copyright statement (© His Majesty the King in Right of Canada, as represented by the Minister of Health, 2026) and no terms of its own, so the website's apply. Canada.ca's terms and conditions (read 2026-12-20; page modified 2025-09-05) say: “Unless otherwise specified you may reproduce the materials in whole or in part for non-commercial purposes, and in any format, without charge or further permission”, provided you take care that the copy is accurate, give the complete title and the author, and say that it is a copy of the version at the address the original is available from. Commercial redistribution needs written permission from the copyright administrator, and the Government of Canada's official symbols may not be reproduced.",
+      "attribution": "Health Canada. Fact Sheet: Staying Healthy in the Heat. © His Majesty the King in Right of Canada, as represented by the Minister of Health, 2026. Cat. H144-57/2026E-PDF. A copy of the version available at https://www.canada.ca/en/health-canada/services/publications/healthy-living/fact-sheet-staying-healthy-heat.html",
+      "homepage": "https://www.canada.ca/en/health-canada/services/publications/healthy-living/fact-sheet-staying-healthy-heat.html",
+      "lastVerified": "2026-12-20",
+      "tags": ["hot weather", "heatwave", "heat stroke", "heat exhaustion", "first aid", "Canada"],
+      "sizeBytes": 524077,
+      "source": {
+        "type": "http",
+        "url": "https://www.canada.ca/content/dam/hc-sc/documents/services/publications/healthy-living/fact-sheet-staying-healthy-heat/fact-sheet-staying-healthy-heat.pdf",
+        "sha256": "620bf9e63f5bbd4323c75559d8786194df0be25aac4be9d91784fb0b22bd5b9e",
+        "sizeBytes": 524077,
+        "version": "August 2026 (H144-57/2026E-PDF)",
+        "published": "2026-08-01"
       }
     }
   ]

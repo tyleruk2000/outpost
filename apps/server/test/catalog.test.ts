@@ -325,7 +325,22 @@ describe("the shipped catalogue", () => {
       }
       expect(item.category, item.id).not.toBe("maps");
       if (item.license === "See source") expect(item.licenseNote, item.id).toMatch(/not been verified/);
+      // Canada's official publications may be copied for non-commercial purposes only (owner's decision of
+      // 20 December 2026): the licence line, which every row, the library and a portable drive show, says so
+      // in words, and the note quotes the terms.
+      if (
+        item.source.type === "http" &&
+        /^https:\/\/([a-z0-9-]+\.)*(canada|gc)\.ca\//.test(item.source.url) &&
+        item.license !== "See source"
+      ) {
+        expect(item.license, item.id).toMatch(/^Non-commercial use only/);
+        expect(item.licenseNote, item.id).toMatch(/non-commercial purposes/);
+        expect(item.attribution, item.id).toMatch(/A copy of the version available at https:\/\//);
+      }
     }
+    expect(entries.filter((item) => item.license.startsWith("Non-commercial use only")).map((item) => item.id)).toEqual(
+      expect.arrayContaining(["health-canada.its-much-too-hot-extreme-heat", "health-canada.staying-healthy-in-the-heat"]),
+    );
     // Editions of the same book are told apart by name.
     const editions = entries.filter((item) => item.source.type === "kiwix" && item.source.name === "wikipedia_en_all");
     expect(editions.map((item) => item.name).sort()).toEqual([
