@@ -89,6 +89,28 @@ things it cannot read from a package are in `scripts/third-party-notices.mjs`:
   A new font needs nothing but its `.ttf` and the `OFL.txt` beside it; the build stops if
   either the licence file or the font's copyright line is missing.
 
+## Native packages for Linux: glibc only
+
+Biome, Rolldown (Vite), LightningCSS, Tailwind's engine and `@napi-rs/canvas` each
+publish one package per platform, and two for Linux: one for glibc (Debian, Ubuntu,
+Raspberry Pi OS, the Docker build) and one for musl (Alpine). pnpm 9.15.9 installed both
+on every Linux machine, about 190 MB too many, because the registry's install data does
+not say which is which. The setting meant for this, `pnpm.supportedArchitectures.libc`,
+was tried on 20 December 2026 and changes nothing here, for the same reason.
+
+So the ten musl packages are named in `pnpm.ignoredOptionalDependencies` in the root
+`package.json`, and are not in the lockfile. None of them ships; they are development
+tools. What follows from it:
+
+- **Outpost cannot be developed on Alpine or another musl Linux** as it stands: Biome,
+  Vite and Tailwind would not find their binaries. To do so, take the names out of the
+  list and run `pnpm install`.
+- When a tool with native packages is added or changes how it names them, look for
+  `-musl` in `pnpm-lock.yaml` and add the new names. Leaving one out costs disk space,
+  nothing else.
+- If a later pnpm learns each package's libc, the list can go and
+  `supportedArchitectures` (or nothing at all) will do.
+
 ## Advisories
 
 CI runs `pnpm audit --prod --audit-level=high` and fails on a high or critical advisory

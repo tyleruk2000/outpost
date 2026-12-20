@@ -33,6 +33,18 @@
     "onlyBuiltDependencies": [
       "esbuild"
     ],
+    "ignoredOptionalDependencies": [
+      "@biomejs/cli-linux-arm64-musl",
+      "@biomejs/cli-linux-x64-musl",
+      "@napi-rs/canvas-linux-arm64-musl",
+      "@napi-rs/canvas-linux-x64-musl",
+      "@rolldown/binding-linux-arm64-musl",
+      "@rolldown/binding-linux-x64-musl",
+      "@tailwindcss/oxide-linux-arm64-musl",
+      "@tailwindcss/oxide-linux-x64-musl",
+      "lightningcss-linux-arm64-musl",
+      "lightningcss-linux-x64-musl"
+    ],
     "overrides": {
       "archiver>readdir-glob": "^4.0.0",
       "mermaid>dompurify": "^3.5.1"
