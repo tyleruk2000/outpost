@@ -60,13 +60,34 @@ it is next updated and its tests pass, or write its reason here:
 |---|---|
 | `mermaid>dompurify: ^3.5.1` | Mermaid 12.3.0 asks for `dompurify ^3.4.17`, which resolved to 3.4.18, a version with a high-severity advisory (GHSA-hrxw-jjj6-2g2j, fixed in 3.5.0). Remove the override when Mermaid itself asks for 3.5 or later. |
 | `archiver>readdir-glob: ^4.0.0` | archiver 8.0.0 asks for `readdir-glob ^3.0.0`, which needs minimatch 10, and minimatch 10 has two moderate advisories (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). readdir-glob 4.0.0 is the same source as 3.0.0 (compared file by file on 20 December 2026); it differs only in asking for minimatch 11 and Node 20. Remove the override when archiver asks for readdir-glob 4 itself. |
-| `xml-js>sax: 1.2.4` | See below. |
 
-### The `sax` override
+### The `sax` override, removed
 
-`tsdav` (tests only) reads XML with `xml-js`, which reads it with `sax`. The override was
-added with `tsdav` (commit c41104b1) to hold that parser at 1.2.4, the last release under
-the ISC licence; later releases are under BlueOak-1.0.0.
+Until 20 December 2026 there was a third override, `xml-js>sax: 1.2.4`. `tsdav` (tests
+only) reads XML with `xml-js`, which reads it with `sax`, and the override was added with
+`tsdav` (commit c41104b1) to hold that parser at 1.2.4, the last release under the ISC
+licence; later releases are under BlueOak-1.0.0, which is also permissive. It protected
+nothing that ships: `sax` 1.6.1 is in the web app in any case, through `pdfmake` >
+`xmldoc`, and is listed in `THIRD-PARTY-LICENSES.txt`. So the override was taken out
+(audit finding DP-8). The lockfile still holds 1.2.4 for `xml-js`, whose own range
+(`^1.2.4`) allows it; a later resolve may move it to the copy `xmldoc` uses, and the
+address-book tests (`test/contacts-dav.test.ts`) say whether `tsdav` still reads with it.
+
+## Licence notices
+
+`scripts/build-app.mjs` writes `THIRD-PARTY-LICENSES.txt` from the packages the server
+and the web app depend on when running, each with the licence files found in it. Two
+things it cannot read from a package are in `scripts/third-party-notices.mjs`:
+
+- **A package whose `package.json` names no licence** is listed under the licence in
+  `KNOWN_LICENCES`, written there after reading the package's own licence file (today
+  `khroma`, MIT). The build stops at a package that names none and is not in that list;
+  nothing is listed as "Unknown".
+- **The print kit's fonts** (`apps/web/src/features/print-kit/fonts/`) are files of this
+  repository, built into the web app's JavaScript. Each folder of them becomes a section
+  with every font's own copyright line, read from the font, and the folder's `OFL.txt`.
+  A new font needs nothing but its `.ttf` and the `OFL.txt` beside it; the build stops if
+  either the licence file or the font's copyright line is missing.
 
 ## Advisories
 

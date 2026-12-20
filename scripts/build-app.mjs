@@ -28,6 +28,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
+import { licenceOf, printFontNotices } from "./third-party-notices.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const args = process.argv.slice(2);
@@ -269,16 +270,17 @@ function follow(dir) {
   visited.add(real);
   const manifest = JSON.parse(fs.readFileSync(path.join(real, "package.json"), "utf8"));
   if (!manifest.private && !NOT_SHIPPED.has(manifest.name)) {
-    const stated = manifest.license ?? manifest.licenses;
-    const licence =
-      typeof stated === "string" ? stated : Array.isArray(stated) ? stated.map((item) => item.type ?? item).join(" OR ") : stated?.type;
+    const licence = licenceOf(manifest);
+    // A package that names no licence is read by a person, and then named in KNOWN_LICENCES (third-party-notices.mjs).
+    if (!licence)
+      throw new Error(`${manifest.name} names no licence in its package.json and none is known for it; refusing to list it as unknown.`);
     const author = typeof manifest.author === "string" ? manifest.author : manifest.author?.name;
     const known = packages.get(manifest.name);
     packages.set(manifest.name, {
       name: manifest.name,
       versions: [...new Set([...(known?.versions ?? []), manifest.version])].sort(),
       paths: [...(known?.paths ?? []), real],
-      licence: licence ?? "Unknown",
+      licence,
       author,
       homepage: manifest.homepage,
     });
@@ -318,6 +320,8 @@ const sections = [...packages.values()]
     return `${"=".repeat(78)}\n${heading}\n${facts.join("\n")}\n${"=".repeat(78)}\n\n${body}\n`;
   });
 if (sections.length < 50) throw new Error("The list of third-party licences came out almost empty; refusing to ship without it.");
+// The print kit's fonts are files of this repository, built into the web app's JavaScript, so no package lists them.
+const fontSections = printFontNotices(path.join(root, "apps/web/src/features/print-kit/fonts"));
 fs.writeFileSync(
   path.join(out, "THIRD-PARTY-LICENSES.txt"),
   [
@@ -329,11 +333,13 @@ fs.writeFileSync(
     "replaceable file in web/vendor/openpgp/, with its licences and a notice of where its source is.",
     "The HF propagation engine (VOACAP) and its data have theirs in engines/voacap/.",
     "Map fonts, icons and data, and the catalogue's content, are credited in the app and in docs/architecture.md.",
+    "The fonts built into printed pages are listed after the packages, each with its copyright line and licence.",
     "",
     ...sections,
+    ...fontSections,
   ].join("\n"),
 );
-console.log(`[build-app] third-party licences: ${sections.length} packages`);
+console.log(`[build-app] third-party licences: ${sections.length} packages, ${fontSections.length} sets of print fonts`);
 
 let bytes = 0;
 let files = 0;

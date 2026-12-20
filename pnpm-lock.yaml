@@ -5,7 +5,6 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  xml-js>sax: 1.2.4
   archiver>readdir-glob: ^4.0.0
   mermaid>dompurify: ^3.5.1
 
