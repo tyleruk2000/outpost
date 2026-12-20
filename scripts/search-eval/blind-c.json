@@ -1,0 +1,245 @@
+{
+  "about": "Blind set C, written 19 December 2026 by an agent that had not seen the ranking code or any earlier question set.",
+  "queries": [
+    {
+      "q": "sprained ankle swelling",
+      "grades": {},
+      "pi": ["sprain|strain|twist", "ankle"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "choking baby back blows",
+      "grades": {},
+      "pi": ["chok|airway obstruct", "infant|baby|babies|child"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "how do I stop a nosebleed",
+      "grades": {},
+      "pi": ["nose\\s?-?bleed|epistaxis|bleeding nose", "pinch|pressure|lean|treat|first aid|manag|stop"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "what should I do if someone is having a seizure",
+      "grades": {},
+      "pi": ["seizure|convuls|epilep", "first aid|recovery position|restrain|protect|manag|treat"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "face drooping and slurred speech",
+      "grades": {},
+      "pi": ["stroke|cerebrovascular|transient isch", "sign|symptom|droop|slur|speech|recogni"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "diarrea wont stop adult",
+      "grades": {},
+      "pi": ["diarrh|diarrea|gastroenter|dysenter", "rehydrat|fluid|oral|treat|manag|dehydrat"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "got stung by a wasp and lip is swelling up",
+      "grades": {},
+      "pi": ["sting|stung|anaphyla|allerg", "wasp|bee|insect|hymenopter|swell|reaction"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "purify rainwater drinking",
+      "grades": {},
+      "pi": ["rain\\s?water|water", "purif|treat|disinfect|filt|boil|potab|drink"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "bottling tomatoes acidity",
+      "grades": {},
+      "pi": ["tomato", "cann(ing|ed)|bottl|preserv|jar", "acid|lemon|pH|citric|vinegar"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "how long does cooked rice keep in the fridge",
+      "grades": {},
+      "pi": ["rice", "refriger|fridge|stor|leftover|bacillus|keep|food poison"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "how much bleach do I add to water to make it safe",
+      "grades": {},
+      "pi": ["bleach|chlorin|hypochlorit", "water", "disinfect|purif|treat|drop|safe|drink"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "tins bulging is it safe to eat",
+      "grades": {},
+      "pi": ["botul|spoil|bulg|swollen|swell", "\\bcan(s|ned|ning)?\\b|\\btin(s|ned)?\\b|jar"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "dehidrating apples no machine",
+      "grades": {},
+      "pi": ["dry|dried|dehydrat", "apple|fruit"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "keep milk without a fridge",
+      "grades": {},
+      "pi": ["milk|dairy", "preserv|stor|refriger|sour|ferment|pasteur|powder|keep|spoil"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "flat car battery jump start",
+      "grades": {},
+      "pi": ["jump|boost|flat|dead|discharg", "batter"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "bleed radiator cold top",
+      "grades": {},
+      "pi": ["radiator|central heating", "bleed|air|cold"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "puncture repair inner tube",
+      "grades": {},
+      "pi": ["punctur|flat", "tube|tyre|tire|patch"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "how long can I store petrol in a jerry can",
+      "grades": {},
+      "pi": ["petrol|gasoline|fuel", "stor|shelf|stale|degrad|stabil|jerr"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "why does my chimney smoke back into the room",
+      "grades": {},
+      "pi": ["chimney|flue|stove|fireplace", "draught|draft|smok|back"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "car wont turn over just clicks",
+      "grades": {},
+      "pi": ["start|crank|click|turn over", "batter|starter|solenoid|engine|car"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "genrator size to run freezer and lights",
+      "grades": {},
+      "pi": ["generator", "siz|watt|load|power|capacity|kva"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "potato blight signs",
+      "grades": {},
+      "pi": ["blight|phytophthora", "potato|tomato"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "chickens stopped laying winter",
+      "grades": {},
+      "pi": ["chicken|hen|poultry|layer", "lay|egg", "winter|light|daylight|moult|molt|stop"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "when should I plant garlic",
+      "grades": {},
+      "pi": ["garlic|allium", "plant|sow|grow|autumn|fall|clove"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "how do I save seeds from tomatoes for next year",
+      "grades": {},
+      "pi": ["seed", "sav|collect|ferment|stor|harvest", "tomato"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "slugs eating my lettuces",
+      "grades": {},
+      "pi": ["slug|snail|mollusc", "control|pest|trap|barrier|lettuce|damage|deter"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "courgette leaves white powder",
+      "grades": {},
+      "pi": ["mildew|fung", "courgette|zucchini|squash|cucurbit|powder"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "goat bloated belly not eating",
+      "grades": {},
+      "pi": ["bloat|rumen|tympan", "goat|ruminant|sheep|cattle|livestock"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "magnetic declination map bearing",
+      "grades": {},
+      "pi": ["declination|variation|magnetic", "compass|bearing|map|north"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "antenna length 2 metre band",
+      "grades": {},
+      "pi": ["antenna|aerial|dipole|ground.?plane", "length|wavelength|quarter|14[4-8]|2.?m(et(re|er))?\\b"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "how can I find north without a compass",
+      "grades": {},
+      "pi": ["north|direction|navigat", "sun|star|polaris|watch|shadow|without a compass"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "what do the clouds look like before a storm",
+      "grades": {},
+      "pi": ["cloud|cumulonimbus", "storm|thunder|forecast|predict|weather"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "caught out in lightening on a hill",
+      "grades": {},
+      "pi": ["lightning|thunderstorm", "safe|shelter|strike|outdoor|crouch|risk"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "walkie talkie channels anyone can use",
+      "grades": {},
+      "pi": ["PMR|\\bFRS\\b|GMRS|\\bCB\\b|citizens.? band|licen[cs]e.?(free|exempt)|walkie", "radio|channel|frequenc"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "teething baby remedies",
+      "grades": {},
+      "pi": ["teeth", "baby|babies|infant|child|pain|gum|sooth"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "paracetamol dose child",
+      "grades": {},
+      "pi": ["paracetamol|acetaminophen", "dos|child|paediatric|pediatric|\\bmg\\b"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "how many pints in a gallon",
+      "grades": {},
+      "pi": ["gallon", "pint|imperial|unit|litre|liter"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "how do I help an elderly person up after a fall",
+      "grades": {},
+      "pi": ["\\bfall(s|en|ing)?\\b", "elder|older|old age|geriatric", "lift|get up|assist|prevent|injur|hip"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "gran keeps forgetting things and getting confused",
+      "grades": {},
+      "pi": ["dementia|alzheimer|deliri|memory|confus", "symptom|sign|care|elder|older|cogniti|loss"],
+      "sets": ["blind-c"]
+    },
+    {
+      "q": "nappy rash wont clear up",
+      "grades": {},
+      "pi": ["napp(y|ies)|diaper", "rash|dermatitis"],
+      "sets": ["blind-c"]
+    }
+  ]
+}

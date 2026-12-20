@@ -12,6 +12,36 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Added
 
+- **Walking and cycling: hills in the build.** Where hills and heights are installed for a
+  place, building walking and cycling now makes heights from them first (nothing is
+  downloaded) and builds the streets with them, so walks and rides prefer gentler ways where
+  that costs little. The screen says before you start whether hills will be in the build,
+  what making them takes and how much room it needs; Offline maps says "Hills are in this
+  build" or "Hills are not in this build". Without hills and heights a build is exactly as
+  before. The streets service must be rebuilt once for this (`docker compose --profile
+  routes up -d --build valhalla`); until it is, Outpost builds without hills and says so.
+  Not yet run against a real Valhalla or measured on a Raspberry Pi.
+- **Catalogue: four documents on keeping fish without canning**: *Smoking Fish at Home
+  Safely* (Pacific Northwest Extension, PNW 238), the US Fish and Wildlife Service's *Home
+  Preservation of Fishery Products* (1945), NOAA's *Sportsman's Guide to Handling, Smoking,
+  and Preserving Coho Salmon* (1973) and the FAO's *Guide to Small Scale Trout Processing
+  Methods*. The two older ones say they predate today's food safety advice.
+- **Tools → Power: the Xiegu G90** has its own entry, from the manual on Xiegu's own site.
+  The Quansheng UV-K5 is still left out, and the help page says what its maker publishes.
+- **Development: checks on every pull request.** GitHub Actions runs lint, typecheck,
+  catalogue validation, the link checker, the Raspberry Pi script checks, `pnpm audit` and
+  the server and web unit suites in strict mode; Dependabot also watches the Valhalla image,
+  the images in `compose.yaml` and the workflow's actions. `pnpm check:links`, `pnpm
+  check:pi` and `pnpm check:pi:helpers` run the same checks by hand. `AGENTS.md` is the one
+  instructions file for coding agents, with `CLAUDE.md` a link to it.
+- **Tests: gates, strict mode and guards.** Tests that need something a machine may lack
+  (VOACAP's coefficients, the embedding model, openssl, curl, bash, the P.533 engine,
+  Valhalla) go through named gates; a run ends by saying how many tests each closed gate
+  skipped, and `OUTPOST_TEST_STRICT=1` makes them fail instead (on a fresh clone 167 HF
+  engine tests were being skipped without a word). The model's look-up tools are tested with
+  two households; a guard fails when a table with a `household_id` column is not in the
+  lists that removing a household works from; the web suite fails if it finds no tests.
+
 - **Portable drives: get maps for the drive only.** The wizard's "Also get for this drive"
   step now offers the map of any ready-made country or area that is not held at home, and
   its hills and heights. Type a name, tick it, and press **Check size**: Outpost asks the
@@ -925,6 +955,34 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Changed
 
+- **Asked what to do about an injury, the first aid source that says what to do comes
+  first, and each result shows the passage that says it.** A question such as "what to do
+  for a burn", "how to treat hypothermia", "first aid for a sprained ankle", or only
+  "someone is choking", is now read as asking what to do. For it, each document of your own
+  shows first the passage that gives instructions, and opens there; a source titled or
+  tagged first aid with such a passage is put first and says "says what to do". A nursing
+  or pharmacology textbook or a surgical manual filed beside it now says "favoured: medical
+  source". By replay of a real library's recorded searches (19 December 2026) the leaflet
+  that says to cool a burn is first for "what to do for a burn" instead of twelfth, and no
+  question of 165 is worse; which passages that library's books now show was not measured.
+  A first aid source is still not found when it lacks a word that only says what to do
+  ("stop" in "how to stop severe bleeding"). [docs/search-ranking.md](docs/search-ranking.md).
+- **Fishing: the fish facts checked.** Each of the 481 fish's waters, places, regions, food
+  and description was read against its Wikipedia article and GBIF records, and 178 were
+  corrected. A ledger beside the data says what was read for every fish and what could not
+  be checked; how each fish is angled for is still mostly our judgement. The dogtooth tuna
+  and the Mediterranean moray now carry the ciguatera caution, each from a published paper
+  that names it; the roe of the snow trout and the Iberian barbel has none, because no
+  source was found.
+- **Emergency plans:** the Queensland steps about the SES and Triple Zero, and the Dutch
+  steps about the regional public broadcaster, are left out of a plan started for a home in
+  another country and listed as "For Australia only" or "For the Netherlands only", to be
+  put back. Canada's terms were read again and allow non-commercial copies only, so there
+  is no template from Get Prepared.
+- **Settings:** under a model server's address it now says how to write a server on this
+  computer, and that a network name leading back to this computer can be saved from another
+  device but is refused on connecting.
+
 - **Library → Learning lists what would count, started or not** (owner's request, 7
   December: "I can never find which one would count"). A line at the top says every
   reference collection read in the reader counts, and books, PDFs and maps do not. Under the
@@ -1117,6 +1175,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   screen too. A pasted certificate keeps each line whole and scrolls sideways.
 
 ### Fixed
+
+- **Satellites: "Knots by Wikipedia", WikiMed and other selections on one subject are no
+  longer taken for a Wikipedia copy on this Outpost.** With only one of those, "Read about
+  it on Wikipedia" asks online as it does with none.
 
 - **Asked what to do for a burn, medical and first aid books come before an encyclopaedia's
   burn articles, and a note that only mentions the word is no longer first.** On a real
@@ -1655,6 +1717,17 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   leaves Worldwide open; all open, the sources were about 4,000 px long.
 
 ### Security
+
+- **Network shares: a file server is sent no more than eight wrong passwords in any ten
+  minutes, whatever user names are tried,** as well as five for each user. Several made-up
+  names could otherwise get this computer, and the shares it already has connected, blocked
+  by a NAS that blocks an address after repeated failed sign-ins.
+- **A document kept on a network share is no longer shown, downloaded, read for its text or
+  exported through a folder that someone with access to the share has swapped for a link
+  into the rest of the computer.**
+- **Taking everything out no longer follows a link put at the name of a document kept where
+  you put it** (the README in the export says it was left out), and recording a map archive
+  where it is now reads the file it checked.
 
 - **A file is added only if it is the one that was checked.** Adding a Calibre book checks
   the file, then reads it; a link or another file put at its name between the two is now
