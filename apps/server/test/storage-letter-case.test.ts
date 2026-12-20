@@ -15,7 +15,10 @@ import { tempDir } from "./temp.ts";
 const ignoresCase = (() => {
   const probe = tempDir("outpost-case-probe-");
   fs.mkdirSync(path.join(probe, "Probe"));
-  return fs.existsSync(path.join(probe, "probe")) && fs.existsSync(path.join(probe, "PROBE"));
+  const ignores = fs.existsSync(path.join(probe, "probe")) && fs.existsSync(path.join(probe, "PROBE"));
+  // Removed here: where the tests below are skipped (a disk that minds case), nothing else removes it.
+  fs.rmSync(probe, { recursive: true, force: true });
+  return ignores;
 })();
 
 describe.skipIf(!ignoresCase)("a folder typed in another letter case, on a disk that takes no notice of case", () => {
