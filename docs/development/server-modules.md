@@ -178,6 +178,24 @@ A module with tens of thousands of small things (repeaters) registers its own so
    without as strong a reason.
 8. **Messages are for people**: what happened and what to do next.
 
+## Names
+
+For new code. Names that exist keep working as they are: rename one only when its file is
+being changed for another reason, never in a sweep.
+
+- **What a route takes and gives**, in `packages/shared/src/`: the body of a request is
+  `<Thing>Request` and the reply is `<Thing>Response` (`MapDataAddRequest`,
+  `MapDataAddResponse`). One thing as the API gives it, inside a reply or by itself, is
+  `<Thing>Dto` (`ContactDto`). Older request types end in `Input` or `Body`; they mean the
+  same, and new ones do not use those endings.
+- **British spelling in identifiers**, as in the words people read: `normalise`,
+  `initialise`, `serialise`, `colour`, `catalogue`. Three kinds of name are not ours to
+  spell and stay as they are: a platform's or a library's (`String.prototype.normalize`,
+  the CSS `color` property, MapLibre's `line-color`); one a file format or another
+  program fixes; and anything already stored or public, which is never renamed for
+  spelling: a route (`/api/notes/favorites`), a field in a reply (`isFavorite`), a settings
+  key, a column.
+
 ## Schema changes
 
 `db/schema.ts` is the source of truth. After changing it:
