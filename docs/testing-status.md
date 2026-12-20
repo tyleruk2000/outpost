@@ -408,3 +408,39 @@ of what each feature does are in its own guide.
   second), not on a real phone.
 - **Chess**: reply time on a Pi or old phone, and the levels' strength against real players, unmeasured.
 - **Snake**: swipes and arrow buttons untried on a phone.
+
+## The tests themselves
+
+### The slowest web test files
+
+With one worker for each file, the web suite cannot end sooner than its slowest file. The twenty slowest,
+measured on 20 December 2026 on an Apple Silicon Mac with three workers and other work running beside
+them (476 files, 5,106 tests, 269 s of file time in all). Before that day the Fishing screen's tests
+were one file of 46 tests that took 51 s on the same machine (98 s on the cloud machine the audit used);
+they are now four files, the slowest 13 s, with the same 46 tests.
+
+| File (under `apps/web/src/`) | Tests | Seconds |
+| --- | ---: | ---: |
+| `features/power/power.test.tsx` | 28 | 17.0 |
+| `features/games/fishing/fishing-page-sessions.test.tsx` | 23 | 12.9 |
+| `features/games/fishing/fishing-page.test.tsx` | 12 | 11.7 |
+| `features/repeaters/map/range.test.tsx` | 51 | 8.6 |
+| `features/maps/data-page/map-data-page.test.tsx` | 74 | 8.0 |
+| `features/kept/kept-screens.test.tsx` | 19 | 7.8 |
+| `features/emergency-plans/emergency-plans.test.tsx` | 45 | 7.6 |
+| `features/encryption/engine.test.ts` | 43 | 6.5 |
+| `features/games/fishing/world.test.ts` | 34 | 6.3 |
+| `features/maps/radio/point-range.test.tsx` | 26 | 6.3 |
+| `features/games/fishing/fishing-page-learning.test.tsx` | 7 | 4.3 |
+| `features/games/draughts/draughts-page.test.tsx` | 12 | 4.2 |
+| `features/search/search-page.test.tsx` | 35 | 3.8 |
+| `features/propagation/plans/plans.test.tsx` | 28 | 3.7 |
+| `components/command-palette-search.test.tsx` | 9 | 3.1 |
+| `features/supplies/energy.test.tsx` | 10 | 2.8 |
+| `features/maps/road-route/road-route.test.tsx` | 17 | 2.8 |
+| `features/games/peg-solitaire/peg-solitaire-page.test.tsx` | 14 | 2.6 |
+| `features/maps/grey-line/geometry.test.ts` | 39 | 2.6 |
+| `features/maps/radio/range-files.test.ts` | 14 | 2.6 |
+
+To measure again: `pnpm --filter @outpost/web exec vitest run --reporter=json --outputFile=web.json`,
+then sort `testResults` by `endTime - startTime`. Not measured on a Pi or on the CI runner.

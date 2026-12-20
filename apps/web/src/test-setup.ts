@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import net from "node:net";
 import { cleanup, configure } from "@testing-library/react";
-import { afterEach, beforeEach, expect } from "vitest";
+import { afterEach, beforeEach, expect, vi } from "vitest";
 import { setClockChoice, setDeviceClockStyle } from "@/lib/clock";
 import { forgetReferenceSearches } from "@/lib/reference-search";
 import { setDeviceRegion } from "@/lib/region";
@@ -13,6 +13,12 @@ afterEach(() => {
   // Each test is a tab of its own: what a screen keeps for the tab (Directions' ends, a route being drawn) is not left
   // for the next.
   if (typeof sessionStorage !== "undefined") sessionStorage.clear();
+  // And a device of its own: what a screen keeps on the device (a choice, a game, a log) is not left for the next
+  // either. Each file has a jsdom of its own today, which hid this between files but not between a file's tests.
+  // (Asked of the window: in a file run in plain Node, naming Node's own `localStorage` earns a warning.)
+  if (typeof window !== "undefined") window.localStorage.clear();
+  // Whatever a test put in place of a global with `vi.stubGlobal` (fetch, matchMedia, navigator) goes back.
+  vi.unstubAllGlobals();
 });
 
 // How long findBy… and waitFor wait for what they wait for. Testing Library's own 1 s is a
