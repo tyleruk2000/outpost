@@ -351,11 +351,6 @@ export function tideTurns(station: HarmonicStation, from: number, to: number): T
   }
 }
 
-/** Height at one instant. */
-export function tideHeight(station: HarmonicStation, ms: number): number {
-  return heightAt(prepare(station, ms), ms);
-}
-
 // ── What the server and the screen exchange ─────────────────────────────────
 
 export interface TideStationDto {

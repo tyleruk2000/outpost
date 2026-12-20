@@ -66,12 +66,6 @@ export const UPDATE_KINDS = [
   "space-weather",
 ] as const satisfies readonly WeatherKind[];
 
-/** The kinds "Update now" fetches in the UK. Climate averages and sunshine change over decades and are fetched on a press of their own. */
-export const LIVE_KINDS: WeatherKind[] = ["forecast", "warnings", "flood", "rivers"];
-
-/** The kinds kept for the UK alone: the Met Office's warnings, and the Environment Agency's flood warnings and levels (England). */
-export const UK_ONLY_KINDS: WeatherKind[] = ["warnings", "flood", "rivers"];
-
 /**
  * What "Update now" asks, by the country warnings are for (the household's, or the one
  * chosen for national warnings): the forecast for the places in the list; in the UK the
@@ -597,7 +591,6 @@ export const PRESSURE_UNITS: PressureUnit[] = ["hPa", "inHg"];
 export function toHpa(value: number, unit: PressureUnit): number {
   return unit === "inHg" ? value * HPA_PER_INHG : value;
 }
-export const hpaToInHg = (hpa: number): number => hpa / HPA_PER_INHG;
 
 /**
  * Reduces a pressure read at a height to sea level with the barometric formula of the

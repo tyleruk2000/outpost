@@ -4,7 +4,7 @@
  * a border is not given the neighbour, and a sea crossing is still seen as water.
  */
 import { describe, expect, it } from "vitest";
-import { countriesInBoxes, countryOfPoint, inNorthernIreland, reachesNorthernIreland } from "../src/modules/roads/countries.ts";
+import { countryOfPoint, inNorthernIreland, reachesNorthernIreland } from "../src/modules/roads/countries.ts";
 import { coverageOf, samplesAlong } from "../src/modules/roads/coverage.ts";
 import { networkName, networkReachesNorthernIreland } from "../src/modules/roads/service.ts";
 
@@ -35,10 +35,6 @@ describe("the country a road route's point is in", () => {
       { lat: 50.9513, lon: 1.8587 },
     ]);
     expect(seaCrossing).toBe(true);
-  });
-
-  it("names the countries some boxes cover", () => {
-    expect(new Set(countriesInBoxes([[12.9, 47.8, 13.1, 47.86]]))).toEqual(new Set(["DE", "AT"]));
   });
 });
 

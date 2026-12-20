@@ -72,9 +72,6 @@ export interface P533Manifest {
 
 export const P533_MANIFEST = builtIn as P533Manifest;
 
-/** The size of the ITU's maps, for the line that says what to download. */
-export const MAPS_BYTES = P533_MANIFEST.maps.bytes;
-
 /**
  * The list of map files: the built-in one, or for testing one named by
  * OUTPOST_P533_MAPS_MANIFEST (a JSON file of the same shape), so that the download path

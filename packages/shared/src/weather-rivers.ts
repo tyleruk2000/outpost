@@ -210,7 +210,6 @@ export const stoppedReporting = (readings: LevelReading[], fetchedAt: number): b
 /** The Agency's "Check for flooding" page for a station, where it has an RLOI number. */
 export const stationLiveUrl = (rloiId: string | null): string | null =>
   rloiId && /^\d{1,8}$/.test(rloiId) ? `https://check-for-flooding.service.gov.uk/station/${rloiId}` : null;
-export const LEVELS_LIVE_URL = "https://check-for-flooding.service.gov.uk/river-and-sea-levels";
 
 /**
  * The Environment Agency's flood advice line, as given on its "Check for flooding"

@@ -39,9 +39,6 @@ const button = cva(
   },
 );
 
-/** The look of a button, for an element that must look like one without being a `Button` (a file input's label). */
-export const buttonClasses = button;
-
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof button> {
   asChild?: boolean;
   /**

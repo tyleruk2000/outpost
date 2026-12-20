@@ -66,10 +66,6 @@ export function setRecording(on: boolean): void {
   changed();
 }
 
-export function learningDevice(): LearningDevice {
-  return current;
-}
-
 export function useLearningDevice(): LearningDevice {
   return useSyncExternalStore(
     (listener) => {

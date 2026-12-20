@@ -43,11 +43,8 @@ export const RANGE_BANDS: ReadonlyArray<{ toMeters: number; stepMeters: number }
   { toMeters: 50_000, stepMeters: 100 },
   { toMeters: 100_000, stepMeters: 250 },
 ];
-/** The band beyond the first: out to this distance the ground is read every `RANGE_NEAR_STEP_METERS`. */
-export const RANGE_NEAR_METERS = 25_000;
+/** The second band's step: out to 25 km the ground is read this often. */
 export const RANGE_NEAR_STEP_METERS = 50;
-/** The last band's step. */
-export const RANGE_FAR_STEP_METERS = 250;
 /**
  * No band is read from tiles coarser than a band read this often: beyond 50 km the ground is read every 250 m, but from
  * the same tiles as the band before it (cells of about 90 m at 55° N, rather than about 180 m), where the terrain

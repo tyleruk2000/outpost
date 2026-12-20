@@ -44,8 +44,6 @@ export function openLevel(level: Level, solvedBefore = false): Session {
   };
 }
 
-export const promptOf = (session: Session, level: Level) => `tarrow:${shortPath(session.cwd, level.home)}$`;
-
 /** Runs a line typed at the prompt. `history` already holds it. */
 export function enter(session: Session, level: Level, typed: string, history: readonly string[]): Session {
   const line = typed.trim();

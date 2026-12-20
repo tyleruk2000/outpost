@@ -13,7 +13,7 @@
  * be local roads (speeds.ts gives its time). That is how Dover's ferries reach the A20
  * and the shuttle at Folkestone reaches the M20.
  */
-import { CLASS, isCrossing, isLink } from "./build.ts";
+import { CLASS, isCrossing } from "./build.ts";
 import type { LoadedNetwork } from "./network-file.ts";
 import { CONNECTOR_DETOUR, edgeSeconds } from "./speeds.ts";
 
@@ -493,5 +493,3 @@ export function edgeShape(graph: Graph, e: number, backward: boolean): Array<[nu
   points.push([graph.lon[graph.to[e]!]!, graph.lat[graph.to[e]!]!]);
   return backward ? points.reverse() : points;
 }
-
-export const edgeIsLink = (graph: Graph, e: number) => isLink(graph.cls[e]!);

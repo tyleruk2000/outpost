@@ -53,10 +53,6 @@ export const reachLine = (entry: Pick<CareContact, "contactId" | "name" | "phone
   return [who, phone, missing ? "no longer in Contacts" : ""].filter(Boolean).join(", ");
 };
 
-/** "500 mg, morning and night, kept in the kitchen cupboard". */
-export const medicineText = (line: MedicineLine) =>
-  [line.name, line.dose, line.when, line.keptWhere ? `kept: ${line.keptWhere}` : ""].filter((part) => part.trim()).join(", ");
-
 /** "about 9 days left, runs out about 30 Nov 2026", or null when it is not counted. */
 export function medicineLeftWords(line: MedicineLine, today: string): string | null {
   const left = medicineLeft(line, today);

@@ -27,7 +27,6 @@ export type HeightUnit = "m" | "ft";
 /** How well the height is known: the ground from terrain, or a height above it that was typed. */
 export type HeightPrecision = "ground" | "fine";
 
-export const HEIGHT_UNITS: readonly HeightUnit[] = ["m", "ft"];
 export const FEET_PER_METRE = 1 / 0.3048;
 const KEY = "outpost.heights";
 

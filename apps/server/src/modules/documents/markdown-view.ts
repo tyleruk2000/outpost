@@ -338,8 +338,3 @@ export async function readMarkdownDocument(
     ...(savedFrom ? { savedFrom } : {}),
   };
 }
-
-/** The blocks of a Markdown file; see `readMarkdownDocument`. */
-export async function readMarkdownBlocks(file: string, options: { resolve?: LinkResolver } = {}): Promise<MarkdownBlock[]> {
-  return (await readMarkdownDocument(file, options)).blocks;
-}

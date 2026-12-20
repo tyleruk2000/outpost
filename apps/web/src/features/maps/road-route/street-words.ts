@@ -16,7 +16,7 @@ import {
   wrapRoadText,
 } from "@outpost/shared";
 import { plural } from "@/lib/utils";
-import { endLine, type RoutePointChoice, routeBounds, routeTitle, startLine } from "./words";
+import { type RoutePointChoice, routeBounds, routeTitle, startLine } from "./words";
 
 /** The four ways of planning a route: "drive" is Outpost's own main-roads route, the rest need streets. */
 export type RouteMode = "drive" | "drive-door" | "walk" | "cycle";
@@ -30,16 +30,6 @@ export const ROUTE_MODES: Array<{ value: RouteMode; label: string }> = [
 
 export const isRouteMode = (value: unknown): value is RouteMode =>
   value === "drive" || value === "drive-door" || value === "walk" || value === "cycle";
-
-/** What each way is, in a line under the choice. */
-export const MODE_LINES: Record<RouteMode, string> = {
-  drive:
-    "The main roads, which way, the junctions and the places on the signs, the way you would write a drive down. Not turn by turn, and never live.",
-  "drive-door":
-    "The main roads as for a drive, with the streets from your door to the first one and from the last one to the door, turn by turn.",
-  walk: "Turn by turn on foot, on streets and paths.",
-  cycle: "Turn by turn by bicycle, on streets, lanes and cycle paths.",
-};
 
 /** Whether streets can answer this way of travelling now. */
 export function modeAvailable(status: StreetsStatusResponse | undefined, mode: RouteMode): boolean {
@@ -156,14 +146,6 @@ export function steepestText(result: StreetsRouteResult): string | null {
   const length =
     units === "km" && steepest.lengthM < 1000 ? `${Math.round(steepest.lengthM / 10) * 10} m` : roadDistanceText(steepest.lengthM, units);
   return `Steepest: ${Math.round(Math.abs(steepest.gradePercent))}% ${way} for ${length}, ${roadDistanceText(steepest.fromM, units)} from the start${where}.`;
-}
-
-/** The text of the ends of the trip, as the door-to-door list writes them. */
-export function streetsEnds(result: StreetsRouteResult) {
-  return {
-    start: result.road ? startLine(result.road) : null,
-    end: result.road ? endLine(result.road) : null,
-  };
 }
 
 function plainMarks(text: string): string {

@@ -429,13 +429,9 @@ export const WORK_REACH = 4;
 export const STORE_REACH = 5;
 /** Squares from a house to its well. */
 export const WELL_REACH = 3;
-/** Squares a water wheel's line reached, in the first settlements; power now runs on one line for the whole settlement. */
-export const WHEEL_REACH = 5;
 
 /** People in each house. */
 export const HOUSEHOLD = 4;
-/** Water a well draws in a day, in litres (made up for the game). */
-export const WELL_LITRES = 1_000;
 /** Water the waterworks pumps in a day, in litres (made up for the game). */
 export const WATERWORKS_LITRES = 6_000;
 /** Electricity a water wheel makes in a day, in kWh (made up for the game). */

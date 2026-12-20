@@ -225,7 +225,6 @@ export const FOOD_KINDS = [
   { kind: "food:pharmacy", label: "Pharmacy" },
 ] as const;
 export type FoodKind = (typeof FOOD_KINDS)[number]["kind"];
-export const isFoodKind = (kind: string): kind is FoodKind => FOOD_KINDS.some((entry) => entry.kind === kind);
 
 /** Outpost's words for what the food and supplies layer is and is not, for the card and the Layers tab. */
 export const FOOD_WORDS = {

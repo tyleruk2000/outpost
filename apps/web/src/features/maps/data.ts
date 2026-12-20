@@ -254,27 +254,6 @@ export async function estimateRegion(request: EstimateRequest): Promise<RegionEs
   return { map, terrain, totalBytes: map.sizeBytes + (terrain?.sizeBytes ?? 0) };
 }
 
-export interface StartRegionRequest extends EstimateRequest {
-  name: string;
-  regionId?: string;
-  locationId?: string;
-  /** Where the terrain goes when not with the map. */
-  terrainLocationId?: string;
-}
-
-export function useStartRegion() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (request: StartRegionRequest) => api.post<{ downloads: DownloadDto[] }>("/api/maps/regions", request),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ["maps"] });
-      // A household's home is a saved place: its name, place or icon may have changed.
-      void client.invalidateQueries({ queryKey: ["households"] });
-      void client.invalidateQueries({ queryKey: ["downloads"] });
-    },
-  });
-}
-
 export function useRemoveRegion() {
   const client = useQueryClient();
   return useMutation({

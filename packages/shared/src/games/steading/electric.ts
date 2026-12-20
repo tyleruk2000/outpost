@@ -34,9 +34,6 @@ export const FUEL_NO_LOAD_L_PER_KW_H = 1.655 / 50;
 export const FUEL_L_PER_KWH = (15.3 - 1.655) / 50;
 /** Litres a day a generator burns making `kwhDay` kWh a day (zero when it does not run). */
 export const fuelPerDay = (kwhDay: number) => (kwhDay > 1e-12 ? 24 * FUEL_NO_LOAD_L_PER_KW_H * GENERATOR_KW + FUEL_L_PER_KWH * kwhDay : 0);
-/** The most kWh a day a generator can make with `litresDay` of fuel a day (and its rating). */
-export const kwhFromFuel = (litresDay: number) =>
-  Math.max(0, Math.min(GENERATOR_KW * 24, (litresDay - 24 * FUEL_NO_LOAD_L_PER_KW_H * GENERATOR_KW) / FUEL_L_PER_KWH));
 
 export interface BankKind {
   chemistry: BatteryChemistry;

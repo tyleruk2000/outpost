@@ -24,7 +24,6 @@ import {
 
 /** The data repository's folder; both files are in it. */
 export const OURAIRPORTS_BASE = "https://davidmegginson.github.io/ourairports-data/";
-export const OURAIRPORTS_URL = `${OURAIRPORTS_BASE}airports.csv`;
 /** Read by HEAD on 16 November 2026. */
 const KNOWN_BYTES = 12_761_443;
 const TYPES = new Set(["large_airport", "medium_airport", "small_airport", "heliport", "seaplane_base", "balloonport", "closed"]);

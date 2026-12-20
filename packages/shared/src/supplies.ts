@@ -179,10 +179,6 @@ export const FNNE_SOURCE = "UNHCR, UNICEF, WFP and WHO, Food and Nutrition Needs
  * UK, the international one everywhere else.
  */
 export type EnergyTable = "uk" | "international";
-export const ENERGY_TABLES: ReadonlyArray<{ id: EnergyTable; label: string; source: string }> = [
-  { id: "international", label: "International (UNHCR, UNICEF, WFP, WHO)", source: FNNE_SOURCE },
-  { id: "uk", label: "UK (Public Health England)", source: ENERGY_SOURCE },
-];
 export const energyTableSource = (table: EnergyTable): string => (table === "uk" ? ENERGY_SOURCE : FNNE_SOURCE);
 
 /** The table for a household that has not chosen one, by Home's country (ISO 3166 code). */

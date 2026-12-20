@@ -14,7 +14,6 @@ import { DEVICE } from "../kept/device";
 import { type ClockReading, clockIsWrong, offsetSentence, useServerClock } from "./clock";
 import { SET_CLOCK, useSetClock } from "./clock-notice";
 
-export const STATUS_PATH = "/settings/status";
 export const STATUS_TITLE = "Server status";
 
 const STATES: Record<

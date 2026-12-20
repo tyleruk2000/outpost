@@ -95,10 +95,8 @@ export const MILESTONES: Record<MilestoneId, string> = {
   aYear: "A year since the plot was started.",
 };
 
-/** The version of the stored plot. 1 was the first; 2 has water that runs out, rain and real seasons. */
-export const ALLOTMENT_STATE_VERSION = 2;
-
 export interface AllotmentState {
+  /** The version of the stored plot. 1 was the first; 2 has water that runs out, rain and real seasons. */
   v: 2;
   startedAt: number;
   /** The moment the plot has been advanced to. Never moves backwards. */
@@ -523,12 +521,6 @@ export function untilChangeMs(state: AllotmentState, hemisphere: Hemisphere): nu
     if (state.things[producer] && state.waiting[gives] < cap) take(t + everyMs - state.producing[producer]);
   }
   return soonest > LOOK_AHEAD_MS ? null : soonest;
-}
-
-/** What is ready: the ripe beds and what is waiting to be collected. */
-export function readyCounts(state: AllotmentState): { ripeBeds: number; waiting: Record<KeepingId, number> } {
-  const ripeBeds = [...state.beds, ...state.glassBeds].filter((bed) => stageOf(bed) === "ripe").length;
-  return { ripeBeds, waiting: { ...state.waiting } };
 }
 
 /** The price of the next bed, or null when all 12 are dug. */

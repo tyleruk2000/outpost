@@ -31,9 +31,6 @@ export function localSiderealHours(ms: number, longitude: number): number {
   return (((greenwichSiderealHours(ms) + longitude / 15) % 24) + 24) % 24;
 }
 
-/** How much faster the stars turn than the sun: a mean solar day holds 1.0027379 sidereal days (Bowditch, appendix B). */
-export const SIDEREAL_RATE = 1.0027379;
-
 export interface Star {
   id: "polaris" | "dubhe" | "kochab";
   name: string;

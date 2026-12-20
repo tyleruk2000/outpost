@@ -15,9 +15,6 @@
  * comment, so the trusted comment cannot be changed either.
  */
 import crypto from "node:crypto";
-import fs from "node:fs";
-import { pipeline } from "node:stream/promises";
-import { assertMayOpen } from "../../core/fs-safe.ts";
 
 export class SignatureError extends Error {}
 
@@ -89,19 +86,7 @@ export function verifyBytes(data: Buffer, signatureText: string, key: PublicKey)
   return check(signature, key, signed);
 }
 
-/** Checks a signature over a file of any size. Only the hashed form ("ED"), which is what minisign makes. */
-export async function verifyFile(file: string, signatureText: string, key: PublicKey): Promise<string> {
-  const signature = parseSignature(signatureText);
-  if (signature.algorithm !== "ED")
-    throw new SignatureError("Large files must be signed in minisign's hashed form (minisign -S makes it).");
-  const hash = crypto.createHash("blake2b512");
-  // From a given position, so a file opened more than once is read from its start each time (see openFollowingLinks).
-  assertMayOpen(file);
-  await pipeline(fs.createReadStream(file, { start: 0 }), hash);
-  return check(signature, key, hash.digest());
-}
-
-/** Signs in minisign's hashed form. For tests and for scripts/sign-release.mjs's own check; releases are signed with minisign itself. */
+/** Signs in minisign's hashed form. For tests; releases are signed with minisign itself. */
 export function signBytes(data: Buffer, secret: crypto.KeyObject, keyId: Buffer, trustedComment: string): string {
   const signature = crypto.sign(null, crypto.createHash("blake2b512").update(data).digest(), secret);
   const global = crypto.sign(null, Buffer.concat([signature, Buffer.from(trustedComment, "utf8")]), secret);

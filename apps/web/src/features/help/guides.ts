@@ -760,6 +760,3 @@ export const NOT_GUIDES: Record<string, string> = {};
 
 /** The address of a guide. */
 export const guidePath = (slug: string) => `/help/${slug}`;
-
-/** The repository, for a link to a file that is not a guide. It needs the internet. */
-export const REPOSITORY = "https://github.com/tyleruk2000/outpost";

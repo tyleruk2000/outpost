@@ -20,14 +20,6 @@ export interface EncodedText {
   totalMs: number;
 }
 
-/** Elements ('.'/'-' string) for one token run — prosigns are a single run. */
-export function textToElements(text: string): { token: MorseToken; code: string | null }[] {
-  return tokenize(text).map((token) => ({
-    token,
-    code: token.kind === "space" ? null : token.code,
-  }));
-}
-
 export function textToTimeline(text: string, timing: MorseTiming): EncodedText {
   const tokens = tokenize(text);
   const segments: TimelineSegment[] = [];

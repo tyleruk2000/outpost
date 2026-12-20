@@ -141,9 +141,6 @@ export const METEOALARM_COUNTRIES: Record<string, { slug: string; name: string; 
   },
 };
 
-/** Where the US National Weather Service issues alerts: the states and the territories it serves. */
-export const NWS_COUNTRIES = ["US", "PR", "VI", "GU", "AS", "MP"] as const;
-
 /** The disclaimer MeteoAlarm's terms (section 5) require every redistributor to publish, word for word. */
 export const METEOALARM_DISCLAIMER =
   "Time delays between this website and the www.meteoalarm.org website are possible. For the most up-to-date awareness information as published by the participating National Meteorological and Hydrological Services, please refer to www.meteoalarm.org.";

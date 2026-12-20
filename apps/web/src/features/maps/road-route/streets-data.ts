@@ -41,20 +41,6 @@ export function useStreetsReach(request: StreetsReachRequest | null) {
   });
 }
 
-/** Stops a build under way: its task is cancelled, and the streets in use stay as they were. */
-export function useStopStreetsBuild() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (jobId: string) => api.post(`/api/jobs/${encodeURIComponent(jobId)}/cancel`),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: streetsKeys.all });
-      void client.invalidateQueries({ queryKey: ["maps"] });
-      void client.invalidateQueries({ queryKey: ["jobs"] });
-    },
-    onError: (error) => notify.error(errorMessage(error)),
-  });
-}
-
 export function useRemoveStreets() {
   const client = useQueryClient();
   return useMutation({

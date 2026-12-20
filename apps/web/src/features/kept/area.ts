@@ -20,7 +20,6 @@
  */
 import {
   type Bbox,
-  countRectTiles,
   formatBytes,
   MAX_KEPT_AREA_BYTES,
   MAX_KEPT_AREA_TILES,
@@ -140,8 +139,6 @@ export function areaPositions(area: Pick<KeptArea, "bbox" | "maxZoom" | "terrain
   }
   return positions;
 }
-
-export const countAreaPositions = (bbox: Bbox, minZoom: number, maxZoom: number) => countRectTiles(tileRects(bbox, minZoom, maxZoom));
 
 /**
  * A tile kept gzipped has to be unpacked when it is drawn. A browser that cannot do that (Safari before 16.4)

@@ -17,7 +17,6 @@ import {
   groundOf,
   KINDS,
   type KindId,
-  MODES,
   type Route,
   STORE_REACH,
   type SteadingMap,
@@ -736,6 +735,3 @@ export function Valley({
     </div>
   );
 }
-
-/** For the legend: whether any route of each kind is laid, so the legend shows what is on the plan. */
-export const modesLaid = (state: SteadingState) => Object.keys(MODES).filter((mode) => state.routes.some((r) => r.mode === mode));

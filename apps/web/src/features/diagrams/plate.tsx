@@ -306,12 +306,3 @@ export function ScaleBar({ at, length, label, font }: { at: Point; length: numbe
     </g>
   );
 }
-
-/** Steps in order, each a small plate and a sentence: an ordered list, numbered because the steps are a sequence. */
-export function StepPlates({ name, label, children }: { name: string; label: string; children: ReactNode }) {
-  return (
-    <ol aria-label={label} data-diagram={name} className="my-5 grid list-none gap-5 p-0 sm:grid-cols-3 sm:gap-4">
-      {children}
-    </ol>
-  );
-}

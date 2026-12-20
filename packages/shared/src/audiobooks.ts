@@ -7,9 +7,6 @@
  */
 import type { JobDto } from "./common.ts";
 
-/** The extensions the library takes as audio. Whether a browser can play one is for the browser to say. */
-export const AUDIO_EXTENSIONS = ["mp3", "m4a", "m4b", "aac", "ogg", "oga", "opus", "flac", "wav"] as const;
-
 /** One file of an audiobook, in the order it is played. */
 export interface AudiobookChapterDto {
   documentId: string;

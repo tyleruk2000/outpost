@@ -30,7 +30,6 @@ import { addOsm } from "./osm-read.ts";
 import { EXTRACT_LAYERS, OSM_LAYERS, type OsmLayer } from "./osm-tags.ts";
 import { readPbf, wantedFor } from "./pbf.ts";
 
-export const GEOFABRIK_INDEX = `${GEOFABRIK_BASE}/${INDEX_PATH}`;
 const provider = PROVIDERS.find((entry) => entry.id === "osm-extract")!;
 
 export const COVERAGE_OSM_ONLY = "OpenStreetMap only: likely to be fuller in towns than in the country.";

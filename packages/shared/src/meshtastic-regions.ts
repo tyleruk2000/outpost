@@ -76,12 +76,6 @@ export const MESHTASTIC_REGION_BY_COUNTRY: Readonly<Record<string, string>> = {
   VA: "EU_868",
 };
 
-export const MESHTASTIC_REGION_SOURCE = {
-  title: "Meshtastic, LoRa Region by Country",
-  url: "https://meshtastic.org/docs/configuration/region-by-country/",
-  read: "22 November 2026",
-} as const;
-
 /** The region code for a country, or null where Meshtastic's table does not list it. */
 export function meshtasticRegionFor(country: string | null | undefined): string | null {
   const code = country?.toUpperCase();

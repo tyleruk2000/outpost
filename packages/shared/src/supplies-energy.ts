@@ -43,8 +43,6 @@ export interface FoodSearchResponse {
   matches: FoodMatch[];
 }
 
-export const FOOD_SOURCE_NAME = "USDA FoodData Central";
-
 // ── Words ───────────────────────────────────────────────────────────────────
 
 /** Lower case, accents off, anything but letters and digits a space. */

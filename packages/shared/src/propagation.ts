@@ -549,13 +549,6 @@ export function wireOn(spec: AntennaSpec, mhz: number): WireOnFrequency | null {
   };
 }
 
-/**
- * Whether the engine gives figures for this antenna at this frequency: false only for a
- * level wire shorter than a half-wave. An approximate figure is a figure (see
- * `antennaRunOn` for the three states).
- */
-export const antennaModelledOn = (spec: AntennaSpec, mhz: number): boolean => wireOn(spec, mhz)?.state !== "not-modelled";
-
 /** Why a path cannot be given figures at a frequency: the note of whichever antenna is not modelled there, or null. */
 export function notModelledOn(txAntenna: AntennaSpec, rxAntenna: AntennaSpec, mhz: number): string | null {
   for (const [spec, whose] of [
@@ -660,10 +653,6 @@ export function runLine(txAntenna: AntennaSpec, rxAntenna: AntennaSpec, mhz: num
 /** Whether any of these antennas is run as an approximation on any of these frequencies. */
 export const approximateAnywhere = (specs: readonly AntennaSpec[], frequenciesMhz: readonly number[]): boolean =>
   specs.some((spec) => frequenciesMhz.some((mhz) => antennaRunOn(spec, mhz) === "approximate"));
-
-/** The state of a cell an answer gives: what the engine marked it, so that a kept answer reads as it was made. */
-export const cellRun = (cell: { notModelled?: true; approximate?: true } | null | undefined): AntennaRunState =>
-  cell?.notModelled ? "not-modelled" : cell?.approximate ? "approximate" : "modelled";
 
 const MATCHING_UNIT_NOTE = "The matching unit's loss is not modelled: take it off as feedline loss in a profile.";
 

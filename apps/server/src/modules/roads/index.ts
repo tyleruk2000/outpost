@@ -6,7 +6,6 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
-import { countriesInBoxes } from "./countries.ts";
 import { clearOldRoadDownloads, isOldRoadsDownload, OLD_ROADS_WORDS } from "./old-downloads.ts";
 import { BUILD_JOB, type BuildFromFileInput, createRoadsService, REACH_JOB, type RoadsService } from "./service.ts";
 
@@ -48,9 +47,6 @@ const installSchema = z.union([
     keepExtract: z.literal(true).optional(),
   }),
 ]);
-const countriesSchema = z.object({
-  boxes: z.array(z.tuple([lon, lat, lon, lat])).max(200),
-});
 const coverageSchema = z.object({
   points: z.array(z.object({ lat, lon })).min(1, "Give at least one point.").max(12, "Twelve points at most."),
 });
@@ -201,8 +197,6 @@ export async function registerRoads(app: FastifyInstance, ctx: AppContext): Prom
     return { ok: true };
   });
 
-  /** The countries the given boxes (the installed map regions') cover: offered first when a network is added. */
-  app.post("/api/roads/countries", async (request) => ({ countries: countriesInBoxes(countriesSchema.parse(request.body).boxes) }));
   /** Which countries a route's points and the lines between them touch, and whether each has roads kept: local only. */
   app.post("/api/roads/coverage", async (request) => service.coverage(coverageSchema.parse(request.body).points));
   app.get("/api/roads/crossings", async () => ({ crossings: await service.crossings() }));

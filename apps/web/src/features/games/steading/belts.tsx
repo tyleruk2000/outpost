@@ -17,7 +17,6 @@ import {
   peopleOf,
   STEP,
   type SteadingState,
-  terrainAt,
 } from "@outpost/shared/games/steading";
 import { Undo2 } from "lucide-react";
 import { Rows } from "@/components/page";
@@ -270,7 +269,3 @@ export function BeltDetail({
     </div>
   );
 }
-
-/** Whether a square can take a belt (open ground with nothing built on it). */
-export const beltable = (state: SteadingState, square: { x: number; y: number }) =>
-  terrainAt(state.map, square.x, square.y) === "meadow" && !state.buildings.some((b) => b.x === square.x && b.y === square.y);

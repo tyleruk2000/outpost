@@ -46,11 +46,6 @@ const text = (value: unknown, most = 80): string | null => (typeof value === "st
 const knownLists = new Map<string, { details: Map<string, Omit<ChatModel, "id">> | null; at: number }>();
 const KNOWN_FOR_MS = 5 * 60_000;
 
-/** Test seam: forget what the model servers' lists said. */
-export function forgetModelLists(): void {
-  knownLists.clear();
-}
-
 /** Ollama's own list beside a `/v1` address. Undefined when the server has none, or it could not be read. */
 async function ollamaDetails(
   address: ModelServerAddress,

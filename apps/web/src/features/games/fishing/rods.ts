@@ -51,7 +51,6 @@ export function startRods(seed: number, spot: number, setup: Setup, period: Peri
   return { rods: [newRound(rodSeed(seed, 0), spot, setup, period, pace)], hand: 0, added: 1 };
 }
 
-const between = (round: Round) => round.phase === "ready" || round.phase === "landed" || round.phase === "lost";
 /** The rod in hand is busy: a cast being made, a fish being played, or a lure held on the wind. */
 const busy = (round: Round) => round.phase === "charging" || round.phase === "playing" || round.held;
 
@@ -163,4 +162,3 @@ export function pauseRods(state: Rods, period: Period): { state: Rods; events: R
 }
 
 export const handOf = (state: Rods): Round => state.rods[state.hand]!;
-export const allBetween = (state: Rods): boolean => state.rods.every(between);

@@ -186,9 +186,6 @@ export interface NoteNodeJson {
   marks?: Array<{ type: string; attrs?: Record<string, unknown> }>;
 }
 
-/** A new page: one empty paragraph. Copy it before changing it. */
-export const EMPTY_DOC: NoteDoc = { type: "doc", content: [{ type: "paragraph" }] };
-
 /** In-app routes that content links to. */
 export const noteUrl = (noteId: string): string => `/notes/${noteId}`;
 export const attachmentUrl = (attachmentId: string): string => `/api/attachments/${attachmentId}`;

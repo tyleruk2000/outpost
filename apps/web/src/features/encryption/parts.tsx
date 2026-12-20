@@ -9,7 +9,7 @@ import { copyText } from "@/lib/clipboard";
 import { notify } from "@/lib/notify";
 import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import type { SignatureResult } from "./engine";
-import { download, fingerprintGroups, formatFingerprint, keyLabel } from "./format";
+import { download, fingerprintGroups, keyLabel } from "./format";
 import { canUsePrivate, type ShelfKey, unlock } from "./keys-data";
 import { assessPassphrase, type PassphraseVerdict, suggestPassphrase } from "./passphrase";
 import { UNLOCK_IDLE_MS } from "./session";
@@ -67,8 +67,6 @@ export function CopyButton({
     </Button>
   );
 }
-
-export const copyFingerprint = (fingerprint: string) => formatFingerprint(fingerprint);
 
 // ── Passphrases ─────────────────────────────────────────────────────────────
 
