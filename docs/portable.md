@@ -28,14 +28,13 @@ installed and no internet needed.
   plans, nuclear scenarios, reference layers, network devices, games, and PGP keys (a
   private key only in its passphrase-protected form).
 - **Your choice:** all documents or none (with their highlights; books from Calibre with their covers), contacts (on by default), the collections
-  and maps you tick, and catalogue items, maps and place names not held at home, downloaded straight
+  and maps you tick, the [routes](#routes-on-a-drive) you tick, and catalogue items, maps and place names not held at home, downloaded straight
   onto the drive ([getting things for the drive only](#getting-things-for-the-drive-only)).
 - **Never copied:** the mesh radio set-up and radios heard, the MCP switch, Heard on the
   radio's receivers and what they heard, download history, jobs,
   import and merge records, network shares, [Chat](ai.md#chat) conversations, the
-  household board, the setting that shares contacts with phones, and routes
-  (add them again under Offline maps on the computer the drive is used with; saved road routes are
-  copied, with their directions).
+  household board, the setting that shares contacts with phones, the routes you do not
+  tick (saved road routes are always copied, with their directions), and walking and cycling.
 - The drive's database lists only what was copied, with one location, "This drive", and
   holds no trace of what was left out: the search indexes (and those of places and map
   layers) are built again from what remains before the file is compacted, so a contact,
@@ -69,7 +68,7 @@ first with `node scripts/build-app.mjs`.
    Outpost writes only there, and refuses a folder with other files, Outpost's own
    data, or one overlapping a storage location.
 2. **What to take.** The kinds of computer to start on, documents or not, contacts or
-   not, and which collections and maps. With contacts left off it says so: **plans are
+   not, which collections and maps, and which routes. With contacts left off it says so: **plans are
    included as written, with any names and numbers typed into them** (a name or number in
    an emergency plan's own text travels with the plan).
 3. **Also get for this drive.** Catalogue items that are not held at home, grouped and
@@ -132,6 +131,29 @@ when home has no room for it at all.
 - **Licences.** As for copied collections: Outpost gets what you tick without checking
   licences, and names the items whose catalogue entry notes conditions; an item already on
   the drive shows its note in its row too.
+
+#### Routes on a drive
+
+**Routes** on the second step lists the road networks held here (a place's **Routes** under
+Offline maps), none ticked. A ticked one is copied into the drive's own data folder
+(`data/roads/`), with its record, so the drive plans a drive with no connection, on any
+computer. Nothing is downloaded: a network is a file this Outpost built from a place's
+source file.
+
+- A network is from a few megabytes to a few hundred; its size is in the row and in the
+  total on the last step, with the free-space and FAT32 checks every copied file gets.
+- The source file it was built from stays here, and the drive's record says it is not kept:
+  to bring a drive's roads up to date, update them here and write the drive again.
+- **Updating a drive** that holds a network unchanged here does not write it again: the file
+  is moved from the data folder being set aside into the new one, so the drive never holds
+  it twice. That is the one thing taken out of the
+  [earlier copy](#updating-a-drive) of the drive's data; it is Outpost's own file, built
+  from map data, and everything you wrote stays in the earlier copy. A network no longer
+  ticked stays in the earlier copy until that is removed.
+- One whose file is missing from this computer cannot be ticked, and says to add its routes
+  again.
+- Routes cannot be **got** for a drive that are not held here: see the table below.
+  Walking and cycling does not travel.
 
 #### Maps for the drive only
 
@@ -236,7 +258,7 @@ drive's. What is held at home travels when ticked on the step before, except whe
 | --- | --- | --- |
 | Street names | Read from a country's road file of up to several GB, in a worker thread tied to this Outpost's database. | The street-names reader taking a database to write to, as the two readers of place names do now ([above](#place-names-for-the-drive-only)), and the country's road file fetched for the drive. |
 | Nearby places and map layers | The same: features, records and figures are rows read into this Outpost's database, and the population grid is a file in its data folder (which a drive does not carry today, even when copied). | As above, and the population grid carried in the drive's data folder. |
-| Routes | A road network is built in three passes from a country file of several GB into `<data directory>/roads/`, and a drive carries neither that folder nor its records (copied drives leave routes behind too). | Drives carrying road networks at all, first; then building one into a drive's data folder. |
+| Routes not held here | A road network is built in three passes from a country file of several GB, as a heavy task that waits for memory, into this Outpost's own data folder and records. Those held here [travel when ticked](#routes-on-a-drive). | The builder writing into a drive's data folder and staged database; the country file downloaded to the drive or to a temporary place here. Add the routes here and tick them instead. |
 | Walking and cycling | Needs the Valhalla service, which a drive does not have. | A drive that can run Valhalla. |
 | Satellite pictures | A picture is chosen by date and cloud and rendered here from many source files; the step has no way to choose one. It would travel as one file once made. | The chooser in the wizard, and the renderer writing to the drive. |
 | A map at another detail, or a box of your own | The step offers each area at the detail Outpost suggests. | Add it under Offline maps and tick it on the step before. |
