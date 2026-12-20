@@ -111,6 +111,35 @@ tools. What follows from it:
 - If a later pnpm learns each package's libc, the list can go and
   `supportedArchitectures` (or nothing at all) will do.
 
+## Container images
+
+Every image is named by tag **and** digest, so two builds a day apart use the same bytes:
+
+| Image | Where | Used for |
+|---|---|---|
+| `node:26-bookworm-slim` | `Dockerfile`, both stages (keep them the same) | Building Outpost, and the image people run |
+| `ghcr.io/kiwix/kiwix-serve:3.8.2` | `compose.yaml` | Serving ZIM archives |
+| `ghcr.io/valhalla/valhalla:3.9.3` | `docker/valhalla/Dockerfile` | The optional streets service |
+| `debian:12-slim` | `engines/p533/build/Dockerfile` | Building the P.533 engine |
+
+The digest is the one of the tag's whole index, not of one platform's image, so that
+linux/amd64 and linux/arm64 each still get their own. Dependabot proposes newer digests
+(`.github/dependabot.yml`). By hand: `docker buildx imagetools inspect <image:tag>`,
+check that both platforms are listed, and put its `Digest` after the `@`.
+
+A digest is the exact image: a machine with no internet can start `kiwix` only if it
+already holds the image with that digest. One that pulled `kiwix-serve:3.8.2` by its tag
+holds it, unless the tag has been pushed again since (the pinned image was built on
+11 September 2026). `docker image inspect --format '{{.RepoDigests}}' <image>` shows what
+a machine holds.
+
+The runtime image is still on Debian 12 (bookworm), which by Debian's usual three years
+left regular security support in mid-2026 and is in long-term support (from memory; not
+checked against Debian's own pages). Moving to the Debian 13 variant is waiting for a
+test build and run on a Raspberry Pi (audit finding DP-3): a new Debian brings a new
+glibc, and the SQLite binary and the health check have to be seen working on arm64
+first.
+
 ## Advisories
 
 CI runs `pnpm audit --prod --audit-level=high` and fails on a high or critical advisory

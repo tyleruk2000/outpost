@@ -3,7 +3,12 @@
 # ── Build ────────────────────────────────────────────────────────────────────
 # Runs on the build machine's own architecture: the output is JavaScript plus
 # prebuilt SQLite binaries for every platform, so nothing here is cross-compiled.
-FROM --platform=$BUILDPLATFORM node:26-bookworm-slim AS build
+#
+# The Node image is pinned by digest, here and in the runtime stage below (keep the two the
+# same): the digest of the tag's whole index, which holds linux/amd64 and linux/arm64, so
+# each platform still gets its own image. Dependabot proposes the newer digest; by hand:
+#   docker buildx imagetools inspect node:26-bookworm-slim
+FROM --platform=$BUILDPLATFORM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 WORKDIR /src
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # Node 25 and later no longer include Corepack, so pnpm is installed at the version
@@ -24,7 +29,7 @@ FROM build AS trim
 RUN find /out/app/server/node_modules/better-sqlite3/prebuilds -type f ! -name 'linux-*' -delete
 
 # ── Runtime ──────────────────────────────────────────────────────────────────
-FROM node:26-bookworm-slim
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 LABEL org.opencontainers.image.title="Outpost" \
       org.opencontainers.image.description="Knowledge beyond the network: a self-hosted, offline-first knowledge platform." \
       org.opencontainers.image.licenses="MIT" \
