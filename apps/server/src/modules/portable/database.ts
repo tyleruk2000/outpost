@@ -119,7 +119,8 @@ export function prepareDriveDatabase(
         DELETE FROM search_entities WHERE kind = 'document' AND entity_id NOT IN (SELECT id FROM keep_documents);
         DELETE FROM search_entities WHERE kind = 'collection' AND entity_id NOT IN (SELECT id FROM keep_collections);
         DELETE FROM search_entities WHERE kind = 'highlight'
-          AND entity_id NOT IN (SELECT id FROM document_highlights WHERE document_id IN (SELECT id FROM keep_documents));
+          AND entity_id NOT IN (SELECT id FROM document_highlights WHERE document_id IN (SELECT id FROM keep_documents))
+          AND entity_id NOT IN (SELECT id FROM reference_highlights);
         DELETE FROM documents WHERE id NOT IN (SELECT id FROM keep_documents);
         DELETE FROM places WHERE collection_id NOT IN (SELECT id FROM keep_collections);
         DELETE FROM reference_features WHERE collection_id NOT IN (SELECT id FROM keep_collections);

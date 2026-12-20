@@ -86,6 +86,8 @@ const TABLES: Record<string, Decision> = {
   book_chapters: { group: "library", drive: true },
   // Passages marked in documents (modules/highlights); they go with their documents.
   document_highlights: { group: "library", drive: true },
+  // Passages marked on pages of reference archives; kept by the archive's name, whether or not the drive carries it.
+  reference_highlights: { group: "library", drive: true },
   // Books from a Calibre library (modules/calibre). The covers are in the data folder, which a drive does not carry.
   book_details: { group: "library", drive: true },
   calibre_imports: { group: "library", drive: "The records of past imports are not copied (docs/portable.md)." },

@@ -420,8 +420,12 @@ Types: `documents.ts`, `calibre.ts`.
 | `GET /api/documents/:id/file` | The original file, sandboxed, with ranges and `ETag`. `download=1`. |
 | `GET /api/documents/:id/highlights`, `POST` | Highlights; `POST` takes `exact`, `prefix`, `suffix`, `page` or `chapter`, `note`. The file is not written to. |
 | `POST /api/documents/:id/highlights/to-notes` | A page of the highlights (all or `highlightIds`). `{ note }`. |
-| `GET /api/highlights` | Highlights matching `q`. |
-| `PATCH /api/highlights/:id`, `DELETE` | Change the note (with optional `baseUpdatedAt`: `409` if saved since), or delete. |
+| `GET /api/highlights` | Highlights matching `q`: `highlights` (in documents) and `reference` (on pages of reference archives). |
+| `GET /api/highlights/:id` | One highlight: `{ kind: "document" \| "reference", highlight }`. |
+| `PATCH /api/highlights/:id`, `DELETE` | Change the note (with optional `baseUpdatedAt`: `409` if saved since), or delete. Either kind. |
+| `GET /api/reference-highlights?collectionId=&path=` | The highlights of an installed archive, or of one page of it. Each has `archive` (its name without a date), `collectionId` and `readerUrl` (null when the archive is not installed) and `url` (`/library/highlights/:id`, which stays good). |
+| `POST /api/reference-highlights` | Mark a passage: `collectionId`, `path`, `title`, `exact`, `prefix`, `suffix`, `note`. Up to 500 a page. The archive is not read or written to. |
+| `POST /api/reference-highlights/to-notes` | A page in Notes of an archive's highlights (`collectionId`, optional `path`). `{ note }`. |
 | `POST /api/documents/move` | `{ locationId, ids? }`: moves documents there, as a job. |
 | `GET /api/tags` | `{ tags }` with counts. |
 | `GET /api/documents/:id/book` | Calibre details (`authors`, `series`, `seriesIndex`, `coverUrl`, `inCalibreFolder`), or `null`. |

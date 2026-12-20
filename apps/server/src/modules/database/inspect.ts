@@ -29,6 +29,7 @@ const GROUPS: Record<Exclude<DatabaseGroupId, "other">, string[]> = {
     "documents",
     "document_tags",
     "document_highlights",
+    "reference_highlights",
     "tags",
     "book_chapters",
     "collections",

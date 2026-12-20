@@ -5,6 +5,19 @@
  * opened for writing. Each highlight is also an entry of its own in search, so a line
  * written beside a passage is found by the search box, and a document's highlights can
  * be copied into a new page of Notes with a link back to each passage.
+ *
+ * Passages on pages of reference archives are in `reference.ts`; one id finds either kind.
+ *
+ *   GET    /api/documents/:id/highlights             a document's highlights
+ *   POST   /api/documents/:id/highlights             mark a passage in a document
+ *   POST   /api/documents/:id/highlights/to-notes    copy them to a page in Notes
+ *   GET    /api/reference-highlights?collectionId=&path=   an archive's, or one of its pages'
+ *   POST   /api/reference-highlights                 mark a passage on an archive's page
+ *   POST   /api/reference-highlights/to-notes        copy them to a page in Notes
+ *   GET    /api/highlights?q=                        every highlight, newest first
+ *   GET    /api/highlights/:id                       one, whichever kind
+ *   PATCH  /api/highlights/:id                       its note
+ *   DELETE /api/highlights/:id
  */
 import {
   HIGHLIGHT_CONTEXT_CHARS,
@@ -20,6 +33,13 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { badRequest, conflict, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
+import {
+  createReferenceHighlights,
+  type ReferenceHighlights,
+  referenceCreateBody,
+  referenceListQuery,
+  referenceToNotesBody,
+} from "./reference.ts";
 
 const SEARCH_KIND = "highlight";
 /** The document types a passage can be marked in. */
@@ -46,6 +66,8 @@ export interface HighlightsService {
   remove(id: string): void;
   /** Makes a page in Notes of the document's highlights (all, or those named). */
   toNotes(documentId: string, ids?: string[]): { id: string; title: string };
+  /** Passages marked on pages of reference archives. */
+  reference: ReferenceHighlights;
 }
 
 declare module "../../core/context.ts" {
@@ -102,7 +124,8 @@ export async function registerHighlights(app: FastifyInstance, ctx: AppContext):
       ORDER BY h.updated_at DESC, h.id LIMIT @limit`,
   );
   const orphansStatement = sqlite.prepare(
-    `SELECT entity_id AS id FROM search_entities WHERE kind = '${SEARCH_KIND}' AND entity_id NOT IN (SELECT id FROM document_highlights)`,
+    `SELECT entity_id AS id FROM search_entities WHERE kind = '${SEARCH_KIND}' AND entity_id NOT IN (SELECT id FROM document_highlights)
+        AND entity_id NOT IN (SELECT id FROM reference_highlights)`,
   );
 
   const toDto = (row: HighlightRow): HighlightDto => ({ ...row, url: highlightUrl(row) });
@@ -140,9 +163,19 @@ export async function registerHighlights(app: FastifyInstance, ctx: AppContext):
   });
   ctx.onClose.push(unsubscribe);
 
+  const reference = createReferenceHighlights(ctx);
+  // An archive added, renamed or taken away: its highlights' entries carry its title.
+  ctx.onClose.push(
+    ctx.events.subscribe((event) => {
+      if (event.type === "collections.changed") reference.reindex();
+    }),
+  );
+
   const escapeLike = (value: string) => value.replace(/[\\%_]/g, (match) => `\\${match}`);
 
   const service: HighlightsService = {
+    reference,
+
     list(documentId) {
       documents.get(documentId);
       return (listStatement.all(documentId) as HighlightRow[]).map(toDto);
@@ -252,7 +285,28 @@ export async function registerHighlights(app: FastifyInstance, ctx: AppContext):
     const query = z
       .object({ q: z.string().max(200).default(""), limit: z.coerce.number().int().min(1).max(200).default(50) })
       .parse(request.query);
-    return { highlights: service.search(query.q, query.limit) };
+    return { highlights: service.search(query.q, query.limit), reference: reference.search(query.q, query.limit) };
+  });
+
+  app.get("/api/reference-highlights", async (request) => {
+    const query = referenceListQuery.parse(request.query);
+    return { highlights: reference.list(query.collectionId, query.path) };
+  });
+
+  app.post("/api/reference-highlights", async (request) => {
+    return { highlight: reference.create(referenceCreateBody.parse(request.body)) };
+  });
+
+  app.post("/api/reference-highlights/to-notes", async (request) => {
+    const body = referenceToNotesBody.parse(request.body);
+    return { note: reference.toNotes(body.collectionId, body.path) };
+  });
+
+  app.get("/api/highlights/:id", async (request) => {
+    const params = z.object({ id }).parse(request.params);
+    const onPage = reference.find(params.id);
+    if (onPage) return { kind: "reference", highlight: onPage };
+    return { kind: "document", highlight: toDto(getRow(params.id)) };
   });
 
   app.patch("/api/highlights/:id", async (request) => {
@@ -260,12 +314,14 @@ export async function registerHighlights(app: FastifyInstance, ctx: AppContext):
     const body = z
       .object({ note: z.string().max(MAX_HIGHLIGHT_NOTE_CHARS), baseUpdatedAt: z.number().int().optional() })
       .parse(request.body);
+    if (reference.find(params.id)) return { highlight: reference.update(params.id, body.note, body.baseUpdatedAt) };
     return { highlight: service.update(params.id, body.note, body.baseUpdatedAt) };
   });
 
   app.delete("/api/highlights/:id", async (request) => {
     const params = z.object({ id }).parse(request.params);
-    service.remove(params.id);
+    if (reference.find(params.id)) reference.remove(params.id);
+    else service.remove(params.id);
     return { ok: true };
   });
 }

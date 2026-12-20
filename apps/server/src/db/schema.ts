@@ -487,6 +487,33 @@ export const documentHighlights = sqliteTable(
   (table) => [index("document_highlights_document_idx").on(table.documentId, table.page, table.chapter)],
 );
 
+/**
+ * A passage marked on a page of a reference archive (Wikipedia and the like), with an
+ * optional line about it. The archive is named by its key, which has no date in it
+ * (`archiveKey`, modules/learning), so that a highlight outlives the archive being updated
+ * or taken away; the passage is found again on the page by its words.
+ */
+export const referenceHighlights = sqliteTable(
+  "reference_highlights",
+  {
+    id: id(),
+    archive: text("archive").notNull(),
+    /** The archive's title when the passage was marked, for when it is no longer installed. */
+    archiveTitle: text("archive_title").notNull(),
+    /** The page's address inside the archive, as the reader's address shows it. */
+    path: text("path").notNull(),
+    /** The page's title when the passage was marked. */
+    title: text("title").notNull().default(""),
+    exact: text("exact").notNull(),
+    prefix: text("prefix").notNull().default(""),
+    suffix: text("suffix").notNull().default(""),
+    note: text("note").notNull().default(""),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (table) => [index("reference_highlights_page_idx").on(table.archive, table.path)],
+);
+
 export const attachments = sqliteTable(
   "attachments",
   {

@@ -661,6 +661,8 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
     personal.board = await ctx.services.board.kept.eraseAll();
     // Learning progress: where each learner got to in the reference archives.
     personal.learning = ctx.services.learning.kept.eraseAll();
+    // Passages marked on pages of reference archives, with their notes. (Those in documents went with the documents.)
+    ctx.services.highlights.reference.eraseAll();
     // Heard on the radio: the receivers, and the stations, aircraft and ships they heard, with their trails.
     personal.heard = ctx.services.heard.kept.eraseAll();
 
