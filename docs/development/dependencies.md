@@ -104,3 +104,21 @@ To move a package that only other packages ask for (as minimatch was moved from 
 to 11.0.19), do not use `pnpm update --depth Infinity`: it also moves packages you did
 not name. Add a temporary override for the version wanted, run `pnpm install`, take the
 override out and run `pnpm install` again; the lockfile keeps the new version.
+
+## Types older than their library
+
+`better-sqlite3` 13.2.0 ships no types. They come from `@types/better-sqlite3`, whose
+newest release is 9.6.0 (looked up on 20 December 2026; DefinitelyTyped has nothing
+later), so the types describe a library four major versions older. `drizzle-orm` is
+checked against the same types. What that means here:
+
+- Everything the types declare is still in the library:
+  `apps/server/test/sqlite-types.test.ts` asks the installed library for each declared
+  method, property and opening option, so a method that is dropped later fails a test
+  and not only at run time.
+- What 13.2.0 has and the types lack, found by listing the library's own members:
+  `Database.prototype.explain`, opening a database from a file descriptor (the `journalFd`
+  option), and `nativeBinding` given as an object. Outpost uses none of them. If it comes
+  to need one, declare it in a local `better-sqlite3.d.ts` and do not cast.
+
+When `@types/better-sqlite3` catches up, move to it and take this section out.
