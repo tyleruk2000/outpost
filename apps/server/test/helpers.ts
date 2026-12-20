@@ -74,6 +74,34 @@ export async function createTestApp(
  * Puts jobs in the queue that are not due for an hour, so nothing runs them: for tests
  * of what a module does while work of some kind is waiting. Each is newer than the last.
  */
+/**
+ * A binder a household made while Outpost still made binders: the record as that Outpost stored it, for the current
+ * household, with the fingerprints of what it holds now (so nothing is out of date) unless others are given. Nothing
+ * records one any more; the record is still read (modules/household-papers/binder.ts).
+ */
+export function storeBinderRecord(
+  app: Pick<BuiltApp, "ctx">,
+  made: { parts: string[]; contentAt: number; pages: number; fingerprints?: Record<string, string> | null },
+): void {
+  const { households, householdPapers } = app.ctx.services;
+  households.ensure();
+  const fingerprints = made.fingerprints === undefined ? householdPapers.binder.status().fingerprints : made.fingerprints;
+  app.ctx.sqlite
+    .prepare(
+      `INSERT INTO household_binder (id, parts, content_at, made_at, pages, fingerprints) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET parts = excluded.parts, content_at = excluded.content_at, made_at = excluded.made_at,
+         pages = excluded.pages, fingerprints = excluded.fingerprints`,
+    )
+    .run(
+      households.currentId(),
+      JSON.stringify(made.parts),
+      made.contentAt,
+      Date.now(),
+      made.pages,
+      fingerprints === null ? null : JSON.stringify(fingerprints),
+    );
+}
+
 export function queueWaitingJobs(app: TestApp, type: string, count: number): string[] {
   const insert = app.ctx.sqlite.prepare(
     "INSERT INTO jobs (id, type, queue, state, title, payload, run_after, created_at, updated_at) VALUES (?, ?, 'test-waiting', 'queued', ?, '{}', ?, ?, ?)",

@@ -23,7 +23,6 @@ const PER_HOUSEHOLD = [
   "/api/routine-checks",
   "/api/keeping-in-touch",
   "/api/household-book",
-  "/api/household-binder/made",
   "/api/emergency-plans",
   "/api/medical-sheets",
 ];

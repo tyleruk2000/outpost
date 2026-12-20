@@ -13,7 +13,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { forCurrentHousehold } from "../households/opened-for.ts";
-import { type BinderService, createBinderService, madeSchema } from "./binder.ts";
+import { type BinderService, createBinderService } from "./binder.ts";
 import { type BookService, bookMadeSchema, bookSchema, createBookService } from "./book.ts";
 import { type CommsService, commsSchema, createCommsService } from "./comms.ts";
 import { createBookFacts } from "./facts.ts";
@@ -97,9 +97,8 @@ export async function registerHouseholdPapers(app: FastifyInstance, ctx: AppCont
   app.get("/api/keeping-in-touch", async () => comms.get());
   app.put("/api/keeping-in-touch", async (request) => comms.save(commsSchema.parse(write(request))));
 
+  // The binder last made, read only: the book's stand-in until a household makes its first book (binder.ts).
   app.get("/api/household-binder", async () => binder.status());
-  /** Said by the browser once it has made the binder: a press, never a GET. */
-  app.post("/api/household-binder/made", async (request) => binder.made(madeSchema.parse(write(request))));
 
   app.get("/api/household-book", async () => book.get());
   app.put("/api/household-book", async (request) => book.save(bookSchema.parse(write(request))));

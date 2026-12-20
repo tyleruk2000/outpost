@@ -58,8 +58,6 @@ export const READ_BY_POST = new Set<string>([
   "/api/portable/plan",
   "/api/learning/visits",
   "/api/emergency-plans/:id/opened",
-  // Not "/api/household-binder/made": it replaces the record of what the binder was made from,
-  // which decides what the household is told has changed since, so it is a change.
 ]);
 
 /**

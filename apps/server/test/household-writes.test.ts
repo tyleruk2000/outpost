@@ -164,7 +164,6 @@ describe("a write opened for one household after another was made current", () =
       ["PUT", "/api/keeping-in-touch", { ...H, situations: [], checkIns: "x", people: [], notes: "", baseUpdatedAt: null }],
       ["PUT", "/api/household-book", { ...H, householdName: "The Rowans" }],
       ["POST", "/api/household-book/made", { ...H, pages: 4, sections: ["people"], summary: {} }],
-      ["POST", "/api/household-binder/made", { ...H, parts: ["plans"], contentAt: 1, pages: 2 }],
       ["POST", "/api/medical-sheets", { ...H, memberId: null, name: "Visitor", record }],
     ];
     for (const [method, url, body] of writes) {

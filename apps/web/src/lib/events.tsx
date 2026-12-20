@@ -46,10 +46,10 @@ const invalidations: Record<ServerEventType, string[][]> = {
   // A reference collection held or let go changes what the Learning tab lists as not started.
   "collections.changed": [["collections"], ["catalog"], ["storage"], ["kiwix"], ["maps"], ["manage"], ["learning", "progress"]],
   "catalog.changed": [["catalog"]],
-  "maps.changed": [["maps"], ["collections"], ["household-papers", "binder"], ["household-book", "answers"], ["households"]],
+  "maps.changed": [["maps"], ["collections"], ["household-book", "answers"], ["households"]],
   // A reference pack was installed, updated or removed (features/layers).
   "layers.changed": [["layers"], ["collections"], ["manage"], ["search"]],
-  "contacts.changed": [["contacts"], ["search"], ["manage"], ["household-papers", "binder"], ["household-book", "answers"]],
+  "contacts.changed": [["contacts"], ["search"], ["manage"], ["household-book", "answers"]],
   "repeaters.changed": [["repeaters"], ["search"], ["household-book", "answers"]],
   // A road network was added, updated or removed, or a road route saved, renamed or deleted (maps/road-route).
   "roads.changed": [["roads"]],
@@ -72,12 +72,12 @@ const invalidations: Record<ServerEventType, string[][]> = {
   // A radio plan renamed or deleted is named anew wherever Keeping in touch links it.
   "propagation.changed": [["propagation"], ["household-papers", "comms"]],
   "power.changed": [["power"]],
-  "supplies.changed": [["supplies"], ["manage"], ["household-papers", "binder"], ["household-book", "answers"]],
+  "supplies.changed": [["supplies"], ["manage"], ["household-book", "answers"]],
   "nuclear.changed": [["nuclear"]],
   "network.changed": [["network"], ["manage"]],
   "weather.changed": [["weather"], ["manage"]],
-  "emergency-plans.changed": [["emergency-plans"], ["manage"], ["household-papers", "binder"], ["household-book", "answers"]],
-  // A medical sheet, the communication plan or the binder's record changed, here or on another device.
+  "emergency-plans.changed": [["emergency-plans"], ["manage"], ["household-book", "answers"]],
+  // A medical sheet or the communication plan changed, here or on another device.
   "household-papers.changed": [["household-papers"], ["search"], ["manage"], ["household-book", "answers"]],
   "household-book.changed": [["household-book"], ["manage"]],
   // The log of events, a routine check or an offline drill changed, here or on another device.

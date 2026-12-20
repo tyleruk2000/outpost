@@ -1753,7 +1753,10 @@ export const commsPlans = sqliteTable("comms_plans", {
   updatedAt: updatedAt(),
 });
 
-/** The household binder last made (Preparedness → Household binder): one row, id "household". */
+/**
+ * The household binder last made, a row for each household that made one. No new one is recorded (the binder is
+ * part of the household book); the row is read as the book's stand-in until that household makes a book.
+ */
 export const householdBinder = sqliteTable("household_binder", {
   id: id(),
   parts: json<string[]>("parts").notNull(),

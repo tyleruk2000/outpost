@@ -1,7 +1,10 @@
 /**
  * The household binder: the printables a household chose, made into one PDF in the
- * browser. The server keeps only the record of the last one made (which parts, how many
- * pages, and when the newest thing in it had changed), so that Home can say when the
+ * browser. It is part of the household book now, and no new binder is recorded: the screen
+ * that made one is gone, and so is the route that recorded it. What stays is the record of
+ * the last one a household made (which parts, how many pages, and when the newest thing in
+ * it had changed), kept readable because the book shows it as its stand-in until that
+ * household makes its first book (`book.ts`, `fromBinder`), out of date wherever the
  * binder on the shelf is older than what is in it.
  *
  * A part's "changed" time is the newest change among the things it is made from. A
@@ -11,26 +14,14 @@
  *
  * Each household has its own record, keyed by its id; every call is for the current one.
  */
-import { BINDER_PART_IDS, type BinderMade, type BinderPart, type BinderStatus, staleParts } from "@outpost/shared";
+import { type BinderMade, type BinderPart, type BinderStatus, staleParts } from "@outpost/shared";
 import { eq } from "drizzle-orm";
-import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { householdBinder } from "../../db/schema.ts";
 import type { Fingerprints } from "./fingerprints.ts";
 
-export const madeSchema = z
-  .object({
-    parts: z.array(z.enum(BINDER_PART_IDS)).min(1, "Choose at least one thing to put in the binder.").max(BINDER_PART_IDS.length),
-    contentAt: z.number().int().nonnegative(),
-    pages: z.number().int().min(1).max(2000),
-    /** The fingerprints of the status the binder was made from; left out, the server's own now are recorded. */
-    fingerprints: z.partialRecord(z.enum(BINDER_PART_IDS), z.string().max(64)).optional(),
-  })
-  .strict();
-
 export interface BinderService {
   status(): BinderStatus;
-  made(input: Omit<BinderMade, "madeAt" | "fingerprints"> & { fingerprints?: Partial<Record<BinderPart, string>> }): BinderStatus;
   count(): number;
   eraseAll(): number;
 }
@@ -96,22 +87,6 @@ export function createBinderService(
       const at = changedAt();
       const now = fingerprints.binder();
       return { householdId: rowId(), made, changedAt: at, fingerprints: now, stale: staleParts(made, at, now) };
-    },
-    made(input) {
-      const values = {
-        parts: [...new Set(input.parts)],
-        contentAt: input.contentAt,
-        madeAt: Date.now(),
-        pages: input.pages,
-        fingerprints: { ...fingerprints.binder(), ...(input.fingerprints ?? {}) } as Record<string, string>,
-      };
-      ctx.services.households.ensure();
-      db.insert(householdBinder)
-        .values({ id: rowId(), ...values })
-        .onConflictDoUpdate({ target: householdBinder.id, set: values })
-        .run();
-      changed();
-      return service.status();
     },
     /** Records kept, in every household. */
     count: () => db.select({ id: householdBinder.id }).from(householdBinder).all().length,

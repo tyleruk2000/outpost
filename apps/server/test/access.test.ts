@@ -188,16 +188,6 @@ describe("the household PIN", () => {
     }
   });
 
-  it("does not let a guest write the binder's record of what it was made from", async () => {
-    app = await createTestApp();
-    const set = await app.api("POST", "/api/access/pin", { pin: "2468" });
-    const made = { parts: ["plans"], contentAt: 1, pages: 2 };
-    const guest = await app.api("POST", "/api/household-binder/made", made);
-    expect(guest.status).toBe(403);
-    expect(guest.body.error.code).toBe("locked");
-    expect((await app.api("POST", "/api/household-binder/made", made, withCookie(cookieFrom(set.headers)))).status).toBe(200);
-  });
-
   it("admits a new device only when the PIN is typed on it, never on another device's say-so", async () => {
     // The owner's decision of 7 December 2026 (docs/security.md): no unlocked device admits another.
     // Only modules/access issues the device cookie, and there only after the PIN is checked in that request.

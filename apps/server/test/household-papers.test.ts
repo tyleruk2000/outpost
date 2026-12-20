@@ -7,7 +7,7 @@
 import type { BinderStatus, CommsResponse, MedicalSheet, MedicalSheetsResponse, SearchResult } from "@outpost/shared";
 import { ANTENNA_PRESETS } from "@outpost/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTestApp, type TestApp } from "./helpers.ts";
+import { createTestApp, storeBinderRecord, type TestApp } from "./helpers.ts";
 
 let app: TestApp;
 beforeAll(async () => {
@@ -284,20 +284,24 @@ describe("keeping in touch", () => {
   });
 });
 
-describe("the household binder", () => {
-  it("says nothing is stale before one is made, and which parts changed after", async () => {
+describe("the household binder, as an Outpost that still made binders left its record", () => {
+  it("records no new binder: the route that did is gone, and the record is only read", async () => {
+    const refused = await app.api("POST", "/api/household-binder/made", { parts: ["plans"], contentAt: 1, pages: 2 });
+    expect(refused.status).toBe(404);
+    expect(app.ctx.sqlite.prepare("SELECT count(*) AS n FROM household_binder").get()).toEqual({ n: 0 });
+    expect((await ok<BinderStatus>("GET", "/api/household-binder")).made).toBeNull();
+  });
+
+  it("says nothing is stale where there is none, and which parts changed since the one there is", async () => {
     const before = await ok<BinderStatus>("GET", "/api/household-binder");
     expect(before.made).toBeNull();
     expect(before.stale).toEqual([]);
     expect(before.changedAt.comms).not.toBeNull();
 
     const contentAt = Math.max(...Object.values(before.changedAt).filter((at): at is number => at !== null));
-    const made = await ok<BinderStatus>("POST", "/api/household-binder/made", {
-      parts: ["comms", "medical", "supplies"],
-      contentAt,
-      pages: 6,
-    });
-    expect(made.made?.pages).toBe(6);
+    storeBinderRecord(app, { parts: ["comms", "medical", "supplies"], contentAt, pages: 6 });
+    const made = await ok<BinderStatus>("GET", "/api/household-binder");
+    expect(made.made).toMatchObject({ parts: ["comms", "medical", "supplies"], contentAt, pages: 6 });
     expect(made.stale).toEqual([]);
 
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -310,13 +314,8 @@ describe("the household binder", () => {
   it("is out of date when something in it is deleted", async () => {
     const sheet = await ok<{ sheet: MedicalSheet }>("POST", "/api/medical-sheets", { name: "Kit", record: {} });
     const status = await ok<BinderStatus>("GET", "/api/household-binder");
-    const made = await ok<BinderStatus>("POST", "/api/household-binder/made", {
-      parts: ["medical", "supplies"],
-      contentAt: Date.now(),
-      pages: 3,
-      fingerprints: status.fingerprints,
-    });
-    expect(made.stale).toEqual([]);
+    storeBinderRecord(app, { parts: ["medical", "supplies"], contentAt: Date.now(), pages: 3, fingerprints: status.fingerprints });
+    expect((await ok<BinderStatus>("GET", "/api/household-binder")).stale).toEqual([]);
     await ok("DELETE", `/api/medical-sheets/${sheet.sheet.id}`);
     expect((await ok<BinderStatus>("GET", "/api/household-binder")).stale).toEqual(["medical"]);
   });

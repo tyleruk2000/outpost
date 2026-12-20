@@ -133,7 +133,7 @@ writes from carries `householdId`: `SuppliesResponse`, `ShoppingList`, `GardenRe
 | Supplies: items (add, change, adjust, delete), Household, shopping (work out, add, change, delete, bought), import apply | yes |
 | Garden: last frost, sowings (add, change, delete) | yes |
 | Log of events (add, change, delete, to Notes), routine checks (add, suggested, change, delete, done) | yes |
-| Keeping in touch, household book and book made, binder made | yes |
+| Keeping in touch, household book and book made | yes |
 | A new emergency plan, a plan's copy (into the current household) | yes |
 | A new medical sheet (one for nobody in particular is kept with the current household) | yes |
 | An emergency plan's change, ticks, start, reset, reviewed, opened; a medical sheet's change or removal | no: by the row's own id, whichever household it is |

@@ -1162,8 +1162,7 @@ are searchable only while `medical.inSearch` is on and readable by tools only wh
 | `GET /api/medical-sheets`, `POST` | `{ sheets, inSearch, inTools, household }`, the current household's or `?household=<id>`'s (404 if unknown); make one (≤60). |
 | `GET`, `PUT`, `DELETE /api/medical-sheets/:id` | `PUT` with `baseUpdatedAt`; a `record` over an encrypted sheet needs `removeEncryption: true`. |
 | `GET /api/keeping-in-touch`, `PUT` | The communication plan and `resolved` links. `PUT` with `baseUpdatedAt`: `409` if older than the stored plan, or `null` once a plan is kept. A step's `radioPlanId` is a communication plan's id; `resolved.radioPlans[id]` is `{ name, stations, bands }` now, or `null` once that plan is deleted. |
-| `GET /api/household-binder` | `BinderStatus`: last made, changes since, and `fingerprints` (a hash per part of what it is made from; `stale` compares them, so a deletion counts). |
-| `POST /api/household-binder/made` | Records a binder made in the browser, with the `fingerprints` of the status it was made from. |
+| `GET /api/household-binder` | `BinderStatus`: the binder last made, changes since, and `fingerprints` (a hash per part of what it is made from; `stale` compares them, so a deletion counts). Read only: the binder is part of the household book and no new one is recorded (the route that did, `POST /api/household-binder/made`, is removed). The record stands in for the book until the household makes one (`BookResponse.made.fromBinder`). |
 
 ## Household book
 

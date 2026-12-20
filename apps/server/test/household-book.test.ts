@@ -20,7 +20,7 @@ import {
 } from "@outpost/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { householdBook, weatherCache, weatherPlaces } from "../src/db/schema.ts";
-import { createTestApp, type TestApp } from "./helpers.ts";
+import { createTestApp, storeBinderRecord, type TestApp } from "./helpers.ts";
 
 let app: TestApp;
 beforeAll(async () => {
@@ -490,7 +490,7 @@ describe("answers saved before the binder became part of the book", () => {
 });
 
 describe("the old household binder, now part of the book", () => {
-  it("stands in for the book until one is made, out of date wherever the binder is", async () => {
+  it("stands in for the book of a household with a stored binder and no book, out of date wherever the binder is", async () => {
     const own = await createTestApp({}, undefined, { voacapData: false });
     try {
       const call = async <T>(method: string, url: string, body?: unknown): Promise<T> => {
@@ -499,10 +499,16 @@ describe("the old household binder, now part of the book", () => {
         return response.body;
       };
       await call("POST", "/api/maps/markers", { name: "Shed", lat: 54, lon: -2 });
-      await call("POST", "/api/household-binder/made", { parts: ["places", "supplies"], contentAt: Date.now(), pages: 9 });
+      // No book and no binder: nothing made, nothing to stand in.
+      expect((await call<BookResponse>("GET", "/api/household-book")).made).toBeNull();
+      // The record an Outpost that still made binders left: nothing records one now, and it is still read.
+      storeBinderRecord(own, { parts: ["places", "supplies"], contentAt: Date.now(), pages: 9 });
+      expect(own.ctx.sqlite.prepare("SELECT count(*) AS n FROM household_book WHERE made IS NOT NULL").get()).toEqual({ n: 0 });
       const before = await call<BookResponse>("GET", "/api/household-book");
-      expect(before.made).toMatchObject({ pages: 9, fromBinder: true });
+      expect(before.made).toEqual({ madeAt: expect.any(Number), pages: 9, sections: [], summary: {}, fromBinder: true });
       expect(before.stale).toEqual([]);
+      // The record itself is still readable at its own address.
+      expect((await call<{ made: { pages: number } | null }>("GET", "/api/household-binder")).made?.pages).toBe(9);
       await call("POST", "/api/maps/markers", { name: "Gate", lat: 54.1, lon: -2 });
       expect((await call<BookResponse>("GET", "/api/household-book")).stale).toEqual(["plans", "places"]);
       const made = await call<BookResponse>("POST", "/api/household-book/made", { pages: 30, sections: ["places"], summary: {} });

@@ -17,7 +17,7 @@ import type {
 } from "@outpost/shared";
 import { ANTENNA_PRESETS, emptyPlanBody } from "@outpost/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createTestApp, type TestApp } from "./helpers.ts";
+import { createTestApp, storeBinderRecord, type TestApp } from "./helpers.ts";
 import { modelGate } from "./model-gate.ts";
 
 let app: TestApp;
@@ -62,7 +62,7 @@ describe("one household", () => {
     expect(body.household).toEqual({ id: "household", name: "Home", several: false });
     await comms("Ring at six");
     await ok("PUT", "/api/household-book", { householdName: "The Rowans" });
-    await ok("POST", "/api/household-binder/made", { parts: ["plans"], contentAt: 1, pages: 2 });
+    storeBinderRecord(app, { parts: ["plans"], contentAt: 1, pages: 2 });
     const ids = (table: string) => app.ctx.sqlite.prepare(`SELECT id FROM ${table}`).pluck().all();
     expect(ids("comms_plans")).toEqual(["household"]);
     expect(ids("household_book")).toEqual(["household"]);
@@ -262,7 +262,7 @@ describe("several households", () => {
     const family = await household({ name: "Family" });
     const home = await comms("Ring at six");
     await ok("PUT", "/api/household-book", { householdName: "The Rowans", days: 7 });
-    await ok("POST", "/api/household-binder/made", { parts: ["plans"], contentAt: 1, pages: 2 });
+    storeBinderRecord(app, { parts: ["plans"], contentAt: 1, pages: 2 });
 
     await use(family.id);
     const fresh = await ok<CommsResponse>("GET", "/api/keeping-in-touch");
