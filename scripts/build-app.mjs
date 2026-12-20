@@ -93,7 +93,7 @@ const common = {
   format: "esm",
   target: "node26",
   // Native code cannot be bundled; it is copied next to the bundle below.
-  external: ["better-sqlite3", "pino-pretty", "sharp"],
+  external: ["better-sqlite3", "pino-pretty"],
   banner,
   legalComments: "none",
   logLevel: "warning",
