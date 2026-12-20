@@ -12,8 +12,8 @@
  */
 
 import { getDocumentProxy } from "unpdf";
+import { openPdfSource, PdfReadFailure, type PdfSource } from "../../core/pdf-source.ts";
 import { type Extracted, type ExtractedSection, ExtractionError, type ExtractProgress, tidyText } from "./extract-types.ts";
-import { openPdfSource, PdfReadFailure, type PdfSource } from "./pdf-source.ts";
 
 /** Titles that authoring tools write on their own and that say nothing about the content. */
 const JUNK_TITLE = /^(untitled|microsoft word - .*|.*\.(docx?|pdf|pptx?|xlsx?|indd|qxd|dvi|tex|rtf))$/i;
@@ -129,7 +129,7 @@ function headingsByPage(
 }
 
 export async function extractPdf(file: string, maxPages: number, onProgress: (progress: ExtractProgress) => void): Promise<Extracted> {
-  // Read in pieces as the pages need them, not the whole file at once (see pdf-source.ts).
+  // Read in pieces as the pages need them, not the whole file at once (see core/pdf-source.ts).
   const pieces = await openPdfSource(file);
   // verbosity 0: the parser's own warnings about odd files would otherwise fill the log.
   const pdf = await pieces

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getDocumentProxy } from "unpdf";
 import { describe, expect, it } from "vitest";
+import { openPdfSource, pdfFileReads } from "../src/core/pdf-source.ts";
 import { expandSelfClosing } from "../src/modules/documents/extract-epub.ts";
 import { runExtraction } from "../src/modules/documents/extract-host.ts";
 import { extractPdf, outlineLimits } from "../src/modules/documents/extract-pdf.ts";
@@ -17,7 +18,6 @@ import {
   servedAs,
 } from "../src/modules/documents/file-types.ts";
 import { contentDisposition, matchesEtag, parseRange } from "../src/modules/documents/http.ts";
-import { openPdfSource, pdfFileReads } from "../src/modules/documents/pdf-source.ts";
 import { cleanTags } from "../src/modules/documents/service.ts";
 import { openScannedPdf } from "../src/modules/ocr/pdf-pages.ts";
 import { buildEpub, buildPdf, tinyPng } from "./fixtures/documents/builders.ts";

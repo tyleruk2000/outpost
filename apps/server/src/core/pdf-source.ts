@@ -12,13 +12,14 @@
  * file read from end to end can still come to its whole size: `PdfBudget` bounds that.
  *
  * The file is opened by its own name, not through a link, and every piece is read
- * through that one handle (see `core/fs-safe.ts`).
+ * through that one handle (see `fs-safe.ts`).
  *
- * Runs only inside the extraction and OCR worker threads.
+ * Runs only inside the extraction and OCR worker threads. It is here, not with either of
+ * them, because both use it: in `documents` it made that module and `ocr` import each other.
  */
 import type { FileHandle } from "node:fs/promises";
 import { getResolvedPDFJS } from "unpdf";
-import { openRegularFile } from "../../core/fs-safe.ts";
+import { openRegularFile } from "./fs-safe.ts";
 
 /** How much is read at a time. PDF.js's own default; a page's objects are usually within one or two. */
 export const PDF_RANGE_CHUNK = 64 * 1024;

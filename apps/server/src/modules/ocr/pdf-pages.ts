@@ -16,7 +16,7 @@
  */
 
 import { getDocumentProxy, getResolvedPDFJS, registerImageDecoders } from "unpdf";
-import { openPdfSource, PdfReadFailure } from "../documents/pdf-source.ts";
+import { openPdfSource, PdfReadFailure } from "../../core/pdf-source.ts";
 import { MAX_PAGE_DPI, MAX_PAGE_PIXELS, MAX_SOURCE_PIXELS, OcrError } from "./types.ts";
 
 /** A 2D transform as PDF writes it: x' = a·x + c·y + e, y' = b·x + d·y + f. */
@@ -278,7 +278,7 @@ export interface ScannedPdf {
 export async function openScannedPdf(file: string): Promise<ScannedPdf> {
   // The decoders for fax, JBIG2 and JPEG 2000 pictures, which most scanners produce.
   registerImageDecoders();
-  // Read in pieces as each page needs them, not the whole file at once (see documents/pdf-source.ts).
+  // Read in pieces as each page needs them, not the whole file at once (see core/pdf-source.ts).
   const pieces = await openPdfSource(file);
   const fileError = (failure: PdfReadFailure) =>
     new OcrError(
