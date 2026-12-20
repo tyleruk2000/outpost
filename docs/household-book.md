@@ -64,7 +64,7 @@ foot.
 | Warmth, light and the radio | Official guidance on keeping warm and lit |
 | Radio frequencies | The communication plan's channels first, then licence-free channels, emergency broadcasting, distress and calling, broadcasters your sets can hear, and repeaters near each of your places with a map of the ground each can reach |
 | Radio plans | Each radio plan from **Radio → Plans** you chose: when to listen and call in local time and UTC, the bands best first, the stations, and the plan's day drawn |
-| Journeys | Each place you would go to, on foot and by car, with a drawing of the route |
+| Journeys | Each place you would go to, on a page of its own: the straight line on the offline map, the distance and direction, on foot with a stop for each night, and by car |
 | Checklists | A shopping list for your people and days, the grab bag, the first aid kit and the car, with a box for **Got it** and **To get** |
 | Supplies | What is kept, where and until when, and how long food and water last drawn against the days you want |
 | Local risks | Flood and emergency planning zones at home where a layer is held, and the climate's extremes |
@@ -209,6 +209,21 @@ children. Where each day's walking ends follows from the hours a day you gave, a
 named after the nearest town in the reference layers. Without terrain the line is taken as
 level. By car the book compares each vehicle's range with the straight line, and asks you
 to keep a paper road map.
+
+Each journey has a page with a map: the offline map installed on the device the book is
+made on, the full width of the page, with the straight line drawn over it, home and the
+place named at its ends and each night's stop numbered. The map takes in the whole journey
+with room round it, however long it is and whichever way it runs, and is as tall as the
+page has room for, so the journey's tables stay on the same page on A4 and US Letter. The
+caption gives the stops' positions and the map's credits, and says when part of the
+picture has no offline map installed (that part shows only coastlines and borders) or is
+kept in less detail than the map's scale needs. Up to 12 journeys get a map.
+
+With no offline map installed, or no installed region under a journey, the page says so
+in a box, with how to get one (**Maps → Offline maps**, then make the book again), and
+prints a drawing of the line to scale with the stops and the towns near it instead; the
+distance, direction, stops and vehicles are all still there. Nothing is fetched from the
+internet to make a map.
 
 ## The wind at home
 

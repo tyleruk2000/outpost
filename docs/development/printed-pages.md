@@ -146,6 +146,13 @@ real text in the PDF. Callout symbols are shapes, not letters, so a search finds
   whole with `{ svg, width: page.width, height: page.height, absolutePosition: { x: 0, y: 0 } }`,
   so one point of the drawing is one point of paper (see `solar-clock/templates-kit.ts`).
   The printed map keeps the old writer, which places its picture at an exact size.
+- A map picture in a kit paper comes from one path: `drawWithMapLibre` and `placesStyle`
+  (`household-papers/binder-map.ts`) draw the installed map off screen at a `frameFor` view,
+  `mapFigureBlock` gives the frame, scale bar and north, and `sheetItemsToSvg` carries the
+  pieces in as data addresses. The book's page of places, its repeater maps and its journey
+  maps (`household-book/journey-map.ts`, `journey-gather.ts`) all use it. Tests give their
+  own `DrawMap`; `journey-map-fixture.ts` draws a made-up picture with a cross at each
+  position, placed by its own arithmetic, to look at in a sample.
 - Guidance sheets (water, cooking, rations, the sight form) use `guidanceDocument`
   (`tools/kit/sheet.ts`) and its paper choice; map pictures go in through
   `sheetItemsToSvg` with data addresses, at the kit's measure (`nuclear/print.ts`).

@@ -7,7 +7,7 @@
 import fs from "node:fs";
 import type { Page } from "@playwright/test";
 import { api, expect, test, watchForErrors } from "./fixtures";
-import { CENTRE, type InstalledTestMaps, installTestMaps, keep, removeTestMaps, SUMMIT } from "./map-fixture";
+import { CENTRE, type InstalledTestMaps, installTestMaps, keep, PLACES, removeTestMaps, SUMMIT } from "./map-fixture";
 
 /** Waits until the server has read a document's text, and returns it run together. */
 async function readByLibrary(page: Page, documentId: string) {
@@ -69,6 +69,10 @@ test.describe("the household book", () => {
     const home = await api(page, "POST", "/api/maps/markers", { name: "Book home", lat: CENTRE.lat, lon: CENTRE.lon, icon: "home" });
     const hill = await api(page, "POST", "/api/maps/markers", { name: SUMMIT.name, lat: SUMMIT.lat, lon: SUMMIT.lon });
     made.markers.push(home.marker.id, hill.marker.id);
+    // Two places to go to: one on the test map, a walk away, and one far off it, for a journey's map each.
+    const bridge = await api(page, "POST", "/api/maps/markers", { name: PLACES[2]!.name, lat: PLACES[2]!.lat, lon: PLACES[2]!.lon });
+    const far = await api(page, "POST", "/api/maps/markers", { name: "Hafod Bell", lat: CENTRE.lat + 0.4, lon: CENTRE.lon + 0.1 });
+    made.markers.push(bridge.marker.id, far.marker.id);
     // A repeater on the hill, entered by hand: listed round home with a map of its range.
     const { repeater } = await api(page, "POST", "/api/repeaters", {
       callsign: "QZ3BKR",
@@ -97,6 +101,10 @@ test.describe("the household book", () => {
       paper: "a4",
       notesPages: 0,
       meetingPoints: [{ id: "m1", markerId: hill.marker.id, role: "near", note: "By the cairn" }],
+      destinations: [
+        { id: "d1", name: "The bridge", markerId: bridge.marker.id, contactId: null, note: "" },
+        { id: "d2", name: "Hafod Bell", markerId: far.marker.id, contactId: null, note: "" },
+      ],
       baseAnswersAt: book.answersAt,
     });
     await page.reload();
@@ -138,6 +146,12 @@ test.describe("the household book", () => {
     expect(prose).toContain("A rough guide:");
     expect(prose).toContain("Output: the frequency you listen on");
     expect(prose).toContain("Likely range: how far out, typically, a handheld at head height should get into the repeater");
+    // Each journey has its map, drawn from the offline map: the near one wholly on it, the far one mostly off it, and said so.
+    expect(prose).toContain("Map: Book home to The bridge");
+    expect(prose).toContain("The straight line from Book home to The bridge on the offline map installed on this Outpost.");
+    expect(prose).toContain("Map: Book home to Hafod Bell");
+    expect(prose).toMatch(/About \d+% of this map's area has no offline map installed and shows only coastlines and borders\./);
+    expect(prose).not.toContain("No map under this journey");
     expect(rangesAsked.length).toBeGreaterThan(0);
     for (const url of rangesAsked) expect([url.searchParams.get("radio"), url.searchParams.get("far")]).toEqual(["vhf", "repeater"]);
     // On open ground, as before: nothing is sent for the surroundings, and the caption says buildings and trees take more away.

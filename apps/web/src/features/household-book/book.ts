@@ -2103,7 +2103,8 @@ function journeyContent(c: Context, journey: BookJourney, summary: string[], ind
                 metresWords(stop.alongMeters),
                 stop.near ? `${stop.near} (${metresWords(stop.nearMeters ?? 0)} away)` : "No town in the layers near",
               ]),
-              { right: [1] },
+              // Widths of its own: left to the words, a long "Near" squeezes "Night" onto two lines.
+              { right: [1], widths: [30, 62, "*"] },
             ),
             note(`At the fit pace, numbered on the ${map ? "map" : "drawing"}. Positions are under it.`),
           ]
