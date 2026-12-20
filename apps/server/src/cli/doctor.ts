@@ -61,7 +61,7 @@ export function doctorChecks(env: Record<string, string | undefined> = process.e
   const chromium = playwrightBrowser("chromium");
   const webkit = playwrightBrowser("webkit");
   const packaged = path.join(appRoot, "dist/app");
-  const packagedModel = path.join(packaged, "server/embed");
+  const packagedModel = path.join(packaged, "server/embed", path.basename(defaultModelDir()));
 
   return [
     {
@@ -89,7 +89,7 @@ export function doctorChecks(env: Record<string, string | undefined> = process.e
       gate: true,
       what: "the search-by-meaning model",
       present: model,
-      without: "13 server tests skip, and the packaged app is built without search by meaning",
+      without: "13 server tests skip, and build-app.mjs stops unless told --without-model",
       get: "node scripts/fetch-embedding-model.mjs",
       setUp: true,
       optional: false,
@@ -158,7 +158,7 @@ export function doctorChecks(env: Record<string, string | undefined> = process.e
       id: "packaged-app",
       gate: false,
       what: "the packaged app in dist/app, with the search-by-meaning model in it",
-      present: fs.existsSync(path.join(packaged, "server")) && fs.existsSync(packagedModel) && fs.readdirSync(packagedModel).length > 0,
+      present: fs.existsSync(path.join(packaged, "server")) && fs.existsSync(packagedModel),
       without: "pnpm e2e has nothing to test, or (built with --without-model) skips its search-by-meaning specs",
       get: "node scripts/build-app.mjs",
       setUp: false,

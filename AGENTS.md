@@ -87,7 +87,8 @@ pnpm lint                                  # Biome; `pnpm format` to fix
 pnpm --filter @outpost/server test         # Vitest, real server on temp dirs, no network
 pnpm --filter @outpost/web test            # Vitest + Testing Library
 pnpm catalog:validate                      # catalogue manifests (add --online to resolve them)
-node scripts/build-app.mjs                 # packaged app in dist/app (web build + server bundle)
+node scripts/build-app.mjs                 # packaged app in dist/app (web build + server bundle); stops without the
+                                           # search-by-meaning model unless told --without-model
 pnpm e2e                                   # Playwright against dist/app, internet blocked
 docker compose build && docker compose up -d
 ```

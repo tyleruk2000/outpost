@@ -22,7 +22,12 @@
  *                               the solar cycle table, with their notices
  *     scripts/fetch-voacap-data.mjs  fetches those coefficients at set-up (optional)
  *
- * Usage: node scripts/build-app.mjs [--skip-web] [--out <dir>]
+ * Usage: node scripts/build-app.mjs [--skip-web] [--out <dir>] [--without-model]
+ *
+ * The search-by-meaning model (scripts/fetch-embedding-model.mjs) is part of the app. Where it
+ * has not been fetched the build stops before it touches anything, unless --without-model
+ * says to leave it out: such an app says the built-in model is not installed, and the browser
+ * tests of search by meaning are skipped against it.
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -38,6 +43,21 @@ const serverSrc = path.join(root, "apps/server/src");
 const version = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).version;
 
 const log = (message) => console.log(`[build-app] ${message}`);
+
+// Asked before the last build is removed: a build that will not be made leaves the one that is there.
+const embedModel = JSON.parse(fs.readFileSync(path.join(serverSrc, "modules/semantic/built-in-model.json"), "utf8"));
+const fetchedModels = path.join(root, "apps/server/models");
+const modelFiles = Object.values(embedModel.files);
+const withoutModel = args.includes("--without-model");
+if (!withoutModel && !modelFiles.every((file) => fs.existsSync(path.join(fetchedModels, embedModel.name, file.path)))) {
+  console.error(
+    `[build-app] The search-by-meaning model is not in ${path.join(fetchedModels, embedModel.name)}, and it is part of the app.\n` +
+      "[build-app] Fetch it once, with the internet: node scripts/fetch-embedding-model.mjs (or: pnpm setup:dev)\n" +
+      "[build-app] To build an app without it, say so: node scripts/build-app.mjs --without-model\n" +
+      "[build-app] Nothing was built, and what was in the output folder is as it was.",
+  );
+  process.exit(1);
+}
 
 function copyDir(from, to, filter = () => true) {
   fs.cpSync(from, to, { recursive: true, filter: (source) => filter(source) });
@@ -185,8 +205,6 @@ if (!fs.existsSync(path.join(out, "server/workers/ocr.mjs"))) {
 // scripts/fetch-embedding-model.mjs. See modules/semantic/built-in-model.ts for where
 // each is looked for.
 const embedOut = path.join(out, "server/embed");
-const embedModel = JSON.parse(fs.readFileSync(path.join(serverSrc, "modules/semantic/built-in-model.json"), "utf8"));
-const fetchedModels = path.join(root, "apps/server/models");
 fs.mkdirSync(embedOut, { recursive: true });
 for (const name of ["ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]) {
   fs.copyFileSync(path.join(ocrPackage("onnxruntime-web"), "dist", name), path.join(embedOut, name));
@@ -194,8 +212,7 @@ for (const name of ["ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]
 if (!fs.existsSync(path.join(out, "server/workers/embed.mjs"))) {
   throw new Error("The embedding worker was not bundled (server/workers/embed.mjs is missing).");
 }
-const modelFiles = Object.values(embedModel.files);
-if (modelFiles.every((file) => fs.existsSync(path.join(fetchedModels, embedModel.name, file.path)))) {
+if (!withoutModel) {
   for (const file of [...modelFiles.map((item) => item.path), "NOTICE.txt"]) {
     const target = path.join(embedOut, embedModel.name, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -210,7 +227,7 @@ if (modelFiles.every((file) => fs.existsSync(path.join(fetchedModels, embedModel
   fs.copyFileSync(path.join(fetchedModels, "onnxruntime/ThirdPartyNotices.txt"), path.join(embedOut, "ThirdPartyNotices-onnxruntime.txt"));
 } else {
   log(
-    "WARNING: the search-by-meaning model is missing; the built-in option will say it is not installed. Run `node scripts/fetch-embedding-model.mjs` first.",
+    "WARNING: built without the search-by-meaning model (--without-model): the built-in option will say it is not installed, and the browser tests of search by meaning are skipped against this app.",
   );
 }
 

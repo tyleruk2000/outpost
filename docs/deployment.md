@@ -652,7 +652,7 @@ x64 and arm64; the Docker image and portable drives contain it.
 pnpm install
 node scripts/fetch-map-assets.mjs
 node scripts/fetch-embedding-model.mjs
-node scripts/build-app.mjs            # writes dist/app; --skip-web, --out <dir>
+node scripts/build-app.mjs            # writes dist/app; --skip-web, --out <dir>, --without-model
 NODE_ENV=production OUTPOST_DATA_DIR=/srv/outpost/data OUTPOST_STORAGE_ROOTS=/srv/outpost/library \
   node dist/app/server/outpost.mjs
 ```

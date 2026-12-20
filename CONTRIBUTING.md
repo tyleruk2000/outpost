@@ -59,7 +59,10 @@ get the same checks.
 the Docker image builds and the WebKit (iPhone) specs run on nobody's machine but yours.
 Run them before a change that could touch them, and run the rest before you push rather
 than waiting to be told. From the repository root, in this order (`pnpm e2e` tests the app
-`build-app.mjs` has just written):
+`build-app.mjs` has just written; it stops if the search-by-meaning model has not been
+fetched, unless told `--without-model`, so that the browser tests of search by meaning are
+never skipped unnoticed). Which gated suites run where, and when each last ran green, is in
+[testing-status.md](docs/testing-status.md#tests-that-run-only-where-something-is-set-up):
 
 ```bash
 pnpm lint                              # Biome; `pnpm format` fixes
