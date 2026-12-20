@@ -15,10 +15,13 @@ of what each feature does are in its own guide.
   packaged app), Outpost on a NAS, Outpost behind a reverse proxy.
 - Raspberry Pi: one Pi 5 (8 GB, Raspberry Pi OS based on Debian 12, Docker 27.5) was set up once with
   `install.sh --lan --https --sudo` and opened from a Mac; `nas-share.sh` connected a Synology folder
-  over SMB that survived an unmount and a restart. Not tried: a Pi 4, a 4 GB board, writing the card,
-  `--install-docker`, `hotspot.sh` (only `--dry-run`), the `outpost.local` name service, the clock
-  service, `--metrics` with a real Prometheus, `--decoders`, HTTPS from a phone, restoring a backup,
-  NFS, reading a collection from the share, the `cgroup_enable=memory` remedy, and everyday use with a
+  over SMB that survived an unmount and a restart. On 20 December 2026 the same Pi was updated with
+  `--lan --metrics --decoders --no-readsb`: `outpost.local` answered from a Mac (slowly, see
+  [device.md](device.md#reaching-it-as-outpostlocal)), `/metrics` answered, and Dire Wolf's switch in
+  Outpost reached the Pi's helper with no radio attached. Not tried: a Pi 4, a 4 GB board, writing the card,
+  `--install-docker`, `hotspot.sh` (only `--dry-run`), setting the clock through the clock service,
+  `--metrics` with a real Prometheus, a decoder with a radio attached, HTTPS from a phone, restoring a
+  backup, NFS, a large collection on the share, the `cgroup_enable=memory` remedy, and everyday use with a
   real library. No feature's speed has been measured on a Pi unless its section below says so; the
   first image build on a fresh Pi has not been timed.
 - `on-this-pi.sh` (opening Outpost as the Pi, through SSH) was tried against the server on a Mac

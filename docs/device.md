@@ -58,6 +58,14 @@ its HTTPS certificate carry it. `--name=kitchen-pi` announces `kitchen-pi.local`
 `--no-name` leaves it out. Devices that cannot find `.local` names use the address the
 script prints.
 
+The name is announced for IPv4 only, because Outpost answers on IPv4 only. A program that
+also asks for an IPv6 address waits for that question to go unanswered before it connects:
+from a Mac, `curl http://outpost.local:8080` took 5.0 s to look the name up and 0.01 s
+with `curl -4` (measured 20 December 2026 on a Pi 5). Whether a phone's browser shows the
+wait has not been tried. The address the script prints has no such wait. Avahi, which
+announces the name, has no way to answer "there is no IPv6 address", and the owner chose
+not to run a program of Outpost's own on the network for it.
+
 ## Prometheus and Grafana
 
 Start Outpost with `OUTPOST_METRICS=true` (or `install.sh --metrics`) and it answers
