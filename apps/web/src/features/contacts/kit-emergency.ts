@@ -1,7 +1,6 @@
 /**
  * The emergency sheet laid out with the print kit (features/print-kit): the same entries,
- * rows and words as emergency-document.ts, which the household binder still prints the old
- * way. Each contact is a block kept on one page: the name in bold beside a bar in the
+ * rows and words as emergency-document.ts. Each contact is a block kept on one page: the name in bold beside a bar in the
  * accent, their role and note under it, then a table of what each thing is and the thing.
  * Phone numbers and callsigns are large, bold, shaded and never broken: one too long for
  * its column is set smaller instead.

@@ -2,8 +2,7 @@
  * The household's own papers laid out with the print kit (features/print-kit): a person's
  * medical sheet, the communication plan a page a person, and the grab cards at their
  * real size. The household book prints the same sections its own way (household-book/
- * book.ts); the binder (binder.ts) still prints the old pages, from the same words
- * (medical-words.ts, comms-words.ts, grab-cards.ts).
+ * book.ts), from the same words (medical-words.ts, comms-words.ts, grab-cards.ts).
  *
  * Names in any script print: `renderPdf` sets letters the book's typeface lacks in a
  * fallback font, so nothing here is lettered or replaced. Pure: data in, document out.

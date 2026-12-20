@@ -18,8 +18,6 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Sheet } from "@/features/maps/print/sheet";
-import { type BinderSources, binderPages, partHolds } from "./binder";
-import { partsWords } from "./binder-line";
 import { commsBlocks, frequencyText, stepText } from "./comms-words";
 import { type GrabHousehold, grabCard, grabSheets, gridLines } from "./grab-cards";
 import { grabHousehold, grabPerson } from "./household-data";
@@ -335,44 +333,11 @@ describe("keeping in touch", () => {
   });
 });
 
-describe("the household binder", () => {
-  const sources: BinderSources = {
-    plans: [],
-    emergencyContacts: [],
-    comms: { householdId: "household", plan: comms, resolved: resolvedComms },
-    people: [{ memberId: "m1", name: "Sam", sheet: sheet() }],
-    opened: new Map(),
-    contacts: {},
-    grabPeople: [grabPerson({ memberId: "m1", name: "Sam", sheet: sheet() }, new Map(), {})],
-    household,
-    entries: RADIO_FREQUENCIES,
-    markers: [],
-    supplies: null,
-    outlook: null,
-  };
-
-  it("leaves out a part with nothing in it, and numbers the contents from the page after it", () => {
-    expect(partHolds("plans", sources)).toBeNull();
-    const { pages, parts } = binderPages(["plans", "comms", "medical", "frequencies"], sources, {
-      paper: "a4",
-      made: new Date(2026, 10, 20),
-      today: "2026-11-21",
-      style: "24",
-    });
-    expect(parts).toEqual(["comms", "medical", "frequencies"]);
-    const contents = texts([pages[0]!]);
-    expect(contents).toContain("Household binder");
-    expect(contents).toContain("Keeping in touch");
-    expect(contents).toContain("page 2");
-    expect(contents).not.toContain("Emergency plans");
-    expect(texts(pages).join(" ")).toContain("Medical sheet: Sam");
-  });
-
+describe("the record of the household binder last made", () => {
   it("is older than its contents when a part in it changed after it was made", () => {
     const changed = { plans: 5, contacts: null, comms: 20, "grab-cards": 5, medical: 5, frequencies: 20, places: null, supplies: 50 };
     expect(staleParts({ parts: ["plans", "comms"], contentAt: 10, madeAt: 11, pages: 4 }, changed)).toEqual(["comms"]);
     expect(staleParts(null, changed)).toEqual([]);
-    expect(partsWords(["comms", "medical", "plans"])).toBe("keeping in touch, medical sheets and emergency plans");
   });
 });
 

@@ -5,8 +5,6 @@
  * is read under its owner's own keys.
  */
 import type {
-  BinderPart,
-  BinderStatus,
   CommsInput,
   CommsResponse,
   ContactDto,
@@ -25,7 +23,6 @@ export const paperKeys = {
   all: ["household-papers"] as const,
   medical: ["household-papers", "medical"] as const,
   comms: ["household-papers", "comms"] as const,
-  binder: ["household-papers", "binder"] as const,
 };
 
 // Held as they were opened while a form on the screen has changes not saved (households/household-moved.tsx).
@@ -88,28 +85,7 @@ export function useSaveComms() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (input: CommsInput) => api.put<CommsResponse>("/api/keeping-in-touch", namedFor(input, input.householdId)),
-    onSuccess: (data) => {
-      client.setQueryData(paperKeys.comms, data);
-      void client.invalidateQueries({ queryKey: paperKeys.binder });
-    },
-  });
-}
-
-export const useBinderStatus = () =>
-  useQuery({ queryKey: paperKeys.binder, queryFn: () => api.get<BinderStatus>("/api/household-binder") });
-
-export function useBinderMade() {
-  const client = useQueryClient();
-  return useMutation({
-    // `householdId`: the household the binder was made from (`BinderStatus.householdId`).
-    mutationFn: (made: {
-      parts: BinderPart[];
-      contentAt: number;
-      pages: number;
-      fingerprints?: BinderStatus["fingerprints"];
-      householdId?: string;
-    }) => api.post<BinderStatus>("/api/household-binder/made", namedFor(made, made.householdId)),
-    onSuccess: (data) => client.setQueryData(paperKeys.binder, data),
+    onSuccess: (data) => client.setQueryData(paperKeys.comms, data),
   });
 }
 

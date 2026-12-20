@@ -1,8 +1,7 @@
 /**
  * The household book's word on whether the book last made is older than what it is made
- * from: Home's one line, and the notice on the book's own screen. As the binder's
- * (household-papers/binder-line.tsx), read once and refreshed by the events of what the
- * book is made from, never on a timer.
+ * from: Home's one line, and the notice on the book's own screen. Read once and refreshed
+ * by the events of what the book is made from, never on a timer.
  */
 import { BOOK_SOURCES, type BookSource } from "@outpost/shared";
 import { BookOpen } from "lucide-react";

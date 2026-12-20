@@ -1,9 +1,9 @@
 /**
- * The places of the binder's page of home and meeting points, numbered as the map
+ * The places of the household book's page of home and meeting points, numbered as the map
  * (binder-map.ts) and the list under it number them.
  */
+import type { EmergencyPlanResponse } from "@outpost/shared";
 import { readableOf } from "@/features/emergency-plans/printable";
-import type { BinderSources } from "./binder";
 
 /** One place on the page: home, or a plan's meeting point that is a saved place on the map. */
 export interface BinderPlace {
@@ -28,7 +28,7 @@ export interface DescribedPlace {
  * each plan's places once each, in the plans' order.
  */
 export function binderPlaces(
-  sources: Pick<BinderSources, "plans"> & { home: { role: string; name: string; lat: number; lon: number } | null },
+  sources: { plans: EmergencyPlanResponse[] } & { home: { role: string; name: string; lat: number; lon: number } | null },
 ): { mapped: BinderPlace[]; described: DescribedPlace[] } {
   const mapped: BinderPlace[] = [];
   const described: DescribedPlace[] = [];

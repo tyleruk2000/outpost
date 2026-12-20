@@ -1,6 +1,6 @@
 /**
  * A plan's cards laid out with the print kit (features/print-kit): the same three papers
- * as cards.ts, which the household binder still prints the old way.
+ * as cards.ts.
  *
  * - Wallet cards: each a strip two bank cards tall (85.6 by 53.98 mm a half, exactly as
  *   cards.ts has them) that folds across the middle, four to a sheet, with marks to cut
