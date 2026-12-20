@@ -279,51 +279,6 @@ export function UpdateEntry({ item, data }: { item: MapDataItem; data: MapDataRe
   );
 }
 
-/** Review updates (several things) or Update (one), each saying what it costs before anything is fetched. */
-export function UpdatesDialog({
-  items,
-  data,
-  open,
-  onOpenChange,
-  review = false,
-}: {
-  items: MapDataItem[];
-  data: MapDataResponse;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  /** Review updates: what is over a year old, however many. Otherwise the one thing whose Update was pressed. */
-  review?: boolean;
-}) {
-  const one = !review && items.length === 1 ? items[0]! : null;
-  // Keep the list as opened: an update that finishes must not take its row (and its message) away.
-  const [shown, setShown] = useState(items);
-  const [wasOpen, setWasOpen] = useState(open);
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) setShown(items);
-  }
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
-        title={one ? `Update “${one.title}”` : "Review updates"}
-        description="Nothing is checked or downloaded until you press. What you have stays in use until its replacement is in place."
-        size="lg"
-      >
-        <DialogBody>
-          <Rows aria-label={one ? "What updating it takes" : "What is over a year old"} className="border-y-0">
-            {shown.map((item) => (
-              <UpdateEntry key={item.key} item={item} data={data} />
-            ))}
-          </Rows>
-        </DialogBody>
-        <DialogFooter>
-          <Button onClick={() => onOpenChange(false)}>Done</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 // ── By place ──
 
 /** What updating a place covers: what is over a year old when reviewing, everything that can be updated for one place. */

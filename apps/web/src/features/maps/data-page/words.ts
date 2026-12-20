@@ -39,16 +39,6 @@ export const KIND_NAMES: Record<MapDataKind, string> = {
   streets: "Walking and cycling",
 };
 
-/** What a row says when there is nothing of its kind yet: that, and what it is needed for. */
-export const NOT_ADDED: Record<Exclude<MapDataKind, "extract" | "imagery">, string> = {
-  map: "Not added. Needed to see streets, paths and buildings.",
-  terrain: "Not added. Needed for hill shading, contour lines and heights.",
-  names: "Not added. Needed to find towns and hills by name.",
-  roads: "Not added. Needed to plan a drive.",
-  places: "Not added. Needed to find hospitals, shelters and food nearby.",
-  streets: "Not added. Needed for door-to-door, walking and cycling routes, and reachable areas.",
-};
-
 /** What still works while the storage location holding something is not connected. */
 export const WHILE_AWAY: Record<MapDataKind, string> = {
   map: "Outlines are drawn here until it is back.",
@@ -151,70 +141,7 @@ export function notKeptLine(lastRead: CountryFileRead | null): string {
   return "Not kept. Routes and nearby places are read from it.";
 }
 
-/** The status sentence at the top of the screen. */
-export function statusSentence(summary: {
-  totalBytes: number;
-  locations: Array<{ name: string; bytes: number; available: boolean }>;
-}): string {
-  if (summary.totalBytes === 0) return "No map data yet.";
-  const places = summary.locations.filter((location) => location.bytes > 0);
-  const where =
-    places.length === 1
-      ? `all on ${places[0]!.name}`
-      : `on ${places.map((location) => `${location.name} (${formatBytes(location.bytes)})`).join(places.length === 2 ? " and " : ", ")}`;
-  return `${formatBytes(summary.totalBytes)} of map data, ${where}.`;
-}
-
-export function activeLine(active: number): string {
-  return active === 0 ? "Nothing is downloading." : `${plural(active, "download")} running`;
-}
-
-// ── The country file choice ──
-
-export const FILE_EXPLAINER = (size: string | null) =>
-  `The map you look at is a drawing: Outpost can show it but cannot ask it which road joins which. Routes and lists of places are read from the country's full record, a separate file${size ? ` of ${size}` : ""}.`;
-
-export const DELETE_TITLE = "Read it, then delete it.";
-export const KEEP_TITLE = "Keep it.";
-
-export function deleteDetail(size: string | null): string {
-  const of = size ?? "its size";
-  return `Needs ${of} free only while it is read. Every update, and anything else made from it, downloads ${of} again and needs a connection.`;
-}
-
-export const KEEP_DETAIL =
-  "Rebuild roads and refresh hospitals and shops with no download. Outpost may use it for more later (walking routes, stops along a route, trails); today it serves these two. It ages like the rest.";
-
-export const AWAY_LINE = "Roads keep working when this is off; rebuilding waits.";
-
-export function keptFileLine(dataDate: string | null): string {
-  const day = dayText(dataDate);
-  return `Read from the kept file${day ? ` (${day})` : ""}. No download.`;
-}
-
-/** Who "Check sizes" asks, said before it is pressed: "The map source and Geofabrik are asked how large each is." */
-export function askedLine(hosts: Array<string | null>): string {
-  const named = hosts.filter((host): host is string => Boolean(host));
-  if (named.length === 0) return "Nothing is downloaded until you press Download.";
-  const list = named.length === 1 ? named[0]! : `${named.slice(0, -1).join(", ")} and ${named.at(-1)}`;
-  const verb = named.length === 1 ? "is asked how large it is" : "are asked how large each is";
-  return `${list.charAt(0).toUpperCase()}${list.slice(1)} ${verb}. Nothing is downloaded until you press Download.`;
-}
-
 // ── Age, updates and the older of two country files ──
-
-/** Every piece of map data in the answer, once (a kept country file is listed under its country and among the country files). */
-export function allItems(data: MapDataResponse): MapDataItem[] {
-  const seen = new Map<string, MapDataItem>();
-  const every = [
-    ...data.countries.flatMap((country) => country.rows.flatMap((row) => row.items)),
-    ...data.world,
-    ...data.other,
-    ...data.countryFiles,
-  ];
-  for (const item of every) if (!seen.has(item.key)) seen.set(item.key, item);
-  return [...seen.values()];
-}
 
 const UNDER_WAY: MapDataItem["state"][] = ["waiting", "downloading", "paused", "processing", "moving"];
 
@@ -222,17 +149,6 @@ const UNDER_WAY: MapDataItem["state"][] = ["waiting", "downloading", "paused", "
 export function isHere(item: MapDataItem): boolean {
   if (item.downloadId || UNDER_WAY.includes(item.state) || item.state === "failed") return false;
   return item.collectionId !== null || item.networkId !== null || item.packId !== null;
-}
-
-/** What is over a year old, oldest first. */
-export function staleItems(data: MapDataResponse, now = Date.now()): MapDataItem[] {
-  return allItems(data)
-    .filter((item) => isHere(item) && !item.ageless && overAYearOld(item.dataDate, now))
-    .sort((a, b) => (a.dataDate ?? "").localeCompare(b.dataDate ?? ""));
-}
-
-export function staleLine(count: number): string {
-  return count === 1 ? "1 thing is over a year old." : `${count} things are over a year old.`;
 }
 
 /** The kept country file for a region, the newest if there are two: what roads and places are read from with no download. */
@@ -243,22 +159,6 @@ export function keptFileFor(data: MapDataResponse | undefined, regionId: string 
       .filter((file) => file.regionId === regionId && file.state === "ready")
       .sort((a, b) => (b.dataDate ?? "").localeCompare(a.dataDate ?? ""))[0] ?? null
   );
-}
-
-/** Each kept country file that has a newer one for the same region, with that newer one. */
-export function olderFiles(files: MapDataItem[]): Map<string, MapDataItem> {
-  const older = new Map<string, MapDataItem>();
-  const byRegion = new Map<string, MapDataItem[]>();
-  for (const file of files) {
-    if (!file.regionId || !file.collectionId) continue;
-    byRegion.set(file.regionId, [...(byRegion.get(file.regionId) ?? []), file]);
-  }
-  for (const group of byRegion.values()) {
-    const sorted = [...group].sort((a, b) => (b.dataDate ?? "").localeCompare(a.dataDate ?? ""));
-    const newest = sorted[0]!;
-    for (const file of sorted.slice(1)) if ((file.dataDate ?? "") < (newest.dataDate ?? "")) older.set(file.key, newest);
-  }
-  return older;
 }
 
 /** "build.protomaps.com", "a and b": who is asked or downloaded from. */

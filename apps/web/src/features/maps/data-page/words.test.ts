@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { item } from "./test-data";
-import { askedLine, layersText, notKeptLine, overAYearOld, readyFacts, stateLine, statusSentence } from "./words";
+import { layersText, notKeptLine, overAYearOld, readyFacts, stateLine } from "./words";
 
 describe("the words of Map data", () => {
   it("says what is here: what it holds, its size, where and the day its data is from", () => {
@@ -55,29 +55,6 @@ describe("the words of Map data", () => {
     });
     expect(line).toMatch(/^Not kept: read and deleted .+ \(2\.29 GB\)$/);
     expect(notKeptLine(null)).toBe("Not kept. Routes and nearby places are read from it.");
-  });
-
-  it("says how much there is and where in one sentence", () => {
-    expect(statusSentence({ totalBytes: 0, locations: [] })).toBe("No map data yet.");
-    expect(
-      statusSentence({ totalBytes: 11_900_000_000, locations: [{ name: "Internal storage", bytes: 11_900_000_000, available: true }] }),
-    ).toBe("11.9 GB of map data, all on Internal storage.");
-    expect(
-      statusSentence({
-        totalBytes: 5_200_000_000,
-        locations: [
-          { name: "Internal storage", bytes: 3_000_000_000, available: true },
-          { name: "NAS", bytes: 2_200_000_000, available: true },
-        ],
-      }),
-    ).toBe("5.20 GB of map data, on Internal storage (3.00 GB) and NAS (2.20 GB).");
-  });
-
-  it("names who Check sizes asks before it is pressed", () => {
-    expect(askedLine(["the map source", null, "Geofabrik (download.geofabrik.de)"])).toBe(
-      "The map source and Geofabrik (download.geofabrik.de) are asked how large each is. Nothing is downloaded until you press Download.",
-    );
-    expect(askedLine(["the map source"])).toMatch(/^The map source is asked how large it is\./);
   });
 
   it("marks data over a year old, and nothing younger", () => {
