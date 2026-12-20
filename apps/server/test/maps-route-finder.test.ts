@@ -14,13 +14,13 @@ import {
   type TrackWithGeometryDto,
 } from "@outpost/shared";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { PROJECT_CLIENT_NAME } from "../src/core/client-name.ts";
 import { AppError } from "../src/core/errors.ts";
 import { createHttpClient } from "../src/core/http.ts";
 import { type AnnotationsService, createAnnotationsService } from "../src/modules/maps/annotations.ts";
 import type { TrackCollection } from "../src/modules/maps/gpx.ts";
 import { Compression, TileType } from "../src/modules/maps/pmtiles/header.ts";
 import { arrangeLines, clusterLines, describeLines, joinWays, lengthOf, type Point } from "../src/modules/maps/route-finder/assemble.ts";
-import { ROUTE_FINDER_USER_AGENT } from "../src/modules/maps/route-finder/index.ts";
 import {
   AnswerTooLarge,
   BUSY_PAUSE_MS,
@@ -588,7 +588,7 @@ describe("finding a route and adding it", () => {
     const sent = standIn.requests[0]!;
     expect(sent.method).toBe("POST");
     expect(sent.path).toBe("/overpass/api/interpreter");
-    expect(sent.headers["user-agent"]).toBe(ROUTE_FINDER_USER_AGENT);
+    expect(sent.headers["user-agent"]).toBe(PROJECT_CLIENT_NAME);
     expect(sent.headers["user-agent"]).toMatch(/^Outpost\/\d+\.\d+\.\d+ \(/);
     expect(sent.headers["content-type"]).toContain("application/x-www-form-urlencoded");
     expect(sent.headers.cookie).toBeUndefined();

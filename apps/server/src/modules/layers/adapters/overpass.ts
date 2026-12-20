@@ -10,6 +10,7 @@
  */
 import fs from "node:fs";
 import type { Bbox, ReferenceEstimateItem, ReferenceEstimateRequest } from "@outpost/shared";
+import { PROJECT_CLIENT_NAME } from "../../../core/client-name.ts";
 import { AppError } from "../../../core/errors.ts";
 import { assertMayOpen } from "../../../core/fs-safe.ts";
 import type { HttpClient } from "../../../core/http.ts";
@@ -19,7 +20,6 @@ import { countryOf } from "../countries.ts";
 import { PROVIDERS } from "../providers.ts";
 import { QUERY_FETCHER, type QuerySpec } from "../query-fetcher.ts";
 import type { AdapterDeps, ReferenceAdapter } from "../types.ts";
-import { REFERENCE_USER_AGENT } from "./http.ts";
 import { addOsm } from "./osm-read.ts";
 import { OSM_LAYERS, type OsmLayer, OVERPASS_LAYERS, overpassFilters } from "./osm-tags.ts";
 
@@ -315,7 +315,7 @@ async function ask(client: HttpClient, source: RouteSource, query: string, signa
       headers: {
         "content-type": "application/x-www-form-urlencoded; charset=UTF-8",
         accept: "application/json",
-        "user-agent": REFERENCE_USER_AGENT,
+        "user-agent": PROJECT_CLIENT_NAME,
       },
       allowedHosts: [source.allowHost],
       everyHop: true,

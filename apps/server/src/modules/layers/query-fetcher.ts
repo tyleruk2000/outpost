@@ -9,11 +9,11 @@
 import fs from "node:fs";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { PROJECT_CLIENT_NAME } from "../../core/client-name.ts";
 import { AppError } from "../../core/errors.ts";
 import type { HttpClient } from "../../core/http.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
 import type { Fetcher } from "../downloads/types.ts";
-import { REFERENCE_USER_AGENT } from "./adapters/http.ts";
 
 export const QUERY_FETCHER = "reference-query";
 /** Between two questions to one host. */
@@ -29,7 +29,7 @@ export interface QuerySpec {
   accept: string;
   /** Larger answers are refused. */
   maxBytes: number;
-  /** The name Outpost gives: the project's (REFERENCE_USER_AGENT) unless the source is asked under Outpost's plain name. */
+  /** The name Outpost gives: the project's (PROJECT_CLIENT_NAME) unless the source is asked under Outpost's plain name. */
   userAgent?: string;
   /** Headers the source needs (the Food Standards Agency's API wants the version it is asked in). */
   headers?: Record<string, string>;
@@ -82,7 +82,7 @@ export function createQueryFetcher(client: HttpClient, options: { gapMs?: number
         ...(spec.body !== undefined ? { body: spec.body } : {}),
         headers: {
           ...spec.headers,
-          "user-agent": spec.userAgent ?? REFERENCE_USER_AGENT,
+          "user-agent": spec.userAgent ?? PROJECT_CLIENT_NAME,
           accept: spec.accept,
           ...(spec.method === "POST" ? { "content-type": "application/x-www-form-urlencoded; charset=UTF-8" } : {}),
         },

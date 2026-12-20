@@ -9,8 +9,10 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { HttpClient } from "../src/core/http.ts";
+import { VERSION } from "../src/core/version.ts";
 import { satelliteWikipedia } from "../src/db/schema.ts";
-import { isOscarDesignation, isSeriesTitle, retryAfterMs } from "../src/modules/satellites/wikipedia.ts";
+import { createWikimediaClient, isOscarDesignation, isSeriesTitle, retryAfterMs } from "../src/modules/satellites/wikipedia.ts";
 import { infoboxNumbers, leadText } from "../src/modules/satellites/wikipedia-offline.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
@@ -192,6 +194,20 @@ describe("the rules", () => {
     expect(retryAfterMs("120")).toBe(120_000);
     expect(retryAfterMs(null)).toBe(60_000);
     expect(retryAfterMs(new Date(Date.now() + 30_000).toUTCString())).toBeGreaterThan(25_000);
+  });
+
+  it("names itself to Wikimedia with the version this Outpost is, and nothing of the person", async () => {
+    const sent: Array<Record<string, string>> = [];
+    const http: HttpClient = {
+      fetch: async (_url, options) => {
+        sent.push({ ...(options?.headers as Record<string, string>) });
+        return { response: new Response("{}", { status: 200 }) } as Awaited<ReturnType<HttpClient["fetch"]>>;
+      },
+      close: async () => {},
+    };
+    await createWikimediaClient(http, 0).get("https://www.wikidata.org/w/api.php");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!["User-Agent"]).toBe(`Outpost/${VERSION} (self-hosted offline library) bot`);
   });
 });
 

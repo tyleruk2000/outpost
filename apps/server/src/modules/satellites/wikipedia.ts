@@ -26,12 +26,13 @@
 import type { SatelliteWikipedia, SatelliteWikipediaMatch } from "@outpost/shared";
 import { WIKIPEDIA_SOURCE } from "@outpost/shared";
 import type { HttpClient } from "../../core/http.ts";
+import { VERSION } from "../../core/version.ts";
 
 /**
  * Wikimedia's User-Agent policy asks for a client name and version; it names no person
  * or address on purpose (nobody's details leave this server). "bot" marks it as automated.
  */
-export const WIKIPEDIA_USER_AGENT = "Outpost/0.1 (self-hosted offline library) bot";
+export const WIKIPEDIA_USER_AGENT = `Outpost/${VERSION} (self-hosted offline library) bot`;
 /** A Wikidata item with every statement (the ISS's is over a megabyte) fits well inside this. */
 const MAX_BYTES = 8 * 1024 * 1024;
 /**

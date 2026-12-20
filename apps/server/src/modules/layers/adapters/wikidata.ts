@@ -13,6 +13,7 @@
 
 import fs from "node:fs";
 import type { ReferenceEstimateItem } from "@outpost/shared";
+import { PROJECT_CLIENT_NAME } from "../../../core/client-name.ts";
 import { AppError } from "../../../core/errors.ts";
 import { assertMayOpen } from "../../../core/fs-safe.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
@@ -22,7 +23,7 @@ import { PROVIDERS } from "../providers.ts";
 import type { QuerySpec } from "../query-fetcher.ts";
 import { QUERY_FETCHER } from "../query-fetcher.ts";
 import type { AdapterDeps, ReferenceAdapter } from "../types.ts";
-import { fetchText, REFERENCE_USER_AGENT } from "./http.ts";
+import { fetchText } from "./http.ts";
 import { cleanText } from "./osm-tags.ts";
 
 export const WIKIDATA_SPARQL = "https://query.wikidata.org/sparql";
@@ -79,7 +80,7 @@ export function createWikidataAdapter({ client }: AdapterDeps): ReferenceAdapter
       const text = await fetchText(client, urlOf(wikidataCountQuery(countries)), {
         max: 64_000,
         signal,
-        headers: { "user-agent": REFERENCE_USER_AGENT, accept: "application/sparql-results+json" },
+        headers: { "user-agent": PROJECT_CLIENT_NAME, accept: "application/sparql-results+json" },
       });
       let records: number | null = null;
       try {

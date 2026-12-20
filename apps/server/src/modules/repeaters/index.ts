@@ -35,15 +35,6 @@ import { createRepeaterFetchClient } from "./fetch.ts";
 import { createRepeatersService, type ImportOptions, type RepeatersService, type RepeaterUpload } from "./service.ts";
 import { loadRepeaterSources } from "./sources.ts";
 
-/**
- * How Outpost names itself to a publisher it fetches a list from: the plain name it uses
- * for every other download, which says what kind of program is asking and nothing more.
- * No version, no project address, and nothing about the person, their library or this
- * installation. (The owner chose the plain name here on 16 November 2026: no repeater
- * publisher's terms ask for more.)
- */
-export const REPEATER_FETCH_USER_AGENT = USER_AGENT;
-
 /** Fires when the browser that asked has gone away, so the request to the publisher is dropped too. */
 function goneSignal(reply: FastifyReply): AbortSignal {
   const controller = new AbortController();
@@ -222,7 +213,11 @@ export async function registerRepeaters(app: FastifyInstance, ctx: AppContext): 
   ctx.onClose.push(() => http.close());
   const service = createRepeatersService(ctx, {
     sources,
-    fetcher: createRepeaterFetchClient(http, { userAgent: REPEATER_FETCH_USER_AGENT }),
+    // To a publisher it fetches a list from, Outpost gives the plain name it uses for every other download,
+    // which says what kind of program is asking and nothing more: no version, no project address, and nothing
+    // about the person, their library or this installation. (The owner chose the plain name here on
+    // 16 November 2026: no repeater publisher's terms ask for more.)
+    fetcher: createRepeaterFetchClient(http, { userAgent: USER_AGENT }),
   });
   ctx.services.repeaters = service;
 

@@ -15,13 +15,6 @@ import { createOverpassClient } from "./overpass.ts";
 import { createRouteFinder, type RouteFinderService, routeAddSchema, routePreviewSchema, routeSearchSchema } from "./service.ts";
 import { loadRouteSources } from "./sources.ts";
 
-/**
- * How Outpost names itself to a route source. The operators of the public Overpass
- * servers ask for a client name that identifies the application and a way to find the
- * project. Nothing about the person, their library or this installation is sent.
- */
-export const ROUTE_FINDER_USER_AGENT = PROJECT_CLIENT_NAME;
-
 /** Fires when the browser that asked has gone away, so the question to the source is dropped too. */
 function goneSignal(reply: FastifyReply): AbortSignal {
   const controller = new AbortController();
@@ -43,7 +36,9 @@ export function registerRouteFinder(
     overpass: createOverpassClient(deps.client),
     annotations: deps.annotations,
     elevation: deps.elevation,
-    userAgent: ROUTE_FINDER_USER_AGENT,
+    // The operators of the public Overpass servers ask for a client name that identifies the application and a
+    // way to find the project. Nothing about the person, their library or this installation is sent.
+    userAgent: PROJECT_CLIENT_NAME,
   });
 
   app.get("/api/maps/route-sources", async () => finder.sources());

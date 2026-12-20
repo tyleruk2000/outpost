@@ -2,9 +2,6 @@
 import { AppError, classifyNetworkError } from "../../../core/errors.ts";
 import type { HttpClient } from "../../../core/http.ts";
 
-/** Outpost's name to sources that ask for one with a way to find the project (Wikimedia, Overpass). */
-export { PROJECT_CLIENT_NAME as REFERENCE_USER_AGENT } from "../../../core/client-name.ts";
-
 function unreachable(host: string, error: unknown): AppError {
   if (error instanceof AppError) return error;
   return classifyNetworkError(error) === "offline"

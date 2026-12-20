@@ -18,11 +18,10 @@ import {
 } from "@outpost/shared";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AppError } from "../src/core/errors.ts";
-import { createHttpClient } from "../src/core/http.ts";
+import { createHttpClient, USER_AGENT } from "../src/core/http.ts";
 import { byHandOf, callsignKey, fold, groupSame, isPossiblySame, isSame, pairsPossiblySame } from "../src/modules/repeaters/duplicates.ts";
 import { createRepeaterFetchClient } from "../src/modules/repeaters/fetch.ts";
 import { createRowReader, detectFormat, type ReadRow, readTable } from "../src/modules/repeaters/formats.ts";
-import { REPEATER_FETCH_USER_AGENT } from "../src/modules/repeaters/index.ts";
 import { loadRepeaterSources, type RepeaterSource, repeaterSourcesSchema } from "../src/modules/repeaters/sources.ts";
 import { multipart } from "./fixtures/documents/builders.ts";
 import { createRepeaterSourceStandIn } from "./fixtures/repeaters/source-stand-in.ts";
@@ -467,7 +466,7 @@ describe("fetching a list from a source", () => {
     const http = createHttpClient({ allowPrivate: options.allowPrivate ?? true });
     return {
       http,
-      fetcher: createRepeaterFetchClient(http, { userAgent: REPEATER_FETCH_USER_AGENT, now: () => clock, ...options }),
+      fetcher: createRepeaterFetchClient(http, { userAgent: USER_AGENT, now: () => clock, ...options }),
     };
   };
   const failure = async (promise: Promise<unknown>): Promise<AppError> => {
@@ -489,9 +488,9 @@ describe("fetching a list from a source", () => {
     expect(got).toMatchObject({ url: at("north.csv"), fileName: "north.csv", sizeBytes: Buffer.byteLength(fixture("etcc-status.csv")) });
     // The publisher's own date for the file, where it gives one.
     expect(new Date(got.lastModified!).toISOString()).toBe("2026-10-01T09:00:00.000Z");
-    expect(standIn.requests).toEqual([{ path: "/repeater-lists/north.csv", userAgent: REPEATER_FETCH_USER_AGENT, cookie: undefined }]);
+    expect(standIn.requests).toEqual([{ path: "/repeater-lists/north.csv", userAgent: USER_AGENT, cookie: undefined }]);
     // The plain name every other download uses: no version, no project address, nothing about the installation.
-    expect(REPEATER_FETCH_USER_AGENT).toBe("Outpost (self-hosted offline library)");
+    expect(USER_AGENT).toBe("Outpost (self-hosted offline library)");
     await http.close();
   });
 
