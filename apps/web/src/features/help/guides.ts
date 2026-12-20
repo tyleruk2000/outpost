@@ -724,6 +724,12 @@ export const GUIDES: Guide[] = [
     group: "developers",
     about: "Where Outpost assumed the United Kingdom, and what each screen does elsewhere.",
   },
+  {
+    slug: "dependencies",
+    file: "development/dependencies.md",
+    group: "developers",
+    about: "Which version rule each package follows, and why each exact version and override is there.",
+  },
 ];
 
 /**

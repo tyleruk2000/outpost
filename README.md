@@ -429,7 +429,7 @@ Besides the guides linked above:
 For developers: [Architecture](docs/architecture.md), [API](docs/api.md),
 [Server modules](docs/development/server-modules.md),
 [Web screens](docs/development/web-screens.md), [Design quality](docs/development/design-quality.md),
-[Releases](docs/development/releases.md), and how each area works:
+[Releases](docs/development/releases.md), [Dependencies](docs/development/dependencies.md), and how each area works:
 [answers and search](docs/development/answers-and-search.md),
 [library, notes and games](docs/development/library-and-games.md),
 [encryption and contacts](docs/development/encryption-and-contacts.md),
