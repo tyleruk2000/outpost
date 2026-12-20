@@ -53,7 +53,7 @@ it. Clean up with `ctx.onClose.push(fn)`.
 | A fetcher for the download manager | `downloads.registerFetcher`; report what you write through `context.written` (`core/written.ts`: `append`, `cutTo`, `run().place`) so damaged parts are fetched again |
 | Yielding in long work | `await yieldToEventLoop()` (`core/event-loop.ts`) between batches |
 | Uploads | `await registerMultipart(app)` (`core/multipart.ts`) and your own `limits` on every `request.parts(...)` |
-| Telling the browser | `ctx.events.publish({ type: "documents.changed", id })` |
+| Telling the browser | `ctx.events.publish({ type: "documents.changed", id })`; a new name goes in `SERVER_EVENT_TYPES` (`packages/shared/src/server-events.ts`) first, and the web app must then say what it refreshes |
 | Outbound HTTP | `createHttpClient({ allowPrivate: ctx.config.allowPrivateDownloads })` (`core/http.ts`) |
 | Search | `ctx.services.search.upsert({...})`, `.remove(kind, entityId)` |
 | Downloads | `ctx.services.downloads.start({...})` (`modules/downloads/types.ts`) |

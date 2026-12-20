@@ -2,7 +2,7 @@
  * Live updates from the server over one EventSource per tab. Instead of every screen
  * polling, the server says what changed and the matching cached queries are refreshed.
  */
-import type { JobDto, StorageLocationsResponse } from "@outpost/shared";
+import type { JobDto, ServerEventType, StorageLocationsResponse } from "@outpost/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 
@@ -13,13 +13,16 @@ interface EventsValue {
   connected: boolean;
   /** Tries the stream again now rather than after the wait (the server answered a plain question). */
   reconnect(): void;
-  subscribe(type: string, listener: Listener): () => void;
+  subscribe(type: ServerEventType, listener: Listener): () => void;
 }
 
 const EventsContext = createContext<EventsValue>({ connected: true, reconnect: () => {}, subscribe: () => () => {} });
 
-/** Which cached queries each server event makes stale. Keys are query-key prefixes. */
-const invalidations: Record<string, string[][]> = {
+/**
+ * Which cached queries each server event makes stale. Keys are query-key prefixes. Every
+ * event the server can send has a line here, or this does not compile.
+ */
+const invalidations: Record<ServerEventType, string[][]> = {
   // Progress arrives about twice a second per running job. The shared list of active jobs
   // is patched from the event; lists are fetched again only when a job changes state
   // (see `onEvent`). Screens that follow one job fetch it themselves.
@@ -192,7 +195,7 @@ export function EventsProvider({ children, enabled }: { children: ReactNode; ena
       });
     };
 
-    const onEvent = (type: string, event: MessageEvent<string>) => {
+    const onEvent = (type: ServerEventType, event: MessageEvent<string>) => {
       // One current household for the whole Outpost: when it changes, nothing cached is for it any more.
       if (type === "households.changed" && (JSON.parse(event.data) as { data?: { currentChanged?: boolean } }).data?.currentChanged) {
         // Not the server's own health, which the whole app waits on before drawing anything (app.tsx): reset to
@@ -201,7 +204,7 @@ export function EventsProvider({ children, enabled }: { children: ReactNode; ena
         tell(type, JSON.parse(event.data) as { id?: string; data?: unknown });
         return;
       }
-      invalidate(invalidations[type]!);
+      invalidate(invalidations[type]);
       if (type === "storage.changed" && !client.getQueryData(STORAGE_LOCATIONS)) invalidate(dependsOnLocations);
       const set = listeners.current.get(type);
       if (type !== "download.updated" && type !== "job.updated" && !set?.size) return;
@@ -244,7 +247,7 @@ export function EventsProvider({ children, enabled }: { children: ReactNode; ena
         setConnected(false);
         if (document.visibilityState !== "hidden") retry = window.setTimeout(open, reconnectDelayMs(failures));
       };
-      for (const type of Object.keys(invalidations)) {
+      for (const type of Object.keys(invalidations) as ServerEventType[]) {
         opened.addEventListener(type, ((event: MessageEvent<string>) => onEvent(type, event)) as EventListener);
       }
     };
@@ -337,7 +340,7 @@ export const useServerConnection = () => useContext(EventsContext).connected;
 export const useReconnect = () => useContext(EventsContext).reconnect;
 
 /** Run `listener` whenever the server publishes an event of `type`. */
-export function useServerEvent(type: string, listener: Listener): void {
+export function useServerEvent(type: ServerEventType, listener: Listener): void {
   const { subscribe } = useContext(EventsContext);
   const latest = useRef(listener);
   latest.current = listener;

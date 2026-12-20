@@ -165,7 +165,9 @@ their parents.
 
 - TanStack Query. **Query keys start with the feature name**, because `lib/events.tsx`
   refreshes by prefix. Add the event to its `invalidations` map, listing only keys it
-  can change.
+  can change. The event's name comes from `SERVER_EVENT_TYPES` in
+  `packages/shared/src/server-events.ts`: the map must have a line for every name there,
+  and the server can publish no other, or `pnpm typecheck` fails.
 - **Do not poll what an event reports.** A screen following one job may poll while it
   runs. Hidden tabs refetch nothing; the stream closes the moment a tab is hidden. Job
   progress is patched into `useActiveJobs` from the event.

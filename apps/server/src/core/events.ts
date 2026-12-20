@@ -3,10 +3,11 @@
  * so that progress and changes show up without polling.
  */
 import { EventEmitter } from "node:events";
+import type { ServerEventType } from "@outpost/shared";
 
 export interface AppEvent {
-  /** Dotted topic, e.g. "job.progress", "download.updated", "storage.changed". */
-  type: string;
+  /** Dotted topic, e.g. "job.updated", "download.updated", "storage.changed": one of the names both sides know. */
+  type: ServerEventType;
   /** Identifier of the thing that changed, when there is one. */
   id?: string;
   data?: unknown;

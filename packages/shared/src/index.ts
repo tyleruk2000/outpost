@@ -105,6 +105,8 @@ export * from "./route-finder.ts";
 export * from "./satellites.ts";
 export * from "./search.ts";
 export * from "./semantic.ts";
+// The names of the live events, on a line of their own so that other additions merge cleanly.
+export * from "./server-events.ts";
 export * from "./setup-guide.ts";
 export * from "./shares.ts";
 export * from "./storage.ts";

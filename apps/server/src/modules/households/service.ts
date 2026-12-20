@@ -560,7 +560,7 @@ export function createHouseholdsService(ctx: AppContext): HouseholdsService {
         "garden.changed",
         "power.changed",
         "household-papers.changed",
-      ])
+      ] as const)
         ctx.events.publish({ type });
     },
 

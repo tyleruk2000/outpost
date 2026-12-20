@@ -787,7 +787,7 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
           "collections.changed",
           "semantic.changed",
           "storage.changed",
-        ]) {
+        ] as const) {
           ctx.events.publish({ type });
         }
       }

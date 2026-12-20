@@ -23,6 +23,9 @@ class FakeEventSource {
   emit(type: string, data: unknown = {}) {
     for (const handler of this.handlers.get(type) ?? []) handler(new MessageEvent(type, { data: JSON.stringify(data) }));
   }
+  get types() {
+    return [...this.handlers.keys()];
+  }
   static get open() {
     return FakeEventSource.all.filter((source) => !source.closed);
   }
@@ -88,7 +91,64 @@ function mount(fetch = vi.fn(async () => "notes")) {
   return { fetch };
 }
 
+/** The names of the live events as they were on 20 December 2026 (the server pins the same list in `test/event-names.test.ts`). */
+const PINNED = [
+  "job.updated",
+  "download.updated",
+  "download.removed",
+  "storage.changed",
+  "settings.changed",
+  "chat.changed",
+  "documents.changed",
+  "notes.changed",
+  "highlights.changed",
+  "collections.changed",
+  "catalog.changed",
+  "maps.changed",
+  "layers.changed",
+  "contacts.changed",
+  "repeaters.changed",
+  "roads.changed",
+  "streets.changed",
+  "imports.changed",
+  "semantic.changed",
+  "portable.changed",
+  "merge.changed",
+  "calibre.changed",
+  "backup.changed",
+  "update.changed",
+  "export-all.changed",
+  "database.changed",
+  "https.changed",
+  "encryption.changed",
+  "propagation.changed",
+  "power.changed",
+  "supplies.changed",
+  "nuclear.changed",
+  "network.changed",
+  "weather.changed",
+  "emergency-plans.changed",
+  "household-papers.changed",
+  "household-book.changed",
+  "readiness.changed",
+  "garden.changed",
+  "morse.changed",
+  "games.changed",
+  "board.changed",
+  "learning.changed",
+  "mesh.changed",
+  "satellites.changed",
+  "heard.changed",
+  "households.changed",
+  "manage.changed",
+];
+
 describe("live events", () => {
+  it("listens for exactly the pinned event names", () => {
+    mount();
+    expect(FakeEventSource.all[0]!.types).toEqual(PINNED);
+  });
+
   it("opens one stream per tab", () => {
     mount();
     expect(FakeEventSource.open).toHaveLength(1);
