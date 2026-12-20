@@ -201,6 +201,14 @@ one), `usePeople()`, `useSetCurrentHousehold()`. Query keys start with `househol
    household, the same as a request.
 5. **Publish your own `*.changed`** as before; `households.changed` already refreshes
    screens when the current household changes.
+6. **Removing a household** is written out by hand in `modules/households/service.ts`, so
+   tell it about the feature in three places there: add the table to
+   `HOUSEHOLD_ROW_TABLES` (or `HOUSEHOLD_SINGLETON_TABLES` for a one-row table), or its
+   rows outlive the household; count it in `holds()` (and `HouseholdHolds` in
+   `packages/shared/src/households.ts`), which is what the screen says goes with the
+   household; and add your `*.changed` to the events `remove()` publishes.
+   `test/household-tables.test.ts` fails for a table with `household_id` that is neither
+   listed nor excepted; a one-row table is keyed by `id`, so nothing catches one left out.
 
 ### When home moves
 

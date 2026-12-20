@@ -285,6 +285,11 @@ export class JobQueue {
     return [...this.handlers.keys()];
   }
 
+  /** Every queue with work registered and how many of its jobs run at once, for the test that the module guide lists them. */
+  queues(): Map<string, number> {
+    return new Map(this.limits);
+  }
+
   setConcurrency(queue: string, limit: number): void {
     this.limits.set(queue, Math.max(1, Math.floor(limit)));
     this.pump();

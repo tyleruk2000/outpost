@@ -341,9 +341,12 @@ scripts/             app build, asset and model fetches, engine builds, generate
 e2e/                 Playwright tests against the packaged app
 ```
 
-Registration order is in `modules/index.ts`; a module may use the services of those
-before it. [development/server-modules.md](development/server-modules.md) is the
-contract a module works to.
+`app.ts` registers `settings`, `access`, `storage` and `system` itself, then the feature
+modules in the order of `modules/index.ts`. While a module is registering, only the
+services registered before it exist. Once the server has started every service exists, and
+handlers, jobs and callbacks do call modules registered later.
+[development/server-modules.md](development/server-modules.md) is the contract a module
+works to.
 
 ## Limits and trade-offs
 
@@ -414,11 +417,9 @@ package with its licence text, written by `scripts/build-app.mjs`.
 | Atkinson Hyperlegible, Literata, Noto Sans | OFL-1.1 | Bundled fonts. |
 | Protomaps basemap styles | BSD-3-Clause (design CC0) | Bundled. |
 | Helvetica character widths (`features/maps/print/helvetica.ts`) | Adobe's Core 14 AFM notice: free to use and distribute with the notice | 448 numbers for laying out printed maps; the typeface is not bundled. |
-| pdfmake 0.3.15 (with pdfkit 0.21, fontkit, linebreak, xmldoc, `@pdfmake/svg-to-pdfkit`, `@noble/hashes`) | MIT | Bundled, as the package's own browser build, loaded only when a PDF is made with the print kit (`features/print-kit/`, 308 kB gzipped). Lays out the household book: flowing text, columns, tables, tinted boxes, SVG drawings, embedded fonts. Printed maps and the other papers still use Outpost's own PDF writer (`features/maps/print/pdf.ts`). |
+| pdfmake 0.3.15 (with pdfkit 0.21, fontkit, linebreak, xmldoc, `@pdfmake/svg-to-pdfkit`, `@noble/hashes`) | MIT | Bundled, as the package's own browser build, loaded only when a PDF is made with the print kit (`features/print-kit/`, 308 kB gzipped). Lays out the household book: flowing text, columns, tables, tinted boxes, SVG drawings, embedded fonts. Every other paper is laid out with it too, except the printed map page (`maps/print/export.ts`), which uses Outpost's own PDF writer (`features/maps/print/pdf.ts`) to place the map picture at exact scale. |
 | `sax` (inside pdfmake's build, through xmldoc, for reading SVG) | **Not one of the four.** BlueOak-1.0.0, a permissive licence | Bundled inside pdfmake's prebuilt file, which cannot be built without it short of rebuilding pdfmake. Accepted by the owner on 22 Nov 2026 as a permissive exception. |
 | Noto Sans, Noto Sans Arabic, Hebrew, Devanagari, Thai, SC and KR, static subsets (`features/print-kit/fonts/noto/`) | OFL-1.1 | Bundled in the print kit as fallbacks for letters the book's typeface lacks, each loaded only when a document uses it (2.8 MB in all, most of it Chinese). Made from google/fonts' variable files with fontTools (instanced to 400 and 700, subset, hinting removed); licence beside them. |
-| pdfmake 0.3.15 (with pdfkit 0.21, fontkit, linebreak, xmldoc, `@pdfmake/svg-to-pdfkit`, `@noble/hashes`) | MIT | Bundled, as the package's own browser build, loaded only when a PDF is made with the print kit (`features/print-kit/`, 308 kB gzipped). Lays out the household book: flowing text, columns, tables, tinted boxes, SVG drawings, embedded fonts. Every other paper is laid out with it too, except the printed map page (`maps/print/export.ts`), which uses Outpost's own PDF writer (`features/maps/print/pdf.ts`) to place the map picture at exact scale. |
-| `sax` (inside pdfmake's build, through xmldoc, for reading SVG) | **Not one of the four.** BlueOak-1.0.0, a permissive licence | Bundled inside pdfmake's prebuilt file, which cannot be built without it short of rebuilding pdfmake. The owner may prefer a pdfmake built from source with `sax` held at 1.2.4 (ISC), as `xml-js` is. |
 | d3-scale 4.0.2, d3-shape 3.2.0 (with d3-array, d3-path, d3-interpolate, d3-format, d3-time) | ISC | Bundled. Scales and line and area shapes for the charts on printed pages (`features/print-kit/chart.ts`), drawn as SVG; already in the tree through Mermaid. |
 | bidi-js 1.1.0, fontkit 3.0.0 (with restructure, unicode-properties, unicode-trie, dfa, fflate), linebreak 2.0.0 | MIT | Bundled in the print kit's lazy part, loaded only when a document has Arabic or Hebrew (`features/print-kit/rtl.ts`, 78 kB gzipped before linebreak). bidi-js puts right-to-left words in the order they are drawn; fontkit draws a drawing's Arabic and Hebrew words as shapes and measures words; linebreak (UAX #14, the one pdfmake uses) finds where a right-to-left paragraph's lines may break. All already in the tree, through MapLibre, pdfkit and pdfmake. |
 | Atkinson Hyperlegible Next, static Regular, Bold, Italic and Bold Italic (`features/print-kit/fonts/`) | OFL-1.1 | Bundled in the print kit's lazy part (170 kB gzipped); from googlefonts/atkinson-hyperlegible-next at commit 7925f50, licence beside the files. |

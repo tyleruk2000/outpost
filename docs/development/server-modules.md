@@ -32,8 +32,12 @@ declare module "../../core/context.ts" {
 }
 ```
 
-Registration order is in `modules/index.ts`; a module may use services registered before
-it. Clean up with `ctx.onClose.push(fn)`.
+`app.ts` registers `settings`, `access`, `storage` and `system` itself, then every other
+module in the order of `modules/index.ts`. In the body of `register<Name>`, use only
+services registered before yours: the others are not there yet. Inside a route handler, a
+job or a callback every service exists, whatever the order, and modules do call later ones
+there (`storage` asks `database` whether it is busy). Nothing checks the first rule: a
+service read too early is `undefined` at start-up. Clean up with `ctx.onClose.push(fn)`.
 
 ## What the core gives you
 
@@ -62,10 +66,31 @@ it. Clean up with `ctx.onClose.push(fn)`.
 
 ### Jobs
 
-Queues: `download`, `index` (extraction, embeddings), `ocr` (one at a time), `transfer`
-(moving and verifying), `import`, `manage`, `backup`, `webpage`, `reference-files`,
-`database` (holds every other queue with `ctx.jobs.holdFor` while reclaiming),
-`engine-build`, `update`, `export`; `ocr` and every queue from `manage` on run one at a time (`reference-files` one collection at a time). Handlers
+A job runs on the queue its type names when it is registered. Every queue runs one job
+at a time (`core/jobs.ts`), except the two a setting widens: `download` (**Downloads at
+once**) and `index` (**Documents processed at once**), set in `app.ts`. The queues:
+
+| Queue | What runs on it |
+| --- | --- |
+| `download` | downloads; fetching the programs for a portable drive |
+| `index` | reading documents (extraction); embeddings |
+| `ocr` | OCR |
+| `transfer` | moving and verifying collections; moving documents; building a portable drive |
+| `import` | imports, Calibre, reference packs, country files, merging, contact logs (ADIF), road networks |
+| `manage` | removing, clearing and erasing from Manage |
+| `backup` | backups and the test of restoring one |
+| `webpage` | saving web pages |
+| `reference-files` | adding files to a reference collection, one collection at a time |
+| `database` | checking, reclaiming, rebuilding search, erasing; holds every other queue with `ctx.jobs.holdFor` while reclaiming |
+| `engine-build` | building the P.533 engine |
+| `update` | preparing and applying an update |
+| `export` | taking everything out |
+| `network` | scanning the network; the makers list |
+| `propagation` | predictions and coverage |
+| `streets` | building streets for routes |
+| `audiobooks` | adding audiobooks |
+
+A test (`test/tasks.test.ts`) holds this table to the queues the server registers. Handlers
 get an `AbortSignal` and must stop promptly. Report progress with
 `run.progress({ current, total, message })`, with `unit` ("passages", "pages", "bytes")
 when it counts something and `stage` when it moves on to a step a person would name

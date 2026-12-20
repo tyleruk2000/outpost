@@ -3,6 +3,8 @@
  * its history), how that stays bounded, what a waiting job is waiting for, and the API
  * the Downloads and tasks screen reads it all from.
  */
+import fs from "node:fs";
+import path from "node:path";
 import { TASK_KINDS } from "@outpost/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
@@ -316,6 +318,19 @@ describe("the jobs API", () => {
       expect(kind.about).toMatch(/^[A-Z].*\.$/);
       expect(kind.name).toMatch(/^[A-Z].*[^.]$/);
     }
+  });
+
+  it("runs the queues the module guide lists, one job at a time but for the two a setting widens", async () => {
+    const app = await createTestApp();
+    apps.push(app);
+    const guide = fs.readFileSync(path.resolve(import.meta.dirname, "../../../docs/development/server-modules.md"), "utf8");
+    const table = guide.slice(guide.indexOf("| Queue | What runs on it |"), guide.indexOf("A test (`test/tasks.test.ts`)"));
+    const listed = [...table.matchAll(/^\| `([a-z-]+)` \|/gm)].map((match) => match[1]!);
+    const queues = app.ctx.jobs.queues();
+    expect(listed.length).toBeGreaterThan(10);
+    expect([...listed].sort()).toEqual([...queues.keys()].sort());
+    const widened = [...queues].filter(([, limit]) => limit !== 1).map(([queue]) => queue);
+    expect(widened.filter((queue) => queue !== "download" && queue !== "index")).toEqual([]);
   });
 
   it("gives one job's details, lists by state and type, and checks what it is asked", async () => {

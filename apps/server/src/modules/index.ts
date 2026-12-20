@@ -1,7 +1,8 @@
 /**
- * Feature modules, registered in order after the core (settings, storage,
- * system). A module is a function that adds its routes and puts its service on
- * `ctx.services`. Later modules may use the services of earlier ones.
+ * Feature modules, registered in order after the four `app.ts` registers itself
+ * (settings, access, storage, system). A module is a function that adds its routes and
+ * puts its service on `ctx.services`. While it registers, a module may use only the
+ * services of earlier ones; handlers, jobs and callbacks run later, when all exist.
  */
 import type { FastifyInstance } from "fastify";
 import type { AppContext } from "../core/context.ts";
