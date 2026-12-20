@@ -54,11 +54,12 @@ import { newId } from "../../core/ids.ts";
 import { DRIVE_RUNNING_MESSAGE, driveRunning } from "../../core/instance-lock.ts";
 import { type JobRun, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { RateLimiter } from "../../core/throttle.ts";
-import { type CollectionMeta, collections, documents } from "../../db/schema.ts";
+import { type CollectionMeta, collections, documents, roadNetworks } from "../../db/schema.ts";
 import { COUNTRIES } from "../layers/countries.ts";
 import { OS_NAMES_LICENCE } from "../maps/os-names/credit.ts";
 import { apiBase, fetchOffer } from "../maps/os-names/source.ts";
 import { ATTRIBUTIONS, hostOf } from "../maps/source.ts";
+import { networkName } from "../roads/service.ts";
 import { isInsideRoots, SPACE_RESERVE_BYTES } from "../storage/service.ts";
 import { VERSION } from "../system/index.ts";
 import { prepareDriveDatabase } from "./database.ts";
@@ -151,6 +152,11 @@ const requestSchema = z.object({
   replaceExisting: z.boolean().default(false),
   /** Outpost's earlier copies of the drive's data, once the new is in place: left out, decided as `earlierDefault` says. */
   earlierCopy: z.enum(["remove", "keep"]).optional(),
+  /**
+   * Routes held at home to take: each is a road network, one file in the data folder and one row. Copied into the
+   * drive's own data folder, so that the drive plans a drive with no connection.
+   */
+  roadNetworkIds: z.array(z.string().min(1).max(64)).max(500).default([]),
   /** Catalogue entries not held at home, downloaded straight onto the drive (`fetch.ts`). */
   fetchEntryIds: z.array(z.string().min(1).max(120)).max(500).default([]),
   /**
@@ -225,6 +231,11 @@ interface FileCopy {
    * copied onto the drive. A collection may be a link on purpose (to a share), so it is not.
    */
   ownFile?: true;
+  /**
+   * Where the drive holds the same file now, in the data folder an update sets aside (`data/roads/…`): when that
+   * is current it is moved into the new data folder once that is in place, and not copied again.
+   */
+  reuse?: string;
 }
 
 export interface PortablePlan {
@@ -241,6 +252,8 @@ export interface PortablePlan {
   /** kiwix-serve per chosen platform, when the reader was asked for. */
   reader: Array<{ platform: PortablePlatform; label: string; supported: boolean; cached: boolean }>;
   collections: Array<{ id: string; title: string; kind: string; bytes: number; available: boolean; alreadyOnDrive: boolean }>;
+  /** The routes (road networks) ticked. */
+  roads: Array<{ id: string; name: string; bytes: number; alreadyOnDrive: boolean }>;
   documents: { count: number; bytes: number };
   fetch: PortablePlanFetch[];
   fileSystem: DriveFileSystem;
@@ -406,6 +419,20 @@ async function readManifest(target: string): Promise<DriveManifest | undefined> 
     return parsed !== null && typeof parsed === "object" && parsed.format === "outpost-portable" ? parsed : undefined;
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * Whether the drive's data folder holds this file already, as a regular file at its own name (never a link), of the
+ * same size and not older than its source: it can then be moved into the new data folder instead of copied again.
+ */
+async function reusable(copy: FileCopy): Promise<boolean> {
+  if (!copy.reuse) return false;
+  try {
+    const [source, held] = await Promise.all([fs.promises.stat(copy.from), fs.promises.lstat(copy.reuse)]);
+    return held.isFile() && held.size === source.size && held.mtimeMs + 2000 >= source.mtimeMs;
+  } catch {
+    return false;
   }
 }
 
@@ -670,6 +697,47 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       );
     for (const [reason, count] of unusedReasons) warnings.push(`${count} document${count === 1 ? " is" : "s are"} left out. ${reason}`);
 
+    // Routes: each road network ticked, a file of this Outpost's own data folder, into the drive's.
+    const roadsPlan: PortablePlan["roads"] = [];
+    const includedRoadIds: string[] = [];
+    if (request.roadNetworkIds.length > 0) {
+      const networks = db
+        .select()
+        .from(roadNetworks)
+        .where(inArray(roadNetworks.id, request.roadNetworkIds))
+        .orderBy(roadNetworks.name)
+        .all();
+      if (networks.length < new Set(request.roadNetworkIds).size) {
+        problems.push("One of the routes chosen is no longer held here. Go back and choose again.");
+      }
+      for (const row of networks) {
+        const name = `Routes: ${networkName(row)}`;
+        // Through resolveInside on both sides: a record must never be able to point the copy outside its folder.
+        const from = resolveInside(config.dataDir, row.relPath);
+        const stat = await fs.promises.lstat(from).catch(() => undefined);
+        if (!stat?.isFile() || !row.relPath.startsWith("roads/")) {
+          problems.push(
+            `“${name}” cannot be copied: its file is missing from this Outpost’s data folder. Add its routes again under Offline maps.`,
+          );
+          continue;
+        }
+        if (stat.size > FAT32_LIMIT) {
+          if (fileSystem === "fat") problems.push(fat32CannotHoldWords(name, "planning"));
+          else if (fileSystem !== "other") warnings.push(fat32MayNotHoldWords([name]));
+        }
+        const copy: FileCopy = {
+          from,
+          to: resolveInside(path.join(target, "data-incoming"), row.relPath),
+          bytes: stat.size,
+          label: name,
+          reuse: resolveInside(path.join(target, "data"), row.relPath),
+        };
+        copies.push(copy);
+        includedRoadIds.push(row.id);
+        roadsPlan.push({ id: row.id, name: networkName(row), bytes: stat.size, alreadyOnDrive: await reusable(copy) });
+      }
+    }
+
     // Notes attachments and extracted text travel with the database, and so do the covers
     // kept for books from Calibre (named by the document's id), and the copy of VOACAP's
     // coefficients the planner reads, so that the drive predicts offline.
@@ -886,6 +954,8 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       runtimes,
       reader,
       collectionPlan,
+      roadsPlan,
+      includedRoadIds,
       includedCollectionIds,
       copiedFiles,
       includedDocumentIds,
@@ -901,10 +971,9 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
 
   async function plan(request: PortableRequest): Promise<PortablePlan> {
     const gathered = await gather(request);
-    const pending = (await Promise.all(gathered.copies.map(async (copy) => ((await isCurrent(copy)) ? 0 : copy.bytes)))).reduce(
-      (sum, bytes) => sum + bytes,
-      0,
-    );
+    const pending = (
+      await Promise.all(gathered.copies.map(async (copy) => ((await isCurrent(copy)) || (await reusable(copy)) ? 0 : copy.bytes)))
+    ).reduce((sum, bytes) => sum + bytes, 0);
     const databaseBytes = await sizeOnDisk(path.join(config.dataDir, "outpost.db"));
     const missingRuntimes = gathered.runtimes.filter((runtime) => !runtime.cached);
     const missingReader = gathered.reader.filter((item) => item.supported && !item.cached);
@@ -982,6 +1051,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       runtimes: gathered.runtimes,
       reader: gathered.reader,
       collections: gathered.collectionPlan,
+      roads: gathered.roadsPlan,
       documents: { count: gathered.includedDocumentIds.length, bytes: gathered.documentBytes },
       fetch: gathered.fetchPlan,
       fileSystem: gathered.fileSystem,
@@ -1158,9 +1228,16 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
 
     // 2. Files: the app, then content. Each is written to a temporary name and
     //    renamed, so an interrupted copy never leaves a half file under its real name.
+    /** Road networks the drive holds already, as they are at home: moved into the new data folder, not copied again. */
+    const reused: FileCopy[] = [];
     for (const copy of gathered.copies) {
       signal.throwIfAborted();
       if (await isCurrent(copy)) {
+        done += copy.bytes;
+        continue;
+      }
+      if (await reusable(copy)) {
+        reused.push(copy);
         done += copy.bytes;
         continue;
       }
@@ -1332,6 +1409,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       locationPath: path.join(target, "library"),
       collectionIds: gathered.includedCollectionIds,
       documentIds: gathered.includedDocumentIds,
+      roadNetworkIds: gathered.includedRoadIds,
       madeFrom: libraryId(),
       contacts: request.contacts !== "none",
       // What was got for the drive, where it is on the drive now; and the list of it brought up to date.
@@ -1374,14 +1452,39 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
 
     // 5. Swap the data folder in. Whatever the drive held is kept beside it.
     const dataDir = path.join(target, "data");
+    let setAside: string | undefined;
     if (fs.existsSync(dataDir)) {
       // Named for the second it was set aside; two updates within one second take the next free second.
       let at = Date.now();
       const named = () => path.join(target, `data-before-update-${new Date(at).toISOString().slice(0, 19).replace(/[:T]/g, "-")}`);
       while (fs.existsSync(named())) at += 1000;
       await fs.promises.rename(dataDir, named());
+      setAside = path.basename(named());
     }
     await fs.promises.rename(incoming, dataDir);
+    // Road networks the drive held already, unchanged at home: each moved from the data folder just set aside into
+    // the new one, so that a file of hundreds of megabytes is neither written again nor kept twice. Outpost's own
+    // file, built from map data; the earlier copy keeps everything a person wrote. One that cannot be moved is copied.
+    for (const copy of reused) {
+      signal.throwIfAborted();
+      await stillOnTheDrive();
+      const relative = path.relative(path.join(target, "data"), copy.reuse!);
+      const to = onDrive("data", relative);
+      await makeOnDrive(path.dirname(to));
+      const from = setAside ? onDrive(setAside, relative) : undefined;
+      const held = from ? await fs.promises.lstat(from).catch(() => undefined) : undefined;
+      const moved =
+        from !== undefined &&
+        held?.isFile() === true &&
+        (await fs.promises.rename(from, to).then(
+          () => true,
+          () => false,
+        ));
+      if (!moved) {
+        step(`Copying ${copy.label}`);
+        await copyIntoPlace(copy.from, to, 0o644);
+      }
+    }
     // Asked for before it started (the plan said so): Outpost's own earlier copies go, now that the new one is in place.
     // Only folders by their exact name, made by an update; nothing else on the drive is touched.
     const removedEarlier: string[] = [];

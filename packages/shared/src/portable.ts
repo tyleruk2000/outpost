@@ -20,6 +20,8 @@ export interface PortableRequest {
   documents: "all" | "none";
   /** Contacts travel with the notes unless "none" is asked for. */
   contacts?: "all" | "none";
+  /** Routes held at home to take: the ids of their road networks. */
+  roadNetworkIds?: string[];
   /** Also put the reader for reference collections (kiwix-serve) on the drive. */
   reader?: boolean;
   /** Must be true to update a folder that is already an Outpost drive. */
@@ -268,6 +270,8 @@ export interface PortablePlan {
   runtimes: Array<{ platform: PortablePlatform; label: string; cached: boolean }>;
   reader: Array<{ platform: PortablePlatform; label: string; supported: boolean; cached: boolean }>;
   collections: Array<{ id: string; title: string; kind: string; bytes: number; available: boolean; alreadyOnDrive: boolean }>;
+  /** The routes (road networks) ticked: `alreadyOnDrive` when the drive holds the same file, which is then not written again. */
+  roads: Array<{ id: string; name: string; bytes: number; alreadyOnDrive: boolean }>;
   documents: { count: number; bytes: number };
   /** Catalogue entries to download straight onto the drive. */
   fetch: PortablePlanFetch[];

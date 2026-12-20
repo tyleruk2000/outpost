@@ -108,11 +108,8 @@ const TABLES: Record<string, Decision> = {
   places_fts: { group: "maps", drive: true },
   markers: { group: "maps", drive: true },
   tracks: { group: "maps", drive: true },
-  road_networks: {
-    group: "maps",
-    drive:
-      "Road networks are files in the data folder of the computer that built them: installed again where the drive is used (docs/portable.md).",
-  },
+  // Narrowed to the routes ticked: each is a file copied into the drive's data folder (docs/portable.md).
+  road_networks: { group: "maps", drive: true },
   road_routes: { group: "maps", drive: true },
   country_files: { group: "maps", drive: true },
   contacts: { group: "other", drive: true },
@@ -451,6 +448,7 @@ describe("every table", () => {
       locationPath: "/drive/library",
       collectionIds: [valueFor("collections", "id") as string, PLACES_PACK],
       documentIds: [valueFor("documents", "id") as string],
+      roadNetworkIds: [valueFor("road_networks", "id") as string],
       madeFrom: "home",
     });
     const drive = new Database(file, { readonly: true });

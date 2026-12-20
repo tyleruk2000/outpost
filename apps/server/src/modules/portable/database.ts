@@ -84,6 +84,8 @@ export interface DriveContents {
   collectionIds: string[];
   /** Ids of documents whose files are on the drive. */
   documentIds: string[];
+  /** Ids of the road networks whose files are in the drive's data folder: the routes ticked. None unless given. */
+  roadNetworkIds?: string[];
   /** Identity of the library the drive is written from; see `MergeService.libraryId`. */
   madeFrom: string;
   /** False leaves the contacts off the drive. They travel unless that was asked for. */
@@ -147,8 +149,18 @@ export function prepareDriveDatabase(
         DELETE FROM heard_reports;
         DELETE FROM heard_stations;
         DELETE FROM heard_range_tests;
-        DELETE FROM road_networks;
         DELETE FROM settings WHERE key IN ('access.pin', 'access.devices');
+      `);
+
+      // Routes: only the road networks whose files were copied into the drive's data folder. The source file each
+      // was built from stays at home, so none is recorded as kept.
+      db.exec("CREATE TEMP TABLE keep_roads (id TEXT PRIMARY KEY)");
+      const keepRoad = db.prepare("INSERT OR IGNORE INTO keep_roads VALUES (?)");
+      for (const id of contents.roadNetworkIds ?? []) keepRoad.run(id);
+      db.exec(`
+        DELETE FROM road_networks WHERE id NOT IN (SELECT id FROM keep_roads);
+        UPDATE road_networks SET extract = json_object('kept', json('false'), 'locationId', NULL, 'relPath', NULL,
+          'bytes', coalesce(json_extract(extract, '$.bytes'), 0), 'collectionId', NULL);
       `);
 
       if (contents.contacts === false) {
