@@ -41,6 +41,7 @@ import { ArchiveMedia } from "./archive-media";
 import { DocumentList } from "./document-list";
 import { isFromFrame } from "./frame-message";
 import { ExternalLinkNotice, LinkedFiles } from "./linked-files";
+import { PageHighlights } from "./page-highlights";
 
 /** How many full-text results are asked for at once (the server gives at most 50). */
 const RESULTS_AT_ONCE = 30;
@@ -447,6 +448,9 @@ export default function ReaderPage() {
           <div className="flex items-center">
             <ReaderLearning tracker={learning} collectionId={collectionId} watched={watched} />
           </div>
+        ) : null}
+        {ready && !deciding && !listMode && collectionId && frameBase ? (
+          <PageHighlights collectionId={collectionId} archiveTitle={title ?? ""} frame={frameRef} frameBase={frameBase} />
         ) : null}
         <Tooltip label="First page of this collection">
           <Button variant="ghost" size="icon" aria-label="First page of this collection" onClick={() => open("")}>

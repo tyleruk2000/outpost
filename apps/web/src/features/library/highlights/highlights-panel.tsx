@@ -12,27 +12,53 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/misc";
 import { plural } from "@/lib/utils";
 import { canPaint } from "./highlight-layer";
-import { placeWords, useHighlightChanges, useHighlights } from "./highlights-data";
+import { placeWords, useHighlightChanges, useHighlightEdits, useHighlights } from "./highlights-data";
 
 const matches = (highlight: HighlightDto, words: string) => {
   const q = words.trim().toLowerCase();
   return !q || highlight.exact.toLowerCase().includes(q) || highlight.note.toLowerCase().includes(q);
 };
 
-function HighlightRow({ highlight, documentId, onDelete }: { highlight: HighlightDto; documentId: string; onDelete(): void }) {
-  const { update } = useHighlightChanges(documentId);
+/**
+ * One highlight in a list: the passage as a link to it, its note, where it is, and the
+ * buttons to change the note and delete it. A document's and an archive page's alike.
+ */
+export function HighlightRow({
+  highlight,
+  to,
+  place,
+  remark,
+  onGo,
+  onDelete,
+}: {
+  highlight: Pick<HighlightDto, "id" | "exact" | "note" | "updatedAt">;
+  /** Where the passage is read; without one the words are shown without a link. */
+  to: string | null;
+  /** "Page 12", or the title of an archive's page. */
+  place: string | null;
+  /** A line about this one, such as that its words are no longer on the page. */
+  remark?: string;
+  onGo?(): void;
+  onDelete(): void;
+}) {
+  const { update } = useHighlightEdits();
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState(highlight.note);
-  const place = placeWords(highlight);
   return (
     <li className="py-3">
-      <Link
-        to={highlight.url}
-        replace
-        className="block rounded-control font-title text-small text-ink hover:underline hover:decoration-1 hover:underline-offset-[0.2em]"
-      >
-        <span className="line-clamp-4">{highlight.exact}</span>
-      </Link>
+      {to ? (
+        <Link
+          to={to}
+          replace
+          onClick={onGo}
+          className="block rounded-control font-title text-small text-ink hover:underline hover:decoration-1 hover:underline-offset-[0.2em]"
+        >
+          <span className="line-clamp-4">{highlight.exact}</span>
+        </Link>
+      ) : (
+        <p className="line-clamp-4 font-title text-small text-ink">{highlight.exact}</p>
+      )}
+      {remark ? <p className="mt-1 text-small text-ink-muted">{remark}</p> : null}
       {editing ? (
         <form
           className="mt-2 grid gap-2"
@@ -140,7 +166,7 @@ export function HighlightsPanel({ document }: { document: DocumentDto }) {
         ) : (
           <ul className="divide-y divide-border">
             {shown.map((entry) => (
-              <HighlightRow key={entry.id} highlight={entry} documentId={document.id} onDelete={() => setDeleting(entry)} />
+              <HighlightRow key={entry.id} highlight={entry} to={entry.url} place={placeWords(entry)} onDelete={() => setDeleting(entry)} />
             ))}
           </ul>
         )}

@@ -15,6 +15,7 @@ import { EventsProvider } from "./lib/events";
 const HomePage = lazy(() => import("./features/home/home-page"));
 const LibraryPage = lazy(() => import("./features/library/library-page"));
 const DocumentPage = lazy(() => import("./features/library/document-page"));
+const HighlightPage = lazy(() => import("./features/library/highlights/highlight-page"));
 const CollectionPage = lazy(() => import("./features/library/collection-page"));
 const CalibrePage = lazy(() => import("./features/library/calibre/calibre-page"));
 const ReaderPage = lazy(() => import("./features/reader/reader-page"));
@@ -170,6 +171,7 @@ export function App() {
           <Route path="library/calibre" element={<CalibrePage />} />
           <Route path="library/documents/:id" element={<DocumentPage />} />
           <Route path="library/collections/:id" element={<CollectionPage />} />
+          <Route path="library/highlights/:id" element={<HighlightPage />} />
           <Route path="library/read/:collectionId/*" element={<ReaderPage />} />
           <Route path="maps" element={<MapsPage />} />
           <Route path="maps/data" element={<MapDataPage />} />

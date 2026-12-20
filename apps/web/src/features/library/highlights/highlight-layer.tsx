@@ -80,13 +80,16 @@ interface Selected {
   left: number;
 }
 
-function MarkDialog({
+export function MarkDialog({
   selected,
   onClose,
   onSave,
   saving,
+  description = "Kept in Outpost only. The document's file is not changed.",
 }: {
-  selected: Selected | null;
+  selected: Pick<Selected, "quote"> | null;
+  /** What is said under the title: where the highlight is kept. */
+  description?: string;
   onClose(): void;
   onSave(note: string): void;
   saving: boolean;
@@ -96,7 +99,7 @@ function MarkDialog({
   useEffect(() => setNote(""), [selected]);
   return (
     <Dialog open={selected !== null} onOpenChange={(open) => (open ? null : onClose())}>
-      <DialogContent title="Highlight this passage" description="Kept in Outpost only. The document's file is not changed.">
+      <DialogContent title="Highlight this passage" description={description}>
         <form
           onSubmit={(event) => {
             event.preventDefault();
