@@ -17,6 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
+import { READER_MARKS_SCRIPT } from "@outpost/shared";
 import { XMLParser } from "fast-xml-parser";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -126,7 +127,7 @@ const SANDBOX = "sandbox allow-scripts allow-forms allow-popups allow-popups-to-
  * (for learning progress: "3 of 5 done in Fractions"), and when a video on it has played
  * to the end. It only ever sends messages up to the reader, and only to a reader at the
  * page's own origin (the address the browser opened it at: a LAN address, a host name or a
- * Tailscale name alike), never takes any, and the
+ * Tailscale name alike), never takes any (the script for highlights after it, `MARKS`, takes one), and the
  * page's sandbox is the same with it as without. It is placed before the archive's own scripts
  * and keeps its own reference to how a link's address is read: books made from web
  * sites carry a script that makes every link report the address it had on the live
@@ -140,6 +141,15 @@ const SANDBOX = "sandbox allow-scripts allow-forms allow-popups allow-popups-to-
  * for as long as the page is open, and give it no access to anything.
  */
 const BRIDGE = `<script>(function(){try{try{Object.defineProperty(document,"cookie",{configurable:true,get:function(){return""},set:function(){}})}catch(e){}var M=function(){var m={};return{getItem:function(k){return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null},get length(){return Object.keys(m).length}}};["localStorage","sessionStorage"].forEach(function(n){try{window[n]}catch(e){try{Object.defineProperty(window,n,{configurable:true,value:M()})}catch(x){}}})}catch(e){}try{var G=Element.prototype.getAttribute,O=location.protocol+"//"+location.host,P=function(m){parent.postMessage(m,O)};var F=/\\.(pdf|epub)$/i,X=/\\.(pdf|epub|txt|md|markdown)$/i;var R=function(a){var h=G.call(a,"href");if(h==null)return null;try{var u=new URL(h,location.href);return u.protocol==="http:"||u.protocol==="https:"?u:null}catch(x){return null}};var T=function(a){return(a.textContent||"").replace(/\\s+/g," ").trim().slice(0,200)};var s=function(){P({type:"outpost:reader",path:location.pathname,hash:location.hash,title:document.title})};var l=function(){try{var o=[],n={},a=document.querySelectorAll("a[href]");for(var i=0;i<a.length&&o.length<300;i++){var u=R(a[i]);if(!u)continue;var w=u.host===location.host;if(!(w?F:X).test(u.pathname))continue;u.hash="";var k=w?u.pathname:u.href;if(n[k])continue;n[k]=1;o.push({href:k,inside:w,text:T(a[i])})}P({type:"outpost:links",path:location.pathname,links:o});var q=[],m={},Y=/\\.(css|js|mjs|json|png|jpe?g|gif|svg|webp|avif|ico|bmp|mp4|webm|ogv|ogg|mp3|wav|m4a|vtt|srt|woff2?|ttf|otf|zip|pdf|epub|txt|md|markdown)$/i;for(var j=0;j<a.length&&q.length<600;j++){var v=R(a[j]);if(!v||v.host!==location.host||v.pathname===location.pathname||Y.test(v.pathname)||m[v.pathname])continue;m[v.pathname]=1;q.push(v.pathname)}P({type:"outpost:pages",path:location.pathname,links:q})}catch(e){}};s();addEventListener("DOMContentLoaded",function(){s();l()});addEventListener("hashchange",s);addEventListener("ended",function(e){var t=e.target;if(!t||t.tagName!=="VIDEO")return;var d=t.duration,p=0;try{for(var i=0;i<t.played.length;i++)p+=t.played.end(i)-t.played.start(i)}catch(x){}P({type:"outpost:ended",path:location.pathname,played:d>0?p/d:0})},true);addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[href]");if(!a)return;var u=R(a);if(!u)return;if(u.host!==location.host){e.preventDefault();P({type:"outpost:external",href:u.href})}else if(F.test(u.pathname)){e.preventDefault();P({type:"outpost:file",path:u.pathname,text:T(a)})}},true)}catch(e){}})();</script>`;
+
+/**
+ * A second script, after the bridge, for highlights on archive pages (the text is in
+ * packages/shared/src/reader-marks.ts, where what it does is set out). It reports what is
+ * selected, and it is the one thing on a page that takes a message: the passages to mark,
+ * and only from the window framing the page when that window is at the page's own address.
+ * The sandbox and the policy are the same with it as without.
+ */
+const MARKS = `<script>${READER_MARKS_SCRIPT}</script>`;
 
 /**
  * The address archive pages are framed at, which only this Outpost's own screens can learn.
@@ -1287,7 +1297,7 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
         // Straight after <head>, ahead of anything the archive's page loads.
         const head = /<head[^>]*>/i.exec(html);
         const at = head ? head.index + head[0].length : 0;
-        return reply.send(html.slice(0, at) + BRIDGE + html.slice(at));
+        return reply.send(html.slice(0, at) + BRIDGE + MARKS + html.slice(at));
       }
       if (length) reply.header("content-length", length);
       return reply.send(Readable.fromWeb(response.body as never));

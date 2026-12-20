@@ -93,6 +93,7 @@ export * from "./radio-range.ts";
 export * from "./radio-reach.ts";
 // The ration calculator under Tools, on a line of its own.
 export * from "./rations.ts";
+export * from "./reader-marks.ts";
 // Readiness (the log of events, routine checks, the offline drill), on a line of its own.
 export * from "./readiness.ts";
 export * from "./recommended-models.ts";
