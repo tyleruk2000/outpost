@@ -36,7 +36,7 @@ should show the package you meant and nothing else.
 | `mammoth` | server | 1.13.0 | `modules/documents/extract-docx.ts` hands it an object shaped like its own zip opener, which is not in its published types. Any update is a check by hand against the DOCX tests. |
 | `@jsquash/webp` | server | 1.5.0 | `scripts/build-app.mjs` copies its WebAssembly files and licence out of the package by name. |
 | `@huggingface/tokenizers` | server | 0.2.0 | Before 1.0, so a minor version may change how text is cut into tokens for search by meaning. |
-| `tsdav` | server, tests only | 2.5.0 | The CardDAV client the address-book tests speak to. Held with the `sax` override below. |
+| `tsdav` | server, tests only | 2.5.0 | The CardDAV client the address-book tests speak to. See the `sax` override, removed, below. |
 | `openpgp` | web | 6.3.2 | LGPL. It ships unchanged as a separate file in `web/vendor/openpgp/` with a notice naming its version and where its source is, so the version is chosen on purpose. |
 | `pdfmake`, `@types/pdfmake` | web | 0.3.15, 0.3.3 | The print kit loads the package's prebuilt `pdfmake.min.js`, and its drawing code works around how that build draws SVG text (`features/print-kit/rtl.ts`). Before 1.0. The types are held with it. |
 
