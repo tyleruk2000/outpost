@@ -16,7 +16,7 @@
 import type { Bidi } from "bidi-js";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import type { lineStarts } from "./lines";
-import { hasRightToLeft, paragraphIsRightToLeft, visualLines, visualPieces } from "./order";
+import { hasRightToLeft, paragraphIsRightToLeft, startsRightToLeft, visualLines, visualPieces } from "./order";
 
 /** The code points Atkinson Hyperlegible Next Regular has, as ranges (worked out from the font file with fontkit). */
 const PRINT_COVERAGE: ReadonlyArray<readonly [number, number]> = [
@@ -326,6 +326,58 @@ function brokenParagraph(
   };
 }
 
+/** The words of runs as written: a string, runs, or a run holding runs; null for anything that is not words alone. */
+function wordsOf(text: unknown): string | null {
+  if (typeof text === "string") return text;
+  if (Array.isArray(text)) {
+    const parts = text.map(wordsOf);
+    return parts.includes(null) ? null : parts.join("");
+  }
+  if (text && typeof text === "object" && "text" in text) return wordsOf((text as { text: unknown }).text);
+  return null;
+}
+
+/**
+ * A table's rows with each column whose words all read right to left set against its right, its heading with it:
+ * what `dataTable` does for the kit's own table, for a table a document lays out by hand. A cell reads right to left
+ * by its first letter with a direction (order.ts `startsRightToLeft`), looked at as written, before its words are put
+ * in drawn order. A column that mixes directions keeps its one edge, and a column a document has aligned itself
+ * (any cell of it) is left alone, so `dataTable`'s columns are as it set them. Cells that are not words alone (a
+ * drawing, a stack) or that span columns are passed over.
+ */
+function rightToLeftColumns(table: { body?: unknown[][]; headerRows?: unknown }): unknown[][] | undefined {
+  const body = table.body;
+  if (!body) return body;
+  if (!body.some((row) => row.some((cell) => hasRightToLeft(wordsOf(cell) ?? "")))) return body;
+  const headerRows = typeof table.headerRows === "number" ? table.headerRows : 0;
+  const columns = Math.max(...body.map((row) => row.length));
+  const right = new Set<number>();
+  for (let column = 0; column < columns; column += 1) {
+    let reads = 0;
+    let fits = true;
+    body.forEach((row, index) => {
+      const cell = row[column];
+      const record = cell && typeof cell === "object" && !Array.isArray(cell) ? (cell as Record<string, unknown>) : null;
+      if (record && record.alignment !== undefined) fits = false;
+      if (index < headerRows || (record && typeof record.colSpan === "number" && record.colSpan > 1)) return;
+      const words = record && !("text" in record) ? null : wordsOf(cell);
+      if (words === null || words.trim() === "") return;
+      if (startsRightToLeft(words)) reads += 1;
+      else fits = false;
+    });
+    if (fits && reads > 0) right.add(column);
+  }
+  if (right.size === 0) return body;
+  return body.map((row) =>
+    row.map((cell, column) => {
+      if (!right.has(column)) return cell;
+      if (typeof cell === "string") return cell.trim() === "" ? cell : { text: cell, alignment: "right" };
+      if (cell && typeof cell === "object" && !Array.isArray(cell) && "text" in cell) return { ...cell, alignment: "right" };
+      return cell;
+    }),
+  );
+}
+
 /**
  * A document with every run of text the typeface cannot set given a fallback font, and
  * which fallback fonts it needs. A document that needs none is given back as it is. With
@@ -432,8 +484,10 @@ export function withFallbacks(doc: TDocumentDefinitions, rtl?: RightToLeft): { d
     if ("stack" in record) record.stack = walk(record.stack, width === undefined ? undefined : width - across(record.margin));
     for (const key of ["columns", "ul", "ol", "content", "header", "footer"]) if (key in record) record[key] = walk(record[key]);
     if (record.table && typeof record.table === "object") {
-      const table = record.table as { body?: unknown[][] };
-      record.table = { ...table, body: table.body?.map((row) => row.map((cell) => walk(cell))) };
+      const table = record.table as { body?: unknown[][]; headerRows?: unknown };
+      // With right-to-left words in it, a column of them is set against its right first, while the words are as written.
+      const body = rtl ? rightToLeftColumns(table) : table.body;
+      record.table = { ...table, body: body?.map((row) => row.map((cell) => walk(cell))) };
     }
     return record;
   };

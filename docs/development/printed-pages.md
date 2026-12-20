@@ -89,7 +89,10 @@ real text in the PDF. Callout symbols are shapes, not letters, so a search finds
   right edge; elsewhere a line is placed by the paper's alignment (left, unless set), except
   in a `dataTable`, where a column whose cells all start with Arabic or Hebrew is set against
   its right, heading and all; a column that mixes them with left-to-right cells goes by its
-  heading's direction. The book's line leaves Arabic's lowest marks (kasratan, in the bold too)
+  heading's direction. A table a document lays out by hand gets the same from `withFallbacks`
+  when the document has Arabic or Hebrew: a column whose cells of words all start with them is
+  set against its right, heading and all; a column that mixes directions, or any of whose
+  cells the document aligned itself, is left as it is. The book's line leaves Arabic's lowest marks (kasratan, in the bold too)
   well clear of a table's rule; `print-kit.test.ts` measures it.
   A paragraph across the page (in a part's content or a stack, not in a table, a column or a
   list) holding Arabic or Hebrew that wraps is broken into lines by the kit itself

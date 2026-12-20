@@ -376,7 +376,8 @@ of what each feature does are in its own guide.
 - **Household book**: repeater coverage maps timed on a laptop only (about a second a repeater), not on
   a Pi or a phone; books with dozens of repeaters and journeys not measured for size. Names in Arabic
   and Hebrew were checked by extracting the PDF's words, not read by someone who reads those scripts;
-  a right-to-left passage that wraps onto a second line reads its lines in the wrong order.
+  a right-to-left passage that wraps onto a second line inside a table cell or a column reads its
+  lines in the wrong order (across the page it is broken and ordered line by line).
 - **Weather and hazards**: the publishers' real answers were fetched by hand once (Bedford, 16 November
   2026; King's Lynn river stations, 17 November); the tests use recorded answers. Environment Agency
   warning times carry no zone and are read as UK time, unverified in summer and across a clock change.

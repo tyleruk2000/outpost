@@ -542,6 +542,87 @@ describe("right-to-left names", () => {
     expect(columnOf("Name", ["Ann Lee", "", "Bo"])).toEqual(["left", "left", "left", "left"]);
   });
 
+  it("sets a right-to-left column of a table built by hand against its right, as the kit's own table is", async () => {
+    // A table a document lays out itself (a plan's supplies, a card's lines), not through dataTable.
+    const byHand = (rows: unknown[][], headerRows = 1) =>
+      printDocument({
+        paper: "a4",
+        title: "By hand",
+        made: new Date(Date.UTC(2026, 11, 20)),
+        footerName: "By hand",
+        footerRight: "",
+        parts: [{ kind: "plain", content: [{ table: { headerRows, widths: [150, "*", "*"], body: rows } } as Content] }],
+      });
+    const alignments = async (rows: unknown[][], headerRows = 1) => {
+      const doc = byHand(rows, headerRows);
+      const ordered = withFallbacks(doc, await loadRightToLeft(withFallbacks(doc).fonts));
+      const table = (JSON.parse(JSON.stringify(ordered.doc.content)) as unknown[]).flatMap(function find(node: unknown): unknown[] {
+        if (Array.isArray(node)) return node.flatMap(find);
+        if (!node || typeof node !== "object") return [];
+        const record = node as Record<string, unknown>;
+        if (record.table) return [record.table];
+        return Object.values(record).flatMap(find);
+      })[0] as { body: Array<Array<{ alignment?: string } | string>> };
+      return table.body.map((row) => row.map((cell) => (typeof cell === "string" ? undefined : cell.alignment)));
+    };
+    // Every name reads right to left: the column is set right, its heading with it, whether a cell was words alone,
+    // words with a style, or runs. The other columns are left as they were.
+    expect(
+      await alignments([
+        [{ text: "Name", bold: true }, { text: "Phone", bold: true }, "Notes"],
+        [{ text: "فاطمة بنت يوسف", fontSize: 13 }, "+20 2 0000 0000", { text: "x", alignment: "center" }],
+        ["דוד כהן", { text: "+972 3 000 0000" }, ""],
+        [{ text: ["محمد ", { text: "علي", bold: true }] }, "123", ""],
+      ]),
+    ).toEqual([
+      ["right", undefined, undefined],
+      ["right", undefined, "center"],
+      ["right", undefined, undefined],
+      ["right", undefined, undefined],
+    ]);
+    // A column that mixes directions keeps its one edge, and so does one a document has aligned itself.
+    expect(
+      await alignments([
+        ["Name", "Place"],
+        ["فاطمة بنت يوسف", { text: "القاهرة", alignment: "left" }],
+        ["Ann Lee", { text: "حيفا", alignment: "left" }],
+      ]),
+    ).toEqual([
+      [undefined, undefined],
+      [undefined, "left"],
+      [undefined, "left"],
+    ]);
+    // The kit's own table is as it was: by column, a mixed one by its heading.
+    const kit = dataTable(["Name"], [["فاطمة بنت يوسف"], ["Ann Lee"]]);
+    const doc = printDocument({
+      paper: "a4",
+      title: "Kit",
+      made: new Date(Date.UTC(2026, 11, 20)),
+      footerName: "Kit",
+      footerRight: "",
+      parts: [{ kind: "plain", content: [kit] }],
+    });
+    const ordered = withFallbacks(doc, await loadRightToLeft(withFallbacks(doc).fonts));
+    expect(JSON.stringify(ordered.doc.content)).not.toContain('"alignment":"right"');
+    // And on the page: the names end where the heading ends.
+    const made = await renderPdf(
+      byHand([
+        [{ text: "Name", bold: true }, "Phone", ""],
+        ["فاطمة بنت يوسف", "+20 2 0000 0000", ""],
+        [{ text: "דוד כהן" }, "+972 3 000 0000", ""],
+      ]),
+    );
+    writeSample("right-to-left-table-by-hand", made.bytes);
+    const words = await placedWords(made.bytes);
+    const rightOf = (word: string) => {
+      const found = words.find((item) => item.text === word || item.text.split(/\s+/).includes(word))!;
+      return found.x + found.width;
+    };
+    expect(rightOf("فاطمة")).toBeCloseTo(rightOf("Name"), 0);
+    expect(rightOf("דוד")).toBeCloseTo(rightOf("Name"), 0);
+    expect(xOf(words, "+20")).toBeCloseTo(xOf(words, "Phone"), 0);
+  }, 60_000);
+
   it("prints bold Arabic and Hebrew in their bold, in text and in a drawing", async () => {
     const svgWord = (word: string, bold: boolean, y: number) =>
       `<text x="10" y="${y}" font-family="Atkinson" font-size="20"${bold ? ' font-weight="bold"' : ""}>${word}</text>`;
