@@ -15,6 +15,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { OS_NAMES_DATASET, type OsNamesCheck, osEditionLabel } from "@outpost/shared";
+import type Database from "better-sqlite3";
 import type { FastifyInstance } from "fastify";
 import yauzl from "yauzl";
 import { z } from "zod";
@@ -60,7 +61,7 @@ export function isOsNamesDownload(download: DownloadRow): boolean {
   return (download.meta as { dataset?: unknown } | null)?.dataset === OS_NAMES_DATASET;
 }
 
-async function md5File(filePath: string, signal: AbortSignal): Promise<string> {
+export async function md5File(filePath: string, signal: AbortSignal): Promise<string> {
   const hash = crypto.createHash("md5");
   assertMayOpen(filePath);
   for await (const chunk of fs.createReadStream(filePath, { signal })) hash.update(chunk as Buffer);
@@ -108,6 +109,124 @@ async function readWhole(stream: NodeJS.ReadableStream): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
+/** What an edition is called, at home and on a drive. */
+export const osNamesTitle = (edition: string): string => `Place names for Great Britain (OS Open Names, ${osEditionLabel(edition)})`;
+
+/** What an edition read in says of itself in the library. */
+export const osNamesDescription = (count: number, edition: string): string =>
+  `${count.toLocaleString("en-GB")} places, roads and postcodes in Great Britain, ${osEditionLabel(edition)} edition`;
+
+/** The name its zip is kept under. */
+export const osNamesFileName = (edition: string, roads: boolean): string => `os-open-names-${edition}${roads ? "" : "-no-roads"}.zip`;
+
+export interface OsNamesRead {
+  /** Rows kept. */
+  count: number;
+  /** The attribution statement, from the licence in the zip or OS's standard words for the edition's year. */
+  statement: string;
+  /** How many of each kind were kept. */
+  kept: OsNamesConverter["counts"];
+}
+
+/**
+ * Reads an OS Open Names zip into the `places` table of the database given, every row under `owner`. This is the
+ * one reader: installing at home gives it home's database, and a portable drive being written gives it the drive's
+ * staged database (`portable/fetch-names.ts`). It touches no other database, no service and no file but the zip.
+ * `into: null` reads and counts without writing anywhere. The caller checks the zip against OS's MD5 first, and
+ * removes the rows if this throws.
+ */
+export async function readOsNames(
+  into: InstanceType<typeof Database> | null,
+  options: {
+    filePath: string;
+    edition: string;
+    /** Streets and numbered roads too. */
+    roads: boolean;
+    owner: string;
+    signal: AbortSignal;
+    progress(readBytes: number, totalBytes: number, count: number): void;
+  },
+): Promise<OsNamesRead> {
+  const { edition, roads, owner, signal } = options;
+  const insert = into?.prepare(
+    `INSERT INTO places (collection_id, geoname_id, name, ascii_name, alt_names, lat, lon, feature_class, feature_code, country, admin1, population, elevation)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const insertBatch = into?.transaction((rowsOwner: string, rows: PlaceValues[]) => {
+    for (const row of rows) insert!.run(rowsOwner, ...row);
+  });
+  const zip = await openZip(options.filePath);
+  let count = 0;
+  try {
+    const doc = (name: string) => zip.entries.find((entry) => entry.fileName.toLowerCase() === name.toLowerCase());
+    const headerEntry = doc("Doc/OS_Open_Names_Header.csv");
+    const header = headerEntry ? (await readWhole(await zip.read(headerEntry))).toString("utf8") : OS_NAMES_HEADER;
+    const index = columnIndex(header);
+    if (!index) throw new PermanentJobError("This file's columns are not the ones OS Open Names has. Outpost cannot read it.");
+    const licenceEntry = doc("Doc/licence.txt");
+    const statement =
+      (licenceEntry ? statementFromLicence((await readWhole(await zip.read(licenceEntry))).toString("latin1")) : null) ??
+      standardStatement(Number(edition.slice(0, 4)));
+
+    const files = zip.entries.filter((entry) => /^data\/[^/]+\.csv$/i.test(entry.fileName));
+    if (files.length === 0) throw new PermanentJobError("The place names archive has no data files in it.");
+    const total = files.reduce((sum, entry) => sum + entry.uncompressedSize, 0);
+    const converter = new OsNamesConverter(index);
+    let read = 0;
+    let batch: PlaceValues[] = [];
+    const flush = async () => {
+      if (batch.length === 0) return;
+      insertBatch?.(owner, batch);
+      count += batch.length;
+      batch = [];
+      options.progress(read, total, count);
+      await yieldToEventLoop();
+      signal.throwIfAborted();
+    };
+    const take = async (record: string) => {
+      if (!record.trim()) return;
+      const row = converter.convert(parseCsvLine(record));
+      if (row && (roads || row[6] !== "R")) batch.push(row);
+      if (batch.length >= INSERT_BATCH) await flush();
+    };
+
+    for (const entry of files) {
+      const decoder = new TextDecoder("utf-8");
+      let rest = "";
+      let first = true;
+      for await (const chunk of await zip.read(entry)) {
+        read += (chunk as Buffer).length;
+        let text = rest + decoder.decode(chunk as Buffer, { stream: true });
+        if (first) {
+          text = text.replace(/^﻿/, "");
+          first = false;
+        }
+        const lines = text.split("\n");
+        rest = lines.pop() ?? "";
+        let pending = "";
+        for (const line of lines) {
+          const record = pending ? `${pending}\n${line}` : line;
+          if (opensQuote(record)) {
+            pending = record;
+            continue;
+          }
+          pending = "";
+          await take(record.replace(/\r$/, ""));
+        }
+        if (pending) rest = `${pending}\n${rest}`;
+      }
+      await take((rest + decoder.decode()).replace(/\r$/, ""));
+    }
+    batch.push(...converter.areaRows());
+    await flush();
+    if (count === 0) throw new PermanentJobError("The place names file had no places Outpost could use.");
+
+    return { count, statement, kept: converter.counts };
+  } finally {
+    zip.close();
+  }
+}
+
 export interface OsNamesService {
   check(signal?: AbortSignal): Promise<OsNamesCheck>;
   start(input: z.infer<typeof startSchema>): Promise<DownloadRow>;
@@ -119,13 +238,6 @@ export function createOsNamesService(ctx: AppContext, options: { client: HttpCli
   const { collections, downloads, storage } = ctx.services;
   let last: { offer: OsNamesOffer; at: number } | null = null;
 
-  const insert = sqlite.prepare(
-    `INSERT INTO places (collection_id, geoname_id, name, ascii_name, alt_names, lat, lon, feature_class, feature_code, country, admin1, population, elevation)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  );
-  const insertBatch = sqlite.transaction((owner: string, rows: PlaceValues[]) => {
-    for (const row of rows) insert.run(owner, ...row);
-  });
   const deleteBatch = sqlite.prepare("DELETE FROM places WHERE id IN (SELECT id FROM places WHERE collection_id = ? LIMIT ?)");
   async function removeRows(owner: string) {
     for (;;) {
@@ -167,77 +279,20 @@ export function createOsNamesService(ctx: AppContext, options: { client: HttpCli
 
     const owner = `pending:${download.id}`;
     await removeRows(owner);
-    const zip = await openZip(filePath);
-    let count = 0;
     try {
-      const doc = (name: string) => zip.entries.find((entry) => entry.fileName.toLowerCase() === name.toLowerCase());
-      const headerEntry = doc("Doc/OS_Open_Names_Header.csv");
-      const header = headerEntry ? (await readWhole(await zip.read(headerEntry))).toString("utf8") : OS_NAMES_HEADER;
-      const index = columnIndex(header);
-      if (!index) throw new PermanentJobError("This file's columns are not the ones OS Open Names has. Outpost cannot read it.");
-      const licenceEntry = doc("Doc/licence.txt");
-      const statement =
-        (licenceEntry ? statementFromLicence((await readWhole(await zip.read(licenceEntry))).toString("latin1")) : null) ??
-        standardStatement(Number(edition.slice(0, 4)));
-
-      const files = zip.entries.filter((entry) => /^data\/[^/]+\.csv$/i.test(entry.fileName));
-      if (files.length === 0) throw new PermanentJobError("The place names archive has no data files in it.");
-      const total = files.reduce((sum, entry) => sum + entry.uncompressedSize, 0);
-      const converter = new OsNamesConverter(index);
-      let read = 0;
-      let batch: PlaceValues[] = [];
-      const flush = async () => {
-        if (batch.length === 0) return;
-        insertBatch(owner, batch);
-        count += batch.length;
-        batch = [];
-        progress(read, total, `Indexing place names (${count.toLocaleString("en-GB")})`);
-        await yieldToEventLoop();
-        signal.throwIfAborted();
-      };
-      const take = async (record: string) => {
-        if (!record.trim()) return;
-        const row = converter.convert(parseCsvLine(record));
-        if (row && (roads || row[6] !== "R")) batch.push(row);
-        if (batch.length >= INSERT_BATCH) await flush();
-      };
-
-      for (const entry of files) {
-        const decoder = new TextDecoder("utf-8");
-        let rest = "";
-        let first = true;
-        for await (const chunk of await zip.read(entry)) {
-          read += (chunk as Buffer).length;
-          let text = rest + decoder.decode(chunk as Buffer, { stream: true });
-          if (first) {
-            text = text.replace(/^﻿/, "");
-            first = false;
-          }
-          const lines = text.split("\n");
-          rest = lines.pop() ?? "";
-          let pending = "";
-          for (const line of lines) {
-            const record = pending ? `${pending}\n${line}` : line;
-            if (opensQuote(record)) {
-              pending = record;
-              continue;
-            }
-            pending = "";
-            await take(record.replace(/\r$/, ""));
-          }
-          if (pending) rest = `${pending}\n${rest}`;
-        }
-        await take((rest + decoder.decode()).replace(/\r$/, ""));
-      }
-      batch.push(...converter.areaRows());
-      await flush();
-      if (count === 0) throw new PermanentJobError("The place names file had no places Outpost could use.");
-
-      const label = osEditionLabel(edition);
+      // The one reader, given home's database (`readOsNames`).
+      const { count, statement, kept } = await readOsNames(sqlite, {
+        filePath,
+        edition,
+        roads,
+        owner,
+        signal,
+        progress: (read, total, rows) => progress(read, total, `Indexing place names (${rows.toLocaleString("en-GB")})`),
+      });
       const collection = await collections.create({
         kind: "places",
         title: download.title,
-        description: `${count.toLocaleString("en-GB")} places, roads and postcodes in Great Britain, ${label} edition`,
+        description: osNamesDescription(count, edition),
         category: "Maps",
         publisher: "Ordnance Survey",
         license: OS_NAMES_LICENCE,
@@ -254,7 +309,7 @@ export function createOsNamesService(ctx: AppContext, options: { client: HttpCli
           edition,
           roads,
           statement,
-          kept: converter.counts,
+          kept,
         },
       });
       sqlite.prepare("UPDATE places SET collection_id = ? WHERE collection_id = ?").run(collection.id, owner);
@@ -268,8 +323,6 @@ export function createOsNamesService(ctx: AppContext, options: { client: HttpCli
     } catch (error) {
       await removeRows(owner);
       throw error;
-    } finally {
-      zip.close();
     }
   };
 
@@ -294,10 +347,10 @@ export function createOsNamesService(ctx: AppContext, options: { client: HttpCli
       try {
         const download = await downloads.start({
           kind: "places",
-          title: `Place names for Great Britain (OS Open Names, ${osEditionLabel(offer.edition)})`,
+          title: osNamesTitle(offer.edition),
           url: offer.url,
           locationId: input.locationId,
-          relPath: `collections/places/os-open-names-${offer.edition}${input.roads ? "" : "-no-roads"}.zip`,
+          relPath: `collections/places/${osNamesFileName(offer.edition, input.roads)}`,
           sizeBytes: offer.sizeBytes,
           allowedHosts: offer.hosts,
           // OS's API and its file store, and no other host, even through a redirect.
