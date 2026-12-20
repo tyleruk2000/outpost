@@ -104,12 +104,13 @@ test.describe("learning progress in a course", () => {
     await expect(frame.getByRole("heading", { name: "Adding fractions" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Done: Adding fractions. Press to undo" })).toBeVisible();
 
-    // The Library's Learning tab: where Sam got to, two pages done, two of the three in Fractions.
+    // The Library's Learning tab: where Sam got to, a page marked done and a video watched, two of the three in Fractions.
     await page.goto("/library?tab=learning");
     const sams = page.getByRole("list", { name: "Courses Sam has opened" });
     await expect(sams.getByRole("heading", { name: "Number school" })).toBeVisible();
     await expect(sams.getByText("Got to “Adding fractions”", { exact: false })).toBeVisible();
-    await expect(sams.getByText("2 done")).toBeVisible();
+    await expect(sams.getByText("1 page marked done")).toBeVisible();
+    await expect(sams.getByText("1 video watched")).toBeVisible();
     await expect(sams.getByText("2 of 3 done in Fractions")).toBeVisible();
 
     // The tablet changes hands. The new learner's page is not done, and none of Sam's progress is theirs.
