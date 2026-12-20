@@ -84,7 +84,9 @@ const text = (x: number, y: number, words: string, size: number, options: { bold
  */
 export function wordsWidth(words: string, size: number, bold = false): number {
   let ems = 0;
-  for (const letter of words) ems += letter === " " ? 0.28 : /[A-Z0-9]/.test(letter) ? 0.66 : /[il.,'’:;]/.test(letter) ? 0.3 : 0.55;
+  // A letter of another script is set in its fallback font, whose width is not known here: taken as wide as a capital.
+  for (const letter of words)
+    ems += letter === " " ? 0.28 : /[A-Z0-9]/.test(letter) || letter > "\u024f" ? 0.66 : /[il.,'’:;]/.test(letter) ? 0.3 : 0.55;
   return ems * size * (bold ? 1.05 : 1);
 }
 
@@ -171,7 +173,8 @@ export function placeLabels(wanted: readonly LabelWanted[], frame: Box, marks: r
   return placed;
 }
 
-const labelSvg = (label: PlacedLabel) =>
+/** A placed label: its words on a patch of white that lets a little of the map through. */
+export const labelSvg = (label: PlacedLabel) =>
   `<rect x="${round(label.box.x)}" y="${round(label.box.y)}" width="${round(label.box.width)}" height="${round(label.box.height)}" fill="#ffffff" fill-opacity="0.85"/>${text(label.x, label.y, label.words, label.size, { bold: label.bold })}`;
 
 // ── The ground in sight, on the page ───────────────────────────────────────

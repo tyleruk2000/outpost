@@ -163,6 +163,7 @@ import {
   surroundingsSentence,
 } from "./book-repeaters";
 import { CDC_HYGIENE, FIRST_AID_PAGES, FIRST_AID_POINTERS, KIT_FROM_PAGES, NHS_CREDIT, NHS_READ, RECOVERY_POSITION } from "./first-aid";
+import { type BookJourneyMap, journeyFigure, journeyMapMostHeight } from "./journey-map";
 import { type BookRepeaterMap, repeaterFigure } from "./repeater-figure";
 import { routeDrawing } from "./route-drawing";
 import { CDC_SAFE_WATER, FM_21_76 } from "./water-words";
@@ -206,6 +207,10 @@ export interface BookInputs {
   repeaterMaps?: Record<string, BookRepeaterMap>;
   /** Why no offline map is under the repeaters' maps, when none could be drawn. */
   repeaterMapsMissing?: string | null;
+  /** The offline map under each journey, by its place's id, drawn before the book is made; one not here keeps the drawing of its line. */
+  journeyMaps?: Record<string, BookJourneyMap>;
+  /** Why a journey has no map under it, by its place's id: said on its page. */
+  journeyMapsMissing?: Record<string, string>;
   /** The map of home and the meeting points, drawn from the offline map before the book is made; absent, there is none. */
   placesMap?: { block: Block; pictures: ReadonlyMap<string, PdfPicture>; missing?: string | null } | null;
   /** The radio plans under Radio › Plans (everyone's), each with its kept matrix; the answers choose which go in. Absent: none. */
@@ -2011,21 +2016,22 @@ function journeys(c: Context): Section {
     ),
   );
   c.facts.journeys.forEach((journey, index) => {
-    content.push(...journeyContent(c, journey, summary, index > 0));
+    content.push(...journeyContent(c, journey, summary, index));
   });
   for (const missing of c.facts.notMeasured) content.push(heading(missing.name), note(`Not worked out. ${missing.why}`));
   c.summary.journeys = summary;
   return { subtitle, content };
 }
 
-function journeyContent(c: Context, journey: BookJourney, summary: string[], newPage: boolean): Content[] {
+function journeyContent(c: Context, journey: BookJourney, summary: string[], index: number): Content[] {
   const home = c.facts.home!;
+  const homeName = home.name || "Home";
   summary.push(`${journey.name}: ${metresWords(journey.distanceMeters)}`);
   const ground = journey.ground;
   const content: Content[] = [
-    { ...(heading(`To ${journey.name}`) as object), pageBreak: newPage ? "before" : undefined } as Content,
+    { ...(heading(`To ${journey.name}`) as object), pageBreak: index > 0 ? "before" : undefined } as Content,
     para(
-      `**${metresWords(journey.distanceMeters)}** in a straight line, setting out **${direction(journey.bearingDegrees)}**. ${
+      `From **${homeName}**: **${metresWords(journey.distanceMeters)}** in a straight line, setting out **${direction(journey.bearingDegrees)}**. ${
         ground
           ? `Along the line the ground climbs ${ground.climbMeters} m and falls ${ground.descentMeters} m in all, between ${ground.lowestMeters} m and ${ground.highestMeters} m${ground.coverage === "partial" ? " where terrain is installed (not the whole way: the rest is taken as level)" : ""}.`
           : c.facts.terrain
@@ -2035,6 +2041,44 @@ function journeyContent(c: Context, journey: BookJourney, summary: string[], new
     ),
   ];
   const fit = journey.walks.find((walk) => walk.pace === "standard");
+  const stops = fit?.stops ?? [];
+  const nights = stops.length > 0 ? ` Night stops: ${stops.map((stop) => `${stop.day}, ${at4(stop.lat, stop.lon)}`).join("; ")}.` : "";
+  const map = c.journeyMaps?.[journey.destinationId] ?? null;
+  // What the page has room for, so that the whole journey stays on it.
+  const mostHeight = journeyMapMostHeight({
+    paper: c.answers.paper,
+    first: index === 0,
+    nights: stops.length,
+    vehicles: c.answers.vehicles.length,
+  });
+  if (map) {
+    // The offline map installed on this device, with the line over it.
+    content.push(
+      journeyFigure(
+        {
+          route: { home, journey, stops },
+          map,
+          measure: c.measure,
+          mostHeight,
+        },
+        `The straight line from ${homeName} to ${journey.name} on the offline map installed on this Outpost. It is not a route: the way on the ground is longer.${nights}${map.uncovered ? ` ${map.uncovered}` : ""}${map.credits ? ` Map: ${map.credits}.` : ""}`,
+      ),
+    );
+  } else {
+    // No map under it: said plainly, and the line drawn to scale with the towns near it.
+    const why = c.journeyMapsMissing?.[journey.destinationId];
+    if (why) content.push(callout("know", "No map under this journey", para(why, 0)));
+    // The drawing is lower by the room the words above it take, and never lower than a drawing can be read.
+    const height = Math.max(200, Math.min(300, mostHeight - (why ? 64 : 0)));
+    // Drawn a little inside the frame, so that a name at either end has room.
+    const items = routeDrawing({ home, journey, stops }, { x: 24, y: 8, width: c.measure - 48, height: height - 16 });
+    content.push(
+      figure(sheetItemsToSvg(items, { x: 0, y: 0, width: c.measure, height }), {
+        width: c.measure,
+        caption: `A drawing of the straight line from home to ${journey.name}, with the night stops and towns near it.${nights}`,
+      }),
+    );
+  }
   content.push(
     twoColumns(
       [
@@ -2049,33 +2093,22 @@ function journeyContent(c: Context, journey: BookJourney, summary: string[], new
           { right: [1, 2] },
         ),
       ],
-      fit && fit.stops.length > 0
+      stops.length > 0
         ? [
             label("Where each day's walking ends"),
             dataTable(
               ["Night", "Along the line", "Near"],
-              fit.stops.map((stop) => [
+              stops.map((stop) => [
                 String(stop.day),
                 metresWords(stop.alongMeters),
                 stop.near ? `${stop.near} (${metresWords(stop.nearMeters ?? 0)} away)` : "No town in the layers near",
               ]),
               { right: [1] },
             ),
-            note("At the fit pace, numbered on the drawing. Positions are on the drawing's list below."),
+            note(`At the fit pace, numbered on the ${map ? "map" : "drawing"}. Positions are under it.`),
           ]
         : [],
     ),
-  );
-  const height = 300;
-  // Drawn a little inside the frame, so that a name at either end has room.
-  const items = routeDrawing({ home, journey, stops: fit?.stops ?? [] }, { x: 24, y: 8, width: c.measure - 48, height: height - 16 });
-  content.push(
-    figure(sheetItemsToSvg(items, { x: 0, y: 0, width: c.measure, height }), {
-      width: c.measure,
-      caption: `A drawing of the straight line from home to ${journey.name}, with the night stops and towns near it.${
-        fit && fit.stops.length > 0 ? ` Night stops: ${fit.stops.map((stop) => `${stop.day}, ${at4(stop.lat, stop.lon)}`).join("; ")}.` : ""
-      }`,
-    }),
   );
   const cars = c.answers.vehicles.map((vehicle) => {
     if (vehicle.rangeKm === null) return `${vehicle.name}: its range was not given.`;

@@ -7,6 +7,8 @@
  */
 import type { BookJourney, BookStop } from "@outpost/shared";
 import { INK, MUTED, type Rgb, type SheetItem } from "@/features/maps/print/sheet";
+import { shortName } from "./journey-map";
+import { wordsWidth } from "./repeater-figure";
 
 const DEG = Math.PI / 180;
 const EARTH_KM = 6371.0088;
@@ -63,11 +65,25 @@ export function routeDrawing(
       { kind: "text", x: p.x, y: p.y + 3, text: String(stop.day), size: 7, bold: true, color: INK, anchor: "middle" },
     );
   }
+  // A name that would run past the frame's right edge is set to the left of its mark, ending at it.
+  const named = (p: { x: number; y: number }, words: string): SheetItem => {
+    const past = p.x + 7 + wordsWidth(words, 9, true) > frame.x + frame.width - 4;
+    return {
+      kind: "text",
+      x: past ? p.x - 7 : p.x + 7,
+      y: p.y - 6,
+      text: words,
+      size: 9,
+      bold: true,
+      color: INK,
+      anchor: past ? "end" : "start",
+    };
+  };
   items.push(
     { kind: "rect", x: start.x - 4, y: start.y - 4, width: 8, height: 8, fill: INK },
-    { kind: "text", x: start.x + 7, y: start.y - 6, text: home.name || "Home", size: 9, bold: true, color: INK },
+    named(start, shortName(home.name || "Home", 48)),
     { kind: "rect", x: end.x - 4, y: end.y - 4, width: 8, height: 8, fill: LINE },
-    { kind: "text", x: end.x + 7, y: end.y - 6, text: journey.name, size: 9, bold: true, color: INK },
+    named(end, shortName(journey.name, 48)),
   );
 
   // North, at the top right.

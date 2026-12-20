@@ -182,6 +182,25 @@ export default function BookPage() {
           setDrawing(false);
         }
       }
+      // The offline map under each journey, drawn from what is installed on this device.
+      let journeyMaps: Awaited<ReturnType<typeof import("./journey-gather").gatherJourneyMaps>> | null = null;
+      if (chosen.includes("journeys") && home && fresh.data.journeys.length > 0) {
+        setDrawing(true);
+        setWorking("Drawing the journeys' maps");
+        try {
+          const { gatherJourneyMaps, journeyRoutes } = await import("./journey-gather");
+          journeyMaps = await gatherJourneyMaps(
+            journeyRoutes(book.data.answers, fresh.data),
+            await mapInput(),
+            measureOf(book.data.answers.paper),
+          );
+        } catch {
+          journeyMaps = null;
+        } finally {
+          setDrawing(false);
+          setWorking(null);
+        }
+      }
       // Repeaters round every place the book covers, from Outpost's own list (on this Outpost, not the internet),
       // with each one's range over the terrain installed and the offline map under each place.
       const repeaterInputs = chosen.includes("frequencies") ? await gatherBookRepeaters(book.data.answers, fresh.data) : null;
@@ -218,6 +237,8 @@ export default function BookPage() {
         repeaterMaps: repeaterInputs?.maps,
         repeaterMapsMissing: repeaterInputs?.missing,
         radioPlans: radioInputs,
+        journeyMaps: journeyMaps?.maps,
+        journeyMapsMissing: journeyMaps?.missing,
         placesMap: placesMap ? { block: placesMap.block, pictures: placesMap.pictures, missing: placesMap.missing } : null,
       });
       const printed = await renderPdf(out.document);
