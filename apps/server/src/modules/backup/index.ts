@@ -65,7 +65,7 @@ export async function registerBackup(app: FastifyInstance, ctx: AppContext): Pro
       lastDownload: lastDownload(),
       restorePending: stager.pending(),
       previousData: kept,
-      supervised: process.env.OUTPOST_SUPERVISED === "true",
+      supervised: ctx.config.supervised,
       right: backupRight(request, ctx),
       protection: protection.status(request),
     };
@@ -156,7 +156,7 @@ export async function registerBackup(app: FastifyInstance, ctx: AppContext): Pro
    */
   app.post("/api/system/restart", async (request, reply) => {
     assertBackupRight(request, ctx, "Restarting Outpost");
-    if (process.env.OUTPOST_SUPERVISED !== "true") {
+    if (!ctx.config.supervised) {
       throw new AppError("conflict", "Outpost cannot restart itself here. Stop it and start it again to finish.");
     }
     await reply.send({ restarting: true });

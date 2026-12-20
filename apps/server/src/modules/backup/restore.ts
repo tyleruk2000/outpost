@@ -421,7 +421,7 @@ export function createRestoreStager(ctx: AppContext): RestoreStager {
           staged: true,
           createdAt: manifest.createdAt,
           appVersion: manifest.appVersion,
-          supervised: process.env.OUTPOST_SUPERVISED === "true",
+          supervised: ctx.config.supervised,
         };
       } catch (error) {
         await fs.promises.rm(pending, { recursive: true, force: true });

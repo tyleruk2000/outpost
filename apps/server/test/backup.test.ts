@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ZipArchive } from "archiver";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { loadConfig } from "../src/config.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
 
@@ -138,7 +139,19 @@ describe("backup and restore", () => {
   it("only restarts itself when something will start it again", async () => {
     const app = await createTestApp();
     apps.push(app);
+    expect(app.ctx.config.supervised).toBe(false);
+    expect((await app.api("GET", "/api/backup/status")).body.supervised).toBe(false);
     expect((await app.api("POST", "/api/system/restart")).status).toBe(409);
+  });
+
+  it("says it can restart itself when started with OUTPOST_SUPERVISED, read once with the rest of the configuration", async () => {
+    const app = await createTestApp({ OUTPOST_SUPERVISED: "true" });
+    apps.push(app);
+    expect(app.ctx.config.supervised).toBe(true);
+    expect((await app.api("GET", "/api/backup/status")).body.supervised).toBe(true);
+    // Opening the browser is a launcher's wish, off unless asked for.
+    expect(app.ctx.config.openBrowser).toBe(false);
+    expect(loadConfig({ OUTPOST_OPEN_BROWSER: "true" }).openBrowser).toBe(true);
   });
 
   it("restarts only when asked from the computer it runs on, and tells another device why and what to do", async () => {

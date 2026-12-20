@@ -71,6 +71,10 @@ const envSchema = z.object({
   OUTPOST_OLLAMA_ADDRESSES: list,
   OUTPOST_DOWNLOAD_HOSTS: list,
   OUTPOST_PORTABLE: bool(false),
+  // Something starts Outpost again when it exits (Docker's restart policy, a portable drive's launcher), so it may exit to apply a restore.
+  OUTPOST_SUPERVISED: bool(false),
+  // Open the browser at Outpost once it is ready: set by a portable drive's launchers.
+  OUTPOST_OPEN_BROWSER: bool(false),
   OUTPOST_APP_DIR: z.string().optional(),
   OUTPOST_NODE_DIST_URL: z.string().optional(),
   OUTPOST_KIWIX_DIST_URL: z.string().optional(),
@@ -194,6 +198,10 @@ export interface Config {
   logLevel: string;
   /** Running from a portable drive: paths are relative to the drive, nothing is assumed about the host. */
   portable: boolean;
+  /** Something starts Outpost again when it exits, so it may exit to apply a staged restore (modules/backup). */
+  supervised: boolean;
+  /** Open the browser at Outpost's address once it is ready, as a portable drive's launcher asks. */
+  openBrowser: boolean;
   /** Packaged app directory to copy when writing a portable drive. */
   appBundleDir: string;
   /** Where Node runtimes for portable drives are fetched from. Defaults to nodejs.org; set for a mirror. */
@@ -332,6 +340,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     // A portable drive runs in a window a person is looking at: keep it quiet.
     logLevel: parsed.OUTPOST_LOG_LEVEL ?? (parsed.NODE_ENV === "test" ? "silent" : parsed.OUTPOST_PORTABLE ? "warn" : "info"),
     portable: parsed.OUTPOST_PORTABLE,
+    supervised: parsed.OUTPOST_SUPERVISED,
+    openBrowser: parsed.OUTPOST_OPEN_BROWSER,
     appBundleDir: parsed.OUTPOST_APP_DIR ? path.resolve(parsed.OUTPOST_APP_DIR) : isBundled ? appRoot : path.join(appRoot, "dist/app"),
     nodeDistUrl: parsed.OUTPOST_NODE_DIST_URL,
     kiwixDistUrl: parsed.OUTPOST_KIWIX_DIST_URL,

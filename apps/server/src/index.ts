@@ -30,7 +30,7 @@ try {
   if (!(error instanceof AlreadyRunning)) throw error;
   // Another Outpost has this data folder (core/instance-lock.ts). Nothing here was opened or changed.
   // Started from a portable drive's launcher a second time, the person wanted Outpost open: it is opened, or is opening.
-  const outcome = await secondStart(error, { openWanted: process.env.OUTPOST_OPEN_BROWSER === "true", open: openBrowser });
+  const outcome = await secondStart(error, { openWanted: config.openBrowser, open: openBrowser });
   console.error(`\n${outcome.lines.map((line) => `  ${line}`).join("\n")}\n`);
   process.exit(outcome.exitCode);
 }
@@ -64,5 +64,5 @@ instance.noteAddress(address);
 app.log.info(`Outpost is ready at ${address}`);
 if (config.portable) console.log(`\n  Outpost is ready: ${address}\n`);
 
-if (process.env.OUTPOST_OPEN_BROWSER === "true") await openBrowser(address);
+if (config.openBrowser) await openBrowser(address);
 if (config.lanAccess) app.log.info("LAN access is on: other devices on your network can reach this server.");
