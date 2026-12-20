@@ -6,12 +6,15 @@ the same terms ([LICENSE](LICENSE)). See the [code of conduct](CODE_OF_CONDUCT.m
 ## Setting up
 
 You need **Node.js 26 or newer** and **pnpm 9**. Node 26 does not include Corepack;
-install pnpm with `npm install --global pnpm@9`.
+install pnpm with `npm install --global pnpm@9`. `.nvmrc` names the Node version for nvm and
+fnm, and pnpm refuses to install or run a script under an older one (`.npmrc`), saying which
+it found and which it wants.
 
 ```bash
 git clone https://github.com/<your-username>/outpost.git   # your fork
 cd outpost
 pnpm install
+pnpm setup:dev     # once, with the internet: what the repository does not hold
 pnpm dev
 ```
 
@@ -20,19 +23,20 @@ restarting on change, reading `.env` if present) and the web app on
 <http://localhost:5173>, which proxies `/api` and `/kiwix`. Data goes to
 `apps/server/data`, which git ignores.
 
-Two sets of data are not in the repository and the tests need them. Fetch each once,
-with the internet:
+`pnpm setup:dev` fetches four things that are not in the repository, and is the only
+command here that uses the internet without being asked for by name: VOACAP's coefficients
+for the tests (559 kB; without them 167 tests of the HF engine are skipped and the browser
+tests will not start), the search-by-meaning model (24 MB; without it 13 tests are skipped),
+the map's fonts and icons, and Playwright's Chromium for the browser tests. It leaves alone
+what is already there, so running it again fetches nothing; `--check` says what it would
+fetch and fetches nothing; `--webkit` adds WebKit for the iPhone specs.
 
-```bash
-node scripts/fetch-voacap-data.mjs --cache   # VOACAP's coefficients, into engines/voacap/.cache (559 kB)
-node scripts/fetch-embedding-model.mjs       # the search-by-meaning model (24 MB)
-```
+`pnpm run doctor` says what this computer has and lacks, with the command for each thing
+missing. It only reports, and never uses the network. (`pnpm doctor` without `run` is a
+command of pnpm's own.) The one thing neither fetches is the P.533 engine, which is built
+in Docker (`node scripts/build-p533-engine.mjs`); 13 tests are skipped without it.
 
-Without the first, 167 tests of the HF engine are skipped and the browser tests will not
-start; without the second, 13 tests of search by meaning are skipped.
-
-Optional: `node scripts/fetch-map-assets.mjs` (map labels and icons). Reference
-collections need `kiwix-serve`, with `OUTPOST_KIWIX_BIN` set to its path.
+Reference collections need `kiwix-serve`, with `OUTPOST_KIWIX_BIN` set to its path.
 
 ## Where things are
 
@@ -67,7 +71,6 @@ pnpm check:links                       # every relative link in the README and d
 pnpm check:pi                          # the Raspberry Pi scripts, in scratch copies (bash; uses Docker if running)
 pnpm check:pi:helpers                  # the Pi's root helpers, as root in a Debian container (needs Docker)
 node scripts/build-app.mjs
-pnpm --filter @outpost/e2e exec playwright install chromium   # once
 pnpm e2e                               # the packaged app, internet blocked
 pnpm audit --prod --audit-level=high   # known advisories in the packages that ship (asks the registry)
 ```

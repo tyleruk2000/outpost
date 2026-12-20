@@ -260,17 +260,16 @@ OUTPOST_BIND=0.0.0.0
 
 ### From source
 
-You need Node.js 26 or newer and pnpm 9.
+You need Node.js 26 or newer and pnpm 9 (pnpm refuses an older Node.js, and says so).
 
 ```bash
 git clone https://github.com/tyleruk2000/outpost.git
 cd outpost
 pnpm install
-node scripts/fetch-map-assets.mjs        # map fonts and icons, once
-node scripts/fetch-embedding-model.mjs   # search-by-meaning model (24 MB), once
+pnpm setup:dev     # once, with the internet: map fonts and icons, the search-by-meaning model (24 MB),
+                   # and for the tests the HF planner's data and a browser; `pnpm run doctor` lists them
 pnpm build
 node scripts/fetch-voacap-data.mjs --data-dir apps/server/data   # the HF planner's data (559 kB)
-node scripts/fetch-voacap-data.mjs --cache   # the same for the tests: without it 167 are skipped
 pnpm start
 ```
 
