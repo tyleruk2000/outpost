@@ -1,19 +1,33 @@
 /**
  * Which country a point is in, from the country outlines bundled with the server
  * (borders.json: Natural Earth 1:10m Admin 0 Countries v5.1.2, public domain, simplified
- * by scripts/build-borders.mjs). Decoded once, when first asked; answers are remembered.
+ * by scripts/build-borders.mjs). Read and decoded once, when first asked; answers are
+ * remembered.
+ *
+ * The table is a file read then, not an import: imported, its 1.5 MB was part of the
+ * server's source, parsed at every start and held (4 MB) for as long as the server ran,
+ * though many households never ask. What is kept after the first question is the decoded
+ * outlines alone.
  */
+import fs from "node:fs";
+import path from "node:path";
 import { type BorderTable, COAST_KM, type CountryFound, type CountryOutline, countryIn, outlinesOf } from "@outpost/shared";
-import table from "./borders.json" with { type: "json" };
+import { isBundled } from "../../core/paths.ts";
+
+/**
+ * From source the table is beside this file. Packaged it is beside `outpost.mjs`
+ * (scripts/build-app.mjs), which a worker (`workers/reach.mjs`) is one folder below.
+ */
+function tableFile(): string {
+  const here = import.meta.dirname;
+  return path.join(isBundled && path.basename(here) === "workers" ? path.dirname(here) : here, "borders.json");
+}
 
 let outlines: CountryOutline[] | null = null;
 const answers = new Map<string, CountryFound | null>();
 
 function load(): CountryOutline[] {
-  if (!outlines) {
-    // Decoded when first asked, not at start.
-    outlines = outlinesOf(table as unknown as BorderTable);
-  }
+  outlines ??= outlinesOf(JSON.parse(fs.readFileSync(tableFile(), "utf8")) as BorderTable);
   return outlines;
 }
 

@@ -7,6 +7,7 @@
  *     server/outpost.mjs        bundled server
  *     server/workers/*.mjs      worker threads (one file each)
  *     server/migrations/        SQL migrations
+ *     server/borders.json       country outlines, read on first use
  *     server/node_modules/      the one native dependency (SQLite), with prebuilt
  *                               binaries for every supported platform
  *     THIRD-PARTY-LICENSES.txt  the licences of the projects bundled into the app
@@ -163,6 +164,8 @@ for (const dir of ["server", "server/workers"]) {
 }
 
 copyDir(path.join(serverSrc, "db/migrations"), path.join(out, "server/migrations"));
+// The country outlines, read when first asked which country a point is in (modules/layers/borders.ts).
+fs.copyFileSync(path.join(serverSrc, "modules/layers/borders.json"), path.join(out, "server/borders.json"));
 
 // SQLite: JavaScript wrapper plus a prebuilt binary per platform. Sources and the
 // amalgamation are only needed to compile it, which the packaged app never does.
