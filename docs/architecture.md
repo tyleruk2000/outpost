@@ -327,6 +327,8 @@ supplies it is looking at. Changing it resets every screen through the live even
 apps/server/src/
   config.ts          environment → configuration
   app.ts             builds the Fastify app (used by index.ts and by tests)
+  packaged.ts        where the packaged app starts: switches on Node's compile cache
+                     (kept in <data folder>/cache/compile), then loads index.ts
   core/              context, request guard, jobs, events, errors, safe paths, guarded HTTP client
   db/                schema (Drizzle) and migrations
   modules/           one folder per feature; index.ts registers routes and a service

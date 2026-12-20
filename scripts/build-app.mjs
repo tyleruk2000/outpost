@@ -4,7 +4,8 @@
  * Node 24 binary. The Docker image and portable drives both use it.
  *
  *   dist/app/
- *     server/outpost.mjs        bundled server
+ *     server/outpost.mjs        where the server starts: it loads the bundled server,
+ *     server/*-<hash>.mjs       which is the largest of the chunks beside it
  *     server/workers/*.mjs      worker threads (one file each)
  *     server/migrations/        SQL migrations
  *     server/borders.json       country outlines, read on first use
@@ -127,7 +128,9 @@ const common = {
 log("bundling the server");
 await build({
   ...common,
-  entryPoints: { outpost: path.join(serverSrc, "index.ts") },
+  // A small file that switches on Node's compile cache and then loads the server, which is
+  // a chunk of its own (apps/server/src/packaged.ts).
+  entryPoints: { outpost: path.join(serverSrc, "packaged.ts") },
   outdir: path.join(out, "server"),
   outExtension: { ".js": ".mjs" },
   splitting: true,
