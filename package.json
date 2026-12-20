@@ -34,7 +34,8 @@
       "esbuild"
     ],
     "overrides": {
-      "xml-js>sax": "1.2.4"
+      "xml-js>sax": "1.2.4",
+      "mermaid>dompurify": "^3.5.1"
     }
   }
 }
