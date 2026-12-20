@@ -1049,9 +1049,9 @@ Types: `portable.ts`, `merge.ts`. See [portable.md](portable.md).
 | --- | --- |
 | `GET /api/portable/status` | Packaged app available, Node version, cached runtimes. |
 | `GET /api/portable/inspect` | `path`: whether it is an Outpost drive. |
-| `GET /api/portable/fetchable` | `PortableFetchable`: catalogue items and ready-made map areas not held here, which a write can get straight onto a drive. Asks no one. |
-| `POST /api/portable/map-sizes` | `{ items: [{ regionId, part: "map" \| "terrain" }] }` (1 to 200) → `PortableMapSizes`: asks the map source how large each is, on this request only; an item the source could not answer carries `error`. Downloads nothing, keeps nothing. |
-| `POST /api/portable/plan` | `PortableRequest` (`targetPath`, `platforms`, `collectionIds`, `documents`, `reader?`, `replaceExisting?`, `fetchEntryIds?`, `fetchMaps?` with the `sizeBytes` that `map-sizes` gave) → `PortablePlan`. Writes nothing, asks no one. |
+| `GET /api/portable/fetchable` | `PortableFetchable`: catalogue items, ready-made map areas and lists of place names (`names`) not held here, which a write can get straight onto a drive. Asks no one. |
+| `POST /api/portable/map-sizes` | `{ items?: [{ regionId, part: "map" \| "terrain" }], names?: [{ dataset }] }` (at least one in all; up to 200 items and 300 lists; `dataset` is `cities500` or a country's two letters) → `PortableMapSizes`: asks the map source how large each item is, and the publisher of each list of place names for its file's size (a HEAD request), on this request only; one that could not be answered carries `error`. Downloads nothing, keeps nothing. |
+| `POST /api/portable/plan` | `PortableRequest` (`targetPath`, `platforms`, `collectionIds`, `documents`, `reader?`, `replaceExisting?`, `fetchEntryIds?`, `fetchMaps?` and `fetchNames?` with the `sizeBytes` that `map-sizes` gave) → `PortablePlan`. Writes nothing, asks no one. |
 | `POST /api/portable/build` | Same body, as a job. `409` with problems or an existing drive. |
 | `POST /api/portable/runtimes` | `{ platforms }`: fetches Node runtimes ahead. |
 | `GET /api/merge/inspect` | `path` inside the roots → `DriveInspection` with the sets of notes it holds. |

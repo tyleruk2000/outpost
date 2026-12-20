@@ -427,6 +427,20 @@ opens as an archive of the right kind of tile. **What is not:** the map sources 
 checksum, and the plan says so before Write; and a partial map altered on the drive between
 two attempts is not detected, since there is nothing to hold it against.
 
+**Getting place names for a portable drive**
+([portable.md](portable.md#place-names-for-the-drive-only)) downloads a zip from GeoNames
+(`download.geonames.org`) with the fetcher every download to a drive uses, the first request
+only to that host. GeoNames is asked twice, each at a person's press: **Check size** (a HEAD
+request for the file's size; nothing is kept), and **Write drive**. The address is worked
+out by Outpost from the list's name, which a request may give only as `cities500` or two
+capital letters. The zip may be no more than a tenth larger than GeoNames said. GeoNames
+publishes no checksum: the zip is held against what was written to the drive, and read
+through by the place-names reader before the drive lists it. Its rows are then read into
+the drive's staged database by that same reader, handed a handle on that file and no other:
+this Outpost's own database is not given to it and gains no row. On a later write the zip on
+the drive is read again only when its size and SHA-256 are those noted when it was
+downloaded; a zip changed on the drive since is not read, and the write says so.
+
 **Saving a link or a web page**
 ([notes-and-imports.md](notes-and-imports.md#saving-a-web-page)) fetches from a host no
 manifest lists, so: rule 2 on every hop; private literals and `localhost` refused before
@@ -1018,7 +1032,7 @@ server opens:
 | **Fetch the registry from the IEEE** | `standards-oui.ieee.org` (`OUTPOST_IEEE_OUI_URL`) |
 | Satellites: **Get orbital elements**; **Read about it on Wikipedia** | `celestrak.org`, `db.satnogs.org`; `en.wikipedia.org`, sent the satellite's names |
 | A portable drive for another kind of computer | `nodejs.org`, `download.kiwix.org` |
-| A portable drive: **Check size** for a map to get for it, and **Write drive** with catalogue items or maps to get | The map sources as for map regions; the catalogue's hosts as for a download |
+| A portable drive: **Check size** for a map or place names to get for it, and **Write drive** with catalogue items, maps or place names to get | The map sources as for map regions; the catalogue's hosts as for a download; `download.geonames.org` for place names |
 | Answers, Chat, **Test**, **Look for Ollama**, model lists | `answers.endpoint`; `127.0.0.1:11434`, `host.docker.internal:11434` |
 | Indexing new passages with an embedding server; **Test** | `search.semantic.endpoint` |
 | **Scan** under Devices on this network | Private addresses on the computer's networks |

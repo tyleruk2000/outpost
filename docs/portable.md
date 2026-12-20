@@ -28,7 +28,7 @@ installed and no internet needed.
   plans, nuclear scenarios, reference layers, network devices, games, and PGP keys (a
   private key only in its passphrase-protected form).
 - **Your choice:** all documents or none (with their highlights; books from Calibre with their covers), contacts (on by default), the collections
-  and maps you tick, and catalogue items and maps not held at home, downloaded straight
+  and maps you tick, and catalogue items, maps and place names not held at home, downloaded straight
   onto the drive ([getting things for the drive only](#getting-things-for-the-drive-only)).
 - **Never copied:** the mesh radio set-up and radios heard, the MCP switch, Heard on the
   radio's receivers and what they heard, download history, jobs,
@@ -73,7 +73,7 @@ first with `node scripts/build-app.mjs`.
    included as written, with any names and numbers typed into them** (a name or number in
    an emergency plan's own text travels with the plan).
 3. **Also get for this drive.** Catalogue items that are not held at home, grouped and
-   sized as in Explore, and the maps of countries and areas that are not: see
+   sized as in Explore, and the maps and place names of countries and areas that are not: see
    [below](#getting-things-for-the-drive-only).
 4. **Check and write.** It shows what will be written, the free space and any warnings.
 
@@ -81,12 +81,12 @@ first with `node scripts/build-app.mjs`.
 
 The third step lists Explore's reference collections (ZIM) and files (PDF, EPUB, HTML,
 Markdown and others) that this Outpost does not hold, and
-[maps](#maps-for-the-drive-only) of the countries and areas it does not. What you tick is downloaded
+[maps](#maps-for-the-drive-only) and [place names](#place-names-for-the-drive-only) of the countries and areas it does not. What you tick is downloaded
 straight onto the drive while it is written, and nothing of it is kept here: it works
 when home has no room for it at all.
 
-- **Only when you press Write.** Nothing is asked of the internet before then (but for a
-  map's size, when you press **Check size**); sizes are
+- **Only when you press Write.** Nothing is asked of the internet before then (but for the
+  size of a map or of place names, when you press **Check size**); sizes are
   the catalogue's as last refreshed ("about" where only estimated). Downloads go through
   the same fetcher as Explore's (the first request to the catalogue's hosts, each
   redirect only to a public address) and are checked against the catalogue's checksum
@@ -176,13 +176,47 @@ on the step before, and it is copied.
   and leaves the drive's library index.
 - **A part that fails** is named with the reason, and the drive is finished without it.
 
+#### Place names for the drive only
+
+Under **Place names** on the same step: **Towns and cities of the world** (every town of
+more than 500 people), and a country's own list, found by typing the country's name
+(towns, villages, hills, lakes and landmarks). Both are GeoNames' (CC BY 4.0). A list held
+at home is not offered: tick it on the step before, and it is copied with its places.
+
+- **Check size** is the same press as for maps: it asks `download.geonames.org` how large
+  each list ticked is (the file's size only; nothing is downloaded), and the step cannot be
+  left with a list ticked and not sized.
+- **When you press Write** the zip is downloaded to `library/collections/places/` on the
+  drive, where home keeps the same, with its partial file and note beside it and nothing on
+  this computer. It may be no more than a tenth larger than GeoNames said. GeoNames
+  publishes no checksum, and the last step says so: the zip is checked against what was
+  written to the drive and read through as place names before the drive lists it. One that
+  is not place names is removed and named.
+- **Read into the drive's own search.** Once the drive's database has been made, each list
+  is read from its zip on the drive into that database, by the same reader that installs
+  place names at home, given the drive's database in place of this Outpost's. Nothing is
+  added to this Outpost's database, search or downloads. So the drive finds a place by name
+  the first time it starts, on any computer, with no connection.
+- **Room.** The rows take more of the drive than the zip does. The last step counts up to
+  eight times the size of each download for them (an allowance, not a measurement), says
+  so, and checks the drive's free space against the total; the room is checked again
+  before each list is read.
+- **Updating** the drive keeps a list while it stays ticked: the drive's database is made
+  afresh, so the list is read again from the zip on the drive, which takes the same few
+  minutes and asks no one. The zip is read only if it is still the file that was downloaded
+  (by its size and SHA-256); one changed on the drive since is left out of the drive's
+  search and named, and the file stays. Unticked, the zip stays in `library` and leaves the
+  drive's library index and its search.
+- **A list that fails** to download or to be read is named with the reason, and the drive
+  is finished without it.
+
 **What cannot be got for a drive, and why.** Each of these is made at home by reading a
 download into this Outpost's own database or data folder, and nothing yet does that for a
 drive's. What is held at home travels when ticked on the step before, except where said.
 
 | Kind | Why not | What it would take |
 | --- | --- | --- |
-| Place names (GeoNames, OS Open Names) and street names | The download is a zip, or a country's road file; what search uses is the rows read from it into `places`, by code tied to this Outpost's database. A zip on a drive would be found by nothing. | The readers taking a database to write to, run against the drive's staged database in a worker; or the drive's Outpost reading a zip it finds when it first starts. |
+| OS Open Names and street names | The download is a zip, or a country's road file; what search uses is the rows read from it into `places`, by code tied to this Outpost's database. | The readers taking a database to write to, as GeoNames' does now ([above](#place-names-for-the-drive-only)). |
 | Nearby places and map layers | The same: features, records and figures are rows read into this Outpost's database, and the population grid is a file in its data folder (which a drive does not carry today, even when copied). | As above, and the population grid carried in the drive's data folder. |
 | Routes | A road network is built in three passes from a country file of several GB into `<data directory>/roads/`, and a drive carries neither that folder nor its records (copied drives leave routes behind too). | Drives carrying road networks at all, first; then building one into a drive's data folder. |
 | Walking and cycling | Needs the Valhalla service, which a drive does not have. | A drive that can run Valhalla. |
