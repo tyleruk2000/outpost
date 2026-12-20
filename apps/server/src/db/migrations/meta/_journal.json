@@ -365,6 +365,13 @@
       "when": 1797796902977,
       "tag": "0051_reference_highlights",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "6",
+      "when": 1797806548781,
+      "tag": "0052_foreign_key_indexes",
+      "breakpoints": true
     }
   ]
 }

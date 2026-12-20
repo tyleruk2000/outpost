@@ -71,6 +71,29 @@ describe("database migrations", () => {
     }
   });
 
+  it("finds a tag's documents and pages, and a location's documents, by an index and not by reading the table (0052)", () => {
+    const { sqlite } = openDatabase(tempDb());
+    try {
+      const plan = (sql: string) =>
+        (sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all("x") as Array<{ detail: string }>).map((row) => row.detail).join("; ");
+      // What deleting a tag looks for in each table that names it, and what removing a storage location asks.
+      expect(plan("SELECT 1 FROM document_tags WHERE tag_id = ?")).toMatch(
+        /^SEARCH document_tags USING COVERING INDEX document_tags_tag_idx/,
+      );
+      expect(plan("SELECT 1 FROM note_tags WHERE tag_id = ?")).toMatch(/^SEARCH note_tags USING COVERING INDEX note_tags_tag_idx/);
+      expect(plan("SELECT count(*) FROM documents WHERE location_id = ?")).toMatch(
+        /^SEARCH documents USING COVERING INDEX documents_location_idx/,
+      );
+      // Whether a tag is still used (documents/service.ts and notes/service.ts, `pruneTag`).
+      const prune = plan(
+        "DELETE FROM tags WHERE id = ? AND NOT EXISTS (SELECT 1 FROM document_tags WHERE tag_id = tags.id) AND NOT EXISTS (SELECT 1 FROM note_tags WHERE tag_id = tags.id)",
+      );
+      expect(prune).not.toMatch(/SCAN (document_tags|note_tags)/);
+    } finally {
+      sqlite.close();
+    }
+  });
+
   it("keeps data and applies nothing twice when opened again", () => {
     const file = tempDb();
     const first = openDatabase(file);

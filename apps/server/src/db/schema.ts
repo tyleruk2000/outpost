@@ -285,7 +285,12 @@ export const documents = sqliteTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [index("documents_sha_idx").on(table.sha256), index("documents_created_idx").on(table.createdAt)],
+  (table) => [
+    index("documents_sha_idx").on(table.sha256),
+    index("documents_created_idx").on(table.createdAt),
+    // What a storage location holds: asked before one is removed, and by its foreign key.
+    index("documents_location_idx").on(table.locationId),
+  ],
 );
 
 export const tags = sqliteTable("tags", {
@@ -304,7 +309,8 @@ export const documentTags = sqliteTable(
       .notNull()
       .references(() => tags.id, { onDelete: "cascade" }),
   },
-  (table) => [primaryKey({ columns: [table.documentId, table.tagId] })],
+  // The primary key finds a document's tags. The index finds a tag's documents: the tag list and its counts, whether a tag is still used, and deleting one.
+  (table) => [primaryKey({ columns: [table.documentId, table.tagId] }), index("document_tags_tag_idx").on(table.tagId)],
 );
 
 /**
@@ -420,7 +426,8 @@ export const noteTags = sqliteTable(
       .notNull()
       .references(() => tags.id, { onDelete: "cascade" }),
   },
-  (table) => [primaryKey({ columns: [table.noteId, table.tagId] })],
+  // As for document_tags: the index finds a tag's pages.
+  (table) => [primaryKey({ columns: [table.noteId, table.tagId] }), index("note_tags_tag_idx").on(table.tagId)],
 );
 
 /** Page → page links found in content. Backlinks are this table read backwards. */
