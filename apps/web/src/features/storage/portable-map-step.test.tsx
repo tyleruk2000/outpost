@@ -45,6 +45,7 @@ const fetchable = (change: Partial<PortableFetchable["maps"]> = {}): PortableFet
     ],
     ...change,
   },
+  names: [],
   notOffered: ["Place names are not offered."],
   unavailable: 0,
 });
@@ -94,6 +95,7 @@ function serve(
               const said = (answers.sizeOf ?? ((asked) => (asked.part === "map" ? 1.5 * GB : 0.4 * GB)))(item);
               return typeof said === "number" ? { ...item, sizeBytes: said, error: null } : { ...item, sizeBytes: null, error: said };
             }),
+            names: [],
           });
         }
         case "/api/portable/plan":
@@ -123,6 +125,8 @@ function Harness({ initial = [] }: { initial?: PortableMapChoice[] }) {
       onMapsChange={setMaps}
       mapSizes={sizes}
       onMapSizes={setSizes}
+      names={[]}
+      onNamesChange={() => {}}
       earlierLeftOut={false}
       onLeaveEarlierOut={() => {}}
     />

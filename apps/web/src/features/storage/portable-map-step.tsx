@@ -11,7 +11,9 @@ import {
   type PortableFetchableMap,
   type PortableMapChoice,
   type PortableMapSizes,
+  type PortableNamesChoice,
   portableMapTitle,
+  portableNamesTitle,
 } from "@outpost/shared";
 import { useMutation } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
@@ -22,11 +24,12 @@ import { Field, Input } from "@/components/ui/input";
 import { api, errorMessage } from "@/lib/api";
 import { plural } from "@/lib/utils";
 import { CheckRow } from "./parts";
+import { NamesToGet, namesChoiceKey, namesToGet } from "./portable-names-step";
 
 /** One name for a part of an area, for lists and for the sizes the map source gave. */
 export const mapChoiceKey = (choice: Pick<PortableMapChoice, "regionId" | "part">) => `${choice.part}:${choice.regionId}`;
 
-/** The sizes the map source gave, by `mapChoiceKey`. */
+/** The sizes the sources gave: a map's by `mapChoiceKey`, a list of place names' by `namesChoiceKey`. */
 export type MapSizes = Record<string, number>;
 
 /** How many matches are listed before the person is asked to type more of the name. */
@@ -71,9 +74,16 @@ export function MapsToGet({
   onChange,
   sizes,
   onSizes,
+  offeredNames,
+  names,
+  onNamesChange,
 }: {
   offered: PortableFetchable["maps"];
-  /** The parts an earlier write got for this drive (`mapChoiceKey`): listed with what the drive holds, not here. */
+  /** The lists of place names not held here, those ticked, and what to do when one is. */
+  offeredNames: PortableFetchable["names"];
+  names: PortableNamesChoice[];
+  onNamesChange: (names: PortableNamesChoice[]) => void;
+  /** What an earlier write got for this drive (`mapChoiceKey`, `namesChoiceKey`): listed with what the drive holds, not here. */
   onDrive: ReadonlySet<string>;
   maps: PortableMapChoice[];
   onChange: (maps: PortableMapChoice[]) => void;
@@ -82,11 +92,13 @@ export function MapsToGet({
 }) {
   const [typed, setTyped] = useState("");
   const check = useMutation({
-    mutationFn: (items: PortableMapChoice[]) => api.post<PortableMapSizes>("/api/portable/map-sizes", { items }),
+    mutationFn: (asked: { items: PortableMapChoice[]; names: PortableNamesChoice[] }) =>
+      api.post<PortableMapSizes>("/api/portable/map-sizes", asked),
     onSuccess: (answer) =>
       onSizes((current) => {
         const next = { ...current };
         for (const item of answer.items) if (item.sizeBytes !== null) next[mapChoiceKey(item)] = item.sizeBytes;
+        for (const item of answer.names) if (item.sizeBytes !== null) next[namesChoiceKey(item)] = item.sizeBytes;
         return next;
       }),
   });
@@ -128,19 +140,89 @@ export function MapsToGet({
 
   const getting = mapsToGet(maps, onDrive);
   const unsized = getting.filter((choice) => sizeOf(sizes, choice) === null);
+  const namesUnsized = namesToGet(names, onDrive).filter((choice) => sizes[namesChoiceKey(choice)] === undefined);
+  const listOf = (dataset: string) => offeredNames.find((list) => list.dataset === dataset);
   const hosts = [
-    ...new Set(unsized.map((choice) => (choice.part === "map" ? offered.sources.map : (offered.sources.terrain ?? offered.sources.map)))),
+    ...new Set([
+      ...unsized.map((choice) => (choice.part === "map" ? offered.sources.map : (offered.sources.terrain ?? offered.sources.map))),
+      ...namesUnsized.flatMap((choice) => listOf(choice.dataset)?.host ?? []),
+    ]),
   ];
   const nameOf = (choice: Pick<PortableMapChoice, "regionId" | "part">) =>
     portableMapTitle(byId.get(choice.regionId)?.name ?? choice.regionId, choice.part);
   // What the source could not say last time, of what is still ticked and still without a size.
-  const unanswered = (check.data?.items ?? []).filter(
-    (item) => item.error && unsized.some((choice) => mapChoiceKey(choice) === mapChoiceKey(item)),
-  );
+  const unanswered = [
+    ...(check.data?.items ?? [])
+      .filter((item) => item.error && unsized.some((choice) => mapChoiceKey(choice) === mapChoiceKey(item)))
+      .map((item) => ({ key: mapChoiceKey(item), name: nameOf(item), error: item.error, map: true })),
+    ...(check.data?.names ?? [])
+      .filter((item) => item.error && namesUnsized.some((choice) => choice.dataset === item.dataset))
+      .map((item) => ({
+        key: namesChoiceKey(item),
+        name: portableNamesTitle(listOf(item.dataset)?.name ?? item.dataset),
+        error: item.error,
+        map: false,
+      })),
+  ];
   const hillsToGet = getting.filter((choice) => choice.part === "terrain");
   const hillsBytes = hillsToGet.reduce((sum, choice) => sum + (sizeOf(sizes, choice) ?? 0), 0);
 
-  if (areas.length === 0 && getting.length === 0) return null;
+  const namesPart = <NamesToGet offered={offeredNames} onDrive={onDrive} names={names} onChange={onNamesChange} sizes={sizes} />;
+  const asked = unsized.length + namesUnsized.length;
+  const checking =
+    asked > 0 ? (
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button
+          size="sm"
+          loading={check.isPending}
+          onClick={() =>
+            check.mutate({
+              items: unsized.map(({ regionId, part }) => ({ regionId, part })),
+              names: namesUnsized.map(({ dataset }) => ({ dataset })),
+            })
+          }
+        >
+          Check size
+        </Button>
+        <p className="min-w-[min(16rem,100%)] flex-1 text-small text-ink-muted">
+          {namesUnsized.length === 0
+            ? hosts.length === 1
+              ? `Asks the map source (${hosts[0]}) how large it is. Nothing is downloaded yet.`
+              : `Asks the map sources (${hosts.join(" and ")}) how large each is. Nothing is downloaded yet.`
+            : `Asks ${hosts.join(" and ")} how large ${asked === 1 ? "it" : "each"} is. Nothing is downloaded yet.`}
+        </p>
+      </div>
+    ) : null;
+  const answers = check.isError ? (
+    <Notice tone="danger" icon={<CircleAlert />} title="The sizes could not be checked" className="mt-2">
+      {errorMessage(check.error)}
+    </Notice>
+  ) : unanswered.length > 0 ? (
+    <Notice
+      tone="danger"
+      icon={<CircleAlert />}
+      title={`The size of ${plural(unanswered.length, unanswered.every((item) => item.map) ? "map" : "item")} could not be checked`}
+      className="mt-2"
+    >
+      <ul>
+        {unanswered.map((item) => (
+          <li key={item.key}>
+            {item.name}: {item.error}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1">Press Check size to ask again, or untick what cannot be sized.</p>
+    </Notice>
+  ) : null;
+
+  if (areas.length === 0 && getting.length === 0)
+    return (
+      <>
+        {namesPart}
+        {checking}
+        {answers}
+      </>
+    );
   return (
     <div className="mt-4" data-testid="fetch-maps">
       <p className="text-small font-medium text-ink">Maps</p>
@@ -201,43 +283,9 @@ export function MapsToGet({
         </ul>
       ) : null}
 
-      {unsized.length > 0 ? (
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Button
-            size="sm"
-            loading={check.isPending}
-            onClick={() => check.mutate(unsized.map(({ regionId, part }) => ({ regionId, part })))}
-          >
-            Check size
-          </Button>
-          <p className="min-w-[min(16rem,100%)] flex-1 text-small text-ink-muted">
-            {hosts.length === 1
-              ? `Asks the map source (${hosts[0]}) how large it is. Nothing is downloaded yet.`
-              : `Asks the map sources (${hosts.join(" and ")}) how large each is. Nothing is downloaded yet.`}
-          </p>
-        </div>
-      ) : null}
-      {check.isError ? (
-        <Notice tone="danger" icon={<CircleAlert />} title="The sizes could not be checked" className="mt-2">
-          {errorMessage(check.error)}
-        </Notice>
-      ) : unanswered.length > 0 ? (
-        <Notice
-          tone="danger"
-          icon={<CircleAlert />}
-          title={`The size of ${plural(unanswered.length, "map")} could not be checked`}
-          className="mt-2"
-        >
-          <ul>
-            {unanswered.map((item) => (
-              <li key={mapChoiceKey(item)}>
-                {nameOf(item)}: {item.error}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1">Press Check size to ask again, or untick what cannot be sized.</p>
-        </Notice>
-      ) : null}
+      {namesPart}
+      {checking}
+      {answers}
     </div>
   );
 }

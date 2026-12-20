@@ -76,6 +76,7 @@ function serve({ hold = false }: { hold?: boolean } = {}) {
           return json({
             groups: [],
             maps: { sources: { map: "build.protomaps.com", terrain: null }, groups: [] },
+            names: [],
             notOffered: [],
             unavailable: 0,
           });

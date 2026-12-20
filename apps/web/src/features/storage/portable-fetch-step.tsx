@@ -13,7 +13,9 @@ import {
   type PortableFetchableEntry,
   type PortableInspection,
   type PortableMapChoice,
+  type PortableNamesChoice,
   portableMapTitle,
+  portableNamesTitle,
 } from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
@@ -24,6 +26,7 @@ import { api, errorMessage } from "@/lib/api";
 import { formatNumber, plural } from "@/lib/utils";
 import { CheckRow } from "./parts";
 import { type MapSizes, MapsToGet, mapChoiceKey, mapsToGet } from "./portable-map-step";
+import { namesChoiceKey, namesToGet } from "./portable-names-step";
 
 /** A size as Explore says it: "about" for the catalogue's estimate, and plainly when nobody knows. */
 export function sizeWords(entry: { sizeBytes: number | null; sizeIsEstimate: boolean }): string {
@@ -76,9 +79,11 @@ export function useDriveFetched(targetPath: string | undefined) {
   });
 }
 
-/** The parts of map areas an earlier write got for a drive, by `mapChoiceKey`. */
+/** The parts of map areas an earlier write got for a drive, by `mapChoiceKey`, and the lists of place names, by `namesChoiceKey`. */
 export function mapsOnDrive(inspection: PortableInspection | undefined): Set<string> {
-  return new Set((inspection?.fetched ?? []).flatMap((item) => (item.map ? [mapChoiceKey(item.map)] : [])));
+  return new Set(
+    (inspection?.fetched ?? []).flatMap((item) => (item.map ? [mapChoiceKey(item.map)] : item.names ? [namesChoiceKey(item.names)] : [])),
+  );
 }
 
 /** What to say when nothing is left to offer, and why. */
@@ -101,6 +106,8 @@ export function FetchStep({
   onMapsChange,
   mapSizes,
   onMapSizes,
+  names,
+  onNamesChange,
   earlierLeftOut,
   onLeaveEarlierOut,
 }: {
@@ -110,7 +117,10 @@ export function FetchStep({
   /** The maps, and hills and heights, ticked: those to get and those an earlier write got that are kept. */
   maps: PortableMapChoice[];
   onMapsChange: (maps: PortableMapChoice[]) => void;
-  /** What the map source said each is, since Check size was pressed. */
+  /** The lists of place names ticked: those to get and those an earlier write got that are kept. */
+  names: PortableNamesChoice[];
+  onNamesChange: (names: PortableNamesChoice[]) => void;
+  /** What its source said each map and list of place names is, since Check size was pressed. */
   mapSizes: MapSizes;
   onMapSizes: (update: (current: MapSizes) => MapSizes) => void;
   /** The person chose to go on although what the drive holds could not be read. */
@@ -142,6 +152,13 @@ export function FetchStep({
     sizeBytes: mapSizes[mapChoiceKey(choice)] ?? null,
     sizeIsEstimate: true,
   }));
+  const listNames = new Map((fetchable.data?.names ?? []).map((list) => [list.dataset, list.name]));
+  const namesGot = namesToGet(names, heldMaps).map((choice) => ({
+    name: portableNamesTitle(listNames.get(choice.dataset) ?? choice.dataset),
+    sizeBytes: mapSizes[namesChoiceKey(choice)] ?? null,
+    sizeIsEstimate: true,
+  }));
+  mapsGot.push(...namesGot);
   const getting = [...toGet, ...mapsGot];
   const fat32 = fat32Words(
     // A map without its size is asked about before the step is left, so it is not said twice here.
@@ -149,8 +166,17 @@ export function FetchStep({
     false,
   );
   const isKept = (item: PortableInspection["fetched"][number]) =>
-    item.map ? maps.some((choice) => mapChoiceKey(choice) === mapChoiceKey(item.map!)) : chosen.includes(item.entryId);
+    item.map
+      ? maps.some((choice) => mapChoiceKey(choice) === mapChoiceKey(item.map!))
+      : item.names
+        ? names.some((choice) => choice.dataset === item.names!.dataset)
+        : chosen.includes(item.entryId);
   const keep = (item: PortableInspection["fetched"][number], on: boolean) => {
+    if (item.names) {
+      const list = item.names;
+      const rest = names.filter((choice) => choice.dataset !== list.dataset);
+      return onNamesChange(on ? [...rest, list] : rest);
+    }
     const map = item.map;
     if (!map) return toggle(item.entryId, on);
     const rest = maps.filter((choice) => mapChoiceKey(choice) !== mapChoiceKey(map));
@@ -240,6 +266,9 @@ export function FetchStep({
             onChange={onMapsChange}
             sizes={mapSizes}
             onSizes={onMapSizes}
+            offeredNames={fetchable.data.names}
+            names={names}
+            onNamesChange={onNamesChange}
           />
 
           {groups.length === 0 ? (
@@ -273,7 +302,8 @@ export function FetchStep({
           </p>
           {mapsGot.some((map) => map.sizeBytes === null) ? (
             <p className="mt-2 text-small text-ink" data-testid="fetch-maps-unsized">
-              Press Check size under Maps before going on: the drive’s free space is checked against what the maps take.
+              Press Check size under Maps before going on: the drive’s free space is checked against what{" "}
+              {namesGot.some((list) => list.sizeBytes === null) ? "these" : "the maps"} take.
             </p>
           ) : null}
           {fat32.map((line) => (

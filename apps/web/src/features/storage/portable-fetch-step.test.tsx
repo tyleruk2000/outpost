@@ -47,6 +47,7 @@ const catalogue = (change: Partial<PortableFetchable> = {}): PortableFetchable =
     },
   ],
   maps: { sources: { map: "build.protomaps.com", terrain: null }, groups: [] },
+  names: [],
   notOffered: ["Place names are not offered."],
   unavailable: 0,
   ...change,
@@ -87,6 +88,8 @@ function Harness({ targetPath = "/storage/usb/Outpost", initial = [] }: { target
       onMapsChange={() => {}}
       mapSizes={{}}
       onMapSizes={() => {}}
+      names={[]}
+      onNamesChange={() => {}}
       earlierLeftOut={leftOut}
       onLeaveEarlierOut={() => setLeftOut(true)}
     />

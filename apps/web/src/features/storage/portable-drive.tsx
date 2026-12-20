@@ -12,6 +12,7 @@ import {
   type PortableFetchable,
   type PortableFetchOutcome,
   type PortableMapChoice,
+  type PortableNamesChoice,
   type PortablePlan,
   type PortablePlatform,
   type PortableRequest,
@@ -35,6 +36,7 @@ import { FolderPicker, type PickedFolder } from "./folder-picker";
 import { CheckRow, dialogColumn, phoneSheet, phoneSheetFooter, SwitchRow } from "./parts";
 import { FetchStep, fat32Words, mapsOnDrive, totalWords, useDriveFetched } from "./portable-fetch-step";
 import { type MapSizes, mapChoiceKey, mapsToGet } from "./portable-map-step";
+import { namesChoiceKey, namesToGet } from "./portable-names-step";
 
 const steps = ["Where", "What to take", "Also get for this drive", "Check and write"] as const;
 const CHECK = steps.length - 1;
@@ -223,6 +225,8 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
   const [fetchEntryIds, setFetchEntryIds] = useState<string[]>([]);
   /** Maps, and hills and heights, of ready-made areas not held here, to cut from the map source straight onto the drive. */
   const [fetchMaps, setFetchMaps] = useState<PortableMapChoice[]>([]);
+  /** Lists of place names not held here, to download onto the drive and read into its own database. */
+  const [fetchNames, setFetchNames] = useState<PortableNamesChoice[]>([]);
   /** What the map source said each of them is, when Check size was pressed: the same whichever drive is chosen. */
   const [mapSizes, setMapSizes] = useState<MapSizes>({});
   /** The drive whose earlier fetches have been ticked: once for each drive, and after that the person decides. */
@@ -234,6 +238,7 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
   useEffect(() => {
     setFetchEntryIds([]);
     setFetchMaps([]);
+    setFetchNames([]);
     setTickedFor(undefined);
     setEarlierLeftOut(false);
   }, [folder.path]);
@@ -263,7 +268,11 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
     if (!fetchedBefore.data || !folder.path || tickedFor === folder.path) return;
     setTickedFor(folder.path);
     // A map is named by its area, not by an entry of the catalogue.
-    const earlier = fetchedBefore.data.fetched.filter((item) => !item.map).map((item) => item.entryId);
+    const earlier = fetchedBefore.data.fetched.filter((item) => !item.map && !item.names).map((item) => item.entryId);
+    const earlierNames = fetchedBefore.data.fetched.flatMap((item) => (item.names ? [item.names] : []));
+    if (earlierNames.length > 0) {
+      setFetchNames((list) => [...list, ...earlierNames.filter((names) => !list.some((choice) => choice.dataset === names.dataset))]);
+    }
     if (earlier.length > 0) setFetchEntryIds((list) => [...new Set([...list, ...earlier])]);
     const earlierMaps = fetchedBefore.data.fetched.flatMap((item) => (item.map ? [item.map] : []));
     if (earlierMaps.length > 0) {
@@ -283,7 +292,17 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
     [fetchMaps, heldMaps, mapSizes],
   );
   // The plan checks the drive's room against those sizes, so the step is not left before each is known.
-  const mapsUnsized = mapsToGet(fetchMaps, heldMaps).some((choice) => mapSizes[mapChoiceKey(choice)] === undefined);
+  const namesRequested = useMemo<PortableNamesChoice[]>(
+    () =>
+      fetchNames.map((choice) => {
+        const size = heldMaps.has(namesChoiceKey(choice)) ? undefined : mapSizes[namesChoiceKey(choice)];
+        return size === undefined ? { dataset: choice.dataset } : { dataset: choice.dataset, sizeBytes: size };
+      }),
+    [fetchNames, heldMaps, mapSizes],
+  );
+  const mapsUnsized =
+    mapsToGet(fetchMaps, heldMaps).some((choice) => mapSizes[mapChoiceKey(choice)] === undefined) ||
+    namesToGet(fetchNames, heldMaps).some((choice) => mapSizes[namesChoiceKey(choice)] === undefined);
   const referenceToGet = new Set([
     ...(fetchable.data?.groups ?? []).flatMap((group) =>
       group.entries.filter((entry) => entry.kind === "reference").map((entry) => entry.id),
@@ -304,6 +323,7 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
       replaceExisting,
       fetchEntryIds,
       fetchMaps: mapsRequested,
+      fetchNames: namesRequested,
       ...(removeEarlier === undefined ? {} : { earlierCopy: removeEarlier ? ("remove" as const) : ("keep" as const) }),
     }),
     [
@@ -317,6 +337,7 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
       removeEarlier,
       fetchEntryIds,
       mapsRequested,
+      namesRequested,
     ],
   );
 
@@ -532,6 +553,8 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
             onMapsChange={setFetchMaps}
             mapSizes={mapSizes}
             onMapSizes={setMapSizes}
+            names={fetchNames}
+            onNamesChange={setFetchNames}
             earlierLeftOut={earlierLeftOut}
             onLeaveEarlierOut={() => setEarlierLeftOut(true)}
           />
