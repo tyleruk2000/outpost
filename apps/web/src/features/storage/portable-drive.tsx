@@ -37,6 +37,7 @@ import { CheckRow, dialogColumn, phoneSheet, phoneSheetFooter, SwitchRow } from 
 import { FetchStep, fat32Words, mapsOnDrive, totalWords, useDriveFetched } from "./portable-fetch-step";
 import { type MapSizes, mapChoiceKey, mapsToGet } from "./portable-map-step";
 import { namesChoiceKey, namesToGet } from "./portable-names-step";
+import { RoutesToTake } from "./portable-roads-step";
 
 const steps = ["Where", "What to take", "Also get for this drive", "Check and write"] as const;
 const CHECK = steps.length - 1;
@@ -221,6 +222,8 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
   const [allDocuments, setAllDocuments] = useState(true);
   const [takeContacts, setTakeContacts] = useState(true);
   const [collectionIds, setCollectionIds] = useState<string[]>([]);
+  /** Routes held here to take: the road networks ticked. */
+  const [roadNetworkIds, setRoadNetworkIds] = useState<string[]>([]);
   /** Catalogue items not held here, to download straight onto the drive. */
   const [fetchEntryIds, setFetchEntryIds] = useState<string[]>([]);
   /** Maps, and hills and heights, of ready-made areas not held here, to cut from the map source straight onto the drive. */
@@ -317,6 +320,7 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
       targetPath: folder.path ?? "",
       platforms,
       collectionIds,
+      roadNetworkIds,
       documents: allDocuments ? "all" : "none",
       contacts: takeContacts ? "all" : "none",
       reader: takesReference,
@@ -330,6 +334,7 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
       folder.path,
       platforms,
       collectionIds,
+      roadNetworkIds,
       allDocuments,
       takeContacts,
       takesReference,
@@ -540,6 +545,7 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
                   </ul>
                 </>
               )}
+              <RoutesToTake chosen={roadNetworkIds} onChange={setRoadNetworkIds} />
             </fieldset>
           </>
         ) : null}
@@ -592,6 +598,12 @@ export function Wizard({ status, onClose, startAt }: { status: PortableStatus; o
                       : `${data.collections.length}, ${formatBytes(data.collections.reduce((sum, item) => sum + item.bytes, 0))}`
                   }
                 />
+                {data.roads.length > 0 ? (
+                  <Fact
+                    label="Routes"
+                    value={`${data.roads.map((network) => network.name).join(", ")}, ${formatBytes(data.roads.reduce((sum, network) => sum + network.bytes, 0))}`}
+                  />
+                ) : null}
                 {data.fetch.length > 0 ? <Fact label="Also get for this drive" value={fetchSummary(data)} /> : null}
                 {data.reader.length > 0 ? (
                   <Fact
