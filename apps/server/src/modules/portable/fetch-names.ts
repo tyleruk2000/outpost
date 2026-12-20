@@ -27,14 +27,23 @@
  * zip is held to the size and SHA-256 noted when it was downloaded before it is read: a file changed on the drive
  * since is not read, and is said.
  *
+ * Great Britain's list from Ordnance Survey. OS Open Names differs in what is asked and what is checked, as it does
+ * at home: OS's Downloads API is asked for the current edition, its size and its MD5 on Check size and again at
+ * Write (`maps/os-names/source.ts`), the download is held to api.os.uk and OS's file store at every hop, the zip
+ * must match that MD5 before it is read through, and a partial file of an earlier edition is let go (the address is
+ * the same from one edition to the next). Streets and numbered roads are read, as home reads them unless unticked.
+ *
  * Each list is read in one transaction of the staged database: read whole, or not at all. One that cannot be read
  * leaves the drive's library index without it, is named with the reason, and the drive is finished from the rest.
  */
-import { PORTABLE_NAMES_DATABASE_FACTOR, type PortableNamesSource } from "@outpost/shared";
+import { OS_NAMES_DATASET, PORTABLE_NAMES_DATABASE_FACTOR, type PortableNamesSource } from "@outpost/shared";
 import Database from "better-sqlite3";
 import { hashFile } from "../../core/hashing.ts";
 import { newId } from "../../core/ids.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
+import { OS_NAMES_LICENCE } from "../maps/os-names/credit.ts";
+import { md5File, osNamesDescription, osNamesFileName, osNamesTitle, readOsNames } from "../maps/os-names/index.ts";
+import type { OsNamesOffer } from "../maps/os-names/source.ts";
 import { GEONAMES_DATASET, geonamesDescription, geonamesTitle, readGeoNames } from "../maps/places.ts";
 import { ATTRIBUTIONS } from "../maps/source.ts";
 import { type FetchedItem, type FetchFileOptions, fetchFile, freeBytesOf, regularFileIn } from "./fetch.ts";
@@ -47,9 +56,10 @@ export const NAMES_FOLDER = "collections/places" as const;
 
 /**
  * The room a list's rows may take in the drive's database, for the check of the drive's free space before anything
- * is downloaded: so many times the size of the zip. Worked out, not measured against GeoNames' own files: a line of
- * a dump is about 160 bytes and packs to about a third; a row kept, with its share of the full-text index, takes
- * 300 to 400.
+ * is downloaded: so many times the size of the zip. For GeoNames worked out, not measured against its own files: a
+ * line of a dump is about 160 bytes and packs to about a third; a row kept, with its share of the full-text index,
+ * takes 300 to 400. OS Open Names was measured at home (docs/map-places.md): 103 MB to download, 519 MB in the
+ * database with its streets, five times.
  */
 export const NAMES_DATABASE_FACTOR = PORTABLE_NAMES_DATABASE_FACTOR;
 /** The same, for the check made just before a list is read, when the zip says what it unpacks to. */
@@ -59,12 +69,12 @@ const READ_RESERVE_BYTES = 16 * 1024 * 1024;
 /** One list of place names to get for a drive. */
 export interface NamesToFetch {
   key: string;
-  /** GeoNames' own name for the list: "cities500", or a country's two letters. */
+  /** GeoNames' own name for the list ("cities500", or a country's two letters), or "os-open-names". */
   dataset: string;
   source: PortableNamesSource;
   /** As the wizard, the plan and the task name it: "Place names: France". */
   name: string;
-  /** Where it is downloaded from. */
+  /** Where it is downloaded from. For OS Open Names, the API asked for the address (`offer` gives the address itself). */
   url: string;
   /** What its publisher said it is when asked (Check size); the download itself says exactly. */
   sizeBytes: number | null;
@@ -75,22 +85,31 @@ interface Inspected {
   count: number;
   countries: string[];
   unpackedBytes: number;
+  /** OS Open Names: its attribution statement, and how many of each kind were kept. */
+  statement?: string;
+  kept?: unknown;
 }
 
 /** A zip of place names on the drive, read through by the reader without writing anywhere. */
-async function inspect(names: NamesToFetch, file: string, signal: AbortSignal): Promise<Inspected> {
+async function inspect(names: NamesToFetch, offer: OsNamesOffer | undefined, file: string, signal: AbortSignal): Promise<Inspected> {
   let unpackedBytes = 0;
+  const shared = {
+    filePath: file,
+    owner: names.key,
+    signal,
+    progress: (_read: number, total: number) => {
+      unpackedBytes = total;
+    },
+  };
   try {
-    const read = await readGeoNames(null, {
-      filePath: file,
-      dataset: names.dataset,
-      owner: names.key,
-      signal,
-      progress: (_read, total) => {
-        unpackedBytes = total;
-      },
-    });
-    return { ...read, unpackedBytes };
+    if (offer) {
+      if ((await md5File(file, signal)) !== offer.md5) {
+        throw new PermanentJobError("It does not match the checksum Ordnance Survey publishes for it.");
+      }
+      const read = await readOsNames(null, { ...shared, edition: offer.edition, roads: true });
+      return { count: read.count, countries: ["GB"], unpackedBytes, statement: read.statement, kept: read.kept };
+    }
+    return { ...(await readGeoNames(null, { ...shared, dataset: names.dataset })), unpackedBytes };
   } catch (error) {
     if (signal.aborted) throw error;
     // Not a zip, or no places in it: trying again will not make it one.
@@ -99,53 +118,93 @@ async function inspect(names: NamesToFetch, file: string, signal: AbortSignal): 
   }
 }
 
-export interface FetchNamesOptions extends Omit<FetchFileOptions, "what" | "resolve"> {
+export interface FetchNamesOptions extends Omit<FetchFileOptions, "what" | "resolve" | "allowedHosts" | "everyHop"> {
   names: NamesToFetch;
+  /**
+   * For OS Open Names: what Ordnance Survey offers now, asked because the person pressed Write. Its address, size,
+   * checksum and hosts are the ones used; nothing of them is taken from the drive or from the request.
+   */
+  offer?: OsNamesOffer;
 }
 
 /** Downloads one list of place names onto the drive, continuing a partial file left there, and returns its record. */
 export function fetchNamesOne(options: FetchNamesOptions): Promise<FetchedItem> {
-  const { names } = options;
+  const { names, offer } = options;
   const day = new Date().toISOString().slice(0, 10);
+  if (names.source === "os" && !offer) throw new Error("OS Open Names needs what Ordnance Survey offers now");
   return fetchFile({
     ...options,
-    // The address is Outpost's own for the list, and its size the one its publisher gave on Check size: nothing more
-    // is asked before the download itself.
-    resolve: async () => ({
-      url: names.url,
-      fileName: `${names.dataset}.zip`,
-      ...(names.sizeBytes !== null ? { sizeBytes: names.sizeBytes, sizeExact: false } : {}),
-      version: day,
-    }),
+    // GeoNames: the first request to its host, as at home. Ordnance Survey: its API and its file store, at every hop.
+    allowedHosts: offer ? offer.hosts : [new URL(names.url).hostname],
+    everyHop: offer !== undefined,
+    resolve: async () =>
+      offer
+        ? {
+            url: offer.url,
+            fileName: osNamesFileName(offer.edition, true),
+            sizeBytes: offer.sizeBytes,
+            sizeExact: true,
+            version: offer.edition,
+          }
+        : {
+            // The address is Outpost's own for the list, and its size the one GeoNames gave on Check size: nothing
+            // more is asked before the download itself.
+            url: names.url,
+            fileName: `${names.dataset}.zip`,
+            ...(names.sizeBytes !== null ? { sizeBytes: names.sizeBytes, sizeExact: false } : {}),
+            version: day,
+          },
     what: {
       key: names.key,
       name: names.name,
       folder: NAMES_FOLDER,
-      inspect: (file, signal) => inspect(names, file, signal),
+      ...(offer ? { edition: () => offer.edition } : {}),
+      inspect: (file, signal) => inspect(names, offer, file, signal),
       item(_resolution, relPath, sizeBytes, sha256, inspected): FetchedItem {
         const found = inspected as Inspected;
-        return {
+        const shared = {
           id: newId(),
           entryId: names.key,
-          kind: "places",
+          kind: "places" as const,
           relPath,
           sizeBytes,
           sha256,
-          // Named and described as home names the same download, so the drive's Offline maps reads as home's would.
-          title: geonamesTitle(names.dataset),
-          description: geonamesDescription(found.count),
           category: "Maps",
           language: null,
+        };
+        const places = { countries: found.countries, count: found.count };
+        // Named and described as home names the same download, so the drive's Offline maps reads as home's would.
+        if (offer) {
+          return {
+            ...shared,
+            title: osNamesTitle(offer.edition),
+            description: osNamesDescription(found.count, offer.edition),
+            publisher: "Ordnance Survey",
+            license: OS_NAMES_LICENCE,
+            attribution: found.statement ?? null,
+            version: offer.edition,
+            meta: {
+              places,
+              dataset: OS_NAMES_DATASET,
+              edition: offer.edition,
+              roads: true,
+              statement: found.statement,
+              kept: found.kept,
+              unpackedBytes: found.unpackedBytes,
+              fetchedForDrive: true,
+            },
+            fetchedAt: Date.now(),
+          };
+        }
+        return {
+          ...shared,
+          title: geonamesTitle(names.dataset),
+          description: geonamesDescription(found.count),
           publisher: ATTRIBUTIONS.places.name,
           license: ATTRIBUTIONS.places.license,
           attribution: ATTRIBUTIONS.places.html,
           version: day,
-          meta: {
-            places: { countries: found.countries, count: found.count },
-            dataset: names.dataset,
-            unpackedBytes: found.unpackedBytes,
-            fetchedForDrive: true,
-          },
+          meta: { places, dataset: names.dataset, unpackedBytes: found.unpackedBytes, fetchedForDrive: true },
           fetchedAt: Date.now(),
         };
       },
@@ -157,6 +216,7 @@ export function fetchNamesOne(options: FetchNamesOptions): Promise<FetchedItem> 
 export function datasetOf(item: Pick<FetchedItem, "kind" | "entryId" | "meta">): string | null {
   const dataset = item.meta.dataset;
   if (item.kind !== "places" || typeof dataset !== "string" || item.entryId !== namesKey(dataset)) return null;
+  if (dataset === OS_NAMES_DATASET) return /^\d{4}-\d{2}$/.test(String(item.meta.edition)) ? dataset : null;
   return GEONAMES_DATASET.test(dataset) ? dataset : null;
 }
 
@@ -220,23 +280,33 @@ export async function readNamesIntoDrive(options: ReadNamesOptions): Promise<Nam
         }
         db.exec("BEGIN IMMEDIATE");
         try {
-          const read = await readGeoNames(db, {
+          const shared = {
             filePath: found.file,
-            dataset,
             // Its rows belong to its record from the first: the staged database is nobody's until the drive is whole.
             owner: item.id,
             signal,
-            progress: (readBytes, total, count) =>
+            progress: (readBytes: number, total: number, count: number) =>
               options.progress(
                 `Reading ${name} into the drive’s database: ${count.toLocaleString("en-GB")} places${total > 0 ? `, ${Math.min(100, Math.round((readBytes / total) * 100))}%` : ""}`,
               ),
-          });
+          };
           // What this reader keeps of the file now, where that differs from what was noted when it was downloaded.
-          describe.run(
-            geonamesDescription(read.count),
-            JSON.stringify({ ...item.meta, places: { countries: read.countries, count: read.count } }),
-            item.id,
-          );
+          if (dataset === OS_NAMES_DATASET) {
+            const edition = String(item.meta.edition);
+            const read = await readOsNames(db, { ...shared, edition, roads: item.meta.roads !== false });
+            describe.run(
+              osNamesDescription(read.count, edition),
+              JSON.stringify({ ...item.meta, places: { countries: ["GB"], count: read.count }, kept: read.kept }),
+              item.id,
+            );
+          } else {
+            const read = await readGeoNames(db, { ...shared, dataset });
+            describe.run(
+              geonamesDescription(read.count),
+              JSON.stringify({ ...item.meta, places: { countries: read.countries, count: read.count } }),
+              item.id,
+            );
+          }
           db.exec("COMMIT");
         } catch (error) {
           if (db.inTransaction) db.exec("ROLLBACK");

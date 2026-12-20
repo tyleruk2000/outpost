@@ -454,6 +454,11 @@ export interface FileToFetch {
    * `PermanentJobError` when it is not what it should be (the partial then goes). What it returns is given to `item`.
    */
   inspect?(file: string, signal: AbortSignal): Promise<unknown>;
+  /**
+   * The edition of the file, where its address is the same from one edition to the next: a partial file of another
+   * edition is let go, not continued.
+   */
+  edition?(resolution: DownloadResolution): string;
   /** Its record for the drive's list, and so its row in the drive's database. */
   item(resolution: DownloadResolution, relPath: string, sizeBytes: number, sha256: string, inspected: unknown): FetchedItem;
 }
@@ -555,7 +560,12 @@ export async function fetchFile(options: FetchFileOptions): Promise<FetchedItem>
   const earlier = (await partialsOnDrive(library)).get(entry.id);
   let relPath: string;
   let state: PartialState;
-  const continuing = earlier !== undefined && earlier.state.url === resolution.url && earlier.state.sha256 === (resolution.sha256 ?? null);
+  const edition = options.what.edition?.(resolution);
+  const continuing =
+    earlier !== undefined &&
+    earlier.state.url === resolution.url &&
+    earlier.state.sha256 === (resolution.sha256 ?? null) &&
+    (edition === undefined || earlier.state.meta.edition === edition);
   if (earlier && continuing && earlier.bytes === 0 && (await entryExists(fileInLibrary(library, earlier.relPath)))) {
     // A write stopped after the file was put in place and before its note went: the file is taken as fetched when it
     // is a regular file of the size and checksum the note gives; otherwise the note is stale and goes, the file stays.
@@ -586,7 +596,7 @@ export async function fetchFile(options: FetchFileOptions): Promise<FetchedItem>
       sizeBytes: size,
       etag: null,
       lastModified: null,
-      meta: {},
+      meta: edition === undefined ? {} : { edition },
     };
   }
   /** `inspect`, where there is one: its refusal either thrown (`orThrow`), or told. */

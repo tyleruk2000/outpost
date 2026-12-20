@@ -21,6 +21,7 @@ import {
   fat32CannotHoldWords,
   fat32MayNotHoldWords,
   formatBytes,
+  OS_NAMES_DATASET,
   type PortableEarlierCopy,
   type PortableFetchable,
   type PortableFetchableNames,
@@ -55,6 +56,8 @@ import { type JobRun, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { RateLimiter } from "../../core/throttle.ts";
 import { type CollectionMeta, collections, documents } from "../../db/schema.ts";
 import { COUNTRIES } from "../layers/countries.ts";
+import { OS_NAMES_LICENCE } from "../maps/os-names/credit.ts";
+import { apiBase, fetchOffer } from "../maps/os-names/source.ts";
 import { ATTRIBUTIONS, hostOf } from "../maps/source.ts";
 import { isInsideRoots, SPACE_RESERVE_BYTES } from "../storage/service.ts";
 import { VERSION } from "../system/index.ts";
@@ -131,7 +134,9 @@ const mapChoiceSchema = z.object({
   part: z.enum(["map", "terrain"]),
 });
 
-const namesChoiceSchema = z.object({ dataset: z.string().regex(/^([A-Z]{2}|cities500)$/, "That is not a list of place names.") });
+const namesChoiceSchema = z.object({
+  dataset: z.string().regex(/^([A-Z]{2}|cities500|os-open-names)$/, "That is not a list of place names."),
+});
 
 const requestSchema = z.object({
   targetPath: z.string().min(1).max(1000),
@@ -449,6 +454,17 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       lists.set(dataset, { dataset, name, detail, source: "geonames", host: hostOf(url), world, url });
     };
     add("cities500", "Towns and cities of the world", "Every town of more than 500 people · GeoNames, CC BY 4.0", true);
+    // Great Britain's from Ordnance Survey: its Downloads API is asked for the edition, the size and the address.
+    const os = apiBase(config.osDownloadsUrl);
+    lists.set(OS_NAMES_DATASET, {
+      dataset: OS_NAMES_DATASET,
+      name: "Great Britain (OS Open Names)",
+      detail: "Every road, village, hill and postcode · Ordnance Survey, Open Government Licence",
+      source: "os",
+      host: hostOf(os),
+      world: false,
+      url: os,
+    });
     for (const country of COUNTRIES) {
       if (!/^[A-Z]{2}$/.test(country.code)) continue;
       add(country.code, country.name, "Towns, villages, hills, lakes and landmarks · GeoNames, CC BY 4.0", false);
@@ -837,7 +853,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
           sizeIsEstimate: !onDrive,
           alreadyOnDrive: onDrive,
           partialBytes: onDrive ? 0 : Math.min(partials.get(key)?.bytes ?? 0, bytes ?? 0),
-          license: ATTRIBUTIONS.places.license,
+          license: list.source === "os" ? OS_NAMES_LICENCE : ATTRIBUTIONS.places.license,
           licenseNote: null,
         });
       }
@@ -931,9 +947,16 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     }
     if (namesToFetch.length > 0) {
       const n = namesToFetch.length;
-      const hosts = [...new Set(namesToFetch.map((item) => hostOf(gathered.namesToFetch.get(item.entryId)!.url)))];
+      const sources = namesToFetch.map((item) => gathered.namesToFetch.get(item.entryId)!);
+      const hosts = [...new Set(sources.map((names) => hostOf(names.url)))];
+      const unchecked = sources.filter((names) => names.source === "geonames").length;
+      const checked = sources.length - unchecked;
       gathered.warnings.push(
-        `${n === 1 ? `“${namesToFetch[0]!.title}” is` : `The ${n} lists of place names to get for this drive are`} downloaded from ${hosts.join(" and ")} straight onto the drive while it is written, and not kept here. No checksum is published for ${n === 1 ? "it, so it" : "them, so each"} is checked against what was written to the drive and read through as place names before the drive lists it. This step needs a connection.`,
+        `${n === 1 ? `“${namesToFetch[0]!.title}” is` : `The ${n} lists of place names to get for this drive are`} downloaded from ${hosts.join(" and ")} straight onto the drive while it is written, and not kept here. ${
+          unchecked === 0
+            ? "Ordnance Survey’s is checked against the checksum it publishes."
+            : `GeoNames publishes no checksum${checked > 0 ? " (Ordnance Survey’s is checked against the one it publishes)" : ""}.`
+        } ${n === 1 ? "It is" : "Each is"} checked against what was written to the drive and read through as place names before the drive lists it. This step needs a connection.`,
       );
     }
     if (names.length > 0) {
@@ -1240,7 +1263,13 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
       const names = gathered.namesToFetch.get(item.entryId);
       try {
         const fetched = names
-          ? await fetchNamesOne({ ...shared, names, client: client(), allowedHosts: [hostOf(names.url)] })
+          ? await fetchNamesOne({
+              ...shared,
+              names,
+              client: client(),
+              // Ordnance Survey is asked what it offers now, because the person pressed Write.
+              ...(names.source === "os" ? { offer: await fetchOffer(client(), { base: config.osDownloadsUrl, signal }) } : {}),
+            })
           : map
             ? await fetchMapOne({
                 ...shared,
@@ -1595,6 +1624,12 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
         continue;
       }
       try {
+        if (list.source === "os") {
+          // Ordnance Survey's Downloads API says the current edition's size; nothing of the file is asked for.
+          const offer = await fetchOffer(client(), { base: config.osDownloadsUrl, signal: ctx.stopping });
+          names.push({ dataset, sizeBytes: offer.sizeBytes, error: null });
+          continue;
+        }
         const { response } = await client().fetch(list.url, { method: "HEAD", allowedHosts: [list.host], signal: ctx.stopping });
         await response.body?.cancel().catch(() => undefined);
         const length = Number(response.headers.get("content-length"));

@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { readGeoNames } from "../src/modules/maps/places.ts";
 import { cachePath } from "../src/modules/portable/runtimes.ts";
 import { type FileServer, startFileServer } from "./fixtures/downloads/file-server.ts";
+import { createOsNamesStandIn, type OsNamesStandIn } from "./fixtures/maps/os-names-sample.ts";
 import { buildZip, geonamesLine } from "./fixtures/maps/zip.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
@@ -60,6 +61,7 @@ function bundle(): string {
 interface Made {
   app: TestApp;
   geonames: FileServer;
+  os: OsNamesStandIn;
   drive: string;
 }
 
@@ -69,7 +71,14 @@ async function setup(): Promise<Made> {
   geonames.routes.set("/FR.zip", { body: FRANCE });
   geonames.routes.set("/cities500.zip", { body: WORLD });
   geonames.routes.set("/DE.zip", { body: GERMANY });
-  const app = await createTestApp({ OUTPOST_APP_DIR: bundle(), OUTPOST_GEONAMES_URL: `${geonames.origin}/` });
+  const os = createOsNamesStandIn();
+  await os.listen();
+  cleanups.push(() => os.close());
+  const app = await createTestApp({
+    OUTPOST_APP_DIR: bundle(),
+    OUTPOST_GEONAMES_URL: `${geonames.origin}/`,
+    OUTPOST_OS_DOWNLOADS_URL: os.base,
+  });
   cleanups.push(() => app.close());
   const runtime = cachePath(app.ctx.config.dataDir, process.version, "linux-x64");
   fs.mkdirSync(path.dirname(runtime), { recursive: true });
@@ -82,7 +91,7 @@ async function setup(): Promise<Made> {
   geonames.requests.length = 0;
   const drive = path.join(app.dir, "storage", "usb", "Outpost");
   fs.mkdirSync(path.dirname(drive), { recursive: true });
-  return { app, geonames, drive };
+  return { app, geonames, os, drive };
 }
 
 const request = (drive: string, fetchNames: Array<Record<string, unknown>>, extra: Record<string, unknown> = {}) => ({
@@ -498,5 +507,151 @@ describe("getting place names for a drive", () => {
     expect(geonames.requests).toEqual([]);
     // Copied with its rows, as a list held at home always was.
     expect(placesOf(drive)).toEqual(["Garmisch-Partenkirchen"]);
+  });
+});
+
+const OS = { dataset: "os-open-names" };
+const OS_FILE = "os-open-names-2026-10.zip";
+const fileRequests = (os: OsNamesStandIn) => os.requests.filter((seen) => seen.includes("/os-files/"));
+
+describe("getting OS Open Names for a drive", () => {
+  it("asks Ordnance Survey only on Check size and on Write, and reads the edition into the drive's database alone", async () => {
+    const { app, os, drive } = await setup();
+    const offered = (await app.api("GET", "/api/portable/fetchable")).body.names.find(
+      (list: { dataset: string }) => list.dataset === OS.dataset,
+    );
+    expect(offered).toEqual({
+      dataset: "os-open-names",
+      name: "Great Britain (OS Open Names)",
+      detail: "Every road, village, hill and postcode · Ordnance Survey, Open Government Licence",
+      source: "os",
+      host: "127.0.0.1",
+      world: false,
+    });
+    expect(os.requests).toEqual([]);
+    const before = homeState(app);
+
+    const sizes = await sized(app, [OS.dataset]);
+    expect(sizes).toEqual([{ dataset: "os-open-names", sizeBytes: os.zip.length }]);
+    // The product's details and its list of downloads: nothing of the file.
+    expect(os.requests).toEqual(["GET /os-downloads/products/OpenNames", "GET /os-downloads/products/OpenNames/downloads"]);
+    const plan = (await app.api("POST", "/api/portable/plan", request(drive, sizes))).body;
+    expect(plan.problems).toEqual([]);
+    expect(plan.fetch).toEqual([
+      expect.objectContaining({ entryId: "names:os-open-names", title: "Place names: Great Britain (OS Open Names)", kind: "places" }),
+    ]);
+    expect(plan.warnings.join(" ")).toMatch(/Ordnance Survey’s is checked against the checksum it publishes\./);
+    expect(os.requests).toHaveLength(2);
+
+    const job = await build(app, request(drive, sizes));
+    expect(job.state, job.error).toBe("succeeded");
+    expect(job.result.fetched).toEqual([
+      { entryId: "names:os-open-names", title: "Place names: Great Britain (OS Open Names)", state: "fetched", bytes: os.zip.length },
+    ]);
+    expect(fs.readdirSync(namesOnDrive(drive))).toEqual([OS_FILE]);
+    expect(fs.readFileSync(path.join(namesOnDrive(drive), OS_FILE)).equals(os.zip)).toBe(true);
+
+    readDrive(drive, (db) => {
+      const row = db
+        .prepare("SELECT id, title, description, publisher, attribution, version, rel_path AS rel, meta FROM collections")
+        .get() as Record<string, string>;
+      expect(row).toMatchObject({
+        title: "Place names for Great Britain (OS Open Names, October 2026)",
+        publisher: "Ordnance Survey",
+        version: "2026-10",
+        rel: `collections/places/${OS_FILE}`,
+      });
+      expect(row.attribution).toMatch(/Contains OS data © Crown copyright and database right/i);
+      const meta = JSON.parse(row.meta!);
+      expect(meta).toMatchObject({ dataset: "os-open-names", edition: "2026-10", roads: true, places: { countries: ["GB"] } });
+      const count = (db.prepare("SELECT count(*) AS n FROM places WHERE collection_id = ?").get(row.id) as { n: number }).n;
+      expect(count).toBe(meta.places.count);
+      expect(row.description).toBe(`${count} places, roads and postcodes in Great Britain, October 2026 edition`);
+      expect((db.prepare("SELECT count(*) AS n FROM places").get() as { n: number }).n).toBe(count);
+      expect(db.pragma("integrity_check", { simple: true })).toBe("ok");
+    });
+    // Home: exactly as it was.
+    expect(homeState(app)).toEqual(before);
+
+    // And the drive's own Outpost finds a postcode and a village with it, and lists it as OS's.
+    const get = await startFromDrive(app, drive);
+    const found = async (q: string) =>
+      ((await get(`/api/maps/places?q=${encodeURIComponent(q)}`)).json() as { places: Array<{ name: string }> }).places.map(
+        (each) => each.name,
+      );
+    expect(await found("LA22 9DB")).toContain("LA22 9DB");
+    expect(await found("Grasmere")).toContain("Grasmere");
+    const datasets = (await get("/api/maps/places/datasets")).json() as { datasets: Array<Record<string, unknown>> };
+    expect(datasets.datasets).toEqual([
+      expect.objectContaining({ dataset: "os-open-names", source: "os", edition: "2026-10", roads: true }),
+    ]);
+  });
+
+  it("removes a file that does not match Ordnance Survey's checksum, and says so", async () => {
+    const { app, os, drive } = await setup();
+    const sizes = await sized(app, [OS.dataset]);
+    os.wrongMd5 = true;
+    const job = await build(app, request(drive, sizes));
+    expect(job.state, job.error).toBe("succeeded");
+    expect(job.result.fetched).toEqual([
+      expect.objectContaining({
+        state: "failed",
+        error: expect.stringMatching(
+          /so it was removed from the drive\. It does not match the checksum Ordnance Survey publishes for it\.$/,
+        ),
+      }),
+    ]);
+    expect(fs.readdirSync(namesOnDrive(drive))).toEqual([]);
+    expect(placesOf(drive)).toEqual([]);
+  });
+
+  it("continues a partial file of the same edition, and lets one of an earlier edition go", async () => {
+    const { app, os, drive } = await setup();
+    const sizes = await sized(app, [OS.dataset]);
+    // A drive whose first write was stopped part-way through the download.
+    expect((await build(app, request(drive, []))).state).toBe("succeeded");
+    fs.mkdirSync(namesOnDrive(drive), { recursive: true });
+    const strand = (edition: string, bytes: Buffer) => {
+      fs.writeFileSync(path.join(namesOnDrive(drive), `${OS_FILE}.part`), bytes);
+      fs.writeFileSync(
+        path.join(namesOnDrive(drive), `${OS_FILE}.fetch.json`),
+        JSON.stringify({
+          format: "outpost-drive-fetch",
+          entryId: "names:os-open-names",
+          url: `${os.base}products/OpenNames/downloads?area=GB&format=CSV&redirect`,
+          sha256: null,
+          sizeBytes: os.zip.length,
+          etag: null,
+          lastModified: null,
+          meta: { edition },
+        }),
+      );
+      os.requests.length = 0;
+    };
+    // Another edition's bytes, at the same address: never joined to this edition's.
+    strand("2026-07", Buffer.alloc(1000, 9));
+    const first = await build(app, request(drive, sizes, { replaceExisting: true }));
+    expect(first.state, first.error).toBe("succeeded");
+    expect(first.result.fetched[0]).toMatchObject({ state: "fetched" });
+    expect(fileRequests(os)).toEqual(["GET /os-files/OpenNames/2026-10/opname_csv_gb.zip"]);
+    expect(fs.readFileSync(path.join(namesOnDrive(drive), OS_FILE)).equals(os.zip)).toBe(true);
+
+    // The same edition's first thousand bytes: carried on from there.
+    fs.rmSync(path.join(namesOnDrive(drive), OS_FILE));
+    fs.rmSync(path.join(drive, "library/.outpost-fetched.json"));
+    strand("2026-10", os.zip.subarray(0, 1000));
+    const second = await build(app, request(drive, sizes, { replaceExisting: true }));
+    expect(second.state, second.error).toBe("succeeded");
+    expect(second.result.fetched[0]).toMatchObject({ state: "fetched" });
+    expect(fileRequests(os)).toEqual(["GET /os-files/OpenNames/2026-10/opname_csv_gb.zip bytes=1000-"]);
+    expect(fs.readFileSync(path.join(namesOnDrive(drive), OS_FILE)).equals(os.zip)).toBe(true);
+    expect(placesOf(drive)).toContain("Grasmere");
+  });
+
+  it("says so when Ordnance Survey cannot say what it offers, on Check size", async () => {
+    const { app, os } = await setup();
+    await os.close();
+    const answer = (await app.api("POST", "/api/portable/map-sizes", { names: [OS] })).body;
+    expect(answer.names).toEqual([{ dataset: "os-open-names", sizeBytes: null, error: expect.stringMatching(/Ordnance Survey/) }]);
   });
 });

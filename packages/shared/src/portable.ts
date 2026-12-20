@@ -50,7 +50,10 @@ export interface PortableRequest {
 
 /** One list of place names to get for a drive. */
 export interface PortableNamesChoice {
-  /** The list: "cities500" (the world's towns and cities), or a country's two letters ("FR"). */
+  /**
+   * The list: "cities500" (the world's towns and cities), a country's two letters ("FR"), or "os-open-names"
+   * (Ordnance Survey's OS Open Names, for Great Britain).
+   */
   dataset: string;
   /**
    * The size its publisher gave when it was asked (`POST /api/portable/map-sizes`): what the drive's free space
@@ -60,7 +63,7 @@ export interface PortableNamesChoice {
 }
 
 /** Who publishes a list of place names. */
-export type PortableNamesSource = "geonames";
+export type PortableNamesSource = "geonames" | "os";
 
 /** The name a list of place names goes by in the wizard, the plan and the task: "Place names: France". */
 export function portableNamesTitle(name: string): string {
@@ -69,7 +72,8 @@ export function portableNamesTitle(name: string): string {
 
 /**
  * The room a list's rows may take in a drive's database, beside the download itself: so many times the size of
- * the download. An allowance worked out from the shape of the lists, not a measurement (the server's
+ * the download. An allowance: OS Open Names measured five times at home (103 MB to download, 519 MB in the
+ * database); GeoNames' lists are worked out from their shape, not measured (the server's
  * `portable/fetch-names.ts` says how).
  */
 export const PORTABLE_NAMES_DATABASE_FACTOR = 8;
