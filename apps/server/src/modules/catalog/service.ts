@@ -12,6 +12,7 @@
  * direct result of someone pressing a button. `add` never does: it copies a file that
  * ships with Outpost into the library.
  */
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -32,6 +33,7 @@ import { catalogCache, searchEntities } from "../../db/schema.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import { mostBytes } from "../downloads/http-fetcher.ts";
 import type { DownloadRow, InstallMeta } from "../downloads/types.ts";
+import { INDEX_VERSION } from "../search/service.ts";
 import type { DocumentBridge } from "./documents-bridge.ts";
 import { fetchBooks, fetchFileFacts, KIWIX_CATALOG_URL, type KiwixBook, pickBook } from "./kiwix.ts";
 import { type BundledBook, type BundledFile, type LoadedCatalog, type LoadedEntry, loadCatalog } from "./manifest.ts";
@@ -50,6 +52,8 @@ import {
 export type { CachedResolution } from "./resolve.ts";
 
 const SEARCH_KIND = "catalog";
+/** The key in `library_meta` that keeps what search was last given of the catalogue: each entry's id and a hash of it (`indexEntries`). */
+const INDEXED_KEY = "catalog.indexed";
 /** Row in the cache table that records when the catalogue was last refreshed. */
 const REFRESH_MARKER = "$refresh";
 const OFFLINE_REFRESH_MESSAGE = "The catalogue could not be refreshed because there is no connection. Showing the last known details.";
@@ -196,10 +200,22 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
 
   // ── Manifests ──
 
-  /** Explore content is findable from unified search whether or not it is installed. */
+  /**
+   * Explore content is findable from unified search whether or not it is installed.
+   *
+   * The catalogue is read at every start and seldom differs from the last one, so what
+   * search was given is remembered, a short hash for each entry (`INDEXED_KEY`), and only an
+   * entry that differs is given again: an unchanged catalogue writes nothing, where it wrote
+   * a row for each of some hundreds of entries, on what may be an SD card. The hash covers
+   * how search cuts text into passages, so a change there indexes everything again; so does
+   * search holding some other number of entries than it was given (an index emptied, or
+   * added to by other hands). What there is to do is one transaction, not one an entry.
+   */
   function indexEntries(): void {
-    for (const entry of catalog.entries) {
-      search.upsert({
+    const { settings } = ctx.services;
+    const how = [INDEX_VERSION, settings.get("indexing.chunkSize"), settings.get("indexing.chunkOverlap")];
+    const items = catalog.entries.map((entry) => {
+      const item = {
         kind: SEARCH_KIND,
         entityId: entry.id,
         title: entry.name,
@@ -208,10 +224,38 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
         url: `/explore?entry=${encodeURIComponent(entry.id)}`,
         tags: entry.tags,
         sections: [{ text: entry.description }],
-      });
+      };
+      const hash = createHash("sha256")
+        .update(JSON.stringify([how, item]))
+        .digest("hex")
+        .slice(0, 16);
+      return { item, hash };
+    });
+
+    let given: Record<string, string> = {};
+    try {
+      const kept = ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = ?").pluck().get(INDEXED_KEY) as string | undefined;
+      if (kept) given = JSON.parse(kept) as Record<string, string>;
+    } catch {
+      // Unreadable: as if nothing had been given.
     }
-    const indexed = db.select({ entityId: searchEntities.entityId }).from(searchEntities).where(eq(searchEntities.kind, SEARCH_KIND)).all();
-    for (const row of indexed) if (!byId.has(row.entityId)) search.remove(SEARCH_KIND, row.entityId);
+    const held = ctx.sqlite.prepare("SELECT count(*) FROM search_entities WHERE kind = ?").pluck().get(SEARCH_KIND) as number;
+    const sound = held === Object.keys(given).length;
+    const changed = sound ? items.filter(({ item, hash }) => given[item.entityId] !== hash) : items;
+    if (changed.length === 0 && held === items.length) return;
+
+    ctx.sqlite.transaction(() => {
+      for (const { item } of changed) search.upsert(item);
+      const indexed = db
+        .select({ entityId: searchEntities.entityId })
+        .from(searchEntities)
+        .where(eq(searchEntities.kind, SEARCH_KIND))
+        .all();
+      for (const row of indexed) if (!byId.has(row.entityId)) search.remove(SEARCH_KIND, row.entityId);
+      ctx.sqlite
+        .prepare("INSERT INTO library_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+        .run(INDEXED_KEY, JSON.stringify(Object.fromEntries(items.map(({ item, hash }) => [item.entityId, hash]))));
+    })();
   }
 
   function reload(): LoadedCatalog {

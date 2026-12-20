@@ -20,6 +20,7 @@ import { compareVersions, createCatalogService } from "../src/modules/catalog/se
 import { serveKiwixLibrary, sha256Of } from "./fixtures/catalog/kiwix-library.ts";
 import { type FileServer, partFileHolds, startFileServer, testBytes, unusedPort, waitFor } from "./fixtures/downloads/file-server.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
+import { tempDir } from "./temp.ts";
 
 const fixture = (name: string) => fs.readFileSync(path.join(import.meta.dirname, "fixtures/catalog", name), "utf8");
 const repoCatalogDir = path.resolve(import.meta.dirname, "../../../catalog");
@@ -214,6 +215,66 @@ describe("manifests", () => {
     // An entry dropped from the manifests leaves search too.
     ship(app, "m.json", manifest("mm", []));
     expect((await app.ctx.services.search.search({ q: "lashings" })).results).toHaveLength(0);
+  });
+});
+
+describe("the catalogue in search, from one start to the next", () => {
+  const indexedRows = (target: TestApp) =>
+    target.ctx.sqlite
+      .prepare("SELECT entity_id AS id, updated_at AS at FROM search_entities WHERE kind = 'catalog' ORDER BY entity_id")
+      .all() as Array<{ id: string; at: number }>;
+  const writeManifest = (dir: string, entries: Json[]) => {
+    fs.mkdirSync(path.join(dir, "catalog", "manifests"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "catalog", "manifests", "m.json"), JSON.stringify(manifest("mm", entries)));
+  };
+  const knots = (description: string) =>
+    entry("m.knots", { type: "http", url: "http://127.0.0.1:9/knots.pdf" }, { name: "A Library of Knots", description });
+  const stoves = entry("m.stoves", { type: "http", url: "http://127.0.0.1:9/stoves.pdf" }, { description: "Paraffin burners" });
+
+  const maps = entry("m.maps", { type: "http", url: "http://127.0.0.1:9/maps.pdf" }, { description: "Reading contours" });
+
+  it("writes nothing when the catalogue is as it was, and indexes again only what a changed manifest changed", async () => {
+    const dir = tempDir("outpost-catalog-restart-");
+    writeManifest(dir, [knots("Bowlines, hitches and lashings"), maps, stoves]);
+    app = await createTestApp({}, dir);
+    expect((await app.ctx.services.search.search({ q: "lashings" })).results[0]).toMatchObject({ kind: "catalog", entityId: "m.knots" });
+    const before = indexedRows(app);
+    expect(before.map((row) => row.id)).toEqual(["m.knots", "m.maps", "m.stoves"]);
+    await app.close();
+    // Long enough that a row written again would carry a later time.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    // The same manifests: the rows are the ones written before, untouched.
+    app = await createTestApp({}, dir);
+    expect(indexedRows(app)).toEqual(before);
+    expect((await app.ctx.services.search.search({ q: "lashings" })).results[0]).toMatchObject({ entityId: "m.knots" });
+    // Reading the catalogue again while running is the same question.
+    app.ctx.services.catalog.reload();
+    expect(indexedRows(app)).toEqual(before);
+    await app.close();
+
+    // One description changed and one entry gone, while the server was stopped.
+    writeManifest(dir, [knots("Splices and whippings"), maps]);
+    app = await createTestApp({}, dir);
+    const after = indexedRows(app);
+    expect(after.map((row) => row.id)).toEqual(["m.knots", "m.maps"]);
+    expect(after[0]!.at).toBeGreaterThan(before[0]!.at);
+    expect(after[1]).toEqual(before[1]);
+    expect((await app.ctx.services.search.search({ q: "lashings" })).results).toHaveLength(0);
+    expect((await app.ctx.services.search.search({ q: "whippings" })).results[0]).toMatchObject({ entityId: "m.knots" });
+    expect((await app.ctx.services.search.search({ q: "paraffin" })).results).toHaveLength(0);
+  });
+
+  it("puts the index right when it no longer holds what was given, though the manifests are the same", async () => {
+    const dir = tempDir("outpost-catalog-restart-");
+    writeManifest(dir, [knots("Bowlines, hitches and lashings"), stoves]);
+    app = await createTestApp({}, dir);
+    app.ctx.services.search.remove("catalog", "m.stoves");
+    await app.close();
+
+    app = await createTestApp({}, dir);
+    expect(indexedRows(app).map((row) => row.id)).toEqual(["m.knots", "m.stoves"]);
+    expect((await app.ctx.services.search.search({ q: "paraffin" })).results[0]).toMatchObject({ entityId: "m.stoves" });
   });
 });
 
