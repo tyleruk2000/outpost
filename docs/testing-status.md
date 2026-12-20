@@ -266,7 +266,8 @@ of what each feature does are in its own guide.
 - **Printing**: not tried on an iPhone, iPad or in Safari; canvas limits come from WebKit's source and
   bug tracker. Poppler drew bold lines regular.
 - **Place names for Great Britain**: search speed not measured on a Pi.
-- **Satellite imagery**: the encoder was tried only on macOS arm64; not tried on an iPhone, iPad or Pi;
+- **Satellite imagery**: the encoder was tried on macOS arm64 and, for one scene over 20 km² (7.0 s,
+  20 December 2026), on a Pi 5; not tried on an iPhone or iPad;
   the 500 m world has never been built (its size is estimated).
 - **Keeping maps on a phone**: areas of thousands of tiles, and how long a phone takes to work out a
   radio range, are untried; Safari older than 16.4 gets unpacked tiles two to three times larger.

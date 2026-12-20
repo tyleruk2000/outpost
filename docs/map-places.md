@@ -195,7 +195,9 @@ Names, with nothing more to choose: postcodes, roads, settlements, hills, waters
 - Not every name on a Landranger or Explorer map, and no heights.
 - Not covered: Northern Ireland, the Isle of Man and the Channel Islands.
 - 103 MB to download; 519 MB in the database with streets, 366 MB without (untick streets
-  first). Reading them has not yet been timed on a Raspberry Pi.
+  first). On a Raspberry Pi 5 (8 GB, an SD card), 20 December 2026, downloading and reading
+  them took 12 min 46 s, wrote 6.2 GB to the card and the server reached 671 MB of memory;
+  removing them took 71 s. One run.
 - OS publishes a new edition every three months; **Update** on the row asks for it.
 - The Open Government Licence credit is shown on the map while the names are installed
   ([sources.md](sources.md)).

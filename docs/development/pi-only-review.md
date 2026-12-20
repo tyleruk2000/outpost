@@ -45,11 +45,11 @@ is capped ([deployment.md](../deployment.md#raspberry-pi-4-and-5)).
 | Reading documents (text extraction) | Works, unmeasured (bounded) | Workers with a 1 GB heap each (`documents/extract-host.ts:17`). Since 28 Nov a PDF is read in pieces as its pages need them (`documents/pdf-source.ts`): a scan's pictures are not read at all for its text. The PDFs being read at once, here and by OCR, hold at most 512 MB between them by their sizes; one that would go past waits, with "Waiting for memory" on its task (`documents/pdf-budget.ts`). **Documents processed at once** defaults to 1 on every computer (`settings/service.ts:25`) and goes to 8; at more than 1 the budget and the memory check still apply. | M8 | Done in code (jk7k); measure M8. |
 | Downloads | Works, unmeasured (bounded) | Default 2 at once, up to 8 (`settings/service.ts:16`); checksums streamed in 1 MB pieces (`core/hashing.ts`); 16 file threads so a stalled NAS does not stop the map (`core/threadpool.ts:13`). | — | None. |
 | Map data: country files, nearby places, reference layers | Works, unmeasured | The PBF reader's memory grows with what matched, not with the file (`layers/adapters/pbf.ts:13`); Ohio took 650 MB on a Mac. [reference-layers.md](../reference-layers.md) had "a few minutes on a Raspberry Pi" with nothing behind it. A whole country's food and supplies (the United States, 12.3 GB) is untried anywhere. | M9 | Guide now says untimed (this review). |
-| OS place names for Great Britain | Works, unmeasured | 103 MB, 519 MB in the database; "five to ten minutes on a Pi" in [map-places.md](../map-places.md) had nothing behind it; search speed on a Pi was unmeasured. | M10 | Searches measured 18 Dec (0.02 to 0.29 s on a Pi 5); the time to read the names in is still untimed, and the guide says so. |
+| OS place names for Great Britain | Works on a Pi (cgroup off) | 103 MB, 519 MB in the database; "five to ten minutes on a Pi" in [map-places.md](../map-places.md) had nothing behind it; search speed on a Pi was unmeasured. | M10 | Searches measured 18 Dec (0.02 to 0.29 s on a Pi 5); reading them in measured 20 Dec (12 min 46 s, 671 MB resident, 6.2 GB written). The guide says so. |
 | Radio range and line of sight | Works, unmeasured | About 0.6 s for a new point on a laptop (commit 1ff843c); [map-sun-and-radio.md](../map-sun-and-radio.md) and [radio.md](../radio.md) said "a second or two on a Raspberry Pi". | M11 | Measured 18 Dec: 2.3 s for a new point on a Pi 5, 0.25 s for another height; the guides say so. |
 | HF propagation: P.533 engine built on the device | Works on a Pi | Compiled by a job on the device, about 860 MB free, 25 s on a Pi 5 on a fast line ([hf-propagation.md](../hf-propagation.md)); `scripts/build-p533-engine.mjs` is the optional alternative. | — | None. |
-| Satellite imagery | Works, unmeasured | The encoder was tried only on macOS arm64 ([testing-status.md](../testing-status.md)). | M12 | None until measured. |
-| Kiwix reference collections | Works, unmeasured | kiwix-serve reads archives in place, capped at 512 MB when the cgroup is on; search on the owner's Pi asked its collections during the search tuning. Reading a collection from a NAS share on a Pi is untried ([testing-status.md](../testing-status.md)). | M15 | None until measured. |
+| Satellite imagery | Works on a Pi (one town) | One scene over 20 km² took 7.0 s on a Pi 5, 20 Dec; before that the encoder was tried only on macOS arm64 ([testing-status.md](../testing-status.md)). | M12 | None. |
+| Kiwix reference collections | Works on a Pi (a small archive on a NAS) | kiwix-serve reads archives in place, capped at 512 MB when the cgroup is on; search on the owner's Pi asked its collections during the search tuning. A 53 MB archive read from a NAS share on a Pi 5 opened articles in 0.02 to 0.03 s, 20 Dec; a large one is untried ([testing-status.md](../testing-status.md)). | M15 | `kiwix-serve` keeps a removed archive open until restarted (filed). |
 | Backups, export, imports | Works, unmeasured | Hashes streamed; imports cap each page (`imports/plan.ts:225`) and a CSV at 32 MB (`imports/database.ts:23`), archives at 8 GB unpacked with 512 MB kept free (`imports/extract.ts:42`). | — | None. |
 | Checking for an update | Was risky; fixed | The release page was read whole before its size was checked (`update/index.ts`), so a page that never ended was held in memory. Now read in pieces and stopped past 256 KB (this review, with a test). | — | Done. |
 | Worker counts from `os.cpus()` | Works on a Pi | The only two: the embedding threads (capped at 4) and `build-vectors.mjs` (a laptop's). `os.cpus()` elsewhere only describes the machine (`cli/bench-propagation.ts`, `system/index.ts`). | — | None. |
@@ -106,22 +106,29 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
 - [ ] **M9. Nearby places.** **Add a place → England → Nearby places** (1.72 GB), tick
   every kind. Record time and peak memory. Then Ohio, for comparison with the Mac's
   minute and 650 MB.
-- [ ] **M10. OS place names.** Add Great Britain's OS place names under **Offline maps**: record the
+- [x] **M10. OS place names.** Add Great Britain's OS place names under **Offline maps**: record the
   time to read them, then the time of ten searches on the map ("SY23 3", "Box Hill",
   "Afon Rheidol").
   *Searches measured 18 December 2026 on a Pi 5 (8 GB) with OS place names and the United
   Kingdom's street names installed, one request each, timed from the same network: "SY23 3"
   0.11 s, "Box Hill" 0.04 s, "Afon Rheidol" 0.07 s, "Leatherhead" 0.02 s, "Ben Nevis"
   0.04 s, "KT22 8" 0.09 s, "High Street" 0.29 s, "Olney" 0.05 s, "Snowdon" 0.03 s, "Loch
-  Ness" 0.02 s. The time to read the names in is still to be taken: they were already
-  installed.*
+  Ness" 0.02 s.*
+  *Reading them in, measured 20 December 2026 on the same Pi 5 (8 GB, an SD card, the
+  memory cgroup off, so nothing capped): removing the installed set took 71 s; downloading
+  and reading 2,956,719 names took 12 min 46 s from pressing to ready, wrote 6.2 GB to the
+  card (`/sys/block/mmcblk0/stat`) and the server's resident memory reached 671 MB. One
+  run. With the 1 GB cap on, 671 MB leaves little room: to repeat once the cgroup is on.*
 - [x] **M11. Radio range.** On the map, a radio range at a new point with terrain
   installed: time to the full range, then another height at the same point.
   *Measured 18 December 2026 on a Pi 5 (8 GB), timed from the same network: Box Hill with
   a 10 m aerial 2.3 s to the full range; a 25 m aerial at the same point 0.25 s; the first
   asked again 0.03 s; a second new point (Leith Hill) 0.7 s.*
-- [ ] **M12. Satellite imagery.** Download a small imagery area (a town) and record the
+- [x] **M12. Satellite imagery.** Download a small imagery area (a town) and record the
   time of its encoding step on **Downloads and tasks**.
+  *Measured 20 December 2026 on a Pi 5 (8 GB): one scene over 20 km² around Keswick took
+  7.0 s from pressing to ready, the download included; the set was removed afterwards. One
+  run, one small area: a county has not been tried.*
 - [ ] **M13. Heavy jobs together.** On a 4 GB board with the memory cgroup on: start a
   France country file read (M4), turn on search by meaning (M2), and start OCR (M8) within
   a minute of each other. Record the lowest available memory, whether any was stopped, and
@@ -129,6 +136,14 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   '%{time_total}\n' http://localhost:8080/api/health; done`).
 - [ ] **M14. Writes to the card.** Before and after M4, M8 and M9: `cat
   /sys/block/mmcblk0/stat` (the seventh field is sectors written, 512 bytes each).
-- [ ] **M15. A collection on the NAS.** Download **Wikipedia 100** with **Where to keep it**
+- [x] **M15. A collection on the NAS.** Download **Wikipedia 100** with **Where to keep it**
   on the NAS, open five articles and search for "battery"; note the time to the first
   article and the peak of `docker stats outpost-kiwix-1`.
+  *Measured 20 December 2026 on a Pi 5 (8 GB), memory cgroup off, with **Physics by
+  Wikipedia** (53 MB) in its place: Kiwix's library no longer lists Wikipedia 100, and the
+  download was refused with a message saying so. Kept on the NAS share, the archive was
+  served 4 s after the download finished; five articles opened in 0.02 to 0.03 s each; a
+  search across all 38 installed archives took 3.8 s; `kiwix-serve`'s resident memory went
+  from 277 to 281 MB. The archive was removed afterwards; `kiwix-serve` held the removed
+  file open on the share until it was next restarted. A large archive (tens of GB) on the
+  share is still untried.*
