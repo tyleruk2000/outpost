@@ -32,6 +32,7 @@ import {
   parsePostcode,
   postcodeWithin,
 } from "@outpost/shared";
+import type Database from "better-sqlite3";
 import { sql } from "drizzle-orm";
 import yauzl from "yauzl";
 import { z } from "zod";
@@ -403,17 +404,137 @@ function openDataFile(zipPath: string, preferred: string): Promise<{ stream: Nod
   });
 }
 
+/** One line of a GeoNames dump as an insert row, or undefined if it is not kept. */
+function toRow(line: string, collectionId: string, countries: Set<string>): unknown[] | undefined {
+  const columns = line.split("\t");
+  if (columns.length < 15) return undefined;
+  const featureClass = columns[6]!;
+  const featureCode = columns[7]!;
+  if (!keepsFeature(featureClass, featureCode)) return undefined;
+  const name = columns[1]!.trim();
+  const lat = Number(columns[4]);
+  const lon = Number(columns[5]);
+  if (!name || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return undefined;
+
+  const asciiName = columns[2]!.trim();
+  let altNames = columns[3]!;
+  if (altNames.length > MAX_ALT_NAMES_CHARS) {
+    const cut = altNames.lastIndexOf(",", MAX_ALT_NAMES_CHARS);
+    altNames = altNames.slice(0, cut > 0 ? cut : MAX_ALT_NAMES_CHARS);
+  }
+  // The plain-letters spelling goes in with the alternates so "Lodz" finds Łódź: the
+  // index strips accents by itself, but ł and ø are letters in their own right.
+  if (asciiName && asciiName !== name) altNames = altNames ? `${asciiName},${altNames}` : asciiName;
+
+  const elevation = columns[15] ? Number(columns[15]) : columns[16] && columns[16] !== "-9999" ? Number(columns[16]) : null;
+  const country = columns[8] || null;
+  if (country) countries.add(country);
+  return [
+    collectionId,
+    Number(columns[0]) || null,
+    name,
+    asciiName,
+    altNames,
+    lat,
+    lon,
+    featureClass,
+    featureCode,
+    country,
+    columns[10] || null,
+    Number(columns[14]) || 0,
+    elevation !== null && Number.isFinite(elevation) ? Math.round(elevation) : null,
+  ];
+}
+
+/** The lists GeoNames publishes that Outpost reads: the world's towns, or one country (its two letters). */
+export const GEONAMES_DATASET = /^([A-Z]{2}|cities500|cities15000)$/;
+
+/** What a list of place names is called, at home and on a drive: by its list, "FR" for a country's. */
+export function geonamesTitle(dataset: string): string {
+  return dataset === "cities500"
+    ? "Place names: towns and cities of the world"
+    : dataset === "cities15000"
+      ? "Place names: larger towns and cities of the world"
+      : `Place names: ${dataset} in detail`;
+}
+
+/** What a list read in says of itself in the library. */
+export const geonamesDescription = (count: number): string => `${count.toLocaleString("en-GB")} places for offline search`;
+
+export interface GeoNamesRead {
+  /** Rows kept. */
+  count: number;
+  /** The countries they are in, sorted. */
+  countries: string[];
+}
+
+/**
+ * Reads a GeoNames zip into the `places` table of the database given, every row under `owner`. This is the one
+ * reader: installing at home gives it home's database, and a portable drive being written gives it the drive's
+ * staged database (`portable/fetch-names.ts`). It touches no other database, no service and no file but the zip.
+ * `into: null` reads and counts without writing anywhere: how a download is known to be place names before a drive
+ * lists it. Rows go in by batches, with requests let in between; the caller removes them if this throws.
+ */
+export async function readGeoNames(
+  into: InstanceType<typeof Database> | null,
+  options: {
+    filePath: string;
+    dataset: string;
+    owner: string;
+    signal: AbortSignal;
+    progress(readBytes: number, totalBytes: number, count: number): void;
+  },
+): Promise<GeoNamesRead> {
+  const { owner, signal } = options;
+  const insert = into?.prepare(
+    `INSERT INTO places (collection_id, geoname_id, name, ascii_name, alt_names, lat, lon, feature_class, feature_code, country, admin1, population, elevation)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const insertBatch = into?.transaction((rows: unknown[][]) => {
+    for (const row of rows) insert!.run(...row);
+  });
+  const file = await openDataFile(options.filePath, `${options.dataset}.txt`);
+  const countries = new Set<string>();
+  let count = 0;
+  let readBytes = 0;
+  try {
+    let rest = "";
+    let batch: unknown[][] = [];
+    const flush = async () => {
+      if (batch.length === 0) return;
+      insertBatch?.(batch);
+      count += batch.length;
+      batch = [];
+      options.progress(readBytes, file.size, count);
+      // Each batch is a few milliseconds of database work; let requests in between.
+      await yieldToEventLoop();
+      signal.throwIfAborted();
+    };
+    const decoder = new TextDecoder("utf-8");
+    for await (const chunk of file.stream) {
+      readBytes += (chunk as Buffer).length;
+      const lines = (rest + decoder.decode(chunk as Buffer, { stream: true })).split("\n");
+      rest = lines.pop() ?? "";
+      for (const line of lines) {
+        const row = toRow(line, owner, countries);
+        if (row) batch.push(row);
+        if (batch.length >= INSERT_BATCH) await flush();
+      }
+    }
+    const last = toRow(rest + decoder.decode(), owner, countries);
+    if (last) batch.push(last);
+    await flush();
+    if (count === 0) throw new PermanentJobError("The place names file had no places Outpost could use.");
+    return { count, countries: [...countries].sort() };
+  } finally {
+    file.close();
+  }
+}
+
 export function createPlacesService(ctx: AppContext, options: { baseUrl?: string } = {}): PlacesService {
   const { sqlite, db } = ctx;
   const baseUrl = options.baseUrl ?? ctx.config.geonamesUrl ?? GEONAMES_BASE_URL;
 
-  const insert = sqlite.prepare(
-    `INSERT INTO places (collection_id, geoname_id, name, ascii_name, alt_names, lat, lon, feature_class, feature_code, country, admin1, population, elevation)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  );
-  const insertBatch = sqlite.transaction((rows: unknown[][]) => {
-    for (const row of rows) insert.run(...row);
-  });
   const deleteBatch = sqlite.prepare("DELETE FROM places WHERE id IN (SELECT id FROM places WHERE collection_id = ? LIMIT ?)");
 
   function removeRowsNow(collectionId: string): number {
@@ -433,48 +554,6 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
       if (changes < DELETE_BATCH) return removed;
       await yieldToEventLoop();
     }
-  }
-
-  /** One line of a GeoNames dump as an insert row, or undefined if it is not kept. */
-  function toRow(line: string, collectionId: string, countries: Set<string>): unknown[] | undefined {
-    const columns = line.split("\t");
-    if (columns.length < 15) return undefined;
-    const featureClass = columns[6]!;
-    const featureCode = columns[7]!;
-    if (!keepsFeature(featureClass, featureCode)) return undefined;
-    const name = columns[1]!.trim();
-    const lat = Number(columns[4]);
-    const lon = Number(columns[5]);
-    if (!name || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return undefined;
-
-    const asciiName = columns[2]!.trim();
-    let altNames = columns[3]!;
-    if (altNames.length > MAX_ALT_NAMES_CHARS) {
-      const cut = altNames.lastIndexOf(",", MAX_ALT_NAMES_CHARS);
-      altNames = altNames.slice(0, cut > 0 ? cut : MAX_ALT_NAMES_CHARS);
-    }
-    // The plain-letters spelling goes in with the alternates so "Lodz" finds Łódź: the
-    // index strips accents by itself, but ł and ø are letters in their own right.
-    if (asciiName && asciiName !== name) altNames = altNames ? `${asciiName},${altNames}` : asciiName;
-
-    const elevation = columns[15] ? Number(columns[15]) : columns[16] && columns[16] !== "-9999" ? Number(columns[16]) : null;
-    const country = columns[8] || null;
-    if (country) countries.add(country);
-    return [
-      collectionId,
-      Number(columns[0]) || null,
-      name,
-      asciiName,
-      altNames,
-      lat,
-      lon,
-      featureClass,
-      featureCode,
-      country,
-      columns[10] || null,
-      Number(columns[14]) || 0,
-      elevation !== null && Number.isFinite(elevation) ? Math.round(elevation) : null,
-    ];
   }
 
   /** The list an update replaces, removed once the new one is in: its rows, and its zip where its location is connected. */
@@ -498,43 +577,20 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
     const pendingId = `pending:${download.id}`;
     removeRowsNow(pendingId);
 
-    const file = await openDataFile(filePath, `${dataset}.txt`);
-    const countries = new Set<string>();
-    let count = 0;
-    let readBytes = 0;
     try {
-      let rest = "";
-      let batch: unknown[][] = [];
-      const flush = async () => {
-        if (batch.length === 0) return;
-        insertBatch(batch);
-        count += batch.length;
-        batch = [];
-        progress(readBytes, file.size, `Indexing place names (${count.toLocaleString("en-GB")})`);
-        // Each batch is a few milliseconds of database work; let requests in between.
-        await yieldToEventLoop();
-        signal.throwIfAborted();
-      };
-      const decoder = new TextDecoder("utf-8");
-      for await (const chunk of file.stream) {
-        readBytes += (chunk as Buffer).length;
-        const lines = (rest + decoder.decode(chunk as Buffer, { stream: true })).split("\n");
-        rest = lines.pop() ?? "";
-        for (const line of lines) {
-          const row = toRow(line, pendingId, countries);
-          if (row) batch.push(row);
-          if (batch.length >= INSERT_BATCH) await flush();
-        }
-      }
-      const last = toRow(rest + decoder.decode(), pendingId, countries);
-      if (last) batch.push(last);
-      await flush();
-      if (count === 0) throw new PermanentJobError("The place names file had no places Outpost could use.");
+      // The one reader, given home's database (`readGeoNames`).
+      const { count, countries } = await readGeoNames(sqlite, {
+        filePath,
+        dataset,
+        owner: pendingId,
+        signal,
+        progress: (readBytes, total, read) => progress(readBytes, total, `Indexing place names (${read.toLocaleString("en-GB")})`),
+      });
 
       const collection = await ctx.services.collections.create({
         kind: "places",
         title: download.title,
-        description: `${count.toLocaleString("en-GB")} places for offline search`,
+        description: geonamesDescription(count),
         category: "Maps",
         publisher: ATTRIBUTIONS.places.name,
         license: ATTRIBUTIONS.places.license,
@@ -545,7 +601,7 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
         relPath: download.relPath,
         sizeBytes,
         sha256,
-        meta: { places: { countries: [...countries].sort(), count }, dataset },
+        meta: { places: { countries, count }, dataset },
       });
       sqlite.prepare("UPDATE places SET collection_id = ? WHERE collection_id = ?").run(collection.id, pendingId);
       // An update: only now, with the new list read in, does the old one go (the person asked for this).
@@ -555,8 +611,6 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
     } catch (error) {
       await removeRows(pendingId);
       throw error;
-    } finally {
-      file.close();
     }
   };
 
@@ -931,7 +985,7 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
         throw badRequest("OS Open Names is brought up to date with “Check for a newer edition”, under Place names.");
       if (dataset === OSM_STREETS_DATASET)
         throw badRequest("Street names are read again from the country's source file: use Update on its row under Offline maps.");
-      if (!/^([A-Z]{2}|cities500|cities15000)$/.test(dataset)) throw badRequest("Outpost does not know where these place names came from.");
+      if (!GEONAMES_DATASET.test(dataset)) throw badRequest("Outpost does not know where these place names came from.");
       if (!ctx.services.storage.isAvailable(row.locationId))
         throw new AppError(
           "storage_unavailable",
@@ -972,12 +1026,7 @@ export function createPlacesService(ctx: AppContext, options: { baseUrl?: string
       if (datasetsOf().some((dataset) => dataset.dataset === name)) {
         throw conflict("Those place names are already installed. Remove them first if you want a fresh copy.");
       }
-      const title =
-        input.dataset === "cities500"
-          ? "Place names: towns and cities of the world"
-          : input.dataset === "cities15000"
-            ? "Place names: larger towns and cities of the world"
-            : `Place names: ${country} in detail`;
+      const title = geonamesTitle(name);
       const url = new URL(`${name}.zip`, baseUrl);
       try {
         const download = await ctx.services.downloads.start({
