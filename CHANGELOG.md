@@ -12,6 +12,35 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Added
 
+- **Library: highlight words on pages of reference collections** (Wikipedia and the like),
+  with a note, from the reader. They are listed for the page and the collection, found by
+  search, copied to Notes, and kept when a collection is updated or removed and added
+  again; a passage whose words are gone from the page stays listed but is not marked. Any
+  highlight has one address (`/library/highlights/…`). Not yet tried in a real browser.
+- **Household book: a map for each journey.** Each place you would go to has a page with
+  the straight line from home drawn on the offline map installed on the device, home and
+  the place named and each night's stop numbered, on A4 and US Letter. Where no offline map
+  covers the journey the page says so, with how to get one, and prints the drawing of the
+  line instead. Nothing is fetched from the internet.
+- **Portable drives: place names and routes.** Place names (the world's towns, or a
+  country's GeoNames list) and OS Open Names can be got for a drive without holding them at
+  home, and are read into the drive's own database; routes held here travel when ticked, so
+  the drive plans a drive with no connection. Hills and heights are ticked area by area;
+  something whose size could not be checked can be left out with one press. Not yet tried
+  against the real sources or a real USB drive.
+- **Portable drives: highlights and earlier versions of pages travel, and come home.**
+  Highlights and versions made on the drive come home with a merge, counted in the preview,
+  listed in the record and undone with it; nothing at home is removed for them, and a note
+  changed on both sides keeps both. Words since removed from a page are therefore on the
+  drive in its earlier versions ([docs/portable.md](docs/portable.md) says how to clear them).
+- **Learning: collections not started are grouped by category,** and videos watched are
+  counted apart from pages marked done, on screen and on the paper record.
+- **Maps: the estimated radio range from a point counts and lists the repeaters held that
+  stand inside it,** from the range already drawn.
+- **Raspberry Pi installer: `--decoders --no-readsb`** installs Dire Wolf and the switch
+  service without running readsb's install script; the help, the docs and Settings →
+  Receivers say what that step downloads and runs as root.
+
 - **Walking and cycling: hills in the build.** Where hills and heights are installed for a
   place, building walking and cycling now makes heights from them first (nothing is
   downloaded) and builds the streets with them, so walks and rides prefer gentler ways where
@@ -1176,6 +1205,9 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
 
 ### Fixed
 
+- **Print: in a table a document lays out by hand, a column of Arabic or Hebrew is set
+  against its right,** as the print kit's own table already was.
+
 - **Satellites: "Knots by Wikipedia", WikiMed and other selections on one subject are no
   longer taken for a Wikipedia copy on this Outpost.** With only one of those, "Read about
   it on Wikipedia" asks online as it does with none.
@@ -1717,6 +1749,10 @@ not yet been tried is listed in [docs/testing-status.md](docs/testing-status.md)
   leaves Worldwide open; all open, the sources were about 4,000 px long.
 
 ### Security
+
+- **Archive pages carry a second small script, for highlights.** The sandbox and its policy
+  are unchanged; a page's own scripts can learn which passages of that page were marked,
+  never notes, other pages or documents ([docs/security.md](docs/security.md)).
 
 - **Network shares: a file server is sent no more than eight wrong passwords in any ten
   minutes, whatever user names are tried,** as well as five for each user. Several made-up
