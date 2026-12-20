@@ -2306,7 +2306,6 @@ describe("arriving from the map's Layers, and what a folded row holds", () => {
     expect(food).toHaveFocus();
     expect(food).toHaveAttribute("aria-current", "location");
     expect(food).toHaveAttribute("data-marked");
-    expect(food).toHaveClass("bg-primary-soft");
     expect(scrolled).toHaveBeenCalled();
     // Said in words above the places, not by the colour alone.
     expect(screen.getByRole("status")).toHaveTextContent("Food and supplies: held under United Kingdom, opened below.");

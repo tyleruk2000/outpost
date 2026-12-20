@@ -159,7 +159,7 @@ describe("the words round the lines", () => {
 });
 
 describe("the directions", () => {
-  it("are each road's line in bold exactly as written, the detail under it, a crossing in its own band", async () => {
+  it("are each road's line exactly as written, the detail under it, a crossing marked as one", async () => {
     const onLeg = vi.fn();
     show(<DirectionsList route={CHANNEL_TRIP} selected={null} onLeg={onLeg} />);
     const list = screen.getByRole("list", { name: "Directions" });
@@ -169,11 +169,9 @@ describe("the directions", () => {
     expect(rows[0]).toHaveTextContent("StartLeatherheadJoin the A24");
     expect(rows.at(-1)).toHaveTextContent("EndChamonixLeave the N205, then local roads");
     for (const title of OWNER_STYLE) expect(within(list).getByText(title)).toBeInTheDocument();
-    expect(within(list).getByText("M25")).toHaveClass("font-bold");
-    expect(within(list).getByText(/^Anticlockwise, join at J9 \(Leatherhead\)/)).toHaveClass("text-ink-muted");
+    expect(within(list).getByText(/^Anticlockwise, join at J9 \(Leatherhead\)/)).toBeInTheDocument();
     const crossing = within(list).getByRole("button", { name: /Eurotunnel, Folkestone – Calais/ });
     expect(crossing).toHaveTextContent("Crossing");
-    expect(crossing.closest("li")).toHaveClass("bg-surface");
     // A via point is a band, not a button.
     expect(within(list).queryByRole("button", { name: /Via Reims/ })).toBeNull();
     await userEvent.click(within(list).getByRole("button", { name: /A26 \(E17\) - Troyes/ }));

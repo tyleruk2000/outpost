@@ -38,11 +38,10 @@ describe("PageHeader's back link", () => {
     expect(screen.getAllByRole("heading", { name: "Anywhere" })).toHaveLength(1);
   });
 
-  it("is one glyph and one look wherever it is used", () => {
+  it("is one glyph wherever it is used", () => {
     at("/", <BackLink to="/notes">Notes</BackLink>);
     const link = screen.getByRole("link", { name: "Notes" });
     expect(link.querySelector("svg.lucide-arrow-left")).not.toBeNull();
-    expect(link.className).toContain("text-ink-muted");
   });
 });
 

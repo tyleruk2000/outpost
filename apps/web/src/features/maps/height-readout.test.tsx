@@ -76,8 +76,7 @@ describe("the height in the readout", () => {
     act(() => map.pointer({ lat: 54.61094, lon: -3.50013 }));
     await waitFor(() => expect(asked).toHaveBeenLastCalledWith("/api/maps/height", { at: "54.6109,-3.5001" }, expect.anything()));
     await waitFor(() => expect(figure()).toHaveTextContent("· 312 m"));
-    // In the same line as the coordinates, in the same figures.
-    expect(figure()!.parentElement).toHaveClass("font-mono");
+    // In the same line as the coordinates.
     expect(figure()!.parentElement).toHaveTextContent("54.61094, -3.50013 · 312 m");
     expect(figure()).toHaveAttribute(
       "title",

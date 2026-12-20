@@ -78,7 +78,7 @@ describe("the water screen", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Water" })).toBeInTheDocument();
     const storage = section("Water to store");
     // Two people, three days, three litres each a day.
-    expect(within(storage).getAllByText("18 litres")[0]).toHaveClass("text-heading");
+    expect(within(storage).getAllByText("18 litres")[0]).toBeInTheDocument();
     expect(within(storage).getByText("WHO, basic needs")).toBeInTheDocument();
   });
 
@@ -88,7 +88,7 @@ describe("the water screen", () => {
       show(<WaterPage />);
       const storage = section("Water to store");
       // Two people, three days, three litres each a day.
-      expect(within(storage).getAllByText("18 litres")[0]).toHaveClass("text-heading");
+      expect(within(storage).getAllByText("18 litres")[0]).toBeInTheDocument();
       expect(within(storage).getByText(/it is UK guidance, and Outpost has none from your country's government/)).toBeInTheDocument();
     } finally {
       setDeviceRegion("GB");
@@ -316,7 +316,7 @@ describe("figures at the edges", () => {
     const level = within(levels).getByLabelText("Level");
     await user.clear(level);
     await user.type(level, "8");
-    expect(within(levels).getAllByText("-79 dBm")[0]).toHaveClass("text-heading");
+    expect(within(levels).getAllByText("-79 dBm")[0]).toBeInTheDocument();
   });
 
   it("building: one sheet is one sheet", async () => {

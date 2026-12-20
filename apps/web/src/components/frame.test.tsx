@@ -159,8 +159,10 @@ describe("a button while its action is under way", () => {
   it("keeps words with no icon, unseen under the spinner, still its name", () => {
     render(<Button loading>Write drive</Button>);
     const button = screen.getByRole("button", { name: "Write drive" });
-    expect(screen.getByText("Write drive")).toHaveClass("opacity-0");
-    expect(button.querySelector('[data-slot="spinner"]')).toHaveClass("absolute");
+    // Busy is said to assistive technology, and the spinner is beside the words, which are still there.
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toHaveTextContent("Write drive");
+    expect(button.querySelector('[data-slot="spinner"]')).toHaveAttribute("aria-hidden", "true");
   });
 });
 

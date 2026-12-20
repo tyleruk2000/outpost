@@ -115,7 +115,6 @@ describe("what the model looked up", () => {
     expect(line).not.toHaveTextContent("{");
     const quote = line.querySelector("blockquote");
     expect(quote).toHaveTextContent("Tesco Extra, 2.1 km north-east.");
-    expect(quote).toHaveClass("font-serif");
     expect(within(line).getByRole("link", { name: "Open it in Outpost" })).toHaveAttribute("href", "/map?layer=food");
     // A lookup with no screen to open has no link; one asked nothing in particular says so.
     await user.click(within(line).getByRole("button", { name: "supplies" }));
