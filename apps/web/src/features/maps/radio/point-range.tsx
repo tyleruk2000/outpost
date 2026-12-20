@@ -13,6 +13,9 @@
  * the words, the printed page and the files show the reach in the place of the ground in sight (`drawnRange`). "Line
  * of sight only" is the range as it always was; the why view stays line of sight and says what the reach adds.
  *
+ * Once the range is known the card counts the repeaters held that stand inside it, and lists them (`range-repeaters.tsx`):
+ * the whole-coverage view from a hilltop.
+ *
  * A fresh point takes the server a second or two (reading the terrain out to 100 km), so it is asked a line at a time
  * (`use-range-lines.ts`): the card shows how far along it is, and the map draws the near ground first. Other heights
  * at the same point are quick, and while they are worked out the last answer stays on the map, faded.
@@ -67,6 +70,7 @@ import { MapCard } from "../map-chrome";
 import { mapCard } from "../ui";
 import { downloadText, rangeFileName, rangeShapes } from "./range-files";
 import { GPS_TRACK_POINTS_WARNING, prepareRangeFiles } from "./range-files-worker";
+import { RangeRepeaters } from "./range-repeaters";
 import { RangeWhy } from "./range-why";
 import { NumberField } from "./sight-panel";
 import { type RangeWork, useStreamedSightRange } from "./use-range-lines";
@@ -425,6 +429,11 @@ export function usePointRange({
             </div>
           ) : null}
         </div>
+
+        {/* The whole-coverage view: which of the repeaters held stand inside what the map shades. */}
+        {shown ? (
+          <RangeRepeaters range={shown} station={`${/^[aeiou]/i.test(station.name) ? "an" : "a"} ${station.name.toLowerCase()}`} />
+        ) : null}
 
         {answer && answer.coverage !== "none" ? (
           <>

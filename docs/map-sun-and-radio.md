@@ -112,6 +112,16 @@ clear; **Show the details** opens it out. Under **Heights and details** choose t
 and set your aerial's height and the other station's (handheld, car, roof). **Why this shape:
 look along one direction** shows the ground along any bearing.
 
+Where repeaters are held, the opened card counts those inside the range, "4 repeaters inside
+this range", and lists them when pressed: callsign (a link to its page), the frequency to
+listen on, distance and bearing from the point and, with a radio chosen, how strong the reach
+is there. It is the range already on the map, read at each repeater's listed position; nothing
+more is worked out, and those listed as off air are left out. The range is for the other
+station chosen (a handheld unless you say otherwise), not for a repeater's higher and better
+aerial, and it takes no account of the band a repeater is on, so the count is cautious: one
+just outside may still be worked. At most the nearest 600 are checked, and the card says when
+more were not.
+
 ### The radio
 
 The **Radio** drop-down offers **Line of sight only** and five radios; a 2 m handheld unless

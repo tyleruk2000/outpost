@@ -86,9 +86,15 @@ function lines(coverage: SightRange["coverage"], options: { hold?: (query: Recor
   };
 }
 
+/** The repeaters this Outpost holds, for the count inside the range; none unless a test says. */
+let repeatersHeld: Array<{ id: string; callsign: string; outputHz: number; lat: number; lon: number }> = [];
 function answer(coverage: SightRange["coverage"]) {
   streamed.mockImplementation(lines(coverage) as never);
   return (path: string, query?: Record<string, unknown>) => {
+    if (path === "/api/repeaters/overview")
+      return Promise.resolve({ lists: [], ownCount: 0, total: repeatersHeld.length, withPosition: repeatersHeld.length }) as never;
+    if (path === "/api/repeaters")
+      return Promise.resolve({ total: repeatersHeld.length, withoutPosition: 0, repeaters: repeatersHeld }) as never;
     if (path === "/api/maps/terrain-profile") {
       // A valley between the two ends: the line of sight passes over it.
       const heights = Array.from({ length: 101 }, (_, i) => 900 + (78 * Math.abs(i - 50)) / 50);
@@ -126,6 +132,7 @@ beforeEach(() => {
   streamed.mockReset();
   fitBounds.mockReset();
   localStorage.clear();
+  repeatersHeld = [];
   withReach = true;
   // Line of sight only unless a test says otherwise: what follows held before radios, and must hold still.
   lineOfSightOnly();
@@ -133,6 +140,26 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("an estimated radio range from any point", () => {
+  it("counts the repeaters held that stand inside the range, from the range already worked out", async () => {
+    // One 0.1° north (about 11 km: in sight on the eastern half's edge, bearing 0), one 0.3° west (about 19 km: out of sight).
+    repeatersHeld = [
+      { id: "r1", callsign: "GB3IN", outputHz: 145_750_000, lat: 54.5542, lon: -3.2116 },
+      { id: "r2", callsign: "GB3OUT", outputHz: 145_650_000, lat: 54.4542, lon: -3.5116 },
+    ];
+    asked.mockImplementation(answer("terrain"));
+    show();
+    act(() => latest.start({ position: { lat: 54.4542, lon: -3.2116 }, name: "Scafell Pike" }));
+    // Folded, the card stays two lines and asks nothing about repeaters.
+    await waitFor(() => expect(latest.outline).not.toBeNull());
+    expect(asked.mock.calls.filter(([path]) => String(path).startsWith("/api/repeaters"))).toHaveLength(0);
+    unfold();
+    expect(await screen.findByRole("button", { name: "1 repeater inside this range" })).toBeInTheDocument();
+    // Asked of this Outpost's own list, out to the furthest ground in sight (18 km) and no further; the range is not asked again.
+    const listCall = asked.mock.calls.find(([path]) => path === "/api/repeaters")!;
+    expect(listCall[1]).toMatchObject({ near: "54.45420,-3.21160", withinKm: 18, hideOffAir: "1" });
+    expect(rangeCalls()).toHaveLength(1);
+  });
+
   it("asks nothing, and shows nothing, until it is chosen", async () => {
     show();
     await new Promise((resolve) => setTimeout(resolve, 50));
