@@ -151,7 +151,7 @@ describe("getting catalogue items for a drive", () => {
     const ids = fetchable.groups.flatMap((group: { entries: Array<{ id: string }> }) => group.entries.map((entry) => entry.id));
     expect(ids).toEqual(["test.medicine", "test.guide"]);
     expect(fetchable.groups[0].entries[0]).toMatchObject({ kind: "reference", sizeBytes: ZIM.length, sizeIsEstimate: false });
-    expect(fetchable.notOffered.join(" ")).toMatch(/Place names, nearby places, routes/);
+    expect(fetchable.notOffered.join(" ")).toMatch(/Street names, nearby places, routes that are not held here/);
 
     const plan = (await app.api("POST", "/api/portable/plan", request(drive))).body;
     expect(plan.problems).toEqual([]);
