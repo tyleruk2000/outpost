@@ -1,14 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
-import {
-  LICENCE_LINE_STATEMENTS,
-  LICENCE_STATEMENTS,
-  licenceLine,
-  RADIO_RULES,
-  type RadioUse,
-  radioLicencesMarkdown,
-  type Settings,
-} from "@outpost/shared";
+import { LICENCE_LINE_STATEMENTS, licenceLine, type RadioUse, type Settings } from "@outpost/shared";
+import { radioLicencesMarkdown } from "@outpost/shared/radio-licence-doc";
+import { LICENCE_STATEMENTS } from "@outpost/shared/radio-licence-statements";
+import { RADIO_RULES } from "@outpost/shared/radio-licences";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";

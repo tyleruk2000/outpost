@@ -82,9 +82,6 @@ export * from "./radio.ts";
 export * from "./radio-frequencies.ts";
 // Radio licences, band plans by country and satellite tracking, on lines of their own.
 export * from "./radio-licence.ts";
-export * from "./radio-licence-doc.ts";
-export * from "./radio-licence-statements.ts";
-export * from "./radio-licences/index.ts";
 export * from "./radio-licences.ts";
 export * from "./radio-observations.ts";
 export * from "./radio-range.ts";

@@ -18,12 +18,12 @@ import {
   checkedOn,
   LICENCE_HELP_PATH,
   LICENCE_LINE_STATEMENTS,
-  LICENCE_STATEMENTS,
   licenceLine,
   NO_RADIO_LICENCE,
   type RadioLicence,
   type RadioUse,
 } from "@outpost/shared";
+import { LICENCE_STATEMENTS } from "@outpost/shared/radio-licence-statements";
 import { Info } from "lucide-react";
 import { Link } from "react-router";
 import { useSettings } from "@/lib/queries";

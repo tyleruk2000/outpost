@@ -4,16 +4,8 @@
  * the licence-free services. All of it is bundled (packages/shared/src/radio-licences/),
  * each figure with the regulator's document and the day it was read; nothing is fetched.
  */
-import {
-  type CountryRadioRules,
-  checkedOn,
-  type FrequencySource,
-  formatPrivilegeRange,
-  placeName,
-  RADIO_RULES,
-  RADIO_RULES_NOT_READ,
-  rulesFor,
-} from "@outpost/shared";
+import { type CountryRadioRules, checkedOn, type FrequencySource, formatPrivilegeRange, placeName } from "@outpost/shared";
+import { RADIO_RULES, RADIO_RULES_NOT_READ, rulesFor } from "@outpost/shared/radio-licences";
 import { Link, useSearchParams } from "react-router";
 import { Disclosure, EmptyState, Notice, Page, PageHeader, Rows, Section } from "@/components/page";
 import { Field } from "@/components/ui/input";

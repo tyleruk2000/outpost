@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 const root = path.resolve(import.meta.dirname, "../../../packages/shared/src");
 
 /** Data only the browser shows: each has a subpath export, and nothing the barrel loads may load it. */
-const BROWSER_ONLY = ["power-devices-data.ts"];
+const BROWSER_ONLY = ["power-devices-data.ts", "radio-licence-doc.ts", "radio-licence-statements.ts", "radio-licences/index.ts"];
 
 /** Files a file loads when it runs: its imports and re-exports that are not of types alone. */
 function loadedBy(file: string): string[] {
