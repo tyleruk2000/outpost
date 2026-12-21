@@ -91,6 +91,37 @@ const startSchema = z.object({
   note: z.string().max(1000).optional(),
 });
 
+/**
+ * Whether the person chose to keep this download's file for itself, beyond what is read out of it. A download
+ * says so in its own words, as the module that started it wrote them:
+ *
+ * - a country file (`meta.countryFile.keep`): "keep the source file" in Add a place and Map data (`keep` on
+ *   `/api/maps/data/add`, remembered as `maps.countryFileKeep`), and "keep the file" on Places to find;
+ * - a road extract from before country files (`meta.roads.keepExtract`);
+ * - a places file from before country files (`meta.reference.options.keep` of "file").
+ *
+ * Every other download has no such choice: its file is what gets installed, and is nobody's until it is.
+ *
+ * THE RULE. A file the person chose to keep is never renamed and never deleted by the download manager once it
+ * has its final name: not when the download fails, not when it is retried, not when it is removed, and not by
+ * anything Outpost does of its own accord at start-up (the clearing of old road downloads removes records through
+ * `remove`). It stays under its own name, as the person asked, whatever became of reading it. A file that is not
+ * kept, left under its final name by a stop of the server, is given its partial name back and goes when a person
+ * removes the download, and only when it is that download's own (`ownPlacedFile`).
+ *
+ * A module that adds a choice to keep a download's file must add its words here.
+ */
+export function keptByChoice(row: Pick<DownloadRow, "meta">): boolean {
+  const meta = row.meta as {
+    countryFile?: { keep?: unknown } | null;
+    roads?: { keepExtract?: unknown } | null;
+    reference?: { options?: { keep?: unknown } | null } | null;
+  };
+  const of = <T extends object>(value: T | null | undefined | boolean): T | undefined =>
+    value !== null && typeof value === "object" ? value : undefined;
+  return of(meta.countryFile)?.keep === true || of(meta.roads)?.keepExtract === true || of(of(meta.reference)?.options)?.keep === "file";
+}
+
 export function createDownloadsService(ctx: AppContext): DownloadsService {
   const { db } = ctx;
   const { storage, settings } = ctx.services;
@@ -253,7 +284,8 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
    * failed install.
    *
    * Only this download's own file: the one it checked and put in place, by its SHA-256, with no partial file
-   * beside it, that no collection and no other download has. Anything else at that name is not touched.
+   * beside it, that no collection and no other download has. Anything else at that name is not touched. And
+   * never a file the person chose to keep (`keptByChoice`, where the rule is): that one stays under its own name.
    */
   function setAside(id: string): Promise<void> {
     let pending = settingAside.get(id);
@@ -269,23 +301,37 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
   }
 
   async function setAsideNow(id: string): Promise<void> {
+    const row = get(id);
+    // Kept by the person's choice: never renamed, never deleted (the rule is at `keptByChoice`).
+    if (!row || keptByChoice(row)) return;
+    const own = await ownPlacedFile(id);
+    if (own) await fs.promises.rename(own.finalPath, own.partPath);
+  }
+
+  /**
+   * Where the file of a download that did not finish is, when it is under its final name and is this download's
+   * own: the bytes it checked (its SHA-256, read from the file now), with no partial file beside it, and no
+   * collection and no other download at that place. Null for anything else, a person's own file of that name
+   * included. Reads the whole file.
+   */
+  async function ownPlacedFile(id: string): Promise<{ finalPath: string; partPath: string } | null> {
     const mine = (): DownloadRow | undefined => {
       const row = closed ? undefined : get(id);
       return row && (row.state === "failed" || row.state === "cancelled") && !running.has(id) ? row : undefined;
     };
     const row = mine();
-    if (!row || row.sha256Actual === null || row.collectionId !== null || !storage.isAvailable(row.locationId)) return;
+    if (!row || row.sha256Actual === null || row.collectionId !== null || !storage.isAvailable(row.locationId)) return null;
     const finalPath = await storage.resolveChecked(row.locationId, row.relPath);
     const partPath = `${finalPath}${PART_SUFFIX}`;
     const entry = await fs.promises.lstat(finalPath).catch(() => null);
-    if (!entry?.isFile() || (row.totalBytes !== null && entry.size !== row.totalBytes)) return;
-    if (await entryExists(partPath)) return;
-    if (othersAt(row.locationId, row.relPath, id, EVERY_STATE).length > 0) return;
-    if (ctx.services.collections.list().some((held) => held.locationId === row.locationId && held.relPath === row.relPath)) return;
-    if ((await sha256File(finalPath, { signal: closing.signal, fromStorage: true })) !== row.sha256Actual) return;
+    if (!entry?.isFile() || (row.totalBytes !== null && entry.size !== row.totalBytes)) return null;
+    if (await entryExists(partPath)) return null;
+    if (othersAt(row.locationId, row.relPath, id, EVERY_STATE).length > 0) return null;
+    if (ctx.services.collections.list().some((held) => held.locationId === row.locationId && held.relPath === row.relPath)) return null;
+    if ((await sha256File(finalPath, { signal: closing.signal, fromStorage: true })) !== row.sha256Actual) return null;
     // The file took a while to read: only if nothing has changed since.
-    if (!mine() || (await entryExists(partPath))) return;
-    await fs.promises.rename(finalPath, partPath);
+    if (!mine() || (await entryExists(partPath))) return null;
+    return { finalPath, partPath };
   }
 
   /** Rows left active by the previous process: line them up with what the job layer will do. */
@@ -558,13 +604,19 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
       // Its own file, left under its final name by a stop of the server, is installed from again.
       await setAside(id);
       const finalPath = storage.resolve(row.locationId, row.relPath);
+      let inPlace = false;
       if (await pathExists(finalPath)) {
-        throw conflict(`"${locationName(row.locationId)}" already has a file at ${row.relPath}. Outpost will not overwrite it.`);
+        // A file the person chose to keep is not renamed: where it is this download's own, the run finds it under
+        // its own name, checks it again and installs from it there.
+        inPlace = keptByChoice(row) && (await ownPlacedFile(id)) !== null;
+        if (!inPlace) {
+          throw conflict(`"${locationName(row.locationId)}" already has a file at ${row.relPath}. Outpost will not overwrite it.`);
+        }
       }
       if (othersAt(row.locationId, row.relPath, id, ACTIVE_STATES).length > 0) {
         throw conflict("That file is already being downloaded.");
       }
-      if (row.totalBytes !== null) {
+      if (row.totalBytes !== null && !inPlace) {
         const have = (await fileSize(`${finalPath}${PART_SUFFIX}`)) ?? 0;
         await storage.assertSpace(row.locationId, Math.max(0, row.totalBytes - have));
       }
@@ -580,7 +632,8 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
       const row = requireRow(id);
       if (isActive(row.state)) throw conflict("Cancel this download before removing it.");
       if (running.has(id)) throw conflict("This download is still stopping. Try again in a moment.");
-      // Its own file, left under its final name by a stop of the server, goes as its partial file does.
+      // Its own file, left under its final name by a stop of the server, goes as its partial file does: unless the
+      // person chose to keep it, which `setAside` leaves where it is.
       await setAside(id);
       // The partial file goes with the record, because removing is the person saying they
       // no longer want it. A completed download's file is a collection now: never touched.

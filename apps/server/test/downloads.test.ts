@@ -781,7 +781,7 @@ describe("a download whose file was in place when Outpost stopped", () => {
    * the server went down with for the third time. An orderly stop gives the file its partial name back, so the
    * state is put together by hand here.
    */
-  async function stoppedWhileInstalling(relPath: string, body: Buffer, madeCollection = false) {
+  async function stoppedWhileInstalling(relPath: string, body: Buffer, madeCollection = false, meta?: Record<string, unknown>) {
     const first = await createTestApp();
     const server = await fileServer();
     server.routes.set("/pack", { body });
@@ -799,7 +799,9 @@ describe("a download whose file was in place when Outpost stopped", () => {
       installing = true;
       return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
     });
-    const started = await downloads(first).start(request(server, "/pack", relPath, { kind, sha256: sha256(body) }));
+    const started = await downloads(first).start(
+      request(server, "/pack", relPath, { kind, sha256: sha256(body), ...(meta ? { meta } : {}) }),
+    );
     await waitFor(() => installing, "installing to begin");
     const file = finalPath(first, downloads(first).get(started.id)!);
     expect(fs.existsSync(file)).toBe(true);
@@ -812,6 +814,13 @@ describe("a download whose file was in place when Outpost stopped", () => {
     sqlite.close();
     return { dir: first.dir, id: started.id, file, kind };
   }
+
+  /** The ways a download says its file is one the person chose to keep, whatever is read from it. */
+  const KEPT: Array<[string, Record<string, unknown>]> = [
+    ["a country file to keep", { countryFile: { regionId: "europe/x", name: "X", keep: true } }],
+    ["a road extract to keep, from an earlier version", { roads: { regionId: "europe/x", name: "X", keepExtract: true } }],
+    ["a places file to keep", { reference: { provider: "osm-extract", options: { keep: "file" } } }],
+  ];
 
   it("removes that file with the download, and nothing else", async () => {
     const body = testBytes(60_000, 31);
@@ -837,12 +846,64 @@ describe("a download whose file was in place when Outpost stopped", () => {
     }
   });
 
-  it("installs from it on retry without fetching again", async () => {
-    const body = testBytes(60_000, 32);
-    const left = await stoppedWhileInstalling("models/again.bin", body);
+  it.each(KEPT)(
+    "leaves the file where it is when it is %s: not when the download fails, and not when it is removed",
+    async (_what, meta) => {
+      const body = testBytes(60_000, 35);
+      const left = await stoppedWhileInstalling("collections/country-files/kept.osm.pbf", body, false, meta);
+      try {
+        app = await createTestApp({}, left.dir);
+        expect((await settled(app, left.id)).state).toBe("failed");
+        // Long enough for a file of this size to have been read and set aside, had it been going to be.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(fs.existsSync(`${left.file}.part`)).toBe(false);
+        expect(fs.readFileSync(left.file).equals(body)).toBe(true);
+
+        expect((await app.api("DELETE", `/api/downloads/${left.id}`)).status).toBe(200);
+        expect(downloads(app).get(left.id)).toBeUndefined();
+        expect(fs.existsSync(`${left.file}.part`)).toBe(false);
+        expect(fs.readFileSync(left.file).equals(body)).toBe(true);
+      } finally {
+        await app?.close();
+        app = undefined;
+        fs.rmSync(left.dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it("gives a file that is not kept its partial name back when the download fails, and leaves a kept one under its own", async () => {
+    const body = testBytes(60_000, 36);
+    const left = await stoppedWhileInstalling("models/aside.bin", body, false, {
+      countryFile: { regionId: "europe/x", name: "X", keep: false },
+    });
     try {
       app = await createTestApp({}, left.dir);
       expect((await settled(app, left.id)).state).toBe("failed");
+      await waitFor(() => fs.existsSync(`${left.file}.part`), "the file to be set aside");
+      expect(fs.existsSync(left.file)).toBe(false);
+      expect(fs.readFileSync(`${left.file}.part`).equals(body)).toBe(true);
+    } finally {
+      await app?.close();
+      app = undefined;
+      fs.rmSync(left.dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ["", undefined],
+    [", a kept file from where it is", KEPT[0]![1]],
+  ])("installs from it on retry without fetching again%s", async (_what, meta) => {
+    const body = testBytes(60_000, 32);
+    const left = await stoppedWhileInstalling("models/again.bin", body, false, meta);
+    try {
+      app = await createTestApp({}, left.dir);
+      expect((await settled(app, left.id)).state).toBe("failed");
+      if (meta) {
+        // A kept file is never given its partial name back: the retry finds it under its own.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        expect(fs.existsSync(`${left.file}.part`)).toBe(false);
+        expect(fs.existsSync(left.file)).toBe(true);
+      }
       let installed = 0;
       downloads(app).registerInstaller(left.kind, async () => {
         installed += 1;
@@ -860,9 +921,12 @@ describe("a download whose file was in place when Outpost stopped", () => {
     }
   });
 
-  it("leaves a file at that name alone when it is not the one the download put there, or a collection has it", async () => {
+  it.each([
+    ["", undefined],
+    [" (a download of a file to keep)", KEPT[0]![1]],
+  ])("leaves a file at that name alone when it is not the one the download put there, or a collection has it%s", async (_what, meta) => {
     const body = testBytes(60_000, 33);
-    const left = await stoppedWhileInstalling("models/other.bin", body);
+    const left = await stoppedWhileInstalling("models/other.bin", body, false, meta);
     try {
       // Someone's file is at the name now: the same size, other bytes.
       fs.writeFileSync(left.file, testBytes(60_000, 34));
@@ -877,7 +941,7 @@ describe("a download whose file was in place when Outpost stopped", () => {
       fs.rmSync(left.dir, { recursive: true, force: true });
     }
 
-    const kept = await stoppedWhileInstalling("models/kept.bin", body, true);
+    const kept = await stoppedWhileInstalling("models/kept.bin", body, true, meta);
     try {
       app = await createTestApp({}, kept.dir);
       expect((await settled(app, kept.id)).state).toBe("failed");
