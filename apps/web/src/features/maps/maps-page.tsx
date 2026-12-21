@@ -10,7 +10,6 @@
 import { isBoolean, useStoredFlag } from "@/lib/device-storage";
 import "./maps.css";
 import { ACTIVE_DOWNLOAD_STATES, homeLabel, type MarkerDto, type NearestKind, type TrackWithGeometryDto } from "@outpost/shared";
-import { Layers } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -29,10 +28,9 @@ import { useSatellitesOnMap } from "@/features/satellites/map";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useBackStack } from "./back/use-back";
-import { LayersSheet } from "./browse/layers-sheet";
-import { NamedMapButton, PhoneMapButtons, WideMapButtons, WideToolsButton } from "./browse/map-buttons";
+import { PhoneMapButtons, WideMapButtons } from "./browse/map-buttons";
 import { phonePage } from "./browse/sheet-page";
-import { ToolsSheet } from "./browse/tools-sheet";
+import { toolListsOf } from "./browse/tool-lists";
 import { useBrowse } from "./browse/use-browse";
 import { usePhoneBrowse } from "./browse/use-phone-browse";
 import { CentreMark } from "./centre-mark";
@@ -67,7 +65,7 @@ import { useMagneticLines } from "./magnetic/use-magnetic-lines";
 import type { MapEngine } from "./map/engine";
 import { locationData } from "./map/overlays";
 import { handCardOf, type Pin, restingCardOf } from "./map-cards";
-import { ContextMenu, mapTools, type Tool } from "./map-chrome";
+import { ContextMenu, type Tool } from "./map-chrome";
 import { MapDialogs } from "./map-dialogs";
 import { creditsFor } from "./map-footer";
 import { MapFurniture } from "./map-furniture";
@@ -880,70 +878,13 @@ export default function MapsPage() {
   // The map does not move for it: the room kept at the foot is what it was before the card came up.
   if (docked) inHand.current = true;
 
-  // Every place the map's tools are shown is drawn from this one list.
-  const toolsInput = {
-    tool,
-    onToolChange: changeTool,
-    rotated,
-    onResetNorth: () => engine?.resetNorth(),
-    locate: locate.supported ? locate.state : undefined,
-    onLocate: toggleLocate,
-    hillshade: sources.data?.hasTerrain ? hillshade : undefined,
-    onHillshadeChange: setHillshade,
-    contours,
-    contourReach: reach,
-    onContoursChange: changeContours,
-    locatorGrid,
-    onLocatorGridChange: setLocatorGrid,
-    greyLine: greyLine.on,
-    onGreyLineChange: greyLine.setOn,
-    satellite: satellite.on,
-    satelliteLabel: satellite.label,
-    onSatelliteChange: satellite.setOn,
-    repeaters: repeaters.on,
-    onRepeatersChange: repeaters.setOn,
-    mapStyle,
-    onMapStyleChange: changeMapStyle,
-    roadNumbers,
-    onRoadNumbersChange: setRoadNumbers,
-    magneticLines,
-    onMagneticLinesChange: setMagneticLines,
-    utmGrid: utmGridOn,
-    onUtmGridChange: setUtmGrid,
-    record: recordTool,
-    disabled: !engine,
-  };
-  const tools = mapTools(toolsInput);
-
-  /**
-   * The Layers and Tools lists: sheets from the foot on a phone, popovers from their named buttons over a wide map. The
-   * same lists either way (browse/layers-sheet.tsx, browse/tools-sheet.tsx).
-   */
-  const named = (word: "Layers" | "Tools") =>
-    word === "Layers" ? <NamedMapButton icon={<Layers />} word="Layers" /> : <WideToolsButton tools={tools} />;
-  const layersList = (
-    <LayersSheet
-      at={inTask ? null : browse.layersAt}
-      onAt={browse.setLayersAt}
-      tools={tools}
-      things={phone.bodies.layers}
-      offline={phone.bodies.offline}
-      trigger={isDesktop ? named("Layers") : undefined}
-    />
-  );
-  const toolsList = (
-    <ToolsSheet
-      open={browse.toolsOpen && !inTask}
-      onOpenChange={browse.setToolsOpen}
-      tools={tools}
-      trigger={isDesktop ? named("Tools") : undefined}
-      here={{
-        onReach: () => engine && phone.atPoint.reach(engine.getCenter()),
-        onSun: () => engine && phone.atPoint.sun(engine.getCenter(), "The centre of the map"),
-        onRange: () => engine && phone.atPoint.range(engine.getCenter()),
-      }}
-    />
-  );
+  // Every place the map's tools are shown is drawn from one list, and the Layers and Tools lists from it (browse/tool-lists.tsx).
+  const { tools, layersList, toolsList } = toolListsOf({
+    ...{ isDesktop, inTask, engine, browse, phone, tool, changeTool, rotated, locate, toggleLocate, sources },
+    ...{ hillshade, setHillshade, contours, reach, changeContours, locatorGrid, setLocatorGrid, greyLine, satellite },
+    ...{ repeaters, mapStyle, changeMapStyle, roadNumbers, setRoadNumbers, magneticLines, setMagneticLines },
+    ...{ utmGridOn, setUtmGrid, recordTool },
+  });
 
   // Whether the wide screen's map is compact (see `compact`), measured (use-map-layout.ts).
   useCompactMap({ area, isDesktop, setCompact });
