@@ -291,7 +291,8 @@ test.describe("Form controls' text", () => {
       for (const path of FORMS) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-        await page.waitForTimeout(300);
+        // The fields are drawn from what the screen asks the server for: measured once it has its answers.
+        await page.waitForLoadState("networkidle");
         const found = await measureControls(page);
         expect(found.small, path).toEqual([]);
         expect(found.past, path).toEqual([]);
@@ -341,7 +342,8 @@ test.describe("How search works at 200% text on a phone", () => {
     for (const path of ["/search/how-it-works", "/search/how-it-was-tuned"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await page.waitForTimeout(500);
+      // The figures are drawn from what the screen asks the server for: measured once it has its answers.
+      await page.waitForLoadState("networkidle");
       const cut = await page.evaluate(() =>
         [...document.querySelectorAll("figure svg text")].flatMap((text) => {
           const svg = (text.closest("svg") as SVGSVGElement).getBoundingClientRect();
