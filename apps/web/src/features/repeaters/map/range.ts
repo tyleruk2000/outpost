@@ -335,10 +335,10 @@ export const REACH_ESTIMATE =
 
 /**
  * How far to trust a radio's reach, said in both range cards. From the comparison with published measurements
- * (`radio-reach-validation.test.ts` in the shared package; docs/radio.md, "How close the reach is").
+ * (`radio-reach-validation.test.ts` in the shared package; docs/map-sun-and-radio.md, "How close it is").
  */
 export const REACH_ACCURACY =
-  "How close it is: nobody has yet measured signals against it. Against published measurements over flat ground it is within about 8 dB between two handhelds among buildings out to 2 km, and from a mast of 100 m or more out to 20 km; 8 dB is most of one step of strength. Further across unbroken town it loses too little, by up to 10 dB at 3 km between handhelds and up to 18 dB from a low mast at 20 km, so the far edge in a town is more likely too generous than too mean. The line of sight under it is checked against a careful reading of the same terrain.";
+  "How close it is: nobody has yet measured signals against it. Against published measurements over flat ground it is within about 8 dB between two handhelds among buildings from 0.5 to 2 km apart, and from a mast of 100 m or more out to 20 km; 8 dB is most of one step of strength. Nearer than 0.5 km among buildings it is too mean, by about 12 dB at 250 m. Further across unbroken town it is too generous, by up to 10 dB at 3 km between handhelds and up to 18 dB from a low mast at 20 km. The line of sight under it is checked against a careful reading of the same terrain.";
 
 /**
  * `where` says where the aerial is, for the one sentence that names it: a repeater, or a point chosen on the map

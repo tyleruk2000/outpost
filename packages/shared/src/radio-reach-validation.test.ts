@@ -128,6 +128,17 @@ describe("both aerials at 1.5 m among buildings, against ITU-R P.1411-13 §4.3.1
     expect(Math.abs(found.difference), found.what).toBeLessThanOrEqual(1.5);
   });
 
+  it("loses up to 14 dB too much at 250 m: nearer than half a kilometre it is too mean", () => {
+    // Outside the 8 dB aimed for, and left so: +11.1 to +13.5 dB at 250 m (and about +20 dB at 100 m, if the
+    // measurements' formula holds that near). The loss down to each aerial from the roofs (P.2108-2 §3.1) is the same
+    // at any distance, as if every signal had to climb over the buildings at both ends; a few hundred metres apart
+    // much of it arrives along the streets and between the buildings. So among buildings a short-range set (PMR446, a
+    // Meshtastic node) is given less reach than it probably has.
+    const found = worst(cases([0.25]));
+    expect(found.difference, found.what).toBeGreaterThan(8);
+    expect(found.difference, found.what).toBeLessThanOrEqual(14);
+  });
+
   it("loses up to 10.5 dB too little at 3 km: it falls off with distance more slowly than the measurements", () => {
     // Outside the 8 dB aimed for, and left so. The measured loss grows by 40·log₁₀(d); this model's grows by
     // 20·log₁₀(d) until the Earth's curve is felt, because with both aerials taken up to the roofs (P.2108-2 §3.1)

@@ -82,7 +82,8 @@ The side view shows the ground, the ray and the Fresnel zone; move along it for 
 at each point. If the ends cannot see each other, **Find ground both ends can reach**
 shades the ground reachable from both ends and lists up to eight high and eight near
 places for a relay (ends up to 200 km apart). Choose the same radio models as the
-point-range tool, or Line of sight only, plus the surroundings at the relay. Both
+point-range tool, or Line of sight only, plus the surroundings (from the map unless you choose
+one kind everywhere). Both
 links must be usable; the binary shading does not claim a signal strength. All three
 sets are assumed to be the same kind. This remains an estimate: check both paths
 and try the radios before relying on a site.
@@ -105,9 +106,12 @@ Fresnel zone should be clear. The ray runs from aerial top to aerial top.
 ## Estimated radio range from a point
 
 Press and hold the map and choose **Estimated radio range from here**: where a radio there
-would reach, shaded green, a dashed magenta circle at the typical range, grey rings at 10, 25,
-50 and 100 km out to the first beyond the furthest reach, and the card's typical and furthest
-distances. The card is two lines, the radio and the answer in a few words, so the map stays
+would reach, shaded by strength, a dashed magenta circle at the usual reach, grey rings at 10, 25,
+50 and 100 km out to the first beyond the furthest reach, and the card's usual and furthest
+distances ("Usually reaches about 4 km; furthest 31 km to the north-east"). The usual reach is
+how far out at least half of all directions are still within reach; the furthest is one
+direction, often a single hilltop. With **Line of sight only** the circle is the typical range,
+as it was: the middle of the furthest ground in sight over every direction. The card is two lines, the radio and the answer in a few words, so the map stays
 clear; **Show the details** opens it out. Under **Heights and details** choose the **Radio**,
 and set your aerial's height and the other station's (handheld, car, roof). **Why this shape:
 look along one direction** shows the ground along any bearing.
@@ -126,18 +130,46 @@ more were not.
 
 The **Radio** drop-down offers **Line of sight only** and five radios; a 2 m handheld unless
 you choose another, and the choice is remembered on this device. Under it, one line says what
-is assumed of the radio. Both ends are taken to be the same kind of set.
+is assumed of the radio. Both ends are taken to be the same kind of set, held at the head by a
+person standing.
 
-| Radio | Frequency | Assumed |
-| --- | --- | --- |
-| 2 m handheld | 145 MHz | 5 W, its own short aerial |
-| 70 cm handheld | 433 MHz | 5 W, its own short aerial |
-| PMR446 | 446 MHz | half a watt, licence-free |
-| CB | 27 MHz | 4 W, a short aerial, noisy band |
-| Meshtastic (868 MHz) | 868 MHz | a small LoRa node, slow but sensitive |
+| Radio | Frequency | Power leaving the set as held | Receiving aerial | Weakest usable signal | May lose (quiet open ground) |
+| --- | --- | --- | --- | --- | --- |
+| 2 m handheld | 145 MHz | 5 W, 27.8 dBm after the aerial | −9.2 dBi | −121 dBm | 139.6 dB |
+| 70 cm handheld | 433 MHz | 5 W, 33.0 dBm | −4.0 dBi | −121 dBm | 150.0 dB |
+| PMR446 | 446 MHz | 500 mW radiated, 26.2 dBm | −4.0 dBi | −119 dBm | 141.2 dB |
+| CB | 27 MHz | 4 W, 23.1 dBm | −12.9 dBi | −113 dBm | 123.2 dB, about 115 dB with the band's noise |
+| Meshtastic (868 MHz) | 868 MHz | 22 dBm, 19 dBm | −3 dBi | −130 dBm | 146 dB |
 
-These are a typical set's figures, not your set's; they are kept together in
-`packages/shared/src/radio-reach.ts` and may be tuned.
+Where the figures come from:
+
+- **The aerials.** A handheld's short aerial against the head is a poor aerial. TIA TSB-88.1-D
+  (Annex D, Table D5) gives the median loss, against a half-wave dipole, of a portable held at
+  head level: 11.3 dB for a helical aerial at 150 MHz and 6.1 dB at 450 MHz, which are −9.2 and
+  −4.0 dBi. Its default for 30 to 50 MHz, −15 dBd (−12.9 dBi), is the only figure found near CB's
+  27 MHz. On a belt TSB-88 gives 10 dB or more worse again: the presets are for a set held up to
+  talk.
+- **The weakest usable signal.** Makers give 0.2 µV for 12 dB SINAD (−121 dBm) for amateur
+  handhelds, speech that can be followed with effort, and 0.18 to 0.35 µV for PMR446 sets.
+  Semtech's SX1276 data sheet gives −130 dBm at spreading factor 11 in 250 kHz, Meshtastic's Long
+  Fast.
+- **PMR446.** The law's 500 mW is power radiated from the set's fixed aerial, measured with
+  nobody holding it, so on sending only the body's part of the loss comes off (3 dB, an
+  assumption).
+- **Assumed, with no source found:** CB's −113 dBm (0.5 µV); a Meshtastic node's −3 dBi at each
+  end (a small whip, not held at the head); every receiver's own noise, 7 dB above thermal (6 dB
+  for the LoRa node).
+- **Noise from outside.** ITU-R P.372 gives the man-made noise of the country, of housing and
+  of a town. It is added to the receiver's own as powers, by the kind of ground the listening
+  set stands on. A handheld's lossy aerial hears little of it (under 1.5 dB even in a town);
+  CB loses 8 dB to it on a farm and 17 dB in a town, which is why CB is the roughest of these.
+
+Before this, the presets assumed far better aerials. What each radio may lose, then and now, in
+dB over quiet open ground at the median: 2 m handheld 144 then, 139.3 now; 70 cm 150 and 149.7;
+PMR446 142 and 140.9; CB 127 and 114.9; Meshtastic 148 and 146.0. A further 2.4 dB (open ground)
+or 9 dB (among buildings or trees) now comes off for 9 places in 10, below. So every reach is
+shorter than it was, the 2 m handheld's and CB's most. The figures are kept together in
+`packages/shared/src/radio-reach.ts`.
 
 With a radio chosen, the ground within reach is coloured by how far the signal is above the
 weakest the set can use, along a ramp from violet for the weakest through blue, cyan, green
@@ -164,46 +196,108 @@ In the **Night (red)** map style the reach keeps the style's one red, graded by 
 (strong deepest, weak lightest), and the key's bar is the same red at the same depths. On a
 printed map the reach is drawn with the light map's colours, whatever the screen shows.
 
-What is counted: the radio's frequency and power, its aerial and the weakest signal it can
-use, and the shape of the ground between, on an Earth of 4/3 radius: a signal bends over a
-ridge and is still heard behind it, weaker, so the reach goes beyond the ground in sight. What
-is not: woods, buildings and other clutter, reflections, the weather, fading, the pattern of
-the aerial, a poor aerial or a body in the way. It is an estimate over bare ground from the
-radio's usual figures; ground in sight is the surest part, and reach over a ridge is a
-calculation. The strengths follow ITU-R P.526 (Bullington) and have not yet been checked
-against signals measured in the field.
+What is counted: the radio's frequency and power, the aerials as they are on a person, the
+weakest signal the set can use over the noise where it is heard, the shape of the ground
+between on an Earth of 4/3 radius, and the houses, works and woods the installed map shows. A
+signal bends over a ridge and is still heard behind it, weaker, so the reach goes beyond the
+ground in sight. What is not: single buildings and trees, streets that carry a signal along
+them, reflections, the weather, the quick fading within a few steps, the pattern of the aerial,
+being indoors or in a car, and a radio worn on a belt. The method is the ITU's for this kind of
+estimate: ITU-R P.1812-8 (Bullington's diffraction over the terrain and what stands on it, and
+the smooth-Earth part that matters with low aerials), with ITU-R P.2108-2 section 3.1 for an
+aerial below the roofs or trees round it.
+
+#### What the shading promises
+
+The shading is where the radio should get through at **about 9 places in 10**. A signal varies
+from one spot to the next by more than any map knows, so the edge of the reach is drawn where
+the weakest usable signal still arrives at nine spots in ten, not at half of them as it was
+before. About one place in ten inside the shading will be worse, and some places outside it
+will work. The card says so beside the answer.
+
+The allowance is 1.28 standard deviations of that variation: 7 dB of deviation when either
+aerial is below the buildings or trees round it (ITU-R P.1411-13 gives 7 dB for its own
+measurements between low aerials in towns), so 9 dB; and ITU-R P.1812's own figure for a 100 m
+square of open ground, about 2 dB, so 2.4 dB. The strengths keep their steps: good is 10 dB
+above weak, strong 20 dB.
 
 #### Surroundings
 
-With a radio chosen, **Surroundings** (under the radio) says what stands round the other radio:
-**Open ground** (the default, so figures from before do not change), **Houses or trees** or
-**Town**. The reach above is worked out over bare ground: the diffraction model counts the
-shape of the ground but not buildings or trees, so in a town it reads too strong (checked
-against Longley-Rice on 56 real paths, the path loss agrees on average, mean -0.6 dB, but
-neither counts clutter). Choosing houses or trees, or a town, takes an allowance off every
-margin before the strengths, shares, typical and furthest range are worked out, so the reach
-never grows. The card's line of assumptions says how much ("Allows 11 dB for houses or trees
-round the other radio (ITU-R P.2108)").
+With a radio chosen, **Surroundings** (under the radio) says where the reach takes what stands
+on the ground from:
 
-The allowance is ITU-R P.2108-1 section 3.1, the height-gain terminal correction, taken once at
-the other radio's end (at its height above the ground, not at your aerial), with a street 27 m
-wide and clutter 10 m high for houses or trees and 15 m for a town. At or above the clutter's
-height nothing is taken. For a handheld at 1.5 m that is about 11 dB (houses or trees) and 15 dB
-(town) on 2 m, and 16 and 19 dB on 70 cm. The recommendation starts at 30 MHz; CB at 27 MHz is
-given the same sum, so for CB it is rougher still. It is one figure for the whole map, chosen
-by you: it is not read from the map's land cover, and a reach that crosses town and moor alike
-is given the same allowance throughout. Open ground allows nothing: the ground itself is
-already counted.
+- **From the map** (the default). The installed map knows where houses, shops and works, and
+  woods are. They are read along every path and at both ends.
+- **Open ground**, **Houses or trees** or **Town**: that one kind everywhere, your own end
+  included, whatever the map shows.
 
-The choice is remembered with the radio, carried in a shared link (`surroundings=urban`; a link
-without it is open ground), said in the printed map's note and in the GPX and KML description.
-A repeater's card offers the same choice when it shows a handheld's reach, for what stands
-round the handheld. The household book offers it too, on its last step, for every 2 m and
-70 cm repeater in the book (`surroundings` is sent with each reach, and nothing for open
-ground, so a book on open ground is as it was); the caption under each repeater map and
-the note under the first table say which was chosen and the allowance on each band, and
-line of sight on other bands and the radio horizon take none
+| The map's land use | Taken as | Height |
+| --- | --- | --- |
+| residential; school, university, college, hospital grounds | houses | 10 m |
+| commercial, retail, industrial | town | 15 m |
+| wood, forest | trees | 15 m |
+| park, garden, grass, golf course, pitch, cemetery, aerodrome, railway, and all else | open | 0 m |
+
+The heights are ITU-R P.1812-8's (Table 2: suburban 10 m, urban or trees 15 m). A park inside a
+town is open, and a wood inside a park is trees. Ground the map calls a nature reserve, a
+national park or a military area is left as whatever else is drawn there, since those say who
+looks after the ground and not what stands on it. Single buildings are not read: a farmhouse on
+a moor is open ground.
+
+Along the path, the height is added to the ground the signal must clear. At an end below it
+(a handheld at 1.5 m among 10 m houses), the path is worked out to roof height there and the
+loss from the roofs down to the aerial is added: at 1.5 m, 11 dB among houses and 15 dB in a town
+or a wood on 2 m, 16 and 19 dB on 70 cm, 19 and 22 dB at 868 MHz. Two handhelds both among houses
+lose it twice. No path loses less than it would over bare ground. A repeater's aerial 10 m up or
+more is taken as standing clear of the roofs round it.
+
+The card says where the surroundings came from: "Buildings and woods are counted where the
+installed map shows them; your aerial is among houses", or "Worked out with a town's buildings
+everywhere, as chosen". Where no map is installed, and on a phone working a range out away from
+its Outpost (it keeps terrain but not the map's land use), the reach is over open ground and the
+card says so: "No map is held for here, so buildings and trees are not counted: among them it
+reaches less far".
+
+The choice is remembered with the radio. A choice of houses or town made before the map could be
+read is kept; open ground, which everyone had who chose nothing, becomes **From the map**. A
+shared link carries a choice made by hand (`surroundings=urban`, or `surroundings=open`); a link
+without it takes the surroundings from the map where it is opened. The printed map's note and
+the GPX and KML description say where the surroundings came from. A repeater's card and the
+household book's last step offer the same choice
 ([household-book.md](household-book.md#repeaters-near-your-places)).
+
+#### How close it is
+
+Nobody has yet measured signals against these estimates, so the check is against published
+models that were fitted to measurements, over made-up flat ground (the tests are
+`packages/shared/src/radio-reach-validation.test.ts`). The difference is this model's loss less
+the reference's: positive means this model is the more cautious.
+
+| Compared with | Where | Difference |
+| --- | --- | --- |
+| Plane-earth loss, open flat ground | 145 and 433 MHz, aerials 1.5 to 30 m, 1 to 10 km | −2.8 to +1.5 dB |
+| | the same at 20 km | +1.2 to +4.1 dB: past the horizon, which plane earth does not know |
+| ITU-R P.1411-13 section 4.3.1, two handhelds among buildings | 433 and 868 MHz, houses and town, 0.5 km | +5.1 to +7.5 dB |
+| | 1 km | −0.9 to +1.5 dB |
+| | 2 km | −6.8 to −4.5 dB |
+| | 3 km | −10.1 to −7.4 dB |
+| | 250 m | +11.1 to +13.5 dB |
+| Okumura-Hata, a mast to a handheld, town and suburb | 150 to 900 MHz, mast 100 or 200 m, 1 to 20 km | −9.5 to +5.2 dB |
+| | mast 30 m, 1 and 2 km | −8.2 to +0.9 dB |
+| | mast 30 m, 5 to 20 km | −17.5 to −5.0 dB |
+| Okumura-Hata, open country | 450 and 900 MHz, 1 to 20 km | −9.8 to +5.0 dB |
+| | 150 MHz | +0.9 to +14.2 dB |
+
+Read plainly: between 0.5 and 2 km among buildings, and from a high mast, it is within about
+8 dB, most of one step of strength. Nearer than 0.5 km among buildings it is too mean: the loss
+from the roofs down to each aerial is the same at any distance, where close in much of a signal
+arrives along the streets. So PMR446 and Meshtastic, which reach only a few hundred metres among
+buildings by this estimate, probably do better than shown. Across kilometres of unbroken town it
+is too generous: a signal skimming the roofs loses more with distance than the method has a term
+for. At 150 MHz over open country the difference is in Hata's figures, which there are below
+plane earth itself. A terminal among buildings loses the same whether the ground is read every
+10, 50 or 250 m. CB is rougher than any of this: 27 MHz is below the range of every one of these
+recommendations.
 
 **Why this shape** stays line of sight; where the place looked at is out of sight but within
 the reach, it says so ("Out of sight, but a 2 m handheld should still reach here: weak").
@@ -221,12 +315,15 @@ answers line of sight only, and the card says so.
 
 A new point takes longer than another height at the same one, since the ground is read out to
 100 km (about 0.6 s on a laptop; 2.3 s on a Raspberry Pi 5, and a quarter of a second for
-another height there).
+another height there, measured before the surroundings were read from the map). Reading the
+map's land use adds about half a second on a laptop the first time a district is asked about,
+and the sums with buildings in them take about twice as long as over bare ground (0.35 to 0.65 s
+on a laptop against 0.2 to 0.3 s); neither has been timed on a Raspberry Pi yet.
 A bar on the card fills as it goes, and the range is drawn out to 25 km first, then
 50 km, then all of it. Other heights, or another radio, at the same point come back quickly: the ground is kept.
 While they are worked out, the last answer stays on the map, faded. Heights are asked for once
 you stop changing them. It works the same way as a repeater's
-[estimated range](radio.md#the-estimated-range), which is line of sight only. In the
+[estimated range](radio.md#the-estimated-range). In the
 **Night (red)** map style the shading, its edge and the circles are drawn in reds, the
 typical-range circle the brightest.
 

@@ -128,28 +128,28 @@ aerial is at the height the list gives, or 10 m where it gives none, and the cap
 names the repeaters whose height was assumed. Each repeater's ground has a light tint, a
 hatching at its own angle and an outline with its own dash, and the key under the map
 shows each one, so overlapping areas read apart in colour and on a black-and-white copy.
-The tables' **Likely range** is the reach's typical range, marked (reach); (in sight) for line
+The tables' **Likely range** is the reach's usual distance (how far out at least half of all directions are still within reach), marked (reach); (in sight) for line
 of sight, unmarked for the radio horizon.
 Where a map is busy, **Repeaters on each map** (on the last step, with the paper) draws only
 the nearest 4, 3 or 2 round each place, or along each journey's line; the map closes in round
 them, the caption says how many further ones were left off, and every one stays in the tables.
-**Surroundings** (beside it, offered when the book has repeater pages) says where you would
-be with the handheld: **Open ground** (the default, so the book is as it was), **Houses or
-trees** or **Town**, the same choice as on the Maps screen. The last two take an allowance
-off each 2 m and 70 cm reach for the buildings and trees round the handheld (ITU-R P.2108,
-about 11 and 15 dB on 2 m, 16 and 19 dB on 70 cm), so the reach is drawn shorter. The
-caption and the note under the first table say which was chosen and the allowance on each
-band, as this Outpost worked it out; line of sight on other bands and the radio horizon
-take none. The rough guide then says what the allowance does not cover: woods or buildings
-further along the way, and being indoors or in a car. The choice is kept with the answers,
-so the next book starts the same way, and changing it works the ranges out again when the
-book is next made.
+**Surroundings** (beside it, offered when the book has repeater pages) says where each 2 m
+and 70 cm reach takes what stands on the ground from, the same choice as on the Maps screen:
+**From the map** (the default: houses, works and woods where the installed map shows them),
+or **Open ground**, **Houses or trees** or **Town** everywhere
+([how it is worked out](map-sun-and-radio.md#surroundings)). The caption and the note under
+the first table say what the reach promises (where a handheld should get in at about 9 places
+in 10) and where the surroundings came from, as this Outpost worked it out; line of sight on
+other bands and the radio horizon count neither. A book kept with houses or a town chosen
+keeps that choice; one kept on open ground, as every book was that chose nothing, now takes
+the map's. The choice is kept with the answers, so the next book starts the same way, and
+changing it works the ranges out again when the book is next made.
 
 The book screen says how far it has got ("Working out where a handheld reaches each repeater, 3 of 6"). Where no terrain is installed under a
 repeater, a circle at its radio horizon over flat ground stands in, and the caption says
-so. Either way it is a rough guide: worked out over bare ground from a typical handheld's
-figures, not measured, so buildings and trees take more away and a particular set or aerial
-may do better or worse. The map is drawn from the offline map
+so. Either way it is a rough guide: worked out from a typical handheld's figures and the
+map's houses, works and woods, not measured, so being indoors or in a car takes more away
+and a particular set or aerial may do better or worse. The map is drawn from the offline map
 on the device the book is made on; with none installed, or none covering the place, the
 places and repeaters are drawn to scale on a plain grid with a scale bar and north.
 Nothing is fetched from the internet to make it.
