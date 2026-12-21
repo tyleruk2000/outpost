@@ -37,7 +37,7 @@ import { useHouseholdsOnMap } from "@/features/households/map";
 import { useReferenceLayers } from "@/features/layers/use-reference-layers";
 import { useMeshOnMap } from "@/features/mesh/map";
 import { type SightStart, useRepeatersOnMap } from "@/features/repeaters/map/use-repeaters-on-map";
-import { passFromParams, useSatellitesOnMap } from "@/features/satellites/map";
+import { useSatellitesOnMap } from "@/features/satellites/map";
 import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { cn, plural } from "@/lib/utils";
@@ -103,7 +103,7 @@ import { SunGlance } from "./panels/sun-glance";
 import { PlaceBar, type PlaceInHand, PlaceLeaveGuard, PlaceQuestion, PlaceSheet } from "./place/place-task";
 import { usePlaceTask } from "./place/use-place-task";
 import { locatorOf } from "./radio/locator";
-import { readPointRangePath, usePointRange } from "./radio/point-range";
+import { usePointRange } from "./radio/point-range";
 import { SightCard } from "./radio/sight-card";
 import { SightPanel } from "./radio/sight-panel";
 import { SightBar, SightSheet } from "./radio/sight-task";
@@ -115,12 +115,13 @@ import { useResection } from "./resection/resection-card";
 import { addRoadsLink } from "./road-route/route-needs";
 import { pointName, type RoutePointChoice } from "./road-route/words";
 import { SearchBox } from "./search-box";
-import { DesktopPanel, type Detent, MobileSheet, PANEL_TABS, type PanelTab, PEEK_HEIGHT } from "./side-panel";
+import { DesktopPanel, type Detent, MobileSheet, PANEL_TABS, PEEK_HEIGHT } from "./side-panel";
 import { TaskFrameProvider } from "./task/frame";
 import { useRemovedElsewhere } from "./task/removed-elsewhere";
 import { phoneTaskOf, pressMovesCross } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
 import { useContourLines } from "./use-contour-lines";
+import { useAddressAsks, useAddressOpens, useAddressRange, useAddressReach, useAddressSatellite } from "./use-map-address";
 import { useMapDrop } from "./use-map-drop";
 import { type MapMenu, useMapGestures } from "./use-map-gestures";
 import { useMapOverlays } from "./use-map-overlays";
@@ -472,64 +473,24 @@ export default function MapsPage() {
   const { routeDraft, setRouteDraft, nameRequested, setNameRequested, nameShown, discarding, setDiscarding, lastDiscarding } = drawing;
   const { startDrawing, stopDrawing, closeDrawing, addRoutePoint, addAtCentre, stepRoute, saveDrawnRoute, latestDraft } = drawing;
 
-  // A tab named in the address (/maps?tab=layers, from the quick search) is opened, once for each arrival; with
-  // road=1, the Routes tab opens at Road route, and print=1 takes up the page to print once the map is drawn.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each arrival, not on every change of the panel
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const tab = params.get("tab");
-    if (tab === "routes" && params.get("road") === "1") {
-      setFinding(false);
-      // Directions itself: its bar on a phone, the head of the panel on a wide screen.
-      setPanel((current) => ({ ...current, open: true }));
-      return directions.start({});
-    }
-    // On a phone, places, routes and sun open that page of the sheet, layers and offline the Layers sheet (showPanel).
-    if (tab && (PANEL_TABS as readonly string[]).includes(tab)) showPanel(tab as PanelTab);
-    if (params.get("print") === "1") setPrintAsked(true);
-    // /maps?offline=region&preset=… opens Offline maps at that region, offline=draw at drawing one, offline=imagery at
-    // satellite pictures. Place names and roads for routes are on Map data now: the older links lead there.
-    const offline = new URLSearchParams(location.search).get("offline");
-    if (offline === "places") navigate("/maps/data?names=1", { replace: true });
-    else if (offline === "roads") navigate("/maps/data?add=1&kinds=roads", { replace: true });
-    else if (offline === "draw") {
-      // An area is drawn on the map with its card in the sheet's place, not inside the Layers sheet or popover over it.
-      browse.setDrawingArea(true);
-      setDetent("peek");
-    } else if (offline === "region" || offline === "imagery") {
-      const preset = new URLSearchParams(location.search).get("preset");
-      setOfflineIntent(offline === "imagery" ? { type: "imagery" } : { type: "add", ...(preset ? { presetId: preset } : {}) });
-      showPanel("offline");
-    }
-  }, [location.key]);
-
-  // Links from the app-wide search: /maps?marker=… and /maps?track=…, and plain camera links.
-  const handledLink = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!engine || handledLink.current === location.key) return;
-    const params = new URLSearchParams(location.search);
-    const markerId = params.get("marker");
-    const linkedTrack = params.get("track");
-    if (markerId) {
-      if (!markers.data) return;
-      handledLink.current = location.key;
-      const marker = markers.data.find((item) => item.id === markerId);
-      if (marker) openMarker(marker);
-      else notify.error("That saved place no longer exists.");
-    } else if (linkedTrack) {
-      if (!tracks.data) return;
-      handledLink.current = location.key;
-      const track = tracks.data.find((item) => item.id === linkedTrack);
-      if (track) openTrack(track);
-      else notify.error("That route no longer exists.");
-    } else {
-      const first = handledLink.current === undefined;
-      handledLink.current = location.key;
-      const view = parseView(params);
-      // The first address was already used to place the map.
-      if (view && !first) engine.jumpTo(view);
-    }
-  }, [engine, location.key, location.search, markers.data, tracks.data, openMarker, openTrack]);
+  // What the address asks for (use-map-address.ts), each where its effects stood: a tab, a saved place, a route, a view.
+  useAddressOpens({
+    location,
+    navigate,
+    engine,
+    markers,
+    tracks,
+    openMarker,
+    openTrack,
+    showPanel,
+    setFinding,
+    setPanel,
+    directions,
+    setPrintAsked,
+    browse,
+    setDetent,
+    setOfflineIntent,
+  });
 
   // ── What is drawn over the map ──
 
@@ -690,25 +651,8 @@ export default function MapsPage() {
     else takeUpTool(next);
   };
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the map is there to print from
-  useEffect(() => {
-    if (!printAsked || !engine) return;
-    setPrintAsked(false);
-    changeTool("print");
-  }, [printAsked, engine]);
-
-  // A link to the nearest of a kind (/maps?nearest=pharmacy, from search): the list opens on it, and the address forgets it.
-  const nearestLinked = new URLSearchParams(location.search).get("nearest");
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each arrival
-  useEffect(() => {
-    if (!nearestLinked) return;
-    if (isNearestKind(nearestLinked)) setNearestKind(nearestLinked);
-    setNearestOpen(true);
-    const params = new URLSearchParams(location.search);
-    params.delete("nearest");
-    const rest = params.toString();
-    window.history.replaceState(window.history.state, "", `${location.pathname}${rest ? `?${rest}` : ""}`);
-  }, [nearestLinked, location.key]);
+  // The page to print (/maps?print=1) and the nearest of a kind (/maps?nearest=pharmacy).
+  useAddressAsks({ location, engine, printAsked, setPrintAsked, changeTool, setNearestKind, setNearestOpen });
 
   const locate = useGeolocation(
     (fix, first) => {
@@ -753,15 +697,8 @@ export default function MapsPage() {
     where: (position) => formatPosition(position.lat, position.lon, format, engine?.getZoom()).text,
     onOpenOffline: () => openOffline({ type: "add" }),
   });
-  // A shared estimated range (/maps?lat=…&lon=…&range=1.5&station=handheld, from its QR code): drawn from the point with
-  // the heights it came with, once for each arrival. The camera link above has already put the map there.
-  const handledRange = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!engine || handledRange.current === location.key) return;
-    handledRange.current = location.key;
-    const shared = readPointRangePath(new URLSearchParams(location.search));
-    if (shared) pointRange.start(shared);
-  }, [engine, location.key, location.search, pointRange.start]);
+  // A shared estimated range (/maps?lat=…&lon=…&range=1.5&station=handheld, from its QR code).
+  useAddressRange({ location, engine, pointRange });
   // "Reachable from here", from the same menu and the quick search (/maps?reach=1, from the middle of the map; with
   // mode=walk, on foot, as the walking reach that was once a tool of its own was opened).
   const reachable = useReach({
@@ -772,18 +709,7 @@ export default function MapsPage() {
     onOpenOffline: () => openOffline({ type: "add" }),
     onPrint: () => changeTool("print"),
   });
-  const handledReach = useRef<string | undefined>(undefined);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each arrival, when the map is there
-  useEffect(() => {
-    if (!engine || handledReach.current === location.key) return;
-    handledReach.current = location.key;
-    const params = new URLSearchParams(location.search);
-    if (params.get("reach") !== "1") return;
-    pointRange.stop();
-    const way = params.get("mode");
-    reachable.start(engine.getCenter(), null, way === "walk" || way === "cycle" || way === "drive" ? way : undefined);
-    setDetent("peek");
-  }, [engine, location.key]);
+  useAddressReach({ location, engine, pointRange, reachable, setDetent });
   const repeaters = useRepeatersOnMap({
     extraRange: pointRange.outline,
     engine,
@@ -801,14 +727,8 @@ export default function MapsPage() {
   const heardMesh = useMeshOnMap({ engine });
   // Satellites now (features/satellites/map.tsx), worked out in the browser while switched on.
   const satellitesLayer = useSatellitesOnMap({ engine });
-  // /maps?satellite=<NORAD number>, from "Show on the map" on Radio → Satellites: once for each arrival.
-  const focusSatellite = satellitesLayer.focus;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once for each arrival, not on every change
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    const noradId = Number(params.get("satellite"));
-    if (Number.isInteger(noradId) && noradId > 0) focusSatellite(noradId, passFromParams(params));
-  }, [location.key]);
+  // /maps?satellite=<NORAD number>, from "Show on the map" on Radio → Satellites.
+  useAddressSatellite({ location, focusSatellite: satellitesLayer.focus });
   // APRS, aircraft and ships (features/heard), and the one card for anything heard, with the map's tools from there.
   // "Near home" is the current household's home: its saved place, or where a portable household was last said to be.
   // Every household's home is drawn, labelled with its name (features/households/map.ts).
