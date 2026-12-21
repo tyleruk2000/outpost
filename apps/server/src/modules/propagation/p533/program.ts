@@ -11,13 +11,36 @@
  */
 
 import { type WasmMemory, wasm } from "../voacap/wasm-types.ts";
-import { createP533Wasi, ProgramExit } from "./wasi.ts";
+import { createMemoryWasi, type WasiCall, WasiExit } from "../wasi-memory.ts";
 
 /** Where the input and the report are, in the program's view of the world. */
 export const INPUT_PATH = "outpost/input.txt";
 export const REPORT_PATH = "outpost/report.txt";
 /** A day of eleven frequencies writes about 300 kB; this is far above it. */
 const REPORT_LIMIT = 32 * 1024 * 1024;
+
+/**
+ * What the program may ask of the system (`../wasi-memory.ts`). It is given its command line, the files
+ * Outpost puts in the map (the input, the month's maps, the noise and decile tables), which it can read and
+ * seek in and never change, and one file it may create and write: the report.
+ */
+export const P533_CALLS: readonly WasiCall[] = [
+  "args_sizes_get",
+  "args_get",
+  "clock_time_get",
+  "fd_prestat_get",
+  "fd_prestat_dir_name",
+  "fd_fdstat_get",
+  "fd_fdstat_set_flags",
+  "path_open",
+  "fd_read",
+  "fd_seek",
+  "fd_write",
+  "fd_close",
+  "proc_exit",
+];
+/** What the program wrote to its own screen, kept only to explain a failure. */
+export const P533_CONSOLE_LIMIT = 16_000;
 
 export interface ProgramRun {
   /** The program's exit status: 0 when it finished its analysis. */
@@ -53,14 +76,16 @@ export function compileProgram(bytes: Uint8Array): object {
  * @param flags ITURHFProp's own options, such as "-s" (silent).
  */
 export function runProgram(module: object, input: string, files: Map<string, Uint8Array>, flags: string[] = ["-s"]): ProgramRun {
-  const all = new Map(files);
-  all.set(INPUT_PATH, new TextEncoder().encode(input));
-  const wasi = createP533Wasi({
+  // ".." at the top of the tree stays at the top, so the ITU's own `DataFilePath "../Data/"` finds `Data/`.
+  const wasi = createMemoryWasi({
+    calls: P533_CALLS,
+    parent: "stays",
+    consoleLimit: P533_CONSOLE_LIMIT,
     args: ["ITURHFProp", ...flags, `/${INPUT_PATH}`, `/${REPORT_PATH}`],
-    files: all,
-    outputPath: REPORT_PATH,
-    outputLimit: REPORT_LIMIT,
+    output: { path: REPORT_PATH, limit: REPORT_LIMIT },
   });
+  for (const [name, bytes] of files) wasi.writeFile(name, bytes);
+  wasi.writeFile(INPUT_PATH, new TextEncoder().encode(input));
   const instance = new wasm.Instance(module, { wasi_snapshot_preview1: wasi.imports });
   const exports = instance.exports as unknown as ProgramExports;
   wasi.bind(exports.memory);
@@ -68,7 +93,7 @@ export function runProgram(module: object, input: string, files: Map<string, Uin
   try {
     exports._start();
   } catch (error) {
-    if (error instanceof ProgramExit) code = error.code;
+    if (error instanceof WasiExit) code = error.code;
     else {
       const said = wasi.console().trim();
       throw new ProgramFailed(

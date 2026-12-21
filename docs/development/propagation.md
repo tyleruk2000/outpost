@@ -8,7 +8,8 @@ Routes are in [api.md](../api.md#hf-propagation). What a person sees is in
 - **hfcast** (VOACAP 16.1207W translated to Rust, Apache-2.0, `Compatible` tier only) compiled
   to WebAssembly: `engines/voacap/engine/voacap.wasm` (564 kB), one file for every platform.
 - Runs in a worker thread (`modules/propagation/voacap/`), started on first use, ended after five
-  idle minutes. System calls are answered from memory (`voacap/wasi.ts`); it sees only the data
+  idle minutes. System calls are answered from memory (`wasi-memory.ts`, the one module both
+  engines use, each given only the calls it names); it sees only the data
   files it is handed. Engine and data are checked against SHA-256 checksums on every load; a set
   with any file missing or altered is refused.
 - Everything else knows only the interface in `engine.ts` (`circuit`, `ionosphere`, `listing`,
@@ -66,7 +67,8 @@ gain line, so gain and loss are applied to the requirement and figures instead. 
   line is edited. `SOURCE_DATE_EPOCH` makes it reproducible: `iturhfprop.wasm`, 233,329 bytes,
   SHA-256 `2eb264246a77f6fda81325bb6a71a0f3b6e1c60e6e5bbadb38f5ca05c39229b2`, the same from
   arm64 and amd64 builds. Memory capped at 128 MB.
-- Sandbox: its own worker and WASI shim (`p533/p533.worker.ts`, `p533/wasi.ts`); read-only input
+- Sandbox: its own worker (`p533/p533.worker.ts`) and the shared WASI module (`wasi-memory.ts`),
+  given its own list of calls in `p533/program.ts`; read-only input
   files, one writable report up to 32 MB, no network or environment, a fresh instance per run,
   one-minute timeout.
 - The input file is written by `p533/input.ts` (isotropic antennas always, `ANALOG`, short path,

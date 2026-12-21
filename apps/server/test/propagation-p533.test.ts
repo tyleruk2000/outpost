@@ -31,7 +31,8 @@ import { buildComparison, comparedFrequencies, comparisonKeyBody } from "../src/
 import { type P533Circuit, questionOf } from "../src/modules/propagation/p533/engine.ts";
 import { MapsBundle, type MapsManifest, P533_MANIFEST } from "../src/modules/propagation/p533/files.ts";
 import { checkQuestion, figure, inputFile, NOISE_NAMES, parseReport, wattsToDbKw } from "../src/modules/propagation/p533/input.ts";
-import { createP533Wasi, normalisePath, ProgramExit } from "../src/modules/propagation/p533/wasi.ts";
+import { P533_CALLS, P533_CONSOLE_LIMIT } from "../src/modules/propagation/p533/program.ts";
+import { createMemoryWasi, normalisePath, WasiExit } from "../src/modules/propagation/wasi-memory.ts";
 import { gate } from "./gates.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
@@ -80,12 +81,14 @@ describe("the sandbox the ITU's program runs in", () => {
     return bytes.length;
   };
   const make = () => {
-    const wasi = createP533Wasi({
+    const wasi = createMemoryWasi({
+      calls: P533_CALLS,
+      parent: "stays",
+      consoleLimit: P533_CONSOLE_LIMIT,
       args: ["ITURHFProp", "-s", "/outpost/input.txt", "/outpost/report.txt"],
-      files: new Map([["Data/ionos11.bin", new Uint8Array([1, 2, 3, 4])]]),
-      outputPath: "outpost/report.txt",
-      outputLimit: 8,
+      output: { path: "outpost/report.txt", limit: 8 },
     });
+    wasi.writeFile("Data/ionos11.bin", new Uint8Array([1, 2, 3, 4]));
     wasi.bind(memory);
     return wasi.imports as unknown as Record<string, (...args: unknown[]) => number>;
   };
@@ -96,8 +99,8 @@ describe("the sandbox the ITU's program runs in", () => {
   };
 
   it("keeps .. at the top of the tree, as a real disk does", () => {
-    expect(normalisePath("../Data/ionos11.bin")).toBe("Data/ionos11.bin");
-    expect(normalisePath("/a/../../b//./c")).toBe("b/c");
+    expect(normalisePath("../Data/ionos11.bin", "stays")).toBe("Data/ionos11.bin");
+    expect(normalisePath("/a/../../b//./c", "stays")).toBe("b/c");
   });
 
   it("reads the files it was given, and no others", () => {
@@ -130,7 +133,136 @@ describe("the sandbox the ITU's program runs in", () => {
   });
 
   it("ends the program by throwing its exit code", () => {
-    expect(() => make().proc_exit!(113)).toThrow(ProgramExit);
+    expect(() => make().proc_exit!(113)).toThrow(WasiExit);
+  });
+
+  it("is given the calls it names and no others: no environment, no file sizes", () => {
+    expect(Object.keys(make()).sort()).toEqual([...P533_CALLS].sort());
+    expect(make().environ_get).toBeUndefined();
+    expect(make().fd_filestat_get).toBeUndefined();
+  });
+
+  it("seeks in what it reads, and only to the end of what it writes", () => {
+    const imports = make();
+    const data = open(imports, "Data/ionos11.bin");
+    expect(imports.fd_seek!(data.fd, 3n, 0, 3300)).toBe(0);
+    expect(view().getBigUint64(3300, true)).toBe(3n);
+    expect(imports.fd_seek!(data.fd, -1n, 2, 3300)).toBe(0);
+    expect(view().getBigUint64(3300, true)).toBe(3n);
+    expect(imports.fd_seek!(data.fd, 0n, 7, 3300)).toBe(28);
+    const report = open(imports, "outpost/report.txt", 1 | 8);
+    expect(imports.fd_seek!(report.fd, 0n, 2, 3300)).toBe(0);
+    expect(imports.fd_seek!(report.fd, 4n, 0, 3300)).toBe(28);
+  });
+
+  it("gives back what was written, and what was printed up to the limit", () => {
+    const wasi = createMemoryWasi({
+      calls: P533_CALLS,
+      parent: "stays",
+      consoleLimit: 4,
+      output: { path: "/out/../report.txt", limit: 64 },
+    });
+    wasi.bind(memory);
+    const imports = wasi.imports as unknown as Record<string, (...args: unknown[]) => number>;
+    expect(wasi.output()).toBeNull();
+    const report = open(imports, "report.txt", 1 | 8);
+    const write = (fd: number, text: string) => {
+      view().setUint32(3000, 3100, true);
+      view().setUint32(3004, put(3100, text), true);
+      return imports.fd_write!(fd, 3000, 1, 3200);
+    };
+    expect(write(report.fd, "month,")).toBe(0);
+    expect(write(report.fd, "hour")).toBe(0);
+    expect(new TextDecoder().decode(wasi.output()!)).toBe("month,hour");
+    expect(write(1, "abc")).toBe(0);
+    expect(write(2, "def")).toBe(0);
+    // Past the limit: taken, and not kept.
+    expect(write(2, "ghi")).toBe(0);
+    expect(wasi.console()).toBe("abcdef");
+  });
+
+  it("tells the time of day when asked for it, and otherwise a clock that only runs forward", () => {
+    const imports = make();
+    expect(imports.clock_time_get!(0, 0n, 3400)).toBe(0);
+    const wall = Number(view().getBigUint64(3400, true) / 1_000_000n);
+    expect(Math.abs(wall - Date.now())).toBeLessThan(60_000);
+    expect(imports.clock_time_get!(1, 0n, 3400)).toBe(0);
+    const first = view().getBigUint64(3400, true);
+    expect(imports.clock_time_get!(1, 0n, 3400)).toBe(0);
+    expect(view().getBigUint64(3400, true) >= first).toBe(true);
+  });
+
+  // Where the two engines' own shims disagreed before they became one module, these are the rules chosen.
+  it("writes to its screen and its report only: standard input is not written to", () => {
+    const imports = make();
+    view().setUint32(3000, 3100, true);
+    view().setUint32(3004, put(3100, "x"), true);
+    expect(imports.fd_write!(0, 3000, 1, 3200)).toBe(8);
+    expect(imports.fd_write!(1, 3000, 1, 3200)).toBe(0);
+    const data = open(imports, "Data/ionos11.bin");
+    expect(imports.fd_write!(data.fd, 3000, 1, 3200)).toBe(8);
+  });
+
+  it("never opens a folder, whatever else is asked of it; a file that is not the report cannot be made", () => {
+    const imports = make();
+    expect(open(imports, "Data", 1).code).toBe(44);
+    expect(open(imports, "Data/ionos11.bin", 1 | 2).code).toBe(44);
+    expect(open(imports, "Data/ionos11.bin", 1).code).toBe(69);
+  });
+
+  it("refuses a file with no name", () => {
+    const wasi = createMemoryWasi({ calls: P533_CALLS, parent: "stays", consoleLimit: 0 });
+    expect(() => wasi.writeFile("..", new Uint8Array(1))).toThrow(/Not a file name/);
+    expect(() => wasi.writeFile("/", new Uint8Array(1))).toThrow(/Not a file name/);
+  });
+});
+
+describe("the same sandbox, as VOACAP's engine is given it", () => {
+  const { Memory } = (globalThis as unknown as { WebAssembly: { Memory: new (size: { initial: number }) => { buffer: ArrayBuffer } } })
+    .WebAssembly;
+  const memory = new Memory({ initial: 1 });
+  const view = () => new DataView(memory.buffer);
+  const calls = ["path_open", "fd_read", "fd_filestat_get", "fd_write", "proc_exit"] as const;
+  const make = () => {
+    const wasi = createMemoryWasi({ calls, parent: "refused", consoleLimit: 8_000 });
+    wasi.writeFile("data/coeffs/coeff01w.bin", new Uint8Array([9, 8, 7]));
+    wasi.bind(memory);
+    return { wasi, imports: wasi.imports as unknown as Record<string, (...args: unknown[]) => number> };
+  };
+  const open = (imports: Record<string, (...args: unknown[]) => number>, name: string, flags = 0) => {
+    const bytes = new TextEncoder().encode(name);
+    new Uint8Array(memory.buffer, 1000, bytes.length).set(bytes);
+    const code = imports.path_open!(3, 0, 1000, bytes.length, flags, 0n, 0n, 0, 2000);
+    return { code, fd: view().getUint32(2000, true) };
+  };
+
+  it("has no seek and no command line, and nothing it may write", () => {
+    const { wasi, imports } = make();
+    expect(Object.keys(imports).sort()).toEqual([...calls].sort());
+    expect(open(imports, "data/new.bin", 1).code).toBe(69);
+    expect(open(imports, "data/coeffs/coeff01w.bin", 8).code).toBe(69);
+    expect(wasi.output()).toBeNull();
+  });
+
+  it("refuses a path that climbs, where the ITU's program is kept at the top", () => {
+    const { wasi, imports } = make();
+    expect(normalisePath("data/../data/coeffs/coeff01w.bin", "refused")).toBeNull();
+    expect(open(imports, "data/../data/coeffs/coeff01w.bin").code).toBe(44);
+    expect(open(imports, "/data//coeffs/./coeff01w.bin").code).toBe(0);
+    expect(wasi.hasFile("data/coeffs/coeff01w.bin")).toBe(true);
+    expect(wasi.hasFile("../data/coeffs/coeff01w.bin")).toBe(false);
+    expect(() => wasi.writeFile("../escape.bin", new Uint8Array(1))).toThrow(/Not a file name/);
+  });
+
+  it("says how large a file is", () => {
+    const { imports } = make();
+    const found = open(imports, "data/coeffs/coeff01w.bin");
+    expect(imports.fd_filestat_get!(found.fd, 4000)).toBe(0);
+    expect(view().getUint8(4016)).toBe(4);
+    expect(view().getBigUint64(4032, true)).toBe(3n);
+    expect(imports.fd_filestat_get!(3, 4000)).toBe(0);
+    expect(view().getUint8(4016)).toBe(3);
+    expect(imports.fd_filestat_get!(99, 4000)).toBe(8);
   });
 });
 

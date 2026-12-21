@@ -6,12 +6,34 @@
  * Runs in the propagation worker thread, never in the server's own.
  */
 
-import { createMemoryWasi, EngineExit, type MemoryWasi } from "./wasi.ts";
+import { createMemoryWasi, type MemoryWasi, type WasiCall, WasiExit } from "../wasi-memory.ts";
 import { type WasmMemory, wasm } from "./wasm-types.ts";
 
 /** Where the data files are put in the engine's view of the world. */
 export const ENGINE_ROOT = "/data";
 const ROOT_PREFIX = "data/";
+
+/**
+ * What the engine may ask of the system (`../wasi-memory.ts`): to open and read its data files, to write a
+ * message if it fails, and to read a clock. It only ever reads: there is no seek, no command line, and no
+ * file it may write.
+ */
+const CALLS: readonly WasiCall[] = [
+  "environ_sizes_get",
+  "environ_get",
+  "clock_time_get",
+  "fd_prestat_get",
+  "fd_prestat_dir_name",
+  "fd_fdstat_get",
+  "fd_filestat_get",
+  "path_open",
+  "fd_read",
+  "fd_write",
+  "fd_close",
+  "proc_exit",
+];
+/** Kept short: what it prints is only ever a message about why it stopped. */
+const CONSOLE_LIMIT = 8_000;
 
 interface EngineExports {
   memory: WasmMemory;
@@ -34,7 +56,7 @@ export class VoacapInstance {
   private broken: string | null = null;
 
   constructor(bytes: Uint8Array, files: Iterable<[string, Uint8Array]>) {
-    this.wasi = createMemoryWasi();
+    this.wasi = createMemoryWasi({ calls: CALLS, parent: "refused", consoleLimit: CONSOLE_LIMIT });
     for (const [path, content] of files) this.wasi.writeFile(ROOT_PREFIX + path, content);
     const module = new wasm.Module(bytes);
     const instance = new wasm.Instance(module, { wasi_snapshot_preview1: this.wasi.imports });
@@ -71,8 +93,11 @@ export class VoacapInstance {
     } catch (error) {
       // A trap (a Rust panic, an out-of-bounds read) leaves the module's memory in an
       // unknown state, so this copy is never used again.
-      const said = this.wasi.takeOutput().trim();
-      const detail = error instanceof EngineExit ? error.message : said || (error instanceof Error ? error.message : String(error));
+      const said = this.wasi.console().trim();
+      const detail =
+        error instanceof WasiExit
+          ? said || `The engine stopped with code ${error.code}.`
+          : said || (error instanceof Error ? error.message : String(error));
       this.broken = `The propagation engine stopped while working: ${detail}`;
       throw new EngineError(this.broken);
     }
