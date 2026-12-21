@@ -71,7 +71,7 @@ things for a household):
 | `people.list/get/create/update/remove` | The People list. |
 | `expectCurrent(id)` | Refuses (409) a write opened for a household no longer current (see "A household write names its household"). |
 | `syncMembers(ids, { confirm })` | Used by Supplies' household screen (below), inside its transaction; answers what to publish once it has committed. |
-| `kept.count()`, `kept.eraseAll()` | For Erase everything (wired in `manage/cleanup.ts`). |
+| `kept.count()`, `kept.eraseAll()` | For Erase everything, which reads them from the registration in `households/index.ts` (`ctx.personal.register`, below). |
 
 ## The API
 
@@ -201,14 +201,49 @@ one), `usePeople()`, `useSetCurrentHousehold()`. Query keys start with `househol
    household, the same as a request.
 5. **Publish your own `*.changed`** as before; `households.changed` already refreshes
    screens when the current household changes.
-6. **Removing a household** is written out by hand in `modules/households/service.ts`, so
-   tell it about the feature in three places there: add the table to
-   `HOUSEHOLD_ROW_TABLES` (or `HOUSEHOLD_SINGLETON_TABLES` for a one-row table), or its
-   rows outlive the household; count it in `holds()` (and `HouseholdHolds` in
-   `packages/shared/src/households.ts`), which is what the screen says goes with the
-   household; and add your `*.changed` to the events `remove()` publishes.
-   `test/household-tables.test.ts` fails for a table with `household_id` that is neither
-   listed nor excepted; a one-row table is keyed by `id`, so nothing catches one left out.
+6. **Register what you keep**, once, where the module registers itself
+   (`ctx.personal.register`, `core/personal.ts`). Removing a household and Erase
+   everything both read the registrations; neither names a module, so there is nothing
+   to add in `modules/households` or `modules/manage`:
+
+   ```ts
+   ctx.personal.register({
+     key: "garden",
+     count: () => ({ garden: service.kept.count() }),
+     eraseAll: () => ({ garden: service.kept.eraseAll() }),
+     household: {
+       rows: [{ table: "garden_sowings", holds: "sowings" }],
+       singletons: ["garden_settings"],
+       events: ["garden.changed"],
+     },
+   });
+   ```
+
+   - `household.rows`: each table with a `household_id` column whose rows are one
+     household's, with the field of `HouseholdHolds`
+     (`packages/shared/src/households.ts`) that counts them in "what goes with it". A
+     new field is added there and given its zero in `holds()`. Left out, the rows
+     outlive their household: `test/household-tables.test.ts` fails for a table with
+     `household_id` that is neither registered nor excepted there with a reason.
+   - `household.singletons`: one-row tables keyed by the household's id. They are
+     counted together as `papers`. Such a table has no `household_id`, so no test
+     catches one left out.
+   - `household.events`: your `*.changed`, published once a household has been removed.
+   - `count` and `eraseAll` are for Erase everything, across every household: each
+     answers fields of the plan's and the result's `personal`
+     (`packages/shared/src/manage.ts`; a new field is added there and worded in
+     `apps/web/src/features/manage/manage-text.ts`). Declare the pair on the service as
+     `kept: Kept<T>` (`core/personal.ts`).
+
+   What `households.remove()` still does itself, because the registry has no way to say
+   it: `medical_sheets` (a sheet for nobody in particular goes with the household; a
+   person's sheet stays with the person, its `household_id` set to null),
+   `household_people` and `household_positions`.
+
+   Erase everything erases the modules in the order it always did (`ERASE_ORDER` in
+   `modules/manage/cleanup.ts`, by `key`); a module not named there is erased after
+   them and needs no line. `test/personal-registry.test.ts` holds what was counted,
+   erased and removed before there was a registry.
 
 ### When home moves
 

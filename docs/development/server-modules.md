@@ -67,6 +67,7 @@ while a slow start is still registering asks first (`"database" in ctx.services`
 | Telling the browser | `ctx.events.publish({ type: "documents.changed", id })`; a new name goes in `SERVER_EVENT_TYPES` (`packages/shared/src/server-events.ts`) first, and the web app must then say what it refreshes |
 | Outbound HTTP | `createHttpClient({ allowPrivate: ctx.config.allowPrivateDownloads })` (`core/http.ts`) |
 | Search | `ctx.services.search.upsert({...})`, `.remove(kind, entityId)` |
+| A person's own things you keep | `ctx.personal.register({ key, count, eraseAll, household })` (`core/personal.ts`), so that Erase everything counts and erases them and a removed household takes its rows; see "How a feature becomes per-household" in `households.md` |
 | Downloads | `ctx.services.downloads.start({...})` (`modules/downloads/types.ts`) |
 | Is this request local? | `isLocalRequest(request, ctx.config)` (`core/local.ts`) |
 | Ending a long response on shutdown | `ctx.stopping` (an `AbortSignal`) |
