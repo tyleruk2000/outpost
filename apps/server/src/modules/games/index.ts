@@ -31,6 +31,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
+import type { Kept } from "../../core/personal.ts";
 import { gameSaves } from "../../db/schema.ts";
 import { registerAllotment } from "./allotment.ts";
 import { registerSteading } from "./steading.ts";
@@ -63,7 +64,7 @@ export interface GamesService {
   clear(game: GameId): boolean;
   saves: GameSaves;
   /** The person's own: counted for "what is stored", and erased with everything else. */
-  kept: { count(): GamesKept; eraseAll(): GamesKept };
+  kept: Kept<GamesKept>;
 }
 
 declare module "../../core/context.ts" {
@@ -204,6 +205,12 @@ export async function registerGames(app: FastifyInstance, ctx: AppContext): Prom
     kept,
   };
   ctx.services.games = service;
+  // The allotment and each game's tally: all of it goes with "erase everything".
+  ctx.personal.register({
+    key: "games",
+    count: () => ({ games: service.kept.count() }),
+    eraseAll: () => ({ games: service.kept.eraseAll() }),
+  });
 
   app.get("/api/games", async () => service.get());
   app.post("/api/games/:game/results", async (request) => {

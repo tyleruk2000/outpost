@@ -367,7 +367,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         households: ctx.services.households.kept.count(),
         readiness: ctx.services.readiness.kept.count(),
         morse: ctx.services.morse.kept.count(),
-        games: ctx.services.games.kept.count(),
         board: ctx.services.board.kept.count(),
         learning: ctx.services.learning.kept.count(),
         heard: ctx.services.heard.kept.count(),
@@ -719,8 +718,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
       readiness: () => ({ readiness: ctx.services.readiness.kept.eraseAll() }),
       // The Morse trainer: its progress, settings and practice sessions.
       morse: () => ({ morse: ctx.services.morse.kept.eraseAll() }),
-      // The games: the allotment and each game's tally.
-      games: () => ({ games: ctx.services.games.kept.eraseAll() }),
       // The household board: messages, check-ins (with any positions) and the files sent on it.
       board: async () => ({ board: await ctx.services.board.kept.eraseAll() }),
       // Learning progress: where each learner got to in the reference archives.
