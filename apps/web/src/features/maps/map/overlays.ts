@@ -6,7 +6,6 @@
  */
 import { type Bbox, haversineMeters, type InstalledRegion, type MarkerDto, type TrackWithGeometryDto } from "@outpost/shared";
 import { floodZoneLayers, populationLayers, referenceLayers } from "@/features/layers/symbols";
-import { propagationLayers } from "@/features/propagation/map/layers";
 import { repeaterLayers } from "@/features/repeaters/map/layers";
 import { rangeLayers } from "@/features/repeaters/map/range";
 import { greyLineLineLayers, greyLineShadeLayers } from "../grey-line/layers";
@@ -32,7 +31,6 @@ import { type ListedOverlaySource, MAP_OVERLAYS } from "./overlay-list";
 export const OVERLAY_SOURCES = [
   "o-population",
   "o-grey-line",
-  "o-propagation",
   "o-grid",
   "o-utm",
   "o-magnetic",
@@ -125,9 +123,8 @@ export function overlayLayers(theme: MapTheme, listed: readonly AnyMapOverlay[] 
     ...floodZoneLayers(),
     ...layersAt(listed, "ground", theme),
     ...greyLineShadeLayers(theme),
-    // The cells of an HF coverage map and the place being chosen for the planner, on the maps of that feature.
-    ...propagationLayers(theme),
-    // What other parts of Outpost draw over these: what the nuclear screens show on their maps.
+    // What other parts of Outpost draw over the shading: the cells of an HF coverage map and the place being chosen
+    // for the planner, then what the nuclear screens show, each on the maps of that feature.
     ...layersAt(listed, "cells", theme),
     ...greyLineLineLayers(theme),
     // The Maidenhead locator grid, when it is switched on.
