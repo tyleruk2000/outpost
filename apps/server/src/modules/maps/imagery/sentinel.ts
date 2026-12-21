@@ -26,9 +26,10 @@ import type { Bbox } from "@outpost/shared";
 import { yieldToEventLoop } from "../../../core/event-loop.ts";
 import { type ByteSource, COG_HEADER_BYTES, Cog, type TileRef } from "./cog.ts";
 import type { ImageArchiveWriter } from "./pmtiles-writer.ts";
-import { honestMaxZoom, lonLatToUtm, lonLatToWorldPixel, TILE_SIZE, utmZoneOf, worldPixelToLonLat } from "./projection.ts";
+import { honestMaxZoom, lonLatToUtm, tileRect, utmZoneOf, worldPixelToLonLat } from "./projection.ts";
+import { type BuildProgress, tilePyramid } from "./pyramid.ts";
 import type { RangeFetcher } from "./ranges.ts";
-import { blank, cut, encodeTile, halve, isEmpty, type Picture, parentOf } from "./render.ts";
+import { blank } from "./render.ts";
 import { type Scene, sceneCovers } from "./stac.ts";
 
 /** Reflectance drawn as full white. Chosen by looking at real scenes (docs/maps.md). */
@@ -36,8 +37,6 @@ export const WHITE = 0.3;
 export const SENTINEL_RESOLUTION = 10;
 /** Shallowest zoom an area is made for; the world imagery, if any, lies beneath it. */
 export const SENTINEL_MIN_ZOOM = 6;
-/** How many zooms of the deepest are made at once from one piece of the scene. */
-const CHUNK_DEPTH = 3;
 
 const BANDS = ["red", "green", "blue"] as const;
 
@@ -114,19 +113,6 @@ function windowOf(cog: Cog, bbox: Bbox, zone: number, south: boolean): [number, 
   const y0 = Math.max(0, Math.floor((cog.geo.originY - maxN) / cog.geo.pixelHeight) - 2);
   const y1 = Math.min(image.height, Math.ceil((cog.geo.originY - minN) / cog.geo.pixelHeight) + 2);
   return x1 > x0 && y1 > y0 ? [x0, y0, x1, y1] : undefined;
-}
-
-/** Map tiles at zoom `z` that a box touches. */
-export function tileRect(bbox: Bbox, z: number): { x0: number; y0: number; x1: number; y1: number } {
-  const [px0, py0] = lonLatToWorldPixel(bbox[0], bbox[3], z);
-  const [px1, py1] = lonLatToWorldPixel(bbox[2], bbox[1], z);
-  const last = 2 ** z - 1;
-  return {
-    x0: Math.max(0, Math.floor(px0 / TILE_SIZE)),
-    y0: Math.max(0, Math.floor(py0 / TILE_SIZE)),
-    x1: Math.min(last, Math.floor((px1 - 1e-9) / TILE_SIZE)),
-    y1: Math.min(last, Math.floor((py1 - 1e-9) / TILE_SIZE)),
-  };
 }
 
 export function countOutputTiles(bbox: Bbox, minZoom: number, maxZoom: number): number {
@@ -243,12 +229,6 @@ export async function areaCloud(fetcher: RangeFetcher, bbox: Bbox, scenes: Scene
   return counted === 0 ? null : Math.round((cloudy / counted) * 1000) / 10;
 }
 
-export interface BuildProgress {
-  tilesWritten: number;
-  tilesTotal: number;
-  message: string;
-}
-
 interface Band {
   width: number;
   x0: number;
@@ -310,15 +290,10 @@ export async function buildSentinel(
   writer: ImageArchiveWriter,
   options: { signal?: AbortSignal; onProgress?: (progress: BuildProgress) => void } = {},
 ): Promise<number> {
-  const { bbox, minZoom, maxZoom } = plan;
-  const chunkZoom = Math.max(minZoom, maxZoom - CHUNK_DEPTH);
-  const depth = maxZoom - chunkZoom;
-  const side = TILE_SIZE * 2 ** depth;
+  const { bbox, maxZoom } = plan;
+  const pyramid = tilePyramid(plan, writer, options.onProgress);
+  const { chunkZoom, side, report } = pyramid;
   const tables = plan.scenes.map((entry) => stretchTable(entry.scene.scale, entry.scene.offset));
-  const kept = new Map<string, Picture>();
-  const total = plan.outputTiles;
-  let done = 0;
-  const report = (message: string) => options.onProgress?.({ tilesWritten: done, tilesTotal: total, message });
 
   const chunks = tileRect(bbox, chunkZoom);
   const chunkCount = (chunks.x1 - chunks.x0 + 1) * (chunks.y1 - chunks.y0 + 1);
@@ -329,10 +304,8 @@ export async function buildSentinel(
       chunkIndex += 1;
       report(chunkCount > 1 ? `Fetching part ${chunkIndex} of ${chunkCount} of the area` : "Fetching the picture of the area");
       // The part of the area inside this chunk.
-      const [cw, cn] = worldPixelToLonLat(cx * TILE_SIZE, cy * TILE_SIZE, chunkZoom);
-      const [ce, cs] = worldPixelToLonLat((cx + 1) * TILE_SIZE, (cy + 1) * TILE_SIZE, chunkZoom);
-      const part: Bbox = [Math.max(bbox[0], cw), Math.max(bbox[1], cs), Math.min(bbox[2], ce), Math.min(bbox[3], cn)];
-      if (part[0] >= part[2] || part[1] >= part[3]) continue;
+      const part = pyramid.partOf(cx, cy);
+      if (!part) continue;
 
       const readers: Array<{ plan: ScenePlan; table: Uint8Array; bands: Band[]; gx: Float64Array; gy: Float64Array }> = [];
       for (const [index, entry] of plan.scenes.entries()) {
@@ -407,45 +380,16 @@ export async function buildSentinel(
       }
 
       // The deepest zoom, then each coarser one down to the chunk's own tile.
-      let level = picture;
-      for (let z = maxZoom; z >= chunkZoom; z -= 1) {
-        const across = level.width / TILE_SIZE;
-        const rect = tileRect(part, z);
-        const firstX = cx * across;
-        const firstY = cy * across;
-        for (let row = 0; row < across; row += 1) {
-          for (let column = 0; column < across; column += 1) {
-            const tx = firstX + column;
-            const ty = firstY + row;
-            if (tx < rect.x0 || tx > rect.x1 || ty < rect.y0 || ty > rect.y1) continue;
-            const tile = cut(level, column, row);
-            if (z === chunkZoom) kept.set(`${tx}/${ty}`, tile);
-            if (!isEmpty(tile)) await writer.addTile(z, tx, ty, await encodeTile(tile));
-            done += 1;
-          }
-        }
-        report(chunkCount > 1 ? `Making map tiles for part ${chunkIndex} of ${chunkCount}` : "Making map tiles");
-        if (z > chunkZoom) level = halve(level);
-      }
+      await pyramid.writePiece(
+        picture,
+        cx,
+        cy,
+        part,
+        chunkCount > 1 ? `Making map tiles for part ${chunkIndex} of ${chunkCount}` : "Making map tiles",
+      );
     }
   }
 
   // Coarser zooms, from the chunks' own tiles.
-  let below = kept;
-  for (let z = chunkZoom - 1; z >= minZoom; z -= 1) {
-    const rect = tileRect(bbox, z);
-    const above = new Map<string, Picture>();
-    for (let ty = rect.y0; ty <= rect.y1; ty += 1) {
-      for (let tx = rect.x0; tx <= rect.x1; tx += 1) {
-        const children = [0, 1, 2, 3].map((k) => below.get(`${tx * 2 + (k % 2)}/${ty * 2 + Math.floor(k / 2)}`));
-        const tile = parentOf(children);
-        above.set(`${tx}/${ty}`, tile);
-        if (!isEmpty(tile)) await writer.addTile(z, tx, ty, await encodeTile(tile));
-        done += 1;
-      }
-    }
-    below = above;
-  }
-  report("Finishing");
-  return done;
+  return pyramid.finish();
 }

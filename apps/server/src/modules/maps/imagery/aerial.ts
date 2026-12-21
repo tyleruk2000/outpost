@@ -26,13 +26,12 @@ import type { Bbox } from "@outpost/shared";
 import { yieldToEventLoop } from "../../../core/event-loop.ts";
 import { type ByteSource, COG_HEADER_BYTES, Cog } from "./cog.ts";
 import type { ImageArchiveWriter } from "./pmtiles-writer.ts";
-import { groundResolution, honestMaxZoom, lonLatToWorldPixel, TILE_SIZE, worldPixelToLonLat } from "./projection.ts";
+import { groundResolution, honestMaxZoom, lonLatToWorldPixel, tileRect, worldPixelToLonLat } from "./projection.ts";
+import { type BuildProgress, tilePyramid } from "./pyramid.ts";
 import type { RangeFetcher } from "./ranges.ts";
-import { blank, cut, encodeTile, halve, isEmpty, type Picture, parentOf } from "./render.ts";
-import { countOutputTiles, tileRect } from "./sentinel.ts";
+import { blank } from "./render.ts";
+import { countOutputTiles } from "./sentinel.ts";
 
-/** How many zooms of the deepest are made at once from one piece of the photograph. */
-const CHUNK_DEPTH = 3;
 /** Map coordinates are worked out exactly every this many pixels and interpolated between. */
 const GRID = 16;
 
@@ -271,11 +270,7 @@ function sample(patch: Patch, fx: number, fy: number, out: Float64Array): boolea
   return true;
 }
 
-export interface AerialProgress {
-  tilesWritten: number;
-  tilesTotal: number;
-  message: string;
-}
+export type AerialProgress = BuildProgress;
 
 /** Makes every tile of the area and writes it. Returns the number of tile positions made. */
 export async function buildAerial(
@@ -284,13 +279,9 @@ export async function buildAerial(
   writer: ImageArchiveWriter,
   options: { signal?: AbortSignal; onProgress?: (progress: AerialProgress) => void } = {},
 ): Promise<number> {
-  const { bbox, minZoom, maxZoom } = plan;
-  const chunkZoom = Math.max(minZoom, maxZoom - CHUNK_DEPTH);
-  const side = TILE_SIZE * 2 ** (maxZoom - chunkZoom);
-  const kept = new Map<string, Picture>();
-  const total = plan.outputTiles;
-  let done = 0;
-  const report = (message: string) => options.onProgress?.({ tilesWritten: done, tilesTotal: total, message });
+  const { bbox, maxZoom } = plan;
+  const pyramid = tilePyramid(plan, writer, options.onProgress);
+  const { chunkZoom, side, report } = pyramid;
   const value = new Float64Array(3);
 
   const chunks = tileRect(bbox, chunkZoom);
@@ -301,10 +292,8 @@ export async function buildAerial(
       options.signal?.throwIfAborted();
       chunkIndex += 1;
       report(chunkCount > 1 ? `Fetching part ${chunkIndex} of ${chunkCount} of the area` : "Fetching the photograph of the area");
-      const [cw, cn] = worldPixelToLonLat(cx * TILE_SIZE, cy * TILE_SIZE, chunkZoom);
-      const [ce, cs] = worldPixelToLonLat((cx + 1) * TILE_SIZE, (cy + 1) * TILE_SIZE, chunkZoom);
-      const part: Bbox = [Math.max(bbox[0], cw), Math.max(bbox[1], cs), Math.min(bbox[2], ce), Math.min(bbox[3], cn)];
-      if (part[0] >= part[2] || part[1] >= part[3]) continue;
+      const part = pyramid.partOf(cx, cy);
+      if (!part) continue;
 
       const readers: Array<{ plan: AerialFilePlan; patch: Patch; gx: Float64Array; gy: Float64Array }> = [];
       for (const filePlan of plan.files) {
@@ -374,44 +363,15 @@ export async function buildAerial(
         }
       }
 
-      let level = picture;
-      for (let z = maxZoom; z >= chunkZoom; z -= 1) {
-        const across = level.width / TILE_SIZE;
-        const rect = tileRect(part, z);
-        const firstX = cx * across;
-        const firstY = cy * across;
-        for (let row = 0; row < across; row += 1) {
-          for (let column = 0; column < across; column += 1) {
-            const tx = firstX + column;
-            const ty = firstY + row;
-            if (tx < rect.x0 || tx > rect.x1 || ty < rect.y0 || ty > rect.y1) continue;
-            const tile = cut(level, column, row);
-            if (z === chunkZoom) kept.set(`${tx}/${ty}`, tile);
-            if (!isEmpty(tile)) await writer.addTile(z, tx, ty, await encodeTile(tile));
-            done += 1;
-          }
-        }
-        report(chunkCount > 1 ? `Making map tiles for part ${chunkIndex} of ${chunkCount}` : "Making map tiles");
-        if (z > chunkZoom) level = halve(level);
-      }
+      await pyramid.writePiece(
+        picture,
+        cx,
+        cy,
+        part,
+        chunkCount > 1 ? `Making map tiles for part ${chunkIndex} of ${chunkCount}` : "Making map tiles",
+      );
     }
   }
 
-  let below = kept;
-  for (let z = chunkZoom - 1; z >= minZoom; z -= 1) {
-    const rect = tileRect(bbox, z);
-    const above = new Map<string, Picture>();
-    for (let ty = rect.y0; ty <= rect.y1; ty += 1) {
-      for (let tx = rect.x0; tx <= rect.x1; tx += 1) {
-        const children = [0, 1, 2, 3].map((k) => below.get(`${tx * 2 + (k % 2)}/${ty * 2 + Math.floor(k / 2)}`));
-        const tile = parentOf(children);
-        above.set(`${tx}/${ty}`, tile);
-        if (!isEmpty(tile)) await writer.addTile(z, tx, ty, await encodeTile(tile));
-        done += 1;
-      }
-    }
-    below = above;
-  }
-  report("Finishing");
-  return done;
+  return pyramid.finish();
 }

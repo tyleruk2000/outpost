@@ -7,6 +7,7 @@
  * Every pixel of a map tile is taken back to latitude and longitude, and from there into
  * the picture's own grid, where its value is read: the picture is never warped forwards.
  */
+import type { Bbox } from "@outpost/shared";
 
 export const TILE_SIZE = 256;
 const EARTH_RADIUS = 6378137;
@@ -110,4 +111,17 @@ export function lonLatToTransverseMercator(lon: number, lat: number, grid: Trans
     eta += alpha * Math.cos(2 * j * xiPrime) * Math.sinh(2 * j * etaPrime);
   }
   return [grid.falseEasting + grid.scale * RECTIFYING * eta, grid.falseNorthing + grid.scale * RECTIFYING * xi];
+}
+
+/** Map tiles at zoom `z` that a box touches. */
+export function tileRect(bbox: Bbox, z: number): { x0: number; y0: number; x1: number; y1: number } {
+  const [px0, py0] = lonLatToWorldPixel(bbox[0], bbox[3], z);
+  const [px1, py1] = lonLatToWorldPixel(bbox[2], bbox[1], z);
+  const last = 2 ** z - 1;
+  return {
+    x0: Math.max(0, Math.floor(px0 / TILE_SIZE)),
+    y0: Math.max(0, Math.floor(py0 / TILE_SIZE)),
+    x1: Math.min(last, Math.floor((px1 - 1e-9) / TILE_SIZE)),
+    y1: Math.min(last, Math.floor((py1 - 1e-9) / TILE_SIZE)),
+  };
 }
