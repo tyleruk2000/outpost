@@ -184,10 +184,16 @@ again.
 | Check a signature made in Outpost | `gpg --verify signed.asc` |
 | Revoke | `gpg --import name-revocation-….asc` |
 
-On a computer with libgcrypt 1.12.0 (Ubuntu 26.04 as it shipped), GnuPG can answer "Bad
-passphrase" for a Curve25519 key from Outpost that was imported with `--batch`, though the
-passphrase is right: a fault in that library, mended in 1.12.1. Import the key without
-`--batch`, as above, or update libgcrypt. An RSA 4096 key is not affected.
+On a computer with libgcrypt 1.12.0 (Ubuntu 26.04 as it shipped; `gpg --version` names the
+library on its second line), GnuPG can refuse a Curve25519 private key that is sound,
+whether Outpost or GnuPG made it: "Bad secret key" at the import, or, when the key was
+imported with `--batch`, "Bad passphrase" at its first use though the passphrase is right.
+It is a fault in that library's check of such a key
+([T8094](https://dev.gnupg.org/T8094), mended in 1.12.1), and whether it shows depends on
+what GnuPG's agent did before, not on the key. Nothing is wrong with the key or its file.
+Import without `--batch`, as above; if the answer is "Bad secret key", run
+`gpgconf --kill gpg-agent` and import the same file again, a second time if need be, or
+update libgcrypt. Once imported the key works. An RSA 4096 key is not affected.
 
 ## By hand
 

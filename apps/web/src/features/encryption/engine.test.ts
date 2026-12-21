@@ -470,15 +470,13 @@ describe("what GnuPG 2.5.18 wrote (fixtures)", () => {
 
 // ── Live, against the gpg on this machine ──
 
-function findGpg(): string | null {
+function gpgSays(): string[] {
   try {
-    return (
-      execFileSync("gpg", ["--version"], { stdio: ["ignore", "pipe", "ignore"] })
-        .toString()
-        .split("\n")[0] ?? null
-    );
+    return execFileSync("gpg", ["--version"], { stdio: ["ignore", "pipe", "ignore"] })
+      .toString()
+      .split("\n");
   } catch {
-    return null;
+    return [];
   }
 }
 /** gpg's agent listens on a socket inside its home, and a socket's path may be at most about 100 characters long. */
@@ -500,7 +498,20 @@ function gpgHome(): string | null {
   return null;
 }
 
-const gpgVersion = findGpg();
+const gpgLines = gpgSays();
+const gpgVersion = gpgLines[0] ?? null;
+/** The second line of `gpg --version`: the libgcrypt it runs on. */
+const libgcrypt = /^libgcrypt (\S+)/.exec(gpgLines[1] ?? "")?.[1] ?? null;
+/**
+ * libgcrypt 1.12.0's check of a Curve25519 secret key reads memory it never set (https://dev.gnupg.org/T8094,
+ * mended in 1.12.1), so whether gpg's agent accepts such a key depends on what that agent did before, not on
+ * the key: one agent refuses a key every time ("Bad secret key", having found that the curve's own base point
+ * "does not belong to curve"), and a fresh one takes it. Ubuntu 26.04's 1.12.0-2ubuntu1.1 has the mend for
+ * T8080 but not this one. Measured there on 21 December 2026 with 60 keys from Outpost, each after gpg had
+ * made a key of its own as here: 22 imported at once, the other 38 after the agent was started afresh once.
+ * The library's own test of one key, 200 times: 111 refusals; none with the two T8094 commits applied.
+ */
+const AGENT_MAY_REFUSE_A_GOOD_KEY = libgcrypt === "1.12.0";
 const home = gpgVersion ? gpgHome() : null;
 
 // Each test runs gpg several times and does the same work in Outpost's engine, passphrases included: two or
@@ -564,27 +575,41 @@ describe.skipIf(!home)(`a live exchange with ${gpgVersion ?? "gpg (not installed
     gpg(["--import", path.join(work, "alice-public.asc")]);
     // Imported as a person does, without --batch: gpg then unlocks and checks the key at the import, so a
     // wrong passphrase fails here and not at the first decryption. With --batch the agent stores the key
-    // as it came, and libgcrypt 1.12.0 (Ubuntu 26.04 as shipped) then refuses the Curve25519 subkey with
-    // "Bad passphrase" (its regressions T8080 and T8094, mended in 1.12.1; found on CI, 20 December 2026).
-    execFileSync(
-      "gpg",
-      [
-        "--homedir",
-        home!,
-        "--no-tty",
-        "--command-fd",
-        "0",
-        "--yes",
-        "--pinentry-mode",
-        "loopback",
-        "--passphrase",
-        PASSPHRASE,
-        "--import",
-        path.join(work, "alice-private.asc"),
-      ],
-      // Newer gpg asks whether to rewrite the key's preferences (it lacks two of the digests named): no.
-      { input: "n\n", stdio: ["pipe", "pipe", "pipe"] },
-    );
+    // as it came and checks it at its first use, where the fault described at AGENT_MAY_REFUSE_A_GOOD_KEY
+    // shows as "Bad passphrase" (found on CI, 20 December 2026).
+    const importPrivate = () =>
+      execFileSync(
+        "gpg",
+        [
+          "--homedir",
+          home!,
+          "--no-tty",
+          "--command-fd",
+          "0",
+          "--yes",
+          "--pinentry-mode",
+          "loopback",
+          "--passphrase",
+          PASSPHRASE,
+          "--import",
+          path.join(work, "alice-private.asc"),
+        ],
+        // Newer gpg asks whether to rewrite the key's preferences (it lacks two of the digests named): no.
+        { input: "n\n", stdio: ["pipe", "pipe", "pipe"] },
+      );
+    // Only on the faulty library, and only for its own answer, the agent is started afresh and the same file
+    // imported again: a few times at most. Anywhere else, and for any other refusal, the first answer stands.
+    const tries = AGENT_MAY_REFUSE_A_GOOD_KEY ? 6 : 1;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        importPrivate();
+        break;
+      } catch (error) {
+        const said = String((error as { stderr?: Buffer }).stderr ?? "");
+        if (attempt >= tries || !said.includes("Bad secret key")) throw error;
+        execFileSync("gpgconf", ["--homedir", home!, "--kill", "gpg-agent"], { stdio: "ignore" });
+      }
+    }
     const listed = gpg(["--list-secret-keys", "--with-colons", alice.fingerprint]).toString();
     expect(listed.toLowerCase()).toContain(alice.fingerprint);
     expect(listed).toContain("Alice Example <alice@example.org>");
