@@ -4,7 +4,8 @@
  * 1. **Find.** One pass over the full-text index finds every passage holding every word
  *    that matters (query.ts), with its BM25 rank. Passages are grouped into their items
  *    here, so every matching item is counted and can be paged to, however many passages
- *    a long book contributes.
+ *    a long book contributes. What the index answered is kept until anything in the
+ *    database changes (`matchList`), so the next page or another tab does not read it again.
  * 2. **Choose candidates.** Items in BM25 order of their best passage; the first
  *    `RESCORE_POOL` (or more, for a later page) go on.
  * 3. **Score.** Each candidate's best few passages are scored again on the shared scale
@@ -111,6 +112,100 @@ export function prepared(sqlite: Database.Database, sql: string): Database.State
   return statement;
 }
 
+/** Every passage the index finds for one match, in the order it gave them, with the rank (BM25) of each. */
+interface MatchList {
+  chunkIds: Int32Array;
+  ranks: Float64Array;
+}
+
+/**
+ * Passages, at most, in all the lists kept for one database: 12 bytes each, so 3 MB at the very most. The lists of a
+ * word a third of a large library's passages hold are some 20,000 long; most are a few hundred.
+ */
+export const MATCH_ROWS_KEPT = 250_000;
+
+interface MatchLists {
+  /** What the database said of itself when these were read (`changeStamp`). */
+  stamp: string;
+  rows: number;
+  /** By match, the one used longest ago first. */
+  lists: Map<string, MatchList>;
+  reused: number;
+}
+
+const matchLists = new WeakMap<Database.Database, MatchLists>();
+
+/**
+ * Changes whenever anything in the database may have: every row this connection has written, removed or changed (in any
+ * table, by any statement, trigger or cascade, and by the index's own commands), every commit by another connection,
+ * and every change of a table's definition. SQLite keeps all three; reading them takes a microsecond or two.
+ */
+function changeStamp(sqlite: Database.Database): string {
+  const [own, others, schema] = prepared(
+    sqlite,
+    "SELECT total_changes(), (SELECT data_version FROM pragma_data_version), (SELECT schema_version FROM pragma_schema_version)",
+  )
+    .raw()
+    .get() as [number, number, number];
+  return `${own} ${others} ${schema}`;
+}
+
+/**
+ * Every passage the index finds for `match`, with its rank: one pass over the full-text index, which is most of what a
+ * search of a large library costs (three fifths at 10,000 pages: docs/audit/3-performance.md, PF-3), nearly all of it
+ * SQLite working out each passage's BM25. So the answer is kept, and the same match asked again (the next page, another
+ * tab, the same words from the search box and then the search screen) is not read again.
+ *
+ * What is kept is exactly what the index would say now, never an older answer: a rank depends on every passage of the
+ * library (how many hold each word, how long they are), so all the lists are dropped as soon as anything at all in the
+ * database has changed (`changeStamp`). While a transaction is open nothing is kept or used: what it wrote may yet be
+ * undone, and undoing changes no count.
+ */
+function matchList(sqlite: Database.Database, match: string): MatchList {
+  const read = (): MatchList => {
+    // Passage numbers and ranks alone: which item each belongs to is known in memory (owners.ts).
+    const rows = prepared(sqlite, "SELECT rowid, bm25(chunks_fts, 8.0, 3.0, 1.0, 4.0) FROM chunks_fts WHERE chunks_fts MATCH ?")
+      .raw()
+      .all(match) as Array<[number, number]>;
+    const list = { chunkIds: new Int32Array(rows.length), ranks: new Float64Array(rows.length) };
+    for (let index = 0; index < rows.length; index += 1) {
+      list.chunkIds[index] = rows[index]![0];
+      list.ranks[index] = rows[index]![1];
+    }
+    return list;
+  };
+  if (sqlite.inTransaction) return read();
+  const stamp = changeStamp(sqlite);
+  let kept = matchLists.get(sqlite);
+  if (!kept || kept.stamp !== stamp) {
+    kept = { stamp, rows: 0, lists: new Map(), reused: kept?.reused ?? 0 };
+    matchLists.set(sqlite, kept);
+  }
+  const held = kept.lists.get(match);
+  if (held) {
+    // Used last: the last to be dropped.
+    kept.lists.delete(match);
+    kept.lists.set(match, held);
+    kept.reused += 1;
+    return held;
+  }
+  const list = read();
+  kept.lists.set(match, list);
+  kept.rows += list.chunkIds.length;
+  for (const [other, { chunkIds }] of kept.lists) {
+    if (kept.rows <= MATCH_ROWS_KEPT) break;
+    kept.lists.delete(other);
+    kept.rows -= chunkIds.length;
+  }
+  return list;
+}
+
+/** What is kept of the index's answers for this database (`matchList`), for the tests that hold it to its rules. */
+export function matchListsKept(sqlite: Database.Database): { lists: number; rows: number; reused: number } {
+  const kept = matchLists.get(sqlite);
+  return { lists: kept?.lists.size ?? 0, rows: kept?.rows ?? 0, reused: kept?.reused ?? 0 };
+}
+
 /**
  * How many passages hold each term, as the index finds it: the word itself (or any of
  * its other ways of being said), and only when that finds nothing, a word it begins.
@@ -213,16 +308,16 @@ export function rankKeyword(
   const tagClause = options.tag ? ` AND {tags}: "${options.tag.replace(/"/g, '""')}"` : "";
   const wanted = (kind: string) => !options.kinds?.length || options.kinds.includes(kind);
 
-  // Passage numbers and ranks alone: which item each belongs to is known in memory (owners.ts).
-  const find = prepared(sqlite, "SELECT rowid, bm25(chunks_fts, 8.0, 3.0, 1.0, 4.0) FROM chunks_fts WHERE chunks_fts MATCH ?").raw();
   const { owners } = options;
   /** Every matching item, with its best passages first, and items in order of their best passage (on this device first). */
   const group = (match: string) => {
     if (!owners.loaded()) owners.reload();
-    const rows = find.all(match) as Array<[number, number]>;
-    if (rows.some(([chunkId]) => owners.ownerOf(chunkId) === 0)) owners.reload();
+    const { chunkIds, ranks } = matchList(sqlite, match);
+    if (chunkIds.some((chunkId) => owners.ownerOf(chunkId) === 0)) owners.reload();
     const byItem = new Map<number, { entityRowId: number; kind: string; hits: Hit[] }>();
-    for (const [chunkId, rank] of rows) {
+    for (let index = 0; index < chunkIds.length; index += 1) {
+      const chunkId = chunkIds[index]!;
+      const rank = ranks[index]!;
       const entityRowId = owners.ownerOf(chunkId);
       let item = byItem.get(entityRowId);
       if (!item) {
