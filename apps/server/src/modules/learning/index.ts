@@ -37,11 +37,12 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
+import type { Kept } from "../../core/personal.ts";
 import type { CollectionRow } from "../collections/service.ts";
 
 export interface LearningService {
   /** The person's own: counted for "what is stored", and erased with everything else. */
-  kept: { count(): LearningKept; eraseAll(): LearningKept };
+  kept: Kept<LearningKept>;
 }
 
 declare module "../../core/context.ts" {
@@ -407,6 +408,12 @@ export async function registerLearning(app: FastifyInstance, ctx: AppContext, op
 
   const changed = () => ctx.events.publish({ type: "learning.changed" });
   ctx.services.learning = { kept: { count, eraseAll: () => remove(null) } };
+  // Where each learner got to in the reference archives: all of it goes with "erase everything".
+  ctx.personal.register({
+    key: "learning",
+    count: () => ({ learning: count() }),
+    eraseAll: () => ({ learning: remove(null) }),
+  });
 
   // ── Routes ──
 

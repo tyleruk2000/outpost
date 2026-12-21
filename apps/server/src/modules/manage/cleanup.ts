@@ -367,7 +367,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         households: ctx.services.households.kept.count(),
         readiness: ctx.services.readiness.kept.count(),
         board: ctx.services.board.kept.count(),
-        learning: ctx.services.learning.kept.count(),
         heard: ctx.services.heard.kept.count(),
       };
       addPersonal(personal, notYetRegistered);
@@ -717,8 +716,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
       readiness: () => ({ readiness: ctx.services.readiness.kept.eraseAll() }),
       // The household board: messages, check-ins (with any positions) and the files sent on it.
       board: async () => ({ board: await ctx.services.board.kept.eraseAll() }),
-      // Learning progress: where each learner got to in the reference archives.
-      learning: () => ({ learning: ctx.services.learning.kept.eraseAll() }),
       // Passages marked on pages of reference archives, with their notes. (Those in documents went with the documents.)
       "highlights.reference"() {
         ctx.services.highlights.reference.eraseAll();
