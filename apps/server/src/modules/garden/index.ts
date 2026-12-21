@@ -26,6 +26,7 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { badRequest, conflict, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
+import type { Kept } from "../../core/personal.ts";
 import { gardenSettings, gardenSowings } from "../../db/schema.ts";
 import { forCurrentHousehold } from "../households/opened-for.ts";
 
@@ -35,7 +36,7 @@ export interface GardenService {
   create(input: GardenSowingInput): GardenSowing;
   update(id: string, input: GardenSowingInput): GardenSowing;
   remove(id: string): void;
-  kept: { count(): GardenKept; eraseAll(): GardenKept };
+  kept: Kept<GardenKept>;
 }
 
 declare module "../../core/context.ts" {
@@ -207,6 +208,13 @@ export async function registerGarden(app: FastifyInstance, ctx: AppContext): Pro
     },
   };
   ctx.services.garden = service;
+  // The record of sowings and the last-frost date: all of it goes with "erase everything", a household's with its household.
+  ctx.personal.register({
+    key: "garden",
+    count: () => ({ garden: service.kept.count() }),
+    eraseAll: () => ({ garden: service.kept.eraseAll() }),
+    household: { rows: [{ table: "garden_sowings", holds: "sowings" }], singletons: ["garden_settings"], events: ["garden.changed"] },
+  });
 
   const id = (request: { params: unknown }) => idParams.parse(request.params).id;
 
