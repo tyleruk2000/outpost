@@ -47,12 +47,6 @@ const countryFields = (lat: number, lon: number): { country: string | null; coun
 export const CURRENT_SETTING = "households.current";
 
 /**
- * What the modules not yet moved to the registry (core/personal.ts) keep for a household,
- * as it was written out here by hand. A module that registers its own is taken off.
- */
-const NOT_YET_REGISTERED: PersonalHousehold[] = [{ rows: [{ table: "power_plans", holds: "powerPlans" }], events: ["power.changed"] }];
-
-/**
  * What goes with a household, from what each module registered (core/personal.ts):
  * the tables with a `household_id` column whose rows are one household's, the one-row
  * tables keyed by the household's id, and the live events to send once one is removed.
@@ -61,7 +55,7 @@ const NOT_YET_REGISTERED: PersonalHousehold[] = [{ rows: [{ table: "power_plans"
  * with its person, not the household), `household_people` and `household_positions`.
  */
 export function householdKeeping(ctx: Pick<AppContext, "personal">): Required<PersonalHousehold> {
-  const parts = [...NOT_YET_REGISTERED, ...ctx.personal.entries().flatMap((entry) => (entry.household ? [entry.household] : []))];
+  const parts = ctx.personal.entries().flatMap((entry) => (entry.household ? [entry.household] : []));
   return {
     rows: parts.flatMap((part) => part.rows ?? []),
     singletons: parts.flatMap((part) => part.singletons ?? []),

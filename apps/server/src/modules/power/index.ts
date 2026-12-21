@@ -21,6 +21,7 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
+import type { Kept } from "../../core/personal.ts";
 import { powerPlans } from "../../db/schema.ts";
 import { planFileBody, readPlanFile } from "../export-all/plan-file.ts";
 import { registerPowerDevices } from "./devices.ts";
@@ -38,7 +39,7 @@ export interface PowerService {
   copy(id: string): PowerPlan;
   remove(id: string): void;
   /** The person's own: counted for "what is stored", and erased with everything else. */
-  kept: { count(): number; eraseAll(): number };
+  kept: Kept<number>;
 }
 
 declare module "../../core/context.ts" {
@@ -269,6 +270,13 @@ export async function registerPower(app: FastifyInstance, ctx: AppContext): Prom
     },
   };
   ctx.services.power = service;
+  // Power plans (batteries, loads and charging a person described): all go with "erase everything", a household's with its household.
+  ctx.personal.register({
+    key: "power",
+    count: () => ({ powerPlans: service.kept.count() }),
+    eraseAll: () => ({ powerPlans: service.kept.eraseAll() }),
+    household: { rows: [{ table: "power_plans", holds: "powerPlans" }], events: ["power.changed"] },
+  });
   registerPowerDevices(app, ctx);
 
   type IdParams = { Params: { id: string } };

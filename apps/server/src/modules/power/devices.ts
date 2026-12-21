@@ -137,6 +137,12 @@ export function registerPowerDevices(app: FastifyInstance, ctx: AppContext): voi
     },
   };
   ctx.services.powerDevices = service;
+  // Devices of a person's own for the battery calculators (names and figures they typed): all go with "erase everything".
+  ctx.personal.register({
+    key: "power.devices",
+    count: () => ({ powerDevices: service.count() }),
+    eraseAll: () => ({ powerDevices: service.eraseAll() }),
+  });
 
   type IdParams = { Params: { id: string } };
   app.get("/api/power/devices", async () => ({ devices: service.list() }));

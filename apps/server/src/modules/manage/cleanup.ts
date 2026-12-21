@@ -356,8 +356,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         repeaters: ctx.services.repeaters.count().repeaters,
         repeaterLists: ctx.services.repeaters.count().lists,
         radio: ctx.services.propagation.kept.count(),
-        powerPlans: ctx.services.power.kept.count(),
-        powerDevices: ctx.services.powerDevices.count(),
       };
       addPersonal(personal, notYetRegistered);
       // What each module registered that it keeps (core/personal.ts).
@@ -684,10 +682,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
       },
       // Communication plans, the contact log, equipment profiles, and saved predictions and coverage maps.
       propagation: () => ({ radio: ctx.services.propagation.kept.eraseAll() }),
-      // Power plans: batteries, loads and charging a person described.
-      power: () => ({ powerPlans: ctx.services.power.kept.eraseAll() }),
-      // Devices of a person's own for the battery calculators: names and figures they typed.
-      "power.devices": () => ({ powerDevices: ctx.services.powerDevices.eraseAll() }),
       // Passages marked on pages of reference archives, with their notes. (Those in documents went with the documents.)
       "highlights.reference"() {
         ctx.services.highlights.reference.eraseAll();
