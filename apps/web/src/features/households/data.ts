@@ -7,6 +7,7 @@ import type {
   HouseholdCreateInput,
   HouseholdHereInput,
   HouseholdHolds,
+  HouseholdPeopleInput,
   HouseholdPositionsResponse,
   HouseholdResponse,
   HouseholdsResponse,
@@ -109,7 +110,7 @@ export function useSaveHouseholdPeople(householdId: string) {
           ids.push(id);
         }
       }
-      return api.put<HouseholdResponse>(`/api/households/${householdId}/people`, { personIds: ids });
+      return api.put<HouseholdResponse>(`/api/households/${householdId}/people`, { personIds: ids } satisfies HouseholdPeopleInput);
     },
     onSuccess: refresh,
   });
