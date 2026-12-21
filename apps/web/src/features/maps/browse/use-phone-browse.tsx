@@ -40,6 +40,8 @@ import type { ReadoutFormat } from "../lib/coords";
 import type { LatLon } from "../lib/geo";
 import { movePoint } from "../lib/route-edit";
 import type { MapEngine } from "../map/engine";
+import { type OverlaysOnMap, overlayLayerRows } from "../map/overlay-entry";
+import { MAP_OVERLAYS } from "../map/overlay-list";
 import type { Tool } from "../map-chrome";
 import type { OfflineIntent } from "../panels/offline";
 import { type PlaceDraft, PlaceEditor, PlacesList } from "../panels/places";
@@ -134,6 +136,8 @@ export interface PhoneBrowseInput {
   layers: {
     heardSources: ComponentProps<typeof HeardGroup>["sources"];
     satellitesLayer: ReturnType<typeof useSatellitesOnMap>;
+    /** What the hooks of the listed overlays returned, for their rows (map/overlay-list.ts). */
+    onMap: OverlaysOnMap;
     referencePanel: ReactNode;
   };
   offline: {
@@ -434,6 +438,7 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
           }
         />
         <SatellitesLayerPanel layer={input.layers.satellitesLayer} />
+        {overlayLayerRows(MAP_OVERLAYS, input.layers.onMap)}
         {input.layers.referencePanel}
       </>
     ),

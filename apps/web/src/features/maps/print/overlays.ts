@@ -8,7 +8,9 @@
  * of that style: a flag the style already understands, data for one of the map's own
  * overlay sources, or a source and layers of the entry's own.
  *
- * To add an overlay, add an entry to PRINT_OVERLAYS. It needs:
+ * To add an overlay of the map's own, add an entry to PRINT_OVERLAYS. Another part of
+ * Outpost gives its entries in its map overlay (map/overlay-entry.tsx, `print`), and they
+ * follow the map's own in the dialog. An entry needs:
  *
  * - `id` and `label`;
  * - `initially(context)`: whether it starts ticked, usually whether it is showing on
@@ -49,6 +51,8 @@ import { FALLBACK_THEME } from "../lib/palette";
 import { buildStyle, MAP_FONTS, type MapTheme, SOURCE_IDS } from "../lib/style";
 import type { LayerSpecification, SourceSpecification, StyleSpecification } from "../lib/style-types";
 import { utmGridShown } from "../lib/use-utm-grid";
+import { printEntriesOf } from "../map/overlay-entry";
+import { MAP_OVERLAYS } from "../map/overlay-list";
 import { markersData, type OverlaySource, overlayLayers, overlaySources, tracksData } from "../map/overlays";
 import { shadeStyle } from "../map/shades";
 import { locatorGrid, locatorLengthAt } from "../radio/locator-grid";
@@ -428,6 +432,8 @@ export const PRINT_OVERLAYS: PrintOverlay[] = [
       draft.notes.push(`Heard on the radio as at ${formatDateTime(snapshot.at)}; each mark gives its age at that time.`);
     },
   },
+  // What other parts of Outpost put on a printed map (map/overlay-list.ts).
+  ...printEntriesOf(MAP_OVERLAYS),
 ];
 
 /** The moment the grey line on the map on screen is drawn for, to the minute: now, unless another was chosen. */

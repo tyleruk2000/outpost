@@ -612,6 +612,7 @@ export default function MapsPage() {
     layers: {
       heardSources: [...(heardMesh.source ? [heardMesh.source] : []), ...heard.sources],
       satellitesLayer,
+      onMap: things.onMap,
       referencePanel: reference.panel,
     },
     offline: {

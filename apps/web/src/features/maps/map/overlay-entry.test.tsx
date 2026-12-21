@@ -1,0 +1,328 @@
+/**
+ * The list of what other parts of Outpost put on the map (overlay-list.ts) is the one thing to change to add an
+ * overlay. A made-up entry is put in a list here, and the map's style, the printed map, the Layers sheet and the
+ * screen's hooks each have to pick it up with nothing else said; and with nothing listed that the map did not
+ * always have, the layers keep the order they always had.
+ */
+import { render, renderHook, screen } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import { FALLBACK_THEME } from "../lib/palette";
+import { PRINT_OVERLAYS } from "../print/overlays";
+import {
+  type AnyMapOverlay,
+  layersAt,
+  type MapOverlayContext,
+  mapOverlay,
+  onMapOf,
+  overlayLayerRows,
+  printEntriesOf,
+  useOverlayStage,
+} from "./overlay-entry";
+import { MAP_OVERLAYS } from "./overlay-list";
+import { overlayLayers, overlaySources } from "./overlays";
+
+const theme = FALLBACK_THEME.light;
+
+const dummy = mapOverlay({
+  id: "dummy",
+  sources: [{ id: "o-dummy", options: { cluster: true } }],
+  layers: {
+    things: () => [{ id: "o-dummy-dot", type: "circle", source: "o-dummy" }],
+    homes: () => [{ id: "o-dummy-name", type: "symbol", source: "o-dummy" }],
+  },
+  print: [{ id: "dummy", label: "Dummies", initially: () => false, apply: () => undefined }],
+  layerRows: (onMap: { count: number }) => <p>{onMap.count} dummies</p>,
+  stage: "after-reach",
+  useOnMap: ({ engine }) => ({ count: engine ? 2 : 0 }),
+});
+const listed: AnyMapOverlay[] = [...MAP_OVERLAYS, dummy];
+
+test("a listed overlay's source is in the map's style, with what it asks for the source", () => {
+  expect(overlaySources({}, listed)["o-dummy"]).toMatchObject({ type: "geojson", cluster: true });
+  expect(Object.keys(overlaySources({}, listed))).toEqual([...Object.keys(overlaySources({})), "o-dummy"]);
+});
+
+test("a listed overlay's layers stand at the places it names, and the map's own keep their order round them", () => {
+  const before = overlayLayers(theme).map((layer) => layer.id);
+  const after = overlayLayers(theme, listed).map((layer) => layer.id);
+  expect(after.filter((id) => !id.startsWith("o-dummy"))).toEqual(before);
+  // "things" is under a line-of-sight path; "homes" is over saved places and under the point on a route's profile.
+  expect(after.indexOf("o-dummy-dot")).toBeGreaterThan(after.indexOf("o-measure-labels"));
+  expect(after.indexOf("o-dummy-dot")).toBeLessThan(after.indexOf("o-location-accuracy"));
+  expect(after.indexOf("o-dummy-name")).toBe(after.indexOf("o-profile-point") - 1);
+  expect(layersAt(listed, "ground", theme).filter((layer) => layer.id.startsWith("o-dummy"))).toEqual([]);
+});
+
+test("the map's layers are the ones it always had, in the order it always had them", () => {
+  // The whole stack, by id. A layer that moves, appears or goes changes what is drawn over what: change this list
+  // only when that is meant.
+  expect(overlayLayers(theme).map((layer) => layer.id)).toMatchInlineSnapshot(`
+    [
+      "o-population-fill",
+      "o-reference-flood-fill",
+      "o-reference-flood-edge-3",
+      "o-reference-flood-edge-2",
+      "o-grey-line-shade",
+      "o-grey-line-hatch",
+      "o-propagation-cells",
+      "o-propagation-cell-lines",
+      "o-propagation-area",
+      "o-propagation-none",
+      "o-propagation-selected-casing",
+      "o-propagation-selected",
+      "o-propagation-point",
+      "o-propagation-point-label",
+      "o-nuclear-plume",
+      "o-nuclear-plume-casing",
+      "o-nuclear-plume-edge",
+      "o-nuclear-zone-blast",
+      "o-nuclear-zone-thermal",
+      "o-nuclear-zone-radiation",
+      "o-nuclear-zone-fireball",
+      "o-nuclear-zone-crater",
+      "o-nuclear-casing-blast",
+      "o-nuclear-casing-thermal",
+      "o-nuclear-casing-radiation",
+      "o-nuclear-casing-fireball",
+      "o-nuclear-casing-crater",
+      "o-nuclear-ring-blast",
+      "o-nuclear-ring-thermal",
+      "o-nuclear-ring-radiation",
+      "o-nuclear-ring-fireball",
+      "o-nuclear-ring-crater",
+      "o-nuclear-labels",
+      "o-nuclear-zero",
+      "o-nuclear-zero-letter",
+      "o-grey-line-twilight",
+      "o-grey-line-casing",
+      "o-grey-line-line",
+      "o-grey-line-sun",
+      "o-grey-line-sun-label",
+      "o-grid-fine",
+      "o-grid-coarse",
+      "o-grid-label",
+      "o-utm-line",
+      "o-utm-figure",
+      "o-utm-zone",
+      "o-magnetic-casing",
+      "o-magnetic-line",
+      "o-coverage-line",
+      "o-coverage-label",
+      "o-box-fill",
+      "o-box-line",
+      "o-tracks-area",
+      "o-tracks-casing",
+      "o-tracks-line",
+      "o-tracks-hit",
+      "o-track-ends",
+      "o-track-ends-label",
+      "o-road-route-casing",
+      "o-road-route-road",
+      "o-road-route-street",
+      "o-road-route-crossing-gap",
+      "o-road-route-crossing",
+      "o-road-route-point",
+      "o-road-route-point-label",
+      "o-measure-casing",
+      "o-measure-line",
+      "o-measure-points",
+      "o-measure-labels",
+      "o-reach-fill",
+      "o-reach-casing",
+      "o-reach-line-0",
+      "o-reach-line-1",
+      "o-reach-line-2",
+      "o-reach-label",
+      "o-reach-point",
+      "o-walk-casing",
+      "o-walk-ring",
+      "o-walk-label",
+      "o-range-area",
+      "o-range-edge-casing",
+      "o-range-edge",
+      "o-range-reach-edge",
+      "o-range-casing",
+      "o-range-ring",
+      "o-range-ring-dashed",
+      "o-range-typical-casing",
+      "o-range-typical",
+      "o-range-label",
+      "o-range-typical-label",
+      "o-repeaters-within",
+      "o-repeaters-cell",
+      "o-repeaters-cell-label",
+      "o-repeaters-selected",
+      "o-repeaters-point",
+      "o-repeaters-label",
+      "o-reference-area-fill",
+      "o-reference-route-line",
+      "o-reference-row-line",
+      "o-reference-area-line",
+      "o-reference-area-dashed",
+      "o-reference-cell",
+      "o-reference-cell-label",
+      "o-reference-selected",
+      "o-reference-point",
+      "o-reference-food",
+      "o-reference-point-letter",
+      "o-reference-label",
+      "o-heard-trail-line",
+      "o-heard-trail-point",
+      "o-heard-range-line",
+      "o-heard-range-compare",
+      "o-heard-range-point",
+      "o-heard-mesh-count",
+      "o-heard-mesh-count-label",
+      "o-heard-mesh-point",
+      "o-heard-mesh-label",
+      "o-heard-aprs-count",
+      "o-heard-aprs-count-label",
+      "o-heard-aprs-point",
+      "o-heard-aprs-label",
+      "o-heard-adsb-count",
+      "o-heard-adsb-count-label",
+      "o-heard-adsb-point",
+      "o-heard-adsb-label",
+      "o-heard-ais-count",
+      "o-heard-ais-count-label",
+      "o-heard-ais-point",
+      "o-heard-ais-label",
+      "o-heard-pinned-point",
+      "o-heard-pinned-label",
+      "o-satellites-footprint",
+      "o-satellites-footprint-edge",
+      "o-satellites-track",
+      "o-satellites-pass",
+      "o-satellites-point",
+      "o-satellites-label",
+      "o-relay-leg-casing",
+      "o-relay-leg",
+      "o-relay-point",
+      "o-relay-label",
+      "o-sight-casing",
+      "o-sight-line",
+      "o-sight-mark",
+      "o-sight-mark-label",
+      "o-sight-ends",
+      "o-sight-ends-label",
+      "o-sight-scrub",
+      "o-resection-triangle",
+      "o-resection-triangle-edge",
+      "o-resection-casing",
+      "o-resection-line",
+      "o-resection-landmark",
+      "o-resection-landmark-letter",
+      "o-resection-fix",
+      "o-celnav-ellipse",
+      "o-celnav-ellipse-edge",
+      "o-celnav-casing",
+      "o-celnav-line",
+      "o-celnav-line-label",
+      "o-celnav-dr",
+      "o-celnav-fix",
+      "o-recording-casing",
+      "o-recording-line",
+      "o-recording-head",
+      "o-location-accuracy",
+      "o-location-dot",
+      "o-markers-favourite",
+      "o-markers",
+      "o-markers-label",
+      "o-markers-icon",
+      "o-markers-favourite-label",
+      "o-households-here-ring",
+      "o-households-here-dot",
+      "o-households-label",
+      "o-profile-point",
+      "o-draw-casing",
+      "o-draw-line",
+      "o-draw-middles",
+      "o-draw-points-small",
+      "o-draw-points",
+      "o-draw-label",
+    ]
+  `);
+  expect(Object.keys(overlaySources({})).sort()).toMatchInlineSnapshot(`
+    [
+      "o-box",
+      "o-celnav",
+      "o-coverage",
+      "o-draw",
+      "o-grey-line",
+      "o-grid",
+      "o-heard-adsb",
+      "o-heard-ais",
+      "o-heard-aprs",
+      "o-heard-mesh",
+      "o-heard-pinned",
+      "o-heard-range",
+      "o-heard-trail",
+      "o-households",
+      "o-location",
+      "o-magnetic",
+      "o-markers",
+      "o-measure",
+      "o-nuclear",
+      "o-population",
+      "o-profile",
+      "o-propagation",
+      "o-range",
+      "o-reach",
+      "o-recording",
+      "o-reference",
+      "o-relay",
+      "o-repeaters",
+      "o-resection",
+      "o-road-route",
+      "o-satellites",
+      "o-sight",
+      "o-track-ends",
+      "o-tracks",
+      "o-utm",
+      "o-walk",
+    ]
+  `);
+});
+
+test("a listed overlay's tick boxes follow the map's own on a printed map", () => {
+  expect(printEntriesOf(listed).map((entry) => entry.id)).toContain("dummy");
+  expect(PRINT_OVERLAYS.map((entry) => entry.id)).toMatchInlineSnapshot(`
+    [
+      "names",
+      "contours",
+      "hillshade",
+      "satellite",
+      "road-numbers",
+      "routes",
+      "places",
+      "graticule",
+      "utm-grid",
+      "locator-grid",
+      "grey-line",
+      "radio-range",
+      "reach",
+      "walk",
+      "heard",
+    ]
+  `);
+});
+
+test("a listed overlay's hook is called at its stage only, and its rows are given what it returned", () => {
+  const use = vi.fn(dummy.useOnMap!);
+  const list = [{ ...dummy, useOnMap: use }];
+  const context = { engine: {} } as MapOverlayContext;
+  const { result } = renderHook(() => {
+    const results = new Map<string, unknown>();
+    useOverlayStage(list, "before-range", context, results);
+    const early = results.size;
+    useOverlayStage(list, "after-reach", context, results);
+    useOverlayStage(list, "after-links", context, results);
+    return { results, early };
+  });
+  expect(result.current.early).toBe(0);
+  expect(use).toHaveBeenCalledTimes(1);
+  expect(onMapOf(result.current.results, dummy)).toEqual({ count: 2 });
+  render(<div>{overlayLayerRows(list, result.current.results)}</div>);
+  expect(screen.getByText("2 dummies")).toBeInTheDocument();
+  expect(() => onMapOf(new Map(), dummy)).toThrow(/not in the list/);
+});

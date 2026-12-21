@@ -31,6 +31,8 @@ import { recordingLayers } from "../recording/overlay";
 import { resectionLayers } from "../resection/layers";
 import { roadRouteLayers } from "../road-route/layers";
 import { walkLayers } from "../walk/walk-map";
+import { type AnyMapOverlay, layersAt, sourcesOf } from "./overlay-entry";
+import { type ListedOverlaySource, MAP_OVERLAYS } from "./overlay-list";
 
 export const OVERLAY_SOURCES = [
   "o-population",
@@ -78,7 +80,8 @@ export const OVERLAY_SOURCES = [
   "o-households",
   "o-profile",
 ] as const;
-export type OverlaySource = (typeof OVERLAY_SOURCES)[number];
+/** The map's own sources and those of the listed overlays (overlay-list.ts). */
+export type OverlaySource = (typeof OVERLAY_SOURCES)[number] | ListedOverlaySource;
 
 export const OVERLAY_LAYERS = {
   markers: "o-markers",
@@ -94,10 +97,15 @@ export const OVERLAY_LAYERS = {
 
 const colorOf = (name: string) => MARKER_HEX[name as keyof typeof MARKER_HEX] ?? MARKER_HEX.teal;
 
-export function overlaySources(data: Partial<Record<OverlaySource, FeatureCollection>>): Record<string, SourceSpecification> {
+export function overlaySources(
+  data: Partial<Record<OverlaySource, FeatureCollection>>,
+  listed: readonly AnyMapOverlay[] = MAP_OVERLAYS,
+): Record<string, SourceSpecification> {
   const sources: Record<string, SourceSpecification> = {};
   for (const id of OVERLAY_SOURCES)
     sources[id] = { type: "geojson", data: (data[id] ?? EMPTY) as never, ...(HEARD_CLUSTERED.has(id) ? HEARD_CLUSTER : {}) };
+  for (const { id, options } of sourcesOf(listed))
+    sources[id] = { type: "geojson", data: ((data as Record<string, FeatureCollection>)[id] ?? EMPTY) as never, ...options };
   return sources;
 }
 
@@ -112,7 +120,7 @@ const placeImage = (theme: MapTheme): ["concat", string, ["get", string], string
   pageKey(theme.page),
 ];
 
-export function overlayLayers(theme: MapTheme): LayerSpecification[] {
+export function overlayLayers(theme: MapTheme, listed: readonly AnyMapOverlay[] = MAP_OVERLAYS): LayerSpecification[] {
   const label = { "text-font": [MAP_FONTS.medium] as string[], "text-size": 12.5 };
   const halo = { "text-color": theme.ink, "text-halo-color": theme.page, "text-halo-width": 1.6 } as const;
   /**
@@ -137,10 +145,12 @@ export function overlayLayers(theme: MapTheme): LayerSpecification[] {
     // Day and night, when the grey line is switched on: its shading under everything, its lines over the coverage cells.
     // Flood zones (features/layers), under the names and under the night shading.
     ...floodZoneLayers(),
+    ...layersAt(listed, "ground", theme),
     ...greyLineShadeLayers(theme),
     // The cells of an HF coverage map and the place being chosen for the planner, on the maps of that feature.
     ...propagationLayers(theme),
     ...nuclearLayers(theme),
+    ...layersAt(listed, "cells", theme),
     ...greyLineLineLayers(theme),
     // The Maidenhead locator grid, when it is switched on.
     ...gridLayers(theme),
@@ -278,11 +288,13 @@ export function overlayLayers(theme: MapTheme): LayerSpecification[] {
     ...heardLayers(theme),
     // Satellites now, with footprints and one satellite's track (features/satellites/map.tsx).
     ...satelliteLayers(theme),
+    ...layersAt(listed, "things", theme),
     // The path of a line-of-sight check.
     ...relayLayers(theme),
     ...sightLayers(theme),
     ...resectionLayers(theme),
     ...celnavLayers(theme),
+    ...layersAt(listed, "fixes", theme),
     // A track being recorded; see recording/overlay.ts.
     ...recordingLayers(theme),
     // The person's own position.
@@ -364,6 +376,7 @@ export function overlayLayers(theme: MapTheme): LayerSpecification[] {
     },
     // Every household's home, with the household's name (features/households/map.ts).
     ...householdLayers(theme),
+    ...layersAt(listed, "homes", theme),
     // The point under the pointer on an elevation profile.
     {
       id: "o-profile-point",

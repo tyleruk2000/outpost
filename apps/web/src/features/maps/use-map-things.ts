@@ -27,6 +27,8 @@ import type { useFindInLayers } from "./find-layers/use-find-in-layers";
 import { useGeolocation } from "./hooks";
 import { formatPosition, type ReadoutFormat } from "./lib/coords";
 import type { MapEngine } from "./map/engine";
+import { type MapOverlayContext, type OverlaysOnMap, useOverlayStage } from "./map/overlay-entry";
+import { MAP_OVERLAYS } from "./map/overlay-list";
 import { locationData } from "./map/overlays";
 import type { Pin } from "./map-cards";
 import type { Tool } from "./map-chrome";
@@ -135,6 +137,11 @@ export function useMapThings({
     onSave: (position) => startPlace(position, "Found from bearings"),
     onDone: () => setTool("browse"),
   });
+  // What other parts of Outpost draw (map/overlay-list.ts): each entry's hook is called at its stage, where it always
+  // stood among the hooks here, and what it returned is kept by the entry's id.
+  const onMap = new Map<string, unknown>();
+  const overlayContext: MapOverlayContext = { engine };
+  useOverlayStage(MAP_OVERLAYS, "before-range", overlayContext, onMap);
   // Lines of position from Celestial navigation, when the map is opened from it (?celnav=1).
   const celnav = useCelnavOnMap({ engine });
   const pointRange = usePointRange({
@@ -155,6 +162,7 @@ export function useMapThings({
     onPrint: () => changeTool("print"),
   });
   useAddressReach({ location, engine, pointRange, reachable, setDetent });
+  useOverlayStage(MAP_OVERLAYS, "after-reach", overlayContext, onMap);
   const repeaters = useRepeatersOnMap({
     extraRange: pointRange.outline,
     engine,
@@ -177,6 +185,7 @@ export function useMapThings({
   const satellitesLayer = useSatellitesOnMap({ engine });
   // /maps?satellite=<NORAD number>, from "Show on the map" on Radio → Satellites.
   useAddressSatellite({ location, focusSatellite: satellitesLayer.focus });
+  useOverlayStage(MAP_OVERLAYS, "after-links", overlayContext, onMap);
   // APRS, aircraft and ships (features/heard), and the one card for anything heard, with the map's tools from there.
   // "Near home" is the current household's home: its saved place, or where a portable household was last said to be.
   // Every household's home is drawn, labelled with its name (features/households/map.ts).
@@ -254,5 +263,7 @@ export function useMapThings({
   return {
     ...{ locate, hereNow, toggleLocate, resection, celnav, pointRange, reachable, repeaters },
     ...{ heardMesh, satellitesLayer, heard, rangeCard, reference },
+    /** What each listed overlay's hook returned (map/overlay-entry.tsx, `onMapOf`). */
+    onMap: onMap as OverlaysOnMap,
   };
 }
