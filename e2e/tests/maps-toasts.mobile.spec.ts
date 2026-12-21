@@ -15,6 +15,7 @@
 import type { Page } from "@playwright/test";
 import { api, expect, test } from "./fixtures";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
+import { motionOver } from "./settled";
 
 for (const size of [
   { width: 320, height: 568 },
@@ -30,8 +31,9 @@ for (const size of [
       await copy.tap();
       const message = page.locator("[data-sonner-toast]").filter({ hasText: /^Copied / });
       await expect(message).toBeVisible();
-      // Once it has come up (sonner slides it in).
-      await page.waitForTimeout(500);
+      // Once it has come up (sonner slides it in, from the moment it marks the message as mounted).
+      await expect(message).toHaveAttribute("data-mounted", "true");
+      await motionOver(page);
       const shot = await page.screenshot();
       await info.attach(`toast-${size.width}`, { body: shot, contentType: "image/png" });
       const folder = process.env.OUTPOST_E2E_SHOTS;
@@ -72,7 +74,8 @@ async function saveARoute(page: Page): Promise<void> {
   await expect(page.getByText(SAVED)).toBeVisible();
   await expect(page.getByRole("region", { name: /Message spec fell/ })).toBeVisible();
   // Once the message has come up and the card with it.
-  await page.waitForTimeout(600);
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: SAVED })).toHaveAttribute("data-mounted", "true");
+  await motionOver(page);
 }
 
 for (const setUp of [

@@ -14,6 +14,7 @@ import { agreeClocks, api, expect, test, watchForErrors } from "./fixtures";
 import { auditLayout, type Finding } from "./layout-audit";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
 import { MAPS_SHEET, openLayers, openSheetPage, openTools } from "./maps-phone";
+import { motionOver } from "./settled";
 
 test.use({ timezoneId: "Europe/London" });
 
@@ -156,7 +157,8 @@ for (const setUp of SET_UPS) {
 
       // Layers: the map's style, what is shown on it, the things on it, and Offline maps, in one list.
       const layers = await openLayers(page);
-      await page.waitForTimeout(300);
+      // Once the sheet has slid up: its headings are measured where they come to rest.
+      await motionOver(page);
       for (const heading of ["Map style", "Shown on the map", "Things on the map"]) {
         const group = layers.getByRole("heading", { name: heading, level: 3 });
         await group.scrollIntoViewIfNeeded();

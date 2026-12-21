@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { CENTRE, type InstalledTestMaps, installTestMaps, jpegSize, keep, measurePatch, readPdf, removeTestMaps } from "./map-fixture";
 import { MAPS_SHEET, takeUpTool } from "./maps-phone";
+import { motionOver } from "./settled";
 
 test.describe("printing the map from a phone", () => {
   let installed: InstalledTestMaps | undefined;
@@ -31,7 +32,8 @@ test.describe("printing the map from a phone", () => {
       await expect(page.locator("header[data-task-bar]").getByRole("heading", { name: "Print" })).toBeVisible();
       const step = page.locator('section[data-task-sheet][aria-label="Print or save as PDF"]');
       await expect(step).toBeVisible();
-      await page.waitForTimeout(600);
+      // Once the sheet has come up: its controls are measured where they come to rest.
+      await motionOver(page);
       const within = (await step.boundingBox())!;
       const foot = Math.min(within.y + within.height, page.viewportSize()!.height);
       for (const control of [

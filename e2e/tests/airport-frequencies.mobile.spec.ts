@@ -6,6 +6,7 @@
 import { api, expect, test, watchForErrors } from "./fixtures";
 import { findInLayers } from "./maps-phone";
 import { removeReferencePacks } from "./reference-layers";
+import { motionOver } from "./settled";
 
 test.describe("airport frequencies on a phone", () => {
   test.afterEach(async ({ page }) => {
@@ -44,7 +45,8 @@ test.describe("airport frequencies on a phone", () => {
     await expect(card).toContainText("15 listed");
     // On a phone (390 x 844) the card shows the name, at least four rows and the caution, without taking the map:
     // the list scrolls inside the card, about five rows high.
-    await page.waitForTimeout(400);
+    // Measured once the card has come up into its place.
+    await motionOver(page);
     const shown = await list.getByRole("listitem").evaluateAll(
       (items) =>
         items.filter((item) => {
