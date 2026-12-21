@@ -34,6 +34,12 @@ const patchBody = z
 export async function registerNetwork(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const service = createNetworkService(ctx);
   ctx.services.network = service;
+  // Devices found on the network, with the names and notes given them (names there can be people's names): all go with "erase everything".
+  ctx.personal.register({
+    key: "network",
+    count: () => ({ networkDevices: service.count() }),
+    eraseAll: () => ({ networkDevices: service.eraseAll() }),
+  });
 
   app.get("/api/network", async (request) => ({ ...(await service.status()), scanRight: scanRight(request, ctx) }));
 

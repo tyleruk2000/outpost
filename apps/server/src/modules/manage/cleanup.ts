@@ -360,7 +360,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         powerDevices: ctx.services.powerDevices.count(),
         supplies: ctx.services.supplies.count(),
         nuclearScenarios: ctx.services.nuclear.count(),
-        networkDevices: ctx.services.network.count(),
         households: ctx.services.households.kept.count(),
       };
       addPersonal(personal, notYetRegistered);
@@ -698,8 +697,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
       households: () => ({ households: ctx.services.households.kept.eraseAll() }),
       // Scenarios saved in the nuclear effects simulator: the places and notes are the person's own.
       nuclear: () => ({ nuclearScenarios: ctx.services.nuclear.eraseAll() }),
-      // Devices found on the network, with the names and notes given them: names there can be people's names.
-      network: () => ({ networkDevices: ctx.services.network.eraseAll() }),
       // Passages marked on pages of reference archives, with their notes. (Those in documents went with the documents.)
       "highlights.reference"() {
         ctx.services.highlights.reference.eraseAll();
