@@ -23,9 +23,9 @@
  * answer: asked what to do about an injury (`Intent.whatToDo`), a first aid source whose passage says what to do about
  * it (`SAYS_WHAT_TO_DO`).
  */
-import { TOPICS } from "../kiwix/routing.ts";
 import { ACTION_WORDS } from "./query.ts";
 import { stem } from "./stem.ts";
+import { TOPICS } from "./topics.ts";
 
 /** The most the favoured-source priors together multiply a score by. */
 export const MOST_FAVOUR = 1.3;
@@ -281,7 +281,7 @@ export interface Intent {
   stems: Set<string>;
   /** What it is about, stemmed: its words without those that say what to do ("take", "treat", "stop"). */
   about?: Set<string>;
-  /** The subjects it is about (kiwix/routing.ts `TOPICS`), by id. Empty when its words name none. */
+  /** The subjects it is about (topics.ts `TOPICS`), by id. Empty when its words name none. */
   subjects?: Set<string>;
   /**
    * It asks what to do about an injury or an illness: medical by a word of its own, and either practical ("what to do
