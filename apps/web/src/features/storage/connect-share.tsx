@@ -8,10 +8,12 @@
  * (share-instructions.tsx).
  */
 import {
+  type ConnectShareRequest,
   type DiscoverServersResponse,
   formatShareServer,
   isValidShareName,
   isValidShareUser,
+  type ListServerSharesRequest,
   type MountedShare,
   type MountedSharesResponse,
   type NetworkShare,
@@ -20,6 +22,7 @@ import {
   parseShareServer,
   type ServerShare,
   type ServerSharesResponse,
+  type ShareResult,
   shareAddress,
 } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -36,11 +39,6 @@ import { cn, plural } from "@/lib/utils";
 import { FolderPicker, type PickedFolder } from "./folder-picker";
 import { dialogColumn, PasswordInput, phoneSheet, phoneSheetFooter, plainText, rememberDescription, StepLine, SwitchRow } from "./parts";
 import { ShareInstructions } from "./share-instructions";
-
-export interface ShareResult {
-  share: NetworkShare;
-  note?: string;
-}
 
 /** How the person is signing in. Held in the page only while the dialog is open. */
 type SignIn = { guest: true } | { guest: false; userName: string; password: string; remember: boolean };
@@ -311,7 +309,9 @@ function SignInStep({
     mutationFn: (signIn: SignIn) =>
       api.post<ServerSharesResponse>(
         "/api/storage/shares/list",
-        signIn.guest ? { server, guest: true } : { server, userName: signIn.userName, password: signIn.password },
+        (signIn.guest
+          ? { server, guest: true }
+          : { server, userName: signIn.userName, password: signIn.password }) satisfies ListServerSharesRequest,
       ),
     onSuccess: (listing, signIn) => onListed(signIn, listing),
     onError: (error, signIn) => {
@@ -431,7 +431,8 @@ function SharesStep({
   const [checked, setChecked] = useState(false);
 
   const connect = useMutation({
-    mutationFn: (share: string) => api.post<ShareResult>("/api/storage/shares", { server, share, ...signInBody(signIn) }),
+    mutationFn: (share: string) =>
+      api.post<ShareResult>("/api/storage/shares", { server, share, ...signInBody(signIn) } satisfies ConnectShareRequest),
     onSuccess: (result) => {
       onConnected(result);
       return client.invalidateQueries({ queryKey: ["storage"] });

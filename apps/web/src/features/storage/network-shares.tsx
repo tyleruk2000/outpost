@@ -10,7 +10,9 @@ import {
   type NetworkShare,
   type NetworkShareStatus,
   type NetworkSharesResponse,
+  type ReconnectShareRequest,
   type ShareBusyDetails,
+  type ShareResult,
   shareAddress,
 } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,7 +28,7 @@ import { Badge, Skeleton } from "@/components/ui/misc";
 import { ApiError, api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { cn, timeAgo } from "@/lib/utils";
-import { ConnectShareDialog, type ShareResult, UseShareForm } from "./connect-share";
+import { ConnectShareDialog, UseShareForm } from "./connect-share";
 import { dialogColumn, PasswordInput, phoneSheet, rememberDescription, SwitchRow } from "./parts";
 
 export const useShares = () =>
@@ -61,7 +63,11 @@ function PasswordDialog({
   const [remember, setRemember] = useState(true);
   const field = useRef<HTMLInputElement>(null);
   const reconnect = useMutation({
-    mutationFn: () => api.post<ShareResult>(`/api/storage/shares/${share.id}/reconnect`, { password, rememberPassword: remember }),
+    mutationFn: () =>
+      api.post<ShareResult>(`/api/storage/shares/${share.id}/reconnect`, {
+        password,
+        rememberPassword: remember,
+      } satisfies ReconnectShareRequest),
     onSuccess: (result) => {
       setPassword("");
       onOpenChange(false);
@@ -162,7 +168,7 @@ function ShareRow({ share }: { share: NetworkShare }) {
   const invalidate = () => client.invalidateQueries({ queryKey: ["storage"] });
 
   const reconnect = useMutation({
-    mutationFn: () => api.post<ShareResult>(`/api/storage/shares/${share.id}/reconnect`, {}),
+    mutationFn: () => api.post<ShareResult>(`/api/storage/shares/${share.id}/reconnect`, {} satisfies ReconnectShareRequest),
     onSuccess: () => {
       toast.success(`Connected ${address}.`);
       return invalidate();

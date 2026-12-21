@@ -145,6 +145,13 @@ export interface MountedSharesResponse {
   mounts: MountedShare[];
 }
 
+/** The answer to connecting, reconnecting, disconnecting or taking up a share: the share as it is now. */
+export interface ShareResult {
+  share: NetworkShare;
+  /** Something the person should know that is not an error. */
+  note?: string;
+}
+
 export interface ReconnectShareRequest {
   /** Leave out to use the password remembered in the Keychain. */
   password?: string;

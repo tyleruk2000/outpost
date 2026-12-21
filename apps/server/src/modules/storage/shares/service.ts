@@ -28,6 +28,7 @@ import {
   type ServerSharesResponse,
   type ShareHostMode,
   type ShareInstructionHints,
+  type ShareResult,
   shareHostKind,
 } from "@outpost/shared";
 import { and, eq, inArray } from "drizzle-orm";
@@ -100,12 +101,6 @@ export interface ListInput {
   userName?: string;
   password?: string;
   guest?: boolean;
-}
-
-export interface ShareResult {
-  share: NetworkShare;
-  /** Something the person should know that is not an error. */
-  note?: string;
 }
 
 export interface SharesService {
