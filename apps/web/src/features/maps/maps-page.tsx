@@ -17,7 +17,6 @@ import { toast } from "sonner";
 import { Notice } from "@/components/page";
 import { useHideBottomBar } from "@/components/shell-bars";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/dialog";
 import { Skeleton, Tooltip } from "@/components/ui/misc";
 import { useCelnavOnMap } from "@/features/celestial-navigation/on-map";
 import { CentreLines } from "@/features/compass/magnetic-glance";
@@ -33,8 +32,8 @@ import { type SightStart, useRepeatersOnMap } from "@/features/repeaters/map/use
 import { useSatellitesOnMap } from "@/features/satellites/map";
 import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
-import { cn, plural } from "@/lib/utils";
-import { keepOpen, useBackStack } from "./back/use-back";
+import { cn } from "@/lib/utils";
+import { useBackStack } from "./back/use-back";
 import { LayersSheet } from "./browse/layers-sheet";
 import { LayersButton, NamedMapButton, PhoneMapButtons, WideMapButtons, WideToolsButton } from "./browse/map-buttons";
 import { phonePage } from "./browse/sheet-page";
@@ -44,10 +43,9 @@ import { usePhoneBrowse } from "./browse/use-phone-browse";
 import { CentreMark } from "./centre-mark";
 import { useDeleteMarker, useMapOverview, useMapSources, useMarkers, useSaveMarker, useSaveRoute, useTracks } from "./data";
 import { DirectionsPanel } from "./directions/directions-panel";
-import { DirectionsPicker } from "./directions/picker";
 import { useShownLines } from "./directions/shown-line";
 import { useDirections } from "./directions/use-directions";
-import { directionsBounds, whereIAmState } from "./directions/words";
+import { directionsBounds } from "./directions/words";
 import { drawingWasLeft, useDraw } from "./draw/use-draw";
 import { useFindInLayers } from "./find-layers/use-find-in-layers";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
@@ -75,16 +73,15 @@ import type { MapEngine } from "./map/engine";
 import { locationData } from "./map/overlays";
 import { handCardOf, type Pin, restingCardOf } from "./map-cards";
 import { ContextMenu, mapTools, type Tool } from "./map-chrome";
+import { MapDialogs } from "./map-dialogs";
 import { creditsFor, MapFooter } from "./map-footer";
 import { type ClearSpace, MapFurniture } from "./map-furniture";
 import { PhoneTasks } from "./map-tasks";
 import { useMeasure } from "./measure/use-measure";
-import { isNearestKind, NearestDialog } from "./nearest/nearest";
-import { ImportMapFilesDialog } from "./panels/import-map-files";
+import { isNearestKind } from "./nearest/nearest";
 import type { OfflineIntent } from "./panels/offline";
 import type { PlaceDraft } from "./panels/places";
 import { SunGlance } from "./panels/sun-glance";
-import { PlaceLeaveGuard, PlaceQuestion } from "./place/place-task";
 import { usePlaceTask } from "./place/use-place-task";
 import { locatorOf } from "./radio/locator";
 import { usePointRange } from "./radio/point-range";
@@ -327,8 +324,8 @@ export default function MapsPage() {
     leave,
     openTrack,
   });
-  const { routeDraft, setRouteDraft, nameRequested, nameShown, discarding, setDiscarding, lastDiscarding } = drawing;
-  const { startDrawing, stopDrawing, closeDrawing, addRoutePoint, addAtCentre, stepRoute, saveDrawnRoute, latestDraft } = drawing;
+  const { routeDraft, setRouteDraft, nameRequested, nameShown } = drawing;
+  const { startDrawing, closeDrawing, addRoutePoint, addAtCentre, stepRoute, saveDrawnRoute, latestDraft } = drawing;
 
   // What the address asks for (use-map-address.ts), each where its effects stood: a tab, a saved place, a route, a view.
   useAddressOpens({
@@ -1292,77 +1289,10 @@ export default function MapsPage() {
         </>
       ) : null}
 
-      {/* Mounted before it is wanted, so that it is shown and focused inside the press that asks for it (directions/picker.tsx).
-          On a wide screen it lies over the panel, its field where the From and To rows are. */}
-      <DirectionsPicker
-        over={isDesktop ? panelBox : null}
-        directions={directions}
-        markers={markers.data ?? []}
-        home={directions.home}
-        getCenter={() => engine?.getCenter() ?? null}
-        whereIAm={whereIAmState({ supported: locate.supported, secure: window.isSecureContext, finding: directions.findingHere })}
-        onWhereIAm={(target) => {
-          directions.waitForHere(target);
-          if (locate.state === "off") locate.start();
-        }}
-      />
-
-      <NearestDialog
-        open={nearestOpen}
-        onOpenChange={setNearestOpen}
-        kind={nearestKind}
-        onKind={setNearestKind}
-        home={
-          directionsHome ? { name: directionsHome.name, lat: directionsHome.lat, lon: directionsHome.lon, at: directionsHome.at } : null
-        }
-        centre={nearestOpen ? (engine?.getCenter() ?? null) : null}
-        onDirections={(hit) => {
-          setNearestOpen(false);
-          startRoadRoute("to", { name: hit.name || hit.kindLabel, lat: hit.lat, lon: hit.lon, from: "search" });
-        }}
-        onShow={(hit, layer) => {
-          setNearestOpen(false);
-          reference.open(hit.id, layer, null);
-          if (!isDesktop) setDetent("peek");
-          // Close in, where the place is not lost under home's mark, and clear of the card that opens over the foot of the map.
-          engine?.flyTo({ lat: hit.lat, lon: hit.lon }, Math.max(engine.getZoom(), 16), isDesktop ? 340 : 290);
-        }}
-      />
-
-      {/* A place changed and not saved is not left behind by going to another screen (Back, a link) unasked. A route
-          being drawn needs no question: it is kept in the tab and comes back with Maps (use-draw.ts). */}
-      <PlaceLeaveGuard draft={draft} saved={savedDraft ?? movingMarker} moving={moving} phone={!isDesktop} />
-      <PlaceQuestion saved={savedDraft ?? movingMarker} task={placeTask} />
-      <ConfirmDialog
-        open={discarding !== null}
-        onOpenChange={(open) => {
-          if (open) return;
-          setDiscarding(null);
-          keepOpen();
-        }}
-        title={lastDiscarding.current?.reshaping ? `Discard the changes to “${lastDiscarding.current.reshaping}”?` : "Discard this route?"}
-        description={
-          lastDiscarding.current?.reshaping
-            ? "The route stays as it was last saved. The changes you made to its shape are lost."
-            : `The ${plural(lastDiscarding.current?.points ?? 0, "point")} you placed ${lastDiscarding.current?.points === 1 ? "has" : "have"} not been saved and will be lost.`
-        }
-        confirmLabel={lastDiscarding.current?.reshaping ? "Discard changes" : "Discard route"}
-        cancelLabel={lastDiscarding.current?.reshaping ? "Keep editing" : "Keep drawing"}
-        onConfirm={() => {
-          const then = discarding?.then;
-          stopDrawing();
-          then?.();
-        }}
-      />
-
-      <ImportMapFilesDialog
-        files={importFiles}
-        onClose={() => setImportFiles(null)}
-        onShow={(track, saved) => {
-          setImportFiles(null);
-          if (track) openTrack(track);
-          else if (saved[0]) openMarker(saved[0]);
-        }}
+      <MapDialogs
+        {...{ isDesktop, engine, panelBox, directions, markers, locate, nearestOpen, setNearestOpen, nearestKind, setNearestKind }}
+        {...{ directionsHome, startRoadRoute, reference, setDetent, draft, savedDraft, moving, movingMarker, placeTask, drawing }}
+        {...{ importFiles, setImportFiles, openTrack, openMarker }}
       />
     </div>
   );
