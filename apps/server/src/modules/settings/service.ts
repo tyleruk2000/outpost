@@ -8,8 +8,8 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
 import { parseModelServerAddress } from "../../core/model-server-address.ts";
+import { parseName, splitNames } from "../../core/server-names.ts";
 import { settings as settingsTable } from "../../db/schema.ts";
-import { parseName, splitNames } from "../https/names.ts";
 
 /** A model or embedding server's address, read by the same rules (core/model-server-address.ts). */
 const modelServerAddress = () =>
