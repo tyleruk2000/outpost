@@ -79,6 +79,12 @@ const applyBody = z.object({
 export async function registerContacts(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const service = createContactsService(ctx);
   ctx.services.contacts = service;
+  // Contacts are other people's details as well as the person's own: every one goes with "erase everything", with its place in search.
+  ctx.personal.register({
+    key: "contacts",
+    count: () => ({ contacts: service.count() }),
+    eraseAll: () => ({ contacts: service.eraseAll() }),
+  });
 
   // The limits are the routes' own, given with each request (see core/multipart.ts).
   await registerMultipart(app);
