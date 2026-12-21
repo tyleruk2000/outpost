@@ -15,9 +15,11 @@ import {
   BOARD_CHANNEL,
   type BoardCheckInInput,
   type CheckInStatus,
+  type CreateNoteBody,
   LOCKED_CODE,
   type NoteConflictDetails,
   type NoteDoc,
+  type NoteResponse,
   type UpdateNoteBody,
 } from "@outpost/shared";
 import { useSyncExternalStore } from "react";
@@ -213,11 +215,11 @@ export function sendOutbox(): Promise<SentFromPhone> {
           await api.post("/api/board/check-ins", { ...input, channel: BOARD_CHANNEL });
           sent.checkIns += 1;
         } else if (item.kind === "page") {
-          const { note } = await api.post<{ note: { id: string; title: string } }>("/api/notes", {
+          const { note } = await api.post<NoteResponse>("/api/notes", {
             title: item.title.trim() || "Written on a phone",
             content: textDoc(item.text),
             clientId: item.id,
-          });
+          } satisfies CreateNoteBody);
           sent.pages.push({ id: note.id, title: note.title });
         } else {
           const body: UpdateNoteBody = { title: item.title, content: item.content, baseUpdatedAt: item.base };
