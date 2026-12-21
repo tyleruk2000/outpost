@@ -9,9 +9,12 @@
 import {
   BOARD_CHANNEL,
   type BoardCheckInInput,
+  type BoardEditInput,
   type BoardMessage,
   type BoardMessageResponse,
   type BoardMessagesResponse,
+  type BoardPostInput,
+  type BoardRemoveInput,
   type BoardSummaryResponse,
 } from "@outpost/shared";
 import { type InfiniteData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -163,8 +166,8 @@ const withChannel = <T extends object>(input: T, channel: string) => (channel ==
 export function usePost(channel: string = BOARD_CHANNEL) {
   const replace = useReplace();
   return useMutation({
-    mutationFn: (input: { author: string; body: string }) =>
-      api.post<BoardMessageResponse>("/api/board/messages", withChannel(input, channel)),
+    mutationFn: (input: Omit<BoardPostInput, "channel">) =>
+      api.post<BoardMessageResponse>("/api/board/messages", withChannel(input, channel) satisfies BoardPostInput),
     onSuccess: ({ message }) => replace(message, true),
   });
 }
@@ -172,7 +175,8 @@ export function usePost(channel: string = BOARD_CHANNEL) {
 export function useCheckIn(channel: string = BOARD_CHANNEL) {
   const replace = useReplace();
   return useMutation({
-    mutationFn: (input: BoardCheckInInput) => api.post<BoardMessageResponse>("/api/board/check-ins", withChannel(input, channel)),
+    mutationFn: (input: BoardCheckInInput) =>
+      api.post<BoardMessageResponse>("/api/board/check-ins", withChannel(input, channel) satisfies BoardCheckInInput),
     onSuccess: ({ message }) => replace(message, true),
   });
 }
@@ -181,17 +185,8 @@ export function useEdit() {
   const replace = useReplace();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      id,
-      ...input
-    }: {
-      id: string;
-      by: string;
-      body?: string;
-      place?: string | null;
-      status?: BoardMessage["status"] & {};
-      baseUpdatedAt: number;
-    }) => api.patch<BoardMessageResponse>(`/api/board/messages/${encodeURIComponent(id)}`, input),
+    mutationFn: ({ id, ...input }: BoardEditInput & { id: string }) =>
+      api.patch<BoardMessageResponse>(`/api/board/messages/${encodeURIComponent(id)}`, input satisfies BoardEditInput),
     onSuccess: ({ message }) => replace(message, false),
     // Changed or removed on another device meanwhile: show it as it is now.
     onError: () => void client.invalidateQueries({ queryKey: ["board"] }),
@@ -201,8 +196,8 @@ export function useEdit() {
 export function useRemove() {
   const replace = useReplace();
   return useMutation({
-    mutationFn: ({ id, by }: { id: string; by: string }) =>
-      api.post<BoardMessageResponse>(`/api/board/messages/${encodeURIComponent(id)}/remove`, { by }),
+    mutationFn: ({ id, by }: BoardRemoveInput & { id: string }) =>
+      api.post<BoardMessageResponse>(`/api/board/messages/${encodeURIComponent(id)}/remove`, { by } satisfies BoardRemoveInput),
     onSuccess: ({ message }) => replace(message, false),
   });
 }
