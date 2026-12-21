@@ -66,6 +66,7 @@ while a slow start is still registering asks first (`"database" in ctx.services`
 | Uploads | `await registerMultipart(app)` (`core/multipart.ts`) and your own `limits` on every `request.parts(...)` |
 | Telling the browser | `ctx.events.publish({ type: "documents.changed", id })`; a new name goes in `SERVER_EVENT_TYPES` (`packages/shared/src/server-events.ts`) first, and the web app must then say what it refreshes |
 | Outbound HTTP | `createHttpClient({ allowPrivate: ctx.config.allowPrivateDownloads })` (`core/http.ts`) |
+| Countries and OpenStreetMap data | `core/geo/`: the country list and outlines (`countries.ts`, `borders.ts`), the `.osm.pbf` reader and tag tables (`pbf.ts`, `osm-tags.ts`, `food-tags.ts`), Geofabrik's regions and dated files, the declared route sources, the GeoTIFF reader (`cog.ts`). Several modules read these; take them from here, not from another module's folder (`test/module-cycles.test.ts` fails on a loop between modules) |
 | Search | `ctx.services.search.upsert({...})`, `.remove(kind, entityId)` |
 | A person's own things you keep | `ctx.personal.register({ key, count, eraseAll, household })` (`core/personal.ts`), so that Erase everything counts and erases them and a removed household takes its rows; see "How a feature becomes per-household" in `households.md` |
 | Downloads | `ctx.services.downloads.start({...})` (`modules/downloads/types.ts`) |

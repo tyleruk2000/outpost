@@ -4,10 +4,11 @@
  * the import statements of every file under `src/modules` and fails on a loop between module folders. Imports of
  * types alone are left out, since they are gone when the code runs.
  *
- * One loop is known and waits for its own change (docs/audit/2-architecture.md, AR-3): `layers`, `maps` and `roads`.
- * It may shrink; nothing may join it, and no other loop may appear. The search modules (`search`, `semantic`,
- * `retrieval`, `answers`, `kiwix`) were one until AR-5: what they shared now lives with the lowest of them or in
- * `core/`.
+ * There is none. The search modules (`search`, `semantic`, `retrieval`, `answers`, `kiwix`) were one until AR-5:
+ * what they shared now lives with the lowest of them or in `core/`. `layers`, `maps` and `roads` were one until AR-3
+ * (docs/audit/2-architecture.md): the OpenStreetMap and country code they shared (the `.osm.pbf` reader, the tag
+ * tables, Geofabrik's region list, the country list and outlines, the route sources, the GeoTIFF reader) is in
+ * `core/geo/`, and what is left points one way: `streets` imports `maps` and `roads`, `maps` imports `roads`.
  *
  * Two rules that keep it so: `core/` imports no module, and the settings service, which `app.ts` creates before any
  * module, imports none either.
@@ -19,8 +20,6 @@ import { expect, test } from "vitest";
 const SRC = path.resolve(import.meta.dirname, "../src");
 const MODULES = path.join(SRC, "modules");
 const IMPORT = /(?:^|\n)\s*(?:import|export)\s+(type\s+)?([^;'"]*?)\s*(?:from\s*)?["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g;
-/** The loop that is known, and waits for AR-3. */
-const KNOWN_LOOP = ["layers", "maps", "roads"];
 
 function sourceFiles(dir: string, found: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -42,12 +41,12 @@ function typesOnly(names: string): boolean {
   return list.length > 0 && list.every((name) => name.startsWith("type "));
 }
 
-/** The files a file imports from when the code runs, by their paths. */
-function runtimeImports(file: string): string[] {
+/** The files a file imports from when the code runs, by their paths; with `types`, those it imports types from too. */
+function runtimeImports(file: string, types = false): string[] {
   const targets: string[] = [];
   for (const match of fs.readFileSync(file, "utf8").matchAll(IMPORT)) {
     const spec = match[3] ?? match[4]!;
-    if (match[3] && (match[1] || typesOnly(match[2] ?? ""))) continue;
+    if (!types && match[3] && (match[1] || typesOnly(match[2] ?? ""))) continue;
     if (spec.startsWith(".")) targets.push(path.resolve(path.dirname(file), spec));
   }
   return targets;
@@ -111,13 +110,12 @@ function loops(graph: Map<string, Map<string, string>>): string[][] {
   return found;
 }
 
-test("no module folders import each other in a loop, but for the one that is known", () => {
+test("no module folders import each other in a loop", () => {
   const graph = moduleGraph();
   // The reader works: these are imports that exist.
   expect(graph.get("kiwix")?.has("search")).toBe(true);
   expect(graph.get("answers")?.has("retrieval")).toBe(true);
-  const unknown = loops(graph).filter((group) => !group.every((name) => KNOWN_LOOP.includes(name)));
-  const shown = unknown.map((group) => ({
+  const shown = loops(graph).map((group) => ({
     loop: group.join(" "),
     imports: group.flatMap((from) => [...(graph.get(from) ?? [])].filter(([to]) => group.includes(to)).map(([, example]) => example)),
   }));
@@ -131,6 +129,22 @@ test("search, search by meaning, retrieval, answers and the reference collection
   expect(loops(among)).toEqual([]);
   // Search is under the reference collections, retrieval and answers: it imports none of them.
   expect([...among.get("search")!.keys()].filter((name) => name !== "semantic")).toEqual([]);
+});
+
+test("maps, the reference layers and roads import one another one way only, and share through core/geo", () => {
+  const graph = moduleGraph();
+  const three = ["layers", "maps", "roads"];
+  const among = new Map(three.map((name) => [name, [...(graph.get(name)?.keys() ?? [])].filter((to) => three.includes(to))]));
+  // Maps draws on roads (which countries have a network, what a country's would take); nothing comes back.
+  expect(Object.fromEntries(among)).toEqual({ layers: [], maps: ["roads"], roads: [] });
+  // The layers' adapters and the route finder are their modules' own: no other module reaches into them, even for a type.
+  const own = [path.join(MODULES, "layers", "adapters"), path.join(MODULES, "maps", "route-finder")];
+  const reaching = sourceFiles(SRC).flatMap((file) =>
+    runtimeImports(file, true)
+      .filter((target) => own.some((dir) => target.startsWith(dir + path.sep)) && moduleOf(target) !== moduleOf(file))
+      .map((target) => `${path.relative(SRC, file)} imports ${path.relative(SRC, target)}`),
+  );
+  expect(reaching).toEqual([]);
 });
 
 test("core imports no module, and neither does the settings service", () => {
