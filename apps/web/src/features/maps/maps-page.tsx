@@ -18,7 +18,7 @@ import {
   type TrackWithGeometryDto,
 } from "@outpost/shared";
 import { CircleAlert, FileUp, Layers, PanelLeftOpen, Radar, Route as RouteIcon } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Notice } from "@/components/page";
@@ -70,7 +70,7 @@ import { KeepBar, KeepSheet } from "./keep/keep-task";
 import { useKeepMap } from "./keep/use-keep-map";
 import { contoursSupported } from "./lib/contours";
 import { formatPosition, isReadoutFormat, type ReadoutFormat } from "./lib/coords";
-import { formatDistance, type LatLon } from "./lib/geo";
+import type { LatLon } from "./lib/geo";
 import {
   DEFAULT_MAP_STYLE,
   isMapStyleId,
@@ -80,14 +80,14 @@ import {
   NIGHT_STYLE_NOTE,
   ROAD_NUMBERS_KEY,
 } from "./lib/map-styles";
-import { redo, undo } from "./lib/route-edit";
 import type { SearchResult } from "./lib/search";
 import { useUtmGrid } from "./lib/use-utm-grid";
 import { STORAGE_KEYS } from "./lib/view";
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
 import type { MapEngine } from "./map/engine";
 import { locationData } from "./map/overlays";
-import { ContextMenu, DrawCard, MapCard, MeasureCard, MoveCard, mapTools, PinCard, type Tool } from "./map-chrome";
+import { handCardOf, type Pin, PrintTool, restingCardOf } from "./map-cards";
+import { ContextMenu, mapTools, type Tool } from "./map-chrome";
 import { creditsFor, MapFooter } from "./map-footer";
 import { type ClearSpace, MapFurniture } from "./map-furniture";
 import { MeasureBar, MeasureSheet } from "./measure/measure-task";
@@ -101,7 +101,6 @@ import { PlaceBar, type PlaceInHand, PlaceLeaveGuard, PlaceQuestion, PlaceSheet 
 import { usePlaceTask } from "./place/use-place-task";
 import { locatorOf } from "./radio/locator";
 import { usePointRange } from "./radio/point-range";
-import { SightCard } from "./radio/sight-card";
 import { SightPanel } from "./radio/sight-panel";
 import { SightBar, SightSheet } from "./radio/sight-task";
 import { useLocatorGrid } from "./radio/use-locator-grid";
@@ -128,27 +127,11 @@ import { type PlaceMove, useMovePlace } from "./use-move-place";
 import { type PanelState, useOpenThings } from "./use-open-things";
 import { ADD_PLACE_HINT, useToolSwitch } from "./use-tool-switch";
 
-/** "Print or save as PDF", fetched when it is first asked for. */
-const PrintTool = lazy(() => import("./print/print-tool"));
-/** On a phone, the card of an area being drawn on the map to keep offline: from the same module, fetched when asked for. */
-const DrawAreaCard = lazy(() => import("./panels/offline").then((module) => ({ default: module.DrawAreaCard })));
-
 const isPanelState = (value: unknown): value is PanelState =>
   Boolean(value) &&
   typeof (value as PanelState).open === "boolean" &&
   ([...PANEL_TABS, "maps"] as readonly unknown[]).includes((value as PanelState).tab);
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
-
-/** A found position that has not been saved. */
-interface Pin {
-  title: string;
-  detail?: string;
-  position: LatLon;
-  /** Dropped to see its sun times, so they start unfolded. */
-  sun?: boolean;
-  /** Chosen from the search list, which has gone: its card takes the keyboard. */
-  focus?: boolean;
-}
 
 export default function MapsPage() {
   const location = useLocation();
@@ -359,7 +342,7 @@ export default function MapsPage() {
     leave,
     openTrack,
   });
-  const { routeDraft, setRouteDraft, nameRequested, setNameRequested, nameShown, discarding, setDiscarding, lastDiscarding } = drawing;
+  const { routeDraft, setRouteDraft, nameRequested, nameShown, discarding, setDiscarding, lastDiscarding } = drawing;
   const { startDrawing, stopDrawing, closeDrawing, addRoutePoint, addAtCentre, stepRoute, saveDrawnRoute, latestDraft } = drawing;
 
   // What the address asks for (use-map-address.ts), each where its effects stood: a tab, a saved place, a route, a view.
@@ -914,135 +897,17 @@ export default function MapsPage() {
   );
 
   /** The card of what is in hand: a tool, a point found, a place being moved. On a phone it takes the sheet's place. */
-  const handCard =
-    celnav.card ??
-    heard.card ??
-    rangeCard ??
-    repeaters.card ??
-    reference.card ??
-    (tool === "resection" ? (
-      resection.card
-    ) : tool === "measure" ? (
-      <MeasureCard
-        points={measure.points}
-        onAddAtCentre={measure.addCentre}
-        onUndo={measure.undo}
-        onClear={measure.clear}
-        onDone={leaveTool}
-        onSaveAsRoute={() => startDrawing(measure.points)}
-        onSight={sightFromMeasure}
-      />
-    ) : tool === "sight" ? (
-      // The whole answer is in the panel; the card stands in for it while a point is chosen and while the panel is out of sight.
-      // On a phone the panel is the sheet, which says what the card would while it is raised; lowered, the card has its place.
-      (isDesktop && sight.picking) || !panelVisible ? (
-        <SightCard
-          sight={sight}
-          onUseCentre={engine ? () => sight.place({ position: engine.getCenter() }) : undefined}
-          onShowDetails={() => {
-            setPanel((current) => ({ ...current, open: true }));
-            setDetent((current) => (current === "peek" ? "half" : current));
-          }}
-          onDone={leaveTool}
-        />
-      ) : null
-    ) : tool === "print" && engine && isDesktop ? (
-      <Suspense fallback={null}>
-        <PrintTool engine={engine} style={styleInput} format={format} onClose={leaveTool} />
-      </Suspense>
-    ) : moving && movingMarker ? (
-      <MoveCard
-        name={movingMarker.name}
-        movedMeters={haversineMeters(movingMarker.lat, movingMarker.lon, moving.lat, moving.lon)}
-        saving={saveMarker.isPending}
-        onSave={saveMove}
-        onCancel={endMove}
-      />
-    ) : routeDraft && !editorVisible ? (
-      <DrawCard
-        edit={routeDraft.edit}
-        reshaping={Boolean(routeDraft.trackId)}
-        onUndo={() => stepRoute(undo)}
-        onRedo={() => stepRoute(redo)}
-        onAddAtCentre={addAtCentre}
-        onOpenPanel={() => {
-          showPanel("routes");
-          // On a phone, all the room there is: a name is about to be typed, with the keyboard up.
-          setDetent("full");
-          setNameRequested(true);
-        }}
-        onClose={() => closeDrawing()}
-      />
-    ) : reachable.card ? (
-      reachable.card
-    ) : pointRange.card ? (
-      pointRange.card
-    ) : browse.drawingArea ? (
-      <Suspense fallback={null}>
-        <DrawAreaCard engine={engine} onDone={() => browse.setDrawingArea(false)} />
-      </Suspense>
-    ) : phone.pickedCard ? (
-      phone.pickedCard
-    ) : pin ? (
-      <PinCard
-        // A pin dropped for its sun times opens them, even when the pin before it had them folded.
-        key={pin.sun ? "sun" : pin.focus ? `found ${pin.position.lat},${pin.position.lon}` : "pin"}
-        title={pin.title}
-        detail={pin.detail}
-        position={pin.position}
-        format={format}
-        sunOpen={pin.sun}
-        focusOnOpen={pin.focus}
-        onSave={() => startPlace(pin.position, /^[-\d.,\s]+$/.test(pin.title) ? "" : pin.title)}
-        onRoadRoute={() =>
-          startRoadRoute("to", {
-            name: /^[-\d.,\s]+$/.test(pin.title) ? pointName(pin.position) : pin.title,
-            lat: pin.position.lat,
-            lon: pin.position.lon,
-            from: pin.focus ? "search" : "map",
-          })
-        }
-        onClose={() => setPin(null)}
-      />
-    ) : null);
+  const handCard = handCardOf({
+    ...{ celnav, heard, rangeCard, repeaters, reference, resection, reachable, pointRange, phone },
+    ...{ tool, isDesktop, engine, format, styleInput, measure, sight, sightFromMeasure, panelVisible, editorVisible },
+    ...{ drawing, moving, movingMarker, saveMarker, saveMove, endMove, browse, pin, setPin, setPanel, setDetent },
+    ...{ showPanel, startPlace, startRoadRoute, leaveTool },
+  });
   /** A card that is there while nothing is in hand: where the device is, while it is followed; the first use. */
-  const restingCard =
-    locate.fix && !hereDismissed ? (
-      // Where the device is, while it is being followed: its position to copy or save, and its sun times.
-      <PinCard
-        title="Where you are"
-        detail={`To within about ${formatDistance(locate.fix.accuracy)}`}
-        position={locate.fix}
-        format={format}
-        closeLabel="Hide this card"
-        back={false}
-        onSave={() => locate.fix && startPlace({ lat: locate.fix.lat, lon: locate.fix.lon })}
-        onClose={() => setHereDismissed(true)}
-      />
-    ) : firstUse ? (
-      <MapCard
-        title="No detailed maps on this device yet"
-        onClose={() => setFirstUseDismissed(true)}
-        closeLabel="Dismiss"
-        back={false}
-        // On the title's line, so that it is in sight however short the card is on a phone (the words under it may
-        // scroll). It opens Add a place on Offline maps: where, then what for it, then its size. Nothing starts here.
-        action={
-          <Button
-            size="sm"
-            variant="primary"
-            onClick={() => (isDesktop ? navigate("/maps/data?add=1") : keepMap.start(engine?.getCenter() ?? null))}
-            className="-mt-1"
-          >
-            Add a place
-          </Button>
-        }
-      >
-        <p className="mt-1 text-small text-ink-muted">
-          What you see is an outline of the world that comes with Outpost. Add a place, anywhere, and its map works with no connection.
-        </p>
-      </MapCard>
-    ) : null;
+  const restingCard = restingCardOf({
+    ...{ locate, hereDismissed, setHereDismissed, firstUse, setFirstUseDismissed },
+    ...{ isDesktop, engine, format, navigate, keepMap, startPlace },
+  });
   const card = handCard ?? restingCard;
   /**
    * On a phone a card in hand, or a recording's open card, takes the lowered sheet's place at the foot: one thing at a time,
