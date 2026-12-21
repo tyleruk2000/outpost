@@ -19,7 +19,7 @@ import {
   type TrackWithGeometryDto,
 } from "@outpost/shared";
 import { CircleAlert, FileUp, Layers, PanelLeftOpen, Radar, Route as RouteIcon } from "lucide-react";
-import { type DragEvent, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Notice } from "@/components/page";
@@ -72,7 +72,6 @@ import { useKeepMap } from "./keep/use-keep-map";
 import { contoursSupported } from "./lib/contours";
 import { formatPosition, isReadoutFormat, type ReadoutFormat } from "./lib/coords";
 import { formatDistance, type LatLon } from "./lib/geo";
-import { isMapFile } from "./lib/map-files";
 import {
   DEFAULT_MAP_STYLE,
   isMapStyleId,
@@ -123,6 +122,7 @@ import { useRemovedElsewhere } from "./task/removed-elsewhere";
 import { phoneTaskOf, pressMovesCross } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
 import { useContourLines } from "./use-contour-lines";
+import { useMapDrop } from "./use-map-drop";
 import { useMapOverlays } from "./use-map-overlays";
 import { useMapPadding } from "./use-map-padding";
 import { type PlaceMove, useMovePlace } from "./use-move-place";
@@ -252,7 +252,6 @@ export default function MapsPage() {
     keyboard?: boolean;
   } | null>(null);
   const [importFiles, setImportFiles] = useState<File[] | null>(null);
-  const [dropping, setDropping] = useState(false);
   const [offlineIntent, setOfflineIntent] = useState<OfflineIntent>(null);
   const [firstUseDismissed, setFirstUseDismissed] = useState(false);
   const [hereDismissed, setHereDismissed] = useState(false);
@@ -1137,16 +1136,7 @@ export default function MapsPage() {
 
   // ── Dropping map files on the map ──
 
-  const hasFiles = (event: DragEvent) => [...event.dataTransfer.types].includes("Files");
-  const onDrop = (event: DragEvent) => {
-    if (!hasFiles(event)) return;
-    event.preventDefault();
-    setDropping(false);
-    const files = [...event.dataTransfer.files];
-    const mapFiles = files.filter(isMapFile);
-    if (mapFiles.length === 0) notify.error("Only GPX, KML, KMZ and GeoJSON files can be dropped on the map.");
-    else setImportFiles(mapFiles);
-  };
+  const drop = useMapDrop({ onFiles: setImportFiles });
 
   // ── Layout ──
 
@@ -1624,10 +1614,10 @@ export default function MapsPage() {
         ref={area}
         data-compact={compact ? "" : undefined}
         className="outpost-touch relative min-w-0 flex-1 bg-surface"
-        onDragEnter={(event) => hasFiles(event) && setDropping(true)}
-        onDragOver={(event) => hasFiles(event) && event.preventDefault()}
-        onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setDropping(false)}
-        onDrop={onDrop}
+        onDragEnter={drop.onDragEnter}
+        onDragOver={drop.onDragOver}
+        onDragLeave={drop.onDragLeave}
+        onDrop={drop.onDrop}
       >
         {!isDesktop || !panel.open ? <h1 className="sr-only">Maps</h1> : null}
         {/* MapLibre makes its container position: relative, so the sizing lives on a wrapper. */}
@@ -1825,7 +1815,7 @@ export default function MapsPage() {
           />
         ) : null}
 
-        {dropping ? (
+        {drop.dropping ? (
           <div className="pointer-events-none absolute inset-3 z-30 grid place-content-center rounded-panel border-2 border-dashed border-primary bg-page/80">
             <p className="flex items-center gap-2.5 text-lead font-semibold text-ink">
               <FileUp aria-hidden className="size-5 text-primary" /> Drop GPX, KML or GeoJSON files to import them
