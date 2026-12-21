@@ -9,7 +9,7 @@
 import { homeLabel } from "@outpost/shared";
 import { useCallback, useEffect, useMemo } from "react";
 import type { Location, NavigateFunction } from "react-router";
-import { useCelnavOnMap } from "@/features/celestial-navigation/on-map";
+import { celnavOverlay } from "@/features/celestial-navigation/map-overlay";
 import type { HeardTools } from "@/features/heard/card";
 import { useHeardOnMap } from "@/features/heard/use-heard-on-map";
 import { useRangeOnMap } from "@/features/heard/use-range-on-map";
@@ -26,7 +26,7 @@ import type { useFindInLayers } from "./find-layers/use-find-in-layers";
 import { useGeolocation } from "./hooks";
 import { formatPosition, type ReadoutFormat } from "./lib/coords";
 import type { MapEngine } from "./map/engine";
-import { type MapOverlayContext, type OverlaysOnMap, useOverlayStage } from "./map/overlay-entry";
+import { type MapOverlayContext, type OverlaysOnMap, onMapOf, useOverlayStage } from "./map/overlay-entry";
 import { MAP_OVERLAYS } from "./map/overlay-list";
 import { locationData } from "./map/overlays";
 import type { Pin } from "./map-cards";
@@ -140,9 +140,9 @@ export function useMapThings({
   // stood among the hooks here, and what it returned is kept by the entry's id.
   const onMap = new Map<string, unknown>();
   const overlayContext: MapOverlayContext = { engine };
-  useOverlayStage(MAP_OVERLAYS, "before-range", overlayContext, onMap);
   // Lines of position from Celestial navigation, when the map is opened from it (?celnav=1).
-  const celnav = useCelnavOnMap({ engine });
+  useOverlayStage(MAP_OVERLAYS, "before-range", overlayContext, onMap);
+  const celnav = onMapOf(onMap, celnavOverlay);
   const pointRange = usePointRange({
     engine,
     where: (position) => formatPosition(position.lat, position.lon, format, engine?.getZoom()).text,

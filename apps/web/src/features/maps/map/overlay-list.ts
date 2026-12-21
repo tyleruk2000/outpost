@@ -4,10 +4,11 @@
  * The order matters twice. Entries that draw at the same place in the map's stack are drawn in this order, the later
  * over the earlier; and hooks of the same stage are called in this order. Both are the order the map always had.
  */
+import { celnavOverlay } from "@/features/celestial-navigation/map-overlay";
 import { householdsOverlay } from "@/features/households/map-overlay";
 import type { AnyMapOverlay } from "./overlay-entry";
 
-export const MAP_OVERLAYS = [householdsOverlay] as const satisfies readonly AnyMapOverlay[];
+export const MAP_OVERLAYS = [celnavOverlay, householdsOverlay] as const satisfies readonly AnyMapOverlay[];
 
 /** The name of every source a listed overlay fills: `engine.setOverlay` takes these beside the map's own. */
 export type ListedOverlaySource = (typeof MAP_OVERLAYS)[number]["sources"][number]["id"];

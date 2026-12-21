@@ -5,7 +5,6 @@
  * MapLibre.
  */
 import { type Bbox, haversineMeters, type InstalledRegion, type MarkerDto, type TrackWithGeometryDto } from "@outpost/shared";
-import { celnavLayers } from "@/features/celestial-navigation/map-layers";
 import { HEARD_CLUSTER, HEARD_CLUSTERED, heardLayers } from "@/features/heard/heard";
 import { floodZoneLayers, populationLayers, referenceLayers } from "@/features/layers/symbols";
 import { nuclearLayers } from "@/features/nuclear/layers";
@@ -69,8 +68,6 @@ export const OVERLAY_SOURCES = [
   "o-sight",
   // Resection: back-bearings from landmarks (resection/).
   "o-resection",
-  // Celestial navigation: lines of position and the fix (features/celestial-navigation).
-  "o-celnav",
   "o-draw",
   "o-recording",
   "o-location",
@@ -290,7 +287,7 @@ export function overlayLayers(theme: MapTheme, listed: readonly AnyMapOverlay[] 
     ...relayLayers(theme),
     ...sightLayers(theme),
     ...resectionLayers(theme),
-    ...celnavLayers(theme),
+    // What other parts of Outpost draw over these: the lines of position and the fix from Celestial navigation.
     ...layersAt(listed, "fixes", theme),
     // A track being recorded; see recording/overlay.ts.
     ...recordingLayers(theme),
