@@ -89,13 +89,36 @@ interface Hit {
   rank: number;
 }
 
+const statements = new WeakMap<Database.Database, Map<string, Database.Statement>>();
+
+/**
+ * A statement whose text never changes, prepared once for each database and kept: preparing one again for every
+ * search was a twentieth of a search's time (docs/audit/3-performance.md, PF-3). Only for text that is the same on
+ * every call (a list of numbers goes in as one JSON value, read by `json_each`), so that what is kept stays a handful
+ * of statements. SQLite prepares a kept statement again by itself when the tables change under it.
+ */
+export function prepared(sqlite: Database.Database, sql: string): Database.Statement {
+  let kept = statements.get(sqlite);
+  if (!kept) {
+    kept = new Map();
+    statements.set(sqlite, kept);
+  }
+  let statement = kept.get(sql);
+  if (!statement) {
+    statement = sqlite.prepare(sql);
+    kept.set(sql, statement);
+  }
+  return statement;
+}
+
 /**
  * How many passages hold each term, as the index finds it: the word itself (or any of
  * its other ways of being said), and only when that finds nothing, a word it begins.
  */
 export function countTerms(sqlite: Database.Database, parsed: ParsedQuery, hidden?: ReadonlySet<number>): number[] {
-  const all = sqlite.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?");
-  const among = sqlite.prepare(
+  const all = prepared(sqlite, "SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?");
+  const among = prepared(
+    sqlite,
     "SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid IN (SELECT value FROM json_each(?))",
   );
   const ids = hidden?.size ? JSON.stringify([...hidden]) : null;
@@ -123,7 +146,7 @@ const passageCounts = new WeakMap<Database.Database, { n: number; at: number }>(
 export function passageCount(sqlite: Database.Database, hidden?: ReadonlySet<number>): number {
   const kept = passageCounts.get(sqlite);
   if (kept && Date.now() - kept.at < COUNT_TRUSTED_MS) return Math.max(1, kept.n - (hidden?.size ?? 0));
-  const n = (sqlite.prepare("SELECT count(*) AS n FROM chunks").get() as { n: number }).n;
+  const n = (prepared(sqlite, "SELECT count(*) AS n FROM chunks").get() as { n: number }).n;
   passageCounts.set(sqlite, { n, at: Date.now() });
   return Math.max(1, n - (hidden?.size ?? 0));
 }
@@ -191,7 +214,7 @@ export function rankKeyword(
   const wanted = (kind: string) => !options.kinds?.length || options.kinds.includes(kind);
 
   // Passage numbers and ranks alone: which item each belongs to is known in memory (owners.ts).
-  const find = sqlite.prepare("SELECT rowid, bm25(chunks_fts, 8.0, 3.0, 1.0, 4.0) FROM chunks_fts WHERE chunks_fts MATCH ?").raw();
+  const find = prepared(sqlite, "SELECT rowid, bm25(chunks_fts, 8.0, 3.0, 1.0, 4.0) FROM chunks_fts WHERE chunks_fts MATCH ?").raw();
   const { owners } = options;
   /** Every matching item, with its best passages first, and items in order of their best passage (on this device first). */
   const group = (match: string) => {
@@ -224,15 +247,20 @@ export function rankKeyword(
     return items;
   };
 
+  // The passages' numbers as one JSON value: one statement serves any number of them, so it can be kept.
+  const read = prepared(sqlite, "SELECT id, title, heading, tags, text, page FROM chunks WHERE id IN (SELECT value FROM json_each(?))");
   const passageText = (ids: number[]) => {
     const texts = new Map<number, { title: string; heading: string; tags: string; text: string; page: number | null }>();
-    for (let start = 0; start < ids.length; start += 500) {
-      const slice = ids.slice(start, start + 500);
-      const rows = sqlite
-        .prepare(`SELECT id, title, heading, tags, text, page FROM chunks WHERE id IN (${slice.map(() => "?").join(",")})`)
-        .all(...slice) as Array<{ id: number; title: string; heading: string; tags: string; text: string; page: number | null }>;
-      for (const row of rows) texts.set(row.id, row);
-    }
+    if (ids.length === 0) return texts;
+    const rows = read.all(JSON.stringify(ids)) as Array<{
+      id: number;
+      title: string;
+      heading: string;
+      tags: string;
+      text: string;
+      page: number | null;
+    }>;
+    for (const row of rows) texts.set(row.id, row);
     return texts;
   };
 
@@ -404,6 +432,27 @@ export function rankKeyword(
   };
 }
 
+/**
+ * The passages whose numbers are in a JSON list (the first value bound), of those the words match (the second): all
+ * in one statement, the full-text index asked for each passage in turn by its number.
+ *
+ * The order is fixed (`CROSS JOIN`: the list outside, the index inside) and each number is cast to an integer, and
+ * both matter. Given `rowid IN (?, ?…)` or `rowid = ?` with the numbers bound as they come, or left to choose its own
+ * order, the full-text index does not narrow its search to them: it answers with every passage the words match, each
+ * with its snippet made, and SQLite keeps them all (250 ms for "water" in a library of 57,000 passages; the snippets
+ * of the wrong passages were then simply not used). So asked, it goes straight to each passage
+ * (test/search-golden.test.ts holds the plan to that).
+ */
+const EACH_PASSAGE =
+  "FROM json_each(?) AS wanted CROSS JOIN chunks_fts AS f WHERE f.chunks_fts MATCH ? AND f.rowid = CAST(wanted.value AS INTEGER)";
+
+/** How SQLite carries out `EACH_PASSAGE`, for the test that holds it to going passage by passage. */
+export function eachPassagePlan(sqlite: Database.Database): string[] {
+  return (sqlite.prepare(`EXPLAIN QUERY PLAN SELECT f.rowid ${EACH_PASSAGE}`).all("[]", "a") as Array<{ detail: string }>).map(
+    (step) => step.detail,
+  );
+}
+
 /** Snippets and the marked title for the passages that will be shown. */
 export function markPassages(
   sqlite: Database.Database,
@@ -412,20 +461,15 @@ export function markPassages(
 ): Map<number, { snippet: string; titleMarked: string }> {
   const marked = new Map<number, { snippet: string; titleMarked: string }>();
   if (chunkIds.length === 0) return marked;
-  // One passage at a time, its number cast to an integer. Given `rowid IN (?, ?…)` or `rowid = ?`
-  // with the numbers bound as they come, the full-text index does not narrow its search to them:
-  // it answers with every passage the words match, each with its snippet made, and SQLite keeps
-  // them all (250 ms for "water" in a library of 57,000 passages; the snippets of the wrong
-  // passages were then simply not used). Cast, it goes straight to the passage.
-  const one = sqlite.prepare(
-    `SELECT rowid AS chunkId, snippet(chunks_fts, 2, '${HIT_OPEN}', '${HIT_CLOSE}', '…', 32) AS snippet,
-            highlight(chunks_fts, 0, '${HIT_OPEN}', '${HIT_CLOSE}') AS titleMarked
-     FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid = CAST(? AS INTEGER)`,
+  const wanted = new Set(chunkIds);
+  const all = prepared(
+    sqlite,
+    `SELECT f.rowid AS chunkId, snippet(f.chunks_fts, 2, '${HIT_OPEN}', '${HIT_CLOSE}', '…', 32) AS snippet,
+            highlight(f.chunks_fts, 0, '${HIT_OPEN}', '${HIT_CLOSE}') AS titleMarked
+     ${EACH_PASSAGE}`,
   );
-  for (const chunkId of new Set(chunkIds)) {
-    for (const row of one.all(match, chunkId) as Array<{ chunkId: number; snippet: string; titleMarked: string }>) {
-      if (row.chunkId === chunkId) marked.set(chunkId, row);
-    }
+  for (const row of all.all(JSON.stringify([...wanted]), match) as Array<{ chunkId: number; snippet: string; titleMarked: string }>) {
+    if (wanted.has(row.chunkId)) marked.set(row.chunkId, row);
   }
   return marked;
 }
@@ -443,14 +487,13 @@ export function markInstructions(
 ): Map<number, string> {
   const shown = new Map<number, string>();
   if (chunkIds.length === 0) return shown;
-  const one = sqlite.prepare(
-    `SELECT highlight(chunks_fts, 2, '${HIT_OPEN}', '${HIT_CLOSE}') AS marked
-     FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid = CAST(? AS INTEGER)`,
+  const all = prepared(
+    sqlite,
+    `SELECT f.rowid AS chunkId, highlight(f.chunks_fts, 2, '${HIT_OPEN}', '${HIT_CLOSE}') AS marked ${EACH_PASSAGE}`,
   );
-  for (const chunkId of new Set(chunkIds)) {
-    const row = one.get(match, chunkId) as { marked: string } | undefined;
-    const part = row ? instructionsShown(row.marked, subject, HIT_OPEN, HIT_CLOSE) : null;
-    if (part) shown.set(chunkId, part);
+  for (const row of all.all(JSON.stringify([...new Set(chunkIds)]), match) as Array<{ chunkId: number; marked: string }>) {
+    const part = instructionsShown(row.marked, subject, HIT_OPEN, HIT_CLOSE);
+    if (part) shown.set(row.chunkId, part);
   }
   return shown;
 }

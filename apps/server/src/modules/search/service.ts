@@ -29,6 +29,7 @@ import {
   markInstructions,
   markPassages,
   passageCount,
+  prepared,
   type RankedItem,
   RELAXED_COVERAGE,
   rankKeyword,
@@ -999,13 +1000,12 @@ export function createSearchService(ctx: AppContext): SearchService {
   function ownWithEveryWord(parsed: ParsedQuery): number {
     const all = toFtsQuery(parsed, "all", undefined, false);
     if (!all) return 0;
-    const row = sqlite
-      .prepare(
-        `SELECT count(*) AS n FROM (SELECT DISTINCT c.entity_row_id FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid
+    const row = prepared(
+      sqlite,
+      `SELECT count(*) AS n FROM (SELECT DISTINCT c.entity_row_id FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid
           JOIN search_entities e ON e.id = c.entity_row_id
           WHERE chunks_fts MATCH ? AND e.kind <> ? AND c.id NOT IN (SELECT value FROM json_each(?)) LIMIT ${FEW})`,
-      )
-      .get(all, TO_DOWNLOAD, JSON.stringify([...unseen()])) as { n: number };
+    ).get(all, TO_DOWNLOAD, JSON.stringify([...unseen()])) as { n: number };
     return row.n;
   }
 
@@ -1065,14 +1065,13 @@ export function createSearchService(ctx: AppContext): SearchService {
     const ids = ranking.items.map((item) => item.entityRowId);
     const entities = new Map(
       (
-        sqlite
-          .prepare(
-            `SELECT e.id AS id, e.kind AS kind, e.entity_id AS entityId, e.title AS title, e.subtitle AS subtitle,
+        prepared(
+          sqlite,
+          `SELECT e.id AS id, e.kind AS kind, e.entity_id AS entityId, e.title AS title, e.subtitle AS subtitle,
                     e.collection AS collection, e.url AS url,
                     (SELECT c.tags FROM chunks c WHERE c.entity_row_id = e.id LIMIT 1) AS tags
-             FROM search_entities e WHERE e.id IN (${ids.map(() => "?").join(",")})`,
-          )
-          .all(...ids) as Array<{
+             FROM search_entities e WHERE e.id IN (SELECT value FROM json_each(?))`,
+        ).all(JSON.stringify(ids)) as Array<{
           id: number;
           kind: string;
           entityId: string;
@@ -1282,11 +1281,12 @@ export function createSearchService(ctx: AppContext): SearchService {
     parsed.required.forEach((_, index) => {
       const single = groupExpression(parsed, index, parsed.prefixLast && index === parsed.required.length - 1);
       const containing =
-        (sqlite.prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?").get(single) as { n: number }).n -
+        (prepared(sqlite, "SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ?").get(single) as { n: number }).n -
         (
-          sqlite
-            .prepare("SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid IN (SELECT value FROM json_each(?))")
-            .get(single, hiddenIds) as { n: number }
+          prepared(
+            sqlite,
+            "SELECT count(*) AS n FROM chunks_fts WHERE chunks_fts MATCH ? AND rowid IN (SELECT value FROM json_each(?))",
+          ).get(single, hiddenIds) as { n: number }
         ).n;
       // The index's own measure of how much a word says: a word in few passages says a lot. A word the
       // library does not hold at all counts as one found in a single passage: as much as a word can say,

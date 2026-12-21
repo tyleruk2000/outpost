@@ -86,8 +86,29 @@ export interface ScoreParts {
 }
 
 interface Token {
-  raw: string;
-  stem: string;
+  readonly raw: string;
+  readonly stem: string;
+}
+
+/** How many words are kept with their stems (`tokenOf`): more than the words of everyday text, a few megabytes at most. */
+const WORDS_KEPT = 20_000;
+const words = new Map<string, Token>();
+
+/**
+ * A word with its stem, worked out once: a library says the same few thousand words over and over, and stemming
+ * them again for every passage of every search was a tenth of a search's time (docs/audit/3-performance.md, PF-3).
+ * One token serves every place the word stands, so a token is never changed.
+ */
+function tokenOf(raw: string): Token {
+  let token = words.get(raw);
+  if (!token) {
+    if (words.size >= WORDS_KEPT) words.clear();
+    // A long word cut from a text may be held as a piece of that text, and would keep all of it: copied, it does not.
+    const own = raw.length < 13 ? raw : Buffer.from(raw).toString();
+    token = { raw: own, stem: stem(own) };
+    words.set(own, token);
+  }
+  return token;
 }
 
 /** Words as the index sees them: accents and case gone, split at anything not a letter or digit, stemmed. */
@@ -98,7 +119,7 @@ export function tokenize(text: string): Token[] {
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)) {
-    if (raw) tokens.push({ raw, stem: stem(raw) });
+    if (raw) tokens.push(tokenOf(raw));
   }
   return tokens;
 }
@@ -147,7 +168,7 @@ interface Occurrence {
 }
 
 /** Where each term occurs in `tokens` (start positions), how long each occurrence is, and how much it counts. */
-function occurrences(term: ScoringTerm, tokens: Token[]): Occurrence[] {
+function occurrences(term: ScoringTerm, tokens: readonly Token[]): Occurrence[] {
   const found: Occurrence[] = [];
   term.forms.forEach((form, formIndex) => {
     if (form.stems.length === 0) return;
@@ -219,6 +240,39 @@ function contentTokens(tokens: Token[]): Token[] {
   return tokens.filter((token) => !STOP_WORDS.has(token.raw));
 }
 
+/** How much text is kept with its words read (`wordsOf`), in characters: some 3,000 passages. */
+const TEXT_KEPT = 3_000_000;
+const read = new Map<string, readonly Token[]>();
+let readLength = 0;
+const NO_WORDS: readonly Token[] = [];
+
+/**
+ * The words of a title, a heading or a passage that matter (`contentTokens`), read once and kept for the next search
+ * that meets the same text: "b", "ba", "bat" as a word is typed, the next page of the same search, the same question
+ * asked again. Reading a passage's words again for every search was two fifths of a search's time
+ * (docs/audit/3-performance.md, PF-3). Kept by the text itself, so what is kept can never be out of date; the texts
+ * met longest ago are let go once `TEXT_KEPT` characters are held. What is returned is shared: it is never changed.
+ */
+function wordsOf(text: string): readonly Token[] {
+  if (!text) return NO_WORDS;
+  const kept = read.get(text);
+  if (kept) {
+    // Met again: moved to the end, the last to be let go.
+    read.delete(text);
+    read.set(text, kept);
+    return kept;
+  }
+  const tokens = contentTokens(tokenize(text));
+  read.set(text, tokens);
+  readLength += text.length;
+  for (const oldest of read.keys()) {
+    if (readLength <= TEXT_KEPT) break;
+    read.delete(oldest);
+    readLength -= oldest.length;
+  }
+  return tokens;
+}
+
 /** The shortest stretch of `tokens` holding an occurrence of each present term, in tokens. */
 function shortestSpan(lists: Occurrence[][]): number {
   const events = lists.flatMap((list, term) => list.map((hit) => ({ ...hit, term }))).sort((a, b) => a.at - b.at);
@@ -242,7 +296,7 @@ function shortestSpan(lists: Occurrence[][]): number {
 }
 
 /** Closeness and phrase for one stretch of text: 0 to 1 each. */
-function nearness(terms: ScoringTerm[], tokens: Token[]): { closeness: number; phrase: number } {
+function nearness(terms: ScoringTerm[], tokens: readonly Token[]): { closeness: number; phrase: number } {
   const lists = terms.map((term) => occurrences(term, tokens));
   const present = lists.filter((list) => list.length > 0);
   if (terms.length === 1) return present.length === 1 ? { closeness: 1, phrase: 1 } : { closeness: 0, phrase: 0 };
@@ -292,10 +346,10 @@ export function scoreFields(terms: ScoringTerm[], fields: ScoreFields): ScorePar
       matchedAs: [],
       missing: [],
     };
-  const title = contentTokens(tokenize(fields.title));
-  const heading = contentTokens(tokenize(fields.heading ?? ""));
-  const tags = contentTokens(tokenize(fields.tags ?? ""));
-  const body = contentTokens(tokenize(fields.text ?? ""));
+  const title = wordsOf(fields.title);
+  const heading = wordsOf(fields.heading ?? "");
+  const tags = wordsOf(fields.tags ?? "");
+  const body = wordsOf(fields.text ?? "");
   const total = terms.reduce((sum, term) => sum + term.weight, 0);
   let covered = 0;
   let titled = 0;

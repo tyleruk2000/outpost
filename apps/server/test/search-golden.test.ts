@@ -30,6 +30,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { library } from "../../../scripts/search-eval/library.mjs";
 // @ts-expect-error: as above
 import { loadQueries } from "../../../scripts/search-eval/metrics.mjs";
+import { eachPassagePlan } from "../src/modules/search/keyword.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { modelGate } from "./model-gate.ts";
 import { type SlowKiwix, startSlowKiwix, uuidFor, writeArchives } from "./slow-kiwix.ts";
@@ -337,6 +338,14 @@ describe("search, exactly as written down", () => {
     }
     same("other ways of asking", actual);
   }, 60_000);
+
+  it("fetches the snippets of the passages shown passage by passage, never by reading every passage the words match", () => {
+    // The full-text index inside the list of passages, found by `rowid` and the words together (keyword.ts `EACH_PASSAGE`).
+    const plan = eachPassagePlan(app.ctx.sqlite);
+    expect(plan).toHaveLength(2);
+    expect(plan[0]).toMatch(/^SCAN wanted VIRTUAL TABLE/);
+    expect(plan[1]).toMatch(/^SCAN f VIRTUAL TABLE INDEX 0:=M\d+$/);
+  });
 
   it("gives Answers the same passages, by words", async () => {
     const actual: Record<string, unknown> = {};
