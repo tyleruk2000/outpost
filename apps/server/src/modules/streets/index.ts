@@ -20,11 +20,12 @@ import type {
   StreetsStatusResponse,
   StreetsTileset,
 } from "@outpost/shared";
-import { STREETS_REACH_MAX_AREAS, STREETS_REACH_MINUTES } from "@outpost/shared";
+import { STREETS_REACH_MAX_AREAS, STREETS_REACH_MINUTES, type StreetsBuildRequest } from "@outpost/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
 import { markers } from "../../db/schema.ts";
 import { countryOf } from "../layers/countries.ts";
@@ -646,7 +647,7 @@ export async function registerStreets(app: FastifyInstance, ctx: AppContext): Pr
   });
   /** Build streets from kept country files, or bring in a set built elsewhere: a task either way. */
   app.post("/api/streets/tiles", async (request) => {
-    const body = buildSchema.parse(request.body);
+    const body: Parsed<typeof buildSchema, StreetsBuildRequest> = buildSchema.parse(request.body);
     if ("import" in body) return { ...service.tiles.importFile(body.import), estimate: null };
     return service.tiles.build({ regions: body.regions, ...(body.workLocationId ? { workLocationId: body.workLocationId } : {}) });
   });

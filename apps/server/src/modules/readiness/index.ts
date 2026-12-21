@@ -7,10 +7,11 @@
  * and in every backup. Every change is announced as `readiness.changed`. See
  * docs/readiness.md.
  */
-import { CHECK_LIMITS, CHECK_LINK_IDS, EVENT_LOG_LIMITS } from "@outpost/shared";
+import { CHECK_LIMITS, CHECK_LINK_IDS, EVENT_LOG_LIMITS, type RoutineCheckDoneInput } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { forCurrentHousehold } from "../households/opened-for.ts";
 import { createRoutineChecksService, type RoutineChecksService } from "./checks.ts";
 import { createOfflineDrillService, type OfflineDrillService } from "./drill.ts";
@@ -126,7 +127,9 @@ export async function registerReadiness(app: FastifyInstance, ctx: AppContext): 
     checks.remove(id(request));
     return { ok: true };
   });
-  app.post("/api/routine-checks/:id/done", async (request) => ({ check: checks.done(id(request), doneBody.parse(write(request) ?? {})) }));
+  app.post("/api/routine-checks/:id/done", async (request) => ({
+    check: checks.done(id(request), doneBody.parse(write(request) ?? {}) satisfies Parsed<typeof doneBody, RoutineCheckDoneInput>),
+  }));
 
   // ── The offline drill ──
   app.get("/api/offline-drill", async (request) => ({

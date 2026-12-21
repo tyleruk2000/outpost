@@ -1,7 +1,8 @@
-import type { CatalogAddResponse, CatalogPackInstallResponse } from "@outpost/shared";
+import type { CatalogAddResponse, CatalogDownloadRequest, CatalogPackInstallResponse } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { type DocumentBridge, registerDocumentBridge } from "./documents-bridge.ts";
 import { createCatalogService } from "./service.ts";
 
@@ -47,8 +48,9 @@ export async function registerCatalog(app: FastifyInstance, ctx: AppContext): Pr
     return service.refresh();
   });
 
+  const downloadBody = z.object({ locationId: z.string().min(1).max(100).optional() });
   app.post<{ Params: { id: string } }>("/api/catalog/entries/:id/download", async (request) => {
-    const body = z.object({ locationId: z.string().min(1).max(100).optional() }).parse(request.body ?? {});
+    const body: Parsed<typeof downloadBody, CatalogDownloadRequest> = downloadBody.parse(request.body ?? {});
     const result = await service.download(request.params.id, body);
     return { download: downloads.toDto(result.download), replacesCollectionId: result.replacesCollectionId };
   });

@@ -13,6 +13,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
+import type { ExportStartRequest } from "@outpost/shared";
 import {
   EXPORT_FOLDER,
   EXPORT_SECTIONS,
@@ -25,6 +26,7 @@ import { ZipArchive } from "archiver";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { AppError, conflict, notFound } from "../../core/errors.ts";
 import { entryExists, placeWithoutReplacing, resolveInside } from "../../core/fs-safe.ts";
 import { type JobRow, PermanentJobError, toJobDto } from "../../core/jobs.ts";
@@ -216,7 +218,7 @@ export async function registerExportAll(app: FastifyInstance, ctx: AppContext): 
   });
 
   app.post("/api/export-all", async (request) => {
-    const body = startBody.parse(request.body);
+    const body: Parsed<typeof startBody, ExportStartRequest> = startBody.parse(request.body);
     if (activeJob()) throw conflict("An export is already being made.");
     if (body.destination.kind === "location") {
       const location = storage.get(body.destination.locationId);

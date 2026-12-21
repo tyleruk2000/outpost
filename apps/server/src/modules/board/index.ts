@@ -7,10 +7,11 @@
  * (`core/guard.ts`) holds it to the `X-Outpost-Request` header and the same origin.
  */
 import fs from "node:fs";
-import { BOARD_CHANNEL, BOARD_LIMITS, CHANNEL_PATTERN, formatBytes } from "@outpost/shared";
+import { BOARD_CHANNEL, BOARD_LIMITS, type BoardEditInput, type BoardRemoveInput, CHANNEL_PATTERN, formatBytes } from "@outpost/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { AppError, badRequest, notFound } from "../../core/errors.ts";
 import { pathExists } from "../../core/fs-safe.ts";
 import { registerMultipart } from "../../core/multipart.ts";
@@ -131,14 +132,14 @@ export async function registerBoard(app: FastifyInstance, ctx: AppContext): Prom
 
   app.patch("/api/board/messages/:id", async (request) => {
     const { id } = idParams.parse(request.params);
-    const input = editBody.parse(request.body);
+    const input: Parsed<typeof editBody, BoardEditInput> = editBody.parse(request.body);
     posts.take(from(request));
     return { message: service.edit(id, input) };
   });
 
   app.post("/api/board/messages/:id/remove", async (request) => {
     const { id } = idParams.parse(request.params);
-    const input = removeBody.parse(request.body);
+    const input: Parsed<typeof removeBody, BoardRemoveInput> = removeBody.parse(request.body);
     posts.take(from(request));
     return { message: await service.remove(id, input.by) };
   });

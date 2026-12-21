@@ -10,6 +10,8 @@
  * (`core/setting-right.ts`; the older OUTPOST_ALLOW_REMOTE_ERASE still does too); in a
  * container, where no request looks local, that is the way.
  */
+
+import type { MeshOnMapInput } from "@outpost/shared";
 import {
   BOARD_LIMITS,
   CHANNEL_PATTERN,
@@ -23,6 +25,7 @@ import {
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { badRequest, notFound } from "../../core/errors.ts";
 import { settingRefusal, settingRight } from "../../core/setting-right.ts";
 import { listDevices, platformOf } from "./serial.ts";
@@ -139,12 +142,13 @@ export async function registerMesh(app: FastifyInstance, ctx: AppContext): Promi
   // the radios write on; a radio's place is sent only once it is switched on.
   app.get("/api/mesh/positions", async (): Promise<MeshPositionsResponse> => ({ radios: service.meshtastic.positions() }));
 
+  const onMapBody = z.object({ onMap: z.boolean() }).strict();
   app.put<{ Params: { id: string } }>("/api/mesh/radios/:id/map", async (request): Promise<MeshPositionsResponse> => {
     const id = z
       .string()
       .regex(/^![0-9a-f]{1,8}$/)
       .parse(request.params.id);
-    const { onMap } = z.object({ onMap: z.boolean() }).strict().parse(request.body);
+    const { onMap }: Parsed<typeof onMapBody, MeshOnMapInput> = onMapBody.parse(request.body);
     if (!service.meshtastic.setOnMap(id, onMap)) throw notFound("A radio with that id");
     return { radios: service.meshtastic.positions() };
   });

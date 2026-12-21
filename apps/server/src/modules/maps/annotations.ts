@@ -4,6 +4,7 @@
  * indexed for the app-wide search.
  */
 
+import type { RouteCreateRequest, RoutePointsRequest } from "@outpost/shared";
 import {
   asMarkerIcon,
   type Bbox,
@@ -25,6 +26,7 @@ import {
 import { desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { badRequest, notFound } from "../../core/errors.ts";
 import { yieldToEventLoop } from "../../core/event-loop.ts";
 import { newId } from "../../core/ids.ts";
@@ -176,9 +178,9 @@ export interface AnnotationsService {
    */
   saveRecording(input: RecordingSaveInput): Promise<RecordingSaveResponse>;
   /** A route drawn on the map: straight lines between the points given. */
-  createRoute(input: z.infer<typeof routeCreateSchema>): Promise<RouteSaveResponse>;
+  createRoute(input: Parsed<typeof routeCreateSchema, RouteCreateRequest>): Promise<RouteSaveResponse>;
   /** Replaces a track's lines with one drawn through the points given. Its waypoints are kept. */
-  replaceRoutePoints(id: string, input: z.infer<typeof routePointsReplaceSchema>): Promise<RouteSaveResponse>;
+  replaceRoutePoints(id: string, input: Parsed<typeof routePointsReplaceSchema, RoutePointsRequest>): Promise<RouteSaveResponse>;
   /**
    * Saves lines that are already made (a route found in a route source), with the
    * credit they carry as the collection's `source`. Nothing is read or sampled here.

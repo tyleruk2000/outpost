@@ -7,11 +7,12 @@
  * HTTPS module's certificate authority is limited to). It is a `GET` outside /api/, held
  * to the Host check like every other address, and it changes nothing.
  */
-import type { DeviceStatus, ServerClock, SetClockResult } from "@outpost/shared";
+import type { DeviceStatus, ServerClock, SetClockRequest, SetClockResult } from "@outpost/shared";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { AppError } from "../../core/errors.ts";
 import { VERSION } from "../../core/version.ts";
 import { jobs } from "../../db/schema.ts";
@@ -139,7 +140,7 @@ export async function registerDevice(app: FastifyInstance, ctx: AppContext): Pro
   );
 
   app.post("/api/device/clock", async (request): Promise<SetClockResult> => {
-    const body = setClockBody.parse(request.body);
+    const body: Parsed<typeof setClockBody, SetClockRequest> = setClockBody.parse(request.body);
     return setClock(request.raw, ctx, service.clock, body.deviceNow);
   });
 

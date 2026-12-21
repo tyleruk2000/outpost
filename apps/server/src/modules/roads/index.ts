@@ -2,9 +2,12 @@
  * Road routes: planned, high-level road directions from main-roads networks kept per
  * country or region. See docs/development/road-routes.md for the API and shapes.
  */
+
+import type { RoadCoverageRequest } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
 import { clearOldRoadDownloads, isOldRoadsDownload, OLD_ROADS_WORDS } from "./old-downloads.ts";
 import { BUILD_JOB, type BuildFromFileInput, createRoadsService, REACH_JOB, type RoadsService } from "./service.ts";
@@ -198,7 +201,9 @@ export async function registerRoads(app: FastifyInstance, ctx: AppContext): Prom
   });
 
   /** Which countries a route's points and the lines between them touch, and whether each has roads kept: local only. */
-  app.post("/api/roads/coverage", async (request) => service.coverage(coverageSchema.parse(request.body).points));
+  app.post("/api/roads/coverage", async (request) =>
+    service.coverage((coverageSchema.parse(request.body) satisfies Parsed<typeof coverageSchema, RoadCoverageRequest>).points),
+  );
   app.get("/api/roads/crossings", async () => ({ crossings: await service.crossings() }));
   app.post("/api/roads/route", async (request) => service.plan(routeRequestSchema.parse(request.body)));
 

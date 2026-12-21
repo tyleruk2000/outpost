@@ -16,11 +16,12 @@
  * bytes: it works out names and fingerprints from the keys themselves, and "I have
  * checked this key" is remembered on the device, by fingerprint, never on the server.
  */
-import { MAX_KEY_ARMOR_BYTES, MAX_STORED_KEYS, type StoredKey } from "@outpost/shared";
+import { MAX_KEY_ARMOR_BYTES, MAX_STORED_KEYS, type SaveKeyBody, type SavePrivateKeyBody, type StoredKey } from "@outpost/shared";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { AppError, badRequest, notFound } from "../../core/errors.ts";
 import { pgpKeys } from "../../db/schema.ts";
 import { inspectPrivateKey, inspectPublicKey } from "./packets.ts";
@@ -73,7 +74,7 @@ export async function registerEncryption(app: FastifyInstance, ctx: AppContext):
    * server works out, whatever the request says.
    */
   app.put("/api/encryption/keys", async (request) => {
-    const body = saveBody.parse(request.body);
+    const body: Parsed<typeof saveBody, SaveKeyBody> = saveBody.parse(request.body);
     const publicKey = tidy(body.publicKey);
     const facts = inspectPublicKey(publicKey);
     const now = Date.now();
@@ -111,7 +112,7 @@ export async function registerEncryption(app: FastifyInstance, ctx: AppContext):
   app.put("/api/encryption/keys/:fingerprint/private", async (request) => {
     const { fingerprint } = fingerprintParams.parse(request.params);
     const row = find(fingerprint);
-    const privateKey = tidy(privateBody.parse(request.body).privateKey);
+    const privateKey = tidy((privateBody.parse(request.body) satisfies Parsed<typeof privateBody, SavePrivateKeyBody>).privateKey);
     const facts = inspectPrivateKey(privateKey);
     if (facts.fingerprint !== row.fingerprint) {
       throw badRequest("That private key belongs to a different key from the one it was sent for, so it was not stored.");

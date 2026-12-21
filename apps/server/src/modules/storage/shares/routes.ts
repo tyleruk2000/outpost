@@ -1,8 +1,16 @@
 /** HTTP for network shares. The password arrives in a request body and goes nowhere but the mount. */
-import type { MountedSharesResponse, NetworkSharesResponse, ServerSharesResponse } from "@outpost/shared";
+import type {
+  ConnectShareRequest,
+  ListServerSharesRequest,
+  MountedSharesResponse,
+  NetworkSharesResponse,
+  ReconnectShareRequest,
+  ServerSharesResponse,
+} from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../../core/context.ts";
+import type { Parsed } from "../../../core/contract.ts";
 import { createSharesService } from "./service.ts";
 
 /** How often to try again for a share whose server was not there at start-up (a NAS that boots slowly). */
@@ -35,6 +43,10 @@ const signIn = {
   guest: z.boolean().optional(),
 };
 
+const listBody = z.object(signIn);
+const connectBody = z.object({ ...signIn, share: z.string().min(1).max(100), rememberPassword: z.boolean().default(false) });
+const reconnectBody = z.object({ password: z.string().optional(), rememberPassword: z.boolean().optional() }).optional();
+
 export async function registerShares(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const shares = createSharesService(ctx);
   ctx.services.shares = shares;
@@ -47,7 +59,7 @@ export async function registerShares(app: FastifyInstance, ctx: AppContext): Pro
 
   // The shared folders a server offers, so one can be picked instead of typed.
   app.post("/api/storage/shares/list", async (request): Promise<ServerSharesResponse> => {
-    return shares.serverShares(z.object(signIn).parse(request.body));
+    return shares.serverShares(listBody.parse(request.body) satisfies Parsed<typeof listBody, ListServerSharesRequest>);
   });
 
   // Network volumes connected on this Mac already, by Outpost or from the Finder.
@@ -59,17 +71,12 @@ export async function registerShares(app: FastifyInstance, ctx: AppContext): Pro
   });
 
   app.post("/api/storage/shares", async (request) => {
-    const body = z
-      .object({ ...signIn, share: z.string().min(1).max(100), rememberPassword: z.boolean().default(false) })
-      .parse(request.body);
+    const body: Parsed<typeof connectBody, ConnectShareRequest> = connectBody.parse(request.body);
     return shares.connect(body);
   });
 
   app.post<{ Params: { id: string } }>("/api/storage/shares/:id/reconnect", async (request) => {
-    const body = z
-      .object({ password: z.string().optional(), rememberPassword: z.boolean().optional() })
-      .optional()
-      .parse(request.body ?? undefined);
+    const body: Parsed<typeof reconnectBody, ReconnectShareRequest | undefined> = reconnectBody.parse(request.body ?? undefined);
     return shares.reconnect(request.params.id, body ?? {});
   });
 

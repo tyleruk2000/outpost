@@ -19,6 +19,8 @@
  *   PATCH  /api/highlights/:id                       its note
  *   DELETE /api/highlights/:id
  */
+
+import type { HighlightsToNotesBody } from "@outpost/shared";
 import {
   HIGHLIGHT_CONTEXT_CHARS,
   type HighlightDto,
@@ -31,6 +33,7 @@ import {
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { badRequest, conflict, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
 import {
@@ -290,9 +293,10 @@ export async function registerHighlights(app: FastifyInstance, ctx: AppContext):
     return { highlight: service.create(params.id, createBody.parse(request.body)) };
   });
 
+  const toNotesBody = z.object({ highlightIds: z.array(id).max(5000).optional() });
   app.post("/api/documents/:id/highlights/to-notes", async (request) => {
     const params = z.object({ id }).parse(request.params);
-    const body = z.object({ highlightIds: z.array(id).max(5000).optional() }).parse(request.body ?? {});
+    const body: Parsed<typeof toNotesBody, HighlightsToNotesBody> = toNotesBody.parse(request.body ?? {});
     return { note: service.toNotes(params.id, body.highlightIds) };
   });
 

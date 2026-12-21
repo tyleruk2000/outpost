@@ -4,10 +4,11 @@
  * and shapes the answer.
  */
 import fs from "node:fs";
-import { isEmptyNote } from "@outpost/shared";
+import { type DuplicateNoteBody, isEmptyNote, type RestoreNoteVersionBody } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { badRequest, notFound } from "../../core/errors.ts";
 import { pathExists } from "../../core/fs-safe.ts";
 import { registerMultipart } from "../../core/multipart.ts";
@@ -56,6 +57,7 @@ const updateBody = z.object({
 
 const moveBody = z.object({ parentId: id.nullable(), afterId: id.nullable().optional() });
 const duplicateBody = z.object({ withChildren: z.boolean().optional() });
+const restoreBody = z.object({ baseUpdatedAt: z.number(), origin: z.string().max(64).optional() });
 const flag = z.enum(["1", "true", "0", "false"]).optional();
 const isOn = (value: string | undefined) => value === "1" || value === "true";
 
@@ -142,7 +144,9 @@ export async function registerNotes(app: FastifyInstance, ctx: AppContext): Prom
 
   app.post("/api/notes/:id/duplicate", async (request) => {
     const params = idParams.parse(request.params);
-    return { note: notes.duplicate(params.id, duplicateBody.parse(request.body ?? {})) };
+    return {
+      note: notes.duplicate(params.id, duplicateBody.parse(request.body ?? {}) satisfies Parsed<typeof duplicateBody, DuplicateNoteBody>),
+    };
   });
 
   app.delete("/api/notes/:id", async (request) => {
@@ -182,7 +186,7 @@ export async function registerNotes(app: FastifyInstance, ctx: AppContext): Prom
 
   app.post("/api/notes/:id/versions/:versionId/restore", async (request) => {
     const params = z.object({ id, versionId: id }).parse(request.params);
-    const body = z.object({ baseUpdatedAt: z.number(), origin: z.string().max(64).optional() }).parse(request.body);
+    const body: Parsed<typeof restoreBody, RestoreNoteVersionBody> = restoreBody.parse(request.body);
     return { note: notes.restoreVersion(params.id, params.versionId, body) };
   });
 

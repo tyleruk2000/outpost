@@ -3,6 +3,8 @@
  * people, home and things, one of them current for the whole Outpost. Per-household
  * modules read `ctx.services.households` (docs/development/households.md).
  */
+
+import type { HouseholdPeopleInput } from "@outpost/shared";
 import {
   AGE_BAND_IDS,
   HERE_SOURCES,
@@ -17,6 +19,7 @@ import {
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { createHouseholdsService, type HouseholdsService } from "./service.ts";
 
 declare module "../../core/context.ts" {
@@ -121,7 +124,10 @@ export async function registerHouseholds(app: FastifyInstance, ctx: AppContext):
   app.put(
     "/api/households/:id/people",
     async (request): Promise<HouseholdResponse> => ({
-      household: service.setPeople(idParams.parse(request.params).id, peopleSchema.parse(request.body).personIds),
+      household: service.setPeople(
+        idParams.parse(request.params).id,
+        (peopleSchema.parse(request.body) satisfies Parsed<typeof peopleSchema, HouseholdPeopleInput>).personIds,
+      ),
     }),
   );
   app.put(

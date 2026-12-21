@@ -14,6 +14,7 @@
  * added is forgotten.
  */
 import { randomUUID } from "node:crypto";
+import type { RoutePreviewRequest } from "@outpost/shared";
 import {
   type Bbox,
   type FoundRouteRef,
@@ -37,6 +38,7 @@ import {
 } from "@outpost/shared";
 import type { Position } from "geojson";
 import { z } from "zod";
+import type { Parsed } from "../../../core/contract.ts";
 import { AppError, badRequest } from "../../../core/errors.ts";
 import type { AnnotationsService } from "../annotations.ts";
 import type { ElevationSampler } from "../elevation.ts";
@@ -257,7 +259,7 @@ interface HeldPreview {
 export interface RouteFinderService {
   sources(): RouteSourcesResponse;
   search(input: z.infer<typeof routeSearchSchema>, signal?: AbortSignal): Promise<RouteSearchResponse>;
-  preview(input: z.infer<typeof routePreviewSchema>, signal?: AbortSignal): Promise<RoutePreview>;
+  preview(input: Parsed<typeof routePreviewSchema, RoutePreviewRequest>, signal?: AbortSignal): Promise<RoutePreview>;
   add(input: z.infer<typeof routeAddSchema>): Promise<RouteSaveResponse>;
   /** Reads heights again for a route found earlier, once terrain has been installed where it runs. */
   fillHeights(trackId: string): Promise<RouteSaveResponse>;
