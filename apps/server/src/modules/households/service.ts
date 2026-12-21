@@ -50,17 +50,7 @@ export const CURRENT_SETTING = "households.current";
  * What the modules not yet moved to the registry (core/personal.ts) keep for a household,
  * as it was written out here by hand. A module that registers its own is taken off.
  */
-const NOT_YET_REGISTERED: PersonalHousehold[] = [
-  {
-    rows: [
-      { table: "supply_items", holds: "supplies" },
-      { table: "supply_shopping", holds: "shoppingLines" },
-    ],
-    singletons: ["supply_household"],
-    events: ["supplies.changed"],
-  },
-  { rows: [{ table: "power_plans", holds: "powerPlans" }], events: ["power.changed"] },
-];
+const NOT_YET_REGISTERED: PersonalHousehold[] = [{ rows: [{ table: "power_plans", holds: "powerPlans" }], events: ["power.changed"] }];
 
 /**
  * What goes with a household, from what each module registered (core/personal.ts):

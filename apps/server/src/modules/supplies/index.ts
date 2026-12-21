@@ -131,6 +131,21 @@ const importSchema = z.object({
 export async function registerSupplies(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const service = createSuppliesService(ctx);
   ctx.services.supplies = service;
+  // Stored supplies, the household they are for, the shopping list and the barcodes remembered: all of it goes with
+  // "erase everything", a household's stock, shopping list and settings with its household.
+  ctx.personal.register({
+    key: "supplies",
+    count: () => ({ supplies: service.count() }),
+    eraseAll: () => ({ supplies: service.eraseAll() }),
+    household: {
+      rows: [
+        { table: "supply_items", holds: "supplies" },
+        { table: "supply_shopping", holds: "shoppingLines" },
+      ],
+      singletons: ["supply_household"],
+      events: ["supplies.changed"],
+    },
+  });
   // Found by search, the current household's only (search.ts).
   ctx.onClose.push(indexSupplies(ctx));
   /** The day the figures are for: the device's, when it says, else this computer's. */
