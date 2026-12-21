@@ -380,6 +380,17 @@ the detail.
   "settled" attribute on the map and sheets (TM-9); search at 10,000 pages missed its target by
   7 points and needs the `group` design (PF-3); worker and main heap limits (PF-1, PF-4) wait
   for memory limits to be on on the Pi.
+- **CQ-2, web side (21 December, after the debt line above was written).** Every web
+  feature outside maps now sends and reads the shared request and response types where one
+  existed, with `satisfies` on the body. The four types that lived as separate web and server
+  copies (`RepeaterInput`, the repeater import choices, `ShareResult`, the passages response)
+  are in `packages/shared`; `JobResponse` was added for the nine screens that follow a job.
+  The only differences found were in the typing (repeater fields required on the web and
+  optional on the server; an optional `baseUpdatedAt` where the route requires it), none of
+  them a fault in what a screen sent or read. **Debt:** about 130 inline envelopes with no
+  shared name, request bodies checked by zod with no shared type, and the whole of
+  `features/maps` (held back while the map screen is being split) are still not compared by
+  the compiler.
 
 ### Phase 3 (in progress)
 
