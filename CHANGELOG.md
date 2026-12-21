@@ -438,8 +438,19 @@ entry below says so where it applies; in short:
   said so when no sound device was plugged in; no radio has been attached yet.
 - **Less memory and quieter logs.** The packaged server starts sooner and holds less
   (on a Mac, warm start 499 ms to 295 ms and idle memory about 290 MB to about 205 MB;
-  not yet measured on a Pi). Map tiles, health checks and the events stream are no longer
-  logged unless they fail or take a second, and Docker's logs are kept to 30 MB.
+  on a Pi 5 memory went from 241 MB to 190 MB and the start showed no clear change). Map
+  tiles, health checks and the events stream are no longer logged unless they fail or
+  take a second, and Docker's logs are kept to 30 MB.
+- **Less fetching between tabs.** A tab that comes back after being hidden is sent the
+  changes it missed and fetches only what they name; before, it fetched everything on
+  screen again (Home: 19 requests to none, measured with 2,000 pages). Typing in a note
+  no longer makes every other open tab fetch the whole tree of pages. After more than
+  five minutes away, or a restart of the server, everything is fetched as before.
+- **Dates, times and sizes said one way.** The household book, road routes, tide tables
+  and the roads step of a portable drive write dates as the device's region does (they
+  were always British); chat and fishing times follow the clock chosen under Settings.
+  Sizes in messages count in units of 1,000, as the screens do, so an attachment over
+  the limit is "larger than 52.4 MB".
 - **Server status** in words under Settings: storage, database, last backup, card wear,
   memory, temperature, power, clock and tasks. The server's clock is checked against the
   browser's and can be set from it. `/metrics` for Prometheus is optional.
