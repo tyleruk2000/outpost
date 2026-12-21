@@ -55,10 +55,19 @@ the two Raspberry Pi script checks, `pnpm audit --prod --audit-level=high`, and 
 and web unit suites in four shards each, in strict mode (below). Dependabot's pull requests
 get the same checks.
 
-**What does not, yet.** The packaged app and the browser tests (`build-app.mjs`, `pnpm e2e`),
-the Docker image builds and the WebKit (iPhone) specs run on nobody's machine but yours.
-Run them before a change that could touch them, and run the rest before you push rather
-than waiting to be told. From the repository root, in this order (`pnpm e2e` tests the app
+**What runs every night.** `.github/workflows/nightly.yml` (also started by hand, from the
+Actions tab) builds the packaged app and runs the browser tests against it: the Chromium
+projects in four shards on Linux and the iPhone project (WebKit) on a Mac, with one report
+kept as the artifact `browser-tests-report`. It builds the Docker image for `linux/amd64`
+and `linux/arm64` and starts each once, pushing nothing, and runs the Raspberry Pi scripts'
+tests. It needs no secret. Its set-up steps fetch what `pnpm setup:dev` fetches and keep it
+in the cache; the file's first lines say what and from where.
+
+**What does not run before a merge.** The packaged app and the browser tests
+(`build-app.mjs`, `pnpm e2e`), the Docker image builds and the WebKit (iPhone) specs are
+checked only by that nightly run, after the change is on `main`. Run them yourself before
+a change that could touch them, and run the rest before you push rather than waiting to be
+told. From the repository root, in this order (`pnpm e2e` tests the app
 `build-app.mjs` has just written; it stops if the search-by-meaning model has not been
 fetched, unless told `--without-model`, so that the browser tests of search by meaning are
 never skipped unnoticed). Which gated suites run where, and when each last ran green, is in

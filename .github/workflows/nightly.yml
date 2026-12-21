@@ -1,0 +1,194 @@
+# The packaged app, every night, and whenever someone presses "Run workflow".
+#
+# What runs:
+#   - the browser tests against the packaged app (node scripts/build-app.mjs), with the
+#     internet blocked for the app as in every run of them: the four Chromium projects in
+#     four shards on Linux, and the iPhone project (WebKit) on a Mac. Each of the five is a
+#     machine of its own, so each has fresh servers and an empty data folder;
+#   - their reports, joined into one and kept as the artifact "browser-tests-report";
+#   - the image in the Dockerfile, built for linux/amd64 and linux/arm64 and started once to
+#     see that it answers. Nothing is pushed anywhere;
+#   - the Raspberry Pi scripts' own tests.
+#
+# It needs no secret, and publishes nothing but the artifacts of its own run.
+#
+# What it fetches. The set-up steps use the internet, as `pnpm setup:dev` does; no test does.
+# Kept in the cache after the first run, under the keys the pull-request checks (ci.yml)
+# already fill for the first two:
+#   - VOACAP's coefficients (0.6 MB, from github.com);
+#   - the search-by-meaning model and its runtime (23 MB, from huggingface.co);
+#   - map fonts and icons (from github.com: Protomaps' assets and Natural Earth).
+# Fetched on every run, cache or no cache: the packages (pnpm's store is cached by
+# setup-node), Playwright's Chromium or WebKit with the system libraries they need, the
+# base images the Docker builds start from, and, inside each Docker build, the map assets
+# and the model again (the Dockerfile fetches its own).
+#
+# A schedule runs only on the default branch, and GitHub stops it after 60 days in which
+# the repository has had no activity.
+name: Nightly
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    name: Browser tests (${{ matrix.part == 'iphone' && 'iPhone, WebKit on a Mac' || format('Chromium {0}/4', matrix.part) }})
+    runs-on: ${{ matrix.part == 'iphone' && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, iphone]
+    env:
+      # One record per machine, under a name of its own, for the report job to join.
+      PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report
+      PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.part }}.zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: VOACAP's coefficients, from the cache
+        id: voacap
+        uses: actions/cache@v4
+        with:
+          path: engines/voacap/.cache
+          key: voacap-${{ hashFiles('engines/voacap/coefficients.json') }}
+      - name: Fetch VOACAP's coefficients
+        if: steps.voacap.outputs.cache-hit != 'true'
+        run: node scripts/fetch-voacap-data.mjs --cache
+      - name: The embedding model, from the cache
+        id: model
+        uses: actions/cache@v4
+        with:
+          path: apps/server/models
+          key: embedding-model-${{ hashFiles('apps/server/src/modules/semantic/built-in-model.json', 'scripts/fetch-embedding-model.mjs') }}
+      - name: Fetch the embedding model
+        if: steps.model.outputs.cache-hit != 'true'
+        run: node scripts/fetch-embedding-model.mjs
+      - name: Map fonts and icons, from the cache
+        id: map-assets
+        uses: actions/cache@v4
+        with:
+          path: apps/web/public/map-assets
+          key: map-assets-${{ hashFiles('scripts/fetch-map-assets.mjs') }}
+      - name: Fetch map fonts and icons
+        if: steps.map-assets.outputs.cache-hit != 'true'
+        run: node scripts/fetch-map-assets.mjs
+      - name: What this machine has
+        run: pnpm run doctor
+      - name: The packaged app
+        run: node scripts/build-app.mjs
+      - name: Playwright's browser
+        run: pnpm --filter @outpost/e2e exec playwright install --with-deps ${{ matrix.part == 'iphone' && 'webkit' || 'chromium' }}
+      - name: Browser tests, Chromium, shard ${{ matrix.part }} of 4
+        if: matrix.part != 'iphone'
+        working-directory: e2e
+        run: >-
+          pnpm exec playwright test --shard=${{ matrix.part }}/4
+          --project=desktop --project=phone "--project=not-secure desktop" "--project=not-secure phone"
+          --reporter=list,blob
+      - name: Browser tests, iPhone
+        if: matrix.part == 'iphone'
+        working-directory: e2e
+        run: pnpm exec playwright test --project=iphone --reporter=list,blob
+      - name: Keep this machine's record
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: blob-report-${{ matrix.part }}
+          path: e2e/blob-report
+          retention-days: 3
+          if-no-files-found: ignore
+
+  report:
+    name: Browser tests, one report
+    needs: e2e
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          path: e2e/all-blob-reports
+          pattern: blob-report-*
+          merge-multiple: true
+      - name: Join the five records into one report
+        working-directory: e2e
+        run: pnpm exec playwright merge-reports --reporter=html ./all-blob-reports
+      - name: Keep the report
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-tests-report
+          path: e2e/playwright-report
+          retention-days: 14
+
+  docker:
+    name: Docker image (${{ matrix.platform }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux/amd64, linux/arm64]
+    steps:
+      - uses: actions/checkout@v4
+      # The build stage runs on this machine's own processor whatever the platform (the
+      # Dockerfile says so); only the last stage, and starting the image, need the emulator.
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build, and keep the image on this machine only
+        run: docker buildx build --platform "${{ matrix.platform }}" --load --tag outpost:nightly .
+      - name: The image is for the platform asked for
+        run: test "$(docker image inspect --format '{{.Os}}/{{.Architecture}}' outpost:nightly)" = "${{ matrix.platform }}"
+      - name: Start it and wait for it to answer
+        run: |
+          docker run --detach --name outpost --platform "${{ matrix.platform }}" --publish 127.0.0.1:8080:8080 outpost:nightly
+          for attempt in $(seq 1 90); do
+            if curl --silent --fail http://127.0.0.1:8080/api/health; then
+              echo
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs outpost
+          exit 1
+      - name: Stop it
+        if: ${{ always() }}
+        run: docker rm --force outpost || true
+
+  pi:
+    name: Raspberry Pi scripts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Raspberry Pi scripts
+        run: pnpm check:pi
+      - name: Raspberry Pi root helpers, in a Debian container
+        run: pnpm check:pi:helpers

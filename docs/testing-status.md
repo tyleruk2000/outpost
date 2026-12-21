@@ -429,19 +429,25 @@ recorded" means nobody has written it down, not that it fails.
 | Search by meaning, server tests (13), with household separation by meaning | `model`: `node scripts/fetch-embedding-model.mjs` | Every pull request (CI, strict) | 20 December 2026 | GitHub Actions, Linux x86-64 |
 | HTTPS with real `openssl` and `curl`; the streets service's script under `bash` | `openssl`, `curl`, `bash`: the programs | Every pull request (CI, strict) | 20 December 2026 | GitHub Actions, Linux x86-64 |
 | The web suite's live exchange with GnuPG | `gpg` on the path; required under strict mode | Every pull request (CI, strict) | Not recorded: one of them failed on Linux in the first CI run, 20 December 2026, and was being looked into | macOS by hand before that |
-| The Raspberry Pi scripts (`deploy/pi/test/scripts.sh`, `run.sh`) | `pnpm check:pi` (bash; Docker if running), `pnpm check:pi:helpers` (Docker) | Every pull request (CI) | Not recorded | |
+| The Raspberry Pi scripts (`deploy/pi/test/scripts.sh`, `run.sh`) | `pnpm check:pi` (bash; Docker if running), `pnpm check:pi:helpers` (Docker) | Every pull request (CI), and every night | Not recorded | |
 | P.533 on a real server (4) and against the ITU's reference cases (9) | `p533`: `node scripts/build-p533-engine.mjs` (Docker, git, the internet); required only by `OUTPOST_TEST_REQUIRE=p533` | No | Not recorded | |
 | Streets against a real Valhalla (3) | `valhalla`: `OUTPOST_TEST_VALHALLA=1` and the `outpost-valhalla` image | No | Not recorded | |
 | The worldwide repeater list at full size (1) | `scale`: `OUTPOST_SCALE=1` | No | Not recorded | |
-| Browser tests, desktop and phone (`pnpm e2e`) | The packaged app (`node scripts/build-app.mjs`), the `voacap` cache, Playwright's Chromium | No | Not recorded | |
-| Browser tests of search by meaning (`semantic.spec.ts`, 3) | A packaged app that holds the model: `build-app.mjs` stops without it unless told `--without-model`, and against an app built that way these three skip | No | Not recorded | |
-| Safari on an iPhone (23 `*.iphone.spec.ts` files) | Playwright's WebKit (`pnpm setup:dev --webkit`), then `pnpm e2e --project=iphone` | No | Not recorded | |
+| Browser tests, desktop and phone (`pnpm e2e`) | The packaged app (`node scripts/build-app.mjs`), the `voacap` cache, Playwright's Chromium | Every night (`nightly.yml`, four shards on Linux); the workflow has not run yet | 21 December 2026, by hand in four shards (`pnpm e2e:shards`), with the iPhone specs: 158, 153, 155 and 155 passed, 621 in all; the fourth on its second run (below) | macOS, a developer's machine |
+| Browser tests of search by meaning (`semantic.spec.ts`, 3) | A packaged app that holds the model: `build-app.mjs` stops without it unless told `--without-model`, and against an app built that way these three skip | Every night (`nightly.yml`); not run yet | 21 December 2026, in the run above | macOS, a developer's machine |
+| Safari on an iPhone (23 `*.iphone.spec.ts` files) | Playwright's WebKit (`pnpm setup:dev --webkit`), then `pnpm e2e --project=iphone` | Every night (`nightly.yml`, on a Mac); not run yet | 21 December 2026, all 63, in the fourth shard of the run above on its second run (62 on its first) | macOS, a developer's machine |
 
 The dates in the first three rows are GitHub's first run of `.github/workflows/ci.yml`, in which the
 server suite passed. Not yet arranged: the
-P.533 engine in CI (it is built in Docker from the ITU's repository, which the pull-request checks do
-not do), and a nightly run of the packaged app, the browser tests and the iPhone specs on a Mac
-(`docs/audit/README.md`, TM-1 stage 3).
+P.533 engine in CI (it is built in Docker from the ITU's repository, which neither workflow does).
+The nightly run of the packaged app, the browser tests, the iPhone specs on a Mac and the Docker
+image for both architectures is written (`.github/workflows/nightly.yml`) and has not run: put the
+date of its first green run in the rows above when it has.
+
+The browser test that failed in the fourth shard's first run on 21 December is `maps-touch.iphone.spec.ts`, "Add a place's Where? and
+the Layers tab's find": after the tap on Find in layers the search box did not have the focus within
+8 seconds. Alone on an empty server it failed once in five runs, so it is not a matter of what ran
+before it.
 
 ### The slowest web test files
 

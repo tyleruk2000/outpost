@@ -11,8 +11,8 @@
 # reaches the internet: only the set-up steps (installing packages, fetching that data,
 # pulling the Debian image for the Pi helpers' check) do.
 #
-# Not here yet: the packaged app and the end-to-end suite, Docker builds for both
-# architectures, and WebKit on macOS (docs/audit/README.md, TM-1 stage 3).
+# Not here: the packaged app and the end-to-end suite, Docker builds for both
+# architectures, and WebKit on macOS. Those run every night (nightly.yml).
 name: CI
 
 on:
