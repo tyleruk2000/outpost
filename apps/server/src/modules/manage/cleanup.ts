@@ -355,7 +355,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         conversations: count("SELECT count(*) AS n FROM chat_conversations"),
         repeaters: ctx.services.repeaters.count().repeaters,
         repeaterLists: ctx.services.repeaters.count().lists,
-        radio: ctx.services.propagation.kept.count(),
       };
       addPersonal(personal, notYetRegistered);
       // What each module registered that it keeps (core/personal.ts).
@@ -680,8 +679,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         const erased = await ctx.services.repeaters.eraseAll();
         return { repeaters: erased.repeaters, repeaterLists: erased.lists };
       },
-      // Communication plans, the contact log, equipment profiles, and saved predictions and coverage maps.
-      propagation: () => ({ radio: ctx.services.propagation.kept.eraseAll() }),
       // Passages marked on pages of reference archives, with their notes. (Those in documents went with the documents.)
       "highlights.reference"() {
         ctx.services.highlights.reference.eraseAll();

@@ -29,6 +29,7 @@ import type { AppContext } from "../../core/context.ts";
 import { badRequest, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
 import { toJobDto } from "../../core/jobs.ts";
+import type { Kept } from "../../core/personal.ts";
 import { propagationSaved } from "../../db/schema.ts";
 import { type CoverageService, registerCoverage } from "./coverage.ts";
 import { createDatasetsService, type DatasetsService } from "./datasets.ts";
@@ -54,7 +55,7 @@ declare module "../../core/context.ts" {
       plans: PlansService;
       observations: ObservationsService;
       /** Everything here that is the person's own: counted for "what is stored", and erased with everything else. */
-      kept: { count(): RadioKept; eraseAll(): RadioKept };
+      kept: Kept<RadioKept>;
     };
   }
 }
@@ -122,6 +123,12 @@ export async function registerPropagation(app: FastifyInstance, ctx: AppContext)
     },
   };
   ctx.services.propagation = { ...service, profiles, datasets, engineData, coverage, plans, observations, kept };
+  // Communication plans, the contact log, equipment profiles, and saved predictions and coverage maps: all go with "erase everything".
+  ctx.personal.register({
+    key: "propagation",
+    count: () => ({ radio: kept.count() }),
+    eraseAll: () => ({ radio: kept.eraseAll() }),
+  });
   const secondModel = registerSecondModel(app, ctx, service);
   ctx.services.downloads.registerInstaller("dataset", (job) =>
     engineData.owns(job.download)
