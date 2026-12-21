@@ -75,7 +75,7 @@ import { handCardOf, type Pin, restingCardOf } from "./map-cards";
 import { ContextMenu, mapTools, type Tool } from "./map-chrome";
 import { MapDialogs } from "./map-dialogs";
 import { creditsFor, MapFooter } from "./map-footer";
-import { type ClearSpace, MapFurniture } from "./map-furniture";
+import { MapFurniture } from "./map-furniture";
 import { PhoneTasks } from "./map-tasks";
 import { useMeasure } from "./measure/use-measure";
 import { isNearestKind } from "./nearest/nearest";
@@ -103,6 +103,7 @@ import { useAddressAsks, useAddressOpens, useAddressRange, useAddressReach, useA
 import { useMapDrop } from "./use-map-drop";
 import { useMapEngine } from "./use-map-engine";
 import { type MapMenu, useMapGestures } from "./use-map-gestures";
+import { useClearSpace, useCompactMap } from "./use-map-layout";
 import { useMapOverlays } from "./use-map-overlays";
 import { useMapPadding } from "./use-map-padding";
 import { type PlaceMove, useMovePlace } from "./use-move-place";
@@ -156,30 +157,14 @@ export default function MapsPage() {
   const [detent, setDetent] = useState<Detent>("peek");
   /** How tall the lowered sheet is: its handle and the whole row of tab names, as the sheet measured them. */
   const [peekHeight, setPeekHeight] = useState(PEEK_HEIGHT);
-  /** On a phone: how much of the map the search box and the readout take, as `MapFurniture` measured them. */
-  const [clear, setClear] = useState<ClearSpace & { held: number }>({ top: 64, bottom: 98, held: 98 });
+  /** On a phone: how much of the map the search box and the readout take; `inHand` is set further down, read when a measurement arrives. */
+  const { clear, onClear, inHand } = useClearSpace();
   /**
    * On a wide screen whose map is too narrow (large text on a computer, the panel open on a small laptop) or too short
    * for the column of tools: the phone's layout over the map, with as many tools as fit and the rest under More, and the
    * card of what is in hand docked at the foot. Worked out from the map's measured size (below), not the window's.
    */
   const [compact, setCompact] = useState(false);
-  /** Something is in hand on the map (a tool, a found point, a place being moved): set further down, read when a measurement arrives. */
-  const inHand = useRef(false);
-  const onClear = useCallback(
-    (next: ClearSpace) =>
-      setClear((current) => {
-        // While something is in hand, the room the camera keeps at the foot may only grow, not shrink. What steps
-        // aside for a tool (the line of sun times) would otherwise let the centre of the map slide down towards
-        // the tool's card as it came up, and the map would move under the finger about to touch it.
-        const held = inHand.current ? Math.max(next.bottom, current.held) : next.bottom;
-        // A few pixels more or less (a credit that takes a second line) are not worth sliding the map for.
-        const near = (a: number, b: number) => Math.abs(a - b) < 12;
-        return near(current.top, next.top) && near(current.bottom, next.bottom) && near(current.held, held) ? current : { ...next, held };
-      }),
-    [],
-  );
-
   const [tool, setTool] = useState<Tool>(() => (drawingWasLeft() ? "draw" : "browse"));
   /** A position to bring into the clear part of the map once the sheet has moved: a place being saved. */
   const [reveal, setReveal] = useState<LatLon | null>(null);
@@ -965,28 +950,8 @@ export default function MapsPage() {
     />
   );
 
-  // Whether the wide screen's map is compact (see `compact`): narrower than 30rem, or shorter than its column of named
-  // buttons (six, about 3.6rem each with the gaps) above the line of credits.
-  useEffect(() => {
-    const element = area.current;
-    if (!isDesktop || !element || typeof ResizeObserver === "undefined") {
-      setCompact(false);
-      return;
-    }
-    const measure = () => {
-      // Out of sight (the browser's own Print shows only the sheet being printed): nothing to measure, and a layout
-      // changed now would put away the print dialog that is printing.
-      if (element.clientWidth === 0 || element.clientHeight === 0) return;
-      const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      const narrow = element.clientWidth < 30 * rem;
-      const short = element.clientHeight - 3 * rem < 6 * 3.6 * rem;
-      setCompact(narrow || short);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [isDesktop]);
+  // Whether the wide screen's map is compact (see `compact`), measured (use-map-layout.ts).
+  useCompactMap({ area, isDesktop, setCompact });
 
   const mapNotice =
     loadError || sources.isError ? (
