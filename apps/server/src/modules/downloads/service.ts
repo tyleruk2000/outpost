@@ -23,7 +23,8 @@ import { and, count, desc, eq, inArray, ne, notInArray, sql } from "drizzle-orm"
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, messageOf } from "../../core/errors.ts";
-import { pathExists } from "../../core/fs-safe.ts";
+import { entryExists, pathExists } from "../../core/fs-safe.ts";
+import { sha256File } from "../../core/hashing.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import type { JobRow } from "../../core/jobs.ts";
@@ -62,6 +63,7 @@ const CONTENT_KIND_OF: Record<DownloadKind, ContentKind | null> = {
 
 const ACTIVE_STATES: DownloadState[] = ["queued", "running", "verifying", "paused"];
 const isActive = (state: DownloadState) => ACTIVE_STATES.includes(state);
+const EVERY_STATE: DownloadState[] = [...ACTIVE_STATES, "failed", "cancelled", "completed"];
 /** What the Downloads screen calls history. */
 const FINISHED: DownloadState[] = ["completed", "cancelled"];
 
@@ -166,6 +168,8 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
             finishedAt: job.finishedAt ?? Date.now(),
             attempts: job.attempts,
           });
+          // A run the server went down with never gave the file its partial name back: done now.
+          void setAside(row.id);
         }
         break;
       case "cancelled":
@@ -216,6 +220,72 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
         });
       });
     }
+  }
+
+  /** Other downloads that have a claim on the same destination (and so on its partial file). */
+  function othersAt(locationId: string, relPath: string, exceptId: string | undefined, states: DownloadState[]): DownloadRow[] {
+    return db
+      .select()
+      .from(downloads)
+      .where(
+        and(
+          eq(downloads.locationId, locationId),
+          eq(downloads.relPath, relPath),
+          inArray(downloads.state, states),
+          ne(downloads.id, exceptId ?? ""),
+        ),
+      )
+      .all();
+  }
+
+  // ── A file left under its final name ──
+
+  /** Stops a check under way when the server closes. */
+  const closing = new AbortController();
+  const settingAside = new Map<string, Promise<void>>();
+
+  /**
+   * Gives a file its partial name back when its download did not finish and the run could not do so itself: the
+   * server stopped (out of memory, a power cut) while the file was being installed, under its final name. Left
+   * there, the file belonged to nothing: retrying refused to overwrite it, and removing the download deleted only
+   * a partial file that was not there (1.73 GB of England stayed in storage on 21 December 2026). With its partial
+   * name back, retrying installs it without fetching again and removing the download deletes it, as after any
+   * failed install.
+   *
+   * Only this download's own file: the one it checked and put in place, by its SHA-256, with no partial file
+   * beside it, that no collection and no other download has. Anything else at that name is not touched.
+   */
+  function setAside(id: string): Promise<void> {
+    let pending = settingAside.get(id);
+    if (!pending) {
+      pending = setAsideNow(id)
+        .catch((error) => {
+          if (!closed) ctx.log.warn({ err: error, download: id }, "could not set aside the file of a download that did not finish");
+        })
+        .finally(() => settingAside.delete(id));
+      settingAside.set(id, pending);
+    }
+    return pending;
+  }
+
+  async function setAsideNow(id: string): Promise<void> {
+    const mine = (): DownloadRow | undefined => {
+      const row = closed ? undefined : get(id);
+      return row && (row.state === "failed" || row.state === "cancelled") && !running.has(id) ? row : undefined;
+    };
+    const row = mine();
+    if (!row || row.sha256Actual === null || row.collectionId !== null || !storage.isAvailable(row.locationId)) return;
+    const finalPath = await storage.resolveChecked(row.locationId, row.relPath);
+    const partPath = `${finalPath}${PART_SUFFIX}`;
+    const entry = await fs.promises.lstat(finalPath).catch(() => null);
+    if (!entry?.isFile() || (row.totalBytes !== null && entry.size !== row.totalBytes)) return;
+    if (await entryExists(partPath)) return;
+    if (othersAt(row.locationId, row.relPath, id, EVERY_STATE).length > 0) return;
+    if (ctx.services.collections.list().some((held) => held.locationId === row.locationId && held.relPath === row.relPath)) return;
+    if ((await sha256File(finalPath, { signal: closing.signal, fromStorage: true })) !== row.sha256Actual) return;
+    // The file took a while to read: only if nothing has changed since.
+    if (!mine() || (await entryExists(partPath))) return;
+    await fs.promises.rename(finalPath, partPath);
   }
 
   /** Rows left active by the previous process: line them up with what the job layer will do. */
@@ -293,22 +363,6 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
       subject: `download:${row.id}`,
       maxAttempts: settings.get("downloads.maxAttempts"),
     });
-  }
-
-  /** Other downloads that have a claim on the same destination (and so on its partial file). */
-  function othersAt(locationId: string, relPath: string, exceptId: string | undefined, states: DownloadState[]): DownloadRow[] {
-    return db
-      .select()
-      .from(downloads)
-      .where(
-        and(
-          eq(downloads.locationId, locationId),
-          eq(downloads.relPath, relPath),
-          inArray(downloads.state, states),
-          ne(downloads.id, exceptId ?? ""),
-        ),
-      )
-      .all();
   }
 
   // ── The service ──
@@ -501,6 +555,8 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
       if (row.state !== "failed" && row.state !== "cancelled") {
         throw conflict(`This download is ${row.state}; only failed or cancelled downloads can be retried.`);
       }
+      // Its own file, left under its final name by a stop of the server, is installed from again.
+      await setAside(id);
       const finalPath = storage.resolve(row.locationId, row.relPath);
       if (await pathExists(finalPath)) {
         throw conflict(`"${locationName(row.locationId)}" already has a file at ${row.relPath}. Outpost will not overwrite it.`);
@@ -524,6 +580,8 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
       const row = requireRow(id);
       if (isActive(row.state)) throw conflict("Cancel this download before removing it.");
       if (running.has(id)) throw conflict("This download is still stopping. Try again in a moment.");
+      // Its own file, left under its final name by a stop of the server, goes as its partial file does.
+      await setAside(id);
       // The partial file goes with the record, because removing is the person saying they
       // no longer want it. A completed download's file is a collection now: never touched.
       const shared = othersAt(row.locationId, row.relPath, id, [...ACTIVE_STATES, "failed", "cancelled"]).length > 0;
@@ -558,6 +616,8 @@ export function createDownloadsService(ctx: AppContext): DownloadsService {
   ctx.onClose.push(async () => {
     closed = true;
     unsubscribe();
+    closing.abort();
+    await Promise.allSettled([...settingAside.values()]);
     await client.close();
   });
 

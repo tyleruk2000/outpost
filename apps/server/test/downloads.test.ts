@@ -6,6 +6,7 @@ import { Writable } from "node:stream";
 import type { DownloadDetail } from "@outpost/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { storageRead } from "../src/core/storage-read.ts";
+import { openDatabase } from "../src/db/client.ts";
 import { OFFLINE_MESSAGE } from "../src/modules/downloads/service.ts";
 import type { DownloadKind, DownloadRow, Installer, StartDownload } from "../src/modules/downloads/types.ts";
 import { type FileServer, partFileHolds, startFileServer, testBytes, unusedPort, waitFor } from "./fixtures/downloads/file-server.ts";
@@ -772,6 +773,124 @@ function registerOnFreeKind(target: TestApp, installer: Installer): DownloadKind
   }
   throw new Error("every download kind already has an installer");
 }
+
+describe("a download whose file was in place when Outpost stopped", () => {
+  /**
+   * What a stop of the whole server in the middle of installing leaves, as on 21 December 2026 (a read that ran out
+   * of memory, three times): the file under its final name, its checksum on the record, no partial file, and a job
+   * the server went down with for the third time. An orderly stop gives the file its partial name back, so the
+   * state is put together by hand here.
+   */
+  async function stoppedWhileInstalling(relPath: string, body: Buffer, madeCollection = false) {
+    const first = await createTestApp();
+    const server = await fileServer();
+    server.routes.set("/pack", { body });
+    let installing = false;
+    const kind = registerOnFreeKind(first, async ({ signal, download }) => {
+      // The installer had made its collection before the stop: the file is the collection's from then on.
+      if (madeCollection) {
+        await first.ctx.services.collections.create({
+          kind: "file",
+          title: "Kept",
+          locationId: download.locationId,
+          relPath: download.relPath,
+        });
+      }
+      installing = true;
+      return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+    });
+    const started = await downloads(first).start(request(server, "/pack", relPath, { kind, sha256: sha256(body) }));
+    await waitFor(() => installing, "installing to begin");
+    const file = finalPath(first, downloads(first).get(started.id)!);
+    expect(fs.existsSync(file)).toBe(true);
+    const database = path.join(first.ctx.config.dataDir, "outpost.db");
+    await first.app.close();
+    if (fs.existsSync(`${file}.part`)) fs.renameSync(`${file}.part`, file);
+    const { sqlite } = openDatabase(database);
+    sqlite.prepare("UPDATE jobs SET state = 'running', interruptions = 2 WHERE subject = ?").run(`download:${started.id}`);
+    sqlite.prepare("UPDATE downloads SET state = 'running' WHERE id = ?").run(started.id);
+    sqlite.close();
+    return { dir: first.dir, id: started.id, file, kind };
+  }
+
+  it("removes that file with the download, and nothing else", async () => {
+    const body = testBytes(60_000, 31);
+    const left = await stoppedWhileInstalling("collections/country-files/england.osm.pbf", body);
+    try {
+      app = await createTestApp({}, left.dir);
+      const failed = await settled(app, left.id);
+      expect(failed.state).toBe("failed");
+      expect(failed.error).toMatch(/stopped while this was running, 3 times/);
+      // A person's own file beside it, and one of the same name with ".part" that is not there: only the download's own goes.
+      const beside = path.join(path.dirname(left.file), "my-own.osm.pbf");
+      fs.writeFileSync(beside, "mine");
+
+      expect((await app.api("DELETE", `/api/downloads/${left.id}`)).status).toBe(200);
+      expect(fs.existsSync(left.file)).toBe(false);
+      expect(fs.existsSync(`${left.file}.part`)).toBe(false);
+      expect(fs.readFileSync(beside, "utf8")).toBe("mine");
+      expect(downloads(app).get(left.id)).toBeUndefined();
+    } finally {
+      await app?.close();
+      app = undefined;
+      fs.rmSync(left.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("installs from it on retry without fetching again", async () => {
+    const body = testBytes(60_000, 32);
+    const left = await stoppedWhileInstalling("models/again.bin", body);
+    try {
+      app = await createTestApp({}, left.dir);
+      expect((await settled(app, left.id)).state).toBe("failed");
+      let installed = 0;
+      downloads(app).registerInstaller(left.kind, async () => {
+        installed += 1;
+        return undefined;
+      });
+      await downloads(app).retry(left.id);
+      const row = await settled(app, left.id);
+      expect(row.state).toBe("completed");
+      expect(installed).toBe(1);
+      expect(fs.readFileSync(left.file).equals(body)).toBe(true);
+    } finally {
+      await app?.close();
+      app = undefined;
+      fs.rmSync(left.dir, { recursive: true, force: true });
+    }
+  });
+
+  it("leaves a file at that name alone when it is not the one the download put there, or a collection has it", async () => {
+    const body = testBytes(60_000, 33);
+    const left = await stoppedWhileInstalling("models/other.bin", body);
+    try {
+      // Someone's file is at the name now: the same size, other bytes.
+      fs.writeFileSync(left.file, testBytes(60_000, 34));
+      app = await createTestApp({}, left.dir);
+      expect((await settled(app, left.id)).state).toBe("failed");
+      await expect(downloads(app).retry(left.id)).rejects.toMatchObject({ code: "conflict" });
+      expect((await app.api("DELETE", `/api/downloads/${left.id}`)).status).toBe(200);
+      expect(fs.readFileSync(left.file).equals(testBytes(60_000, 34))).toBe(true);
+    } finally {
+      await app?.close();
+      app = undefined;
+      fs.rmSync(left.dir, { recursive: true, force: true });
+    }
+
+    const kept = await stoppedWhileInstalling("models/kept.bin", body, true);
+    try {
+      app = await createTestApp({}, kept.dir);
+      expect((await settled(app, kept.id)).state).toBe("failed");
+      expect(app.ctx.services.collections.list()).toHaveLength(1);
+      expect((await app.api("DELETE", `/api/downloads/${kept.id}`)).status).toBe(200);
+      expect(fs.readFileSync(kept.file).equals(body)).toBe(true);
+    } finally {
+      await app?.close();
+      app = undefined;
+      fs.rmSync(kept.dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("extension points", () => {
   it("uses a registered fetcher and installer", async () => {
