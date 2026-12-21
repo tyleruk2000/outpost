@@ -96,7 +96,7 @@ export interface SearchQueue<T> {
 /**
  * The clock the queue's waits run on. The seam a test stands in for, to let a wait run out at
  * a moment of its own choosing rather than by the machine's clock (as `referenceClock` in
- * search/service.ts is for a whole search's budget).
+ * search/reference-parts.ts is for a whole search's budget).
  */
 export const queueClock = {
   /** A caller's limit: calls `expired` once `ms` have passed, and returns what calls that off. */

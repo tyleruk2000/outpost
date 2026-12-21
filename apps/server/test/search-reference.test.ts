@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { referenceTimings, resultsFromEach } from "../src/modules/kiwix/index.ts";
 import { type Asked, createPlaces, createSearchQueue, queueClock } from "../src/modules/kiwix/search-queue.ts";
-import { inTurn, missingMessage, referenceBudgets, referenceClock } from "../src/modules/search/service.ts";
+import { inTurn, missingMessage, referenceBudgets, referenceClock } from "../src/modules/search/reference-parts.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { type SlowBook, type SlowKiwix, startSlowKiwix, uuidFor, writeArchives } from "./slow-kiwix.ts";
 
