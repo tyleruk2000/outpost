@@ -1,6 +1,6 @@
 /**
  * Routes for finding a known route and adding it to the map. See `service.ts` for what
- * happens and `sources.ts` for where a search may be sent.
+ * happens and `core/geo/route-sources.ts` for where a search may be sent.
  *
  * Searching and previewing are `POST`: each makes Outpost ask a server on the internet,
  * and only a request from Outpost's own pages may cause that (see `core/guard.ts`).
@@ -8,13 +8,13 @@
 import type { FastifyInstance } from "fastify";
 import { PROJECT_CLIENT_NAME } from "../../../core/client-name.ts";
 import type { AppContext } from "../../../core/context.ts";
+import { loadRouteSources } from "../../../core/geo/route-sources.ts";
 import type { HttpClient } from "../../../core/http.ts";
 import { goneSignal } from "../../../core/request-gone.ts";
 import type { AnnotationsService } from "../annotations.ts";
 import type { ElevationSampler } from "../elevation.ts";
 import { createOverpassClient } from "./overpass.ts";
 import { createRouteFinder, type RouteFinderService, routeAddSchema, routePreviewSchema, routeSearchSchema } from "./service.ts";
-import { loadRouteSources } from "./sources.ts";
 
 export function registerRouteFinder(
   app: FastifyInstance,

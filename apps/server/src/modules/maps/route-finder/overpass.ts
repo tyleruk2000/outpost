@@ -11,9 +11,9 @@
  */
 import type { Bbox } from "@outpost/shared";
 import { AppError, classifyNetworkError } from "../../../core/errors.ts";
+import type { RouteSource } from "../../../core/geo/route-sources.ts";
 import { BlockedAddressError, type HttpClient, readBounded } from "../../../core/http.ts";
 import type { Point } from "./assemble.ts";
-import type { RouteSource } from "./sources.ts";
 
 /**
  * How long the source is given to work on a question, and how long Outpost waits for

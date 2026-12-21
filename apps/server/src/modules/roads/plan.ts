@@ -17,7 +17,7 @@ import type {
 import { listWords, roadDistanceText, countryAt as smallestBoxAt } from "@outpost/shared";
 import { AppError } from "../../core/errors.ts";
 import { COUNTRIES, countryOf } from "../../core/geo/countries.ts";
-import { OSM_CREDIT } from "../maps/route-finder/sources.ts";
+import { OSM_CREDIT } from "../../core/geo/route-sources.ts";
 import { simplifyIndices } from "./build.ts";
 import { countryOfPoint, inNorthernIreland } from "./countries.ts";
 import { type CountryAt, countriesInOrder, missingCountry, samplesAlong } from "./coverage.ts";

@@ -16,6 +16,7 @@ import {
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PROJECT_CLIENT_NAME } from "../src/core/client-name.ts";
 import { AppError } from "../src/core/errors.ts";
+import { loadRouteSources, type RouteSource, routeSourcesSchema } from "../src/core/geo/route-sources.ts";
 import { createHttpClient } from "../src/core/http.ts";
 import { type AnnotationsService, createAnnotationsService } from "../src/modules/maps/annotations.ts";
 import type { TrackCollection } from "../src/modules/maps/gpx.ts";
@@ -33,7 +34,6 @@ import {
   searchQuery,
 } from "../src/modules/maps/route-finder/overpass.ts";
 import { createRouteFinder, MAX_HELD_POINTS, MAX_ROUTE_POINTS } from "../src/modules/maps/route-finder/service.ts";
-import { loadRouteSources, type RouteSource, routeSourcesSchema } from "../src/modules/maps/route-finder/sources.ts";
 import { buildArchive, type FixtureTile } from "./fixtures/maps/archive.ts";
 import {
   A,

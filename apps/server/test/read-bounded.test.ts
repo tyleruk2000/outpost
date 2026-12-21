@@ -7,6 +7,7 @@
 import { MAX_REPEATER_FILE_BYTES } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
 import { AppError } from "../src/core/errors.ts";
+import type { RouteSource } from "../src/core/geo/route-sources.ts";
 import { type HttpClient, readBounded, readJsonBounded } from "../src/core/http.ts";
 import { fetchBooks, fetchFileFacts } from "../src/modules/catalog/kiwix.ts";
 import { fetchText } from "../src/modules/layers/adapters/http.ts";
@@ -16,7 +17,6 @@ import { createRangeFetcher } from "../src/modules/maps/imagery/ranges.ts";
 import { fetchOffer } from "../src/modules/maps/os-names/source.ts";
 import { createOverpassClient } from "../src/modules/maps/route-finder/overpass.ts";
 import { MAX_ROUTE_BYTES, MAX_SEARCH_BYTES } from "../src/modules/maps/route-finder/service.ts";
-import type { RouteSource } from "../src/modules/maps/route-finder/sources.ts";
 import { createRepeaterFetchClient } from "../src/modules/repeaters/fetch.ts";
 import type { RepeaterSource } from "../src/modules/repeaters/sources.ts";
 import { createSourceFetcher, MAX_ANSWER_BYTES, MAX_BYTES_OF, WEATHER_SOURCES } from "../src/modules/weather/sources.ts";

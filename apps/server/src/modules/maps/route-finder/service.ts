@@ -40,6 +40,7 @@ import type { Position } from "geojson";
 import { z } from "zod";
 import type { Parsed } from "../../../core/contract.ts";
 import { AppError, badRequest } from "../../../core/errors.ts";
+import { type LoadedRouteSources, type RouteSource, toSourceDto } from "../../../core/geo/route-sources.ts";
 import type { AnnotationsService } from "../annotations.ts";
 import type { ElevationSampler } from "../elevation.ts";
 import type { TrackCollection, TrackFeature } from "../gpx.ts";
@@ -58,7 +59,6 @@ import {
   searchQuery,
   waysQuery,
 } from "./overpass.ts";
-import { type LoadedRouteSources, type RouteSource, toSourceDto } from "./sources.ts";
 
 // ── Limits ──────────────────────────────────────────────────────────────────
 // A search answer is a list of names and boxes; a preview is one route's points. Both

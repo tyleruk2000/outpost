@@ -25,6 +25,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { loadRouteSources } from "../core/geo/route-sources.ts";
 import { createHttpClient } from "../core/http.ts";
 import { defaultCatalogDir } from "../core/paths.ts";
 import { loadShelf } from "../modules/audiobooks/shelf.ts";
@@ -32,7 +33,6 @@ import { KIWIX_CATALOG_URL } from "../modules/catalog/kiwix.ts";
 import { bundledDirFor, type LoadedCatalog, loadCatalog, manifestJsonSchema } from "../modules/catalog/manifest.ts";
 import { loadPacks } from "../modules/catalog/packs.ts";
 import { type EntryResolution, resolveEntries } from "../modules/catalog/resolve.ts";
-import { loadRouteSources } from "../modules/maps/route-finder/sources.ts";
 import { loadRepeaterSources } from "../modules/repeaters/sources.ts";
 
 export interface CatalogValidation {

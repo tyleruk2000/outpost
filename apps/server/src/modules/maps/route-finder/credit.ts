@@ -13,8 +13,8 @@
  * source, and handed to the map's credits.
  */
 import type { FoundRouteRef, TrackSource } from "@outpost/shared";
+import { OSM_CREDIT } from "../../../core/geo/route-sources.ts";
 import { dateInWords } from "../../../core/locale.ts";
-import { OSM_CREDIT } from "./sources.ts";
 
 /**
  * "2026-11-16T10:20:30.000Z" as "16 November 2026" ("November 16, 2026" for a reader in
