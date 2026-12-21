@@ -6,24 +6,21 @@
 import {
   type Bbox,
   bandOf,
-  COVERAGE_RESOLUTIONS,
   type CoverageArea,
   type CoverageQuantity,
-  type CoverageResolution,
   type CoverageResult,
   coverageCellAt,
   parseCoordinates,
 } from "@outpost/shared";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { EmptyState, Notice, Page, PageHeader } from "@/components/page";
+import { EmptyState, Page, PageHeader } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { Progress, Segmented, Skeleton } from "@/components/ui/misc";
+import { Skeleton } from "@/components/ui/misc";
 import { coverageMoment, useCoverageGreyLine } from "@/features/maps/grey-line/coverage";
 import { LicenceLine } from "@/features/radio/licence";
 import { errorMessage } from "@/lib/api";
-import { formatNumber } from "@/lib/utils";
 import { formOf, rememberForm, useEngines, useHomeAsTransmitter, usePlaces, useProfiles } from "../data";
 import { EngineNotReady } from "../engine-data";
 import { coverageFeatures } from "../map/layers";
@@ -34,7 +31,7 @@ import { CoverageControls } from "./coverage-controls";
 import { CoverageExport } from "./coverage-export";
 import { CoverageFormFields } from "./coverage-form";
 import { Legend } from "./coverage-legend";
-import { gridWords } from "./coverage-words";
+import { CoverageRun } from "./coverage-run";
 import {
   areaAround,
   areaOf,
@@ -45,7 +42,6 @@ import {
   fetchCoverage,
   rememberCoverageForm,
   rememberedCoverageForm,
-  stopJob,
   useAskCoverage,
   useCoverageJob,
   useCoverageOverview,
@@ -260,71 +256,22 @@ export default function CoveragePage() {
         />
 
         <div className="min-w-0">
-          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <div className="min-w-0">
-              <p className="text-small font-medium text-ink">Grid over the area the map shows</p>
-              <Segmented<CoverageResolution>
-                label="Grid"
-                className="mt-1.5"
-                value={form.resolution}
-                onChange={(value) => set("resolution", value)}
-                options={COVERAGE_RESOLUTIONS.map((item) => ({ value: item.id, label: item.label }))}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="primary"
-                loading={ask.isPending}
-                disabled={working || (engine ? !engine.ready : false)}
-                onClick={() => run()}
-              >
-                Work out coverage
-              </Button>
-              {result ? (
-                <Button
-                  onClick={() => setSaveName(`${result.request.tx.name}, ${result.request.frequencyMhz} MHz, ${result.request.date}`)}
-                >
-                  Save this map
-                </Button>
-              ) : null}
-            </div>
-          </div>
-          <p className="tabular mt-2 text-small text-ink-muted">
-            {area
-              ? `${result ? "A new grid over what the map shows now" : "Over what the map shows now"}: ${gridWords(area, form.resolution)}. One run of the engine for each.`
-              : "Zoom out: the area on the map is too small to cut into cells."}
-          </p>
-          {problem ? (
-            <p role="alert" className="mt-2 text-small text-danger">
-              {problem.field === "resolution" ? problem.problem : `Not sent: ${problem.problem}`}
-            </p>
-          ) : null}
-
-          {jobId ? (
-            <div className="mt-3 flex flex-wrap items-center gap-3" aria-live="polite">
-              <div className="min-w-40 flex-1">
-                <Progress tone="lamp" label="Cells worked out" value={progress?.total ? (progress.current ?? 0) / progress.total : null} />
-                <p className="tabular mt-1.5 text-small text-ink-muted">
-                  {progress?.total
-                    ? `${formatNumber(progress.current ?? 0)} of ${formatNumber(progress.total)} cells`
-                    : "Waiting for the engine"}
-                </p>
-              </div>
-              <Button size="sm" onClick={() => void stopJob(jobId).catch(() => undefined)}>
-                Stop
-              </Button>
-            </div>
-          ) : null}
-          {failure ? (
-            <Notice tone="danger" title="No coverage map was made" className="mt-3">
-              {failure}
-            </Notice>
-          ) : null}
-          {stopped ? (
-            <Notice title="Stopped" className="mt-3">
-              The grid was stopped before it finished. Nothing of it was kept, and no part of it is shown.
-            </Notice>
-          ) : null}
+          <CoverageRun
+            form={form}
+            set={set}
+            area={area}
+            problem={problem}
+            result={result}
+            ask={ask}
+            working={working}
+            engine={engine}
+            run={() => run()}
+            setSaveName={setSaveName}
+            jobId={jobId}
+            progress={progress}
+            failure={failure}
+            stopped={stopped}
+          />
 
           {result ? (
             <CoverageControls
