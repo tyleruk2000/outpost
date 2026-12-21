@@ -17,22 +17,19 @@
 import { encryptedNoteArmor, encryptedNoteDoc, type NoteDetail, type NoteDoc, type NoteResponse } from "@outpost/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/react";
-import { LockKeyhole, LockKeyholeOpen, Pencil } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Notice } from "@/components/page";
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { cryptographyAvailable, getEngine, type MessageNeeds } from "@/features/encryption/engine";
 import { canUsePrivate, type ShelfKey, useShelf, useUnlocked } from "@/features/encryption/keys-data";
 import { openPage, type PageLock, sealPage } from "@/features/encryption/pages";
-import { IDLE_MINUTES } from "@/features/encryption/parts";
 import { keepUnlocked, lockAll, UNLOCK_IDLE_MS, unlockedKey } from "@/features/encryption/session";
 import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { NoteEditor } from "./editor/note-editor";
 import { EncryptedPageLocked } from "./encrypted-locked";
 import { EncryptedNotices } from "./encrypted-notices";
+import { EncryptedOpenBar } from "./encrypted-open-bar";
 import type { Open, TextState } from "./encrypted-state";
 import { EncryptedTopBar } from "./encrypted-top-bar";
 import { MoveDialog } from "./move-dialog";
@@ -415,44 +412,18 @@ export default function EncryptedNote({ note }: { note: NoteDetail }) {
         <div className="mt-7">
           {open ? (
             <>
-              <div className="mb-5 flex flex-wrap items-center gap-2 border-y border-border py-2.5">
-                <p className="mr-auto flex items-center gap-1.5 text-small text-ink-muted">
-                  <LockKeyholeOpen className="size-4" aria-hidden />
-                  Decrypted on this device.{" "}
-                  {editing ? "Changes are encrypted before they are saved." : `Locks after ${IDLE_MINUTES} idle minutes.`}
-                </p>
-                {editing ? (
-                  <Button size="sm" variant="primary" loading={text.kind === "saving"} onClick={() => void finishEditing()}>
-                    Done
-                  </Button>
-                ) : canEdit ? (
-                  <Button size="sm" onClick={() => setEditing(true)}>
-                    <Pencil /> Edit
-                  </Button>
-                ) : null}
-                <Button
-                  size="sm"
-                  disabled={text.kind === "saving"}
-                  onClick={async () => {
-                    clearTimeout(timer.current);
-                    await saveText();
-                    if (!dirty.current) lockPage();
-                  }}
-                >
-                  <LockKeyhole /> Lock
-                </Button>
-              </div>
-              {open.foreign ? (
-                <Notice tone="info" title="This message was not written by Outpost" className="mb-5">
-                  It is shown as plain text. {canEdit ? "If you edit it, it is saved in Outpost’s own form." : ""}
-                </Notice>
-              ) : null}
-              {!canEdit ? (
-                <p className="mb-5 text-small text-ink-muted">
-                  This page can be read here but not edited: it has more than one lock (a passphrase and a key, or several keys), and saving
-                  from here would keep only the one you used. Remove the encryption, then encrypt the page again.
-                </p>
-              ) : null}
+              <EncryptedOpenBar
+                open={open}
+                editing={editing}
+                setEditing={setEditing}
+                canEdit={canEdit}
+                text={text}
+                finishEditing={finishEditing}
+                saveText={saveText}
+                lockPage={lockPage}
+                timer={timer}
+                dirty={dirty}
+              />
               <NoteEditor
                 key={editing ? "edit" : "view"}
                 noteId={note.id}
