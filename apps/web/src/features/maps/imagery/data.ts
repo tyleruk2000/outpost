@@ -1,5 +1,5 @@
 /** Data for satellite imagery. Keys start with "maps" so the maps screen's live events refresh them. */
-import type { Bbox, DownloadDto, ImageryEstimate, ImageryOverview, SceneSearchResponse } from "@outpost/shared";
+import type { Bbox, DownloadResponse, ImageryEstimate, ImageryOverview, SceneSearchResponse } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
@@ -12,7 +12,7 @@ export const searchScenes = (bbox: Bbox) => api.post<SceneSearchResponse>("/api/
 export const estimateArea = (request: { bbox: Bbox; sceneKey: string; locationId?: string }) =>
   api.post<ImageryEstimate>("/api/maps/imagery/estimate", request);
 
-function useStarted<T>(mutationFn: (request: T) => Promise<{ download: DownloadDto }>) {
+function useStarted<T>(mutationFn: (request: T) => Promise<DownloadResponse>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn,
@@ -25,10 +25,8 @@ function useStarted<T>(mutationFn: (request: T) => Promise<{ download: DownloadD
 
 export const useStartArea = () =>
   useStarted((request: { bbox: Bbox; sceneKey: string; name: string; locationId?: string; acceptLarge?: boolean }) =>
-    api.post<{ download: DownloadDto }>("/api/maps/imagery/areas", request),
+    api.post<DownloadResponse>("/api/maps/imagery/areas", request),
   );
 
 export const useStartWorld = () =>
-  useStarted((request: { entryId: string; locationId?: string }) =>
-    api.post<{ download: DownloadDto }>("/api/maps/imagery/world", request),
-  );
+  useStarted((request: { entryId: string; locationId?: string }) => api.post<DownloadResponse>("/api/maps/imagery/world", request));

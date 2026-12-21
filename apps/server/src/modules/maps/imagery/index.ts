@@ -20,6 +20,7 @@ import fs from "node:fs";
 import type {
   AreaWarningLevel,
   Bbox,
+  DownloadResponse,
   ImageryEstimate,
   ImageryOverview,
   ImagerySet,
@@ -1086,12 +1087,12 @@ export function registerImagery(app: FastifyInstance, ctx: AppContext, deps: Ima
 
   app.post("/api/maps/imagery/estimate", async (request) => service.estimate(areaEstimateSchema.parse(request.body)));
 
-  app.post("/api/maps/imagery/areas", async (request) => {
+  app.post("/api/maps/imagery/areas", async (request): Promise<DownloadResponse> => {
     const row = await service.startArea(areaStartSchema.parse(request.body));
     return { download: ctx.services.downloads.toDto(row) };
   });
 
-  app.post("/api/maps/imagery/world", async (request) => {
+  app.post("/api/maps/imagery/world", async (request): Promise<DownloadResponse> => {
     const row = await service.startWorld(worldStartSchema.parse(request.body));
     return { download: ctx.services.downloads.toDto(row) };
   });

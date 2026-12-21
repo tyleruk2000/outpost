@@ -1,7 +1,7 @@
 /** Data hooks for the maps screen. Every key starts with "maps" so live events refresh them. */
 import type {
   Bbox,
-  DownloadDto,
+  DownloadResponse,
   MapEstimate,
   MapFilePreview,
   MapOverview,
@@ -280,7 +280,7 @@ export type PlacesDatasetRequest = ({ dataset: "cities500" | "cities15000" } | {
 export function useStartPlaces() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (request: PlacesDatasetRequest) => api.post<{ download: DownloadDto }>("/api/maps/places/datasets", request),
+    mutationFn: (request: PlacesDatasetRequest) => api.post<DownloadResponse>("/api/maps/places/datasets", request),
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["downloads"] });
       void client.invalidateQueries({ queryKey: ["maps"] });

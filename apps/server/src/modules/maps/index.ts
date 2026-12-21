@@ -8,6 +8,7 @@
  * never needs the network.
  */
 import {
+  type DownloadResponse,
   MARKER_COLORS,
   type MapDataResponse,
   type MapOverview,
@@ -293,7 +294,7 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
   });
 
   /** A held map at another detail: downloaded beside it, and taking its place only once it is in and read. */
-  app.post<{ Params: { id: string } }>("/api/maps/regions/:id/detail", async (request) => {
+  app.post<{ Params: { id: string } }>("/api/maps/regions/:id/detail", async (request): Promise<DownloadResponse> => {
     const id = z.string().min(1).max(40).parse(request.params.id);
     const { maxZoom } = z
       .object({ maxZoom: z.number().int("Zoom levels are whole numbers.").min(0).max(15, "Zoom levels run from 0 to 15.") })
@@ -302,7 +303,7 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
   });
 
   /** Hills and heights for a held map's area, where none are held. */
-  app.post<{ Params: { id: string } }>("/api/maps/regions/:id/terrain", async (request) => {
+  app.post<{ Params: { id: string } }>("/api/maps/regions/:id/terrain", async (request): Promise<DownloadResponse> => {
     const id = z.string().min(1).max(40).parse(request.params.id);
     return { download: downloads.toDto(await regions.addTerrain(id)) };
   });
@@ -415,7 +416,7 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
 
   // ── Places ──
 
-  app.post("/api/maps/places/datasets", async (request) => {
+  app.post("/api/maps/places/datasets", async (request): Promise<DownloadResponse> => {
     const download = await places.startDownload(datasetSchema.parse(request.body));
     return { download: downloads.toDto(download) };
   });

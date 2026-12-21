@@ -4,7 +4,7 @@
  * "maps" so that `maps.changed` and `collections.changed` refresh them by themselves.
  */
 import type {
-  DownloadDto,
+  DownloadResponse,
   MapDataAddRequest,
   MapDataAddResponse,
   MapDataCheckRequest,
@@ -58,7 +58,7 @@ export function useChangeDetail() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ collectionId, maxZoom }: { collectionId: string; maxZoom: number }) =>
-      api.post<{ download: DownloadDto }>(`/api/maps/regions/${encodeURIComponent(collectionId)}/detail`, { maxZoom }),
+      api.post<DownloadResponse>(`/api/maps/regions/${encodeURIComponent(collectionId)}/detail`, { maxZoom }),
     onSuccess: () => {
       for (const key of [["maps"], ["downloads"]]) void client.invalidateQueries({ queryKey: key });
     },
@@ -69,8 +69,7 @@ export function useChangeDetail() {
 export function useAddTerrain() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (collectionId: string) =>
-      api.post<{ download: DownloadDto }>(`/api/maps/regions/${encodeURIComponent(collectionId)}/terrain`, {}),
+    mutationFn: (collectionId: string) => api.post<DownloadResponse>(`/api/maps/regions/${encodeURIComponent(collectionId)}/terrain`, {}),
     onSuccess: () => {
       for (const key of [["maps"], ["downloads"]]) void client.invalidateQueries({ queryKey: key });
     },
