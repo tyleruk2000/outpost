@@ -35,16 +35,16 @@ is capped ([deployment.md](../deployment.md#raspberry-pi-4-and-5)).
 | Search by meaning: built-in model, building the index | Works on a Pi | About four minutes per thousand passages on a Pi 5 ([search-by-meaning.md](../search-by-meaning.md#what-it-costs)). Threads capped at four and at half the processors (`semantic/built-in-model.ts:166`); worker heap 512 MB (`semantic/built-in.ts:36`); a second copy on one thread answers searches during a build. | M2 (memory on a Pi is unmeasured; about 430 MiB was seen once) | Guides now say the Pi does it on its own and the laptop is optional (this review). **Settings** quotes the laptop's time first and the Pi's as "five times longer" (`settings/semantic-options.tsx:253`); it should quote the Pi's first on a Pi. Left to whoever owns Settings. |
 | Search by meaning: `scripts/build-vectors.mjs` | Optional extra | Presented as optional in [search-by-meaning.md](../search-by-meaning.md#reading-the-library-on-a-faster-computer); copies default to a quarter of the processors (`scripts/build-vectors.mjs:50`), on the laptop. | — | None. |
 | Answers and Chat: a model server | Works, unmeasured | No model has been timed on a Pi; [which-model.md](../which-model.md) and its screen say so (`chat/which-model-page.tsx:31`) and name `lfm3:1.7b` (1.7 GB) for a 4 GB Pi 5. | M3 | None until measured. |
-| Routes (Outpost's own main roads) | Works on a Pi | Great Britain: 168 s, 367 MB at most, 47 MB written; routes in 0.08–0.18 s. One file read whole to load the network (`roads/network-file.ts:121`), 30 MB for Great Britain. | M4 for France | Guides said "unmeasured" or "minutes"; now quote the measurement (this review). |
-| Routes for France or joined countries | Risky | 852 MB at most for France on a Mac (from source, 266 MB of it the idle process) ([road-routes.md](road-routes.md#measured)), against Outpost's 1 GB cap when the memory cgroup is on. The "import" queue runs one at a time (`core/jobs.ts:157`), so it is not doubled by another read. | M4 | If it fails with the cap on: say so before the build on a computer with the cap, or raise `OUTPOST_MEMORY_LIMIT` in the Pi guide. |
+| Routes (Outpost's own main roads) | Works on a Pi | Great Britain: 168 s, 367 MB at most, 47 MB written; routes in 0.08–0.18 s. One file read whole to load the network (`roads/network-file.ts:121`), 30 MB for Great Britain. France, 21 Dec with the 1 GB cap on: built in 6 min 39 s, 65 MB (M4). | M4 (done) | Guides said "unmeasured" or "minutes"; now quote the measurement (this review). |
+| Routes for France or joined countries | Works on a Pi (France, 8 GB, cap on); little room once joined | Measured 21 Dec on a Pi 5 with the 1 GB cap on (M4): France built in 6 min 39 s with no out-of-memory count; the process's own memory reached 554 MB while building and 799 MB as the two networks were joined. With Great Britain and France both loaded after a route, Outpost sat at 892 MiB of its 1 GiB (`docker stats`) for as long as watched, and that memory is given back only after 30 idle minutes (`roads/service.ts:49`). A Mac needed 852 MB ([road-routes.md](road-routes.md#measured)). The "import" queue runs one at a time (`core/jobs.ts:157`), so it is not doubled by another read. A third country, or a heavy job started while the networks are loaded, is untried. | M4 (done) | Give the networks back sooner when memory is short, or say in the Pi guide to raise `OUTPOST_MEMORY_LIMIT` for more than two countries. |
 | Walking and cycling (Valhalla) for Great Britain or the UK | Works on a Pi | 56 and 91 minutes, 2.3 GB of memory, 8 GB free while building, 53 GB written; the screen says all of it before the button (`streets/tiles.ts:45-105`); the service stops a build below 800 MB available (`docker/valhalla/outpost-valhalla.sh:40,138`); two threads by default. | M5 (in Compose, and on a NAS work folder) | None. |
 | Walking and cycling for France or joined countries | Risky, said so | Not built on a Pi; past Great Britain's size the screen says the figures are guesses and to expect several hours (`streets/tiles.ts:96-98`). Under 6 GB of memory a large area gets a warning (`streets/tiles.ts:100`). Compose caps the service at 3 GB when the cgroup is on; the Pi build's processes reached 7.5 GB resident, mostly mapped files. | M5, M6 | None until measured. |
 | `deploy/valhalla/build-tiles.sh` | Optional extra | [street-routes-measurements.md](street-routes-measurements.md) and [deployment.md](../deployment.md#street-routes) build on the Pi; the script is "build on any computer with Docker, optional". | — | None. |
 | Reachable from here | Works on a Pi (to 1 hour by car); unmeasured beyond | An hour's drive over Great Britain's streets took about 5 s; 15 to 60 min over main roads 59–349 ms. 2 hours' drive and walks over terrain are untimed; [map-getting-around.md](../map-getting-around.md) had "tens of seconds" and "about ten" with nothing behind them. | M7 | Guide now says what was measured and what was not (this review). |
-| OCR (scanned PDFs and pictures) | Works, unmeasured | One worker with a 1 GB heap (`ocr/host.ts:22`); pages up to 12 MP, sources up to 40 MP, 1,000 pages, PDFs up to 512 MB (`ocr/types.ts`). Since 28 Nov the PDF is read in 64 KB pieces as each page asks for them, through PDF.js's range transport (`core/pdf-source.ts`); drawing every page still reads most of a scan, held until the end, so each PDF also takes its size from a 512 MB budget it shares with text extraction and waits for room, saying so (`documents/pdf-budget.ts`). OCR is a heavy job for the memory check (see the last rows). OCR speed on a Pi is unmeasured ([testing-status.md](../testing-status.md)). | M8 | Done in code (jk7k); measure M8. |
-| Reading documents (text extraction) | Works, unmeasured (bounded) | Workers with a 1 GB heap each (`documents/extract-host.ts:17`). Since 28 Nov a PDF is read in pieces as its pages need them (`core/pdf-source.ts`): a scan's pictures are not read at all for its text. The PDFs being read at once, here and by OCR, hold at most 512 MB between them by their sizes; one that would go past waits, with "Waiting for memory" on its task (`documents/pdf-budget.ts`). **Documents processed at once** defaults to 1 on every computer (`settings/service.ts:25`) and goes to 8; at more than 1 the budget and the memory check still apply. | M8 | Done in code (jk7k); measure M8. |
+| OCR (scanned PDFs and pictures) | Works on a Pi (one 200-page scan) | One worker with a 1 GB heap (`ocr/host.ts:22`); pages up to 12 MP, sources up to 40 MP, 1,000 pages, PDFs up to 512 MB (`ocr/types.ts`). Since 28 Nov the PDF is read in 64 KB pieces as each page asks for them, through PDF.js's range transport (`core/pdf-source.ts`); drawing every page still reads most of a scan, held until the end, so each PDF also takes its size from a 512 MB budget it shares with text extraction and waits for room, saying so (`documents/pdf-budget.ts`). OCR is a heavy job for the memory check (see the last rows). Measured 21 Dec on a Pi 5 with the cap on (M8): 7.1 s a page for 200 pages at 200 dpi, the process's own memory 626 MB at most, no out-of-memory count. | M8 (done for one scan) | Done in code (jk7k). |
+| Reading documents (text extraction) | Works on a Pi (one large PDF at a time); several at once unmeasured | Workers with a 1 GB heap each (`documents/extract-host.ts:17`). Since 28 Nov a PDF is read in pieces as its pages need them (`core/pdf-source.ts`): a scan's pictures are not read at all for its text. The PDFs being read at once, here and by OCR, hold at most 512 MB between them by their sizes; one that would go past waits, with "Waiting for memory" on its task (`documents/pdf-budget.ts`). **Documents processed at once** defaults to 1 on every computer (`settings/service.ts:25`) and goes to 8; at more than 1 the budget and the memory check still apply. Measured 21 Dec on a Pi 5 with the cap on (M8): a 367 MB PDF of 1,500 pages read in 10.6 s, the process's own memory 643 MB at most. | M8 (done for one PDF; four at once not run) | Done in code (jk7k); measure four at once. |
 | Downloads | Works, unmeasured (bounded) | Default 2 at once, up to 8 (`settings/service.ts:16`); checksums streamed in 1 MB pieces (`core/hashing.ts`); 16 file threads so a stalled NAS does not stop the map (`core/threadpool.ts:13`). | — | None. |
-| Map data: country files, nearby places, reference layers | Works, unmeasured | The PBF reader's memory grows with what matched, not with the file (`core/geo/pbf.ts:13`); Ohio took 650 MB on a Mac. [reference-layers.md](../reference-layers.md) had "a few minutes on a Raspberry Pi" with nothing behind it. A whole country's food and supplies (the United States, 12.3 GB) is untried anywhere. | M9 | Guide now says untimed (this review). |
+| Map data: country files, nearby places, reference layers | Risky: England's nearby places with every kind stop Outpost under the 1 GB cap | The PBF reader's memory grows with what matched, not with the file (`core/geo/pbf.ts:13`); Ohio took 650 MB on a Mac. [reference-layers.md](../reference-layers.md) had "a few minutes on a Raspberry Pi" with nothing behind it. A whole country's food and supplies (the United States, 12.3 GB) is untried anywhere. Measured 21 Dec on a Pi 5 with the cap on (M9): reading England (1.73 GB) with all eight kinds ended three times in Node's "JavaScript heap out of memory" at 458 to 489 MB of heap, about 80 s into pass 2 of 3 (the pass that waymarked routes and rights of way add); the kernel killed nothing. Node sizes the main process's heap from the container's limit, about half of 1 GB, and this read runs in the main process. The six usual kinds for the whole United Kingdom were read on this Pi before the cap was on. | M9 (done: fails) | The read must hold less in pass 2, or run where it has a heap of its own; until then the screen should not offer waymarked routes and rights of way for a large file on a capped computer without saying so. A source file whose reading stopped Outpost stays on the drive when its failed download is removed (only `<name>.part` is deleted, `downloads/service.ts:531`): it should go with it. |
 | OS place names for Great Britain | Works on a Pi (cgroup off) | 103 MB, 519 MB in the database; "five to ten minutes on a Pi" in [map-places.md](../map-places.md) had nothing behind it; search speed on a Pi was unmeasured. | M10 | Searches measured 18 Dec (0.02 to 0.29 s on a Pi 5); reading them in measured 20 Dec (12 min 46 s, 671 MB resident, 6.2 GB written). The guide says so. |
 | Radio range and line of sight | Works, unmeasured | About 0.6 s for a new point on a laptop (commit 1ff843c); [map-sun-and-radio.md](../map-sun-and-radio.md) and [radio.md](../radio.md) said "a second or two on a Raspberry Pi". | M11 | Measured 18 Dec: 2.3 s for a new point on a Pi 5, 0.25 s for another height; the guides say so. |
 | HF propagation: P.533 engine built on the device | Works on a Pi | Compiled by a job on the device, about 860 MB free, 25 s on a Pi 5 on a fast line ([hf-propagation.md](../hf-propagation.md)); `scripts/build-p533-engine.mjs` is the optional alternative. | — | None. |
@@ -74,10 +74,28 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
 - [ ] **M3. A model server.** `ollama pull lfm3:1.7b`, point **Chat** at it, ask the
   sixteen questions of [which-model.md](../which-model.md); record first word and whole
   reply. The same with `llama3.2:3b` on 8 GB.
-- [ ] **M4. Routes for France.** With the memory cgroup on: **Maps → Offline maps → Add a
+- [x] **M4. Routes for France.** With the memory cgroup on: **Maps → Offline maps → Add a
   place → France**, tick **Routes**, keep the source file. Record the build time on
   **Downloads and tasks**, the peak of `docker stats outpost`, and whether it finished
   under the 1 GB cap. Then plan Leatherhead to Chamonix in **Directions** and note the time.
+  *Measured 21 December 2026 on a Pi 5 (8 GB, an SD card), the memory cgroup on for the
+  first time (Outpost capped at 1 GB), through the API as the screen sends it, the source
+  file kept on the card. One run. Downloading France's file (5.14 GB) took 64 min at the
+  line's speed, checking it 64 s, and building the routes 6 min 39 s (224 s on a Mac): 65 MB,
+  812,168 junctions and 958,694 stretches. It finished under the cap: `oom` and `oom_kill`
+  stayed 0. The process's own memory (`anon` in the cgroup's `memory.stat`, sampled every
+  10 s) was about 200 MB while downloading, 554 MB at most while building and 799 MB in the
+  sample just after, as France was joined to the United Kingdom; `docker stats` showed
+  696 MiB at most during the build. The cgroup itself stood at the cap from the ninth minute
+  of the download, filled by the file's cache (0.83 GB of it), which the kernel took back as
+  needed (`memory.events` `max` counted to 2,486): so `memory.peak` reads 1 GiB and says
+  nothing about the process. Lowest available memory on the Pi 5,971 MB; 5.24 GB written
+  (`df`); `/api/health` answered every 10 s throughout, 1.9 s at the slowest. Leatherhead to
+  Chamonix by the Channel Tunnel: 1,075 km, 3.2 s the first time and 0.33 to 0.36 s after.
+  After that route, with both networks loaded, `docker stats` showed 892 MiB of 1 GiB while
+  idle (`anon` 732 MB), unchanged three minutes later and after France's routes were
+  removed. France's routes and source file were removed afterwards; the disk came back to
+  within 39 MB.*
 - [ ] **M5. Walking and cycling in Compose.** `./deploy/pi/install.sh --street-routes`, then
   **Add a place → United Kingdom → Walking and cycling**, once on the card and once with
   **Where it works** on a NAS connected by `nas-share.sh`. Record time, lowest available
@@ -99,13 +117,45 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   restart; about 5 s was measured before), a 2 hour drive 19.7 s, a 2 hour ride 1.6 s, a
   4 hour walk 1.4 s, an 8 hour walk 2.5 s, an 8 hour walk on the terrain 5.1 s. The server
   answered other requests in milliseconds straight after.*
-- [ ] **M8. Documents and OCR.** Add a 200-page scanned PDF and a 300 MB text PDF to the
+- [x] **M8. Documents and OCR.** Add a 200-page scanned PDF and a 300 MB text PDF to the
   library; press **Read text from the scanned pages** on the first. Record the time per
   page and the peak of `docker stats outpost`. Then set **Documents processed at once** to
   4, add ten large PDFs, and note the peak; set it back to 1.
-- [ ] **M9. Nearby places.** **Add a place → England → Nearby places** (1.72 GB), tick
+  *Measured in part 21 December 2026 on the same Pi 5 with the cap on, with two files made
+  for the test and kept on the card, **Documents processed at once** at 1 and search by
+  meaning on. One run each. The scan (200 A4 pages of made-up text as grey pictures at
+  200 dpi, 116 MB): added in 4.7 s, found to be 200 scanned pages in 0.9 s; **Read text from
+  the scanned pages** took 23 min 43 s, 7.1 s a page, and read all 200 (489,583 characters).
+  The process's own memory reached 626 MB, `docker stats` 596 MiB, `memory.peak` 924 MB with
+  the file's cache. The text PDF (1,500 pages, each with text and a picture, 367 MB, not the
+  300 MB asked): added in 14.6 s and read in 10.6 s (1.6 million characters), the process's
+  own memory 643 MB at most; the upload's cache filled the cgroup to its cap for a moment
+  (`max` counted 188) with nothing killed. Search by meaning then took in the scan's 600
+  passages in 135 s and the PDF's 1,506 in 402 s. `oom` and `oom_kill` stayed 0, the lowest
+  available memory was 6,080 MB and `/api/health` answered every 10 s. Both documents were
+  removed afterwards. Not run: ten large PDFs with **Documents processed at once** at 4.*
+- [x] **M9. Nearby places.** **Add a place → England → Nearby places** (1.72 GB), tick
   every kind. Record time and peak memory. Then Ohio, for comparison with the Mac's
   minute and 650 MB.
+  *Measured 21 December 2026 on the same Pi 5 with the cap on: it does not finish. Asked for
+  through the API as the screen sends it, with the eight kinds read from the source file
+  (hospitals; police, fire and ambulance; shelters; food and supplies; military sites;
+  nuclear facilities; waymarked routes; rights of way) and the file kept on the card.
+  Downloading England's file (1.73 GB) took 50 min at the line's speed and checking it
+  22 s. The read's first pass took 3 min 25 s and found about 41,600 places; about 80 s into
+  "pass 2 of 3" Outpost stopped with "FATAL ERROR: CALL_AND_RETRY_LAST Allocation failed -
+  JavaScript heap out of memory", the heap at 489 MB. Docker started it again, the download
+  said "Resuming after restart", and the same happened twice more at the same point (heap
+  458 MB each time), at 11:42, 11:48 and 11:54; then the download failed with "Outpost
+  stopped while this was running, 3 times, so it was not started again. Resume it to try
+  again." Each stop left `/api/health` unanswered for about 15 s. The kernel killed nothing
+  (`oom_kill` 0): the limit met is Node's own heap, which it sizes from the container's
+  1 GB. The process's own memory was 680 to 725 MB at each stop. The first try began with
+  the road networks of M4 still loaded (613 MB); the other two began from a fresh start and
+  failed alike. Nothing was read in: the United Kingdom's own set kept its 89,326 places.
+  Removing the failed download left England's whole file on the card with no record of it
+  (only a `.part` file is deleted); it was deleted by hand. Population density (WorldPop,
+  its own download) and Ohio were not run.*
 - [x] **M10. OS place names.** Add Great Britain's OS place names under **Offline maps**: record the
   time to read them, then the time of ten searches on the map ("SY23 3", "Box Hill",
   "Afon Rheidol").
@@ -136,6 +186,7 @@ Write each figure where its row's Fix says, and in [testing-status.md](../testin
   '%{time_total}\n' http://localhost:8080/api/health; done`).
 - [ ] **M14. Writes to the card.** Before and after M4, M8 and M9: `cat
   /sys/block/mmcblk0/stat` (the seventh field is sectors written, 512 bytes each).
+  *Not read on 21 December 2026; M4's and M8's entries give `df` before and after instead.*
 - [x] **M15. A collection on the NAS.** Download **Wikipedia 100** with **Where to keep it**
   on the NAS, open five articles and search for "battery"; note the time to the first
   article and the peak of `docker stats outpost-kiwix-1`.

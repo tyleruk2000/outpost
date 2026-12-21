@@ -180,7 +180,11 @@ of what each feature does are in its own guide.
   under emulation. Its memory use on a Pi is unmeasured (about 430 MiB for the container during an
   index build on a laptop).
 - A local embedding server is tested against a stand-in only.
-- OCR speed on a Pi is unmeasured; JBIG2 scans are untried.
+- OCR was timed on one Raspberry Pi 5 (8 GB, Outpost capped at 1 GB) on 21 December 2026: 7.1 s a page
+  for a 200-page scan made for the test (A4 at 200 dpi), the process's own memory 626 MB at most; a
+  367 MB PDF of 1,500 pages was read for its text in 10.6 s
+  ([pi-only-review.md](development/pi-only-review.md), M8). One run each; real scans, several large
+  PDFs at once and a 4 GB board are untried; JBIG2 scans are untried.
 
 ### Answers and Chat
 
@@ -279,7 +283,10 @@ of what each feature does are in its own guide.
 
 - **Directions**: routes built and planned from real Geofabrik source files (Great Britain,
   France and smaller ones) on a Mac; on one Raspberry Pi 5, Great Britain's routes built in 168 s (367 MB at
-  most, [street-routes-measurements.md](development/street-routes-measurements.md)); France's is unmeasured on a Pi. Routes
+  most, [street-routes-measurements.md](development/street-routes-measurements.md)), and on 21 December 2026, with Outpost
+  capped at 1 GB, France's in 6 min 39 s after a 64 min download, Leatherhead to Chamonix planned in 3.2 s
+  the first time and about 0.35 s after; with both countries loaded Outpost stood at 892 MiB of its 1 GiB
+  ([pi-only-review.md](development/pi-only-review.md), M4). A third country on a Pi is untried. Routes
   through Germany and Austria (downloaded by Land) untried. The printed route card not printed or
   followed on a drive; directions compared with one person's own written route only.
 - **Walking and cycling**: built on one Raspberry Pi 5 (8 GB, SD card) for Kent, Greater London and
@@ -395,6 +402,12 @@ of what each feature does are in its own guide.
   Agency and Geofabrik region downloads only against stand-ins. No whole state or country source file has
   been downloaded for layers (large-file figures are Monaco's file repeated to Ohio's size). Flood zones have no
   browser test; a first world view on a Pi is unmeasured (about a second on a laptop).
+  On one Raspberry Pi 5 with Outpost capped at 1 GB (21 December 2026), England's nearby places with all
+  eight kinds read from its source file (1.73 GB) did not finish: Outpost stopped three times with
+  Node's "JavaScript heap out of memory" in the read's second pass of three, and the download then failed
+  saying so; removing it left the source file on the card
+  ([pi-only-review.md](development/pi-only-review.md), M9). The six usual kinds alone under the cap, and
+  Ohio, were not run.
 - **Nuclear preparedness**: effect colours over imagery measured against three ground tones; PDF maps
   over a real region not measured for size or time.
 - **Emergency plans**: `tel:` links, adding **Use now** to the Home Screen and the type at arm's length,
