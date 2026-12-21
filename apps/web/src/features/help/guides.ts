@@ -734,7 +734,8 @@ export const GUIDES: Guide[] = [
     slug: "by-hand-checks",
     file: "development/by-hand-checks.md",
     group: "developers",
-    about: "What only a person can try: on the Raspberry Pi, a phone, a printer, a USB drive, and pages an automated reader could not open.",
+    about:
+      "What only a person can try: on the Raspberry Pi, a phone, a printer, a USB drive, and pages an automated reader could not open.",
   },
 ];
 
