@@ -7,10 +7,17 @@
 import { celnavOverlay } from "@/features/celestial-navigation/map-overlay";
 import { heardOverlay } from "@/features/heard/map-overlay";
 import { householdsOverlay } from "@/features/households/map-overlay";
+import { nuclearOverlay } from "@/features/nuclear/map-overlay";
 import { satellitesOverlay } from "@/features/satellites/map-overlay";
 import type { AnyMapOverlay } from "./overlay-entry";
 
-export const MAP_OVERLAYS = [celnavOverlay, heardOverlay, satellitesOverlay, householdsOverlay] as const satisfies readonly AnyMapOverlay[];
+export const MAP_OVERLAYS = [
+  nuclearOverlay,
+  celnavOverlay,
+  heardOverlay,
+  satellitesOverlay,
+  householdsOverlay,
+] as const satisfies readonly AnyMapOverlay[];
 
 /** The name of every source a listed overlay fills: `engine.setOverlay` takes these beside the map's own. */
 export type ListedOverlaySource = (typeof MAP_OVERLAYS)[number]["sources"][number]["id"];
