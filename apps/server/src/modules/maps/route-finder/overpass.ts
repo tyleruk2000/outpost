@@ -11,6 +11,7 @@
  */
 import type { Bbox } from "@outpost/shared";
 import { AppError, classifyNetworkError } from "../../../core/errors.ts";
+import { cleanText } from "../../../core/geo/clean-text.ts";
 import type { RouteSource } from "../../../core/geo/route-sources.ts";
 import { BlockedAddressError, type HttpClient, readBounded } from "../../../core/http.ts";
 import type { Point } from "./assemble.ts";
@@ -42,23 +43,6 @@ const NAME_KEYS = "^(name|name:[a-z]{2,3}|alt_name|official_name)$";
 
 /** Tag keys that are read. Everything else in an answer is passed over. */
 const KEPT_TAGS = new Set(["type", "route", "highway", "name", "alt_name", "official_name", "ref", "network", "from", "to", "m"]);
-const MAX_TAG_LENGTH = 200;
-
-/**
- * Text fit to show a person: no control characters, no characters that change the
- * direction of the text around them, runs of white space made one space, cut to length.
- */
-export function cleanText(value: unknown, max = MAX_TAG_LENGTH): string | null {
-  if (typeof value !== "string") return null;
-  const cleaned = value
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: removing control characters is the point
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, max)
-    .trim();
-  return cleaned || null;
-}
 
 /**
  * A person's search words as a pattern for the source. Letters, digits, spaces,

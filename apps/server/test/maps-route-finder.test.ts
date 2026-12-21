@@ -16,6 +16,7 @@ import {
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PROJECT_CLIENT_NAME } from "../src/core/client-name.ts";
 import { AppError } from "../src/core/errors.ts";
+import { cleanText } from "../src/core/geo/clean-text.ts";
 import { loadRouteSources, type RouteSource, routeSourcesSchema } from "../src/core/geo/route-sources.ts";
 import { createHttpClient } from "../src/core/http.ts";
 import { type AnnotationsService, createAnnotationsService } from "../src/modules/maps/annotations.ts";
@@ -25,7 +26,6 @@ import { arrangeLines, clusterLines, describeLines, joinWays, lengthOf, type Poi
 import {
   AnswerTooLarge,
   BUSY_PAUSE_MS,
-  cleanText,
   createOverpassClient,
   HANDOVER_WAIT_MS,
   namePattern,

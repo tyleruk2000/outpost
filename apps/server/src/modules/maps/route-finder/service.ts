@@ -40,6 +40,7 @@ import type { Position } from "geojson";
 import { z } from "zod";
 import type { Parsed } from "../../../core/contract.ts";
 import { AppError, badRequest } from "../../../core/errors.ts";
+import { cleanText } from "../../../core/geo/clean-text.ts";
 import { type LoadedRouteSources, type RouteSource, toSourceDto } from "../../../core/geo/route-sources.ts";
 import type { AnnotationsService } from "../annotations.ts";
 import type { ElevationSampler } from "../elevation.ts";
@@ -49,7 +50,6 @@ import { buildTrackSource, creditLine } from "./credit.ts";
 import {
   type AnswerLimits,
   AnswerTooLarge,
-  cleanText,
   namePattern,
   type OsmRelation,
   type OsmWay,
