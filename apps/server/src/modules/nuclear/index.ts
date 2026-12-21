@@ -148,6 +148,12 @@ export async function registerNuclear(app: FastifyInstance, ctx: AppContext): Pr
     },
   };
   ctx.services.nuclear = service;
+  // Scenarios saved in the simulator (the places and notes are the person's own): all go with "erase everything".
+  ctx.personal.register({
+    key: "nuclear",
+    count: () => ({ nuclearScenarios: service.count() }),
+    eraseAll: () => ({ nuclearScenarios: service.eraseAll() }),
+  });
 
   app.get("/api/nuclear/scenarios", async () => ({ scenarios: service.list() }));
 
