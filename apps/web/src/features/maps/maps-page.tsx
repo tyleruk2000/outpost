@@ -10,15 +10,12 @@
 import { isBoolean, useStoredFlag } from "@/lib/device-storage";
 import "./maps.css";
 import { ACTIVE_DOWNLOAD_STATES, homeLabel, type MarkerDto, type NearestKind, type TrackWithGeometryDto } from "@outpost/shared";
-import { Layers, PanelLeftOpen, Radar } from "lucide-react";
+import { Layers } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useHideBottomBar } from "@/components/shell-bars";
-import { Button } from "@/components/ui/button";
-import { Tooltip } from "@/components/ui/misc";
 import { useCelnavOnMap } from "@/features/celestial-navigation/on-map";
-import { CentreLines } from "@/features/compass/magnetic-glance";
 import { useDownloads } from "@/features/downloads/use-downloads";
 import type { HeardTools } from "@/features/heard/card";
 import { useHeardOnMap } from "@/features/heard/use-heard-on-map";
@@ -33,7 +30,7 @@ import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useBackStack } from "./back/use-back";
 import { LayersSheet } from "./browse/layers-sheet";
-import { LayersButton, NamedMapButton, PhoneMapButtons, WideMapButtons, WideToolsButton } from "./browse/map-buttons";
+import { NamedMapButton, PhoneMapButtons, WideMapButtons, WideToolsButton } from "./browse/map-buttons";
 import { phonePage } from "./browse/sheet-page";
 import { ToolsSheet } from "./browse/tools-sheet";
 import { useBrowse } from "./browse/use-browse";
@@ -72,15 +69,15 @@ import { locationData } from "./map/overlays";
 import { handCardOf, type Pin, restingCardOf } from "./map-cards";
 import { ContextMenu, mapTools, type Tool } from "./map-chrome";
 import { MapDialogs } from "./map-dialogs";
-import { creditsFor, MapFooter } from "./map-footer";
+import { creditsFor } from "./map-footer";
 import { MapFurniture } from "./map-furniture";
 import { DropHint, LoadNotice, MapStatusNotice } from "./map-notices";
+import { MapFoot, MapSearchBar } from "./map-slots";
 import { PhoneTasks } from "./map-tasks";
 import { useMeasure } from "./measure/use-measure";
 import { isNearestKind } from "./nearest/nearest";
 import type { OfflineIntent } from "./panels/offline";
 import type { PlaceDraft } from "./panels/places";
-import { SunGlance } from "./panels/sun-glance";
 import { usePlaceTask } from "./place/use-place-task";
 import { locatorOf } from "./radio/locator";
 import { usePointRange } from "./radio/point-range";
@@ -92,7 +89,6 @@ import { foldRecordingCard, TrackRecording, useRecordTool } from "./recording/re
 import { useResection } from "./resection/resection-card";
 import { addRoadsLink } from "./road-route/route-needs";
 import { pointName } from "./road-route/words";
-import { SearchBox } from "./search-box";
 import { DesktopPanel, type Detent, PANEL_TABS, PEEK_HEIGHT } from "./side-panel";
 import { useRemovedElsewhere } from "./task/removed-elsewhere";
 import { phoneTaskOf, pressMovesCross } from "./task/task";
@@ -1034,50 +1030,10 @@ export default function MapsPage() {
           onClear={onClear}
           search={
             inTask ? null : (
-              // On a phone the search bar ends in the Layers button, outside the field (browse/map-buttons.tsx).
-              <div className={cn("flex min-w-0 gap-[8px]", isDesktop && "contents")}>
-                <SearchBox
-                  className={cn("pointer-events-auto w-full min-w-0 md:max-w-[24rem]", !isDesktop && "flex-1")}
-                  markers={markers.data ?? []}
-                  tracks={allTracks}
-                  placesInstalled={(overview.data?.places.length ?? 0) > 0}
-                  getCenter={() => engine?.getCenter() ?? null}
-                  onChoose={chooseResult}
-                  onAddPlaceNames={() => navigate("/maps/data?names=1")}
-                  // Only where a layer is held: with none, there is nothing to find there.
-                  onFindInLayers={
-                    isDesktop || reference.installed.length === 0
-                      ? undefined
-                      : (words) => findLayers.start(words, engine?.getCenter() ?? null)
-                  }
-                  onNearest={(kind) => {
-                    setNearestKind(kind);
-                    setNearestOpen(true);
-                  }}
-                  trailing={
-                    isDesktop ? (
-                      <Button variant="ghost" size="sm" onClick={() => setNearestOpen(true)} className="shrink-0">
-                        <Radar aria-hidden /> Nearest
-                      </Button>
-                    ) : undefined
-                  }
-                  leading={
-                    isDesktop && !panel.open ? (
-                      <Tooltip label="Show places, routes and offline maps" side="bottom">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label="Show places, routes and offline maps"
-                          onClick={() => setPanel((current) => ({ ...current, open: true }))}
-                        >
-                          <PanelLeftOpen />
-                        </Button>
-                      </Tooltip>
-                    ) : undefined
-                  }
-                />
-                {isDesktop ? null : <LayersButton onPress={() => browse.setLayersAt("top")} />}
-              </div>
+              <MapSearchBar
+                {...{ isDesktop, engine, markers, allTracks, overview, reference, findLayers, browse, panel, setPanel }}
+                {...{ chooseResult, navigate, setNearestKind, setNearestOpen }}
+              />
             )
           }
           tools={
@@ -1116,35 +1072,9 @@ export default function MapsPage() {
             </>
           }
           footer={
-            // No map drawn, nothing to credit.
-            <MapFooter
-              engine={engine}
-              format={format}
-              onFormatChange={setFormat}
-              credits={engine ? credits : []}
-              // A task's sheet that leaves under 240 px of map: the credits fold to one word, clear of what the task shows.
-              tight={inTask && !side && (area.current?.clientHeight ?? 0) - taskHeight < 240}
-              heights={{ terrain: sources.data?.hasTerrain ?? false, onGetTerrain: () => openOffline({ type: "add" }) }}
-              underReadout={
-                engine && (sunLine || isDesktop) ? (
-                  <CentreLines
-                    engine={engine}
-                    sun={sunLine ? <SunGlance engine={engine} onOpen={showSun} where={isDesktop ? "At the centre" : undefined} /> : null}
-                  />
-                ) : undefined
-              }
-              // On a phone the credits always have a line of their own under the readout, never the space beside it:
-              // what the readout has room for is worked out from their height, which must not depend on the answer.
-              // While a repeater's estimated range is drawn on a phone, the coordinates of the centre step aside (they are
-              // in the Sun tab and under a long press) so that the outline has the room: at large text it was 70 px across.
-              // The same while a page to print is laid out, when the sheet is raised and the box has what map is left:
-              // with the coordinates there, the box on a phone in a browser was 55 px across, too small to take hold of.
-              className={cn(
-                "w-full",
-                !isDesktop && "flex-col flex-nowrap items-stretch",
-                // A task keeps the map for what it shows: the coordinates and the sun times step aside while it is in hand.
-                !isDesktop && (repeaters.ranging || tool === "print" || inTask) && "[&_.outpost-readout-row]:hidden",
-              )}
+            <MapFoot
+              {...{ isDesktop, engine, format, setFormat, credits, inTask, side, area, taskHeight, sources, openOffline }}
+              {...{ sunLine, showSun, repeaters, tool }}
             />
           }
         />
