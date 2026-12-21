@@ -1,4 +1,4 @@
-import type { SetClockResult } from "@outpost/shared";
+import type { SetClockRequest, SetClockResult } from "@outpost/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Clock } from "lucide-react";
 import { useState } from "react";
@@ -16,7 +16,7 @@ export const SET_CLOCK = `Set the server's clock from this ${DEVICE}`;
 export function useSetClock() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post<SetClockResult>("/api/device/clock", { deviceNow: Date.now() }),
+    mutationFn: () => api.post<SetClockResult>("/api/device/clock", { deviceNow: Date.now() } satisfies SetClockRequest),
     onSuccess: async () => {
       toast.success(`The server's clock was set from this ${DEVICE}'s.`);
       await client.invalidateQueries({ queryKey: ["device"] });
