@@ -16,7 +16,7 @@
  * - There is no documented tag for a research reactor; Wikidata is used for those.
  */
 import type { ReferenceLayerId } from "@outpost/shared";
-import { cleanText as routeCleanText } from "../../../core/geo/clean-text.ts";
+import { cleanText as routeCleanText } from "./clean-text.ts";
 import { FOOD_KEPT_TAGS, foodOverpassFilters } from "./food-tags.ts";
 
 export type OsmLayer = Extract<

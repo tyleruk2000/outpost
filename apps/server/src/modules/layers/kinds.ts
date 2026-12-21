@@ -1,7 +1,7 @@
 /** What each stored `kind` is called on screen. Kinds are the sources' own codes; these are their names. */
 import { ownValue } from "@outpost/shared";
-import { foodKindLabel } from "./adapters/food-tags.ts";
-import { osmKindLabel } from "./adapters/osm-tags.ts";
+import { foodKindLabel } from "../../core/geo/food-tags.ts";
+import { osmKindLabel } from "../../core/geo/osm-tags.ts";
 
 const LABELS: Record<string, string> = {
   large_airport: "Large airport",

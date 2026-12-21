@@ -15,8 +15,8 @@
 import type { AirportFrequenciesDto, AirportFrequencyDto } from "@outpost/shared";
 import { parse } from "csv-parse/sync";
 import { messageOf } from "../../../core/errors.ts";
+import { cleanText } from "../../../core/geo/osm-tags.ts";
 import { type HttpClient, readBounded } from "../../../core/http.ts";
-import { cleanText } from "./osm-tags.ts";
 
 export const FREQUENCIES_FILE = "airport-frequencies.csv";
 /** The file's size, uncompressed, when it was fetched on 17 November 2026 (30,397 rows). */

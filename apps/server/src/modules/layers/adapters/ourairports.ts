@@ -7,13 +7,13 @@
  */
 import type { Bbox } from "@outpost/shared";
 import { boxOfCountries } from "../../../core/geo/countries.ts";
+import { cleanText } from "../../../core/geo/osm-tags.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { checkDegrees } from "../crs.ts";
 import { PROVIDERS } from "../providers.ts";
 import type { AdapterDeps, ReferenceAdapter } from "../types.ts";
 import { csvRecords } from "./csv.ts";
 import { headSize } from "./http.ts";
-import { cleanText } from "./osm-tags.ts";
 import {
   FREQUENCIES_FILE,
   FREQUENCIES_KNOWN_BYTES,

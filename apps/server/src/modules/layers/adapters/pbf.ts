@@ -20,10 +20,10 @@ import fs from "node:fs";
 import zlib from "node:zlib";
 import type { Bbox } from "@outpost/shared";
 import { assertMayOpen } from "../../../core/fs-safe.ts";
+import { classifyFood } from "../../../core/geo/food-tags.ts";
+import { classifyOsm, type OsmLayer } from "../../../core/geo/osm-tags.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
-import { classifyFood } from "./food-tags.ts";
 import type { OsmObject } from "./osm-read.ts";
-import { classifyOsm, type OsmLayer } from "./osm-tags.ts";
 
 const MAX_BLOB_HEADER = 64 * 1024;
 const MAX_BLOB = 32 * 1024 * 1024;

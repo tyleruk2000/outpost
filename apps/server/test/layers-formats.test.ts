@@ -7,8 +7,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { classifyOsm } from "../src/core/geo/osm-tags.ts";
 import { csvRecords } from "../src/modules/layers/adapters/csv.ts";
-import { classifyOsm } from "../src/modules/layers/adapters/osm-tags.ts";
 import { readPbf, wantedForLayers } from "../src/modules/layers/adapters/pbf.ts";
 import {
   britishNationalGrid,

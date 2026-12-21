@@ -1,8 +1,8 @@
 /** Turning OpenStreetMap objects, however they were read, into reference features. */
 import type { Bbox } from "@outpost/shared";
+import { classifyFood } from "../../../core/geo/food-tags.ts";
+import { classifyOsm, cleanText, keptTags, type OsmLayer, osmName, routeWords } from "../../../core/geo/osm-tags.ts";
 import type { FeatureSink, GeoJsonGeometry, NewFeature } from "../types.ts";
-import { classifyFood } from "./food-tags.ts";
-import { classifyOsm, cleanText, keptTags, type OsmLayer, osmName, routeWords } from "./osm-tags.ts";
 
 export interface OsmObject {
   type: "node" | "way" | "relation";

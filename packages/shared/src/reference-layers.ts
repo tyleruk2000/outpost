@@ -208,7 +208,7 @@ export const FLOOD_ZONE_WORDS = {
 /**
  * The kinds of place in the food and supplies layer, in the order the legend and the
  * nearest list give them. Each is a kind a household would look for; the tags or the
- * Agency's business types each is made from are in the server (`adapters/food-tags.ts`).
+ * Agency's business types each is made from are in the server (`core/geo/food-tags.ts`).
  */
 export const FOOD_KINDS = [
   { kind: "food:supermarket", label: "Supermarket" },

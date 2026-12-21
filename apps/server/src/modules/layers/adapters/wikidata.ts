@@ -17,6 +17,7 @@ import { PROJECT_CLIENT_NAME } from "../../../core/client-name.ts";
 import { AppError } from "../../../core/errors.ts";
 import { assertMayOpen } from "../../../core/fs-safe.ts";
 import { boxOfCountries } from "../../../core/geo/countries.ts";
+import { cleanText } from "../../../core/geo/osm-tags.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { checkDegrees } from "../crs.ts";
 import { PROVIDERS } from "../providers.ts";
@@ -24,7 +25,6 @@ import type { QuerySpec } from "../query-fetcher.ts";
 import { QUERY_FETCHER } from "../query-fetcher.ts";
 import type { AdapterDeps, ReferenceAdapter } from "../types.ts";
 import { fetchText } from "./http.ts";
-import { cleanText } from "./osm-tags.ts";
 
 export const WIKIDATA_SPARQL = "https://query.wikidata.org/sparql";
 

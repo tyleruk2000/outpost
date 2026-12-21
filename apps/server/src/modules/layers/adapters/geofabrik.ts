@@ -20,6 +20,7 @@ import { databaseAllowance } from "@outpost/shared";
 import { AppError } from "../../../core/errors.ts";
 import { assertMayOpen } from "../../../core/fs-safe.ts";
 import { countryOf } from "../../../core/geo/countries.ts";
+import { EXTRACT_LAYERS, OSM_LAYERS, type OsmLayer } from "../../../core/geo/osm-tags.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { PROVIDERS } from "../providers.ts";
 import type { AdapterDeps, EstimatedItem, ReferenceAdapter } from "../types.ts";
@@ -27,7 +28,6 @@ import { resolveGeofabrikFile } from "./geofabrik-file.ts";
 import { GEOFABRIK_BASE, INDEX_PATH, type RegionIndex } from "./geofabrik-regions.ts";
 import { fetchText } from "./http.ts";
 import { addOsm } from "./osm-read.ts";
-import { EXTRACT_LAYERS, OSM_LAYERS, type OsmLayer } from "./osm-tags.ts";
 import { readPbf, wantedFor } from "./pbf.ts";
 
 const provider = PROVIDERS.find((entry) => entry.id === "osm-extract")!;

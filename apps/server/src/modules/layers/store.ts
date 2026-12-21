@@ -36,7 +36,7 @@ import { FOOD_KINDS, haversineMeters, initialBearingDeg, LINE_LAYER_ZOOM, LINE_L
 import type { Statement } from "better-sqlite3";
 import type { AppContext } from "../../core/context.ts";
 import { yieldToEventLoop } from "../../core/event-loop.ts";
-import { classifyFood, foodFacts, foodKindSql, SAME_SHOP_POSTCODE_METRES, sameShop } from "./adapters/food-tags.ts";
+import { classifyFood, foodFacts, foodKindSql, SAME_SHOP_POSTCODE_METRES, sameShop } from "../../core/geo/food-tags.ts";
 import { splitFrequencies } from "./adapters/ourairports-frequencies.ts";
 import { kindLabel } from "./kinds.ts";
 import { countLayers, nameLayers } from "./summary.ts";
@@ -605,7 +605,7 @@ export function createReferenceStore(ctx: AppContext, providerName: (id: string)
         original = (linksTo.get(row.sourceId, row.id) as { id: number } | undefined)?.id;
       }
       if (original === undefined && row.layer === "food" && row.lat !== null && row.lon !== null && row.name) {
-        // A shop in two sources: its own, stricter test (food-tags.ts), as shops of one chain stand close together.
+        // A shop in two sources: its own, stricter test (core/geo/food-tags.ts), as shops of one chain stand close together.
         const dLat = SAME_SHOP_POSTCODE_METRES / 111_000;
         const dLon = dLat / Math.max(0.05, Math.cos((row.lat * Math.PI) / 180));
         const props = JSON.parse(row.props) as Record<string, string>;

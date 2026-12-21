@@ -18,6 +18,7 @@ import type { FeatureProvenance, HistoricalRecordType, ReferenceLayerId } from "
 import { HISTORICAL_RECORD_TYPES, REFERENCE_LAYERS } from "@outpost/shared";
 import type { AppContext } from "../../../core/context.ts";
 import { COUNTRIES, countryOf } from "../../../core/geo/countries.ts";
+import { cleanText } from "../../../core/geo/osm-tags.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { readSpreadsheetNumber } from "../../../core/spreadsheet-number.ts";
 import { type Crs, CrsError, crsFromName, toWgs84 } from "../crs.ts";
@@ -25,7 +26,6 @@ import { PROVIDERS } from "../providers.ts";
 import type { FeatureSink, ReadContext, ReadResult } from "../types.ts";
 import { csvRecords } from "./csv.ts";
 import { readGeoJsonFile, textProp } from "./geojson.ts";
-import { cleanText } from "./osm-tags.ts";
 
 export const provider = PROVIDERS.find((entry) => entry.id === "import")!;
 

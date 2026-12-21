@@ -14,6 +14,7 @@ import { PROJECT_CLIENT_NAME } from "../../../core/client-name.ts";
 import { AppError } from "../../../core/errors.ts";
 import { assertMayOpen } from "../../../core/fs-safe.ts";
 import { countryOf } from "../../../core/geo/countries.ts";
+import { OSM_LAYERS, type OsmLayer, OVERPASS_LAYERS, overpassFilters } from "../../../core/geo/osm-tags.ts";
 import { loadRouteSources, type RouteSource } from "../../../core/geo/route-sources.ts";
 import type { HttpClient } from "../../../core/http.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
@@ -21,7 +22,6 @@ import { PROVIDERS } from "../providers.ts";
 import { QUERY_FETCHER, type QuerySpec } from "../query-fetcher.ts";
 import type { AdapterDeps, ReferenceAdapter } from "../types.ts";
 import { addOsm } from "./osm-read.ts";
-import { OSM_LAYERS, type OsmLayer, OVERPASS_LAYERS, overpassFilters } from "./osm-tags.ts";
 
 /** Servers not asked for reference layers, and why. */
 export const EXCLUDED_SOURCES: Record<string, string> = {

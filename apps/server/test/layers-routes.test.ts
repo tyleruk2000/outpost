@@ -7,8 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ReferenceFeatureDetail, ReferenceOverlayResponse } from "@outpost/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { classifyOsm, routeWords } from "../src/core/geo/osm-tags.ts";
 import { osmFeature } from "../src/modules/layers/adapters/osm-read.ts";
-import { classifyOsm, routeWords } from "../src/modules/layers/adapters/osm-tags.ts";
 import { buildPbf } from "./fixtures/layers/builders.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 

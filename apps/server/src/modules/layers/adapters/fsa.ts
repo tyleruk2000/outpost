@@ -20,14 +20,14 @@ import fs from "node:fs";
 import type { Bbox } from "@outpost/shared";
 import { AppError, badRequest } from "../../../core/errors.ts";
 import { assertMayOpen } from "../../../core/fs-safe.ts";
+import { FSA_BUSINESS_TYPES } from "../../../core/geo/food-tags.ts";
+import { cleanText } from "../../../core/geo/osm-tags.ts";
 import { USER_AGENT } from "../../../core/http.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { PROVIDERS } from "../providers.ts";
 import { QUERY_FETCHER, type QuerySpec } from "../query-fetcher.ts";
 import type { AdapterDeps, ReferenceAdapter } from "../types.ts";
-import { FSA_BUSINESS_TYPES } from "./food-tags.ts";
 import { fetchText } from "./http.ts";
-import { cleanText } from "./osm-tags.ts";
 import { foodAreaRefusal } from "./overpass.ts";
 
 export const FSA_API_URL = "https://api.ratings.food.gov.uk";

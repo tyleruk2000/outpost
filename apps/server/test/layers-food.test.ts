@@ -18,7 +18,7 @@ import type {
   ReferencePackDto,
 } from "@outpost/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { classifyFood, foodFacts, sameShop, sameShopName } from "../src/modules/layers/adapters/food-tags.ts";
+import { classifyFood, foodFacts, sameShop, sameShopName } from "../src/core/geo/food-tags.ts";
 import { circleAround } from "../src/modules/layers/adapters/fsa.ts";
 import type { ReferenceMeta } from "../src/modules/layers/types.ts";
 import { createFsaStandIn, KESWICK_BOX, OVERPASS_FOOD_ANSWER } from "./fixtures/layers/food-stand-in.ts";
