@@ -11,6 +11,7 @@ import {
   type NoteVersionDetail,
   type NoteVersionItem,
   type NoteVersionsResponse,
+  type RestoreNoteVersionBody,
 } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LockKeyhole } from "lucide-react";
@@ -144,8 +145,8 @@ export function NoteVersionsScreen({ id }: { id: string }) {
   });
 
   const restore = useMutation({
-    mutationFn: (versionId: string) =>
-      api.post<NoteSaveResponse>(`/api/notes/${id}/versions/${versionId}/restore`, { baseUpdatedAt: note.data?.note.updatedAt }),
+    mutationFn: ({ versionId, ...body }: RestoreNoteVersionBody & { versionId: string }) =>
+      api.post<NoteSaveResponse>(`/api/notes/${id}/versions/${versionId}/restore`, body satisfies RestoreNoteVersionBody),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: noteKeys.detail(id) });
       toast.success("Restored. What the page said before is kept as an earlier version.");
@@ -232,7 +233,11 @@ export function NoteVersionsScreen({ id }: { id: string }) {
         <div className="min-w-0">
           {selected ? (
             <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-              <Button variant="primary" onClick={() => restore.mutate(selected.id)} loading={restore.isPending}>
+              <Button
+                variant="primary"
+                onClick={() => restore.mutate({ versionId: selected.id, baseUpdatedAt: note.data.note.updatedAt })}
+                loading={restore.isPending}
+              >
                 Restore this version
               </Button>
               <p className="text-small text-ink-muted">It becomes the newest; what the page says now is kept.</p>

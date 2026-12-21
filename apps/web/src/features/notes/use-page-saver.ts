@@ -3,7 +3,7 @@
  * cache, the draft kept in this tab, and the moments a save must not wait (the tab
  * being hidden or closed, the connection coming back).
  */
-import type { NoteConflictDetails, NoteDoc, NoteResponse, NoteSaveResult, UpdateNoteBody } from "@outpost/shared";
+import type { NoteConflictDetails, NoteDoc, NoteResponse, NoteSaveResponse, UpdateNoteBody } from "@outpost/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { ApiError, api, errorMessage } from "@/lib/api";
@@ -85,7 +85,7 @@ export const draftIsBehind = (draft: PageDraft, savedUpdatedAt: number): boolean
  * for that is sent the ordinary way; if the browser cuts it off, the draft is what remains.
  */
 const saveWhileUnloading = (noteId: string, body: UpdateNoteBody) =>
-  api.patch<{ note: NoteSaveResult }>(`/api/notes/${noteId}`, body, { keepalive: true }).then((data) => data.note);
+  api.patch<NoteSaveResponse>(`/api/notes/${noteId}`, body, { keepalive: true }).then((data) => data.note);
 
 const isConflict = (details: unknown): details is NoteConflictDetails =>
   typeof details === "object" && details !== null && typeof (details as Partial<NoteConflictDetails>).current?.updatedAt === "number";

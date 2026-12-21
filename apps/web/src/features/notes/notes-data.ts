@@ -6,6 +6,7 @@
 import type {
   AttachmentResponse,
   CreateNoteBody,
+  DuplicateNoteBody,
   MoveNoteBody,
   NoteDeletedResponse,
   NoteListResponse,
@@ -250,7 +251,9 @@ export function useNoteActions(): NoteActions {
 
       async duplicate(page) {
         try {
-          const { note } = await api.post<NoteResponse>(`/api/notes/${page.id}/duplicate`, { withChildren: true });
+          const { note } = await api.post<NoteResponse>(`/api/notes/${page.id}/duplicate`, {
+            withChildren: true,
+          } satisfies DuplicateNoteBody);
           await refresh();
           navigate(`/notes/${note.id}`);
         } catch (error) {
