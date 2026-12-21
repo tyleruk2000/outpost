@@ -7,11 +7,21 @@
  * GPX tracks. The browser draws the map with MapLibre against the endpoints here and
  * never needs the network.
  */
-import { MARKER_COLORS, type MapDataResponse, type MapOverview, type MarkerColor, RECORDING_ID_PATTERN } from "@outpost/shared";
+import {
+  MARKER_COLORS,
+  type MapDataResponse,
+  type MapOverview,
+  type MarkerColor,
+  type MarkerInput,
+  type MarkerResponse,
+  RECORDING_ID_PATTERN,
+  type RecordingSaveResponse,
+} from "@outpost/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
@@ -438,12 +448,13 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
     return { markers: annotations.listMarkers() };
   });
 
-  app.post("/api/maps/markers", async (request) => {
+  app.post("/api/maps/markers", async (request): Promise<MarkerResponse> => {
     return { marker: annotations.createMarker(markerCreateSchema.parse(request.body)) };
   });
 
-  app.patch<IdParams>("/api/maps/markers/:id", async (request) => {
-    return { marker: annotations.updateMarker(request.params.id, markerPatchSchema.parse(request.body)) };
+  app.patch<IdParams>("/api/maps/markers/:id", async (request): Promise<MarkerResponse> => {
+    const patch: Parsed<typeof markerPatchSchema, Partial<MarkerInput>> = markerPatchSchema.parse(request.body);
+    return { marker: annotations.updateMarker(request.params.id, patch) };
   });
 
   app.delete<IdParams>("/api/maps/markers/:id", async (request) => {
@@ -533,7 +544,7 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
 
   // A track recorded on the map as its maker walked. The device builds the GPX and names
   // the recording; it is read with the same reader, and the same limits, as an import.
-  app.put<IdParams>("/api/maps/recordings/:id", async (request) => {
+  app.put<IdParams>("/api/maps/recordings/:id", async (request): Promise<RecordingSaveResponse> => {
     const id = z.string().regex(RECORDING_ID_PATTERN, "That is not the id of a recording.").parse(request.params.id);
     const { source, fields } = await receiveGpx(request);
     const options = z

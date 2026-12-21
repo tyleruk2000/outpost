@@ -5,7 +5,7 @@
  * There is one recorder for the whole app, not one for the Maps screen, so that
  * looking something up in the library half-way up a hill does not end the recording.
  */
-import type { TrackDto } from "@outpost/shared";
+import type { RecordingSaveResponse } from "@outpost/shared";
 import { useSyncExternalStore } from "react";
 import { ApiError, api } from "@/lib/api";
 import { Recorder, type RecorderEnv, type RecorderSnapshot, SendFailure } from "./recorder";
@@ -70,7 +70,7 @@ function browserEnv(): RecorderEnv {
       form.append("color", color);
       form.append("file", new Blob([gpx], { type: "application/gpx+xml" }), "recording.gpx");
       try {
-        return (await api.put<{ track: TrackDto }>(`/api/maps/recordings/${id}`, form)).track;
+        return (await api.put<RecordingSaveResponse>(`/api/maps/recordings/${id}`, form)).track;
       } catch (error) {
         throw failureOf(error);
       }

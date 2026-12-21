@@ -4,6 +4,7 @@
  * `roads.changed` event refreshes.
  */
 import type {
+  RoadCoverageRequest,
   RoadCoverageResponse,
   RoadCrossingsResponse,
   RoadDistanceUnit,
@@ -58,7 +59,9 @@ export function useRoadCoverage(points: ReadonlyArray<{ lat: number; lon: number
   return useQuery({
     queryKey: roadsKeys.coverage(key),
     queryFn: () =>
-      api.post<RoadCoverageResponse>("/api/roads/coverage", { points: points.map((point) => ({ lat: point.lat, lon: point.lon })) }),
+      api.post<RoadCoverageResponse>("/api/roads/coverage", {
+        points: points.map((point) => ({ lat: point.lat, lon: point.lon })),
+      } satisfies RoadCoverageRequest),
     enabled: points.length > 0,
     refetchInterval: (query) => (query.state.data?.countries.some((country) => country.state === "downloading") ? 2_000 : false),
   });

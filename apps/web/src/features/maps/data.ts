@@ -9,10 +9,13 @@ import type {
   MapSources,
   MarkerColor,
   MarkerDto,
-  MarkerIcon,
+  MarkerInput,
+  MarkerResponse,
   PlaceSearchResponse,
   PlacesDataset,
+  RouteCreateRequest,
   RoutePoint,
+  RoutePointsRequest,
   RouteSaveResponse,
   TrackDto,
   TrackImportResponse,
@@ -94,21 +97,20 @@ export function usePlaceSearch(query: string, near: { lat: number; lon: number }
   });
 }
 
-export interface MarkerInput {
-  name: string;
-  note: string;
-  lat: number;
-  lon: number;
-  color: MarkerColor;
-  icon: MarkerIcon;
-  isFavorite: boolean;
-}
+/** A place to save: a new one whole, or any part of one that is kept already (with its `id`). */
+export type SaveMarkerInput = (MarkerInput & { id?: undefined }) | (Partial<MarkerInput> & { id: string });
 
 export function useSaveMarker() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...input }: Partial<MarkerInput> & { id?: string }) =>
-      id ? api.patch<{ marker: MarkerDto }>(`/api/maps/markers/${id}`, input) : api.post<{ marker: MarkerDto }>("/api/maps/markers", input),
+    mutationFn: (input: SaveMarkerInput) => {
+      if (input.id === undefined) {
+        const { id: _none, ...place } = input;
+        return api.post<MarkerResponse>("/api/maps/markers", place satisfies MarkerInput);
+      }
+      const { id, ...patch } = input;
+      return api.patch<MarkerResponse>(`/api/maps/markers/${id}`, patch satisfies Partial<MarkerInput>);
+    },
     onSuccess: ({ marker }) => {
       client.setQueryData<{ markers: MarkerDto[] }>(mapsKeys.markers, (current) =>
         current
@@ -176,8 +178,8 @@ export function useSaveRoute() {
   return useMutation({
     mutationFn: ({ id, name, color, points }: SaveRouteInput) =>
       id
-        ? api.put<RouteSaveResponse>(`/api/maps/tracks/${id}/points`, { points })
-        : api.post<RouteSaveResponse>("/api/maps/tracks", { name, color, points }),
+        ? api.put<RouteSaveResponse>(`/api/maps/tracks/${id}/points`, { points } satisfies RoutePointsRequest)
+        : api.post<RouteSaveResponse>("/api/maps/tracks", { name, color, points } satisfies RouteCreateRequest),
     onSuccess: ({ track }) => {
       client.setQueryData<{ tracks: TrackDto[] }>(mapsKeys.tracks, (current) =>
         current

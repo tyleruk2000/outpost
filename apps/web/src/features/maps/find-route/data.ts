@@ -1,9 +1,9 @@
 /** Data hooks for finding a route. Keys start with "maps" like the rest of the screen's. */
 import type {
-  FoundRouteRef,
   MarkerColor,
   RouteAddRequest,
   RoutePreview,
+  RoutePreviewRequest,
   RouteSaveResponse,
   RouteSearchRequest,
   RouteSearchResponse,
@@ -46,7 +46,7 @@ function useAsk<Input, Output>(path: string) {
 }
 
 export const useRouteSearch = () => useAsk<RouteSearchRequest, RouteSearchResponse>("/api/maps/route-search");
-export const useRoutePreview = () => useAsk<{ sourceId?: string; ref: FoundRouteRef }, RoutePreview>("/api/maps/route-search/preview");
+export const useRoutePreview = () => useAsk<RoutePreviewRequest, RoutePreview>("/api/maps/route-search/preview");
 
 function useSavedTrack<Input>(send: (input: Input) => Promise<RouteSaveResponse>) {
   const client = useQueryClient();

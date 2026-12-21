@@ -226,6 +226,28 @@ export interface MarkerDto {
   updatedAt: number;
 }
 
+/**
+ * `POST /api/maps/markers`: a place to save. `PATCH /api/maps/markers/:id` takes any part of
+ * it. What is left out of a new place takes the usual value: no note, teal, a pin, not a
+ * favourite, no page of its own.
+ */
+export interface MarkerInput {
+  name: string;
+  note?: string;
+  lat: number;
+  lon: number;
+  color?: MarkerColor;
+  icon?: MarkerIcon;
+  isFavorite?: boolean;
+  /** The page written about the place, or null for none. */
+  noteId?: string | null;
+}
+
+/** `POST /api/maps/markers` and `PATCH /api/maps/markers/:id`: the place as it is now kept. */
+export interface MarkerResponse {
+  marker: MarkerDto;
+}
+
 export interface TrackDto {
   id: string;
   name: string;

@@ -8,7 +8,14 @@
  * ends and swapping back is instant; Cancel aborts the request in flight and stops it being
  * asked again until the person asks.
  */
-import type { RoadCrossingChoice, RoadDistanceUnit, RoadRouteResult, StreetsRouteResult } from "@outpost/shared";
+import type {
+  RoadCrossingChoice,
+  RoadDistanceUnit,
+  RoadRouteRequest,
+  RoadRouteResult,
+  StreetsRouteRequest,
+  StreetsRouteResult,
+} from "@outpost/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -143,10 +150,15 @@ export function useDirections({
     queryFn: ({ signal }) => {
       const wanted = chosen.map((point) => ({ lat: point.lat, lon: point.lon, name: point.name }));
       return mode === "drive"
-        ? api.post<RoadRouteResult>("/api/roads/route", { points: wanted, crossing: chosenCrossing, units }, undefined, signal)
+        ? api.post<RoadRouteResult>(
+            "/api/roads/route",
+            { points: wanted, crossing: chosenCrossing, units } satisfies RoadRouteRequest,
+            undefined,
+            signal,
+          )
         : api.post<StreetsRouteResult>(
             "/api/streets/route",
-            { points: wanted, mode, units, ...(mode === "drive-door" ? { crossing: chosenCrossing } : {}) },
+            { points: wanted, mode, units, ...(mode === "drive-door" ? { crossing: chosenCrossing } : {}) } satisfies StreetsRouteRequest,
             undefined,
             signal,
           );

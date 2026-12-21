@@ -4,7 +4,7 @@
  * indexed for the app-wide search.
  */
 
-import type { RouteCreateRequest, RoutePointsRequest } from "@outpost/shared";
+import type { MarkerInput as MarkerInputBody, RouteCreateRequest, RoutePointsRequest } from "@outpost/shared";
 import {
   asMarkerIcon,
   type Bbox,
@@ -79,7 +79,7 @@ export const markerPatchSchema = markerCreateSchema.partial();
  * callers (a GPX import, a merge from a drive) may give the `<sym>` the place had in
  * the file it came from. It is kept as written and never shown; see `symbolForPlace`.
  */
-export type MarkerInput = z.infer<typeof markerCreateSchema> & { gpxSym?: string | null };
+export type MarkerInput = Parsed<typeof markerCreateSchema, MarkerInputBody> & { gpxSym?: string | null };
 
 export const trackPatchSchema = z.object({
   name: z.string().trim().min(1, "Give the track a name.").max(200).optional(),
