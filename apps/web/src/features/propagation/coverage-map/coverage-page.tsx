@@ -15,7 +15,6 @@ import {
   coverageCellCentre,
   coverageClasses,
   coverageClassOf,
-  coverageGrid,
   coverageValue,
   HF_BANDS,
   isHorizontalAntenna,
@@ -51,6 +50,7 @@ import { PlaceInput } from "../place-field";
 import { BasisNotice } from "../results";
 import { quantityMeaning } from "./coverage-document";
 import { CoverageExport } from "./coverage-export";
+import { gridWords, km } from "./coverage-words";
 import {
   areaAround,
   areaOf,
@@ -79,14 +79,7 @@ const QUANTITIES: Array<{ value: CoverageQuantity; label: string }> = [
   { value: "signal", label: "Signal strength" },
 ];
 
-const km = (value: number) => (value >= 100 ? `${Math.round(value)} km` : `${value.toFixed(1)} km`);
 const areaBox = (area: CoverageArea): Bbox => [area.west, area.south, area.east, area.north];
-
-/** What the grid of a resolution would be over an area, in words: the count and the size of a cell. */
-function gridWords(area: CoverageArea, resolution: CoverageResolution): string {
-  const grid = coverageGrid(area, resolution);
-  return `${grid.columns} × ${grid.rows} = ${formatNumber(grid.columns * grid.rows)} cells, each about ${km(grid.cellWidthKm)} by ${km(grid.cellHeightKm)}`;
-}
 
 function Legend({ result, quantity, utcHour }: { result: CoverageResult; quantity: CoverageQuantity; utcHour: number }) {
   const classes = coverageClasses(quantity);
