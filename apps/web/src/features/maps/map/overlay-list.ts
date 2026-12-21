@@ -8,6 +8,7 @@ import { celnavOverlay } from "@/features/celestial-navigation/map-overlay";
 import { heardOverlay } from "@/features/heard/map-overlay";
 import { householdsOverlay } from "@/features/households/map-overlay";
 import { referenceOverlay } from "@/features/layers/map-overlay";
+import { meshOverlay } from "@/features/mesh/map-overlay";
 import { nuclearOverlay } from "@/features/nuclear/map-overlay";
 import { propagationOverlay } from "@/features/propagation/map-overlay";
 import { repeatersOverlay } from "@/features/repeaters/map-overlay";
@@ -21,6 +22,7 @@ export const MAP_OVERLAYS = [
   repeatersOverlay,
   referenceOverlay,
   heardOverlay,
+  meshOverlay,
   satellitesOverlay,
   householdsOverlay,
 ] as const satisfies readonly AnyMapOverlay[];

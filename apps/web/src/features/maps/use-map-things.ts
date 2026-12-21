@@ -15,7 +15,7 @@ import { useHeardOnMap } from "@/features/heard/use-heard-on-map";
 import { useRangeOnMap } from "@/features/heard/use-range-on-map";
 import type { useHome } from "@/features/households/home";
 import { useReferenceLayers } from "@/features/layers/use-reference-layers";
-import { useMeshOnMap } from "@/features/mesh/map";
+import { meshOverlay } from "@/features/mesh/map-overlay";
 import { type SightStart, useRepeatersOnMap } from "@/features/repeaters/map/use-repeaters-on-map";
 import { satellitesOverlay } from "@/features/satellites/map-overlay";
 import { notify } from "@/lib/notify";
@@ -177,11 +177,12 @@ export function useMapThings({
   });
 
   // Reference layers (features/layers): published data drawn when switched on in the Layers tab, opened by a press.
-  // What the household's receivers heard, in its own group above the reference layers (features/heard).
-  const heardMesh = useMeshOnMap({ engine });
-  // Satellites now (features/satellites/map-overlay.tsx), worked out in the browser while switched on. This stage
-  // is called here, after the hooks above that are not listed yet, so that it stands where satellites always stood.
+  // What the household's receivers heard, in its own group above the reference layers (features/heard): the mesh
+  // radios (features/mesh/map-overlay.ts), then satellites now (features/satellites/map-overlay.tsx), worked out in
+  // the browser while switched on. This stage is called here, after the repeaters' hook above, which is not listed
+  // yet, so that the two stand where they always stood.
   useOverlayStage(MAP_OVERLAYS, "after-reach", overlayContext, onMap);
+  const heardMesh = onMapOf(onMap, meshOverlay);
   const satellitesLayer = onMapOf(onMap, satellitesOverlay);
   // /maps?satellite=<NORAD number>, from "Show on the map" on Radio → Satellites.
   useAddressSatellite({ location, focusSatellite: satellitesLayer.focus });
