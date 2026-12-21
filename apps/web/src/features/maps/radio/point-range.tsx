@@ -658,8 +658,8 @@ function ReachWords({ radio }: { radio: string }) {
         are still within reach. “Why this shape” shows the line of sight along one direction, and what the reach says there.
       </p>
       <p>
-        {REACH_ACCURACY} The method is the ITU's for signals over hills and among buildings (ITU-R P.1812, P.526 and P.2108); the guide
-        gives the figures.
+        {REACH_ACCURACY} The method is the ITU's for signals over hills and among buildings (ITU-R P.1812 and P.526); the guide gives the
+        figures.
       </p>
     </>
   );

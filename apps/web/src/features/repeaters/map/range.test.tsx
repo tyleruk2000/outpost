@@ -1146,12 +1146,12 @@ describe("where a reach's surroundings came from", () => {
     expect(rangeFileDescription({ ...input, range: bare })).toContain("No map is held for here, so buildings and trees are not counted");
   });
 
-  it("says CB is the roughest of the estimates, and that a repeater's aerial is taken as clear of the roofs", () => {
+  it("says CB is the roughest of the estimates, and what is assumed at a repeater", () => {
     expect(radioAssumptions(RANGE_RADIOS.find((radio) => radio.id === "cb")!)).toMatch(/The roughest of these estimates$/);
     expect(radioAssumptions(RANGE_RADIOS[0])).toBe(
       "145 MHz, 5 W, its own short aerial, held at the head; the same kind of set at both ends",
     );
-    expect(radioAssumptions(RANGE_RADIOS[0], "repeater")).toMatch(/\(3 dBi\), clear of the roofs from 10 m up$/);
+    expect(radioAssumptions(RANGE_RADIOS[0], "repeater")).toMatch(/\(3 dBi\) at the height listed$/);
   });
 
   describe("on a repeater's card", () => {

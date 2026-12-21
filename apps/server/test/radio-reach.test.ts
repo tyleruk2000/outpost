@@ -4,6 +4,7 @@
  */
 import {
   bullingtonLossDb,
+  CLUTTER_NEAR_METERS,
   CLUTTER_OPEN,
   CLUTTER_SUBURBAN,
   decodeReachLevels,
@@ -117,6 +118,9 @@ function referenceSphere(d: number, hte: number, hre: number, f: number, ae: num
  * point between, as written, with the smooth Earth fitted as P.452 Attachment 2 §5.1.6 fits it. O(n²) along a
  * profile, and plain enough to check by eye.
  */
+/** How near either aerial the clutter comes: the model's own figure, on purpose (`CLUTTER_NEAR_METERS`). */
+const NEAR = CLUTTER_NEAR_METERS;
+
 function referenceLoss(input: {
   groundMeters: number;
   aerialMeters: number;
@@ -133,19 +137,42 @@ function referenceLoss(input: {
   const ce = 1 / ae;
   const lambda = 299.792458 / input.frequencyMHz;
   const standing = input.clutterMeters ?? input.distances.map(() => 0);
-  // An aerial below the clutter of its own place is taken up to it (P.2108-2 §3.1).
-  const hts = input.groundMeters + Math.max(input.aerialMeters, input.aerialClutterMeters ?? 0);
+  const atAerial = input.aerialClutterMeters ?? 0;
+  // P.1812-8 as written: both aerials at their own heights on the bare ground.
+  const hts = input.groundMeters + input.aerialMeters;
+  const cluttered = input.clutterMeters !== undefined || atAerial > 0;
+  /** The bare ground `meters` out, between the samples either side (the aerial's ground being the first of them). */
+  const groundAt = (meters: number) => {
+    const k = input.distances.findIndex((each) => each >= meters);
+    const x0 = k === 0 ? 0 : input.distances[k - 1]!;
+    const h0 = k === 0 ? input.groundMeters : input.heights[k - 1]!;
+    return h0 + ((input.heights[k]! - h0) * (meters - x0)) / (input.distances[k]! - x0);
+  };
   const out: number[] = [];
   for (let j = 0; j < input.distances.length; j += 1) {
     if (Number.isNaN(input.heights[j]!)) break;
     const d = input.distances[j]! / 1000;
-    const hrs = input.heights[j]! + Math.max(input.stationMeters, standing[j]!);
+    const hrs = input.heights[j]! + input.stationMeters;
     const di = input.distances.slice(0, j).map((meters) => meters / 1000);
     const hi = input.heights.slice(0, j);
-    // Bullington over the ground with what stands on it (P.1812-8 eq. 1d), none of it within 30 m of the aerial; the
-    // smooth Earth below is fitted to the ground alone (P.1812-8 Attachment 1 §5.6).
-    const gi = hi.map((height, i) => height + (input.distances[i]! >= 30 ? standing[i]! : 0));
-    const lbulla = referenceBullington(hts, hrs, di, gi, d, ce, lambda);
+    // Bullington over the ground with what stands on it (P.1812-8 eq. 1d), none of it within `NEAR` of either aerial,
+    // and a point at just `NEAR` from an aerial that stands in clutter where no sample lies there; the smooth Earth
+    // below is fitted to the ground alone (P.1812-8 Attachment 1 §5.6).
+    const D = input.distances[j]!;
+    const gx = [...di];
+    const gi = hi.map((height, i) => height + (input.distances[i]! >= NEAR && D - input.distances[i]! >= NEAR ? standing[i]! : 0));
+    if (cluttered && D >= 2 * NEAR) {
+      const sampleAt = (meters: number) => input.distances.some((each) => Math.abs(each - meters) < 1e-6);
+      if (atAerial > 0 && !sampleAt(NEAR)) {
+        gx.push(NEAR / 1000);
+        gi.push(groundAt(NEAR) + atAerial);
+      }
+      if (standing[j]! > 0 && !sampleAt(D - NEAR)) {
+        gx.push((D - NEAR) / 1000);
+        gi.push(groundAt(D - NEAR) + standing[j]!);
+      }
+    }
+    const lbulla = referenceBullington(hts, hrs, gx, gi, d, ce, lambda);
 
     // The smooth Earth, fitted over the whole profile from the aerial's ground to the station's.
     const xs = [0, ...di, d];
@@ -462,6 +489,48 @@ describe("the fast walk against the plain method", () => {
     expect(worst).toBeLessThan(1e-6);
   });
 
+  it("agrees with buildings and trees however far apart the ground is read: every 13.5, 30, 50, 100 and 250 m", () => {
+    let worst = 0;
+    for (const [spacing, seed] of [
+      [13.5, 21],
+      [30, 22],
+      [50, 23],
+      [100, 24],
+      [250, 25],
+    ] as const) {
+      const random = seeded(seed);
+      const distances = Array.from({ length: 160 }, (_, i) => (i + 1) * spacing);
+      const heights = distances.map((d) => 120 + 60 * Math.sin(d / 2100 + seed) + 25 * Math.sin(d / 370) + 8 * random());
+      let kind = 0;
+      const clutterMeters = distances.map((_, i) => {
+        if (i % 7 === 0) kind = Math.floor(random() * 3);
+        return [0, 10, 15][kind]!;
+      });
+      for (const frequencyMHz of [145, 868])
+        for (const [aerialMeters, stationMeters, aerialClutterMeters] of [
+          [1.5, 1.5, 10],
+          [1.5, 1.5, 0],
+          [30, 2, 15],
+        ] as const) {
+          const input = {
+            groundMeters: heights[0]! + 3,
+            aerialMeters,
+            stationMeters,
+            distances,
+            heights,
+            frequencyMHz,
+            clutterMeters,
+            aerialClutterMeters,
+          };
+          const fast = radioPathLossPartsAlong(input).loss;
+          referenceLoss(input).forEach((value, i) => {
+            worst = Math.max(worst, Math.abs(fast[i]! - value));
+          });
+        }
+    }
+    expect(worst).toBeLessThan(1e-6);
+  });
+
   it("agrees over flat ground, at sea level and on a plateau, past the horizon", () => {
     const distances = rangeDistances(50_000);
     for (const frequencyMHz of radios)
@@ -528,7 +597,7 @@ describe("the reach on every bearing", () => {
       radio: "uhf",
     });
     // What the path may lose over open ground: the radio's budget less the allowance for 9 places in 10.
-    const budget = reachBudgets({ radio, aerialMeters: 10, stationMeters: 1.5, aerialKind: CLUTTER_OPEN }).budgets[CLUTTER_OPEN]!;
+    const budget = reachBudgets({ radio, aerialMeters: 10, aerialKind: CLUTTER_OPEN }).budgets[CLUTTER_OPEN]!;
     for (let b = 0; b < count; b += 1) {
       const one = Array.from(heights.subarray(b * distances.length, (b + 1) * distances.length));
       const loss = radioPathLossAlong({
@@ -882,10 +951,12 @@ describe("what stands on the ground", () => {
       if (mapped.levels![i]! < open.levels![i]!) lower += 1;
     }
     expect(lower).toBeGreaterThan(half / 20);
-    // The aerial itself among houses costs every bearing, the open ones too.
+    // The aerial's own spot among houses is said, and costs only the noise heard there: what is in front of the aerial
+    // is what the map shows from 50 m out on each bearing, which the open bearings here have none of.
     const among = rangeFromGround({ ...ground, clutter: { codes, aerial: CLUTTER_SUBURBAN } }, ground.at, 1.5, 1.5, "uhf");
     expect(among.range.reach!.aerialIn).toBe("suburban");
-    expect(among.range.reach!.typicalMeters!).toBeLessThan(mapped.range.reach!.typicalMeters!);
+    expect(among.range.reach!.typicalMeters!).toBeLessThanOrEqual(mapped.range.reach!.typicalMeters!);
+    for (let i = 0; i < among.levels!.length; i += 97) expect(among.levels![i]!).toBeLessThanOrEqual(mapped.levels![i]!);
     // A choice by hand wins over the map's: open ground everywhere is the reach with no clutter at all.
     const byHand = rangeFromGround({ ...ground, clutter: { codes, aerial: CLUTTER_SUBURBAN } }, ground.at, 1.5, 1.5, "uhf", {
       surroundings: "open",

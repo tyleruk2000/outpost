@@ -15,10 +15,9 @@
  *   §5.6.1 and §5.6.2 fit it (they use the terrain heights h, not the surface heights g), and the spherical-Earth
  *   loss over it (§4.3.2, vertical polarisation over average ground: relative permittivity 22, conductivity
  *   0.003 S/m) is added less Bullington's own loss over the same smooth Earth;
- * - and, for an aerial that stands below the buildings or trees of its own place, the loss from their height down to
- *   it by ITU-R P.2108-2 §3.1, the path being worked out to their height at that end as that section asks. Both ends
- *   are treated alike. Never less than the same path would lose over bare ground with both aerials at their own
- *   heights: buildings do not help.
+ * Both aerials are at their own heights on the bare ground, as P.1812-8 has them, and none of the clutter is nearer
+ * either than `CLUTTER_NEAR_METERS`: an aerial among buildings loses what it costs to get over the nearest of them.
+ * Never less than the same path would lose over bare ground: buildings do not help.
  * The power the radio puts out, the aerials at both ends as they are on a person, the weakest signal the set can use
  * over the noise where it is heard, and an allowance so that the answer holds at 9 places in 10 and not at half of
  * them (`radio-clutter.ts`) then give a margin, and the margin a strength: strong, good, weak or none.
@@ -55,7 +54,6 @@ import {
   noisier,
   placeMarginDb,
   REACH_PLACES,
-  terminalClutterLossDb,
 } from "./radio-clutter.ts";
 import { decodeBits, encodeBits, RANGE_SHARE_WITHIN_METERS, rangeDistances, type SightRange } from "./radio-range.ts";
 
@@ -193,9 +191,10 @@ export function isReachFarEnd(value: unknown): value is ReachFarEnd {
  * it in full, which takes back 4 to 9 dB of that on 2 m (`noiseRiseDb`). A repeater's listing gives no power or gain to
  * do better with.
  *
- * `clearFromMeters`: a repeater's aerial this high or higher is taken to stand clear of the buildings and trees round
- * it, whatever the map says is there: it was put where it is to see over them, and 10 m is what a listing without a
- * height is given (`RANGE_DEFAULT_AERIAL_METERS`). One listed lower is taken at its word.
+ * `clearFromMeters`: a repeater's aerial this high or higher is taken to stand in the open, whatever the map says
+ * is at its own spot: it was put where it is to see over what is there, and 10 m is what a listing without a height is
+ * given (`RANGE_DEFAULT_AERIAL_METERS`). So it is not said to be among houses, and hears the country's noise and not a
+ * town's. What the map shows from `CLUTTER_NEAR_METERS` out is on its paths as on any aerial's, at its listed height.
  */
 export const REPEATER_END = { gainDbi: 3, clearFromMeters: 10 } as const;
 
@@ -467,6 +466,9 @@ export function smoothEarthLossDb(
   return first * Math.max(0, Math.min(1, share));
 }
 
+/** How near a sample must lie to `CLUTTER_NEAR_METERS` from an aerial to be the point there, in metres. */
+const NEAR_SLACK = 1e-6;
+
 /** Ground kept this many samples to a block, with the highest of each, for passing over ground far below the ray. */
 const BLOCK = 16;
 
@@ -615,14 +617,32 @@ function fresnelSquared(chain: Chain, d: Float64Array, i: number, e: number, s: 
   return h >= 0 ? 0 : (h * h * scale) / (x * (D - x));
 }
 
+/** A few points of a profile kept apart from a chain: their distances and flattened heights, and how many. */
+interface Besides {
+  x: Float64Array;
+  y: Float64Array;
+  count: number;
+}
+
 /**
- * Bullington's knife-edge loss (P.526 §4.5.1, the J(ν) of its one edge) for a station at flattened height `top`, the
- * `j`th sample out, over the flattened points of the chain nearer in, from an aerial at height `e`; `steepest` is the
- * steepest slope from the aerial up to any of them (`slopeFrom`).
+ * Bullington's knife-edge loss (P.526 §4.5.1, the J(ν) of its one edge) for a station at flattened height `top`, `D`
+ * metres out, over the first `j` flattened points of the chain and the points `besides` (those near the station, which
+ * a chain built from the aerial outward cannot hold: see the walk), from an aerial at height `e`; `steepest` is the
+ * steepest slope from the aerial up to any of them all (`slopeFrom`).
  */
-function edgeLossOver(chain: Chain, d: Float64Array, j: number, e: number, top: number, steepest: number, lambda: number): number {
-  if (j === 0) return 0;
-  const D = d[j]!;
+function edgeLossOver(
+  chain: Chain,
+  d: Float64Array,
+  j: number,
+  D: number,
+  e: number,
+  top: number,
+  steepest: number,
+  lambda: number,
+  besides?: Besides,
+): number {
+  const more = besides?.count ?? 0;
+  if (j === 0 && more === 0) return 0;
   const rise = top - e;
   const s = rise / D;
   const scale = (2 * D) / lambda;
@@ -665,11 +685,18 @@ function edgeLossOver(chain: Chain, d: Float64Array, j: number, e: number, top: 
       best = closest(chain, d, lo, hi + 1, e, s, D, scale, best);
       if (best < before) chain.last = k;
     }
+    for (let i = 0; i < more && best > 0; i += 1) {
+      const x = besides!.x[i]!;
+      const h = besides!.y[i]! - e - s * x;
+      if (h >= 0) best = 0;
+      else if (h * h * scale < best * x * (D - x)) best = (h * h * scale) / (x * (D - x));
+    }
     return knifeEdgeLossDb(-Math.sqrt(best));
   }
   // Beyond the horizon: the station's own horizon is its tangent to the upper hull of the points nearer in, and
   // Bullington's point is where the two horizons cross (P.526 eqs. 24 and 25).
-  const back = chain.smooth ? seaSlopeBack(chain, d, j, D, top) : slopeBack(chain, d, D, top);
+  let back = j === 0 ? Number.NEGATIVE_INFINITY : chain.smooth ? seaSlopeBack(chain, d, j, D, top) : slopeBack(chain, d, D, top);
+  for (let i = 0; i < more; i += 1) back = Math.max(back, (besides!.y[i]! - top) / (D - besides!.x[i]!));
   let at = (rise + back * D) / (steepest + back);
   if (!(at > 0)) at = d[0]! / 2;
   if (at >= D) at = D - d[0]! / 2;
@@ -694,6 +721,21 @@ function createLossWalker(distances: ArrayLike<number>, frequencyMHz: number, ea
   // The ground flattened, for Bullington over it; the ground as it is, for the smooth Earth fitted to it.
   const flat = chainOf(n);
   const plain = chainOf(n);
+  // The points near the station, kept apart from the chain: the samples within `CLUTTER_NEAR_METERS` of it and the two
+  // points taken at that distance from each end. Never more than the samples that fit in that distance, and two.
+  let most = 2;
+  for (let i = 0, from = 0; i < n; i += 1) {
+    while (d[i]! - d[from]! >= CLUTTER_NEAR_METERS) from += 1;
+    most = Math.max(most, i - from + 3);
+  }
+  const besides: Besides = { x: new Float64Array(most), y: new Float64Array(most), count: 0 };
+  /** Puts a point beside the chain and gives the slope up to it from an aerial at `eye`. */
+  const beside = (x: number, y: number, eye: number): number => {
+    besides.x[besides.count] = x;
+    besides.y[besides.count] = y;
+    besides.count += 1;
+    return (y - eye) / x;
+  };
   // The smooth Earth at sea level, flattened: every point of it is on its hull, so the hull is every index in turn.
   const sea = chainOf(n);
   for (let i = 0; i < n; i += 1) {
@@ -711,11 +753,16 @@ function createLossWalker(distances: ArrayLike<number>, frequencyMHz: number, ea
    * loss alone is past `enough` (out of reach whatever else), that is the loss written, and the rest is not worked out.
    *
    * With `clutter` (the height in metres of what stands on the ground at each sample, from `clutterOffset`) and
-   * `aerialClutter` (the same at the aerial): the clutter is added to the ground between the aerials (P.1812-8 eq. 1d),
-   * but not nearer the aerial than `CLUTTER_NEAR_METERS`; an aerial below the clutter of its own place is taken up to
-   * its height (P.2108-2 §3.1), the loss from there down to it being the caller's to add
-   * (`terminalClutterLossDb`). The smooth Earth is fitted to the terrain without the clutter (P.1812-8 Attachment 1
-   * §5.6), under the aerials as they are taken here.
+   * `aerialClutter` (the same at the aerial): ITU-R P.1812-8 §3.2.1 as written. Both aerials are at their own heights
+   * above the bare ground (its eq. 1d: g₁ = h₁, gₙ = hₙ), and the clutter is added to the ground at the points between
+   * them, none of it nearer either aerial than `CLUTTER_NEAR_METERS`. Where no sample lies at just that distance from
+   * an aerial that stands in clutter, a point is taken there, on the ground between the samples either side, with the
+   * height of what that aerial stands in: so the answer does not turn on how far apart the ground happens to be read.
+   * The smooth Earth is fitted to the terrain without the clutter (P.1812-8 Attachment 1 §5.6).
+   *
+   * The chain of points Bullington's edge is found over is built from the aerial outward, and holds a sample (with
+   * what stands on it) only once the station is `CLUTTER_NEAR_METERS` past it; the few samples nearer the station than
+   * that are bare ground, and are looked at one by one with the points taken at that distance from each end.
    */
   return function walk(
     heights: ArrayLike<number>,
@@ -730,14 +777,22 @@ function createLossWalker(distances: ArrayLike<number>, frequencyMHz: number, ea
     clutterOffset = 0,
     aerialClutter = 0,
   ): number {
-    const eye = groundMeters + Math.max(aerialClutter, aerialMeters);
+    const eye = groundMeters + aerialMeters;
+    const near = clutter || aerialClutter > 0 ? CLUTTER_NEAR_METERS : 0;
     flat.size = 0;
     flat.last = 0;
     plain.size = 0;
     sea.last = 0;
-    // The steepest slopes from the aerial up to any ground so far, flattened (the viewshed's) and not.
+    // How many samples the chain with the clutter on it holds: those the station is `near` past, or more.
+    let held = 0;
+    // The steepest slopes from the aerial up to any ground so far: flattened with its clutter, as far as the chain
+    // holds it; and not flattened, bare (for the smooth Earth's fit).
     let steepest = Number.NEGATIVE_INFINITY;
     let steepestPlain = Number.NEGATIVE_INFINITY;
+    // The point taken `near` from the aerial, where it stands in clutter and no sample lies there: on the ground between
+    // the samples either side, flattened. Looked for once the walk has passed it.
+    let aerialPointY = Number.NaN;
+    let aerialPointSought = !(near > 0 && aerialClutter > 0);
     // The sums the smooth Earth is fitted from (P.452 Attachment 2 §5.1.6.2), from the ground under the aerial out.
     let v1 = 0;
     let v2 = 0;
@@ -747,16 +802,56 @@ function createLossWalker(distances: ArrayLike<number>, frequencyMHz: number, ea
       const ground = heights[offset + j]!;
       if (Number.isNaN(ground)) return j;
       const D = d[j]!;
-      const standing = clutter ? clutter[clutterOffset + j]! : 0;
-      const hrs = ground + Math.max(standing, station);
+      const hrs = ground + station;
       const step = D - lastD;
       v1 += step * (ground + lastH);
       v2 += step * (ground * (2 * D + lastD) + lastH * (D + 2 * lastD));
       lastD = D;
       lastH = ground;
 
+      // The samples the station is now `near` past go on the chain, with what stands on them unless they are nearer the
+      // aerial than that.
+      while (held < j && d[held]! <= D - near + NEAR_SLACK) {
+        const x = d[held]!;
+        const standing = clutter && x >= near - NEAR_SLACK ? clutter[clutterOffset + held]! : 0;
+        const low = heights[offset + held]! + standing - drop[held]!;
+        extend(flat, d, held, low);
+        if ((low - eye) / x > steepest) steepest = (low - eye) / x;
+        held += 1;
+      }
+      // Those nearer the station, bare; and the points taken `near` from each end.
+      let all = steepest;
+      besides.count = 0;
+      if (near > 0) {
+        for (let i = held; i < j; i += 1) all = Math.max(all, beside(d[i]!, heights[offset + i]! - drop[i]!, eye));
+        if (D >= 2 * near - NEAR_SLACK) {
+          if (!aerialPointSought && D >= near) {
+            aerialPointSought = true;
+            // The first sample at or past `near`: at it, nothing is taken; short of it, the ground between.
+            let k = 0;
+            while (d[k]! < near - NEAR_SLACK) k += 1;
+            if (d[k]! > near + NEAR_SLACK) {
+              const x0 = k === 0 ? 0 : d[k - 1]!;
+              const h0 = k === 0 ? groundMeters : heights[offset + k - 1]!;
+              const between = h0 + ((heights[offset + k]! - h0) * (near - x0)) / (d[k]! - x0);
+              aerialPointY = between + aerialClutter - (near * near) / curve;
+            }
+          }
+          if (!Number.isNaN(aerialPointY)) all = Math.max(all, beside(near, aerialPointY, eye));
+          const standing = clutter ? clutter[clutterOffset + j]! : 0;
+          const x = D - near;
+          if (standing > 0 && !(held > 0 && Math.abs(d[held - 1]! - x) <= NEAR_SLACK)) {
+            // Between the samples either side of it: the last on the chain (or the aerial's ground) and the next.
+            const x0 = held === 0 ? 0 : d[held - 1]!;
+            const h0 = held === 0 ? groundMeters : heights[offset + held - 1]!;
+            const between = h0 + ((heights[offset + held]! - h0) * (x - x0)) / (d[held]! - x0);
+            all = Math.max(all, beside(x, between + standing - (x * x) / curve, eye));
+          }
+        }
+      }
+
       // Bullington over the ground as it is.
-      const actual = bullingtonLossDb(edgeLossOver(flat, d, j, eye, hrs - drop[j]!, steepest, lambda), D);
+      const actual = bullingtonLossDb(edgeLossOver(flat, d, held, D, eye, hrs - drop[j]!, all, lambda, besides), D);
 
       if (bullington) bullington[j] = actual;
       if (free[j]! + actual > enough) {
@@ -789,15 +884,12 @@ function createLossWalker(distances: ArrayLike<number>, frequencyMHz: number, ea
         let smooth = 0;
         if (j > 0 && sphere > 0) {
           sea.size = j;
-          smooth = bullingtonLossDb(edgeLossOver(sea, d, j, hte, hre - drop[j]!, seaSlopeFrom(sea, d, j, hte), lambda), D);
+          smooth = bullingtonLossDb(edgeLossOver(sea, d, j, D, hte, hre - drop[j]!, seaSlopeFrom(sea, d, j, hte), lambda), D);
         }
         out[j] = free[j]! + actual + Math.max(sphere - smooth, 0);
       }
 
-      // Bullington's ground carries what stands on it; the smooth Earth's fit (the `plain` ground) does not.
-      const low = ground + (D >= CLUTTER_NEAR_METERS ? standing : 0) - drop[j]!;
-      extend(flat, d, j, low);
-      if ((low - eye) / D > steepest) steepest = (low - eye) / D;
+      // The smooth Earth's fit is to the ground alone.
       extend(plain, d, j, ground);
       if ((ground - eye) / D > steepestPlain) steepestPlain = (ground - eye) / D;
     }
@@ -824,9 +916,7 @@ export interface RadioPathProfile {
 
 /**
  * The walk's own answer along one profile: the loss in dB from the aerial to a station at every sample, and
- * Bullington's part of it over the ground as it is; NaN from the first unknown ground. With clutter the aerials are
- * taken up to its height where they stand below it, and the loss from there down to them is not in this
- * (`radioPathLossAlong` adds it).
+ * Bullington's part of it over the ground with what stands on it; NaN from the first unknown ground.
  */
 export function radioPathLossPartsAlong(input: RadioPathProfile): { loss: Float64Array; bullington: Float64Array } {
   const walk = createLossWalker(input.distances, input.frequencyMHz, input.earthFactor ?? RADIO_EARTH_FACTOR);
@@ -850,21 +940,15 @@ export function radioPathLossPartsAlong(input: RadioPathProfile): { loss: Float6
 
 /**
  * The median path loss in dB from the aerial to a station at every sample along one profile, all of it: the walk's
- * loss, the loss down to each aerial that stands below the clutter of its own place (P.2108-2 §3.1), and never less
- * than the same path loses over the bare ground with the aerials at their own heights. NaN from the first unknown
+ * loss with what stands on the ground, and never less than the same path loses over the bare ground (Bullington's one
+ * edge can come out a little lower with a point added, and buildings and trees never help). NaN from the first unknown
  * ground. What the reach is worked out from, and what the tests hold to published figures.
  */
 export function radioPathLossAlong(input: RadioPathProfile): Float64Array {
   const { loss } = radioPathLossPartsAlong(input);
-  const clutter = input.clutterMeters;
-  const atAerial = input.aerialClutterMeters ?? 0;
-  if (!clutter && !(atAerial > 0)) return loss;
+  if (!input.clutterMeters && !((input.aerialClutterMeters ?? 0) > 0)) return loss;
   const bare = radioPathLossPartsAlong({ ...input, clutterMeters: undefined, aerialClutterMeters: 0 }).loss;
-  const aerialEnd = terminalClutterLossDb(input.frequencyMHz, atAerial, input.aerialMeters);
-  for (let i = 0; i < loss.length; i += 1) {
-    const withClutter = loss[i]! + aerialEnd + terminalClutterLossDb(input.frequencyMHz, clutter?.[i] ?? 0, input.stationMeters);
-    loss[i] = Math.max(withClutter, bare[i]!);
-  }
+  for (let i = 0; i < loss.length; i += 1) loss[i] = Math.max(loss[i]!, bare[i]!);
   return loss;
 }
 
@@ -893,39 +977,31 @@ export interface ReachClutter {
 }
 
 /**
- * What a reach takes off its budget for a station standing in each kind of clutter, in dB, given what the aerial
- * stands in: the loss down to each aerial below its clutter (P.2108-2 §3.1), the allowance for the place
- * (`placeMarginDb`: wider when either aerial is below the clutter round it), and the noise where the signal is heard.
- * `budgets[kind]` is what the path itself may then lose (`radioPathLossAlong` less the two terminal losses, which are
- * in here) for the weakest usable signal to arrive at 9 places in 10.
+ * What the path may lose to a station standing in each kind of clutter, in dB, for the weakest usable signal to arrive
+ * at 9 places in 10, given what the aerial stands in: the radio's budget with the noise where the signal is heard,
+ * less the allowance for the place (`placeMarginDb`). What stands on the ground is in the path's loss, not here.
  */
 export function reachBudgets(input: {
   radio: RadioFigures;
   far?: ReachFarEnd;
   aerialMeters: number;
-  stationMeters: number;
   /** The kind of clutter at the aerial, by code. */
   aerialKind: number;
-}): { budgets: Float64Array; terminalDb: Float64Array; aerialClutterMeters: number } {
-  const { radio, far, aerialMeters, stationMeters } = input;
-  // A repeater's aerial on a mast stands clear of what is round it, unless its listed height says it does not.
+}): { budgets: Float64Array; aerialClutterMeters: number } {
+  const { radio, far, aerialMeters } = input;
+  // A repeater's aerial on a mast is taken as open to the country round it: its own place puts no clutter in front of
+  // it and gives it no town's noise (what the map shows from `CLUTTER_NEAR_METERS` out counts as for any aerial).
   const clear = far === "repeater" && aerialMeters >= REPEATER_END.clearFromMeters;
   const aerialKind = clear ? CLUTTER_OPEN : input.aerialKind;
   const aerialClutterMeters = CLUTTER_HEIGHT_METERS[aerialKind] ?? 0;
-  const aerialLoss = terminalClutterLossDb(radio.frequencyMHz, aerialClutterMeters, aerialMeters);
-  const aerialBelow = aerialClutterMeters > aerialMeters;
   const aerialNoise = CLUTTER_NOISE[aerialKind] ?? "rural";
   const budgets = new Float64Array(CLUTTER_KINDS.length);
-  const terminalDb = new Float64Array(CLUTTER_KINDS.length);
   for (let kind = 0; kind < CLUTTER_KINDS.length; kind += 1) {
-    const height = CLUTTER_HEIGHT_METERS[kind]!;
-    const below = aerialBelow || height > stationMeters;
     // Into a repeater only the repeater has to hear; between two sets each must hear the other.
     const place = far === "repeater" ? aerialNoise : noisier(aerialNoise, CLUTTER_NOISE[kind]!);
-    terminalDb[kind] = aerialLoss + terminalClutterLossDb(radio.frequencyMHz, height, stationMeters);
-    budgets[kind] = reachBudgetDb(radio, far, place) - placeMarginDb(radio.frequencyMHz, below) - terminalDb[kind]!;
+    budgets[kind] = reachBudgetDb(radio, far, place) - placeMarginDb(radio.frequencyMHz);
   }
-  return { budgets, terminalDb, aerialClutterMeters };
+  return { budgets, aerialClutterMeters };
 }
 
 export function radioReachOf(input: {
@@ -947,16 +1023,15 @@ export function radioReachOf(input: {
   const samples = distances.length;
   const walk = createLossWalker(distances, radio.frequencyMHz, input.earthFactor ?? RADIO_EARTH_FACTOR);
   const codes = input.clutter?.codes ?? null;
-  const { budgets, terminalDb, aerialClutterMeters } = reachBudgets({
+  const { budgets, aerialClutterMeters } = reachBudgets({
     radio,
     far: input.far,
     aerialMeters: input.aerialMeters,
-    stationMeters: input.stationMeters,
     aerialKind: input.clutter?.aerial ?? CLUTTER_OPEN,
   });
   // No station has more to spend than one on open ground: past that a sample is out of reach whatever stands there.
   let most = Number.NEGATIVE_INFINITY;
-  for (let kind = 0; kind < budgets.length; kind += 1) most = Math.max(most, budgets[kind]! + terminalDb[kind]!);
+  for (let kind = 0; kind < budgets.length; kind += 1) most = Math.max(most, budgets[kind]!);
   const weight = new Float64Array(samples);
   for (let i = 0; i < samples; i += 1) {
     const d = distances[i]!;
@@ -1007,18 +1082,14 @@ export function radioReachOf(input: {
       0,
       aerialClutterMeters,
     );
-    // Buildings and trees never help: the same path over bare ground, the aerials at their own heights, is the least.
+    // Buildings and trees never help: the same path over bare ground is the least it loses.
     if (cluttered) walk(heights, offset, input.groundMeters, input.aerialMeters, input.stationMeters, bare, undefined, most);
     let furthest = -1;
     for (let i = 0; i < walked; i += 1) {
       const kind = codes ? codes[offset + i]! : CLUTTER_OPEN;
       const budget = budgets[kind] ?? budgets[CLUTTER_OPEN]!;
       // The level and the margin's step from the one margin, so that they always agree.
-      let margin = budget - loss[i]!;
-      if (cluttered) {
-        const least = budget + (terminalDb[kind] ?? 0) - bare[i]!;
-        if (least < margin) margin = least;
-      }
+      const margin = budget - (cluttered && bare[i]! > loss[i]! ? bare[i]! : loss[i]!);
       const level = reachLevelOf(margin);
       levels[offset + i] = level;
       margins[offset + i] = reachMarginStep(margin);

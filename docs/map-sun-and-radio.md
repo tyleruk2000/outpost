@@ -168,9 +168,9 @@ Where the figures come from:
 Before this, the presets assumed far better aerials. What each radio may lose, then and now, in
 dB in open country at the median, the country's noise counted (so a little under the table's
 last column, and 8 dB under it for CB): 2 m handheld 144 then, 139.3 now; 70 cm 150 and 149.7;
-PMR446 142 and 140.9; CB 127 and 114.9; Meshtastic 148 and 146.0. A further 2.4 dB (open ground)
-or 9 dB (among buildings or trees) now comes off for 9 places in 10, below. So every reach is
-shorter than it was, the 2 m handheld's and CB's most. The figures are kept together in
+PMR446 142 and 140.9; CB 127 and 114.9; Meshtastic 148 and 146.0. A further 2.4 to 2.5 dB now
+comes off for 9 places in 10, below. So every reach is shorter than it was, the 2 m handheld's
+and CB's most. The figures are kept together in
 `packages/shared/src/radio-reach.ts`.
 
 With a radio chosen, the ground within reach is coloured by how far the signal is above the
@@ -206,8 +206,7 @@ ground in sight. What is not: single buildings and trees, streets that carry a s
 them, reflections, the weather, the quick fading within a few steps, the pattern of the aerial,
 being indoors or in a car, and a radio worn on a belt. The method is the ITU's for this kind of
 estimate: ITU-R P.1812-8 (Bullington's diffraction over the terrain and what stands on it, and
-the smooth-Earth part that matters with low aerials), with ITU-R P.2108-2 section 3.1 for an
-aerial below the roofs or trees round it.
+the smooth-Earth part that matters with low aerials), with both aerials at their own heights.
 
 #### What the shading promises
 
@@ -217,11 +216,14 @@ the weakest usable signal still arrives at nine spots in ten, not at half of the
 before. About one place in ten inside the shading will be worse, and some places outside it
 will work. The card says so beside the answer.
 
-The allowance is 1.28 standard deviations of that variation: 7 dB of deviation when either
-aerial is below the buildings or trees round it (ITU-R P.1411-13 gives 7 dB for its own
-measurements between low aerials in towns), so 9 dB; and ITU-R P.1812's own figure for a 100 m
-square of open ground, about 2 dB, so 2.4 dB. The strengths keep their steps: good is 10 dB
-above weak, strong 20 dB.
+The allowance is 1.28 standard deviations of that variation, by ITU-R P.1812-8's own figure for
+its own method (its equation 64, for a square 100 m across): about 1.9 dB of deviation, so 2.4
+to 2.5 dB on every band and every path. The 7 dB that ITU-R P.1411-13 gives for its
+measurements between low aerials in towns is not used: much of that is the difference between
+one street and the next, which the map's own buildings on each path already account for, and
+among buildings the estimate is already on the cautious side of those measurements (below).
+P.1812 makes the spread less for an aerial above the roofs; that is not applied. The strengths
+keep their steps: good is 10 dB above weak, strong 20 dB.
 
 #### Surroundings
 
@@ -246,12 +248,26 @@ national park or a military area is left as whatever else is drawn there, since 
 looks after the ground and not what stands on it. Single buildings are not read: a farmhouse on
 a moor is open ground.
 
-Along the path, the height is added to the ground the signal must clear. At an end below it
-(a handheld at 1.5 m among 10 m houses), the path is worked out to roof height there and the
-loss from the roofs down to the aerial is added: at 1.5 m, 11 dB among houses and 15 dB in a town
-or a wood on 2 m, 16 and 19 dB on 70 cm, 19 and 22 dB at 868 MHz. Two handhelds both among houses
-lose it twice. No path loses less than it would over bare ground. A repeater's aerial 10 m up or
-more is taken as standing clear of the roofs round it.
+Along the path, the height is added to the ground the signal must clear, at every point between
+the two aerials, as ITU-R P.1812-8 has it (its section 3.2.1). Both aerials stay at their own
+heights. So a handheld at 1.5 m among 10 m houses has to get its signal over the nearest of
+them, and that is where most of the loss among buildings comes from: over 2 km of flat ground,
+houses at one end cost 16 dB on 2 m, 21 dB on 70 cm and 25 dB at 868 MHz more than bare ground
+(a town or a wood 4 dB more), and houses at both ends 29, 34 and 38 dB. No path loses less than
+it would over bare ground.
+
+**How near the nearest roof is** is a figure Outpost has chosen, not one the Recommendation
+gives: 50 m, at both ends. Nothing nearer an aerial than that is counted, and an aerial that
+stands among buildings or trees is taken to have some at just that distance, however far apart
+the ground happens to be read. P.1812-8 puts the clutter one step of its profile from each
+aerial and asks only that the step be "no less than the order of 30 m"; 50 m is the step this
+range itself reads the ground at from 2 to 25 km. It was chosen against the published
+measurements below: at 27 m (a street's width) every path with an end among buildings loses 3
+to 5 dB more at that end, which is further from them over all.
+
+A repeater's aerial is at the height its list gives, and what the map shows from 50 m out counts
+against it as against any other. One 10 m up or more is not said to be "among houses", and is
+taken to hear the country's noise, not a town's.
 
 The card says where the surroundings came from: "Buildings and woods are counted where the
 installed map shows them; your aerial is among houses", or "Worked out with a town's buildings
@@ -279,27 +295,49 @@ the reference's: positive means this model is the more cautious.
 | --- | --- | --- |
 | Plane-earth loss, open flat ground | 145 and 433 MHz, aerials 1.5 to 30 m, 1 to 10 km | −2.8 to +1.5 dB |
 | | the same at 20 km | +1.2 to +4.1 dB: past the horizon, which plane earth does not know |
-| ITU-R P.1411-13 section 4.3.1, two handhelds among buildings | 433 and 868 MHz, houses and town, 0.5 km | +5.1 to +7.5 dB |
-| | 1 km | −0.9 to +1.5 dB |
-| | 2 km | −6.8 to −4.5 dB |
-| | 3 km | −10.1 to −7.4 dB |
-| | 250 m | +11.1 to +13.5 dB |
-| Okumura-Hata, a mast to a handheld, town and suburb | 150 to 900 MHz, mast 100 or 200 m, 1 to 20 km | −9.5 to +5.2 dB |
-| | mast 30 m, 1 and 2 km | −8.2 to +0.9 dB |
-| | mast 30 m, 5 to 20 km | −17.5 to −5.0 dB |
+| ITU-R P.1411-13 section 4.3.1, two handhelds among buildings, 100 m to 3 km | 868 MHz, town | +1.4 to +6.1 dB |
+| | 868 MHz, houses | +4.1 to +8.9 dB |
+| | 433 MHz, town | +9.2 to +16.2 dB |
+| | 433 MHz, houses | +12.0 to +18.9 dB |
+| Okumura-Hata, a mast to a handheld in a town, 1 to 20 km | 450 and 900 MHz, mast 30, 100 or 200 m | −5.9 to +5.8 dB |
+| | 150 MHz | −0.1 to +9.7 dB |
+| Okumura-Hata, the same in a suburb | mast 30 m, 150 to 900 MHz | −0.1 to +7.9 dB |
+| | mast 100 m | +2.4 to +10.4 dB |
+| | mast 200 m, from 2 km | +3.5 to +12.1 dB |
+| | mast 200 m, at 1 km | −8.9 to −2.9 dB |
 | Okumura-Hata, open country | 450 and 900 MHz, 1 to 20 km | −9.8 to +5.0 dB |
 | | 150 MHz | +0.9 to +14.2 dB |
 
-Read plainly: between 0.5 and 2 km among buildings, and from a high mast, it is within about
-8 dB, most of one step of strength. Nearer than 0.5 km among buildings it is too mean: the loss
-from the roofs down to each aerial is the same at any distance, where close in much of a signal
-arrives along the streets. So PMR446 and Meshtastic, which reach only a few hundred metres among
-buildings by this estimate, probably do better than shown. Across kilometres of unbroken town it
-is too generous: a signal skimming the roofs loses more with distance than the method has a term
-for. At 150 MHz over open country the difference is in Hata's figures, which there are below
-plane earth itself. A terminal among buildings loses the same whether the ground is read every
-10, 50 or 250 m. CB is rougher than any of this: 27 MHz is below the range of every one of these
-recommendations.
+Read plainly:
+
+- **From a mast into a town or a suburb** it is within about 8 dB at 450 and 900 MHz in a town
+  and from a 30 m mast anywhere, and the difference stays put as the distance grows (it moves by
+  under 6 dB between 2 and 20 km). 8 dB is most of one step of strength. This is how a repeater
+  is reached.
+- **Between two handhelds among buildings** it is cautious: close at 868 MHz (Meshtastic), and
+  9 to 19 dB more loss than was measured at 433 MHz. The measurements' loss rises faster with
+  frequency than getting over one roof at each end does, because some of a real signal comes
+  along the streets and between the houses, and more of it the longer the wave. Nothing read
+  gives a way to count that over a map. So for 70 cm and PMR446 handhelds among buildings, and
+  very likely 2 m, the reach drawn is short of the truth: 12 dB is about half the distance.
+- **Where it is the more generous**: a suburb 1 km from a very tall mast (up to 9 dB), a town at
+  900 MHz from a 30 m mast (up to 6 dB), and open country at 900 MHz (up to 10 dB against Hata's
+  open-country figures).
+- At 150 MHz Hata's own figures are low, below plane earth itself over open country, so the
+  larger differences there are partly between the references.
+- CB is rougher than any of this: 27 MHz is below the range of every one of these
+  recommendations.
+
+With the nearest roof at 27 m in place of 50 m, the figures between handhelds are all 5.4 dB
+higher (+6.8 to +24.3 dB), and those from a mast 3 to 5 dB higher from 30 m and up to +15 dB
+from 200 m.
+
+An earlier method (aerials taken up to roof height, with ITU-R P.2108's loss from there down to
+them) agreed with the measurements between handhelds at 1 km but lost too little with distance:
+by 3 km it was 10 dB too generous between handhelds, and from a 30 m mast across 20 km of town,
+17 dB. It was given up for this one, which is cautious where it is wrong.
+
+What stands on the ground costs the same whether the ground is read every 10, 50 or 250 m.
 
 **Why this shape** stays line of sight; where the place looked at is out of sight but within
 the reach, it says so ("Out of sight, but a 2 m handheld should still reach here: weak").

@@ -662,9 +662,8 @@ function RepeaterReachWords({ radio }: { radio: string }) {
       </p>
       <p>
         The way in is the one worked out: a repeater sends with far more power than a handheld, so if it hears you, you will usually hear
-        it. At the repeater an aerial a little better than a handheld's is assumed ({REPEATER_END.gainDbi} dBi), standing clear of the roofs
-        round it when it is {REPEATER_END.clearFromMeters} m up or more; its list gives no power or gain to go on, and a real one may do
-        better.
+        it. At the repeater an aerial a little better than a handheld's is assumed ({REPEATER_END.gainDbi} dBi), at the height listed; its
+        list gives no power or gain to go on, and a real one may do better.
       </p>
       <p>{REACH_ESTIMATE}</p>
       <p>
@@ -674,8 +673,8 @@ function RepeaterReachWords({ radio }: { radio: string }) {
         within reach. "Why this shape" shows the line of sight along one direction, and what the reach says there.
       </p>
       <p>
-        {REACH_ACCURACY} The method is the ITU's for signals over hills and among buildings (ITU-R P.1812, P.526 and P.2108); the guide
-        gives the figures.
+        {REACH_ACCURACY} The method is the ITU's for signals over hills and among buildings (ITU-R P.1812 and P.526); the guide gives the
+        figures.
       </p>
     </>
   );

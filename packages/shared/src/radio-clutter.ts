@@ -5,24 +5,25 @@
  *
  * Three things follow from the surroundings, each from a published source:
  *
- * 1. Along the path, ITU-R P.1812-8 §3.2.1: a representative clutter height by category (its Table 2) is added to the
- *    ground at every point between the two aerials (eq. 1d), so that the signal has to pass over the roofs and the
- *    trees. The Recommendation says of bare terrain that "the diffraction loss will be under-estimated in cluttered
- *    environments".
- * 2. At an aerial that stands below the clutter of its own place, ITU-R P.2108-2 §3.1 (the height-gain terminal
- *    correction, 0.03 to 3 GHz, "can be applied to both transmitting and receiving ends of the path"): the path is
- *    worked out to the clutter's height there, as that section says it should be, and its eq. (2a) gives the loss from
- *    there down to the aerial. P.1812-8 itself instead leaves the aerial at its own height on unraised ground and
- *    lets the next point of the profile (30 m or more away) stand for the clutter; the two are alternatives, never
- *    added. Why P.2108 here: P.1812-8 as written, with both aerials at 1.5 m in a suburb, came out 18 to 24 dB above
- *    the measured median of ITU-R P.1411-13 §4.3.1 at 433 MHz (10 to 14 dB at 868 MHz) when it was tried (21 December
- *    2026), because its smooth-Earth term is worked out for aerials 1.5 m above bare ground; with P.2108's terminal
- *    correction the same paths come within the figures the tests hold it to (`radio-reach-validation.test.ts`).
- * 3. How much the signal differs from place to place, and how much noise there is to hear it over: below.
+ * 1. Along the path, ITU-R P.1812-8 §3.2.1, read plainly: a representative clutter height by category (its Table 2)
+ *    is added to the ground at every point between the two aerials (eq. 1d), so that the signal has to pass over the
+ *    roofs and the trees, and both aerials stay at their own heights on the bare ground (g₁ = h₁, gₙ = hₙ). The
+ *    Recommendation says of bare terrain that "the diffraction loss will be under-estimated in cluttered
+ *    environments". An aerial among buildings is so given the loss of getting over the nearest of them, which the
+ *    profile puts `CLUTTER_NEAR_METERS` away.
+ * 2. How much the signal differs from place to place (`placeMarginDb`).
+ * 3. How much noise there is to hear it over (`outsideNoiseDb`).
+ *
+ * What was tried first and given up (21 December 2026): taking an aerial below its clutter up to the clutter's height
+ * and adding ITU-R P.2108-2 §3.1's loss from there down to it. That agreed with measurements between handhelds at
+ * 1 km (ITU-R P.1411-13 §4.3.1) but lost too little with distance: the raised aerials stood high over the smooth
+ * Earth, so the loss rose as 20 log d where plane earth and every measurement rise as about 40 log d, and it came out
+ * up to 17 dB below Okumura-Hata from a 30 m mast across 20 km of town. With the aerials at their own heights the
+ * slope is right; the price is that it is cautious between two handhelds in a suburb (the tests and the guide give
+ * the figures). Caution is the better error for a reach someone may rely on.
  *
  * None of it is a survey. A category is a guess at a height from a map's label; the clutter "is not necessarily
- * physical" (P.1812-8), a signal goes round buildings and down streets as well as over them, and P.2108 gives the
- * median for its kind of place.
+ * physical" (P.1812-8), and a signal goes round buildings and down streets as well as over them.
  */
 
 /** The kinds of ground cover told apart, by code: what one byte a sample holds. */
@@ -34,8 +35,7 @@ export const CLUTTER_URBAN = 2;
 export const CLUTTER_TREES = 3;
 
 /**
- * The representative height of each kind in metres: ITU-R P.1812-8 Table 2 (and the same heights as P.2108-2 Table 3's
- * R for the kinds its eq. 2a applies to). Open ground and water are 0; suburban 10; "urban/trees/forest" 15. Its
+ * The representative height of each kind in metres: ITU-R P.1812-8 Table 2. Open ground and water are 0; suburban 10; "urban/trees/forest" 15. Its
  * "dense urban" (20 m) is not used: no label on the map says which streets are dense.
  */
 export const CLUTTER_HEIGHT_METERS: readonly number[] = [0, 10, 15, 15];
@@ -90,8 +90,7 @@ export const LANDUSE_CLUTTER: Readonly<Record<string, ClutterKind>> = {
   runway: "open",
   railway: "open",
   pedestrian: "open",
-  // Trees: "urban/trees/forest", 15 m. P.833-10's woodland loss for a terminal among trees (11, 17.5 and 23.5 dB at
-  // 145, 433 and 868 MHz by its St Petersburg fit) is close to what P.2108 gives for 15 m (14.7, 19.4, 22.4 dB).
+  // Trees: "urban/trees/forest", 15 m.
   wood: "trees",
   forest: "trees",
 };
@@ -110,36 +109,22 @@ export interface ClutterSampler {
   sampleGrid(lons: Float64Array, lats: Float64Array, stepMeters: number, signal?: { throwIfAborted(): void }): Promise<Uint8Array | null>;
 }
 
-// ── An aerial below the clutter round it (P.2108-2 §3.1) ─────────────────────
-
-/** P.2108-2 Table 2: the street's width, in metres, "unless there is specific local information". */
-export const CLUTTER_STREET_METERS = 27;
+// ── How near an aerial the clutter comes ────────────────────────────────────
 
 /**
- * Clutter is not put on the profile nearer the aerial than this, in metres: P.1812-8 §3.2.1 asks for points "no less
- * than the order of 30 m" apart, and the ground is read every 10 m near the aerial. A roof 10 m away would otherwise
- * be taken as a wall in front of it.
- */
-export const CLUTTER_NEAR_METERS = 30;
-
-/**
- * The loss from the clutter's height down to an aerial `heightMeters` above the ground, in dB: ITU-R P.2108-2 §3.1
- * eq. (2a) to (2g) for a terminal below a representative clutter height R. h_dif = R − h, θ = atan(h_dif / ws) in
- * degrees, ν = K_ν √(h_dif·θ) with K_ν = 0.342 √f (f in GHz), and the loss J(ν) − 6.03 dB, J(ν) = 6.9 +
- * 20 log₁₀(√((ν − 0.1)² + 1) + ν − 0.1). At or above the clutter, and with none, nothing. The Recommendation starts at
- * 30 MHz; CB at 27 MHz is given it all the same.
+ * The nearest clutter to an aerial, in metres: none is put on the profile nearer either aerial than this, and an
+ * aerial that stands in clutter has some at just this distance whatever the spacing of the samples (`radio-reach.ts`).
  *
- * Its eq. (2b) for open ground (R = 10 m) is not used: that is for a path worked out to 10 m, and over open ground
- * ours is worked out to the aerial's own height.
+ * A calibrated figure, not one a Recommendation gives. P.1812-8 §3.2.1 puts the clutter on every point of the profile
+ * but the two ends and asks for a spacing "no less than the order of 30 m", so the nearest clutter is one step of the
+ * profile away: how far that is, is the profile's choice, and the loss over a 10 or 15 m roof seen from 1.5 m depends
+ * on it by several dB. 50 m is this range's own spacing from 2 to 25 km. 27 m (P.2108-2's street width) and 50 m were
+ * both tried against Okumura-Hata and P.1411-13 on flat ground (22 December 2026): 27 m loses 5.4 dB more between two
+ * handhelds among buildings (+6.8 to +24.3 dB against P.1411 where 50 m is +1.4 to +18.9 dB) and 3 to 5 dB more from a
+ * 30 m mast, up to +15 dB against Hata from a 200 m one where 50 m is within 12.1 dB; 50 m is the nearer over all the
+ * cases. `radio-reach-validation.test.ts` holds the model to its figures at 50 m.
  */
-export function terminalClutterLossDb(frequencyMHz: number, clutterMeters: number, heightMeters: number): number {
-  if (!(clutterMeters > heightMeters)) return 0;
-  const above = clutterMeters - heightMeters;
-  const theta = (Math.atan(above / CLUTTER_STREET_METERS) * 180) / Math.PI;
-  const nu = 0.342 * Math.sqrt(frequencyMHz / 1000) * Math.sqrt(above * theta);
-  const j = 6.9 + 20 * Math.log10(Math.sqrt((nu - 0.1) ** 2 + 1) + nu - 0.1);
-  return Math.max(0, j - 6.03);
-}
+export const CLUTTER_NEAR_METERS = 50;
 
 // ── From place to place ─────────────────────────────────────────────────────
 
@@ -149,22 +134,25 @@ export const REACH_PLACES = 0.9;
 export const REACH_PLACES_SIGMAS = 1.2816;
 
 /**
- * How much the signal differs from one place to another of the same kind and distance, as a standard deviation in dB
- * (log-normal):
- * - with either aerial below the clutter round it, 7 dB: ITU-R P.1411-13 §4.3.1 eq. (62), measured between low
- *   terminals in two towns (300 to 3 000 MHz; used below that too, for want of anything else);
- * - otherwise (0.024·f + 0.52)·w^0.28 with f in GHz and w = 100 m: ITU-R P.1812-8 eq. (64), the spread left inside
- *   one square of a prediction made from terrain, about 1.9 dB. 100 m is about how far apart the ground is read.
- * Neither counts the quick fading within a few steps (multipath); see `RANGE_RADIOS` for how that is spoken of.
+ * How much the signal differs from one place to another within the square a prediction is made for, as a standard
+ * deviation in dB (log-normal): (0.024·f + 0.52)·w^0.28 with f in GHz and w = 100 m, ITU-R P.1812-8 eq. (64), about
+ * 1.9 dB; 100 m is about how far apart the ground is read. It is the Recommendation's own figure for its own method,
+ * "outdoors" and for a terminal below the clutter, and is used for every path.
+ *
+ * Its eq. (65) makes the spread less for a terminal above the clutter (none from 10 m over it); that is not applied,
+ * the cautious reading, and under 2.5 dB either way. ITU-R P.1411-13's 7 dB (§4.3.1, the spread of measurements
+ * between low terminals about one formula for a whole town) was used with the first clutter method; it is not used
+ * now, since much of that spread is what a profile with the map's own clutter on it accounts for path by path, and
+ * the plain reading is already above those measurements' median (`radio-reach-validation.test.ts`).
+ * It does not count the quick fading within a few steps (multipath); see `RANGE_RADIOS` for how that is spoken of.
  */
-export function placeSigmaDb(frequencyMHz: number, belowClutter: boolean): number {
-  if (belowClutter) return 7;
+export function placeSigmaDb(frequencyMHz: number): number {
   return (0.024 * (frequencyMHz / 1000) + 0.52) * 100 ** 0.28;
 }
 
 /** The dB taken off so that the reach holds at `REACH_PLACES` of places and not half of them. */
-export function placeMarginDb(frequencyMHz: number, belowClutter: boolean): number {
-  return REACH_PLACES_SIGMAS * placeSigmaDb(frequencyMHz, belowClutter);
+export function placeMarginDb(frequencyMHz: number): number {
+  return REACH_PLACES_SIGMAS * placeSigmaDb(frequencyMHz);
 }
 
 // ── Noise from outside ──────────────────────────────────────────────────────

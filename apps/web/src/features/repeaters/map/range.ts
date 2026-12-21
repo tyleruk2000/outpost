@@ -277,7 +277,7 @@ export const TYPICAL_REACH_MEANS =
  */
 export function radioAssumptions(radio: RangeRadio, far?: ReachFarEnd): string {
   if (far === "repeater")
-    return `${formatNumber(radio.frequencyMHz)} MHz, ${radio.about}; at the repeater, an aerial a little better than a handheld's (${formatNumber(REPEATER_END.gainDbi)} dBi), clear of the roofs from ${formatNumber(REPEATER_END.clearFromMeters)} m up`;
+    return `${formatNumber(radio.frequencyMHz)} MHz, ${radio.about}; at the repeater, an aerial a little better than a handheld's (${formatNumber(REPEATER_END.gainDbi)} dBi) at the height listed`;
   // CB is the roughest of them: its short aerial's loss and the band's noise are the least well known.
   return `${formatNumber(radio.frequencyMHz)} MHz, ${radio.about}; the same kind of set at both ends${radio.id === "cb" ? ". The roughest of these estimates" : ""}`;
 }
@@ -341,7 +341,7 @@ export const REACH_ESTIMATE =
  * (`radio-reach-validation.test.ts` in the shared package; docs/map-sun-and-radio.md, "How close it is").
  */
 export const REACH_ACCURACY =
-  "How close it is: nobody has yet measured signals against it. Against published measurements over flat ground it is within about 8 dB between two handhelds among buildings from 0.5 to 2 km apart, and from a mast of 100 m or more out to 20 km; 8 dB is most of one step of strength. Nearer than 0.5 km among buildings it is too mean, by about 12 dB at 250 m. Further across unbroken town it is too generous, by up to 10 dB at 3 km between handhelds and up to 18 dB from a low mast at 20 km. The line of sight under it is checked against a careful reading of the same terrain.";
+  "How close it is: nobody has yet measured signals against it. Against published measurements over flat ground it is within about 8 dB from a mast into a town at 450 and 900 MHz out to 20 km, and within 9 dB between two handhelds among buildings at 868 MHz; 8 dB is most of one step of strength. Where it is further off it is nearly always on the cautious side: between two handhelds among buildings on 70 cm and PMR446 it loses 9 to 19 dB more than was measured, so the reach drawn there is likely to be short of the truth, by as much as half. The line of sight under it is checked against a careful reading of the same terrain.";
 
 /**
  * `where` says where the aerial is, for the one sentence that names it: a repeater, or a point chosen on the map
