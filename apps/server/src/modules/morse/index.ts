@@ -27,6 +27,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { newId } from "../../core/ids.ts";
+import type { Kept } from "../../core/personal.ts";
 import { morseProgress, morseSessions } from "../../db/schema.ts";
 
 export interface MorseService {
@@ -36,7 +37,7 @@ export interface MorseService {
   /** Forgets the progress, the settings and every session ("Start again" on the Progress tab). */
   clear(): MorseKept;
   /** The person's own: counted for "what is stored", and erased with everything else. */
-  kept: { count(): MorseKept; eraseAll(): MorseKept };
+  kept: Kept<MorseKept>;
 }
 
 declare module "../../core/context.ts" {
@@ -238,6 +239,12 @@ export async function registerMorse(app: FastifyInstance, ctx: AppContext): Prom
     kept,
   };
   ctx.services.morse = service;
+  // The trainer's progress, settings and practice sessions: all of it goes with "erase everything".
+  ctx.personal.register({
+    key: "morse",
+    count: () => ({ morse: kept.count() }),
+    eraseAll: () => ({ morse: kept.eraseAll() }),
+  });
 
   app.get("/api/morse", async () => service.get());
   app.put("/api/morse/progress", async (request) => ({ progress: service.updateProgress(progressInput.parse(request.body)) }));
