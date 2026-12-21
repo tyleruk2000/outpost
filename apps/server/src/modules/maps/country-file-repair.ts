@@ -17,9 +17,9 @@ import zlib from "node:zlib";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
 import { assertMayOpen } from "../../core/fs-safe.ts";
+import { Proto } from "../../core/geo/pbf.ts";
 import type { HttpClient } from "../../core/http.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
-import { Proto } from "../layers/adapters/pbf.ts";
 
 /** The most fetched in one repair: past this, downloading again is the honest answer. */
 export const REPAIR_MOST_BYTES = 64 * 1048576;

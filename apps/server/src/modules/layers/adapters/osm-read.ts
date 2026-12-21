@@ -2,21 +2,8 @@
 import type { Bbox } from "@outpost/shared";
 import { classifyFood } from "../../../core/geo/food-tags.ts";
 import { classifyOsm, cleanText, keptTags, type OsmLayer, osmName, routeWords } from "../../../core/geo/osm-tags.ts";
+import type { OsmObject } from "../../../core/geo/pbf.ts";
 import type { FeatureSink, GeoJsonGeometry, NewFeature } from "../types.ts";
-
-export interface OsmObject {
-  type: "node" | "way" | "relation";
-  id: number;
-  tags: Record<string, string>;
-  /** The point to list it at: the node, or the centre of the way or relation. */
-  lat: number;
-  lon: number;
-  /** For a way: its points, as [lon, lat]. */
-  points?: Array<[number, number]>;
-  /** For a relation: the lines of its outer ways, as [lon, lat]. */
-  lines?: Array<Array<[number, number]>>;
-  bbox?: Bbox | null;
-}
 
 const OSM_LICENSE = "ODbL 1.0";
 const OSM_PUBLISHER = "OpenStreetMap contributors";

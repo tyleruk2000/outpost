@@ -19,11 +19,10 @@
 import fs from "node:fs";
 import zlib from "node:zlib";
 import type { Bbox } from "@outpost/shared";
-import { assertMayOpen } from "../../../core/fs-safe.ts";
-import { classifyFood } from "../../../core/geo/food-tags.ts";
-import { classifyOsm, type OsmLayer } from "../../../core/geo/osm-tags.ts";
-import { PermanentJobError } from "../../../core/jobs.ts";
-import type { OsmObject } from "./osm-read.ts";
+import { assertMayOpen } from "../fs-safe.ts";
+import { PermanentJobError } from "../jobs.ts";
+import { classifyFood } from "./food-tags.ts";
+import { classifyOsm, type OsmLayer } from "./osm-tags.ts";
 
 const MAX_BLOB_HEADER = 64 * 1024;
 const MAX_BLOB = 32 * 1024 * 1024;
@@ -390,6 +389,21 @@ export function readHeader(data: Uint8Array): PbfHeader {
     } else p.skip(field.wire);
   }
   return header;
+}
+
+/** An object read from a file, or from an Overpass answer, with where it is. */
+export interface OsmObject {
+  type: "node" | "way" | "relation";
+  id: number;
+  tags: Record<string, string>;
+  /** The point to list it at: the node, or the centre of the way or relation. */
+  lat: number;
+  lon: number;
+  /** For a way: its points, as [lon, lat]. */
+  points?: Array<[number, number]>;
+  /** For a relation: the lines of its outer ways, as [lon, lat]. */
+  lines?: Array<Array<[number, number]>>;
+  bbox?: Bbox | null;
 }
 
 export interface PbfReadOptions {

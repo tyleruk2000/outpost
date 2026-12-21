@@ -21,6 +21,7 @@ import { desc } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict } from "../../core/errors.ts";
 import { OSM_LAYERS } from "../../core/geo/osm-tags.ts";
+import { blobs, readHeader } from "../../core/geo/pbf.ts";
 import type { HttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
@@ -29,7 +30,6 @@ import type { CollectionRow } from "../collections/service.ts";
 import type { DownloadRow, Installer } from "../downloads/types.ts";
 import { dateOfName, fileNameOf, type GeofabrikFile, resolveGeofabrikFile } from "../layers/adapters/geofabrik-file.ts";
 import { createRegionIndex, type GeofabrikRegion } from "../layers/adapters/geofabrik-regions.ts";
-import { blobs, readHeader } from "../layers/adapters/pbf.ts";
 import type { ReferenceMeta } from "../layers/types.ts";
 
 export const COUNTRY_FILE_READ_JOB = "maps.country-file.read";

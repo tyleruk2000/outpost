@@ -25,7 +25,7 @@ For the guides' screens. Routes are in [api.md](../api.md#reference-layers) and
   Food shops across OSM and the FSA use the name and distance rule in the guide.
 - **Installs** read under a temporary owner and swap the pack in one transaction; rows of
   a vanished pack are cleared at start. Estimates live 30 minutes on the server.
-- **The `.osm.pbf` reader** (`adapters/pbf.ts`, no dependency) reads only the layers
+- **The `.osm.pbf` reader** (`core/geo/pbf.ts`, no dependency) reads only the layers
   chosen: a synthetic 344 MB file read in 58 s at 664 MB peak, or 35.5 s with a 256 MB heap.
 - **The client name** for Overpass and Wikidata is refused unless the estimate carries
   `clientNameAgreed: true`; `GET /api/reference/catalogue` gives each provider's

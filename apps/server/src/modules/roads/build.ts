@@ -19,7 +19,7 @@
  */
 import fs from "node:fs";
 import { yieldToEventLoop } from "../../core/event-loop.ts";
-import { type Block, blobs, PbfError, type PbfHeader, Proto, readBlock, readHeader } from "../layers/adapters/pbf.ts";
+import { type Block, blobs, PbfError, type PbfHeader, Proto, readBlock, readHeader } from "../../core/geo/pbf.ts";
 
 // ── Road classes ─────────────────────────────────────────────────────────────
 

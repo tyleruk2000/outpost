@@ -10,7 +10,7 @@
  * to 8 bytes. Numbers are little-endian, as every machine Outpost runs on is.
  */
 import fs from "node:fs";
-import type { PbfHeader } from "../layers/adapters/pbf.ts";
+import type { PbfHeader } from "../../core/geo/pbf.ts";
 import type { CrossingInfo, RoadNetworkData } from "./build.ts";
 
 const MAGIC = "OPROADS1";
