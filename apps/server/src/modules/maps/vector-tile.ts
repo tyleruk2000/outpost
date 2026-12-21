@@ -134,12 +134,13 @@ function geometryOf(commands: number[]): number[][] {
 
 /**
  * The layers named, from a tile's bytes (already decompressed). Layers not asked for are skipped without reading.
- * With `keep`, a feature it turns down is left out, and its shape (most of the work of reading a tile) is never read.
+ * With `keep`, a feature it turns down is left out, and its shape (most of the work of reading a tile) is never read;
+ * it is told the feature's layer, for a reader of several layers that wants different things of each.
  */
 export function readVectorTile(
   bytes: Uint8Array,
   wanted: ReadonlySet<string>,
-  keep?: (properties: TileFeature["properties"], type: number) => boolean,
+  keep?: (properties: TileFeature["properties"], type: number, layer: string) => boolean,
 ): Map<string, TileLayer> {
   const layers = new Map<string, TileLayer>();
   const tile = new Reader(bytes);
@@ -183,7 +184,7 @@ export function readVectorTile(
         const value = values[tags[index + 1]!];
         if (key !== undefined && value !== undefined) properties[key] = value;
       }
-      if (keep && !keep(properties, type)) continue;
+      if (keep && !keep(properties, type, name)) continue;
       features.push({ type, properties, parts: geometryOf(shape ? unpacked(shape) : []) });
     }
     layers.set(name, { extent, features });

@@ -231,7 +231,8 @@ With a radio chosen, **Surroundings** (under the radio) says where the reach tak
 on the ground from:
 
 - **From the map** (the default). The installed map knows where houses, shops and works, and
-  woods are. They are read along every path and at both ends.
+  woods are. They are read along every path and at both ends. Where it draws nothing at all,
+  what is round the spot decides (below).
 - **Open ground**, **Houses or trees** or **Town**: that one kind everywhere, your own end
   included, whatever the map shows.
 
@@ -240,13 +241,43 @@ on the ground from:
 | residential; school, university, college, hospital grounds | houses | 10 m |
 | commercial, retail, industrial | town | 15 m |
 | wood, forest | trees | 15 m |
-| park, garden, grass, golf course, pitch, cemetery, aerodrome, railway, and all else | open | 0 m |
+| park, garden, grass, golf course, pitch, cemetery, aerodrome, railway; fields, meadow, heath, scrub, wetland, beach; water | open | 0 m |
+| nothing drawn there at all | houses or open, by what is round it (below) | 10 m or 0 m |
 
 The heights are ITU-R P.1812-8's (Table 2: suburban 10 m, urban or trees 15 m). A park inside a
 town is open, and a wood inside a park is trees. Ground the map calls a nature reserve, a
 national park or a military area is left as whatever else is drawn there, since those say who
 looks after the ground and not what stands on it. Single buildings are not read: a farmhouse on
 a moor is open ground.
+
+**Ground with nothing drawn on it.** Much of a town has no land use on the map. The roads
+between the houses never have, and in the middle of a city, where every building is drawn, the
+block the buildings stand in often has none either. On the map of one dense inner city a third
+of the ground within 1.5 km had nothing drawn on it, the point asked about (in a street of
+houses) among it; the range then took all of that as open, and reached too far. Such ground is
+now taken as houses, 10 m, in two cases:
+
+- where the map's own coarse picture of land cover (in its far-out zooms, made from satellite
+  pictures) has it inside a **built-up area**. Only large towns and cities have one, and its
+  edge is rough by a kilometre or so;
+- where **at least half of the ground within 150 m** is drawn as houses, shops or works. That
+  is the roads inside any town or village, and a gap among the houses up to about 150 m across.
+
+Everywhere else it is open, as before. Ground the map draws as open (a park, a field, a river
+or any other water) is never filled in, whatever is round it, and nothing is ever filled in as
+woods. A village does not grow: ground just outside its edge has less than half of its
+surroundings built on. Over 320 km² of villages and country on the same map the houses grew by
+3%: the roads and the nooks inside the villages. In the inner city the share of ground taken as houses within
+1.5 km went from 39% to 70%, and within 25 km from 40% to 53%.
+
+This is a judgement, not a reading: the map does not say what stands on ground nobody has
+labelled. It will be wrong where a built-up area holds unlabelled open ground (a car park, a
+wharf, waste ground: taken as houses); where a town centre's shops have no land use (taken as
+houses of 10 m, not a town's 15 m); and in a town too small for a built-up area where only the
+buildings are mapped, which still comes out mostly open, since a whole block with nothing
+drawn on it is wider than 150 m. The last 100 m of a street running out of a town stays open
+too. The map's coarse land cover also has forest; it is not used, because on the map measured
+it lay over half of all the ground, houses included.
 
 Along the path, the height is added to the ground the signal must clear, at every point between
 the two aerials, as ITU-R P.1812-8 has it (its section 3.2.1). Both aerials stay at their own
@@ -356,7 +387,8 @@ answers line of sight only, and the card says so.
 A new point takes longer than another height at the same one, since the ground is read out to
 100 km (about 0.6 s on a laptop; 2.3 s on a Raspberry Pi 5, and a quarter of a second for
 another height there, measured before the surroundings were read from the map). Reading the
-map's land use adds about half a second on a laptop the first time a district is asked about,
+map's land use adds about two thirds of a second on a laptop the first time a district is asked
+about (0.64 s; 0.42 s before ground with nothing drawn on it was settled),
 and the sums with buildings in them take about twice as long as over bare ground (0.35 to 0.65 s
 on a laptop against 0.2 to 0.3 s); neither has been timed on a Raspberry Pi yet.
 A bar on the card fills as it goes, and the range is drawn out to 25 km first, then

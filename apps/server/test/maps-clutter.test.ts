@@ -1,22 +1,25 @@
 /**
  * What stands on the ground, read from the installed map for a radio's reach (`clutter.ts`): a tile's land use drawn
- * into a picture, positions looked up in it, and the reach over an installed map through the API.
+ * into a picture, the ground the map says nothing about settled, positions looked up in it, and the reach over an
+ * installed map through the API. Every place here is made up.
  */
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import {
   CLUTTER_OPEN,
+  CLUTTER_RULES,
   CLUTTER_SUBURBAN,
   CLUTTER_TREES,
   CLUTTER_URBAN,
   LANDUSE_CLUTTER,
+  LANDUSE_OPEN,
   RANGE_BEARINGS,
   reachGrid,
   type SightRange,
 } from "@outpost/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createClutterSampler, drawClutter } from "../src/modules/maps/clutter.ts";
+import { createClutterSampler, drawClutter, drawOver, hemmedCells } from "../src/modules/maps/clutter.ts";
 import { Compression, TileType } from "../src/modules/maps/pmtiles/header.ts";
 import { bboxToTileRect } from "../src/modules/maps/pmtiles/tiles.ts";
 import { readVectorTile } from "../src/modules/maps/vector-tile.ts";
@@ -37,9 +40,10 @@ const square = (kind: string, x0: number, y0: number, x1: number, y1: number): D
 });
 
 describe("a tile's land use as clutter", () => {
+  // Nothing is settled here (no cell is within reach of another): only what the map draws.
   const drawn = (features: Drawn[], cells = 64) => {
     const layer = readVectorTile(encodeTile({ landuse: features }), new Set(["landuse"])).get("landuse")!;
-    const picture = drawClutter(layer.features, layer.extent, cells);
+    const picture = drawClutter({ landuse: layer }, 0, null, cells);
     // The kind at a place in tile units (0 to 4096).
     return (x: number, y: number) => picture[Math.floor((y / 4096) * cells) * cells + Math.floor((x / 4096) * cells)];
   };
@@ -96,13 +100,192 @@ describe("a tile's land use as clutter", () => {
     expect(LANDUSE_CLUTTER.forest).toBe("trees");
     for (const kind of ["nature_reserve", "national_park", "military", "protected_area", "farmland"])
       expect(LANDUSE_CLUTTER[kind], kind).toBeUndefined();
+    // Fields are ground the map says is open; a designation says nothing either way.
+    expect(LANDUSE_OPEN).toContain("farmland");
+    for (const kind of ["nature_reserve", "military", "residential", "park"]) expect(LANDUSE_OPEN, kind).not.toContain(kind);
+  });
+});
+
+describe("ground the map says nothing about", () => {
+  // A tile of 128 cells of 32 units, each taken as about 25 m, so that 150 m is 6 cells.
+  const CELLS = 128;
+  const HEMMED = 6;
+  const picture = (layers: { landuse?: Drawn[]; water?: Drawn[] }, urban: Uint8Array | null = null) => {
+    const read = readVectorTile(encodeTile({ landuse: layers.landuse ?? [], water: layers.water ?? [] }), new Set(["landuse", "water"]));
+    const cells = drawClutter({ landuse: read.get("landuse"), water: read.get("water") }, HEMMED, urban, CELLS);
+    return {
+      at: (x: number, y: number) => cells[Math.floor(y / 32) * CELLS + Math.floor(x / 32)],
+      /** How many cells of a kind have their centres in a box of tile units. */
+      count(kind: number, x0 = 0, y0 = 0, x1 = 4096, y1 = 4096) {
+        let found = 0;
+        for (let row = 0; row < CELLS; row += 1)
+          for (let column = 0; column < CELLS; column += 1) {
+            const [x, y] = [column * 32 + 16, row * 32 + 16];
+            if (x > x0 && x < x1 && y > y0 && y < y1 && cells[row * CELLS + column] === kind) found += 1;
+          }
+        return found;
+      },
+    };
+  };
+  // A town of six blocks by six, each 320 units (250 m) of houses, with streets of 64 units (50 m) between that have
+  // no land use: from 896 to 3136 each way, 70 cells. `without` leaves blocks out, by column and row.
+  const [TOWN_FROM, TOWN_TO, PITCH, BLOCK] = [896, 3136, 384, 320];
+  const town = (without: Array<[number, number]> = []) => {
+    const blocks: Drawn[] = [];
+    for (let column = 0; column < 6; column += 1)
+      for (let row = 0; row < 6; row += 1) {
+        if (without.some(([c, r]) => c === column && r === row)) continue;
+        const [x, y] = [TOWN_FROM + column * PITCH, TOWN_FROM + row * PITCH];
+        blocks.push(square("residential", x, y, x + BLOCK, y + BLOCK));
+      }
+    return blocks;
+  };
+  // The second street down and the third street across, as boxes.
+  const STREET_ACROSS: [number, number, number, number] = [TOWN_FROM, TOWN_FROM + 2 * PITCH - 64, TOWN_TO, TOWN_FROM + 2 * PITCH];
+  const STREET_DOWN: [number, number, number, number] = [TOWN_FROM + 3 * PITCH - 64, 0, TOWN_FROM + 3 * PITCH, 4096];
+
+  it("takes the streets between a town's blocks of houses as houses, and nothing outside the town", () => {
+    const drawn = picture({ landuse: town() });
+    // As the map draws it, over a quarter of the town is streets with no land use.
+    expect(70 * 70 - 36 * 100).toBe(1300);
+    // Settled, all of it is houses but the mouths of the streets at the town's edge, which have open ground before them.
+    const inside = drawn.count(CLUTTER_SUBURBAN, TOWN_FROM, TOWN_FROM, TOWN_TO, TOWN_TO);
+    expect(inside).toBeGreaterThan(70 * 70 * 0.97);
+    const deep = 5 * 32;
+    expect(drawn.count(CLUTTER_SUBURBAN, TOWN_FROM + deep, TOWN_FROM + deep, TOWN_TO - deep, TOWN_TO - deep)).toBe(60 * 60);
+    expect(drawn.at(TOWN_FROM + PITCH - 32, 2000)).toBe(CLUTTER_SUBURBAN);
+    // The town has not grown: not one cell outside it is houses, and the ground beside it is open.
+    expect(drawn.count(CLUTTER_SUBURBAN)).toBe(inside);
+    expect(drawn.at(TOWN_FROM - 16, 2000)).toBe(CLUTTER_OPEN);
+    expect(drawn.at(TOWN_TO + 16, 2000)).toBe(CLUTTER_OPEN);
+    expect(drawn.at(200, 200)).toBe(CLUTTER_OPEN);
+  });
+
+  it("fills a gap among houses that is 150 m across, and leaves the middle of one 250 m across open", () => {
+    // Houses from 1024 to 3072 each way but for a square hole in the middle with no land use.
+    const round = (from: number, to: number): Drawn[] => [
+      square("residential", 1024, 1024, 3072, from),
+      square("residential", 1024, to, 3072, 3072),
+      square("residential", 1024, from, from, to),
+      square("residential", to, from, 3072, to),
+    ];
+    const small = picture({ landuse: round(1952, 2144) });
+    expect(small.count(CLUTTER_SUBURBAN, 1952, 1952, 2144, 2144)).toBe(36);
+    const large = picture({ landuse: round(1888, 2208) });
+    expect(large.at(2048 + 16, 2048 + 16)).toBe(CLUTTER_OPEN);
+    // Its corners are hemmed in and are houses; the rest of it is not.
+    expect(large.at(1888 + 16, 1888 + 16)).toBe(CLUTTER_SUBURBAN);
+    expect(large.count(CLUTTER_OPEN, 1888, 1888, 2208, 2208)).toBeGreaterThan(50);
+    // So a whole block of a town left without land use, streets and all, stays open: only a built-up area of the
+    // landcover says otherwise (below).
+    const [x, y] = [TOWN_FROM + 2 * PITCH, TOWN_FROM + 2 * PITCH];
+    expect(picture({ landuse: town([[2, 2]]) }).count(CLUTTER_SUBURBAN, x, y, x + BLOCK, y + BLOCK)).toBe(0);
+  });
+
+  it("leaves open what the map draws as open: a park, a river and a field in the town, and a field beside it", () => {
+    const [parkX, parkY] = [TOWN_FROM + 4 * PITCH, TOWN_FROM + 4 * PITCH];
+    const plain = picture({ landuse: town() });
+    const drawn = picture({
+      landuse: [
+        ...town(),
+        // A park over one block of houses, a field along a street, and a field against the town's east side.
+        square("park", parkX, parkY, parkX + BLOCK, parkY + BLOCK),
+        square("farmland", ...STREET_ACROSS),
+        square("farmland", TOWN_TO, 1500, TOWN_TO + 600, 2500),
+      ],
+      // A river down another street, from one side of the tile to the other.
+      water: [square("river", ...STREET_DOWN)],
+    });
+    const middle = (box: [number, number, number, number]): [number, number] => [(box[0] + box[2]) / 2 + 100, (box[1] + box[3]) / 2 + 100];
+    // Without them the same ground is houses.
+    expect(plain.count(CLUTTER_SUBURBAN, ...STREET_ACROSS)).toBeGreaterThan(120);
+    expect(plain.at(STREET_DOWN[0] + 16, 2000)).toBe(CLUTTER_SUBURBAN);
+    expect(plain.at(...middle([parkX, parkY, parkX, parkY]))).toBe(CLUTTER_SUBURBAN);
+    // With them not a cell of the park, the river or the field is.
+    expect(drawn.count(CLUTTER_OPEN, parkX, parkY, parkX + BLOCK, parkY + BLOCK)).toBe(100);
+    expect(drawn.count(CLUTTER_SUBURBAN, ...STREET_DOWN)).toBe(0);
+    // The field along the street, but where the river crosses it and the houses stand on it (fields lie under houses).
+    expect(drawn.count(CLUTTER_SUBURBAN, ...STREET_ACROSS)).toBe(0);
+    expect(drawn.count(CLUTTER_SUBURBAN, TOWN_TO, 0, 4096, 4096)).toBe(0);
+    // The other streets are houses still.
+    expect(drawn.at(TOWN_FROM + PITCH - 32, 2000)).toBe(CLUTTER_SUBURBAN);
+    expect(drawn.at(1500, TOWN_FROM + 4 * PITCH - 32)).toBe(CLUTTER_SUBURBAN);
+  });
+
+  it("does not make a lone village any larger, nor fill in round a works or a wood", () => {
+    const village = picture({ landuse: [square("residential", 1600, 1600, 2240, 2240)] });
+    expect(village.count(CLUTTER_SUBURBAN)).toBe(400);
+    expect(village.at(1584, 1900)).toBe(CLUTTER_OPEN);
+    // Two rows of houses with a lane between them are joined, and nothing else is added.
+    const lane = picture({ landuse: [square("residential", 1600, 1600, 2240, 1920), square("residential", 1600, 1984, 2240, 2304)] });
+    expect(lane.count(CLUTTER_SUBURBAN, 1600, 1600, 2240, 2304)).toBeGreaterThan(400 + 20);
+    expect(lane.count(CLUTTER_SUBURBAN)).toBe(lane.count(CLUTTER_SUBURBAN, 1600, 1600, 2240, 2304));
+    // A clearing in a wood is a clearing: woods hem nothing in.
+    const wood = picture({ landuse: [square("wood", 1000, 1000, 1960, 3000), square("wood", 2024, 1000, 3000, 3000)] });
+    expect(wood.count(CLUTTER_SUBURBAN)).toBe(0);
+    expect(wood.at(1992, 2000)).toBe(CLUTTER_OPEN);
+  });
+
+  it("takes it as houses inside a built-up area of the map's coarse landcover, and as open outside one", () => {
+    // The landcover is in a tile three zooms lower: eight of this tile along its side, this one the third across and
+    // sixth down, so its ground is 1024 to 1536 across and 2560 to 3072 down in the coarse tile's units.
+    const coarse = readVectorTile(
+      encodeTile({
+        landcover: [
+          square("urban_area", 0, 0, 1280, 4096),
+          square("forest", 0, 0, 4096, 4096),
+          square("urban_area", 1500, 3000, 1600, 3100),
+        ],
+      }),
+      new Set(["landcover"]),
+      (properties) => properties.kind === "urban_area",
+    ).get("landcover")!;
+    const urban = drawOver(coarse.features, coarse.extent, 8, 2, 5, CELLS);
+    // The west half of this tile, and a corner in the south-east.
+    expect(urban[10 * CELLS + 10]).toBe(1);
+    expect(urban[10 * CELLS + 100]).toBe(0);
+    expect(urban[120 * CELLS + 124]).toBe(1);
+    const layers = {
+      landuse: [
+        square("park", 400, 400, 800, 800),
+        square("farmland", 400, 1200, 800, 1600),
+        square("wood", 400, 2000, 800, 2400),
+        square("industrial", 3000, 400, 3400, 800),
+      ],
+      water: [square("water", 1200, 0, 1400, 4096)],
+    };
+    const drawn = picture(layers, urban);
+    // Ground with nothing drawn on it: houses in the west, open in the east.
+    expect(drawn.at(100, 100)).toBe(CLUTTER_SUBURBAN);
+    expect(drawn.at(1800, 3000)).toBe(CLUTTER_SUBURBAN);
+    expect(drawn.at(2500, 2500)).toBe(CLUTTER_OPEN);
+    // What the map draws stays as drawn on both sides.
+    expect(drawn.at(600, 600)).toBe(CLUTTER_OPEN);
+    expect(drawn.at(600, 1400)).toBe(CLUTTER_OPEN);
+    expect(drawn.at(1300, 2000)).toBe(CLUTTER_OPEN);
+    expect(drawn.at(600, 2200)).toBe(CLUTTER_TREES);
+    expect(drawn.at(3200, 600)).toBe(CLUTTER_URBAN);
+    // The landcover's forest is not read: nothing becomes trees.
+    expect(drawn.count(CLUTTER_TREES)).toBe(picture(layers).count(CLUTTER_TREES));
+    // With no landcover the same ground is open.
+    expect(picture(layers).at(100, 100)).toBe(CLUTTER_OPEN);
+  });
+
+  it("knows how many cells 150 m is: more of them further from the equator and at finer zooms", () => {
+    // At zoom 12 a cell on the equator is 38.2 m, and half that at 60° north.
+    expect(hemmedCells(12, 2048)).toBeCloseTo(150 / 38.2, 1);
+    expect(hemmedCells(11, 1024)).toBeCloseTo(150 / 76.4, 1);
+    const sixty = Math.floor(((1 - Math.log(Math.tan(Math.PI / 3) + 2) / Math.PI) / 2) * 4096);
+    expect(hemmedCells(12, sixty)).toBeCloseTo(150 / 19.1, 0);
   });
 });
 
 /** Made-up ground: houses everywhere east of 4.06° W, a wood in the south-west, at one zoom of the map. */
 const AT = { lat: 53, lon: -4.06 };
 const BOX: [number, number, number, number] = [-4.5, 52.7, -3.6, 53.3];
-function landuseTiles(zoom: number, kindEast = "residential"): FixtureTile[] {
+/** Made-up landcover: a built-up area over the ground west of the houses, part of the wood included. */
+const COVER: [number, number, number, number] = [-4.3, 52.8, -4.1, 53.1];
+function landuseTiles(zoom: number, kindEast = "residential", cover = false): FixtureTile[] {
   const rect = bboxToTileRect(BOX, zoom);
   const scale = 2 ** zoom;
   const [edgeX, edgeY] = worldOf(AT.lat - 0.02, AT.lon + 0.004);
@@ -116,15 +299,28 @@ function landuseTiles(zoom: number, kindEast = "residential"): FixtureTile[] {
       const features: Drawn[] = [];
       if (east < 4160) features.push(square(kindEast, east, -64, 4160, 4160));
       if (east > -64 && south < 4160) features.push(square("wood", -64, south, east, 4160));
-      tiles.push({ z: zoom, x, y, data: zlib.gzipSync(encodeTile({ landuse: features })) });
+      const layers: Record<string, Drawn[]> = { landuse: features };
+      if (cover) {
+        const [west, north] = worldOf(COVER[3], COVER[0]);
+        const [right, bottom] = worldOf(COVER[1], COVER[2]);
+        const across = (value: number) => within((value * scale - x) * 4096);
+        const down = (value: number) => within((value * scale - y) * 4096);
+        layers.landcover = [
+          square("urban_area", across(west), down(north), across(right), down(bottom)),
+          square("forest", -64, -64, 4160, 4160),
+        ];
+      }
+      tiles.push({ z: zoom, x, y, data: zlib.gzipSync(encodeTile(layers)) });
     }
   return tiles;
 }
 
 describe("positions looked up in the map", () => {
-  const server = (zooms: number[], regions = "a") => {
+  // `coverAt`: the zooms whose tiles also have a landcover layer.
+  const server = (zooms: number[], regions = "a", coverAt: number[] = []) => {
     const held = new Map<string, Buffer>();
-    for (const zoom of zooms) for (const tile of landuseTiles(zoom)) held.set(`${tile.z}/${tile.x}/${tile.y}`, tile.data);
+    for (const zoom of zooms)
+      for (const tile of landuseTiles(zoom, "residential", coverAt.includes(zoom))) held.set(`${tile.z}/${tile.x}/${tile.y}`, tile.data);
     const asked: string[] = [];
     return {
       asked,
@@ -158,19 +354,66 @@ describe("positions looked up in the map", () => {
   it("reads finer tiles for ground read finer, no finer than the map holds, and each tile once", async () => {
     const { tiles, asked } = server([10, 11, 12]);
     const sampler = createClutterSampler(tiles);
+    const zoomsSince = (from: number) => new Set(asked.slice(from).map((key) => key.split("/")[0]));
     await sampler.sampleGrid(lons, lats, 10);
-    expect(new Set(asked.map((key) => key.split("/")[0]))).toEqual(new Set(["12"]));
+    // The first time, every zoom from 12 down is looked at for a landcover layer (there is none here), at the first,
+    // middle and last of the places: three tiles of each at most. Only zoom 12 is read for the ground.
+    expect(zoomsSince(0)).toEqual(new Set(["12", "11", "10"]));
+    for (const zoom of ["11", "10"]) expect(asked.filter((key) => key.startsWith(`${zoom}/`)).length, zoom).toBeLessThanOrEqual(3);
     const first = asked.length;
     await sampler.sampleGrid(lons, lats, 10);
     expect(asked.length).toBe(first);
     await sampler.sampleGrid(lons, lats, 50);
+    expect(zoomsSince(first)).toEqual(new Set(["11"]));
+    const second = asked.length;
     await sampler.sampleGrid(lons, lats, 250);
-    expect(new Set(asked.map((key) => key.split("/")[0]))).toEqual(new Set(["12", "11", "10"]));
+    expect(zoomsSince(second)).toEqual(new Set(["10"]));
     // A map that stops at zoom 10 is read at zoom 10 for everything.
     const coarse = server([10]);
     const only = createClutterSampler(coarse.tiles);
     expect(Array.from((await only.sampleGrid(lons, lats, 10))!)).toEqual([CLUTTER_SUBURBAN, CLUTTER_OPEN, CLUTTER_TREES, CLUTTER_OPEN]);
     expect(new Set(coarse.asked.map((key) => key.split("/")[0]))).toEqual(new Set(["10"]));
+  });
+
+  it("takes ground with no land use as houses inside the landcover's built-up area, from the highest zoom that has one", async () => {
+    // West of the houses nothing is drawn; the built-up area lies over part of that and part of the wood.
+    const inside = { lon: AT.lon - 0.1, lat: AT.lat };
+    const outside = { lon: AT.lon - 0.3, lat: AT.lat };
+    const wooded = { lon: AT.lon - 0.1, lat: AT.lat - 0.1 };
+    const places = [inside, outside, wooded, { lon: AT.lon + 0.05, lat: AT.lat }];
+    const at = { lons: Float64Array.from(places.map((each) => each.lon)), lats: Float64Array.from(places.map((each) => each.lat)) };
+    const settled = [CLUTTER_SUBURBAN, CLUTTER_OPEN, CLUTTER_TREES, CLUTTER_SUBURBAN];
+    // Only in zooms 6 and 7, as in the map Outpost installs; the map has no zoom 8 or 9 at all.
+    const low = server([6, 7, 10, 11, 12], "a", [6, 7]);
+    const sampler = createClutterSampler(low.tiles);
+    for (const step of [10, 50, 250]) expect(Array.from((await sampler.sampleGrid(at.lons, at.lats, step))!), `${step} m`).toEqual(settled);
+    // Zoom 7 was found and zoom 6 never asked for; each tile of zoom 7 was read to look and once more for its areas.
+    expect(low.asked.some((key) => key.startsWith("6/"))).toBe(false);
+    const sevens = low.asked.filter((key) => key.startsWith("7/"));
+    expect(sevens.length).toBeGreaterThan(0);
+    expect(sevens.length).toBeLessThanOrEqual(new Set(sevens).size * 2);
+    // In every zoom, as another map might have it: the tile read is its own landcover.
+    const every = createClutterSampler(server([10, 11, 12], "a", [10, 11, 12]).tiles);
+    for (const step of [10, 50, 250]) expect(Array.from((await every.sampleGrid(at.lons, at.lats, step))!), `${step} m`).toEqual(settled);
+    // In none: the same ground is open, as it was.
+    const none = createClutterSampler(server([6, 7, 10, 11, 12]).tiles);
+    expect(Array.from((await none.sampleGrid(at.lons, at.lats, 50))!)).toEqual([
+      CLUTTER_OPEN,
+      CLUTTER_OPEN,
+      CLUTTER_TREES,
+      CLUTTER_SUBURBAN,
+    ]);
+  });
+
+  it("looks for the landcover again from far away, where it was not found, and not from nearby", async () => {
+    const { tiles, asked } = server([10]);
+    const sampler = createClutterSampler(tiles);
+    await sampler.sampleGrid(lons, lats, 250);
+    const first = asked.length;
+    await sampler.sampleGrid(Float64Array.of(AT.lon + 0.06), Float64Array.of(AT.lat), 250);
+    expect(asked.length).toBe(first);
+    await sampler.sampleGrid(Float64Array.of(AT.lon + 40), Float64Array.of(AT.lat), 250);
+    expect(asked.length).toBeGreaterThan(first);
   });
 
   it("says nothing with no map, or with a map of somewhere else; ground off the map's edge is open", async () => {
@@ -191,6 +434,8 @@ describe("positions looked up in the map", () => {
       regions: () => [{ id: regions, tileType: "vector", installedAt: "1", status: "ready", available: true }] as never,
     });
     const before = sampler.edition();
+    // The rules the map is read by are part of the name, so an answer kept under other rules is not served.
+    expect(before.startsWith(`${CLUTTER_RULES}|`)).toBe(true);
     await sampler.sampleGrid(lons, lats, 250);
     const first = asked.length;
     regions = "b";

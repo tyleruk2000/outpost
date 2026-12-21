@@ -48,14 +48,15 @@ export const CLUTTER_NOISE: readonly NoisePlace[] = ["rural", "residential", "ci
 
 /**
  * The map's land use (the `kind` of a polygon in the `landuse` layer of the Protomaps basemap Outpost installs, which is
- * OpenStreetMap's landuse, leisure, natural and amenity tags) as a kind of clutter, with why. A kind not here is left
- * as it is found, open unless something else is drawn there:
- * - designations that say who owns or protects the ground and not what stands on it (`nature_reserve`,
- *   `national_park`, `military`, `protected_area`, `zoo`), which lie over woods and villages alike;
- * - fields and wild ground (`farmland`, `meadow`, `grassland`, `scrub`, `heath`, `wetland`, `beach`, `sand`,
- *   `bare_rock`, `orchard`): open, and mapped beside the houses and woods, not over them, so there is nothing for
- *   them to cut out. They are more than half of a tile's polygons, and not reading them halves the work. P.1812-8
- *   says small heights "rather than zero, might be appropriate" for such ground; none is added.
+ * OpenStreetMap's landuse, leisure, natural and amenity tags) as a kind of clutter, with why. A kind not here is one
+ * of two things:
+ * - fields and wild ground (`LANDUSE_OPEN`): open, and mapped beside the houses and woods, not over them, so they
+ *   are drawn under everything here and cut nothing out. P.1812-8 says small heights "rather than zero, might be
+ *   appropriate" for such ground; none is added.
+ * - a designation that says who owns or protects the ground and not what stands on it (`nature_reserve`,
+ *   `national_park`, `military`, `protected_area`, `zoo`, and the map's `other`), which lies over woods and villages
+ *   alike: not read, so the ground is whatever else is drawn there, and where nothing is, ground the map says
+ *   nothing about (`CLUTTER_HEMMED_METERS` says what becomes of that).
  *
  * Drawn in the order of `LANDUSE_ORDER`, later over earlier, so that a park inside a town is open and a wood inside a
  * park is trees.
@@ -94,6 +95,67 @@ export const LANDUSE_CLUTTER: Readonly<Record<string, ClutterKind>> = {
   wood: "trees",
   forest: "trees",
 };
+
+/**
+ * Kinds of the `landuse` layer that say nothing stands on the ground, drawn under everything in `LANDUSE_CLUTTER`:
+ * fields and wild ground. With the cut-outs above and the map's water (every polygon of its `water` layer: a wide
+ * river has no land use, and must stay open) they are the ground the map says is open, as against ground it says
+ * nothing about (`CLUTTER_HEMMED_METERS`). An orchard or a vineyard is taken as open, as it was.
+ */
+export const LANDUSE_OPEN: readonly string[] = [
+  "farmland",
+  "meadow",
+  "grassland",
+  "scrub",
+  "heath",
+  "wetland",
+  "beach",
+  "sand",
+  "bare_rock",
+  "glacier",
+  "orchard",
+  "vineyard",
+  "pier",
+  "platform",
+  "taxiway",
+];
+
+/**
+ * Ground the map says nothing about. Much of a town has no land use on the map: the roads between the houses never
+ * have, and where every building is drawn the block they stand in often has none (measured on the map of a dense
+ * inner city, 21 December 2026: a quarter to a third of the ground within 6 km at zoom 12, and over half at zoom 10,
+ * which leaves the smaller polygons out). Taken as open, as it was at first, the point itself, in a street of houses,
+ * came out in the open, and so did half the ground round it.
+ *
+ * It is now taken as houses (P.1812's suburban, 10 m) in two cases, and as open in every other:
+ * (a) where the map's coarse `landcover` layer (in its low zooms only; Protomaps takes it from satellite land cover)
+ *     has the ground inside an `urban_area`. Those are few, large and roughly drawn: five in a tile 300 km across,
+ *     the smallest 31 km², with 95 points between them. Only the biggest towns have one.
+ * (b) where at least `CLUTTER_HEMMED_SHARE` of the ground within `CLUTTER_HEMMED_METERS` is drawn as houses, shops
+ *     or works: the roads inside a town or village, and a gap among its houses up to about 150 m across. Half,
+ *     because ground just outside a straight edge of a village has just under half of its surroundings built on, and
+ *     stays open: a village does not grow into unmapped fields beside it (over 320 km² of villages and country on the
+ *     map measured, it added 3% to the houses the map draws). The price is that the last 100 m of a street running
+ *     out of a town stays open, and so does the middle of any unlabelled gap wider than about 200 m: a whole block
+ *     with no land use is not filled in by this. Tried on the same map (zoom 12) against closing gaps of 100 to
+ *     300 m and against shares of a third and two fifths within 150 and 250 m: the closings fill streets and
+ *     nothing wider, the lower shares spread a town's edge by a cell or two into the nooks of its outline, and all
+ *     of them, this one included, settle only a third to three quarters of the unlabelled ground in the inner city,
+ *     which is why (a) is needed. Woods do not count towards the half, and nothing is ever filled in as woods.
+ * Ground the map says is open (`LANDUSE_OPEN`, a park, water) is never filled in, whatever is round it.
+ *
+ * Both are judgements, not readings: the map does not say what stands on ground it has not labelled. Inside an
+ * `urban_area` an unlabelled car park, a wharf or a piece of waste ground is taken as houses; a town centre whose
+ * shops have no land use is taken as houses of 10 m and not a town's 15 m; and a small town where only the buildings
+ * are mapped, with no `urban_area` over it, still comes out mostly open. The `landcover` layer's `forest` was looked
+ * at for woods the land use lacks and is not used: on the map measured it lies over 40 to 60% of all the ground, a
+ * fifth of that houses by the map's own land use and only a fifth woods.
+ */
+export const CLUTTER_HEMMED_METERS = 150;
+export const CLUTTER_HEMMED_SHARE = 0.5;
+
+/** Names the rules above: part of what a kept answer is kept under, so change it whenever they change. */
+export const CLUTTER_RULES = "2";
 
 /** The order kinds are drawn in, later over earlier (`LANDUSE_CLUTTER`). */
 export const LANDUSE_ORDER: readonly ClutterKind[] = ["suburban", "urban", "open", "trees"];
