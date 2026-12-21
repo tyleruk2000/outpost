@@ -14,8 +14,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { assertMayOpen } from "../../../core/fs-safe.ts";
+import { type ByteSource, Cog } from "../../../core/geo/cog.ts";
 import type { WorldEntry } from "./catalogue.ts";
-import { type ByteSource, Cog } from "./cog.ts";
 import type { ImageArchiveWriter } from "./pmtiles-writer.ts";
 import { TILE_SIZE, worldPixelToLonLat } from "./projection.ts";
 import type { RangeFetcher } from "./ranges.ts";

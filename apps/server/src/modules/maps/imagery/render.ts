@@ -8,8 +8,8 @@
  * picture's own values.
  */
 import { yieldToEventLoop } from "../../../core/event-loop.ts";
+import { encodeWebp } from "../../../core/geo/webp.ts";
 import { TILE_SIZE } from "./projection.ts";
-import { encodeWebp } from "./webp.ts";
 
 export interface Picture {
   width: number;

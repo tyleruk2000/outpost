@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { lzwDecode } from "../src/core/geo/lzw.ts";
 import { classifyOsm } from "../src/core/geo/osm-tags.ts";
 import { readPbf, wantedForLayers } from "../src/core/geo/pbf.ts";
 import { csvRecords } from "../src/modules/layers/adapters/csv.ts";
@@ -22,7 +23,6 @@ import {
 } from "../src/modules/layers/crs.ts";
 import { cellAreaKm2, openPopulationTiff, roundPeople } from "../src/modules/layers/population.ts";
 import { containsPoint, sameName, simplifyGeometry } from "../src/modules/layers/store.ts";
-import { lzwDecode } from "../src/modules/maps/imagery/lzw.ts";
 import { buildPbf, buildTiff, lzwEncode } from "./fixtures/layers/builders.ts";
 
 const scratch = () => fs.mkdtempSync(path.join(os.tmpdir(), "outpost-layers-"));

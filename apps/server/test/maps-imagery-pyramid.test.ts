@@ -4,11 +4,11 @@
  */
 import type { Bbox } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
+import { decodeWebpSync, loadWebpDecoder } from "../src/core/geo/webp.ts";
 import { TILE_SIZE, tileRect, worldPixelToLonLat } from "../src/modules/maps/imagery/projection.ts";
 import { type BuildProgress, tilePyramid } from "../src/modules/maps/imagery/pyramid.ts";
 import { blank, type Picture } from "../src/modules/maps/imagery/render.ts";
 import { countOutputTiles } from "../src/modules/maps/imagery/sentinel.ts";
-import { decodeWebpSync, loadWebpDecoder } from "../src/modules/maps/imagery/webp.ts";
 
 /** A box that is exactly the tiles x0…x1, y0…y1 at zoom z, shrunk a hair so that it touches no neighbour. */
 function boxOfTiles(z: number, x0: number, y0: number, x1: number, y1: number): Bbox {

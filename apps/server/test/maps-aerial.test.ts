@@ -9,12 +9,12 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import type { ImageryEstimate, ImageryOverview, MapSources, SceneSearchResponse } from "@outpost/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Cog } from "../src/core/geo/cog.ts";
+import { decodeWebpSync, loadWebpDecoder } from "../src/core/geo/webp.ts";
 import { aerialMaxZoom, levelFor } from "../src/modules/maps/imagery/aerial.ts";
 import { coverageOf, linzTileNames, spanText } from "../src/modules/maps/imagery/aerial-sources.ts";
-import { Cog } from "../src/modules/maps/imagery/cog.ts";
 import { aerialWarning } from "../src/modules/maps/imagery/index.ts";
 import { lonLatToTransverseMercator, lonLatToUtm, lonLatToWorldPixel } from "../src/modules/maps/imagery/projection.ts";
-import { decodeWebpSync, loadWebpDecoder } from "../src/modules/maps/imagery/webp.ts";
 import { buildAerialTiff } from "./fixtures/maps/aerial-tiff.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 

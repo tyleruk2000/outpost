@@ -15,7 +15,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { isBundled } from "../../../core/paths.ts";
+import { isBundled } from "../paths.ts";
 
 /**
  * Chosen by looking: zoom-14 Sentinel-2 tiles of Keswick at 60, 70, 78 and 90 beside the

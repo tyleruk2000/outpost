@@ -6,7 +6,7 @@ import zlib from "node:zlib";
 
 // ── LZW, as TIFF writes it ───────────────────────────────────────────────────
 
-/** TIFF LZW (MSB first, early change), the inverse of `imagery/lzw.ts`. */
+/** TIFF LZW (MSB first, early change), the inverse of `core/geo/lzw.ts`. */
 export function lzwEncode(input: Uint8Array): Buffer {
   const out: number[] = [];
   let bitBuffer = 0;

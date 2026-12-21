@@ -17,8 +17,8 @@ import type { Bbox, PopulationCell, PopulationGridResponse, PopulationSetDto, Po
 import { haversineMeters } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
 import { assertMayOpen } from "../../core/fs-safe.ts";
+import { type ByteSource, Cog, CogError } from "../../core/geo/cog.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
-import { type ByteSource, Cog, CogError } from "../maps/imagery/cog.ts";
 
 export const POPULATION_FACTORS = [4, 16, 64, 256] as const;
 /** At most about this many cells are sent for a view. */

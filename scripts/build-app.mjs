@@ -209,7 +209,7 @@ if (!fs.existsSync(path.join(out, "server/workers/ocr.mjs"))) {
 }
 
 // Satellite imagery is encoded as WebP by libwebp compiled to WebAssembly, from
-// @jsquash/webp (Apache-2.0; libwebp BSD-3-Clause). modules/maps/imagery/webp.ts loads the
+// @jsquash/webp (Apache-2.0; libwebp BSD-3-Clause). core/geo/webp.ts loads the
 // codec by path from server/imagery/, the same on every platform.
 {
   const webp = path.join(fs.realpathSync(path.join(root, "apps/server/node_modules/@jsquash/webp")));
@@ -218,7 +218,7 @@ if (!fs.existsSync(path.join(out, "server/workers/ocr.mjs"))) {
   for (const name of ["webp_enc_simd.js", "webp_enc_simd.wasm", "webp_enc.js", "webp_enc.wasm"]) {
     fs.copyFileSync(path.join(webp, "codec/enc", name), path.join(imageryOut, name));
   }
-  // The decoder, for publishers whose GeoTIFFs hold WebP (imagery/cog.ts).
+  // The decoder, for publishers whose GeoTIFFs hold WebP (core/geo/cog.ts).
   for (const name of ["webp_dec.js", "webp_dec.wasm"]) {
     fs.copyFileSync(path.join(webp, "codec/dec", name), path.join(imageryOut, name));
   }

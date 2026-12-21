@@ -6,7 +6,7 @@
  * blue and near infra-red, Deflate with horizontal differencing. Classic little-endian.
  */
 import zlib from "node:zlib";
-import { encodeWebp } from "../../../src/modules/maps/imagery/webp.ts";
+import { encodeWebp } from "../../../src/core/geo/webp.ts";
 
 export interface AerialTiffSpec {
   width: number;

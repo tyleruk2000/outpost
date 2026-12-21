@@ -7,7 +7,7 @@
  * files of a chosen survey that the area needs. Everything else (reading the files by
  * range request, putting them on the map, the size shown before fetching, the job) is
  * shared, in aerial.ts and index.ts. Adding a country is adding an entry here, if its
- * publisher offers Cloud-Optimised GeoTIFFs in a form the reader in cog.ts reads and a
+ * publisher offers Cloud-Optimised GeoTIFFs in a form the reader in core/geo/cog.ts reads and a
  * projection projection.ts has.
  *
  * Every fact here was read from the publisher's own pages or files on 16 November 2026

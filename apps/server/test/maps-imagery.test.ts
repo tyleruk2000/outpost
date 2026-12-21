@@ -10,9 +10,9 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import type { ImageryEstimate, ImageryOverview, MapSources, SceneSearchResponse } from "@outpost/shared";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Cog } from "../src/core/geo/cog.ts";
 import { createHttpClient } from "../src/core/http.ts";
 import { withReaderLocale } from "../src/core/locale.ts";
-import { Cog } from "../src/modules/maps/imagery/cog.ts";
 import { areaKm2, areaWarning } from "../src/modules/maps/imagery/index.ts";
 import { ImageArchiveWriter } from "../src/modules/maps/imagery/pmtiles-writer.ts";
 import {

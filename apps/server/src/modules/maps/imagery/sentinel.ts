@@ -24,7 +24,7 @@
  */
 import type { Bbox } from "@outpost/shared";
 import { yieldToEventLoop } from "../../../core/event-loop.ts";
-import { type ByteSource, COG_HEADER_BYTES, Cog, type TileRef } from "./cog.ts";
+import { type ByteSource, COG_HEADER_BYTES, Cog, type TileRef } from "../../../core/geo/cog.ts";
 import type { ImageArchiveWriter } from "./pmtiles-writer.ts";
 import { honestMaxZoom, lonLatToUtm, tileRect, utmZoneOf, worldPixelToLonLat } from "./projection.ts";
 import { type BuildProgress, tilePyramid } from "./pyramid.ts";
