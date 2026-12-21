@@ -12,8 +12,8 @@ import {
   antennaModelLabel,
   antennaSpecOf,
   bandOf,
+  type CompareRequest,
   type CompareResult,
-  type CompareWhat,
   type EngineStatus,
   groundSetting,
   HALF_WAVE_FROM,
@@ -106,7 +106,7 @@ export const usePredict = () =>
   useMutation({ mutationFn: (request: PredictionRequest) => api.post<PredictionResult>("/api/radio/propagation/predict", request) });
 export const useCompare = () =>
   useMutation({
-    mutationFn: (input: { base: PredictionRequest; what: CompareWhat }) => api.post<CompareResult>("/api/radio/propagation/compare", input),
+    mutationFn: (input: CompareRequest) => api.post<CompareResult>("/api/radio/propagation/compare", input),
   });
 export const useListing = () =>
   useMutation({ mutationFn: (request: PredictionRequest) => api.post<{ listing: string }>("/api/radio/propagation/listing", request) });
