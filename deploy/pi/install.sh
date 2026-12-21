@@ -239,9 +239,18 @@ fi
 # Raspberry Pi OS starts with memory limits switched off in the kernel. Docker then says
 # "Your kernel does not support memory limit capabilities" and runs the containers
 # without the limits compose.yaml asks for. Nothing breaks; the limits are a guard only.
-if ! $DRY_RUN && grep -qw 'cgroup_disable=memory' /proc/cmdline 2>/dev/null; then
-  say "Note: this system has memory limits switched off (cgroup_disable=memory), as Raspberry Pi OS
-does by default, so Docker will not hold the containers to the memory limits in compose.yaml.
+# The kernel is asked what it has, not the boot line: the Pi's firmware keeps writing
+# cgroup_disable=memory there even after cgroup_enable=memory is added and has won.
+memory_limits_on() {
+  if [ -r /sys/fs/cgroup/cgroup.controllers ]; then
+    grep -qw memory /sys/fs/cgroup/cgroup.controllers
+  else
+    awk '$1 == "memory" { found = 1; on = $4 } END { exit !(found && on == 1) }' /proc/cgroups 2>/dev/null
+  fi
+}
+if ! $DRY_RUN && ! memory_limits_on; then
+  say "Note: this system has memory limits switched off, as Raspberry Pi OS does by default,
+so Docker will not hold the containers to the memory limits in compose.yaml.
 Outpost runs the same. See \"Raspberry Pi 4 and 5\" in docs/deployment.md."
 fi
 
@@ -405,6 +414,17 @@ if [ -n "$release_image" ]; then
   run "${DOCKER[@]}" compose up -d --no-build
 else
   run "${DOCKER[@]}" compose up -d --build
+fi
+
+# A container made while memory limits were off has none, and Compose sees nothing changed,
+# so it would keep running without one after the limits are switched on and the Pi started
+# again. Made again here, once: a stop of a few seconds.
+if ! $DRY_RUN && memory_limits_on; then
+  unlimited="$("${DOCKER[@]}" compose ps -q 2>/dev/null | xargs -r "${DOCKER[@]}" inspect -f '{{.HostConfig.Memory}}' 2>/dev/null | grep -cx 0 || true)"
+  if [ "${unlimited:-0}" -gt 0 ]; then
+    say "Memory limits are on now, and $unlimited of Outpost's containers were made without one: making them again so the limits in compose.yaml hold."
+    run "${DOCKER[@]}" compose up -d --no-build --force-recreate
+  fi
 fi
 
 port="$(grep '^OUTPOST_PORT=' .env 2>/dev/null | head -1 | cut -d= -f2- || true)"

@@ -509,7 +509,8 @@ NTFS need the mount options `uid=1000,gid=1000`. Mount drives at a fixed place
   these limits, so Docker warns ("Your kernel does not support memory limit
   capabilities") and the containers run without a ceiling: Outpost works the same, but
   could crowd out other programs. To apply them, add `cgroup_enable=memory
-  cgroup_memory=1` to `/boot/firmware/cmdline.txt`. Choose 8 GB to run an embedding
+  cgroup_memory=1` to `/boot/firmware/cmdline.txt`, start the Pi again and run the installer once more: it
+  makes the containers again so the limits hold (tried on a Pi 5, 21 December 2026). Choose 8 GB to run an embedding
   server on the board too, or to index very large PDFs.
 - Leave **Documents processed at once** at 1 (its default) and downloads at 1 or 2 at a
   time. Work that needs a lot of memory (a country file, routes, search by meaning, PDFs
