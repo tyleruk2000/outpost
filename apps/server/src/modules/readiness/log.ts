@@ -14,6 +14,7 @@ import {
   type EventLogEditInput,
   type EventLogInput,
   type EventLogLine,
+  type EventLogQuery,
   type EventLogResponse,
 } from "@outpost/shared";
 import { and, asc, count, eq } from "drizzle-orm";
@@ -33,12 +34,12 @@ const formatDate = (at: number) => dateInWords(at);
 const STATUS_WORDS = { safe: "checked in: safe", help: "checked in: needs help", other: "checked in" } as const;
 
 export interface EventLogService {
-  list(query: { from?: number; others?: boolean }): EventLogResponse;
+  list(query: EventLogQuery): EventLogResponse;
   add(input: EventLogInput): EventLogLine;
   edit(id: string, input: EventLogEditInput): EventLogLine;
   remove(id: string): void;
   /** Writes the log, as shown, to a new page in Notes. */
-  toNotes(query: { from?: number; others?: boolean }): { note: { id: string; title: string }; lines: number };
+  toNotes(query: EventLogQuery): { note: { id: string; title: string }; lines: number };
   count(): number;
   eraseAll(): number;
 }
@@ -161,7 +162,7 @@ export function createEventLogService(ctx: AppContext, changed: () => void): Eve
 
   const householdId = () => ctx.services.households.currentId();
 
-  function lines(query: { from?: number; others?: boolean }): { lines: EventLogLine[]; entries: number } {
+  function lines(query: EventLogQuery): { lines: EventLogLine[]; entries: number } {
     const rows = db
       .select()
       .from(eventLog)

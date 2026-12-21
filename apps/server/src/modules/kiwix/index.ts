@@ -17,7 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { READER_MARKS_SCRIPT } from "@outpost/shared";
+import { READER_MARKS_SCRIPT, type ReferenceBooksResponse, type ReferenceStatus } from "@outpost/shared";
 import { XMLParser } from "fast-xml-parser";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -1076,7 +1076,7 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     return row;
   }
 
-  app.get("/api/kiwix/status", async () => {
+  app.get("/api/kiwix/status", async (): Promise<ReferenceStatus> => {
     const up = await connection.isUp();
     const missing = await notServed(up);
     return {
@@ -1087,7 +1087,7 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     };
   });
 
-  app.get("/api/kiwix/books", async () => ({ books: await service.books(CONTENT_TOKEN) }));
+  app.get("/api/kiwix/books", async (): Promise<ReferenceBooksResponse> => ({ books: await service.books(CONTENT_TOKEN) }));
 
   app.get<{ Params: { collectionId: string } }>("/api/kiwix/books/:collectionId", async (request) => {
     const row = requireBook(request.params.collectionId);

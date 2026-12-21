@@ -4,7 +4,7 @@
  */
 
 import type fs from "node:fs";
-import type { DocumentMarkdownResponse, DocumentOcrResponse, DocumentResponse, OcrStatus } from "@outpost/shared";
+import type { DocumentMarkdownResponse, DocumentOcrResponse, DocumentResponse, OcrStatus, TagListResponse } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
@@ -243,5 +243,5 @@ export async function registerDocuments(app: FastifyInstance, ctx: AppContext): 
     }
   });
 
-  app.get("/api/tags", async () => ({ tags: service.tags() }));
+  app.get("/api/tags", async (): Promise<TagListResponse> => ({ tags: service.tags() }));
 }

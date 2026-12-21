@@ -20,7 +20,7 @@
  *   DELETE /api/highlights/:id
  */
 
-import type { HighlightsToNotesBody } from "@outpost/shared";
+import type { HighlightSearchResponse, HighlightsToNotesBody } from "@outpost/shared";
 import {
   HIGHLIGHT_CONTEXT_CHARS,
   type HighlightDto,
@@ -300,7 +300,7 @@ export async function registerHighlights(app: FastifyInstance, ctx: AppContext):
     return { note: service.toNotes(params.id, body.highlightIds) };
   });
 
-  app.get("/api/highlights", async (request) => {
+  app.get("/api/highlights", async (request): Promise<HighlightSearchResponse> => {
     const query = z
       .object({ q: z.string().max(200).default(""), limit: z.coerce.number().int().min(1).max(200).default(50) })
       .parse(request.query);
