@@ -96,9 +96,12 @@ const featureOf = (file: string) => {
 
 test("no import loop crosses features", () => {
   const graph = importGraph();
-  // The reading works at all: the overlays do import the layers of other features.
+  // The reading works at all: the overlays do import the layers of other features, through the list of them.
   const overlays = path.join(SRC, "features/maps/map/overlays.ts");
-  expect(graph.get(overlays)).toContain(path.join(SRC, "features/satellites/map.tsx"));
+  const list = path.join(SRC, "features/maps/map/overlay-list.ts");
+  expect(graph.get(overlays)).toContain(list);
+  expect(graph.get(list)).toContain(path.join(SRC, "features/satellites/map-overlay.tsx"));
+  expect(graph.get(path.join(SRC, "features/satellites/map-overlay.tsx"))).toContain(path.join(SRC, "features/satellites/map.tsx"));
   const crossing = loops(graph)
     .filter((group) => new Set(group.map(featureOf)).size > 1)
     .map((group) => group.map((file) => path.relative(SRC, file)).sort());

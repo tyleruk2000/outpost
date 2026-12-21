@@ -11,7 +11,6 @@ import { nuclearLayers } from "@/features/nuclear/layers";
 import { propagationLayers } from "@/features/propagation/map/layers";
 import { repeaterLayers } from "@/features/repeaters/map/layers";
 import { rangeLayers } from "@/features/repeaters/map/range";
-import { satelliteLayers } from "@/features/satellites/map";
 import { greyLineLineLayers, greyLineShadeLayers } from "../grey-line/layers";
 import { EMPTY, type FeatureCollection } from "../lib/feature-collection";
 import { bboxRing, circleRing, formatDistance, type LatLon, metersPerPixel } from "../lib/geo";
@@ -54,8 +53,6 @@ export const OVERLAY_SOURCES = [
   "o-repeaters",
   "o-reference",
   "o-relay",
-  // Satellites now, and the chosen one's track (features/satellites/map.tsx).
-  "o-satellites",
   // What the household's receivers heard (features/heard): each source gathered into counts when zoomed out, the trail
   // of the one opened, and the household's own stations, pinned, on top.
   "o-heard-trail",
@@ -280,8 +277,7 @@ export function overlayLayers(theme: MapTheme, listed: readonly AnyMapOverlay[] 
     ...referenceLayers(theme),
     // What the household's receivers heard (features/heard): above the reference layers, under saved places.
     ...heardLayers(theme),
-    // Satellites now, with footprints and one satellite's track (features/satellites/map.tsx).
-    ...satelliteLayers(theme),
+    // What other parts of Outpost draw over these: satellites now, with footprints and one satellite's track.
     ...layersAt(listed, "things", theme),
     // The path of a line-of-sight check.
     ...relayLayers(theme),

@@ -28,7 +28,6 @@ import {
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { HeardGroup } from "@/features/heard/heard";
-import { SatellitesLayerPanel, type useSatellitesOnMap } from "@/features/satellites/map";
 import { errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { useBackLayer } from "../back/use-back";
@@ -135,7 +134,6 @@ export interface PhoneBrowseInput {
   };
   layers: {
     heardSources: ComponentProps<typeof HeardGroup>["sources"];
-    satellitesLayer: ReturnType<typeof useSatellitesOnMap>;
     /** What the hooks of the listed overlays returned, for their rows (map/overlay-list.ts). */
     onMap: OverlaysOnMap;
     referencePanel: ReactNode;
@@ -437,7 +435,6 @@ export function usePhoneBrowse(input: PhoneBrowseInput) {
             </p>
           }
         />
-        <SatellitesLayerPanel layer={input.layers.satellitesLayer} />
         {overlayLayerRows(MAP_OVERLAYS, input.layers.onMap)}
         {input.layers.referencePanel}
       </>

@@ -427,7 +427,7 @@ export default function MapsPage() {
     openOffline: (intent) => openOffline(intent),
   });
   const { locate, hereNow, toggleLocate, resection, celnav, pointRange, reachable, repeaters } = things;
-  const { heardMesh, satellitesLayer, heard, rangeCard, reference } = things;
+  const { heardMesh, heard, rangeCard, reference } = things;
 
   /**
    * On a phone, today's sunrise and sunset are written under the readout while the sheet is lowered and nothing
@@ -611,7 +611,6 @@ export default function MapsPage() {
     },
     layers: {
       heardSources: [...(heardMesh.source ? [heardMesh.source] : []), ...heard.sources],
-      satellitesLayer,
       onMap: things.onMap,
       referencePanel: reference.panel,
     },

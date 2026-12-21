@@ -17,7 +17,7 @@ import type { useHome } from "@/features/households/home";
 import { useReferenceLayers } from "@/features/layers/use-reference-layers";
 import { useMeshOnMap } from "@/features/mesh/map";
 import { type SightStart, useRepeatersOnMap } from "@/features/repeaters/map/use-repeaters-on-map";
-import { useSatellitesOnMap } from "@/features/satellites/map";
+import { satellitesOverlay } from "@/features/satellites/map-overlay";
 import { notify } from "@/lib/notify";
 import type { useBrowse } from "./browse/use-browse";
 import type { useMarkers } from "./data";
@@ -161,7 +161,6 @@ export function useMapThings({
     onPrint: () => changeTool("print"),
   });
   useAddressReach({ location, engine, pointRange, reachable, setDetent });
-  useOverlayStage(MAP_OVERLAYS, "after-reach", overlayContext, onMap);
   const repeaters = useRepeatersOnMap({
     extraRange: pointRange.outline,
     engine,
@@ -180,8 +179,10 @@ export function useMapThings({
   // Reference layers (features/layers): published data drawn when switched on in the Layers tab, opened by a press.
   // What the household's receivers heard, in its own group above the reference layers (features/heard).
   const heardMesh = useMeshOnMap({ engine });
-  // Satellites now (features/satellites/map.tsx), worked out in the browser while switched on.
-  const satellitesLayer = useSatellitesOnMap({ engine });
+  // Satellites now (features/satellites/map-overlay.tsx), worked out in the browser while switched on. This stage
+  // is called here, after the hooks above that are not listed yet, so that it stands where satellites always stood.
+  useOverlayStage(MAP_OVERLAYS, "after-reach", overlayContext, onMap);
+  const satellitesLayer = onMapOf(onMap, satellitesOverlay);
   // /maps?satellite=<NORAD number>, from "Show on the map" on Radio → Satellites.
   useAddressSatellite({ location, focusSatellite: satellitesLayer.focus });
   // Every household's home is drawn, labelled with its name (features/households/map-overlay.ts).
@@ -260,7 +261,7 @@ export function useMapThings({
 
   return {
     ...{ locate, hereNow, toggleLocate, resection, celnav, pointRange, reachable, repeaters },
-    ...{ heardMesh, satellitesLayer, heard, rangeCard, reference },
+    ...{ heardMesh, heard, rangeCard, reference },
     /** What each listed overlay's hook returned (map/overlay-entry.tsx, `onMapOf`). */
     onMap: onMap as OverlaysOnMap,
   };
