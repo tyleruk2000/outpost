@@ -38,8 +38,7 @@ export const HEARD_TRAIL: OverlaySource = "o-heard-trail";
 /** The range view: the outline of where a receiver heard from, and each position it heard. */
 export const HEARD_RANGE: OverlaySource = "o-heard-range";
 
-/** The sources MapLibre gathers into counts, and how. Above zoom 11 every mark is drawn on its own. */
-export const HEARD_CLUSTERED: ReadonlySet<string> = new Set(Object.values(HEARD_SOURCES));
+/** How MapLibre gathers the sources of `HEARD_SOURCES` into counts (map-overlay.ts). Above zoom 11 every mark is drawn on its own. */
 export const HEARD_CLUSTER = { cluster: true, clusterRadius: 44, clusterMaxZoom: 11 } as const;
 
 /** What a gathered count says: "12 aircraft". */

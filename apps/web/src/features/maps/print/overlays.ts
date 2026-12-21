@@ -29,7 +29,6 @@
 
 import type { Bbox, ImageryStyleSource, InstalledRegion, MapSources, MarkerDto, TrackDto, TrackWithGeometryDto } from "@outpost/shared";
 import { rangeRadio } from "@outpost/shared";
-import { heardSnapshot } from "@/features/heard/heard";
 import {
   isIntoRepeater,
   isReachDrawn,
@@ -38,7 +37,7 @@ import {
   reachPromiseWords,
   reachSurroundingsWords,
 } from "@/features/repeaters/map/range";
-import { formatDateTime, plural } from "@/lib/utils";
+import { plural } from "@/lib/utils";
 import { greyLineData } from "../grey-line/geometry";
 import { greyLineShown, momentText } from "../grey-line/grey-line";
 import { mapMoment } from "../grey-line/time";
@@ -419,20 +418,7 @@ export const PRINT_OVERLAYS: PrintOverlay[] = [
       draft.notes.push(...walkNotes(shown, context.regions));
     },
   },
-  {
-    // What the household's receivers heard (features/heard), as the map on screen shows it at this moment.
-    id: "heard",
-    label: "Heard on the radio",
-    unavailable: () => (heardSnapshot().count === 0 ? "Nothing heard on the radio is showing on the map." : undefined),
-    hint: () => `${plural(heardSnapshot().count, "mark")} as the map shows them now, with the time they were taken.`,
-    initially: () => heardSnapshot().count > 0,
-    apply: (draft) => {
-      const snapshot = heardSnapshot();
-      for (const [source, data] of snapshot.data) draft.data[source] = data;
-      draft.notes.push(`Heard on the radio as at ${formatDateTime(snapshot.at)}; each mark gives its age at that time.`);
-    },
-  },
-  // What other parts of Outpost put on a printed map (map/overlay-list.ts).
+  // What other parts of Outpost put on a printed map (map/overlay-list.ts): what the radios heard.
   ...printEntriesOf(MAP_OVERLAYS),
 ];
 
