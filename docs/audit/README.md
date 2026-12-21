@@ -484,6 +484,27 @@ the detail.
   calls every other feature's on-map hook, and is where the registry should start, with
   `use-map-overlays.ts`.
 
+- **CQ-2, maps (21 December).** `features/maps` now sends and reads the shared types where
+  one existed, with `satisfies` on the body; `MarkerInput` and `MarkerResponse` are in
+  `packages/shared`, and the five answers that start a download are `DownloadResponse` on
+  both sides. The differences found were in the typing only (marker fields required on the
+  web and optional on the route, no `noteId`; a saved recording read without
+  `alreadySaved`). **Debt:** maps' inline bodies with no shared name (track patch, estimate,
+  imagery, place-name datasets, repair) and the zod-only bodies are still not compared by
+  the compiler.
+- **AR-4 steps 2-3 (part, 21 December).** What other features put on the map is one list
+  (`maps/map/overlay-list.ts`) of entries each feature exports from its own `map-overlay`
+  file. The map's style, the printed map, the Layers sheet and `use-map-things.ts` read it,
+  with layer order kept by five named places in the stack and effect order by three stages,
+  and the whole stack pinned by id in `overlay-entry.test.tsx`. All nine features' layers and
+  sources come through the list, and `map/overlays.ts` imports no feature; households,
+  celestial navigation, satellites and mesh also give their hooks, and heard its print
+  entry. This replaces the "Not started" line above. **Debt:** the hooks of heard, a
+  receiver's range, repeaters and the reference layers need a wider context than the engine;
+  the heard and reference rows in the Layers sheet, the repeaters' print entry (mid-list) and
+  the card chain in `map-cards.tsx` are still named by maps; the order of keys in the
+  style's `sources` object changed, which nothing reads.
+
 ## Bead index
 
 Epic: `outpost-p5g8`. Priority follows the category: High = P1, Medium = P2, Low = P3.
