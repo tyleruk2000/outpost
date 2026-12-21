@@ -237,12 +237,19 @@ entry below says so where it applies; in short:
   the first Fresnel zone. It is geometry, not a coverage prediction.
 - **Estimated radio range from a point.** Line of sight alone, or the reach of one of
   five radios (2 m and 70 cm handhelds, PMR446, CB, Meshtastic at 868 MHz), coloured by
-  strength with a key in words, and counting the repeaters held inside it. It is an
-  estimate over bare ground from each radio's usual figures. **Surroundings** takes an
-  allowance off for houses, trees or a town (about 11 and 15 dB on 2 m for a handheld,
-  16 and 19 dB on 70 cm): one figure for the whole map, not read from land cover. The
-  rainbow of colours is hard to read with some colour blindness; the key's words and the
-  card's figures say the same.
+  strength with a key in words, and counting the repeaters held inside it. The shading
+  is where a link should work at about 9 places in 10. Built-up land and woods are read
+  from the installed map along every path and at both ends (ITU-R P.1812-8), or chosen
+  by hand for the whole map; a phone working offline has no land use and says so. Each
+  radio's figures are for its own aerial held at the head, from published measurements.
+  On flat ground two 2 m handhelds reach about 4.4 km in open country and about 0.8 km
+  in a town. Checked against published models, not yet against real contacts: within
+  3 dB of plane-earth loss on open ground to 10 km and mostly within 8 dB of
+  Okumura-Hata from a mast; between two handhelds among buildings at 433 MHz it is 9
+  to 19 dB cautious, so that reach is drawn short; over an open plain toward higher
+  ground on 2 m it is about 10 dB generous. CB is the roughest. The rainbow of colours
+  is hard to read with some colour blindness; the key's words and the card's figures
+  say the same.
 - **Print or save part of the map** on A4, A3 or US Letter at a fixed scale or to fit,
   with scale bars, north, a grid, credits and optional magnetic north. Nothing is sent
   to the server.
@@ -446,6 +453,9 @@ entry below says so where it applies; in short:
   screen again (Home: 19 requests to none, measured with 2,000 pages). Typing in a note
   no longer makes every other open tab fetch the whole tree of pages. After more than
   five minutes away, or a restart of the server, everything is fetched as before.
+- **A search asked again costs less.** The next page, another tab or the same words typed
+  again reuse what the index gave until anything is changed: about a third less work at
+  10,000 pages, with the same results in the same order. A first search costs what it did.
 - **Dates, times and sizes said one way.** The household book, road routes, tide tables
   and the roads step of a portable drive write dates as the device's region does (they
   were always British); chat and fishing times follow the clock chosen under Settings.

@@ -440,6 +440,20 @@ the detail.
 - **Catalogue (owner's decision of 21 December).** Every entry that bars commercial use says
   "Non-commercial use only" and then the exact licence or whose terms; a test holds the form.
   Three entries whose terms are not a plain bar were left as written.
+- **CQ-9 (rest).** `undoMerge` holds only which kind each line of the record is, with each
+  kind in `merge/undo-*.ts`. The downloads, documents and notes factories and
+  `registerPortable` were split by verbatim moves (downloads 1,060 to about 430 lines,
+  documents 878 to about 320, notes 814 to about 150, `registerPortable` 1,358 to about 330).
+  The one seam that is not a plain move is in downloads: what a run did in its `finally` is
+  the manager's `ended(id)`. Debt: `gather`, `build` and `runDownload` are still single
+  functions of 300 to 440 lines; `registerKiwix`, the search factory and repeaters' `bringIn`
+  with its lock are not started, the first and last because they need a shared state object.
+- **PF-3 (rest).** The pass over the full-text index with BM25, three fifths of a search at
+  10,000 pages, cannot be made cheaper without changing results, so its answer is kept by
+  match until anything in the database changes (at most 3 MB). A repeated question costs
+  about a third less at 10,000 pages, with order, scores and snippets identical. Debt: a
+  first-time question costs what it did; lowering that means bounding the ranked set,
+  changing the what-to-do scan's rank or adding a prefix index, each the owner's decision.
 - **Not started:** AR-4 steps 2-3 (overlay registry; it can start on `use-map-overlays.ts`),
   AR-9, AR-13, PF-9.
 
