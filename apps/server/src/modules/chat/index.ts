@@ -89,6 +89,12 @@ export async function registerChat(app: FastifyInstance, ctx: AppContext): Promi
       ollamaAddresses = addresses;
     },
   };
+  // Conversations with a model are the person's own words: all go with "erase everything", a reply being written stopped first.
+  ctx.personal.register({
+    key: "chat",
+    count: () => ({ conversations: (ctx.sqlite.prepare("SELECT count(*) AS n FROM chat_conversations").get() as { n: number }).n }),
+    eraseAll: async () => ({ conversations: await ctx.services.chat.eraseAll() }),
+  });
   // On the way down the model is stopped at once, so that the reply is stored as it stands and
   // every browser watching it is told; by the time the close hooks run it has usually finished.
   ctx.stopping.addEventListener("abort", () => void runner.close(), { once: true });

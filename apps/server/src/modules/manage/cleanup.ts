@@ -351,7 +351,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         attachments: { count: count("SELECT count(*) AS n FROM attachments"), bytes: attachmentBytes },
         places: count("SELECT count(*) AS n FROM markers"),
         routes: count("SELECT count(*) AS n FROM tracks"),
-        conversations: count("SELECT count(*) AS n FROM chat_conversations"),
       };
       addPersonal(personal, notYetRegistered);
       // What each module registered that it keeps (core/personal.ts).
@@ -667,8 +666,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         sqlite.prepare("DELETE FROM country_files").run();
         return {};
       },
-      // Conversations with a model are the person's own words, and a reply being written is stopped first.
-      chat: async () => ({ conversations: await ctx.services.chat.eraseAll() }),
       // Passages marked on pages of reference archives, with their notes. (Those in documents went with the documents.)
       "highlights.reference"() {
         ctx.services.highlights.reference.eraseAll();
