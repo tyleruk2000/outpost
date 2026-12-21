@@ -6,9 +6,11 @@
  * book, and the screen's first state.
  */
 
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import {
+  BOOK_SECTIONS,
   type BookFacts,
   DEFAULT_BOOK_ANSWERS,
   type EmergencyPlan,
@@ -865,5 +867,79 @@ describe("the book with several households", () => {
       inputs({ facts: { ...facts, home: null, journeys: [] }, which: { name: "The van", kind: "portable", several: true } }),
     );
     expect(texts(book)).toContain("Where The van is has not been set.");
+  });
+});
+
+/**
+ * The whole of what `makeBook` returns for fixed households, as a fingerprint: the document with every part,
+ * the sections, the contents and the summary. A section moved to another file, or any other change that is
+ * meant to leave the book as it was, must leave these as they are. When the book is meant to change, the
+ * new fingerprints are in the failure message; put them here in the same change.
+ */
+describe("the whole book, pinned", () => {
+  /** Everything that reaches the page, in a form that can be compared: sets and maps as lists, a function by its name, bytes by their count. */
+  const plain = (_key: string, value: unknown): unknown =>
+    typeof value === "function"
+      ? `[function ${value.name}]`
+      : value instanceof Map
+        ? [...value.entries()]
+        : value instanceof Set
+          ? [...value.values()]
+          : value instanceof Uint8Array
+            ? `[${value.length} bytes]`
+            : value;
+  const fingerprint = (book: MadeBook) => {
+    const { footer, header, background } = book.document;
+    const page = { width: 595.28, height: 841.89, orientation: "portrait" };
+    const called = [footer, header, background].map((made) =>
+      typeof made === "function" ? (made as (...given: unknown[]) => unknown)(2, 9, page) : (made ?? null),
+    );
+    const text = JSON.stringify({ book, called }, plain);
+    return `${text.length} ${createHash("sha256").update(text).digest("hex")}`;
+  };
+  const everySection = BOOK_SECTIONS.map((section) => section.id);
+  const full = (): BookInputs =>
+    inputs({
+      plans: [ownFlood, street],
+      markers: [{ id: "g", name: "Village hall", lat: 54.3, lon: -2.2, icon: "pin" } as never],
+      answers: {
+        ...inputs().answers,
+        sections: everySection,
+        notesPages: 2,
+        hazards: ["flooding", "power-cut"],
+        meetingPoints: [{ id: "m", markerId: "g", role: "near", note: "Side door" }],
+      },
+      previous: { madeAt: Date.UTC(2026, 10, 1), pages: 30, sections: everySection, summary: { people: ["Ana", "Sam"] } },
+    });
+
+  const nowhere = { ...facts, home: null, journeys: [] };
+  // Made while the file is read, before any test runs, so that the order of the tests cannot matter to them.
+  const prints = {
+    start: fingerprint(makeBook(inputs())),
+    a4: fingerprint(makeBook(full())),
+    letter: fingerprint(makeBook({ ...full(), answers: { ...full().answers, paper: "letter" } })),
+    moving: fingerprint(
+      makeBook({
+        ...full(),
+        facts: nowhere,
+        which: { name: "The van", kind: "portable", several: true },
+        travel: { people: ["Ana"], kit: "Go bag" },
+      }),
+    ),
+    noHome: fingerprint(makeBook({ ...full(), facts: nowhere, which: { name: "Cottage", kind: "fixed", several: true } })),
+  };
+
+  it("a household with the answers as they start", () => {
+    expect(prints.start).toMatchInlineSnapshot(`"375022 9866eb878f9a1087d12fdb48fc5664ce71e4a75695005b6feb68af342bf6f276"`);
+  });
+
+  it("every section, with two plans, a meeting point, hazards and an earlier book, on A4 and on US Letter", () => {
+    expect(prints.a4).toMatchInlineSnapshot(`"375471 56687da02c2fe807739b3dad7ce3a396a7737b72534c99570bfaa2c7c5bfaae0"`);
+    expect(prints.letter).toMatchInlineSnapshot(`"375750 f324742e16069fe1d52e119ae4d470cdb53411df2a881a00c781cff88c9a89fa"`);
+  });
+
+  it("a household that moves, with no position set, and one of several with no home", () => {
+    expect(prints.moving).toMatchInlineSnapshot(`"297346 0656b330033645dee87ef0cdc9ed126fbee6a47a606e6099bd032176acdf8f58"`);
+    expect(prints.noHome).toMatchInlineSnapshot(`"296925 394ea23ca9b9eda622b2a52d97db1d29522c38e8c1bb302e7bd8dac51b73cb0d"`);
   });
 });
