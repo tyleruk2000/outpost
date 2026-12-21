@@ -34,7 +34,7 @@ import {
 import type { AppContext } from "../../core/context.ts";
 import { badRequest, conflict, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
-import type { PersonalHousehold } from "../../core/personal.ts";
+import type { Kept, PersonalHousehold } from "../../core/personal.ts";
 import { countryFound } from "../layers/borders.ts";
 
 /** The country a home is in, from the countries' outlines, and any other a few kilometres off. */
@@ -135,7 +135,7 @@ export interface HouseholdsService {
    * caller's transaction has committed.
    */
   syncMembers(personIds: string[], options: { confirm: boolean }): () => void;
-  kept: { count(): HouseholdsKept; eraseAll(): HouseholdsKept };
+  kept: Kept<HouseholdsKept>;
 }
 
 interface HouseholdRow {

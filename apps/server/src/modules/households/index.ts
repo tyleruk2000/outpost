@@ -94,6 +94,12 @@ const personUpdateSchema = personSchema.refine(needsSomething, needsMessage);
 export async function registerHouseholds(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const service = createHouseholdsService(ctx);
   ctx.services.households = service;
+  // The households, who is in each and where a portable one has been: all go with "erase everything". The first is made again, empty, when next needed.
+  ctx.personal.register({
+    key: "households",
+    count: () => ({ households: service.kept.count() }),
+    eraseAll: () => ({ households: service.kept.eraseAll() }),
+  });
 
   const listed = (): HouseholdsResponse => ({ households: service.list(), currentId: service.currentId() });
 

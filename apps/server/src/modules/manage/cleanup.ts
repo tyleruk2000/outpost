@@ -359,7 +359,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         powerPlans: ctx.services.power.kept.count(),
         powerDevices: ctx.services.powerDevices.count(),
         supplies: ctx.services.supplies.count(),
-        households: ctx.services.households.kept.count(),
       };
       addPersonal(personal, notYetRegistered);
       // What each module registered that it keeps (core/personal.ts).
@@ -692,8 +691,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
       "power.devices": () => ({ powerDevices: ctx.services.powerDevices.eraseAll() }),
       // Stored supplies, the household they are for, the shopping list and the barcodes remembered.
       supplies: () => ({ supplies: ctx.services.supplies.eraseAll() }),
-      // The households, who is in each and where a portable one has been. The first is made again, empty, when next needed.
-      households: () => ({ households: ctx.services.households.kept.eraseAll() }),
       // Passages marked on pages of reference archives, with their notes. (Those in documents went with the documents.)
       "highlights.reference"() {
         ctx.services.highlights.reference.eraseAll();
