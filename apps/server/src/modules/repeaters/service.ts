@@ -25,7 +25,6 @@
  *   by itself if the entry shown in its place goes with its list.
  */
 
-import { createHash } from "node:crypto";
 import {
   APPROXIMATE_POSITION_METERS,
   bandOfHz,
@@ -48,7 +47,6 @@ import {
   type RepeaterDuplicatesResponse,
   type RepeaterEditedChoice,
   type RepeaterExportFormat,
-  type RepeaterFetchedFile,
   type RepeaterFetchResponse,
   type RepeaterFields,
   type RepeaterFormatId,
@@ -86,6 +84,7 @@ import {
 } from "./duplicates.ts";
 import { toChirpCsv, toOutpostCsv } from "./export.ts";
 import type { RepeaterFetchClient } from "./fetch.ts";
+import { createRepeaterFetched } from "./fetched.ts";
 import { createRepeaterFinder, type RepeaterFilter, type RepeaterQuery, type Row, toDto, tokensOf } from "./finding.ts";
 import {
   cleanMapping,
@@ -98,7 +97,7 @@ import {
   sameFields,
   storedFields,
 } from "./formats.ts";
-import type { LoadedRepeaterSources, RepeaterSource } from "./sources.ts";
+import type { LoadedRepeaterSources } from "./sources.ts";
 
 /** Rows written per transaction during an import, with a pause between so that requests are answered. */
 const WRITE_BATCH = 1000;
@@ -112,9 +111,6 @@ const DUPLICATE_EXAMPLES = 12;
 const DUPLICATE_GROUPS_SHOWN = 100;
 /** No more entries than this are made one in a single merge. */
 const MAX_MERGE = 20;
-/** How long a fetched file waits, unsaved, for the person to decide; and how many wait at once. */
-const FETCHED_KEPT_MS = 30 * 60_000;
-const FETCHED_HELD = 3;
 
 const storeModes = (modes: RepeaterMode[]): string =>
   `,${REPEATER_MODE_IDS.filter((mode) => modes.includes(mode)).join(",")},`.replace(",,", ",");
@@ -861,54 +857,6 @@ export function createRepeatersService(ctx: AppContext, deps: RepeaterServiceDep
     return warnings;
   }
 
-  // ── Fetched files, waiting for a decision ──
-
-  interface FetchedFile {
-    sourceId: string;
-    text: string;
-    url: string;
-    fetchedAt: number;
-    dataDate: number;
-    sizeBytes: number;
-    fileName: string;
-    until: number;
-  }
-  /** Held in memory only: a file nobody has agreed to keep is not written anywhere. */
-  const fetchedFiles = new Map<string, FetchedFile>();
-
-  function fetchedFile(token: string): FetchedFile {
-    const file = fetchedFiles.get(token);
-    if (!file || file.until < Date.now()) {
-      fetchedFiles.delete(token);
-      throw new AppError("not_found", "That fetched list is no longer waiting: it is kept for half an hour. Press “Get the list” again.");
-    }
-    return file;
-  }
-
-  const uploadOf = (file: FetchedFile): RepeaterUpload => ({ text: file.text, fileName: file.fileName, sizeBytes: file.sizeBytes });
-
-  const describeFetched = (token: string, file: FetchedFile, listId: string | null): RepeaterFetchedFile => ({
-    token,
-    sourceId: file.sourceId,
-    url: file.url,
-    fetchedAt: file.fetchedAt,
-    dataDate: file.dataDate,
-    sizeBytes: file.sizeBytes,
-    fileName: file.fileName,
-    listId,
-    keptForMs: FETCHED_KEPT_MS,
-  });
-
-  function sourceOf(id: string): RepeaterSource {
-    const source = deps.sources.sources.find((item) => item.id === id);
-    if (!source) throw notFound("That source of repeater lists");
-    return source;
-  }
-
-  /** The list Outpost holds from a source: the one most lately brought up to date, if there are several. */
-  const heldFrom = (sourceId: string, lists: RepeaterListDto[]) =>
-    lists.filter((list) => list.fetched?.sourceId === sourceId).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-
   // ── Bringing a file in ──
 
   async function bringIn(upload: RepeaterUpload, options: ImportOptions, provenance: Provenance): Promise<RepeaterImportResult> {
@@ -1132,6 +1080,14 @@ export function createRepeatersService(ctx: AppContext, deps: RepeaterServiceDep
       importing = false;
     }
   }
+
+  const fetched = createRepeaterFetched({
+    sources: deps.sources,
+    fetcher: deps.fetcher,
+    lists: () => listRows().map(toListDto),
+    preview: (upload, options) => service.preview(upload, options),
+    bringIn,
+  });
 
   const service: RepeatersService = {
     overview() {
@@ -1412,98 +1368,11 @@ export function createRepeatersService(ctx: AppContext, deps: RepeaterServiceDep
       return bringIn(upload, options, {});
     },
 
-    sources() {
-      const lists = listRows().map(toListDto);
-      return {
-        regions: deps.sources.regions,
-        problems: deps.sources.problems,
-        sources: deps.sources.sources.map(({ allowHost: _allowHost, ...source }) => {
-          const held = heldFrom(source.id, lists);
-          return {
-            ...source,
-            held: held?.fetched
-              ? { listId: held.id, name: held.name, dataDate: held.dataDate, fetchedAt: held.fetched.fetchedAt, count: held.count }
-              : null,
-          };
-        }),
-      };
-    },
-
-    async fetchSource(sourceId, signal) {
-      const source = sourceOf(sourceId);
-      const got = await deps.fetcher.get(source, { signal });
-      const now = Date.now();
-      for (const [token, file] of fetchedFiles) if (file.sourceId === sourceId || file.until < now) fetchedFiles.delete(token);
-      while (fetchedFiles.size >= FETCHED_HELD) fetchedFiles.delete(fetchedFiles.keys().next().value!);
-      // Not guessable from outside, and not a secret either: it names a file every screen of this server may read.
-      const token = createHash("sha256").update(`${newId()}|${now}|${got.sizeBytes}`).digest("hex").slice(0, 32);
-      const file: FetchedFile = {
-        sourceId,
-        text: got.text,
-        url: got.url,
-        fetchedAt: now,
-        // The publisher's own date for the file where it gives one; otherwise the file was made when it was asked for.
-        dataDate: got.lastModified ?? now,
-        sizeBytes: got.sizeBytes,
-        fileName: got.fileName,
-        until: now + FETCHED_KEPT_MS,
-      };
-      fetchedFiles.set(token, file);
-      const listId = heldFrom(sourceId, listRows().map(toListDto))?.id ?? null;
-      let preview: RepeaterImportPreview;
-      try {
-        preview = await service.preview(uploadOf(file), { listId: listId ?? undefined, dataDate: file.dataDate });
-      } catch (error) {
-        fetchedFiles.delete(token);
-        if (error instanceof AppError) {
-          throw new AppError(
-            "upstream",
-            `${source.fetch?.host ?? "The source"} sent a file, but it is not the list Outpost expected: ${error.message} Nothing was kept.`,
-          );
-        }
-        throw error;
-      }
-      return { fetched: describeFetched(token, file, listId), preview };
-    },
-
-    previewFetched(token, options) {
-      const file = fetchedFile(token);
-      return service.preview(uploadOf(file), { ...options, dataDate: options.dataDate ?? file.dataDate });
-    },
-
-    async importFetched(token, options) {
-      const file = fetchedFile(token);
-      const source = sourceOf(file.sourceId);
-      const result = await bringIn(
-        uploadOf(file),
-        {
-          ...options,
-          name: options.name?.trim() || source.name,
-          source: options.source?.trim() || source.publisher,
-          sourceUrl: source.pageUrl,
-          dataDate: options.dataDate ?? file.dataDate,
-        },
-        {
-          fetched: {
-            sourceId: source.id,
-            url: file.url,
-            fetchedAt: file.fetchedAt,
-            sizeBytes: file.sizeBytes,
-            publisher: source.publisher,
-            termsUrl: source.termsUrl,
-            termsNote: source.termsNote,
-            termsRead: source.termsRead,
-            attribution: source.attribution,
-          },
-        },
-      );
-      fetchedFiles.delete(token);
-      return result;
-    },
-
-    discardFetched(token) {
-      fetchedFiles.delete(token);
-    },
+    sources: fetched.sources,
+    fetchSource: fetched.fetchSource,
+    previewFetched: fetched.previewFetched,
+    importFetched: fetched.importFetched,
+    discardFetched: fetched.discardFetched,
 
     updateList(id, patch) {
       const row = listRow(id);
