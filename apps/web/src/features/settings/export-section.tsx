@@ -2,6 +2,7 @@ import {
   type ExportDestination,
   type ExportEstimate,
   type ExportResult,
+  type ExportStartRequest,
   type ExportStatus,
   formatBytes,
   type JobDto,
@@ -47,7 +48,8 @@ export function ExportSection() {
   });
 
   const start = useMutation({
-    mutationFn: (destination: ExportDestination) => api.post<{ job: JobDto }>("/api/export-all", { destination }),
+    mutationFn: (destination: ExportDestination) =>
+      api.post<{ job: JobDto }>("/api/export-all", { destination } satisfies ExportStartRequest),
     onSuccess: ({ job }) => client.setQueryData<ExportStatus>(exportKeys.status, { latest: job }),
     onError: (error) => notify.error(errorMessage(error)),
   });
