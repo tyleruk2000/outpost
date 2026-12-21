@@ -50,30 +50,20 @@ import { ToolsSheet } from "./browse/tools-sheet";
 import { useBrowse } from "./browse/use-browse";
 import { usePhoneBrowse } from "./browse/use-phone-browse";
 import { CentreMark } from "./centre-mark";
-import {
-  useDeleteMarker,
-  useMapOverview,
-  useMapSources,
-  useMarkers,
-  useSaveMarker,
-  useSaveRoute,
-  useTrackGeometries,
-  useTracks,
-} from "./data";
+import { useDeleteMarker, useMapOverview, useMapSources, useMarkers, useSaveMarker, useSaveRoute, useTracks } from "./data";
 import { DirectionsPanel } from "./directions/directions-panel";
 import { DirectionsPicker } from "./directions/picker";
 import { DirectionsBar } from "./directions/route-bar";
 import { DirectionsSheet } from "./directions/route-sheet";
-import { roadLine, useShownLines } from "./directions/shown-line";
+import { useShownLines } from "./directions/shown-line";
 import { useDirections } from "./directions/use-directions";
-import { directionsBounds, endsData, whereIAmState } from "./directions/words";
+import { directionsBounds, whereIAmState } from "./directions/words";
 import { DrawBar, DrawSheet } from "./draw/draw-task";
 import { drawingWasLeft, useDraw } from "./draw/use-draw";
 import { FindLayersBar, FindLayersSheet } from "./find-layers/find-layers-task";
 import { useFindInLayers } from "./find-layers/use-find-in-layers";
 import { FindRoutePanel } from "./find-route/find-route-panel";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
-import { PREVIEW_TRACK_ID } from "./find-route/words";
 import { useGreyLine } from "./grey-line/grey-line";
 import { setNightShading, useGeolocation, useIsDesktop, useMapTheme, useOnceTrue, useSheetAtSide, useStoredState } from "./hooks";
 import { useSatellite } from "./imagery/use-satellite";
@@ -81,7 +71,6 @@ import { KeepBar, KeepSheet } from "./keep/keep-task";
 import { useKeepMap } from "./keep/use-keep-map";
 import { contoursSupported } from "./lib/contours";
 import { formatPosition, isReadoutFormat, type ReadoutFormat } from "./lib/coords";
-import { EMPTY } from "./lib/feature-collection";
 import { formatDistance, type LatLon } from "./lib/geo";
 import { isMapFile } from "./lib/map-files";
 import {
@@ -93,8 +82,6 @@ import {
   NIGHT_STYLE_NOTE,
   ROAD_NUMBERS_KEY,
 } from "./lib/map-styles";
-import { MARKER_HEX } from "./lib/palette";
-import { iconOf, pinGlyphOf } from "./lib/place-icons";
 import { pressWord } from "./lib/press";
 import { redo, removePoint, undo } from "./lib/route-edit";
 import type { SearchResult } from "./lib/search";
@@ -104,7 +91,7 @@ import { useUtmGrid } from "./lib/use-utm-grid";
 import { type CameraView, DEFAULT_VIEW, isCameraView, parseView, STORAGE_KEYS, withView, writeStored } from "./lib/view";
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
 import type { MapEngine, MapHit } from "./map/engine";
-import { coverageData, locationData, markersData, pointData, tracksData } from "./map/overlays";
+import { locationData } from "./map/overlays";
 import { ContextMenu, DrawCard, MapCard, MeasureCard, MoveCard, mapTools, PinCard, type Tool } from "./map-chrome";
 import { creditsFor, MapFooter } from "./map-footer";
 import { type ClearSpace, MapFurniture } from "./map-furniture";
@@ -127,7 +114,6 @@ import { useSight } from "./radio/use-sight";
 import { useReach } from "./reach/reach-tool";
 import { foldRecordingCard, TrackRecording, useRecordTool } from "./recording/record-ui";
 import { useResection } from "./resection/resection-card";
-import { ROAD_ROUTE_SOURCE, shownRouteData } from "./road-route/layers";
 import { addRoadsLink } from "./road-route/route-needs";
 import { pointName, type RoutePointChoice } from "./road-route/words";
 import { SearchBox } from "./search-box";
@@ -137,6 +123,7 @@ import { useRemovedElsewhere } from "./task/removed-elsewhere";
 import { phoneTaskOf, pressMovesCross } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
 import { useContourLines } from "./use-contour-lines";
+import { useMapOverlays } from "./use-map-overlays";
 import { useMapPadding } from "./use-map-padding";
 import { type PlaceMove, useMovePlace } from "./use-move-place";
 
@@ -240,7 +227,6 @@ export default function MapsPage() {
   );
 
   const [tool, setTool] = useState<Tool>(() => (drawingWasLeft() ? "draw" : "browse"));
-  const [mapHasKeyboard, setMapHasKeyboard] = useState(false);
   /** A position to bring into the clear part of the map once the sheet has moved: a place being saved. */
   const [reveal, setReveal] = useState<LatLon | null>(null);
   /** The two ends a line-of-sight check starts with, when it is taken up from a measured path. */
@@ -629,102 +615,30 @@ export default function MapsPage() {
 
   // ── What is drawn over the map ──
 
-  const allTracks = tracks.data ?? [];
-  const visibleIds = useMemo(
-    () => (tracks.data ?? []).filter((track) => !hiddenTracks.includes(track.id)).map((track) => track.id),
-    [tracks.data, hiddenTracks],
-  );
-  const geometries = useTrackGeometries(visibleIds);
-  const selectedTrack = allTracks.find((track) => track.id === trackId) ?? null;
-
-  useEffect(() => {
-    // The place being edited or moved is shown as a pin instead of its dot.
-    engine?.setOverlay("o-markers", markersData(markers.data ?? [], moving?.id ?? draft?.id ?? null));
-  }, [engine, markers.data, draft?.id, moving?.id]);
-
-  // The route whose shape is being changed is drawn by the drawing tool instead, with its points.
-  const reshapingId = routeDraft?.trackId ?? null;
-  useEffect(() => {
-    if (!engine) return;
-    // Colour and name come from the list, which is refreshed first when a route is changed.
-    const current = geometries
-      .filter((geometry) => geometry.id !== reshapingId)
-      .map((geometry) => ({ ...geometry, ...(tracks.data?.find((track) => track.id === geometry.id) ?? {}) }));
-    // A route being previewed in "Find a route" is drawn like a chosen one, though it is not saved yet.
-    const data = tracksData(routePreview ? [...current, routePreview] : current, routePreview ? PREVIEW_TRACK_ID : trackId);
-    engine.setOverlay("o-tracks", data.lines);
-    engine.setOverlay("o-track-ends", data.ends);
-  }, [engine, geometries, tracks.data, trackId, reshapingId, routePreview]);
-
-  // A saved route's line while its page or card has it, else Directions' route, or its two ends while it has none.
-  const roadShown = useMemo(
-    () => roadLine({ saved: lines.saved, planned: lines.planned, active: directions.active, points: directions.points }),
-    [lines.saved, lines.planned, directions.active, directions.points],
-  );
-  useEffect(() => {
-    engine?.setOverlay(
-      ROAD_ROUTE_SOURCE,
-      roadShown && "ends" in roadShown ? endsData(roadShown.ends) : shownRouteData(roadShown?.route ?? null, roadShown?.selected ?? null),
-    );
-  }, [engine, roadShown]);
-
-  // The middle of the map is marked while the map itself has the keyboard, so "add a point at the centre" can be aimed.
-  useEffect(() => {
-    const element = container.current;
-    if (!element) return;
-    const onFocus = (event: FocusEvent) => setMapHasKeyboard(event.target instanceof HTMLElement && event.target.matches(":focus-visible"));
-    const onBlur = () => setMapHasKeyboard(false);
-    element.addEventListener("focusin", onFocus);
-    element.addEventListener("focusout", onBlur);
-    return () => {
-      element.removeEventListener("focusin", onFocus);
-      element.removeEventListener("focusout", onBlur);
-    };
-  }, []);
-
-  useEffect(() => {
-    engine?.setOverlay("o-profile", pointData(selectedTrack ? profilePoint : null));
-  }, [engine, profilePoint, selectedTrack]);
-
   const offlineVisible = browse.layersAt === "offline" || browse.drawingArea;
-  useEffect(() => {
-    engine?.setOverlay("o-coverage", offlineVisible ? coverageData(overview.data?.regions ?? []) : EMPTY);
-  }, [engine, offlineVisible, overview.data]);
-
-  useEffect(() => {
-    if (!engine) return;
-    const howToMove = "Drag to move, or use the arrow keys; Shift moves it further.";
-    // While a place is put where the cross is on a phone, the cross is the place.
-    if (placeTask.following) engine.setPin(null);
-    else if (moving && movingMarker)
-      engine.setPin({
-        position: { lat: moving.lat, lon: moving.lon },
-        color: MARKER_HEX[movingMarker.color],
-        glyph: pinGlyphOf(iconOf(movingMarker), movingMarker.color),
-        draggable: true,
-        label: `${movingMarker.name}. ${howToMove} Enter saves the new position.`,
-      });
-    else if (draft)
-      engine.setPin({
-        position: { lat: draft.lat, lon: draft.lon },
-        color: MARKER_HEX[draft.color],
-        glyph: pinGlyphOf(draft.icon, draft.color),
-        draggable: true,
-        label: `${draft.name || "New place"}. ${howToMove}`,
-      });
-    else if (pin) engine.setPin({ position: pin.position, color: theme.primary, draggable: false, label: pin.title });
-    else engine.setPin(null);
-  }, [engine, draft, moving, movingMarker, pin, theme.primary, placeTask.following]);
-
-  useEffect(() => {
-    if (!engine) return;
-    return engine.on("pindrag", (position) => {
-      const at = { lat: Number(position.lat.toFixed(6)), lon: Number(position.lon.toFixed(6)) };
-      // Only one of the two has the pin at a time.
-      setMoving((current) => (current ? { ...current, ...at } : current));
-      setDraft((current) => (current ? { ...current, ...at } : current));
-    });
-  }, [engine]);
+  const { allTracks, geometries, selectedTrack, roadShown, mapHasKeyboard } = useMapOverlays({
+    engine,
+    container,
+    markers: markers.data,
+    tracks: tracks.data,
+    hiddenTracks,
+    trackId,
+    // The route whose shape is being changed is drawn by the drawing tool instead, with its points.
+    reshapingId: routeDraft?.trackId ?? null,
+    routePreview,
+    road: { saved: lines.saved, planned: lines.planned, active: directions.active, points: directions.points },
+    profilePoint,
+    offlineVisible,
+    overview: overview.data,
+    draft,
+    setDraft,
+    moving,
+    setMoving,
+    movingMarker,
+    pin,
+    primary: theme.primary,
+    following: placeTask.following,
+  });
 
   // ── Moving a saved place without opening it ──
 
