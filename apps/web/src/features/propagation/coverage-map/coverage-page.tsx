@@ -13,16 +13,14 @@ import {
   type CoverageResult,
   coverageCellAt,
   parseCoordinates,
-  utcLabel,
 } from "@outpost/shared";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { EmptyState, Notice, Page, PageHeader } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Progress, Segmented, Skeleton } from "@/components/ui/misc";
-import { CoverageGreyLine, coverageMoment, useCoverageGreyLine } from "@/features/maps/grey-line/coverage";
+import { coverageMoment, useCoverageGreyLine } from "@/features/maps/grey-line/coverage";
 import { LicenceLine } from "@/features/radio/licence";
 import { errorMessage } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
@@ -32,6 +30,7 @@ import { coverageFeatures } from "../map/layers";
 import type { PlanMapHandle } from "../map/plan-map";
 import { ReadCell } from "./cell-reading";
 import { CoverageBasis } from "./coverage-basis";
+import { CoverageControls } from "./coverage-controls";
 import { CoverageExport } from "./coverage-export";
 import { CoverageFormFields } from "./coverage-form";
 import { Legend } from "./coverage-legend";
@@ -57,12 +56,6 @@ import {
 import { SaveCoverageDialog, SavedCoverage } from "./saved-coverage";
 
 const PlanMap = lazy(() => import("../map/plan-map").then((module) => ({ default: module.PlanMap })));
-
-const QUANTITIES: Array<{ value: CoverageQuantity; label: string }> = [
-  { value: "reliability", label: "Reliability" },
-  { value: "snr", label: "Signal to noise" },
-  { value: "signal", label: "Signal strength" },
-];
 
 const areaBox = (area: CoverageArea): Bbox => [area.west, area.south, area.east, area.north];
 
@@ -179,7 +172,6 @@ export default function CoveragePage() {
 
   const working = ask.isPending || jobId !== null;
   const progress = job.data?.progress;
-  const quantities = result?.mode.requiredSnrDbHz === null ? QUANTITIES.filter((item) => item.value === "signal") : QUANTITIES;
 
   const toPlanner = (position: { lat: number; lon: number }) => {
     if (!result) return;
@@ -335,49 +327,15 @@ export default function CoveragePage() {
           ) : null}
 
           {result ? (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-              {quantities.length > 1 ? (
-                <Segmented<CoverageQuantity> label="What the map shows" value={quantity} onChange={setQuantity} options={quantities} />
-              ) : (
-                <p className="text-small text-ink-muted">
-                  Signal strength only: {result.mode.label} has no stated requirement, so there is no reliability to show.
-                </p>
-              )}
-              {/* With large text on a phone the hour wraps above its slider rather than pushing the row off the screen. */}
-              <div className="flex min-w-0 max-w-full items-center gap-1">
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label="An hour earlier"
-                  onClick={() => setUtcHour((hour) => (hour === 1 ? 24 : hour - 1))}
-                >
-                  <ChevronLeft />
-                </Button>
-                <label className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-2 text-small text-ink">
-                  <span className="tabular min-w-[5.5rem] font-medium">{utcLabel(utcHour)} UTC</span>
-                  <input
-                    type="range"
-                    min={1}
-                    max={24}
-                    step={1}
-                    value={utcHour}
-                    onChange={(event) => setUtcHour(Number(event.target.value))}
-                    aria-label="Hour, UTC"
-                    aria-valuetext={`${utcLabel(utcHour)} UTC`}
-                    className="h-11 w-36 min-w-0 max-w-full accent-primary sm:w-48"
-                  />
-                </label>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  aria-label="An hour later"
-                  onClick={() => setUtcHour((hour) => (hour === 24 ? 1 : hour + 1))}
-                >
-                  <ChevronRight />
-                </Button>
-              </div>
-              <CoverageGreyLine on={greyLine} onChange={setGreyLine} date={result.request.date} utcHour={utcHour} />
-            </div>
+            <CoverageControls
+              result={result}
+              quantity={quantity}
+              setQuantity={setQuantity}
+              utcHour={utcHour}
+              setUtcHour={setUtcHour}
+              greyLine={greyLine}
+              setGreyLine={setGreyLine}
+            />
           ) : null}
 
           <Suspense fallback={<Skeleton className="mt-3 h-[min(56dvh,34rem)] lg:h-[min(70dvh,34rem)] w-full" />}>
