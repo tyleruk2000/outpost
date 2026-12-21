@@ -12,14 +12,8 @@ import {
   type CoverageResolution,
   type CoverageResult,
   coverageCellAt,
-  HF_BANDS,
-  isHorizontalAntenna,
-  isSlopingAntenna,
-  type ModeId,
   modeById,
   NOISE_ENVIRONMENTS,
-  type NoiseEnvironment,
-  OPERATING_MODES,
   parseCoordinates,
   utcLabel,
 } from "@outpost/shared";
@@ -30,20 +24,19 @@ import { EmptyState, Notice, Page, PageHeader, Rows, Section } from "@/component
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
-import { Progress, Segmented, Select, Skeleton } from "@/components/ui/misc";
+import { Progress, Segmented, Skeleton } from "@/components/ui/misc";
 import { CoverageGreyLine, coverageMoment, useCoverageGreyLine } from "@/features/maps/grey-line/coverage";
 import { LicenceLine } from "@/features/radio/licence";
 import { errorMessage } from "@/lib/api";
 import { formatDateTime, formatNumber } from "@/lib/utils";
-import { AntennaPicker, antennaChoices } from "../antenna-picker";
-import { antennaOf, formOf, rememberForm, useEngines, useHomeAsTransmitter, usePlaces, useProfiles, wireHint } from "../data";
+import { formOf, rememberForm, useEngines, useHomeAsTransmitter, usePlaces, useProfiles } from "../data";
 import { EngineNotReady } from "../engine-data";
 import { coverageFeatures } from "../map/layers";
 import type { PlanMapHandle } from "../map/plan-map";
-import { PlaceInput } from "../place-field";
 import { BasisNotice } from "../results";
 import { ReadCell } from "./cell-reading";
 import { CoverageExport } from "./coverage-export";
+import { CoverageFormFields } from "./coverage-form";
 import { Legend } from "./coverage-legend";
 import { gridWords } from "./coverage-words";
 import {
@@ -52,7 +45,6 @@ import {
   type CoverageForm,
   coverageRequestOf,
   EXAMPLE_AREA,
-  emptyCoverageForm,
   exampleCoverageForm,
   fetchCoverage,
   rememberCoverageForm,
@@ -190,19 +182,6 @@ export default function CoveragePage() {
   const working = ask.isPending || jobId !== null;
   const progress = job.data?.progress;
   const quantities = result?.mode.requiredSnrDbHz === null ? QUANTITIES.filter((item) => item.value === "signal") : QUANTITIES;
-  const antennaOptions = antennaChoices(antennas);
-  const txAntenna = antennaOf(form.txAntennaId, antennas);
-  const turns = txAntenna ? isHorizontalAntenna(txAntenna.spec.kind) || isSlopingAntenna(txAntenna.spec.kind) : false;
-  const slopes = txAntenna ? isSlopingAntenna(txAntenna.spec.kind) : false;
-  /** An antenna refused for the frequency is no longer refused once the frequency changes. */
-  const clearWireProblem = () => {
-    if (problem?.field === "txAntennaId" || problem?.field === "rxAntennaId") setProblem(null);
-  };
-  // A wire of a stated length: what it is on the frequency in the form, said before a map is asked for.
-  const wireNote = (id: string) => {
-    const chosen = antennaOf(id, antennas);
-    return chosen ? wireHint(chosen.spec, form.frequencyMhz)?.note : undefined;
-  };
 
   const toPlanner = (position: { lat: number; lon: number }) => {
     if (!result) return;
@@ -278,178 +257,17 @@ export default function CoveragePage() {
       {/* One column that may be narrower than what is in it: the two fields side by side would otherwise hold the
           form at their own widths, which on a phone with large text is wider than the screen. */}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8 lg:grid-cols-[21rem_minmax(0,1fr)]">
-        <form
-          className="grid grid-cols-[minmax(0,1fr)] content-start gap-4"
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            run();
-          }}
-        >
-          <PlaceInput
-            label="Transmitter"
-            what="the transmitter"
-            value={form.tx}
-            onChange={(value) => set("tx", value)}
-            places={places.data ?? []}
-            error={fieldError("tx")}
-          />
-          <Field label="Date (UTC)" hint="The model works by month: every day of a month gets the same map.">
-            {(ids) => (
-              <Input {...ids} type="date" value={form.date} onChange={(event) => set("date", event.target.value)} className="max-w-48" />
-            )}
-          </Field>
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Band">
-              {(ids) => (
-                <Select
-                  {...ids}
-                  value={form.band}
-                  onChange={(id) => {
-                    const band = HF_BANDS.find((item) => item.id === id);
-                    setForm((current) => ({ ...current, band: id, frequencyMhz: band ? String(band.mhz) : current.frequencyMhz }));
-                    clearWireProblem();
-                  }}
-                  options={[
-                    ...HF_BANDS.map((band) => ({ value: band.id, label: band.label, description: `${band.mhz} MHz` })),
-                    { value: "other", label: "Another frequency" },
-                  ]}
-                />
-              )}
-            </Field>
-            <Field label="Frequency, MHz" error={fieldError("frequencyMhz")}>
-              {(ids) => (
-                <Input
-                  {...ids}
-                  value={form.frequencyMhz}
-                  onChange={(event) => {
-                    const text = event.target.value;
-                    setForm((current) => ({ ...current, frequencyMhz: text, band: bandOf(Number(text))?.id ?? "other" }));
-                    if (problem?.field === "frequencyMhz") setProblem(null);
-                    clearWireProblem();
-                  }}
-                  inputMode="decimal"
-                  className="tabular"
-                />
-              )}
-            </Field>
-          </div>
-          <Field label="Mode" hint={modeById(form.mode).meaning}>
-            {(ids) => (
-              <Select<ModeId>
-                {...ids}
-                value={form.mode}
-                onChange={(value) => set("mode", value)}
-                options={OPERATING_MODES.map((item) => ({ value: item.id, label: item.label }))}
-              />
-            )}
-          </Field>
-          <Field label="Transmitter power, watts" error={fieldError("powerWatts")}>
-            {(ids) => (
-              <Input
-                {...ids}
-                value={form.powerWatts}
-                onChange={(event) => set("powerWatts", event.target.value)}
-                inputMode="decimal"
-                className="tabular max-w-32"
-              />
-            )}
-          </Field>
-          <Field label="Transmitting antenna" hint={wireNote(form.txAntennaId)} error={fieldError("txAntennaId")}>
-            {(ids) => (
-              <AntennaPicker {...ids} value={form.txAntennaId} onChange={(value) => set("txAntennaId", value)} choices={antennaOptions} />
-            )}
-          </Field>
-          {turns ? (
-            <Field
-              label={slopes ? "Its high end points towards, degrees" : "Its broadside faces, degrees"}
-              hint={
-                slopes
-                  ? "Empty turns the wire with its low end towards each cell in turn, which shows the best it can do in every direction and not the pattern of one fixed wire. The engine shows a sloping wire much weaker towards its high end."
-                  : "Empty turns the antenna towards each cell in turn, which shows the best it can do in every direction and not the pattern of one fixed wire."
-              }
-              error={fieldError("txBearing")}
-            >
-              {(ids) => (
-                <Input
-                  {...ids}
-                  value={form.txBearing}
-                  onChange={(event) => set("txBearing", event.target.value)}
-                  inputMode="decimal"
-                  placeholder={
-                    slopes
-                      ? String(txAntenna?.spec.highEndDeg ?? "")
-                      : txAntenna?.spec.broadsideDeg === null
-                        ? ""
-                        : String(txAntenna?.spec.broadsideDeg ?? "")
-                  }
-                  className="tabular max-w-32"
-                />
-              )}
-            </Field>
-          ) : null}
-          <Field
-            label="Antenna assumed at every receiver"
-            hint={`The same antenna in every cell, turned towards the transmitter.${wireNote(form.rxAntennaId) ? ` ${wireNote(form.rxAntennaId)}` : ""}`}
-            error={fieldError("rxAntennaId")}
-          >
-            {(ids) => (
-              <AntennaPicker {...ids} value={form.rxAntennaId} onChange={(value) => set("rxAntennaId", value)} choices={antennaOptions} />
-            )}
-          </Field>
-          <Field label="Noise assumed at every receiver" hint="Man-made noise. Atmospheric and galactic noise come from the engine's maps.">
-            {(ids) => (
-              <Select<NoiseEnvironment>
-                {...ids}
-                value={form.noise}
-                onChange={(value) => set("noise", value)}
-                options={NOISE_ENVIRONMENTS.map((item) => ({
-                  value: item.id,
-                  label: item.label,
-                  description: `${item.dbwAt3Mhz} dBW in 1 Hz at 3 MHz`,
-                }))}
-              />
-            )}
-          </Field>
-          <Field label="Sunspot number" hint="The one figure about the Sun the engine takes. Neither is a reading of today's conditions.">
-            {(ids) => (
-              <Select
-                {...ids}
-                value={form.solar}
-                onChange={(value) => set("solar", value)}
-                options={[
-                  { value: "table", label: "NOAA's forecast for the month", description: "From the solar cycle table installed" },
-                  { value: "manual", label: "A sunspot number of my own" },
-                ]}
-              />
-            )}
-          </Field>
-          {form.solar === "manual" ? (
-            <Field label="Smoothed sunspot number" error={fieldError("ssn")}>
-              {(ids) => (
-                <Input
-                  {...ids}
-                  value={form.ssn}
-                  onChange={(event) => set("ssn", event.target.value)}
-                  inputMode="decimal"
-                  className="tabular max-w-32"
-                />
-              )}
-            </Field>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                setForm(emptyCoverageForm());
-                setProblem(null);
-              }}
-            >
-              Clear the form
-            </Button>
-          </div>
-        </form>
+        <CoverageFormFields
+          form={form}
+          setForm={setForm}
+          set={set}
+          problem={problem}
+          setProblem={setProblem}
+          fieldError={fieldError}
+          antennas={antennas}
+          places={places}
+          run={() => run()}
+        />
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
