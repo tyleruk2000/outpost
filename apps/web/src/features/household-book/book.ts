@@ -123,6 +123,7 @@ import { firstMinutes } from "./sections/first-minutes";
 import { frequencies } from "./sections/frequencies";
 import { fridgeSheets } from "./sections/fridge-sheets";
 import { grabCards } from "./sections/grab-cards";
+import { helpNearHome } from "./sections/help-near-home";
 import { keepingInTouch } from "./sections/keeping-in-touch";
 import { people } from "./sections/people";
 import { places } from "./sections/places";
@@ -152,31 +153,6 @@ export function emergencyNumberFor(answers: BookAnswers, country: string | null,
 }
 
 // ── Sections ────────────────────────────────────────────────────────────────
-
-function helpNearHome(c: Context): Section {
-  const subtitle = "Hospitals, pharmacies and other help, measured in a straight line from home.";
-  if (!c.facts.home) return { subtitle, content: [para(c.noHome)] };
-  const content: Content[] = [
-    note(
-      `Measured in a straight line from ${c.homeWords} (${at4(c.facts.home.lat, c.facts.home.lon)}), from the reference layers installed on this Outpost. ${FOOD_WORDS.emergency} A place listed may have closed or moved: check before you need it.`,
-    ),
-  ];
-  const summary: string[] = [];
-  for (const group of c.facts.help) {
-    content.push(label(group.label));
-    c.used.layers.add(group.layer as ReferenceLayerId);
-    if (!group.held) content.push(note(notHeld(group, c.country)));
-    else if (group.places.length === 0) content.push(note("None near home in the layer held."));
-    else {
-      content.push(placesTable(group, null));
-      summary.push(...group.places.map((place) => `${group.label}: ${place.name}`));
-    }
-    if (group.id === "shelters" && group.held) content.push(note(REFERENCE_LAYER_INFO.shelters.about));
-  }
-  content.push(note(FOOD_WORDS.coverage));
-  c.summary["help-near-home"] = summary;
-  return { subtitle, content };
-}
 
 function keepAway(c: Context): Section {
   const subtitle = "Sites near home to keep away from, and which way the wind usually blows.";
