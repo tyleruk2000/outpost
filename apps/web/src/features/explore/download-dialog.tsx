@@ -1,5 +1,6 @@
 import {
   type CatalogAddResponse,
+  type CatalogDownloadRequest,
   type CatalogDownloadResponse,
   type CatalogEntryDto,
   type DownloadsResponse,
@@ -94,7 +95,7 @@ function DownloadForm({
     mutationFn: (locationId: string) =>
       api.post<CatalogDownloadResponse | CatalogAddResponse>(
         `/api/catalog/entries/${encodeURIComponent(entry.id)}/${included ? "add" : "download"}`,
-        { locationId },
+        { locationId } satisfies CatalogDownloadRequest,
       ),
     onSuccess: (response) => {
       if (!("download" in response)) {
