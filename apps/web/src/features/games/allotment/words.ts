@@ -3,6 +3,7 @@
  * bed is called aloud and what it is doing, the months a crop is sown and grown in, and
  * what an action did. Plain functions, tested on their own.
  */
+import { capital } from "@outpost/shared";
 import {
   type AllotmentAction,
   type AllotmentState,
@@ -69,8 +70,6 @@ export function awayWords(ms: number): string {
   if (days > 0) return and(plural(days, "day"), hours % 24 ? plural(hours % 24, "hour") : null);
   return plural(Math.max(1, hours), "hour");
 }
-
-export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const SEASON_WORDS: Record<Season, string> = { spring: "Spring", summer: "Summer", autumn: "Autumn", winter: "Winter" };
 

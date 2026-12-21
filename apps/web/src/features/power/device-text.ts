@@ -4,7 +4,9 @@
  */
 import {
   type CommonDevice,
+  capital,
   type DeviceSource,
+  listWords,
   type OwnDevice,
   type PowerLoad,
   type PublishedFigure,
@@ -124,10 +126,6 @@ export function sourcesBehind(load: PowerLoad, entry: CommonDevice): DeviceSourc
 
 const named = (load: PowerLoad) => `${load.quantity > 1 ? `${load.quantity} × ` : "the "}${load.name}`;
 
-/** "a, b and c" */
-export const listWords = (items: string[]): string =>
-  items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
-
 /** "51.2 hours", or "4.9 days (118 hours)" from two days up. */
 export function spanWords(hours: number): string {
   return hours >= 48 ? `${figure(hours / 24, 1)} days (${figure(hours, 0)} hours)` : `${figure(hours, 1)} hours`;
@@ -221,5 +219,3 @@ export function mixSentences(answers: MixAnswers, setting: MixSetting): MixWords
       : "";
   return { atLeast, runs, charges, over, all, need };
 }
-
-const capital = (text: string) => (text ? text[0]!.toUpperCase() + text.slice(1) : text);

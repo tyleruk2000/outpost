@@ -398,9 +398,3 @@ export const HABITAT_NAMES: Record<Habitat, string> = {
 };
 
 export const WATER_NAMES: Record<WaterKind, string> = { fresh: "fresh water", brackish: "brackish water", salt: "the sea" };
-
-/** A list in words: "a, b and c". */
-export function listWords(items: readonly string[]): string {
-  if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
-}

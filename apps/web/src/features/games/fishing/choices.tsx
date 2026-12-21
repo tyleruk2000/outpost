@@ -4,6 +4,7 @@
  * line, the hook and the bait). Everything is there from the start. Beside each choice, what it
  * is, from the data, and how it plays in the game.
  */
+import { capital } from "@outpost/shared";
 import { type FormEvent, memo, useId, useState } from "react";
 import { Disclosure } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,6 @@ import {
   rodsFor,
 } from "./tackle";
 
-const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 /** A tackle item's name from the data, or its id where the data has none. */
 export const tackleName = (data: FishData, id: string) => data.tackle.get(id)?.name ?? LINES.find((line) => line.id === id)?.name ?? id;
 

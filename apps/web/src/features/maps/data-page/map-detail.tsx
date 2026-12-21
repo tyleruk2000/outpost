@@ -5,6 +5,7 @@
  * read: a download that fails or is cancelled leaves the map held as it was. Hills and heights are added where not
  * held, and removed on their own where held.
  */
+
 import { formatBytes, type InstalledRegion, type MapDataItem, type MapDataPlace, type MapEstimate } from "@outpost/shared";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -12,20 +13,13 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { ChoiceList } from "@/features/downloads/choice-list";
 import { api, errorMessage } from "@/lib/api";
+import { hostOf } from "@/lib/utils";
 import { estimateRegion } from "../data";
 import { detailChoices, detailLabel } from "../lib/detail";
 import { touchSize } from "./pattern";
 import { RemoveDialog } from "./remove-dialog";
 import { useAddTerrain, useChangeDetail } from "./use-map-data";
 import { isHere, namesText } from "./words";
-
-const hostOf = (url: string) => {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-};
 
 /** The detail levels a held map can be changed to: Add a place's four, and the one held where it is not among them. */
 export function detailOptions(held: number): number[] {
@@ -103,7 +97,7 @@ function ChangeDetail({
           setChecking(true);
           try {
             const estimate = await estimateRegion({ bbox: region.bounds, maxZoom: zoom, includeTerrain: false });
-            setSize({ zoom, bytes: estimate.map.sizeBytes, host: hostOf(estimate.map.sourceUrl) });
+            setSize({ zoom, bytes: estimate.map.sizeBytes, host: hostOf(estimate.map.sourceUrl, { exact: true }) });
           } catch (error) {
             setFailed(errorMessage(error));
           } finally {
@@ -199,7 +193,7 @@ function AddHills({
               maxZoom: region.maxZoom,
               tileType: "terrain",
             });
-            setSize({ bytes: estimate.sizeBytes, host: hostOf(estimate.sourceUrl) });
+            setSize({ bytes: estimate.sizeBytes, host: hostOf(estimate.sourceUrl, { exact: true }) });
           } catch (error) {
             setFailed(errorMessage(error));
           } finally {

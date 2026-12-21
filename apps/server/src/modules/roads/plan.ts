@@ -14,7 +14,7 @@ import type {
   RoadRouteResult,
   RoadSnappedPoint,
 } from "@outpost/shared";
-import { roadDistanceText, countryAt as smallestBoxAt } from "@outpost/shared";
+import { listWords, roadDistanceText, countryAt as smallestBoxAt } from "@outpost/shared";
 import { AppError } from "../../core/errors.ts";
 import { COUNTRIES, countryOf } from "../layers/countries.ts";
 import { OSM_CREDIT } from "../maps/route-finder/sources.ts";
@@ -78,8 +78,6 @@ function roadAt(graph: Graph, node: number): string | null {
 }
 
 const capitalised = (words: string) => `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
-
-const listWords = (words: string[]) => (words.length <= 1 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
 export function roadCredit(networks: GraphNetwork[]): RoadDataCredit {
   const dates = [...new Set(networks.map((n) => n.dataDate).filter((d): d is string => Boolean(d)))].sort();

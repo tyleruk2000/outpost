@@ -4,6 +4,7 @@
  * building, the ledger of stocks and their rates, the households and what a day takes,
  * the landing's trade, and the milestones. Lists with hairlines, in the app's own chrome.
  */
+import { capital } from "@outpost/shared";
 import {
   ARRAY_KWP,
   BANKS,
@@ -66,7 +67,6 @@ import { KIND_ICONS } from "./valley";
 import {
   amount,
   amountsWords,
-  capital,
   groundName,
   held,
   houseShort,

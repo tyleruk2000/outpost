@@ -11,6 +11,7 @@ import {
   type HouseholdDto,
   type HouseholdHolds,
   type HouseholdKind,
+  listWords,
 } from "@outpost/shared";
 import { ChevronRight, LocateFixed, MapPin, Trash2, UserRoundPlus } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -47,7 +48,7 @@ import { HereDialog } from "./here";
 import { HomePlaceDialog } from "./home-place";
 import { PlaceSelect } from "./households-page";
 import { draftToPerson, type MemberDraft, PeopleEditor, toDraft } from "./people-editor";
-import { alsoInWords, holdsWords, KIND_ABOUT, KIND_LABEL, listWords, positionName, whereWords } from "./words";
+import { alsoInWords, holdsWords, KIND_ABOUT, KIND_LABEL, positionName, whereWords } from "./words";
 
 const WORKED_OUT = "worked-out";
 

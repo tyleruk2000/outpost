@@ -45,8 +45,6 @@ export function amountsWords(amounts: Amounts, round: (n: number) => string = am
   return `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 }
 
-export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-
 export const kindName = (b: Building) => KINDS[b.kind].name;
 export const lowerName = (b: Building) => KINDS[b.kind].name.toLowerCase();
 

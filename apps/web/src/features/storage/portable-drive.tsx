@@ -9,6 +9,7 @@ import {
   type DocumentFacets,
   formatBytes,
   type JobDto,
+  listWords,
   type PortableFetchable,
   type PortableFetchOutcome,
   type PortableMapChoice,
@@ -28,7 +29,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Checkbox, Progress, Skeleton } from "@/components/ui/misc";
 import { useHouseholds } from "@/features/households/use-household";
-import { listWords } from "@/features/households/words";
 import { api, errorMessage } from "@/lib/api";
 import { useServerConnection, useServerEvent } from "@/lib/events";
 import { usePageVisible } from "@/lib/page-visible";

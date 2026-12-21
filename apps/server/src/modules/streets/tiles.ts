@@ -24,6 +24,7 @@ import path from "node:path";
 import {
   type Bbox,
   formatBytes,
+  listWords,
   type StreetsBuildState,
   type StreetsCountryFile,
   type StreetsEstimate,
@@ -523,8 +524,6 @@ export function createStreetsTiles(ctx: AppContext, connection: StreetsConnectio
         );
     }
   }
-
-  const listWords = (words: string[]) => (words.length <= 1 ? (words[0] ?? "") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`);
 
   /**
    * A build of these places, as a task on the streets queue (one at a time): it starts now, or once

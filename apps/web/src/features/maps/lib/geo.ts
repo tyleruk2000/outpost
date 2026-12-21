@@ -111,6 +111,9 @@ export function countTiles(bbox: Bbox, minZoom: number, maxZoom: number): number
   return total;
 }
 
+/** True when two boxes share some area; boxes that only touch along an edge do not. */
+export const overlaps = (a: Bbox, b: Bbox): boolean => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+
 /** Compass bearing in degrees (0–360) to set out on from the first point towards the second. */
 export function initialBearing(from: LatLon, to: LatLon): number {
   return initialBearingDeg(from, to);

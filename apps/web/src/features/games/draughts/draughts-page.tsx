@@ -3,6 +3,7 @@
  * game in progress is kept in this browser (its seed and its moves); a finished game, or
  * one given up by starting another, is added to the household's tally on the server.
  */
+import { listWords } from "@outpost/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -231,7 +232,7 @@ export default function DraughtsPage() {
       setChosen([]);
       if (legal[0]?.captures.length) {
         const from = [...new Set(legal.map((move) => squareName(move.path[0]!)))];
-        setNotice(`A capture is compulsory: jump with the piece on ${listWords(from)}.`);
+        setNotice(`A capture is compulsory: jump with the piece on ${listWords(from, "or")}.`);
       } else setNotice(`The ${isKing(cell) ? "king" : "man"} on ${squareName(square)} has no move.`);
       return;
     }
@@ -466,9 +467,4 @@ export default function DraughtsPage() {
       />
     </GameFrame>
   );
-}
-
-function listWords(items: string[]): string {
-  if (items.length <= 1) return items[0] ?? "";
-  return `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
 }

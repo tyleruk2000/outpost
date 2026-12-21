@@ -63,7 +63,7 @@ import { LicenceLine } from "@/features/radio/licence";
 import { type HeightUnit, useHeightUnit } from "@/lib/heights";
 import { useAddressText } from "@/lib/use-address-text";
 import { useMediaQuery } from "@/lib/use-media-query";
-import { cn, formatDate, formatNumber, plural } from "@/lib/utils";
+import { cn, formatDate, formatNumber, hostOf, plural } from "@/lib/utils";
 import {
   exportHref,
   type LatLon,
@@ -421,7 +421,8 @@ function ListRow({
         </p>
         {list.fetched ? (
           <p className="text-small text-ink-muted">
-            Fetched by Outpost from <span className="font-mono text-[0.8125rem] break-all">{hostOf(list.fetched.url)}</span> on{" "}
+            Fetched by Outpost from{" "}
+            <span className="font-mono text-[0.8125rem] break-all">{hostOf(list.fetched.url, { exact: true })}</span> on{" "}
             {formatDate(list.fetched.fetchedAt)}, on {list.fetched.publisher}'s terms as read on {dayText(list.fetched.termsRead)}.
             {list.fetched.attribution ? ` ${list.fetched.attribution}.` : ""}
           </p>
@@ -480,14 +481,6 @@ function ListRow({
     </li>
   );
 }
-
-const hostOf = (address: string) => {
-  try {
-    return new URL(address).host;
-  } catch {
-    return address;
-  }
-};
 
 function summaryOf(overview: RepeatersOverview): string {
   const parts = [`${plural(overview.total, "repeater")} kept in Outpost`];

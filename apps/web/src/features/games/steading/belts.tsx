@@ -3,6 +3,7 @@
  * last, and a square further along the same row or column fills in the straight run), and
  * the panel for a belt square already laid.
  */
+import { capital } from "@outpost/shared";
 import {
   BELT_TIERS,
   BELTS,
@@ -24,7 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { Select } from "@/components/ui/misc";
 import type { Act } from "./panels";
-import { amount, amountsWords, capital, lowerName } from "./words";
+import { amount, amountsWords, lowerName } from "./words";
 
 const WAYS = ["n", "e", "s", "w"] as const;
 const WAY_NAMES: Record<BeltDir, string> = { n: "north", e: "east", s: "south", w: "west", x: "a junction" };

@@ -3,11 +3,13 @@
  * browser), what the button says when there is none to draw, and the credits for the
  * imagery on screen, each with the date of its picture.
  */
+
 import type { Bbox, ImageryStyleSource } from "@outpost/shared";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useStoredState } from "../hooks";
 import { parseAttribution } from "../lib/attribution";
+import { overlaps } from "../lib/geo";
 import type { MapEngine } from "../map/engine";
 import type { Credit } from "../map-footer";
 
@@ -28,8 +30,6 @@ export const SATELLITE_NOTES: Record<Exclude<SatelliteReach, "drawn">, { label: 
       "Satellite pictures are on, but none are downloaded for this part of the map. Add this view on the Offline tab and tick Satellite pictures.",
   },
 };
-
-const overlaps = (a: Bbox, b: Bbox) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
 /** The imagery sets that can be seen in a view: those overlapping it and not too coarse to be drawn. */
 export function setsInView(sets: ImageryStyleSource[], view: { bounds: Bbox; zoom: number }): ImageryStyleSource[] {

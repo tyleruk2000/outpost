@@ -28,7 +28,7 @@ import { mapsKeys, useMapOverview, useMarkers, useTracks } from "../data";
 import { useStoredState } from "../hooks";
 import { imageryCredits } from "../imagery/use-satellite";
 import type { ReadoutFormat } from "../lib/coords";
-import { formatBboxSize } from "../lib/geo";
+import { formatBboxSize, overlaps } from "../lib/geo";
 import { DEFAULT_MAP_STYLE, MAP_STYLE_IDS, MAP_STYLES, type MapStyleId } from "../lib/map-styles";
 import { FALLBACK_THEME } from "../lib/palette";
 import type { StyleInput } from "../lib/style";
@@ -58,8 +58,6 @@ import { layoutSheet, type MagneticNorth } from "./sheet";
 import { SheetView } from "./sheet-view";
 
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
-const overlaps = (a: Bbox, b: Bbox) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
-
 /** Magnetic north at the middle of the box today, and how far it moves in a year; null outside the model's years. */
 function magneticAt(bbox: Bbox, lines: boolean, now = new Date()): MagneticNorth | null {
   const lat = (bbox[1] + bbox[3]) / 2;

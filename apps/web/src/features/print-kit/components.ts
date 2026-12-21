@@ -8,6 +8,7 @@
  * here, pdfmake does that when the PDF is made (render.ts). The look is the tokens'
  * (tokens.ts). docs/development/printed-pages.md says how to use them.
  */
+import { escapeXml } from "@outpost/shared";
 import type { Content, ContentTable, CustomTableLayout, DynamicContent, TableCell } from "pdfmake/interfaces";
 import { startsRightToLeft } from "./order";
 import { PRINT_COLOURS as C, PRINT_FONT, PRINT_MARGINS, PRINT_PAPERS, type PrintPaper, PRINT_SPACE as S, PRINT_TYPE as T } from "./tokens";
@@ -28,8 +29,6 @@ export function rich(words: string): Content {
     ? ""
     : { text: parts.map((part, index) => (index % 2 === 1 ? { text: part, bold: true } : part)).filter((part) => part !== "") };
 }
-
-const escapeXml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 // ── Text ────────────────────────────────────────────────────────────────────
 

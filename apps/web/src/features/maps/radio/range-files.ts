@@ -14,7 +14,7 @@
  *
  * KML writes longitude before latitude ("lon,lat"); GPX gives each as an attribute.
  */
-import { rangeRadio, type SightRange } from "@outpost/shared";
+import { escapeXml, rangeRadio, type SightRange } from "@outpost/shared";
 import {
   formatHeight,
   formatKm,
@@ -25,7 +25,6 @@ import {
   reachSurroundingsWords,
   typicalOf,
 } from "@/features/repeaters/map/range";
-import { escapeXml } from "../recording/gpx";
 import { closed, corner, type Ring, SEEN_MIN_SQUARE_METERS, SEEN_SIMPLIFY_METERS, type SeenGround, seenGround } from "./seen-ground";
 
 export {

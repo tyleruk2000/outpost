@@ -4,6 +4,7 @@
  * jump is left, or the game is given up by starting again after a jump, its result goes
  * to the household's tally on the server. There is no randomness, so no seed.
  */
+import { listWords } from "@outpost/shared";
 import {
   type Board,
   CENTRE,
@@ -37,9 +38,6 @@ function endingWords(ending: Ending): string {
   return "";
 }
 
-const listWords = (items: string[]) =>
-  items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} or ${items[items.length - 1]}`;
-
 /** "Hole c5, peg, can jump to e5", "Hole b3, empty, the peg on d3 can jump here". */
 function holeLabel(board: Board, place: number, picked: number | null, targets: ReadonlySet<number>, over: boolean): string {
   const parts = [`Hole ${holeName(place)}`];
@@ -48,7 +46,7 @@ function holeLabel(board: Board, place: number, picked: number | null, targets: 
     parts.push("peg");
     if (picked === place) parts.push("picked");
     const reach = over ? [] : jumpsFrom(board, place).map((jump) => holeName(jump.to));
-    if (reach.length > 0) parts.push(`can jump to ${listWords(reach)}`);
+    if (reach.length > 0) parts.push(`can jump to ${listWords(reach, "or")}`);
   } else {
     parts.push("empty");
     if (picked !== null && targets.has(place)) parts.push(`the peg on ${holeName(picked)} can jump here`);

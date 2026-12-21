@@ -7,6 +7,7 @@
  * - A table becomes the kit's table; a list its bullets.
  * - A drawing's `SheetItem`s become an SVG drawing with its words as the caption.
  */
+import { escapeXml } from "@outpost/shared";
 import type { Content } from "pdfmake/interfaces";
 import type { SheetItem } from "@/features/maps/print/sheet";
 import type { Block } from "@/features/propagation/plans/document";
@@ -21,8 +22,6 @@ const hex = (rgb: readonly [number, number, number]) =>
         .padStart(2, "0"),
     )
     .join("")}`;
-
-const escapeXml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /**
  * What a sheet draws, as SVG, in the box from (x, y) that is `width` by `height` points.

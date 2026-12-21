@@ -4,6 +4,7 @@
  * (what to sow, what waits for what), the almanac with a card for each crop and its
  * milestones, and the hemisphere switch. Lists with hairlines, in the app's own chrome.
  */
+import { capital, listWords } from "@outpost/shared";
 import {
   type AllotmentAction,
   type AllotmentState,
@@ -46,7 +47,7 @@ import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/misc";
 import { cn, formatDate, plural } from "@/lib/utils";
 import { GameAbout } from "../kit/frame";
-import { aboutWords, bedSentence, capital, growWords, itemCount, monthName, monthsWords, SEASON_WORDS, sowNote } from "./words";
+import { aboutWords, bedSentence, growWords, itemCount, monthName, monthsWords, SEASON_WORDS, sowNote } from "./words";
 
 type Act = (action: AllotmentAction) => void;
 
@@ -294,9 +295,6 @@ export function Stall({ plot, busy, act }: { plot: AllotmentState; busy: boolean
 }
 
 // ── This month on the plot ─────────────────────────────────────────────────
-
-/** "salad leaves, onions and garlic". */
-const listWords = (items: string[]) => (items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
 
 /** The next wet day from the plot's clock, as a moment, within a few weeks; null if none. */
 function nextRain(plot: AllotmentState, hemisphere: Hemisphere): number | null {

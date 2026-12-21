@@ -40,7 +40,7 @@ import { type SightStart, useRepeatersOnMap } from "@/features/repeaters/map/use
 import { passFromParams, useSatellitesOnMap } from "@/features/satellites/map";
 import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
-import { cn, plural } from "@/lib/utils";
+import { cn, isTypingTarget, plural } from "@/lib/utils";
 import { keepOpen, useBackStack } from "./back/use-back";
 import { LayersSheet } from "./browse/layers-sheet";
 import { LayersButton, NamedMapButton, PhoneMapButtons, WideMapButtons, WideToolsButton } from "./browse/map-buttons";
@@ -177,11 +177,6 @@ type MapStatus = "loading" | "ready" | "unsupported" | "failed";
 
 /** The toast that asks for a press on the map while saving a place. */
 const ADD_PLACE_HINT = "add-place-hint";
-
-const isTyping = (target: EventTarget | null) =>
-  target instanceof HTMLInputElement ||
-  target instanceof HTMLTextAreaElement ||
-  (target instanceof HTMLElement && target.isContentEditable);
 
 export default function MapsPage() {
   const location = useLocation();
@@ -964,7 +959,7 @@ export default function MapsPage() {
         }
       }
       // In a text field these keys belong to the text.
-      if (tool !== "draw" || isTyping(event.target)) return;
+      if (tool !== "draw" || isTypingTarget(event.target, { textOnly: true })) return;
       const key = event.key.toLowerCase();
       const command = event.metaKey || event.ctrlKey;
       if (command && key === "z") stepRoute(event.shiftKey ? redo : undo);

@@ -7,21 +7,8 @@
  * what a segment is for in GPX. A stretch of a single point is left out: one point is
  * not a line, and the server would drop it.
  */
+import { escapeXml } from "@outpost/shared";
 import type { RecordedPoint } from "./track-log";
-
-/** Text made safe inside an XML element. Characters XML 1.0 forbids are dropped. */
-export function escapeXml(value: string): string {
-  return (
-    value
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: removing control characters is the point
-      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&apos;")
-  );
-}
 
 /** The instant as GPX writes it: UTC, to the second, or to the millisecond when there are any. */
 export function gpxTime(time: number): string {

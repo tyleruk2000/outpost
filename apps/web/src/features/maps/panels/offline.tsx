@@ -16,15 +16,13 @@ import { DownloadControls, DownloadProgress } from "@/features/downloads/downloa
 import { useDownloads } from "@/features/downloads/use-downloads";
 import { KeepAreaSection } from "@/features/kept/keep-controls";
 import { detailLabel } from "../lib/detail";
-import { isValidBbox } from "../lib/geo";
+import { isValidBbox, overlaps } from "../lib/geo";
 import type { MapEngine } from "../map/engine";
 import { MapCard } from "../map-chrome";
 import { PanelHeading, PanelLoading } from "../ui";
 
 /** What the panel was opened to do, when it was opened from elsewhere on the screen. */
 export type OfflineIntent = { type: "add"; presetId?: string; draw?: boolean } | { type: "imagery" } | null;
-
-const overlaps = (a: Bbox, b: Bbox) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
 /** Add a place, on Offline maps, for an area of the map. */
 export function addAreaLink(bbox: Bbox, name = "This area"): string {

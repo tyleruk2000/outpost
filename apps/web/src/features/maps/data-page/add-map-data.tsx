@@ -67,7 +67,7 @@ import { ChoiceList } from "@/features/downloads/choice-list";
 import { useHomeCountry } from "@/features/frequencies/home-country";
 import { useCatalogue, useLayersSummary, useStartDownloads } from "@/features/layers/data";
 import { api, errorMessage } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { cn, hostOf } from "@/lib/utils";
 import { estimateRegion, type RegionEstimate, useMapOverview, useMapRegions, useStartPlaces } from "../data";
 import { useImagery, useStartWorld } from "../imagery/data";
 import { SATELLITE_AREA_COST, SatellitePicture, WorldPictureChoice, worldLine } from "../imagery/panel";
@@ -549,14 +549,6 @@ interface Sizes {
   others: ReferenceEstimate[];
 }
 
-const hostOf = (url: string) => {
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-};
-
 /** What Nearby places offers for the places chosen. */
 function nearbyPlaceOf(places: Chosen[]): NearbyPlace {
   const first = places[0];
@@ -964,7 +956,7 @@ function Flow({
       // Geofabrik's list is read on this press the first time: the press is the person's.
       if (fromFile && countries.length > 0 && regions.length === 0) {
         const list = await api.post<ReferenceRegionsResponse>("/api/reference/regions", {});
-        hosts.push(hostOf(list.source));
+        hosts.push(hostOf(list.source, { exact: true }));
         regions = list.regions;
         void client.invalidateQueries({ queryKey: ["layers", "regions"] });
         void client.invalidateQueries({ queryKey: mapDataKeys.all });
@@ -1031,8 +1023,8 @@ function Flow({
           if (countTiles(box, 0, zoomHere) > MAX_TILES)
             throw new Error(`${place.name} is too large at this detail. Choose less detail under More choices.`);
           const estimate = await estimateRegion({ bbox: box, maxZoom: zoomHere, includeTerrain: hills });
-          hosts.push(hostOf(estimate.map.sourceUrl));
-          if (estimate.terrain) hosts.push(hostOf(estimate.terrain.sourceUrl));
+          hosts.push(hostOf(estimate.map.sourceUrl, { exact: true }));
+          if (estimate.terrain) hosts.push(hostOf(estimate.terrain.sourceUrl, { exact: true }));
           result.map[placeKey(place)] = estimate;
         }
         if (wantsOsNames) {

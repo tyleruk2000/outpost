@@ -3,6 +3,7 @@
  * squares of a printed sheet. Black on white whatever the screen's theme: readers
  * expect dark modules on a light ground, and some do not read a code the other way round.
  */
+import { escapeXml } from "@outpost/shared";
 import type { QrCode } from "./encoder";
 
 /** The light margin all round that the standard asks for, in modules (ISO/IEC 18004, 6.3.8). */
@@ -40,8 +41,6 @@ export function modulePath(code: QrCode): string {
 
 /** The extent of the picture in modules, quiet zone included. */
 export const extentOf = (code: QrCode) => code.size + QUIET_ZONE * 2;
-
-const escapeXml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** A standalone SVG file of the code, `pixelsPerModule` pixels to a module as its nominal size. */
 export function svgFile(code: QrCode, title: string, pixelsPerModule = 10): string {

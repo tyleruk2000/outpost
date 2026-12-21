@@ -19,19 +19,11 @@ import { Link } from "react-router";
 import { Notice, Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { ApiError, errorMessage } from "@/lib/api";
-import { formatDate } from "@/lib/utils";
+import { formatDate, hostOf } from "@/lib/utils";
 import { aboutSentences, namesDisagree } from "./about";
 import { useDiscardWikipedia, useForgetDiscarded, useReadWikipedia, useSatellites } from "./data";
 
 const link = "text-primary underline underline-offset-2";
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-}
 
 /** How the article was tied to the satellite, in words; a caution where nothing but a name ties it. */
 export function matchWords(article: SatelliteWikipedia): string {

@@ -21,6 +21,7 @@
  * The same answer written out twice is therefore the same file byte for byte, which is
  * how the library knows it already has it.
  */
+
 import {
   APPROXIMATE_KEY,
   APPROXIMATE_MARK,
@@ -40,6 +41,7 @@ import {
 } from "@outpost/shared";
 import { appLocale } from "@/lib/region";
 import { type Block, toMarkdown } from "./plans/document";
+import { mhz } from "./words";
 
 export type PredictionPaper = "a4" | "letter";
 
@@ -70,7 +72,6 @@ const marked = (cell: PredictionCell | null | undefined, text: string): string =
 export { APPROXIMATE_KEY };
 
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
-const mhz = (value: number) => `${value.toFixed(value >= 10 ? 1 : 2)} MHz`;
 const whole = (value: number | null) => (value === null ? NO_FIGURE : String(Math.round(value)));
 const share = (value: number | null) => (value === null ? NO_FIGURE : String(Math.round(value * 100)));
 const percent = (value: number) => `${Math.round(value * 100)}%`;

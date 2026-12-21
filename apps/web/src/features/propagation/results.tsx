@@ -4,6 +4,7 @@
  * provenance. Every number on it is one the engine returned; the sentences only say
  * what the numbers are.
  */
+
 import {
   type AntennaSpec,
   approximateOn,
@@ -39,6 +40,7 @@ import { formatTimeOfDay, useClockStyle } from "@/lib/clock";
 import { APPROXIMATE_SIGN, ChartFrame, HourGrid, HourLines, NOT_MODELLED, percent, ShareBars } from "./charts";
 import { stationWords, useCompare, useListing } from "./data";
 import { ComparisonExport } from "./prediction-export";
+import { mhz } from "./words";
 
 const BASIS_TITLE = {
   climatology: "A monthly median, with an old solar forecast",
@@ -75,7 +77,6 @@ export function BasisNotice({ basis, className }: { basis: PredictionBasis; clas
 }
 
 const db = (value: number, places = 0) => `${value.toFixed(places)} dB`;
-const mhz = (value: number) => `${value.toFixed(value >= 10 ? 1 : 2)} MHz`;
 
 function Fact({ term, children, note }: { term: string; children: ReactNode; note?: ReactNode }) {
   return (

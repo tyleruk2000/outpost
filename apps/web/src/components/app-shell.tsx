@@ -9,6 +9,7 @@ import { ReachNotice } from "@/features/kept/reach";
 import { RecordingIndicator } from "@/features/maps/recording/indicator";
 import { notify } from "@/lib/notify";
 import { TABLET, useMediaQuery } from "@/lib/use-media-query";
+import { isTypingTarget } from "@/lib/utils";
 import { ConnectionNotice } from "./connection-notice";
 import { MobileNav } from "./mobile-nav";
 import { allNav } from "./nav";
@@ -46,18 +47,6 @@ class PaletteBoundary extends Component<{ onFailed: () => void; children: ReactN
   override render() {
     return this.state.failed ? null : this.props.children;
   }
-}
-
-/**
- * Whether a key pressed here belongs to what has focus, not to the app's shortcuts: a field
- * being typed in, or an open menu, list or dialog, whose letters choose an item by its name
- * ("g" then "s" in a menu must not leave the screen).
- */
-export function isTyping(target: EventTarget | null): boolean {
-  const element = target instanceof HTMLElement ? target : null;
-  if (!element) return false;
-  if (element.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName)) return true;
-  return element.closest('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], [role="textbox"]') !== null;
 }
 
 /** After this long still loading, quick search says so and what to do. */
@@ -198,7 +187,7 @@ export function AppShell({ notesTree, onNewPage }: { notesTree?: ReactNode; onNe
         return;
       }
       // With quick search open, or on its way, letters are for it and not for "g" then a letter.
-      if (mod || event.altKey || paletteOpenNow.current || isTyping(event.target)) return;
+      if (mod || event.altKey || paletteOpenNow.current || isTypingTarget(event.target)) return;
       if (event.key === "/") {
         event.preventDefault();
         setPaletteOpen(true);

@@ -4,15 +4,9 @@
  * elements say of the orbit, and what SatNOGS lists among its transmitters. Nothing is
  * said that one of those does not say.
  */
-import { type OmmElements, orbitFacts, type SatelliteAbout, type SatelliteTransmitter } from "@outpost/shared";
+import { listWords, type OmmElements, orbitFacts, type SatelliteAbout, type SatelliteTransmitter } from "@outpost/shared";
 import { appLocale } from "@/lib/region";
 import { formatNumber } from "@/lib/utils";
-
-/** "A", "A and B", "A, B and C". */
-export function listWords(items: readonly string[]): string {
-  if (items.length <= 1) return items[0] ?? "";
-  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
-}
 
 /** Countries whose English names are said with "the". */
 const WITH_THE = new Set(["US", "GB", "NL", "PH", "AE", "BS", "GM", "MV", "MH", "SB", "KY", "VA", "KM", "SC", "CF", "DO"]);

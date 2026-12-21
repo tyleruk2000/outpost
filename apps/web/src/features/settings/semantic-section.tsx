@@ -19,20 +19,11 @@ import { Progress, Skeleton, Switch } from "@/components/ui/misc";
 import { api, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { usePageVisible } from "@/lib/page-visible";
-import { cn, formatNumber, plural } from "@/lib/utils";
+import { cn, formatNumber, hostOf, plural } from "@/lib/utils";
 import { GuideLink, MoreOptions, SettingsSection } from "./parts";
 import { indexCost, indexStage, LAPTOP_SECONDS_PER_THOUSAND, SemanticOptions } from "./semantic-options";
 
 export { indexCost, indexStage, LAPTOP_SECONDS_PER_THOUSAND, secondsLeft };
-
-/** Host and port of an address, for showing; the address as typed when it cannot be read. */
-function hostOf(address: string): string {
-  try {
-    return new URL(address).host || address;
-  } catch {
-    return address;
-  }
-}
 
 export function SemanticSection({
   settings,
@@ -167,7 +158,9 @@ export function SemanticSection({
             {provider === "openai-compatible" ? (
               <>
                 Search by meaning was pointed at a program of your own at{" "}
-                <span className="font-mono text-[0.8125rem] [overflow-wrap:anywhere]">{hostOf(settings["search.semantic.endpoint"])}</span>
+                <span className="font-mono text-[0.8125rem] [overflow-wrap:anywhere]">
+                  {hostOf(settings["search.semantic.endpoint"], { exact: true })}
+                </span>
                 {enabled ? ", and nothing there is answering. " : ". If you do not run one, there is no need to: "}
               </>
             ) : provider === "demo" ? (

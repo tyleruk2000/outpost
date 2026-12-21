@@ -2,8 +2,8 @@ import { ImageOff } from "lucide-react";
 import { type Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
-import { cn } from "@/lib/utils";
-import { isTypingTarget, type ViewerControls, type ViewerState } from "./document-viewer";
+import { cn, isTypingTarget } from "@/lib/utils";
+import type { ViewerControls, ViewerState } from "./document-viewer";
 import { ViewerMessage } from "./document-viewer-message";
 import { MAX_ZOOM, MIN_ZOOM, stepZoom } from "./pdf-layout";
 

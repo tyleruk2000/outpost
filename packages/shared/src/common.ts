@@ -32,6 +32,15 @@ export interface JobDto {
   updatedAt: number;
 }
 
+/** A list in words: "a", "a and b", "a, b and c"; with "or", "a, b or c". Nothing for an empty list. */
+export function listWords(items: readonly string[], joiner: "and" | "or" = "and"): string {
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} ${joiner} ${items.at(-1)}`;
+}
+
+/** The text with a capital first letter, for the start of a sentence or a label. */
+export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 const units = ["bytes", "kB", "MB", "GB", "TB", "PB"] as const;
 
 /**

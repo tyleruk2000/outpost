@@ -1,5 +1,7 @@
 /** Words for households, shared by the Households screens, the switcher and the Home line. */
+
 import type { HouseholdDto, HouseholdHolds, HouseholdKind, HouseholdPosition, PersonDto } from "@outpost/shared";
+import { listWords } from "@outpost/shared";
 import { plural, timeAgo } from "@/lib/utils";
 
 export const KIND_LABEL: Record<HouseholdKind, string> = { fixed: "Fixed", portable: "Portable" };
@@ -32,12 +34,6 @@ export function alsoInWords(person: Pick<PersonDto, "householdIds">, households:
     .map((id) => households.find((household) => household.id === id)?.name)
     .filter((name): name is string => Boolean(name));
   return names.length === 0 ? null : `Also in ${listWords(names)}`;
-}
-
-/** "A", "A and B", "A, B and C". */
-export function listWords(items: string[]): string {
-  if (items.length <= 1) return items[0] ?? "";
-  return `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
 }
 
 /** Which households a person is in, in words: "In Home and Caravan", "In no household". */

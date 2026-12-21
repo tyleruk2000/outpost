@@ -8,7 +8,9 @@
  *
  * Nothing here touches MapLibre or a worker, so it can be checked in tests.
  */
+
 import type { Bbox } from "@outpost/shared";
+import { overlaps } from "./geo";
 
 /** The address scheme the map asks for contour tiles through. It never leaves the browser. */
 export const CONTOUR_PROTOCOL = "outpost-contours";
@@ -107,8 +109,6 @@ export type ContourReach =
   | "no-terrain-here"
   /** No terrain is installed at all. */
   | "no-terrain";
-
-const overlaps = (a: Bbox, b: Bbox) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
 /**
  * What a person looking at `view` can expect of contour lines, given the boxes of the

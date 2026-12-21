@@ -36,6 +36,7 @@ import { mapMoment } from "../grey-line/time";
 import { imageryOnPage, SATELLITE_OVERLAY } from "../imagery/print";
 import { CONTOUR_MIN_ZOOM, contourInterval, contourReach } from "../lib/contours";
 import type { FeatureCollection } from "../lib/feature-collection";
+import { overlaps } from "../lib/geo";
 import type { MapStyleId } from "../lib/map-styles";
 import { FALLBACK_THEME } from "../lib/palette";
 import { buildStyle, MAP_FONTS, type MapTheme, SOURCE_IDS } from "../lib/style";
@@ -117,7 +118,6 @@ export interface PrintOverlay {
   usesTerrain?: boolean;
 }
 
-const overlaps = (a: Bbox, b: Bbox) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 const inside = (bbox: Bbox, lat: number, lon: number) => lon >= bbox[0] && lon <= bbox[2] && lat >= bbox[1] && lat <= bbox[3];
 
 const terrainBoxes = (context: PrintContext) =>

@@ -5,9 +5,9 @@
  * radius the app uses is 6,371,008.8 m, so one degree of latitude is
  * 6,371,008.8 × π / 180 = 111,195.08 m, and 0.0001° is 11.1195 m.
  */
-import { RECORDING_ID_PATTERN } from "@outpost/shared";
+import { escapeXml, RECORDING_ID_PATTERN } from "@outpost/shared";
 import { describe, expect, it } from "vitest";
-import { buildRecordingGpx, escapeXml, gpxFileName, gpxTime } from "./gpx";
+import { buildRecordingGpx, gpxFileName, gpxTime } from "./gpx";
 import {
   addPoint,
   DisplayLine,

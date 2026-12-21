@@ -13,6 +13,7 @@
  * search of the file both lose. So the second part of the page is the grid in figures:
  * one character to a cell, north at the top, as real text.
  */
+
 import {
   bandOf,
   type CoverageQuantity,
@@ -27,6 +28,7 @@ import { mercatorX, mercatorY } from "@/features/maps/print/scale";
 import { INK, MUTED, type Rgb, type SheetItem } from "@/features/maps/print/sheet";
 import { appLocale } from "@/lib/region";
 import type { Block } from "../plans/document";
+import { mhz } from "../words";
 
 /**
  * The five shades on paper, lowest class first: the light theme's `--chart-seq-1` to
@@ -49,7 +51,6 @@ const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "
 const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const monthYear = new Intl.DateTimeFormat(appLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
 const dateOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
-const mhz = (value: number) => `${value.toFixed(value >= 10 ? 1 : 2)} MHz`;
 const km = (value: number) => (value >= 100 ? `${Math.round(value)} km` : `${value.toFixed(1)} km`);
 const count = (cells: number) => `${cells.toLocaleString("en-GB")} ${cells === 1 ? "cell" : "cells"}`;
 /** The PDF's typeface has no true minus sign; a hyphen stands for it on paper. */

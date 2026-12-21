@@ -78,3 +78,33 @@ export function localId(): string {
   else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+
+/**
+ * The host of an address, for showing: "example.org", "localhost:11434". The address as
+ * typed when it cannot be read or names no host. A leading "www." is left off, because
+ * this names a site to a person; with `exact` it is kept, for a line that says which
+ * host Outpost asks or asked (a person may have to allow exactly that name).
+ */
+export function hostOf(address: string, options: { exact?: boolean } = {}): string {
+  try {
+    const host = new URL(address).host;
+    return (options.exact ? host : host.replace(/^www\./, "")) || address;
+  } catch {
+    return address;
+  }
+}
+
+/**
+ * Whether a key pressed here belongs to what has focus, not to a screen's shortcuts: a
+ * field being typed in or chosen from, or an open menu, list or dialog, whose letters
+ * choose an item by its name ("g" then "s" in a menu must not leave the screen). With
+ * `textOnly` only a field that text is typed into counts, for keys that must still work
+ * from a button in a panel (the map's route drawing).
+ */
+export function isTypingTarget(target: EventTarget | null, options: { textOnly?: boolean } = {}): boolean {
+  if (!(target instanceof Element)) return false;
+  const editable = target instanceof HTMLElement && target.isContentEditable;
+  if (options.textOnly) return editable || target.tagName === "INPUT" || target.tagName === "TEXTAREA";
+  if (editable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return true;
+  return target.closest('[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"], [role="textbox"]') !== null;
+}

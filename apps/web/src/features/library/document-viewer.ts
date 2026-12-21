@@ -21,14 +21,3 @@ export interface ViewerControls {
   fit(): void;
   goToPage?(page: number): void;
 }
-
-/** True when a key press belongs to a text field, so viewer shortcuts must leave it alone. */
-export function isTypingTarget(target: EventTarget | null): boolean {
-  const element = target as HTMLElement | null;
-  if (!element?.tagName) return false;
-  return (
-    element.isContentEditable ||
-    ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName) ||
-    Boolean(element.closest('[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'))
-  );
-}

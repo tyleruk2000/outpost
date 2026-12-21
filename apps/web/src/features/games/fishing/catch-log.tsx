@@ -3,6 +3,7 @@
  * with how far through it you are ("37 of 412"). Each kind opens its page of the field guide.
  * Reset… offers to clear it, and the past visits, after asking (visits.tsx).
  */
+import { capital, listWords } from "@outpost/shared";
 import { memo, useMemo, useState } from "react";
 import { Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,6 @@ import {
   type FoodNote,
   HABITAT_NAMES,
   isThreatened,
-  listWords,
   type Range,
   REGION_NAMES,
   REGIONS,
@@ -219,8 +219,6 @@ export const CatchLog = memo(function CatchLog({ data, log, onAskReset }: { data
     </Section>
   );
 });
-
-const capital = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
 const EAT_WORDS: Record<"yes" | "seldom", string> = { yes: "Eaten.", seldom: "Not usually eaten." };
 /** Each safety note says what the caution is, and defers to local health advice; only the roe note says not to eat. */

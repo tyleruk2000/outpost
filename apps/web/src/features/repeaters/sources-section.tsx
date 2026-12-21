@@ -22,7 +22,7 @@ import { useMarkers } from "@/features/maps/data";
 import { ApiError, errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { useMediaQuery } from "@/lib/use-media-query";
-import { formatDate, plural } from "@/lib/utils";
+import { formatDate, hostOf, plural } from "@/lib/utils";
 import { fetchSource, type LatLon, useRepeaterSources } from "./data";
 import { ImportDialog } from "./import-dialog";
 import { dayText } from "./words";
@@ -61,14 +61,6 @@ export function orderRegions(
   const others = boxed.filter((region) => !taken.has(region.id)).sort((a, b) => a.name.localeCompare(b.name));
   return { likely, rest: [...world, ...others] };
 }
-
-const hostOf = (address: string) => {
-  try {
-    return new URL(address).host.replace(/^www\./, "");
-  } catch {
-    return address;
-  }
-};
 
 export interface GetList {
   /** The source being fetched now. */

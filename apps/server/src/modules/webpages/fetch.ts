@@ -9,6 +9,7 @@
  * What is sent is the client's plain name and the kinds of content wanted. There is
  * no cookie jar and no referrer: each request, redirects included, starts from nothing.
  */
+import { capital } from "@outpost/shared";
 import { AppError, classifyNetworkError, messageOf } from "../../core/errors.ts";
 import { BlockedAddressError, type HttpClient } from "../../core/http.ts";
 
@@ -61,8 +62,6 @@ export function megabytes(bytes: number): string {
   const value = bytes / (1024 * 1024);
   return `${Number.isInteger(value) ? value : value.toFixed(1)} MB`;
 }
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function hostOf(address: string): string {
   try {

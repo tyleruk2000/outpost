@@ -4,8 +4,9 @@
  * the game, stating only what the rules do. General knowledge, kept to the plain and well known;
  * nothing specific to a species that is not in the data.
  */
+import { listWords } from "@outpost/shared";
 import type { FishData, Species } from "./data";
-import { listWords, REGION_NAMES } from "./data";
+import { REGION_NAMES } from "./data";
 import { PACE } from "./engine";
 import type { Place, PlaceSpot } from "./place";
 import { type PoolEntry, usualGrams } from "./tackle";

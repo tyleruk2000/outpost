@@ -9,7 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@/lib/theme";
-import { isTyping } from "./app-shell";
+import { isTypingTarget as isTyping } from "@/lib/utils";
 import { CommandPalette } from "./command-palette";
 import { MobileNav } from "./mobile-nav";
 

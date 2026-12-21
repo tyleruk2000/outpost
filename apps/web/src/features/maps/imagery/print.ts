@@ -3,10 +3,10 @@
  * screen shows imagery. The page says the day each picture was taken, under the map,
  * and carries each picture's credit with the others.
  */
-import type { Bbox, ImageryStyleSource } from "@outpost/shared";
-import type { PrintContext, PrintOverlay } from "../print/overlays";
 
-const overlaps = (a: Bbox, b: Bbox) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
+import type { ImageryStyleSource } from "@outpost/shared";
+import { overlaps } from "../lib/geo";
+import type { PrintContext, PrintOverlay } from "../print/overlays";
 
 /** The imagery sets a page shows: those over it, at a zoom they are drawn at. */
 export function imageryOnPage(context: Pick<PrintContext, "sources" | "bbox" | "zoom">): ImageryStyleSource[] {

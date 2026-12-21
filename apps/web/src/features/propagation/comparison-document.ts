@@ -8,15 +8,16 @@
  * is dated by the prediction it was compared from, so that the same comparison written
  * out twice is the same file.
  */
+
 import { bandOf, COMPARISONS, type CompareResult, type PredictionResult } from "@outpost/shared";
 import { appLocale } from "@/lib/region";
 import { type Block, toMarkdown } from "./plans/document";
 import { APPROXIMATE, APPROXIMATE_KEY, NO_FIGURE, NOT_MODELLED } from "./prediction-document";
+import { mhz } from "./words";
 
 const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const dateOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
-const mhz = (value: number) => `${value.toFixed(value >= 10 ? 1 : 2)} MHz`;
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
 const chosenOf = (comparison: CompareResult) => COMPARISONS.find((item) => item.id === comparison.what);

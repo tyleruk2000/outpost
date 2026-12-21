@@ -2,7 +2,8 @@
  * What the game says: the line under the lake for each moment, what the screen reader hears,
  * and the landed and lost lines. Each kind of fishing has its own words for the same moments.
  */
-import { type FishData, HABITAT_NAMES, isThreatened, listWords, REGION_NAMES, type Species, STATUS_NAMES } from "./data";
+import { listWords } from "@outpost/shared";
+import { type FishData, HABITAT_NAMES, isThreatened, REGION_NAMES, type Species, STATUS_NAMES } from "./data";
 import { type Bite, type LostWhy, onWallClock, type Pace, paceWord, type Round, rulesOf, sizeWords, TENSION } from "./engine";
 import type { Place } from "./place";
 import { METHOD_NAMES, type MethodId, NOTHING_WORDS, type Nothing } from "./tackle";
