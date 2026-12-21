@@ -38,6 +38,8 @@ export async function createTestApp(
     OUTPOST_CATALOG_DIR: path.join(dir, "catalog"),
     OUTPOST_WEB_DIR: path.join(dir, "web"),
     OUTPOST_ALLOW_PRIVATE_DOWNLOADS: "true",
+    // The stand-ins a test gives (a local server in a publisher's place) count only with this (src/config.ts).
+    OUTPOST_ALLOW_TEST_STAND_INS: "true",
     ...env,
   });
   fs.mkdirSync(path.join(dir, "storage"), { recursive: true });

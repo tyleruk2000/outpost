@@ -784,6 +784,7 @@ differ, so a variable cannot be added without a line here.
 | `OUTPOST_NETWORK_SCAN_LOCAL_ONLY` | `false` | Only the computer Outpost runs on may start a scan of the network. See [security.md](security.md#the-household-pin). |
 | `OUTPOST_HOST_NETWORK` | off | In a container with host networking, offer a scan of the network ([tools-qr-and-network.md](tools-qr-and-network.md)). |
 | `OUTPOST_LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. On a portable drive the default is `warn`. |
+| `OUTPOST_ALLOW_TEST_STAND_INS` | `false` | For Outpost's own test suites: obey the [stand-ins below](#stand-ins-for-the-test-suites). Leave it unset: without it every stand-in is ignored, and one that is set is named in the log as Outpost starts. |
 <!-- config-table:settings:end -->
 
 ### Stand-ins for the test suites
@@ -792,6 +793,12 @@ Leave these unset. Each points something Outpost would fetch from a publisher at
 server or file of the tests' own, so that the suites never reach the internet or probe a
 real network. They are not configuration, and are listed so that every name the server
 reads is accounted for.
+
+Outpost ignores every one of them unless `OUTPOST_ALLOW_TEST_STAND_INS=true` is set as well,
+which only the test suites do (the server's tests in `apps/server/test/helpers.ts`, the
+browser tests in `e2e/playwright.config.ts`). One that is set without it changes nothing:
+Outpost starts as if it were not there, and says so once in its log as it starts, naming
+the variables it ignored and never their values.
 
 <!-- config-table:stand-ins:start (written by apps/server/src/cli/config-table.ts; run `pnpm config:table` to change it) -->
 | Variable | Stands in for |

@@ -31,7 +31,8 @@ For the guides' screens. Routes are in [api.md](../api.md#reference-layers) and
   `clientNameAgreed: true`; `GET /api/reference/catalogue` gives each provider's
   `clientName`.
 - **Stand-ins for tests**: `OUTPOST_FLOOD_ZONES_URL`, `OUTPOST_OURAIRPORTS_URL`,
-  `OUTPOST_FSA_URL`, `OUTPOST_GEOFABRIK_URL`.
+  `OUTPOST_FSA_URL`, `OUTPOST_GEOFABRIK_URL`. Obeyed only by a start that also sets
+  `OUTPOST_ALLOW_TEST_STAND_INS=true`, as `createTestApp` and the end-to-end suite do.
 
 **Adding an adapter** (`ReferenceAdapter` in `types.ts`): a `provider` entry in
 `providers.ts` with the terms quoted and dated and a verdict (if the terms do not allow a

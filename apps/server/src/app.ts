@@ -8,7 +8,7 @@ import path from "node:path";
 import fastifyStatic from "@fastify/static";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest, LogController } from "fastify";
 import { ZodError } from "zod";
-import type { Config } from "./config.ts";
+import { type Config, ignoredStandInsNotice } from "./config.ts";
 import { registerJsonCompression } from "./core/compress.ts";
 import type { AppContext, Services } from "./core/context.ts";
 import { AppError } from "./core/errors.ts";
@@ -201,6 +201,9 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
   const { sqlite, db, journalMode } = openDatabase(databaseFile);
   const journalWarned = journalWarning(databaseFile, journalMode);
   if (journalWarned) app.log.warn(journalWarned);
+  // Once, as Outpost starts: the tests' stand-ins that were set and are not obeyed here (config.ts).
+  const standInsIgnored = ignoredStandInsNotice(config);
+  if (standInsIgnored) app.log.warn(standInsIgnored);
   const events = new EventBus();
   const stopping = new AbortController();
   // One listener for each open live-events stream; a house full of open tabs is not a leak.

@@ -19,4 +19,5 @@
   library; tests decode every symbol with jsQR.
 - **Network scan**: `apps/server/src/modules/network/` (`subnets.ts`, `scan.ts`,
   `system.ts`). Programs run by `execFile`, never a shell. `OUTPOST_NETWORK_STAND_IN` points
-  at a JSON made-up network for tests and the end-to-end suite.
+  at a JSON made-up network for tests and the end-to-end suite (obeyed only with
+  `OUTPOST_ALLOW_TEST_STAND_INS=true`, which both set).

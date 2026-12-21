@@ -190,6 +190,11 @@ export const VARIABLES: Record<string, Variable> = {
     default: "`info`",
     meaning: "`fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. On a portable drive the default is `warn`.",
   },
+  OUTPOST_ALLOW_TEST_STAND_INS: {
+    default: "`false`",
+    meaning:
+      "For Outpost's own test suites: obey the [stand-ins below](#stand-ins-for-the-test-suites). Leave it unset: without it every stand-in is ignored, and one that is set is named in the log as Outpost starts.",
+  },
 
   // Stand-ins for the test suites (standInSchema).
   OUTPOST_P533_MAPS_MANIFEST: {

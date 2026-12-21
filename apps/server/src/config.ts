@@ -86,6 +86,8 @@ export const settingsSchema = z.object({
   // Set in a container run with host networking, which then sees the computer's own network.
   OUTPOST_HOST_NETWORK: z.string().optional(),
   OUTPOST_LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
+  // For the test suites: obey the stand-ins below. Without it every one of them is ignored, and named once in the log.
+  OUTPOST_ALLOW_TEST_STAND_INS: bool(false),
 });
 
 /**
@@ -94,8 +96,11 @@ export const settingsSchema = z.object({
  * reaches the internet or probes a real network. Nobody running Outpost sets one: they are
  * listed, marked as such, under "Stand-ins for the test suites" in docs/deployment.md.
  *
- * They are read by every start, a packaged one included (the end-to-end suite runs the packaged
- * app in production mode against them), exactly as before they were moved here.
+ * An Outpost in use ignores every one of them. They are obeyed only by a start that also sets
+ * OUTPOST_ALLOW_TEST_STAND_INS, as the suites do (test/helpers.ts for the server's tests,
+ * e2e/playwright.config.ts for the packaged app, which runs in production mode against them). One
+ * set without it changes nothing, and is named, without its value, in the log as Outpost starts
+ * (`ignoredStandInsNotice`).
  */
 export const standInSchema = z.object({
   // For tests: lists of files to fetch in place of the built-in ones, for the HF engines (docs/development/storage-and-https.md).
@@ -135,6 +140,11 @@ export const envSchema = z.object({ ...settingsSchema.shape, ...standInSchema.sh
 
 export interface Config {
   env: "development" | "production" | "test";
+  /**
+   * The tests' stand-ins that were set without OUTPOST_ALLOW_TEST_STAND_INS, and so ignored: their
+   * names only. Empty in use, and whenever stand-ins are allowed.
+   */
+  ignoredStandIns: string[];
   host: string;
   port: number;
   /** Port of the HTTPS listener, which only exists once a person turns HTTPS on in Settings. */
@@ -290,7 +300,25 @@ function removableMediaRoots(): string[] {
   return [];
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+/** The names of the tests' stand-ins, as the environment spells them. */
+const STAND_IN_NAMES = Object.keys(standInSchema.shape);
+
+/**
+ * What the log says once, as Outpost starts, when stand-ins were set and not allowed; null when
+ * there is nothing to say. It names the variables and never their values.
+ */
+export function ignoredStandInsNotice(config: Pick<Config, "ignoredStandIns">): string | null {
+  if (config.ignoredStandIns.length === 0) return null;
+  return `test stand-ins ignored, because OUTPOST_ALLOW_TEST_STAND_INS is not set: ${config.ignoredStandIns.join(", ")}. These are stand-ins for Outpost's test suites and change nothing in use (docs/deployment.md, "Stand-ins for the test suites").`;
+}
+
+export function loadConfig(given: NodeJS.ProcessEnv = process.env): Config {
+  // The stand-ins count only where they are allowed. Anywhere else they are taken out before
+  // anything is read, so that one left in an environment by mistake cannot point Outpost at
+  // another server, and one that is malformed cannot stop it starting.
+  const standInsAllowed = settingsSchema.shape.OUTPOST_ALLOW_TEST_STAND_INS.parse(given.OUTPOST_ALLOW_TEST_STAND_INS);
+  const ignoredStandIns = standInsAllowed ? [] : STAND_IN_NAMES.filter((name) => (given[name] ?? "") !== "");
+  const env = standInsAllowed ? given : Object.fromEntries(Object.entries(given).filter(([name]) => !STAND_IN_NAMES.includes(name)));
   const parsed = envSchema.parse(env);
   const dataDir = path.resolve(parsed.OUTPOST_DATA_DIR);
 
@@ -317,6 +345,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   return {
     env: parsed.NODE_ENV,
+    ignoredStandIns,
     host: parsed.OUTPOST_HOST,
     port: parsed.OUTPOST_PORT,
     httpsPort: parsed.OUTPOST_HTTPS_PORT,

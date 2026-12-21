@@ -81,6 +81,8 @@ function server(name: string, port: number, env: Record<string, string>) {
       OUTPOST_DATA_DIR: path.join(dir, "data"),
       OUTPOST_STORAGE_ROOTS: path.join(dir, "storage"),
       OUTPOST_LOG_LEVEL: "warn",
+      // The stand-ins the open server is given below are ignored by a start without this (apps/server/src/config.ts).
+      OUTPOST_ALLOW_TEST_STAND_INS: "true",
       NODE_OPTIONS: process.env.OUTPOST_E2E_SERVER_NODE_OPTIONS!,
       ...(fromSource ? { OUTPOST_WEB_DIR: path.join(root, "apps/web/dist") } : {}),
       ...env,

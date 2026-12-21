@@ -172,6 +172,8 @@ export default defineConfig({
         OUTPOST_LOG_LEVEL: "warn",
         NODE_OPTIONS: `--import=${path.join(import.meta.dirname, "tools/no-ollama.mjs")}`,
         OUTPOST_OLLAMA_ADDRESSES: "http://127.0.0.1:9/v1",
+        // The two stand-ins below are ignored by a start without this.
+        OUTPOST_ALLOW_TEST_STAND_INS: "true",
         OUTPOST_NETWORK_STAND_IN: networkStandIn,
         OUTPOST_WEATHER_STAND_IN: `http://127.0.0.1:${filesPort}/weather`,
         // The spec's Overpass stand-in is on 127.0.0.1, which the server otherwise refuses to fetch from.
