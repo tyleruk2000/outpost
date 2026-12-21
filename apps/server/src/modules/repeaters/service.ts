@@ -52,6 +52,7 @@ import {
   type RepeaterGoneChoice,
   type RepeaterImportPreview,
   type RepeaterImportResult,
+  type RepeaterInput,
   type RepeaterListDto,
   type RepeaterListFetch,
   type RepeaterListResponse,
@@ -115,34 +116,6 @@ export interface ImportOptions {
 /** What only the service may say of an import: that Outpost fetched the file, and where from. */
 interface Provenance {
   fetched?: RepeaterListFetch;
-}
-
-export interface RepeaterInput {
-  callsign: string;
-  outputHz: number;
-  inputHz?: number | null;
-  modes?: RepeaterMode[];
-  ctcssHz?: number | null;
-  dcsCode?: string | null;
-  dmrColourCode?: number | null;
-  talkgroups?: string;
-  accessNote?: string;
-  channel?: string;
-  place?: string;
-  region?: string;
-  country?: string;
-  lat?: number | null;
-  lon?: number | null;
-  locator?: string;
-  /**
-   * How closely `lat` and `lon` are known, in metres, when they are not exact: a grid
-   * reference for a 10 km square gives 10,000. Left out, coordinates given are exact.
-   */
-  positionPrecisionMeters?: number | null;
-  antennaMeters?: number | null;
-  keeper?: string;
-  status?: RepeaterStatus;
-  notes?: string;
 }
 
 export interface RepeatersService {

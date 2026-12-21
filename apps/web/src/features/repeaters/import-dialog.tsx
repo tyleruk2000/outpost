@@ -25,6 +25,7 @@ import {
   type RepeaterDuplicateChoice,
   type RepeaterDuplicatePair,
   type RepeaterFetchResponse,
+  type RepeaterImportChoices,
   type RepeaterImportDuplicates,
   type RepeaterImportPreview,
   type RepeaterImportResult,
@@ -42,7 +43,7 @@ import { Table, TableHead, Td, Th, Tr } from "@/components/ui/table";
 import { ScrollBox } from "@/features/radio/scroll-box";
 import { errorMessage } from "@/lib/api";
 import { formatDate, formatDateTime, formatNumber, plural } from "@/lib/utils";
-import { discardFetched, type ImportChoices, previewFetched, previewImport, useImportFetched, useImportRepeaters } from "./data";
+import { discardFetched, previewFetched, previewImport, useImportFetched, useImportRepeaters } from "./data";
 import { SideBySide } from "./side-by-side";
 import { accessParts, modesLine } from "./words";
 
@@ -399,7 +400,7 @@ export function ImportDialog({
 
   const save = () => {
     if (!preview || (!file && !token)) return;
-    const choices: ImportChoices = {
+    const choices: RepeaterImportChoices = {
       mapping: preview.mapping as Record<string, string>,
       listId: list?.id,
       name: name.trim(),

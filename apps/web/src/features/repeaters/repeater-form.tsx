@@ -9,6 +9,7 @@ import {
   REPEATER_STATUS_NAMES,
   REPEATER_STATUSES,
   type RepeaterDto,
+  type RepeaterInput,
   type RepeaterListDto,
   type RepeaterMode,
   type RepeaterStatus,
@@ -19,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Checkbox, Segmented, Select } from "@/components/ui/misc";
-import { type RepeaterInput, useSaveRepeater } from "./data";
+import { useSaveRepeater } from "./data";
 import { isApproximate } from "./words";
 
 interface Draft {

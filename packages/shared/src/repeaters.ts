@@ -268,6 +268,54 @@ export interface RepeaterFields {
   notes: string;
 }
 
+/**
+ * What is sent to add an entry (`POST /api/repeaters`), and, with any part left out, to change one
+ * (`PATCH /api/repeaters/:id`). Only the callsign and the output frequency must be given.
+ */
+export interface RepeaterInput {
+  callsign: string;
+  outputHz: number;
+  inputHz?: number | null;
+  modes?: RepeaterMode[];
+  ctcssHz?: number | null;
+  dcsCode?: string | null;
+  dmrColourCode?: number | null;
+  talkgroups?: string;
+  accessNote?: string;
+  channel?: string;
+  place?: string;
+  region?: string;
+  country?: string;
+  lat?: number | null;
+  lon?: number | null;
+  locator?: string;
+  /**
+   * How closely `lat` and `lon` are known, in metres, when they are not exact: a grid
+   * reference for a 10 km square gives 10,000. Left out, coordinates given are exact.
+   */
+  positionPrecisionMeters?: number | null;
+  antennaMeters?: number | null;
+  keeper?: string;
+  status?: RepeaterStatus;
+  notes?: string;
+}
+
+/** What is sent to change what a list says of itself (`PATCH /api/repeaters/lists/:id`). */
+export interface RepeaterListPatchRequest {
+  name?: string;
+  source?: string;
+  /** Empty for none. */
+  sourceUrl?: string;
+  /** The day the data is from, as year-month-day. */
+  dataDate?: string;
+}
+
+/** Which entries are made one, and which of them stays (`POST /api/repeaters/duplicates/merge`). */
+export interface RepeaterMergeRequest {
+  keepId: string;
+  mergeIds: string[];
+}
+
 // ── On the map ──────────────────────────────────────────────────────────────
 
 export interface RepeaterPoint {
@@ -660,6 +708,26 @@ export interface RepeaterImportPreview {
 export type RepeaterEditedChoice = "keep" | "replace";
 /** What to do with entries that are no longer in the file. */
 export type RepeaterGoneChoice = "remove" | "keep";
+
+/**
+ * The choices sent with a list: how its columns are read, which list it brings up to date, and what
+ * the list is. With a file they go as form fields before it (`mapping` as JSON text); for a list
+ * Outpost fetched they are the JSON body, without `sourceUrl`, which the source itself gives.
+ */
+export interface RepeaterImportChoices {
+  mapping?: Record<string, string>;
+  /** The list this is a newer copy of. Without it, a new list is made. */
+  listId?: string;
+  name?: string;
+  source?: string;
+  sourceUrl?: string;
+  /** The day the data is from, as year-month-day. */
+  dataDate?: string;
+  edited?: RepeaterEditedChoice;
+  gone?: RepeaterGoneChoice;
+  /** What to do with rows that are the same repeater as one already held or as an earlier row. Without it, both are kept. */
+  duplicates?: RepeaterDuplicateChoice;
+}
 
 export interface RepeaterImportResult {
   list: RepeaterListDto;

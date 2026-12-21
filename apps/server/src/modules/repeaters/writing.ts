@@ -4,12 +4,18 @@
  *
  * The statements are prepared once. Whoever runs them opens the transaction.
  */
-import { parseMaidenhead, REPEATER_MODE_IDS, type RepeaterBand, type RepeaterFields, type RepeaterMode } from "@outpost/shared";
+import {
+  parseMaidenhead,
+  REPEATER_MODE_IDS,
+  type RepeaterBand,
+  type RepeaterFields,
+  type RepeaterInput,
+  type RepeaterMode,
+} from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
 import { badRequest } from "../../core/errors.ts";
 import { type Row, toDto } from "./finding.ts";
 import { fieldsOf, precisionOfLocator } from "./formats.ts";
-import type { RepeaterInput } from "./service.ts";
 
 const storeModes = (modes: RepeaterMode[]): string =>
   `,${REPEATER_MODE_IDS.filter((mode) => modes.includes(mode)).join(",")},`.replace(",,", ",");

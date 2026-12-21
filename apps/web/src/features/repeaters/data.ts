@@ -10,10 +10,14 @@ import type {
   RepeaterDuplicatesResponse,
   RepeaterExportFormat,
   RepeaterFetchResponse,
+  RepeaterImportChoices,
   RepeaterImportPreview,
   RepeaterImportResult,
+  RepeaterInput,
   RepeaterListDto,
+  RepeaterListPatchRequest,
   RepeaterListResponse,
+  RepeaterMergeRequest,
   RepeaterMergeResult,
   RepeaterMode,
   RepeaterOverlayResponse,
@@ -102,32 +106,6 @@ export function useRepeaterOverlay(bbox: string | null, filters: Partial<Repeate
   });
 }
 
-/** What a person types for an entry: megahertz and words, turned into the API's hertz by the form. */
-export interface RepeaterInput {
-  callsign: string;
-  outputHz: number;
-  inputHz: number | null;
-  modes: RepeaterMode[];
-  ctcssHz: number | null;
-  dcsCode: string | null;
-  dmrColourCode: number | null;
-  talkgroups: string;
-  accessNote: string;
-  channel: string;
-  place: string;
-  region: string;
-  country: string;
-  lat: number | null;
-  lon: number | null;
-  locator: string;
-  /** How closely the coordinates are known, in metres, when they are not exact. */
-  positionPrecisionMeters?: number | null;
-  antennaMeters: number | null;
-  keeper: string;
-  status: RepeaterStatus;
-  notes: string;
-}
-
 function useChange<Input, Output>(run: (input: Input) => Promise<Output>) {
   const client = useQueryClient();
   return useMutation({
@@ -147,7 +125,7 @@ export const useRemoveRepeater = () => useChange((id: string) => api.delete<{ ok
 export const useRevertRepeater = () => useChange((id: string) => api.post<{ repeater: RepeaterDto }>(`/api/repeaters/${id}/revert`));
 
 export const useUpdateList = () =>
-  useChange(({ id, ...patch }: { id: string; name?: string; source?: string; sourceUrl?: string; dataDate?: string }) =>
+  useChange(({ id, ...patch }: RepeaterListPatchRequest & { id: string }) =>
     api.patch<{ list: RepeaterListDto }>(`/api/repeaters/lists/${id}`, patch),
   );
 
@@ -156,20 +134,7 @@ export const useRemoveList = () => useChange((id: string) => api.delete<{ remove
 export const useRestoreRemoved = () =>
   useChange((id: string) => api.post<{ restored: number }>(`/api/repeaters/lists/${id}/restore-removed`));
 
-/** The choices sent with a file: how its columns are read, which list it brings up to date, and what the list is. */
-export interface ImportChoices {
-  mapping?: Record<string, string>;
-  listId?: string;
-  name?: string;
-  source?: string;
-  sourceUrl?: string;
-  dataDate?: string;
-  edited?: "keep" | "replace";
-  gone?: "remove" | "keep";
-  duplicates?: RepeaterDuplicateChoice;
-}
-
-function form(file: File, choices: ImportChoices): FormData {
+function form(file: File, choices: RepeaterImportChoices): FormData {
   const data = new FormData();
   // Fields first: the server reads them as they arrive, before the file.
   for (const [name, value] of Object.entries(choices)) {
@@ -180,11 +145,11 @@ function form(file: File, choices: ImportChoices): FormData {
   return data;
 }
 
-export const previewImport = (file: File, choices: ImportChoices) =>
+export const previewImport = (file: File, choices: RepeaterImportChoices) =>
   api.upload<RepeaterImportPreview>("/api/repeaters/import/preview", form(file, choices));
 
 export const useImportRepeaters = () =>
-  useChange(({ file, choices }: { file: File; choices: ImportChoices }) =>
+  useChange(({ file, choices }: { file: File; choices: RepeaterImportChoices }) =>
     api.upload<RepeaterImportResult>("/api/repeaters/import", form(file, choices)),
   );
 
@@ -214,14 +179,14 @@ export const useRepeaterSources = () =>
 export const fetchSource = (id: string) => api.post<RepeaterFetchResponse>(`/api/repeaters/sources/${id}/fetch`);
 
 /** The choices as the fetched routes take them: the same as for a file, without the file. */
-const fetchedBody = ({ sourceUrl: _sourceUrl, ...choices }: ImportChoices) =>
+const fetchedBody = ({ sourceUrl: _sourceUrl, ...choices }: RepeaterImportChoices) =>
   Object.fromEntries(Object.entries(choices).filter(([, value]) => value !== undefined && value !== ""));
 
-export const previewFetched = (token: string, choices: ImportChoices) =>
+export const previewFetched = (token: string, choices: RepeaterImportChoices) =>
   api.post<RepeaterImportPreview>(`/api/repeaters/fetched/${token}/preview`, fetchedBody(choices));
 
 export const useImportFetched = () =>
-  useChange(({ token, choices }: { token: string; choices: ImportChoices }) =>
+  useChange(({ token, choices }: { token: string; choices: RepeaterImportChoices }) =>
     api.post<RepeaterImportResult>(`/api/repeaters/fetched/${token}/import`, fetchedBody(choices)),
   );
 
@@ -238,7 +203,7 @@ export const useRepeaterDuplicates = (enabled: boolean) =>
   });
 
 export const useMergeDuplicates = () =>
-  useChange((input: { keepId: string; mergeIds: string[] }) => api.post<RepeaterMergeResult>("/api/repeaters/duplicates/merge", input));
+  useChange((input: RepeaterMergeRequest) => api.post<RepeaterMergeResult>("/api/repeaters/duplicates/merge", input));
 
 export const useMergeAllDuplicates = () => useChange(() => api.post<RepeaterMergeResult>("/api/repeaters/duplicates/merge-all"));
 

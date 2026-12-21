@@ -22,12 +22,17 @@ import {
   REPEATER_SORTS,
   REPEATER_STATUSES,
   type RepeaterBand,
+  type RepeaterImportChoices,
+  type RepeaterInput,
+  type RepeaterListPatchRequest,
+  type RepeaterMergeRequest,
   type RepeaterMode,
 } from "@outpost/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
 import { createHttpClient, USER_AGENT } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
@@ -315,11 +320,13 @@ export async function registerRepeaters(app: FastifyInstance, ctx: AppContext): 
   });
 
   app.post<{ Params: { token: string } }>("/api/repeaters/fetched/:token/preview", async (request) => {
-    return service.previewFetched(fetchedToken.parse(request.params.token), fetchedFields.parse(request.body ?? {}));
+    const choices: Parsed<typeof fetchedFields, RepeaterImportChoices> = fetchedFields.parse(request.body ?? {});
+    return service.previewFetched(fetchedToken.parse(request.params.token), choices);
   });
 
   app.post<{ Params: { token: string } }>("/api/repeaters/fetched/:token/import", async (request) => {
-    return service.importFetched(fetchedToken.parse(request.params.token), fetchedFields.parse(request.body ?? {}));
+    const choices: Parsed<typeof fetchedFields, RepeaterImportChoices> = fetchedFields.parse(request.body ?? {});
+    return service.importFetched(fetchedToken.parse(request.params.token), choices);
   });
 
   app.delete<{ Params: { token: string } }>("/api/repeaters/fetched/:token", async (request) => {
@@ -331,12 +338,16 @@ export async function registerRepeaters(app: FastifyInstance, ctx: AppContext): 
 
   app.get("/api/repeaters/duplicates", async () => service.duplicates());
 
-  app.post("/api/repeaters/duplicates/merge", async (request) => service.merge(mergeSchema.parse(request.body)));
+  app.post("/api/repeaters/duplicates/merge", async (request) => {
+    const body: Parsed<typeof mergeSchema, RepeaterMergeRequest> = mergeSchema.parse(request.body);
+    return service.merge(body);
+  });
 
   app.post("/api/repeaters/duplicates/merge-all", async () => service.mergeAll());
 
   app.patch<IdParams>("/api/repeaters/lists/:id", async (request) => {
-    return { list: service.updateList(request.params.id, listPatchSchema.parse(request.body)) };
+    const patch: Parsed<typeof listPatchSchema, RepeaterListPatchRequest> = listPatchSchema.parse(request.body);
+    return { list: service.updateList(request.params.id, patch) };
   });
 
   app.delete<IdParams>("/api/repeaters/lists/:id", async (request) => {
@@ -348,13 +359,15 @@ export async function registerRepeaters(app: FastifyInstance, ctx: AppContext): 
   });
 
   app.post("/api/repeaters", async (request) => {
-    return { repeater: service.create(createSchema.parse(request.body)) };
+    const input: Parsed<typeof createSchema, RepeaterInput> = createSchema.parse(request.body);
+    return { repeater: service.create(input) };
   });
 
   app.get<IdParams>("/api/repeaters/:id", async (request) => service.get(request.params.id));
 
   app.patch<IdParams>("/api/repeaters/:id", async (request) => {
-    return { repeater: service.update(request.params.id, patchSchema.parse(request.body)) };
+    const patch: Parsed<typeof patchSchema, Partial<RepeaterInput>> = patchSchema.parse(request.body);
+    return { repeater: service.update(request.params.id, patch) };
   });
 
   app.post<IdParams>("/api/repeaters/:id/revert", async (request) => {
