@@ -83,7 +83,8 @@ at each point. If the ends cannot see each other, **Find ground both ends can re
 shades the ground reachable from both ends and lists up to eight high and eight near
 places for a relay (ends up to 200 km apart). Choose the same radio models as the
 point-range tool, or Line of sight only, plus the surroundings (from the map unless you choose
-one kind everywhere). Both
+one kind everywhere). With a radio, the card says under the count what within reach
+promises (about 9 places in 10 on each link) and where the surroundings came from. Both
 links must be usable; the binary shading does not claim a signal strength. All three
 sets are assumed to be the same kind. This remains an estimate: check both paths
 and try the radios before relying on a site.

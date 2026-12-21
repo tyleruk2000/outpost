@@ -7,7 +7,7 @@
  * installed terrain; see `radio-range.ts` in the shared package for the sums.
  */
 
-import type { Bbox, ClutterKind } from "@outpost/shared";
+import type { Bbox, ClutterKind, SightRangeReach } from "@outpost/shared";
 import {
   bandName,
   bandOfHz,
@@ -152,7 +152,10 @@ function handWords(surroundings: ReachAmong | undefined): string {
  * is), a choice by hand, or nothing, where no map was held (no map installed, or worked out on a phone away from its
  * Outpost). Null for an answer that does not say, kept from before the map could be read.
  */
-export function reachSurroundingsWords(reach: SightRange["reach"], aerial = "your aerial"): string | null {
+export function reachSurroundingsWords(
+  reach: Pick<SightRangeReach, "clutter" | "surroundings" | "aerialIn"> | undefined,
+  aerial = "your aerial",
+): string | null {
   if (!reach?.clutter) return null;
   if (reach.clutter === "hand") return handWords(reach.surroundings);
   if (reach.clutter === "none") return "No map is held for here, so buildings and trees are not counted: among them it reaches less far";

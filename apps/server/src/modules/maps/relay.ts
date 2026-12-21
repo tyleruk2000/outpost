@@ -95,7 +95,25 @@ export function createRelayPlanner(ranger: SightRanger): RelayPlanner {
     const options = radio ? { radio, ...(far ? { far } : {}), ...(surroundings ? { surroundings } : {}) } : {};
     const fromA = await ranger.viewshed(a, aHeight, relay, options);
     const fromB = await ranger.viewshed(b, bHeight, relay, options);
-    const base = { a, b, aMeters: aHeight, bMeters: bHeight, relayMeters: relay, distanceMeters };
+    // What the reaches say of themselves, for the card to say: where the surroundings came from, and at how many places.
+    const said = fromA.range.reach;
+    const base = {
+      a,
+      b,
+      aMeters: aHeight,
+      bMeters: bHeight,
+      relayMeters: relay,
+      distanceMeters,
+      ...(said?.clutter
+        ? {
+            reach: {
+              clutter: said.clutter,
+              ...(said.surroundings ? { surroundings: said.surroundings } : {}),
+              ...(said.places ? { places: said.places } : {}),
+            },
+          }
+        : {}),
+    };
     if (fromA.range.coverage === "none" || fromB.range.coverage === "none")
       return { ...base, coverage: "none", both: null, candidates: [] };
 

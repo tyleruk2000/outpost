@@ -15,7 +15,7 @@ import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { Segmented, Select, Spinner } from "@/components/ui/misc";
-import { RANGE_SHADE_OPACITY, rangeShade, SURROUNDINGS_CHOICES } from "@/features/repeaters/map/range";
+import { RANGE_SHADE_OPACITY, rangeShade, reachSurroundingsWords, SURROUNDINGS_CHOICES } from "@/features/repeaters/map/range";
 import { api, errorMessage } from "@/lib/api";
 import { cn, formatNumber as formatDecimal } from "@/lib/utils";
 import { useShadeColour, useStoredState } from "../hooks";
@@ -47,6 +47,14 @@ export function orderCandidates(candidates: RelayCandidate[], order: RelayOrder)
 }
 
 /** The places as map data, numbered as listed, with the line of sight from the one chosen to each end. */
+/** What a plan with a radio says of its reaches: what "within reach" promises and where the surroundings came from. */
+export function relaySaid(plan: RelayPlan): string | null {
+  if (!plan.reach) return null;
+  return [plan.reach.places ? "Within reach means at about 9 places in 10 on each link" : null, reachSurroundingsWords(plan.reach)]
+    .flatMap((words) => (words ? [`${words}.`] : []))
+    .join(" ");
+}
+
 export function relayData(plan: RelayPlan | undefined, listed: RelayCandidate[], chosen: number | null): FeatureCollection {
   if (!plan) return EMPTY;
   const features: FeatureCollection["features"] = [];
@@ -213,6 +221,7 @@ export function RelaySection({
               with the rest of the ground within reach of both. Choose one to see its links to A and B.
               {shown.coverage === "partial" ? " Terrain covers only part of the area, so there may be more." : ""}
             </p>
+            {relaySaid(shown) ? <p className="text-small text-ink-muted">{relaySaid(shown)}</p> : null}
             <Segmented label="Order" value={order} onChange={setOrder} options={ORDER_OPTIONS} />
             <ol className="grid border-t border-border">
               {listed.map((cell, index) => (

@@ -511,4 +511,10 @@ export interface RelayPlan {
   both: SightRange | null;
   /** The best places: the highest, each well apart from the others, and then the nearest to both; at most `RELAY_MOST` of each. */
   candidates: RelayCandidate[];
+  /**
+   * With a radio: what the two reaches say of themselves, as a range's reach does (`SightRangeReach`): where their
+   * surroundings came from (the installed map, a choice by hand, or nowhere) and the share of places they hold at.
+   * A's, which B's is the same as unless only one of them is on the map. Left out for line of sight.
+   */
+  reach?: Pick<SightRangeReach, "clutter" | "surroundings" | "places">;
 }

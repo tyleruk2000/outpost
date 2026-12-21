@@ -27,6 +27,11 @@ it("uses radio reach at both ends even where line of sight is blocked", async ()
   const plan = await planner(query);
   expect(viewshed).toHaveBeenCalledWith(a, 1.5, 2, { radio: "vhf", surroundings: "urban" });
   expect(plan.candidates.length).toBeGreaterThan(0);
+  // A reach that says nothing of itself (as this stand-in's) gives the plan nothing to say; one that does is passed on.
+  expect(plan.reach).toBeUndefined();
+  viewshed.mockResolvedValue({ ...shed, range: { ...range, reach: { clutter: "hand", surroundings: "urban", places: 0.9 } } });
+  expect((await planner(query)).reach).toEqual({ clutter: "hand", surroundings: "urban", places: 0.9 });
+  viewshed.mockResolvedValue(shed);
   viewshed.mockResolvedValueOnce(shed).mockResolvedValueOnce({ ...shed, levels: new Uint8Array(4) });
   expect((await planner(query)).candidates).toEqual([]);
 });

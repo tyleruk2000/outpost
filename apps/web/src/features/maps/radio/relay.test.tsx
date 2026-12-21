@@ -107,6 +107,17 @@ describe("the relay planner", () => {
     );
   });
 
+  it("says what within reach promises and where the surroundings came from, when the answer does", async () => {
+    asked.mockResolvedValue({ ...plan, reach: { clutter: "none", places: 0.9 } } as never);
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Find ground both ends can reach" }));
+    expect(
+      await screen.findByText(
+        /^Within reach means at about 9 places in 10 on each link\. No map is held for here, so buildings and trees are not counted/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("says when no ground is in sight of both, and what might find some", async () => {
     asked.mockResolvedValue({ ...plan, candidates: [] } as never);
     show();
