@@ -9,23 +9,14 @@
  */
 import { isBoolean, useStoredFlag } from "@/lib/device-storage";
 import "./maps.css";
-import { ACTIVE_DOWNLOAD_STATES, homeLabel, type MarkerDto, type NearestKind, type TrackWithGeometryDto } from "@outpost/shared";
+import { ACTIVE_DOWNLOAD_STATES, type MarkerDto, type NearestKind, type TrackWithGeometryDto } from "@outpost/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useHideBottomBar } from "@/components/shell-bars";
-import { useCelnavOnMap } from "@/features/celestial-navigation/on-map";
 import { useDownloads } from "@/features/downloads/use-downloads";
-import type { HeardTools } from "@/features/heard/card";
-import { useHeardOnMap } from "@/features/heard/use-heard-on-map";
-import { useRangeOnMap } from "@/features/heard/use-range-on-map";
 import { useHome } from "@/features/households/home";
-import { useHouseholdsOnMap } from "@/features/households/map";
-import { useReferenceLayers } from "@/features/layers/use-reference-layers";
-import { useMeshOnMap } from "@/features/mesh/map";
-import { type SightStart, useRepeatersOnMap } from "@/features/repeaters/map/use-repeaters-on-map";
-import { useSatellitesOnMap } from "@/features/satellites/map";
-import { notify } from "@/lib/notify";
+import type { SightStart } from "@/features/repeaters/map/use-repeaters-on-map";
 import { cn } from "@/lib/utils";
 import { useBackStack } from "./back/use-back";
 import { PhoneMapButtons, WideMapButtons } from "./browse/map-buttons";
@@ -43,7 +34,7 @@ import { drawingWasLeft, useDraw } from "./draw/use-draw";
 import { useFindInLayers } from "./find-layers/use-find-in-layers";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
 import { useGreyLine } from "./grey-line/grey-line";
-import { setNightShading, useGeolocation, useIsDesktop, useMapTheme, useSheetAtSide, useStoredState } from "./hooks";
+import { setNightShading, useIsDesktop, useMapTheme, useSheetAtSide, useStoredState } from "./hooks";
 import { useSatellite } from "./imagery/use-satellite";
 import { useKeepMap } from "./keep/use-keep-map";
 import { contoursSupported } from "./lib/contours";
@@ -63,7 +54,6 @@ import { useUtmGrid } from "./lib/use-utm-grid";
 import { STORAGE_KEYS } from "./lib/view";
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
 import type { MapEngine } from "./map/engine";
-import { locationData } from "./map/overlays";
 import { handCardOf, type Pin, restingCardOf } from "./map-cards";
 import { ContextMenu, type Tool } from "./map-chrome";
 import { MapDialogs } from "./map-dialogs";
@@ -78,13 +68,10 @@ import type { OfflineIntent } from "./panels/offline";
 import type { PlaceDraft } from "./panels/places";
 import { usePlaceTask } from "./place/use-place-task";
 import { locatorOf } from "./radio/locator";
-import { usePointRange } from "./radio/point-range";
 import { SightPanel } from "./radio/sight-panel";
 import { useLocatorGrid } from "./radio/use-locator-grid";
 import { useSight } from "./radio/use-sight";
-import { useReach } from "./reach/reach-tool";
 import { foldRecordingCard, TrackRecording, useRecordTool } from "./recording/record-ui";
-import { useResection } from "./resection/resection-card";
 import { addRoadsLink } from "./road-route/route-needs";
 import { pointName } from "./road-route/words";
 import { DesktopPanel, type Detent, PANEL_TABS, PEEK_HEIGHT } from "./side-panel";
@@ -92,13 +79,14 @@ import { useRemovedElsewhere } from "./task/removed-elsewhere";
 import { phoneTaskOf, pressMovesCross } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
 import { useContourLines } from "./use-contour-lines";
-import { useAddressAsks, useAddressOpens, useAddressRange, useAddressReach, useAddressSatellite } from "./use-map-address";
+import { useAddressAsks, useAddressOpens } from "./use-map-address";
 import { useMapDrop } from "./use-map-drop";
 import { useMapEngine } from "./use-map-engine";
 import { type MapMenu, useMapGestures } from "./use-map-gestures";
 import { useClearSpace, useCompactMap } from "./use-map-layout";
 import { useMapOverlays } from "./use-map-overlays";
 import { useMapPadding } from "./use-map-padding";
+import { useMapThings } from "./use-map-things";
 import { type PlaceMove, useMovePlace } from "./use-move-place";
 import { type PanelState, useOpenThings } from "./use-open-things";
 import { ADD_PLACE_HINT, useToolSwitch } from "./use-tool-switch";
@@ -466,154 +454,15 @@ export default function MapsPage() {
   // The page to print (/maps?print=1) and the nearest of a kind (/maps?nearest=pharmacy).
   useAddressAsks({ location, engine, printAsked, setPrintAsked, changeTool, setNearestKind, setNearestOpen });
 
-  const locate = useGeolocation(
-    (fix, first) => {
-      if (first) engine?.flyTo(fix, Math.max(engine.getZoom(), 14));
-    },
-    (message) => {
-      directions.takeHere(null);
-      notify.error(message);
-    },
-  );
-  useEffect(() => {
-    engine?.setOverlay("o-location", locationData(locate.fix));
-  }, [engine, locate.fix]);
-  // "Where I am" in the picker: the point is taken as soon as the device says where it is, if it is still wanted then.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the position arrives for the point waiting
-  useEffect(() => {
-    if (directions.findingHere && locate.fix) directions.takeHere(locate.fix);
-  }, [directions.findingHere, locate.fix]);
-  /** Where the device is, while it is being followed: the start of Directions before the household's home. */
-  const hereNow = () => (locate.state !== "off" && locate.fix ? { lat: locate.fix.lat, lon: locate.fix.lon } : null);
-  const toggleLocate = () => {
-    setHereDismissed(false);
-    if (locate.state === "off") locate.start();
-    else locate.stop();
-  };
-
-  // Repeaters held on this device: drawn when switched on, opened by a press, handed to the line-of-sight check.
-  // "Estimated radio range from here", from the menu a long press or a right-click opens: drawn with the repeaters' ranges.
-  // Where you are from compass bearings to landmarks: its card hears presses on the map for itself.
-  const resection = useResection({
-    engine,
-    active: tool === "resection",
-    markers: markers.data ?? [],
-    where: (position) => formatPosition(position.lat, position.lon, format).text,
-    onSave: (position) => startPlace(position, "Found from bearings"),
-    onDone: () => setTool("browse"),
+  const things = useMapThings({
+    ...{ engine, location, navigate, isDesktop, tool, setTool, format, markers, directions, directionsHome, browsing, phoneTask },
+    ...{ browse, findLayers, measure, leave, startPlace, startRoadRoute, changeTool, setSightStart, setDetent, setDraft, setMoving },
+    ...{ setPin, setHereDismissed },
+    // Defined further down, with the layout.
+    openOffline: (intent) => openOffline(intent),
   });
-  // Lines of position from Celestial navigation, when the map is opened from it (?celnav=1).
-  const celnav = useCelnavOnMap({ engine });
-  const pointRange = usePointRange({
-    engine,
-    where: (position) => formatPosition(position.lat, position.lon, format, engine?.getZoom()).text,
-    onOpenOffline: () => openOffline({ type: "add" }),
-  });
-  // A shared estimated range (/maps?lat=…&lon=…&range=1.5&station=handheld, from its QR code).
-  useAddressRange({ location, engine, pointRange });
-  // "Reachable from here", from the same menu and the quick search (/maps?reach=1, from the middle of the map; with
-  // mode=walk, on foot, as the walking reach that was once a tool of its own was opened).
-  const reachable = useReach({
-    engine,
-    where: (position) => formatPosition(position.lat, position.lon, format, engine?.getZoom()).text,
-    onOpenStreets: (country) => navigate(`/maps/data?streets=1${country ? `&country=${country}` : ""}`),
-    onOpenNetworks: (countries) => navigate(addRoadsLink(countries)),
-    onOpenOffline: () => openOffline({ type: "add" }),
-    onPrint: () => changeTool("print"),
-  });
-  useAddressReach({ location, engine, pointRange, reachable, setDetent });
-  const repeaters = useRepeatersOnMap({
-    extraRange: pointRange.outline,
-    engine,
-    browsing,
-    here: locate.fix,
-    onSight: useCallback((start: SightStart) => {
-      setSightStart(start);
-      setTool("sight");
-    }, []),
-    onOpenOffline: () => openOffline({ type: "add" }),
-  });
-
-  // Reference layers (features/layers): published data drawn when switched on in the Layers tab, opened by a press.
-  // What the household's receivers heard, in its own group above the reference layers (features/heard).
-  const heardMesh = useMeshOnMap({ engine });
-  // Satellites now (features/satellites/map.tsx), worked out in the browser while switched on.
-  const satellitesLayer = useSatellitesOnMap({ engine });
-  // /maps?satellite=<NORAD number>, from "Show on the map" on Radio → Satellites.
-  useAddressSatellite({ location, focusSatellite: satellitesLayer.focus });
-  // APRS, aircraft and ships (features/heard), and the one card for anything heard, with the map's tools from there.
-  // "Near home" is the current household's home: its saved place, or where a portable household was last said to be.
-  // Every household's home is drawn, labelled with its name (features/households/map.ts).
-  useHouseholdsOnMap({ engine });
-  const homeMarker = useMemo(
-    () => (directionsHome ? { lat: directionsHome.lat, lon: directionsHome.lon, name: homeLabel(directionsHome, Date.now()) } : null),
-    [directionsHome],
-  );
-  const heardTools = useMemo<HeardTools>(
-    () => ({
-      measure: (position) => {
-        setTool("measure");
-        measure.begin([position]);
-        setDetent("peek");
-      },
-      sight: (position) => {
-        setSightStart([null, { position }]);
-        setTool("sight");
-      },
-      range: (position, name) =>
-        leave(() => {
-          setDraft(null);
-          setMoving(null);
-          setPin(null);
-          pointRange.start({ position, name });
-          setDetent("peek");
-        }),
-      sun: (position, name) =>
-        leave(() => {
-          setDraft(null);
-          setMoving(null);
-          setPin({ title: name, detail: "Heard on the radio", position, sun: true });
-          setDetent("peek");
-        }),
-    }),
-    [pointRange.start, measure.begin, leave],
-  );
-  const heard = useHeardOnMap({
-    engine,
-    browsing,
-    meshRadios: heardMesh.radios,
-    home: homeMarker ? { lat: homeMarker.lat, lon: homeMarker.lon, name: homeMarker.name } : null,
-    tools: heardTools,
-  });
-  const heardHome = homeMarker ? { lat: homeMarker.lat, lon: homeMarker.lon, name: homeMarker.name } : null;
-  const rangeCard = useRangeOnMap({ engine, home: heardHome, tools: heardTools });
-  const { setLayersAt } = browse;
-  const reference = useReferenceLayers({
-    engine,
-    // While finding in layers the chosen record's card is the task's sheet.
-    browsing: browsing || phoneTask === "find-layers",
-    onFind: isDesktop
-      ? undefined
-      : () => {
-          browse.setLayersAt(null);
-          findLayers.start("", engine?.getCenter() ?? null);
-        },
-    // Places to find are added and looked after on Map data; an older link (/maps?reference=manage) leads there too.
-    onManage: useCallback(() => {
-      const fromLink = new URLSearchParams(window.location.search).get("reference") === "manage";
-      navigate(fromLink ? "/maps/data" : "/maps/data?get=places", { replace: fromLink });
-    }, [navigate]),
-    // On a phone the raised sheet hid the map that moved to the record, and its card with it.
-    // On a phone the Layers sheet it was found from goes too.
-    onFound: useCallback(() => {
-      setDetent("peek");
-      setLayersAt(null);
-    }, [setLayersAt]),
-    way: {
-      from: directionsHome ? { name: directionsHome.name || "home", lat: directionsHome.lat, lon: directionsHome.lon } : null,
-      onDirections: (to) => startRoadRoute("to", { ...to, from: "search" }),
-    },
-  });
+  const { locate, hereNow, toggleLocate, resection, celnav, pointRange, reachable, repeaters } = things;
+  const { heardMesh, satellitesLayer, heard, rangeCard, reference } = things;
 
   /**
    * On a phone, today's sunrise and sunset are written under the readout while the sheet is lowered and nothing
