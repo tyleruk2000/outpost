@@ -35,6 +35,7 @@ import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { NoteEditor } from "./editor/note-editor";
 import { EncryptedPageLocked } from "./encrypted-locked";
+import type { Open, TextState } from "./encrypted-state";
 import { MoveDialog } from "./move-dialog";
 import { NoteFooter } from "./note-footer";
 import { PageCover, PageTitle } from "./note-header";
@@ -47,23 +48,6 @@ import { clearDraft, type PageFields, readDraft, usePageSaver } from "./use-page
 const column = "mx-auto w-full max-w-[calc(43.125rem+2.5rem)] px-5 md:max-w-[calc(43.125rem+7rem)] md:px-14";
 /** How long after the last keystroke an edit is encrypted and saved. Longer than for a plain page: each save encrypts the whole page twice over. */
 const SAVE_DELAY_MS = 2000;
-
-interface Open {
-  content: NoteDoc;
-  lock: PageLock;
-  /** True for a message Outpost did not write, shown as plain paragraphs. */
-  foreign: boolean;
-  /** The key the page was opened with, kept so that its passphrase can be asked for again. */
-  key: ShelfKey | null;
-}
-
-type TextState =
-  | { kind: "saved" }
-  | { kind: "unsaved" }
-  | { kind: "saving" }
-  | { kind: "error"; message: string }
-  /** The key the page was opened with has been locked: nothing can be saved until it is unlocked again. */
-  | { kind: "key-locked" };
 
 export default function EncryptedNote({ note }: { note: NoteDetail }) {
   const client = useQueryClient();
