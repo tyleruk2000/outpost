@@ -9,6 +9,7 @@ import {
   type DocumentFacets,
   formatBytes,
   type JobDto,
+  type JobResponse,
   listWords,
   type PortableFetchable,
   type PortableFetchOutcome,
@@ -71,7 +72,7 @@ export function usePortableJob(jobId: string | undefined) {
   });
   return useQuery({
     queryKey: ["jobs", "detail", jobId],
-    queryFn: () => api.get<{ job: JobDto }>(`/api/jobs/${jobId}`),
+    queryFn: () => api.get<JobResponse>(`/api/jobs/${jobId}`),
     enabled: Boolean(jobId),
     select: (data) => data.job,
     refetchInterval: (query) => (shown && !connected && !FINISHED.includes(query.state.data?.job.state ?? "") ? 1500 : false),

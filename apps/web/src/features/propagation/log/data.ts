@@ -3,7 +3,7 @@ import type {
   ADIF_READ,
   ComparisonRequest,
   ComparisonResult,
-  JobDto,
+  JobResponse,
   Observation,
   ObservationImportResponse,
   ObservationInput,
@@ -57,7 +57,7 @@ export const useImportAdif = () =>
 export const useImportJob = (id: string | null) =>
   useQuery({
     queryKey: ["jobs", "propagation-adif-import", id ?? ""],
-    queryFn: () => api.get<{ job: JobDto }>(`/api/jobs/${id}`).then((data) => data.job),
+    queryFn: () => api.get<JobResponse>(`/api/jobs/${id}`).then((data) => data.job),
     enabled: id !== null,
     refetchInterval: (query) => (["succeeded", "failed", "cancelled"].includes(query.state.data?.state ?? "") ? false : 5_000),
   });

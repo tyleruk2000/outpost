@@ -3,7 +3,7 @@
  * files chosen together. The files are sent with a progress bar; the server then
  * unpacks and files them as a job, which this follows to its end.
  */
-import { type AudiobookAddResponse, type AudiobookAddResult, formatBytes, type JobDto } from "@outpost/shared";
+import { type AudiobookAddResponse, type AudiobookAddResult, formatBytes, type JobDto, type JobResponse } from "@outpost/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, FileAudio } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -28,7 +28,7 @@ function useJob(id: string | null) {
   const key = ["jobs", "audiobook", id];
   const query = useQuery({
     queryKey: key,
-    queryFn: () => api.get<{ job: JobDto }>(`/api/jobs/${id}`).then((data) => data.job),
+    queryFn: () => api.get<JobResponse>(`/api/jobs/${id}`).then((data) => data.job),
     enabled: Boolean(id),
     // Only while the server's word cannot arrive, because the connection that carries it is down.
     refetchInterval: (state) => (!connected && isActive(state.state.data) ? 1500 : false),

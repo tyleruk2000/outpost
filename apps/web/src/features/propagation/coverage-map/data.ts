@@ -15,7 +15,7 @@ import {
   type CoverageResponse,
   type CoverageResult,
   isSlopingAntenna,
-  type JobDto,
+  type JobResponse,
   type ModeId,
   type NoiseEnvironment,
   parseCoordinates,
@@ -50,7 +50,7 @@ export const fetchCoverage = (key: string) =>
 export const useCoverageJob = (id: string | null) =>
   useQuery({
     queryKey: coverageKeys.job(id ?? ""),
-    queryFn: () => api.get<{ job: JobDto }>(`/api/jobs/${id}`).then((data) => data.job),
+    queryFn: () => api.get<JobResponse>(`/api/jobs/${id}`).then((data) => data.job),
     enabled: id !== null,
     refetchInterval: (query) => (["succeeded", "failed", "cancelled"].includes(query.state.data?.state ?? "") ? false : 5_000),
   });

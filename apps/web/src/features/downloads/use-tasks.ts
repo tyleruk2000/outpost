@@ -1,5 +1,5 @@
 /** Tasks (background jobs that are not downloads): the finished ones, one task's details, and the actions on one. */
-import { DOWNLOAD_JOB_TYPE, type JobDetail, type JobDto, type JobsResponse } from "@outpost/shared";
+import { DOWNLOAD_JOB_TYPE, type JobDetail, type JobDto, type JobResponse, type JobsResponse } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, errorMessage } from "@/lib/api";
 import { useServerEvent } from "@/lib/events";
@@ -54,7 +54,7 @@ export type TaskAction = "pause" | "resume" | "cancel";
 export function useTaskAction(id: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (action: TaskAction) => api.post<{ job: JobDto }>(`/api/jobs/${encodeURIComponent(id)}/${action}`),
+    mutationFn: (action: TaskAction) => api.post<JobResponse>(`/api/jobs/${encodeURIComponent(id)}/${action}`),
     onSuccess: () => client.invalidateQueries({ queryKey: ["jobs"] }),
     onError: (error) => notify.error(errorMessage(error)),
   });

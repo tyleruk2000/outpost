@@ -5,7 +5,7 @@
  * import of a file a person obtained (an official shelter register, emergency planning zones,
  * historical records), and the short section that leads to Offline maps.
  */
-import { type JobDto, REFERENCE_LAYER_INFO, type ReferenceImportFormat } from "@outpost/shared";
+import { type JobResponse, REFERENCE_LAYER_INFO, type ReferenceImportFormat } from "@outpost/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, FileUp } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -68,7 +68,7 @@ export function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChan
   const [sending, setSending] = useState(false);
   const job = useQuery({
     queryKey: ["jobs", jobId],
-    queryFn: () => api.get<{ job: JobDto }>(`/api/jobs/${jobId}`).then((data) => data.job),
+    queryFn: () => api.get<JobResponse>(`/api/jobs/${jobId}`).then((data) => data.job),
     enabled: jobId !== null,
     refetchInterval: (query) => (query.state.data && ["succeeded", "failed", "cancelled"].includes(query.state.data.state) ? false : 700),
   });

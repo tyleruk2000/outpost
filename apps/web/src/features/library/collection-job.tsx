@@ -1,5 +1,5 @@
 /** Following the background job that checks or moves one collection, and showing where it stands. */
-import { formatBytes, type JobDto } from "@outpost/shared";
+import { formatBytes, type JobDto, type JobResponse } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -40,7 +40,7 @@ export function useCollectionActivity(collectionId: string): CollectionActivity 
 
   const detail = useQuery({
     queryKey: ["jobs", "detail", jobId],
-    queryFn: () => api.get<{ job: JobDto }>(`/api/jobs/${jobId}`),
+    queryFn: () => api.get<JobResponse>(`/api/jobs/${jobId}`),
     enabled: Boolean(jobId),
     select: (data) => data.job,
     // Job events refresh this too; the timer covers a dropped event connection.

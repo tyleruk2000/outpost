@@ -3,7 +3,7 @@ import fs from "node:fs";
 import type { ServerResponse } from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { STREAM_OPENED, type StreamOpenedEvent } from "@outpost/shared";
+import { type JobResponse, type JobsResponse, STREAM_OPENED, type StreamOpenedEvent } from "@outpost/shared";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -174,7 +174,7 @@ export async function registerSystem(app: FastifyInstance, ctx: AppContext): Pro
     request.raw.on("close", () => ctx.stopping.removeEventListener("abort", stopping));
   });
 
-  app.get("/api/jobs", async (request) => {
+  app.get("/api/jobs", async (request): Promise<JobsResponse> => {
     const query = jobsQuery.parse(request.query);
     const states = query.active === "true" ? (["queued", "running", "paused"] as const) : query.states;
     return {
@@ -184,7 +184,7 @@ export async function registerSystem(app: FastifyInstance, ctx: AppContext): Pro
     };
   });
 
-  app.get("/api/jobs/:id", async (request) => {
+  app.get("/api/jobs/:id", async (request): Promise<JobResponse> => {
     const { id } = jobParams.parse(request.params);
     const job = ctx.jobs.get(id);
     if (!job) throw notFound("Job");
@@ -198,7 +198,7 @@ export async function registerSystem(app: FastifyInstance, ctx: AppContext): Pro
     return toJobDetail(ctx.jobs, ctx.jobs.detail(id));
   });
 
-  app.post("/api/jobs/:id/:action", async (request) => {
+  app.post("/api/jobs/:id/:action", async (request): Promise<JobResponse> => {
     const { id, action } = jobParams.extend({ action: z.enum(["pause", "resume", "cancel"]) }).parse(request.params);
     const job = ctx.jobs.get(id);
     if (!job) throw notFound("Job");

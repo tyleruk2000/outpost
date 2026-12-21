@@ -377,6 +377,11 @@ export interface JobDetail {
   waiting: JobWaiting;
 }
 
+/** `GET /api/jobs/:id`, and the answer to pausing, resuming or stopping one: the job as it is now. */
+export interface JobResponse {
+  job: JobDto;
+}
+
 export interface JobsResponse {
   jobs: JobDto[];
 }

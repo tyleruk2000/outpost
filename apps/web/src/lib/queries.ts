@@ -1,5 +1,5 @@
 /** Shared data hooks for things several screens read: system, storage, jobs, settings. */
-import type { JobDto, Settings, StorageLocationsResponse, SystemInfo } from "@outpost/shared";
+import type { JobsResponse, Settings, StorageLocationsResponse, SystemInfo } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/lib/notify";
 import { api, errorMessage } from "./api";
@@ -14,7 +14,7 @@ export const useStorage = () =>
 export const useActiveJobs = () =>
   useQuery({
     queryKey: ["jobs", "active"],
-    queryFn: () => api.get<{ jobs: JobDto[] }>("/api/jobs", { active: true }),
+    queryFn: () => api.get<JobsResponse>("/api/jobs", { active: true }),
     select: (data) => data.jobs,
   });
 

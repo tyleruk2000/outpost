@@ -9,7 +9,7 @@
  * Pictures are fetched only on Save, and only if the box is ticked. A second copy of an
  * address is never made, and an earlier one never replaced, without a choice here.
  */
-import type { JobDto, SavedCopy, SaveWebPageResult, WebPagePreview } from "@outpost/shared";
+import type { JobDto, JobResponse, SavedCopy, SaveWebPageResult, WebPagePreview } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, CircleAlert, CircleCheck, Info } from "lucide-react";
 import { RadioGroup } from "radix-ui";
@@ -316,7 +316,7 @@ export function SaveWebPage({ className, autoFocus }: { className?: string; auto
 
   const followed = useQuery({
     queryKey: ["jobs", "detail", jobId],
-    queryFn: () => api.get<{ job: JobDto }>(`/api/jobs/${jobId}`),
+    queryFn: () => api.get<JobResponse>(`/api/jobs/${jobId}`),
     enabled: Boolean(jobId),
     select: (data) => data.job,
     // Job events refresh this too; the timer covers a dropped event connection.

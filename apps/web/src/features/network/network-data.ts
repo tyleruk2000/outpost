@@ -1,4 +1,4 @@
-import type { JobDto, NetworkDevice, NetworkDevicePatch, NetworkStatus } from "@outpost/shared";
+import type { JobDto, JobResponse, NetworkDevice, NetworkDevicePatch, NetworkStatus } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, errorMessage } from "@/lib/api";
@@ -44,7 +44,7 @@ function useNetworkMutation<T, V = void>(run: (vars: V) => Promise<T>, failure: 
 
 export const useStartScan = () => useNetworkMutation(() => api.post<{ job: JobDto }>("/api/network/scan"), "The scan could not be started");
 export const useStopJob = () =>
-  useNetworkMutation((id: string) => api.post<{ job: JobDto }>(`/api/jobs/${id}/cancel`), "It could not be stopped");
+  useNetworkMutation((id: string) => api.post<JobResponse>(`/api/jobs/${id}/cancel`), "It could not be stopped");
 export const useFetchMakers = () =>
   useNetworkMutation(() => api.post<{ job: JobDto }>("/api/network/makers"), "The registry could not be fetched");
 export const useRemoveMakers = () =>
