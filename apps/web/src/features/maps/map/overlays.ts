@@ -5,8 +5,6 @@
  * MapLibre.
  */
 import { type Bbox, haversineMeters, type InstalledRegion, type MarkerDto, type TrackWithGeometryDto } from "@outpost/shared";
-import { repeaterLayers } from "@/features/repeaters/map/layers";
-import { rangeLayers } from "@/features/repeaters/map/range";
 import { greyLineLineLayers, greyLineShadeLayers } from "../grey-line/layers";
 import { EMPTY, type FeatureCollection } from "../lib/feature-collection";
 import { bboxRing, circleRing, formatDistance, type LatLon, metersPerPixel } from "../lib/geo";
@@ -42,8 +40,6 @@ export const OVERLAY_SOURCES = [
   "o-walk",
   // Areas reachable from a point, up to three times at once (reach/).
   "o-reach",
-  "o-range",
-  "o-repeaters",
   "o-relay",
   "o-sight",
   // Resection: back-bearings from landmarks (resection/).
@@ -245,14 +241,10 @@ export function overlayLayers(theme: MapTheme, listed: readonly AnyMapOverlay[] 
       layout: { ...label, "text-field": ["get", "label"], "text-anchor": "bottom", "text-offset": [0, -0.8], "text-allow-overlap": false },
       paint: halo,
     },
-    // The estimated range of the repeater that is open, beneath the repeaters; see features/repeaters/map/range.ts.
     ...reachLayers(theme),
     ...walkLayers(theme),
-    ...rangeLayers(theme),
-    // Repeaters, when they are switched on; see features/repeaters/map.
-    ...repeaterLayers(theme),
-    // What other parts of Outpost draw over these: the reference layers, what the household's receivers heard, then
-    // satellites now.
+    // What other parts of Outpost draw over these, each over the one before: the estimated range of the repeater that
+    // is open, repeaters, the reference layers, what the household's receivers heard, satellites now.
     ...layersAt(listed, "things", theme),
     // The path of a line-of-sight check.
     ...relayLayers(theme),
