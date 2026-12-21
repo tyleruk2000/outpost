@@ -22,6 +22,8 @@ function searchTextOf(fields: RepeaterFields): string {
     .toLowerCase();
 }
 
+export type RepeaterWriter = ReturnType<typeof createRepeaterWriter>;
+
 export function createRepeaterWriter(sqlite: AppContext["sqlite"]) {
   const insert = sqlite.prepare(
     `INSERT INTO repeaters (id, list_id, source_key, callsign, output_hz, input_hz, band, modes, ctcss_hz, dcs_code, dmr_colour_code,
