@@ -730,6 +730,12 @@ export const GUIDES: Guide[] = [
     group: "developers",
     about: "Which version rule each package follows, and why each exact version and override is there.",
   },
+  {
+    slug: "by-hand-checks",
+    file: "development/by-hand-checks.md",
+    group: "developers",
+    about: "What only a person can try: on the Raspberry Pi, a phone, a printer, a USB drive, and pages an automated reader could not open.",
+  },
 ];
 
 /**
