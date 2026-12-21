@@ -353,8 +353,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         routes: count("SELECT count(*) AS n FROM tracks"),
         contacts: ctx.services.contacts.count(),
         conversations: count("SELECT count(*) AS n FROM chat_conversations"),
-        repeaters: ctx.services.repeaters.count().repeaters,
-        repeaterLists: ctx.services.repeaters.count().lists,
       };
       addPersonal(personal, notYetRegistered);
       // What each module registered that it keeps (core/personal.ts).
@@ -674,11 +672,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
       contacts: () => ({ contacts: ctx.services.contacts.eraseAll() }),
       // Conversations with a model are the person's own words, and a reply being written is stopped first.
       chat: async () => ({ conversations: await ctx.services.chat.eraseAll() }),
-      // Lists of repeaters a person brought in, and the entries they added or changed themselves.
-      async repeaters() {
-        const erased = await ctx.services.repeaters.eraseAll();
-        return { repeaters: erased.repeaters, repeaterLists: erased.lists };
-      },
       // Passages marked on pages of reference archives, with their notes. (Those in documents went with the documents.)
       "highlights.reference"() {
         ctx.services.highlights.reference.eraseAll();

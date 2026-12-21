@@ -212,6 +212,18 @@ export async function registerRepeaters(app: FastifyInstance, ctx: AppContext): 
     fetcher: createRepeaterFetchClient(http, { userAgent: USER_AGENT }),
   });
   ctx.services.repeaters = service;
+  // Lists of repeaters a person brought in, and the entries they added or changed themselves: all go with "erase everything".
+  ctx.personal.register({
+    key: "repeaters",
+    count() {
+      const kept = service.count();
+      return { repeaters: kept.repeaters, repeaterLists: kept.lists };
+    },
+    async eraseAll() {
+      const erased = await service.eraseAll();
+      return { repeaters: erased.repeaters, repeaterLists: erased.lists };
+    },
+  });
 
   // Found with everything else: by callsign, town or frequency.
   ctx.services.search.addSource({
