@@ -9,16 +9,9 @@
  */
 import { isBoolean, useStoredFlag } from "@/lib/device-storage";
 import "./maps.css";
-import {
-  ACTIVE_DOWNLOAD_STATES,
-  haversineMeters,
-  homeLabel,
-  type MarkerDto,
-  type NearestKind,
-  type TrackWithGeometryDto,
-} from "@outpost/shared";
-import { CircleAlert, FileUp, Layers, PanelLeftOpen, Radar, Route as RouteIcon } from "lucide-react";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ACTIVE_DOWNLOAD_STATES, homeLabel, type MarkerDto, type NearestKind, type TrackWithGeometryDto } from "@outpost/shared";
+import { CircleAlert, FileUp, Layers, PanelLeftOpen, Radar } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Notice } from "@/components/page";
@@ -52,21 +45,15 @@ import { CentreMark } from "./centre-mark";
 import { useDeleteMarker, useMapOverview, useMapSources, useMarkers, useSaveMarker, useSaveRoute, useTracks } from "./data";
 import { DirectionsPanel } from "./directions/directions-panel";
 import { DirectionsPicker } from "./directions/picker";
-import { DirectionsBar } from "./directions/route-bar";
-import { DirectionsSheet } from "./directions/route-sheet";
 import { useShownLines } from "./directions/shown-line";
 import { useDirections } from "./directions/use-directions";
 import { directionsBounds, whereIAmState } from "./directions/words";
-import { DrawBar, DrawSheet } from "./draw/draw-task";
 import { drawingWasLeft, useDraw } from "./draw/use-draw";
-import { FindLayersBar, FindLayersSheet } from "./find-layers/find-layers-task";
 import { useFindInLayers } from "./find-layers/use-find-in-layers";
-import { FindRoutePanel } from "./find-route/find-route-panel";
 import { anyFoundRoute, ROUTE_CREDIT } from "./find-route/source-credit";
 import { useGreyLine } from "./grey-line/grey-line";
 import { setNightShading, useGeolocation, useIsDesktop, useMapTheme, useSheetAtSide, useStoredState } from "./hooks";
 import { useSatellite } from "./imagery/use-satellite";
-import { KeepBar, KeepSheet } from "./keep/keep-task";
 import { useKeepMap } from "./keep/use-keep-map";
 import { contoursSupported } from "./lib/contours";
 import { formatPosition, isReadoutFormat, type ReadoutFormat } from "./lib/coords";
@@ -86,23 +73,22 @@ import { STORAGE_KEYS } from "./lib/view";
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
 import type { MapEngine } from "./map/engine";
 import { locationData } from "./map/overlays";
-import { handCardOf, type Pin, PrintTool, restingCardOf } from "./map-cards";
+import { handCardOf, type Pin, restingCardOf } from "./map-cards";
 import { ContextMenu, mapTools, type Tool } from "./map-chrome";
 import { creditsFor, MapFooter } from "./map-footer";
 import { type ClearSpace, MapFurniture } from "./map-furniture";
-import { MeasureBar, MeasureSheet } from "./measure/measure-task";
+import { PhoneTasks } from "./map-tasks";
 import { useMeasure } from "./measure/use-measure";
 import { isNearestKind, NearestDialog } from "./nearest/nearest";
 import { ImportMapFilesDialog } from "./panels/import-map-files";
 import type { OfflineIntent } from "./panels/offline";
 import type { PlaceDraft } from "./panels/places";
 import { SunGlance } from "./panels/sun-glance";
-import { PlaceBar, type PlaceInHand, PlaceLeaveGuard, PlaceQuestion, PlaceSheet } from "./place/place-task";
+import { PlaceLeaveGuard, PlaceQuestion } from "./place/place-task";
 import { usePlaceTask } from "./place/use-place-task";
 import { locatorOf } from "./radio/locator";
 import { usePointRange } from "./radio/point-range";
 import { SightPanel } from "./radio/sight-panel";
-import { SightBar, SightSheet } from "./radio/sight-task";
 import { useLocatorGrid } from "./radio/use-locator-grid";
 import { useSight } from "./radio/use-sight";
 import { useReach } from "./reach/reach-tool";
@@ -111,8 +97,7 @@ import { useResection } from "./resection/resection-card";
 import { addRoadsLink } from "./road-route/route-needs";
 import { pointName } from "./road-route/words";
 import { SearchBox } from "./search-box";
-import { DesktopPanel, type Detent, MobileSheet, PANEL_TABS, PEEK_HEIGHT } from "./side-panel";
-import { TaskFrameProvider } from "./task/frame";
+import { DesktopPanel, type Detent, PANEL_TABS, PEEK_HEIGHT } from "./side-panel";
 import { useRemovedElsewhere } from "./task/removed-elsewhere";
 import { phoneTaskOf, pressMovesCross } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
@@ -1032,19 +1017,6 @@ export default function MapsPage() {
       </Notice>
     ) : undefined;
 
-  /** On a phone, the place in hand for its task (place/place-task.tsx). */
-  const placeInHand: PlaceInHand = {
-    adding: tool === "add-place",
-    ...{ draft, saved: savedDraft, saving: saveMarker.isPending, deleting: deleteMarker.isPending, format },
-    setDraft: (next) => setDraft(next),
-    moving:
-      moving && movingMarker
-        ? { name: movingMarker.name, movedMeters: haversineMeters(movingMarker.lat, movingMarker.lon, moving.lat, moving.lon) }
-        : null,
-    onUseCentre: () => engine && startPlace(engine.getCenter()),
-    ...{ onLeave: leaveTool, onClose: phone.closePlaceForm, onSave: saveDraft, onSaveMove: saveMove, onCancelMove: cancelMove },
-    onDelete: () => draft?.id && deleteMarker.mutate(draft.id, { onSuccess: () => setDraft(null) }),
-  };
   /** Whether the task in hand on a phone puts a point where the cross is. */
   const taskCross =
     phoneTask === "directions"
@@ -1298,112 +1270,19 @@ export default function MapsPage() {
           </div>
         ) : null}
 
-        {phoneDirections ? (
-          <TaskFrameProvider value={taskFrame}>
-            <DirectionsBar directions={directions} />
-            <DirectionsSheet directions={directions} {...routeHelp} />
-          </TaskFrameProvider>
-        ) : phoneTask === "find-route" ? (
-          <TaskFrameProvider value={taskFrame}>
-            <FindRoutePanel
-              phone
-              engine={engine}
-              terrain={terrainBounds}
-              onClose={() => setFinding(false)}
-              onPreview={setRoutePreview}
-              onAdded={(track) => {
-                setFinding(false);
-                openTrack(track, false);
-              }}
-            />
-          </TaskFrameProvider>
-        ) : phoneTask === "keep" ? (
-          <TaskFrameProvider value={taskFrame}>
-            <KeepBar keep={keepMap} onClose={keepMap.stop} />
-            <KeepSheet
-              keep={keepMap}
-              centre={keepMap.centre}
-              onDraw={() => {
-                keepMap.stop();
-                browse.setDrawingArea(true);
-              }}
-              onImport={() => navigate("/maps/data?import=1")}
-            />
-          </TaskFrameProvider>
-        ) : phoneTask === "find-layers" ? (
-          <TaskFrameProvider value={taskFrame}>
-            <FindLayersBar
-              find={findLayers}
-              installed={reference.installed}
-              colours={reference.colours}
-              near={directionsHome ? { lat: directionsHome.lat, lon: directionsHome.lon } : findLayers.from}
-              nearHome={Boolean(directionsHome)}
-              onOpen={(hit) =>
-                reference.open(hit.id, hit.layer, hit.lat !== null && hit.lon !== null ? { lat: hit.lat, lon: hit.lon } : null)
-              }
-              onClose={() => {
-                reference.close();
-                findLayers.stop();
-              }}
-            />
-            <FindLayersSheet
-              card={reference.card}
-              held={reference.installed.length > 0}
-              ready={reference.summaryReady}
-              nearHome={Boolean(directionsHome)}
-            />
-          </TaskFrameProvider>
-        ) : phoneTask === "place" ? (
-          <TaskFrameProvider value={taskFrame}>
-            <PlaceBar place={placeInHand} task={placeTask} formId="place-task-form" />
-            <PlaceSheet place={placeInHand} task={placeTask} formId="place-task-form" />
-          </TaskFrameProvider>
-        ) : phoneTask === "draw" ? (
-          <TaskFrameProvider value={taskFrame}>
-            <DrawBar drawing={drawing} />
-            <DrawSheet drawing={drawing} engine={engine} terrain={terrainBounds} />
-          </TaskFrameProvider>
-        ) : phoneTask === "print" ? (
-          <TaskFrameProvider value={taskFrame}>
-            <Suspense fallback={null}>
-              {engine ? <PrintTool engine={engine} style={styleInput} format={format} onClose={leaveTool} phone /> : null}
-            </Suspense>
-          </TaskFrameProvider>
-        ) : phoneTask === "sight" ? (
-          <TaskFrameProvider value={taskFrame}>
-            <SightBar sight={sight} onClose={leaveTool} />
-            <SightSheet sight={sight} engine={engine} onOpenOffline={sightOffline} />
-          </TaskFrameProvider>
-        ) : phoneTask === "measure" ? (
-          <TaskFrameProvider value={taskFrame}>
-            <MeasureBar measure={measure} onClose={leaveTool} />
-            <MeasureSheet measure={measure} onSaveAsRoute={() => startDrawing(measure.points)} onSight={sightFromMeasure} />
-          </TaskFrameProvider>
-        ) : !isDesktop ? (
-          <MobileSheet
-            detent={detent}
-            onDetentChange={setDetent}
-            onPeekHeight={setPeekHeight}
-            hidden={docked}
-            action={
-              // Directions under the thumb whenever the tabs are the sheet's first line: the reason most people open a map.
-              tool === "browse" && !formInSheet ? (
-                <span className="flex min-w-0 flex-wrap justify-end gap-2">
-                  {/* The nearest hospital, pharmacy, shelter, water or fuel, without switching a layer on. */}
-                  <Button size="sm" onClick={() => setNearestOpen(true)}>
-                    <Radar aria-hidden /> Nearest
-                  </Button>
-                  <Button variant="primary" size="sm" onClick={() => directions.start({ here: hereNow() })}>
-                    <RouteIcon aria-hidden /> Directions
-                  </Button>
-                </span>
-              ) : undefined
-            }
-            first={formInSheet ? "form" : page}
-          >
-            {panelBody}
-          </MobileSheet>
-        ) : null}
+        <PhoneTasks
+          {...{ isDesktop, phoneTask, phoneDirections, taskFrame, engine, format, styleInput, navigate, tool, leaveTool }}
+          {...{ directions, routeHelp, hereNow, terrainBounds, setFinding, setRoutePreview, openTrack, startPlace }}
+          {...{ keepMap, browse, findLayers, reference, directionsHome, placeTask, drawing, sight, sightOffline }}
+          {...{ sightFromMeasure, measure, setNearestOpen }}
+          place={{
+            ...{ draft, setDraft, savedDraft, saveDraft, saveMarker, deleteMarker, moving, movingMarker, saveMove, cancelMove },
+            closePlaceForm: phone.closePlaceForm,
+          }}
+          sheet={{ detent, setDetent, setPeekHeight, docked, formInSheet, page }}
+        >
+          {panelBody}
+        </PhoneTasks>
       </div>
 
       {!isDesktop ? (
