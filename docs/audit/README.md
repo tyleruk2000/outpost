@@ -468,6 +468,22 @@ the detail.
 - **Not started:** AR-4 steps 2-3 (overlay registry; it can start on `use-map-overlays.ts`),
   AR-9, AR-13, PF-9.
 
+- **CQ-1, the rest (21 December).** `MapsPage` is 899 lines (from 1,912), with 9 effects and
+  no dependency-list suppression of its own. Opening things, the address links, engine
+  start-up, tool switching, the layout measurements, what other features put on the map and
+  what the map does for what is in hand are hooks beside the page, each called where its
+  effects stood; the address links are five hooks because other sections' effects stand
+  between them. The cards, the phone's task bars and sheets, the dialogs, the notices, the
+  search bar and footer, and the tool lists are in files of their own, not in
+  `map-chrome.tsx`, which was already 895 lines. **Debt:** the 600-line target is not met.
+  What is left is state declarations and hook wiring that only grouping the state (or a
+  context) would shorten, which is a design change and not a move; some callbacks
+  (`saveDraft`, `chooseResult`, `changeMapStyle`); about 150 lines of JSX. `PhoneTasks` and
+  `handCardOf` each take over 30 inputs. Render counts were never measured.
+- **AR-4 steps 2-3.** Not started. `use-map-things.ts` is now the one place in maps that
+  calls every other feature's on-map hook, and is where the registry should start, with
+  `use-map-overlays.ts`.
+
 ## Bead index
 
 Epic: `outpost-p5g8`. Priority follows the category: High = P1, Medium = P2, Low = P3.
