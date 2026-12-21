@@ -6,7 +6,7 @@
  * It asks the server once a person presses for it (`GET /api/maps/relay`), which reads the two places' viewsheds
  * together; see the server's relay.ts.
  */
-import { isRangeRadioId, RANGE_RADIOS, type ReachSurroundings, type RelayCandidate, type RelayPlan } from "@outpost/shared";
+import { isRangeRadioId, RANGE_RADIOS, type ReachAmong, type RelayCandidate, type RelayPlan } from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -96,7 +96,7 @@ export function RelaySection({
 }) {
   const [relayHeight, setRelayHeight] = useStoredState(RELAY_KEY, isRelayHeight, RELAY_DEFAULT_METERS);
   const [radio, setRadio] = useState("vhf");
-  const [surroundings, setSurroundings] = useState<ReachSurroundings>("open");
+  const [surroundings, setSurroundings] = useState<ReachAmong>("map");
   const radioMode = isRangeRadioId(radio);
   const [order, setOrder] = useState<RelayOrder>("height");
   const [chosen, setChosen] = useState<number | null>(null);
@@ -106,7 +106,7 @@ export function RelaySection({
     aHeight: String(heightA),
     bHeight: String(heightB),
     relay: String(relayHeight),
-    ...(radioMode ? { radio, surroundings } : {}),
+    ...(radioMode ? { radio, ...(surroundings !== "map" ? { surroundings } : {}) } : {}),
   };
   const key = JSON.stringify(question);
   // Asked only when pressed; a new question (another end, another height) waits for the next press.
@@ -158,7 +158,7 @@ export function RelaySection({
         )}
       </Field>
       {radioMode ? (
-        <Field label="Surroundings at the relay">
+        <Field label="Surroundings" hint="From the map counts houses, works and woods where the installed map shows them">
           {(ids) => <Select {...ids} value={surroundings} onChange={setSurroundings} options={[...SURROUNDINGS_CHOICES]} />}
         </Field>
       ) : null}

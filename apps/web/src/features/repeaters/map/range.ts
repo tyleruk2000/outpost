@@ -7,14 +7,14 @@
  * installed terrain; see `radio-range.ts` in the shared package for the sums.
  */
 
-import type { Bbox } from "@outpost/shared";
+import type { Bbox, ClutterKind } from "@outpost/shared";
 import {
   bandName,
   bandOfHz,
   compassWords,
   destinationPoint,
   encodeBits,
-  isReachSurroundings,
+  isReachAmong,
   RANGE_DEFAULT_AERIAL_METERS,
   RANGE_MAX_HEIGHT_METERS,
   RANGE_STATIONS,
@@ -25,12 +25,13 @@ import {
   REACH_MARGIN_STEP_DB,
   REACH_MARGINS_DB,
   REPEATER_END,
+  type ReachAmong,
   type ReachFarEnd,
   type ReachGrid,
-  type ReachSurroundings,
   rangeGrid,
   rangeRadio,
   rangeSampleIndex,
+  reachAmongFrom,
   reachGrid,
   reachMarginDb,
   repeaterReachRadio,
@@ -60,8 +61,8 @@ export interface RangePrefs {
   assumedAerial: number;
   /** A handheld's reach into each repeater on 2 m or 70 cm; false, line of sight only. Other bands are always line of sight. */
   reach: boolean;
-  /** What stands round the handheld, an allowance taken off the reach (`REACH_SURROUNDINGS`); open ground, none. */
-  surroundings: ReachSurroundings;
+  /** Where the reach takes its surroundings from (`REACH_AMONG`): the installed map, or one kind everywhere. */
+  among: ReachAmong;
 }
 
 export const DEFAULT_RANGE_PREFS: RangePrefs = {
@@ -69,7 +70,7 @@ export const DEFAULT_RANGE_PREFS: RangePrefs = {
   station: "handheld",
   assumedAerial: RANGE_DEFAULT_AERIAL_METERS,
   reach: true,
-  surroundings: "open",
+  among: "map",
 };
 
 const isStation = (value: unknown): value is RangeStationId => RANGE_STATIONS.some((station) => station.id === value);
@@ -87,7 +88,7 @@ export function isRangePrefs(value: unknown): value is RangePrefs {
     isStation(prefs.station) &&
     isHeight(prefs.assumedAerial) &&
     typeof prefs.reach === "boolean" &&
-    isReachSurroundings(prefs.surroundings)
+    isReachAmong(prefs.among)
   );
 }
 
@@ -96,16 +97,17 @@ export function isRangePrefs(value: unknown): value is RangePrefs {
  * device (`on`) in place of the repeaters chosen: its station and assumed height are kept,
  * and a range that was on is taken as none chosen, since it was never said for which. The
  * second had no choice of reach: it is kept whole, and opens as the reach, line of sight
- * alone having been found far too strict. Any without surroundings opens on open ground, as
- * every reach was worked out before they could be chosen.
+ * alone having been found far too strict. Before the map could be read the surroundings were
+ * chosen by hand (`surroundings`): houses or a town are kept as chosen, and open ground, which
+ * everyone had who chose nothing, becomes the map's own (`reachAmongFrom`).
  */
 export function migrateRangePrefs(value: unknown): RangePrefs {
   if (isRangePrefs(value)) return value;
-  const old = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const { surroundings: before, ...old } = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   const withReach = {
     ...old,
     reach: typeof old.reach === "boolean" ? old.reach : DEFAULT_RANGE_PREFS.reach,
-    surroundings: isReachSurroundings(old.surroundings) ? old.surroundings : DEFAULT_RANGE_PREFS.surroundings,
+    among: reachAmongFrom(old.among, before),
   };
   if (isRangePrefs(withReach)) return withReach;
   return {
@@ -113,37 +115,63 @@ export function migrateRangePrefs(value: unknown): RangePrefs {
     station: isStation(old.station) ? old.station : DEFAULT_RANGE_PREFS.station,
     assumedAerial: isHeight(old.assumedAerial) ? old.assumedAerial : DEFAULT_RANGE_PREFS.assumedAerial,
     reach: withReach.reach,
-    surroundings: withReach.surroundings,
+    among: withReach.among,
   };
 }
 
-/** The choices of what stands round the other radio, as the card offers them. */
-export const SURROUNDINGS_CHOICES: ReadonlyArray<{ value: ReachSurroundings; label: string; words: string }> = [
+/** Where a reach takes its surroundings from, as the cards offer it: the map first, then one kind everywhere. */
+export const SURROUNDINGS_CHOICES: ReadonlyArray<{ value: ReachAmong; label: string; words: string }> = [
+  { value: "map", label: "From the map", words: "what the map shows" },
   { value: "open", label: "Open ground", words: "open ground" },
   { value: "suburban", label: "Houses or trees", words: "houses or trees" },
   { value: "urban", label: "Town", words: "a town's buildings" },
 ];
 
-/** What the surroundings' choice says under it: where the other radio is, and what is allowed for. */
-export const SURROUNDINGS_HINT = "Where the other radio is: buildings and trees round it take some of the signal";
+/** What the choice of surroundings says under it. */
+export const SURROUNDINGS_HINT =
+  "From the map counts houses, works and woods where the installed map shows them. The others take one kind of ground everywhere";
 
-/**
- * The allowance for what stands round the other radio, in a few words ("Allows 11 dB for houses or trees round the
- * other radio (ITU-R P.2108)"), or null on open ground or where nothing is allowed (the other radio above them).
- */
-export function surroundingsWords(
-  surroundings: ReachSurroundings | undefined,
-  clutterDb: number | undefined,
-  round = "the other radio",
-): string | null {
-  if (!surroundings || surroundings === "open" || clutterDb === undefined || Math.round(clutterDb) <= 0) return null;
-  const choice = SURROUNDINGS_CHOICES.find((each) => each.value === surroundings)!;
-  return `Allows ${Math.round(clutterDb)} dB for ${choice.words} round ${round} (ITU-R P.2108)`;
+/** What an aerial stands among, as the answer names it (`SightRangeReach.aerialIn`). */
+const AMONG_WORDS: Readonly<Record<ClutterKind, string>> = {
+  open: "open ground",
+  suburban: "houses",
+  urban: "a town's buildings",
+  trees: "trees",
+};
+
+/** A choice made by hand, in a sentence without its full stop. */
+function handWords(surroundings: ReachAmong | undefined): string {
+  return !surroundings || surroundings === "open" || surroundings === "map"
+    ? "Worked out over open ground everywhere, as chosen: buildings and trees are not counted"
+    : `Worked out with ${SURROUNDINGS_CHOICES.find((each) => each.value === surroundings)!.words} everywhere, as chosen`;
 }
 
-/** The same for an answer's reach: what it says it allowed. */
-export const reachSurroundingsWords = (reach: SightRange["reach"], round?: string): string | null =>
-  reach ? surroundingsWords(reach.surroundings, reach.clutterDb, round) : null;
+/**
+ * Where a reach's surroundings came from, in a sentence without its full stop, as the answer says it
+ * (`SightRangeReach.clutter`): the installed map (and what the aerial itself stands among, `aerial` naming whose it
+ * is), a choice by hand, or nothing, where no map was held (no map installed, or worked out on a phone away from its
+ * Outpost). Null for an answer that does not say, kept from before the map could be read.
+ */
+export function reachSurroundingsWords(reach: SightRange["reach"], aerial = "your aerial"): string | null {
+  if (!reach?.clutter) return null;
+  if (reach.clutter === "hand") return handWords(reach.surroundings);
+  if (reach.clutter === "none") return "No map is held for here, so buildings and trees are not counted: among them it reaches less far";
+  const here = reach.aerialIn && reach.aerialIn !== "open" ? `; ${aerial} is among ${AMONG_WORDS[reach.aerialIn]}` : "";
+  return `Buildings and woods are counted where the installed map shows them${here}`;
+}
+
+/** The same before the answer is known, from the choice: what was chosen by hand, or nothing yet for the map's own. */
+export const chosenSurroundingsWords = (among: ReachAmong): string | null => (among === "map" ? null : handWords(among));
+
+/**
+ * What the shading of a reach promises, in a sentence without its full stop: the share of places it should work at
+ * (`SightRangeReach.places`). Null for an answer that does not say, kept from before: that was the middle case, about
+ * half of places.
+ */
+export function reachPromiseWords(reach: SightRange["reach"]): string | null {
+  if (!reach?.places) return null;
+  return `Shaded where it should get through at about ${Math.round(reach.places * 10)} places in 10; at the others a few steps may find it`;
+}
 
 /**
  * The handheld whose reach into this repeater is shown, by the band of its output (`repeaterReachRadio`: 2 m and 70 cm),
@@ -236,9 +264,9 @@ export function typicalOf(range: SightRange): number | null {
 /** What "typical" means, in one line under the answer. */
 export const TYPICAL_MEANS =
   "Typical is the middle of the furthest ground in sight over all 720 directions: half reach further, half not as far.";
-/** What "typical" means for a radio's reach. */
+/** What the usual reach of a radio means: `SightRangeReach.typicalMeters`. */
 export const TYPICAL_REACH_MEANS =
-  "Typical is the middle of the furthest reach over all 720 directions: half reach further, half not as far.";
+  "The usual reach is how far out at least half of all directions are still within reach. The furthest is one direction, often a single hilltop.";
 
 /**
  * A radio's assumed figures in one plain line: "145 MHz, 5 W, its own short aerial; the same kind of set at both ends",
@@ -246,8 +274,9 @@ export const TYPICAL_REACH_MEANS =
  */
 export function radioAssumptions(radio: RangeRadio, far?: ReachFarEnd): string {
   if (far === "repeater")
-    return `${formatNumber(radio.frequencyMHz)} MHz, ${radio.about}; at the repeater, an aerial a little better than a handheld's (${formatNumber(REPEATER_END.gainDbi)} dBi)`;
-  return `${formatNumber(radio.frequencyMHz)} MHz, ${radio.about}; the same kind of set at both ends`;
+    return `${formatNumber(radio.frequencyMHz)} MHz, ${radio.about}; at the repeater, an aerial a little better than a handheld's (${formatNumber(REPEATER_END.gainDbi)} dBi), clear of the roofs from ${formatNumber(REPEATER_END.clearFromMeters)} m up`;
+  // CB is the roughest of them: its short aerial's loss and the band's noise are the least well known.
+  return `${formatNumber(radio.frequencyMHz)} MHz, ${radio.about}; the same kind of set at both ends${radio.id === "cb" ? ". The roughest of these estimates" : ""}`;
 }
 
 /** Whether a range's reach is a handheld's into a repeater (`far=repeater`), not a set's to one of its own kind. */
@@ -275,6 +304,11 @@ export interface RangeReading {
   furthest: string | null;
   /** What typical means, in one line; null when `furthest` is. */
   typicalMeans: string | null;
+  /**
+   * For a radio's reach: what the shading promises (about 9 places in 10) and where the surroundings came from (the
+   * installed map, a choice by hand, or nowhere), said beside the answer. Null for line of sight.
+   */
+  promise: string | null;
   /** The answer in a few words, for the card folded to one line. */
   short: string;
   /** What the shading rests on, when that is less than the terrain all round: one short sentence, said beside the answer. */
@@ -291,6 +325,20 @@ export interface RangeReading {
  */
 export const RANGE_ACCURACY =
   "How close it is: over the terrain held, the share of ground in sight is within about 1.5 percentage points of a careful reading, and errs on the generous side; the edge of the shading is good to a sample or two. Trees and buildings are not in the terrain, so expect less in practice, often much less in a town or a wood.";
+
+/**
+ * What a radio's reach is an estimate from and what its shading promises, said in both range cards behind "What this
+ * is, and is not".
+ */
+export const REACH_ESTIMATE =
+  "It is an estimate, not a measurement: from the radio's usual figures, the terrain, and the houses, works and woods the installed map shows. The shading is where it should get through at about 9 places in 10. A signal varies from one spot to the next by more than any map knows, so about one place in ten inside the shading will be worse, and some places outside it will work. Being indoors or in a car, a poor aerial, or the radio worn on a belt take more away.";
+
+/**
+ * How far to trust a radio's reach, said in both range cards. From the comparison with published measurements
+ * (`radio-reach-validation.test.ts` in the shared package; docs/radio.md, "How close the reach is").
+ */
+export const REACH_ACCURACY =
+  "How close it is: nobody has yet measured signals against it. Against published measurements over flat ground it is within about 8 dB between two handhelds among buildings out to 2 km, and from a mast of 100 m or more out to 20 km; 8 dB is most of one step of strength. Further across unbroken town it loses too little, by up to 10 dB at 3 km between handhelds and up to 18 dB from a low mast at 20 km, so the far edge in a town is more likely too generous than too mean. The line of sight under it is checked against a careful reading of the same terrain.";
 
 /**
  * `where` says where the aerial is, for the one sentence that names it: a repeater, or a point chosen on the map
@@ -311,6 +359,7 @@ function readSight(range: SightRange, where: "repeater" | "here"): RangeReading 
       title: `Without terrain: the smooth-Earth radio horizon, about ${formatReach(horizon)}.`,
       furthest: null,
       typicalMeans: null,
+      promise: null,
       short: `No terrain: about ${formatKm(horizon)}`,
       note: "No terrain is held here, so it is a plain circle.",
       sentences: [
@@ -360,6 +409,7 @@ function readSight(range: SightRange, where: "repeater" | "here"): RangeReading 
     title,
     furthest,
     typicalMeans: far && typical > 0 ? TYPICAL_MEANS : null,
+    promise: null,
     short: [
       nearWords ? `${nearWords.charAt(0).toUpperCase()}${nearWords.slice(1)}` : null,
       nearWords ? farWords : `In sight: ${farWords}`,
@@ -400,9 +450,13 @@ function readReach(range: SightRange, radio: RangeRadio, where: "repeater" | "he
   const furthest = !far
     ? null
     : typical > 0
-      ? `Typical range about ${formatKm(typical)}; ${farWordsLong}.`
+      ? `Usually reaches about ${formatKm(typical)}; ${farWordsLong}.`
       : `In most directions nothing is within reach; ${farWordsLong}.`;
 
+  // What the shading promises and where the surroundings came from: how to read all the rest.
+  const promise = [reachPromiseWords(range.reach), reachSurroundingsWords(range.reach, into ? "the repeater's aerial" : "your aerial")]
+    .flatMap((words) => (words ? [`${words}.`] : []))
+    .join(" ");
   const sentences: string[] = [];
   const reaches = into ? `a ${radio.name} still gets into the repeater` : `the ${radio.name} still reaches`;
   const cut = range.bearings.filter((bearing) => bearing.limit === "terrain").length;
@@ -419,13 +473,14 @@ function readReach(range: SightRange, radio: RangeRadio, where: "repeater" | "he
   const partial = range.coverage === "partial";
   const nearWords = near === null ? null : `${formatShare(near)} in reach within 10 km`;
   const farWords = far
-    ? `${typical > 0 ? `typical ${formatKm(typical)}, ` : ""}furthest ${formatKm(far.meters)} ${compassWords(far.bearingDeg)}`
+    ? `${typical > 0 ? `usually ${formatKm(typical)}, ` : ""}furthest ${formatKm(far.meters)} ${compassWords(far.bearingDeg)}`
     : "nothing further in reach";
   return {
     ...sight,
     title,
     furthest,
     typicalMeans: far && typical > 0 ? TYPICAL_REACH_MEANS : null,
+    promise: promise || null,
     short: [`${radio.name}: ${nearWords ?? farWords}`, nearWords ? farWords : null, partial ? "terrain partial" : null]
       .filter(Boolean)
       .join(", "),
@@ -551,7 +606,7 @@ export function rangeData(range: SightRange | undefined, name = ""): FeatureColl
     const bottom = destinationPoint(range.at, 180, typical);
     features.push({
       type: "Feature",
-      properties: { kind: "typical-label", name, label: `Typical ${formatKm(typical)}` },
+      properties: { kind: "typical-label", name, label: `${reachViews.has(range) ? "Usual reach" : "Typical"} ${formatKm(typical)}` },
       geometry: { type: "Point", coordinates: [bottom.lon, bottom.lat] },
     });
   }

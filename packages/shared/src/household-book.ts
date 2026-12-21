@@ -17,7 +17,7 @@
  */
 
 import type { HouseholdWrite } from "./households.ts";
-import type { ReachSurroundings } from "./radio-reach.ts";
+import type { ReachAmong, ReachSurroundings } from "./radio-reach.ts";
 import { toblerKmh, WALK_PACES, type WalkPaceId } from "./walk-reach.ts";
 import type { ClimateMonth } from "./weather.ts";
 
@@ -209,10 +209,11 @@ export interface BookAnswers {
    */
   repeaterMapMost: RepeaterMapChoice | null;
   /**
-   * What stands round the handheld for the repeaters' reach on 2 m and 70 cm (`REACH_SURROUNDINGS`), as the Maps
-   * screen offers it: an allowance for houses or trees, or a town, taken off the reach. Open ground allows nothing.
+   * Where the repeaters' reach on 2 m and 70 cm takes its surroundings from (`REACH_AMONG`), as the Maps screen
+   * offers it: the installed map, place by place, or open ground, houses or a town everywhere. (Books kept before the
+   * map could be read held `repeaterSurroundings`: houses or a town are kept, open ground becomes the map.)
    */
-  repeaterSurroundings: ReachSurroundings;
+  repeaterAmong: ReachAmong;
 }
 
 /** How many repeaters each map may be limited to (`repeaterMapMost`): the nearest 4, 3 or 2. Any other number is not taken. */
@@ -240,7 +241,7 @@ export const DEFAULT_BOOK_ANSWERS: BookAnswers = {
   radioPlanChoice: "all",
   radioPlanIds: [],
   repeaterMapMost: null,
-  repeaterSurroundings: "open",
+  repeaterAmong: "map",
 };
 
 /** The plans that go in the book, by the answers: all of them, or those chosen that still exist. */
@@ -306,7 +307,13 @@ export type BookSource = (typeof BOOK_SOURCES)[number]["id"];
 export const BOOK_SOURCE_IDS = BOOK_SOURCES.map((source) => source.id) as [BookSource, ...BookSource[]];
 
 /** `PUT /api/household-book`. */
-export type BookInput = BookAnswers & HouseholdWrite & { baseAnswersAt?: number | null };
+export type BookInput = Omit<BookAnswers, "repeaterAmong"> &
+  HouseholdWrite & {
+    baseAnswersAt?: number | null;
+    /** Left out by a page loaded before the map could be read, which sends `repeaterSurroundings` in its place. */
+    repeaterAmong?: ReachAmong;
+    repeaterSurroundings?: ReachSurroundings;
+  };
 
 /** The record of the last book made. */
 export interface BookMade {

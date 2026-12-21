@@ -11,9 +11,14 @@
  * fine as its step, and the last from tiles as fine as the band before it where the terrain
  * has them (`RANGE_FAR_READ_METERS`). Checked against GDAL's gdal_viewshed and a reading every 5 m over the
  * finest terrain on real ground (docs/radio.md, "How accurate it is").
+ *
+ * With something to read it from (`ClutterSampler`: the server's installed map), what stands on the ground at every
+ * sample is read beside its height, band by band, for a radio's reach (`radio-reach.ts`); a phone has no such map
+ * kept, and its reach is over open ground unless surroundings are chosen by hand.
  */
 import type { RoutePoint } from "./maps.ts";
 import { EARTH_RADIUS_METERS, RADIO_EARTH_FACTOR } from "./radio.ts";
+import { CLUTTER_OPEN, type ClutterSampler } from "./radio-clutter.ts";
 import {
   encodeBits,
   RANGE_BANDS,
@@ -30,11 +35,14 @@ import {
 import {
   type RadioReachOf,
   type RangeRadioId,
+  REPEATER_END,
+  type ReachClutter,
   type ReachEnds,
   type ReachFarEnd,
-  type ReachSurroundings,
+  type ReachSaid,
   radioReachOf,
   reachEndsOf,
+  SURROUNDINGS_CLUTTER,
   sightRangeReach,
 } from "./radio-reach.ts";
 import type { ElevationSampler, StopSignal } from "./terrain-sampler.ts";
@@ -100,7 +108,7 @@ export function positionsAlong(at: RoutePoint, bearings: number, distances: Floa
  *
  * With a radio named, `reach` is where that radio would still reach as well (`radioReachOf`): worked out beside the
  * line of sight, which is the same with or without it; with `far`, where it would get into what `far` names; with
- * `surroundings`, less the allowance for what stands round the station.
+ * `clutter`, over what stands on the ground.
  */
 export function viewshedOf(input: {
   groundMeters: number;
@@ -112,7 +120,7 @@ export function viewshedOf(input: {
   earthFactor?: number;
   radio?: RangeRadioId;
   far?: ReachFarEnd;
-  surroundings?: ReachSurroundings;
+  clutter?: ReachClutter | null;
 }): { bits: Uint8Array; bearings: SightRangeBearing[]; shares: SightRange["shares"]; hiddenShare: number; reach?: RadioReachOf } {
   const { distances, heights, bearings: count } = input;
   const samples = distances.length;
@@ -179,7 +187,7 @@ export function viewshedOf(input: {
     bearings: answer,
     shares: within.map((share) => ({ withinMeters: share.meters, share: share.known > 0 ? round(share.seen / share.known, 3) : null })),
     hiddenShare: inside > 0 ? round(hidden / inside, 3) : 0,
-    ...(input.radio ? { reach: radioReachOf({ ...input, radio: input.radio, ...reachEndsOf(input) }) } : {}),
+    ...(input.radio ? { reach: radioReachOf({ ...input, radio: input.radio }) } : {}),
   };
 }
 
@@ -200,6 +208,11 @@ export interface RangeGround {
   filled: number;
   /** How fine the terrain read so far is, as in `SightRange.terrain`; null where none was. */
   terrain: SightRange["terrain"];
+  /**
+   * What stands on the ground at every sample read so far (`CLUTTER_KINDS`, by code), laid out as `heights`, and at the
+   * aerial; null where no land use is held (no map installed, or a phone working from what it kept).
+   */
+  clutter?: ReachClutter | null;
 }
 
 /** Each band as it is read: how many of the bands are done, and the ground read so far. */
@@ -231,7 +244,7 @@ export async function readRangeGround(
   sampler: ElevationSampler,
   terrain: { maxzoom: number } | null,
   at: RoutePoint,
-  options: { signal?: StopSignal; onBand?: (read: RangeBandRead) => void } = {},
+  options: { signal?: StopSignal; onBand?: (read: RangeBandRead) => void; clutter?: ClutterSampler | null } = {},
 ): Promise<RangeGround | null> {
   const { signal, onBand } = options;
   signal?.throwIfAborted();
@@ -242,6 +255,13 @@ export async function readRangeGround(
   const distances = Float64Array.from(rangeDistances());
   const samples = distances.length;
   const heights = new Float32Array(RANGE_BEARINGS * samples);
+  // What stands on the ground, read beside the heights: only where the map holds the aerial's own place. Ground further
+  // out that the map does not reach is left as open.
+  let clutter: ReachClutter | null = null;
+  if (options.clutter) {
+    const here = await options.clutter.sampleGrid(Float64Array.of(at.lon), Float64Array.of(at.lat), RANGE_BANDS[0]!.stepMeters, signal);
+    if (here) clutter = { codes: new Uint8Array(RANGE_BEARINGS * samples), aerial: here[0] ?? CLUTTER_OPEN };
+  }
   let finest = Number.POSITIVE_INFINITY;
   let coarsest = 0;
   let from = 0;
@@ -255,6 +275,7 @@ export async function readRangeGround(
       coarsest > 0
         ? { finestCellMeters: round(finest, 1), coarsestCellMeters: round(coarsest, 1), installedMaxZoom: terrain.maxzoom }
         : null,
+    clutter,
   });
   for (const [index, band] of RANGE_BANDS.entries()) {
     signal?.throwIfAborted();
@@ -267,6 +288,11 @@ export async function readRangeGround(
     const read = await sampler.sampleGrid(lons, lats, Math.min(band.stepMeters, RANGE_FAR_READ_METERS) * 2, signal);
     const width = to - from;
     for (let b = 0; b < RANGE_BEARINGS; b += 1) heights.set(read.heights.subarray(b * width, (b + 1) * width), b * samples + from);
+    if (clutter && options.clutter) {
+      const kinds = await options.clutter.sampleGrid(lons, lats, band.stepMeters, signal);
+      if (kinds)
+        for (let b = 0; b < RANGE_BEARINGS; b += 1) clutter.codes.set(kinds.subarray(b * width, (b + 1) * width), b * samples + from);
+    }
     if (read.finestCellMeters !== null) finest = Math.min(finest, read.finestCellMeters);
     if (read.coarsestCellMeters !== null) coarsest = Math.max(coarsest, read.coarsestCellMeters);
     from = to;
@@ -280,8 +306,9 @@ export async function readRangeGround(
  * terrain, the smooth-Earth horizon. Over ground read only part of the way out (`filled` short of every sample) it is
  * the range out to there: the same answer for that ground as the whole would give, since each bearing is worked
  * outward, with `maxMeters` and `bands` saying how far it goes. With a radio named the answer has its `reach` too, and
- * with `ends` as well (only with a radio) that reach is into what `ends.far` names (`REACH_FAR_ENDS`), less the
- * allowance for what stands round the station (`ends.surroundings`); open ground is as if none were given.
+ * with `ends` as well (only with a radio) that reach is into what `ends.far` names (`REACH_FAR_ENDS`), over the
+ * surroundings chosen by hand for the whole map (`ends.surroundings`) or, with none chosen, over what the ground read
+ * holds of the map's land use (`RangeGround.clutter`); with neither, over open ground, and the answer says which.
  */
 export function rangeFromGround(
   ground: RangeGround | null,
@@ -318,16 +345,34 @@ export function rangeFromGround(
         typicalMeters: null,
         hiddenShare: null,
         terrain: null,
-        ...(radio ? { reach: sightRangeReach(radio, null, ends, stationMeters) } : {}),
+        ...(radio ? { reach: sightRangeReach(radio, null, ends) } : {}),
       },
     };
   }
   let { distances, heights } = ground;
+  // What stands on the ground, for a radio: the choice made by hand everywhere, else what was read from the map.
+  let clutter: ReachClutter | null = null;
+  let said: ReachSaid = { clutter: "none" };
+  if (radio && ends.surroundings) {
+    const kind = SURROUNDINGS_CLUTTER[ends.surroundings];
+    clutter = kind === CLUTTER_OPEN ? null : { codes: new Uint8Array(RANGE_BEARINGS * samples).fill(kind), aerial: kind };
+    said = { clutter: "hand", aerialKind: kind };
+  } else if (radio && ground.clutter) {
+    clutter = ground.clutter;
+    said = { clutter: "map", aerialKind: ground.clutter.aerial };
+  }
+  // A repeater's aerial taken as standing clear of what is round it is not said to stand in it.
+  if (ends.far === "repeater" && aerialMeters >= REPEATER_END.clearFromMeters) said = { clutter: said.clutter };
   if (filled < samples) {
     // The near part of every bearing, laid out bearing by bearing as the whole is.
     distances = ground.distances.slice(0, filled);
     heights = new Float32Array(RANGE_BEARINGS * filled);
     for (let b = 0; b < RANGE_BEARINGS; b += 1) heights.set(ground.heights.subarray(b * samples, b * samples + filled), b * filled);
+    if (clutter) {
+      const codes = new Uint8Array(RANGE_BEARINGS * filled);
+      for (let b = 0; b < RANGE_BEARINGS; b += 1) codes.set(clutter.codes.subarray(b * samples, b * samples + filled), b * filled);
+      clutter = { codes, aerial: clutter.aerial };
+    }
   }
   const shed = viewshedOf({
     groundMeters: ground.groundMeters,
@@ -337,7 +382,8 @@ export function rangeFromGround(
     distances,
     heights,
     ...(radio ? { radio } : {}),
-    ...ends,
+    ...(ends.far ? { far: ends.far } : {}),
+    clutter,
   });
   return {
     distances,
@@ -355,7 +401,7 @@ export function rangeFromGround(
       typicalMeters: typicalRangeMeters(shed.bearings),
       hiddenShare: shed.hiddenShare,
       terrain: ground.terrain,
-      ...(radio ? { reach: sightRangeReach(radio, shed.reach ?? null, ends, stationMeters) } : {}),
+      ...(radio ? { reach: sightRangeReach(radio, shed.reach ?? null, ends, said) } : {}),
     },
   };
 }
@@ -366,7 +412,12 @@ export async function computeViewshed(
   at: RoutePoint,
   aerialMeters: number,
   stationMeters: number,
-  options: { signal?: StopSignal; onBand?: (read: RangeBandRead) => void; radio?: RangeRadioId } & ReachEnds = {},
+  options: {
+    signal?: StopSignal;
+    onBand?: (read: RangeBandRead) => void;
+    radio?: RangeRadioId;
+    clutter?: ClutterSampler | null;
+  } & ReachEnds = {},
 ): Promise<Viewshed> {
   return rangeFromGround(await readRangeGround(sampler, terrain, at, options), at, aerialMeters, stationMeters, options.radio, options);
 }

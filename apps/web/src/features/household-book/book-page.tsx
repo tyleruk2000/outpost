@@ -132,7 +132,7 @@ export default function BookPage() {
       const ranges = await gatherRanges(
         groups,
         (done, total) => setWorking(done < total ? `Working out where a handheld reaches each repeater, ${done + 1} of ${total}` : null),
-        answers.repeaterSurroundings,
+        answers.repeaterAmong,
       );
       setWorking("Drawing the repeater maps");
       const drawn = await gatherMaps(groups, { ...(await mapInput()), most: answers.repeaterMapMost }, measureOf(answers.paper)).catch(

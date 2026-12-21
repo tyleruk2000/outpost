@@ -96,7 +96,10 @@ function readValue(reader: Reader): string | number | boolean {
 }
 
 function packed(reader: Reader): number[] {
-  const inner = reader.sub();
+  return unpacked(reader.sub());
+}
+
+function unpacked(inner: Reader): number[] {
   const values: number[] = [];
   while (!inner.done) values.push(inner.varint());
   return values;
@@ -129,8 +132,15 @@ function geometryOf(commands: number[]): number[][] {
   return parts;
 }
 
-/** The layers named, from a tile's bytes (already decompressed). Layers not asked for are skipped without reading. */
-export function readVectorTile(bytes: Uint8Array, wanted: ReadonlySet<string>): Map<string, TileLayer> {
+/**
+ * The layers named, from a tile's bytes (already decompressed). Layers not asked for are skipped without reading.
+ * With `keep`, a feature it turns down is left out, and its shape (most of the work of reading a tile) is never read.
+ */
+export function readVectorTile(
+  bytes: Uint8Array,
+  wanted: ReadonlySet<string>,
+  keep?: (properties: TileFeature["properties"], type: number) => boolean,
+): Map<string, TileLayer> {
   const layers = new Map<string, TileLayer>();
   const tile = new Reader(bytes);
   while (!tile.done) {
@@ -159,12 +169,12 @@ export function readVectorTile(bytes: Uint8Array, wanted: ReadonlySet<string>): 
     for (const reader of raw) {
       let type = 0;
       let tags: number[] = [];
-      let commands: number[] = [];
+      let shape: Reader | null = null;
       while (!reader.done) {
         const entry = reader.tag();
         if (entry.field === 2 && entry.wire === 2) tags = packed(reader);
         else if (entry.field === 3 && entry.wire === 0) type = reader.varint();
-        else if (entry.field === 4 && entry.wire === 2) commands = packed(reader);
+        else if (entry.field === 4 && entry.wire === 2) shape = reader.sub();
         else reader.skip(entry.wire);
       }
       const properties: TileFeature["properties"] = {};
@@ -173,7 +183,8 @@ export function readVectorTile(bytes: Uint8Array, wanted: ReadonlySet<string>): 
         const value = values[tags[index + 1]!];
         if (key !== undefined && value !== undefined) properties[key] = value;
       }
-      features.push({ type, properties, parts: geometryOf(commands) });
+      if (keep && !keep(properties, type)) continue;
+      features.push({ type, properties, parts: geometryOf(shape ? unpacked(shape) : []) });
     }
     layers.set(name, { extent, features });
   }

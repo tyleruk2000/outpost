@@ -363,26 +363,41 @@ describe("an estimated radio range on a printed page", () => {
         data(style, "o-range")
           .filter((feature) => feature.properties.kind === kind && feature.properties.name === "Scafell Pike")
           .map((feature) => feature.properties.label);
-      // The rings out to the first beyond the furthest reach, and the typical range of the reach.
+      // The rings out to the first beyond the furthest reach, and the usual reach.
       expect(labels("ring-label")).toEqual(["10 km", "25 km", "50 km"]);
-      expect(labels("typical-label")).toEqual(["Typical 12 km"]);
+      expect(labels("typical-label")).toEqual(["Usual reach 12 km"]);
       expect(notes.filter((note) => note.startsWith("Estimated radio range: line of sight only"))).toHaveLength(1);
       const reach = notes.find((note) => note.startsWith("Estimated radio range of a 70 cm handheld:"));
       expect(reach).toMatch(
         /Shaded by strength from violet, weak \(may be scratchy; a few steps can lose it\), through blue and cyan to green, good, and yellow, orange and red, strong; clear ground is out of reach\./,
       );
-      expect(reach).toMatch(/an estimate over bare ground from the radio's usual figures/);
+      expect(reach).toMatch(/an estimate from the radio's usual figures/);
+      expect(reach).toMatch(/The dashed circle is the usual reach, how far out at least half of all directions are still within reach/);
       // With only the reach on the map, nothing is said of line of sight.
       setRangesShown([{ range: shown, name: "Scafell Pike" }]);
       expect(printStyle(context(), nothing, PRINT_OVERLAYS, base).notes.some((note) => note.includes("line of sight only"))).toBe(false);
       expect(radio.unavailable!(context())).toBeUndefined();
-      // Open ground says nothing of surroundings; a reach with an allowance for them says it once.
-      expect(printStyle(context(), nothing, PRINT_OVERLAYS, base).notes.some((note) => note.includes("ITU-R P.2108"))).toBe(false);
-      const town = drawnRange({ ...answer, reach: { ...answer.reach!, surroundings: "urban", clutterDb: 19.4 } });
-      setRangesShown([{ range: town, name: "Scafell Pike" }]);
-      expect(printStyle(context(), nothing, PRINT_OVERLAYS, base).notes.filter((note) => note.includes("ITU-R P.2108"))).toEqual([
-        "Allows 19 dB for a town's buildings round the other radio (ITU-R P.2108).",
+      // What the shading promises and where the surroundings came from, as the answer says, each once.
+      const said = () =>
+        printStyle(context(), nothing, PRINT_OVERLAYS, base).notes.filter(
+          (note) => /9 places in 10|map|as chosen/.test(note) && !note.startsWith("Estimated"),
+        );
+      expect(said()).toEqual([
+        "Shaded where it should get through at about 9 places in 10; at the others a few steps may find it.",
+        "Buildings and woods are counted where the installed map shows them.",
       ]);
+      const town = drawnRange({ ...answer, reach: { ...answer.reach!, clutter: "hand", surroundings: "urban" } });
+      setRangesShown([{ range: town, name: "Scafell Pike" }]);
+      expect(said()).toEqual([
+        "Shaded where it should get through at about 9 places in 10; at the others a few steps may find it.",
+        "Worked out with a town's buildings everywhere, as chosen.",
+      ]);
+      // No map held (none installed, or worked out on a phone away from its Outpost): said, so the page is not read as more.
+      const bare = drawnRange({ ...answer, reach: { ...answer.reach!, clutter: "none" } });
+      setRangesShown([{ range: bare, name: "Scafell Pike" }]);
+      expect(printStyle(context(), nothing, PRINT_OVERLAYS, base).notes).toContain(
+        "No map is held for here, so buildings and trees are not counted: among them it reaches less far.",
+      );
     } finally {
       setRangesShown([]);
     }

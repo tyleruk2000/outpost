@@ -28,7 +28,14 @@
 import type { Bbox, ImageryStyleSource, InstalledRegion, MapSources, MarkerDto, TrackDto, TrackWithGeometryDto } from "@outpost/shared";
 import { rangeRadio } from "@outpost/shared";
 import { heardSnapshot } from "@/features/heard/heard";
-import { isIntoRepeater, isReachDrawn, rangesData, rangesShown, reachSurroundingsWords } from "@/features/repeaters/map/range";
+import {
+  isIntoRepeater,
+  isReachDrawn,
+  rangesData,
+  rangesShown,
+  reachPromiseWords,
+  reachSurroundingsWords,
+} from "@/features/repeaters/map/range";
 import { formatDateTime, plural } from "@/lib/utils";
 import { greyLineData } from "../grey-line/geometry";
 import { greyLineShown, momentText } from "../grey-line/grey-line";
@@ -340,18 +347,23 @@ export const PRINT_OVERLAYS: PrintOverlay[] = [
       if (intoRepeaters.length > 0) {
         const handhelds = [...new Set(intoRepeaters.map(({ range }) => rangeRadio(range.reach!.radio).name))].join(" or ");
         draft.notes.push(
-          `Estimated repeater range: where a ${handhelds} should get into the repeater, over bare ground from a handheld's usual figures, with an aerial a little better than a handheld's at the repeater.${intoRepeaters.length > 1 ? " Where reaches overlap, the colour is the strongest of them." : ""} Shaded by strength from violet, weak (may be scratchy; a few steps can lose it), through blue and cyan to green, good, and yellow, orange and red, strong; clear ground is out of reach. Woods, buildings and a poor aerial take some away. The dashed circle is the typical range, the middle of the furthest reach over every direction; the grey rings give the distance.`,
+          `Estimated repeater range: where a ${handhelds} should get into the repeater, from a handheld's usual figures, with an aerial a little better than a handheld's at the repeater.${intoRepeaters.length > 1 ? " Where reaches overlap, the colour is the strongest of them." : ""} Shaded by strength from violet, weak (may be scratchy; a few steps can lose it), through blue and cyan to green, good, and yellow, orange and red, strong; clear ground is out of reach. Being indoors or in a car and a poor aerial take some away. The dashed circle is the usual reach, how far out at least half of all directions are still within reach; the grey rings give the distance.`,
         );
       }
       for (const name of new Set(
         reaches.filter(({ range }) => !isIntoRepeater(range)).map(({ range }) => rangeRadio(range.reach!.radio).name),
       ))
         draft.notes.push(
-          `Estimated radio range of a ${name}: an estimate over bare ground from the radio's usual figures, with the same kind of set at both ends. Shaded by strength from violet, weak (may be scratchy; a few steps can lose it), through blue and cyan to green, good, and yellow, orange and red, strong; clear ground is out of reach. Woods, buildings and a poor aerial take some away. The dashed circle is the typical range, the middle of the furthest reach over every direction; the grey rings give the distance.`,
+          `Estimated radio range of a ${name}: an estimate from the radio's usual figures, with the same kind of set at both ends. Shaded by strength from violet, weak (may be scratchy; a few steps can lose it), through blue and cyan to green, good, and yellow, orange and red, strong; clear ground is out of reach. Being indoors or in a car and a poor aerial take some away. The dashed circle is the usual reach, how far out at least half of all directions are still within reach; the grey rings give the distance.`,
         );
-      // What was allowed for round the other radio, where it was not open ground: each allowance once.
+      // What the shading promises and where the surroundings came from, as each answer says: each once.
       for (const words of new Set(
-        reaches.flatMap(({ range }) => reachSurroundingsWords(range.reach, isIntoRepeater(range) ? "the handheld" : undefined) ?? []),
+        reaches
+          .flatMap(({ range }) => [
+            reachPromiseWords(range.reach) ?? [],
+            reachSurroundingsWords(range.reach, isIntoRepeater(range) ? "the repeater's aerial" : "the aerial") ?? [],
+          ])
+          .flat(),
       ))
         draft.notes.push(`${words}.`);
     },

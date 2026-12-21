@@ -22,6 +22,7 @@ import {
   isReachDrawn,
   radioAssumptions,
   rangeExtent,
+  reachPromiseWords,
   reachSurroundingsWords,
   typicalOf,
 } from "@/features/repeaters/map/range";
@@ -95,12 +96,16 @@ export function rangeFileDescription({ range, aerialMeters, station }: RangeFile
   if (isReachDrawn(range)) {
     const radio = rangeRadio(range.reach!.radio);
     const share = ground && ground.leftOutShare >= 0.005 ? `, ${Math.round(ground.leftOutShare * 100)}% of the ground within reach` : "";
-    // What was allowed for round the other radio, where it was not open ground.
-    const clutter = reachSurroundingsWords(range.reach, isIntoRepeater(range) ? "the handheld" : undefined);
-    const allowed = clutter ? ` ${clutter}.` : "";
+    // What the reach promises and where its surroundings came from, as the answer says.
+    const allowed = [
+      reachPromiseWords(range.reach),
+      reachSurroundingsWords(range.reach, isIntoRepeater(range) ? "the repeater's aerial" : "the aerial"),
+    ]
+      .map((words) => (words ? ` ${words}.` : ""))
+      .join("");
     if (isIntoRepeater(range))
-      return `Estimated repeater range from Outpost: where a ${radio.name} (${radioAssumptions(radio, "repeater")}) should get into the repeater, for the repeater's aerial ${formatHeight(aerialMeters)} above the ground and the handheld (${station}).${allowed} An estimate over bare ground from a handheld's usual figures, not a promise: woods, buildings and a poor aerial take some away. The ground within reach at weak signal or better is given as shapes, not graded by strength, with holes where it is out of reach, read along ${range.bearingCount} bearings; patches and holes under ${formatSquare(smallest)} are left out${share}, and edges simplified to within ${SEEN_SIMPLIFY_METERS} m. The outline joins the furthest reach on each bearing.`;
-    return `Estimated radio range from Outpost: where a ${radio.name} (${radioAssumptions(radio)}) would reach, for an aerial ${formatHeight(aerialMeters)} above the ground and the other station (${station}).${allowed} An estimate over bare ground from the radio's usual figures, not a promise: woods, buildings and a poor aerial take some away. The ground within reach at weak signal or better is given as shapes, not graded by strength, with holes where it is out of reach, read along ${range.bearingCount} bearings; patches and holes under ${formatSquare(smallest)} are left out${share}, and edges simplified to within ${SEEN_SIMPLIFY_METERS} m. The outline joins the furthest reach on each bearing.`;
+      return `Estimated repeater range from Outpost: where a ${radio.name} (${radioAssumptions(radio, "repeater")}) should get into the repeater, for the repeater's aerial ${formatHeight(aerialMeters)} above the ground and the handheld (${station}).${allowed} An estimate from a handheld's usual figures, not a measurement: being indoors or in a car and a poor aerial take some away. The ground within reach at weak signal or better is given as shapes, not graded by strength, with holes where it is out of reach, read along ${range.bearingCount} bearings; patches and holes under ${formatSquare(smallest)} are left out${share}, and edges simplified to within ${SEEN_SIMPLIFY_METERS} m. The outline joins the furthest reach on each bearing.`;
+    return `Estimated radio range from Outpost: where a ${radio.name} (${radioAssumptions(radio)}) would reach, for an aerial ${formatHeight(aerialMeters)} above the ground and the other station (${station}).${allowed} An estimate from the radio's usual figures, not a measurement: being indoors or in a car and a poor aerial take some away. The ground within reach at weak signal or better is given as shapes, not graded by strength, with holes where it is out of reach, read along ${range.bearingCount} bearings; patches and holes under ${formatSquare(smallest)} are left out${share}, and edges simplified to within ${SEEN_SIMPLIFY_METERS} m. The outline joins the furthest reach on each bearing.`;
   }
   const estimate = `Estimated radio range from Outpost: line of sight only, for an aerial ${formatHeight(aerialMeters)} above the ground and the other station (${station}). An estimate, not a promise.`;
   if (range.coverage === "none" || range.bearingCount === 0)
@@ -108,6 +113,9 @@ export function rangeFileDescription({ range, aerialMeters, station }: RangeFile
   const share = ground && ground.leftOutShare >= 0.005 ? `, ${Math.round(ground.leftOutShare * 100)}% of the ground in sight` : "";
   return `${estimate} The ground in sight is given as shapes, with holes where nearer ground hides it, read along ${range.bearingCount} bearings; patches and holes under ${formatSquare(smallest)} are left out${share}, and edges simplified to within ${SEEN_SIMPLIFY_METERS} m. The outline joins the furthest ground in sight on each bearing.`;
 }
+
+/** What the dashed circle is called in the files: the typical range of line of sight, or a radio's usual reach. */
+const TYPICAL_NAME = (range: SightRange) => (isReachDrawn(range) ? "Usual reach" : "Typical range");
 
 /** What the shaded ground is called in the files: in sight, or within a radio's reach. */
 const GROUND_NAME = (range: SightRange) =>
@@ -164,7 +172,7 @@ export function rangeGpx(input: RangeFileInput, ground = seenGround(input.range)
         ].join("")
       : "",
     track(OUTLINE_NAME(input.range), shapes.outline),
-    shapes.typical ? track(`Typical range, ${formatKm(shapes.typical.meters)}`, shapes.typical.ring) : "",
+    shapes.typical ? track(`${TYPICAL_NAME(input.range)}, ${formatKm(shapes.typical.meters)}`, shapes.typical.ring) : "",
     "</gpx>\n",
   ].join("");
 }
@@ -204,7 +212,7 @@ export function rangeKml(input: RangeFileInput, ground = seenGround(input.range)
     `  <Placemark>\n    <name>${escapeXml(OUTLINE_NAME(input.range))}</name>\n    <styleUrl>#outline</styleUrl>\n`,
     `    <Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>${coordinates(shapes.outline)}</coordinates></LinearRing></outerBoundaryIs></Polygon>\n  </Placemark>\n`,
     shapes.typical
-      ? `  <Placemark>\n    <name>${escapeXml(`Typical range, ${formatKm(shapes.typical.meters)}`)}</name>\n    <LineString><tessellate>1</tessellate><coordinates>${coordinates(shapes.typical.ring)}</coordinates></LineString>\n  </Placemark>\n`
+      ? `  <Placemark>\n    <name>${escapeXml(`${TYPICAL_NAME(input.range)}, ${formatKm(shapes.typical.meters)}`)}</name>\n    <LineString><tessellate>1</tessellate><coordinates>${coordinates(shapes.typical.ring)}</coordinates></LineString>\n  </Placemark>\n`
       : "",
     "</Document>\n</kml>\n",
   ].join("");

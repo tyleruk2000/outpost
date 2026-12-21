@@ -11,7 +11,7 @@
  * With a radio (`radio`), the answer carries its reach as well, and the radio is in the question and its key; with
  * none (line of sight only) both are as they were, so a repeater's range still shares it.
  */
-import type { RangeRadioId, ReachSurroundings, SightRange, SightRangeEvent } from "@outpost/shared";
+import type { RangeRadioId, ReachAmong, SightRange, SightRangeEvent } from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { ApiError, api } from "@/lib/api";
@@ -45,18 +45,18 @@ export function rangeLinesQueryKey(
   aerial: number,
   station: number,
   radio: RangeRadioId | null = null,
-  surroundings: ReachSurroundings = "open",
+  among: ReachAmong = "map",
 ) {
   if (!radio) return ["maps", "sight-range", where, aerial, station] as const;
-  // Open ground is the key it always was; other surroundings after the radio.
-  return surroundings === "open"
+  // Surroundings from the map are the key with none; ones chosen by hand (open ground among them) after the radio.
+  return among === "map"
     ? (["maps", "sight-range", where, aerial, station, radio] as const)
-    : (["maps", "sight-range", where, aerial, station, radio, surroundings] as const);
+    : (["maps", "sight-range", where, aerial, station, radio, among] as const);
 }
 
 /** Reads the lines of one range: each step to `onWork`, and resolves with the whole answer. */
 export async function readRangeLines(
-  query: { at: string; aerial: number; station: number; radio?: RangeRadioId | null; surroundings?: ReachSurroundings },
+  query: { at: string; aerial: number; station: number; radio?: RangeRadioId | null; among?: ReachAmong },
   onWork: (work: RangeWork) => void,
   signal?: AbortSignal,
 ): Promise<SightRange> {
@@ -74,7 +74,7 @@ export async function readRangeLines(
       aerial: String(query.aerial),
       station: String(query.station),
       ...(query.radio ? { radio: query.radio } : {}),
-      ...(query.radio && query.surroundings && query.surroundings !== "open" ? { surroundings: query.surroundings } : {}),
+      ...(query.radio && query.among && query.among !== "map" ? { surroundings: query.among } : {}),
     },
     (line) => {
       // A whole answer on its own line: a server that answers in plain JSON, or a phone's worker out of its reach.
@@ -100,16 +100,16 @@ export function useStreamedSightRange(
   aerial: number,
   station: number,
   radio: RangeRadioId | null = null,
-  surroundings: ReachSurroundings = "open",
+  among: ReachAmong = "map",
 ): StreamedRange {
   const where = at ? `${at.lat.toFixed(5)},${at.lon.toFixed(5)}` : "";
-  const key = rangeLinesQueryKey(where, aerial, station, radio, surroundings);
+  const key = rangeLinesQueryKey(where, aerial, station, radio, among);
   const keyText = key.join("|");
   const [progress, setProgress] = useState<{ key: string; work: RangeWork } | null>(null);
   const query = useQuery({
     queryKey: key,
     queryFn: ({ signal }) =>
-      readRangeLines({ at: where, aerial, station, radio, surroundings }, (work) => setProgress({ key: keyText, work }), signal),
+      readRangeLines({ at: where, aerial, station, radio, among }, (work) => setProgress({ key: keyText, work }), signal),
     enabled: Boolean(at),
     // The answer changes only with the terrain installed, and installing it asks again (the key starts with "maps").
     staleTime: Number.POSITIVE_INFINITY,

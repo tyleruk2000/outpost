@@ -89,7 +89,6 @@ describe("the relay planner", () => {
           bHeight: "1.5",
           relay: "1.5",
           radio: "vhf",
-          surroundings: "open",
         },
         expect.anything(),
       ),

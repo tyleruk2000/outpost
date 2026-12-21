@@ -4,7 +4,8 @@
  */
 import {
   bullingtonLossDb,
-  clutterAllowanceDb,
+  CLUTTER_OPEN,
+  CLUTTER_SUBURBAN,
   decodeReachLevels,
   decodeReachMargins,
   EARTH_RADIUS_METERS,
@@ -18,7 +19,6 @@ import {
   RANGE_RADIOS,
   RANGE_SHARE_WITHIN_METERS,
   type RangeGround,
-  REACH_CLUTTER_METERS,
   REACH_MARGIN_STEP_DB,
   REACH_MARGINS_DB,
   REPEATER_END,
@@ -29,6 +29,7 @@ import {
   rangeFromGround,
   rangeGrid,
   reachBudgetDb,
+  reachBudgets,
   reachGrid,
   reachLevelOf,
   reachMarginDb,
@@ -124,19 +125,27 @@ function referenceLoss(input: {
   heights: number[];
   frequencyMHz: number;
   earthFactor?: number;
+  /** What stands on the ground at each distance, in metres, and at the aerial: as `radioPathLossPartsAlong` takes them. */
+  clutterMeters?: number[];
+  aerialClutterMeters?: number;
 }): number[] {
   const ae = ((input.earthFactor ?? K) * EARTH_RADIUS_METERS) / 1000;
   const ce = 1 / ae;
   const lambda = 299.792458 / input.frequencyMHz;
-  const hts = input.groundMeters + input.aerialMeters;
+  const standing = input.clutterMeters ?? input.distances.map(() => 0);
+  // An aerial below the clutter of its own place is taken up to it (P.2108-2 §3.1).
+  const hts = input.groundMeters + Math.max(input.aerialMeters, input.aerialClutterMeters ?? 0);
   const out: number[] = [];
   for (let j = 0; j < input.distances.length; j += 1) {
     if (Number.isNaN(input.heights[j]!)) break;
     const d = input.distances[j]! / 1000;
-    const hrs = input.heights[j]! + input.stationMeters;
+    const hrs = input.heights[j]! + Math.max(input.stationMeters, standing[j]!);
     const di = input.distances.slice(0, j).map((meters) => meters / 1000);
     const hi = input.heights.slice(0, j);
-    const lbulla = referenceBullington(hts, hrs, di, hi, d, ce, lambda);
+    // Bullington over the ground with what stands on it (P.1812-8 eq. 1d), none of it within 30 m of the aerial; the
+    // smooth Earth below is fitted to the ground alone (P.1812-8 Attachment 1 §5.6).
+    const gi = hi.map((height, i) => height + (input.distances[i]! >= 30 ? standing[i]! : 0));
+    const lbulla = referenceBullington(hts, hrs, di, gi, d, ce, lambda);
 
     // The smooth Earth, fitted over the whole profile from the aerial's ground to the station's.
     const xs = [0, ...di, d];
@@ -425,6 +434,34 @@ describe("the fast walk against the plain method", () => {
     expect(worst).toBeLessThan(1e-6);
   });
 
+  it("agrees with buildings and trees on the ground: over random rough ground, in patches, and at either end", () => {
+    let worst = 0;
+    for (let seed = 1; seed <= 6; seed += 1) {
+      const { distances, heights, groundMeters } = roughProfile(seed, 12_000);
+      const random = seeded(900 + seed);
+      // Patches a few hundred metres long of houses (10 m), of town or wood (15 m), and of nothing.
+      let kind = 0;
+      const clutterMeters = distances.map((_, i) => {
+        if (i % 23 === 0) kind = Math.floor(random() * 3);
+        return [0, 10, 15][kind]!;
+      });
+      for (const frequencyMHz of [27, 145, 868])
+        for (const [aerialMeters, stationMeters, aerialClutterMeters] of [
+          [1.5, 1.5, 10],
+          [1.5, 1.5, 0],
+          [12, 2, 15],
+          [30, 20, 10],
+        ] as const) {
+          const input = { groundMeters, aerialMeters, stationMeters, distances, heights, frequencyMHz, clutterMeters, aerialClutterMeters };
+          const fast = radioPathLossPartsAlong(input).loss;
+          referenceLoss(input).forEach((value, i) => {
+            worst = Math.max(worst, Math.abs(fast[i]! - value));
+          });
+        }
+    }
+    expect(worst).toBeLessThan(1e-6);
+  });
+
   it("agrees over flat ground, at sea level and on a plateau, past the horizon", () => {
     const distances = rangeDistances(50_000);
     for (const frequencyMHz of radios)
@@ -490,7 +527,8 @@ describe("the reach on every bearing", () => {
       heights,
       radio: "uhf",
     });
-    const budget = radio.eirpDbm + radio.rxAerialDbi - radio.weakestDbm;
+    // What the path may lose over open ground: the radio's budget less the allowance for 9 places in 10.
+    const budget = reachBudgets({ radio, aerialMeters: 10, stationMeters: 1.5, aerialKind: CLUTTER_OPEN }).budgets[CLUTTER_OPEN]!;
     for (let b = 0; b < count; b += 1) {
       const one = Array.from(heights.subarray(b * distances.length, (b + 1) * distances.length));
       const loss = radioPathLossAlong({
@@ -635,7 +673,23 @@ describe("the reach on every bearing", () => {
     expect(JSON.stringify(sight)).toBe(JSON.stringify(plain.range));
     expect(reach!.radio).toBe("vhf");
     expect(reach!.furthestMeters).toHaveLength(RANGE_BEARINGS);
-    expect(reach!.typicalMeters).toBe(typicalRangeMeters(reach!.furthestMeters.map((furthestMeters) => ({ furthestMeters }))));
+    // How far it usually gets: the last distance out at which half the directions or more are still within reach.
+    const within = (index: number) => {
+      let count = 0;
+      for (let b = 0; b < RANGE_BEARINGS; b += 1) if (shed.levels![b * samples + index]! > 0) count += 1;
+      return count;
+    };
+    const usual = Array.from(distances).indexOf(reach!.typicalMeters!);
+    expect(usual).toBeGreaterThan(0);
+    expect(within(usual) * 2).toBeGreaterThanOrEqual(RANGE_BEARINGS);
+    for (let index = usual + 1; index < samples; index += 1)
+      expect(within(index) * 2, `${distances[index]} m`).toBeLessThan(RANGE_BEARINGS);
+    // One far hilltop on each bearing does not set it, as it sets the median of the furthest.
+    expect(reach!.typicalMeters!).toBeLessThanOrEqual(
+      typicalRangeMeters(reach!.furthestMeters.map((furthestMeters) => ({ furthestMeters })))!,
+    );
+    expect(reach!.clutter).toBe("none");
+    expect(reach!.places).toBe(0.9);
     const grid = reachGrid(shed.range)!;
     expect(grid.distances).toEqual(rangeGrid(shed.range).distances);
     expect(reach!.marginStepDb).toBe(3);
@@ -654,9 +708,11 @@ describe("the reach on every bearing", () => {
     expect(olderGrid.hasMargins).toBe(false);
     expect(olderGrid.margin(45, 100)).toBe(0);
     expect(olderGrid.level(45, 100)).toBe(grid.level(45, 100));
-    // Over the flat ground it ends near the smooth-Earth horizon, here 18 km. Just behind the ridge it is weaker than in
-    // the open at the same distance (further out, the ridge's crest stands in for a high aerial, and it reaches further).
-    expect(Math.abs(reach!.furthestMeters[400]! - plain.range.bearings[400]!.furthestMeters)).toBeLessThan(6000);
+    // Over the flat ground it ends short of the smooth-Earth horizon, here 18 km: a handheld held at the head has not
+    // the power to get that far at 9 places in 10. Just behind the ridge it is weaker than in the open at the same
+    // distance (further out, the ridge's crest stands in for a high aerial, and it reaches further).
+    expect(reach!.furthestMeters[400]!).toBeGreaterThan(6000);
+    expect(reach!.furthestMeters[400]!).toBeLessThan(plain.range.bearings[400]!.furthestMeters);
     const justBehind = rangeDistances().indexOf(4000);
     expect(shed.levels![45 * samples + justBehind]!).toBeLessThan(shed.levels![400 * samples + justBehind]!);
     expect(reachGrid(plain.range)).toBeNull();
@@ -672,6 +728,8 @@ describe("the reach on every bearing", () => {
     const none = rangeFromGround(null, ground.at, 10, 1.5, "cb");
     expect(none.range.reach).toEqual({
       radio: "cb",
+      clutter: "none",
+      places: 0.9,
       levels: "",
       margins: "",
       marginStepDb: 3,
@@ -683,13 +741,17 @@ describe("the reach on every bearing", () => {
 });
 
 describe("a handheld's reach into a repeater", () => {
-  it("has a repeater's aerial at the far end: 6 dB more on 2 m, 5 dB on 70 cm, the weakest usable signal kept", () => {
+  it("has a repeater's aerial at the far end: 9 dB more on 2 m, 6 dB on 70 cm, less the noise it hears", () => {
     const vhf = RANGE_RADIOS.find((radio) => radio.id === "vhf")!;
     const uhf = RANGE_RADIOS.find((radio) => radio.id === "uhf")!;
     expect(REPEATER_END.gainDbi).toBe(3);
-    expect(reachBudgetDb(vhf)).toBe(vhf.eirpDbm + vhf.rxAerialDbi - vhf.weakestDbm);
-    expect(reachBudgetDb(vhf, "repeater") - reachBudgetDb(vhf)).toBe(6);
-    expect(reachBudgetDb(uhf, "repeater") - reachBudgetDb(uhf)).toBe(5);
+    // A handheld's aerial against the head hears little of the noise outside: 0.3 dB of it on 2 m in the country.
+    expect(vhf.eirpDbm + vhf.rxAerialDbi - vhf.sensitivityDbm - reachBudgetDb(vhf)).toBeCloseTo(0.3, 1);
+    // The repeater's 3 dBi in place of the handheld's −9.2 dBi is 12.2 dB, of which the noise it then hears takes 3.
+    expect(reachBudgetDb(vhf, "repeater") - reachBudgetDb(vhf)).toBeCloseTo(9.1, 1);
+    expect(reachBudgetDb(uhf, "repeater") - reachBudgetDb(uhf)).toBeCloseTo(5.9, 1);
+    // In a town the repeater hears more noise, and the handheld gets in less far.
+    expect(reachBudgetDb(vhf, "repeater", "city")).toBeLessThan(reachBudgetDb(vhf, "repeater", "rural") - 4);
     expect(isReachFarEnd("repeater")).toBe(true);
     expect(isReachFarEnd("satellite")).toBe(false);
   });
@@ -714,7 +776,7 @@ describe("a handheld's reach into a repeater", () => {
     expect(between).not.toHaveProperty("far");
     expect(into!.far).toBe("repeater");
     expect(into!.radio).toBe("vhf");
-    // On flat ground every bearing is the same: 6 dB further on, the reach goes further out.
+    // On flat ground every bearing is the same: 9 dB further on, the reach goes further out.
     expect(into!.typicalMeters!).toBeGreaterThan(between!.typicalMeters!);
     for (let b = 0; b < RANGE_BEARINGS; b += 97) expect(into!.furthestMeters[b]!).toBeGreaterThanOrEqual(between!.furthestMeters[b]!);
     let higher = 0;
@@ -723,8 +785,11 @@ describe("a handheld's reach into a repeater", () => {
       const after = repeater.margins![i]!;
       expect(repeater.levels![i]!, `${distances[i]} m`).toBeGreaterThanOrEqual(handheld.levels![i]!);
       expect(after, `${distances[i]} m`).toBeGreaterThanOrEqual(before);
-      // 6 dB is two steps of 3, short of the top step.
-      if (before > 0 && before <= 13) expect(after, `${distances[i]} m`).toBe(before + 2);
+      // 9.1 dB is three steps of 3, or four where the margin was within 0.1 dB of the next, short of the top step.
+      if (before > 0 && before <= 11) {
+        expect(after, `${distances[i]} m`).toBeGreaterThanOrEqual(before + 3);
+        expect(after, `${distances[i]} m`).toBeLessThanOrEqual(before + 4);
+      }
       if (after > before) higher += 1;
     }
     expect(higher).toBeGreaterThan(100);
@@ -736,19 +801,9 @@ describe("a handheld's reach into a repeater", () => {
   });
 });
 
-describe("an allowance for what stands round the other radio", () => {
-  it("is ITU-R P.2108-1's height-gain correction: the hand-checked figures, and nothing at or above the clutter", () => {
-    expect(clutterAllowanceDb("suburban", 145, 1.5)).toBeCloseTo(11.2, 1);
-    expect(clutterAllowanceDb("urban", 145, 1.5)).toBeCloseTo(14.7, 1);
-    expect(clutterAllowanceDb("suburban", 433, 1.5)).toBeCloseTo(15.6, 0);
-    expect(clutterAllowanceDb("urban", 433, 1.5)).toBeCloseTo(19.4, 0);
-    expect(clutterAllowanceDb("open", 145, 1.5)).toBe(0);
-    expect(clutterAllowanceDb(undefined, 145, 1.5)).toBe(0);
-    expect(clutterAllowanceDb("suburban", 145, REACH_CLUTTER_METERS.suburban)).toBe(0);
-    expect(clutterAllowanceDb("urban", 145, 20)).toBe(0);
-    // Higher up, less; and never below nothing.
-    expect(clutterAllowanceDb("urban", 145, 10)).toBeLessThan(clutterAllowanceDb("urban", 145, 1.5));
-    expect(clutterAllowanceDb("suburban", 27, 9.9)).toBeGreaterThanOrEqual(0);
+describe("what stands on the ground", () => {
+  it("knows the surroundings that can be chosen by hand", () => {
+    expect(isReachSurroundings("open")).toBe(true);
     expect(isReachSurroundings("urban")).toBe(true);
     expect(isReachSurroundings("forest")).toBe(false);
   });
@@ -763,18 +818,21 @@ describe("an allowance for what stands round the other radio", () => {
     return { at: { lat: 53, lon: -4 }, groundMeters: 80, distances, heights, filled: samples, terrain: null };
   };
 
-  it("on open ground, or said as open, is the answer as before, byte for byte", () => {
+  it("with no map read is open ground, and says none was known; chosen as open is the same reach, and says it was chosen", () => {
     const ground = rolling();
-    const before = JSON.stringify(rangeFromGround(ground, ground.at, 15, 1.5, "vhf").range);
-    expect(JSON.stringify(rangeFromGround(ground, ground.at, 15, 1.5, "vhf", { surroundings: "open" }).range)).toBe(before);
-    expect(JSON.stringify(rangeFromGround(ground, ground.at, 15, 1.5, "vhf", {}).range)).toBe(before);
+    const none = rangeFromGround(ground, ground.at, 15, 1.5, "vhf");
+    expect(none.range.reach!.clutter).toBe("none");
+    expect(none.range.reach).not.toHaveProperty("surroundings");
+    expect(none.range.reach).not.toHaveProperty("aerialIn");
+    const open = rangeFromGround(ground, ground.at, 15, 1.5, "vhf", { surroundings: "open" });
+    expect(open.range.reach).toEqual({ ...none.range.reach!, clutter: "hand", surroundings: "open", aerialIn: "open" });
     // Without a radio it says nothing at all.
     expect(rangeFromGround(ground, ground.at, 15, 1.5, undefined, { surroundings: "urban" }).range).toEqual(
       rangeFromGround(ground, ground.at, 15, 1.5).range,
     );
   });
 
-  it("takes the allowance off every margin, so the reach never grows, and says how much it took", () => {
+  it("chosen by hand, is everywhere: the reach never grows, the line of sight is as it was, and the answer says so", () => {
     const ground = rolling();
     const open = rangeFromGround(ground, ground.at, 15, 1.5, "vhf", { far: "repeater" });
     for (const surroundings of ["suburban", "urban"] as const) {
@@ -783,8 +841,10 @@ describe("an allowance for what stands round the other radio", () => {
       const { reach: openReach, ...openSight } = open.range;
       expect(sight).toEqual(openSight);
       expect(reach!.far).toBe("repeater");
+      expect(reach!.clutter).toBe("hand");
       expect(reach!.surroundings).toBe(surroundings);
-      expect(reach!.clutterDb).toBe(Math.round(clutterAllowanceDb(surroundings, 145, 1.5) * 10) / 10);
+      // A repeater's aerial at 15 m is taken as clear of the roofs, so it is not said to stand among them.
+      expect(reach).not.toHaveProperty("aerialIn");
       expect(reach!.typicalMeters!).toBeLessThan(openReach!.typicalMeters!);
       expect(reach!.furthestMeters.filter((meters, b) => meters > openReach!.furthestMeters[b]!)).toEqual([]);
       reach!.shares.forEach((share, r) => {
@@ -796,11 +856,46 @@ describe("an allowance for what stands round the other radio", () => {
         if (less.levels![i]! > open.levels![i]! || less.margins![i]! > open.margins![i]!) higher += 1;
       expect(higher).toBe(0);
     }
-    // Town takes more than houses or trees.
-    const town = rangeFromGround(ground, ground.at, 15, 1.5, "vhf", { surroundings: "urban" }).range.reach!;
-    const houses = rangeFromGround(ground, ground.at, 15, 1.5, "vhf", { surroundings: "suburban" }).range.reach!;
+    // Between two handhelds both stand in it, and a town takes more than houses.
+    const town = rangeFromGround(ground, ground.at, 1.5, 1.5, "vhf", { surroundings: "urban" }).range.reach!;
+    const houses = rangeFromGround(ground, ground.at, 1.5, 1.5, "vhf", { surroundings: "suburban" }).range.reach!;
+    expect(town.aerialIn).toBe("urban");
     expect(town.typicalMeters!).toBeLessThanOrEqual(houses.typicalMeters!);
-    // A station above the clutter is given nothing, and the answer says so.
-    expect(rangeFromGround(ground, ground.at, 15, 20, "vhf", { surroundings: "urban" }).range.reach!.clutterDb).toBe(0);
+    expect(houses.typicalMeters!).toBeLessThan(rangeFromGround(ground, ground.at, 1.5, 1.5, "vhf").range.reach!.typicalMeters!);
+  });
+
+  it("read from the map, is place by place: houses on half the bearings shorten those and leave the others as they were", () => {
+    const ground = rolling();
+    const samples = ground.distances.length;
+    const codes = new Uint8Array(RANGE_BEARINGS * samples);
+    codes.fill(CLUTTER_SUBURBAN, 0, (RANGE_BEARINGS / 2) * samples);
+    const mapped = rangeFromGround({ ...ground, clutter: { codes, aerial: CLUTTER_OPEN } }, ground.at, 1.5, 1.5, "uhf");
+    const open = rangeFromGround(ground, ground.at, 1.5, 1.5, "uhf");
+    expect(mapped.range.reach!.clutter).toBe("map");
+    expect(mapped.range.reach!.aerialIn).toBe("open");
+    expect(mapped.range.reach).not.toHaveProperty("surroundings");
+    const half = (RANGE_BEARINGS / 2) * samples;
+    expect(Array.from(mapped.levels!.subarray(half))).toEqual(Array.from(open.levels!.subarray(half)));
+    let lower = 0;
+    for (let i = 0; i < half; i += 1) {
+      expect(mapped.levels![i]!).toBeLessThanOrEqual(open.levels![i]!);
+      if (mapped.levels![i]! < open.levels![i]!) lower += 1;
+    }
+    expect(lower).toBeGreaterThan(half / 20);
+    // The aerial itself among houses costs every bearing, the open ones too.
+    const among = rangeFromGround({ ...ground, clutter: { codes, aerial: CLUTTER_SUBURBAN } }, ground.at, 1.5, 1.5, "uhf");
+    expect(among.range.reach!.aerialIn).toBe("suburban");
+    expect(among.range.reach!.typicalMeters!).toBeLessThan(mapped.range.reach!.typicalMeters!);
+    // A choice by hand wins over the map's: open ground everywhere is the reach with no clutter at all.
+    const byHand = rangeFromGround({ ...ground, clutter: { codes, aerial: CLUTTER_SUBURBAN } }, ground.at, 1.5, 1.5, "uhf", {
+      surroundings: "open",
+    });
+    expect(Array.from(byHand.levels!)).toEqual(Array.from(open.levels!));
+    // Read only part of the way out, the clutter goes with the ground.
+    const filled = rangeDistances(25_000).length;
+    const part = rangeFromGround({ ...ground, filled, clutter: { codes, aerial: CLUTTER_OPEN } }, ground.at, 1.5, 1.5, "uhf");
+    for (const bearing of [0, 200, 500])
+      for (let index = 0; index < filled; index += 13)
+        expect(part.levels![bearing * filled + index]).toBe(mapped.levels![bearing * samples + index]);
   });
 });

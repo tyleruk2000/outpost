@@ -718,11 +718,12 @@ describe("what stands round the handheld for the repeaters' reach", () => {
   };
   const checked = (name: string) => screen.getByRole("radio", { name }).getAttribute("aria-checked");
 
-  it("is offered with the repeater pages, on open ground until chosen, with the Maps screen's three choices", () => {
+  it("is offered with the repeater pages, from the map until chosen, with the Maps screen's choices", () => {
     lastStep({ ...DEFAULT_BOOK_ANSWERS, sections: ["frequencies"] });
     expect(screen.getByRole("radiogroup", { name: "Surroundings" })).toBeTruthy();
-    expect(screen.getByText(/where you would be with the handheld\. Buildings and trees round you take some of the signal\./)).toBeTruthy();
-    expect(checked("Open ground")).toBe("true");
+    expect(screen.getByText(/From the map counts houses, works and woods where the installed map shows them/)).toBeTruthy();
+    expect(checked("From the map")).toBe("true");
+    expect(checked("Open ground")).toBe("false");
     expect(checked("Houses or trees")).toBe("false");
     expect(checked("Town")).toBe("false");
   });
@@ -734,13 +735,13 @@ describe("what stands round the handheld for the repeaters' reach", () => {
   });
 
   it("is kept with the book's answers, and the next book starts as the last was left", async () => {
-    const saved = lastStep({ ...DEFAULT_BOOK_ANSWERS, sections: ["frequencies"], repeaterSurroundings: "urban" });
+    const saved = lastStep({ ...DEFAULT_BOOK_ANSWERS, sections: ["frequencies"], repeaterAmong: "urban" });
     expect(checked("Town")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: "Houses or trees" }));
     expect(checked("Houses or trees")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: /Save the answers/ }));
     await vi.waitFor(() => expect(saved).toHaveLength(1));
-    expect(saved[0]).toMatchObject({ repeaterSurroundings: "suburban", sections: ["frequencies"] });
+    expect(saved[0]).toMatchObject({ repeaterAmong: "suburban", sections: ["frequencies"] });
   });
 });
 

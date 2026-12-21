@@ -112,17 +112,21 @@ describe("heights out of reach, from kept terrain", () => {
     expect(wrong.body.error.message).toMatch(/repeater/);
   });
 
-  it("takes the allowance for what stands round the other radio off the reach, as the server does", async () => {
+  it("holds no map to read the surroundings from, and says so; ones chosen by hand are worked out as the server does", async () => {
     const storage = new FakeCacheStorage();
     await keptArea(storage);
     const path = `/api/maps/sight-range?at=${latOf(TY + 0.5)},${lonOf(TX + 0.5)}&aerial=15&station=1.5&radio=vhf`;
     const open = (await ask(storage, path)).body as SightRange;
-    expect(JSON.stringify((await ask(storage, `${path}&surroundings=open`)).body)).toBe(JSON.stringify(open));
+    // With none chosen the server would read its map; here it is open ground, and the answer says none was known.
+    expect(open.reach!.clutter).toBe("none");
+    expect(open.reach!.places).toBe(0.9);
+    const said = (await ask(storage, `${path}&surroundings=open`)).body as SightRange;
+    expect(said.reach).toEqual({ ...open.reach!, clutter: "hand", surroundings: "open", aerialIn: "open" });
     const town = (await ask(storage, `${path}&surroundings=urban`)).body as SightRange;
-    expect(town.reach!.surroundings).toBe("urban");
-    expect(town.reach!.clutterDb).toBeCloseTo(14.7, 1);
+    expect([town.reach!.clutter, town.reach!.surroundings]).toEqual(["hand", "urban"]);
     for (const [index, meters] of town.reach!.furthestMeters.entries())
       expect(meters).toBeLessThanOrEqual(open.reach!.furthestMeters[index]!);
+    expect(town.reach!.typicalMeters!).toBeLessThan(open.reach!.typicalMeters!);
     const wrong = await ask(storage, `${path}&surroundings=forest`);
     expect(wrong.status).toBe(400);
     expect(wrong.body.error.message).toMatch(/suburban/);

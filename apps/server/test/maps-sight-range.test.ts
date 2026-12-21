@@ -463,9 +463,10 @@ describe("a repeater's estimated range", () => {
     expect(sight).toEqual(plain);
     expect(reach!.radio).toBe("vhf");
     expect(reach!.furthestMeters).toHaveLength(RANGE_BEARINGS);
-    // Over the plain it ends near the horizon of strict line of sight, a handheld's 2 m set being weak by then; across
-    // the ridge it bends over the crest and is heard beyond it.
-    expect(Math.abs(reach!.furthestMeters[540]! - towards(plain, 270).furthestMeters)).toBeLessThan(6000);
+    // Over the plain it ends short of the horizon of strict line of sight (18 km), a 2 m handheld held at the head not
+    // having the power to get there at 9 places in 10; across the ridge it bends over the crest and is heard beyond it.
+    expect(reach!.furthestMeters[540]!).toBeGreaterThan(6000);
+    expect(reach!.furthestMeters[540]!).toBeLessThan(towards(plain, 270).furthestMeters);
     expect(reach!.furthestMeters[180]!).toBeGreaterThan(towards(plain, 90).furthestMeters);
     const grid = reachGrid(body)!;
     expect(grid.distances).toEqual(rangeGrid(body).distances);
@@ -521,7 +522,7 @@ describe("a repeater's estimated range", () => {
     expect(reach!.typicalMeters!).toBeGreaterThanOrEqual(handheld.reach!.typicalMeters!);
   });
 
-  it("with surroundings takes an allowance off the reach: never further, said in the answer; open ground as before", async () => {
+  it("with surroundings chosen by hand works the reach out over them everywhere: never further, said in the answer", async () => {
     await installTerrain(
       "ridge",
       groundTiles(ridgeGround, { minZoom: 11, maxZoom: 11, bbox: [-4.4, 52.8, -3.7, 53.2] }),
@@ -529,17 +530,18 @@ describe("a repeater's estimated range", () => {
     );
     const base = `/api/maps/sight-range?at=${AT.lat},${AT.lon}&aerial=10&station=1.5&radio=vhf`;
     const open = (await app.api<SightRange>("GET", base)).body;
-    // Open ground, said or not, is the answer as before, byte for byte.
-    expect(JSON.stringify((await app.api<SightRange>("GET", `${base}&surroundings=open`)).body)).toBe(JSON.stringify(open));
+    // No map is installed, so with none chosen it is open ground, and says none was known; chosen as open, the same
+    // reach, and says it was chosen.
     expect(open.reach).not.toHaveProperty("surroundings");
-    expect(open.reach).not.toHaveProperty("clutterDb");
+    expect(open.reach!.clutter).toBe("none");
+    const said = (await app.api<SightRange>("GET", `${base}&surroundings=open`)).body;
+    expect(said).toEqual({ ...open, reach: { ...open.reach!, clutter: "hand", surroundings: "open", aerialIn: "open" } });
     const { status, body: town } = await app.api<SightRange>("GET", `${base}&surroundings=urban`);
     expect(status).toBe(200);
     const { reach, ...sight } = town;
     const { reach: openReach, ...openSight } = open;
     expect(sight).toEqual(openSight);
-    expect(reach!.surroundings).toBe("urban");
-    expect(reach!.clutterDb).toBeCloseTo(14.7, 1);
+    expect([reach!.clutter, reach!.surroundings, reach!.aerialIn]).toEqual(["hand", "urban", "urban"]);
     for (let b = 0; b < RANGE_BEARINGS; b += 1) expect(reach!.furthestMeters[b]!).toBeLessThanOrEqual(openReach!.furthestMeters[b]!);
     expect(reach!.typicalMeters!).toBeLessThan(openReach!.typicalMeters!);
     // With a repeater at the far end too, both said; without a radio, nothing.
@@ -677,14 +679,18 @@ describe("the ground read once for a place, near first", () => {
     expect(repeater).toEqual((await computeViewshed(sampler, terrain, HERE, 10, 1.5, { radio: "vhf", far: "repeater" })).range);
     expect(await ranger(HERE, 10, 1.5, { radio: "vhf", far: "repeater" })).toBe(repeater);
     expect(await ranger(HERE, 10, 1.5, { radio: "vhf" })).toBe(vhf);
-    // Surroundings are kept apart too; open ground is the answer without them.
+    // Surroundings chosen by hand are kept apart too, open ground among them: without a choice they are the map's.
     const beforeTown = read.tiles;
     const town = await ranger(HERE, 10, 1.5, { radio: "vhf", surroundings: "urban" });
     expect(read.tiles).toBe(beforeTown);
     expect(town).not.toBe(vhf);
     expect(town.reach!.surroundings).toBe("urban");
     expect(await ranger(HERE, 10, 1.5, { radio: "vhf", surroundings: "urban" })).toBe(town);
-    expect(await ranger(HERE, 10, 1.5, { radio: "vhf", surroundings: "open" })).toBe(vhf);
+    const open = await ranger(HERE, 10, 1.5, { radio: "vhf", surroundings: "open" });
+    expect(open).not.toBe(vhf);
+    expect(open.reach!.clutter).toBe("hand");
+    expect(vhf.reach!.clutter).toBe("none");
+    expect(open.reach!.levels).toBe(vhf.reach!.levels);
     expect(await ranger(HERE, 10, 1.5, { radio: "vhf", far: "repeater", surroundings: "urban" })).not.toBe(town);
   });
 

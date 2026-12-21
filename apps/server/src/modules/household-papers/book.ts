@@ -21,9 +21,11 @@ import {
   type BookSectionId,
   type BookSource,
   DEFAULT_BOOK_ANSWERS,
-  isReachSurroundings,
+  REACH_AMONG,
   REACH_SURROUNDINGS,
   REPEATER_MAP_CHOICES,
+  type ReachAmong,
+  reachAmongFrom,
 } from "@outpost/shared";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -123,7 +125,10 @@ export const bookSchema = z
       .union([z.literal(REPEATER_MAP_CHOICES[0]), z.literal(REPEATER_MAP_CHOICES[1]), z.literal(REPEATER_MAP_CHOICES[2])])
       .nullable()
       .default(null),
-    repeaterSurroundings: z.enum(REACH_SURROUNDINGS).default(DEFAULT_BOOK_ANSWERS.repeaterSurroundings),
+    // Left out by a page loaded before the map could be read, which sends `repeaterSurroundings` in its place: houses
+    // or a town are kept as chosen, open ground becomes the map's own (`reachAmongFrom`).
+    repeaterAmong: z.enum(REACH_AMONG).optional(),
+    repeaterSurroundings: z.enum(REACH_SURROUNDINGS).optional(),
     baseAnswersAt: z.number().int().nonnegative().nullable().optional(),
   })
   .strict();
@@ -153,11 +158,14 @@ function withDefaults(stored: unknown): BookAnswers {
   const kept = { ...(stored as object) } as Record<string, unknown>;
   // A number of repeaters a map is limited to that is not one of the choices (kept by hand, or by an older version) reads as all.
   if (!REPEATER_MAP_CHOICES.includes(kept.repeaterMapMost as never)) kept.repeaterMapMost = null;
-  // Surroundings that are not one of the choices (or none, kept before they could be chosen) read as open ground.
-  if (!isReachSurroundings(kept.repeaterSurroundings)) kept.repeaterSurroundings = DEFAULT_BOOK_ANSWERS.repeaterSurroundings;
+  // Surroundings kept before the map could be read: houses or a town stay as chosen, open ground (what every book had
+  // that chose nothing) and anything else become the map's own.
+  kept.repeaterAmong = reachAmongFrom(kept.repeaterAmong, kept.repeaterSurroundings);
+  delete kept.repeaterSurroundings;
   const parsed = bookSchema.safeParse(kept);
   if (!parsed.success) return { ...DEFAULT_BOOK_ANSWERS };
-  const { baseAnswersAt: _base, ...answers } = parsed.data;
+  const { baseAnswersAt: _base, repeaterSurroundings: _before, ...rest } = parsed.data;
+  const answers: BookAnswers = { ...rest, repeaterAmong: kept.repeaterAmong as ReachAmong };
   // Answers saved before the binder became part of the book (they have no `planChoice`) chose from fewer sections:
   // the binder's are added, so that a book made from them has everything the binder had.
   if (stored && typeof stored === "object" && !("planChoice" in stored)) {
@@ -245,7 +253,8 @@ export function createBookService(
           "The book's answers were changed somewhere else after you opened them. Your changes were not saved over them; reload to see the newer answers.",
           { current: { updatedAt: at, name: "The household book" } },
         );
-      const { baseAnswersAt: _base, ...answers } = input;
+      const { baseAnswersAt: _base, repeaterSurroundings: surroundingsBefore, ...rest } = input;
+      const answers: BookAnswers = { ...rest, repeaterAmong: reachAmongFrom(rest.repeaterAmong, surroundingsBefore) };
       const answersAt = Math.max(Date.now(), (at ?? 0) + 1);
       ctx.services.households.ensure();
       db.insert(householdBook)

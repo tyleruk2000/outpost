@@ -22,7 +22,7 @@ import {
   placeName,
   RECEIVER_PROFILES,
   REPEATER_MAP_CHOICES,
-  type ReachSurroundings,
+  type ReachAmong,
   sourceById,
 } from "@outpost/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1057,15 +1057,15 @@ function BookStep({ answers, set, country }: StepProps & { country: string | nul
       ) : null}
       {answers.sections.includes("frequencies") ? (
         <div className="grid gap-2">
-          <Segmented<ReachSurroundings>
+          <Segmented<ReachAmong>
             label="Surroundings"
-            value={answers.repeaterSurroundings}
-            onChange={(repeaterSurroundings) => set({ repeaterSurroundings })}
+            value={answers.repeaterAmong}
+            onChange={(repeaterAmong) => set({ repeaterAmong })}
             options={SURROUNDINGS_CHOICES.map(({ value, label }) => ({ value, label }))}
           />
           <p className="text-small text-ink-muted">
-            For the repeaters' reach on the maps and in the tables: where you would be with the handheld. Buildings and trees round you take
-            some of the signal.
+            For the repeaters' reach on the maps and in the tables. From the map counts houses, works and woods where the installed map
+            shows them; the others take one kind of ground everywhere.
           </p>
         </div>
       ) : null}

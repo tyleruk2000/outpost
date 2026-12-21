@@ -4,7 +4,14 @@
  * for each, each listed once, the map of each place with its ranges, and a PDF whose words
  * hold the callsigns.
  */
-import { type BookFacts, DEFAULT_BOOK_ANSWERS, type MarkerDto, type RepeaterDto, type RepeaterListDto } from "@outpost/shared";
+import {
+  type BookFacts,
+  DEFAULT_BOOK_ANSWERS,
+  type MarkerDto,
+  type RepeaterDto,
+  type RepeaterListDto,
+  type SightRangeReach,
+} from "@outpost/shared";
 import { RADIO_FREQUENCIES } from "@outpost/shared/radio-frequencies-data";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { describe, expect, it } from "vitest";
@@ -384,8 +391,8 @@ describe("the repeaters' likely range in the tables", () => {
 
   describe("with what stands round the handheld", () => {
     const at = (who: RepeaterDto) => ({ lat: who.lat!, lon: who.lon! });
-    /** A reach into the repeater as the server answers it, among those surroundings (none: open ground). */
-    const reachInto = (who: RepeaterDto, radio: "vhf" | "uhf", among?: { surroundings: "suburban" | "urban"; clutterDb: number }) => {
+    /** A reach into the repeater as the server answers it: over its map's surroundings, or as `among` says. */
+    const reachInto = (who: RepeaterDto, radio: "vhf" | "uhf", among?: Partial<SightRangeReach>) => {
       const sight = rangeFixture("terrain", { reach: { radio, margin: (_bearing, meters) => 25 - meters / 400 } }, at(who));
       return {
         ...range,
@@ -397,28 +404,28 @@ describe("the repeaters' likely range in the tables", () => {
     const uhf = pool.find((each) => each.callsign === "GB3UHF")!;
     const key = (text: string) => text.slice(text.indexOf("Output: the frequency you listen on"), text.indexOf("How a repeater works"));
 
-    it("says nothing more on open ground: the key is as it was", () => {
-      const open = words({ [pool[0]!.id]: reachInto(pool[0]!, "vhf"), [uhf.id]: reachInto(uhf, "uhf") });
+    it("says nothing more of a reach that does not say where its surroundings came from: the key is as it was", () => {
+      const before = { clutter: undefined, places: undefined };
+      const open = words({ [pool[0]!.id]: reachInto(pool[0]!, "vhf", before), [uhf.id]: reachInto(uhf, "uhf", before) });
       expect(key(open).trim()).toBe(contentText([{ text: REPEATER_KEY.replaceAll("**", "") }]).trim());
-      expect(open).not.toContain("ITU-R P.2108");
+      expect(open).not.toContain("9 places in 10");
     });
 
-    it("says houses or trees, and the allowance on each band as the answers give it", () => {
-      const among = words({
-        [pool[0]!.id]: reachInto(pool[0]!, "vhf", { surroundings: "suburban", clutterDb: 11.2 }),
-        [uhf.id]: reachInto(uhf, "uhf", { surroundings: "suburban", clutterDb: 15.6 }),
-      });
+    it("says what the reach promises and that its surroundings are the map's, and that line of sight counts neither", () => {
+      const among = words({ [pool[0]!.id]: reachInto(pool[0]!, "vhf"), [uhf.id]: reachInto(uhf, "uhf") });
       expect(key(among)).toContain(
-        "where no terrain is installed. The reach is worked out for a handheld among houses or trees, allowing 11 dB for them on 2 m and 16 dB on 70 cm (ITU-R P.2108); none is taken off line of sight or the radio horizon.",
+        "where no terrain is installed. The reach is where a handheld should get in at about 9 places in 10. Buildings and woods are counted where the installed map shows them; line of sight and the radio horizon count neither.",
       );
       expect(among).toMatch(/GB3NEAR 145\.6000 .*8\.0 km \(reach\)/);
     });
 
-    it("says a town, on the one band there is", () => {
-      const town = words({ [pool[0]!.id]: reachInto(pool[0]!, "vhf", { surroundings: "urban", clutterDb: 14.7 }) });
+    it("says a town chosen by hand, and open ground where no map is installed", () => {
+      const town = words({ [pool[0]!.id]: reachInto(pool[0]!, "vhf", { clutter: "hand", surroundings: "urban", aerialIn: "urban" }) });
       expect(key(town)).toContain(
-        "The reach is worked out for a handheld among a town's buildings, allowing 15 dB for them (ITU-R P.2108); none is taken off line of sight or the radio horizon.",
+        "The reach is where a handheld should get in at about 9 places in 10. Worked out with a town's buildings everywhere, as chosen; line of sight and the radio horizon count neither.",
       );
+      const bare = words({ [pool[0]!.id]: reachInto(pool[0]!, "vhf", { clutter: "none" }) });
+      expect(key(bare)).toContain("No map is held for here, so buildings and trees are not counted: among them it reaches less far;");
     });
   });
 });

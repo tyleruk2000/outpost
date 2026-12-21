@@ -14,7 +14,12 @@
  * reach) is part of the answer's key but not the ground's, so another radio at the
  * same place costs only its own sums, a tenth of a second or so; so is what stands at the
  * far end of the reach (`far`, a repeater's aerial in place of a set of the same kind), and
- * what stands round the station (`surroundings`, an allowance for buildings and trees).
+ * surroundings chosen by hand for the whole map (`surroundings`).
+ *
+ * With none chosen, what stands on the ground (houses, shops and works, woods) is read from
+ * the installed map's land use beside the terrain (`clutter.ts`) and kept with the ground,
+ * so the maps installed are part of the ground's key as the terrain is. With no map
+ * installed the reach is over open ground and says so (`reach.clutter`).
  *
  * Reading the ground is shared by everyone asking about the same place at once, and
  * stopped once nobody is waiting for it any more: the person changed the height again,
@@ -47,6 +52,7 @@ import { z } from "zod";
 import { chooseEncoding } from "../../core/compress.ts";
 import { AppError } from "../../core/errors.ts";
 import { goneSignal } from "../../core/request-gone.ts";
+import type { MapClutter } from "./clutter.ts";
 import type { ElevationSampler } from "./elevation.ts";
 import { position } from "./terrain-profile.ts";
 import type { TileServer } from "./tile-server.ts";
@@ -77,11 +83,13 @@ export const sightRangeQuery = z
     radio: z.enum(RANGE_RADIO_IDS, { error: `\`radio\` is one of the radios the reach knows: ${RANGE_RADIO_IDS.join(", ")}.` }).optional(),
     far: z.enum(REACH_FAR_ENDS, { error: `\`far\` is what stands at the far end of a reach: ${REACH_FAR_ENDS.join(", ")}.` }).optional(),
     surroundings: z
-      .enum(REACH_SURROUNDINGS, { error: `\`surroundings\` is what stands round the other radio: ${REACH_SURROUNDINGS.join(", ")}.` })
+      .enum(REACH_SURROUNDINGS, {
+        error: `\`surroundings\` is what stands on the ground everywhere, chosen in place of the map's own: ${REACH_SURROUNDINGS.join(", ")}.`,
+      })
       .optional(),
   })
-  // What stands at either end matters only to a radio's reach: without a radio it is left out, and the answer is the same;
-  // open ground is as if none were said.
+  // What stands at either end matters only to a radio's reach: without a radio it is left out, and the answer is the
+  // same. Surroundings named (open ground among them) are a choice for the whole map; none named, they are read from it.
   .transform(({ far, surroundings, ...query }): typeof query & { far?: ReachFarEnd; surroundings?: ReachSurroundings } =>
     query.radio ? { ...query, ...reachEndsOf({ far, surroundings }) } : query,
   );
@@ -101,7 +109,7 @@ export interface SightRangeOptions {
   radio?: RangeRadioId;
   /** With a radio: what stands at the far end in place of a set of the same kind (a repeater's aerial). */
   far?: ReachFarEnd;
-  /** With a radio: what stands round the station; open ground, as none. */
+  /** With a radio: surroundings chosen by hand for the whole map; none, they are read from the installed map. */
   surroundings?: ReachSurroundings;
 }
 
@@ -139,7 +147,11 @@ function recall<T>(list: Map<string, T>, key: string): T | undefined {
   return value;
 }
 
-export function createSightRanger(sampler: ElevationSampler, tiles: Pick<TileServer, "sources" | "regions">): SightRanger {
+export function createSightRanger(
+  sampler: ElevationSampler,
+  tiles: Pick<TileServer, "sources" | "regions">,
+  clutter: MapClutter | null = null,
+): SightRanger {
   const kept = new Map<string, SightRange>();
   const grids = new Map<string, Viewshed>();
   const grounds = new Map<string, RangeGround | null>();
@@ -153,10 +165,11 @@ export function createSightRanger(sampler: ElevationSampler, tiles: Pick<TileSer
       .filter((region) => region.tileType === "terrain")
       .map((region) => `${region.id}:${region.installedAt}:${region.status}:${region.available}`)
       .join(",");
-    return `${at.lat.toFixed(5)},${at.lon.toFixed(5)}|${edition}`;
+    // So is the map installed, where the ground's clutter is read from it.
+    return `${at.lat.toFixed(5)},${at.lon.toFixed(5)}|${edition}|${clutter?.edition() ?? ""}`;
   };
-  // A far end only with a radio, and keyed apart from the same radio to a set of its own kind.
-  // The ends only with a radio, open ground left out, and each keyed apart from the same radio without them.
+  // The ends only with a radio, each keyed apart from the same radio without them: surroundings chosen by hand (open
+  // ground among them) are another answer than the map's own.
   const answerKey = (place: string, aerialMeters: number, stationMeters: number, radio?: RangeRadioId, given?: ReachEnds) => {
     const ends = radio ? reachEndsOf(given) : {};
     return `${place}|${aerialMeters}|${stationMeters}|${radio ?? ""}${ends.far ? `|${ends.far}` : ""}${ends.surroundings ? `|${ends.surroundings}` : ""}`;
@@ -172,6 +185,7 @@ export function createSightRanger(sampler: ElevationSampler, tiles: Pick<TileSer
       listeners: new Set(),
       promise: readRangeGround(sampler, tiles.sources().sources.terrain ?? null, at, {
         signal: controller.signal,
+        clutter,
         onBand: (read) => {
           entry.bands.push(read);
           for (const listener of entry.listeners) listener(read);

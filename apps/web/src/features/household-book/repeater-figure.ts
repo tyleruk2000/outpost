@@ -627,10 +627,10 @@ function captionOf(
   if (reaches.length > 0) {
     const handhelds = [...new Set(reaches.map((each) => rangeRadio(each.range.radio!).name))];
     lines.push(
-      `Hatched and outlined: where a handheld at head height should get into each repeater with signal to spare (good or better); tinted alone, the weak fringe beyond, where it may be scratchy. Worked out from the terrain installed for a typical ${handhelds.join(" or ")} on the repeater's band (5 W, its own short aerial), reaching an aerial at the repeater a little better than a handheld's, with ${aerials(reaches)}.`,
+      `Hatched and outlined: where a handheld at head height should get into each repeater with signal to spare (good or better); tinted alone, the weak fringe beyond, where it may be scratchy. Worked out from the terrain installed for a typical ${handhelds.join(" or ")} on the repeater's band (5 W, its own short aerial, held at the head), reaching an aerial at the repeater a little better than a handheld's, with ${aerials(reaches)}.`,
     );
   }
-  // What stands round the handheld, as the answers say they were worked out; nothing on open ground.
+  // What the reach promises and where its surroundings came from, as the answers say.
   const reachRanges = reaches.map((each) => each.range);
   const among = rangesSurroundings(reachRanges);
   const amongSentence = surroundingsSentence(reachRanges, sights.length > 0 || flat.length > 0);
@@ -663,11 +663,13 @@ function captionOf(
       `Only the nearest ${shown.length === 1 ? "repeater is" : `${shown.length} are`} drawn, as chosen for the book; ${hidden === 1 ? "the one further away is" : `the ${hidden} further away are`} in the tables.`,
     );
   lines.push(
-    among
-      ? `**A rough guide:** worked out from a typical handheld's figures, not measured, with an allowance for ${among.words} round the handheld, which does not cover woods or buildings further along the way or being indoors or in a car; a particular set or aerial may do better or worse.`
-      : reaches.length > 0
-        ? "**A rough guide:** worked out over bare ground from a typical handheld's figures, not measured; buildings and trees take more away, and a particular set or aerial may do better or worse."
-        : "**A rough guide:** buildings and trees block more, and a signal often reaches a little past a ridge.",
+    among?.source === "map"
+      ? "**A rough guide:** worked out from a typical handheld's figures and the map's houses, works and woods, not measured; being indoors or in a car takes more away, and a particular set or aerial may do better or worse."
+      : among?.source === "hand" && !among.words.includes("open ground")
+        ? "**A rough guide:** worked out from a typical handheld's figures with the same surroundings taken everywhere, not measured; being indoors or in a car takes more away, and a particular set or aerial may do better or worse."
+        : reaches.length > 0
+          ? "**A rough guide:** worked out over bare ground from a typical handheld's figures, not measured; buildings and trees take more away, and a particular set or aerial may do better or worse."
+          : "**A rough guide:** buildings and trees block more, and a signal often reaches a little past a ridge.",
   );
   if (input.map?.credits) lines.push(`Map: ${input.map.credits}.`);
   else lines.push(input.missing ?? "No offline map was drawn under it: the places and repeaters are drawn to scale on a plain grid.");

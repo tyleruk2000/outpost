@@ -1,4 +1,4 @@
-import { RANGE_DEFAULT_AERIAL_METERS, RANGE_RADIOS, rangeGrid, reachGrid, type SightRange } from "@outpost/shared";
+import { RANGE_DEFAULT_AERIAL_METERS, RANGE_RADIOS, rangeGrid, reachGrid, type SightRange, type SightRangeReach } from "@outpost/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -9,6 +9,7 @@ import { rangeFileDescription } from "@/features/maps/radio/range-files";
 import { discPaths, discReach, discReachPaths, reachVerdict, shadingDiffers } from "@/features/maps/radio/range-why";
 import {
   aerialOf,
+  chosenSurroundingsWords,
   DEFAULT_RANGE_PREFS,
   drawnRange,
   formatReach,
@@ -31,8 +32,10 @@ import {
   rangeShade,
   reachMarginAt,
   reachMarginField,
+  reachPromiseWords,
   reachRampColour,
   reachRampPosition,
+  reachSurroundingsWords,
   readRange,
   repeaterRadio,
   ringsFor,
@@ -40,7 +43,6 @@ import {
   SURROUNDINGS_CHOICES,
   shadesOf,
   strongestShade,
-  surroundingsWords,
 } from "./range";
 import { rangeFixture } from "./range-fixture";
 import { RangeKey, REACH_RAMP_GRADIENT } from "./range-key";
@@ -97,8 +99,15 @@ describe("the estimate in words", () => {
       station: "roof",
       assumedAerial: 20,
       reach: true,
-      surroundings: "open",
+      among: "map",
     });
+    // Before the map could be read: houses or a town are kept as chosen, open ground becomes the map's own.
+    const before = { chosen: ["r1"], station: "handheld", assumedAerial: 10, reach: true };
+    expect(migrateRangePrefs({ ...before, surroundings: "open" })).toEqual({ ...before, among: "map" });
+    expect(migrateRangePrefs({ ...before, surroundings: "urban" })).toEqual({ ...before, among: "urban" });
+    expect(migrateRangePrefs({ ...before, surroundings: "suburban" })).toEqual({ ...before, among: "suburban" });
+    // Open ground chosen since stays chosen.
+    expect(migrateRangePrefs({ ...before, among: "open" })).toEqual({ ...before, among: "open" });
     expect(migrateRangePrefs({ on: false, station: "nonsense", assumedAerial: -1 })).toEqual(DEFAULT_RANGE_PREFS);
     expect(migrateRangePrefs(null)).toEqual(DEFAULT_RANGE_PREFS);
     // Stored before the reach could be chosen: kept whole, and opened as the reach.
@@ -107,16 +116,16 @@ describe("the estimate in words", () => {
       station: "car",
       assumedAerial: 12,
       reach: true,
-      surroundings: "open",
+      among: "map",
     });
     expect(migrateRangePrefs({ chosen: ["a"], station: "car", assumedAerial: 12, reach: false })).toEqual({
       chosen: ["a"],
       station: "car",
       assumedAerial: 12,
       reach: false,
-      surroundings: "open",
+      among: "map",
     });
-    const present = { chosen: ["a"], station: "car", assumedAerial: 12, reach: true, surroundings: "urban" };
+    const present = { chosen: ["a"], station: "car", assumedAerial: 12, reach: true, among: "urban" };
     expect(migrateRangePrefs(present)).toEqual(present);
   });
 
@@ -318,7 +327,7 @@ describe("a radio's reach, drawn and said as the ground in sight is", () => {
       rangeData(view)
         .features.filter((feature) => feature.properties.kind === "typical-label")
         .map((feature) => feature.properties.label),
-    ).toEqual(["Typical 12 km"]);
+    ).toEqual(["Usual reach 12 km"]);
     // One edge, round the outside of the reach: none of it 3 km out, inside the reach, where strong meets good.
     const edges = rangeEdges(view, 160);
     const near = edges.flat().filter(([lon, lat]) => {
@@ -469,13 +478,20 @@ describe("a radio's reach, drawn and said as the ground in sight is", () => {
     expect(reading.title).toMatch(
       /^Within reach of a 2 m handheld: (all|\d+%) of the ground within 10 km \(\d+% at good or strong\), (under 1%|\d+%) within 25 km\.$/,
     );
-    expect(reading.furthest).toBe("Typical range about 12 km; furthest 31 km to the north-east, through a gap about 2° wide.");
-    expect(reading.typicalMeans).toMatch(/^Typical is the middle of the furthest reach/);
-    expect(reading.short).toMatch(/^2 m handheld: (all|\d+%) in reach within 10 km, typical 12 km, furthest 31 km north-east$/);
+    expect(reading.furthest).toBe("Usually reaches about 12 km; furthest 31 km to the north-east, through a gap about 2° wide.");
+    expect(reading.typicalMeans).toMatch(/^The usual reach is how far out at least half of all directions are still within reach/);
+    // What the shading promises and where the surroundings came from, as the answer says.
+    expect(reading.promise).toBe(
+      "Shaded where it should get through at about 9 places in 10; at the others a few steps may find it. Buildings and woods are counted where the installed map shows them.",
+    );
+    expect(readRange(range("terrain")).promise).toBeNull();
+    expect(reading.short).toMatch(/^2 m handheld: (all|\d+%) in reach within 10 km, usually 12 km, furthest 31 km north-east$/);
     expect(readRange(drawnRange(reached("pmr446"))).short).toMatch(/^PMR446: /);
     // The answer itself, with its reach, is still line of sight in words: only what is drawn is said as reach.
     expect(readRange(reached()).title).toMatch(/^In sight: /);
-    expect(radioAssumptions(RANGE_RADIOS[0])).toBe("145 MHz, 5 W, its own short aerial; the same kind of set at both ends");
+    expect(radioAssumptions(RANGE_RADIOS[0])).toBe(
+      "145 MHz, 5 W, its own short aerial, held at the head; the same kind of set at both ends",
+    );
   });
 
   it("in the why view, says what the reach says where the cross-section looks, never against the shading", () => {
@@ -515,7 +531,7 @@ describe("a radio's reach, drawn and said as the ground in sight is", () => {
     const key = screen.getByRole("list", { name: "What the map shows" });
     expect(Array.from(key.children).map((item) => item.textContent)).toEqual([
       "Weakmay be scratchy; a few steps can lose itGoodshould be clearStrongclear, with room to spare",
-      "Typical range",
+      "Usual reach",
       "Distance rings",
     ]);
   });
@@ -835,7 +851,7 @@ describe("ranges chosen repeater by repeater", () => {
     await userEvent.click(screen.getByRole("switch", { name: "Estimated range" }));
     await waitFor(() => expect(asked()).toHaveLength(1));
     expect(Object.fromEntries(asked()[0]!.searchParams)).toMatchObject({ aerial: "20", station: "8" });
-    expect(stored()).toEqual({ chosen: ["r1"], station: "roof", assumedAerial: 20, reach: true, surroundings: "open" });
+    expect(stored()).toEqual({ chosen: ["r1"], station: "roof", assumedAerial: 20, reach: true, among: "map" });
   });
 
   it(`shows at most ${RANGE_MOST}, says so rather than refusing quietly, and hides them all`, async () => {
@@ -912,10 +928,15 @@ describe("a handheld's reach into a repeater", () => {
     await unfold();
     // What it shows, in plain words, and what is assumed.
     expect(
-      screen.getByText(/^Where a 2 m handheld should get into QZ3RNG\. 145 MHz, 5 W, its own short aerial; at the repeater/),
+      screen.getByText(
+        /^Where a 2 m handheld should get into QZ3RNG\. 145 MHz, 5 W, its own short aerial, held at the head; at the repeater/,
+      ),
     ).toBeVisible();
     expect(screen.getByText(/^A 2 m handheld should get into it from all of the ground within 10 km/)).toBeVisible();
-    expect(screen.getByText(/^Typical range about 15 km/)).toBeVisible();
+    expect(screen.getByText(/^Usually reaches about 15 km/)).toBeVisible();
+    expect(
+      screen.getByText(/^Shaded where it should get through at about 9 places in 10; .* counted where the installed map shows them\.$/),
+    ).toBeVisible();
     // The key is the reach's: the bar, and the strengths named.
     expect(screen.getByTestId("reach-bar")).toBeInTheDocument();
     expect(screen.getAllByRole("list", { name: "Strength, weakest first" })[0]).toHaveTextContent(/Weak.*Good.*Strong/);
@@ -925,7 +946,7 @@ describe("a handheld's reach into a repeater", () => {
       overlay()
         .features.filter((feature: { properties: { kind: string } }) => feature.properties.kind === "typical-label")
         .map((feature: { properties: { label: string } }) => feature.properties.label),
-    ).toEqual(["Typical 15 km"]);
+    ).toEqual(["Usual reach 15 km"]);
     await userEvent.click(screen.getByText("What this is, and is not"));
     expect(screen.getByText(/At the repeater an aerial a little better than a handheld's is assumed \(3 dBi\)/)).toBeVisible();
   });
@@ -1081,46 +1102,88 @@ describe("the why view's disc, with a reach", () => {
   });
 });
 
-describe("what stands round the other radio", () => {
-  it("is said in plain words with the dB allowed, and not at all on open ground or where nothing is allowed", () => {
-    expect(surroundingsWords("suburban", 11.2)).toBe("Allows 11 dB for houses or trees round the other radio (ITU-R P.2108)");
-    expect(surroundingsWords("urban", 14.7, "the handheld")).toBe("Allows 15 dB for a town's buildings round the handheld (ITU-R P.2108)");
-    expect(surroundingsWords("open", 0)).toBeNull();
-    expect(surroundingsWords("urban", 0)).toBeNull();
-    expect(surroundingsWords(undefined, undefined)).toBeNull();
-    expect(SURROUNDINGS_CHOICES.map(({ label }) => label)).toEqual(["Open ground", "Houses or trees", "Town"]);
+describe("where a reach's surroundings came from", () => {
+  const reached = range("terrain", { reach: { radio: "vhf", margin: falling } });
+  const said = (reach: Partial<SightRangeReach>, aerial?: string) => reachSurroundingsWords({ ...reached.reach!, ...reach }, aerial);
+
+  it("is said as the answer says it: the installed map, a choice by hand, or nowhere; and what is promised", () => {
+    expect(said({ clutter: "map" })).toBe("Buildings and woods are counted where the installed map shows them");
+    expect(said({ clutter: "map", aerialIn: "open" })).toBe("Buildings and woods are counted where the installed map shows them");
+    expect(said({ clutter: "map", aerialIn: "suburban" })).toBe(
+      "Buildings and woods are counted where the installed map shows them; your aerial is among houses",
+    );
+    expect(said({ clutter: "map", aerialIn: "trees" }, "the repeater's aerial")).toMatch(/; the repeater's aerial is among trees$/);
+    expect(said({ clutter: "hand", surroundings: "urban", aerialIn: "urban" })).toBe(
+      "Worked out with a town's buildings everywhere, as chosen",
+    );
+    expect(said({ clutter: "hand", surroundings: "suburban" })).toBe("Worked out with houses or trees everywhere, as chosen");
+    expect(said({ clutter: "hand", surroundings: "open" })).toBe(
+      "Worked out over open ground everywhere, as chosen: buildings and trees are not counted",
+    );
+    // No map installed, or worked out on a phone away from its Outpost.
+    expect(said({ clutter: "none" })).toBe(
+      "No map is held for here, so buildings and trees are not counted: among them it reaches less far",
+    );
+    // An answer kept from before the map could be read says nothing of it, nor of places.
+    expect(said({ clutter: undefined })).toBeNull();
+    expect(reachSurroundingsWords(undefined)).toBeNull();
+    expect(reachPromiseWords({ ...reached.reach!, places: undefined })).toBeNull();
+    expect(reachPromiseWords(reached.reach)).toMatch(/^Shaded where it should get through at about 9 places in 10/);
+    // While an answer is worked out, a choice by hand is said from the choice; the map's own waits for the answer.
+    expect(chosenSurroundingsWords("map")).toBeNull();
+    expect(chosenSurroundingsWords("urban")).toBe("Worked out with a town's buildings everywhere, as chosen");
+    expect(SURROUNDINGS_CHOICES.map(({ label }) => label)).toEqual(["From the map", "Open ground", "Houses or trees", "Town"]);
   });
 
-  it("is in the files' description where it was not open ground", () => {
-    const reached = range("terrain", { reach: { radio: "vhf", margin: falling } });
+  it("is in the files' description, with what the shading promises", () => {
     const input = { range: drawnRange(reached), name: "Hill", aerialMeters: 10, station: "handheld, 1.5 m" };
-    expect(rangeFileDescription(input)).not.toContain("ITU-R P.2108");
-    const town = drawnRange({ ...reached, reach: { ...reached.reach!, surroundings: "urban", clutterDb: 14.7 } });
-    expect(rangeFileDescription({ ...input, range: town })).toContain(
-      "would reach, for an aerial 10 m above the ground and the other station (handheld, 1.5 m). Allows 15 dB for a town's buildings round the other radio (ITU-R P.2108).",
+    expect(rangeFileDescription(input)).toContain(
+      "would reach, for an aerial 10 m above the ground and the other station (handheld, 1.5 m). Shaded where it should get through at about 9 places in 10; at the others a few steps may find it. Buildings and woods are counted where the installed map shows them. An estimate from the radio's usual figures, not a measurement",
     );
+    const town = drawnRange({ ...reached, reach: { ...reached.reach!, clutter: "hand", surroundings: "urban" } });
+    expect(rangeFileDescription({ ...input, range: town })).toContain("Worked out with a town's buildings everywhere, as chosen.");
+    const bare = drawnRange({ ...reached, reach: { ...reached.reach!, clutter: "none" } });
+    expect(rangeFileDescription({ ...input, range: bare })).toContain("No map is held for here, so buildings and trees are not counted");
+  });
+
+  it("says CB is the roughest of the estimates, and that a repeater's aerial is taken as clear of the roofs", () => {
+    expect(radioAssumptions(RANGE_RADIOS.find((radio) => radio.id === "cb")!)).toMatch(/The roughest of these estimates$/);
+    expect(radioAssumptions(RANGE_RADIOS[0])).toBe(
+      "145 MHz, 5 W, its own short aerial, held at the head; the same kind of set at both ends",
+    );
+    expect(radioAssumptions(RANGE_RADIOS[0], "repeater")).toMatch(/\(3 dBi\), clear of the roofs from 10 m up$/);
   });
 
   describe("on a repeater's card", () => {
     beforeEach(() => {
       held.r1!.outputHz = 145_725_000;
-      answerRange = (at, query) =>
-        json(query.get("radio") ? intoRepeater(at, query.get("radio") as "vhf", falling) : range("terrain", {}, at));
+      answerRange = (at, query) => {
+        if (!query.get("radio")) return json(range("terrain", {}, at));
+        const answer = intoRepeater(at, query.get("radio") as "vhf", falling);
+        const surroundings = query.get("surroundings") as "urban" | null;
+        return json(surroundings ? { ...answer, reach: { ...answer.reach, clutter: "hand", surroundings } } : answer);
+      };
     });
 
-    it("is offered with the reach, asked and remembered, and said in the card", async () => {
+    it("is offered with the reach, from the map until chosen, asked and remembered, and said in the card", async () => {
       show(15);
       await userEvent.click(screen.getByRole("switch", { name: "Estimated range" }));
       await unfold();
       const choice = screen.getByRole("combobox", { name: "Surroundings" });
-      expect(choice).toHaveTextContent("Open ground");
-      expect(screen.queryByText(/ITU-R P\.2108/)).toBeNull();
+      expect(choice).toHaveTextContent("From the map");
+      // From the map nothing is asked for: the server reads its own.
+      expect(asked().at(-1)!.searchParams.has("surroundings")).toBe(false);
+      expect(screen.getAllByText(/Buildings and woods are counted where the installed map shows them/).length).toBeGreaterThan(0);
       await userEvent.click(choice);
       await userEvent.click(await screen.findByRole("option", { name: "Town" }));
       await waitFor(() => expect(asked().at(-1)!.searchParams.get("surroundings")).toBe("urban"));
       expect(asked().at(-1)!.searchParams.get("far")).toBe("repeater");
-      expect(stored().surroundings).toBe("urban");
-      expect(await screen.findByText(/Allows 15 dB for a town's buildings round the handheld \(ITU-R P\.2108\)\./)).toBeVisible();
+      expect(stored().among).toBe("urban");
+      expect((await screen.findAllByText(/Worked out with a town's buildings everywhere, as chosen\./)).length).toBeGreaterThan(0);
+      // Open ground is a choice too, and is asked for by name.
+      await userEvent.click(screen.getByRole("combobox", { name: "Surroundings" }));
+      await userEvent.click(await screen.findByRole("option", { name: "Open ground" }));
+      await waitFor(() => expect(asked().at(-1)!.searchParams.get("surroundings")).toBe("open"));
       // Line of sight only has none to offer.
       await userEvent.click(screen.getByRole("radio", { name: "Line of sight only" }));
       expect(screen.queryByRole("combobox", { name: "Surroundings" })).toBeNull();

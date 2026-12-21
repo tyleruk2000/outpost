@@ -47,7 +47,7 @@ export function RangeKey({ typical, reach = false }: { typical: boolean; reach?:
           <svg aria-hidden viewBox="0 0 18 6" className="h-1.5 w-[18px]">
             <line x1="0" x2="18" y1="3" y2="3" stroke="var(--map-range-typical)" strokeWidth="2.5" strokeDasharray="5 2.5" />
           </svg>
-          Typical range
+          {reach ? "Usual reach" : "Typical range"}
         </li>
       ) : null}
       <li className="flex items-center gap-1.5">

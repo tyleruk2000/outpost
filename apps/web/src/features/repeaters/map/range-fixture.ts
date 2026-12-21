@@ -125,6 +125,9 @@ export function rangeFixture(
   const reachAnswer: SightRangeReach | null = reach
     ? {
         radio: reach.radio,
+        // As a server that reads the surroundings from its map says: the map's own, at 9 places in 10.
+        clutter: "map",
+        places: 0.9,
         levels: encodeReachLevels(levels),
         ...(reach.margin ? { margins: encodeReachMargins(margins), marginStepDb: 3 as const } : {}),
         shares: within.map((share) => ({

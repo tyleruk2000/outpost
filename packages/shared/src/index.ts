@@ -77,6 +77,8 @@ export * from "./propagation-coverage.ts";
 export * from "./propagation-p533.ts";
 export * from "./propagation-plans.ts";
 export * from "./radio.ts";
+// What stands on the ground a reach is worked out over, and the figures taken from the Recommendations for it.
+export * from "./radio-clutter.ts";
 export * from "./radio-frequencies.ts";
 // Radio licences, band plans by country and satellite tracking, on lines of their own.
 export * from "./radio-licence.ts";

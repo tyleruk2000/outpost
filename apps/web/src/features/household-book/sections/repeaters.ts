@@ -110,7 +110,7 @@ export function repeaterContent(c: Context, notes: NoteList, summary: string[]):
     } as Content,
   );
   let keyed = false;
-  // What the tables' reaches were worked out among, said once with the key; nothing on open ground.
+  // What the tables' reaches promise and where their surroundings came from, said once with the key.
   const listed = groups.flatMap((group) => group.chosen.map((each) => c.repeaterRanges?.[each.repeater.id] ?? horizonRange(each.repeater)));
   const among = surroundingsSentence(
     listed,

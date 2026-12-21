@@ -11,9 +11,11 @@
  * 100 km) the answer says the ground beyond is not known, as the server does at the edge
  * of its terrain. A radio named (`radio`) is worked out here too, by the same sums, so
  * the reach is the same out of reach as in it, and with it what stands at the far end
- * (`far=repeater`, a handheld's reach into a repeater) and what stands round the other radio
- * (`surroundings`, an allowance for buildings and trees). Plain functions on a `CacheStorage`, so
- * they can be tested without a worker.
+ * (`far=repeater`, a handheld's reach into a repeater) and surroundings chosen by hand
+ * (`surroundings`). What the phone does not hold is the map's land use, which the server reads
+ * for the buildings and woods on the ground: with no surroundings chosen the reach here is over
+ * open ground, and the answer says so (`reach.clutter` is `none`), which the card puts in words.
+ * Plain functions on a `CacheStorage`, so they can be tested without a worker.
  */
 import {
   computeViewshed,
@@ -150,7 +152,7 @@ export async function answerFromKept(url: URL, storage: CacheStorage): Promise<R
         {
           error: {
             code: "bad_request",
-            message: `\`surroundings\` is what stands round the other radio: ${REACH_SURROUNDINGS.join(", ")}.`,
+            message: `\`surroundings\` is what stands on the ground everywhere, chosen in place of the map's own: ${REACH_SURROUNDINGS.join(", ")}.`,
           },
         },
         400,

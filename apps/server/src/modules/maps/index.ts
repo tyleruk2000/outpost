@@ -27,6 +27,7 @@ import {
   routePointsReplaceSchema,
   trackPatchSchema,
 } from "./annotations.ts";
+import { createClutterSampler } from "./clutter.ts";
 import { createCountryFileRepair } from "./country-file-repair.ts";
 import { createCountryFiles } from "./country-files.ts";
 import { createElevationSampler, type ElevationSampler } from "./elevation.ts";
@@ -131,7 +132,7 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
   const elevation = createElevationSampler(ctx, tiles);
   const annotations = createAnnotationsService(ctx, { elevation });
   const terrainProfile = createTerrainProfiler(elevation, tiles);
-  const sightRange = createSightRanger(elevation, tiles);
+  const sightRange = createSightRanger(elevation, tiles, createClutterSampler(tiles, ctx.log));
   const relayPlanner = createRelayPlanner(sightRange);
   const walkReach = createWalkReacher(ctx, elevation, tiles);
   const pointHeight = createPointHeight(elevation);

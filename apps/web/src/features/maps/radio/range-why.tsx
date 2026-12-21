@@ -497,7 +497,7 @@ export function RangeWhy({ range, aerialName = "the aerial" }: { range: SightRan
               <svg aria-hidden viewBox="0 0 12 6" className="h-1.5 w-3">
                 <line x1="0" x2="12" y1="3" y2="3" stroke="var(--map-range-typical)" strokeWidth="2" strokeDasharray="4 2" />
               </svg>
-              Typical range, {formatKm(typical)}
+              {reached ? "Usual reach" : "Typical range"}, {formatKm(typical)}
             </li>
           ) : null}
           {paths.unknown ? (

@@ -3,7 +3,7 @@
  * place, the ground in sight of each repeater drawn from the terrain installed, the full
  * width of the text, and every label inside the frame.
  */
-import type { InstalledRegion, MapSources, RepeaterDto, SightRange } from "@outpost/shared";
+import type { InstalledRegion, MapSources, RepeaterDto, SightRange, SightRangeReach } from "@outpost/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DrawMap } from "@/features/nuclear/print-maps";
 import { rangeFixture } from "@/features/repeaters/map/range-fixture";
@@ -272,9 +272,11 @@ describe("a handheld's reach into a repeater", () => {
     // What is drawn, the handheld and what is assumed, and the rough guide said rightly.
     expect(caption).toContain("Hatched and outlined: where a handheld at head height should get into each repeater with signal to spare");
     expect(caption).toContain("tinted alone, the weak fringe beyond");
-    expect(caption).toContain("a typical 2 m handheld on the repeater's band (5 W, its own short aerial)");
+    expect(caption).toContain("a typical 2 m handheld on the repeater's band (5 W, its own short aerial, held at the head)");
     expect(caption).toContain("an aerial at the repeater a little better than a handheld's");
-    expect(caption).toContain("**A rough guide:** worked out over bare ground from a typical handheld's figures, not measured");
+    expect(caption).toContain(
+      "**A rough guide:** worked out from a typical handheld's figures and the map's houses, works and woods, not measured",
+    );
     expect(caption).not.toContain("a signal often reaches a little past a ridge");
     expect(caption).toMatch(/GB3XP, GB3BK, GB3LONGNAME: no terrain installed there/);
   });
@@ -325,7 +327,7 @@ describe("what stands round the handheld", () => {
     first,
   );
   /** The answer for a reach into the repeater, as the server gives it for those surroundings. */
-  const into = (radio: "vhf" | "uhf", among?: { surroundings: "suburban" | "urban"; clutterDb: number }): SightRange => ({
+  const into = (radio: "vhf" | "uhf", among?: Partial<SightRangeReach>): SightRange => ({
     ...reached,
     reach: { ...reached.reach!, radio, far: "repeater", ...(among ?? {}) },
   });
@@ -342,75 +344,86 @@ describe("what stands round the handheld", () => {
   const captionFor = (ranges: Parameters<typeof repeaterMapSvg>[0]["ranges"], over = group!) =>
     repeaterMapSvg({ group: over, locations: [home], ranges, map: null, missing: null, measure: MEASURE }).caption;
 
-  it("is asked of this Outpost with each reach, and not at all on open ground or for line of sight", async () => {
+  it("is asked of this Outpost with each reach when chosen by hand, open ground among them, and not at all from the map or for line of sight", async () => {
     get.mockImplementation(async (_path: string, query: { radio?: string }) =>
       query.radio ? into(query.radio as "vhf") : rangeFixture("terrain", {}, first),
     );
     const { gatherRanges } = await import("./repeater-gather");
     const asked = () => get.mock.calls.map(([, query]) => query as Record<string, string>);
     const of = (who: RepeaterDto) => asked().find((query) => query.at === `${who.lat},${who.lon}`)!;
-    await gatherRanges([mixed!], () => {}, "urban");
-    expect(of(pool[0]!)).toMatchObject({ radio: "vhf", far: "repeater", surroundings: "urban" });
-    expect(of(uhf)).toMatchObject({ radio: "uhf", far: "repeater", surroundings: "urban" });
-    expect(of(high).surroundings).toBeUndefined();
-    expect(of(high).radio).toBeUndefined();
-    for (const surroundings of ["open", undefined] as const) {
+    for (const among of ["urban", "open"] as const) {
       get.mockClear();
-      await gatherRanges([mixed!], () => {}, surroundings);
+      await gatherRanges([mixed!], () => {}, among);
+      expect(of(pool[0]!)).toMatchObject({ radio: "vhf", far: "repeater", surroundings: among });
+      expect(of(uhf)).toMatchObject({ radio: "uhf", far: "repeater", surroundings: among });
+      expect(of(high).surroundings).toBeUndefined();
+      expect(of(high).radio).toBeUndefined();
+    }
+    for (const among of ["map", undefined] as const) {
+      get.mockClear();
+      await gatherRanges([mixed!], () => {}, among);
       expect(asked()).toHaveLength(3);
       for (const query of asked()) expect(query).not.toHaveProperty("surroundings");
       expect(of(pool[0]!)).toEqual({ at: `${pool[0]!.lat},${pool[0]!.lon}`, aerial: "10", station: "1.5", radio: "vhf", far: "repeater" });
     }
   });
 
-  it("is not said on open ground, where the rough guide says buildings and trees take more away", () => {
+  it("from the map, says what the reach promises and that buildings and woods are the map's", () => {
     const caption = captionFor({ [pool[0]!.id]: terrainRange(pool[0]!, into("vhf"), "vhf") });
-    expect(caption).not.toContain("ITU-R P.2108");
-    expect(caption).not.toContain("worked out for a handheld among");
+    // The others here have no terrain under them: circles at the radio horizon, which count neither.
     expect(caption).toContain(
-      "**A rough guide:** worked out over bare ground from a typical handheld's figures, not measured; buildings and trees take more away, and a particular set or aerial may do better or worse.",
-    );
-  });
-
-  it("says houses or trees and the allowance the answer gives, and what that does not cover", () => {
-    const caption = captionFor({
-      [pool[0]!.id]: terrainRange(pool[0]!, into("vhf", { surroundings: "suburban", clutterDb: 11.2 }), "vhf"),
-    });
-    // The others here have no terrain under them: circles at the radio horizon, which take no allowance.
-    expect(caption).toContain(
-      "The reach is worked out for a handheld among houses or trees, allowing 11 dB for them (ITU-R P.2108); none is taken off line of sight or the radio horizon.",
+      "The reach is where a handheld should get in at about 9 places in 10. Buildings and woods are counted where the installed map shows them; line of sight and the radio horizon count neither.",
     );
     expect(caption).toMatch(/GB3XP, GB3BK, GB3LONGNAME: no terrain installed there/);
     expect(caption).toContain(
-      "**A rough guide:** worked out from a typical handheld's figures, not measured, with an allowance for houses or trees round the handheld, which does not cover woods or buildings further along the way or being indoors or in a car; a particular set or aerial may do better or worse.",
+      "**A rough guide:** worked out from a typical handheld's figures and the map's houses, works and woods, not measured; being indoors or in a car takes more away, and a particular set or aerial may do better or worse.",
     );
     expect(caption).not.toContain("over bare ground");
-    expect(caption).not.toContain("buildings and trees take more away");
   });
 
-  it("says a town on each band, 2 m and 70 cm apart, with line of sight on another band named as before", () => {
+  it("with no map installed, or open ground chosen, says so, and the rough guide says buildings and trees take more away", () => {
+    for (const reach of [{ clutter: "none" }, { clutter: "hand", surroundings: "open" }] as const) {
+      const caption = captionFor({ [pool[0]!.id]: terrainRange(pool[0]!, into("vhf", reach), "vhf") });
+      expect(caption).toContain(
+        reach.clutter === "none"
+          ? "No map is held for here, so buildings and trees are not counted: among them it reaches less far;"
+          : "Worked out over open ground everywhere, as chosen: buildings and trees are not counted;",
+      );
+      expect(caption).toContain(
+        "**A rough guide:** worked out over bare ground from a typical handheld's figures, not measured; buildings and trees take more away, and a particular set or aerial may do better or worse.",
+      );
+    }
+  });
+
+  it("says a town chosen by hand, with line of sight on another band named as before", () => {
+    const town = { clutter: "hand", surroundings: "urban" } as const;
     const caption = captionFor(
       {
-        [pool[0]!.id]: terrainRange(pool[0]!, into("vhf", { surroundings: "urban", clutterDb: 14.7 }), "vhf"),
-        [uhf.id]: terrainRange(uhf, into("uhf", { surroundings: "urban", clutterDb: 19.4 }), "uhf"),
+        [pool[0]!.id]: terrainRange(pool[0]!, into("vhf", town), "vhf"),
+        [uhf.id]: terrainRange(uhf, into("uhf", town), "uhf"),
         [high.id]: terrainRange(high, rangeFixture("terrain", { seen: (_bearing, meters) => meters <= 3_000 }, first)),
       },
       mixed!,
     );
     expect(caption).toContain(
-      "The reach is worked out for a handheld among a town's buildings, allowing 15 dB for them on 2 m and 19 dB on 70 cm (ITU-R P.2108); none is taken off line of sight or the radio horizon.",
+      "The reach is where a handheld should get in at about 9 places in 10. Worked out with a town's buildings everywhere, as chosen; line of sight and the radio horizon count neither.",
     );
     expect(caption).toContain("GB3HK (23 cm): line of sight only, as no handheld is modelled for its band");
-    expect(caption).toContain("with an allowance for a town's buildings round the handheld");
+    expect(caption).toContain("with the same surroundings taken everywhere, not measured");
   });
 
-  it("says nothing of the others where every repeater drawn is a reach", () => {
+  it("says nothing of the others where every repeater drawn is a reach, and nothing at all for an answer kept from before", () => {
     const [alone] = chooseRepeaters([home], [pool[0]!]);
     const caption = captionFor(
-      { [pool[0]!.id]: terrainRange(pool[0]!, into("vhf", { surroundings: "urban", clutterDb: 14.7 }), "vhf") },
+      { [pool[0]!.id]: terrainRange(pool[0]!, into("vhf", { clutter: "hand", surroundings: "urban" }), "vhf") },
       alone!,
     );
-    expect(caption).toContain("The reach is worked out for a handheld among a town's buildings, allowing 15 dB for them (ITU-R P.2108).");
-    expect(caption).not.toContain("none is taken off");
+    expect(caption).toContain("Worked out with a town's buildings everywhere, as chosen.");
+    expect(caption).not.toContain("count neither");
+    const before = captionFor(
+      { [pool[0]!.id]: terrainRange(pool[0]!, into("vhf", { clutter: undefined, places: undefined }), "vhf") },
+      alone!,
+    );
+    expect(before).not.toContain("9 places in 10");
   });
 });

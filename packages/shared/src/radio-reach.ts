@@ -3,23 +3,31 @@
  * strict line of sight (`viewshed.ts`), worked out over the same ground samples on the same 720 bearings.
  *
  * Line of sight is too strict for radio: a signal bends over a ridge and is still heard behind it, weaker, and how much
- * weaker depends on the frequency. So for every sample the path loss from the aerial to a station there is worked out
- * by the delta-Bullington method of ITU-R P.526-15 §4.5.4 (the same as P.452-17 §4.2 and P.1812 §4.3), over an Earth of
- * 4/3 its radius as the viewshed uses:
+ * weaker depends on the frequency. So for every sample the median path loss from the aerial to a station there is
+ * worked out by the method of ITU-R P.1812-8 §4.3, delta-Bullington (the same as P.526 §4.5.4 and P.452 §4.2), over an
+ * Earth of 4/3 its radius as the viewshed uses:
  * - free-space loss;
- * - diffraction over the ground as it is, by Bullington's one equivalent knife edge (§4.5.1, with its empirical term);
- * - and what the curve of the Earth costs beyond that, which Bullington alone makes far too little of with low aerials
- *   over open ground: a smooth Earth is fitted to the ground between (P.452 Attachment 2 §5.1.6), and the
- *   spherical-Earth loss over it (P.452 §4.2.2, vertical polarisation over average ground: relative permittivity 22,
- *   conductivity 0.003 S/m) is added less Bullington's own loss over the same smooth Earth.
- * The power the radio puts out, the gain of the aerial at the far end and the weakest signal it can use then give a
- * margin, and the margin a strength: strong, good, weak or none.
+ * - diffraction over the ground as it is, with what stands on it, by Bullington's one equivalent knife edge (§4.3.1,
+ *   with its empirical term): a representative height for the buildings or trees at each point between the aerials is
+ *   added to the ground there (P.1812-8 §3.2.1, eq. 1d, Table 2; `radio-clutter.ts`);
+ * - what the curve of the Earth costs beyond that, which Bullington alone makes far too little of with low aerials
+ *   over open ground: a smooth Earth is fitted to the terrain between, without the clutter, as P.1812-8 Attachment 1
+ *   §5.6.1 and §5.6.2 fit it (they use the terrain heights h, not the surface heights g), and the spherical-Earth
+ *   loss over it (§4.3.2, vertical polarisation over average ground: relative permittivity 22, conductivity
+ *   0.003 S/m) is added less Bullington's own loss over the same smooth Earth;
+ * - and, for an aerial that stands below the buildings or trees of its own place, the loss from their height down to
+ *   it by ITU-R P.2108-2 §3.1, the path being worked out to their height at that end as that section asks. Both ends
+ *   are treated alike. Never less than the same path would lose over bare ground with both aerials at their own
+ *   heights: buildings do not help.
+ * The power the radio puts out, the aerials at both ends as they are on a person, the weakest signal the set can use
+ * over the noise where it is heard, and an allowance so that the answer holds at 9 places in 10 and not at half of
+ * them (`radio-clutter.ts`) then give a margin, and the margin a strength: strong, good, weak or none.
  *
- * It is an estimate from a terrain model and nothing more. Not modelled: woods, buildings and other clutter (often 10 to
- * 20 dB more in a wood or a town), reflection off water or flat ground, the sea's better ground for the smooth-Earth part,
- * weather and ducting, fading, skywave, an aerial's pattern, and noise beyond what each radio's weakest usable signal
- * allows for. CB in particular is rough: at 27 MHz the ground wave and skywave carry much of what is heard. Treat the
- * strengths as a guide to where to try, not a promise.
+ * It is an estimate from a terrain model and a map's land use, and nothing more. Not modelled: single buildings and
+ * trees, streets that carry a signal along them, reflection off water or flat ground, the sea's better ground for the
+ * smooth-Earth part, weather and ducting, the quick fading within a few steps, skywave, and an aerial's pattern. CB in
+ * particular is rough: 27 MHz is below every one of the Recommendations used (30 MHz), and its ground wave and skywave
+ * carry much of what is heard. Treat the strengths as a guide to where to try, not a promise.
  *
  * How it is fast enough. Seen in "flattened" coordinates, where every height is lowered by d² / (2·k·R), the Earth's
  * curve drops out and Bullington's construction is plain geometry with straight lines. Walking outward along a bearing:
@@ -33,45 +41,113 @@
  * a formula. The tests hold this to a plain O(n²) reading of the method.
  */
 import { EARTH_RADIUS_METERS, RADIO_EARTH_FACTOR } from "./radio.ts";
-import { decodeBits, encodeBits, RANGE_SHARE_WITHIN_METERS, rangeDistances, type SightRange, typicalRangeMeters } from "./radio-range.ts";
+import {
+  CLUTTER_HEIGHT_METERS,
+  CLUTTER_KINDS,
+  CLUTTER_NEAR_METERS,
+  CLUTTER_NOISE,
+  CLUTTER_OPEN,
+  CLUTTER_SUBURBAN,
+  CLUTTER_URBAN,
+  type ClutterKind,
+  type NoisePlace,
+  noiseRiseDb,
+  noisier,
+  placeMarginDb,
+  REACH_PLACES,
+  terminalClutterLossDb,
+} from "./radio-clutter.ts";
+import { decodeBits, encodeBits, RANGE_SHARE_WITHIN_METERS, rangeDistances, type SightRange } from "./radio-range.ts";
 
 /**
- * The radios a reach can be worked out for. Both ends are taken to be the same kind of set. Every figure here is an
- * assumption about a typical set and its own aerial, not a measurement, and they are kept together in this one place so
- * they can be checked and changed together:
- * - `eirpDbm`: the power leaving the aerial, its gain and the feeder's loss included.
- * - `rxAerialDbi`: the gain of the receiving set's aerial; a short whip on a handheld is below a dipole.
- * - `weakestDbm`: the weakest signal the set can still use, with the noise picked up from outside (man-made and
- *   atmospheric, high at 27 MHz) allowed for.
+ * The radios a reach can be worked out for. Both ends are taken to be the same kind of set, held at the head by a
+ * person standing. The figures are a typical set's, each from a published source where one was found, kept together
+ * here so that they can be checked and changed together:
+ * - `eirpDbm`: the power leaving the set as it is held, the aerial's gain on the body included.
+ * - `rxAerialDbi`: the gain of the receiving set's aerial, on the body.
+ * - `sensitivityDbm`: the weakest signal the receiver can use in a quiet place: for an FM set 12 dB SINAD, speech that
+ *   can be followed with effort; for a LoRa node its packets getting through.
+ * - `noiseFigureDb`: the receiver's own noise above thermal, for setting it against the noise from outside
+ *   (`noiseRiseDb`).
+ *
+ * The sources. TIA TSB-88.1-D Annex D, Table D5 (read; it gives Hill and Kneisel's 1991 measurements, not read): the
+ * median loss of a portable's aerial held at head level, against a half-wave dipole: a helical 11.3 dB at 150 MHz and
+ * 6.1 dB at 450 MHz, which are −9.2 and −4.0 dBi; a quarter-wave whip 8.6 dB at 800 MHz. Its Table D4 default for
+ * 30 to 50 MHz, −15 dBd (−12.9 dBi), is the only figure found near 27 MHz. Makers give 0.2 µV for 12 dB SINAD
+ * (−121 dBm) for amateur handhelds (read at second hand, from specification sheets), and for PMR446 sets 0.18 to
+ * 0.35 µV. Semtech's SX1276 data sheet, Table 10: −130 dBm at spreading factor 11 in 250 kHz, Meshtastic's Long Fast.
+ *
+ * The budgets, from sender to receiver over quiet open ground (what the path may lose at the median):
+ * - 2 m handheld: 5 W is 37.0 dBm; −9.2 dBi leaves 27.8 dBm; the other set's aerial −9.2 dBi; −121 dBm: 139.6 dB
+ *   (before: 34 − 3 + 113 = 144 dB).
+ * - 70 cm handheld: 37.0 − 4.0 = 33.0 dBm; −4.0 dBi; −121 dBm: 150.0 dB (before: 35 − 2 + 117 = 150 dB).
+ * - PMR446: the law's 500 mW is effective radiated power from the set's fixed aerial, 27.0 dBm ERP or 29.2 dBm EIRP,
+ *   measured with nobody holding it. So the aerial's own shortcomings are already inside that figure on sending, and
+ *   only the body's part of the head-level loss comes off: 3 dB, the 6.1 dB above less the 3 dB below a dipole a maker
+ *   gives a short UHF aerial in free space (read at second hand; an assumption). 26.2 dBm. Receiving, the whole
+ *   −4.0 dBi; −119 dBm, the middle of what makers give: 141.2 dB (before: 27 − 2 + 117 = 142 dB).
+ * - CB: 4 W is 36.0 dBm; −12.9 dBi leaves 23.1 dBm; −12.9 dBi; −113 dBm (0.5 µV, an assumption: no source was found
+ *   for a CB handheld): 123.2 dB in a place with no noise, which at 27 MHz there is not; with the noise of a quiet
+ *   farm about 115 dB (before: 33 − 3 + 97 = 127 dB).
+ * - Meshtastic: a node sends 22 dBm and is not held at the head. No measurement of its stub aerial on a person was
+ *   found; −3 dBi is assumed at each end (a small whip of half efficiency). 19 dBm; −3 dBi; −130 dBm: 146 dB (before:
+ *   22 + 0 + 126 = 148 dB).
+ * `reachBudgetDb` then takes off for the noise where the signal is heard, and `radioReachOf` for the place.
+ *
+ * What a strength means. Weak begins where the signal at 9 places in 10 is at least the set's sensitivity: readable
+ * standing still, scratchy, and lost on the move as the signal fades within a few steps. TSB-88.1-D Table A1 puts
+ * speech "understandable with slight effort" through such fading at 13 to 16 dB above 12 dB SINAD for analogue FM,
+ * which is in the upper part of good (10 dB more than weak), and all of strong (20 dB more) is above it.
  */
 export const RANGE_RADIOS = [
   {
     id: "vhf",
     name: "2 m handheld",
     frequencyMHz: 145,
-    eirpDbm: 34,
-    rxAerialDbi: -3,
-    weakestDbm: -113,
-    about: "5 W, its own short aerial",
+    eirpDbm: 27.8,
+    rxAerialDbi: -9.2,
+    sensitivityDbm: -121,
+    noiseFigureDb: 7,
+    about: "5 W, its own short aerial, held at the head",
   },
   {
     id: "uhf",
     name: "70 cm handheld",
     frequencyMHz: 433,
-    eirpDbm: 35,
-    rxAerialDbi: -2,
-    weakestDbm: -117,
-    about: "5 W, its own short aerial",
+    eirpDbm: 33,
+    rxAerialDbi: -4,
+    sensitivityDbm: -121,
+    noiseFigureDb: 7,
+    about: "5 W, its own short aerial, held at the head",
   },
-  { id: "pmr446", name: "PMR446", frequencyMHz: 446, eirpDbm: 27, rxAerialDbi: -2, weakestDbm: -117, about: "half a watt, licence-free" },
-  { id: "cb", name: "CB", frequencyMHz: 27, eirpDbm: 33, rxAerialDbi: -3, weakestDbm: -97, about: "4 W, a short aerial, noisy band" },
+  {
+    id: "pmr446",
+    name: "PMR446",
+    frequencyMHz: 446,
+    eirpDbm: 26.2,
+    rxAerialDbi: -4,
+    sensitivityDbm: -119,
+    noiseFigureDb: 7,
+    about: "half a watt, licence-free, held at the head",
+  },
+  {
+    id: "cb",
+    name: "CB",
+    frequencyMHz: 27,
+    eirpDbm: 23.1,
+    rxAerialDbi: -12.9,
+    sensitivityDbm: -113,
+    noiseFigureDb: 7,
+    about: "4 W handheld, a short aerial, noisy band: the roughest estimate",
+  },
   {
     id: "meshtastic",
     name: "Meshtastic (868 MHz)",
     frequencyMHz: 868,
-    eirpDbm: 22,
-    rxAerialDbi: 0,
-    weakestDbm: -126,
+    eirpDbm: 19,
+    rxAerialDbi: -3,
+    sensitivityDbm: -130,
+    noiseFigureDb: 6,
     about: "a small LoRa node, slow but sensitive",
   },
 ] as const;
@@ -89,7 +165,13 @@ export function rangeRadio(id: RangeRadioId): RangeRadio {
 }
 
 /** What a radio is worked out from: one of the presets, or the same figures given directly (the tests use these). */
-export type RadioFigures = Pick<RangeRadio, "frequencyMHz" | "eirpDbm" | "rxAerialDbi" | "weakestDbm">;
+export interface RadioFigures {
+  frequencyMHz: number;
+  eirpDbm: number;
+  rxAerialDbi: number;
+  sensitivityDbm: number;
+  noiseFigureDb: number;
+}
 
 /**
  * What can stand at the far end of a reach in place of a set of the same kind. `repeater`: the reach is a handheld's
@@ -106,11 +188,16 @@ export function isReachFarEnd(value: unknown): value is ReachFarEnd {
 
 /**
  * The receiving end at a repeater, an assumption that may be tuned: an aerial better than a handheld's own, a collinear's
- * gain less its feeder's loss, taken at a deliberately modest 3 dBi. It replaces the preset's `rxAerialDbi` (−3 dBi on
- * 2 m, −2 on 70 cm), the preset's weakest usable signal being kept, so the budget is 6 dB more than handheld to
- * handheld on 2 m and 5 dB more on 70 cm. A repeater's listing gives no power or gain to do better with.
+ * gain less its feeder's loss, taken at a deliberately modest 3 dBi. It replaces the preset's `rxAerialDbi` (−9.2 dBi
+ * on 2 m, −4.0 on 70 cm), the receiver being taken as good as the handheld's. So good an aerial hears the noise round
+ * it in full, which takes back 4 to 9 dB of that on 2 m (`noiseRiseDb`). A repeater's listing gives no power or gain to
+ * do better with.
+ *
+ * `clearFromMeters`: a repeater's aerial this high or higher is taken to stand clear of the buildings and trees round
+ * it, whatever the map says is there: it was put where it is to see over them, and 10 m is what a listing without a
+ * height is given (`RANGE_DEFAULT_AERIAL_METERS`). One listed lower is taken at its word.
  */
-export const REPEATER_END = { gainDbi: 3 } as const;
+export const REPEATER_END = { gainDbi: 3, clearFromMeters: 10 } as const;
 
 /**
  * The repeaters a handheld's reach is worked out for, by the band of their output: a 2 m one with the 2 m handheld, a
@@ -124,11 +211,10 @@ export function repeaterReachRadio(band: string): RangeRadioId | null {
 }
 
 /**
- * What stands round the other radio (the station, at its height above the ground), an allowance taken off a reach for
- * the buildings and trees about it, which the diffraction over the bare ground does not count: ITU-R P.2108-1 §3.1, the
- * height-gain terminal correction, at the station's end only. `open` (open ground, the default) allows nothing; the
- * others take a clutter height (`REACH_CLUTTER_METERS`). One figure for the whole map, chosen by a person, not read from
- * the map's land cover.
+ * What stands round both radios and between them, chosen by hand for the whole map in place of what the map's land use
+ * says: open ground, a suburb (houses, 10 m) or a town (15 m) everywhere. With none chosen the surroundings are read
+ * from the map, place by place (`ClutterSampler`), and where no map is held they are open ground, which the answer
+ * says (`SightRangeReach.clutter`).
  */
 export const REACH_SURROUNDINGS = ["open", "suburban", "urban"] as const;
 export type ReachSurroundings = (typeof REACH_SURROUNDINGS)[number];
@@ -137,48 +223,66 @@ export function isReachSurroundings(value: unknown): value is ReachSurroundings 
   return typeof value === "string" && (REACH_SURROUNDINGS as readonly string[]).includes(value);
 }
 
-/** The clutter's height in metres for each choice but open ground (P.2108-1 Table 3's suburban and urban). */
-export const REACH_CLUTTER_METERS: Readonly<Record<Exclude<ReachSurroundings, "open">, number>> = { suburban: 10, urban: 15 };
-
-/** P.2108-1 §3.1's street width, in metres: its default. */
-const CLUTTER_STREET_METERS = 27;
-
 /**
- * The allowance for clutter round a station `stationMeters` above the ground, in dB (never below 0): ITU-R P.2108-1
- * §3.1, for a terminal below the clutter's height R. h_dif = R − h, θ = atan(h_dif / ws) in degrees, ν = K_ν √(h_dif·θ)
- * with K_ν = 0.342 √f (f in GHz), and the allowance J(ν) − 6.03 dB, J(ν) = 6.9 + 20 log₁₀(√((ν − 0.1)² + 1) + ν − 0.1).
- * At or above the clutter, and on open ground, nothing. The recommendation starts at 30 MHz; CB at 27 MHz is given it
- * all the same, roughly.
+ * Where a reach takes its surroundings from, as a person chooses it: `map`, the installed map's land use, place by
+ * place (nothing is then asked for, and the answer says whether a map was held); or one of `REACH_SURROUNDINGS`,
+ * everywhere.
  */
-export function clutterAllowanceDb(surroundings: ReachSurroundings | undefined, frequencyMHz: number, stationMeters: number): number {
-  if (!surroundings || surroundings === "open") return 0;
-  const clutter = REACH_CLUTTER_METERS[surroundings];
-  if (stationMeters >= clutter) return 0;
-  const above = clutter - stationMeters;
-  const theta = (Math.atan(above / CLUTTER_STREET_METERS) * 180) / Math.PI;
-  const nu = 0.342 * Math.sqrt(frequencyMHz / 1000) * Math.sqrt(above * theta);
-  const j = 6.9 + 20 * Math.log10(Math.sqrt((nu - 0.1) ** 2 + 1) + nu - 0.1);
-  return Math.max(0, j - 6.03);
+export const REACH_AMONG = ["map", ...REACH_SURROUNDINGS] as const;
+export type ReachAmong = (typeof REACH_AMONG)[number];
+
+export function isReachAmong(value: unknown): value is ReachAmong {
+  return typeof value === "string" && (REACH_AMONG as readonly string[]).includes(value);
 }
 
-/** What the reach is worked out for besides the radio: what stands at the far end, and what stands round it. */
+/** What a choice asks for (`surroundings`): nothing for the map's own. */
+export const surroundingsAsked = (among: ReachAmong): ReachSurroundings | undefined => (among === "map" ? undefined : among);
+
+/**
+ * A choice as it stands now, from what was kept: the choice itself, or, from before the map could be read
+ * (`before`, the surroundings then kept), houses or a town as they were chosen. Open ground was then what everyone had
+ * who had chosen nothing, so it becomes the map's own.
+ */
+export function reachAmongFrom(among: unknown, before?: unknown): ReachAmong {
+  if (isReachAmong(among)) return among;
+  return before === "suburban" || before === "urban" ? before : "map";
+}
+
+/** The kind of clutter a choice made by hand puts everywhere, by code. */
+export const SURROUNDINGS_CLUTTER: Readonly<Record<ReachSurroundings, number>> = {
+  open: CLUTTER_OPEN,
+  suburban: CLUTTER_SUBURBAN,
+  urban: CLUTTER_URBAN,
+};
+
+/** Where an answer's surroundings came from: the map's land use, a choice made by hand, or nowhere (open ground taken). */
+export const REACH_CLUTTER_SOURCES = ["map", "hand", "none"] as const;
+export type ReachClutterSource = (typeof REACH_CLUTTER_SOURCES)[number];
+
+/** What the reach is worked out for besides the radio: what stands at the far end, and the surroundings chosen by hand. */
 export interface ReachEnds {
   far?: ReachFarEnd;
+  /** A choice made by hand for the whole map, open ground among them; none, the surroundings are read from the map. */
   surroundings?: ReachSurroundings;
 }
 
-/** The ends as an answer carries them and a key names them: open ground left out, so that it is as before. */
+/** The ends as an answer carries them and a key names them: only what was given. */
 export function reachEndsOf(ends: ReachEnds | undefined): ReachEnds {
   return {
     ...(ends?.far ? { far: ends.far } : {}),
-    ...(ends?.surroundings && ends.surroundings !== "open" ? { surroundings: ends.surroundings } : {}),
+    ...(ends?.surroundings ? { surroundings: ends.surroundings } : {}),
   };
 }
 
-/** The margin a radio has to spend on path loss, in dB: its EIRP, the far end's aerial, less the weakest signal it can use. */
-export function reachBudgetDb(radio: RadioFigures, far?: ReachFarEnd): number {
+/**
+ * The most a path may lose at the median for the weakest usable signal to arrive, in dB: the sender's EIRP, the
+ * receiving aerial, less the set's sensitivity and what the noise where it is heard adds to that (`noiseRiseDb`).
+ * Between two sets of a kind each must hear the other, so the noise is that of the noisier end (`place`); into a
+ * repeater it is the noise at the repeater, heard by the repeater's better aerial.
+ */
+export function reachBudgetDb(radio: RadioFigures, far?: ReachFarEnd, place: NoisePlace = "rural"): number {
   const receiving = far === "repeater" ? REPEATER_END.gainDbi : radio.rxAerialDbi;
-  return radio.eirpDbm + receiving - radio.weakestDbm;
+  return radio.eirpDbm + receiving - radio.sensitivityDbm - noiseRiseDb(radio.frequencyMHz, place, receiving, radio.noiseFigureDb);
 }
 
 /** The strengths, by level: 0 is out of reach (or not known), 3 the strongest. */
@@ -605,6 +709,13 @@ function createLossWalker(distances: ArrayLike<number>, frequencyMHz: number, ea
    * above their ground. Writes the loss in dB at each sample to `out` (and Bullington's part of it to `bullington`) and
    * returns how many samples are known: unknown ground ends the walk, as it does for the viewshed. Where Bullington's
    * loss alone is past `enough` (out of reach whatever else), that is the loss written, and the rest is not worked out.
+   *
+   * With `clutter` (the height in metres of what stands on the ground at each sample, from `clutterOffset`) and
+   * `aerialClutter` (the same at the aerial): the clutter is added to the ground between the aerials (P.1812-8 eq. 1d),
+   * but not nearer the aerial than `CLUTTER_NEAR_METERS`; an aerial below the clutter of its own place is taken up to
+   * its height (P.2108-2 §3.1), the loss from there down to it being the caller's to add
+   * (`terminalClutterLossDb`). The smooth Earth is fitted to the terrain without the clutter (P.1812-8 Attachment 1
+   * §5.6), under the aerials as they are taken here.
    */
   return function walk(
     heights: ArrayLike<number>,
@@ -615,8 +726,11 @@ function createLossWalker(distances: ArrayLike<number>, frequencyMHz: number, ea
     out: Float64Array,
     bullington?: Float64Array,
     enough = Number.POSITIVE_INFINITY,
+    clutter?: ArrayLike<number> | null,
+    clutterOffset = 0,
+    aerialClutter = 0,
   ): number {
-    const eye = groundMeters + aerialMeters;
+    const eye = groundMeters + Math.max(aerialClutter, aerialMeters);
     flat.size = 0;
     flat.last = 0;
     plain.size = 0;
@@ -633,7 +747,8 @@ function createLossWalker(distances: ArrayLike<number>, frequencyMHz: number, ea
       const ground = heights[offset + j]!;
       if (Number.isNaN(ground)) return j;
       const D = d[j]!;
-      const hrs = ground + station;
+      const standing = clutter ? clutter[clutterOffset + j]! : 0;
+      const hrs = ground + Math.max(standing, station);
       const step = D - lastD;
       v1 += step * (ground + lastH);
       v2 += step * (ground * (2 * D + lastD) + lastH * (D + 2 * lastD));
@@ -679,7 +794,8 @@ function createLossWalker(distances: ArrayLike<number>, frequencyMHz: number, ea
         out[j] = free[j]! + actual + Math.max(sphere - smooth, 0);
       }
 
-      const low = ground - drop[j]!;
+      // Bullington's ground carries what stands on it; the smooth Earth's fit (the `plain` ground) does not.
+      const low = ground + (D >= CLUTTER_NEAR_METERS ? standing : 0) - drop[j]!;
       extend(flat, d, j, low);
       if ((low - eye) / D > steepest) steepest = (low - eye) / D;
       extend(plain, d, j, ground);
@@ -700,23 +816,56 @@ export interface RadioPathProfile {
   heights: ArrayLike<number>;
   frequencyMHz: number;
   earthFactor?: number;
+  /** The height in metres of what stands on the ground at each distance (buildings, trees); none, bare ground. */
+  clutterMeters?: ArrayLike<number>;
+  /** The same at the aerial. */
+  aerialClutterMeters?: number;
 }
 
 /**
- * The path loss in dB from the aerial to a station at every sample along one profile, and Bullington's part of it over
- * the ground as it is; NaN from the first unknown ground.
+ * The walk's own answer along one profile: the loss in dB from the aerial to a station at every sample, and
+ * Bullington's part of it over the ground as it is; NaN from the first unknown ground. With clutter the aerials are
+ * taken up to its height where they stand below it, and the loss from there down to them is not in this
+ * (`radioPathLossAlong` adds it).
  */
 export function radioPathLossPartsAlong(input: RadioPathProfile): { loss: Float64Array; bullington: Float64Array } {
   const walk = createLossWalker(input.distances, input.frequencyMHz, input.earthFactor ?? RADIO_EARTH_FACTOR);
   const loss = new Float64Array(input.distances.length).fill(Number.NaN);
   const bullington = new Float64Array(input.distances.length).fill(Number.NaN);
-  walk(input.heights, 0, input.groundMeters, input.aerialMeters, input.stationMeters, loss, bullington);
+  walk(
+    input.heights,
+    0,
+    input.groundMeters,
+    input.aerialMeters,
+    input.stationMeters,
+    loss,
+    bullington,
+    Number.POSITIVE_INFINITY,
+    input.clutterMeters ?? null,
+    0,
+    input.aerialClutterMeters ?? 0,
+  );
   return { loss, bullington };
 }
 
-/** The path loss in dB from the aerial to a station at every sample along one profile; NaN from the first unknown ground. */
+/**
+ * The median path loss in dB from the aerial to a station at every sample along one profile, all of it: the walk's
+ * loss, the loss down to each aerial that stands below the clutter of its own place (P.2108-2 §3.1), and never less
+ * than the same path loses over the bare ground with the aerials at their own heights. NaN from the first unknown
+ * ground. What the reach is worked out from, and what the tests hold to published figures.
+ */
 export function radioPathLossAlong(input: RadioPathProfile): Float64Array {
-  return radioPathLossPartsAlong(input).loss;
+  const { loss } = radioPathLossPartsAlong(input);
+  const clutter = input.clutterMeters;
+  const atAerial = input.aerialClutterMeters ?? 0;
+  if (!clutter && !(atAerial > 0)) return loss;
+  const bare = radioPathLossPartsAlong({ ...input, clutterMeters: undefined, aerialClutterMeters: 0 }).loss;
+  const aerialEnd = terminalClutterLossDb(input.frequencyMHz, atAerial, input.aerialMeters);
+  for (let i = 0; i < loss.length; i += 1) {
+    const withClutter = loss[i]! + aerialEnd + terminalClutterLossDb(input.frequencyMHz, clutter?.[i] ?? 0, input.stationMeters);
+    loss[i] = Math.max(withClutter, bare[i]!);
+  }
+  return loss;
 }
 
 // ── Over every bearing ──────────────────────────────────────────────────────
@@ -729,9 +878,55 @@ export interface RadioReachOf {
   margins: Uint8Array;
   furthestMeters: number[];
   shares: SightRangeReach["shares"];
+  /** How far the radio usually gets (`SightRangeReach.typicalMeters`). */
+  usualMeters: number;
 }
 
 const round = (value: number, digits: number) => Math.round(value * 10 ** digits) / 10 ** digits;
+
+/** What stands on the ground a reach is worked out over: at every sample of every bearing, and at the aerial. */
+export interface ReachClutter {
+  /** The kind (`CLUTTER_KINDS`, by code) at every sample of every bearing, laid out as the heights are. */
+  codes: Uint8Array;
+  /** The kind at the aerial. */
+  aerial: number;
+}
+
+/**
+ * What a reach takes off its budget for a station standing in each kind of clutter, in dB, given what the aerial
+ * stands in: the loss down to each aerial below its clutter (P.2108-2 §3.1), the allowance for the place
+ * (`placeMarginDb`: wider when either aerial is below the clutter round it), and the noise where the signal is heard.
+ * `budgets[kind]` is what the path itself may then lose (`radioPathLossAlong` less the two terminal losses, which are
+ * in here) for the weakest usable signal to arrive at 9 places in 10.
+ */
+export function reachBudgets(input: {
+  radio: RadioFigures;
+  far?: ReachFarEnd;
+  aerialMeters: number;
+  stationMeters: number;
+  /** The kind of clutter at the aerial, by code. */
+  aerialKind: number;
+}): { budgets: Float64Array; terminalDb: Float64Array; aerialClutterMeters: number } {
+  const { radio, far, aerialMeters, stationMeters } = input;
+  // A repeater's aerial on a mast stands clear of what is round it, unless its listed height says it does not.
+  const clear = far === "repeater" && aerialMeters >= REPEATER_END.clearFromMeters;
+  const aerialKind = clear ? CLUTTER_OPEN : input.aerialKind;
+  const aerialClutterMeters = CLUTTER_HEIGHT_METERS[aerialKind] ?? 0;
+  const aerialLoss = terminalClutterLossDb(radio.frequencyMHz, aerialClutterMeters, aerialMeters);
+  const aerialBelow = aerialClutterMeters > aerialMeters;
+  const aerialNoise = CLUTTER_NOISE[aerialKind] ?? "rural";
+  const budgets = new Float64Array(CLUTTER_KINDS.length);
+  const terminalDb = new Float64Array(CLUTTER_KINDS.length);
+  for (let kind = 0; kind < CLUTTER_KINDS.length; kind += 1) {
+    const height = CLUTTER_HEIGHT_METERS[kind]!;
+    const below = aerialBelow || height > stationMeters;
+    // Into a repeater only the repeater has to hear; between two sets each must hear the other.
+    const place = far === "repeater" ? aerialNoise : noisier(aerialNoise, CLUTTER_NOISE[kind]!);
+    terminalDb[kind] = aerialLoss + terminalClutterLossDb(radio.frequencyMHz, height, stationMeters);
+    budgets[kind] = reachBudgetDb(radio, far, place) - placeMarginDb(radio.frequencyMHz, below) - terminalDb[kind]!;
+  }
+  return { budgets, terminalDb, aerialClutterMeters };
+}
 
 export function radioReachOf(input: {
   groundMeters: number;
@@ -743,16 +938,25 @@ export function radioReachOf(input: {
   radio: RangeRadioId | RadioFigures;
   /** What is at the far end in place of the same kind of set (`REACH_FAR_ENDS`); none, the same kind of set. */
   far?: ReachFarEnd;
-  /** What stands round the station (`REACH_SURROUNDINGS`): its allowance comes off the budget. None, open ground. */
-  surroundings?: ReachSurroundings;
+  /** What stands on the ground, sample by sample; none, open ground everywhere. */
+  clutter?: ReachClutter | null;
   earthFactor?: number;
 }): RadioReachOf {
   const { distances, heights, bearings: count } = input;
   const radio = typeof input.radio === "string" ? rangeRadio(input.radio) : input.radio;
   const samples = distances.length;
   const walk = createLossWalker(distances, radio.frequencyMHz, input.earthFactor ?? RADIO_EARTH_FACTOR);
-  // The allowance for what stands round the station comes off before any level, margin or figure is worked out.
-  const budget = reachBudgetDb(radio, input.far) - clutterAllowanceDb(input.surroundings, radio.frequencyMHz, input.stationMeters);
+  const codes = input.clutter?.codes ?? null;
+  const { budgets, terminalDb, aerialClutterMeters } = reachBudgets({
+    radio,
+    far: input.far,
+    aerialMeters: input.aerialMeters,
+    stationMeters: input.stationMeters,
+    aerialKind: input.clutter?.aerial ?? CLUTTER_OPEN,
+  });
+  // No station has more to spend than one on open ground: past that a sample is out of reach whatever stands there.
+  let most = Number.NEGATIVE_INFINITY;
+  for (let kind = 0; kind < budgets.length; kind += 1) most = Math.max(most, budgets[kind]! + terminalDb[kind]!);
   const weight = new Float64Array(samples);
   for (let i = 0; i < samples; i += 1) {
     const d = distances[i]!;
@@ -773,19 +977,55 @@ export function radioReachOf(input: {
   const levels = new Uint8Array(count * samples);
   const margins = new Uint8Array(count * samples);
   const loss = new Float64Array(samples);
+  const bare = new Float64Array(samples);
+  const standing = new Float32Array(samples);
+  // How many bearings are within reach at each distance out, for how far the radio usually gets.
+  const reached = new Int32Array(samples);
   const furthestMeters: number[] = [];
   for (let b = 0; b < count; b += 1) {
     const offset = b * samples;
+    // What stands on this bearing, as heights; where nothing does, at either end or between, one walk does.
+    let cluttered = aerialClutterMeters > 0;
+    if (codes) {
+      for (let i = 0; i < samples; i += 1) {
+        const height = CLUTTER_HEIGHT_METERS[codes[offset + i]!] ?? 0;
+        standing[i] = height;
+        if (height > 0) cluttered = true;
+      }
+    }
     // Past the budget a sample is out of reach however much more it loses.
-    const walked = walk(heights, offset, input.groundMeters, input.aerialMeters, input.stationMeters, loss, undefined, budget);
+    const walked = walk(
+      heights,
+      offset,
+      input.groundMeters,
+      input.aerialMeters,
+      input.stationMeters,
+      loss,
+      undefined,
+      most,
+      cluttered && codes ? standing : null,
+      0,
+      aerialClutterMeters,
+    );
+    // Buildings and trees never help: the same path over bare ground, the aerials at their own heights, is the least.
+    if (cluttered) walk(heights, offset, input.groundMeters, input.aerialMeters, input.stationMeters, bare, undefined, most);
     let furthest = -1;
     for (let i = 0; i < walked; i += 1) {
+      const kind = codes ? codes[offset + i]! : CLUTTER_OPEN;
+      const budget = budgets[kind] ?? budgets[CLUTTER_OPEN]!;
       // The level and the margin's step from the one margin, so that they always agree.
-      const margin = budget - loss[i]!;
+      let margin = budget - loss[i]!;
+      if (cluttered) {
+        const least = budget + (terminalDb[kind] ?? 0) - bare[i]!;
+        if (least < margin) margin = least;
+      }
       const level = reachLevelOf(margin);
       levels[offset + i] = level;
       margins[offset + i] = reachMarginStep(margin);
-      if (level > 0) furthest = i;
+      if (level > 0) {
+        furthest = i;
+        reached[i]! += 1;
+      }
       const r = ring[i]!;
       const w = weight[i]!;
       known[r]! += w;
@@ -794,10 +1034,18 @@ export function radioReachOf(input: {
     }
     furthestMeters.push(furthest === -1 ? 0 : distances[furthest]!);
   }
+  let usualMeters = 0;
+  for (let i = samples - 1; i >= 0; i -= 1) {
+    if (reached[i]! * 2 >= count) {
+      usualMeters = distances[i]!;
+      break;
+    }
+  }
   return {
     levels,
     margins,
     furthestMeters,
+    usualMeters,
     shares: RANGE_SHARE_WITHIN_METERS.map((withinMeters, r) => {
       let all = 0;
       let some = 0;
@@ -812,32 +1060,29 @@ export function radioReachOf(input: {
   };
 }
 
-/** What an answer says of the surroundings: which, and the dB allowed for them; nothing for open ground. */
-function surroundingsOf(
-  radio: RangeRadioId,
-  ends: ReachEnds,
-  stationMeters: number | undefined,
-): Pick<SightRangeReach, "surroundings" | "clutterDb"> {
-  if (!ends.surroundings || ends.surroundings === "open" || stationMeters === undefined) return {};
-  const clutterDb = Math.round(clutterAllowanceDb(ends.surroundings, rangeRadio(radio).frequencyMHz, stationMeters) * 10) / 10;
-  return { surroundings: ends.surroundings, clutterDb };
+/** What an answer says of where its surroundings came from, besides the reach itself. */
+export interface ReachSaid {
+  /** Where the surroundings came from. */
+  clutter: ReachClutterSource;
+  /** What the aerial itself stands in, by code; left out of the answer for a repeater's aerial taken as clear. */
+  aerialKind?: number;
 }
 
-/** The reach as `SightRange.reach` carries it; `stationMeters` the station's height, for the allowance said. */
-export function sightRangeReach(
-  radio: RangeRadioId,
-  reach: RadioReachOf | null,
-  given?: ReachEnds,
-  stationMeters?: number,
-): SightRangeReach {
+/** The reach as `SightRange.reach` carries it. */
+export function sightRangeReach(radio: RangeRadioId, reach: RadioReachOf | null, given?: ReachEnds, said?: ReachSaid): SightRangeReach {
   const ends = reachEndsOf(given);
   const far = ends.far;
-  const round = surroundingsOf(radio, ends, stationMeters);
+  const about: Pick<SightRangeReach, "clutter" | "surroundings" | "aerialIn" | "places"> = {
+    clutter: ends.surroundings ? "hand" : (said?.clutter ?? "none"),
+    ...(ends.surroundings ? { surroundings: ends.surroundings } : {}),
+    ...(said?.aerialKind !== undefined && CLUTTER_KINDS[said.aerialKind] ? { aerialIn: CLUTTER_KINDS[said.aerialKind]! } : {}),
+    places: REACH_PLACES,
+  };
   if (!reach)
     return {
       radio,
       ...(far ? { far } : {}),
-      ...round,
+      ...about,
       levels: "",
       margins: "",
       marginStepDb: REACH_MARGIN_STEP_DB,
@@ -848,13 +1093,13 @@ export function sightRangeReach(
   return {
     radio,
     ...(far ? { far } : {}),
-    ...round,
+    ...about,
     levels: encodeReachLevels(reach.levels),
     margins: encodeReachMargins(reach.margins),
     marginStepDb: REACH_MARGIN_STEP_DB,
     shares: reach.shares,
     furthestMeters: reach.furthestMeters,
-    typicalMeters: typicalRangeMeters(reach.furthestMeters.map((furthestMeters) => ({ furthestMeters }))),
+    typicalMeters: reach.usualMeters,
   };
 }
 
@@ -867,10 +1112,18 @@ export interface SightRangeReach {
   radio: RangeRadioId;
   /** What is at the far end in place of a set of the same kind (`REACH_FAR_ENDS`); left out for a set of the same kind. */
   far?: ReachFarEnd;
-  /** What stands round the station (`REACH_SURROUNDINGS`); left out for open ground. */
-  surroundings?: Exclude<ReachSurroundings, "open">;
-  /** The allowance taken off for the surroundings, in dB to a tenth (`clutterAllowanceDb`); with `surroundings`. */
-  clutterDb?: number;
+  /**
+   * Where the surroundings came from: `map`, the installed map's land use, place by place; `hand`, the choice in
+   * `surroundings`, everywhere; `none`, no land use was held, so open ground was taken everywhere. Left out by answers
+   * kept from before surroundings were read from the map: those allowed for them at the other radio only, or not at all.
+   */
+  clutter?: ReachClutterSource;
+  /** The surroundings chosen by hand for the whole map (`REACH_SURROUNDINGS`); with `clutter: "hand"`. */
+  surroundings?: ReachSurroundings;
+  /** What the aerial itself stands in (`CLUTTER_KINDS`), where that is known. */
+  aerialIn?: ClutterKind;
+  /** The share of places the strengths hold at (`REACH_PLACES`, 0.9); left out by answers from before, which were the median. */
+  places?: number;
   /**
    * The level at every sample of every bearing (`REACH_LEVELS`: 0 none, 1 weak, 2 good, 3 strong), two bits a sample in
    * base64 (`reachGrid` reads them): bearing `b`, sample `i` is bit pair `b × samples + i`, the lowest bits of each
@@ -894,7 +1147,12 @@ export interface SightRangeReach {
   shares: Array<{ withinMeters: number; share: number | null; goodShare: number | null }>;
   /** On each bearing, as in `SightRange.bearings`: the furthest sample at weak or better, in metres; 0 if none. */
   furthestMeters: number[];
-  /** The median of `furthestMeters` (`typicalRangeMeters`); null with no terrain. */
+  /**
+   * How far the radio usually gets: the greatest distance at which at least half the directions are still within
+   * reach (weak or better), in metres; 0 when at no distance half are; null with no terrain. Ground not known counts
+   * as out of reach. Not the median of `furthestMeters`, which one far hilltop on each bearing sets (answers kept from
+   * before `places` was given hold that).
+   */
   typicalMeters: number | null;
 }
 
