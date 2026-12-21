@@ -664,11 +664,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         sqlite.prepare("DELETE FROM country_files").run();
         return {};
       },
-      // Passages marked on pages of reference archives, with their notes. (Those in documents went with the documents.)
-      "highlights.reference"() {
-        ctx.services.highlights.reference.eraseAll();
-        return {};
-      },
     };
 
     // Each module erases what it keeps (core/personal.ts), in the order it always went.

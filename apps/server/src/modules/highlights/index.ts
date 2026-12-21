@@ -280,6 +280,15 @@ export async function registerHighlights(app: FastifyInstance, ctx: AppContext):
     },
   };
   ctx.services.highlights = service;
+  // Passages marked on pages of reference archives, with their notes: all go with "erase everything". (Those in
+  // documents go with the documents.) They are not counted in the plan or the result, as they never were.
+  ctx.personal.register({
+    key: "highlights.reference",
+    eraseAll() {
+      service.reference.eraseAll();
+      return {};
+    },
+  });
 
   // ── Routes ──
 
