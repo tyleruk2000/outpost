@@ -57,10 +57,8 @@ import {
   type RepeaterListFetch,
   type RepeaterListResponse,
   type RepeaterMergeResult,
-  type RepeaterMode,
   type RepeaterOverlayResponse,
   type RepeaterSourcesResponse,
-  type RepeaterStatus,
   type RepeatersOverview,
 } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";

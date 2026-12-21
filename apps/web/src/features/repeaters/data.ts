@@ -6,7 +6,6 @@ import type {
   RepeaterBand,
   RepeaterDetailResponse,
   RepeaterDto,
-  RepeaterDuplicateChoice,
   RepeaterDuplicatesResponse,
   RepeaterExportFormat,
   RepeaterFetchResponse,
@@ -23,7 +22,6 @@ import type {
   RepeaterOverlayResponse,
   RepeaterSort,
   RepeaterSourcesResponse,
-  RepeaterStatus,
   RepeatersOverview,
 } from "@outpost/shared";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
