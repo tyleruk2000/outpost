@@ -20,7 +20,7 @@
  */
 import { MAX_REPEATER_FILE_BYTES } from "@outpost/shared";
 import { AppError, classifyNetworkError } from "../../core/errors.ts";
-import { BlockedAddressError, type HttpClient } from "../../core/http.ts";
+import { BlockedAddressError, type HttpClient, readBounded } from "../../core/http.ts";
 import type { RepeaterSource } from "./sources.ts";
 
 /** How long Outpost waits for the whole file. */
@@ -45,18 +45,6 @@ export interface RepeaterFetchClient {
   get(source: RepeaterSource, options?: { signal?: AbortSignal }): Promise<FetchedList>;
   /** Seconds until this source's host may be asked again; 0 when it may be asked now. */
   waitFor(source: RepeaterSource): number;
-}
-
-async function readCapped(response: { body: AsyncIterable<Uint8Array> | null }, maxBytes: number): Promise<Buffer | null> {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  if (!response.body) return Buffer.alloc(0);
-  for await (const chunk of response.body) {
-    size += chunk.byteLength;
-    if (size > maxBytes) return null;
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
 }
 
 /** "Retry-After: 120" or a date, as milliseconds from now. Null when there is none or it cannot be read. */
@@ -163,13 +151,15 @@ export function createRepeaterFetchClient(
           throw new AppError("upstream", `${host} could not give the file (HTTP ${response.status}). Try again later.`);
         }
         const type = (response.headers.get("content-type") ?? "").toLowerCase();
-        const bytes = await readCapped(response as { body: AsyncIterable<Uint8Array> | null }, maxBytes);
-        if (bytes === null) {
-          throw new AppError(
-            "too_large",
-            `The file from ${host} is larger than ${Math.round(maxBytes / (1024 * 1024))} MB, which is more than Outpost reads as a list of repeaters. Nothing was kept.`,
-          );
-        }
+        const bytes = await readBounded(
+          response,
+          maxBytes,
+          () =>
+            new AppError(
+              "too_large",
+              `The file from ${host} is larger than ${Math.round(maxBytes / (1024 * 1024))} MB, which is more than Outpost reads as a list of repeaters. Nothing was kept.`,
+            ),
+        );
         const text = bytes.toString("utf8");
         // A page in place of the file: a notice, a sign-in, or a check that the visitor is a browser.
         if (type.includes("text/html") || /^\s*<(!doctype|html|head|body)\b/i.test(text.slice(0, 400))) {

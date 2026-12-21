@@ -9,7 +9,7 @@
  */
 import { roundForSending, type WeatherSourceId, type WeatherSourceInfo } from "@outpost/shared";
 import { AppError } from "../../core/errors.ts";
-import type { HttpClient } from "../../core/http.ts";
+import { type HttpClient, readBounded } from "../../core/http.ts";
 import { NASA_POWER_PARAMETERS, OPEN_METEO_DAILY, OPEN_METEO_HOURLY, OPEN_METEO_MODEL } from "./parsers.ts";
 
 const TERMS_READ = "2026-11-16";
@@ -392,19 +392,13 @@ export function createSourceFetcher(http: HttpClient, options: { standIn?: strin
         throw new AppError("upstream", `${WEATHER_SOURCES[source].publisher} answered ${response.status}.${busy}`);
       }
       const limit = MAX_BYTES_OF[source] ?? MAX_ANSWER_BYTES;
-      const declared = Number(response.headers.get("content-length") ?? 0);
-      if (declared > limit) {
-        await response.body?.cancel();
-        throw new AppError("upstream", `${WEATHER_SOURCES[source].publisher} sent more than Outpost will keep.`);
-      }
-      const chunks: Uint8Array[] = [];
-      let bytes = 0;
-      for await (const chunk of response.body ?? []) {
-        bytes += chunk.byteLength;
-        if (bytes > limit) throw new AppError("upstream", `${WEATHER_SOURCES[source].publisher} sent more than Outpost will keep.`);
-        chunks.push(chunk);
-      }
-      return { text: Buffer.concat(chunks).toString("utf8"), bytes };
+      const body = await readBounded(
+        response,
+        limit,
+        () => new AppError("upstream", `${WEATHER_SOURCES[source].publisher} sent more than Outpost will keep.`),
+        { declared: true },
+      );
+      return { text: body.toString("utf8"), bytes: body.length };
     },
   };
 }

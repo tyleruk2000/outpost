@@ -1,6 +1,6 @@
 /** Small requests made while estimating: a file's size from its publisher, or a short text such as a checksum. */
 import { AppError, classifyNetworkError } from "../../../core/errors.ts";
-import type { HttpClient } from "../../../core/http.ts";
+import { type HttpClient, readBounded } from "../../../core/http.ts";
 
 function unreachable(host: string, error: unknown): AppError {
   if (error instanceof AppError) return error;
@@ -56,14 +56,12 @@ export async function fetchText(
       await response.body?.cancel().catch(() => undefined);
       throw new AppError("upstream", `${host} answered HTTP ${response.status} for ${new URL(url).pathname}.`);
     }
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
-      size += chunk.byteLength;
-      if (size > options.max) throw new AppError("too_large", `${host} sent more than was expected for ${new URL(url).pathname}.`);
-      chunks.push(chunk);
-    }
-    return Buffer.concat(chunks).toString("utf8");
+    const bytes = await readBounded(
+      response,
+      options.max,
+      () => new AppError("too_large", `${host} sent more than was expected for ${new URL(url).pathname}.`),
+    );
+    return bytes.toString("utf8");
   } catch (error) {
     throw unreachable(host, error);
   }

@@ -16,7 +16,7 @@
  */
 import { XMLParser } from "fast-xml-parser";
 import { AppError } from "../../core/errors.ts";
-import type { HttpClient } from "../../core/http.ts";
+import { type HttpClient, readBounded } from "../../core/http.ts";
 
 export const KIWIX_CATALOG_URL = "https://opds.library.kiwix.org/catalog/v2/entries";
 
@@ -175,17 +175,14 @@ export interface KiwixRequestOptions {
 }
 
 /** Reads a response body as text, refusing to buffer more than `maxBytes`. */
-async function readText(response: { body: ReadableStream<Uint8Array> | null }, maxBytes: number): Promise<string> {
-  if (!response.body) return "";
-  const decoder = new TextDecoder();
-  let out = "";
-  let seen = 0;
-  for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
-    seen += chunk.length;
-    if (seen > maxBytes) throw new AppError("upstream", "The answer from the server was far larger than expected, so it was not read.");
-    out += decoder.decode(chunk, { stream: true });
-  }
-  return out + decoder.decode();
+async function readText(response: Response, maxBytes: number): Promise<string> {
+  const bytes = await readBounded(
+    response,
+    maxBytes,
+    () => new AppError("upstream", "The answer from the server was far larger than expected, so it was not read."),
+  );
+  // TextDecoder, not Buffer.toString: it drops a byte-order mark at the start, as this always has.
+  return new TextDecoder().decode(bytes);
 }
 
 async function getText(http: HttpClient, url: string, options: KiwixRequestOptions, maxBytes: number): Promise<string> {
@@ -203,7 +200,7 @@ async function getText(http: HttpClient, url: string, options: KiwixRequestOptio
       status: response.status,
     });
   }
-  return readText(response as never, maxBytes);
+  return readText(response, maxBytes);
 }
 
 const isHttpStatusError = (error: unknown): boolean =>

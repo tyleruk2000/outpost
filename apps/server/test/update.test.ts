@@ -347,6 +347,32 @@ describe("checking for a newer version", () => {
     expect(sent).toBeLessThan(8 * 1024 * 1024);
   });
 
+  it("reads a release page of exactly 256 KiB and refuses one byte more, stated or not", async () => {
+    const LIMIT = 256 * 1024;
+    const tooMuch = "The release page sent far more than a release manifest.";
+    for (const stated of [false, true]) {
+      for (const [bytes, refused] of [
+        [LIMIT, false],
+        [LIMIT + 1, true],
+      ] as const) {
+        const server = http.createServer((_request, response) => {
+          const page = Buffer.alloc(bytes, 0x20);
+          // With a length the answer is refused before it is read; without, as it arrives.
+          if (stated) return response.end(page);
+          response.write(page.subarray(0, 1000));
+          response.end(page.subarray(1000));
+        });
+        servers.push(server);
+        await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+        const w = await world({ OUTPOST_UPDATE_URL: `http://127.0.0.1:${(server.address() as AddressInfo).port}` });
+        const message = ((await w.app.api("POST", "/api/update/check")).body as UpdateStatus).latest?.message;
+        // At the limit the page is read, and then found not to be a manifest: a different complaint.
+        expect(message).toBeTruthy();
+        expect(message === tooMuch, `${bytes} bytes, ${stated ? "stated" : "not stated"}`).toBe(refused);
+      }
+    }
+  });
+
   it("says why when the release page cannot be reached", async () => {
     const w = await world({ OUTPOST_UPDATE_URL: "http://127.0.0.1:9" });
     const checked = (await w.app.api("POST", "/api/update/check")).body as UpdateStatus;

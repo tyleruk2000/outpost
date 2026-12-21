@@ -11,7 +11,7 @@
  */
 import type { Bbox } from "@outpost/shared";
 import { AppError, classifyNetworkError } from "../../../core/errors.ts";
-import { BlockedAddressError, type HttpClient } from "../../../core/http.ts";
+import { BlockedAddressError, type HttpClient, readBounded } from "../../../core/http.ts";
 import type { Point } from "./assemble.ts";
 import type { RouteSource } from "./sources.ts";
 
@@ -293,18 +293,6 @@ export interface OverpassClient {
   ask(source: RouteSource, query: string, options: AskOptions): Promise<unknown>;
 }
 
-async function readCapped(response: { body: AsyncIterable<Uint8Array> | null }, maxBytes: number): Promise<Buffer | null> {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  if (!response.body) return Buffer.alloc(0);
-  for await (const chunk of response.body) {
-    size += chunk.byteLength;
-    if (size > maxBytes) return null;
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-}
-
 export function createOverpassClient(http: HttpClient, options: { now?: () => number } = {}): OverpassClient {
   const now = options.now ?? Date.now;
   /** Sources that said they were busy, and when they may be asked again. */
@@ -383,8 +371,7 @@ export function createOverpassClient(http: HttpClient, options: { now?: () => nu
             `${source.host} could not answer the search (HTTP ${response.status}). Try again in a little while.`,
           );
         }
-        const bytes = await readCapped(response as { body: AsyncIterable<Uint8Array> | null }, ask.maxBytes);
-        if (bytes === null) throw new AppError("too_large", ask.tooLarge);
+        const bytes = await readBounded(response, ask.maxBytes, () => new AppError("too_large", ask.tooLarge));
         let body: unknown;
         try {
           body = JSON.parse(bytes.toString("utf8"));

@@ -42,7 +42,7 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, messageOf, networkSentence } from "../../core/errors.ts";
 import { resolveInside, writeOwnFile, writeOwnFileSync } from "../../core/fs-safe.ts";
-import { createHttpClient } from "../../core/http.ts";
+import { createHttpClient, readBounded } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { type JobRow, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { VERSION } from "../../core/version.ts";
@@ -240,19 +240,7 @@ export async function registerUpdate(app: FastifyInstance, ctx: AppContext): Pro
       if (!response.ok) throw new AppError("upstream", `The release page answered ${response.status} for ${url}.`);
       // Read as it comes and stopped past the limit, so a page that never ends is not held in memory.
       const tooMuch = () => new AppError("upstream", "The release page sent far more than a release manifest.");
-      if (Number(response.headers.get("content-length") ?? 0) > MAX_SMALL) {
-        await response.body?.cancel();
-        throw tooMuch();
-      }
-      const chunks: Buffer[] = [];
-      let total = 0;
-      for await (const chunk of response.body ?? []) {
-        total += chunk.byteLength;
-        // Leaving the loop by a throw cancels the stream.
-        if (total > MAX_SMALL) throw tooMuch();
-        chunks.push(Buffer.from(chunk));
-      }
-      return Buffer.concat(chunks);
+      return await readBounded(response, MAX_SMALL, tooMuch, { declared: true });
     } catch (error) {
       const sentence = networkSentence(error, "The release page");
       throw sentence ? new AppError("offline", sentence) : error;

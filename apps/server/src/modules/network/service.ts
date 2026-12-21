@@ -22,7 +22,7 @@ import {
 import { desc, eq, inArray, notInArray } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, notFound } from "../../core/errors.ts";
-import { createHttpClient } from "../../core/http.ts";
+import { createHttpClient, readBounded } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { type JobRow, PermanentJobError, toJobDto } from "../../core/jobs.ts";
 import { isLocalRequest, type RequestOrigin } from "../../core/local.ts";
@@ -330,18 +330,22 @@ export function createNetworkService(ctx: AppContext) {
         run.progress({ message: "Fetching the IEEE's registry of hardware-address prefixes" });
         const { response } = await http.fetch(url, { signal: run.signal, allowedHosts: [new URL(url).hostname], everyHop: true });
         if (!response.ok) throw new PermanentJobError(`The IEEE's server answered ${response.status}. Try again later.`);
-        const chunks: Buffer[] = [];
-        let size = 0;
-        for await (const chunk of response.body ?? []) {
-          size += chunk.byteLength;
-          if (size > MAKERS_MAX_BYTES)
-            throw new PermanentJobError("The file was far larger than the registry has ever been, so it was not kept.");
-          chunks.push(Buffer.from(chunk));
-          run.progress({ current: size, total: Number(response.headers.get("content-length")) || null });
-        }
+        const file = await readBounded(
+          response,
+          MAKERS_MAX_BYTES,
+          () => new PermanentJobError("The file was far larger than the registry has ever been, so it was not kept."),
+          {
+            onChunk(_chunk, received) {
+              // Progress only for what is kept: the piece that passes the limit is not reported.
+              if (received > MAKERS_MAX_BYTES) return;
+              run.progress({ current: received, total: Number(response.headers.get("content-length")) || null });
+            },
+          },
+        );
+        const size = file.length;
         let entries: number;
         try {
-          entries = makers.replace(Buffer.concat(chunks));
+          entries = makers.replace(file);
         } catch {
           throw new PermanentJobError("What came back does not read as the IEEE's registry, so it was not kept.");
         }

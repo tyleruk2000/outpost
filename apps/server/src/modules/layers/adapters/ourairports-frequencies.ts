@@ -15,7 +15,7 @@
 import type { AirportFrequenciesDto, AirportFrequencyDto } from "@outpost/shared";
 import { parse } from "csv-parse/sync";
 import { messageOf } from "../../../core/errors.ts";
-import type { HttpClient } from "../../../core/http.ts";
+import { type HttpClient, readBounded } from "../../../core/http.ts";
 import { cleanText } from "./osm-tags.ts";
 
 export const FREQUENCIES_FILE = "airport-frequencies.csv";
@@ -118,6 +118,8 @@ export function readFrequencies(text: string, asOf: string): FrequenciesFetch {
 /** Fetches the file once, held to its host, and reads it. Never throws: a failure is a reason. */
 export async function fetchFrequencies(client: HttpClient, url: string, signal: AbortSignal): Promise<FrequenciesFetch> {
   const host = new URL(url).hostname;
+  /** Thrown past the limit and told apart in the catch below: a failure here is a reason, never a throw. */
+  const tooLarge = new Error("too large");
   try {
     const { response } = await client.fetch(url, { allowedHosts: [host], everyHop: true, signal });
     if (!response.ok) {
@@ -129,20 +131,15 @@ export async function fetchFrequencies(client: HttpClient, url: string, signal: 
       await response.body?.cancel().catch(() => undefined);
       return { ok: false, reason: `${FREQUENCIES_FILE} is far larger than it should be (${declared.toLocaleString("en-GB")} bytes)` };
     }
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
-      size += chunk.byteLength;
-      if (size > FREQUENCIES_MAX_BYTES) {
-        return {
-          ok: false,
-          reason: `${FREQUENCIES_FILE} is far larger than it should be (more than ${FREQUENCIES_MAX_BYTES / 1024 / 1024} MB)`,
-        };
-      }
-      chunks.push(chunk);
-    }
-    return readFrequencies(Buffer.concat(chunks).toString("utf8"), dayOf(response.headers.get("last-modified"), Date.now()));
+    const bytes = await readBounded(response, FREQUENCIES_MAX_BYTES, () => tooLarge);
+    return readFrequencies(bytes.toString("utf8"), dayOf(response.headers.get("last-modified"), Date.now()));
   } catch (error) {
+    if (error === tooLarge) {
+      return {
+        ok: false,
+        reason: `${FREQUENCIES_FILE} is far larger than it should be (more than ${FREQUENCIES_MAX_BYTES / 1024 / 1024} MB)`,
+      };
+    }
     signal.throwIfAborted();
     return { ok: false, reason: `${host} could not be reached for ${FREQUENCIES_FILE} (${messageOf(error)})` };
   }

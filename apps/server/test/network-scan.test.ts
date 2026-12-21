@@ -432,6 +432,37 @@ describe("the Devices screen's server", () => {
     expect(status.makers.present).toBe(false);
   });
 
+  it("keeps a registry of exactly 20 MiB and refuses one byte more", async () => {
+    const LIMIT = 20 * 1024 * 1024;
+    const rows = ["Registry,Assignment,Organization Name,Organization Address"];
+    for (let i = 0; i < 1200; i += 1) rows.push(`MA-L,${(0xa00000 + i).toString(16).toUpperCase()},Filler ${i},Nowhere`);
+    const start = Buffer.from(`${rows.join("\r\n")}\r\n`);
+    let bytes = LIMIT;
+    fixture = http.createServer((_request, response) => {
+      const file = Buffer.alloc(bytes, 0x0a);
+      start.copy(file);
+      // No length stated: the limit is on what arrives.
+      response.write(file.subarray(0, 1000));
+      response.end(file.subarray(1000));
+    });
+    await new Promise<void>((resolve) => fixture!.listen(0, "127.0.0.1", resolve));
+    app = await createTestApp({ OUTPOST_IEEE_OUI_URL: `http://127.0.0.1:${(fixture.address() as AddressInfo).port}/oui/oui.csv` });
+    app.ctx.services.network.useSystem(standInSystem(standInWorld()), { limits: FAST });
+    await app.api("POST", "/api/network/makers");
+    await app.ctx.jobs.whenIdle();
+    let status = (await app.api<NetworkStatus>("GET", "/api/network")).body;
+    expect(status.makersFailed).toBeNull();
+    expect(status.makers).toMatchObject({ present: true, entries: 1200 });
+
+    bytes = LIMIT + 1;
+    await app.api("POST", "/api/network/makers");
+    await app.ctx.jobs.whenIdle();
+    status = (await app.api<NetworkStatus>("GET", "/api/network")).body;
+    expect(status.makersFailed).toBe("The file was far larger than the registry has ever been, so it was not kept.");
+    // What was held before is still held.
+    expect(status.makers).toMatchObject({ present: true, entries: 1200 });
+  });
+
   it("says why the registry could not be fetched, until a fetch works", async () => {
     // Nothing listens here: the fetch is refused, as it is with no network.
     const closed = http.createServer();

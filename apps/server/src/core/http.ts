@@ -257,3 +257,64 @@ export function createHttpClient(config: { allowPrivate: boolean }): HttpClient 
     close: () => agent.close(),
   };
 }
+
+/** What `readBounded` reads: a fetch `Response`, or anything shaped like one. */
+export interface BoundedSource {
+  body: AsyncIterable<Uint8Array> | { cancel(): Promise<unknown> } | null;
+  headers?: { get(name: string): string | null };
+}
+
+export interface ReadBoundedOptions {
+  /**
+   * Also refuse, before reading anything, an answer whose `Content-Length` says it is
+   * larger than the limit. Off unless asked for: the header counts compressed bytes and
+   * the limit counts what is read.
+   */
+  declared?: boolean;
+  /**
+   * Called for each piece as it arrives, before the limit is checked, with the bytes
+   * received so far (this piece included). For progress, throttling and counting.
+   */
+  onChunk?: (chunk: Uint8Array, received: number) => void | Promise<void>;
+}
+
+/**
+ * Reads the body of an answer into memory, and stops the moment it has received more
+ * than `maxBytes`: an answer of exactly `maxBytes` is read, one byte more is refused
+ * with the error `tooMuch` makes, and the rest is never fetched (leaving the loop
+ * cancels the stream). This is the one place a remote answer of unknown size is
+ * buffered; files go through the download manager. An answer with no body reads as empty.
+ */
+export async function readBounded(
+  response: BoundedSource,
+  maxBytes: number,
+  tooMuch: () => Error,
+  options: ReadBoundedOptions = {},
+): Promise<Buffer> {
+  const body = response.body;
+  if (options.declared && Number(response.headers?.get("content-length") ?? 0) > maxBytes) {
+    if (body && "cancel" in body) await body.cancel().catch(() => undefined);
+    throw tooMuch();
+  }
+  if (!body) return Buffer.alloc(0);
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for await (const chunk of body as AsyncIterable<Uint8Array>) {
+    received += chunk.byteLength;
+    if (options.onChunk) await options.onChunk(chunk, received);
+    // Leaving the loop by a throw cancels the stream.
+    if (received > maxBytes) throw tooMuch();
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks, received);
+}
+
+/** `readBounded`, then the answer parsed as JSON. What is not JSON throws a `SyntaxError`. */
+export async function readJsonBounded(
+  response: BoundedSource,
+  maxBytes: number,
+  tooMuch: () => Error,
+  options: ReadBoundedOptions = {},
+): Promise<unknown> {
+  return JSON.parse((await readBounded(response, maxBytes, tooMuch, options)).toString("utf8"));
+}

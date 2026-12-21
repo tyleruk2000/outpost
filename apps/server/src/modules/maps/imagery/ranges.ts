@@ -19,7 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { AppError, classifyNetworkError } from "../../../core/errors.ts";
 import { assertMayOpen } from "../../../core/fs-safe.ts";
-import type { HttpClient } from "../../../core/http.ts";
+import { type HttpClient, readBounded } from "../../../core/http.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { hostOf } from "../source.ts";
 
@@ -119,20 +119,19 @@ export function createRangeFetcher(options: RangeFetcherOptions): RangeFetcher {
       // Asking past the end of a file is answered with what there is (a header read of a small file).
       const total = Number(/\/(\d+)$/.exec(response.headers.get("content-range") ?? "")?.[1]);
       const expected = Number.isFinite(total) && total > 0 ? Math.max(0, Math.min(length, total - offset)) : length;
-      const chunks: Uint8Array[] = [];
-      let received = 0;
-      for await (const chunk of response.body ?? []) {
-        const bytes = chunk as Uint8Array;
-        await options.throttle?.(bytes.length);
-        transfer.bytes += bytes.length;
-        received += bytes.length;
-        if (received > length) {
-          throw new AppError("upstream", `${host} sent more than was asked for. Nothing more will be fetched from it.`);
-        }
-        chunks.push(bytes);
-      }
-      if (received !== expected) throw new Error(`${host} sent ${received} bytes where ${expected} were expected.`);
-      return Buffer.concat(chunks, received);
+      const bytes = await readBounded(
+        response,
+        length,
+        () => new AppError("upstream", `${host} sent more than was asked for. Nothing more will be fetched from it.`),
+        {
+          async onChunk(chunk) {
+            await options.throttle?.(chunk.length);
+            transfer.bytes += chunk.length;
+          },
+        },
+      );
+      if (bytes.length !== expected) throw new Error(`${host} sent ${bytes.length} bytes where ${expected} were expected.`);
+      return bytes;
     }
     await response.body?.cancel().catch(() => undefined);
     if (response.status === 429 || response.status === 503 || response.status === 502 || response.status === 504) {

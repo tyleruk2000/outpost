@@ -16,7 +16,7 @@
 import type { Bbox, ImagerySourceId, ImagerySourceInfo } from "@outpost/shared";
 import { z } from "zod";
 import { AppError, classifyNetworkError } from "../../../core/errors.ts";
-import type { HttpClient } from "../../../core/http.ts";
+import { type HttpClient, readJsonBounded } from "../../../core/http.ts";
 import { hostOf } from "../source.ts";
 import type { AerialFile, GridProjection } from "./aerial.ts";
 import { lonLatToTransverseMercator } from "./projection.ts";
@@ -120,8 +120,8 @@ function upstream(name: string, error: unknown): AppError {
   return new AppError("upstream", `${name} could not be read. Try again later.`);
 }
 
-/** A whole JSON document (a catalogue or a search answer), refusing anything larger than `limit` bytes. */
-async function getJson(
+/** A whole JSON document (a catalogue or a search answer), refusing anything larger than `limit` bytes. Exported for its test. */
+export async function getJson(
   client: HttpClient,
   url: string,
   name: string,
@@ -145,14 +145,11 @@ async function getJson(
       await response.body?.cancel().catch(() => undefined);
       throw new AppError("upstream", `${name} answered with an error (HTTP ${response.status}). Try again later.`);
     }
-    const chunks: Uint8Array[] = [];
-    let received = 0;
-    for await (const chunk of response.body ?? []) {
-      received += (chunk as Uint8Array).length;
-      if (received > options.limit) throw new AppError("upstream", `${name} sent far more than expected. Nothing more was read.`);
-      chunks.push(chunk as Uint8Array);
-    }
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return await readJsonBounded(
+      response,
+      options.limit,
+      () => new AppError("upstream", `${name} sent far more than expected. Nothing more was read.`),
+    );
   } catch (error) {
     throw upstream(name, error);
   }

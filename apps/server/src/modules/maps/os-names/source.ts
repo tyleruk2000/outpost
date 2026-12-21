@@ -15,7 +15,7 @@
  */
 import { z } from "zod";
 import { AppError, classifyNetworkError } from "../../../core/errors.ts";
-import type { HttpClient } from "../../../core/http.ts";
+import { type HttpClient, readJsonBounded } from "../../../core/http.ts";
 import { hostOf } from "../source.ts";
 
 export const OS_DOWNLOADS_API = "https://api.os.uk/downloads/v1/";
@@ -72,17 +72,11 @@ async function getJson(client: HttpClient, url: string, signal?: AbortSignal): P
       );
     }
     // Counted as it arrives: the product's details and its list of downloads are a few kilobytes.
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
-      size += chunk.byteLength;
-      if (size > MAX_ANSWER_BYTES) {
-        await response.body?.cancel().catch(() => undefined);
-        throw new AppError("upstream", "Ordnance Survey's download service sent far more than its list of downloads should be.");
-      }
-      chunks.push(chunk);
-    }
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return await readJsonBounded(
+      response,
+      MAX_ANSWER_BYTES,
+      () => new AppError("upstream", "Ordnance Survey's download service sent far more than its list of downloads should be."),
+    );
   } catch (error) {
     if (error instanceof AppError) throw error;
     if (classifyNetworkError(error) === "offline") {
