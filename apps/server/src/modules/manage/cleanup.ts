@@ -349,8 +349,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
       const notYetRegistered: PersonalCounted = {
         pages: count("SELECT count(*) AS n FROM notes"),
         attachments: { count: count("SELECT count(*) AS n FROM attachments"), bytes: attachmentBytes },
-        places: count("SELECT count(*) AS n FROM markers"),
-        routes: count("SELECT count(*) AS n FROM tracks"),
       };
       addPersonal(personal, notYetRegistered);
       // What each module registered that it keeps (core/personal.ts).
@@ -646,23 +644,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
           }
         }
         return erased;
-      },
-      maps() {
-        const erased = { places: 0, routes: 0 };
-        for (const marker of maps.annotations.listMarkers()) {
-          maps.annotations.removeMarker(marker.id);
-          erased.places += 1;
-        }
-        for (const track of maps.annotations.listTracks()) {
-          maps.annotations.removeTrack(track.id);
-          erased.routes += 1;
-        }
-        return erased;
-      },
-      // What country files were read: history only, its kept files went with the collections above.
-      "maps.country-files"() {
-        sqlite.prepare("DELETE FROM country_files").run();
-        return {};
       },
     };
 

@@ -158,6 +158,33 @@ export async function registerMaps(app: FastifyInstance, ctx: AppContext): Promi
     },
   };
   ctx.services.maps = service;
+  // Saved places and routes drawn on the map: every one goes with "erase everything", the way a person removes it.
+  const rowsIn = (table: "markers" | "tracks") => (ctx.sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
+  ctx.personal.register({
+    key: "maps",
+    count: () => ({ places: rowsIn("markers"), routes: rowsIn("tracks") }),
+    eraseAll() {
+      const erased = { places: 0, routes: 0 };
+      for (const marker of annotations.listMarkers()) {
+        annotations.removeMarker(marker.id);
+        erased.places += 1;
+      }
+      for (const track of annotations.listTracks()) {
+        annotations.removeTrack(track.id);
+        erased.routes += 1;
+      }
+      return erased;
+    },
+  });
+  // What country files were read: history only (the files kept from them are collections, removed as such). Erased
+  // after the road networks, as it always was, so it is registered on its own.
+  ctx.personal.register({
+    key: "maps.country-files",
+    eraseAll() {
+      ctx.sqlite.prepare("DELETE FROM country_files").run();
+      return {};
+    },
+  });
 
   // ── Downloads ──
   downloads.registerFetcher(EXTRACT_FETCHER, extractFetcher);
