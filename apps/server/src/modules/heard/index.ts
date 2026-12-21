@@ -74,6 +74,12 @@ const time = z.coerce.number().int().min(0).max(8_640_000_000_000_000);
 export async function registerHeard(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const service = createHeardService(ctx);
   ctx.services.heard = service;
+  // The receivers, and the stations, aircraft and ships they heard, with their trails: all of it goes with "erase everything".
+  ctx.personal.register({
+    key: "heard",
+    count: () => ({ heard: service.kept.count() }),
+    eraseAll: () => ({ heard: service.kept.eraseAll() }),
+  });
   const pi = createPiDecoders(ctx);
   ctx.onClose.push(() => service.stop());
   service.start();

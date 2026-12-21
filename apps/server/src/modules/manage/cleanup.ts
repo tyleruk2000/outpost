@@ -367,7 +367,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         households: ctx.services.households.kept.count(),
         readiness: ctx.services.readiness.kept.count(),
         board: ctx.services.board.kept.count(),
-        heard: ctx.services.heard.kept.count(),
       };
       addPersonal(personal, notYetRegistered);
       // What each module registered that it keeps (core/personal.ts).
@@ -721,8 +720,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         ctx.services.highlights.reference.eraseAll();
         return {};
       },
-      // Heard on the radio: the receivers, and the stations, aircraft and ships they heard, with their trails.
-      heard: () => ({ heard: ctx.services.heard.kept.eraseAll() }),
     };
 
     // Each module erases what it keeps (core/personal.ts), in the order it always went.
