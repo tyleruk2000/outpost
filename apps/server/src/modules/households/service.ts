@@ -60,13 +60,6 @@ const NOT_YET_REGISTERED: PersonalHousehold[] = [
     events: ["supplies.changed"],
   },
   { rows: [{ table: "emergency_plans", holds: "emergencyPlans" }], events: ["emergency-plans.changed"] },
-  {
-    rows: [
-      { table: "event_log", holds: "logEntries" },
-      { table: "routine_checks", holds: "routineChecks" },
-    ],
-    events: ["readiness.changed"],
-  },
   { rows: [{ table: "power_plans", holds: "powerPlans" }], events: ["power.changed"] },
   { singletons: ["comms_plans", "household_book", "household_binder"], events: ["household-papers.changed"] },
 ];

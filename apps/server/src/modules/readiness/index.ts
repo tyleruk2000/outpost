@@ -12,6 +12,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import type { Parsed } from "../../core/contract.ts";
+import type { Kept } from "../../core/personal.ts";
 import { forCurrentHousehold } from "../households/opened-for.ts";
 import { createRoutineChecksService, type RoutineChecksService } from "./checks.ts";
 import { createOfflineDrillService, type OfflineDrillService } from "./drill.ts";
@@ -21,7 +22,7 @@ export interface ReadinessService {
   log: EventLogService;
   checks: RoutineChecksService;
   drill: OfflineDrillService;
-  kept: { count(): number; eraseAll(): number };
+  kept: Kept<number>;
 }
 
 declare module "../../core/context.ts" {
@@ -97,6 +98,19 @@ export async function registerReadiness(app: FastifyInstance, ctx: AppContext): 
       eraseAll: () => log.eraseAll() + checks.eraseAll() + drill.eraseAll(),
     },
   };
+  // The log of events, the routine checks and the offline drills kept: all of it goes with "erase everything", a household's log and checks with its household.
+  ctx.personal.register({
+    key: "readiness",
+    count: () => ({ readiness: ctx.services.readiness.kept.count() }),
+    eraseAll: () => ({ readiness: ctx.services.readiness.kept.eraseAll() }),
+    household: {
+      rows: [
+        { table: "event_log", holds: "logEntries" },
+        { table: "routine_checks", holds: "routineChecks" },
+      ],
+      events: ["readiness.changed"],
+    },
+  });
   const id = (request: { params: unknown }) => idParams.parse(request.params).id;
 
   // ── The log of events ──

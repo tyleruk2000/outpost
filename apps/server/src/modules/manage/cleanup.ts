@@ -365,7 +365,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         emergencyPlans: ctx.services.emergencyPlans.kept.count(),
         householdPapers: ctx.services.householdPapers.kept.count(),
         households: ctx.services.households.kept.count(),
-        readiness: ctx.services.readiness.kept.count(),
       };
       addPersonal(personal, notYetRegistered);
       // What each module registered that it keeps (core/personal.ts).
@@ -710,8 +709,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
       "emergency-plans": () => ({ emergencyPlans: ctx.services.emergencyPlans.kept.eraseAll() }),
       // The household's papers: medical sheets, the communication plan and the record of the binder last made.
       "household-papers": () => ({ householdPapers: ctx.services.householdPapers.kept.eraseAll() }),
-      // Readiness: the log of events, the routine checks and the offline drills kept.
-      readiness: () => ({ readiness: ctx.services.readiness.kept.eraseAll() }),
       // Passages marked on pages of reference archives, with their notes. (Those in documents went with the documents.)
       "highlights.reference"() {
         ctx.services.highlights.reference.eraseAll();
