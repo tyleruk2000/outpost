@@ -6,15 +6,8 @@
  * where its figures came from, so that the plan can cite it and say when one has been
  * changed by hand.
  */
-import {
-  type LoadOrigin,
-  type PowerLoad,
-  type PowerSupply,
-  RADIO_MODES,
-  type RadioModeId,
-  radioModeById,
-  USB_CHARGING,
-} from "@outpost/shared";
+import { type LoadOrigin, type PowerLoad, type PowerSupply, RADIO_MODES, type RadioModeId, radioModeById } from "@outpost/shared";
+import { USB_CHARGING } from "@outpost/shared/power-devices-data";
 import { useState } from "react";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";

@@ -29,8 +29,8 @@ import {
   type RadioLoad,
   radioModeById,
   type SolarLosses,
-  USB_CONVERTER,
 } from "@outpost/shared";
+import { USB_CONVERTER } from "@outpost/shared/power-devices-data";
 import { bank, combinedLoss, controllerFactor, oneWay, solarDailyWh } from "./energy";
 
 /** The radio's duty cycle: the share of time on the air that counts as full transmit power. */

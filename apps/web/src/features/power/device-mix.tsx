@@ -6,7 +6,8 @@
  * battery that so many days would need. Nothing here is kept unless the person makes it
  * a plan.
  */
-import { newPowerPlan, type PowerLoad, type PowerPlanInput, USB_CHARGING, USB_CONVERTER } from "@outpost/shared";
+import { newPowerPlan, type PowerLoad, type PowerPlanInput } from "@outpost/shared";
+import { USB_CHARGING, USB_CONVERTER } from "@outpost/shared/power-devices-data";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";

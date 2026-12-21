@@ -11,7 +11,6 @@
  */
 import {
   type ChargeEntry,
-  COMMON_DEVICES,
   type CommonDevice,
   chemistryById,
   type DeviceState,
@@ -24,8 +23,8 @@ import {
   type RadioEntry,
   type RadioModeId,
   radioModeById,
-  USB_CHARGING,
 } from "@outpost/shared";
+import { COMMON_DEVICES, USB_CHARGING } from "@outpost/shared/power-devices-data";
 import { loadDailyWh, supplyFactor } from "./plan";
 
 /** The library by id. */

@@ -13,8 +13,8 @@ import {
   type PowerPlan,
   type PowerPlanInput,
   sunSourceText,
-  USB_CONVERTER,
 } from "@outpost/shared";
+import { USB_CONVERTER } from "@outpost/shared/power-devices-data";
 import { Copy, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";

@@ -2,16 +2,8 @@
  * The quick calculators for batteries, solar, cable and generators. Nothing typed here
  * is kept. Each says its formula and its source behind "How this is worked out".
  */
-import {
-  CHARGING_SAFETY,
-  CHEMISTRIES,
-  type ChemistryFacts,
-  chemistryById,
-  LOSS_LABELS,
-  PVWATTS_LOSSES,
-  readOn,
-  type SolarLosses,
-} from "@outpost/shared";
+import { CHEMISTRIES, type ChemistryFacts, chemistryById, LOSS_LABELS, PVWATTS_LOSSES, readOn, type SolarLosses } from "@outpost/shared";
+import { CHARGING_SAFETY } from "@outpost/shared/power-devices-data";
 import { useState } from "react";
 import { Notice } from "@/components/page";
 import { Segmented } from "@/components/ui/misc";

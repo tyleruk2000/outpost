@@ -5,17 +5,8 @@
  * publisher's words. Then the arithmetic for a mix of devices against the worked
  * example in docs/tools-power.md ("A battery against a mix of devices").
  */
-import {
-  CHARGING_SAFETY,
-  COMMON_DEVICES,
-  type CommonDevice,
-  convertedValue,
-  DEVICE_GROUPS,
-  newPowerPlan,
-  type PublishedFigure,
-  USB_CHARGING,
-  USB_CONVERTER,
-} from "@outpost/shared";
+import { type CommonDevice, convertedValue, DEVICE_GROUPS, newPowerPlan, type PublishedFigure } from "@outpost/shared";
+import { CHARGING_SAFETY, COMMON_DEVICES, USB_CHARGING, USB_CONVERTER } from "@outpost/shared/power-devices-data";
 import { describe, expect, it } from "vitest";
 import {
   BANK_ENTRIES,

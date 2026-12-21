@@ -5,7 +5,8 @@
  * hand). One search box over all of it, then the groups, as plain lists: one press on a
  * name picks it.
  */
-import { COMMON_DEVICES, type CommonDevice, DEVICE_GROUPS, type OwnDevice, type OwnDeviceInput } from "@outpost/shared";
+import { type CommonDevice, DEVICE_GROUPS, type OwnDevice, type OwnDeviceInput } from "@outpost/shared";
+import { COMMON_DEVICES } from "@outpost/shared/power-devices-data";
 import { Plus, Search } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { Notice } from "@/components/page";
