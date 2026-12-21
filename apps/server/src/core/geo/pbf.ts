@@ -4,14 +4,11 @@
  * zlib-compressed protocol buffers (https://wiki.openstreetmap.org/wiki/PBF_Format), and
  * only the fields used here are decoded.
  *
- * The file is read in up to three passes, each a straight read from start to end:
- *  1. nodes whose tags match become features at once; ways and relations whose tags match
- *     are remembered with the ids of the nodes or ways they are made of;
- *  2. if any relation matched, the ways it is made of are read for their nodes;
- *  3. the positions of every node those ways need are read, and the ways and relations
- *     become features.
- * Memory grows with what matched (a country's hospitals, bases, shelters), not with the
- * size of the file.
+ * The file is read from start to end once: nodes whose tags match become features at
+ * once, and ways and relations whose tags match are set aside in a file of the reader's
+ * own. Then the ways relations are made of are looked for, and the positions of every
+ * point those ways need, reading again only the part of the file they are in. Memory is
+ * bounded whatever the file and however much of it matched: see `readPbf`.
  *
  * Refused with a plain message: blobs compressed other than by zlib (LZMA, Zstandard),
  * files that need a feature this reader lacks (history files), and damaged files.
@@ -23,6 +20,7 @@ import { assertMayOpen } from "../fs-safe.ts";
 import { PermanentJobError } from "../jobs.ts";
 import { classifyFood } from "./food-tags.ts";
 import { classifyOsm, type OsmLayer } from "./osm-tags.ts";
+import { Spool } from "./pbf-spool.ts";
 
 const MAX_BLOB_HEADER = 64 * 1024;
 const MAX_BLOB = 32 * 1024 * 1024;
@@ -110,16 +108,19 @@ export const decoder = new TextDecoder("utf-8");
 export interface Blob {
   type: string;
   data: Uint8Array;
-  /** Bytes of the file read so far, for progress. */
+  /** Bytes of the file read so far, for progress: where this blob ends. */
   offset: number;
+  /** Where this blob starts in the file. */
+  start: number;
 }
 
-export async function* blobs(filePath: string, signal?: AbortSignal): AsyncGenerator<Blob> {
+/** The blobs of a file, or of the part of it from one blob's start to another's end. */
+export async function* blobs(filePath: string, signal?: AbortSignal, part?: { start: number; end: number }): AsyncGenerator<Blob> {
   assertMayOpen(filePath);
   const handle = await fs.promises.open(filePath, "r");
   try {
-    const size = (await handle.stat()).size;
-    let offset = 0;
+    const size = part ? Math.min(part.end, (await handle.stat()).size) : (await handle.stat()).size;
+    let offset = part ? part.start : 0;
     const read = async (length: number): Promise<Buffer> => {
       const buffer = Buffer.alloc(length);
       const { bytesRead } = await handle.read(buffer, 0, length, offset);
@@ -129,6 +130,7 @@ export async function* blobs(filePath: string, signal?: AbortSignal): AsyncGener
     };
     while (offset < size) {
       signal?.throwIfAborted();
+      const start = offset;
       const headerLength = (await read(4)).readUInt32BE(0);
       if (headerLength === 0 || headerLength > MAX_BLOB_HEADER)
         throw new PbfError("This is not an OpenStreetMap PBF file, or it is damaged.");
@@ -163,7 +165,7 @@ export async function* blobs(filePath: string, signal?: AbortSignal): AsyncGener
           throw new PbfError("A block of the file could not be decompressed: it is damaged.");
         }
       } else data = new Uint8Array(0);
-      yield { type, data, offset };
+      yield { type, data, offset, start };
     }
   } finally {
     await handle.close();
@@ -412,129 +414,447 @@ export interface PbfReadOptions {
   onObject: (object: OsmObject) => Promise<void>;
   onSkip: (reason: string) => void;
   onHeader?: (header: PbfHeader) => void;
+  /** `bytes` of `total` are of the part of the file the pass reads: all of it the first time, its nodes or its ways after. */
   progress?: (pass: number, passes: number, bytes: number, total: number) => void;
   signal?: AbortSignal;
+  /**
+   * About how much the reader may hold at once for the points of ways and routes (`DEFAULT_READ_MEMORY`
+   * where not said). With less, it reads their positions in more rounds; it never refuses.
+   */
+  memoryBytes?: number;
+  /** Where what matched is set aside while the file is read: by default the system's temporary folder. */
+  workDir?: string;
 }
 
+/** What the reader holds at once for the points of ways and routes, where the caller does not say. */
+export const DEFAULT_READ_MEMORY = 256 * 1024 * 1024;
+/** What one point of a round takes: its node's id in the sorted list, and the position found for it (two 32-bit numbers). */
+const BYTES_PER_REF = 16;
+/** What one way of a route takes while the ways are looked for: its id, and where its points were set aside. */
+const BYTES_PER_MEMBER = 24;
+const MIN_PER_ROUND = 1024;
+/** A position not found: no latitude is this. */
+const NO_POSITION = -0x80000000;
+
+const WAY = 0;
+const RELATION = 1;
+const encoder = new TextEncoder();
+
+/** The first index at or after `from` whose value is not below `value`, in the first `length` of a sorted list. */
+function lowerBound(sorted: Float64Array, from: number, length: number, value: number): number {
+  let lo = from;
+  let hi = length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (sorted[mid]! < value) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** Sorts the first `count` of `ids` and drops the repeats; returns how many are left. */
+function sortUnique(ids: Float64Array, count: number): number {
+  ids.subarray(0, count).sort();
+  let unique = 0;
+  for (let i = 0; i < count; i += 1) {
+    if (i === 0 || ids[i] !== ids[unique - 1]) {
+      ids[unique] = ids[i]!;
+      unique += 1;
+    }
+  }
+  return unique;
+}
+
+/** How many rounds a run of things takes when each round holds at most `most` (a thing larger than that has a round to itself). */
+class Rounds {
+  count = 0;
+  private fill = 0;
+  private readonly most: number;
+  constructor(most: number) {
+    this.most = most;
+  }
+  add(size: number): void {
+    if (size === 0) return;
+    if (this.fill > 0 && this.fill + size > this.most) this.fill = 0;
+    if (this.fill === 0) this.count += 1;
+    this.fill += size;
+  }
+}
+
+/** A way, or a relation with the points of its outer ways, set aside: its id, its tags, and its lines as node ids. */
+function setAside(spool: Spool, type: number, id: number, tags: Record<string, string>, lines: number[][]): number {
+  let refs = 0;
+  for (const line of lines) refs += line.length;
+  const text = encoder.encode(JSON.stringify(tags));
+  spool.u8(type);
+  spool.f64(id);
+  spool.u32(refs);
+  spool.u32(text.length);
+  spool.bytes(text);
+  spool.u32(lines.length);
+  for (const line of lines) {
+    spool.u32(line.length);
+    for (const ref of line) spool.f64(ref);
+  }
+  return refs;
+}
+
+/**
+ * Reads a file for the objects whose tags are wanted, and hands each over with where it is.
+ *
+ * Nothing that grows with the file, or with how much of it matched, is held in memory. What
+ * matched is set aside in a file of the reader's own as it is found (pbf-spool.ts), and the
+ * positions of the points of ways and routes are then read a round at a time, each round
+ * holding at most `memoryBytes`: one round where that is enough for all of them, more where
+ * it is not. (Held in maps and sets instead, as they were until December 2026, the United
+ * Kingdom's rights of way took 1.6 GB of heap, and stopped a server whose container allowed
+ * it 536 MiB.) The one thing no limit holds is a single way or route larger than a round,
+ * which has a round to itself.
+ *
+ * The file is read from start to end once. After that, only the part with the ways in it is
+ * read again (once for each round of routes, for the ways they are made of), and only the
+ * part with the nodes (once for each round of positions).
+ */
 export async function readPbf(filePath: string, options: PbfReadOptions): Promise<{ header: PbfHeader; objects: number }> {
   const total = (await fs.promises.stat(filePath)).size;
-  let header: PbfHeader | null = null;
-  const ways = new Map<number, { tags: Record<string, string>; refs: number[] }>();
-  const relations = new Map<number, { tags: Record<string, string>; ways: Array<{ ref: number; role: string }> }>();
-  let objects = 0;
-  let passes = 2;
-
-  // Pass 1.
-  let blocks = 0;
-  for await (const blob of blobs(filePath, options.signal)) {
-    if (blob.type === "OSMHeader") {
-      header = readHeader(blob.data);
-      options.onHeader?.(header);
-      continue;
-    }
-    if (blob.type !== "OSMData") continue;
-    if (!header) throw new PbfError("This is not an OpenStreetMap PBF file: it has no header.");
-    const block = readBlock(blob.data);
-    const found: OsmObject[] = [];
-    eachNode(block, true, (id, lat, lon, tags) => {
-      if (tags && Object.keys(tags).length > 0 && options.wanted(tags)) found.push({ type: "node", id, tags, lat, lon });
-    });
-    for (const object of found) {
-      await options.onObject(object);
-      objects += 1;
-    }
-    eachWay(block, (id, tags, refs) => {
-      const t = tags();
-      if (Object.keys(t).length > 0 && options.wanted(t)) ways.set(id, { tags: t, refs: refs() });
-    });
-    eachRelation(block, (id, tags, members) => {
-      if (options.wanted(tags)) relations.set(id, { tags, ways: members });
-    });
-    blocks += 1;
-    if (blocks % 20 === 0) options.progress?.(1, passes, blob.offset, total);
-  }
-  if (!header) throw new PbfError("This is not an OpenStreetMap PBF file: it has no header.");
-  // The end of the first pass is said too: a small extract has fewer than 20 blocks, and said nothing at all.
-  options.progress?.(1, passes, total, total);
-
-  // Pass 2: the ways that relations are made of.
-  const memberWays = new Map<number, number[]>();
-  for (const relation of relations.values())
-    for (const member of relation.ways) if (member.role !== "inner") memberWays.set(member.ref, []);
-  if (memberWays.size > 0) {
-    passes = 3;
-    for await (const blob of blobs(filePath, options.signal)) {
-      if (blob.type !== "OSMData") continue;
-      eachWay(readBlock(blob.data), (id, _tags, refs) => {
-        if (memberWays.has(id)) memberWays.set(id, refs());
-      });
-      options.progress?.(2, passes, blob.offset, total);
-    }
-  }
-
-  // Last pass: the positions of the nodes those ways need.
-  const needed = new Set<number>();
-  for (const way of ways.values()) for (const ref of way.refs) needed.add(ref);
-  for (const refs of memberWays.values()) for (const ref of refs) needed.add(ref);
-  const positions = new Map<number, [number, number]>();
-  if (needed.size > 0) {
-    for await (const blob of blobs(filePath, options.signal)) {
-      if (blob.type !== "OSMData") continue;
-      eachNode(readBlock(blob.data), false, (id, lat, lon) => {
-        if (needed.has(id)) positions.set(id, [Math.round(lon * 1e7) / 1e7, Math.round(lat * 1e7) / 1e7]);
-      });
-      options.progress?.(passes, passes, blob.offset, total);
-    }
-  }
-
-  const boxOf = (points: Array<[number, number]>): Bbox => {
-    let west = Infinity;
-    let south = Infinity;
-    let east = -Infinity;
-    let north = -Infinity;
-    for (const [x, y] of points) {
-      west = Math.min(west, x);
-      east = Math.max(east, x);
-      south = Math.min(south, y);
-      north = Math.max(north, y);
-    }
-    return [west, south, east, north];
+  const memory = Math.max(0, options.memoryBytes ?? DEFAULT_READ_MEMORY);
+  const refsPerRound = Math.max(MIN_PER_ROUND, Math.floor(memory / BYTES_PER_REF));
+  const membersPerRound = Math.max(MIN_PER_ROUND, Math.floor(memory / BYTES_PER_MEMBER));
+  const spools: Spool[] = [];
+  const spool = () => {
+    const made = new Spool(options.workDir);
+    spools.push(made);
+    return made;
   };
+  try {
+    return await readInRounds();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOSPC") {
+      throw new PbfError(
+        "There is no room left where Outpost sets aside what it finds while it reads the file (its temporary folder). Free some space on the disk Outpost runs from and try again.",
+      );
+    }
+    throw error;
+  } finally {
+    for (const made of spools) made.close();
+  }
 
-  for (const [id, way] of ways) {
-    const points = way.refs.map((ref) => positions.get(ref)).filter((point): point is [number, number] => Boolean(point));
-    if (points.length < 2) {
-      options.onSkip(`way/${id} is missing the points it is made of (the extract cut it off).`);
-      continue;
+  async function readInRounds(): Promise<{ header: PbfHeader; objects: number }> {
+    let header: PbfHeader | null = null;
+    let objects = 0;
+    let passes = 2;
+    /** Ways as found, then relations once their ways are known: what the rounds of positions read. */
+    let things: Spool | null = null;
+    /** Relations as found: id, tags, and the ids of their outer ways. */
+    let found: Spool | null = null;
+    let wayRefs = 0;
+    /** The points of the relations' lines, once their ways are known. */
+    let lineRefs = 0;
+    let wayCount = 0;
+    let outerWays = 0;
+    const positionRounds = new Rounds(refsPerRound);
+    const memberRounds = new Rounds(membersPerRound);
+    // The parts of the file with nodes in them and with ways in them: the only parts read again.
+    const nodes = { start: total, end: 0 };
+    const ways = { start: total, end: 0 };
+
+    // Pass 1.
+    let blocks = 0;
+    for await (const blob of blobs(filePath, options.signal)) {
+      if (blob.type === "OSMHeader") {
+        header = readHeader(blob.data);
+        options.onHeader?.(header);
+        continue;
+      }
+      if (blob.type !== "OSMData") continue;
+      if (!header) throw new PbfError("This is not an OpenStreetMap PBF file: it has no header.");
+      const block = readBlock(blob.data);
+      const tagged: OsmObject[] = [];
+      let hasNodes = false;
+      let hasWays = false;
+      eachNode(block, true, (id, lat, lon, tags) => {
+        hasNodes = true;
+        if (tags && Object.keys(tags).length > 0 && options.wanted(tags)) tagged.push({ type: "node", id, tags, lat, lon });
+      });
+      for (const object of tagged) {
+        await options.onObject(object);
+        objects += 1;
+      }
+      eachWay(block, (id, tags, refs) => {
+        hasWays = true;
+        const t = tags();
+        if (Object.keys(t).length === 0 || !options.wanted(t)) return;
+        things ??= spool();
+        const count = setAside(things, WAY, id, t, [refs()]);
+        positionRounds.add(count);
+        wayRefs += count;
+        wayCount += 1;
+      });
+      eachRelation(block, (id, tags, members) => {
+        if (!options.wanted(tags)) return;
+        const outer = members.filter((member) => member.role !== "inner");
+        const text = encoder.encode(JSON.stringify(tags));
+        found ??= spool();
+        found.f64(id);
+        found.u32(outer.length);
+        found.u32(text.length);
+        found.bytes(text);
+        for (const member of outer) found.f64(member.ref);
+        memberRounds.add(outer.length);
+        outerWays += outer.length;
+      });
+      if (hasNodes) {
+        nodes.start = Math.min(nodes.start, blob.start);
+        nodes.end = Math.max(nodes.end, blob.offset);
+      }
+      if (hasWays) {
+        ways.start = Math.min(ways.start, blob.start);
+        ways.end = Math.max(ways.end, blob.offset);
+      }
+      blocks += 1;
+      if (blocks % 20 === 0) options.progress?.(1, passes, blob.offset, total);
     }
-    const box = boxOf(points);
-    await options.onObject({ type: "way", id, tags: way.tags, lat: (box[1] + box[3]) / 2, lon: (box[0] + box[2]) / 2, points, bbox: box });
-    objects += 1;
-  }
-  for (const [id, relation] of relations) {
-    const lines = relation.ways
-      .filter((member) => member.role !== "inner")
-      .map((member) =>
-        (memberWays.get(member.ref) ?? []).map((ref) => positions.get(ref)).filter((point): point is [number, number] => Boolean(point)),
-      )
-      .filter((line) => line.length >= 2);
-    if (lines.length === 0) {
-      options.onSkip(`relation/${id} has none of its outer ways in the extract.`);
-      continue;
+    if (!header) throw new PbfError("This is not an OpenStreetMap PBF file: it has no header.");
+    // The end of the first pass is said too: a small extract has fewer than 20 blocks, and said nothing at all.
+    options.progress?.(1, passes, total, total);
+    let pass = 1;
+
+    // The ways that relations are made of: looked for among the file's ways, a round of relations at a time.
+    const relations = found as Spool | null;
+    if (relations) {
+      // How many rounds of positions there will be is known once the routes' ways are: until then, a guess from the ways'.
+      const perWay = wayCount > 0 ? wayRefs / wayCount : 12;
+      const guess = Math.max(1, Math.ceil((wayRefs + outerWays * perWay) / refsPerRound));
+      const all = things ?? spool();
+      things = all;
+      const memberRefs = spool();
+      const reader = relations.reader();
+      const lookup = relations.reader();
+      let ids = new Float64Array(0);
+      let offsets = new Float64Array(0);
+      while (!reader.done) {
+        // The round: relations up to the most ways a round holds.
+        const from = reader.position;
+        let count = 0;
+        let any = 0;
+        while (!reader.done) {
+          const at = reader.position;
+          reader.skip(8);
+          const members = reader.u32();
+          const tagBytes = reader.u32();
+          if (any > 0 && count + members > membersPerRound) {
+            reader.seek(at);
+            break;
+          }
+          if (count + members > ids.length) {
+            const larger = new Float64Array(Math.max(count + members, Math.min(membersPerRound, Math.max(1024, ids.length * 2))));
+            larger.set(ids.subarray(0, count));
+            ids = larger;
+          }
+          reader.skip(tagBytes);
+          for (let i = 0; i < members; i += 1) ids[count + i] = reader.f64();
+          count += members;
+          any += 1;
+        }
+        const to = reader.position;
+        const unique = sortUnique(ids, count);
+        if (offsets.length < unique) offsets = new Float64Array(ids.length);
+        offsets.fill(-1, 0, unique);
+        memberRefs.reset();
+        if (unique > 0 && ways.end > ways.start) {
+          pass += 1;
+          passes = Math.max(passes, 1 + memberRounds.count + guess);
+          for await (const blob of blobs(filePath, options.signal, ways)) {
+            if (blob.type !== "OSMData") continue;
+            eachWay(readBlock(blob.data), (id, _tags, refs) => {
+              const at = lowerBound(ids, 0, unique, id);
+              if (at >= unique || ids[at] !== id) return;
+              const line = refs();
+              offsets[at] = memberRefs.size;
+              memberRefs.u32(line.length);
+              for (const ref of line) memberRefs.f64(ref);
+            });
+            options.progress?.(pass, passes, blob.offset - ways.start, ways.end - ways.start);
+          }
+        }
+        // Each relation of the round, now with the points of its ways, joins the ways.
+        // Jumping about: a relation's ways are wherever they were in the file.
+        const members = memberRefs.reader(0, memberRefs.size, 4096);
+        lookup.seek(from);
+        while (lookup.position < to) {
+          const id = lookup.f64();
+          const outer = lookup.u32();
+          const tags = JSON.parse(decoder.decode(lookup.bytes(lookup.u32()))) as Record<string, string>;
+          const lines: number[][] = [];
+          for (let i = 0; i < outer; i += 1) {
+            const ref = lookup.f64();
+            const at = lowerBound(ids, 0, unique, ref);
+            const offset = at < unique && ids[at] === ref ? offsets[at]! : -1;
+            if (offset < 0) continue;
+            members.seek(offset);
+            const length = members.u32();
+            // A line of fewer than two points is no line, whatever their positions turn out to be.
+            if (length < 2) continue;
+            const line = new Array<number>(length);
+            for (let k = 0; k < length; k += 1) line[k] = members.f64();
+            lines.push(line);
+          }
+          const count = setAside(all, RELATION, id, tags, lines);
+          positionRounds.add(count);
+          lineRefs += count;
+        }
+      }
+      memberRefs.close();
+      relations.close();
     }
-    const box = boxOf(lines.flat());
-    await options.onObject({
-      type: "relation",
-      id,
-      tags: relation.tags,
-      lat: (box[1] + box[3]) / 2,
-      lon: (box[0] + box[2]) / 2,
-      lines,
-      bbox: box,
-    });
-    objects += 1;
+
+    // The positions of the points, a round at a time, and each way and relation handed over with them.
+    const all = things as Spool | null;
+    if (all) {
+      passes = Math.max(2, pass + positionRounds.count);
+      const reader = all.reader();
+      const again = all.reader();
+      /**
+       * The ids of the nodes the round's lines are made of: as read, then sorted with the repeats dropped. As large
+       * as a round at most, and no larger than everything there is: it grows only for one thing larger than a round.
+       */
+      let ids = new Float64Array(Math.min(wayRefs + lineRefs, refsPerRound));
+      let lat7 = new Int32Array(0);
+      let lon7 = new Int32Array(0);
+      while (!reader.done) {
+        options.signal?.throwIfAborted();
+        const from = reader.position;
+        let count = 0;
+        let any = 0;
+        while (!reader.done) {
+          const at = reader.position;
+          reader.skip(9);
+          const size = reader.u32();
+          if (any > 0 && count + size > refsPerRound) {
+            reader.seek(at);
+            break;
+          }
+          if (count + size > ids.length) {
+            const larger = new Float64Array(count + size);
+            larger.set(ids.subarray(0, count));
+            ids = larger;
+          }
+          reader.skip(reader.u32());
+          const lines = reader.u32();
+          for (let line = 0; line < lines; line += 1) {
+            const length = reader.u32();
+            for (let k = 0; k < length; k += 1) ids[count + k] = reader.f64();
+            count += length;
+          }
+          any += 1;
+        }
+        const to = reader.position;
+        const unique = sortUnique(ids, count);
+        if (lat7.length < unique) {
+          lat7 = new Int32Array(unique);
+          lon7 = new Int32Array(unique);
+        }
+        lat7.fill(NO_POSITION, 0, unique);
+        if (unique > 0 && nodes.end > nodes.start) {
+          pass += 1;
+          passes = Math.max(passes, pass);
+          const first = ids[0]!;
+          const last = ids[unique - 1]!;
+          // The file's nodes come in the order of their ids: the two lists are walked together, and anything out of order looked up.
+          let cursor = 0;
+          let before = -Infinity;
+          for await (const blob of blobs(filePath, options.signal, nodes)) {
+            if (blob.type !== "OSMData") continue;
+            eachNode(readBlock(blob.data), false, (id, lat, lon) => {
+              if (id < first || id > last) return;
+              if (id < before) cursor = lowerBound(ids, 0, unique, id);
+              else {
+                for (let steps = 0; cursor < unique && ids[cursor]! < id; cursor += 1) {
+                  if (steps === 16) {
+                    cursor = lowerBound(ids, cursor, unique, id);
+                    break;
+                  }
+                  steps += 1;
+                }
+              }
+              before = id;
+              if (cursor < unique && ids[cursor] === id) {
+                lat7[cursor] = Math.round(lat * 1e7);
+                lon7[cursor] = Math.round(lon * 1e7);
+              }
+            });
+            options.progress?.(pass, passes, blob.offset - nodes.start, nodes.end - nodes.start);
+          }
+        }
+
+        const boxOf = (points: Array<[number, number]>): Bbox => {
+          let west = Infinity;
+          let south = Infinity;
+          let east = -Infinity;
+          let north = -Infinity;
+          for (const [x, y] of points) {
+            west = Math.min(west, x);
+            east = Math.max(east, x);
+            south = Math.min(south, y);
+            north = Math.max(north, y);
+          }
+          return [west, south, east, north];
+        };
+        /** The next line set aside, as the positions of those of its points that are in the file. */
+        const line = (): Array<[number, number]> => {
+          const length = again.u32();
+          const points: Array<[number, number]> = [];
+          for (let k = 0; k < length; k += 1) {
+            const at = lowerBound(ids, 0, unique, again.f64());
+            if (lat7[at] !== NO_POSITION) points.push([lon7[at]! / 1e7, lat7[at]! / 1e7]);
+          }
+          return points;
+        };
+        again.seek(from);
+        let handed = 0;
+        while (again.position < to) {
+          const type = again.u8();
+          const id = again.f64();
+          again.skip(4);
+          const tags = JSON.parse(decoder.decode(again.bytes(again.u32()))) as Record<string, string>;
+          const count = again.u32();
+          if (type === WAY) {
+            const points = count > 0 ? line() : [];
+            if (points.length < 2) {
+              options.onSkip(`way/${id} is missing the points it is made of (the extract cut it off).`);
+              continue;
+            }
+            const box = boxOf(points);
+            await options.onObject({ type: "way", id, tags, lat: (box[1] + box[3]) / 2, lon: (box[0] + box[2]) / 2, points, bbox: box });
+          } else {
+            const lines: Array<Array<[number, number]>> = [];
+            for (let i = 0; i < count; i += 1) {
+              const points = line();
+              if (points.length >= 2) lines.push(points);
+            }
+            if (lines.length === 0) {
+              options.onSkip(`relation/${id} has none of its outer ways in the extract.`);
+              continue;
+            }
+            const box = boxOf(lines.flat());
+            await options.onObject({
+              type: "relation",
+              id,
+              tags,
+              lat: (box[1] + box[3]) / 2,
+              lon: (box[0] + box[2]) / 2,
+              lines,
+              bbox: box,
+            });
+          }
+          objects += 1;
+          handed += 1;
+          if (handed % 4096 === 0) options.signal?.throwIfAborted();
+        }
+      }
+    }
+    return { header, objects };
   }
-  return { header, objects };
 }
 
 /** Whether an object belongs to any reference layer: what the reader is asked to keep. */
