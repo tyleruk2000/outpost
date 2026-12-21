@@ -341,6 +341,14 @@ describe("the shipped catalogue", () => {
     expect(entries.filter((item) => item.license.startsWith("Non-commercial use only")).map((item) => item.id)).toEqual(
       expect.arrayContaining(["health-canada.its-much-too-hot-extreme-heat", "health-canada.staying-healthy-in-the-heat"]),
     );
+    // Every licence that bars commercial use says so the same way (owner's decision of 21 December 2026):
+    // "Non-commercial use only", then the exact licence or whose terms they are, in brackets. A Creative
+    // Commons licence keeps its name there, because the name is the licence.
+    const nonCommercial = entries.filter((item) => /non-?commercial|non-?profit|\bBY-NC\b/i.test(item.license));
+    for (const item of nonCommercial) expect(item.license, item.id).toMatch(/^Non-commercial use only \(.+\)$/);
+    expect(nonCommercial.length).toBeGreaterThanOrEqual(53);
+    expect(entries.find((item) => item.id === "openstax.biology-2e")?.license).toBe("Non-commercial use only (CC BY-NC-SA 4.0)");
+    expect(entries.find((item) => item.id === "who.basic-emergency-care")?.license).toBe("Non-commercial use only (CC BY-NC-SA 3.0 IGO)");
     // Editions of the same book are told apart by name.
     const editions = entries.filter((item) => item.source.type === "kiwix" && item.source.name === "wikipedia_en_all");
     expect(editions.map((item) => item.name).sort()).toEqual([

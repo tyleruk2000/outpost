@@ -36,9 +36,18 @@ and rules for entries are in [`catalog/README.md`](../catalog/README.md).
   are not covered.
 - "Public domain (US Government work)" is used for US federal documents. They can still
   hold photographs or figures owned by someone else; the note says so where seen.
-- Several licences do not allow commercial use: CC BY-NC-SA (OpenStax, WHO), FAO's terms,
-  SARE's, the ICRC's and the EPA's. That does not affect downloading and reading; it
-  matters if you pass the files on.
+- Several licences do not allow commercial use: CC BY-NC-SA (OpenStax, WHO, Grimgrains),
+  FAO's terms, SARE's, the ICRC's, the EPA's, Mississippi State University's and the
+  Government of Canada's. That does not affect downloading and reading; it matters if you
+  pass the files on. The owner decided on 21 December 2026 that all of them say so the same
+  way: the licence line begins "Non-commercial use only" and then names the exact licence
+  or whose terms they are in brackets, for example "Non-commercial use only (CC BY-NC-SA
+  4.0)" or "Non-commercial use only (FAO terms, with acknowledgement)". A test holds every
+  entry whose licence line names a non-commercial licence or condition to that beginning.
+  Left as they were, because their terms are not a plain bar on commercial use: Pacific
+  Northwest Extension's *Smoking Fish at Home* (reprinting allowed, only not to endorse a
+  commercial product), Rabbit Waves (MIT; the authors ask about the drawings) and the
+  Astronomy Picture of the Day (some pictures belong to the people credited).
 - Government of Canada publications allow non-commercial reproduction only. The owner
   decided on 20 December 2026 to list them with that said on each entry: the licence
   line reads "Non-commercial use only (Government of Canada terms)", which Explore shows
