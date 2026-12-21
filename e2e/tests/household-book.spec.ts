@@ -154,22 +154,24 @@ test.describe("the household book", () => {
     expect(prose).not.toContain("No map under this journey");
     expect(rangesAsked.length).toBeGreaterThan(0);
     for (const url of rangesAsked) expect([url.searchParams.get("radio"), url.searchParams.get("far")]).toEqual(["vhf", "repeater"]);
-    // On open ground, as before: nothing is sent for the surroundings, and the caption says buildings and trees take more away.
+    // From the map, unless chosen otherwise: nothing is sent for the surroundings, and the caption says what the reach
+    // promises and where its surroundings came from.
     for (const url of rangesAsked) expect(url.searchParams.has("surroundings")).toBe(false);
-    expect(prose).toContain("buildings and trees take more away");
+    expect(prose).toContain("The reach is where a handheld should get in at about 9 places in 10.");
+    expect(prose).toMatch(
+      /Buildings and woods are counted where the installed map shows them|No map is held for here, so buildings and trees are not counted/,
+    );
 
-    // Surroundings, on the last step beside the repeater maps' choice: a town round the handheld.
+    // Surroundings, on the last step beside the repeater maps' choice: a town everywhere, in place of the map's own.
     await page.getByRole("button", { name: "Change the answers" }).click();
     await page.getByRole("button", { name: /^6\. / }).click();
     const surroundings = page.getByRole("radiogroup", { name: "Surroundings" });
-    await expect(surroundings.getByRole("radio", { name: "Open ground" })).toHaveAttribute("aria-checked", "true");
-    await expect(
-      page.getByText(/where you would be with the handheld\. Buildings and trees round you take some of the signal\./),
-    ).toBeVisible();
+    await expect(surroundings.getByRole("radio", { name: "From the map" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByText(/From the map counts houses, works and woods where the installed map shows them/)).toBeVisible();
     await surroundings.getByRole("radio", { name: "Town" }).click();
     await page.getByRole("button", { name: "Save the answers" }).click();
     await expect(page.getByRole("button", { name: "Make the book" })).toBeVisible();
-    expect((await api(page, "GET", "/api/household-book")).answers.repeaterSurroundings).toBe("urban");
+    expect((await api(page, "GET", "/api/household-book")).answers.repeaterAmong).toBe("urban");
     rangesAsked.length = 0;
     await page.getByRole("button", { name: "Make the book" }).click();
     await expect(save).toBeVisible({ timeout: 60_000 });
@@ -181,8 +183,8 @@ test.describe("the household book", () => {
     const townId = (await status.getByRole("link").first().getAttribute("href"))!.split("/").pop()!;
     made.documents.push(townId);
     const town = await readByLibrary(page, townId);
-    expect(town).toMatch(/worked out for a handheld among a town's buildings, allowing \d+ dB for them/);
-    expect(town).toContain("with an allowance for a town's buildings round the handheld");
+    expect(town).toContain("Worked out with a town's buildings everywhere, as chosen");
+    expect(town).toContain("with the same surroundings taken everywhere, not measured");
     expect(town).not.toContain("buildings and trees take more away");
     expect(errors).toEqual([]);
   });

@@ -83,7 +83,9 @@ test("a radio range from any point: from the right-click menu, said in a card an
     await expect(card.getByText(/^145 MHz, .*; the same kind of set at both ends$/)).toBeVisible();
     const about = card.getByText("What this is, and is not");
     await about.click();
-    await expect(card.getByText(/It is an estimate over bare ground from the radio's usual figures/)).toBeVisible();
+    await expect(
+      card.getByText(/It is an estimate, not a measurement: from the radio's usual figures, the terrain, and the houses, works and woods/),
+    ).toBeVisible();
     await about.click();
 
     // The range's files hold the reach, and say which radio.
