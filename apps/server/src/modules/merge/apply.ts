@@ -10,6 +10,11 @@
  *
  * Nothing here writes to the drive. Files are only ever read from it, through
  * `fileInside`, and each is hashed against the drive's own record before it is used.
+ *
+ * `applyMerge` holds the order of work only. What is done to each kind of thing is in
+ * `apply-pages.ts`, `apply-documents.ts`, `apply-places.ts`, `apply-tracks.ts` and
+ * `apply-collections.ts`; what they share (the record, and where the drive's things are
+ * at home) is the run in `apply-run.ts`.
  */
 import type { MergeItem } from "@outpost/shared";
 import { asMarkerIcon } from "@outpost/shared";
@@ -43,6 +48,14 @@ type ActionRow = typeof driveMergeActions.$inferSelect;
 
 // ── Applying ────────────────────────────────────────────────────────────────
 
+/** One thing to do, with the words shown while it is done. */
+interface Work {
+  item: MergeItem;
+  label: string;
+  kind: NewAction["kind"];
+  run: () => void | Promise<void>;
+}
+
 export async function applyMerge(ctx: AppContext, input: ApplyInput): Promise<void> {
   const { merge, analysis, signal } = input;
 
@@ -57,23 +70,13 @@ export async function applyMerge(ctx: AppContext, input: ApplyInput): Promise<vo
     const { done, record, choiceOf, allocated, homePage, resolvePage, resolveDocument, keep } = run;
 
     const { createPage, updatePage, movePage, trashPage } = pageSteps(run);
-
     const { addDocument, updateDocument, removeDocument } = documentSteps(run);
-
     const { addPlace, updatePlace, removePlace } = placeSteps(run);
-
     const { addTrack, updateTrack, removeTrack } = trackSteps(run);
-
     const { copyCollection } = collectionSteps(run);
 
     // ── The order of work ──
 
-    interface Work {
-      item: MergeItem;
-      label: string;
-      kind: NewAction["kind"];
-      run: () => void | Promise<void>;
-    }
     const work: Work[] = [];
     const items = analysis.items.filter((item) => !done.has(item.key) && !item.blocked);
     const of = (kind: MergeItem["kind"]) => items.filter((item) => item.kind === kind);

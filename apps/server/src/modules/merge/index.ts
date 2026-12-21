@@ -13,7 +13,7 @@
  *
  * Nothing is ever written to the drive. The rules are in `service.ts` (the steps),
  * `drive.ts` (reading a drive safely), `diff.ts` (what changed where) and `apply.ts`
- * (carrying it out, and undoing it).
+ * with the `apply-*.ts` files beside it (carrying it out, and undoing it).
  */
 import type { MergeListResponse, MergeResponse } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
