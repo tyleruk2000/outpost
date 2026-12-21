@@ -6,6 +6,7 @@
  * the original file, and every page it finished has already been handed over.
  */
 import { Worker } from "node:worker_threads";
+import { fittedHeapMb, NOT_ENOUGH_MEMORY } from "../../core/memory.ts";
 import { workerUrl } from "../../core/paths.ts";
 import type { OcrPage, OcrRequest, OcrWorkerMessage } from "./types.ts";
 
@@ -47,9 +48,15 @@ export function runOcr(request: OcrRequest, options: OcrRunOptions): Promise<voi
       reject(new OcrFailure("Reading the text was stopped."));
       return;
     }
+    // Under a container's memory limit the worker gets what is left, not more: it must reach its own limit before the container's.
+    const heapMb = fittedHeapMb(WORKER_HEAP_MB);
+    if (heapMb === null) {
+      reject(new OcrFailure(NOT_ENOUGH_MEMORY));
+      return;
+    }
     const worker = new Worker(workerUrl(new URL("./ocr.worker.ts", import.meta.url), "ocr"), {
       workerData: request,
-      resourceLimits: { maxOldGenerationSizeMb: WORKER_HEAP_MB },
+      resourceLimits: { maxOldGenerationSizeMb: heapMb },
     });
 
     let settled = false;

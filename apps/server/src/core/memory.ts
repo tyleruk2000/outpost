@@ -22,8 +22,10 @@ const MiB = 1024 * 1024;
  * name is a registered job. A handler may say that one job of its type is not heavy after
  * all (`JobHandler.heavy`): reading the text of a note is not reading a 500 MB PDF.
  *
- * - `maps.country-file.read`, `layers.import`: the PBF reader's memory grows with what
- *   matched; Ohio's nearby places took 650 MB.
+ * - `maps.country-file.read`, `layers.import`: the PBF reader holds the points of a round of
+ *   paths and routes, 256 MiB at most and less under a container's limit (`fittedBytes`); the
+ *   United Kingdom's nearby places took 412 MiB in all on a Mac. (Until December 2026 it grew
+ *   with what matched: 2,150 MiB for the same.) A country file's read may build roads too (below).
  * - `roads.build`: Great Britain 367 MB at most on a Pi, France 852 MB.
  * - `roads.reach`: reads a built network's file whole, in a worker (France's is a few hundred MB).
  * - `semantic.index`: the built-in model, about 430 MiB seen once, worker heap 512 MB.
@@ -189,6 +191,51 @@ export function lowMemoryBytes(reading: MemoryReading): number {
  * a test sees does not hang on how much memory the machine running it has free.
  */
 export const memorySource = { read: (): MemoryReading => readMemory() };
+
+/**
+ * Under a container's limit, what is kept back when a worker's heap is fitted to what is free:
+ * for what a worker holds outside the heap its limit counts (its young generation, its code,
+ * the file it was handed, a decoded picture's first rows) and for the server to go on answering.
+ */
+export const WORKER_MARGIN_BYTES = 128 * MiB;
+
+/** The least heap a worker is started with, in MiB: with less left than this, the task is refused instead. */
+export const LEAST_WORKER_HEAP_MB = 128;
+
+/** What a person is told when a task is refused for want of memory in the container. */
+export const NOT_ENOUGH_MEMORY =
+  "There is not enough memory free in Outpost's container to do this now. Try again when other tasks have finished, or give the container more memory (OUTPOST_MEMORY_LIMIT).";
+
+/**
+ * The heap to give a worker, in MiB: its usual limit, or under a container's memory limit what
+ * the container has left less a margin, when that is smaller. Null when what is left is under
+ * the least a worker is started with (or under its usual limit, when that is smaller still):
+ * the task is then refused with `NOT_ENOUGH_MEMORY`, where starting it would have ended with
+ * the kernel stopping the whole container, the server and every open screen with it.
+ *
+ * A worker that reaches its own limit fails alone, with words for a person; one allowed more
+ * than the container has left reaches the container's limit first. Where no container limits
+ * memory the usual limit stands, whatever the computer has free: a computer short of memory
+ * swaps or stops one process, and the job runner already keeps heavy jobs apart there.
+ */
+export function fittedHeapMb(usualMb: number, reading: MemoryReading = memorySource.read()): number | null {
+  if (reading.limit == null) return usualMb;
+  const left = Math.floor((reading.free - WORKER_MARGIN_BYTES) / MiB);
+  if (left >= usualMb) return usualMb;
+  return left >= Math.min(usualMb, LEAST_WORKER_HEAP_MB) ? left : null;
+}
+
+/**
+ * What a task on the server's own thread may hold at once in arrays of its own, for one that
+ * can work in smaller pieces (the country-file reader's rounds): the usual figure, or under a
+ * container's limit half of what is left past the margin, when that is smaller, and never
+ * under `leastBytes`. Half, as the server's own heap grows beside it while the task runs.
+ * Never refused: with less, such a task takes longer.
+ */
+export function fittedBytes(usualBytes: number, leastBytes: number, reading: MemoryReading = memorySource.read()): number {
+  if (reading.limit == null) return usualBytes;
+  return Math.max(leastBytes, Math.min(usualBytes, Math.floor((reading.free - WORKER_MARGIN_BYTES) / 2)));
+}
 
 /**
  * Bytes that several readers share: each takes what it will hold before it starts and

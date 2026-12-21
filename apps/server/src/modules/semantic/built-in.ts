@@ -11,6 +11,7 @@
 import os from "node:os";
 import { Worker } from "node:worker_threads";
 import { AppError } from "../../core/errors.ts";
+import { fittedHeapMb, NOT_ENOUGH_MEMORY } from "../../core/memory.ts";
 import {
   BUILT_IN_MODEL,
   BUILT_IN_MODEL_ID,
@@ -124,7 +125,10 @@ function createSlot(
     if (!found.installed) throw new AppError("unsupported", found.reason);
     if (!runtime) throw new AppError("unsupported", "The program that runs the built-in model is missing from this installation.");
     const data: EmbedWorkerData = { model: BUILT_IN_MODEL, modelDir, runtime, threads };
-    const started = new Worker(embedWorkerUrl(), { workerData: data, resourceLimits: { maxOldGenerationSizeMb: WORKER_HEAP_MB } });
+    // Under a container's memory limit the worker gets what is left, not more: it must reach its own limit before the container's.
+    const heapMb = fittedHeapMb(WORKER_HEAP_MB);
+    if (heapMb === null) throw new AppError("unsupported", NOT_ENOUGH_MEMORY);
+    const started = new Worker(embedWorkerUrl(), { workerData: data, resourceLimits: { maxOldGenerationSizeMb: heapMb } });
     worker = started;
     started.on("message", (message: EmbedReply) => {
       if (worker !== started) return;

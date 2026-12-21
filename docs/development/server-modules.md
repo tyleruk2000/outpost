@@ -134,6 +134,11 @@ A worker is `<name>.worker.ts` beside its module, found with `workerUrl`
 not a guarantee: running out during one large allocation ends the process. So bound what
 a worker reads by counting (as the GPX reader does), or use a child process (as
 `imports/convert-host.ts` does) ([security.md](../security.md#files-people-upload)).
+Give a worker its heap limit through `fittedHeapMb` (`core/memory.ts`), not as a bare constant: under a
+container's memory limit a worker allowed more than the container has left reaches the container's limit
+before its own, and then the kernel stops the server with it. `fittedHeapMb` gives what is left, or null
+when that is too little to start with: refuse the task then, with `NOT_ENOUGH_MEMORY`. Work on the server's
+own thread that can go in smaller pieces takes its size from `fittedBytes` (the country-file reader's rounds).
 A worker's `resourceLimits` do not hold in a process started with `--max-old-space-size`
 (on its command line or in NODE_OPTIONS, as some development shells set): V8 gives that limit
 to every worker. Run the server, and tests that measure memory, without it; the documents

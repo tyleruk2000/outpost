@@ -6,6 +6,7 @@
  * too long. Terminating is always safe: the worker only reads the original file.
  */
 import { Worker } from "node:worker_threads";
+import { fittedHeapMb, NOT_ENOUGH_MEMORY } from "../../core/memory.ts";
 import { workerUrl } from "../../core/paths.ts";
 import type { Extracted, ExtractProgress, ExtractRequest, WorkerMessage } from "./extract-types.ts";
 
@@ -59,12 +60,15 @@ export function runExtraction(request: ExtractRequest, options: RunOptions): Pro
       reject(new ExtractionFailure("Reading the text was stopped."));
       return;
     }
+    // Under a container's memory limit the worker gets what is left, not more: it must reach its own limit before the container's.
+    const heapMb = fittedHeapMb(request.kind === "docx" ? DOCX_HEAP_MB : WORKER_HEAP_MB);
+    if (heapMb === null) {
+      reject(new ExtractionFailure(NOT_ENOUGH_MEMORY));
+      return;
+    }
     const worker = new Worker(workerUrl(new URL("./extract.worker.ts", import.meta.url), "extract"), {
       workerData: request,
-      resourceLimits: {
-        maxOldGenerationSizeMb: request.kind === "docx" ? DOCX_HEAP_MB : WORKER_HEAP_MB,
-        maxYoungGenerationSizeMb: YOUNG_MB,
-      },
+      resourceLimits: { maxOldGenerationSizeMb: heapMb, maxYoungGenerationSizeMb: YOUNG_MB },
     });
 
     let settled = false;

@@ -6,6 +6,7 @@
  */
 import { Worker } from "node:worker_threads";
 import { AppError, conflict, type ErrorCode } from "../../core/errors.ts";
+import { fittedHeapMb, NOT_ENOUGH_MEMORY } from "../../core/memory.ts";
 import { workerUrl } from "../../core/paths.ts";
 import type { PageRead } from "./read-page.ts";
 
@@ -71,9 +72,15 @@ function readNow(request: ReadRequest, options: { signal?: AbortSignal; timeoutM
       reject(signal.reason instanceof Error ? signal.reason : new Error("Stopped"));
       return;
     }
+    // Under a container's memory limit the worker gets what is left, not more: it must reach its own limit before the container's.
+    const heapMb = fittedHeapMb(WORKER_HEAP_MB);
+    if (heapMb === null) {
+      reject(new AppError("unsupported", NOT_ENOUGH_MEMORY));
+      return;
+    }
     const worker = new Worker(workerUrl(new URL("./webpage.worker.ts", import.meta.url), "webpage"), {
       workerData: request,
-      resourceLimits: { maxOldGenerationSizeMb: WORKER_HEAP_MB },
+      resourceLimits: { maxOldGenerationSizeMb: heapMb },
     });
     let settled = false;
     const settle = (finish: () => void) => {

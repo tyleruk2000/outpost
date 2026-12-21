@@ -24,6 +24,7 @@ import { type ChildProcess, fork } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import type { ImportConstructKind, ImportItemFormat } from "@outpost/shared";
 import { AppError, type ErrorCode } from "../../core/errors.ts";
+import { fittedHeapMb, NOT_ENOUGH_MEMORY } from "../../core/memory.ts";
 import { workerUrl } from "../../core/paths.ts";
 import type { InAppTarget } from "../notes/content/index.ts";
 import type { ConvertedPage } from "./convert.ts";
@@ -81,7 +82,8 @@ interface Waiting {
 }
 
 let converter: ChildProcess | undefined;
-let converterHeapMb = 0;
+/** The heap asked for when the converter was started: what it was given may be less (core/memory.ts). */
+let converterUsualMb = 0;
 let nextId = 1;
 let idle: NodeJS.Timeout | undefined;
 /** The file the converter is on. Files are converted one at a time, in the order they were asked for. */
@@ -110,8 +112,8 @@ function fail(error: unknown): void {
   waiting?.reject(error);
 }
 
-function start(heapMb: number): ChildProcess {
-  converterHeapMb = heapMb;
+function start(heapMb: number, usualMb: number): ChildProcess {
+  converterUsualMb = usualMb;
   const started = fork(fileURLToPath(workerUrl(new URL("./convert.worker.ts", import.meta.url), "convert")), [], {
     // Nothing of how this process was started is passed on but the limit on its memory.
     execArgv: [`--max-old-space-size=${heapMb}`],
@@ -146,9 +148,18 @@ function convertNow(format: PageFormat, raw: string, options: ConvertOptions): P
     }
     clearTimeout(idle);
     idle = undefined;
-    const heapMb = options.heapMb ?? CONVERTER_HEAP_MB;
-    if (converter && converterHeapMb !== heapMb) end();
-    converter ??= start(heapMb);
+    const usualMb = options.heapMb ?? CONVERTER_HEAP_MB;
+    if (converter && converterUsualMb !== usualMb) end();
+    if (!converter) {
+      // Under a container's memory limit the converter gets what is left, not more: it must reach its own limit before the
+      // container's. Fitted when it starts; one kept from the last file keeps the heap it has.
+      const heapMb = fittedHeapMb(usualMb);
+      if (heapMb === null) {
+        reject(new AppError("unsupported", NOT_ENOUGH_MEMORY));
+        return;
+      }
+      converter = start(heapMb, usualMb);
+    }
     const id = nextId++;
     const done = () => {
       clearTimeout(timer);

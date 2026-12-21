@@ -23,14 +23,17 @@ import { countryOf } from "../../../core/geo/countries.ts";
 import { resolveGeofabrikFile } from "../../../core/geo/geofabrik-file.ts";
 import { GEOFABRIK_BASE, INDEX_PATH, type RegionIndex } from "../../../core/geo/geofabrik-regions.ts";
 import { EXTRACT_LAYERS, OSM_LAYERS, type OsmLayer } from "../../../core/geo/osm-tags.ts";
-import { readPbf, wantedFor } from "../../../core/geo/pbf.ts";
+import { DEFAULT_READ_MEMORY, readPbf, wantedFor } from "../../../core/geo/pbf.ts";
 import { fetchText } from "../../../core/geo/small-requests.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
+import { fittedBytes } from "../../../core/memory.ts";
 import { PROVIDERS } from "../providers.ts";
 import type { AdapterDeps, EstimatedItem, ReferenceAdapter } from "../types.ts";
 import { addOsm } from "./osm-read.ts";
 
 const provider = PROVIDERS.find((entry) => entry.id === "osm-extract")!;
+/** The least the reader is given for the points of a round, however little a container has left: two million points. */
+const LEAST_READ_MEMORY = 32 * 1024 * 1024;
 
 export const COVERAGE_OSM_ONLY = "OpenStreetMap only: likely to be fuller in towns than in the country.";
 export const COVERAGE_UK =
@@ -289,6 +292,8 @@ export function createGeofabrikAdapter({ client, ctx }: AdapterDeps, regions: Re
       const seen: [number, number, number, number] = [180, 90, -180, -90];
       const { header } = await readPbf(filePath, {
         signal,
+        // Under a container's memory limit, what is left of it: the reader then takes more rounds, not more memory.
+        memoryBytes: fittedBytes(DEFAULT_READ_MEMORY, LEAST_READ_MEMORY),
         onHeader: (found) => {
           stamp = found.timestamp?.slice(0, 10) ?? null;
         },
