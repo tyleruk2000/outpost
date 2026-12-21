@@ -36,6 +36,7 @@ import { FOOD_KINDS, haversineMeters, initialBearingDeg, LINE_LAYER_ZOOM, LINE_L
 import type { Statement } from "better-sqlite3";
 import type { AppContext } from "../../core/context.ts";
 import { yieldToEventLoop } from "../../core/event-loop.ts";
+import { foldName } from "../../core/geo/fold-name.ts";
 import { classifyFood, foodFacts, foodKindSql, SAME_SHOP_POSTCODE_METRES, sameShop } from "../../core/geo/food-tags.ts";
 import { splitFrequencies } from "./adapters/ourairports-frequencies.ts";
 import { kindLabel } from "./kinds.ts";
@@ -99,16 +100,6 @@ const COLUMNS = `f.id AS id, f.collection_id AS collectionId, f.provider AS prov
   f.min_lon AS minLon, f.min_lat AS minLat, f.max_lon AS maxLon, f.max_lat AS maxLat, f.geometry AS geometry, f.props AS props,
   f.provenance AS provenance, f.accuracy AS accuracy, f.accuracy_m AS accuracyMeters, f.publisher AS publisher, f.license AS license,
   f.source_url AS sourceUrl, f.published_at AS publishedAt, f.retrieved_at AS retrievedAt, f.duplicate_of AS duplicateOf`;
-
-/** Lower case, without accents or punctuation: how two names are compared for being the same thing. */
-export function foldName(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
 
 /** Whether two names plausibly name the same thing: equal once folded, or one wholly inside the other. */
 export function sameName(a: string, b: string): boolean {

@@ -22,8 +22,8 @@ import type { ReferenceRegionDto, ReferenceRegionsResponse } from "@outpost/shar
 import type { AppContext } from "../../../core/context.ts";
 import { countryOfPoint } from "../../../core/geo/borders.ts";
 import { COUNTRIES } from "../../../core/geo/countries.ts";
+import { foldName } from "../../../core/geo/fold-name.ts";
 import type { HttpClient } from "../../../core/http.ts";
-import { foldName } from "../store.ts";
 import { fetchText } from "./http.ts";
 
 export const GEOFABRIK_BASE = "https://download.geofabrik.de";
