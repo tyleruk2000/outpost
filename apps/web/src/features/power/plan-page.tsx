@@ -3,20 +3,12 @@
  * answers worked out from them as the person types. Changes are saved a moment after
  * they are made. The plan can be copied, deleted, and written out as a PDF.
  */
-import {
-  type ChargeController,
-  MONTHS,
-  POWER_PLAN_MAX_LOADS,
-  type PowerLoad,
-  type PowerPlan,
-  type PowerPlanInput,
-  sunSourceText,
-} from "@outpost/shared";
+import { type ChargeController, MONTHS, type PowerLoad, type PowerPlan, type PowerPlanInput, sunSourceText } from "@outpost/shared";
 import { USB_CONVERTER } from "@outpost/shared/power-devices-data";
 import { Copy, TriangleAlert } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { EmptyState, ErrorState, Notice, Page, PageHeader, Rows, Section } from "@/components/page";
+import { ErrorState, Notice, Page, PageHeader, Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
@@ -27,16 +19,15 @@ import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
 import { deviceRegion, likelyPaperFor } from "@/lib/region";
 import { formatDateTime, formatShortDate, plural } from "@/lib/utils";
-import { loadDailyWh, radioDuty, simulate, usbEfficiency, workOut } from "./calc/plan";
+import { simulate, usbEfficiency, workOut } from "./calc/plan";
 import { inputOf, useCopyPowerPlan, usePowerPlan, useRemovePowerPlan } from "./data";
-import { FigureSources } from "./device-rows";
-import { kindWords } from "./device-text";
 import { chartMonth, planDocument } from "./document";
 import { LossFields, PVGIS_URL } from "./energy-calculators";
 import { Basis, ChoiceField, Fields, figure, keep, NumberField, PercentField } from "./inputs";
 import { LoadDialog } from "./load-dialog";
 import { AnswersSection } from "./plan-answers";
 import { BatterySection } from "./plan-battery";
+import { LoadsSection } from "./plan-loads";
 import { SunFromWeather } from "./sun-from-weather";
 import { useDraft } from "./use-plan-draft";
 
@@ -201,54 +192,7 @@ export default function PowerPlanPage() {
 
       <BatterySection draft={draft} answers={answers} battery={battery} fromEntry={fromEntry} setFromEntry={setFromEntry} />
 
-      <Section
-        title="Loads"
-        description="Everything that draws from the battery."
-        actions={
-          <Button disabled={draft.loads.length >= POWER_PLAN_MAX_LOADS} onClick={() => setEditing("new")}>
-            Add a load
-          </Button>
-        }
-      >
-        {draft.loads.length === 0 ? (
-          <EmptyState title="No loads yet" compact level={3} seed={5}>
-            Add the first: the Raspberry Pi Outpost runs on, a radio, lights, a phone charger.
-          </EmptyState>
-        ) : (
-          <Rows>
-            {draft.loads.map((load) => (
-              <li key={load.id} className="py-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <span className="block break-words text-ink">
-                      {load.name}
-                      {load.quantity > 1 ? ` × ${load.quantity}` : ""}
-                    </span>
-                    <span className="tabular block text-small text-ink-muted">
-                      {load.kind === "device"
-                        ? `${figure(load.watts, 1)} W for ${figure(load.hoursPerDay, 1)} h`
-                        : load.kind === "charge"
-                          ? `${figure(load.chargesPerDay, 1)} ${load.chargesPerDay === 1 ? "charge" : "charges"} a day of ${figure(load.wattHours, 1)} Wh`
-                          : `${figure(load.transmitW, 1)} W transmitting, ${figure(load.receiveW, 1)} W receiving, ${figure(load.onAirHours, 1)} h on the air, duty ${figure(radioDuty(load) * 100, 1)}%`}{" "}
-                      · {load.supply === "ac" ? "AC, through the inverter" : load.supply === "usb" ? "USB, through the converter" : "DC"} ·{" "}
-                      {figure(loadDailyWh(load), 0)} Wh a day
-                    </span>
-                  </div>
-                  <span className="flex gap-2">
-                    <Button size="sm" onClick={() => setEditing(load)} aria-label={`Change ${load.name}`}>
-                      Change
-                    </Button>
-                    <Button size="sm" variant="danger-ghost" onClick={() => setRemoving(load)} aria-label={`Remove ${load.name}`}>
-                      Remove
-                    </Button>
-                  </span>
-                </div>
-                {load.origin ? <LoadOrigin load={load} /> : null}
-              </li>
-            ))}
-          </Rows>
-        )}
-      </Section>
+      <LoadsSection draft={draft} setEditing={setEditing} setRemoving={setRemoving} />
 
       {draft.loads.some((load) => load.supply === "usb") ? (
         <Section title="USB converter" description="USB loads are supplied through it, from the battery.">
@@ -490,18 +434,6 @@ export default function PowerPlanPage() {
       />
       {remove.isError ? <Notice tone="danger">{errorMessage(remove.error)}</Notice> : null}
     </Page>
-  );
-}
-
-/** Where a load's figures came from: a few words, and the sources behind one disclosure. */
-function LoadOrigin({ load }: { load: PowerLoad }) {
-  const words = kindWords(load);
-  return (
-    <div className="mt-1 text-small text-ink-muted">
-      {load.origin?.library === "own" ? `From your own device “${load.origin.name}”` : `From the library: ${load.origin?.name}`}
-      {words ? `, ${words}` : ""}.
-      <FigureSources load={load} />
-    </div>
   );
 }
 
