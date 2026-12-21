@@ -36,6 +36,9 @@ export function figure(value: number, digits = 2): string {
  * A number with a label and a unit. Holds what is typed as text, so that "1." or an
  * empty field can be on the way to a number; tells the parent the number, or null.
  */
+/** A field left empty keeps the figure it had: a plan always has one. */
+export const keep = <T,>(value: number | null, apply: (value: number) => T) => (value === null ? undefined : apply(value));
+
 export function NumberField({
   label,
   unit,

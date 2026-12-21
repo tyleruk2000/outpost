@@ -4,9 +4,7 @@
  * they are made. The plan can be copied, deleted, and written out as a PDF.
  */
 import {
-  CHEMISTRIES,
   type ChargeController,
-  chemistryById,
   MONTHS,
   POWER_PLAN_MAX_LOADS,
   type PowerLoad,
@@ -29,17 +27,16 @@ import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
 import { deviceRegion, likelyPaperFor } from "@/lib/region";
 import { formatDateTime, formatShortDate, plural } from "@/lib/utils";
-import { BankDiagram } from "./bank-diagram-view";
-import { BANK_ENTRIES, batteryFromEntry } from "./calc/devices";
 import { loadDailyWh, radioDuty, simulate, usbEfficiency, workOut } from "./calc/plan";
 import { inputOf, useCopyPowerPlan, usePowerPlan, useRemovePowerPlan } from "./data";
 import { FigureSources } from "./device-rows";
 import { kindWords } from "./device-text";
 import { chartMonth, planDocument } from "./document";
 import { LossFields, PVGIS_URL } from "./energy-calculators";
-import { Basis, ChoiceField, Fields, figure, NumberField, PercentField } from "./inputs";
+import { Basis, ChoiceField, Fields, figure, keep, NumberField, PercentField } from "./inputs";
 import { LoadDialog } from "./load-dialog";
 import { AnswersSection } from "./plan-answers";
+import { BatterySection } from "./plan-battery";
 import { SunFromWeather } from "./sun-from-weather";
 import { useDraft } from "./use-plan-draft";
 
@@ -120,8 +117,6 @@ export default function PowerPlanPage() {
   const solar = (patch: Partial<PowerPlanInput["solar"]>) => set({ solar: { ...draft.solar, ...patch } });
   const charger = (patch: Partial<PowerPlanInput["charger"]>) => set({ charger: { ...draft.charger, ...patch } });
   const inverter = (patch: Partial<PowerPlanInput["inverter"]>) => set({ inverter: { ...draft.inverter, ...patch } });
-  /** A field left empty keeps the figure it had: a plan always has one. */
-  const keep = <T,>(value: number | null, apply: (value: number) => T) => (value === null ? undefined : apply(value));
   const hasAc = draft.loads.some((load) => load.supply === "ac");
   const { month, run } = worked!;
 
@@ -204,110 +199,7 @@ export default function PowerPlanPage() {
 
       <AnswersSection draft={draft} answers={answers} month={month} run={run} hasAc={hasAc} />
 
-      <Section title="Battery bank">
-        <Fields>
-          <ChoiceField
-            label="Start from"
-            value={fromEntry}
-            hint="A battery or power station from the library sets one battery of its maker's watt-hours; change any figure after."
-            onChange={(id) => {
-              setFromEntry(id);
-              const entry = BANK_ENTRIES.find((item) => item.id === id);
-              if (entry) battery(batteryFromEntry(entry, draft.battery));
-            }}
-            options={[
-              { value: "own", label: "Your own figures" },
-              ...BANK_ENTRIES.map((entry) => ({ value: entry.id, label: `${entry.name}, ${figure(entry.battery.value, 1)} Wh` })),
-            ]}
-          />
-          <ChoiceField
-            label="Chemistry"
-            value={draft.battery.chemistry}
-            hint="Choosing one sets its voltage, usable share and efficiency to the starting figures; change any of them after."
-            onChange={(id) => {
-              const facts = chemistryById(id);
-              battery({
-                chemistry: id,
-                volts: Number((facts.cellVolts * facts.cellsPerBlock).toFixed(2)),
-                usableDod: facts.usableDod,
-                roundTrip: facts.roundTrip,
-              });
-            }}
-            options={CHEMISTRIES.map((item) => ({ value: item.id, label: item.label }))}
-          />
-          <NumberField
-            label="Voltage of one battery"
-            unit="V"
-            value={draft.battery.volts}
-            onChange={(value) => keep(value, (volts) => volts > 0 && battery({ volts }))}
-            min={0}
-          />
-          <NumberField
-            label="Capacity of one battery"
-            unit="Ah"
-            value={draft.battery.ampHours}
-            onChange={(value) => keep(value, (ampHours) => ampHours > 0 && battery({ ampHours }))}
-            min={0}
-          />
-          <NumberField
-            label="In series"
-            value={draft.battery.series}
-            onChange={(value) => keep(value, (series) => battery({ series: Math.max(1, Math.round(series)) }))}
-            min={1}
-            max={100}
-          />
-          <NumberField
-            label="Strings in parallel"
-            value={draft.battery.parallel}
-            onChange={(value) => keep(value, (parallel) => battery({ parallel: Math.max(1, Math.round(parallel)) }))}
-            min={1}
-            max={100}
-          />
-          <PercentField
-            label="Usable share"
-            value={draft.battery.usableDod}
-            onChange={(value) => keep(value, (usableDod) => usableDod > 0 && battery({ usableDod }))}
-            hint={chemistryById(draft.battery.chemistry).basis}
-          />
-          <PercentField
-            label="Round-trip efficiency"
-            value={draft.battery.roundTrip}
-            onChange={(value) => keep(value, (roundTrip) => roundTrip > 0 && battery({ roundTrip }))}
-          />
-          <NumberField
-            label="Rated discharge current, whole bank"
-            unit="A"
-            value={draft.battery.maxDischargeA}
-            onChange={(maxDischargeA) => battery({ maxDischargeA: maxDischargeA && maxDischargeA > 0 ? maxDischargeA : null })}
-            min={0}
-            hint="From the maker's data: for lithium, the BMS's continuous rating. Outpost does not guess it."
-          />
-          <NumberField
-            label="Rated charge current, whole bank"
-            unit="A"
-            value={draft.battery.maxChargeA}
-            onChange={(maxChargeA) => battery({ maxChargeA: maxChargeA && maxChargeA > 0 ? maxChargeA : null })}
-            min={0}
-            hint="From the maker's data."
-          />
-        </Fields>
-        <p className="tabular mt-3 text-small text-ink">
-          {figure(answers.bank.volts, 1)} V, {figure(answers.bank.ampHours, 0)} Ah, {figure(answers.bank.wattHours, 0)} Wh rated, of which{" "}
-          {figure(answers.bank.usableWh, 0)} Wh is used.
-        </p>
-        <BankDiagram
-          volts={draft.battery.volts}
-          ampHours={draft.battery.ampHours}
-          series={draft.battery.series}
-          parallel={draft.battery.parallel}
-        />
-        {draft.battery.series * draft.battery.parallel > 1 ? (
-          <p className="mt-1 max-w-[70ch] text-small text-ink-muted">
-            Batteries joined together should be the same model, capacity and age, at the same charge when connected, and allowed by their
-            maker in series or parallel; lithium needs a BMS.
-          </p>
-        ) : null}
-      </Section>
+      <BatterySection draft={draft} answers={answers} battery={battery} fromEntry={fromEntry} setFromEntry={setFromEntry} />
 
       <Section
         title="Loads"
