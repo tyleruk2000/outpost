@@ -84,7 +84,7 @@ describe("database migrations", () => {
       expect(plan("SELECT count(*) FROM documents WHERE location_id = ?")).toMatch(
         /^SEARCH documents USING COVERING INDEX documents_location_idx/,
       );
-      // Whether a tag is still used (documents/service.ts and notes/service.ts, `pruneTag`).
+      // Whether a tag is still used (documents/tags.ts and notes/derived.ts, `pruneTag`).
       const prune = plan(
         "DELETE FROM tags WHERE id = ? AND NOT EXISTS (SELECT 1 FROM document_tags WHERE tag_id = tags.id) AND NOT EXISTS (SELECT 1 FROM note_tags WHERE tag_id = tags.id)",
       );
