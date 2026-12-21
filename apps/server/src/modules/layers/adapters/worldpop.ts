@@ -6,11 +6,11 @@
  */
 import { AppError } from "../../../core/errors.ts";
 import { countryOf } from "../../../core/geo/countries.ts";
+import { headSize } from "../../../core/geo/small-requests.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import type { PopulationMeta, PopulationService } from "../population.ts";
 import { PROVIDERS } from "../providers.ts";
 import type { AdapterDeps, EstimatedItem, ReferenceAdapter } from "../types.ts";
-import { headSize } from "./http.ts";
 
 export const WORLDPOP_YEAR = 2020;
 export const WORLDPOP_PRODUCT = "Population counts, 1 km, unconstrained, UN-adjusted";

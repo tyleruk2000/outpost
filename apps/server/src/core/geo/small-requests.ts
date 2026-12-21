@@ -1,6 +1,6 @@
 /** Small requests made while estimating: a file's size from its publisher, or a short text such as a checksum. */
-import { AppError, classifyNetworkError } from "../../../core/errors.ts";
-import { type HttpClient, readBounded } from "../../../core/http.ts";
+import { AppError, classifyNetworkError } from "../errors.ts";
+import { type HttpClient, readBounded } from "../http.ts";
 
 function unreachable(host: string, error: unknown): AppError {
   if (error instanceof AppError) return error;

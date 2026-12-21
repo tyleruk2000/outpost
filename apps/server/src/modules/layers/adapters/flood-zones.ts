@@ -15,11 +15,11 @@
  */
 import { type Bbox, FLOOD_ZONE_WORDS } from "@outpost/shared";
 import { AppError, badRequest } from "../../../core/errors.ts";
+import { fetchText } from "../../../core/geo/small-requests.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { PROVIDERS } from "../providers.ts";
 import type { AdapterDeps, ReferenceAdapter } from "../types.ts";
 import { readGeoJsonFile, textProp } from "./geojson.ts";
-import { fetchText } from "./http.ts";
 
 /** The collection's address, as the service's own landing page gives it (data.gov.uk lists the `spatialdata/…` alias). */
 export const FLOOD_ZONES_URL =

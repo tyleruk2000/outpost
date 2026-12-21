@@ -5,11 +5,11 @@
  * page about them is kept with the point.
  */
 import { countryOf } from "../../../core/geo/countries.ts";
+import { headSize } from "../../../core/geo/small-requests.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { PROVIDERS } from "../providers.ts";
 import type { AdapterDeps, ReferenceAdapter } from "../types.ts";
 import { readGeoJsonFile, textProp } from "./geojson.ts";
-import { headSize } from "./http.ts";
 
 export const BABS_URL = "https://data.geo.admin.ch/ch.babs.notfalltreffpunkte/notfalltreffpunkte/notfalltreffpunkte.geojson";
 /** Read by HEAD on 16 November 2026. */

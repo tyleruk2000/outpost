@@ -23,8 +23,8 @@ import type { AppContext } from "../../../core/context.ts";
 import { countryOfPoint } from "../../../core/geo/borders.ts";
 import { COUNTRIES } from "../../../core/geo/countries.ts";
 import { foldName } from "../../../core/geo/fold-name.ts";
+import { fetchText } from "../../../core/geo/small-requests.ts";
 import type { HttpClient } from "../../../core/http.ts";
-import { fetchText } from "./http.ts";
 
 export const GEOFABRIK_BASE = "https://download.geofabrik.de";
 export const INDEX_PATH = "index-v1-nogeom.json";

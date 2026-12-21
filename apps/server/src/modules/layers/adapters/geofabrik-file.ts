@@ -11,8 +11,8 @@
  * own MD5, and the download says which file it was.
  */
 import { AppError } from "../../../core/errors.ts";
+import { fetchText, headSize } from "../../../core/geo/small-requests.ts";
 import type { HttpClient } from "../../../core/http.ts";
-import { fetchText, headSize } from "./http.ts";
 
 export interface GeofabrikFile {
   /** The dated address that will be downloaded. */

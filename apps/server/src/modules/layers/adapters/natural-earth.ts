@@ -6,11 +6,11 @@
  */
 import type { ReferenceEstimateItem, ReferenceLayerId } from "@outpost/shared";
 import { boxOfCountries } from "../../../core/geo/countries.ts";
+import { headSize } from "../../../core/geo/small-requests.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { PROVIDERS } from "../providers.ts";
 import type { AdapterDeps, ReferenceAdapter } from "../types.ts";
 import { readGeoJsonFile, textProp } from "./geojson.ts";
-import { headSize } from "./http.ts";
 
 export const NATURAL_EARTH_VERSION = "5.1.2";
 export const NATURAL_EARTH_BASE = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v${NATURAL_EARTH_VERSION}/geojson/`;
