@@ -83,13 +83,13 @@ import { useAddressAsks, useAddressOpens } from "./use-map-address";
 import { useMapDrop } from "./use-map-drop";
 import { useMapEngine } from "./use-map-engine";
 import { type MapMenu, useMapGestures } from "./use-map-gestures";
+import { useMapInHand } from "./use-map-in-hand";
 import { useClearSpace, useCompactMap } from "./use-map-layout";
 import { useMapOverlays } from "./use-map-overlays";
-import { useMapPadding } from "./use-map-padding";
 import { useMapThings } from "./use-map-things";
 import { type PlaceMove, useMovePlace } from "./use-move-place";
 import { type PanelState, useOpenThings } from "./use-open-things";
-import { ADD_PLACE_HINT, useToolSwitch } from "./use-tool-switch";
+import { useToolSwitch } from "./use-tool-switch";
 
 const isPanelState = (value: unknown): value is PanelState =>
   Boolean(value) &&
@@ -362,46 +362,11 @@ export default function MapsPage() {
   const placesMovable = tool === "browse" && !draft && !moving && !inTask;
   /** Whether a press on the map's layers (repeaters, what was heard, reference records) opens their card. */
   const browsing = tool === "browse" && !moving && !draft && !inTask;
-  useEffect(() => {
-    engine?.setPlacesMovable(placesMovable);
-  }, [engine, placesMovable]);
-
-  useEffect(() => {
-    engine?.setCursor(tool === "browse" || tool === "print" ? "" : "crosshair");
-  }, [engine, tool]);
-
-  // "Fit" and "fly" should land in the part of the map that is not under the chrome (use-map-padding.ts).
-  const printing = tool === "print";
-  const dockRoom = useMapPadding({ engine, area, isDesktop, compact, side, detent, peekHeight, clear, printing, inTask, taskHeight });
-
-  // The route of Directions is fitted again into what is left when the sheet under it changes height (the answer
-  // comes, the steps are put away), so that it is never under the sheet.
-  const directionsRoute = phoneDirections && directions.view === "route" && directions.step === null ? directions.result : null;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: when the sheet's height changes, not on every new route (use-directions fits those)
-  useEffect(() => {
-    if (engine && directionsRoute) engine.fitBounds(directionsBounds(directionsRoute));
-  }, [engine, taskHeight]);
-
-  // A place being saved is slid into the clear map if it is where the sheet, the readout or a card would hide it.
-  // During a task its sheet changes as the place is placed (the low sheet of choosing gives way to the form): the map is
-  // asked once that sheet has its height, so that it is measured against the sheet that will be there.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: asked again whenever the task's sheet changes height
-  useEffect(() => {
-    if (!engine || !reveal) return;
-    const timer = window.setTimeout(
-      () => {
-        setReveal(null);
-        if (!engine.isInView(reveal)) engine.panTo(reveal);
-      },
-      inTask ? 250 : 0,
-    );
-    return () => window.clearTimeout(timer);
-  }, [engine, reveal, taskHeight]);
-
-  // The hint to tap the map goes as soon as the map has been tapped (or the tool put down): it lay over the form.
-  useEffect(() => {
-    if (tool !== "add-place") toast.dismiss(ADD_PLACE_HINT);
-  }, [tool]);
+  // What the map does for what is in hand (use-map-in-hand.ts): "fit" and "fly" land in the part of it that is not under the chrome.
+  const dockRoom = useMapInHand({
+    ...{ engine, tool, placesMovable, area, isDesktop, compact, side, detent, peekHeight, clear, inTask, taskHeight },
+    ...{ phoneDirections, directions, reveal, setReveal },
+  });
 
   // ── What the person does on the map ──
 
