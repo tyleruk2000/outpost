@@ -10,14 +10,13 @@
 import { isBoolean, useStoredFlag } from "@/lib/device-storage";
 import "./maps.css";
 import { ACTIVE_DOWNLOAD_STATES, homeLabel, type MarkerDto, type NearestKind, type TrackWithGeometryDto } from "@outpost/shared";
-import { CircleAlert, FileUp, Layers, PanelLeftOpen, Radar } from "lucide-react";
+import { Layers, PanelLeftOpen, Radar } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
-import { Notice } from "@/components/page";
 import { useHideBottomBar } from "@/components/shell-bars";
 import { Button } from "@/components/ui/button";
-import { Skeleton, Tooltip } from "@/components/ui/misc";
+import { Tooltip } from "@/components/ui/misc";
 import { useCelnavOnMap } from "@/features/celestial-navigation/on-map";
 import { CentreLines } from "@/features/compass/magnetic-glance";
 import { useDownloads } from "@/features/downloads/use-downloads";
@@ -30,7 +29,6 @@ import { useReferenceLayers } from "@/features/layers/use-reference-layers";
 import { useMeshOnMap } from "@/features/mesh/map";
 import { type SightStart, useRepeatersOnMap } from "@/features/repeaters/map/use-repeaters-on-map";
 import { useSatellitesOnMap } from "@/features/satellites/map";
-import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 import { useBackStack } from "./back/use-back";
@@ -76,6 +74,7 @@ import { ContextMenu, mapTools, type Tool } from "./map-chrome";
 import { MapDialogs } from "./map-dialogs";
 import { creditsFor, MapFooter } from "./map-footer";
 import { MapFurniture } from "./map-furniture";
+import { DropHint, LoadNotice, MapStatusNotice } from "./map-notices";
 import { PhoneTasks } from "./map-tasks";
 import { useMeasure } from "./measure/use-measure";
 import { isNearestKind } from "./nearest/nearest";
@@ -954,30 +953,7 @@ export default function MapsPage() {
   useCompactMap({ area, isDesktop, setCompact });
 
   const mapNotice =
-    loadError || sources.isError ? (
-      <Notice
-        tone="warning"
-        icon={<CircleAlert />}
-        className="pointer-events-auto max-w-lg shadow-float"
-        action={
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              setLoadError(undefined);
-              void sources.refetch();
-              void overview.refetch();
-            }}
-          >
-            Try again
-          </Button>
-        }
-      >
-        {sources.isError
-          ? `What is installed could not be read, so only the outline map is shown. ${errorMessage(sources.error)}`
-          : "Part of the map could not be loaded. If its files are on an external drive, check that the drive is connected."}
-      </Notice>
-    ) : undefined;
+    loadError || sources.isError ? <LoadNotice sources={sources} overview={overview} setLoadError={setLoadError} /> : undefined;
 
   /** Whether the task in hand on a phone puts a point where the cross is. */
   const taskCross =
@@ -1034,27 +1010,7 @@ export default function MapsPage() {
           <div ref={container} className="outpost-map size-full" />
         </div>
 
-        {mapStatus === "loading" ? (
-          <div className="absolute inset-0 grid place-content-center" aria-busy>
-            <Skeleton className="h-2 w-40" />
-            <span className="sr-only">Loading the map</span>
-          </div>
-        ) : mapStatus !== "ready" ? (
-          <div className="absolute inset-0 grid place-content-center p-6">
-            <Notice
-              tone="warning"
-              icon={<CircleAlert />}
-              title={mapStatus === "unsupported" ? "The map cannot be drawn in this browser" : "The map could not be started"}
-              className="max-w-md"
-            >
-              <p>{mapError}</p>
-              <p className="mt-1 text-ink-muted">
-                Your saved places, routes and downloaded regions are still listed{isDesktop ? " in the panel" : " below"}, and search still
-                finds them.
-              </p>
-            </Notice>
-          </div>
-        ) : null}
+        <MapStatusNotice mapStatus={mapStatus} mapError={mapError} isDesktop={isDesktop} />
 
         {/* The point "the centre of the map" means, wherever something on screen is reading it: the readout while it
             says "Centre", the Sun tab, and a route drawn from the keyboard, where it is where the next point will go. */}
@@ -1224,13 +1180,7 @@ export default function MapsPage() {
           />
         ) : null}
 
-        {drop.dropping ? (
-          <div className="pointer-events-none absolute inset-3 z-30 grid place-content-center rounded-panel border-2 border-dashed border-primary bg-page/80">
-            <p className="flex items-center gap-2.5 text-lead font-semibold text-ink">
-              <FileUp aria-hidden className="size-5 text-primary" /> Drop GPX, KML or GeoJSON files to import them
-            </p>
-          </div>
-        ) : null}
+        {drop.dropping ? <DropHint /> : null}
 
         <PhoneTasks
           {...{ isDesktop, phoneTask, phoneDirections, taskFrame, engine, format, styleInput, navigate, tool, leaveTool }}
