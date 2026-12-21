@@ -9,6 +9,7 @@ import type {
   EventLogEditInput,
   EventLogInput,
   EventLogLine,
+  EventLogQuery,
   EventLogResponse,
   EventLogToNotesResponse,
   OfflineDrillResponse,
@@ -16,6 +17,7 @@ import type {
   RollCallAskResponse,
   RollCallResponse,
   RoutineCheck,
+  RoutineCheckDoneInput,
   RoutineCheckInput,
   RoutineChecksResponse,
 } from "@outpost/shared";
@@ -94,7 +96,7 @@ export function useRemoveLine(householdId: string | undefined) {
 export function useLogToNotes(householdId: string | undefined) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { from?: number; others: boolean }) =>
+    mutationFn: (input: EventLogQuery & { others: boolean }) =>
       api.post<EventLogToNotesResponse>("/api/event-log/to-notes", namedFor(input, householdId)),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["notes"] }),
   });
@@ -131,10 +133,10 @@ export function useCheckDone(householdId: string | undefined) {
   const invalidate = useInvalidate();
   return useMutation({
     // The check as the screen showed it goes with it: one marked or changed on another device since is refused.
-    mutationFn: ({ id, by, at, baseUpdatedAt }: { id: string; by: string; at?: number | null; baseUpdatedAt: number }) =>
+    mutationFn: ({ id, by, at, baseUpdatedAt }: RoutineCheckDoneInput & { id: string; baseUpdatedAt: number }) =>
       api.post<{ check: RoutineCheck }>(
         `/api/routine-checks/${encodeURIComponent(id)}/done`,
-        namedFor({ by, ...(at !== undefined ? { at } : {}), baseUpdatedAt }, householdId),
+        namedFor({ by, ...(at !== undefined ? { at } : {}), baseUpdatedAt } satisfies RoutineCheckDoneInput, householdId),
       ),
     onSuccess: invalidate,
   });
