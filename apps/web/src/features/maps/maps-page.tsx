@@ -15,7 +15,6 @@ import {
   homeLabel,
   type MarkerDto,
   type NearestKind,
-  type TrackDto,
   type TrackWithGeometryDto,
 } from "@outpost/shared";
 import { CircleAlert, FileUp, Layers, PanelLeftOpen, Radar, Route as RouteIcon } from "lucide-react";
@@ -45,7 +44,7 @@ import { cn, plural } from "@/lib/utils";
 import { keepOpen, useBackStack } from "./back/use-back";
 import { LayersSheet } from "./browse/layers-sheet";
 import { LayersButton, NamedMapButton, PhoneMapButtons, WideMapButtons, WideToolsButton } from "./browse/map-buttons";
-import { phonePage, phoneTarget, type StoredTab } from "./browse/sheet-page";
+import { phonePage } from "./browse/sheet-page";
 import { ToolsSheet } from "./browse/tools-sheet";
 import { useBrowse } from "./browse/use-browse";
 import { usePhoneBrowse } from "./browse/use-phone-browse";
@@ -99,7 +98,7 @@ import { useMeasure } from "./measure/use-measure";
 import { isNearestKind, NearestDialog } from "./nearest/nearest";
 import { ImportMapFilesDialog } from "./panels/import-map-files";
 import type { OfflineIntent } from "./panels/offline";
-import { draftOf, type PlaceDraft } from "./panels/places";
+import type { PlaceDraft } from "./panels/places";
 import { SunGlance } from "./panels/sun-glance";
 import { PlaceBar, type PlaceInHand, PlaceLeaveGuard, PlaceQuestion, PlaceSheet } from "./place/place-task";
 import { usePlaceTask } from "./place/use-place-task";
@@ -127,17 +126,12 @@ import { type MapMenu, useMapGestures } from "./use-map-gestures";
 import { useMapOverlays } from "./use-map-overlays";
 import { useMapPadding } from "./use-map-padding";
 import { type PlaceMove, useMovePlace } from "./use-move-place";
+import { type PanelState, useOpenThings } from "./use-open-things";
 
 /** "Print or save as PDF", fetched when it is first asked for. */
 const PrintTool = lazy(() => import("./print/print-tool"));
 /** On a phone, the card of an area being drawn on the map to keep offline: from the same module, fetched when asked for. */
 const DrawAreaCard = lazy(() => import("./panels/offline").then((module) => ({ default: module.DrawAreaCard })));
-
-interface PanelState {
-  open: boolean;
-  /** The wide panel's tab; on a phone, the page of the sheet (browse/sheet-page.ts), where "maps" is the Maps list. */
-  tab: StoredTab;
-}
 
 const isPanelState = (value: unknown): value is PanelState =>
   Boolean(value) &&
@@ -199,7 +193,6 @@ export default function MapsPage() {
   const page = phonePage(panel.tab);
   /** Browsing on a phone: the Layers and Tools sheets, and the card of a saved place or route that was picked. */
   const browse = useBrowse();
-  const { unpick } = browse;
   const [detent, setDetent] = useState<Detent>("peek");
   /** How tall the lowered sheet is: its handle and the whole row of tab names, as the sheet measured them. */
   const [peekHeight, setPeekHeight] = useState(PEEK_HEIGHT);
@@ -434,94 +427,24 @@ export default function MapsPage() {
 
   // ── Opening things ──
 
-  /** A page of the sheet or the wide panel; Layers and Offline maps are behind the Layers button (a sheet, or a popover). */
-  const { setLayersAt } = browse;
-  const showPanel = useCallback(
-    (tab: StoredTab) => {
-      const target = phoneTarget(tab);
-      if (target && "layers" in target) return setLayersAt(target.layers);
-      setPanel({ open: true, tab });
-      setDetent((current) => (current === "peek" ? "half" : current));
-    },
-    [setPanel, setLayersAt],
-  );
-
-  /** A saved place's form: on a wide screen what opening a place is; on a phone what Edit on its card opens. */
-  const editMarker = useCallback(
-    (marker: MarkerDto, fly = true) =>
-      leave(() => {
-        setPin(null);
-        setTrackId(null);
-        setMoving(null);
-        unpick();
-        setDraft(draftOf(marker));
-        if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
-        // A wide screen's form is in the panel's Places. On a phone the place is a task with a sheet of its own, the
-        // sheet under it left as it was (deleted, it is not left raised on Places); once the task's sheet is up, the
-        // place is slid into the clear map above it if it is under it.
-        if (isDesktop) showPanel("places");
-        else setReveal({ lat: marker.lat, lon: marker.lon });
-      }),
-    [engine, isDesktop, showPanel, unpick, leave],
-  );
-
-  /**
-   * Opens a saved place: pressed on the map (`fly` false), chosen from a list, found by search or named in a link. On a
-   * phone its card takes the sheet's place (one card for every thing); on a wide screen its form opens in the panel.
-   */
-  const { pick } = browse;
-  const openMarker = useCallback(
-    (marker: MarkerDto, fly = true, focus = false) =>
-      leave(() => {
-        if (isDesktop) return editMarker(marker, fly);
-        setPin(null);
-        setTrackId(null);
-        setMoving(null);
-        setDraft(null);
-        pick({ kind: "place", id: marker.id, focus, back: detent === "peek" ? undefined : detent });
-        setDetent("peek");
-        if (fly) engine?.flyTo({ lat: marker.lat, lon: marker.lon });
-      }),
-    [engine, isDesktop, editMarker, pick, detent, leave],
-  );
-
-  const openTrack = useCallback(
-    (track: TrackDto, fit = true, focus = false) =>
-      leave(() => {
-        setDraft(null);
-        setMoving(null);
-        setPin(null);
-        setTrackId(track.id);
-        setFinding(false);
-        // Opening a route is asking to see it.
-        setHiddenTracks((current) => current.filter((id) => id !== track.id));
-        if (isDesktop) showPanel("routes");
-        else {
-          // On a phone its card takes the sheet's place; Details on it opens the route's page.
-          pick({ kind: "track", id: track.id, focus, back: detent === "peek" ? undefined : detent });
-          setDetent("peek");
-        }
-        if (fit && track.bounds) engine?.fitBounds(track.bounds);
-      }),
-    [engine, showPanel, setHiddenTracks, isDesktop, pick, detent, leave],
-  );
-
-  const startPlace = useCallback(
-    (position: LatLon, name = "") =>
-      leave(() => {
-        setPin(null);
-        setTrackId(null);
-        setMoving(null);
-        setContextMenu(null);
-        setTool("browse");
-        setDraft({ name, note: "", color: "teal", icon: "pin", isFavorite: false, lat: position.lat, lon: position.lon });
-        // At half height: the new place is shown on the map above the form (the sheet stands on the keyboard when its name
-        // is typed). The form has the sheet without the tabs.
-        showPanel("places");
-        setReveal(position);
-      }),
-    [showPanel, leave],
-  );
+  const { showPanel, editMarker, openMarker, openTrack, startPlace } = useOpenThings({
+    engine,
+    isDesktop,
+    browse,
+    leave,
+    detent,
+    setDetent,
+    setPanel,
+    setPin,
+    setTrackId,
+    setMoving,
+    setDraft,
+    setReveal,
+    setFinding,
+    setHiddenTracks,
+    setContextMenu,
+    setTool,
+  });
 
   // ── Drawing a route ──
 
@@ -932,6 +855,7 @@ export default function MapsPage() {
   });
   const heardHome = homeMarker ? { lat: homeMarker.lat, lon: homeMarker.lon, name: homeMarker.name } : null;
   const rangeCard = useRangeOnMap({ engine, home: heardHome, tools: heardTools });
+  const { setLayersAt } = browse;
   const reference = useReferenceLayers({
     engine,
     // While finding in layers the chosen record's card is the task's sheet.
@@ -1018,7 +942,7 @@ export default function MapsPage() {
           setDraft(null);
           // On a phone a place changed through Edit on its card has its card back, as it now is.
           if (draft.id && !isDesktop) {
-            pick({ kind: "place", id: marker.id });
+            browse.pick({ kind: "place", id: marker.id });
             return setDetent("peek");
           }
           if (!draft.id) {
