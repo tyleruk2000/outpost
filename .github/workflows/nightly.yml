@@ -62,7 +62,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: VOACAP's coefficients, from the cache
         id: voacap
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: engines/voacap/.cache
           key: voacap-${{ hashFiles('engines/voacap/coefficients.json') }}
@@ -71,7 +71,7 @@ jobs:
         run: node scripts/fetch-voacap-data.mjs --cache
       - name: The embedding model, from the cache
         id: model
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: apps/server/models
           key: embedding-model-${{ hashFiles('apps/server/src/modules/semantic/built-in-model.json', 'scripts/fetch-embedding-model.mjs') }}
@@ -80,7 +80,7 @@ jobs:
         run: node scripts/fetch-embedding-model.mjs
       - name: Map fonts and icons, from the cache
         id: map-assets
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: apps/web/public/map-assets
           key: map-assets-${{ hashFiles('scripts/fetch-map-assets.mjs') }}
