@@ -79,6 +79,34 @@ export interface EmergencyPlansService {
   opened(id: string): EmergencyPlanResponse;
   /** The person's own: counted for "what is stored", and erased with everything else. */
   kept: Kept<number>;
+  /**
+   * The name written for each person in every household's plans, plan by plan in the
+   * order the plans were made. As stored: not every one need be a string. A plan whose
+   * body cannot be read offers none, and the other plans still do. For the board and
+   * the learners' list, which offer the household's names to choose from.
+   */
+  peopleNames(): unknown[];
+  /** Each of a household's plans by id, with when it last changed: for telling whether something made from them is out of date. */
+  changes(householdId: string): Array<{ id: string; updatedAt: number }>;
+  /** Whether any plan, of any household, holds something encrypted. */
+  anyEncrypted(): boolean;
+  /** Every household's plans as they are stored, by name (`body` and `use` as their JSON text): for "Take everything out". */
+  stored(): StoredPlan[];
+}
+
+/** A plan's row as "Take everything out" writes it. */
+export interface StoredPlan {
+  name: string;
+  kind: string;
+  kindText: string;
+  emergencyNumber: string;
+  reviewEveryDays: number | null;
+  reviewedAt: number;
+  body: string;
+  use: string;
+  createdAt: number;
+  updatedAt: number;
+  householdId: string;
 }
 
 declare module "../../core/context.ts" {
@@ -543,6 +571,34 @@ export async function registerEmergencyPlans(app: FastifyInstance, ctx: AppConte
         return had;
       },
     },
+    peopleNames() {
+      const names: unknown[] = [];
+      for (const body of sqlite.prepare("SELECT body FROM emergency_plans ORDER BY created_at").pluck().all() as string[]) {
+        try {
+          const parsed = JSON.parse(body) as { people?: Array<{ name?: unknown }> };
+          for (const person of parsed.people ?? []) names.push(person?.name);
+        } catch {
+          // A plan whose body cannot be read offers no names.
+        }
+      }
+      return names;
+    },
+    changes: (householdId) =>
+      sqlite
+        .prepare("SELECT id, updated_at AS updatedAt FROM emergency_plans WHERE household_id = ? ORDER BY id")
+        .all(householdId) as Array<{
+        id: string;
+        updatedAt: number;
+      }>,
+    anyEncrypted: () => Boolean(sqlite.prepare("SELECT 1 FROM emergency_plans WHERE instr(body, 'BEGIN PGP MESSAGE') > 0 LIMIT 1").get()),
+    stored: () =>
+      sqlite
+        .prepare(
+          `SELECT name, kind, kind_text AS kindText, emergency_number AS emergencyNumber, review_every_days AS reviewEveryDays,
+            reviewed_at AS reviewedAt, body, use, created_at AS createdAt, updated_at AS updatedAt, household_id AS householdId
+           FROM emergency_plans ORDER BY name`,
+        )
+        .all() as StoredPlan[],
   };
   ctx.services.emergencyPlans = service;
   // The steps, people, places and supplies of each plan: all of it goes with "erase everything", a household's plans with its household.

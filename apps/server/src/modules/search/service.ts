@@ -21,6 +21,7 @@ import { BUILT_IN_MODEL_ID } from "../semantic/built-in-model.ts";
 import { type CardSource, cardQuery, collapseSameTitles, firstCard, waterCard } from "./cards.ts";
 import { type ChunkOptions, chunkSections, type Section } from "./chunker.ts";
 import { reciprocalRankFusion } from "./fusion.ts";
+import { createSearchHeld, type SearchHeld } from "./held.ts";
 import { adjusted, adjustFor, applied, type Intent, intentOf, plainIntent, saysWhatItIs } from "./intent.ts";
 import {
   countTerms,
@@ -332,7 +333,7 @@ export interface ChunkRecord {
   indexVersion: number;
 }
 
-export interface SearchService {
+export interface SearchService extends SearchHeld<ChunkRecord> {
   upsert(entity: IndexEntity): { chunks: number; changed: boolean };
   remove(kind: string, entityId: string): void;
   /**
@@ -1798,6 +1799,9 @@ export function createSearchService(ctx: AppContext): SearchService {
     addCards(source) {
       cardSources.push(source);
     },
+
+    // What other modules ask of the index's own tables (held.ts).
+    ...createSearchHeld(ctx, (chunkIds) => service.getChunks(chunkIds)),
 
     getChunks(chunkIds) {
       if (chunkIds.length === 0) return [];

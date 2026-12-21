@@ -31,15 +31,23 @@ interface Scope {
   first: string;
 }
 
-/** A query and its parameters for one household. */
-type Query = (scope: Scope) => [string, ...unknown[]];
+/**
+ * A query and its parameters for one household; or, for a table that another module
+ * keeps to itself, the rows from that module, each as the query would have given it
+ * (the same names in the same order, so that the fingerprint is the same).
+ */
+type Query = (scope: Scope, ctx: AppContext) => [string, ...unknown[]] | { rows: Iterable<unknown> };
 
 // Each row's id and when it was last changed: a change, an addition or a deletion each changes the hash. What is
 // not content (a plan's ticks, when the shopping list was last worked out) is left out, so it does not call a binder old.
 // What is kept for each household is read for the one asked about; contacts and places are everyone's. With one
 // household the rows (and so the fingerprints) are what they were before there were several.
 const SOURCES: Record<SourceId, Query[]> = {
-  plans: [({ household }) => ["SELECT id, updated_at FROM emergency_plans WHERE household_id = ? ORDER BY id", household]],
+  plans: [
+    ({ household }, ctx) => ({
+      rows: ctx.services.emergencyPlans.changes(household).map((plan) => ({ id: plan.id, updated_at: plan.updatedAt })),
+    }),
+  ],
   emergencyContacts: [() => ["SELECT id, updated_at FROM contacts WHERE is_emergency = 1 ORDER BY id"]],
   contacts: [() => ["SELECT id, updated_at FROM contacts ORDER BY id"]],
   places: [() => ["SELECT id, updated_at FROM markers ORDER BY id"]],
@@ -94,8 +102,9 @@ export function createFingerprints(ctx: AppContext): Fingerprints {
     hash.update(`${source}\n`);
     for (const query of SOURCES[source]) {
       try {
-        const [sql, ...params] = query(at);
-        for (const row of ctx.sqlite.prepare(sql).iterate(...params)) hash.update(`${JSON.stringify(row)}\n`);
+        const asked = query(at, ctx);
+        const rows = Array.isArray(asked) ? ctx.sqlite.prepare(asked[0]).iterate(...asked.slice(1)) : asked.rows;
+        for (const row of rows) hash.update(`${JSON.stringify(row)}\n`);
       } catch {
         // A table this build does not have reads as empty.
       }

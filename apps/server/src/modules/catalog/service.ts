@@ -29,7 +29,7 @@ import { AppError, badRequest, classifyNetworkError, conflict, messageOf, notFou
 import { pathExists, safeFileName } from "../../core/fs-safe.ts";
 import { sha256File } from "../../core/hashing.ts";
 import { createHttpClient, type HttpClient } from "../../core/http.ts";
-import { catalogCache, searchEntities } from "../../db/schema.ts";
+import { catalogCache } from "../../db/schema.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import { mostBytes } from "../downloads/http-fetcher.ts";
 import type { DownloadRow, InstallMeta } from "../downloads/types.ts";
@@ -239,19 +239,14 @@ export function createCatalogService(ctx: AppContext, options: CatalogServiceOpt
     } catch {
       // Unreadable: as if nothing had been given.
     }
-    const held = ctx.sqlite.prepare("SELECT count(*) FROM search_entities WHERE kind = ?").pluck().get(SEARCH_KIND) as number;
+    const held = search.entityCount(SEARCH_KIND);
     const sound = held === Object.keys(given).length;
     const changed = sound ? items.filter(({ item, hash }) => given[item.entityId] !== hash) : items;
     if (changed.length === 0 && held === items.length) return;
 
     ctx.sqlite.transaction(() => {
       for (const { item } of changed) search.upsert(item);
-      const indexed = db
-        .select({ entityId: searchEntities.entityId })
-        .from(searchEntities)
-        .where(eq(searchEntities.kind, SEARCH_KIND))
-        .all();
-      for (const row of indexed) if (!byId.has(row.entityId)) search.remove(SEARCH_KIND, row.entityId);
+      for (const entityId of search.entityIds(SEARCH_KIND)) if (!byId.has(entityId)) search.remove(SEARCH_KIND, entityId);
       ctx.sqlite
         .prepare("INSERT INTO library_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
         .run(INDEXED_KEY, JSON.stringify(Object.fromEntries(items.map(({ item, hash }) => [item.entityId, hash]))));

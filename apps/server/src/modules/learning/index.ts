@@ -370,14 +370,10 @@ export async function registerLearning(app: FastifyInstance, ctx: AppContext, op
       // No household kept: nothing to offer from there.
     }
     try {
-      const rows = sqlite
-        .prepare<[], { name: unknown }>(
-          "SELECT DISTINCT json_extract(person.value, '$.name') AS name FROM emergency_plans, json_each(emergency_plans.body, '$.people') AS person",
-        )
-        .all();
-      for (const row of rows) if (typeof row.name === "string" && row.name.trim()) names.add(learnerName(row.name));
+      for (const name of ctx.services.emergencyPlans.peopleNames())
+        if (typeof name === "string" && name.trim()) names.add(learnerName(name));
     } catch {
-      // A plan whose people cannot be read offers no one.
+      // Plans that cannot be read offer no one.
     }
     names.delete("");
     return [...names].sort((a, b) => a.localeCompare(b)).slice(0, 60);

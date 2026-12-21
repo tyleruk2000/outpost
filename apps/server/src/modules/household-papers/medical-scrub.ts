@@ -29,7 +29,7 @@ export function registerMedicalScrub(ctx: AppContext): void {
   const encrypted =
     sqlite.prepare("SELECT 1 FROM medical_sheets WHERE armor IS NOT NULL LIMIT 1").get() ||
     sqlite.prepare("SELECT 1 FROM notes WHERE instr(content, 'BEGIN PGP MESSAGE') > 0 LIMIT 1").get() ||
-    sqlite.prepare("SELECT 1 FROM emergency_plans WHERE instr(body, 'BEGIN PGP MESSAGE') > 0 LIMIT 1").get();
+    ctx.services.emergencyPlans.anyEncrypted();
   if (!encrypted) {
     // Nothing encrypted yet: what is encrypted from now on is erased as it is saved.
     markDone();

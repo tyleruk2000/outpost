@@ -123,7 +123,7 @@ async function measure(target: string, signal: AbortSignal): Promise<number> {
 }
 
 export function createSurveyor(ctx: AppContext): Surveyor {
-  const { db, sqlite, config } = ctx;
+  const { db, config } = ctx;
   const { storage } = ctx.services;
   let latest: Survey | undefined;
   let running: Promise<void> | undefined;
@@ -297,22 +297,6 @@ export function createSurveyor(ctx: AppContext): Surveyor {
     return { data, orphanText };
   }
 
-  /** Bytes of passage text, read a slice of the table at a time so requests keep being answered. */
-  async function passageBytes(signal: AbortSignal): Promise<number> {
-    const range = sqlite.prepare("SELECT min(id) AS low, max(id) AS high FROM chunks").get() as { low: number | null; high: number | null };
-    if (range.low === null || range.high === null) return 0;
-    const slice = sqlite.prepare(
-      "SELECT coalesce(sum(length(CAST(text AS BLOB)) + length(CAST(title AS BLOB)) + length(CAST(heading AS BLOB)) + length(CAST(tags AS BLOB))), 0) AS bytes FROM chunks WHERE id BETWEEN ? AND ?",
-    );
-    let total = 0;
-    for (let from = range.low; from <= range.high; from += 5000) {
-      signal.throwIfAborted();
-      total += (slice.get(from, from + 4999) as { bytes: number }).bytes;
-      await yieldToEventLoop();
-    }
-    return total;
-  }
-
   async function run(signal: AbortSignal): Promise<Survey> {
     const measuredAt = Date.now();
     const { data, orphanText } = await surveyData(signal);
@@ -347,7 +331,7 @@ export function createSurveyor(ctx: AppContext): Surveyor {
       const stat = location ? await fs.promises.stat(path.join(location.path, row.relPath)).catch(() => undefined) : undefined;
       if (location && !stat?.isFile()) missingDocuments.add(row.id);
     }
-    return { measuredAt, data, orphanText, locations, missingDocuments, passageBytes: await passageBytes(signal) };
+    return { measuredAt, data, orphanText, locations, missingDocuments, passageBytes: await ctx.services.search.passageBytes(signal) };
   }
 
   function ensure(options: { force?: boolean } = {}): void {

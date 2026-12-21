@@ -74,15 +74,7 @@ export const readPassage = defineTool({
     }
     let records = [record];
     if (page !== undefined) {
-      const ids = (
-        ctx.sqlite
-          .prepare(
-            `SELECT c.id AS id FROM chunks c JOIN search_entities e ON e.id = c.entity_row_id
-             WHERE e.kind = ? AND e.entity_id = ? AND c.page = ? ORDER BY c.ordinal LIMIT 20`,
-          )
-          .all(record.kind, record.entityId, page) as Array<{ id: number }>
-      ).map((row) => row.id);
-      records = ctx.services.search.getChunks(ids);
+      records = ctx.services.search.passagesOf(record.kind, record.entityId, { page, limit: 20 });
       if (records.length === 0) return { held: false, text: `"${record.title}" has no text on page ${page}.` };
     }
     let text = records.map((entry) => entry.text).join("\n\n");

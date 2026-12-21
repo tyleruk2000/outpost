@@ -41,6 +41,15 @@ export function createBinderService(
       return null;
     }
   };
+  /** When the newest of a household's emergency plans last changed. */
+  const plansChangedAt = (household: string): number | null => {
+    try {
+      const times = ctx.services.emergencyPlans.changes(household).map((plan) => plan.updatedAt);
+      return times.length > 0 ? Math.max(...times) : null;
+    } catch {
+      return null;
+    }
+  };
   const max = (...values: Array<number | null>) => {
     const known = values.filter((value): value is number => value !== null);
     return known.length > 0 ? Math.max(...known) : null;
@@ -48,7 +57,7 @@ export function createBinderService(
 
   function changedAt(): Record<BinderPart, number | null> {
     const household = rowId();
-    const plans = newest("SELECT max(updated_at) AS at FROM emergency_plans WHERE household_id = ?", household);
+    const plans = plansChangedAt(household);
     const contacts = newest("SELECT max(updated_at) AS at FROM contacts WHERE is_emergency = 1");
     const places = newest("SELECT max(updated_at) AS at FROM markers");
     const medical = times.medical();

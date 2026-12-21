@@ -158,6 +158,16 @@ ctx.services.search.upsert({
 A module with tens of thousands of small things (repeaters) registers its own source with
 `ctx.services.search.addSource({ layer: "local", kind, … })` instead.
 
+No other module reads or deletes the index's tables (`search_entities`, `chunks`,
+`embeddings` and the keyword indexes) itself. Ask the owner: `ctx.services.search` has
+`getChunks`, `passagesOf`, `entityIds`, `entityCount`, `orphans`, `passageCount` and what
+"erase everything" needs (`search/held.ts`); stored vectors are
+`ctx.services.semantic.index`'s. The same holds for `emergency_plans` and its stored
+JSON, which only `ctx.services.emergencyPlans` reads. The whole-database tools
+(`database`, `merge`, `portable`) are the exception. `test/table-owners.test.ts` fails
+for SQL, or a Drizzle import, that names one of these tables anywhere else; add a
+method to the owner when none answers the question.
+
 ## Rules
 
 1. **Paths** are stored relative to a location (`locationId` + `relPath`) or the data

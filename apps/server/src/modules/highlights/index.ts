@@ -131,10 +131,6 @@ export async function registerHighlights(app: FastifyInstance, ctx: AppContext):
       WHERE @q = '' OR h.exact LIKE @like ESCAPE '\\' OR h.note LIKE @like ESCAPE '\\' OR d.title LIKE @like ESCAPE '\\'
       ORDER BY h.updated_at DESC, h.id LIMIT @limit`,
   );
-  const orphansStatement = sqlite.prepare(
-    `SELECT entity_id AS id FROM search_entities WHERE kind = '${SEARCH_KIND}' AND entity_id NOT IN (SELECT id FROM document_highlights)
-        AND entity_id NOT IN (SELECT id FROM reference_highlights)`,
-  );
 
   const toDto = (row: HighlightRow): HighlightDto => ({ ...row, url: highlightUrl(row) });
 
@@ -166,7 +162,7 @@ export async function registerHighlights(app: FastifyInstance, ctx: AppContext):
   // A document renamed renames its highlights' entries (an unchanged entry is left as it is).
   const unsubscribe = ctx.events.subscribe((event) => {
     if (event.type !== "documents.changed") return;
-    for (const { id: orphan } of orphansStatement.all() as Array<{ id: string }>) search.remove(SEARCH_KIND, orphan);
+    for (const orphan of search.orphans(SEARCH_KIND, ["document_highlights", "reference_highlights"])) search.remove(SEARCH_KIND, orphan);
     if (event.id) for (const row of listStatement.all(event.id) as HighlightRow[]) index(row);
   });
   ctx.onClose.push(unsubscribe);

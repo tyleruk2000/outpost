@@ -317,13 +317,7 @@ const plans = textSection(
   "JSON",
   "Each emergency plan as a JSON file: its steps, people, places and contacts as you wrote them, and how far through it you were. JSON opens in any text editor. With several households, each has a folder of its own name with its plans.",
   (ctx) => {
-    const rows = ctx.sqlite
-      .prepare(
-        `SELECT name, kind, kind_text AS kindText, emergency_number AS emergencyNumber, review_every_days AS reviewEveryDays,
-          reviewed_at AS reviewedAt, body, use, created_at AS createdAt, updated_at AS updatedAt, household_id AS householdId
-         FROM emergency_plans ORDER BY name`,
-      )
-      .all() as Array<Record<string, unknown> & { name: string; body: string; use: string; householdId: string }>;
+    const rows = ctx.services.emergencyPlans.stored();
     const folders = householdFolders(ctx);
     const prefixOf = new Map(folders.map((folder) => [folder.id, folder.prefix]));
     const names = new Map<string, ReturnType<typeof namer>>();

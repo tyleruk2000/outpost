@@ -66,7 +66,7 @@ export function createUsage(ctx: AppContext, inventory: Inventory, survey: Surve
 
     const derived = cleanup.derivedStatus();
     row("database", derived.databaseBytes, null, "disk");
-    const passages = (sqlite.prepare("SELECT count(*) AS n FROM chunks").get() as { n: number }).n;
+    const passages = ctx.services.search.passageCount();
     row("passages", latest ? Math.round(latest.passageBytes * INDEX_OVERHEAD) : null, passages, "estimate", { within: "database" });
     row("vectors", derived.vectors.bytes, derived.vectors.count, "estimate", { within: "database" });
 

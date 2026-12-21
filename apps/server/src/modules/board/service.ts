@@ -151,7 +151,6 @@ export function createBoardService(ctx: AppContext): BoardService {
     newestAt: sqlite.prepare("SELECT max(created_at) AS at FROM board_messages WHERE channel = ? AND removed_at IS NULL"),
     nextDue: sqlite.prepare("SELECT min(expires_at) AS at FROM board_files WHERE gone_at IS NULL AND expires_at IS NOT NULL"),
     due: sqlite.prepare("SELECT id FROM board_files WHERE gone_at IS NULL AND expires_at IS NOT NULL AND expires_at <= ?"),
-    planBodies: sqlite.prepare("SELECT body FROM emergency_plans ORDER BY created_at"),
     fileMessage: sqlite.prepare("SELECT * FROM board_messages WHERE file_id = ? LIMIT 1"),
     heard: sqlite.prepare("SELECT 1 FROM board_messages WHERE source = ? AND external_id = ?"),
     byExternal: sqlite.prepare("SELECT * FROM board_messages WHERE source = ? AND external_id = ?"),
@@ -376,14 +375,7 @@ export function createBoardService(ctx: AppContext): BoardService {
     } catch {
       // No household under Supplies: nothing to offer from there.
     }
-    for (const { body } of statements.planBodies.all() as Array<{ body: string }>) {
-      try {
-        const parsed = JSON.parse(body) as { people?: Array<{ name?: unknown }> };
-        for (const person of parsed.people ?? []) add(person?.name);
-      } catch {
-        // A plan whose body cannot be read offers no names.
-      }
-    }
+    for (const name of ctx.services.emergencyPlans.peopleNames()) add(name);
     return names;
   }
 

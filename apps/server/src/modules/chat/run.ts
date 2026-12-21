@@ -132,15 +132,7 @@ export function createRunner(ctx: AppContext, store: ChatStore) {
 
   /** Every passage of one document or note, in reading order. */
   function passagesOfItem(kind: string, entityId: string): RetrievedPassage[] {
-    const ids = (
-      ctx.sqlite
-        .prepare(
-          `SELECT c.id AS id FROM chunks c JOIN search_entities e ON e.id = c.entity_row_id
-           WHERE e.kind = ? AND e.entity_id = ? ORDER BY c.ordinal LIMIT 400`,
-        )
-        .all(kind, entityId) as Array<{ id: number }>
-    ).map((entry) => entry.id);
-    return search.getChunks(ids).map((record) => ({
+    return search.passagesOf(kind, entityId, { limit: 400 }).map((record) => ({
       chunkId: record.chunkId,
       kind: record.kind,
       entityId: record.entityId,

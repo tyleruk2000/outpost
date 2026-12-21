@@ -42,6 +42,16 @@ export interface VectorIndex {
   /** Whether any vector is stored for the model. Asked on every search, so it does not count them. */
   has(modelId: string): boolean;
   removeModel(modelId: string): number;
+  /** How many vectors are stored, for every model, and the bytes they take (four for each dimension). */
+  stored(): { count: number; bytes: number };
+  /** How many vectors are stored, a model's own record or not. */
+  total(): number;
+  /**
+   * Deletes every stored vector, whatever model it was made by: those of a model nobody
+   * recorded after `removeModel` for each that was, or all of them for "erase
+   * everything". Answers how many went. What is held in memory is not let go here.
+   */
+  forgetStored(): number;
   /**
    * Passages given new numbers, their vectors moved with them (`from` → `to`): the rows held
    * in memory take the new numbers. Only when that cannot be done is the matrix let go, to be
@@ -223,6 +233,18 @@ export function createFlatVectorIndex(sqlite: Sqlite): VectorIndex {
       sqlite.prepare("DELETE FROM embedding_models WHERE id = ?").run(modelId);
       return removed;
     },
+
+    stored() {
+      return sqlite
+        .prepare(
+          "SELECT coalesce(sum(n), 0) AS count, coalesce(sum(n * dimensions * 4), 0) AS bytes FROM (SELECT m.dimensions AS dimensions, count(e.chunk_id) AS n FROM embedding_models m LEFT JOIN embeddings e ON e.model_id = m.id GROUP BY m.id)",
+        )
+        .get() as { count: number; bytes: number };
+    },
+
+    total: () => (sqlite.prepare("SELECT count(*) AS n FROM embeddings").get() as { n: number }).n,
+
+    forgetStored: () => sqlite.prepare("DELETE FROM embeddings").run().changes,
 
     renumbered(moves) {
       if (!held) return;

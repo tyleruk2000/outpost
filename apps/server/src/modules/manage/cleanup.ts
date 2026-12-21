@@ -41,7 +41,6 @@ import {
   downloads as downloadsTable,
   driveMerges as driveMergesTable,
   embeddingModels,
-  embeddings,
   imports as importsTable,
   jobs as jobsTable,
   pgpKeys,
@@ -350,7 +349,7 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         pgpKeys: count("SELECT count(*) AS n FROM pgp_keys"),
         driveMerges: count("SELECT count(*) AS n FROM drive_merges"),
         settings: count("SELECT count(*) AS n FROM settings"),
-        vectors: count("SELECT count(*) AS n FROM embeddings"),
+        vectors: ctx.services.semantic.index.total(),
         previous: previousData(),
       });
       result.personal = personal;
@@ -496,11 +495,7 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
   }
 
   function derivedStatus() {
-    const vectors = sqlite
-      .prepare(
-        "SELECT coalesce(sum(n), 0) AS count, coalesce(sum(n * dimensions * 4), 0) AS bytes FROM (SELECT m.dimensions AS dimensions, count(e.chunk_id) AS n FROM embedding_models m LEFT JOIN embeddings e ON e.model_id = m.id GROUP BY m.id)",
-      )
-      .get() as Tally;
+    const vectors: Tally = ctx.services.semantic.index.stored();
     const connected = new Set(
       storage
         .list()
@@ -545,7 +540,7 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
               removed += ctx.services.semantic.index.removeModel(model.id);
             }
             // Vectors from a model nobody recorded, should there be any.
-            removed += db.delete(embeddings).run().changes;
+            removed += ctx.services.semantic.index.forgetStored();
             ctx.events.publish({ type: "semantic.changed" });
             result.steps.push({
               step,
@@ -646,21 +641,18 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         meta.run("drive.madeFrom", "erased");
         meta.run("drive.writtenAt", String(Date.now()));
       }
-      db.delete(embeddings).run();
+      ctx.services.semantic.index.forgetStored();
       db.delete(embeddingModels).run();
       sqlite
         .prepare("DELETE FROM tags WHERE id NOT IN (SELECT tag_id FROM document_tags) AND id NOT IN (SELECT tag_id FROM note_tags)")
         .run();
       // The catalogue describes what can be fetched, not what a person has; it stays findable.
-      sqlite.prepare("DELETE FROM search_entities WHERE kind NOT IN ('catalog', 'collection', 'document', 'note')").run();
-      sqlite.prepare("DELETE FROM search_entities WHERE kind = 'collection' AND entity_id NOT IN (SELECT id FROM collections)").run();
-      sqlite.prepare("DELETE FROM search_entities WHERE kind = 'document' AND entity_id NOT IN (SELECT id FROM documents)").run();
-      sqlite.prepare("DELETE FROM search_entities WHERE kind = 'note' AND entity_id NOT IN (SELECT id FROM notes)").run();
+      // A collection, document or page that could not be removed keeps its place in search; the rest of those go.
+      ctx.services.search.eraseAllBut({ catalog: null, collection: "collections", document: "documents", note: "notes" });
       // The keyword index keeps the words of a deleted passage in its own storage until
       // its segments are merged, which compacting does not do. Built again from what is
       // left, it holds none of what was erased.
-      sqlite.exec("INSERT INTO chunks_fts(chunks_fts) VALUES ('rebuild')");
-      sqlite.exec("INSERT INTO chunks_words(chunks_words) VALUES ('rebuild')");
+      ctx.services.search.rebuildKeywordIndexes();
     })();
     personal.settings = db.select({ n: sql<number>`count(*)` }).from(settingsTable).get()?.n ?? 0;
     settings.reset();
