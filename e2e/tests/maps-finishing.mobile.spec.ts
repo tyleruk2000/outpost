@@ -13,6 +13,7 @@ import { auditLayout, type Finding } from "./layout-audit";
 import { CENTRE, type InstalledTestMaps, installTestMaps, removeTestMaps } from "./map-fixture";
 import { MAPS_SHEET, openSheetPage } from "./maps-phone";
 import { installChannelTrip, removeChannelTrip, useAsHome } from "./road-routes";
+import { motionOver } from "./settled";
 
 test.use({ timezoneId: "Europe/London", deviceScaleFactor: 2 });
 
@@ -262,7 +263,7 @@ for (const setUp of SET_UPS) {
         await expect
           .poll(async () => (await ask.boundingBox())!.y + (await ask.boundingBox())!.height, { timeout: 5_000 })
           .toBeLessThanOrEqual(setUp.height + 1);
-        await page.waitForTimeout(300);
+        await motionOver(page);
         expect(await wrong(page), "Back with a change not saved").toEqual([]);
         await shot(page, "back-asks", setUp);
         await ask.getByRole("button", { name: "Keep editing" }).tap();

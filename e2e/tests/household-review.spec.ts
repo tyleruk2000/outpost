@@ -38,11 +38,16 @@ test.describe("Settings drop-downs keep the focus", () => {
       await expect(page.getByRole("option", { name: before ?? "" })).toBeFocused();
       await page.keyboard.press("ArrowUp");
       await expect(page.getByRole("option", { name: before ?? "" })).not.toBeFocused();
+      // The choice is saved by a request of its own: the focus is looked at once the server has answered it.
+      const saved = page.waitForResponse(
+        (response) => response.request().method() !== "GET" && new URL(response.url()).pathname.startsWith("/api/"),
+      );
       await page.keyboard.press("Enter");
       await expect(page.getByRole("listbox")).toHaveCount(0);
       await expect(select).not.toHaveText(before ?? "");
       // Saved, and the focus where it was: before, the drop-down was disabled while it saved and the focus fell to the page.
-      await page.waitForTimeout(600);
+      expect((await saved).ok()).toBe(true);
+      await expect(select).toBeEnabled();
       await expect(select).toBeFocused();
       expect(await activeName(page)).not.toBe("BODY");
     }

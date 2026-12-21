@@ -319,11 +319,18 @@ test.describe("saving a place on a phone", () => {
     await expect(name).toBeFocused();
     // What to do was said in the sheet; once the map is tapped, the form has the sheet and those words are gone.
     await expect(choose.getByText(/or tap the map where the place is\./)).toHaveCount(0);
-    // The place being saved is moved into the clear map above the sheet.
-    await page.waitForTimeout(600);
-    const pin = (await page.locator(".outpost-pin").boundingBox())!;
-    const sheet = (await page.locator("section[data-task-sheet]").boundingBox())!;
-    expect(pin.y + pin.height, "the new place above the sheet").toBeLessThanOrEqual(sheet.y);
+    // The place being saved is moved into the clear map above the sheet: the map slides it there, so it is looked for
+    // until it has arrived.
+    await expect
+      .poll(
+        async () => {
+          const pin = (await page.locator(".outpost-pin").boundingBox())!;
+          const sheet = (await page.locator("section[data-task-sheet]").boundingBox())!;
+          return pin.y + pin.height - sheet.y;
+        },
+        { message: "the new place above the sheet" },
+      )
+      .toBeLessThanOrEqual(0);
 
     // The on-screen keyboard leaves 420 px: the field stays on the screen.
     await page.setViewportSize({ width: 390, height: 420 });

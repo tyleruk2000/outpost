@@ -16,7 +16,7 @@ test.describe("QR codes on a phone", () => {
     await page.goto("/tools/qr");
     await expect(page.getByRole("heading", { level: 1, name: "QR codes" })).toBeVisible();
     // Let the shell finish what it asks for as it opens, then listen to everything the page sends.
-    await page.waitForTimeout(1500);
+    await page.waitForLoadState("networkidle");
     const sent: Request[] = [];
     page.on("request", (request) => sent.push(request));
 
