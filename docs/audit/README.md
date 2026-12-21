@@ -428,6 +428,18 @@ the detail.
   arm64 without pushing, and runs the Pi script tests; it needs no secret. Debt: until its
   first run it was checked only as YAML; the streets image and the P.533 engine are not
   built in CI.
+- **Stand-ins (TM-11, owner's decision of 21 December).** The 20 test stand-ins are obeyed
+  only by a start that sets `OUTPOST_ALLOW_TEST_STAND_INS`, which `createTestApp` and both
+  Playwright configs do; any other start drops them before the configuration is read and
+  names them once in a warning, without values. Debt: nothing stops a person setting the
+  switch on a real install.
+- **Sizes (CQ-12, owner's decision of 21 December).** Every limit stated in a message, a
+  screen or the guide is a whole number of 1,000,000 (or 1,000, or 1,000,000,000) bytes with
+  its figure unchanged, written with `formatByteLimit`. Debt: memory figures stay in MiB, the
+  MCP body stays 262,144 bytes, the upload default stays 2048 (reading "2,048 MB").
+- **Catalogue (owner's decision of 21 December).** Every entry that bars commercial use says
+  "Non-commercial use only" and then the exact licence or whose terms; a test holds the form.
+  Three entries whose terms are not a plain bar were left as written.
 - **Not started:** AR-4 steps 2-3 (overlay registry; it can start on `use-map-overlays.ts`),
   AR-9, AR-13, PF-9.
 

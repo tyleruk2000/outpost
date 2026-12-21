@@ -449,8 +449,21 @@ entry below says so where it applies; in short:
 - **Dates, times and sizes said one way.** The household book, road routes, tide tables
   and the roads step of a portable drive write dates as the device's region does (they
   were always British); chat and fishing times follow the clock chosen under Settings.
-  Sizes in messages count in units of 1,000, as the screens do, so an attachment over
-  the limit is "larger than 52.4 MB".
+  Sizes in messages count in units of 1,000, as the screens do, and every limit a person
+  is told is a round number in those units: an attachment up to 50 MB, a GPX file 20 MB,
+  a page of notes 5 MB, a file to encrypt 512 MB. Each is about 5% to 7% lower than it
+  was. Something already kept that sits between an old limit and a new one is still read;
+  a page of notes or a game save of that size cannot be saved again until it is smaller.
+- **Licences that bar commercial use say so the same way.** 53 catalogue entries read
+  "Non-commercial use only", then the exact licence or whose terms in brackets. A
+  collection already installed keeps its old wording until it is fetched again.
+- **Test stand-ins are ignored by a real install.** The 20 variables that let the test
+  suites swap a real part for a stand-in do nothing unless `OUTPOST_ALLOW_TEST_STAND_INS`
+  is set; a start that finds one without it names it once in the log.
+- **For developers.** The end-to-end suite runs as four independent shards
+  (`pnpm e2e:shards`) or as a 47-test smoke subset in about six minutes
+  (`pnpm e2e:smoke`). A nightly workflow on GitHub for the packaged app, both Docker
+  architectures and the Pi scripts is written and has not yet run.
 - **Server status** in words under Settings: storage, database, last backup, card wear,
   memory, temperature, power, clock and tasks. The server's clock is checked against the
   browser's and can be set from it. `/metrics` for Prometheus is optional.
