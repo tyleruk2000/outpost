@@ -17,14 +17,12 @@
 import { encryptedNoteArmor, encryptedNoteDoc, type NoteDetail, type NoteDoc, type NoteResponse } from "@outpost/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/react";
-import { CircleAlert, Ellipsis, History, LockKeyhole, LockKeyholeOpen, Pencil, Star, TriangleAlert } from "lucide-react";
+import { CircleAlert, History, LockKeyhole, LockKeyholeOpen, Pencil, TriangleAlert } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/menu";
-import { Tooltip } from "@/components/ui/misc";
 import { cryptographyAvailable, getEngine, type MessageNeeds } from "@/features/encryption/engine";
 import { canUsePrivate, type ShelfKey, useShelf, useUnlocked } from "@/features/encryption/keys-data";
 import { openPage, type PageLock, sealPage } from "@/features/encryption/pages";
@@ -32,16 +30,15 @@ import { IDLE_MINUTES, UnlockForm } from "@/features/encryption/parts";
 import { keepUnlocked, lockAll, UNLOCK_IDLE_MS, unlockedKey } from "@/features/encryption/session";
 import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
-import { cn } from "@/lib/utils";
 import { NoteEditor } from "./editor/note-editor";
 import { EncryptedPageLocked } from "./encrypted-locked";
 import type { Open, TextState } from "./encrypted-state";
+import { EncryptedTopBar } from "./encrypted-top-bar";
 import { MoveDialog } from "./move-dialog";
 import { NoteFooter } from "./note-footer";
 import { PageCover, PageTitle } from "./note-header";
-import { Breadcrumbs, SaveState } from "./note-top-bar";
 import { displayTitle, noteKeys, refreshNotes, saveNote, useNoteActions, useNoteTree } from "./notes-data";
-import { PageIcon, PageMenuItems } from "./page-bits";
+import { PageIcon } from "./page-bits";
 import { TagEditor } from "./tag-editor";
 import { clearDraft, type PageFields, readDraft, usePageSaver } from "./use-page-saver";
 
@@ -367,53 +364,15 @@ export default function EncryptedNote({ note }: { note: NoteDetail }) {
 
   return (
     <article>
-      <div className="sticky top-0 z-(--z-sticky) flex h-12 items-center gap-2 bg-page px-5 max-md:top-13 md:px-6">
-        <Breadcrumbs note={note} />
-        {textStatus ? (
-          <p role="status" aria-live="polite" className="shrink-0 text-small text-ink-muted">
-            {textStatus}
-          </p>
-        ) : (
-          <SaveState status={status} />
-        )}
-        <div className="-mr-2 flex shrink-0 items-center">
-          <Tooltip label={note.isFavorite ? "Remove from favourites" : "Add to favourites"}>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Favourite"
-              aria-pressed={note.isFavorite}
-              onClick={() => void actions.setFavorite(note, !note.isFavorite)}
-              className={cn(note.isFavorite && "text-lamp hover:text-lamp")}
-            >
-              <Star fill={note.isFavorite ? "currentColor" : "none"} />
-            </Button>
-          </Tooltip>
-          <Menu>
-            <MenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Page actions">
-                <Ellipsis />
-              </Button>
-            </MenuTrigger>
-            <MenuContent>
-              <PageMenuItems
-                page={note}
-                isFavorite={note.isFavorite}
-                actions={actions}
-                onMove={() => setMoving(true)}
-                openId={note.id}
-                favourite={false}
-              >
-                {open ? (
-                  <MenuItem onSelect={() => setRemoving(true)}>
-                    <LockKeyholeOpen /> Remove encryption…
-                  </MenuItem>
-                ) : null}
-              </PageMenuItems>
-            </MenuContent>
-          </Menu>
-        </div>
-      </div>
+      <EncryptedTopBar
+        note={note}
+        textStatus={textStatus}
+        status={status}
+        actions={actions}
+        open={open}
+        setMoving={setMoving}
+        setRemoving={setRemoving}
+      />
 
       {note.coverUrl ? <PageCover url={note.coverUrl} editable={false} uploading={false} onChange={nothing} onRemove={nothing} /> : null}
 
