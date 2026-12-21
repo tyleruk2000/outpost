@@ -14,6 +14,9 @@
  *
  * Laid out with the print kit (features/print-kit). Pure: what Outpost holds in, a
  * document out. Nothing touches the page or the network; render.ts makes the PDF.
+ *
+ * Each section is made by a file of its own in sections/, from the `Context` that
+ * sections/context.ts describes; this file puts the cover, the contents and the sections together.
  */
 import {
   BOOK_SECTIONS,
@@ -94,8 +97,6 @@ export function emergencyNumberFor(answers: BookAnswers, country: string | null,
   const published = country ? EMERGENCY_NUMBERS.find((entry) => entry.regions.includes(country)) : undefined;
   return published?.number ?? plans[0]?.plan.emergencyNumber ?? "";
 }
-
-// ── Sections ────────────────────────────────────────────────────────────────
 
 // ── The book ────────────────────────────────────────────────────────────────
 
