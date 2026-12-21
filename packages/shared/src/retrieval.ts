@@ -51,6 +51,14 @@ export interface ExplainChunk {
   hasVector: boolean;
 }
 
+/** `GET /api/retrieval/chunks`: the passages one document or page was cut into, and the settings they were cut with. */
+export interface ExplainChunksResponse {
+  entity: ExplainEntity;
+  chunks: ExplainChunk[];
+  chunkSize: number;
+  chunkOverlap: number;
+}
+
 export interface ExplainHit {
   rank: number;
   chunkId: number;

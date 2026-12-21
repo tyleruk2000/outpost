@@ -1,4 +1,4 @@
-import type { ExplainChunk, ExplainEntity } from "@outpost/shared";
+import type { ExplainChunk, ExplainChunksResponse, ExplainEntity } from "@outpost/shared";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -10,7 +10,6 @@ import { formatNumber, plural } from "@/lib/utils";
 import { COLOR } from "../charts/colors";
 import { HiddenTable, Legend } from "../charts/figure";
 import { fitLabel, useRemPx } from "../charts/measure";
-import type { ChunksResponse } from "../data";
 import { extents, layoutRibbon, placeLabel, splitOverlap, stepIndex } from "../lib/ribbon";
 import { approxTokens } from "../lib/text";
 
@@ -51,7 +50,7 @@ export function DocumentPicker({
   );
 }
 
-export function ribbonReading(data: ChunksResponse): string {
+export function ribbonReading(data: ExplainChunksResponse): string {
   const { chunks, entity } = data;
   const total = extents(chunks).reduce((max, range) => Math.max(max, range.end), 0);
   const shared = chunks.filter((chunk) => chunk.overlapWithPrevious > 0);
@@ -140,7 +139,7 @@ function PassageReader({
 }
 
 /** One document as a ribbon of passages, with the passage under the pointer shown beneath it. */
-export function DocumentRibbon({ data, demonstration }: { data: ChunksResponse; demonstration: boolean }) {
+export function DocumentRibbon({ data, demonstration }: { data: ExplainChunksResponse; demonstration: boolean }) {
   const { chunks, entity, chunkSize } = data;
   const [ref, width] = useWidth(720);
   const [selected, setSelected] = useState(0);

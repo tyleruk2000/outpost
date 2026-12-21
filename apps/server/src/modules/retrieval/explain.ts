@@ -11,6 +11,7 @@
  */
 import type {
   ExplainChunk,
+  ExplainChunksResponse,
   ExplainEntity,
   ExplainFusionRow,
   ExplainKeywordHit,
@@ -223,39 +224,36 @@ export function registerExplain(app: FastifyInstance, ctx: AppContext): void {
     return { entities: rows };
   });
 
-  app.get(
-    "/api/retrieval/chunks",
-    async (request): Promise<{ entity: ExplainEntity; chunks: ExplainChunk[]; chunkSize: number; chunkOverlap: number }> => {
-      const { kind, entityId } = z
-        .object({ kind: z.string().max(40).default(""), entityId: z.string().max(200).default("") })
-        .parse(request.query);
-      const entity = sqlite
-        .prepare("SELECT id, kind, entity_id AS entityId, title, url FROM search_entities WHERE kind = ? AND entity_id = ?")
-        .get(kind, entityId) as (ExplainEntity & { id: number }) | undefined;
-      if (!entity) throw notFound("That document or page");
-      const modelId = semantic.provider()?.modelId ?? "";
-      const rows = sqlite
-        .prepare(
-          `SELECT c.id AS chunkId, c.ordinal AS ordinal, c.heading AS heading, c.page AS page, c.text AS text, c.char_start AS charStart, c.char_end AS charEnd,
+  app.get("/api/retrieval/chunks", async (request): Promise<ExplainChunksResponse> => {
+    const { kind, entityId } = z
+      .object({ kind: z.string().max(40).default(""), entityId: z.string().max(200).default("") })
+      .parse(request.query);
+    const entity = sqlite
+      .prepare("SELECT id, kind, entity_id AS entityId, title, url FROM search_entities WHERE kind = ? AND entity_id = ?")
+      .get(kind, entityId) as (ExplainEntity & { id: number }) | undefined;
+    if (!entity) throw notFound("That document or page");
+    const modelId = semantic.provider()?.modelId ?? "";
+    const rows = sqlite
+      .prepare(
+        `SELECT c.id AS chunkId, c.ordinal AS ordinal, c.heading AS heading, c.page AS page, c.text AS text, c.char_start AS charStart, c.char_end AS charEnd,
                 c.content_hash AS contentHash, EXISTS (SELECT 1 FROM embeddings m WHERE m.chunk_id = c.id AND m.model_id = ?) AS hasVector
          FROM chunks c WHERE c.entity_row_id = ? AND c.text <> '' ORDER BY c.ordinal LIMIT 400`,
-        )
-        .all(modelId, entity.id) as Array<
-        Omit<ExplainChunk, "overlapWithPrevious" | "hasVector" | "heading"> & { heading: string; hasVector: number }
-      >;
-      const chunks: ExplainChunk[] = rows.map((row, index) => {
-        const previous = rows[index - 1];
-        const overlap = previous && previous.charEnd !== null && row.charStart !== null ? Math.max(0, previous.charEnd - row.charStart) : 0;
-        return { ...row, heading: row.heading || null, hasVector: Boolean(row.hasVector), overlapWithPrevious: overlap };
-      });
-      return {
-        entity: { kind: entity.kind, entityId: entity.entityId, title: entity.title, url: entity.url, chunks: chunks.length },
-        chunks,
-        chunkSize: settings.get("indexing.chunkSize"),
-        chunkOverlap: settings.get("indexing.chunkOverlap"),
-      };
-    },
-  );
+      )
+      .all(modelId, entity.id) as Array<
+      Omit<ExplainChunk, "overlapWithPrevious" | "hasVector" | "heading"> & { heading: string; hasVector: number }
+    >;
+    const chunks: ExplainChunk[] = rows.map((row, index) => {
+      const previous = rows[index - 1];
+      const overlap = previous && previous.charEnd !== null && row.charStart !== null ? Math.max(0, previous.charEnd - row.charStart) : 0;
+      return { ...row, heading: row.heading || null, hasVector: Boolean(row.hasVector), overlapWithPrevious: overlap };
+    });
+    return {
+      entity: { kind: entity.kind, entityId: entity.entityId, title: entity.title, url: entity.url, chunks: chunks.length },
+      chunks,
+      chunkSize: settings.get("indexing.chunkSize"),
+      chunkOverlap: settings.get("indexing.chunkOverlap"),
+    };
+  });
 
   // ── One query, every stage ──
   const explainBody = z.object({ query: z.string().trim().min(1).max(500), limit: z.number().int().min(3).max(20).default(8) });

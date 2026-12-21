@@ -1,5 +1,5 @@
 /** Data for "How search works": the index overview, one document's passages, one traced query, and the map of vectors. */
-import type { ExplainChunk, ExplainEntity, ExplainOverview, ExplainResponse, ProjectionResponse } from "@outpost/shared";
+import type { ExplainChunksResponse, ExplainEntity, ExplainOverview, ExplainResponse, ProjectionResponse } from "@outpost/shared";
 import { keepPreviousData, type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
 import { api } from "@/lib/api";
@@ -10,13 +10,6 @@ export const TRACE_LIMIT = 8;
 export const CONTEXT_BUDGET = 6000;
 /** Most points drawn on the map. */
 export const MAP_POINTS = 600;
-
-export interface ChunksResponse {
-  entity: ExplainEntity;
-  chunks: ExplainChunk[];
-  chunkSize: number;
-  chunkOverlap: number;
-}
 
 export const useOverview = () =>
   useQuery({ queryKey: ["understand", "overview"], queryFn: () => api.get<ExplainOverview>("/api/retrieval/overview") });
@@ -32,7 +25,7 @@ export const useEntities = (q = "") =>
 export const useChunks = (entity: { kind: string; entityId: string } | undefined) =>
   useQuery({
     queryKey: ["understand", "chunks", entity?.kind ?? "", entity?.entityId ?? ""],
-    queryFn: () => api.get<ChunksResponse>("/api/retrieval/chunks", { kind: entity!.kind, entityId: entity!.entityId }),
+    queryFn: () => api.get<ExplainChunksResponse>("/api/retrieval/chunks", { kind: entity!.kind, entityId: entity!.entityId }),
     enabled: Boolean(entity),
     placeholderData: keepPreviousData,
   });

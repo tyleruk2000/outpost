@@ -1,9 +1,9 @@
-import type { ExplainEntity, ExplainOverview } from "@outpost/shared";
+import type { ExplainChunksResponse, ExplainEntity, ExplainOverview } from "@outpost/shared";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { ErrorState } from "@/components/page";
 import { formatNumber, plural } from "@/lib/utils";
 import { Figure, FigureInvitation, FigureSkeleton, FromTrace, Prose } from "../charts/figure";
-import { type ChunksResponse, useTraceState } from "../data";
+import { useTraceState } from "../data";
 import { LengthHistogram, lengthsReading } from "../figures/lengths";
 import { PassagesPicture } from "../figures/passages-picture";
 import { PipelineDiagram } from "../figures/pipeline";
@@ -103,7 +103,7 @@ export function CuttingSection({
   onSelect,
 }: {
   entities: UseQueryResult<ExplainEntity[]>;
-  chunks: UseQueryResult<ChunksResponse>;
+  chunks: UseQueryResult<ExplainChunksResponse>;
   selected: string | undefined;
   onSelect: (key: string) => void;
 }) {
