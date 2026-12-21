@@ -726,32 +726,97 @@ server {
 
 ### Read by the server
 
-Booleans accept `1`, `true`, `yes` or `on`. Described above:
-`OUTPOST_LAN_ACCESS` and `OUTPOST_ALLOWED_HOSTS` ([LAN access](#letting-other-devices-use-it-lan-access)),
-`OUTPOST_HTTPS_PORT`, `OUTPOST_DATA_DIR`, `OUTPOST_STORAGE_ROOTS` and `OUTPOST_HOST`
-([From source](#from-source); in Docker `/data`, `/storage` and `0.0.0.0`), `NODE_ENV`,
-`OUTPOST_KIWIX_BIN` and `OUTPOST_KIWIX_URL`, `OUTPOST_OWN_ADDRESS_IS_LOCAL` and
-`OUTPOST_MAX_UPLOAD_MB` ([reverse proxy](#behind-a-reverse-proxy)). The others:
+Every variable the server reads. Booleans accept `1`, `true`, `yes` or `on`; lists are
+comma separated. Most installations set only a few: `OUTPOST_LAN_ACCESS` and
+`OUTPOST_ALLOWED_HOSTS` ([LAN access](#letting-other-devices-use-it-lan-access)), the
+`OUTPOST_ALLOW_…` switches, and, without Docker, `OUTPOST_DATA_DIR`,
+`OUTPOST_STORAGE_ROOTS` and `OUTPOST_HOST` ([From source](#from-source)). Paths, tuning,
+and those set by the image or the launchers are explained further in
+[development/storage-and-https.md](development/storage-and-https.md), and the runtime
+mirrors in [portable.md](portable.md).
 
+The table is written from the server's own list (`apps/server/src/config.ts`) by
+`pnpm config:table`, and `pnpm check:config` and the server's tests fail when the two
+differ, so a variable cannot be added without a line here.
+
+<!-- config-table:settings:start (written by apps/server/src/cli/config-table.ts; run `pnpm config:table` to change it) -->
 | Variable | Default | Meaning |
 | --- | --- | --- |
+| `NODE_ENV` | `development` | `development`, `production` or `test`. The image and the packaged app's instructions set `production` ([the packaged app](#the-packaged-app)); `test` also quietens the log. |
+| `OUTPOST_HOST` | `127.0.0.1` | The address the server listens on ([From source](#from-source)); in Docker `0.0.0.0`. Any address other devices can reach also needs `OUTPOST_LAN_ACCESS=true`, or the server stops at start, saying why. |
 | `OUTPOST_PORT` | `8080` | Port; with Compose, the host's. |
-| `OUTPOST_DOWNLOAD_HOSTS` | | Extra hosts catalogue downloads may use. |
+| `OUTPOST_HTTPS_PORT` | `8443` | Port of the HTTPS listener, which opens only once HTTPS is turned on in Settings ([HTTPS on your network](#https-on-your-network)). |
+| `OUTPOST_DATA_DIR` | `./data` | The database, attachments and other state Outpost owns ([From source](#from-source)); in Docker `/data`. Started with `pnpm start`, the default is `apps/server/data`. |
+| `OUTPOST_STORAGE_ROOTS` | `<data directory>/library` and where drives appear | Folders content may be kept in, comma separated ([From source](#from-source)); in Docker `/storage`. Storage locations can only be made inside one of them. |
+| `OUTPOST_STORAGE_PROBE_TIMEOUT_MS` | `5000` | How long a location may take to answer its check before it is marked not answering. |
+| `OUTPOST_LAN_ACCESS` | `false` | Share Outpost with everyone on your network ([LAN access](#letting-other-devices-use-it-lan-access)). |
+| `OUTPOST_IN_CONTAINER` | `false` | Tells the server it is in a container. The image sets `true`. |
+| `OUTPOST_PUBLISHED_ADDRESS` |  | In a container, the host address the port is published on; non-loopback needs LAN access. `compose.yaml` sets it from `OUTPOST_BIND`. |
+| `OUTPOST_ALLOWED_HOSTS` |  | Extra names the server answers to, comma separated ([LAN access](#letting-other-devices-use-it-lan-access)). |
+| `OUTPOST_KIWIX_URL` |  | The address of a kiwix-serve you run yourself ([reference collections](#reference-collections-without-docker)). `compose.yaml` sets it. |
+| `OUTPOST_KIWIX_BIN` |  | Path to a kiwix-serve program for Outpost to start itself ([reference collections](#reference-collections-without-docker)). |
+| `OUTPOST_KIWIX_LIBRARY_PATH` | `<data directory>/kiwix/library.xml` | The library file kiwix-serve reads. The image sets `/kiwix/library.xml`. |
+| `OUTPOST_VALHALLA_URL` | `http://valhalla:8002` | The streets service's address, which must be this computer or its own network ([street routes](#street-routes)). `compose.yaml` sets it. With no `status.json` in the folder below, walking and cycling are not offered and nothing is asked of the service. |
+| `OUTPOST_VALHALLA_DIR` | `<data directory>/valhalla` | The folder the streets service shares with Outpost ([street routes](#street-routes)). `compose.yaml` sets it. |
+| `OUTPOST_CATALOG_DIR` | the shipped `catalog` | Folder with `manifests/` and `map-regions.json`. |
+| `OUTPOST_WEB_DIR` | the shipped web app | Folder the web app is served from. |
+| `OUTPOST_MAX_UPLOAD_MB` | `2048` | The largest upload, in megabytes; a proxy in front must allow as much ([reverse proxy](#behind-a-reverse-proxy)). |
 | `OUTPOST_ALLOW_PRIVATE_DOWNLOADS` | `false` | Let downloads reach private addresses, for a mirror at home. Link-local addresses are refused even so. |
+| `OUTPOST_SOLAR_TABLE_URL` | `https://services.swpc.noaa.gov/json/solar-cycle/predicted-solar-cycle.json` | Where a newer solar cycle table is fetched from, when a person asks ([hf-propagation.md](hf-propagation.md#where-the-sunspot-number-comes-from)). |
 | `OUTPOST_ALLOW_REMOTE_ERASE` | `false` | Let any device erase everything, restore or delete backups, keep fewer, set the backup passphrase (over `https`), install updates, and replace the HTTPS authority ([security.md](security.md#erasing-everything)). |
 | `OUTPOST_ALLOW_REMOTE_SETTINGS` | `false` | Let any device change Settings → Mesh radio, whether other programs may use Outpost's tools, and a model or embedding server address on this computer other than the usual ones ([ai.md](ai.md#which-addresses-are-contacted)). |
-| `OUTPOST_ALLOW_REMOTE_CLOCK`, `OUTPOST_METRICS` | `false` | See [device.md](device.md#the-servers-clock). |
-| `OUTPOST_FORGET_PIN`, `OUTPOST_NETWORK_SCAN_LOCAL_ONLY` | `false` | See [security.md](security.md#the-household-pin). |
-| `OUTPOST_ALLOW_REMOTE_MODEL_SERVER` | `false` | See [ai.md](ai.md). |
-| `OUTPOST_OLLAMA_ADDRESSES` | Ollama's two defaults | Where **Look for Ollama on this computer** looks, comma separated. These addresses may also be set as the model or embedding server from any device ([ai.md](ai.md#which-addresses-are-contacted)). |
-| `OUTPOST_VALHALLA_URL`, `OUTPOST_VALHALLA_DIR` | `http://valhalla:8002`; `<data directory>/valhalla` | The streets service's address, which must be this computer or its own network, and the folder it shares with Outpost ([street routes](#street-routes)). `compose.yaml` sets both. With no `status.json` in the folder, walking and cycling are not offered and nothing is asked of the service. |
-| `OUTPOST_LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
-| `OUTPOST_SUPERVISED` | `true` in Docker | Outpost may exit after a restore for its supervisor to restart it. With plain `docker run`, add `--restart unless-stopped` or set it `false`. |
+| `OUTPOST_FORGET_PIN` | `false` | Forget the household PIN as Outpost starts. See [security.md](security.md#the-household-pin). |
+| `OUTPOST_OWN_ADDRESS_IS_LOCAL` | `true` | Whether a connection from one of this computer's own network addresses counts as this computer. Set `false` where something on this computer forwards connections without a forwarding header ([reverse proxy](#behind-a-reverse-proxy)). |
+| `OUTPOST_METRICS` | `false` | Answer Prometheus at `/metrics`. See [device.md](device.md#the-servers-clock). |
+| `OUTPOST_ALLOW_REMOTE_CLOCK` | `false` | Let any device set the server's clock. See [device.md](device.md#the-servers-clock). |
+| `OUTPOST_UPDATE_URL` | `https://github.com/tyleruk2000/outpost/releases/latest/download` | Where **Check for a newer version** looks for `latest.json` and its signature ([development/releases.md](development/releases.md)). |
+| `OUTPOST_RELEASE_KEY` | the key built in | A minisign public key to check releases with, for someone who builds their own ([development/releases.md](development/releases.md)). |
+| `OUTPOST_ALLOW_REMOTE_MODEL_SERVER` | `false` | Let answers be written by a model server on the internet. See [ai.md](ai.md). |
+| `OUTPOST_OLLAMA_ADDRESSES` | Ollama's two defaults | Where **Look for Ollama on this computer** looks, comma separated. These addresses may also be set as the model or embedding server from any device ([ai.md](ai.md#which-addresses-are-contacted)). The test suites set it so that they never reach a real Ollama. |
+| `OUTPOST_DOWNLOAD_HOSTS` |  | Extra hosts catalogue downloads may use. |
+| `OUTPOST_PORTABLE` | `false` | Running from a portable drive: set by the drive's launchers ([portable.md](portable.md)). |
+| `OUTPOST_SUPERVISED` | `false`; `true` in Docker | Outpost may exit after a restore for its supervisor to restart it. With plain `docker run`, add `--restart unless-stopped` or set it `false`. |
+| `OUTPOST_OPEN_BROWSER` | `false` | Open the browser at Outpost once it is ready: set by a portable drive's launchers. |
+| `OUTPOST_APP_DIR` | the running app | Packaged app copied onto portable drives. |
+| `OUTPOST_NODE_DIST_URL` | nodejs.org | A mirror to fetch Node for portable drives from ([portable.md](portable.md)). |
+| `OUTPOST_KIWIX_DIST_URL` | download.kiwix.org | A mirror to fetch kiwix-serve for portable drives from ([portable.md](portable.md)). |
+| `OUTPOST_IEEE_OUI_URL` | the IEEE's address | Where the registry of hardware makers is fetched from, for a mirror ([tools-qr-and-network.md](tools-qr-and-network.md)). |
+| `OUTPOST_NETWORK_SCAN_LOCAL_ONLY` | `false` | Only the computer Outpost runs on may start a scan of the network. See [security.md](security.md#the-household-pin). |
+| `OUTPOST_HOST_NETWORK` | off | In a container with host networking, offer a scan of the network ([tools-qr-and-network.md](tools-qr-and-network.md)). |
+| `OUTPOST_LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. On a portable drive the default is `warn`. |
+<!-- config-table:settings:end -->
 
-`OUTPOST_SOLAR_TABLE_URL` is in
-[hf-propagation.md](hf-propagation.md#where-the-sunspot-number-comes-from) and the runtime
-mirrors in [portable.md](portable.md). Paths, tuning, and those set by the image or the
-launchers are in [development/storage-and-https.md](development/storage-and-https.md).
+### Stand-ins for the test suites
+
+Leave these unset. Each points something Outpost would fetch from a publisher at a local
+server or file of the tests' own, so that the suites never reach the internet or probe a
+real network. They are not configuration, and are listed so that every name the server
+reads is accounted for.
+
+<!-- config-table:stand-ins:start (written by apps/server/src/cli/config-table.ts; run `pnpm config:table` to change it) -->
+| Variable | Stands in for |
+| --- | --- |
+| `OUTPOST_P533_MAPS_MANIFEST` | JSON of map files for the second HF model (shape of `maps` in `modules/propagation/p533/manifest.json`), in place of the ITU's. |
+| `OUTPOST_P533_BUILD_MANIFEST` | JSON replacing what **Build the P.533 engine** fetches (`BuildManifest` in `modules/propagation/p533/build.ts`). |
+| `OUTPOST_VOACAP_DATA_MANIFEST` | JSON in the shape of `engines/voacap/coefficients.json`, for the end-to-end suite's file server. |
+| `OUTPOST_IMAGERY_STAC_URL` | Satellite imagery: the search address, in place of the publisher's catalogue. |
+| `OUTPOST_IMAGERY_SENTINEL_HOST` | Satellite imagery: the host Sentinel-2 pictures may be fetched from. |
+| `OUTPOST_IMAGERY_WORLD_URL` | Satellite imagery: one small picture of the world, offered in place of NASA's. |
+| `OUTPOST_IMAGERY_WORLD_BYTES` | Satellite imagery: the size of that picture, in bytes. |
+| `OUTPOST_IMAGERY_LINZ_BASE` | Aerial photographs: the address in place of New Zealand's (LINZ). |
+| `OUTPOST_IMAGERY_NAIP_SEARCH_URL` | Aerial photographs: the search address in place of the United States' (NAIP). |
+| `OUTPOST_IMAGERY_NAIP_TOKEN_URL` | Aerial photographs: where a token for NAIP's files is asked for. |
+| `OUTPOST_IMAGERY_NAIP_HOST` | Aerial photographs: the host NAIP's files may be fetched from. |
+| `OUTPOST_NETWORK_STAND_IN` | A file describing a made-up machine and its network, used in place of this one by **Devices on this network**. Nothing is sent. |
+| `OUTPOST_WEATHER_STAND_IN` | One local server answering for every weather publisher, at `/<source id>/<path>`. |
+| `OUTPOST_SATELLITES_STAND_IN` | One local server in place of CelesTrak and SatNOGS DB, at `/celestrak/<path>` and `/satnogs/<path>`. |
+| `OUTPOST_FLOOD_ZONES_URL` | A local server in place of the Environment Agency's flood zones service. |
+| `OUTPOST_FSA_URL` | A local server in place of the Food Standards Agency's API. |
+| `OUTPOST_GEOFABRIK_URL` | A local server in place of download.geofabrik.de, serving its index and extracts. |
+| `OUTPOST_GEONAMES_URL` | A local server in place of GeoNames' dumps. |
+| `OUTPOST_OURAIRPORTS_URL` | A local folder in place of OurAirports' data repository, holding `airports.csv` and `airport-frequencies.csv`. |
+| `OUTPOST_OS_DOWNLOADS_URL` | A local server in place of Ordnance Survey's Downloads API. |
+<!-- config-table:stand-ins:end -->
 
 ### Read by `compose.yaml` only
 

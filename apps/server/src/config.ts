@@ -28,7 +28,11 @@ const list = z
       .filter(Boolean),
   );
 
-const envSchema = z.object({
+/**
+ * The configuration people set: every variable here is supported, and each has a line in the
+ * table in docs/deployment.md (test/config-table.test.ts fails for one that has none).
+ */
+export const settingsSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   OUTPOST_HOST: z.string().default("127.0.0.1"),
   OUTPOST_PORT: z.coerce.number().int().min(1).max(65535).default(8080),
@@ -52,9 +56,6 @@ const envSchema = z.object({
   OUTPOST_MAX_UPLOAD_MB: z.coerce.number().int().min(1).default(2048),
   OUTPOST_ALLOW_PRIVATE_DOWNLOADS: bool(false),
   OUTPOST_SOLAR_TABLE_URL: z.string().url().default("https://services.swpc.noaa.gov/json/solar-cycle/predicted-solar-cycle.json"),
-  OUTPOST_P533_MAPS_MANIFEST: z.string().optional(),
-  OUTPOST_P533_BUILD_MANIFEST: z.string().optional(),
-  OUTPOST_VOACAP_DATA_MANIFEST: z.string().optional(),
   OUTPOST_ALLOW_REMOTE_ERASE: bool(false),
   OUTPOST_ALLOW_REMOTE_SETTINGS: bool(false),
   // Forgets the household PIN as Outpost starts, for a household that has forgotten it (docs/security.md).
@@ -78,6 +79,29 @@ const envSchema = z.object({
   OUTPOST_APP_DIR: z.string().optional(),
   OUTPOST_NODE_DIST_URL: z.string().optional(),
   OUTPOST_KIWIX_DIST_URL: z.string().optional(),
+  // Devices on this network: where the IEEE's registry of hardware-address prefixes is fetched from, for a mirror (docs/tools-qr-and-network.md).
+  OUTPOST_IEEE_OUI_URL: z.string().url().optional(),
+  // Devices on this network: only the computer Outpost runs on may start a scan (docs/security.md). Off by default.
+  OUTPOST_NETWORK_SCAN_LOCAL_ONLY: bool(false),
+  // Set in a container run with host networking, which then sees the computer's own network.
+  OUTPOST_HOST_NETWORK: z.string().optional(),
+  OUTPOST_LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
+});
+
+/**
+ * Stand-ins for the test suites, kept apart from the configuration above. Each points a request
+ * that would leave this computer at a local server or a file of the tests' own, so that no test
+ * reaches the internet or probes a real network. Nobody running Outpost sets one: they are
+ * listed, marked as such, under "Stand-ins for the test suites" in docs/deployment.md.
+ *
+ * They are read by every start, a packaged one included (the end-to-end suite runs the packaged
+ * app in production mode against them), exactly as before they were moved here.
+ */
+export const standInSchema = z.object({
+  // For tests: lists of files to fetch in place of the built-in ones, for the HF engines (docs/development/storage-and-https.md).
+  OUTPOST_P533_MAPS_MANIFEST: z.string().optional(),
+  OUTPOST_P533_BUILD_MANIFEST: z.string().optional(),
+  OUTPOST_VOACAP_DATA_MANIFEST: z.string().optional(),
   // Satellite imagery's publishers, replaced by a local stand-in in tests (docs/maps.md).
   OUTPOST_IMAGERY_STAC_URL: z.string().url().optional(),
   OUTPOST_IMAGERY_SENTINEL_HOST: z.string().optional(),
@@ -87,14 +111,8 @@ const envSchema = z.object({
   OUTPOST_IMAGERY_NAIP_SEARCH_URL: z.string().url().optional(),
   OUTPOST_IMAGERY_NAIP_TOKEN_URL: z.string().url().optional(),
   OUTPOST_IMAGERY_NAIP_HOST: z.string().optional(),
-  // Devices on this network: a made-up machine in place of this one, and a stand-in for the IEEE's registry (docs/tools-qr-and-network.md).
+  // Devices on this network: a file describing a made-up machine and its network, used in place of this one (docs/development/tools.md).
   OUTPOST_NETWORK_STAND_IN: z.string().optional(),
-  OUTPOST_IEEE_OUI_URL: z.string().url().optional(),
-  // Devices on this network: only the computer Outpost runs on may start a scan (docs/security.md). Off by default.
-  OUTPOST_NETWORK_SCAN_LOCAL_ONLY: bool(false),
-  // Set in a container run with host networking, which then sees the computer's own network.
-  OUTPOST_HOST_NETWORK: z.string().optional(),
-  OUTPOST_LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).optional(),
   // For tests: one local server that stands in for every weather publisher (modules/weather/sources.ts).
   OUTPOST_WEATHER_STAND_IN: z.string().url().optional(),
   // For tests: one local server in place of CelesTrak and SatNOGS DB (modules/satellites), at /celestrak/... and /satnogs/...
@@ -111,6 +129,9 @@ const envSchema = z.object({
   // For tests: a local server in place of Ordnance Survey's Downloads API (modules/maps/os-names/source.ts).
   OUTPOST_OS_DOWNLOADS_URL: z.string().url().optional(),
 });
+
+/** Everything read from the environment: the configuration and the tests' stand-ins. */
+export const envSchema = z.object({ ...settingsSchema.shape, ...standInSchema.shape });
 
 export interface Config {
   env: "development" | "production" | "test";

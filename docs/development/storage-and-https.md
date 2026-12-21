@@ -132,30 +132,21 @@ computer that set the passphrase.
 
 ## Paths, tuning, and variables set for the server
 
-Read by the server; the guide ([deployment.md](../deployment.md#environment-variables))
-has the ones people set. Image values in brackets.
+Every variable the server reads, with its default, is in the guide's table
+([deployment.md](../deployment.md#read-by-the-server)), which is written from the schema
+in `apps/server/src/config.ts` and checked against it (`pnpm check:config`; change the
+words in `apps/server/src/cli/config-table.ts`, then `pnpm config:table`). What the image
+sets in place of a default: `OUTPOST_IN_CONTAINER=true`,
+`OUTPOST_KIWIX_LIBRARY_PATH=/kiwix/library.xml`, and `OUTPOST_PUBLISHED_ADDRESS` from
+`OUTPOST_BIND` (by `compose.yaml`). One more is not Outpost's own:
 
 | Variable | Default | Use |
 | --- | --- | --- |
-| `OUTPOST_STORAGE_PROBE_TIMEOUT_MS` | `5000` | How long a location may take to answer its check before it is marked not answering. |
 | `UV_THREADPOOL_SIZE` | `16` | Threads for file work, so a share that stops answering does not hold up the rest. |
-| `OUTPOST_PUBLISHED_ADDRESS` | (from `OUTPOST_BIND`) | The host address the port is published on; non-loopback needs LAN access. |
-| `OUTPOST_IN_CONTAINER` | `false` (`true`) | Tells the server it is in a container. |
-| `OUTPOST_KIWIX_LIBRARY_PATH` | `<data>/kiwix/library.xml` (`/kiwix/library.xml`) | The library file kiwix-serve reads. |
-| `OUTPOST_CATALOG_DIR` | the shipped `catalog` | Folder with `manifests/` and `map-regions.json`. |
-| `OUTPOST_WEB_DIR` | the shipped web app | Folder the web app is served from. |
-| `OUTPOST_OLLAMA_ADDRESSES` | Ollama's two defaults | Where **Look for Ollama on this computer** looks, comma separated. |
-| `OUTPOST_PORTABLE`, `OUTPOST_OPEN_BROWSER` | | Set by a portable drive's launchers. |
-| `OUTPOST_APP_DIR` | the running app | Packaged app copied onto portable drives. |
 
 ## Variables for the test suites only
 
-Leave these unset.
-
-| Variable | Use |
-| --- | --- |
-| `OUTPOST_P533_BUILD_MANIFEST` | JSON replacing what **Build the P.533 engine** fetches (`BuildManifest` in `modules/propagation/p533/build.ts`). |
-| `OUTPOST_P533_MAPS_MANIFEST` | JSON of map files for the second HF model (shape of `maps` in `modules/propagation/p533/manifest.json`). |
-| `OUTPOST_VOACAP_DATA_MANIFEST` | JSON in the shape of `engines/voacap/coefficients.json`, for the end-to-end suite's file server. |
-
-The suites also set `OUTPOST_OLLAMA_ADDRESSES` so they never reach a real Ollama.
+Leave these unset. They are in the schema apart from the configuration (`standInSchema`),
+and the guide lists each under
+[Stand-ins for the test suites](../deployment.md#stand-ins-for-the-test-suites). The
+suites also set `OUTPOST_OLLAMA_ADDRESSES` so they never reach a real Ollama.

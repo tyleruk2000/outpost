@@ -20,6 +20,8 @@
     "catalog:validate": "node apps/server/src/cli/validate-catalog.ts",
     "catalog:import-logbook73": "node apps/server/src/cli/import-logbook73.ts",
     "setup:dev": "node scripts/setup-dev.mjs",
+    "config:table": "node apps/server/src/cli/config-table.ts --write",
+    "check:config": "node apps/server/src/cli/config-table.ts",
     "doctor": "node apps/server/src/cli/doctor.ts",
     "check:links": "node scripts/check-readme-links.mjs README.md CONTRIBUTING.md CHANGELOG.md CHANGELOG-in-full.md SECURITY.md AGENTS.md docs/*.md docs/development/*.md docs/audit/*.md",
     "check:pi": "bash deploy/pi/test/scripts.sh",
