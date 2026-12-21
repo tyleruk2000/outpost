@@ -7,20 +7,11 @@
  * phase needs. Moonrise and moonset are a harder sum (the moon's distance and the place
  * both matter) and are not attempted here.
  */
+import type { MoonPhaseName } from "@outpost/shared/sky";
 import { julianCenturies } from "./sun";
 
 const DEG = Math.PI / 180;
 const sin = (degrees: number) => Math.sin(degrees * DEG);
-
-export type MoonPhaseName =
-  | "New moon"
-  | "Waxing crescent"
-  | "First quarter"
-  | "Waxing gibbous"
-  | "Full moon"
-  | "Waning gibbous"
-  | "Last quarter"
-  | "Waning crescent";
 
 export interface MoonPhase {
   /** The part of the face that is lit, 0 to 1. */
