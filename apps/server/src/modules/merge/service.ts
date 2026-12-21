@@ -34,7 +34,8 @@ import { DRIVE_RUNNING_MESSAGE, driveRunning } from "../../core/instance-lock.ts
 import { PermanentJobError, StoppedWithResult } from "../../core/jobs.ts";
 import { driveMergeActions, driveMerges } from "../../db/schema.ts";
 import { countAlongside } from "./alongside.ts";
-import { applyMerge, driveIsThere, type MergeRow, undoMerge } from "./apply.ts";
+import { applyMerge, undoMerge } from "./apply.ts";
+import { driveIsThere, type MergeRow } from "./apply-run.ts";
 import { diffLibraries, type MemoryEntry, toAnalysis } from "./diff.ts";
 import { fileInside, inspectDrive, openStaged, sourceFolderOf, stageDatabase } from "./drive.ts";
 import { hasColumn, LIMITS, readBaseline, readSnapshot, TooManyRows } from "./fingerprint.ts";

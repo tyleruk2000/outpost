@@ -14,8 +14,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import type { MergeAnalysis, MergeChoice, MergeItem, NoteNodeJson } from "@outpost/shared";
-import { asMarkerIcon, MARKER_COLORS, type MarkerColor } from "@outpost/shared";
+import type { MergeItem, NoteNodeJson } from "@outpost/shared";
+import { asMarkerIcon } from "@outpost/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
@@ -23,11 +23,23 @@ import { AppError, badRequest, messageOf } from "../../core/errors.ts";
 import { assertMayOpen, placeWithoutReplacing, safeFileName } from "../../core/fs-safe.ts";
 import { sha256File } from "../../core/hashing.ts";
 import { newId } from "../../core/ids.ts";
-import { dateInWords } from "../../core/locale.ts";
-import { driveMergeActions, type driveMerges } from "../../db/schema.ts";
+import { driveMergeActions } from "../../db/schema.ts";
 import { buildGpx, splitCollection, type TrackCollection, type TrackFeature } from "../maps/gpx.ts";
 import { alongsideOptions, bringAlongside } from "./alongside.ts";
-import { GONE, type MemoryEntry } from "./diff.ts";
+import {
+  type ApplyInput,
+  asColor,
+  CHANGED_SINCE,
+  DriveGone,
+  dateWords,
+  driveIsThere,
+  type MergeRow,
+  mergeRun,
+  type NewAction,
+  PREFIX,
+  safeTags,
+} from "./apply-run.ts";
+import { GONE } from "./diff.ts";
 import { fileInside, openStaged } from "./drive.ts";
 import {
   currentDocumentHash,
@@ -40,52 +52,13 @@ import {
   type PlaceState,
   readBaseline,
   readSnapshot,
-  tagKey,
 } from "./fingerprint.ts";
 
-export type MergeRow = typeof driveMerges.$inferSelect;
+export { safeTags };
 
-/** The drive went away while it was being read. Nothing more is attempted: half a page's pictures is not a page. */
-export class DriveGone extends AppError {
-  constructor() {
-    super(
-      "storage_unavailable",
-      "The drive was disconnected before everything had been brought back. Plug it in and look at it again; what is already here is not brought back twice.",
-    );
-  }
-}
-
-/** True while the drive's folder is still where it was. */
-export const driveIsThere = (merge: Pick<MergeRow, "drivePath">): boolean =>
-  fs.existsSync(path.join(merge.drivePath, "outpost-portable.json"));
 type ActionRow = typeof driveMergeActions.$inferSelect;
-type NewAction = Omit<typeof driveMergeActions.$inferInsert, "mergeId" | "seq" | "createdAt">;
 
-const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
-const PREFIX = { note: "/notes/", document: "/library/documents/", attachment: "/api/attachments/" } as const;
 const SUPPORTED_COLLECTIONS = ["zim", "map", "terrain"] as const;
-
-const dateWords = (time: number) => dateInWords(time);
-
-/** Tags the notes and documents services will accept: theirs refuse a whole save for one bad tag. */
-export function safeTags(tags: readonly string[]): string[] {
-  const seen = new Set<string>();
-  const kept: string[] = [];
-  for (const raw of tags) {
-    const name = raw
-      .normalize("NFC")
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are exactly what is being removed
-      .replace(/[\u0000-\u001f\u007f]/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (!name || name.includes(",") || name.length > 50 || seen.has(tagKey(name)) || kept.length >= 50) continue;
-    seen.add(tagKey(name));
-    kept.push(name);
-  }
-  return kept;
-}
-
-const asColor = (value: string): MarkerColor => ((MARKER_COLORS as readonly string[]).includes(value) ? (value as MarkerColor) : "teal");
 
 // ── A track's geometry, cleaned ─────────────────────────────────────────────
 
@@ -177,25 +150,12 @@ const collectionMeta = z.object({
 
 // ── Applying ────────────────────────────────────────────────────────────────
 
-export interface ApplyInput {
-  merge: MergeRow;
-  analysis: MergeAnalysis;
-  choices: Record<string, MergeChoice>;
-  stagedFile: string;
-  homeMigrations: number;
-  memory: Map<string, MemoryEntry>;
-  signal: AbortSignal;
-  progress: (update: { current: number; total: number; message: string }) => void;
-}
-
 export async function applyMerge(ctx: AppContext, input: ApplyInput): Promise<void> {
-  const { db, sqlite } = ctx;
+  const { sqlite } = ctx;
   const { notes, documents, maps, collections, storage } = ctx.services;
-  const { merge, analysis, memory, signal } = input;
+  const { merge, analysis, signal } = input;
   const annotations = maps.annotations;
 
-  const libraryRoot = path.join(merge.drivePath, "library");
-  const attachmentsRoot = path.join(merge.drivePath, merge.sourceFolder, "attachments");
   const from = `from drive ${merge.driveLabel}, ${dateWords(Date.now())}`;
 
   const staged = openStaged(input.stagedFile, input.homeMigrations, analysis.driveAppVersion);
@@ -203,108 +163,23 @@ export async function applyMerge(ctx: AppContext, input: ApplyInput): Promise<vo
     const drive = await readSnapshot(staged.db, signal);
     const baseline = analysis.baseline === "recorded" ? readBaseline(staged.db) : null;
 
-    // ── The record ──
-    const earlier = db.select().from(driveMergeActions).where(eq(driveMergeActions.mergeId, merge.id)).all();
-    const done = new Set(earlier.map((action) => action.itemKey).filter((key): key is string => key !== null));
-    let seq = earlier.reduce((max, action) => Math.max(max, action.seq), 0) + 1;
-    const record = (action: NewAction): void => {
-      db.insert(driveMergeActions)
-        .values({ ...action, mergeId: merge.id, seq, createdAt: Date.now() })
-        .run();
-      seq += 1;
-    };
-    /** A change and its line in the record, together or not at all. */
-    const together = <T>(work: () => T): T => sqlite.transaction(work).immediate();
-
-    const choiceOf = (item: MergeItem): MergeChoice => {
-      if (item.blocked) return "skip";
-      const chosen = input.choices[item.key];
-      return chosen && item.choices.includes(chosen) ? chosen : item.defaultChoice;
-    };
-
-    // ── Where the drive's things are at home ──
-    const allocated = new Map<string, string>();
-    const documentIds = new Map<string, string>();
-    const attachmentIds = new Map<string, string | null>();
-
-    const homePage = (id: string) =>
-      sqlite
-        .prepare(
-          "SELECT id, parent_id AS parentId, trashed_at AS trashedAt, is_template AS isTemplate, created_at AS createdAt FROM notes WHERE id = ?",
-        )
-        .get(id) as { id: string; parentId: string | null; trashedAt: number | null; isTemplate: number; createdAt: number } | undefined;
-    const usablePage = (id: string | null): boolean => {
-      const row = id ? homePage(id) : undefined;
-      return row !== undefined && row.trashedAt === null;
-    };
-
-    function resolvePage(driveId: string): string | null {
-      const fresh = allocated.get(driveId);
-      if (fresh) return fresh;
-      const remembered = memory.get(`page:${driveId}`);
-      if (remembered?.homeItemId && remembered.driveHash !== GONE) return remembered.homeItemId;
-      const row = homePage(driveId);
-      if (!row) return null;
-      if (baseline?.pages.has(driveId)) return driveId;
-      return analysis.baseline !== "recorded" && drive.pages.get(driveId)?.createdAt === row.createdAt ? driveId : null;
-    }
-
-    function resolveDocument(driveId: string): string | null {
-      const fresh = documentIds.get(driveId);
-      if (fresh) return fresh;
-      const remembered = memory.get(`document:${driveId}`);
-      if (remembered?.homeItemId && remembered.driveHash !== GONE) return remembered.homeItemId;
-      const theirs = drive.documents.get(driveId);
-      const row = sqlite.prepare("SELECT created_at AS createdAt FROM documents WHERE id = ?").get(driveId) as
-        | { createdAt: number }
-        | undefined;
-      if (row && (baseline?.documents.has(driveId) || (analysis.baseline !== "recorded" && theirs?.createdAt === row.createdAt)))
-        return driveId;
-      if (!theirs) return null;
-      const same = sqlite.prepare("SELECT id FROM documents WHERE sha256 = ? ORDER BY created_at LIMIT 1").get(theirs.sha256) as
-        | { id: string }
-        | undefined;
-      return same?.id ?? null;
-    }
-
-    /** The attachment at home that holds the same bytes, copying it from the drive when there is none. */
-    async function ensureAttachment(driveId: string): Promise<string | null> {
-      if (attachmentIds.has(driveId)) return attachmentIds.get(driveId)!;
-      const found = await (async (): Promise<string | null> => {
-        const theirs = drive.attachments.get(driveId);
-        if (!theirs) return null;
-        const sameId = sqlite.prepare("SELECT sha256 FROM attachments WHERE id = ?").get(driveId) as { sha256: string } | undefined;
-        if (sameId?.sha256 === theirs.sha256) return driveId;
-        const sameBytes = sqlite.prepare("SELECT id FROM attachments WHERE sha256 = ? LIMIT 1").get(theirs.sha256) as
-          | { id: string }
-          | undefined;
-        if (sameBytes) return sameBytes.id;
-        const source = await fileInside(attachmentsRoot, theirs.relPath);
-        if (!source || source.size > MAX_ATTACHMENT_BYTES) return null;
-        if ((await sha256File(source.file, { signal })) !== theirs.sha256) return null;
-        try {
-          const saved = await notes.createAttachmentFromFile({ sourcePath: source.file, filename: theirs.filename });
-          if (saved.sha256 !== theirs.sha256) {
-            await notes.deleteAttachment(saved.id).catch(() => undefined);
-            return null;
-          }
-          record({
-            kind: "attachment",
-            outcome: "added",
-            title: saved.filename,
-            message: "Copied from the drive and checked against its checksum.",
-            driveItemId: driveId,
-            homeItemId: saved.id,
-          });
-          return saved.id;
-        } catch (error) {
-          if (error instanceof AppError) return null;
-          throw error;
-        }
-      })();
-      attachmentIds.set(driveId, found);
-      return found;
-    }
+    const run = mergeRun(ctx, input, { staged, drive, baseline, from });
+    const {
+      libraryRoot,
+      done,
+      record,
+      together,
+      choiceOf,
+      allocated,
+      documentIds,
+      attachmentIds,
+      homePage,
+      usablePage,
+      resolvePage,
+      resolveDocument,
+      ensureAttachment,
+      keep,
+    } = run;
 
     /** A page's content from the drive, sanitised, with everything it points at pointing at home's copies. */
     async function contentOf(driveId: string): Promise<{ doc: unknown; missing: number }> {
@@ -373,10 +248,6 @@ export async function applyMerge(ctx: AppContext, input: ApplyInput): Promise<vo
       if (!page || page.hash === null) throw badRequest("This page could not be read from the drive.");
       return page;
     };
-
-    /** Home must still be what the preview showed. If it is not, nothing is overwritten. */
-    const CHANGED_SINCE =
-      "It changed at home after the preview was made, so it was left alone. Look at the drive again to see it as it is now.";
 
     // ── Pages ──
 
@@ -469,33 +340,6 @@ export async function applyMerge(ctx: AppContext, input: ApplyInput): Promise<vo
           },
         });
       });
-    }
-
-    function keep(item: MergeItem, kind: NewAction["kind"], message: string, gone = false): void {
-      record({
-        itemKey: item.key,
-        kind,
-        outcome: "kept",
-        title: item.title,
-        message,
-        driveItemId: item.driveItemId,
-        homeItemId: item.homeItemId,
-        driveHash: gone ? GONE : item.driveHash,
-        // Null: the two sides are known to differ, so the next change on the drive is a conflict again.
-        homeHash: null,
-      });
-      if (gone) {
-        for (const member of item.members ?? []) {
-          record({
-            kind,
-            outcome: "kept",
-            title: item.title,
-            message: "Kept with the page above it.",
-            driveItemId: member,
-            driveHash: GONE,
-          });
-        }
-      }
     }
 
     function movePage(item: MergeItem): void {
