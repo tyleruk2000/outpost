@@ -138,6 +138,7 @@ import { phoneTaskOf, pressMovesCross } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
 import { useContourLines } from "./use-contour-lines";
 import { useMapPadding } from "./use-map-padding";
+import { type PlaceMove, useMovePlace } from "./use-move-place";
 
 /** "Print or save as PDF", fetched when it is first asked for. */
 const PrintTool = lazy(() => import("./print/print-tool"));
@@ -155,13 +156,6 @@ const isPanelState = (value: unknown): value is PanelState =>
   typeof (value as PanelState).open === "boolean" &&
   ([...PANEL_TABS, "maps"] as readonly unknown[]).includes((value as PanelState).tab);
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
-
-/** A saved place being moved on the map without being opened: where its pin is now. Nothing is kept until it is saved. */
-interface PlaceMove {
-  id: string;
-  lat: number;
-  lon: number;
-}
 
 /** A found position that has not been saved. */
 interface Pin {
@@ -253,8 +247,6 @@ export default function MapsPage() {
   const [sightStart, setSightStart] = useState<SightStart | null>(null);
   const [draft, setDraft] = useState<PlaceDraft | null>(null);
   const [moving, setMoving] = useState<PlaceMove | null>(null);
-  /** What had the keyboard when a move began from the list, to give it back when the move ends. */
-  const moveReturnFocus = useRef<HTMLElement | null>(null);
   const [pin, setPin] = useState<Pin | null>(null);
   const [trackId, setTrackId] = useState<string | null>(null);
   /** "Find a route" is open in the Routes tab; `routePreview` is the route it is showing on the map, if any. */
@@ -736,86 +728,20 @@ export default function MapsPage() {
 
   // ── Moving a saved place without opening it ──
 
-  /**
-   * Turns a saved place into a pin that can be dragged or stepped with the arrow keys.
-   * It starts from a press held on the place, from the map's menu, or from the list.
-   */
-  const startMove = useCallback(
-    (marker: MarkerDto, from: "map" | "list") =>
-      leave(() => {
-        moveReturnFocus.current = from === "list" && document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        setContextMenu(null);
-        setPin(null);
-        setDraft(null);
-        setMoving({ id: marker.id, lat: marker.lat, lon: marker.lon });
-        if (from === "list") {
-          // The list may be covering the place, or the place may be somewhere else entirely.
-          setDetent("peek");
-          engine?.flyTo({ lat: marker.lat, lon: marker.lon });
-        }
-      }),
-    [engine, leave],
-  );
-
-  const endMove = useCallback(() => {
-    const pinHadKeyboard = document.activeElement?.classList.contains("outpost-pin") ?? false;
-    const back = moveReturnFocus.current;
-    moveReturnFocus.current = null;
-    setMoving(null);
-    // The pin is about to go; the keyboard goes back to where the move began, or to the map.
-    if (back?.isConnected) back.focus();
-    else if (pinHadKeyboard) engine?.focus();
-  }, [engine]);
-
-  /**
-   * Cancel the move (the close button, Escape). Nothing moved: put away at once. On a phone, moved with the cross: the
-   * place's form opens with the move in it, not saved, where "Undo move" puts it back, so nothing done is lost unasked.
-   */
-  const cancelMove = () => {
-    if (isDesktop || !moving || !movingMarker || haversineMeters(movingMarker.lat, movingMarker.lon, moving.lat, moving.lon) < 1)
-      return endMove();
-    setDraft({ ...draftOf(movingMarker), lat: moving.lat, lon: moving.lon });
-    setMoving(null);
-    toast(`The move of “${movingMarker.name}” is in its form, not saved. Undo move there puts it back.`);
-  };
-  const latestCancelMove = useRef(cancelMove);
-  latestCancelMove.current = cancelMove;
-
-  const saveMove = () => {
-    if (!moving || !movingMarker || saveMarker.isPending) return;
-    const { id, name } = movingMarker;
-    const from = { lat: movingMarker.lat, lon: movingMarker.lon };
-    const meters = haversineMeters(from.lat, from.lon, moving.lat, moving.lon);
-    if (meters < 1) return;
-    // The same request that "Save changes" on an opened place makes, with only the position in it.
-    saveMarker.mutate(
-      { id, lat: moving.lat, lon: moving.lon },
-      {
-        onSuccess: () => {
-          endMove();
-          toast.success(`Moved “${name}” ${formatDistance(meters)}.`, {
-            action: {
-              label: "Undo",
-              onClick: () => saveMarker.mutate({ id, ...from }, { onSuccess: () => toast.success(`“${name}” is back where it was.`) }),
-            },
-          });
-        },
-      },
-    );
-  };
-
-  // The pin exists once the effect above has run; give it the keyboard so the arrow keys work at once.
-  const movingId = moving?.id;
-  const movingReady = Boolean(movingMarker);
-  useEffect(() => {
-    if (engine && movingId && movingReady) engine.focusPin();
-  }, [engine, movingId, movingReady]);
-
-  // A place deleted from somewhere else while it was being moved has nothing left to move; one being changed, or a route
-  // being reshaped, is kept as a new one (task/removed-elsewhere.ts).
-  useEffect(() => {
-    if (moving && markers.data && !movingMarker) setMoving(null);
-  }, [moving, markers.data, movingMarker]);
+  const { startMove, endMove, cancelMove, cancelMoveNow, saveMove } = useMovePlace({
+    engine,
+    isDesktop,
+    leave,
+    moving,
+    setMoving,
+    movingMarker,
+    markers: markers.data,
+    saveMarker,
+    setContextMenu,
+    setPin,
+    setDraft,
+    setDetent,
+  });
   const deletingHere = deleteMarker.isIdle || deleteMarker.isError ? undefined : deleteMarker.variables;
   useRemovedElsewhere({ draft, setDraft, markers: markers.data, routeDraft, setRouteDraft, tracks: tracks.data, deletingHere });
 
@@ -933,7 +859,7 @@ export default function MapsPage() {
       if (event.key === "Escape") {
         if (moving) {
           event.preventDefault();
-          latestCancelMove.current();
+          cancelMoveNow();
           return;
         }
         if (tool === "browse") return;
@@ -974,7 +900,20 @@ export default function MapsPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [tool, moving, leaveTool, closeDrawing, stepRoute, addAtCentre, engine, startPlace, measure.add, latestDraft, setRouteDraft]);
+  }, [
+    tool,
+    moving,
+    cancelMoveNow,
+    leaveTool,
+    closeDrawing,
+    stepRoute,
+    addAtCentre,
+    engine,
+    startPlace,
+    measure.add,
+    latestDraft,
+    setRouteDraft,
+  ]);
 
   // The map's name says what Enter does at the centre with the tool in hand.
   useEffect(() => {
