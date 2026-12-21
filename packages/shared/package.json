@@ -6,6 +6,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./country-languages": "./src/country-languages.ts",
     "./games/allotment": "./src/games/allotment/index.ts",
     "./games/peg-solitaire": "./src/games/peg-solitaire/index.ts",
     "./games/steading": "./src/games/steading/index.ts",

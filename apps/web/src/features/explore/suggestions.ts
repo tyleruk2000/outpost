@@ -14,7 +14,6 @@ import {
   type CatalogEntryDto,
   type CatalogPack,
   countryAt,
-  countryLanguages,
   homePlaceOf,
   type MapOverview,
   type MapRegionPresetStatus,
@@ -23,6 +22,7 @@ import {
   nationalServiceOf,
   ownValue,
 } from "@outpost/shared";
+import { countryLanguages } from "@outpost/shared/country-languages";
 
 export interface Suggestion {
   id: string;

@@ -336,7 +336,7 @@ apps/web/src/
   styles/            design tokens, base, prose
   components/        shell and controls
   features/          one folder per screen
-packages/shared/     API types and pure helpers used by both sides
+packages/shared/     API types and pure helpers used by both sides; data only the browser shows is behind subpaths (@outpost/shared/sky)
 catalog/             catalogue manifests, schema, packs, map region presets, bundled sheets and books
 engines/             the HF propagation engine (WebAssembly), its data, the solar cycle table
 scripts/             app build, asset and model fetches, engine builds, generated docs

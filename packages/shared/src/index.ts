@@ -22,8 +22,6 @@ export * from "./compass.ts";
 export * from "./contacts.ts";
 // The country a point is in, from the Natural Earth boxes, on a line of its own.
 export * from "./country-at.ts";
-// The languages of each country, from GeoNames, for what Explore suggests: on a line of its own.
-export * from "./country-languages.ts";
 export * from "./database.ts";
 // The device Outpost runs on: its status and its clock, on a line of its own so that other additions merge cleanly.
 export * from "./device.ts";

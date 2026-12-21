@@ -3,7 +3,8 @@
  * encyclopedia in the country's languages, the UK's own sources in the UK only, and packs
  * for Home's country first.
  */
-import { type CatalogEntryDto, type CatalogPack, countryLanguages, type MapRegionPresetStatus } from "@outpost/shared";
+import type { CatalogEntryDto, CatalogPack, MapRegionPresetStatus } from "@outpost/shared";
+import { countryLanguages } from "@outpost/shared/country-languages";
 import { describe, expect, it } from "vitest";
 import { packsFor, suggestionsFor } from "./suggestions";
 
