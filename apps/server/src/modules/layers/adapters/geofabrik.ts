@@ -5,7 +5,7 @@
  * (pbf.ts). Geofabrik publishes an MD5 beside each file, which is fetched with the
  * estimate and checked before the file is read.
  *
- * Regions come from Geofabrik's own list (geofabrik-regions.ts), read on a press and kept.
+ * Regions come from Geofabrik's own list (core/geo/geofabrik-regions.ts), read on a press and kept.
  * One file serves every layer it is read for, so a household that fetches a state for its
  * shops can have its hospitals from the same download.
  *
@@ -20,14 +20,14 @@ import { databaseAllowance } from "@outpost/shared";
 import { AppError } from "../../../core/errors.ts";
 import { assertMayOpen } from "../../../core/fs-safe.ts";
 import { countryOf } from "../../../core/geo/countries.ts";
+import { resolveGeofabrikFile } from "../../../core/geo/geofabrik-file.ts";
+import { GEOFABRIK_BASE, INDEX_PATH, type RegionIndex } from "../../../core/geo/geofabrik-regions.ts";
 import { EXTRACT_LAYERS, OSM_LAYERS, type OsmLayer } from "../../../core/geo/osm-tags.ts";
 import { readPbf, wantedFor } from "../../../core/geo/pbf.ts";
 import { fetchText } from "../../../core/geo/small-requests.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { PROVIDERS } from "../providers.ts";
 import type { AdapterDeps, EstimatedItem, ReferenceAdapter } from "../types.ts";
-import { resolveGeofabrikFile } from "./geofabrik-file.ts";
-import { GEOFABRIK_BASE, INDEX_PATH, type RegionIndex } from "./geofabrik-regions.ts";
 import { addOsm } from "./osm-read.ts";
 
 const provider = PROVIDERS.find((entry) => entry.id === "osm-extract")!;

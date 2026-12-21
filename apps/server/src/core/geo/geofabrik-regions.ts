@@ -19,12 +19,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { ReferenceRegionDto, ReferenceRegionsResponse } from "@outpost/shared";
-import type { AppContext } from "../../../core/context.ts";
-import { countryOfPoint } from "../../../core/geo/borders.ts";
-import { COUNTRIES } from "../../../core/geo/countries.ts";
-import { foldName } from "../../../core/geo/fold-name.ts";
-import { fetchText } from "../../../core/geo/small-requests.ts";
-import type { HttpClient } from "../../../core/http.ts";
+import type { AppContext } from "../context.ts";
+import type { HttpClient } from "../http.ts";
+import { countryOfPoint } from "./borders.ts";
+import { COUNTRIES } from "./countries.ts";
+import { foldName } from "./fold-name.ts";
+import { fetchText } from "./small-requests.ts";
 
 export const GEOFABRIK_BASE = "https://download.geofabrik.de";
 export const INDEX_PATH = "index-v1-nogeom.json";

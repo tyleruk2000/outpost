@@ -120,7 +120,7 @@ export const standInSchema = z.object({
   // For tests: a local server in place of the Environment Agency's flood zones service (modules/layers/adapters/flood-zones.ts).
   OUTPOST_FLOOD_ZONES_URL: z.string().url().optional(),
   OUTPOST_FSA_URL: z.string().url().optional(),
-  // For tests: a local server in place of download.geofabrik.de, serving its index and extracts (modules/layers/adapters/geofabrik-regions.ts).
+  // For tests: a local server in place of download.geofabrik.de, serving its index and extracts (core/geo/geofabrik-regions.ts).
   OUTPOST_GEOFABRIK_URL: z.string().url().optional(),
   // For tests: a local server in place of GeoNames' dumps at download.geonames.org/export/dump/ (modules/maps/places.ts).
   OUTPOST_GEONAMES_URL: z.string().url().optional(),

@@ -20,6 +20,8 @@ import type { MapDataAddResponse } from "@outpost/shared";
 import { desc } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict } from "../../core/errors.ts";
+import { dateOfName, fileNameOf, type GeofabrikFile, resolveGeofabrikFile } from "../../core/geo/geofabrik-file.ts";
+import { createRegionIndex, type GeofabrikRegion } from "../../core/geo/geofabrik-regions.ts";
 import { OSM_LAYERS } from "../../core/geo/osm-tags.ts";
 import { blobs, readHeader } from "../../core/geo/pbf.ts";
 import type { HttpClient } from "../../core/http.ts";
@@ -28,8 +30,6 @@ import { PermanentJobError } from "../../core/jobs.ts";
 import { countryFiles as countryFilesTable } from "../../db/schema.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import type { DownloadRow, Installer } from "../downloads/types.ts";
-import { dateOfName, fileNameOf, type GeofabrikFile, resolveGeofabrikFile } from "../layers/adapters/geofabrik-file.ts";
-import { createRegionIndex, type GeofabrikRegion } from "../layers/adapters/geofabrik-regions.ts";
 import type { ReferenceMeta } from "../layers/types.ts";
 
 export const COUNTRY_FILE_READ_JOB = "maps.country-file.read";

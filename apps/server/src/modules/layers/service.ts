@@ -28,6 +28,7 @@ import {
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, notFound } from "../../core/errors.ts";
 import { COUNTRIES, countryOf } from "../../core/geo/countries.ts";
+import { countryAt, createRegionIndex, type RegionIndex, regionNamed } from "../../core/geo/geofabrik-regions.ts";
 import type { HttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
@@ -39,7 +40,6 @@ import { createBabsAdapter } from "./adapters/babs.ts";
 import { createFloodZonesAdapter } from "./adapters/flood-zones.ts";
 import { createFsaAdapter } from "./adapters/fsa.ts";
 import { createGeofabrikAdapter } from "./adapters/geofabrik.ts";
-import { countryAt, createRegionIndex, type RegionIndex, regionNamed } from "./adapters/geofabrik-regions.ts";
 import { provider as importProvider, readImport } from "./adapters/imports.ts";
 import { createNaturalEarthAdapter } from "./adapters/natural-earth.ts";
 import { createOurAirportsAdapter } from "./adapters/ourairports.ts";

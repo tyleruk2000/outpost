@@ -10,9 +10,9 @@
  * dated file and its `.md5` by a relative address) is used instead, checked against its
  * own MD5, and the download says which file it was.
  */
-import { AppError } from "../../../core/errors.ts";
-import { fetchText, headSize } from "../../../core/geo/small-requests.ts";
-import type { HttpClient } from "../../../core/http.ts";
+import { AppError } from "../errors.ts";
+import type { HttpClient } from "../http.ts";
+import { fetchText, headSize } from "./small-requests.ts";
 
 export interface GeofabrikFile {
   /** The dated address that will be downloaded. */

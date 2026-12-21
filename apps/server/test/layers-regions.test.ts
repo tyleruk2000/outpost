@@ -18,7 +18,7 @@ import type {
   ReferenceRegionsResponse,
 } from "@outpost/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { nameFromId, readRegions } from "../src/modules/layers/adapters/geofabrik-regions.ts";
+import { nameFromId, readRegions } from "../src/core/geo/geofabrik-regions.ts";
 import { waitFor } from "./fixtures/downloads/file-server.ts";
 import { COLUMBUS, createGeofabrikStandIn, INDIANAPOLIS } from "./fixtures/layers/geofabrik-stand-in.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
