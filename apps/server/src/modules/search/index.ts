@@ -1,4 +1,4 @@
-import type { ReferenceSearchEvent, SearchSuggestion as ReferenceSearchInstead } from "@outpost/shared";
+import type { ReferenceSearchEvent, SearchSuggestion as ReferenceSearchInstead, SearchResponse } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
@@ -34,7 +34,7 @@ const query = z.object({
 export async function registerSearch(app: FastifyInstance, ctx: AppContext): Promise<void> {
   ctx.services.search = createSearchService(ctx);
 
-  app.get("/api/search", async (request, reply) => {
+  app.get("/api/search", async (request, reply): Promise<SearchResponse> => {
     const params = query.parse(request.query);
     // The person typed again or left: nothing more of this search is wanted.
     const controller = new AbortController();

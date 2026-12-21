@@ -11,14 +11,14 @@
  *    plug in through `addSource`;
  *  - hybrid: every source's ranked list fused with reciprocal rank fusion.
  */
-import { REFERENCE_BESIDE_OWN } from "@outpost/shared";
+import { REFERENCE_BESIDE_OWN, type SearchCard, type SearchResponse, type SearchResult } from "@outpost/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
 import { chunks, searchEntities } from "../../db/schema.ts";
 import { emptyLog } from "../database/erase.ts";
 import { BUILT_IN_MODEL_ID } from "../semantic/built-in-model.ts";
-import { type AlsoIn, type CardSource, cardQuery, collapseSameTitles, firstCard, type SearchCard, waterCard } from "./cards.ts";
+import { type CardSource, cardQuery, collapseSameTitles, firstCard, waterCard } from "./cards.ts";
 import { type ChunkOptions, chunkSections, type Section } from "./chunker.ts";
 import { reciprocalRankFusion } from "./fusion.ts";
 import { adjusted, adjustFor, applied, type Intent, intentOf, plainIntent, saysWhatItIs } from "./intent.ts";
@@ -84,26 +84,8 @@ export interface ResultPassage {
   heading: string | null;
 }
 
-export interface SearchResult {
-  kind: string;
-  entityId: string;
-  title: string;
-  titleSegments: Segment[];
-  subtitle: string | null;
-  collection: string | null;
-  /** In-app route that opens the source, at the matching page when there is one. */
-  url: string;
-  tags: string[];
-  /** 0–1 on one scale for every source (score.ts): not relative to the best result. */
-  score: number;
-  /** Why it is here, in a few words ("All 3 words, side by side"). */
-  why?: string;
-  passages: ResultPassage[];
-  /** Which layers found this result. */
-  sources: string[];
-  /** Results further down with the same title (a collection, its document, its catalogue entry), shown under this one. */
-  alsoIn?: AlsoIn[];
-}
+/** One result, and the answer of `GET /api/search`: the shapes the web app reads (packages/shared/src/search.ts). */
+export type { SearchResponse, SearchResult };
 
 export interface SearchParams {
   q: string;
@@ -122,43 +104,6 @@ export interface SearchParams {
   /** Results by meaning alone even when no word of the query is in any passage (`SearchResponse.looseHeld`). */
   loose?: boolean;
   signal?: AbortSignal;
-}
-
-export interface SearchResponse {
-  query: string;
-  mode: "keyword" | "semantic" | "hybrid";
-  /** True when too few results had every word, and results holding most of them were added after those that do. */
-  relaxed: boolean;
-  /** How many items hold every word that matters. */
-  everyWord: number;
-  /** Words typed that only shape the question ("how", "to"), left out of matching and ranking. */
-  ignored: string[];
-  /** Other spellings and ways of saying the words typed that were searched as well ("tire" for "tyre"). */
-  alsoSearched: string[];
-  /** A word typed is in no passage, or almost none, and a near word is common: the query with it in place. */
-  didYouMean: Suggestion | null;
-  total: number;
-  results: SearchResult[];
-  /** Places and repeaters whose names match, kept out of the results list. */
-  places: SearchResult[];
-  /** The query looks like one of their names, a callsign or a frequency: show them first. */
-  placesFirst: boolean;
-  /** The one place in Outpost that is plainly the answer (cards.ts), on the first page only. Null when none is. */
-  card: SearchCard | null;
-  /**
-   * The current household's name, when there are several and the results hold what one
-   * household keeps (its plans, its supplies): those are that household's only.
-   */
-  householdShown: string | null;
-  facets: Record<string, number>;
-  /** Sources that could not answer, with a reason a person can read. */
-  warnings: Array<{ source: string; message: string }>;
-  /**
-   * Only when asked with `reference: "later"`: true when there are reference collections
-   * to search for this, so asking `searchReference` is worth it.
-   */
-  referenceToCome?: boolean;
-  tookMs: number;
 }
 
 /** One passage found for a question, with how it was found. See `searchPassages`. */

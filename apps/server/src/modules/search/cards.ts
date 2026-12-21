@@ -14,17 +14,9 @@
  * documents. The list keeps the first, best placed, and names the others under it
  * ("Also in …"), each still a link.
  */
+import type { SearchCard } from "@outpost/shared";
 import type { ParsedQuery } from "./query.ts";
 import { stem } from "./stem.ts";
-
-export interface SearchCard {
-  /** "tool": a screen of Outpost; "plan": one of the household's emergency plans; "place": a place on the map. */
-  kind: "tool" | "plan" | "place";
-  title: string;
-  /** One line on what it holds. */
-  about: string;
-  url: string;
-}
 
 export interface CardQuery {
   q: string;
