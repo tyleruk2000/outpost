@@ -80,7 +80,6 @@ import {
   NIGHT_STYLE_NOTE,
   ROAD_NUMBERS_KEY,
 } from "./lib/map-styles";
-import { pressWord } from "./lib/press";
 import { redo, undo } from "./lib/route-edit";
 import type { SearchResult } from "./lib/search";
 import { useUtmGrid } from "./lib/use-utm-grid";
@@ -111,7 +110,7 @@ import { useReach } from "./reach/reach-tool";
 import { foldRecordingCard, TrackRecording, useRecordTool } from "./recording/record-ui";
 import { useResection } from "./resection/resection-card";
 import { addRoadsLink } from "./road-route/route-needs";
-import { pointName, type RoutePointChoice } from "./road-route/words";
+import { pointName } from "./road-route/words";
 import { SearchBox } from "./search-box";
 import { DesktopPanel, type Detent, MobileSheet, PANEL_TABS, PEEK_HEIGHT } from "./side-panel";
 import { TaskFrameProvider } from "./task/frame";
@@ -127,6 +126,7 @@ import { useMapOverlays } from "./use-map-overlays";
 import { useMapPadding } from "./use-map-padding";
 import { type PlaceMove, useMovePlace } from "./use-move-place";
 import { type PanelState, useOpenThings } from "./use-open-things";
+import { ADD_PLACE_HINT, useToolSwitch } from "./use-tool-switch";
 
 /** "Print or save as PDF", fetched when it is first asked for. */
 const PrintTool = lazy(() => import("./print/print-tool"));
@@ -149,9 +149,6 @@ interface Pin {
   /** Chosen from the search list, which has gone: its card takes the keyboard. */
   focus?: boolean;
 }
-
-/** The toast that asks for a press on the map while saving a place. */
-const ADD_PLACE_HINT = "add-place-hint";
 
 export default function MapsPage() {
   const location = useLocation();
@@ -478,10 +475,25 @@ export default function MapsPage() {
   // ── What the person does on the map ──
 
   const movesCross = pressMovesCross(phoneTask, directions.choosing !== null, placeTask.following);
-  const leaveTool = useCallback(() => {
-    setTool("browse");
-    setSightStart(null);
-  }, []);
+  const { leaveTool, startRoadRoute, changeTool } = useToolSwitch({
+    tool,
+    setTool,
+    isDesktop,
+    moving,
+    setMoving,
+    leave,
+    browse,
+    directions,
+    startDrawing,
+    closeDrawing,
+    // Defined further down, with the device's position.
+    hereNow: () => hereNow(),
+    setSightStart,
+    setContextMenu,
+    setPin,
+    setPanel,
+    setDetent,
+  });
 
   useMapGestures({
     engine,
@@ -507,41 +519,6 @@ export default function MapsPage() {
     latestDraft,
     setRouteDraft,
   });
-
-  const takeUpTool = (next: Tool) => {
-    if (next === "browse") return leaveTool();
-    if (next === "draw") return startDrawing();
-    const go = () => {
-      setMoving(null);
-      setTool(next);
-      // One box on the map at a time (the page's, a region's); on a phone the sheet is put down, off the map to be pressed.
-      if (next === "print") browse.setDrawingArea(false);
-      setDetent("peek");
-      // On a phone the hint is a card in the sheet's place (below); a message there lay over the sheet's tabs.
-      if (next === "add-place" && isDesktop) toast(`${pressWord()} the map where the place is.`, { id: ADD_PLACE_HINT });
-    };
-    // A place moved with the cross and not saved is asked about first (a link to print, say, while it is moved).
-    return moving ? leave(go) : go();
-  };
-  /** Directions with one end set: from the menu at a point, a found place's card, Nearest. A wide panel is opened for it. */
-  const startRoadRoute = (role: "from" | "to", point: RoutePointChoice) => {
-    setContextMenu(null);
-    setPin(null);
-    const begin = () => {
-      if (isDesktop) setPanel((current) => ({ ...current, open: true }));
-      directions.start({ ...(role === "from" ? { from: point } : { to: point }), here: hereNow() });
-    };
-    // A route being drawn with points not saved is asked about first; Directions starts only once it is put down.
-    if (tool === "draw") closeDrawing(begin);
-    else begin();
-  };
-
-  const changeTool = (next: Tool) => {
-    setContextMenu(null);
-    // Putting the drawing tool down for another one must not lose points without asking.
-    if (tool === "draw") closeDrawing(next === "browse" || next === "draw" ? undefined : () => takeUpTool(next));
-    else takeUpTool(next);
-  };
 
   // The page to print (/maps?print=1) and the nearest of a kind (/maps?nearest=pharmacy).
   useAddressAsks({ location, engine, printAsked, setPrintAsked, changeTool, setNearestKind, setNearestOpen });
