@@ -134,12 +134,12 @@ you choose another, and the choice is remembered on this device. Under it, one l
 is assumed of the radio. Both ends are taken to be the same kind of set, held at the head by a
 person standing.
 
-| Radio | Frequency | Power leaving the set as held | Receiving aerial | Weakest usable signal | May lose (quiet open ground) |
+| Radio | Frequency | Power leaving the set as held | Receiving aerial | Weakest usable signal | May lose, before outside noise |
 | --- | --- | --- | --- | --- | --- |
 | 2 m handheld | 145 MHz | 5 W, 27.8 dBm after the aerial | −9.2 dBi | −121 dBm | 139.6 dB |
 | 70 cm handheld | 433 MHz | 5 W, 33.0 dBm | −4.0 dBi | −121 dBm | 150.0 dB |
 | PMR446 | 446 MHz | 500 mW radiated, 26.2 dBm | −4.0 dBi | −119 dBm | 141.2 dB |
-| CB | 27 MHz | 4 W, 23.1 dBm | −12.9 dBi | −113 dBm | 123.2 dB, about 115 dB with the band's noise |
+| CB | 27 MHz | 4 W, 23.1 dBm | −12.9 dBi | −113 dBm | 123.2 dB |
 | Meshtastic (868 MHz) | 868 MHz | 22 dBm, 19 dBm | −3 dBi | −130 dBm | 146 dB |
 
 Where the figures come from:
@@ -166,7 +166,8 @@ Where the figures come from:
   CB loses 8 dB to it on a farm and 17 dB in a town, which is why CB is the roughest of these.
 
 Before this, the presets assumed far better aerials. What each radio may lose, then and now, in
-dB over quiet open ground at the median: 2 m handheld 144 then, 139.3 now; 70 cm 150 and 149.7;
+dB in open country at the median, the country's noise counted (so a little under the table's
+last column, and 8 dB under it for CB): 2 m handheld 144 then, 139.3 now; 70 cm 150 and 149.7;
 PMR446 142 and 140.9; CB 127 and 114.9; Meshtastic 148 and 146.0. A further 2.4 dB (open ground)
 or 9 dB (among buildings or trees) now comes off for 9 places in 10, below. So every reach is
 shorter than it was, the 2 m handheld's and CB's most. The figures are kept together in
