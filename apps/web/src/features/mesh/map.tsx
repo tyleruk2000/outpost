@@ -6,7 +6,7 @@
  * all, since it shows where someone is. Kept fresh by `mesh.changed`; asked for only while
  * the map is open.
  */
-import type { MeshPosition, MeshPositionsResponse } from "@outpost/shared";
+import type { MeshOnMapInput, MeshPosition, MeshPositionsResponse } from "@outpost/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Switch } from "@/components/ui/misc";
@@ -36,8 +36,8 @@ export const useMeshPositions = (enabled = true) =>
 export function useSetOnMap() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, onMap }: { id: string; onMap: boolean }) =>
-      api.put<MeshPositionsResponse>(`/api/mesh/radios/${encodeURIComponent(id)}/map`, { onMap }),
+    mutationFn: ({ id, onMap }: MeshOnMapInput & { id: string }) =>
+      api.put<MeshPositionsResponse>(`/api/mesh/radios/${encodeURIComponent(id)}/map`, { onMap } satisfies MeshOnMapInput),
     onSuccess: (data) => client.setQueryData(POSITIONS_KEY, data),
     onError: (error) => notify.error(errorMessage(error)),
   });
