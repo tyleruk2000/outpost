@@ -1,0 +1,200 @@
+/**
+ * What the person does on the map itself: a press (which belongs to the cross, to the tool in hand, or opens the saved
+ * place or route under it), the menu at a point, a press held on a saved place to move it, and the keyboard: Escape
+ * puts down what is in hand, Enter is a press at the centre, and while a route is drawn its undo, redo and remove.
+ * The engine's listeners are added once and read what is current from a ref.
+ */
+import type { MarkerDto, TrackDto } from "@outpost/shared";
+import { useEffect, useRef } from "react";
+import { isTypingTarget } from "@/lib/utils";
+import type { Drawing } from "./draw/use-draw";
+import type { LatLon } from "./lib/geo";
+import { redo, removePoint, undo } from "./lib/route-edit";
+import type { MapEngine, MapHit } from "./map/engine";
+import type { Tool } from "./map-chrome";
+import type { PlaceMove } from "./use-move-place";
+
+/** The menu for a point on the map; `keyboard` when it was opened for the centre from the keyboard, which then has it back. */
+export interface MapMenu {
+  position: LatLon;
+  point: { x: number; y: number };
+  hit: MapHit | null;
+  keyboard?: boolean;
+}
+
+export function useMapGestures({
+  engine,
+  tool,
+  inTask,
+  movesCross,
+  markers,
+  tracks,
+  openMarker,
+  openTrack,
+  startPlace,
+  startMove,
+  saveMove,
+  moving,
+  cancelMoveNow,
+  leaveTool,
+  setContextMenu,
+  measureAdd,
+  addRoutePoint,
+  closeDrawing,
+  stepRoute,
+  addAtCentre,
+  latestDraft,
+  setRouteDraft,
+}: {
+  engine: MapEngine | null;
+  tool: Tool;
+  /** A task is in hand on a phone: presses on the map belong to it. */
+  inTask: boolean;
+  /** A press brings the cross to the point pressed (task/task.ts `pressMovesCross`). */
+  movesCross: boolean;
+  markers: MarkerDto[] | undefined;
+  tracks: TrackDto[] | undefined;
+  openMarker: (marker: MarkerDto, fly?: boolean) => unknown;
+  openTrack: (track: TrackDto, fit?: boolean) => unknown;
+  startPlace: (position: LatLon) => unknown;
+  startMove: (marker: MarkerDto, from: "map" | "list") => unknown;
+  saveMove: () => void;
+  moving: PlaceMove | null;
+  /** Cancels the move as it is now (use-move-place.ts). */
+  cancelMoveNow: () => void;
+  leaveTool: () => void;
+  setContextMenu: (menu: MapMenu | null) => void;
+  /** The measuring tool's "add a point". */
+  measureAdd: (position: LatLon) => void;
+  addRoutePoint: Drawing["addRoutePoint"];
+  closeDrawing: Drawing["closeDrawing"];
+  stepRoute: Drawing["stepRoute"];
+  addAtCentre: Drawing["addAtCentre"];
+  latestDraft: Drawing["latestDraft"];
+  setRouteDraft: Drawing["setRouteDraft"];
+}) {
+  const onMapNow = { tool, inTask, movesCross, markers, tracks, openMarker, openTrack };
+  const latest = useRef({ ...onMapNow, startPlace, addRoutePoint, startMove, saveMove });
+  latest.current = { ...onMapNow, startPlace, addRoutePoint, startMove, saveMove };
+
+  useEffect(() => {
+    if (!engine) return;
+    const offClick = engine.on("click", ({ position, hit }) => {
+      const now = latest.current;
+      setContextMenu(null);
+      // Choosing with the cross (Directions, a place placed or moved), a press brings the cross to the point pressed.
+      if (now.movesCross) return engine.moveCrossTo(position);
+      // While a task is in hand on a phone, presses on the map belong to it: they open no card and no form. Directions
+      // (the one task with no tool) takes none; the tools take theirs below, or hear them for themselves.
+      if (now.inTask && now.tool === "browse") return;
+      if (now.tool === "add-place") {
+        now.startPlace(position);
+        return;
+      }
+      // Measuring, line of sight and resection hear presses on the map for themselves.
+      if (now.tool === "measure" || now.tool === "sight" || now.tool === "resection") return;
+      // While a page is being laid out the map is only moved about; a press opens nothing.
+      if (now.tool === "print") return;
+      // While drawing, a press on a saved place or another route is still a press on the map.
+      if (now.tool === "draw") {
+        now.addRoutePoint(position);
+        return;
+      }
+      if (hit?.type === "marker") {
+        const marker = now.markers?.find((item) => item.id === hit.id);
+        if (marker) now.openMarker(marker, false);
+      } else if (hit?.type === "track") {
+        const track = now.tracks?.find((item) => item.id === hit.id);
+        if (track) now.openTrack(track, false);
+      }
+    });
+    const offContext = engine.on("context", (event) => {
+      if (latest.current.tool === "browse" && !latest.current.inTask) setContextMenu(event);
+    });
+    const offPick = engine.on("placepick", ({ id }) => {
+      if (latest.current.inTask) return;
+      const marker = latest.current.markers?.find((item) => item.id === id);
+      if (marker) latest.current.startMove(marker, "map");
+    });
+    const offConfirm = engine.on("pinconfirm", () => latest.current.saveMove());
+    return () => {
+      offClick();
+      offContext();
+      offPick();
+      offConfirm();
+    };
+  }, [engine, setContextMenu]);
+
+  // Escape puts down whatever tool is in hand. Dialogs and menus handle their own.
+  // While drawing, the keyboard also undoes, redoes, removes the chosen point and adds
+  // one at the middle of the map.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || document.querySelector('[role="dialog"]:not([hidden]),[role="alertdialog"],[role="menu"]')) return;
+      if (event.key === "Escape") {
+        if (moving) {
+          event.preventDefault();
+          cancelMoveNow();
+          return;
+        }
+        if (tool === "browse") return;
+        event.preventDefault();
+        if (tool === "draw") closeDrawing();
+        else leaveTool();
+        return;
+      }
+      const onMap = event.target instanceof HTMLElement && event.target.classList.contains("maplibregl-canvas");
+      // From the keyboard, the point is the centre of the map, which the cross marks: Shift F10 (or the menu key) opens
+      // the menu a right-click or a long press opens, and Enter is a press there for the tool in hand (WCAG 2.1.1).
+      if (onMap && engine && !moving) {
+        const centre = engine.getCenter();
+        if (tool === "browse" && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
+          event.preventDefault();
+          setContextMenu({ position: centre, point: engine.project(centre), hit: null, keyboard: true });
+          return;
+        }
+        if (event.key === "Enter" && (tool === "measure" || tool === "add-place")) {
+          event.preventDefault();
+          if (tool === "measure") measureAdd(centre);
+          else startPlace(centre);
+          return;
+        }
+      }
+      // In a text field these keys belong to the text.
+      if (tool !== "draw" || isTypingTarget(event.target, { textOnly: true })) return;
+      const key = event.key.toLowerCase();
+      const command = event.metaKey || event.ctrlKey;
+      if (command && key === "z") stepRoute(event.shiftKey ? redo : undo);
+      else if (command && key === "y") stepRoute(redo);
+      else if (key === "enter" && onMap) addAtCentre();
+      else if ((key === "delete" || key === "backspace") && latestDraft.current?.selected != null) {
+        const index = latestDraft.current.selected;
+        setRouteDraft((current) => (current ? { ...current, edit: removePoint(current.edit, index), selected: null } : current));
+      } else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [
+    tool,
+    moving,
+    cancelMoveNow,
+    leaveTool,
+    closeDrawing,
+    stepRoute,
+    addAtCentre,
+    engine,
+    startPlace,
+    measureAdd,
+    latestDraft,
+    setRouteDraft,
+    setContextMenu,
+  ]);
+
+  // The map's name says what Enter does at the centre with the tool in hand.
+  useEffect(() => {
+    engine?.setKeyHint(
+      tool === "measure" ? "Enter adds a point at the centre." : tool === "add-place" ? "Enter saves a place at the centre." : null,
+    );
+  }, [engine, tool]);
+}

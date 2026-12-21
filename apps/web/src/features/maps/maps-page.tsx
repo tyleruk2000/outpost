@@ -41,7 +41,7 @@ import { type SightStart, useRepeatersOnMap } from "@/features/repeaters/map/use
 import { passFromParams, useSatellitesOnMap } from "@/features/satellites/map";
 import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
-import { cn, isTypingTarget, plural } from "@/lib/utils";
+import { cn, plural } from "@/lib/utils";
 import { keepOpen, useBackStack } from "./back/use-back";
 import { LayersSheet } from "./browse/layers-sheet";
 import { LayersButton, NamedMapButton, PhoneMapButtons, WideMapButtons, WideToolsButton } from "./browse/map-buttons";
@@ -82,14 +82,14 @@ import {
   ROAD_NUMBERS_KEY,
 } from "./lib/map-styles";
 import { pressWord } from "./lib/press";
-import { redo, removePoint, undo } from "./lib/route-edit";
+import { redo, undo } from "./lib/route-edit";
 import type { SearchResult } from "./lib/search";
 import type { StyleInput } from "./lib/style";
 import { regionsCacheKey } from "./lib/tiles";
 import { useUtmGrid } from "./lib/use-utm-grid";
 import { type CameraView, DEFAULT_VIEW, isCameraView, parseView, STORAGE_KEYS, withView, writeStored } from "./lib/view";
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
-import type { MapEngine, MapHit } from "./map/engine";
+import type { MapEngine } from "./map/engine";
 import { locationData } from "./map/overlays";
 import { ContextMenu, DrawCard, MapCard, MeasureCard, MoveCard, mapTools, PinCard, type Tool } from "./map-chrome";
 import { creditsFor, MapFooter } from "./map-footer";
@@ -123,6 +123,7 @@ import { phoneTaskOf, pressMovesCross } from "./task/task";
 import { useTaskFocus } from "./task/use-task-focus";
 import { useContourLines } from "./use-contour-lines";
 import { useMapDrop } from "./use-map-drop";
+import { type MapMenu, useMapGestures } from "./use-map-gestures";
 import { useMapOverlays } from "./use-map-overlays";
 import { useMapPadding } from "./use-map-padding";
 import { type PlaceMove, useMovePlace } from "./use-move-place";
@@ -245,12 +246,7 @@ export default function MapsPage() {
   const showRoadRoute = lines.showSaved;
   const [profilePoint, setProfilePoint] = useState<LatLon | null>(null);
   /** The menu for a point on the map; `keyboard` when it was opened for the centre from the keyboard, which then has it back. */
-  const [contextMenu, setContextMenu] = useState<{
-    position: LatLon;
-    point: { x: number; y: number };
-    hit: MapHit | null;
-    keyboard?: boolean;
-  } | null>(null);
+  const [contextMenu, setContextMenu] = useState<MapMenu | null>(null);
   const [importFiles, setImportFiles] = useState<File[] | null>(null);
   const [offlineIntent, setOfflineIntent] = useState<OfflineIntent>(null);
   const [firstUseDismissed, setFirstUseDismissed] = useState(false);
@@ -706,134 +702,35 @@ export default function MapsPage() {
   // ── What the person does on the map ──
 
   const movesCross = pressMovesCross(phoneTask, directions.choosing !== null, placeTask.following);
-  const onMapNow = { tool, inTask, movesCross, markers: markers.data, tracks: tracks.data, openMarker, openTrack };
-  const latest = useRef({ ...onMapNow, startPlace, addRoutePoint, startMove, saveMove });
-  latest.current = { ...onMapNow, startPlace, addRoutePoint, startMove, saveMove };
-
-  useEffect(() => {
-    if (!engine) return;
-    const offClick = engine.on("click", ({ position, hit }) => {
-      const now = latest.current;
-      setContextMenu(null);
-      // Choosing with the cross (Directions, a place placed or moved), a press brings the cross to the point pressed.
-      if (now.movesCross) return engine.moveCrossTo(position);
-      // While a task is in hand on a phone, presses on the map belong to it: they open no card and no form. Directions
-      // (the one task with no tool) takes none; the tools take theirs below, or hear them for themselves.
-      if (now.inTask && now.tool === "browse") return;
-      if (now.tool === "add-place") {
-        now.startPlace(position);
-        return;
-      }
-      // Measuring, line of sight and resection hear presses on the map for themselves.
-      if (now.tool === "measure" || now.tool === "sight" || now.tool === "resection") return;
-      // While a page is being laid out the map is only moved about; a press opens nothing.
-      if (now.tool === "print") return;
-      // While drawing, a press on a saved place or another route is still a press on the map.
-      if (now.tool === "draw") {
-        now.addRoutePoint(position);
-        return;
-      }
-      if (hit?.type === "marker") {
-        const marker = now.markers?.find((item) => item.id === hit.id);
-        if (marker) now.openMarker(marker, false);
-      } else if (hit?.type === "track") {
-        const track = now.tracks?.find((item) => item.id === hit.id);
-        if (track) now.openTrack(track, false);
-      }
-    });
-    const offContext = engine.on("context", (event) => {
-      if (latest.current.tool === "browse" && !latest.current.inTask) setContextMenu(event);
-    });
-    const offPick = engine.on("placepick", ({ id }) => {
-      if (latest.current.inTask) return;
-      const marker = latest.current.markers?.find((item) => item.id === id);
-      if (marker) latest.current.startMove(marker, "map");
-    });
-    const offConfirm = engine.on("pinconfirm", () => latest.current.saveMove());
-    return () => {
-      offClick();
-      offContext();
-      offPick();
-      offConfirm();
-    };
-  }, [engine]);
-
   const leaveTool = useCallback(() => {
     setTool("browse");
     setSightStart(null);
   }, []);
 
-  // Escape puts down whatever tool is in hand. Dialogs and menus handle their own.
-  // While drawing, the keyboard also undoes, redoes, removes the chosen point and adds
-  // one at the middle of the map.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || document.querySelector('[role="dialog"]:not([hidden]),[role="alertdialog"],[role="menu"]')) return;
-      if (event.key === "Escape") {
-        if (moving) {
-          event.preventDefault();
-          cancelMoveNow();
-          return;
-        }
-        if (tool === "browse") return;
-        event.preventDefault();
-        if (tool === "draw") closeDrawing();
-        else leaveTool();
-        return;
-      }
-      const onMap = event.target instanceof HTMLElement && event.target.classList.contains("maplibregl-canvas");
-      // From the keyboard, the point is the centre of the map, which the cross marks: Shift F10 (or the menu key) opens
-      // the menu a right-click or a long press opens, and Enter is a press there for the tool in hand (WCAG 2.1.1).
-      if (onMap && engine && !moving) {
-        const centre = engine.getCenter();
-        if (tool === "browse" && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
-          event.preventDefault();
-          setContextMenu({ position: centre, point: engine.project(centre), hit: null, keyboard: true });
-          return;
-        }
-        if (event.key === "Enter" && (tool === "measure" || tool === "add-place")) {
-          event.preventDefault();
-          if (tool === "measure") measure.add(centre);
-          else startPlace(centre);
-          return;
-        }
-      }
-      // In a text field these keys belong to the text.
-      if (tool !== "draw" || isTypingTarget(event.target, { textOnly: true })) return;
-      const key = event.key.toLowerCase();
-      const command = event.metaKey || event.ctrlKey;
-      if (command && key === "z") stepRoute(event.shiftKey ? redo : undo);
-      else if (command && key === "y") stepRoute(redo);
-      else if (key === "enter" && onMap) addAtCentre();
-      else if ((key === "delete" || key === "backspace") && latestDraft.current?.selected != null) {
-        const index = latestDraft.current.selected;
-        setRouteDraft((current) => (current ? { ...current, edit: removePoint(current.edit, index), selected: null } : current));
-      } else return;
-      event.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [
+  useMapGestures({
+    engine,
     tool,
+    inTask,
+    movesCross,
+    markers: markers.data,
+    tracks: tracks.data,
+    openMarker,
+    openTrack,
+    startPlace,
+    startMove,
+    saveMove,
     moving,
     cancelMoveNow,
     leaveTool,
+    setContextMenu,
+    measureAdd: measure.add,
+    addRoutePoint,
     closeDrawing,
     stepRoute,
     addAtCentre,
-    engine,
-    startPlace,
-    measure.add,
     latestDraft,
     setRouteDraft,
-  ]);
-
-  // The map's name says what Enter does at the centre with the tool in hand.
-  useEffect(() => {
-    engine?.setKeyHint(
-      tool === "measure" ? "Enter adds a point at the centre." : tool === "add-place" ? "Enter saves a place at the centre." : null,
-    );
-  }, [engine, tool]);
+  });
 
   const takeUpTool = (next: Tool) => {
     if (next === "browse") return leaveTool();
