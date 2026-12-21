@@ -4,7 +4,6 @@
  * they are made. The plan can be copied, deleted, and written out as a PDF.
  */
 import { type ChargeController, MONTHS, type PowerLoad, type PowerPlan, type PowerPlanInput, sunSourceText } from "@outpost/shared";
-import { USB_CONVERTER } from "@outpost/shared/power-devices-data";
 import { Copy, TriangleAlert } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -19,7 +18,7 @@ import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
 import { deviceRegion, likelyPaperFor } from "@/lib/region";
 import { formatDateTime, formatShortDate, plural } from "@/lib/utils";
-import { simulate, usbEfficiency, workOut } from "./calc/plan";
+import { simulate, workOut } from "./calc/plan";
 import { inputOf, useCopyPowerPlan, usePowerPlan, useRemovePowerPlan } from "./data";
 import { chartMonth, planDocument } from "./document";
 import { LossFields, PVGIS_URL } from "./energy-calculators";
@@ -27,6 +26,7 @@ import { Basis, ChoiceField, Fields, figure, keep, NumberField, PercentField } f
 import { LoadDialog } from "./load-dialog";
 import { AnswersSection } from "./plan-answers";
 import { BatterySection } from "./plan-battery";
+import { InverterSection, UsbConverterSection } from "./plan-converters";
 import { LoadsSection } from "./plan-loads";
 import { SunFromWeather } from "./sun-from-weather";
 import { useDraft } from "./use-plan-draft";
@@ -194,47 +194,9 @@ export default function PowerPlanPage() {
 
       <LoadsSection draft={draft} setEditing={setEditing} setRemoving={setRemoving} />
 
-      {draft.loads.some((load) => load.supply === "usb") ? (
-        <Section title="USB converter" description="USB loads are supplied through it, from the battery.">
-          <Fields>
-            <PercentField
-              label="Efficiency"
-              value={usbEfficiency(draft)}
-              onChange={(value) => keep(value, (efficiency) => efficiency > 0 && set({ usb: { efficiency } }))}
-              hint="From its data sheet, or the car charger's."
-            />
-          </Fields>
-          <p className="mt-2 text-small text-ink-muted">{USB_CONVERTER.basis}</p>
-        </Section>
-      ) : null}
+      {draft.loads.some((load) => load.supply === "usb") ? <UsbConverterSection draft={draft} set={set} /> : null}
 
-      <Section title="Inverter" description={hasAc ? "AC loads go through it." : "Used only by AC loads; this plan has none."}>
-        <Fields>
-          <PercentField
-            label="Efficiency under load"
-            value={draft.inverter.efficiency}
-            onChange={(value) => keep(value, (efficiency) => efficiency > 0 && inverter({ efficiency }))}
-            hint="From its data sheet."
-          />
-          <NumberField
-            label="Its own draw when on"
-            unit="W"
-            value={draft.inverter.idleW}
-            onChange={(value) => keep(value, (idleW) => inverter({ idleW }))}
-            min={0}
-            hint="The data sheet's “no load” or “zero load” power."
-          />
-          <NumberField
-            label="Hours a day switched on"
-            unit="h"
-            value={draft.inverter.hoursOn}
-            onChange={(value) => keep(value, (hoursOn) => inverter({ hoursOn }))}
-            min={0}
-            max={24}
-          />
-        </Fields>
-        <p className="mt-2 text-small text-ink-muted">88% and 8 W are Outpost's starting figures, not a measured inverter: use yours.</p>
-      </Section>
+      <InverterSection draft={draft} inverter={inverter} hasAc={hasAc} />
 
       <Section title="Charging">
         {draft.solar.arrayWatts === 0 && !draft.charger.enabled ? (
