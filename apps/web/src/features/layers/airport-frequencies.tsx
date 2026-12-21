@@ -14,20 +14,19 @@
  * The caution is on the card in a line, the rest behind one disclosure: a community
  * list, not for navigation, and the radio screens' own line on listening.
  */
+
 import type { AirportFrequenciesDto, AirportFrequencyDto } from "@outpost/shared";
 import { Link } from "react-router";
-import { appLocale } from "@/lib/region";
+import { formatLongDate } from "@/lib/utils";
 
 /** The VHF air band's entry on Radio → Frequencies to listen to. */
 export const AIR_BAND_LINK = "/radio/frequencies?kind=bands&place=any&band=air-vhf";
-
-const dayFormat = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** "2026-11-17" as "17 November 2026"; anything else as given. */
 function day(asOf: string | null): string | null {
   if (!asOf) return null;
   const time = Date.parse(`${asOf}T00:00:00Z`);
-  return Number.isNaN(time) ? asOf : dayFormat.format(time);
+  return Number.isNaN(time) ? asOf : formatLongDate(time, { utc: true });
 }
 
 /** As the radio screens write air band frequencies: three decimals at least (118.5 is 118.500). */

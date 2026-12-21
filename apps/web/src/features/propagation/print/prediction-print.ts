@@ -9,6 +9,7 @@
  * Every figure drawn is the engine's. The file is dated by when the engine answered, so
  * the same answer is the same file.
  */
+
 import { bandOf, type PredictionResult, utcLabel } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import {
@@ -26,6 +27,7 @@ import {
   sectionHeader,
 } from "@/features/print-kit";
 import { appLocale } from "@/lib/region";
+import { formatLongDate } from "@/lib/utils";
 import type { Block } from "../plans/document";
 import { bestHourOf, NO_FIGURE, NOT_MODELLED, type PredictionPaper, predictionDocument, predictionTitle } from "../prediction-document";
 import { type LandShapes, pathSection } from "./radio-diagrams";
@@ -41,7 +43,6 @@ import {
   usableFrequencyChart,
 } from "./radio-parts";
 
-const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const monthYear = new Intl.DateTimeFormat(appLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
 
 /** The blocks under each heading, by the heading's words; the blocks before the first heading under "". */
@@ -158,7 +159,7 @@ export function predictionPrint(
     const at = Date.parse(`${request.date}T00:00:00Z`) + best.utc * 3_600_000;
     first.push(
       ...greyLineFigure(measure, at, [request.tx, request.rx], options.land ?? null, {
-        title: `Day and night at ${utcLabel(best.utc)} UTC on ${longDate.format(new Date(`${request.date}T00:00:00Z`))}`,
+        title: `Day and night at ${utcLabel(best.utc)} UTC on ${formatLongDate(new Date(`${request.date}T00:00:00Z`), { utc: true })}`,
         caption:
           "Worked out with the same arithmetic as the map's grey line (Jean Meeus, Astronomical Algorithms). Where a path runs in darkness the D region, which soaks up lower frequencies by day, is gone. World outline: Natural Earth.",
       }),

@@ -10,13 +10,11 @@
  */
 
 import { bandOf, COMPARISONS, type CompareResult, type PredictionResult } from "@outpost/shared";
-import { appLocale } from "@/lib/region";
+import { formatLongDate, formatShortDate } from "@/lib/utils";
 import { type Block, toMarkdown } from "./plans/document";
 import { APPROXIMATE, APPROXIMATE_KEY, NO_FIGURE, NOT_MODELLED } from "./prediction-document";
 import { mhz } from "./words";
 
-const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const dateOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 
@@ -26,7 +24,7 @@ const chosenOf = (comparison: CompareResult) => COMPARISONS.find((item) => item.
 export function comparisonTitle(result: PredictionResult, comparison: CompareResult): string {
   const { tx, rx, date, frequencyMhz } = result.request;
   const what = (chosenOf(comparison)?.label ?? comparison.what).toLowerCase();
-  return `HF comparison, ${tx.name} to ${rx.name}, ${bandOf(frequencyMhz)?.label ?? mhz(frequencyMhz)}, ${what}, for ${shortDate.format(dateOf(date))}`;
+  return `HF comparison, ${tx.name} to ${rx.name}, ${bandOf(frequencyMhz)?.label ?? mhz(frequencyMhz)}, ${what}, for ${formatShortDate(dateOf(date), { utc: true })}`;
 }
 
 export function comparisonDocument(result: PredictionResult, comparison: CompareResult): Block[] {
@@ -62,7 +60,7 @@ export function comparisonDocument(result: PredictionResult, comparison: Compare
     },
     {
       kind: "para",
-      text: `${chosen?.reading ?? "The same path with one thing changed."} Everything else is as in the prediction for ${longDate.format(dateOf(request.date))}: ${request.powerWatts} W, ${mode.label}${
+      text: `${chosen?.reading ?? "The same path with one thing changed."} Everything else is as in the prediction for ${formatLongDate(dateOf(request.date), { utc: true })}: ${request.powerWatts} W, ${mode.label}${
         mode.requiredSnrDbHz === null ? "" : `, taken to need ${mode.requiredSnrDbHz} dB in 1 Hz`
       }. The model works by month.`,
     },
@@ -120,7 +118,7 @@ export function comparisonDocument(result: PredictionResult, comparison: Compare
     { kind: "heading", text: "Where these figures come from" },
     {
       kind: "para",
-      text: `Worked out by ${comparison.engine.model}, run by ${comparison.engine.implementation} (checksum ${comparison.engine.sha256.slice(0, 16)}). Compared from the prediction answered on ${longDate.format(new Date(result.computedAt))} at ${new Date(result.computedAt).toISOString().slice(11, 16)} UTC, key ${result.key}.`,
+      text: `Worked out by ${comparison.engine.model}, run by ${comparison.engine.implementation} (checksum ${comparison.engine.sha256.slice(0, 16)}). Compared from the prediction answered on ${formatLongDate(new Date(result.computedAt), { utc: true })} at ${new Date(result.computedAt).toISOString().slice(11, 16)} UTC, key ${result.key}.`,
     },
   ];
 }

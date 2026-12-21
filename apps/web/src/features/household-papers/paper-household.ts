@@ -4,10 +4,11 @@
  * is only where a person last said it was, so the papers say where it was and when, and
  * print the people and the kit it travels with rather than an address.
  */
+
 import type { HouseholdDto, HouseholdHome, HouseholdKind, SuppliesResponse } from "@outpost/shared";
 import { useMemo } from "react";
 import { useHouseholds } from "@/features/households/use-household";
-import { appLocale } from "@/lib/region";
+import { formatLongDate } from "@/lib/utils";
 
 export interface PaperHousehold {
   id: string;
@@ -56,11 +57,9 @@ export function ageWords(ms: number): string {
   return count(Math.round(days / 30.44), "month");
 }
 
-const longDate = () => new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric" });
-
 /** "Where The van was on 20 November 2026", with the name it was given when one was. */
 export function whereWasWords(name: string, home: { name: string; at?: number | null }): string {
-  const when = home.at == null ? "" : ` on ${longDate().format(home.at)}`;
+  const when = home.at == null ? "" : ` on ${formatLongDate(home.at)}`;
   const given = home.name && home.name !== `Where ${name} is now` ? ` (${home.name})` : "";
   return `Where ${name} was${when}${given}`;
 }

@@ -15,7 +15,7 @@ import {
   type StreetsStatusResponse,
   wrapRoadText,
 } from "@outpost/shared";
-import { plural } from "@/lib/utils";
+import { formatShortDate, plural } from "@/lib/utils";
 import { type RoutePointChoice, routeBounds, routeTitle, startLine } from "./words";
 
 /** The four ways of planning a route: "drive" is Outpost's own main-roads route, the rest need streets. */
@@ -169,7 +169,7 @@ export function streetsAsPlainText(result: StreetsRouteResult, options: { width?
   };
 
   add(options.title ?? streetsTitle(result));
-  add(`Planned ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(result.plannedAt)}`);
+  add(`Planned ${formatShortDate(result.plannedAt)}`);
   add(streetsTotals(result));
   out.push(rule);
   if (result.road) {

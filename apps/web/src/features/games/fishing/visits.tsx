@@ -9,7 +9,8 @@ import { EmptyState, Section } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/misc";
-import { plural } from "@/lib/utils";
+import { formatTimeOfDay } from "@/lib/clock";
+import { formatLongDate, plural } from "@/lib/utils";
 import { type FishData, REGION_NAMES, type Region } from "./data";
 import { PACE_NAMES } from "./engine";
 import type { Log } from "./log";
@@ -18,8 +19,8 @@ import type { Visit, Visits } from "./session";
 
 const SHOWN = 10;
 
-export const dayWords = (at: number) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-const timeWords = (at: number) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+export const dayWords = (at: number) => formatLongDate(at);
+const timeWords = (at: number) => formatTimeOfDay(at);
 
 /** The address of a visit's place, to go back to it. */
 export const visitHref = (visit: Visit) =>

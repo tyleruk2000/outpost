@@ -30,8 +30,8 @@ import {
   type ClockWriting,
   dateIn,
   deviceZone,
+  formatIsoDay,
   formatOffset,
-  formatShortDate,
   hoursFromZone,
   type SunRow,
   sunLayout,
@@ -91,7 +91,7 @@ function useSun(position: LatLon, zone: string | undefined, shared = false) {
     const writing: ClockWriting = utc ? { style: "24", mark: "UTC" } : { style };
     return sunRows(day, dayLengthChange(lat, lon, date), moonPhase(day.noon), shownZone, writing);
   }, [day, lat, lon, date, shownZone, utc, style]);
-  const summary = `${date === today ? "" : `${formatShortDate(date)}: `}${sunSummary(day, shownZone, utc ? { style: "24", mark: "UTC" } : { style })}`;
+  const summary = `${date === today ? "" : `${formatIsoDay(date)}: `}${sunSummary(day, shownZone, utc ? { style: "24", mark: "UTC" } : { style })}`;
   const choose = (next: string) => {
     if (isIsoDate(next) && next >= FIRST_DATE && next <= LAST_DATE) setDate(next);
   };

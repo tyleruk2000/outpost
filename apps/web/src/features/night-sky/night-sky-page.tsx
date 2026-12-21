@@ -10,7 +10,7 @@ import { useMemo, useState } from "react";
 import { Notice, Page, PageHeader, Rows, Section } from "@/components/page";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/misc";
-import { formatShortDate } from "@/features/maps/lib/sun-text";
+import { formatIsoDay } from "@/features/maps/lib/sun-text";
 import { useClockStyle } from "@/lib/clock";
 import { useMinuteClock } from "../solar-clock/now-tab";
 import { NoPlaceYet, usePlaceAndZone } from "../solar-clock/place";
@@ -103,7 +103,7 @@ function Sky({
   const start = local.minutes < 12 * 60 ? noon - 24 * HOUR : noon;
   const riseSet = useMemo(() => moonRiseSet(start, start + 24 * HOUR, place.lat, place.lon), [start, place.lat, place.lon]);
   const phases = useMemo(() => nextPhases(at).slice(0, 4), [at]);
-  const when = `${clockAt(at, zone, style)} on ${formatShortDate(day)}`;
+  const when = `${clockAt(at, zone, style)} on ${formatIsoDay(day)}`;
   const clock = (ms: number) => clockAt(ms, zone, style, day);
   const sunUp = chart.sunAltitude > -6;
 
@@ -128,7 +128,7 @@ function Sky({
             <li key={phase.name} className="flex justify-between gap-3 py-2 text-small">
               <span className="text-ink">{phase.name}</span>
               <span className="tabular text-ink-muted">
-                {formatShortDate(reading(zone, phase.at).date)}, {clockAt(phase.at, zone, style)}
+                {formatIsoDay(reading(zone, phase.at).date)}, {clockAt(phase.at, zone, style)}
               </span>
             </li>
           ))}

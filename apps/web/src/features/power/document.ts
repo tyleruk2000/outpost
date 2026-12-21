@@ -4,6 +4,7 @@
  * tests and text); `planDocument` is the printed plan, laid out with the print kit, with
  * the plan's wiring drawn and its figures charted (diagrams.ts).
  */
+
 import { chemistryById, MONTHS, type PowerPlanInput, sunSourceText } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import { INK, MUTED, type SheetItem } from "@/features/maps/print/sheet";
@@ -24,14 +25,13 @@ import {
   sectionHeader,
 } from "@/features/print-kit";
 import type { Block } from "@/features/propagation/plans/document";
-import { appLocale } from "@/lib/region";
+import { formatLongDate } from "@/lib/utils";
 import { bankDrawing } from "./bank-diagram";
 import { assumptions, loadDailyWh, type PlanAnswers, radioDuty, simulate } from "./calc/plan";
 import { MAKER_SENTENCE, originSentence } from "./device-text";
 import { dayBalanceChart, monthsChart, socChart, wiringDiagram } from "./diagrams";
 import { figure } from "./inputs";
 
-const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric" });
 const CHART_RGB: [number, number, number] = [0.13, 0.42, 0.45];
 
 export const ESTIMATE =
@@ -52,7 +52,7 @@ export function planBlocks(plan: PowerPlanInput, answers: PlanAnswers, written: 
   const floor = 1 - plan.battery.usableDod;
   const blocks: Block[] = [
     { kind: "title", text: `Power plan: ${plan.name}` },
-    { kind: "para", text: `Written out on ${longDate.format(written)}. ${ESTIMATE}` },
+    { kind: "para", text: `Written out on ${formatLongDate(written)}. ${ESTIMATE}` },
     { kind: "heading", text: "Answers" },
     {
       kind: "table",
@@ -243,7 +243,7 @@ export function planDocument({ plan, answers, written, paper }: PlanDocumentInpu
   const month = chartMonth(answers);
   const run = simulate(plan, month, 3);
   const floor = 1 - plan.battery.usableDod;
-  const date = longDate.format(written);
+  const date = formatLongDate(written);
   const title = `Power plan: ${plan.name}`;
   const lowVoltage = answers.bank.volts < 50;
 

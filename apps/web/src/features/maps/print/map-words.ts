@@ -14,8 +14,9 @@
  * typeface cannot write is left out and counted: the words never hold a "?" where a
  * name should be.
  */
+
 import { type Bbox, formatMgrs, toMaidenhead } from "@outpost/shared";
-import { appLocale } from "@/lib/region";
+import { formatShortDate } from "@/lib/utils";
 import { formatBboxSize } from "../lib/geo";
 import { encodeWinAnsi, wrapText } from "./helvetica";
 import type { Rect } from "./paper";
@@ -121,13 +122,11 @@ export function withMapWords(sheet: Sheet, map: Rect, sentences: readonly string
   return { ...sheet, items: [...sheet.items, ...items] };
 }
 
-const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" });
-
 /** What the library calls the map: "Map, Helvellyn from Glenridding, 1:25,000, 16 Nov 2026", or by its centre when it has no title. */
 export function mapLibraryTitle(title: string, bbox: Bbox, scale: number, made: Date): string {
   const [west, south, east, north] = bbox;
   const where = title.trim() || position((south + north) / 2, (west + east) / 2);
-  return `Map, ${where}, ${formatScale(scale)}, ${shortDate.format(made)}`;
+  return `Map, ${where}, ${formatScale(scale)}, ${formatShortDate(made)}`;
 }
 
 /** The name the saved file goes by: the library's title for it, so that it says where, at what scale and when. */

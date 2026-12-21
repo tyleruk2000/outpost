@@ -8,6 +8,7 @@
  * a browser will not let a page start a download by itself long after the press that
  * asked for it, so saving is a second, deliberate press.
  */
+
 import { type Bbox, formatBytes, magneticModelInfo, northsAt, type TrackWithGeometryDto } from "@outpost/shared";
 import { type UseQueryResult, useQueries } from "@tanstack/react-query";
 import { CircleAlert, Printer } from "lucide-react";
@@ -23,7 +24,7 @@ import type { MadePdf } from "@/features/library/made/made-pdf";
 import { PdfButtons, PdfStatus, useMadePdf } from "@/features/library/made/pdf-actions";
 import { api, errorMessage } from "@/lib/api";
 import { usePrinting } from "@/lib/printing";
-import { appLocale } from "@/lib/region";
+import { formatLongDate } from "@/lib/utils";
 import { mapsKeys, useMapOverview, useMarkers, useTracks } from "../data";
 import { useStoredState } from "../hooks";
 import { imageryCredits } from "../imagery/use-satellite";
@@ -71,8 +72,6 @@ function magneticAt(bbox: Bbox, lines: boolean, now = new Date()): MagneticNorth
     return null;
   }
 }
-
-const DATE = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric" });
 
 interface Lines {
   geometries: TrackWithGeometryDto[];
@@ -298,7 +297,7 @@ export function PrintDialog({
     });
   }, [held, printed, frame, pixels, shownTitle, resolution, credits, magneticOn]);
 
-  const date = DATE.format(new Date());
+  const date = formatLongDate(new Date());
   const sheetOf = (pictures: Array<{ id: string; x: number; y: number; width: number; height: number }>) =>
     layoutSheet({
       geometry,
@@ -347,7 +346,7 @@ export function PrintDialog({
         title: shownTitle,
         bbox,
         scale,
-        date: DATE.format(now),
+        date: formatLongDate(now),
         paper: paperName(geometry.paper, geometry.orientation),
         names: drawn.pictures.flatMap((picture) => picture.names),
         // Only what was ticked, and so drawn: the words say what is on the page, not what could have been.

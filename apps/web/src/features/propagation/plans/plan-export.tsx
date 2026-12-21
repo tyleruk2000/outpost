@@ -12,17 +12,14 @@ import { useMemo } from "react";
 import { Notice } from "@/components/page";
 import { type MadePdfHandle, PdfStatus, useMadePdf } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
-import { appLocale } from "@/lib/region";
-import { cn } from "@/lib/utils";
+import { cn, formatShortDate } from "@/lib/utils";
 import { usePaper } from "../prediction-export";
 import { planPrint } from "../print/plan-print";
 import { useLand } from "../print/use-land";
 
-const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-
 /** "Communication plan, Family net, for 16 Nov 2026" */
 export const planTitle = (plan: CommunicationPlan): string =>
-  `Communication plan, ${plan.name}, for ${shortDate.format(new Date(`${plan.date}T00:00:00Z`))}`;
+  `Communication plan, ${plan.name}, for ${formatShortDate(new Date(`${plan.date}T00:00:00Z`), { utc: true })}`;
 
 export interface PlanPdf {
   made: MadePdfHandle;

@@ -18,7 +18,8 @@ import { kindOf } from "@/components/search-hit";
 import { Button } from "@/components/ui/button";
 import { routeOf, StrayMarkers } from "@/features/search/answer";
 import { whereOf } from "@/features/search/answer-text";
-import { cn, plural } from "@/lib/utils";
+import { formatTimeOfDay } from "@/lib/clock";
+import { cn, formatDayMonth, plural } from "@/lib/utils";
 import { type LiveReply, SETTINGS_MODEL, useElapsedSeconds } from "./chat-data";
 import { isLookup, LookedAt } from "./looked-at";
 import { ReplyBody, useCopied } from "./reply-body";
@@ -26,13 +27,10 @@ import { ReplyBody, useCopied } from "./reply-body";
 /** The two columns of a turn: who is speaking, and what they said. One column on a narrow screen. */
 export const TURN = "grid grid-cols-1 gap-x-6 gap-y-1.5 md:grid-cols-[8.5rem_minmax(0,1fr)]";
 
-const timeOnly = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
-const dayAndTime = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-
-/** "14:02" today, "12 Nov, 14:02" on any other day. */
+/** "14:02" today, "12 Nov, 14:02" on any other day; "2:02 pm" where the 12-hour clock is chosen. */
 export function whenWords(timestamp: number, now = Date.now()): string {
   const same = new Date(timestamp).toDateString() === new Date(now).toDateString();
-  return (same ? timeOnly : dayAndTime).format(timestamp);
+  return same ? formatTimeOfDay(timestamp) : `${formatDayMonth(timestamp)}, ${formatTimeOfDay(timestamp)}`;
 }
 
 /** "48 seconds", "2 minutes": how long a reply took. A small computer is slow, and the number says how slow. */

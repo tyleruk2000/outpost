@@ -4,14 +4,16 @@
  * ahead, with no connection. The place and the clock are chosen as on the Solar clock
  * (and remembered with it); the station, the start day and the span here.
  */
+
 import { isIsoDate, TIDE_MAX_DAYS, type TidePredictionResponse, type TideSource, type TideStationDto } from "@outpost/shared";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { ErrorState, Notice, Page, PageHeader, Rows, Section } from "@/components/page";
 import { Field } from "@/components/ui/input";
 import { Select, Skeleton } from "@/components/ui/misc";
-import { formatShortDate } from "@/features/maps/lib/sun-text";
+import { formatIsoDay } from "@/features/maps/lib/sun-text";
 import { useClockStyle } from "@/lib/clock";
+import { appLocale } from "@/lib/region";
 import { NoPlaceYet, usePlaceAndZone } from "../solar-clock/place";
 import { clockAt, reading, type ZoneChoice, zoneWords } from "../solar-clock/zone";
 import { useText } from "../tools/kit";
@@ -140,7 +142,7 @@ function Credit({ sources }: { sources: TideSource[] }) {
           <a href={source.url} className="text-primary underline underline-offset-2">
             {source.name}
           </a>{" "}
-          ({source.count.toLocaleString("en-GB")} stations; {source.licence.replace(/;.*/, "")}; read on {formatShortDate(source.read)}{" "}
+          ({source.count.toLocaleString("en-GB")} stations; {source.licence.replace(/;.*/, "")}; read on {formatIsoDay(source.read)}{" "}
           {source.read.slice(0, 4)})
         </span>
       ))}
@@ -265,8 +267,8 @@ function Answer({ data, zone }: { data: TidePredictionResponse; zone: ZoneChoice
   );
 }
 
-const weekday = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
-/** "Friday 15 January". */
+/** "Friday 15 January", or "Friday January 15" on a device set to the United States. */
 function formatDayHeading(date: string): string {
+  const weekday = new Intl.DateTimeFormat(appLocale(), { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
   return weekday.format(new Date(`${date}T00:00:00Z`)).replace(",", "");
 }

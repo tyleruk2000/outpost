@@ -6,6 +6,7 @@
  * `progressKitDocument` lays it out with the print kit, a bar for each course and each
  * topic. Names and titles in other scripts are set in the kit's fallback typefaces.
  */
+
 import { aboutTime, type LearningCourse, learnerLabel } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import {
@@ -20,16 +21,13 @@ import {
   printDocument,
   PRINT_TYPE as T,
 } from "@/features/print-kit";
-import { appLocale } from "@/lib/region";
-
-const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric" });
-const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" });
+import { formatLongDate, formatShortDate } from "@/lib/utils";
 
 /** Whose record it is: a learner's name, "Just me", or everyone. */
 export const progressWhose = (learner: string | null) => (learner === null ? "everyone" : learnerLabel(learner));
 
 export const progressTitle = (learner: string | null, now: number) =>
-  `Learning progress, ${progressWhose(learner)}, ${shortDate.format(now)}`;
+  `Learning progress, ${progressWhose(learner)}, ${formatShortDate(now)}`;
 
 /** "7 of 12 done in Fractions; 2 of 5 done in Shapes", or null when no topic's list could be read. */
 export function topicsWords(course: LearningCourse): string | null {
@@ -81,7 +79,7 @@ function courseBlock(course: LearningCourse): Content {
             width: "*",
             stack: [
               { text: printable(course.title), bold: true, fontSize: 10.5 },
-              { text: printable(`Got to “${course.last.title}”, ${shortDate.format(course.last.at)}`), fontSize: T.small, color: C.muted },
+              { text: printable(`Got to “${course.last.title}”, ${formatShortDate(course.last.at)}`), fontSize: T.small, color: C.muted },
             ],
           },
           {
@@ -124,7 +122,7 @@ export function progressKitDocument(
     { text: "Learning progress", fontSize: 8, bold: true, color: C.accent, characterSpacing: 0.4 },
     { text: printable(learner === null ? "Everyone" : learnerLabel(learner)), fontSize: 22, bold: true, margin: [0, 2, 0, 2] },
     {
-      text: `Written out on ${longDate.format(now)}: ${courses.length} ${courses.length === 1 ? "course" : "courses"} in the reference collections.`,
+      text: `Written out on ${formatLongDate(now)}: ${courses.length} ${courses.length === 1 ? "course" : "courses"} in the reference collections.`,
       color: C.muted,
     },
     { canvas: [{ type: "line", x1: 0, y1: 0, x2: measure, y2: 0, lineWidth: 1.6, lineColor: C.accent }], margin: [0, 8, 0, 6] },
@@ -154,7 +152,7 @@ export function progressKitDocument(
     title: progressTitle(learner, now),
     made: progressDay(now),
     footerName: "Learning progress",
-    footerRight: `Written out ${longDate.format(now)}`,
+    footerRight: `Written out ${formatLongDate(now)}`,
     parts: [{ kind: "plain", content }],
   });
 }

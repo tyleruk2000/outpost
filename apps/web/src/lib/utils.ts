@@ -23,16 +23,42 @@ export function cn(...inputs: ClassValue[]): string {
 }
 
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-/** "21 Nov 2026", or "Nov 21, 2026" on a device set to the United States: English as the device's region writes it (`region.ts`). */
-let dates: { locale: string; format: Intl.DateTimeFormat } | undefined;
-const dateFormat = {
-  format(timestamp: number): string {
-    const locale = appLocale();
-    if (dates?.locale !== locale)
-      dates = { locale, format: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }) };
-    return dates.format.format(timestamp);
-  },
-};
+
+// ── Dates ───────────────────────────────────────────────────────────────────
+//
+// The one place a date becomes words. Every screen and every printed document writes a
+// date through these, in English as the device's region writes it (`region.ts`), so a
+// page never shows "21 Nov 2026" beside "Nov 21, 2026". A time of day is `formatTimeOfDay`
+// (`clock.ts`), which follows the 12- or 24-hour choice.
+
+const DATE_STYLES = {
+  short: { day: "numeric", month: "short", year: "numeric" },
+  long: { day: "numeric", month: "long", year: "numeric" },
+  dayMonth: { day: "numeric", month: "short" },
+} as const satisfies Record<string, Intl.DateTimeFormatOptions>;
+
+export interface DateWordsOptions {
+  /** Write the date it is at Greenwich, not on this device: for a day kept as a date with no time ("2026-11-21"), and for anything worked out in UTC. */
+  utc?: boolean;
+}
+
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+function dateWords(style: keyof typeof DATE_STYLES, at: number | Date, options: DateWordsOptions): string {
+  const key = `${appLocale()} ${style} ${options.utc ? "utc" : "device"}`;
+  let format = dateFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(appLocale(), { ...DATE_STYLES[style], ...(options.utc ? { timeZone: "UTC" } : {}) });
+    dateFormats.set(key, format);
+  }
+  return format.format(at);
+}
+
+/** "21 Nov 2026", or "Nov 21, 2026" on a device set to the United States. */
+export const formatShortDate = (at: number | Date, options: DateWordsOptions = {}): string => dateWords("short", at, options);
+/** "21 November 2026", or "November 21, 2026" on a device set to the United States. */
+export const formatLongDate = (at: number | Date, options: DateWordsOptions = {}): string => dateWords("long", at, options);
+/** "21 Nov", or "Nov 21" on a device set to the United States: a day of this year, or one whose year is said beside it. */
+export const formatDayMonth = (at: number | Date, options: DateWordsOptions = {}): string => dateWords("dayMonth", at, options);
 
 /** "3 minutes ago", "yesterday", or a date once it is more than a week old. */
 export function timeAgo(timestamp: number | null | undefined): string {
@@ -43,12 +69,13 @@ export function timeAgo(timestamp: number | null | undefined): string {
   if (abs < 3600) return relative.format(Math.round(seconds / 60), "minute");
   if (abs < 86400) return relative.format(Math.round(seconds / 3600), "hour");
   if (abs < 7 * 86400) return relative.format(Math.round(seconds / 86400), "day");
-  return dateFormat.format(timestamp);
+  return formatShortDate(timestamp);
 }
 
-export const formatDate = (timestamp: number) => dateFormat.format(timestamp);
+/** `formatShortDate` on this device's day: the date most screens show. */
+export const formatDate = (timestamp: number) => formatShortDate(timestamp);
 /** "17 Nov 2026, 14:32", or "17 Nov 2026, 2:32 pm" where the 12-hour clock is in use (see `clock.ts`). */
-export const formatDateTime = (timestamp: number) => `${dateFormat.format(timestamp)}, ${formatTimeOfDay(timestamp)}`;
+export const formatDateTime = (timestamp: number) => `${formatShortDate(timestamp)}, ${formatTimeOfDay(timestamp)}`;
 
 // Numbers keep the full stop for the decimal point and the comma between thousands on every
 // device: many figures are written by code that cannot localise them (a frequency, a grid

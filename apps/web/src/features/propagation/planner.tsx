@@ -2,6 +2,7 @@
  * The planner: say where the two stations are and what they have, and read what the
  * engine predicts for the day.
  */
+
 import {
   ANTENNA_PRESETS,
   antennaModelLabel,
@@ -15,7 +16,6 @@ import {
   OPERATING_MODES,
   type PredictionResult,
 } from "@outpost/shared";
-
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import { EmptyState, Notice, Rows, Section } from "@/components/page";
@@ -24,7 +24,7 @@ import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter } from "
 import { Field, Input } from "@/components/ui/input";
 import { Checkbox, Select, Skeleton } from "@/components/ui/misc";
 import { errorMessage } from "@/lib/api";
-import { appLocale } from "@/lib/region";
+import { formatLongDate } from "@/lib/utils";
 import { AntennaPicker, antennaChoices } from "./antenna-picker";
 import {
   AS_SAVED,
@@ -54,8 +54,6 @@ import { PredictionExport } from "./prediction-export";
 import { bestHour, Results } from "./results";
 import { SecondModel } from "./second-model";
 import { TodayConditions } from "./today";
-
-const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** The saved prediction on screen: asked again as it was saved, or the reason it was not asked. */
 type Opened = { name: string; date: string; antennas: string[] } | { name: string; problem: string };
@@ -537,8 +535,8 @@ export function Planner() {
           </Notice>
         ) : opened ? (
           <Notice title={`Saved prediction: ${opened.name}`} className="mb-4">
-            Asked again as it was saved, for {longDate.format(new Date(`${opened.date}T00:00:00Z`))}. That is the date it was saved with,
-            not today's.
+            Asked again as it was saved, for {formatLongDate(new Date(`${opened.date}T00:00:00Z`), { utc: true })}. That is the date it was
+            saved with, not today's.
             {opened.antennas.map((line) => ` ${line}`)}
           </Notice>
         ) : null}

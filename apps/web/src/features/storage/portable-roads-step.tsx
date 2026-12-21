@@ -2,6 +2,7 @@
  * Routes in "What goes on it": the road networks held here, each ticked to copy it into the drive's own data, so
  * that the drive plans a drive with no connection. Nothing is downloaded: a network is a file this Outpost built.
  */
+
 import { formatBytes, type RoadNetworksResponse } from "@outpost/shared";
 import { useQuery } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react";
@@ -9,14 +10,13 @@ import { Notice } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { api, errorMessage } from "@/lib/api";
+import { formatShortDate } from "@/lib/utils";
 import { CheckRow } from "./parts";
-
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 /** "roads from 20 Nov 2026", from the day the map data is of. */
 function roadsFrom(dataDate: string | null): string {
   const at = dataDate ? Date.parse(`${dataDate}T00:00:00Z`) : Number.NaN;
-  return Number.isFinite(at) ? `Roads from ${day.format(at)}` : "Roads for planning a drive";
+  return Number.isFinite(at) ? `Roads from ${formatShortDate(at, { utc: true })}` : "Roads for planning a drive";
 }
 
 export function RoutesToTake({ chosen, onChange }: { chosen: string[]; onChange: (ids: string[]) => void }) {

@@ -9,6 +9,7 @@
  *
  * Dated by the scenarios, not by the clock: the same scenarios make the same file.
  */
+
 import {
   EFFECTS_ASSUMPTIONS,
   EFFECTS_CAVEAT,
@@ -41,7 +42,7 @@ import {
   twoColumns,
 } from "@/features/print-kit";
 import type { Block } from "@/features/propagation/plans/document";
-import { appLocale } from "@/lib/region";
+import { formatLongDate } from "@/lib/utils";
 import { decayDiagram, reachDiagram, shelterDiagram, shelterQuote } from "./diagrams";
 import { colourKey, type ScenarioFigures, scenarioTitle, type Written } from "./document";
 import { DRAWN_FALLOUT_RATES } from "./layers";
@@ -50,8 +51,6 @@ import { burstText, distanceText, windText, yieldText } from "./words";
 
 const coordinates = (lat: number, lon: number) =>
   `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? "N" : "S"}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? "E" : "W"}`;
-
-const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 /** A JPEG as a data address, for an SVG picture in the PDF. */
 export function jpegAddress(jpeg: Uint8Array): string {
@@ -272,7 +271,7 @@ export function scenarioPrint({ written, dated, paper, figures, pictures }: Scen
     subject: "An educational estimate from a published model for an idealised case. Not a forecast and not instructions.",
     made: new Date(dated),
     footerName: title.length > 60 ? "Nuclear effects scenarios" : title,
-    footerRight: `Scenario of ${longDate.format(new Date(dated))}`,
+    footerRight: `Scenario of ${formatLongDate(new Date(dated), { utc: true })}`,
     parts,
   });
 }

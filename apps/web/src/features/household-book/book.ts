@@ -15,6 +15,7 @@
  * Laid out with the print kit (features/print-kit). Pure: what Outpost holds in, a
  * document out. Nothing touches the page or the network; render.ts makes the PDF.
  */
+
 import {
   BOOK_SECTIONS,
   type BookAnswers,
@@ -139,6 +140,7 @@ import {
 import type { Block } from "@/features/propagation/plans/document";
 import { BLEACH_STEPS, METHODS, PLANNING_FIGURES, WATER_SOURCES } from "@/features/tools/water/guidance";
 import { purificationBlocks } from "@/features/tools/water/purification-sheet";
+import { formatLongDate } from "@/lib/utils";
 import type { GoRow, LastingRow } from "./book-figures";
 import {
   goFlow,
@@ -233,7 +235,6 @@ export interface MadeBook {
   summary: Record<string, string[]>;
 }
 
-const longDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const direction = (degrees: number) => `${compassPoint(degrees)} (${Math.round(degrees) % 360}°)`;
 const at4 = (lat: number, lon: number) => formatDecimal(lat, lon, 4);
 
@@ -458,7 +459,7 @@ function people(c: Context): Section {
         line.name,
         [line.dose, line.when].filter(Boolean).join(", "),
         line.keptWhere,
-        left ? `about ${Math.floor(left.days)} days (to ${longDate.format(new Date(`${left.runsOut}T00:00:00`))})` : "",
+        left ? `about ${Math.floor(left.days)} days (to ${formatLongDate(new Date(`${left.runsOut}T00:00:00`))})` : "",
       ];
     }),
   );
@@ -1099,7 +1100,7 @@ function repeaterContent(c: Context, notes: NoteList, summary: string[]): Conten
   const used = new Set(groups.flatMap((group) => group.chosen.map((each) => each.repeater.listId)));
   const lists = (c.repeaterLists ?? []).filter((list) => used.has(list.id));
   const from = [
-    ...lists.map((list) => `${list.name}${list.source ? ` (${list.source})` : ""}, data of ${longDate.format(new Date(list.dataDate))}`),
+    ...lists.map((list) => `${list.name}${list.source ? ` (${list.source})` : ""}, data of ${formatLongDate(new Date(list.dataDate))}`),
     ...(used.has(null) ? ["entries made by hand on this Outpost"] : []),
   ];
   content.push(
@@ -1224,7 +1225,7 @@ function grabCards(c: Context): Section {
         line(printable(gridLines(household.home.lat, household.home.lon, ["decimal", "osgb", "maidenhead"]).join("\n"))),
       );
     back.push({
-      text: `Made ${longDate.format(c.made)} in Outpost. Our own plan: follow official warnings.`,
+      text: `Made ${formatLongDate(c.made)} in Outpost. Our own plan: follow official warnings.`,
       fontSize: 6,
       color: PRINT_COLOURS.muted,
       margin: [0, 3, 0, 0],
@@ -2268,7 +2269,7 @@ function localRisks(c: Context): Section {
     content.push(
       dataTable(["", "Month", "Average"], rows, { bold: [0] }),
       note(
-        `Monthly averages over ${climate.period}, from NASA POWER, for ${climate.placeName}, fetched ${longDate.format(new Date(climate.fetchedAt))}. An average month hides its worst days: a cold snap or a heatwave goes well past these.`,
+        `Monthly averages over ${climate.period}, from NASA POWER, for ${climate.placeName}, fetched ${formatLongDate(new Date(climate.fetchedAt))}. An average month hides its worst days: a cold snap or a heatwave goes well past these.`,
       ),
     );
     summary.push(...rows.map((row) => `${row[0]}: ${row[1]}`));
@@ -2464,7 +2465,7 @@ function frontContent(c: Context): Content[] {
       [
         callout(
           "know",
-          c.previous ? `Changed since the book of ${longDate.format(new Date(c.previous.madeAt))}` : "The first book",
+          c.previous ? `Changed since the book of ${formatLongDate(new Date(c.previous.madeAt))}` : "The first book",
           changed,
         ),
         callout("know", "Keep it where you can find it", stepList(steps(["shelter-at-home.before.1", "shelter-at-home.before.2"], c.used))),
@@ -2591,7 +2592,7 @@ export function makeBook(inputs: BookInputs): MadeBook {
   }
 
   const title = name ? `${name}: household book${alsoNamed ? ` (${alsoNamed})` : ""}` : "Our household book";
-  const made = longDate.format(inputs.made);
+  const made = formatLongDate(inputs.made);
   const home = inputs.facts.home;
   // A small map of where home is, from the map of home and the meeting points when one was drawn.
   const placesBlock = inputs.placesMap?.block;

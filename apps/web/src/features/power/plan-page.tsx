@@ -28,8 +28,8 @@ import { useHouseholds } from "@/features/households/use-household";
 import { PdfButtons, PdfStatus, useMadePdf } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
-import { appLocale, deviceRegion, likelyPaperFor } from "@/lib/region";
-import { formatDateTime, plural } from "@/lib/utils";
+import { deviceRegion, likelyPaperFor } from "@/lib/region";
+import { formatDateTime, formatShortDate, plural } from "@/lib/utils";
 import { BankDiagram } from "./bank-diagram-view";
 import { BANK_ENTRIES, batteryFromEntry } from "./calc/devices";
 import { assumptions, loadDailyWh, radioDuty, simulate, usbEfficiency, workOut } from "./calc/plan";
@@ -45,10 +45,9 @@ import { SunFromWeather } from "./sun-from-weather";
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => ({ value: String(hour), label: `${String(hour).padStart(2, "0")}:00` }));
 const SAVE_AFTER_MS = 700;
-const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" });
 
 /** "Power plan, Shack, 16 Nov 2026" */
-export const powerPlanTitle = (plan: PowerPlan) => `Power plan, ${plan.name}, ${shortDate.format(new Date(plan.updatedAt))}`;
+export const powerPlanTitle = (plan: PowerPlan) => `Power plan, ${plan.name}, ${formatShortDate(new Date(plan.updatedAt))}`;
 
 /**
  * Keeps a draft of the plan and saves it a moment after the last change, one save at a

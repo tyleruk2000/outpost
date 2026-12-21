@@ -7,6 +7,7 @@
  * Names in any script print: `renderPdf` sets letters the book's typeface lacks in a
  * fallback font, so nothing here is lettered or replaced. Pure: data in, document out.
  */
+
 import {
   type CommsPerson,
   type CommsPlan,
@@ -39,13 +40,12 @@ import {
   svgArrowHead,
   svgText,
 } from "@/features/print-kit";
-import { appLocale } from "@/lib/region";
+import { formatShortDate } from "@/lib/utils";
 import { contactLines, levelLabel, stepText } from "./comms-words";
 import { A6_HEIGHT, A6_WIDTH, type GrabCardSize, type GrabHousehold, type GrabPerson, gridLines } from "./grab-cards";
 import { type ContactsNow, medicineLeftWords, reach } from "./medical-words";
 
-const shortDate = (date: Date) => new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" }).format(date);
-const madeWords = (made: Date) => `Made ${shortDate(made)} in Outpost`;
+const madeWords = (made: Date) => `Made ${formatShortDate(made)} in Outpost`;
 
 /** A paper's head: what it is in the accent, its title large, a grey line under it. */
 export function paperTitle(kind: string, title: string, subtitle?: string): Content[] {

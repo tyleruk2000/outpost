@@ -13,11 +13,12 @@
  * Black on white. A number is never broken across lines. What does not fit at the
  * smallest size is said (`overflow`), never silently dropped.
  */
+
 import { formatDecimal, formatDms, formatOsGridRef, type GridFormat, toMaidenhead } from "@outpost/shared";
 import { CARD_HEIGHT, CARD_WIDTH, type CardPaper, Column, cropMarks, dashed, shift } from "@/features/emergency-plans/cards";
 import { PAPERS, PT_PER_MM } from "@/features/maps/print/paper";
 import { INK, MUTED, type Sheet, type SheetItem } from "@/features/maps/print/sheet";
-import { appLocale } from "@/lib/region";
+import { formatShortDate } from "@/lib/utils";
 
 export type GrabCardSize = "wallet" | "a6";
 export const A6_WIDTH = 105 * PT_PER_MM;
@@ -77,8 +78,6 @@ export interface GrabCard {
   overflow: boolean;
 }
 
-const shortDate = (date: Date) => new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" }).format(date);
-
 function write(
   front: Column,
   back: Column,
@@ -131,7 +130,7 @@ function write(
     if (household.travelling.people.length > 0) back.text(household.travelling.people.join(", "), size);
     if (household.travelling.kit) back.text(`Kit: ${household.travelling.kit}`, size);
   }
-  back.text(`Made ${shortDate(made)} in Outpost. Our own plan: follow official warnings.`, size * 0.7, { color: MUTED, gap: 2 });
+  back.text(`Made ${formatShortDate(made)} in Outpost. Our own plan: follow official warnings.`, size * 0.7, { color: MUTED, gap: 2 });
 }
 
 /** One card, top-left at 0,0. A wallet card is two panels, one above the other; an A6 card is one panel with the back below the front. */

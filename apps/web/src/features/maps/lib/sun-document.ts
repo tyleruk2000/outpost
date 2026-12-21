@@ -9,8 +9,10 @@
  * a night looks like is said in a word in its cell. The sheet itself is laid out with
  * the print kit in sun-kit.ts; this file has the days, the cells and the title.
  */
+
 import type { ClockStyle } from "@/lib/clock";
 import { appLocale } from "@/lib/region";
+import { formatShortDate } from "@/lib/utils";
 import { addDays, dateToUtc, type IsoDate, type SunDay } from "./sun";
 import { type ClockWriting, clockParts, formatDayLength } from "./sun-text";
 
@@ -41,7 +43,6 @@ export interface SunSheetInput {
   made: IsoDate;
 }
 
-const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const monthYear = new Intl.DateTimeFormat(appLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
 const at = (date: IsoDate) => new Date(dateToUtc(date));
 
@@ -60,7 +61,7 @@ export function spanDays(date: IsoDate, span: SunSpan): IsoDate[] {
 
 /** The span in words, for the title: "14 days from 16 Nov 2026", "November 2026", "2026". */
 export function spanWords(date: IsoDate, span: SunSpan): string {
-  if (span === "fortnight") return `14 days from ${shortDate.format(at(date))}`;
+  if (span === "fortnight") return `14 days from ${formatShortDate(at(date), { utc: true })}`;
   if (span === "month") return monthYear.format(at(date));
   return date.slice(0, 4);
 }

@@ -6,8 +6,10 @@
  * guess at the place's own. Every function takes the zone, and the style of clock to
  * write on, so nothing here depends on where the tests run. Pure.
  */
+
 import { type ClockStyle, clockText } from "@/lib/clock";
 import { appLocale } from "@/lib/region";
+import { formatDayMonth } from "@/lib/utils";
 import { formatBearing } from "./geo";
 import type { MoonPhase } from "./moon";
 import { type Band, type IsoDate, type SunDay, utcToDate } from "./sun";
@@ -71,10 +73,8 @@ export function formatOffset(minutes: number): string {
   return `UTC${minutes < 0 ? "−" : "+"}${Math.floor(abs / 60)}${rest ? `:${String(rest).padStart(2, "0")}` : ""}`;
 }
 
-const dayFormat = new Intl.DateTimeFormat(appLocale(), { timeZone: "UTC", day: "numeric", month: "short" });
-
-/** "17 May" */
-export const formatShortDate = (date: IsoDate) => dayFormat.format(new Date(`${date}T00:00:00Z`));
+/** "17 May", from a day kept as "2026-05-17". (It was `formatShortDate` until that became the name of the date with its year, in `lib/utils`.) */
+export const formatIsoDay = (date: IsoDate) => formatDayMonth(new Date(`${date}T00:00:00Z`), { utc: true });
 
 /**
  * How clock times are written: on the 24-hour clock ("07:42") unless the 12-hour one is
@@ -102,7 +102,7 @@ export function clockParts(ms: number, zone: string, date: IsoDate, writing: Clo
   return {
     time: clockText(reading.hour, reading.minute, writing.style ?? "24"),
     ...(writing.mark ? { mark: writing.mark } : {}),
-    ...(reading.date === date ? {} : { day: formatShortDate(reading.date) }),
+    ...(reading.date === date ? {} : { day: formatIsoDay(reading.date) }),
   };
 }
 

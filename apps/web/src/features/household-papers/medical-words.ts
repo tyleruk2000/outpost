@@ -3,6 +3,7 @@
  * binder. Contacts linked from Contacts are named as they are now; one deleted since is
  * named as it was and said to be missing. Nothing here touches the page or the network.
  */
+
 import {
   type CareContact,
   daysWords,
@@ -15,7 +16,7 @@ import {
   type ResolvedContact,
 } from "@outpost/shared";
 import type { Block } from "@/features/propagation/plans/document";
-import { appLocale } from "@/lib/region";
+import { formatShortDate } from "@/lib/utils";
 import type { OpenedSheet } from "./medical-crypto";
 
 export type ContactsNow = Record<string, ResolvedContact | null | undefined>;
@@ -57,9 +58,7 @@ export const reachLine = (entry: Pick<CareContact, "contactId" | "name" | "phone
 export function medicineLeftWords(line: MedicineLine, today: string): string | null {
   const left = medicineLeft(line, today);
   if (!left) return null;
-  const day = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(
-    new Date(`${left.runsOut}T00:00:00Z`),
-  );
+  const day = formatShortDate(new Date(`${left.runsOut}T00:00:00Z`), { utc: true });
   if (left.days <= 0) return "none left by the count";
   return `${daysWords(left.days)} left, runs out about ${day}`;
 }

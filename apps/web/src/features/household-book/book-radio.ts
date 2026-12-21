@@ -8,6 +8,7 @@
  * worked out has no recommendation: the book gives its bands in the order the plan lists
  * them and says how to work it out. Pure: plans in, content out.
  */
+
 import {
   type CommsPlan,
   type CommunicationPlan,
@@ -33,6 +34,7 @@ import { PRINT_COLOURS as C, callout, dataTable, drawing, figure, heading, label
 import { planDocument } from "@/features/propagation/plans/document";
 import { pairGrid } from "@/features/propagation/print/plan-print";
 import { groupsOf } from "@/features/propagation/print/prediction-print";
+import { appLocale } from "@/lib/region";
 
 /** A radio plan with the matrix last worked out for it as it stands; null when none is kept. */
 export interface BookRadioPlan {
@@ -54,19 +56,28 @@ export interface RadioPlansInput {
   measure: number;
 }
 
-const monthYear = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+const monthYear = new Intl.DateTimeFormat(appLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
 
 /** The moment an hour of the plan's day is, UTC: hour 24 is midnight at the end of it. */
 const instantOf = (date: string, hour: number) => Date.parse(`${date}T00:00:00Z`) + hour * 3_600_000;
 
-/** "09:00" in the time zone, at that hour of the plan's day. */
+/**
+ * "09:00" in the time zone, at that hour of the plan's day. Always on the 24-hour clock,
+ * whatever the device's region or the clock chosen (hence "en-GB" and h23): a printed
+ * radio schedule is read beside its UTC column, which is on the 24-hour clock, and
+ * "9:00" must not be taken for nine at night.
+ */
 export function localClock(date: string, hour: number, timeZone: string): string {
   return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(
     new Date(instantOf(date, hour)),
   );
 }
 
-/** The zone's short name on the plan's day: "GMT", "CET", "GMT+1". */
+/**
+ * The zone's short name on the plan's day: "GMT", "CET", "GMT+1". Asked of "en-GB" on
+ * purpose: British English names the zones radio schedules use ("BST", "CET"), where
+ * other regions' English gives only an offset for them.
+ */
 export function zoneName(date: string, hour: number, timeZone: string): string {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZoneName: "short", timeZone }).formatToParts(new Date(instantOf(date, hour)));
   return parts.find((part) => part.type === "timeZoneName")?.value ?? timeZone;

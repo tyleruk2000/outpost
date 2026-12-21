@@ -40,13 +40,12 @@ import {
   utcLabel,
 } from "@outpost/shared";
 import { appLocale } from "@/lib/region";
+import { formatLongDate, formatShortDate } from "@/lib/utils";
 import { type Block, toMarkdown } from "./plans/document";
 import { mhz } from "./words";
 
 export type PredictionPaper = "a4" | "letter";
 
-const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const monthYear = new Intl.DateTimeFormat(appLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
 const dateOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
@@ -111,7 +110,7 @@ function frequencyName(result: PredictionResult): string {
 /** "HF prediction, London to Edinburgh, 20 m, for 16 Nov 2026": what the file is, and for when. */
 export function predictionTitle(result: PredictionResult): string {
   const { tx, rx, date } = result.request;
-  return `HF prediction, ${tx.name} to ${rx.name}, ${frequencyName(result)}, for ${shortDate.format(dateOf(date))}`;
+  return `HF prediction, ${tx.name} to ${rx.name}, ${frequencyName(result)}, for ${formatShortDate(dateOf(date), { utc: true })}`;
 }
 
 const BASIS_TITLE: Record<string, string> = {
@@ -221,7 +220,7 @@ export function predictionDocument(result: PredictionResult): Block[] {
     },
     {
       kind: "para",
-      text: `For ${longDate.format(dateOf(request.date))}. The model works by month, so this is a prediction for any day of ${monthYear.format(dateOf(request.date))}. Mode: ${mode.label}, ${needs}.`,
+      text: `For ${formatLongDate(dateOf(request.date), { utc: true })}. The model works by month, so this is a prediction for any day of ${monthYear.format(dateOf(request.date))}. Mode: ${mode.label}, ${needs}.`,
     },
     {
       kind: "para",
@@ -432,7 +431,7 @@ export function predictionDocument(result: PredictionResult): Block[] {
     { kind: "heading", text: "Where these figures come from" },
     {
       kind: "para",
-      text: `Worked out by ${result.engine.model}, run by ${result.engine.implementation} (checksum ${result.engine.sha256.slice(0, 16)}), from ${result.datasets.map((item) => `${item.id} ${item.version}`).join("; ")}. Answered on ${longDate.format(new Date(result.computedAt))} at ${new Date(result.computedAt).toISOString().slice(11, 16)} UTC. Key ${result.key}.`,
+      text: `Worked out by ${result.engine.model}, run by ${result.engine.implementation} (checksum ${result.engine.sha256.slice(0, 16)}), from ${result.datasets.map((item) => `${item.id} ${item.version}`).join("; ")}. Answered on ${formatLongDate(new Date(result.computedAt), { utc: true })} at ${new Date(result.computedAt).toISOString().slice(11, 16)} UTC. Key ${result.key}.`,
     },
   );
   return blocks;

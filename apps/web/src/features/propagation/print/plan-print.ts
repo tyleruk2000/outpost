@@ -4,6 +4,7 @@
  * the start of the window with day and night, a log to fill in, and the page on how HF
  * travels. The words are the plan's own blocks (plans/document.ts).
  */
+
 import { type CommunicationPlan, type PlanPair, type PlanResult, planHours, utcLabel } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import {
@@ -23,12 +24,12 @@ import {
   PRINT_TYPE as T,
 } from "@/features/print-kit";
 import { appLocale } from "@/lib/region";
+import { formatLongDate } from "@/lib/utils";
 import { type Block, planDocument } from "../plans/document";
 import { groupsOf } from "./prediction-print";
 import type { LandShapes } from "./radio-diagrams";
 import { greyLineFigure, heatGrid, heatKey, howHfTravels, kept, shareLevel } from "./radio-parts";
 
-const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const monthYear = new Intl.DateTimeFormat(appLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
 
 const listOf = (blocks: Block[]) => blocks.flatMap((block) => (block.kind === "list" ? block.items : []));
@@ -181,7 +182,7 @@ export function planPrint(
   if (places.length > 0)
     first.push(
       ...greyLineFigure(measure, at, places, options.land ?? null, {
-        title: `The stations at ${utcLabel(plan.fromUtc)} UTC on ${longDate.format(new Date(`${plan.date}T00:00:00Z`))}, the start of the window`,
+        title: `The stations at ${utcLabel(plan.fromUtc)} UTC on ${formatLongDate(new Date(`${plan.date}T00:00:00Z`), { utc: true })}, the start of the window`,
         caption:
           "Day and night worked out with the same arithmetic as the map's grey line (Jean Meeus, Astronomical Algorithms); the line joins the first two stations. World outline: Natural Earth.",
       }),

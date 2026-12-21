@@ -31,7 +31,7 @@ apps/web/src/
   lib/clipboard.ts       copyText(text), with the fallback for plain http
   lib/events.tsx         live updates: server events to query keys
   lib/queries.ts         shared hooks (system, storage, jobs, settings)
-  lib/utils.ts           cn, timeAgo, formatDate, formatDateTime, plural, modKey
+  lib/utils.ts           cn, timeAgo, formatDate, formatShortDate, formatLongDate, formatDateTime, plural, modKey
   lib/clock.ts           the 12- or 24-hour choice and the one way to write a time
   features/<name>/       one folder per screen or feature
   features/kept/         the app out of reach of the server
@@ -200,7 +200,10 @@ places still to fix.
   name. `PageHeader` draws it for a child screen; others pass `back={{ to, label }}`.
 - **Names.** "Where to keep it" for a download's place. **Notes** is the place, a
   **page** what is written there, never "a note".
-- **Dates** "17 Nov 2026" through `formatDate`; editions keep the publisher's form.
+- **Dates** "17 Nov 2026" through `formatDate` (or `formatShortDate`), "17 November 2026"
+  through `formatLongDate`, both in `lib/utils.ts`; pass `{ utc: true }` for a day kept as a
+  date with no time. Do not build an `Intl.DateTimeFormat` for these in a feature, and do
+  not name a locale: the helpers follow the device's region. Editions keep the publisher's form.
 - **Facts on one line** joined by " · " (`Joined`).
 - **Sections.** `Tabs` when one shows at a time; `JumpLinks` when all show. Tabs too many for
   two rows on a phone are a `TabsPicker` ("View") there, the `TabsList` `max-md:hidden`.

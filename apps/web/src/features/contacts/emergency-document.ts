@@ -15,8 +15,7 @@ import { addressLines, type ContactDto } from "@outpost/shared";
 import { textWidth } from "@/features/maps/print/helvetica";
 import { writable } from "@/features/maps/print/lettering";
 import { type ClockStyle, clockText } from "@/lib/clock";
-import { appLocale } from "@/lib/region";
-import { plural } from "@/lib/utils";
+import { formatLongDate, formatShortDate, plural } from "@/lib/utils";
 import { labelOr } from "./contacts-data";
 
 export type SheetPaper = "a4" | "letter";
@@ -111,12 +110,10 @@ export function wrapLine(text: string, size: number, width: number, bold = false
   return lines;
 }
 
-const longDate = (date: Date) => new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric" }).format(date);
-const shortDate = (date: Date) => new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" }).format(date);
-
 /** "16 November 2026 at 14:05": when the sheet was made, on this device's clock. */
-export const madeWords = (made: Date, style: ClockStyle) => `${longDate(made)} at ${clockText(made.getHours(), made.getMinutes(), style)}`;
+export const madeWords = (made: Date, style: ClockStyle) =>
+  `${formatLongDate(made)} at ${clockText(made.getHours(), made.getMinutes(), style)}`;
 
 /** What the library calls it. */
 export const emergencyTitle = (contacts: ContactDto[], made: Date) =>
-  `Emergency sheet, ${plural(contacts.length, "contact")}, made ${shortDate(made)}`;
+  `Emergency sheet, ${plural(contacts.length, "contact")}, made ${formatShortDate(made)}`;

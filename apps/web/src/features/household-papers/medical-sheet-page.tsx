@@ -26,16 +26,13 @@ import { useHousehold, usePeople } from "@/features/households/use-household";
 import { PdfActions } from "@/features/library/made/pdf-actions";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { errorMessage } from "@/lib/api";
-import { appLocale } from "@/lib/region";
-import { localId } from "@/lib/utils";
+import { formatShortDate, localId } from "@/lib/utils";
 import { useContactsById, useMedicalSheet, useMedicalSheets, useRemoveSheet, useSaveSheet } from "./data";
 import { medicalSheetDocument } from "./kit-papers";
 import { holdOpened, lockSheet, type OpenedSheet, sealSheet, touchOpened, useOpenedSheets } from "./medical-crypto";
 import { EncryptSheetDialog, OpenSheet } from "./medical-lock";
 import { type ContactsNow, contactIdsOf, medicineLeftWords, reach } from "./medical-words";
 import { libraryQuestion, PaperPreview } from "./paper-pdf";
-
-const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" });
 
 const numberOrNull = (text: string): number | null => {
   const value = Number(text.replace(",", "."));
@@ -182,7 +179,7 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
     [sheet.name, sheet.id],
   );
   const printed = useKitPdf(make, {
-    title: `Medical sheet, ${sheet.name}, ${shortDate.format(sheet.updatedAt)}`,
+    title: `Medical sheet, ${sheet.name}, ${formatShortDate(sheet.updatedAt)}`,
     kind: "Medical sheet",
     from,
   });
@@ -559,7 +556,7 @@ function Editor({ sheet, record: start, opened }: { sheet: MedicalSheet; record:
           Save
         </Button>
         <span className="text-small text-ink-muted" role="status">
-          {dirty ? "Changes not saved yet." : `Saved ${shortDate.format(sheet.updatedAt)}.`}
+          {dirty ? "Changes not saved yet." : `Saved ${formatShortDate(sheet.updatedAt)}.`}
           {sheet.encrypted ? " Encrypted again in this browser at every save." : ""}
         </span>
       </SaveBar>

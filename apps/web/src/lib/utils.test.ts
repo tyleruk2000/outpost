@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cn, localId, plural } from "./utils";
+import { setClockChoice } from "./clock";
+import { setDeviceRegion } from "./region";
+import { cn, formatDate, formatDateTime, formatDayMonth, formatLongDate, formatShortDate, localId, plural } from "./utils";
 
 describe("cn", () => {
   it("keeps a custom text size next to a text colour", () => {
@@ -42,3 +44,51 @@ describe("localId", () => {
 });
 
 const realCrypto = globalThis.crypto;
+
+describe("dates in words", () => {
+  // Late on 21 November 2026 at Greenwich, as a number and as a Date.
+  const at = Date.UTC(2026, 10, 21, 23, 30);
+  afterEach(() => {
+    setDeviceRegion("GB");
+    setClockChoice("device");
+  });
+
+  it("writes a date short, long, and as a day and month, at Greenwich when asked", () => {
+    expect(formatShortDate(at, { utc: true })).toBe("21 Nov 2026");
+    expect(formatLongDate(at, { utc: true })).toBe("21 November 2026");
+    expect(formatDayMonth(at, { utc: true })).toBe("21 Nov");
+    expect(formatLongDate(new Date(at), { utc: true })).toBe("21 November 2026");
+    // A day kept as a date with no time is that day wherever the device is.
+    expect(formatLongDate(Date.parse("2026-01-01"), { utc: true })).toBe("1 January 2026");
+    expect(formatShortDate(Date.parse("2026-12-31"), { utc: true })).toBe("31 Dec 2026");
+  });
+
+  it("writes the device's own day without it, as formatDate always has", () => {
+    const here = new Date(2026, 10, 21, 12, 0);
+    expect(formatShortDate(here)).toBe("21 Nov 2026");
+    expect(formatLongDate(here)).toBe("21 November 2026");
+    expect(formatDayMonth(here)).toBe("21 Nov");
+    expect(formatDate(here.getTime())).toBe(formatShortDate(here));
+    expect(formatDateTime(here.getTime())).toBe("21 Nov 2026, 12:00");
+  });
+
+  it("follows the device's region, also when it changes after the first date was written", () => {
+    expect(formatLongDate(at, { utc: true })).toBe("21 November 2026");
+    setDeviceRegion("US");
+    expect(formatShortDate(at, { utc: true })).toBe("Nov 21, 2026");
+    expect(formatLongDate(at, { utc: true })).toBe("November 21, 2026");
+    expect(formatDayMonth(at, { utc: true })).toBe("Nov 21");
+    setDeviceRegion("DE");
+    expect(formatLongDate(at, { utc: true })).toBe("21 November 2026");
+    setDeviceRegion("GB");
+    expect(formatShortDate(at, { utc: true })).toBe("21 Nov 2026");
+  });
+
+  it("leaves the time of day to the clock that was chosen", () => {
+    const here = new Date(2026, 10, 21, 14, 32).getTime();
+    setClockChoice("12");
+    expect(formatDateTime(here)).toBe("21 Nov 2026, 2:32 pm");
+    setClockChoice("24");
+    expect(formatDateTime(here)).toBe("21 Nov 2026, 14:32");
+  });
+});

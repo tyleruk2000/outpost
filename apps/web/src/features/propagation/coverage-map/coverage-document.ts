@@ -27,6 +27,7 @@ import {
 import { mercatorX, mercatorY } from "@/features/maps/print/scale";
 import { INK, MUTED, type Rgb, type SheetItem } from "@/features/maps/print/sheet";
 import { appLocale } from "@/lib/region";
+import { formatLongDate, formatShortDate } from "@/lib/utils";
 import type { Block } from "../plans/document";
 import { mhz } from "../words";
 
@@ -47,8 +48,6 @@ const QUANTITY_LABEL: Record<CoverageQuantity, string> = {
   signal: "Signal strength",
 };
 
-const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const monthYear = new Intl.DateTimeFormat(appLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
 const dateOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const km = (value: number) => (value >= 100 ? `${Math.round(value)} km` : `${value.toFixed(1)} km`);
@@ -88,7 +87,7 @@ export function cellMarks(result: CoverageResult, quantity: CoverageQuantity, ut
 /** "HF coverage, London, 40 m, reliability at 12:00 UTC, for 16 Nov 2026" */
 export function coverageTitle(result: CoverageResult, quantity: CoverageQuantity, utcHour: number): string {
   const { tx, frequencyMhz, date } = result.request;
-  return `HF coverage, ${tx.name}, ${bandOf(frequencyMhz)?.label ?? mhz(frequencyMhz)}, ${QUANTITY_LABEL[quantity].toLowerCase()} at ${utcLabel(utcHour)} UTC, for ${shortDate.format(dateOf(date))}`;
+  return `HF coverage, ${tx.name}, ${bandOf(frequencyMhz)?.label ?? mhz(frequencyMhz)}, ${QUANTITY_LABEL[quantity].toLowerCase()} at ${utcLabel(utcHour)} UTC, for ${formatShortDate(dateOf(date), { utc: true })}`;
 }
 
 /** The area the grid covers, as [west, south, east, north]. */
@@ -167,7 +166,7 @@ export function coverageDocument(
     { kind: "title", text: `HF coverage: ${request.tx.name}, ${f}${result.approximate ? ", approximate" : ""}` },
     {
       kind: "para",
-      text: `${QUANTITY_LABEL[quantity]} at ${utcLabel(utcHour)} UTC, for ${longDate.format(dateOf(request.date))}. The model works by month, so this is a map for any day of ${monthYear.format(dateOf(request.date))}. Transmitter: ${request.tx.name} (${request.tx.lat}, ${request.tx.lon}), ${request.powerWatts} W, ${mode.label}${
+      text: `${QUANTITY_LABEL[quantity]} at ${utcLabel(utcHour)} UTC, for ${formatLongDate(dateOf(request.date), { utc: true })}. The model works by month, so this is a map for any day of ${monthYear.format(dateOf(request.date))}. Transmitter: ${request.tx.name} (${request.tx.lat}, ${request.tx.lon}), ${request.powerWatts} W, ${mode.label}${
         mode.requiredSnrDbHz === null ? ", which has no stated requirement" : `, taken to need ${mode.requiredSnrDbHz} dB in 1 Hz`
       }.`,
     },
@@ -253,7 +252,7 @@ export function coverageDocument(
     { kind: "list", items: result.limits.map(plain) },
     {
       kind: "para",
-      text: `Worked out by ${result.engine.model}, run by ${result.engine.implementation}, from ${result.datasets.map((item) => `${item.id} ${item.version}`).join("; ")}, on ${longDate.format(new Date(result.computedAt))} at ${new Date(result.computedAt).toISOString().slice(11, 16)} UTC (${count(result.cells.length)}). Key ${result.key}.`,
+      text: `Worked out by ${result.engine.model}, run by ${result.engine.implementation}, from ${result.datasets.map((item) => `${item.id} ${item.version}`).join("; ")}, on ${formatLongDate(new Date(result.computedAt), { utc: true })} at ${new Date(result.computedAt).toISOString().slice(11, 16)} UTC (${count(result.cells.length)}). Key ${result.key}.`,
     },
   );
   return blocks;

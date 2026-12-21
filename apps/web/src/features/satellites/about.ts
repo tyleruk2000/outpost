@@ -6,7 +6,7 @@
  */
 import { listWords, type OmmElements, orbitFacts, type SatelliteAbout, type SatelliteTransmitter } from "@outpost/shared";
 import { appLocale } from "@/lib/region";
-import { formatNumber } from "@/lib/utils";
+import { formatLongDate, formatNumber } from "@/lib/utils";
 
 /** Countries whose English names are said with "the". */
 const WITH_THE = new Set(["US", "GB", "NL", "PH", "AE", "BS", "GM", "MV", "MH", "SB", "KY", "VA", "KM", "SC", "CF", "DO"]);
@@ -24,7 +24,7 @@ export function countryWords(code: string): string {
 
 /** A day SatNOGS gives (midnight UTC) in words: "20 November 1998", or "November 20, 1998" in the United States. */
 export function dayInWords(iso: string): string {
-  return new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(Date.parse(iso));
+  return formatLongDate(Date.parse(iso), { utc: true });
 }
 
 const degrees = (value: number) => `${value.toFixed(1)}°`;

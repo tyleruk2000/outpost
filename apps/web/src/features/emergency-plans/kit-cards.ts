@@ -16,6 +16,7 @@
  * Names in other scripts are set in the kit's fallback typefaces (print-kit/fallback.ts),
  * inside the card drawings too. Pure: a plan in, a document out.
  */
+
 import { planCaveat } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import { measure, wrapLine } from "@/features/contacts/emergency-document";
@@ -34,13 +35,11 @@ import {
   svgArrowHead,
   svgText,
 } from "@/features/print-kit";
-import { appLocale } from "@/lib/region";
+import { formatShortDate } from "@/lib/utils";
 import { CARD_HEIGHT, CARD_WIDTH, type CardPaper } from "./cards";
 import type { Readable, ReadContact, ReadPerson } from "./printable";
 
-const shortDate = (date: Date) => new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" }).format(date);
-
-const footerRight = (made: Date) => `Made ${shortDate(made)} in Outpost · print again after a change`;
+const footerRight = (made: Date) => `Made ${formatShortDate(made)} in Outpost · print again after a change`;
 
 /** " · For Caravan" after a heading when there are several households; nothing with one. */
 const forHousehold = (plan: Readable) => (plan.household ? ` · For ${printable(plan.household)}` : "");
@@ -126,7 +125,11 @@ export function kitWalletCard(plan: Readable, person: ReadPerson, made: Date): K
     }
     // The foot of the front: the plan and the caveat, small and grey, set from the bottom up.
     const owner = plan.household ? `, for ${printable(plan.household)}` : "";
-    const foot = wrapLine(`${printable(plan.name)}${owner}, made ${shortDate(made)}. Our own plan: follow official warnings.`, 5.6, inner);
+    const foot = wrapLine(
+      `${printable(plan.name)}${owner}, made ${formatShortDate(made)}. Our own plan: follow official warnings.`,
+      5.6,
+      inner,
+    );
     foot.slice(-2).forEach((line, index, lines) => {
       svg += svgText(pad, H - 5 - (lines.length - 1 - index) * 6.8, line, { size: 5.6, fill: C.muted });
     });

@@ -19,6 +19,7 @@
  * device cannot draw it), the PDF is made all the same: the rings to scale with no map under them, and
  * a line saying why there is no map and how to get one.
  */
+
 import type { Bbox, InstalledRegion, MapSources, MarkerDto, ScenarioLetter } from "@outpost/shared";
 import type { FeatureCollection } from "@/features/maps/lib/feature-collection";
 import { FALLBACK_THEME } from "@/features/maps/lib/palette";
@@ -34,7 +35,7 @@ import type { Frame, PixelSize } from "@/features/maps/print/scale";
 import { measureOf } from "@/features/print-kit";
 import type { Block } from "@/features/propagation/plans/document";
 import { errorMessage } from "@/lib/api";
-import { appLocale } from "@/lib/region";
+import { formatLongDate } from "@/lib/utils";
 import type { ScenarioFigures, Written } from "./document";
 import { ALL_VISIBLE, NUCLEAR_SOURCE, nuclearData, nuclearLayers } from "./layers";
 import { pictureAddresses, scenarioKitPdf } from "./print";
@@ -120,8 +121,6 @@ export function printMapStyle(input: {
   });
 }
 
-const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-
 /** The days the installed map's data was built on, for the regions that reach a box: "3 March 2026". Null where none says. */
 export function mapDataDate(bbox: Bbox, regions: InstalledRegion[]): string | null {
   const days = new Set<string>();
@@ -130,7 +129,9 @@ export function mapDataDate(bbox: Bbox, regions: InstalledRegion[]): string | nu
     const [west, south, east, north] = region.bounds;
     if (west >= bbox[2] || east <= bbox[0] || south >= bbox[3] || north <= bbox[1]) continue;
     const day = region.sourceBuild;
-    days.add(longDate.format(new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(4, 6)) - 1, Number(day.slice(6, 8))))));
+    days.add(
+      formatLongDate(new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(4, 6)) - 1, Number(day.slice(6, 8)))), { utc: true }),
+    );
   }
   return days.size === 0 ? null : [...days].join(" and ");
 }

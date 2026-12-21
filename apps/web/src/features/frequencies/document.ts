@@ -4,6 +4,7 @@
  * signal's layout, and where each came from and when it was checked. Set with the same
  * blocks and pages as a communication plan (features/propagation/plans/document.ts).
  */
+
 import {
   checkedOn,
   entryChecked,
@@ -17,9 +18,7 @@ import {
   setChecked,
 } from "@outpost/shared";
 import type { Block } from "@/features/propagation/plans/document";
-import { appLocale } from "@/lib/region";
-
-const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric" });
+import { formatLongDate } from "@/lib/utils";
 
 /** One frequency as it is written on paper: value, channel and anything particular to it. */
 export function frequencyLine(frequency: FrequencyEntry["frequencies"][number]): string {
@@ -65,7 +64,7 @@ export function frequencyBlocks({ entries, chosen, today, written }: Written): B
     { kind: "title", text: "Frequencies to listen to" },
     {
       kind: "para",
-      text: `${chosen}. ${entries.length} ${entries.length === 1 ? "entry" : "entries"}, written out on ${longDate.format(written)}. Checked against their sources ${
+      text: `${chosen}. ${entries.length} ${entries.length === 1 ? "entry" : "entries"}, written out on ${formatLongDate(written)}. Checked against their sources ${
         checked.from === checked.to ? `on ${checkedOn(checked.from)}` : `between ${checkedOn(checked.from)} and ${checkedOn(checked.to)}`
       }.`,
     },
@@ -110,4 +109,4 @@ export function frequencyBlocks({ entries, chosen, today, written }: Written): B
   return blocks;
 }
 
-export const frequenciesTitle = (chosen: string, written: Date) => `Frequencies to listen to: ${chosen}, ${longDate.format(written)}`;
+export const frequenciesTitle = (chosen: string, written: Date) => `Frequencies to listen to: ${chosen}, ${formatLongDate(written)}`;

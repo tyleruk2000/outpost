@@ -6,7 +6,7 @@
  */
 
 import { type IsoDate, utcToDate } from "@/features/maps/lib/sun";
-import { formatOffset, formatShortDate, zoneOffsetMinutes } from "@/features/maps/lib/sun-text";
+import { formatIsoDay, formatOffset, zoneOffsetMinutes } from "@/features/maps/lib/sun-text";
 import { type ClockStyle, clockText } from "@/lib/clock";
 
 const MINUTE = 60_000;
@@ -58,7 +58,7 @@ export function clockAt(
   const shown = reading(choice, ms + (round(minutes / step) * step - minutes) * MINUTE);
   const whole = Math.round(shown.minutes) % 1440;
   const text = clockText(Math.floor(whole / 60), whole % 60, style);
-  return date && shown.date !== date ? `${text} on ${formatShortDate(shown.date)}` : text;
+  return date && shown.date !== date ? `${text} on ${formatIsoDay(shown.date)}` : text;
 }
 
 /**

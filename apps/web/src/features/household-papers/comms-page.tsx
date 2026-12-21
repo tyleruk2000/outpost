@@ -41,16 +41,14 @@ import { useMesh } from "@/features/mesh/data";
 import { prepareScreens } from "@/features/prepare/screens";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { api, errorMessage } from "@/lib/api";
-import { appLocale } from "@/lib/region";
 import { useDebounced } from "@/lib/use-debounced";
-import { localId } from "@/lib/utils";
+import { formatShortDate, localId } from "@/lib/utils";
 import { CHECK_IN_PATH, channelKey, contactLines, RADIO_PLANS_PATH, radioPlanPath, stepText, TRANSMIT_KINDS } from "./comms-words";
 import { useComms, useSaveComms } from "./data";
 import { commsDocument } from "./kit-papers";
 import { libraryQuestion, PaperPreview } from "./paper-pdf";
 
 const NONE = "none";
-const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" });
 const ENTRIES: readonly FrequencyEntry[] = RADIO_FREQUENCIES.filter((entry) => TRANSMIT_KINDS.has(entry.kind) && entry.status !== "closed");
 
 /** Whether this version of Outpost has the household check-in screen to link to. */
@@ -561,7 +559,7 @@ export default function CommsPage() {
   );
   const from = useMemo(() => ({ what: "the household's communication plan", path: "/prepare/keeping-in-touch" }), []);
   const printed = useKitPdf(make, {
-    title: `Keeping in touch, ${shortDate.format(created)}`,
+    title: `Keeping in touch, ${formatShortDate(created)}`,
     kind: "Communication plan",
     from,
   });
@@ -694,7 +692,7 @@ export default function CommsPage() {
               Save
             </Button>
             <span className="text-small text-ink-muted" role="status">
-              {dirty ? "Changes not saved yet." : draft.updatedAt ? `Saved ${shortDate.format(draft.updatedAt)}.` : ""}
+              {dirty ? "Changes not saved yet." : draft.updatedAt ? `Saved ${formatShortDate(draft.updatedAt)}.` : ""}
             </span>
             {dirty ? (
               <Button variant="ghost" onClick={reopen}>

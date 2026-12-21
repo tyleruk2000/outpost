@@ -6,7 +6,7 @@
  */
 import { addDays, type TideTurn } from "@outpost/shared";
 import { type KeyboardEvent, memo, type PointerEvent, useId, useState } from "react";
-import { formatShortDate } from "@/features/maps/lib/sun-text";
+import { formatIsoDay } from "@/features/maps/lib/sun-text";
 import { type ClockStyle, useClockStyle } from "@/lib/clock";
 import { useWidth } from "@/lib/use-width";
 import { clockAt, reading, type ZoneChoice } from "../solar-clock/zone";
@@ -16,7 +16,7 @@ const AXIS_TEXT = "tabular fill-ink-muted text-[11px]";
 
 /** "15 Jan, 05:34". */
 export function whenText(ms: number, zone: ZoneChoice, style: ClockStyle): string {
-  return `${formatShortDate(reading(zone, ms).date)}, ${clockAt(ms, zone, style)}`;
+  return `${formatIsoDay(reading(zone, ms).date)}, ${clockAt(ms, zone, style)}`;
 }
 
 /** Tidy tick values for a span of metres: every 0.25, 0.5, 1 or 2 m. */
@@ -117,7 +117,7 @@ export const TideChart = memo(function TideChart({
               <line x1={x(m)} x2={x(m)} y1={top} y2={height - bottom} style={{ stroke: "var(--chart-axis)" }} strokeWidth={0.75} />
               {i % labelEvery === 0 && x(m) + 4 < width - right - 30 ? (
                 <text x={x(m) + 4} y={height - bottom + 16} className={AXIS_TEXT}>
-                  {formatShortDate(reading(zone, m + 60_000).date)}
+                  {formatIsoDay(reading(zone, m + 60_000).date)}
                 </text>
               ) : null}
             </g>

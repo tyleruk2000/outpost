@@ -8,9 +8,11 @@
  *
  * Pure: the route and the drawn map in, pdfmake's document out.
  */
+
 import { type RoadRouteResult, roadDistanceText, roadDurationText, type StreetDirections, type StreetsRouteResult } from "@outpost/shared";
 import type { Content, TableCell } from "pdfmake/interfaces";
 import { PRINT_COLOURS as C, callout, chart, measureOf, type PrintPaper, para, printable, printDocument } from "@/features/print-kit";
+import { formatLongDate } from "@/lib/utils";
 import type { CardRoute, RouteMap } from "./route-map";
 import { climbText, endTurnsTitle, steepestText, streetsTitle, streetsTotals, turnsSummary } from "./street-words";
 import { countriesText, endLine, routeTitle, startLine } from "./words";
@@ -25,8 +27,6 @@ export interface RouteCardInput {
   map: RouteMap | null;
   made: Date;
 }
-
-const plannedDay = (ms: number) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(ms);
 
 const tickBox: Content = {
   canvas: [{ type: "rect", x: 0, y: 0, w: 12, h: 12, lineWidth: 1, lineColor: C.ink, r: 1.5 }],
@@ -251,7 +251,7 @@ function streetsCardDocument(input: RouteCardInput & { route: StreetsRouteResult
   const { route, paper } = input;
   const measure = measureOf(paper);
   const units = route.request.units ?? "km";
-  const planned = plannedDay(route.plannedAt);
+  const planned = formatLongDate(route.plannedAt);
   const directions = route.streets;
   const hills = route.hills ?? null;
   const first: Content[] = [
@@ -323,7 +323,7 @@ export function routeCardDocument(input: RouteCardInput) {
   const { paper } = input;
   const measure = measureOf(paper);
   const units = route.request.units ?? "km";
-  const planned = plannedDay(route.plannedAt);
+  const planned = formatLongDate(route.plannedAt);
   const crossings = route.summary.crossings.map((crossing) => crossing.name).join(", ");
   const totals = door?.summary ?? route.summary;
   const facts = [

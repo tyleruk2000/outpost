@@ -5,6 +5,7 @@
  * typed here: the card is what Outpost holds now, so it is up to date whenever it is
  * made again.
  */
+
 import { GRID_FORMATS, type GridFormat, NO_HOME_PLACE } from "@outpost/shared";
 import { LockKeyhole } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
@@ -19,7 +20,7 @@ import { PdfActions } from "@/features/library/made/pdf-actions";
 import { readStored, writeStored } from "@/features/maps/lib/view";
 import { PAPERS } from "@/features/maps/print/paper";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
-import { appLocale } from "@/lib/region";
+import { formatShortDate } from "@/lib/utils";
 import { GrabCardView } from "./grab-card-view";
 import type { GrabCardSize } from "./grab-cards";
 import { grabHousehold, grabPerson, useHouseholdSources } from "./household-data";
@@ -31,7 +32,6 @@ const SIZE_KEY = "outpost.grabCards.size";
 const isFormats = (value: unknown): value is GridFormat[] =>
   Array.isArray(value) && value.every((item) => GRID_FORMATS.some((format) => format.id === item));
 const isSize = (value: unknown): value is GrabCardSize => value === "wallet" || value === "a6";
-const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" });
 
 export default function GrabCardsPage() {
   const sources = useHouseholdSources();
@@ -63,7 +63,7 @@ export default function GrabCardsPage() {
   );
   const from = useMemo(() => ({ what: "the household's grab cards", path: "/prepare/grab-cards" }), []);
   const printed = useKitPdf(make, {
-    title: `Grab cards, ${size === "wallet" ? "wallet size" : "A6"}, ${shortDate.format(made)}`,
+    title: `Grab cards, ${size === "wallet" ? "wallet size" : "A6"}, ${formatShortDate(made)}`,
     kind: "Grab cards",
     from,
   });

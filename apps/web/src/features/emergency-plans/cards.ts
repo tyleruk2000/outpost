@@ -13,11 +13,12 @@
  * PDF's typefaces lack is drawn by the browser as a picture with the words hidden over
  * it, for search (maps/print/lettering.ts), exactly as on the contacts' emergency sheet.
  */
+
 import { planCaveat } from "@outpost/shared";
 import { measure, wrapLine } from "@/features/contacts/emergency-document";
 import { PAPERS, PT_PER_MM } from "@/features/maps/print/paper";
 import { INK, MUTED, type Rgb, type Sheet, type SheetItem } from "@/features/maps/print/sheet";
-import { appLocale } from "@/lib/region";
+import { formatShortDate } from "@/lib/utils";
 import type { Readable, ReadContact, ReadPerson } from "./printable";
 
 export type CardPaper = "a4" | "letter";
@@ -25,8 +26,6 @@ export type CardPaper = "a4" | "letter";
 const GREY: Rgb = [0.55, 0.55, 0.55];
 export const CARD_WIDTH = 85.6 * PT_PER_MM;
 export const CARD_HEIGHT = 53.98 * PT_PER_MM;
-
-const shortDate = (date: Date) => new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" }).format(date);
 
 /** Text placed with a baseline, at a size that fits `width` without breaking: for a number. */
 function unbroken(text: string, x: number, y: number, size: number, width: number, bold = true): SheetItem {
@@ -137,7 +136,10 @@ export function walletCard(plan: Readable, person: ReadPerson, made: Date): Wall
       front.text(person.medical.trim(), size);
     }
     front.number("emergency services", plan.emergencyNumber.trim() || "not given", size + 2);
-    front.text(`${plan.name}, made ${shortDate(made)}. Our own plan: follow official warnings.`, size * 0.75, { color: MUTED, gap: 1 });
+    front.text(`${plan.name}, made ${formatShortDate(made)}. Our own plan: follow official warnings.`, size * 0.75, {
+      color: MUTED,
+      gap: 1,
+    });
 
     const inside = new Column(pad, CARD_HEIGHT + pad - 2, width, 2 * CARD_HEIGHT - pad);
     const contacts = callable(plan.contacts);
@@ -229,7 +231,7 @@ const MARGIN = 40;
 
 /** Words for the footer of every page. */
 const footer = (title: string, made: Date) =>
-  `${title}, made ${shortDate(made)} in Outpost. A printed copy does not change when the plan does.`;
+  `${title}, made ${formatShortDate(made)} in Outpost. A printed copy does not change when the plan does.`;
 
 /**
  * The plan on one page: the emergency number, the steps for during and after, the

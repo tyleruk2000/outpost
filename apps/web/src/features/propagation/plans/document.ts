@@ -7,6 +7,7 @@
  * its matrix in, text or pages out. The recommendations are the rule in
  * `@outpost/shared` applied to the engine's figures, and the rule is printed with them.
  */
+
 import {
   APPROXIMATE_KEY,
   APPROXIMATE_MARK,
@@ -32,6 +33,7 @@ import { encodeWinAnsi, wrapText } from "@/features/maps/print/helvetica";
 import { PAPERS } from "@/features/maps/print/paper";
 import { INK, MUTED, type Sheet, type SheetItem } from "@/features/maps/print/sheet";
 import { appLocale } from "@/lib/region";
+import { formatLongDate } from "@/lib/utils";
 
 export type Block =
   | { kind: "title"; text: string }
@@ -47,7 +49,6 @@ export type Block =
    */
   | { kind: "drawing"; height: number; draw: (x: number, y: number, width: number) => SheetItem[]; words?: string };
 
-const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const monthYear = new Intl.DateTimeFormat(appLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
 const dateOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
@@ -132,7 +133,7 @@ export function planDocument(plan: CommunicationPlan, result: PlanResult, writte
     { kind: "title", text: `Communication plan: ${plan.name}` },
     {
       kind: "para",
-      text: `For ${longDate.format(dateOf(plan.date))}, ${utcLabel(plan.fromUtc)} to ${utcLabel(plan.toUtc)} UTC. The model works by month, so this is a plan for any day of ${monthYear.format(dateOf(plan.date))}. Mode: ${result.mode.label}, ${needs}. Written out on ${longDate.format(written)}.`,
+      text: `For ${formatLongDate(dateOf(plan.date), { utc: true })}, ${utcLabel(plan.fromUtc)} to ${utcLabel(plan.toUtc)} UTC. The model works by month, so this is a plan for any day of ${monthYear.format(dateOf(plan.date))}. Mode: ${result.mode.label}, ${needs}. Written out on ${formatLongDate(written, { utc: true })}.`,
     },
     { kind: "para", text: `${result.basis.summary} It is not a reading of the ionosphere on the day.` },
     { kind: "heading", text: "Stations" },
@@ -245,7 +246,7 @@ export function planDocument(plan: CommunicationPlan, result: PlanResult, writte
     { kind: "list", items: result.limits },
     {
       kind: "para",
-      text: `Worked out by ${result.engine.model} (${result.engine.implementation}) from ${result.datasets.map((item) => `${item.id} ${item.version}`).join("; ")}, on ${longDate.format(new Date(result.computedAt))}.`,
+      text: `Worked out by ${result.engine.model} (${result.engine.implementation}) from ${result.datasets.map((item) => `${item.id} ${item.version}`).join("; ")}, on ${formatLongDate(new Date(result.computedAt), { utc: true })}.`,
     },
   );
   if (plan.notes.trim()) {

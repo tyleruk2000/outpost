@@ -16,8 +16,7 @@ import { readStored, writeStored } from "@/features/maps/lib/view";
 import { PAPERS } from "@/features/maps/print/paper";
 import { PdfPagesPreview } from "@/features/print-kit/preview";
 import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
-import { appLocale } from "@/lib/region";
-import { plural } from "@/lib/utils";
+import { formatShortDate, plural } from "@/lib/utils";
 import type { CardPaper } from "./cards";
 import { usePlan } from "./data";
 import { fridgeDocument, grabDocument, walletDocument } from "./kit-cards";
@@ -29,14 +28,13 @@ const KINDS: Array<{ value: Kind; label: string; what: string }> = [
   { value: "fridge", label: "Fridge sheet", what: "Fridge sheet" },
   { value: "grab", label: "Grab list", what: "Grab list" },
 ];
-const shortDate = (date: Date) => new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" }).format(date);
 
 /**
  * "Fridge sheet, Power cut, 16 Nov 2026", with the household's name after the plan's when
  * there are several: dated by when the plan was last changed, so the same plan makes the same file.
  */
 export const cardTitle = (kind: Kind, plan: Pick<EmergencyPlan, "name" | "updatedAt">, household: string | null = null) =>
-  `${KINDS.find((each) => each.value === kind)!.what}, ${plan.name}, ${household ? `${household}, ` : ""}${shortDate(new Date(plan.updatedAt))}`;
+  `${KINDS.find((each) => each.value === kind)!.what}, ${plan.name}, ${household ? `${household}, ` : ""}${formatShortDate(new Date(plan.updatedAt))}`;
 
 /** " (Storm)", or nothing when the name already says what kind of plan it is. */
 const kindAside = (plan: EmergencyPlan) => {

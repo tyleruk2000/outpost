@@ -4,6 +4,7 @@
  * categories. The file is dated by the day the list was worked out, so the same list
  * made twice is the same document.
  */
+
 import { categoryLabel, type ShoppingLine, SUPPLY_CATEGORIES, type SupplyItem } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import {
@@ -17,14 +18,11 @@ import {
   printDocument,
   steps,
 } from "@/features/print-kit";
-import { appLocale } from "@/lib/region";
+import { formatLongDate, formatShortDate } from "@/lib/utils";
 import { amount, quantityWords, REASON_WORDS } from "./words";
 
-const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric" });
-const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric" });
-
 export const shoppingTitle = (workedOutAt: number | null, now: number) =>
-  `Shopping list for supplies, ${shortDate.format(workedOutAt ?? now)}`;
+  `Shopping list for supplies, ${formatShortDate(workedOutAt ?? now)}`;
 
 const OWN = "Added by you";
 
@@ -80,8 +78,8 @@ export function shoppingDocument(input: ShoppingDocumentInput): TDocumentDefinit
     { text: "Shopping list", fontSize: 22, bold: true, margin: [0, 2, 0, 2] },
     {
       text: input.workedOutAt
-        ? `${count} ${count === 1 ? "thing" : "things"} to buy, worked out on ${longDate.format(input.workedOutAt)} from the supplies kept in Outpost, for the household and the days wanted set there.`
-        : `${count} ${count === 1 ? "thing" : "things"} to buy, written out on ${longDate.format(input.now)}.`,
+        ? `${count} ${count === 1 ? "thing" : "things"} to buy, worked out on ${formatLongDate(input.workedOutAt)} from the supplies kept in Outpost, for the household and the days wanted set there.`
+        : `${count} ${count === 1 ? "thing" : "things"} to buy, written out on ${formatLongDate(input.now)}.`,
       color: PRINT_COLOURS.muted,
     },
     {
@@ -103,7 +101,7 @@ export function shoppingDocument(input: ShoppingDocumentInput): TDocumentDefinit
     title: shoppingTitle(input.workedOutAt, input.now),
     made: new Date(made),
     footerName: "Shopping list for supplies",
-    footerRight: `Made ${longDate.format(made)}`,
+    footerRight: `Made ${formatLongDate(made)}`,
     parts: [{ kind: "plain", content }],
   });
 }

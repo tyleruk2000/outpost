@@ -5,6 +5,7 @@
  * day by day on the sheet's own clock. A place named in another script is set in the
  * kit's fallback typefaces.
  */
+
 import { toMaidenhead } from "@outpost/shared";
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
 import {
@@ -25,12 +26,11 @@ import {
 } from "@/features/print-kit";
 import { clockText } from "@/lib/clock";
 import { appLocale } from "@/lib/region";
+import { formatLongDate, formatShortDate } from "@/lib/utils";
 import { dateToUtc, type IsoDate, type SunDay, sunDay } from "./sun";
 import { dayCells, type SunSheetInput, spanDays, spanWords, sunTitle } from "./sun-document";
 import { type ClockWriting, formatDayLength, formatOffset, hoursFromZone, zoneOffsetMinutes } from "./sun-text";
 
-const longDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const shortDate = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const dayMonth = new Intl.DateTimeFormat(appLocale(), { day: "numeric", month: "short", timeZone: "UTC" });
 const monthName = new Intl.DateTimeFormat(appLocale(), { month: "short", timeZone: "UTC" });
 const monthYear = new Intl.DateTimeFormat(appLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
@@ -51,7 +51,7 @@ function clockSentence(input: SunSheetInput, days: IsoDate[]): string {
   for (const date of days) {
     const offset = zoneOffsetMinutes(input.zone, sunDay(input.place.lat, input.place.lon, date).noon);
     if (offset !== last) {
-      changes.push(last === null ? formatOffset(offset) : `${formatOffset(offset)} from ${shortDate.format(at(date))}`);
+      changes.push(last === null ? formatOffset(offset) : `${formatOffset(offset)} from ${formatShortDate(at(date), { utc: true })}`);
       last = offset;
     }
   }
@@ -169,7 +169,7 @@ export function sunKitDocument(input: SunSheetInput, paper: PrintPaper): TDocume
     { text: "Sun times", fontSize: 8, bold: true, color: C.accent, characterSpacing: 0.4 },
     { text: placeWords(input), fontSize: 22, bold: true, margin: [0, 2, 0, 2] },
     {
-      text: `${where} ${days.length} days, ${longDate.format(at(days[0]!))} to ${longDate.format(at(days[days.length - 1]!))}.`,
+      text: `${where} ${days.length} days, ${formatLongDate(at(days[0]!), { utc: true })} to ${formatLongDate(at(days[days.length - 1]!), { utc: true })}.`,
       color: C.muted,
     },
     { canvas: [{ type: "line", x1: 0, y1: 0, x2: measure, y2: 0, lineWidth: 1.6, lineColor: C.accent }], margin: [0, 8, 0, 12] },
@@ -229,7 +229,7 @@ export function sunKitDocument(input: SunSheetInput, paper: PrintPaper): TDocume
         "Worked out on the device with the method behind NOAA's solar calculator (Jean Meeus, Astronomical Algorithms), which NOAA gives as good to about a minute between 72° north and south and to about ten minutes beyond.",
       ]),
     ),
-    note(`Made in Outpost on ${longDate.format(at(input.made))}.`),
+    note(`Made in Outpost on ${formatLongDate(at(input.made), { utc: true })}.`),
   );
 
   return printDocument({

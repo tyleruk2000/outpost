@@ -4,6 +4,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+import { setClockChoice } from "@/lib/clock";
+import { setDeviceRegion } from "@/lib/region";
 import { applyStreamEvent, type LiveReply, readChatEvents } from "./chat-data";
 import { readAbout } from "./chat-home";
 import { isMissing, modelFacts } from "./model-picker";
@@ -504,6 +506,16 @@ describe("small things said in words", () => {
     const now = new Date(2026, 10, 16, 18, 0).getTime();
     expect(whenWords(new Date(2026, 10, 16, 14, 2).getTime(), now)).toBe("14:02");
     expect(whenWords(new Date(2026, 10, 12, 9, 30).getTime(), now)).toBe("12 Nov, 09:30");
+    // The time follows the clock chosen under Settings, and the day the device's region.
+    setClockChoice("12");
+    expect(whenWords(new Date(2026, 10, 16, 14, 2).getTime(), now)).toBe("2:02 pm");
+    expect(whenWords(new Date(2026, 10, 12, 9, 30).getTime(), now)).toBe("12 Nov, 9:30 am");
+    setDeviceRegion("US");
+    expect(whenWords(new Date(2026, 10, 12, 9, 30).getTime(), now)).toBe("Nov 12, 9:30 am");
+    setClockChoice("24");
+    expect(whenWords(new Date(2026, 10, 12, 9, 30).getTime(), now)).toBe("Nov 12, 09:30");
+    setDeviceRegion("GB");
+    setClockChoice("device");
     expect(tookWords(400)).toBe("1 second");
     expect(tookWords(48_000)).toBe("48 seconds");
     expect(tookWords(150_000)).toBe("3 minutes");
