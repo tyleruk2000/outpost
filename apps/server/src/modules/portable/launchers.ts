@@ -7,8 +7,18 @@
  * on it.
  */
 
-export const PORTABLE_PLATFORMS = ["darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64", "win-x64", "win-arm64"] as const;
-export type PortablePlatform = (typeof PORTABLE_PLATFORMS)[number];
+import type { PortablePlatform } from "@outpost/shared";
+
+/** Every kind of computer a drive can start on: `platformLabels` below fails to compile if the shared type names one this leaves out. */
+export const PORTABLE_PLATFORMS = [
+  "darwin-arm64",
+  "darwin-x64",
+  "linux-x64",
+  "linux-arm64",
+  "win-x64",
+  "win-arm64",
+] as const satisfies readonly PortablePlatform[];
+export type { PortablePlatform };
 
 export const platformLabels: Record<PortablePlatform, string> = {
   "darwin-arm64": "Mac (Apple Silicon)",

@@ -28,7 +28,10 @@ import {
   type PortableFetchOutcome,
   type PortableInspection,
   type PortableMapSizes,
+  type PortablePlan,
   type PortablePlanFetch,
+  type PortableRequest,
+  type PortableStatus,
   portableMapTitle,
   portableNamesTitle,
 } from "@outpost/shared";
@@ -36,6 +39,7 @@ import { inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Parsed } from "../../core/contract.ts";
 import { AppError, badRequest, classifyNetworkError, conflict } from "../../core/errors.ts";
 import {
   assertMayOpen,
@@ -81,7 +85,7 @@ import {
 } from "./fetch.ts";
 import { fetchMapOne, type MapToFetch, mapKey } from "./fetch-map.ts";
 import { datasetOf, fetchNamesOne, NAMES_DATABASE_FACTOR, type NamesToFetch, namesKey, readNamesIntoDrive } from "./fetch-names.ts";
-import { type DriveFileSystem, driveFileSystem } from "./file-system.ts";
+import { driveFileSystem } from "./file-system.ts";
 import {
   currentPlatform,
   linuxLauncher,
@@ -182,7 +186,8 @@ const requestSchema = z.object({
     .max(300)
     .default([]),
 });
-export type PortableRequest = z.infer<typeof requestSchema>;
+/** A request as the schema leaves it, every default filled in. What the web app sends is the shared `PortableRequest`. */
+type DriveRequest = Parsed<typeof requestSchema, PortableRequest>;
 
 interface DriveManifest {
   format: "outpost-portable";
@@ -225,7 +230,7 @@ async function earlierCopiesIn(target: string): Promise<PortableEarlierCopy[]> {
  * What the drive carries now that this write leaves off. A drive written before contacts
  * were counted may hold them, so it is taken to.
  */
-function leftOffBy(manifest: DriveManifest | undefined, request: PortableRequest): LeftOff[] {
+function leftOffBy(manifest: DriveManifest | undefined, request: DriveRequest): LeftOff[] {
   if (!manifest) return [];
   const left: LeftOff[] = [];
   if (request.contacts === "none" && (manifest.contents.contacts ?? 1) > 0) left.push("contacts");
@@ -250,34 +255,6 @@ interface FileCopy {
    * is current it is moved into the new data folder once that is in place, and not copied again.
    */
   reuse?: string;
-}
-
-export interface PortablePlan {
-  target: {
-    path: string;
-    exists: boolean;
-    isOutpostDrive: boolean;
-    freeBytes: number | null;
-    totalBytes: number | null;
-    lastWritten: string | null;
-  };
-  app: { available: boolean; bytes: number };
-  runtimes: Array<{ platform: PortablePlatform; label: string; cached: boolean }>;
-  /** kiwix-serve per chosen platform, when the reader was asked for. */
-  reader: Array<{ platform: PortablePlatform; label: string; supported: boolean; cached: boolean }>;
-  collections: Array<{ id: string; title: string; kind: string; bytes: number; available: boolean; alreadyOnDrive: boolean }>;
-  /** The routes (road networks) ticked. */
-  roads: Array<{ id: string; name: string; bytes: number; alreadyOnDrive: boolean }>;
-  documents: { count: number; bytes: number };
-  fetch: PortablePlanFetch[];
-  fileSystem: DriveFileSystem;
-  /** Bytes that still have to be written, after skipping what is already on the drive. */
-  bytesToWrite: number;
-  enoughSpace: boolean;
-  needsConnection: boolean;
-  earlierCopies: { copies: PortableEarlierCopy[]; leftOff: LeftOff[]; removeByDefault: boolean };
-  problems: string[];
-  warnings: string[];
 }
 
 /**
@@ -548,7 +525,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     return target;
   }
 
-  async function gather(request: PortableRequest) {
+  async function gather(request: DriveRequest) {
     const target = resolveTarget(request.targetPath);
     const problems: string[] = [];
     const warnings: string[] = [];
@@ -991,7 +968,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     };
   }
 
-  async function plan(request: PortableRequest): Promise<PortablePlan> {
+  async function plan(request: DriveRequest): Promise<PortablePlan> {
     const gathered = await gather(request);
     const pending = (
       await Promise.all(gathered.copies.map(async (copy) => ((await isCurrent(copy)) || (await reusable(copy)) ? 0 : copy.bytes)))
@@ -1088,7 +1065,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
 
   const buildRunning = () => jobs.list({ states: ["queued", "running"], types: ["portable.build"], limit: 1 }).length > 0;
 
-  jobs.register<PortableRequest>("portable.build", {
+  jobs.register<DriveRequest>("portable.build", {
     queue: "transfer",
     access: "anyone",
     beforeResume() {
@@ -1122,7 +1099,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     },
   });
 
-  async function build({ payload, signal, progress, job, log }: JobRun<PortableRequest>): Promise<Record<string, unknown>> {
+  async function build({ payload, signal, progress, job, log }: JobRun<DriveRequest>): Promise<Record<string, unknown>> {
     const request = requestSchema.parse(payload);
     // On every attempt, before anything is read or made there: is the folder still on the drive it was queued for?
     const recordedDrive = driveIdentitySchema.safeParse((payload as { drive?: unknown }).drive);
@@ -1580,7 +1557,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
   });
 
   // ── Routes ──
-  app.get("/api/portable/status", async () => {
+  app.get("/api/portable/status", async (): Promise<PortableStatus> => {
     return {
       runningFromDrive: config.portable,
       packagedAppAvailable: bundleAvailable(),
@@ -1779,7 +1756,7 @@ export async function registerPortable(app: FastifyInstance, ctx: AppContext): P
     return { items, names };
   });
 
-  app.post("/api/portable/plan", async (request) => {
+  app.post("/api/portable/plan", async (request): Promise<PortablePlan> => {
     return plan(requestSchema.parse(request.body));
   });
 
