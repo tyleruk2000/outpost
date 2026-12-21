@@ -100,6 +100,12 @@ test("the names both sides are typed by are the pinned ones, and no other can be
 
 test("the stream sends an event under its name, unchanged", () => {
   const system = fs.readFileSync(path.join(SRC, "modules/system/index.ts"), "utf8");
-  // biome-ignore lint/suspicious/noTemplateCurlyInString: the line of source that writes the stream, quoted
-  expect(system).toContain("reply.raw.write(`event: ${event.type}\\ndata: ${JSON.stringify({ id: event.id, data: event.data })}\\n\\n`);");
+  // Since PF-8 each event also carries its place in the run as the stream's `id`, between its name and its data.
+  const line = [
+    "reply.raw.write(`event: $",
+    "{event.type}\\nid: $",
+    "{cursor}\\ndata: $",
+    "{JSON.stringify({ id: event.id, data: event.data })}\\n\\n`);",
+  ];
+  expect(system).toContain(line.join(""));
 });

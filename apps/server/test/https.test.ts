@@ -568,12 +568,17 @@ describe("HTTPS on the home network", () => {
     const ca = await w.ca();
     const seen = await new Promise<string>((resolve, reject) => {
       let text = "";
+      let published = false;
       const request = https.request(`https://127.0.0.1:${port}/api/events`, { ca, agent: false }, (response) => {
         expect(response.headers["content-type"]).toBe("text/event-stream");
         response.setEncoding("utf8");
         response.on("data", (chunk: string) => {
           text += chunk;
-          if (text.includes("retry: 3000") && !text.includes("event:")) w.app.ctx.events.publish({ type: "notes.changed", id: "n1" });
+          // The stream's own first word (`stream.opened`) is an event too: publish once, when the stream has begun.
+          if (text.includes("retry: 3000") && !published) {
+            published = true;
+            w.app.ctx.events.publish({ type: "notes.changed", id: "n1" });
+          }
           if (text.includes("event: notes.changed")) {
             request.destroy();
             resolve(text);
@@ -583,7 +588,8 @@ describe("HTTPS on the home network", () => {
       request.on("error", (error) => (text.includes("notes.changed") ? undefined : reject(error)));
       request.end();
     });
-    expect(seen).toContain('event: notes.changed\ndata: {"id":"n1"}');
+    // Each event carries its place in the server's run as the stream's `id` (PF-8).
+    expect(seen).toMatch(/event: notes\.changed\nid: [0-9a-f]+-\d+\ndata: \{"id":"n1"\}/);
   });
 
   it("serves reference pages through the Kiwix proxy over HTTPS, sandboxed, naming the HTTPS origin", async () => {

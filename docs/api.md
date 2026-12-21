@@ -81,6 +81,16 @@ Each event has a name and `data` `{ id?, data? }`. On shutdown the server sends
 `server.stopping` and ends the stream; `EventSource` reconnects by itself. An event says
 that something changed, not what it now is: fetch again.
 
+Each event carries its place in the server's run as the stream's `id`. The stream's first
+event is `stream.opened`, with `data` `{ resumed }`. A tab that was away (the web app closes
+its stream whenever its tab is hidden) opens it with the last `id` it heard,
+`GET /api/events?since=<id>`: when everything published after that place is still kept (the
+latest 1,000 events, and of one job's or download's progress only the latest), the answer
+is `resumed: true` followed by those events, and the tab fetches what they name and what
+has grown old, no more (after more than five minutes away it fetches everything in any
+case). Otherwise (no `since`, the server was started again, too much has
+happened) it is `resumed: false`, and a tab that was away fetches what is on screen again.
+
 | Event | Sent when | `id` / `data` |
 | --- | --- | --- |
 | `job.updated` | A job changes state or progress | job id / `JobDto` |

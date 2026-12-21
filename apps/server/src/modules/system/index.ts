@@ -3,11 +3,13 @@ import fs from "node:fs";
 import type { ServerResponse } from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { STREAM_OPENED, type StreamOpenedEvent } from "@outpost/shared";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { notFound } from "../../core/errors.ts";
+import type { AppEvent } from "../../core/events.ts";
 import { CHALLENGE } from "../../core/instance-lock.ts";
 import { toJobDetail, toJobDto } from "../../core/jobs.ts";
 import { assertMaySetServers, parseModelServerAddress } from "../../core/model-server-address.ts";
@@ -136,9 +138,16 @@ export async function registerSystem(app: FastifyInstance, ctx: AppContext): Pro
       "X-Accel-Buffering": "no",
     });
     reply.raw.write("retry: 3000\n\n");
-    const unsubscribe = ctx.events.subscribe((event) => {
-      reply.raw.write(`event: ${event.type}\ndata: ${JSON.stringify({ id: event.id, data: event.data })}\n\n`);
-    });
+    // A tab that was away says the last event it heard (`since`). When everything after it is
+    // still kept it is sent exactly that, and need not fetch what is on screen again in case.
+    const since = (request.query as { since?: unknown }).since;
+    const missed = typeof since === "string" && since.length <= 40 ? ctx.events.since(since) : null;
+    const send = (event: AppEvent, cursor: string) =>
+      reply.raw.write(`event: ${event.type}\nid: ${cursor}\ndata: ${JSON.stringify({ id: event.id, data: event.data })}\n\n`);
+    const opened: StreamOpenedEvent = { resumed: missed !== null };
+    reply.raw.write(`event: ${STREAM_OPENED}\nid: ${missed ? since : ctx.events.cursor}\ndata: ${JSON.stringify(opened)}\n\n`);
+    for (const each of missed ?? []) send(each.event, each.cursor);
+    const unsubscribe = ctx.events.subscribe(send);
     streams.add(reply.raw);
     if (!heartbeat) {
       heartbeat = setInterval(beat, EVENTS_HEARTBEAT_MS);

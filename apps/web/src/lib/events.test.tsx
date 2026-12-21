@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider, useQueries, useQuery } from "@tanstack/react-query";
 import { act, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EventsProvider, reconnectDelayMs, useServerEvent } from "./events";
+import { EventsProvider, RESUME_WITHIN_MS, reconnectDelayMs, useServerEvent } from "./events";
 
 class FakeEventSource {
   static all: FakeEventSource[] = [];
@@ -20,8 +20,15 @@ class FakeEventSource {
   close() {
     this.closed = true;
   }
-  emit(type: string, data: unknown = {}) {
-    for (const handler of this.handlers.get(type) ?? []) handler(new MessageEvent(type, { data: JSON.stringify(data) }));
+  /** `place` is the stream's `id` for the event: its place in the server's run. */
+  emit(type: string, data: unknown = {}, place = "") {
+    for (const handler of this.handlers.get(type) ?? [])
+      handler(new MessageEvent(type, { data: JSON.stringify(data), lastEventId: place }));
+  }
+  /** The server answers: the stream is open, and says whether what was missed follows. */
+  answer(resumed: boolean, place = "") {
+    this.onopen?.();
+    this.emit("stream.opened", { resumed }, place);
   }
   get types() {
     return [...this.handlers.keys()];
@@ -151,7 +158,8 @@ const PINNED = [
 describe("live events", () => {
   it("listens for exactly the pinned event names", () => {
     mount();
-    expect(FakeEventSource.all[0]!.types).toEqual(PINNED);
+    // And for the stream's own first word, which is not one of them.
+    expect(FakeEventSource.all[0]!.types).toEqual(["stream.opened", ...PINNED]);
   });
 
   it("opens one stream per tab", () => {
@@ -200,10 +208,142 @@ describe("live events", () => {
     expect(FakeEventSource.all).toHaveLength(1);
     act(() => setVisibility("visible"));
     expect(FakeEventSource.open).toHaveLength(1);
-    // Events may have been missed while it was closed: the screen's data is fetched again once.
-    act(() => FakeEventSource.open[0]!.onopen!());
+    // Events may have been missed while it was closed, and the server cannot say which: the screen's data is fetched again once.
+    act(() => FakeEventSource.open[0]!.answer(false));
     await act(() => vi.advanceTimersByTimeAsync(10));
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  describe("a tab that was away (PF-8)", () => {
+    const mountTwo = () => {
+      const notes = vi.fn(async () => "notes");
+      const supplies = vi.fn(async () => "supplies");
+      mountReads([
+        [["notes", "list"], notes],
+        [["supplies", "outlooks"], supplies],
+      ]);
+      return { notes, supplies };
+    };
+
+    it("says the last event it heard when it opens the stream again, and nothing the first time", async () => {
+      mountTwo();
+      expect(FakeEventSource.all[0]!.url).toBe("/api/events");
+      act(() => FakeEventSource.all[0]!.answer(false, "run1-40"));
+      act(() => setVisibility("hidden"));
+      act(() => setVisibility("visible"));
+      expect(FakeEventSource.all[1]!.url).toBe("/api/events?since=run1-40");
+      act(() => FakeEventSource.all[1]!.answer(true, "run1-40"));
+      act(() => FakeEventSource.all[1]!.emit("backup.changed", {}, "run1-41"));
+      act(() => setVisibility("hidden"));
+      act(() => setVisibility("visible"));
+      expect(FakeEventSource.all[2]!.url).toBe("/api/events?since=run1-41");
+    });
+
+    it("fetches nothing again when it comes back soon and the server says nothing was missed", async () => {
+      const { notes, supplies } = mountTwo();
+      act(() => FakeEventSource.all[0]!.answer(false, "run1-40"));
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      act(() => setVisibility("hidden"));
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      act(() => setVisibility("visible"));
+      act(() => FakeEventSource.all[1]!.answer(true, "run1-40"));
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(notes).toHaveBeenCalledTimes(1);
+      expect(supplies).toHaveBeenCalledTimes(1);
+    });
+
+    it("hears what was published while it was away, and fetches what that names and no more", async () => {
+      const { notes, supplies } = mountTwo();
+      act(() => FakeEventSource.all[0]!.answer(false, "run1-40"));
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      act(() => setVisibility("hidden"));
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      act(() => setVisibility("visible"));
+      // A page was renamed on another device meanwhile: the server sends the event after its answer.
+      act(() => FakeEventSource.all[1]!.answer(true, "run1-40"));
+      act(() => FakeEventSource.all[1]!.emit("notes.changed", { id: "a" }, "run1-41"));
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(notes).toHaveBeenCalledTimes(2);
+      expect(supplies).toHaveBeenCalledTimes(1);
+    });
+
+    it("fetches again what has grown old while it was away, though nothing was missed", async () => {
+      // Half a minute is how long an answer counts as new here; a count of days left is renewed by no event.
+      const { notes, supplies } = mountTwo();
+      act(() => FakeEventSource.all[0]!.answer(false, "run1-40"));
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      act(() => setVisibility("hidden"));
+      await act(() => vi.advanceTimersByTimeAsync(40_000));
+      expect(notes).toHaveBeenCalledTimes(1);
+      act(() => setVisibility("visible"));
+      act(() => FakeEventSource.all[1]!.answer(true, "run1-40"));
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      expect(notes).toHaveBeenCalledTimes(2);
+      expect(supplies).toHaveBeenCalledTimes(2);
+    });
+
+    it("fetches everything again after a long while away, even what never grows old, though nothing was missed", async () => {
+      const clock = vi.fn(async () => "clock");
+      const client = new QueryClient({ defaultOptions: { queries: { staleTime: Number.POSITIVE_INFINITY, retry: false } } });
+      render(
+        <QueryClientProvider client={client}>
+          <EventsProvider enabled>
+            <Reads queries={[[["device", "clock"], clock]]} />
+          </EventsProvider>
+        </QueryClientProvider>,
+      );
+      act(() => FakeEventSource.all[0]!.answer(false, "run1-40"));
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      // A few minutes: read once a visit, and this is the same visit.
+      act(() => setVisibility("hidden"));
+      await act(() => vi.advanceTimersByTimeAsync(RESUME_WITHIN_MS - 1_000));
+      act(() => setVisibility("visible"));
+      act(() => FakeEventSource.all[1]!.answer(true, "run1-40"));
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      expect(clock).toHaveBeenCalledTimes(1);
+      // Overnight: a visit of its own.
+      act(() => setVisibility("hidden"));
+      await act(() => vi.advanceTimersByTimeAsync(RESUME_WITHIN_MS + 1_000));
+      act(() => setVisibility("visible"));
+      act(() => FakeEventSource.all[2]!.answer(true, "run1-40"));
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      expect(clock).toHaveBeenCalledTimes(2);
+    });
+
+    it("fetches everything again when the server cannot say what was missed: it was started again, or too much has happened", async () => {
+      const { notes, supplies } = mountTwo();
+      act(() => FakeEventSource.all[0]!.answer(false, "run1-40"));
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      act(() => setVisibility("hidden"));
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      act(() => setVisibility("visible"));
+      act(() => FakeEventSource.all[1]!.answer(false, "run2-3"));
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      expect(notes).toHaveBeenCalledTimes(2);
+      expect(supplies).toHaveBeenCalledTimes(2);
+      // And the new run's place is the one given from then on.
+      act(() => setVisibility("hidden"));
+      act(() => setVisibility("visible"));
+      expect(FakeEventSource.all[2]!.url).toBe("/api/events?since=run2-3");
+    });
+
+    it("does the same after the connection failed: what was missed is heard if the server kept it, and all is fetched if not", async () => {
+      const { notes, supplies } = mountTwo();
+      act(() => FakeEventSource.all[0]!.answer(false, "run1-40"));
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      act(() => FakeEventSource.all[0]!.onerror!());
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(FakeEventSource.all[1]!.url).toBe("/api/events?since=run1-40");
+      act(() => FakeEventSource.all[1]!.answer(true, "run1-40"));
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(notes).toHaveBeenCalledTimes(1);
+      act(() => FakeEventSource.all[1]!.onerror!());
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      act(() => FakeEventSource.all[2]!.answer(false, "run2-0"));
+      await act(() => vi.advanceTimersByTimeAsync(10));
+      expect(notes).toHaveBeenCalledTimes(2);
+      expect(supplies).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("lets go when the page is put away, and opens again when it comes back from the page cache", () => {

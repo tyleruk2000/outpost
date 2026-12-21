@@ -59,3 +59,18 @@ export const SERVER_EVENT_TYPES = [
 ] as const;
 
 export type ServerEventType = (typeof SERVER_EVENT_TYPES)[number];
+
+/**
+ * The first thing every stream says, which is not one of the events above: it is about the
+ * stream itself. Every event carries its place in the server's run as the stream's `id`; a
+ * tab that was away opens the stream again with the last place it heard
+ * (`GET /api/events?since=<id>`). `resumed: true` says that everything published after that
+ * place follows, so nothing was missed; `false`, that it cannot be said (no place given, the
+ * server was started again, or too much has happened), and what is on screen is to be
+ * fetched again.
+ */
+export const STREAM_OPENED = "stream.opened";
+
+export interface StreamOpenedEvent {
+  resumed: boolean;
+}

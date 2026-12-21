@@ -2,7 +2,15 @@
  * Live updates from the server over one EventSource per tab. Instead of every screen
  * polling, the server says what changed and the matching cached queries are refreshed.
  */
-import type { JobDto, NoteChangedEvent, NoteTreeResponse, ServerEventType, StorageLocationsResponse } from "@outpost/shared";
+import {
+  type JobDto,
+  type NoteChangedEvent,
+  type NoteTreeResponse,
+  type ServerEventType,
+  STREAM_OPENED,
+  type StorageLocationsResponse,
+  type StreamOpenedEvent,
+} from "@outpost/shared";
 import { type Query, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 
@@ -122,11 +130,23 @@ function locationsMark(data: StorageLocationsResponse | undefined): string | und
 export const reconnectDelayMs = (failures: number) => Math.min(60_000, 1000 * 2 ** Math.max(0, failures - 1));
 
 /**
+ * How long a tab may have been away and still fetch only what it missed. Past this it fetches
+ * everything on screen again, as a tab newly opened would: some answers are read once a visit
+ * and renewed by no event (how far the server's clock is from this device's), and a return
+ * after this long is a visit.
+ */
+export const RESUME_WITHIN_MS = 5 * 60_000;
+
+/**
  * One stream per tab, for as long as the tab is being looked at: closed the moment the tab
  * is hidden or the page put away (`pagehide`, which is also how Safari keeps a page for
- * Back), and opened again when it is shown, when what is on screen is fetched once in case
- * an event was missed. A stream that fails is opened again after a wait that grows, so a
- * server that is off for the night is not asked every three seconds.
+ * Back), and opened again when it is shown. A stream that fails is opened again after a
+ * wait that grows, so a server that is off for the night is not asked every three seconds.
+ *
+ * A stream opened again says the last event this tab heard, and the server sends what was
+ * published after it: the tab hears what it missed and fetches what that names, no more.
+ * Only when the server cannot say what was missed (it was started again, or too much has
+ * happened since) is everything on screen fetched again, once, in case.
  *
  * Why at once and not after a while: a browser speaking HTTP/1.1 to Outpost (plain http on
  * a home network) gives one address six connections, shared by every tab. Each open stream
@@ -151,8 +171,16 @@ export function EventsProvider({ children, enabled }: { children: ReactNode; ena
     if (!enabled) return;
     let source: EventSource | undefined;
     let failures = 0;
-    // Events may have been missed: everything on screen is fetched again once the stream is back.
+    // The stream was closed for a while: events may have been missed, unless the server sends them after all.
     let missed = false;
+    // When the stream was first closed or lost, while `missed`.
+    let awaySince = 0;
+    const away = () => {
+      if (!missed) awaySince = Date.now();
+      missed = true;
+    };
+    // The place of the last event heard (the stream's `id`), given to the server when the stream is opened again.
+    let heardTo = "";
     let retry: number | undefined;
     let flush: number | undefined;
     const pending = new Set<string>();
@@ -227,6 +255,7 @@ export function EventsProvider({ children, enabled }: { children: ReactNode; ena
     };
 
     const onEvent = (type: ServerEventType, event: MessageEvent<string>) => {
+      if (event.lastEventId) heardTo = event.lastEventId;
       // One current household for the whole Outpost: when it changes, nothing cached is for it any more.
       if (type === "households.changed" && (JSON.parse(event.data) as { data?: { currentChanged?: boolean } }).data?.currentChanged) {
         // Not the server's own health, which the whole app waits on before drawing anything (app.tsx): reset to
@@ -263,18 +292,27 @@ export function EventsProvider({ children, enabled }: { children: ReactNode; ena
       window.clearTimeout(retry);
       retry = undefined;
       if (source) return;
-      const opened = new EventSource("/api/events");
+      const opened = new EventSource(heardTo ? `/api/events?since=${encodeURIComponent(heardTo)}` : "/api/events");
       source = opened;
       opened.onopen = () => {
         failures = 0;
         setConnected(true);
-        if (missed) void client.invalidateQueries();
-        missed = false;
       };
+      // The first thing a stream says: whether what was published while this tab was away follows.
+      opened.addEventListener(STREAM_OPENED, ((event: MessageEvent<string>) => {
+        if (event.lastEventId) heardTo = event.lastEventId;
+        const resumed = (JSON.parse(event.data) as Partial<StreamOpenedEvent>).resumed === true;
+        // It does not: everything on screen is fetched again once, in case. It does: what was missed is on its
+        // way, and only what has grown old meanwhile is fetched (a count of days left, say, which no event renews).
+        // After a long while away everything is fetched in any case (`RESUME_WITHIN_MS`).
+        if (missed && (!resumed || Date.now() - awaySince > RESUME_WITHIN_MS)) void client.invalidateQueries();
+        else if (missed) void client.refetchQueries({ type: "active", stale: true });
+        missed = false;
+      }) as EventListener);
       opened.onerror = () => {
         // The browser would try again every three seconds for ever; the wait here grows instead.
         close();
-        missed = true;
+        away();
         failures += 1;
         setConnected(false);
         if (document.visibilityState !== "hidden") retry = window.setTimeout(open, reconnectDelayMs(failures));
@@ -290,7 +328,7 @@ export function EventsProvider({ children, enabled }: { children: ReactNode; ena
       retry = undefined;
       if (!source) return;
       close();
-      missed = true;
+      away();
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") return letGo();
