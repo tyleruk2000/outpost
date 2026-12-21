@@ -28,12 +28,12 @@ import {
   type PlanLocation,
   type Tally,
 } from "@outpost/shared";
-import { eq, ne, sql } from "drizzle-orm";
+import { ne, sql } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, messageOf } from "../../core/errors.ts";
 import { type JobRow, type JobRun, StoppedWithResult } from "../../core/jobs.ts";
 import { localBy, type RequestOrigin } from "../../core/local.ts";
-import { addPersonal, type PersonalCounted, type PersonalEntry, type PersonalErased } from "../../core/personal.ts";
+import { addPersonal, type PersonalErased } from "../../core/personal.ts";
 import {
   attachments as attachmentsTable,
   calibreImports,
@@ -44,7 +44,6 @@ import {
   embeddings,
   imports as importsTable,
   jobs as jobsTable,
-  notes as notesTable,
   pgpKeys,
   settings as settingsTable,
 } from "../../db/schema.ts";
@@ -338,19 +337,12 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
     }
     if (request.scope === "everything") {
       const count = (statement: string) => (sqlite.prepare(statement).get() as { n: number }).n;
-      const attachmentBytes = (sqlite.prepare("SELECT coalesce(sum(size_bytes), 0) AS n FROM attachments").get() as { n: number }).n;
       const personal: NonNullable<CleanupPlan["personal"]> = {
         ...nothingPersonal(),
         attachments: emptyTally(),
         vectors: 0,
         previous: emptyTally(),
       };
-      // What the modules not yet moved to the registry keep, as it was written out here.
-      const notYetRegistered: PersonalCounted = {
-        pages: count("SELECT count(*) AS n FROM notes"),
-        attachments: { count: count("SELECT count(*) AS n FROM attachments"), bytes: attachmentBytes },
-      };
-      addPersonal(personal, notYetRegistered);
       // What each module registered that it keeps (core/personal.ts).
       for (const entry of ctx.personal.entries()) if (entry.count) addPersonal(personal, entry.count());
       // What belongs to no one module, which this erase clears itself.
@@ -618,39 +610,13 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
   }
 
   async function erasePersonal(result: CleanupResult): Promise<void> {
-    const { notes, maps } = ctx.services;
     const personal = nothingPersonal();
     const failed = (title: string, reason: string) => noteFailed(result, title, reason);
-
-    /** The erasing of the modules not yet moved to the registry, as it was written out here, under the name each will register. */
-    const notYetRegistered: Record<string, PersonalEntry["eraseAll"]> = {
-      async notes() {
-        const erased = { attachments: (sqlite.prepare("SELECT count(*) AS n FROM attachments").get() as { n: number }).n, pages: 0 };
-        // Pages go the way a person deletes them: to the trash, then for good, which takes
-        // their attachments with them.
-        for (const row of db.select({ id: notesTable.id, trashedAt: notesTable.trashedAt }).from(notesTable).all()) {
-          try {
-            if (row.trashedAt === null) notes.trash(row.id);
-          } catch {
-            // Went with a parent page.
-          }
-        }
-        for (const row of db.select({ id: notesTable.id }).from(notesTable).all()) {
-          if (!db.select({ id: notesTable.id }).from(notesTable).where(eq(notesTable.id, row.id)).get()) continue;
-          try {
-            erased.pages += (await notes.deletePermanently(row.id)).deletedNotes;
-          } catch (error) {
-            failed("A page", messageOf(error));
-          }
-        }
-        return erased;
-      },
-    };
 
     // Each module erases what it keeps (core/personal.ts), in the order it always went.
     const registered = new Map(ctx.personal.entries().map((entry) => [entry.key, entry.eraseAll]));
     for (const key of [...ERASE_ORDER, ...[...registered.keys()].filter((name) => !ERASE_ORDER.includes(name))]) {
-      const eraseAll = registered.get(key) ?? notYetRegistered[key];
+      const eraseAll = registered.get(key);
       if (eraseAll) addPersonal<PersonalErased>(personal, await eraseAll(failed));
     }
 

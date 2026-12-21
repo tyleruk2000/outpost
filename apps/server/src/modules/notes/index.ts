@@ -5,15 +5,20 @@
  */
 import fs from "node:fs";
 import { type DuplicateNoteBody, isEmptyNote, type RestoreNoteVersionBody } from "@outpost/shared";
+import { isEmptyNote } from "@outpost/shared";
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import type { Parsed } from "../../core/contract.ts";
+import { badRequest, messageOf, notFound } from "../../core/errors.ts";
 import { badRequest, notFound } from "../../core/errors.ts";
 import { pathExists } from "../../core/fs-safe.ts";
 import { registerMultipart } from "../../core/multipart.ts";
+import { notes as notesTable } from "../../db/schema.ts";
 import { type AttachmentRow, createAttachmentStore, MAX_ATTACHMENT_BYTES } from "./attachments.ts";
+import { type AttachmentRow, contentDisposition, createAttachmentStore, MAX_ATTACHMENT_BYTES } from "./attachments.ts";
 import { createNotesExporter, type NotesExporter } from "./export.ts";
 import { createNotesService } from "./service.ts";
 
@@ -75,6 +80,40 @@ export async function registerNotes(app: FastifyInstance, ctx: AppContext): Prom
   const exporter = createNotesExporter(ctx, notes, attachments);
   ctx.services.notes = notes;
   ctx.services.notesExport = exporter;
+  // Pages and their attachments: every one goes with "erase everything".
+  const one = (sql: string) => (ctx.sqlite.prepare(sql).get() as { n: number }).n;
+  ctx.personal.register({
+    key: "notes",
+    count: () => ({
+      pages: one("SELECT count(*) AS n FROM notes"),
+      attachments: {
+        count: one("SELECT count(*) AS n FROM attachments"),
+        bytes: one("SELECT coalesce(sum(size_bytes), 0) AS n FROM attachments"),
+      },
+    }),
+    async eraseAll(failed) {
+      const { db } = ctx;
+      const erased = { attachments: one("SELECT count(*) AS n FROM attachments"), pages: 0 };
+      // Pages go the way a person deletes them: to the trash, then for good, which takes
+      // their attachments with them.
+      for (const row of db.select({ id: notesTable.id, trashedAt: notesTable.trashedAt }).from(notesTable).all()) {
+        try {
+          if (row.trashedAt === null) notes.trash(row.id);
+        } catch {
+          // Went with a parent page.
+        }
+      }
+      for (const row of db.select({ id: notesTable.id }).from(notesTable).all()) {
+        if (!db.select({ id: notesTable.id }).from(notesTable).where(eq(notesTable.id, row.id)).get()) continue;
+        try {
+          erased.pages += (await notes.deletePermanently(row.id)).deletedNotes;
+        } catch (error) {
+          failed("A page", messageOf(error));
+        }
+      }
+      return erased;
+    },
+  });
 
   // The limits are the routes' own, given with each request (see core/multipart.ts).
   await registerMultipart(app);
