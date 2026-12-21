@@ -4,7 +4,6 @@ import { useTheme } from "@/lib/theme";
 import { mixOklch, oklchToHex, parseOklch, tokenToHex } from "./lib/color";
 import { FALLBACK_NIGHT, FALLBACK_THEME } from "./lib/palette";
 import type { MapFlavour, MapTheme } from "./lib/style";
-import { readStored, writeStored } from "./lib/view";
 
 /**
  * Where Maps has its wide layout, the panel beside the map: from 1024 px, and from 768 px with a mouse or a trackpad.
@@ -54,24 +53,8 @@ export function useOnceTrue(value: boolean): boolean {
   return once || value;
 }
 
-/** State that is remembered in this browser. */
-export function useStoredState<T>(
-  key: string,
-  isValid: (value: unknown) => value is T,
-  fallback: T,
-): [T, (next: T | ((current: T) => T)) => void] {
-  const [value, setValue] = useState<T>(() => readStored(key, isValid, fallback));
-  const set = useCallback(
-    (next: T | ((current: T) => T)) =>
-      setValue((current) => {
-        const resolved = typeof next === "function" ? (next as (current: T) => T)(current) : next;
-        writeStored(key, resolved);
-        return resolved;
-      }),
-    [key],
-  );
-  return [value, set];
-}
+// Its home is `lib/device-storage.ts`; the map's own files still reach it from here.
+export { useStoredState } from "@/lib/device-storage";
 
 /** The map's base colours, read from the design tokens as the browser has resolved them. */
 export function readMapTheme(): { flavour: MapFlavour; theme: MapTheme } {

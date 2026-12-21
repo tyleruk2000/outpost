@@ -7,14 +7,13 @@
 import type { Bbox, ImageryStyleSource } from "@outpost/shared";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useStoredState } from "../hooks";
+import { useStoredFlag } from "@/lib/device-storage";
 import { parseAttribution } from "../lib/attribution";
 import { overlaps } from "../lib/geo";
 import type { MapEngine } from "../map/engine";
 import type { Credit } from "../map-footer";
 
 export const SATELLITE_KEY = "outpost.maps.satellite";
-const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
 export type SatelliteReach = "drawn" | "none-installed" | "none-here";
 
@@ -59,7 +58,7 @@ export function useSatellite({
   /** Opens the place where imagery is downloaded. */
   onGetImagery: () => void;
 }): { on: boolean; setOn: (on: boolean) => void; reach: SatelliteReach; label: string; credits: Credit[] } {
-  const [on, setStoredOn] = useStoredState(SATELLITE_KEY, isBoolean, false);
+  const [on, setStoredOn] = useStoredFlag(SATELLITE_KEY);
   const [view, setView] = useState<{ bounds: Bbox; zoom: number } | null>(null);
   const sets = imagery ?? [];
 

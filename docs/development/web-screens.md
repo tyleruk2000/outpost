@@ -33,6 +33,7 @@ apps/web/src/
   lib/queries.ts         shared hooks (system, storage, jobs, settings)
   lib/utils.ts           cn, timeAgo, formatDate, formatShortDate, formatLongDate, formatDateTime, plural, modKey
   lib/clock.ts           the 12- or 24-hour choice and the one way to write a time
+  lib/device-storage.ts  what this device remembers: readStored, writeStored, useStoredState, useStoredFlag
   features/<name>/       one folder per screen or feature
   features/kept/         the app out of reach of the server
   sw/                    the service worker; built into /sw.js by sw-plugin.ts
@@ -181,6 +182,17 @@ their parents.
   `lib/query-client.ts`): the server is on this network, not the internet.
 - Long work is a server job shown with `Progress` from real numbers. No fake progress,
   no control that does nothing.
+- **What a device remembers** (a layer left on, a unit chosen, the last place typed) is
+  kept through `lib/device-storage.ts`: `useStoredFlag(key)` for a switch,
+  `useStoredState(key, isValid, fallback)` for anything else, `readStored` and
+  `writeStored` outside a component. Do not write another `try { localStorage… } catch`,
+  and do not define `isBoolean` again. What is read back is always checked.
+- **A new key is `outpost.<feature>.<name>`** ("outpost.maps.greyLine"), and is added to
+  the list in `lib/stored-keys.test.ts`, which fails for a key that is not listed.
+  **Never rename a key that has shipped**: the choice kept under the old name on every
+  device would be lost with nothing to say why. Older keys that do not follow the form
+  ("outpost.sidebar", "outpost.grabCards.size", the calculators' and games' prefixes)
+  stay as they are for the same reason.
 
 ## Words
 

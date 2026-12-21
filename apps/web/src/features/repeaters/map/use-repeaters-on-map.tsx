@@ -22,12 +22,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/misc";
 import { useHome } from "@/features/households/home";
-import { useStoredState } from "@/features/maps/hooks";
 import { EMPTY } from "@/features/maps/lib/feature-collection";
 import { formatBearing, formatDistance, type LatLon } from "@/features/maps/lib/geo";
 import type { MapEngine } from "@/features/maps/map/engine";
 import { MapCard } from "@/features/maps/map-chrome";
 import type { SightEnd } from "@/features/maps/radio/use-sight";
+import { useStoredFlag } from "@/lib/device-storage";
 import { notify } from "@/lib/notify";
 import { useRepeater, useRepeaterOverlay, useRepeatersOverview } from "../data";
 import { accessParts, isApproximate, modesLine, precisionText, shiftWords, sourceOf } from "../words";
@@ -35,7 +35,6 @@ import { nearestHit, overlayBox, REPEATER_SOURCE, repeatersData } from "./layers
 import { useRepeaterRange } from "./use-repeater-range";
 
 const KEY = "outpost.maps.repeaters";
-const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
 /** How much of the bottom of the map the repeater's card covers: on a phone it is most of the lower half. */
 const cardCover = () => (window.matchMedia("(min-width: 48rem)").matches ? 0 : 290);
@@ -156,7 +155,7 @@ export function useRepeatersOnMap({
 }): RepeatersOnMap {
   const location = useLocation();
   const navigate = useNavigate();
-  const [on, setStored] = useStoredState(KEY, isBoolean, false);
+  const [on, setStored] = useStoredFlag(KEY);
   const [box, setBox] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [emptyDismissed, setEmptyDismissed] = useState(false);

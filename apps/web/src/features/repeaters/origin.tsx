@@ -21,7 +21,7 @@ import { Field } from "@/components/ui/input";
 import { Select } from "@/components/ui/misc";
 import { useHome } from "@/features/households/home";
 import { useMarkers } from "@/features/maps/data";
-import { useStoredState } from "@/features/maps/hooks";
+import { useStoredState } from "@/lib/device-storage";
 import { notify } from "@/lib/notify";
 import type { LatLon } from "./data";
 import { PlaceSearch } from "./place-search";

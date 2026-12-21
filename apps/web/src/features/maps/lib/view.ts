@@ -55,25 +55,8 @@ export function isCameraView(value: unknown): value is CameraView {
   );
 }
 
-/** Reads a JSON value kept in this browser. Anything missing, malformed or refused gives the fallback. */
-export function readStored<T>(key: string, isValid: (value: unknown) => value is T, fallback: T): T {
-  try {
-    const text = localStorage.getItem(key);
-    if (text === null) return fallback;
-    const value: unknown = JSON.parse(text);
-    return isValid(value) ? value : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export function writeStored(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Private windows may refuse storage; the choice then lasts for this visit only.
-  }
-}
+// Their home is `lib/device-storage.ts`; the map's own files still reach them from here.
+export { readStored, writeStored } from "@/lib/device-storage";
 
 export const STORAGE_KEYS = {
   view: "outpost.maps.view",

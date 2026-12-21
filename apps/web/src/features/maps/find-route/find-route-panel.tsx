@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Checkbox, Segmented, Select, Skeleton, Spinner } from "@/components/ui/misc";
 import { ApiError, errorMessage } from "@/lib/api";
+import { isString } from "@/lib/device-storage";
 import { cn, plural } from "@/lib/utils";
 import { useBackLayer } from "../back/use-back";
 import { useStoredState } from "../hooks";
@@ -50,7 +51,6 @@ import {
 
 /** The server searched last time, remembered in this browser like the other map preferences. */
 const SOURCE_KEY = "outpost.maps.routeSource";
-const isString = (value: unknown): value is string => typeof value === "string";
 
 export type FindRouteMap = Pick<MapEngine, "getBounds" | "getCenter" | "fitBounds" | "on">;
 

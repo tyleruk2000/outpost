@@ -4,14 +4,13 @@
  * remembered in this browser, off at first.
  */
 import { useEffect } from "react";
-import { useStoredState } from "../hooks";
+import { isBoolean, useStoredFlag } from "@/lib/device-storage";
 import type { MapEngine } from "../map/engine";
 import { UTM_SOURCE, utmGrid } from "../print/utm-grid";
 import { EMPTY, type FeatureCollection } from "./feature-collection";
 import { readStored } from "./view";
 
 const KEY = "outpost.maps.utmGrid";
-const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
 /** Whether the grid is switched on for the map on screen, for a printed page to start from. */
 export const utmGridShown = (): boolean => readStored(KEY, isBoolean, false);
@@ -30,7 +29,7 @@ export function utmGridData(bounds: [number, number, number, number], zoom: numb
 }
 
 export function useUtmGrid(engine: MapEngine | null): [on: boolean, set: (on: boolean) => void] {
-  const [on, setOn] = useStoredState(KEY, isBoolean, false);
+  const [on, setOn] = useStoredFlag(KEY);
 
   useEffect(() => {
     if (!engine) return;

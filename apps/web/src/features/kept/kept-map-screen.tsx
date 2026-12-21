@@ -12,16 +12,17 @@ import type { Bbox, InstalledRegion, MapSources, MarkerDto, TrackWithGeometryDto
 import { CircleAlert, LocateFixed, Minus, Plus, RadioTower } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router";
+import { isBoolean, readStored, useStoredState } from "@/lib/device-storage";
 import "@/features/maps/maps.css";
 import { Notice } from "@/components/page";
 import { Skeleton } from "@/components/ui/misc";
-import { useGeolocation, useIsDesktop, useMapTheme, useReachRamp, useShadeColour, useStoredState } from "@/features/maps/hooks";
+import { useGeolocation, useIsDesktop, useMapTheme, useReachRamp, useShadeColour } from "@/features/maps/hooks";
 import { formatPosition, isReadoutFormat, type ReadoutFormat } from "@/features/maps/lib/coords";
 import { EMPTY } from "@/features/maps/lib/feature-collection";
 import { bboxUnion, formatDistance } from "@/features/maps/lib/geo";
 import { iconOf } from "@/features/maps/lib/place-icons";
 import type { StyleInput } from "@/features/maps/lib/style";
-import { DEFAULT_VIEW, readStored, STORAGE_KEYS } from "@/features/maps/lib/view";
+import { DEFAULT_VIEW, STORAGE_KEYS } from "@/features/maps/lib/view";
 import type { MapEngine } from "@/features/maps/map/engine";
 import { coverageData, locationData, markersData, tracksData } from "@/features/maps/map/overlays";
 import { canShade } from "@/features/maps/map/shades";
@@ -37,8 +38,6 @@ import { plural } from "@/lib/utils";
 import { DEVICE } from "./device";
 import { MARKERS_PATH, PLACES_ID, trackPath } from "./keep";
 import { type KeptArea, type KeptTrack, readKeptJson, useKept } from "./store";
-
-const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
 /** The newest kept area's account of the map, with terrain left out unless some kept area holds it. */
 function keptSources(areas: KeptArea[]): MapSources | undefined {

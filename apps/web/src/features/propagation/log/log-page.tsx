@@ -30,9 +30,9 @@ import { ConfirmDialog, Dialog, DialogBody, DialogContent, DialogFooter } from "
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { Progress, Select, Skeleton } from "@/components/ui/misc";
 import { Table, TableHead, Td, Th, Tr } from "@/components/ui/table";
-import { readStored, writeStored } from "@/features/maps/lib/view";
 import { LicenceLine } from "@/features/radio/licence";
 import { errorMessage } from "@/lib/api";
+import { readStored, writeStored } from "@/lib/device-storage";
 import { formatNumber, plural } from "@/lib/utils";
 import { AntennaPicker, antennaChoices } from "../antenna-picker";
 import { antennaOf, type PlaceField, useEngines, usePlaces, useProfiles } from "../data";

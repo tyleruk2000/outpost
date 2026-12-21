@@ -11,17 +11,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Switch } from "@/components/ui/misc";
 import { HEARD_SOURCES, type HeardSource, heardFeature, rememberHeard } from "@/features/heard/heard";
-import { useStoredState } from "@/features/maps/hooks";
 import { EMPTY, type FeatureCollection } from "@/features/maps/lib/feature-collection";
 import type { MapEngine } from "@/features/maps/map/engine";
 import { api, errorMessage } from "@/lib/api";
+import { useStoredFlag } from "@/lib/device-storage";
 import { notify } from "@/lib/notify";
 import { usePageVisible } from "@/lib/page-visible";
 import { timeAgo } from "@/lib/utils";
 
 const POSITIONS_KEY = ["mesh", "positions"];
 const KEY = "outpost.maps.heard.mesh";
-const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
 export const radioName = (radio: Pick<MeshPosition, "id" | "longName" | "shortName">) =>
   radio.longName?.trim() || radio.shortName?.trim() || radio.id;
@@ -90,7 +89,7 @@ function RadioList({ radios }: { radios: MeshPosition[] }) {
 }
 
 export function useMeshOnMap({ engine }: { engine: MapEngine | null }): { source: HeardSource | null; radios: MeshPosition[] } {
-  const [on, setOn] = useStoredState(KEY, isBoolean, false);
+  const [on, setOn] = useStoredFlag(KEY);
   const positions = useMeshPositions();
   const data = positions.data;
   const radios = useMemo(() => data?.radios ?? [], [data]);

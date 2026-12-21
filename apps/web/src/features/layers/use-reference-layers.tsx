@@ -10,12 +10,12 @@
 import { type FeatureProvenance, REFERENCE_LAYERS, type ReferenceFilter, type ReferenceLayerId } from "@outpost/shared";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router";
-import { useStoredState } from "@/features/maps/hooks";
 import { EMPTY } from "@/features/maps/lib/feature-collection";
 import type { LatLon } from "@/features/maps/lib/geo";
 import type { MapEngine } from "@/features/maps/map/engine";
 import type { Credit } from "@/features/maps/map-footer";
 import { overlayBox } from "@/features/repeaters/map/layers";
+import { useStoredState } from "@/lib/device-storage";
 import { notify } from "@/lib/notify";
 import { featuresAt, useFeature, useLayersSummary, useOverlay, usePopulationGrid } from "./data";
 import { type CardWayThere, FeatureCard } from "./feature-card";

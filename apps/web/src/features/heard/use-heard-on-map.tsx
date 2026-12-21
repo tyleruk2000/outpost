@@ -11,10 +11,10 @@
 import { type HeardSourceId, type HeardStation, type MeshPosition, RECEIVER_KINDS, type ReceiverKind } from "@outpost/shared";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
-import { useStoredState } from "@/features/maps/hooks";
 import { EMPTY, type FeatureCollection } from "@/features/maps/lib/feature-collection";
 import type { MapEngine } from "@/features/maps/map/engine";
 import { radioName } from "@/features/mesh/map";
+import { useStoredFlag } from "@/lib/device-storage";
 import { usePageVisible } from "@/lib/page-visible";
 import { HeardCard, type HeardTools } from "./card";
 import { useReceivers, useStation, useStations } from "./data";
@@ -33,8 +33,6 @@ import { displayName, type Home, sourceName } from "./words";
 
 /** How much of the foot of the map a card covers, as the reference layers' records allow for. */
 const cardCover = () => (window.matchMedia("(min-width: 48rem)").matches ? 340 : 290);
-
-const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
 /** The marks of one source's stations, and of those pinned among them. */
 export function stationFeatures(stations: HeardStation[], now = Date.now()): { marks: FeatureCollection; pinned: FeatureCollection } {
@@ -71,7 +69,7 @@ function useMinuteTick(on: boolean): number {
 }
 
 function useSourceSwitch(source: ReceiverKind) {
-  return useStoredState(`outpost.maps.heard.${source}`, isBoolean, false);
+  return useStoredFlag(`outpost.maps.heard.${source}`);
 }
 
 type Selected = { source: HeardSourceId; id: string } | null;

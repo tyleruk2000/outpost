@@ -7,6 +7,7 @@
  * (MapLibre) is loaded on demand; until it arrives, and if it cannot start at all, the
  * lists in the panel still work.
  */
+import { isBoolean, readStored, useStoredFlag } from "@/lib/device-storage";
 import "./maps.css";
 import {
   ACTIVE_DOWNLOAD_STATES,
@@ -100,7 +101,7 @@ import type { SearchResult } from "./lib/search";
 import type { StyleInput } from "./lib/style";
 import { regionsCacheKey } from "./lib/tiles";
 import { useUtmGrid } from "./lib/use-utm-grid";
-import { type CameraView, DEFAULT_VIEW, isCameraView, parseView, readStored, STORAGE_KEYS, withView, writeStored } from "./lib/view";
+import { type CameraView, DEFAULT_VIEW, isCameraView, parseView, STORAGE_KEYS, withView, writeStored } from "./lib/view";
 import { useMagneticLines } from "./magnetic/use-magnetic-lines";
 import type { MapEngine, MapHit } from "./map/engine";
 import { coverageData, locationData, markersData, pointData, tracksData } from "./map/overlays";
@@ -152,7 +153,6 @@ const isPanelState = (value: unknown): value is PanelState =>
   Boolean(value) &&
   typeof (value as PanelState).open === "boolean" &&
   ([...PANEL_TABS, "maps"] as readonly unknown[]).includes((value as PanelState).tab);
-const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 const isStringArray = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
 
 /** A saved place being moved on the map without being opened: where its pin is now. Nothing is kept until it is saved. */
@@ -198,10 +198,10 @@ export default function MapsPage() {
 
   const [format, setFormat] = useStoredState<ReadoutFormat>(STORAGE_KEYS.coordinateFormat, isReadoutFormat, "decimal");
   const [hillshade, setHillshade] = useStoredState(STORAGE_KEYS.hillshade, isBoolean, true);
-  const [contours, setContours] = useStoredState(STORAGE_KEYS.contours, isBoolean, false);
+  const [contours, setContours] = useStoredFlag(STORAGE_KEYS.contours);
   /** The map's style and road numbers (lib/map-styles.ts): the standard map without numbers unless chosen. */
   const [mapStyle, setMapStyle] = useStoredState<MapStyleId>(MAP_STYLE_KEY, isMapStyleId, DEFAULT_MAP_STYLE);
-  const [roadNumbers, setRoadNumbers] = useStoredState(ROAD_NUMBERS_KEY, isBoolean, false);
+  const [roadNumbers, setRoadNumbers] = useStoredFlag(ROAD_NUMBERS_KEY);
   // The night style paints the shading (the range, the walk) in its own reds; the pictures are painted in the page.
   useEffect(() => {
     setNightShading(mapStyle === "night");

@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/misc";
 import { useClockStyle } from "@/lib/clock";
+import { isBoolean } from "@/lib/device-storage";
 import { appLocale } from "@/lib/region";
 import { cn } from "@/lib/utils";
 import { useMapMoment, useSunClock, useToday } from "../grey-line/time";
@@ -44,7 +45,6 @@ import { Fact } from "../ui";
 import { SunPdf } from "./sun-pdf";
 
 const OPEN_KEY = "outpost.maps.sun.open";
-const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
 /**
  * In a card over the map on a wide screen the opened section takes what height the screen can

@@ -21,14 +21,13 @@ import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/misc";
 import { useHome } from "@/features/households/home";
-import { useStoredState } from "@/features/maps/hooks";
 import { EMPTY, type FeatureCollection } from "@/features/maps/lib/feature-collection";
 import type { MapTheme } from "@/features/maps/lib/style";
 import { MAP_FONTS } from "@/features/maps/lib/style";
 import type { LayerSpecification } from "@/features/maps/lib/style-types";
-import { readStored, writeStored } from "@/features/maps/lib/view";
 import type { MapEngine } from "@/features/maps/map/engine";
 import { errorMessage } from "@/lib/api";
+import { isBoolean, readStored, useStoredFlag, useStoredState, writeStored } from "@/lib/device-storage";
 import { usePageVisible } from "@/lib/page-visible";
 import { ISS, useSatellites } from "./data";
 import { footprintRadiusKm, footprintRing, groundTrack, predictPasses, satelliteState } from "./engine";
@@ -79,7 +78,6 @@ export const SATELLITES_SOURCE = "o-satellites";
 const ON_KEY = "outpost.maps.satellites";
 /** The satellite whose track is drawn: set by "Show on the map" on the Satellites screen. */
 export const CHOSEN_KEY = "outpost.satellites.chosen";
-const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value);
 
 export const useChosenSatellite = () => useStoredState<number>(CHOSEN_KEY, isNumber, ISS);
@@ -309,7 +307,7 @@ const shown = (satellite: SatelliteElements, chosen: number) =>
   satellite.noradId === chosen || satellite.groups.includes("amateur") || satellite.groups.includes("stations");
 
 export function useSatellitesOnMap({ engine }: { engine: MapEngine | null }) {
-  const [on, setStoredOn] = useStoredState(ON_KEY, isBoolean, false);
+  const [on, setStoredOn] = useStoredFlag(ON_KEY);
   const [chosen, setChosen] = useChosenSatellite();
   /** Others drawn small, after "Show on the map", until the layer is switched off. */
   const [thin, setThin] = useState(false);

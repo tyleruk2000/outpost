@@ -1,15 +1,14 @@
 /** Magnetic north lines on the map: whether they are switched on (remembered in this browser, off at first), and keeping them drawn for the view. */
 import { useEffect } from "react";
-import { useStoredState } from "../hooks";
+import { useStoredFlag } from "@/lib/device-storage";
 import { EMPTY } from "../lib/feature-collection";
 import type { MapEngine } from "../map/engine";
 import { declinationAt, magneticLines } from "./lines";
 
 const KEY = "outpost.maps.magneticLines";
-const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
 export function useMagneticLines(engine: MapEngine | null): [on: boolean, set: (on: boolean) => void] {
-  const [on, setOn] = useStoredState(KEY, isBoolean, false);
+  const [on, setOn] = useStoredFlag(KEY);
 
   useEffect(() => {
     if (!engine) return;

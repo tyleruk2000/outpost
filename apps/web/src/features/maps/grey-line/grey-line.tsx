@@ -12,9 +12,10 @@ import { type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useClockStyle } from "@/lib/clock";
+import { isBoolean, useStoredFlag } from "@/lib/device-storage";
 import { appLocale } from "@/lib/region";
 import { cn } from "@/lib/utils";
-import { useMapTheme, useStoredState } from "../hooks";
+import { useMapTheme } from "../hooks";
 import { EMPTY } from "../lib/feature-collection";
 import type { MapTheme } from "../lib/style";
 import { clockParts, deviceZone } from "../lib/sun-text";
@@ -26,7 +27,6 @@ import { GREY_LINE_SOURCE, shadeOpacity } from "./layers";
 import { fieldsOf, momentOf, type SunClock, setMapMoment, useMapMoment, useMinute, useSunClock } from "./time";
 
 const KEY = "outpost.maps.greyLine";
-const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
 /** Whether the grey line is switched on for the map on screen, for anything that starts from how the map is set (a printed page). */
 export const greyLineShown = (): boolean => readStored(KEY, isBoolean, false);
@@ -242,7 +242,7 @@ export function useGreyLine(
   /** "over": laid over the map under the search box (a wide screen). "flow": one of the things in the phone's column, which places it. */
   placed: "over" | "flow" = "over",
 ): { on: boolean; setOn: (on: boolean) => void; legend: ReactNode } {
-  const [on, setOn] = useStoredState(KEY, isBoolean, false);
+  const [on, setOn] = useStoredFlag(KEY);
   const [chosen, setChosen] = useMapMoment();
   const now = useMinute(on && chosen === null);
   const at = chosen ?? now;

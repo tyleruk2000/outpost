@@ -7,13 +7,12 @@
 import { utcLabel } from "@outpost/shared";
 import { useId } from "react";
 import { Checkbox } from "@/components/ui/misc";
+import { useStoredFlag } from "@/lib/device-storage";
 import { appLocale } from "@/lib/region";
-import { useStoredState } from "../hooks";
 
 const KEY = "outpost.radio.coverage.greyLine";
-const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 
-export const useCoverageGreyLine = () => useStoredState(KEY, isBoolean, false);
+export const useCoverageGreyLine = () => useStoredFlag(KEY);
 
 const monthFormat = new Intl.DateTimeFormat(appLocale(), { timeZone: "UTC", month: "long", year: "numeric" });
 
