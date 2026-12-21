@@ -664,6 +664,15 @@ export async function registerKiwix(app: FastifyInstance, ctx: AppContext): Prom
     },
   };
   ctx.services.kiwix = service;
+  // Which reference collections answered well for which words: the words are what was searched for, so they go with
+  // "erase everything". Nothing is counted for them.
+  ctx.personal.register({
+    key: "kiwix.searches",
+    eraseAll() {
+      service.forgetSearches();
+      return {};
+    },
+  });
 
   // ── Searching inside books ──
   interface Hit {
