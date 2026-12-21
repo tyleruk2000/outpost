@@ -23,6 +23,12 @@
  *   names the entry shown in its place (`mergedInto`). What the person typed on it is
  *   carried onto that entry first. It comes back when the entries are separated, and
  *   by itself if the entry shown in its place goes with its list.
+ *
+ * The service is put together here and keeps what changes entries one at a time and
+ * `bringIn`, which writes a file's rows. Its parts are beside it: `finding.ts` (the list,
+ * the map and the search), `lists.ts`, `writing.ts` (the statements), `reading.ts` (a
+ * file into rows and steps), `same.ts` (the same repeater twice) and `fetched.ts` (a
+ * list Outpost fetched, held until the person decides).
  */
 
 import {
