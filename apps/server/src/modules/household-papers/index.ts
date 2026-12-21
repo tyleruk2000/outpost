@@ -12,6 +12,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import type { Kept } from "../../core/personal.ts";
 import { forCurrentHousehold } from "../households/opened-for.ts";
 import { type BinderService, createBinderService } from "./binder.ts";
 import { type BookService, bookMadeSchema, bookSchema, createBookService } from "./book.ts";
@@ -26,7 +27,7 @@ export interface HouseholdPapersService {
   comms: CommsService;
   binder: BinderService;
   book: BookService;
-  kept: { count(): number; eraseAll(): number };
+  kept: Kept<number>;
 }
 
 declare module "../../core/context.ts" {
@@ -62,6 +63,15 @@ export async function registerHouseholdPapers(app: FastifyInstance, ctx: AppCont
     },
   };
   ctx.services.householdPapers = service;
+  // Medical sheets, the communication plan, the book and the record of the binder last made: all of it goes with
+  // "erase everything", a household's one-row papers with its household. (Its medical sheets go by the People
+  // list's rules, which households.remove keeps to itself.)
+  ctx.personal.register({
+    key: "household-papers",
+    count: () => ({ householdPapers: service.kept.count() }),
+    eraseAll: () => ({ householdPapers: service.kept.eraseAll() }),
+    household: { singletons: ["comms_plans", "household_book", "household_binder"], events: ["household-papers.changed"] },
+  });
 
   const id = (request: { params: unknown }) => idParams.parse(request.params).id;
 
