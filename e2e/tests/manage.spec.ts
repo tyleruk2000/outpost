@@ -13,7 +13,7 @@ test.describe("managing and cleaning up", () => {
     }
   });
 
-  test("installs a reference sheet, finds it under Storage, and removes it with its document", async ({ page }) => {
+  test("installs a reference sheet, finds it under Storage, and removes it with its document", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     // A sheet that ships with Outpost: no connection needed, and it is a collection and a document at once.
     const { entries } = await api(page, "GET", "/api/catalog");

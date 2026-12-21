@@ -9,7 +9,7 @@ import { expect, test, watchForErrors } from "./fixtures";
 test.use({ viewport: { width: 390, height: 844 } });
 
 test.describe("Sudoku on a phone", () => {
-  test("writes a digit and a note, and keeps them through a reload", async ({ page }) => {
+  test("writes a digit and a note, and keeps them through a reload", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     await page.goto("/");

@@ -59,7 +59,7 @@ test.describe("chat with a local model", () => {
     expect(errors).toEqual([]);
   });
 
-  test("starts a conversation, watches the reply being written, and stops it", async ({ page }) => {
+  test("starts a conversation, watches the reply being written, and stops it", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     const lamp = await api(page, "POST", "/api/notes", {
       title: "Lamp oil for chat",

@@ -13,7 +13,7 @@ test.afterAll(async () => {
 test.describe("saving a web page", () => {
   test.describe.configure({ mode: "serial" });
 
-  test("saves a page from an address, opens it, and finds it in search", async ({ page }) => {
+  test("saves a page from an address, opens it, and finds it in search", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     await page.goto("/library");
     await page.getByRole("button", { name: "Save a web page" }).first().click();

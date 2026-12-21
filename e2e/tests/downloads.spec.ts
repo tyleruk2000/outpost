@@ -7,7 +7,7 @@ test.describe("downloading from the catalogue", () => {
     await request.patch("/api/settings", { headers: { "X-Outpost-Request": "1" }, data: { "downloads.rateLimitKbps": 0 } });
   });
 
-  test("follows a download from Explore through the plan and its details to a checked file", async ({ page }) => {
+  test("follows a download from Explore through the plan and its details to a checked file", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     // 300 kB at 30 kB/s is ten seconds: long enough to watch, short enough to wait for.
     await api(page, "PATCH", "/api/settings", { "downloads.rateLimitKbps": 30 });

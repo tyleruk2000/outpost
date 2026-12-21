@@ -3,7 +3,7 @@ import { api, clearPages, expect, test, watchForErrors } from "./fixtures";
 import { MAPS_SHEET, openTools } from "./maps-phone";
 
 test.describe("on a phone", () => {
-  test("uses the bottom bar and the More sheet instead of the sidebar", async ({ page }) => {
+  test("uses the bottom bar and the More sheet instead of the sidebar", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Your library" })).toBeVisible();
@@ -341,7 +341,7 @@ test.describe("on a phone", () => {
     await api(page, "DELETE", `/api/maps/tracks/${saved[0].id}`);
   });
 
-  test("gives controls a comfortable touch size", async ({ page }) => {
+  test("gives controls a comfortable touch size", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/storage");
     const button = page.getByRole("button", { name: "Add location" });
     const box = await button.boundingBox();

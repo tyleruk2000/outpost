@@ -2,7 +2,7 @@ import path from "node:path";
 import { api, expect, test, watchForErrors } from "./fixtures";
 
 test.describe("the shell", () => {
-  test("opens on Home with every asset served locally and a strict content policy", async ({ page }) => {
+  test("opens on Home with every asset served locally and a strict content policy", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     const response = await page.goto("/");
     const policy = response!.headers()["content-security-policy"];
@@ -21,7 +21,7 @@ test.describe("the shell", () => {
     expect(errors).toEqual([]);
   });
 
-  test("navigates by sidebar, by keyboard shortcut and by the command palette", async ({ page }) => {
+  test("navigates by sidebar, by keyboard shortcut and by the command palette", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/");
     await page.getByRole("link", { name: "Storage" }).click();
     await expect(page.getByRole("heading", { name: "Storage", level: 1 })).toBeVisible();
@@ -118,7 +118,7 @@ test.describe("the shell", () => {
     expect(worker.headers()["cache-control"]).toBe("no-cache");
   });
 
-  test("answers unknown addresses with a page, and unknown API routes with JSON", async ({ page }) => {
+  test("answers unknown addresses with a page, and unknown API routes with JSON", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/no/such/place");
     await expect(page.getByRole("heading", { name: "There is nothing at this address" })).toBeVisible();
     await page.getByRole("link", { name: "Go to Home" }).click();
@@ -130,7 +130,7 @@ test.describe("the shell", () => {
 });
 
 test.describe("request safety", () => {
-  test("refuses requests that claim another host or come from another site", async ({ page }) => {
+  test("refuses requests that claim another host or come from another site", { tag: "@smoke" }, async ({ page }) => {
     const rebinding = await page.request.get("/api/health", { headers: { Host: "attacker.example" } });
     expect(rebinding.status()).toBe(403);
     const forged = await page.request.patch("/api/settings", {
@@ -144,7 +144,7 @@ test.describe("request safety", () => {
 });
 
 test.describe("storage", () => {
-  test("shows the internal location and adds an external one from the folder browser", async ({ page }) => {
+  test("shows the internal location and adds an external one from the folder browser", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/storage");
     await expect(page.getByRole("heading", { name: "Internal storage" })).toBeVisible();
     await expect(page.getByText("Connected").first()).toBeVisible();

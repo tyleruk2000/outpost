@@ -16,7 +16,9 @@ test.describe("Emergency plans on a phone", () => {
     hallId = undefined;
   });
 
-  test("makes a power cut plan, links a contact and a place, compares supplies, uses it and makes the fridge sheet", async ({ page }) => {
+  test("makes a power cut plan, links a contact and a place, compares supplies, uses it and makes the fridge sheet", {
+    tag: "@smoke",
+  }, async ({ page }) => {
     test.setTimeout(120_000);
     const errors = watchForErrors(page);
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

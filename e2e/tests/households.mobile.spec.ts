@@ -15,7 +15,7 @@ test.describe("Households on a phone", () => {
     await backToOneHousehold(page);
   });
 
-  test("adds a person, fits the screen, and changes the household from the More sheet", async ({ page }) => {
+  test("adds a person, fits the screen, and changes the household from the More sheet", { tag: "@smoke" }, async ({ page }) => {
     test.setTimeout(120_000);
     const errors = watchForErrors(page);
     await page.goto("/");

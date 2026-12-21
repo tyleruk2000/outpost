@@ -90,7 +90,9 @@ pnpm catalog:validate                      # catalogue manifests (add --online t
 pnpm check:config                          # the guide's table of environment variables matches the schema (`pnpm config:table` rewrites it)
 node scripts/build-app.mjs                 # packaged app in dist/app (web build + server bundle); stops without the
                                            # search-by-meaning model unless told --without-model
-pnpm e2e                                   # Playwright against dist/app, internet blocked
+pnpm e2e                                   # Playwright against dist/app, internet blocked; over an hour
+pnpm e2e:smoke                             # the tests marked @smoke: the main screens, about six minutes
+pnpm e2e:shards                            # the whole suite as four runs, each on fresh servers (--only=2 for one)
 docker compose build && docker compose up -d
 ```
 

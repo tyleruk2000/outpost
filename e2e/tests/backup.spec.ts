@@ -11,7 +11,9 @@ test.describe("automatic backups", () => {
     await request.patch("/api/backup/schedule", { headers, data: JSON.stringify({ locationId: null }) });
   });
 
-  test("chooses where, backs up now, sees it verified, stages a restore from the list, and deletes it after asking", async ({ page }) => {
+  test("chooses where, backs up now, sees it verified, stages a restore from the list, and deletes it after asking", {
+    tag: "@smoke",
+  }, async ({ page }) => {
     const errors = watchForErrors(page);
     await page.goto("/settings");
     const section = page.getByRole("region", { name: "Automatic backups" });

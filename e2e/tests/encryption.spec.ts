@@ -54,7 +54,7 @@ test.describe("encryption", () => {
     expect(errors).toEqual([]);
   });
 
-  test("makes a key, adds someone else’s, then encrypts, signs, decrypts and verifies text", async ({ page }) => {
+  test("makes a key, adds someone else’s, then encrypts, signs, decrypts and verifies text", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     const passphrase = await makeKey(page, "Ada Example");
 

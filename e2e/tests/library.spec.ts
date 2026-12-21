@@ -4,7 +4,7 @@ import { buildPdf } from "./pdf";
 test.describe("documents", () => {
   test.describe.configure({ mode: "serial" });
 
-  test("adds documents, reads their text, and finds a phrase on the right page", async ({ page }) => {
+  test("adds documents, reads their text, and finds a phrase on the right page", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     await page.goto("/library");
     await expect(page.getByRole("heading", { name: "Library", level: 1 })).toBeVisible();
@@ -95,7 +95,7 @@ test.describe("documents", () => {
 });
 
 test.describe("the catalogue", () => {
-  test("can be browsed and filtered with no connection", async ({ page }) => {
+  test("can be browsed and filtered with no connection", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/explore");
     await expect(page.getByRole("heading", { name: "Explore", level: 1 })).toBeVisible();
     // Under All collections each category shows its first few; the rest are a press away.

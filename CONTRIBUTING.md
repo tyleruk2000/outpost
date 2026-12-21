@@ -85,6 +85,28 @@ source after `pnpm build`. To run two suites at once, give the second ports of i
 screenshots to `e2e/test-results-8910` rather than `e2e/test-results`, which each run
 empties when it starts. `OUTPOST_E2E_OUTPUT` names another folder. If you could not run a check, say so in the pull request.
 
+**The browser tests in parts.** `pnpm e2e` is every test, one after another against one
+server: more than an hour. Two shorter ways to run them:
+
+```bash
+pnpm e2e:smoke                         # the tests marked @smoke: the main screens, about six minutes
+pnpm e2e:shards                        # the whole suite as four runs of about 20 minutes, each on servers and a data folder of its own
+pnpm e2e:shards --only=2               # one of the four
+pnpm e2e:shards --at-once              # the four at the same time, on a machine with the cores for it
+pnpm e2e --shard=2/4                   # the same cut, on the usual ports
+```
+
+`pnpm e2e:shards` (`e2e/tools/shards.mjs`) gives each shard ports of its own, twenty apart
+from 8491 (`OUTPOST_E2E_SHARD_PORT` names another start), so it can run beside a plain
+`pnpm e2e`; it ends with each shard's counts and their sum. Run the smoke tests before a
+change that touches a screen, and the shards before one that touches many. A spec file
+must pass alone on an empty server: make what it needs, and take away what the next file
+would trip over. A new one should also pass twice on the same server
+(`pnpm exec playwright test tests/<file> --repeat-each=2` in `e2e/`), by giving what it makes
+a name of its own, as `merge.spec.ts` and `portable.spec.ts` do; many older ones do not yet.
+A test marked `@smoke` (`test("…", { tag: "@smoke" }, …)`) must also pass without the
+untagged tests of its file.
+
 **Skipped tests and strict mode.** A server test that needs something a machine may not
 have goes through a gate (`apps/server/test/gates.ts`): `voacap`, `model`, `openssl`,
 `curl`, `bash`, `p533`, `valhalla`, `scale`. A run ends with one line naming each closed

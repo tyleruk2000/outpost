@@ -25,7 +25,7 @@ async function waitUntilRead(page: Page, originalName: string): Promise<string> 
 test.describe("an EPUB book", () => {
   test.describe.configure({ mode: "serial" });
 
-  test("is added, opened, read chapter by chapter, and found again where it was left", async ({ page }) => {
+  test("is added, opened, read chapter by chapter, and found again where it was left", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
 
     // ── Add it to the library ──

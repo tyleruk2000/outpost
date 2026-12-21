@@ -3,7 +3,9 @@ import { api, clearPages, expect, test, watchForErrors } from "./fixtures";
 test.describe("notes", () => {
   test.describe.configure({ mode: "serial" });
 
-  test("writes a page with Markdown shortcuts and the slash menu, and it is still there after a reload", async ({ page }) => {
+  test("writes a page with Markdown shortcuts and the slash menu, and it is still there after a reload", { tag: "@smoke" }, async ({
+    page,
+  }) => {
     const errors = watchForErrors(page);
     await page.goto("/notes");
     await page.getByRole("button", { name: "New page" }).first().click();
@@ -71,7 +73,7 @@ test.describe("notes", () => {
     expect(markdown).toContain("Never service a hot stove.");
   });
 
-  test("moves a page to the trash and brings it back", async ({ page }) => {
+  test("moves a page to the trash and brings it back", { tag: "@smoke" }, async ({ page }) => {
     await page.goto("/notes");
     await page.getByRole("treeitem", { name: /Stove maintenance/ }).click();
     await page.getByRole("button", { name: "Page actions" }).click();

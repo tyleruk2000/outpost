@@ -45,7 +45,7 @@ test("from Home, the quick search finds the Raspberry Pi in the deployment guide
   expect(errors).toEqual([]);
 });
 
-test("Help lists the guides from the More sheet, and a guide links to the next with no connection", async ({ page }) => {
+test("Help lists the guides from the More sheet, and a guide links to the next with no connection", { tag: "@smoke" }, async ({ page }) => {
   const errors = watchForErrors(page);
   await page.goto("/");
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "More" }).click();

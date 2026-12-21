@@ -24,7 +24,7 @@ test.describe("how search works", () => {
     expect(errors).toEqual([]);
   });
 
-  test("follows a real question through every stage with numbers from this library", async ({ page }) => {
+  test("follows a real question through every stage with numbers from this library", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     // Something to search: a three-page PDF about treating water.
     const upload = await page.request.post("/api/documents", {

@@ -13,7 +13,7 @@ test.describe("Households", () => {
     await backToOneHousehold(page);
   });
 
-  test("one household, then a caravan: made, made current from the sidebar, and deleted", async ({ page }) => {
+  test("one household, then a caravan: made, made current from the sidebar, and deleted", { tag: "@smoke" }, async ({ page }) => {
     test.setTimeout(120_000);
     const errors = watchForErrors(page);
     await page.goto("/");

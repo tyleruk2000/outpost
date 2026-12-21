@@ -2,7 +2,7 @@ import { api, expect, test, watchForErrors } from "./fixtures";
 
 /** Contacts at phone width: nothing spills sideways, a call is one touch away, and the large-type view fills the screen. */
 test.describe("contacts on a phone", () => {
-  test("fits the list, a contact, the editor and the import at phone width", async ({ page }) => {
+  test("fits the list, a contact, the editor and the import at phone width", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     const made = await api(page, "POST", "/api/contacts", {
       name: { prefix: "", given: "Margaret", additional: "Wilhelmina", family: "Featherstonehaugh-Cholmondeley", suffix: "" },

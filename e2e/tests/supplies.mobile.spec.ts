@@ -22,7 +22,9 @@ async function clear(page: import("@playwright/test").Page) {
 }
 
 test.describe("Supplies on a phone", () => {
-  test("adds stock, uses one, works out the days and the shopping list, and ticks a line off into stock", async ({ page }) => {
+  test("adds stock, uses one, works out the days and the shopping list, and ticks a line off into stock", { tag: "@smoke" }, async ({
+    page,
+  }) => {
     const errors = watchForErrors(page);
     await page.goto("/");
     await clear(page);

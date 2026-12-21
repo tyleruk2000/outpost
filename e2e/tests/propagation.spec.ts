@@ -1,7 +1,9 @@
 import { expect, test, watchForErrors } from "./fixtures";
 
 test.describe("HF propagation", () => {
-  test("predicts the London to Birmingham path with the engine, and says where the figures come from", async ({ page }) => {
+  test("predicts the London to Birmingham path with the engine, and says where the figures come from", { tag: "@smoke" }, async ({
+    page,
+  }) => {
     const errors = watchForErrors(page);
     await page.goto("/radio");
     await expect(page.getByRole("heading", { level: 1, name: "Radio" })).toBeVisible();

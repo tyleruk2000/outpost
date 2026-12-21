@@ -32,7 +32,7 @@ test.describe("tasks", () => {
     if (documentId) await request.delete(`/api/documents/${documentId}`, { headers });
   });
 
-  test("lists a task that ran apart from downloads, and its page tells how it went", async ({ page }) => {
+  test("lists a task that ran apart from downloads, and its page tells how it went", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     const { jobs } = await api(page, "GET", "/api/jobs?types=document.extract&limit=50");
     const mine = jobs.find((job: { title: string }) => job.title.includes("Task page notes"));

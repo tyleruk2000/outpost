@@ -6,7 +6,9 @@ import { accessibilityInBothThemes } from "./a11y";
 import { expect, test } from "./fixtures";
 import { buildPdf } from "./pdf";
 
-test("search results, their marked words and the filter tabs pass the accessibility check in both themes", async ({ page }) => {
+test("search results, their marked words and the filter tabs pass the accessibility check in both themes", { tag: "@smoke" }, async ({
+  page,
+}) => {
   const upload = await page.request.post("/api/documents", {
     headers: { "X-Outpost-Request": "1" },
     multipart: {

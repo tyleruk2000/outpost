@@ -34,9 +34,9 @@ test.describe("search by meaning, built in", () => {
     for (const id of documents) await request.delete(`/api/documents/${id}`, { headers });
   });
 
-  test("is one switch: turned on from nothing, it reads the library by itself, says when it is ready, and finds by meaning", async ({
-    page,
-  }) => {
+  test("is one switch: turned on from nothing, it reads the library by itself, says when it is ready, and finds by meaning", {
+    tag: "@smoke",
+  }, async ({ page }) => {
     test.skip(!installed, "The packaged app was built without the model. Run `node scripts/fetch-embedding-model.mjs`, then build again.");
     test.setTimeout(300_000);
     const errors = watchForErrors(page);

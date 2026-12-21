@@ -82,7 +82,7 @@ test.describe("a collection that is a list of documents", () => {
     await removeArchive(request);
   });
 
-  test("is shown as a list, searched, and a document is opened and added to the library", async ({ page }) => {
+  test("is shown as a list, searched, and a document is opened and added to the library", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     await page.goto(`/library/read/${id}/`);
     await expect(page.getByRole("heading", { name: "Documents in this collection", level: 1 })).toBeVisible();

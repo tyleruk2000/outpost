@@ -2,9 +2,9 @@ import { api, expect, test, watchForErrors } from "./fixtures";
 
 /** The calculators under Tools, on a phone: the main path of each screen. */
 test.describe("the calculators, on a phone", () => {
-  test("water: an answer as one types, a figure that is wrong said to be, a planning figure picked from a list, and the result kept as a page", async ({
-    page,
-  }) => {
+  test("water: an answer as one types, a figure that is wrong said to be, a planning figure picked from a list, and the result kept as a page", {
+    tag: "@smoke",
+  }, async ({ page }) => {
     const errors = watchForErrors(page);
     await page.goto("/tools");
     await page.getByRole("link", { name: /^Water/ }).click();

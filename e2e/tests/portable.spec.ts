@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { api, expect, test } from "./fixtures";
 
-test("writes a portable drive from the Storage screen", async ({ page }) => {
+test("writes a portable drive from the Storage screen", { tag: "@smoke" }, async ({ page }) => {
   // The packaged app is what gets copied; when the server runs from source there is none.
   const status = await api(page, "GET", "/api/portable/status");
   test.skip(!status.packagedAppAvailable, "needs the packaged app (dist/app)");
@@ -14,7 +14,8 @@ test("writes a portable drive from the Storage screen", async ({ page }) => {
   // Step 1: a new folder inside the first storage root.
   await dialog.getByRole("list", { name: "Folders" }).getByRole("button").first().click();
   await dialog.getByRole("button", { name: "New folder" }).click();
-  await dialog.getByLabel("Name of the new folder").fill("Trip drive");
+  // A name of this run's own: a second drive of the same name on one server is an update, which asks first.
+  await dialog.getByLabel("Name of the new folder").fill(`Trip drive ${Date.now().toString(36)}`);
   const target = (await dialog
     .getByText(/Outpost will use/)
     .locator("span")

@@ -16,7 +16,7 @@ test.describe("the clock", () => {
     await request.patch("/api/backup/schedule", { headers, data: JSON.stringify({ locationId: null }) });
   });
 
-  test("changes every time on the Settings screen at once, and is remembered", async ({ page }) => {
+  test("changes every time on the Settings screen at once, and is remembered", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     // Something on this screen that has times in it: a backup schedule.
     const { locations } = await api(page, "GET", "/api/storage/locations");

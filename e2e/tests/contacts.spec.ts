@@ -37,7 +37,9 @@ test.describe("contacts", () => {
     await api(page, "PATCH", "/api/settings", { "contacts.carddav": false });
   });
 
-  test("brings in a phone's file, finds a contact, marks it for an emergency, prints the sheet and exports", async ({ page }) => {
+  test("brings in a phone's file, finds a contact, marks it for an emergency, prints the sheet and exports", { tag: "@smoke" }, async ({
+    page,
+  }) => {
     const errors = watchForErrors(page);
     await removeTestContacts(page);
     await page.goto("/contacts");

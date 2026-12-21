@@ -3,7 +3,7 @@ import { api, expect, test, watchForErrors } from "./fixtures";
 test.use({ viewport: { width: 390, height: 844 } });
 
 test.describe("Power and batteries on a phone", () => {
-  test("a quick calculator answers as figures are typed", async ({ page }) => {
+  test("a quick calculator answers as figures are typed", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     await page.goto("/tools/power");
     await expect(page.getByRole("heading", { level: 1, name: "Power and batteries" })).toBeVisible();

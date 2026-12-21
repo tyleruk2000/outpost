@@ -279,7 +279,12 @@ export default defineConfig({
   // On the build service a test.only left in by mistake fails the run; it would otherwise pass with one test.
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: reportDir }]] : "list",
+  reporter: [
+    ["list"],
+    ...(process.env.CI ? [["html", { open: "never", outputFolder: reportDir }] as const] : []),
+    // The counts of a run as a file, for the script that runs the suite in shards and adds them up (tools/shards.mjs).
+    ...(process.env.OUTPOST_E2E_SUMMARY ? [["json", { outputFile: process.env.OUTPOST_E2E_SUMMARY }] as const] : []),
+  ],
   timeout: 45_000,
   expect: { timeout: 8_000 },
   use: {

@@ -78,7 +78,7 @@ test.describe("setting up answers and chat, on a phone", () => {
     expect(errors).toEqual([]);
   });
 
-  test("answers are set up in three presses: find the model server, use the model offered, try it", async ({ page }) => {
+  test("answers are set up in three presses: find the model server, use the model offered, try it", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     await page.goto("/settings#answers-title");
     const section = page.getByRole("region", { name: "Answers from your library" });

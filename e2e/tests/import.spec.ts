@@ -6,9 +6,9 @@ import { api, expect, test, watchForErrors } from "./fixtures";
  * start it, and that a file built to be slow costs the server nothing a person would see.
  */
 test.describe("importing pages", () => {
-  test("brings in a Markdown file and an HTML file built to be slow, linked to each other, while the server goes on answering", async ({
-    page,
-  }) => {
+  test("brings in a Markdown file and an HTML file built to be slow, linked to each other, while the server goes on answering", {
+    tag: "@smoke",
+  }, async ({ page }) => {
     const errors = watchForErrors(page);
     // Four thousand empty elements: sixteen seconds of the server's own thread before the converter was given its own process.
     const slow = `<html><head><title>Rain barrel</title></head><body><h1>Rain barrel</h1><p>Empty it before the first frost.</p><p>${"<i></i>".repeat(4000)}</p></body></html>`;

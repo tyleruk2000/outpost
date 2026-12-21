@@ -6,7 +6,7 @@ import { api, expect, test, watchForErrors } from "./fixtures";
  * their titles with the text made larger.
  */
 test.describe("notes on a phone", () => {
-  test("a selection made by touch brings no floating bar, and Undo is in reach on the bar", async ({ page }) => {
+  test("a selection made by touch brings no floating bar, and Undo is in reach on the bar", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     const { note } = await api(page, "POST", "/api/notes", {
       title: "Written by touch",

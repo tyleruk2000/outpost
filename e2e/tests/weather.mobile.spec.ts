@@ -29,7 +29,7 @@ test.describe("Weather and hazards on a phone", () => {
     marker = undefined;
   });
 
-  test("fetches nothing on opening, then fetches on a press and says how old each copy is", async ({ page }) => {
+  test("fetches nothing on opening, then fetches on a press and says how old each copy is", { tag: "@smoke" }, async ({ page }) => {
     const errors = watchForErrors(page);
     const updates: string[] = [];
     page.on("request", (request) => {

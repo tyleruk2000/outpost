@@ -25,7 +25,9 @@ test("a location that is almost full says so in words, with where to free space"
   expect(errors).toEqual([]);
 });
 
-test("the Storage and Settings dialogs open from the keyboard, close with Escape, and give focus back", async ({ page }) => {
+test("the Storage and Settings dialogs open from the keyboard, close with Escape, and give focus back", { tag: "@smoke" }, async ({
+  page,
+}) => {
   const errors = watchForErrors(page);
   await page.goto("/storage");
   for (const name of ["Add location", "Connect a network share", "Make a portable drive"]) {

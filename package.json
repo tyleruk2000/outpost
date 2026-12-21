@@ -26,7 +26,9 @@
     "check:links": "node scripts/check-readme-links.mjs README.md CONTRIBUTING.md CHANGELOG.md CHANGELOG-in-full.md SECURITY.md AGENTS.md docs/*.md docs/development/*.md docs/audit/*.md",
     "check:pi": "bash deploy/pi/test/scripts.sh",
     "check:pi:helpers": "sh deploy/pi/test/run.sh",
-    "e2e": "pnpm --filter @outpost/e2e test"
+    "e2e": "pnpm --filter @outpost/e2e run test",
+    "e2e:shards": "node e2e/tools/shards.mjs",
+    "e2e:smoke": "pnpm --filter @outpost/e2e run test --grep @smoke --project=desktop --project=phone"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

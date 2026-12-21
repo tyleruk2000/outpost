@@ -16,7 +16,9 @@ test.describe("chat, on a phone", () => {
     await page.close();
   });
 
-  test("keeps the box in reach and the newest words in view, without taking the page from someone reading further up", async ({ page }) => {
+  test("keeps the box in reach and the newest words in view, without taking the page from someone reading further up", {
+    tag: "@smoke",
+  }, async ({ page }) => {
     const errors = watchForErrors(page);
     await api(page, "PATCH", "/api/settings", {
       "answers.enabled": true,

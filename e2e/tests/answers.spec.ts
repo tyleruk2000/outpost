@@ -27,7 +27,8 @@ test.describe("answer from my library", () => {
     await page.close();
   });
 
-  test("is not offered until a model server has been set up", async ({ page }) => {
+  // The first three are a chain (the document, the set-up, the answer), so all three are in the smoke run.
+  test("is not offered until a model server has been set up", { tag: "@smoke" }, async ({ page }) => {
     const upload = await page.request.post("/api/documents", {
       headers: { "X-Outpost-Request": "1" },
       multipart: {
@@ -53,9 +54,9 @@ test.describe("answer from my library", () => {
     expect((await stats(page)).chats).toBe(0);
   });
 
-  test("can be set up by hand under More options: address, the server's own list of models, and a test that says what failed", async ({
-    page,
-  }) => {
+  test("can be set up by hand under More options: address, the server's own list of models, and a test that says what failed", {
+    tag: "@smoke",
+  }, async ({ page }) => {
     const errors = watchForErrors(page);
     await page.goto("/settings#answers-title");
     await expect(page.getByRole("heading", { name: "Answers from your library" })).toBeVisible();
@@ -93,7 +94,9 @@ test.describe("answer from my library", () => {
     expect(errors).toEqual([]);
   });
 
-  test("writes an answer above the results, with markers that show the passage and lead to the page", async ({ page }) => {
+  test("writes an answer above the results, with markers that show the passage and lead to the page", { tag: "@smoke" }, async ({
+    page,
+  }) => {
     const errors = watchForErrors(page);
     await page.goto("/search");
     await page.getByRole("searchbox", { name: "Search your library" }).fill("how do I prime a paraffin stove?");
