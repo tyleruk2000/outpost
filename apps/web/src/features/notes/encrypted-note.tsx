@@ -17,7 +17,7 @@
 import { encryptedNoteArmor, encryptedNoteDoc, type NoteDetail, type NoteDoc, type NoteResponse } from "@outpost/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Editor } from "@tiptap/react";
-import { CircleAlert, History, LockKeyhole, LockKeyholeOpen, Pencil, TriangleAlert } from "lucide-react";
+import { LockKeyhole, LockKeyholeOpen, Pencil } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Notice } from "@/components/page";
@@ -26,12 +26,13 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { cryptographyAvailable, getEngine, type MessageNeeds } from "@/features/encryption/engine";
 import { canUsePrivate, type ShelfKey, useShelf, useUnlocked } from "@/features/encryption/keys-data";
 import { openPage, type PageLock, sealPage } from "@/features/encryption/pages";
-import { IDLE_MINUTES, UnlockForm } from "@/features/encryption/parts";
+import { IDLE_MINUTES } from "@/features/encryption/parts";
 import { keepUnlocked, lockAll, UNLOCK_IDLE_MS, unlockedKey } from "@/features/encryption/session";
 import { errorMessage } from "@/lib/api";
 import { notify } from "@/lib/notify";
 import { NoteEditor } from "./editor/note-editor";
 import { EncryptedPageLocked } from "./encrypted-locked";
+import { EncryptedNotices } from "./encrypted-notices";
 import type { Open, TextState } from "./encrypted-state";
 import { EncryptedTopBar } from "./encrypted-top-bar";
 import { MoveDialog } from "./move-dialog";
@@ -40,7 +41,7 @@ import { PageCover, PageTitle } from "./note-header";
 import { displayTitle, noteKeys, refreshNotes, saveNote, useNoteActions, useNoteTree } from "./notes-data";
 import { PageIcon } from "./page-bits";
 import { TagEditor } from "./tag-editor";
-import { clearDraft, type PageFields, readDraft, usePageSaver } from "./use-page-saver";
+import { type PageFields, readDraft, usePageSaver } from "./use-page-saver";
 
 const column = "mx-auto w-full max-w-[calc(43.125rem+2.5rem)] px-5 md:max-w-[calc(43.125rem+7rem)] md:px-14";
 /** How long after the last keystroke an edit is encrypted and saved. Longer than for a plain page: each save encrypts the whole page twice over. */
@@ -377,59 +378,15 @@ export default function EncryptedNote({ note }: { note: NoteDetail }) {
       {note.coverUrl ? <PageCover url={note.coverUrl} editable={false} uploading={false} onChange={nothing} onRemove={nothing} /> : null}
 
       <div className={`${column} ${note.coverUrl ? "pt-6" : "pt-6 md:pt-12"}`}>
-        <div className="grid gap-3 empty:hidden [&:not(:empty)]:mb-6">
-          {staleDraft ? (
-            <Notice tone="warning" icon={<History />} title="An old draft of this page is kept in this tab, not encrypted">
-              <p>
-                It is from before the page was encrypted, and holds text that was never saved. It stays in this tab’s storage until it is
-                discarded or the tab is closed.
-              </p>
-              <Button
-                size="sm"
-                className="mt-2"
-                onClick={() => {
-                  clearDraft(note.id);
-                  setStaleDraft(false);
-                }}
-              >
-                Discard the draft
-              </Button>
-            </Notice>
-          ) : null}
-          {status.kind === "conflict" || status.kind === "error" ? (
-            <Notice tone="warning" icon={<TriangleAlert />} title="The title or tags could not be saved">
-              {status.kind === "error" ? status.message : "They were changed somewhere else as well."} Reload the page to see what is
-              stored.
-            </Notice>
-          ) : null}
-          {text.kind === "error" ? (
-            <Notice
-              tone="danger"
-              icon={<CircleAlert />}
-              title="Your changes to the text have not been saved"
-              action={
-                <Button size="sm" className="shrink-0" onClick={() => void saveText()}>
-                  Try again
-                </Button>
-              }
-            >
-              {text.message} They are still here on this screen, and nothing has been stored in their place.
-            </Notice>
-          ) : null}
-          {text.kind === "key-locked" ? (
-            <Notice tone="danger" icon={<CircleAlert />} title="Your changes to the text have not been saved">
-              <p>
-                The key this page was opened with has been locked again, and the page cannot be encrypted and checked without it. Your
-                changes are still here on this screen, and nothing has been stored in their place.
-              </p>
-              {open?.key ? (
-                <div className="mt-3 max-w-md">
-                  <UnlockForm entry={open.key} submitLabel="Unlock and save" onUnlocked={() => void saveText()} />
-                </div>
-              ) : null}
-            </Notice>
-          ) : null}
-        </div>
+        <EncryptedNotices
+          note={note}
+          staleDraft={staleDraft}
+          setStaleDraft={setStaleDraft}
+          status={status}
+          text={text}
+          open={open}
+          saveText={saveText}
+        />
 
         <header>
           {note.icon ? <PageIcon icon={note.icon} className="mb-2 text-[2.5rem]" /> : null}
