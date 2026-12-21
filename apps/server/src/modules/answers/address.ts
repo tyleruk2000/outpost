@@ -40,8 +40,8 @@ import type { ModelServerPlace, SettingRight } from "@outpost/shared";
 import { AppError } from "../../core/errors.ts";
 import { isNeverContacted } from "../../core/http.ts";
 import { containerReason } from "../../core/local.ts";
+import { parseProcRoute } from "../../core/proc-route.ts";
 import { heldToComputerRefusal } from "../../core/setting-right.ts";
-import { parseProcRoute } from "../network/neighbours.ts";
 
 export interface ModelServerAddress {
   /** Where requests go: scheme, host, port and path, without a trailing slash. Ends in `/v1` for the usual servers. */
