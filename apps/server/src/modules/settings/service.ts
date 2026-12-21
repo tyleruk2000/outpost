@@ -7,11 +7,11 @@ import { BOARD_FILE_DAYS_DEFAULT, BOARD_FILE_DAYS_MAX } from "@outpost/shared";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
+import { parseModelServerAddress } from "../../core/model-server-address.ts";
 import { settings as settingsTable } from "../../db/schema.ts";
-import { parseModelServerAddress } from "../answers/address.ts";
 import { parseName, splitNames } from "../https/names.ts";
 
-/** A model or embedding server's address, read by the same rules (answers/address.ts). */
+/** A model or embedding server's address, read by the same rules (core/model-server-address.ts). */
 const modelServerAddress = () =>
   z
     .string()

@@ -12,8 +12,8 @@
  * demonstration.
  */
 import { AppError } from "../../core/errors.ts";
-import { assertOwnNetwork, parseModelServerAddress } from "../answers/address.ts";
-import { modelServerFetch } from "../answers/connect.ts";
+import { assertOwnNetwork, parseModelServerAddress } from "../../core/model-server-address.ts";
+import { modelServerFetch } from "../../core/model-server-connect.ts";
 import type { Settings } from "../settings/service.ts";
 
 export interface EmbeddingProvider {
@@ -49,7 +49,7 @@ export function openAiCompatibleProvider(
   /** Run before every request; throws when the address may not be contacted. */
   guard: () => Promise<void> = async () => {},
 ): EmbeddingProvider {
-  // Read as the model server's address is: no path means the server's /v1 (answers/address.ts).
+  // Read as the model server's address is: no path means the server's /v1 (core/model-server-address.ts).
   const address = parseModelServerAddress(endpoint);
   const { base } = address;
   const fetch = modelServerFetch(address);
@@ -180,7 +180,7 @@ export function providerFromSettings(
       const endpoint = settings["search.semantic.endpoint"];
       // The same rule as the server that writes answers: every passage in the library is
       // sent here, so it must be on this computer or a private network unless whoever
-      // started Outpost allowed otherwise. See answers/address.ts.
+      // started Outpost allowed otherwise. See core/model-server-address.ts.
       return openAiCompatibleProvider(endpoint, model, async () =>
         assertOwnNetwork(parseModelServerAddress(endpoint), options.allowRemote),
       );

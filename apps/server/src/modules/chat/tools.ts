@@ -22,7 +22,7 @@
 import type { AnswerSource } from "@outpost/shared";
 import { sameModelName } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
-import type { ModelServerAddress } from "../answers/address.ts";
+import type { ModelServerAddress } from "../../core/model-server-address.ts";
 import type { ToolCallResult } from "../tools/index.ts";
 import type { ToolDefinition } from "../tools/types.ts";
 import { toolAbility } from "./models.ts";

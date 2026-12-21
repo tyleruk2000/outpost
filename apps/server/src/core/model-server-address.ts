@@ -37,11 +37,11 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import type { ModelServerPlace, SettingRight } from "@outpost/shared";
-import { AppError } from "../../core/errors.ts";
-import { isNeverContacted } from "../../core/http.ts";
-import { containerReason } from "../../core/local.ts";
-import { parseProcRoute } from "../../core/proc-route.ts";
-import { heldToComputerRefusal } from "../../core/setting-right.ts";
+import { AppError } from "./errors.ts";
+import { isNeverContacted } from "./http.ts";
+import { containerReason } from "./local.ts";
+import { parseProcRoute } from "./proc-route.ts";
+import { heldToComputerRefusal } from "./setting-right.ts";
 
 export interface ModelServerAddress {
   /** Where requests go: scheme, host, port and path, without a trailing slash. Ends in `/v1` for the usual servers. */
@@ -171,7 +171,7 @@ async function lookUp(hostname: string, lookup: Lookup): Promise<string[]> {
  * the internet and that has not been allowed, looking a name up so that the answer does
  * not depend on how it is spelt. A name that cannot be looked up is left for the request
  * itself to report as unreachable. The request itself is checked again on the address it
- * connects to (connect.ts).
+ * connects to (model-server-connect.ts).
  */
 export async function assertOwnNetwork(address: ModelServerAddress, allowRemote: boolean, lookup: Lookup = resolver): Promise<void> {
   const hostname = bare(new URL(address.base).hostname);

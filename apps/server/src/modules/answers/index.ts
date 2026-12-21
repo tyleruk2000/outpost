@@ -22,9 +22,6 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, messageOf } from "../../core/errors.ts";
-import { contextAssembler, isSafetyCritical } from "../retrieval/index.ts";
-import { buildAnswerPrompt } from "../retrieval/prompt.ts";
-import type { AssembledContext, RetrievedPassage } from "../retrieval/types.ts";
 import {
   assertOwnNetwork,
   type ModelServerAddress,
@@ -32,7 +29,10 @@ import {
   parseModelServerAddress,
   placeRefusal,
   setThisComputersServices,
-} from "./address.ts";
+} from "../../core/model-server-address.ts";
+import { contextAssembler, isSafetyCritical } from "../retrieval/index.ts";
+import { buildAnswerPrompt } from "../retrieval/prompt.ts";
+import type { AssembledContext, RetrievedPassage } from "../retrieval/types.ts";
 import { contextTokensFor, passageCharsAfterRefusal } from "./fit.ts";
 import {
   type ChatModelProvider,
@@ -187,7 +187,7 @@ declare module "../../core/context.ts" {
 
 export async function registerAnswers(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const { settings, retrieval } = ctx.services;
-  // The services beside Outpost count as this computer for model and embedding server addresses (address.ts).
+  // The services beside Outpost count as this computer for model and embedding server addresses (core/model-server-address.ts).
   setThisComputersServices(ctx.config.sideServices, ctx.config.allowedHosts);
   // In a container, the addresses Outpost is opened at are the computer's, which it cannot otherwise see.
   app.addHook("onRequest", async (request) => noteReachedAt(request.headers));
@@ -328,7 +328,7 @@ export async function registerAnswers(app: FastifyInstance, ctx: AppContext): Pr
           tookMs: 0,
         };
       } catch (error) {
-        // Refused before anything was sent (connect.ts): the address is the answer.
+        // Refused before anything was sent (core/model-server-connect.ts): the address is the answer.
         if (error instanceof AppError && !(error instanceof ModelServerError)) {
           return { ok: false, failure: "address", message: error.message, models: [], reply: null, tookMs: 0 };
         }
@@ -539,7 +539,7 @@ export async function registerAnswers(app: FastifyInstance, ctx: AppContext): Pr
         request.log.warn({ failure: error.failure }, "the model server did not finish an answer");
         send({ type: "error", failure: error.failure, message: error.message });
       } else if (error instanceof AppError && error.status < 500) {
-        // Refused before anything was sent, such as an address that leads to this computer (connect.ts): a setting to change, not a fault.
+        // Refused before anything was sent, such as an address that leads to this computer (core/model-server-connect.ts): a setting to change, not a fault.
         request.log.info({ code: error.code }, "the model server's address was refused");
         send({ type: "error", failure: "other", message: error.message });
       } else {

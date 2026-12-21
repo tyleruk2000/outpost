@@ -3,7 +3,7 @@
  *
  * It is built on what "Answer from my library" already has, not beside it: the same
  * model server at the same address, behind the same rule about which addresses may be
- * contacted (`modules/answers/address.ts`); the same retrieval and the same fenced
+ * contacted (`core/model-server-address.ts`); the same retrieval and the same fenced
  * prompt when a conversation uses the library; the same one-at-a-time turn.
  *
  * What is different is that a conversation is kept. Its messages are rows in the
@@ -35,7 +35,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict } from "../../core/errors.ts";
-import { parseModelServerAddress } from "../answers/address.ts";
+import { parseModelServerAddress } from "../../core/model-server-address.ts";
 import { planHistory, titleFrom } from "./context.ts";
 import { chatModels, lookForOllama, OLLAMA_DEFAULT_ADDRESSES } from "./models.ts";
 import { replyAsNote } from "./note.ts";

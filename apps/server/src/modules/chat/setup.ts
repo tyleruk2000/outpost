@@ -5,13 +5,13 @@
  * that those are three settings.
  *
  * Nothing here contacts anything unless a person pressed a button, and every request
- * goes through the same rule as the rest (`modules/answers/address.ts`): a server on
+ * goes through the same rule as the rest (`core/model-server-address.ts`): a server on
  * this computer or a private network, unless a start-up option says otherwise.
  */
 import type { ModelSetupLook, ModelSetupTry } from "@outpost/shared";
 import { recommendModel } from "@outpost/shared";
 import { messageOf } from "../../core/errors.ts";
-import { type ModelServerAddress, parseModelServerAddress } from "../answers/address.ts";
+import { type ModelServerAddress, parseModelServerAddress } from "../../core/model-server-address.ts";
 import { type ModelTimeouts, openAiChatProvider } from "../answers/provider.ts";
 import type { Settings } from "../settings/service.ts";
 import { lookForOllama } from "./models.ts";

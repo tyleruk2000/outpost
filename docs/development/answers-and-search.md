@@ -30,7 +30,7 @@ honoured. A reply that fills the context ends with the same `done_reason` as the
 limit; Chat tells them apart by token counts. llama-server refuses with
 `exceed_context_size_error`. LM Studio documents neither its stream nor its errors.
 
-**Address rule** (`answers/address.ts`): http/https only; no credentials, `?` or `#`;
+**Address rule** (`core/model-server-address.ts`): http/https only; no credentials, `?` or `#`;
 names resolved before every request and refused if public unless
 `OUTPOST_ALLOW_REMOTE_MODEL_SERVER`. "This computer": `127.x`, `::1`, `localhost`,
 `host.docker.internal`. "Your network": private ranges, `100.64.0.0/10`, bare names,

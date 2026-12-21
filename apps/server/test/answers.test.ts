@@ -5,7 +5,7 @@
 import type { AddressInfo } from "node:net";
 import type { AnswerEvent, AnswerTestResult } from "@outpost/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { assertOwnNetwork, parseModelServerAddress, placeOf } from "../src/modules/answers/address.ts";
+import { assertOwnNetwork, parseModelServerAddress, placeOf } from "../src/core/model-server-address.ts";
 import { contextTokensFor } from "../src/modules/answers/fit.ts";
 import { subjectOf } from "../src/modules/answers/index.ts";
 import { forgetModelServers, ModelServerError, openAiChatProvider, withoutThinking } from "../src/modules/answers/provider.ts";

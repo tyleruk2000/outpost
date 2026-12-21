@@ -38,9 +38,9 @@
  */
 import type { AnswerFailure, AnswerTestFailure, AnswerTestResult } from "@outpost/shared";
 import { AppError } from "../../core/errors.ts";
+import type { ModelServerAddress } from "../../core/model-server-address.ts";
+import { modelServerFetch } from "../../core/model-server-connect.ts";
 import type { GenerationRequest, GenerationStep, ModelProvider, ToolCallRequest } from "../retrieval/types.ts";
-import type { ModelServerAddress } from "./address.ts";
-import { modelServerFetch } from "./connect.ts";
 
 export interface ModelTimeouts {
   /** How long to wait for the first sign of life. A small machine reads the whole prompt before it writes a word. */
@@ -726,7 +726,7 @@ export function openAiChatProvider(
       if (error instanceof ModelServerError) {
         return result(false, error.failure === "unreachable" ? "unreachable" : "not-a-model-server", error.message, [], null);
       }
-      // Refused before anything was sent, by the address's own rules (address.ts, connect.ts): the address is what to change.
+      // Refused before anything was sent, by the address's own rules (core/model-server-address.ts, model-server-connect.ts): the address is what to change.
       if (error instanceof AppError) return result(false, "address", error.message, [], null);
       throw error;
     }

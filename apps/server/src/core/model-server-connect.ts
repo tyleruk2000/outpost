@@ -3,7 +3,7 @@
  * chat, model lists and search by meaning.
  *
  * The address was checked when it was saved and is checked again before each request
- * (address.ts). This holds the request itself to the same rules on the address it actually
+ * (model-server-address.ts). This holds the request itself to the same rules on the address it actually
  * connects to: a name is checked on what it is looked up to as the connection is made, and
  * an address written as an IP address is checked as it is, before anything is sent. So an
  * address saved before these rules existed is held to them too.
@@ -15,7 +15,7 @@
  */
 import net from "node:net";
 import { Agent, fetch as undiciFetch } from "undici";
-import { AppError } from "../../core/errors.ts";
+import { AppError } from "./errors.ts";
 import {
   addressesHere,
   bare,
@@ -25,7 +25,7 @@ import {
   neverUsed,
   runsInContainer,
   savedHere as writtenHere,
-} from "./address.ts";
+} from "./model-server-address.ts";
 
 class RefusedConnection extends AppError {}
 

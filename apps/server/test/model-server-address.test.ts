@@ -23,8 +23,8 @@ import {
   setThisComputersContainer,
   setThisComputersInterfaces,
   setThisComputersServices,
-} from "../src/modules/answers/address.ts";
-import { agentsKept, modelServerFetch } from "../src/modules/answers/connect.ts";
+} from "../src/core/model-server-address.ts";
+import { agentsKept, modelServerFetch } from "../src/core/model-server-connect.ts";
 import { openAiChatProvider } from "../src/modules/answers/provider.ts";
 import { demoProvider, providerFromSettings } from "../src/modules/semantic/providers.ts";
 import type { Settings } from "../src/modules/settings/service.ts";
