@@ -27,7 +27,7 @@ import type { AppContext } from "../../core/context.ts";
 import { badRequest } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
 import { heardReceivers, heardReports, offlineDrills } from "../../db/schema.ts";
-import { lastDownloadedBackup } from "../backup/index.ts";
+import { lastDownloadedBackup } from "../backup/downloaded.ts";
 import { cleanBody, cleanName } from "../board/service.ts";
 import { backupCheck } from "../device/status.ts";
 

@@ -8,7 +8,7 @@
  */
 import path from "node:path";
 import type { DocumentType } from "@outpost/shared";
-import { AppError } from "../../core/errors.ts";
+import { AppError } from "../errors.ts";
 
 export interface FileFormat {
   /** Lower-case extension without the dot. */

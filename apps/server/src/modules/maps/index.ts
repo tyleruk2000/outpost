@@ -10,11 +10,11 @@
 import { MARKER_COLORS, type MapDataResponse, type MapOverview, type MarkerColor, RECORDING_ID_PATTERN } from "@outpost/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
-import { contentDisposition } from "../documents/http.ts";
 import type { Fetcher } from "../downloads/types.ts";
 import { countryOfPoint } from "../roads/countries.ts";
 import {

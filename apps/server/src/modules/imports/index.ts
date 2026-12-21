@@ -22,7 +22,7 @@ import { AppError, badRequest } from "../../core/errors.ts";
 import { safeFileName } from "../../core/fs-safe.ts";
 import { newId } from "../../core/ids.ts";
 import { registerMultipart } from "../../core/multipart.ts";
-import { SPACE_RESERVE_BYTES } from "../storage/service.ts";
+import { SPACE_RESERVE_BYTES } from "../../core/space-reserve.ts";
 import { extensionOf, stemOf } from "./names.ts";
 import { createImportsService, type ImportsService, type ReceivedUpload } from "./service.ts";
 

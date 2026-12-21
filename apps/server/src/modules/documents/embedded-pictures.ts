@@ -24,7 +24,7 @@
 import fs from "node:fs";
 import { AppError } from "../../core/errors.ts";
 import { openRegularFile } from "../../core/fs-safe.ts";
-import { formatForExt } from "./file-types.ts";
+import { formatForExt } from "../../core/ingest/file-types.ts";
 
 export type PictureMime = "image/png" | "image/jpeg" | "image/gif" | "image/webp";
 

@@ -2,12 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { getDocumentProxy } from "unpdf";
 import { describe, expect, it } from "vitest";
-import { openPdfSource, pdfFileReads } from "../src/core/pdf-source.ts";
-import { expandSelfClosing } from "../src/modules/documents/extract-epub.ts";
-import { runExtraction } from "../src/modules/documents/extract-host.ts";
-import { extractPdf, outlineLimits } from "../src/modules/documents/extract-pdf.ts";
-import { htmlSections, markdownSections, parseHtml } from "../src/modules/documents/extract-text.ts";
-import { tidyText } from "../src/modules/documents/extract-types.ts";
+import { contentDisposition } from "../src/core/content-disposition.ts";
 import {
   assertContentMatches,
   defaultTitle,
@@ -16,8 +11,14 @@ import {
   isEpubHead,
   looksLikeUtf8Text,
   servedAs,
-} from "../src/modules/documents/file-types.ts";
-import { contentDisposition, matchesEtag, parseRange } from "../src/modules/documents/http.ts";
+} from "../src/core/ingest/file-types.ts";
+import { openPdfSource, pdfFileReads } from "../src/core/pdf-source.ts";
+import { expandSelfClosing } from "../src/modules/documents/extract-epub.ts";
+import { runExtraction } from "../src/modules/documents/extract-host.ts";
+import { extractPdf, outlineLimits } from "../src/modules/documents/extract-pdf.ts";
+import { htmlSections, markdownSections, parseHtml } from "../src/modules/documents/extract-text.ts";
+import { tidyText } from "../src/modules/documents/extract-types.ts";
+import { matchesEtag, parseRange } from "../src/modules/documents/http.ts";
 import { cleanTags } from "../src/modules/documents/service.ts";
 import { openScannedPdf } from "../src/modules/ocr/pdf-pages.ts";
 import { buildEpub, buildPdf, tinyPng } from "./fixtures/documents/builders.ts";
@@ -115,6 +116,10 @@ describe("http helpers", () => {
     );
     expect(contentDisposition("inline", "日本語 (1).txt")).toBe(
       `inline; filename="___ (1).txt"; filename*=UTF-8''%E6%97%A5%E6%9C%AC%E8%AA%9E%20%281%29.txt`,
+    );
+    // A line break, a backslash and an apostrophe can neither end the header early nor go bare.
+    expect(contentDisposition("attachment", "a\r\nb\\c'd*.csv")).toBe(
+      `attachment; filename="a__b_c'd*.csv"; filename*=UTF-8''a%0D%0Ab%5Cc%27d%2A.csv`,
     );
   });
 

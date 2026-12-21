@@ -32,9 +32,9 @@ import {
 } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import { forCurrentHousehold } from "../households/opened-for.ts";
-import { contentDisposition } from "../notes/attachments.ts";
 import { previewCsv, toCsv } from "./csv.ts";
 import { findFoods, foodsById } from "./foods.ts";
 import { indexSupplies } from "./search.ts";

@@ -15,10 +15,10 @@ import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
+import { displayName } from "../../core/ingest/file-types.ts";
+import { discardPart, INCOMING_DIR, type StagedFile, stageStream } from "../../core/ingest/staging.ts";
 import type { LocationRow } from "../storage/service.ts";
-import { displayName } from "./file-types.ts";
 import { type CommitOptions, cleanTags, type DocumentsService } from "./service.ts";
-import { discardPart, INCOMING_DIR, type StagedFile, stageStream } from "./staging.ts";
 
 const MAX_FILES_PER_REQUEST = 200;
 const fieldNames = new Set(["category", "tags", "locationId", "allowDuplicate", "title", "source"]);

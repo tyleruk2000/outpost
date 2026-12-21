@@ -23,9 +23,9 @@ import { AppError, badRequest } from "../../core/errors.ts";
 import { safeFileName } from "../../core/fs-safe.ts";
 import { isPublicAddress } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
+import { extensionOf, formatForExt } from "../../core/ingest/file-types.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
 import { documents as documentsTable } from "../../db/schema.ts";
-import { extensionOf, formatForExt } from "../documents/file-types.ts";
 import type { DownloadRow } from "../downloads/types.ts";
 
 /** Where a fetched file waits, inside a storage location, until the library takes it. */

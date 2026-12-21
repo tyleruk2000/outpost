@@ -18,8 +18,6 @@ import { jobs } from "../../db/schema.ts";
 import type { Settings } from "../settings/service.ts";
 import { detectHost } from "../storage/shares/host.ts";
 
-export { VERSION };
-
 const JOB_STATES = ["queued", "running", "paused", "succeeded", "failed", "cancelled"] as const;
 /** "a,b,c" as a list, each checked; an empty value is no filter. */
 const commaList = <T extends z.ZodType<unknown, string>>(item: T) =>

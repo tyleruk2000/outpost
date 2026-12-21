@@ -30,10 +30,10 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict } from "../../core/errors.ts";
 import { type JobProgress, type JobRow, PermanentJobError, StoppedWithResult, toJobDto } from "../../core/jobs.ts";
+import { SPACE_RESERVE_BYTES } from "../../core/space-reserve.ts";
 import { documents as documentsTable, jobs as jobsTable } from "../../db/schema.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import { EXTRACT_JOB } from "../documents/service.ts";
-import { SPACE_RESERVE_BYTES } from "../storage/service.ts";
 import type { DocumentLists, ListedFile } from "./document-lists.ts";
 import { type ArchiveFilesService, noRoomMessage, parseArchivePath } from "./files.ts";
 

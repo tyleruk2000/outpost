@@ -15,6 +15,7 @@ import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, notFound } from "../../core/errors.ts";
 import { isInside, openFollowingLinks, readRegularFile, resolveInside, writeOwnFile } from "../../core/fs-safe.ts";
 import { newId } from "../../core/ids.ts";
+import { SPACE_RESERVE_BYTES } from "../../core/space-reserve.ts";
 import { bookChapters, collections, documents, storageLocations } from "../../db/schema.ts";
 
 export type LocationRow = typeof storageLocations.$inferSelect;
@@ -357,9 +358,6 @@ declare module "../../core/context.ts" {
     storage: StorageService;
   }
 }
-
-/** Space always left free on a location, so a full disk never corrupts a transfer. */
-export const SPACE_RESERVE_BYTES = 256 * 1024 * 1024;
 
 /**
  * Free space moves all the time on a disk in use. A move smaller than this is not

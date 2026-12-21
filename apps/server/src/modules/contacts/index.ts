@@ -11,10 +11,10 @@
 import { CONTACT_LIMITS, type ContactsPhoneStatus } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import { badRequest } from "../../core/errors.ts";
 import { registerMultipart } from "../../core/multipart.ts";
-import { contentDisposition } from "../notes/attachments.ts";
 import { DAV_PRINCIPAL_PATH, DAV_USER_NAME, registerContactsDav } from "./dav.ts";
 import { contactCreateSchema, contactPatchSchema, createContactsService } from "./service.ts";
 

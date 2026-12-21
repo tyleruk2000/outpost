@@ -16,8 +16,10 @@ import path from "node:path";
 import type { DocumentDto, DocumentEpubChapterResponse, DocumentEpubResponse, EpubContentsEntry } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
+import { formatForExt, looksLikeUtf8Text } from "../../core/ingest/file-types.ts";
 import {
   type ContentsLine,
   type EpubPackage,
@@ -32,8 +34,7 @@ import {
 import { anchorId, type ChapterLookups, type ChapterView, chapterBlocks, type LeftOut } from "./epub-view.ts";
 import { ExtractionError } from "./extract-types.ts";
 import { createExtractedStore } from "./extracted-store.ts";
-import { formatForExt, looksLikeUtf8Text } from "./file-types.ts";
-import { contentDisposition, matchesEtag } from "./http.ts";
+import { matchesEtag } from "./http.ts";
 import { safeHref } from "./markdown-view.ts";
 import type { DocumentsService } from "./service.ts";
 import { openZip, type ZipReader } from "./zip.ts";

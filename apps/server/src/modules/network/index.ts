@@ -12,9 +12,9 @@
 import { NETWORK_TEXT_LIMITS } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import { toJobDto } from "../../core/jobs.ts";
-import { contentDisposition } from "../notes/attachments.ts";
 import { createNetworkService, type NetworkService, SCAN_JOB, scanRight } from "./service.ts";
 
 declare module "../../core/context.ts" {

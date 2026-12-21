@@ -10,8 +10,8 @@ import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { AppError } from "../../core/errors.ts";
-import { assertMayOpen, linkExactly, openRegularFile, READ_NO_FOLLOW } from "../../core/fs-safe.ts";
+import { AppError } from "../errors.ts";
+import { assertMayOpen, linkExactly, openRegularFile, READ_NO_FOLLOW } from "../fs-safe.ts";
 import { assertContentMatches, type FileFormat, formatForName, SNIFF_BYTES } from "./file-types.ts";
 
 export const INCOMING_DIR = "documents/.incoming";

@@ -14,11 +14,11 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import type { Parsed } from "../../core/contract.ts";
 import { AppError } from "../../core/errors.ts";
+import { SPACE_RESERVE_BYTES } from "../../core/space-reserve.ts";
 import { VERSION } from "../../core/version.ts";
 import { jobs } from "../../db/schema.ts";
-import { lastDownloadedBackup } from "../backup/index.ts";
+import { lastDownloadedBackup } from "../backup/downloaded.ts";
 import { inBlock, PRIVATE_BLOCKS, parseName } from "../https/names.ts";
-import { SPACE_RESERVE_BYTES } from "../storage/service.ts";
 import { type ClockDeps, clockSetting, defaultClockDeps, setClock } from "./clock.ts";
 import {
   type ListDir,

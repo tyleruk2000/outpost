@@ -57,15 +57,16 @@ import { createHttpClient, type HttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { DRIVE_RUNNING_MESSAGE, driveRunning } from "../../core/instance-lock.ts";
 import { type JobRun, PermanentJobError, toJobDto } from "../../core/jobs.ts";
+import { SPACE_RESERVE_BYTES } from "../../core/space-reserve.ts";
 import { RateLimiter } from "../../core/throttle.ts";
+import { VERSION } from "../../core/version.ts";
 import { type CollectionMeta, collections, documents, roadNetworks } from "../../db/schema.ts";
 import { COUNTRIES } from "../layers/countries.ts";
 import { OS_NAMES_LICENCE } from "../maps/os-names/credit.ts";
 import { apiBase, fetchOffer } from "../maps/os-names/source.ts";
 import { ATTRIBUTIONS, hostOf } from "../maps/source.ts";
 import { networkName } from "../roads/service.ts";
-import { isInsideRoots, SPACE_RESERVE_BYTES } from "../storage/service.ts";
-import { VERSION } from "../system/index.ts";
+import { isInsideRoots } from "../storage/service.ts";
 import { prepareDriveDatabase } from "./database.ts";
 import {
   classifyFetchFailure,

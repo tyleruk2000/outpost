@@ -33,11 +33,11 @@ import type { TLSSocket } from "node:tls";
 import { type HttpsAuthorityRight, type HttpsKeyRight, type HttpsStatus, PLAIN_HTTP_ACCEPTED_FIELD } from "@outpost/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, forbidden, notFound } from "../../core/errors.ts";
 import { localBy } from "../../core/local.ts";
 import { registerMultipart } from "../../core/multipart.ts";
-import { contentDisposition } from "../documents/http.ts";
 import { MOST_FILE_BYTES } from "./own.ts";
 import { createHttpsService } from "./service.ts";
 

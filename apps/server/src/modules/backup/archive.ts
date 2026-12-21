@@ -17,7 +17,7 @@ import Database from "better-sqlite3";
 import yauzl from "yauzl";
 import type { AppContext } from "../../core/context.ts";
 import { assertMayOpen } from "../../core/fs-safe.ts";
-import { VERSION } from "../system/index.ts";
+import { VERSION } from "../../core/version.ts";
 import { readProtection } from "./protection.ts";
 import { BackupDamaged, BackupLocked, openSealed, readSealedHeader, type SealedAccess, type SealedFile, seal } from "./sealed.ts";
 

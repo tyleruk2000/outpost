@@ -14,8 +14,8 @@ import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
-import { displayName, extensionOf, formatForExt, SNIFF_BYTES } from "../documents/file-types.ts";
-import { describeWriteError, INCOMING_DIR, tooLarge } from "../documents/staging.ts";
+import { displayName, extensionOf, formatForExt, SNIFF_BYTES } from "../../core/ingest/file-types.ts";
+import { describeWriteError, INCOMING_DIR, tooLarge } from "../../core/ingest/staging.ts";
 
 /** A LibriVox book runs to a few hundred files at most; this is many times that. */
 export const MAX_FILES = 1000;

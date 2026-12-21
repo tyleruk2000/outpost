@@ -15,8 +15,8 @@ import path from "node:path";
 import { CATALOG_CATEGORIES } from "@outpost/shared";
 import { eq } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
+import { formatForName } from "../../core/ingest/file-types.ts";
 import { collections as collectionsTable } from "../../db/schema.ts";
-import { formatForName } from "../documents/file-types.ts";
 
 /** Catalogue formats that are documents, and the file extension each is known by. */
 const DOCUMENT_EXTENSIONS: Record<string, string> = { pdf: "pdf", epub: "epub", html: "html", markdown: "md" };

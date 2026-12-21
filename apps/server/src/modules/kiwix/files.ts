@@ -24,12 +24,12 @@ import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
 import { safeFileName } from "../../core/fs-safe.ts";
 import { newId } from "../../core/ids.ts";
+import { extensionOf, formatForExt } from "../../core/ingest/file-types.ts";
+import { describeWriteError } from "../../core/ingest/staging.ts";
+import { SPACE_RESERVE_BYTES } from "../../core/space-reserve.ts";
 import { syncedWriteStream } from "../../core/synced-write.ts";
 import { documents as documentsTable } from "../../db/schema.ts";
 import type { CollectionRow } from "../collections/service.ts";
-import { extensionOf, formatForExt } from "../documents/file-types.ts";
-import { describeWriteError } from "../documents/staging.ts";
-import { SPACE_RESERVE_BYTES } from "../storage/service.ts";
 
 /** The kinds of file that can be taken out of a collection. Pages stay where they are. */
 const KEPT_TYPES = new Set(["pdf", "epub", "markdown", "text"]);

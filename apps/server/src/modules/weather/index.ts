@@ -35,10 +35,10 @@ import {
 } from "@outpost/shared";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
+import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import { badRequest } from "../../core/errors.ts";
 import { createHttpClient } from "../../core/http.ts";
-import { contentDisposition } from "../documents/http.ts";
 import { isTimeZone, writeReadingsCsv } from "./csv.ts";
 import { PLACES_FILE_MAX_BYTES, readPlacesFile } from "./places-file.ts";
 import { createWeatherService, type WeatherService } from "./service.ts";

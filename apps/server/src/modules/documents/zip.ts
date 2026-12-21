@@ -11,8 +11,8 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import yauzl from "yauzl";
 import { openRegularFile } from "../../core/fs-safe.ts";
+import { isEpubMimetype } from "../../core/ingest/file-types.ts";
 import { ExtractionError } from "./extract-types.ts";
-import { isEpubMimetype } from "./file-types.ts";
 
 export const MAX_ZIP_ENTRIES = 20_000;
 export const MAX_ZIP_TOTAL_BYTES = 512 * 1024 * 1024;

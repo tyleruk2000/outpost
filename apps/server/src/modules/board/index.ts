@@ -10,12 +10,12 @@ import fs from "node:fs";
 import { BOARD_CHANNEL, BOARD_LIMITS, type BoardEditInput, type BoardRemoveInput, CHANNEL_PATTERN, formatBytes } from "@outpost/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
+import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import type { Parsed } from "../../core/contract.ts";
 import { AppError, badRequest, notFound } from "../../core/errors.ts";
 import { pathExists } from "../../core/fs-safe.ts";
 import { registerMultipart } from "../../core/multipart.ts";
-import { contentDisposition } from "../notes/attachments.ts";
 import { RateLimit } from "./rate.ts";
 import { createBoardService } from "./service.ts";
 

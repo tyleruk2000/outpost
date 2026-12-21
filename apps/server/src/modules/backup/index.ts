@@ -25,12 +25,13 @@ import { pipeline as pipe, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { BackupDownloaded, BackupStatus } from "@outpost/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
+import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
 import { closeThenExit } from "../../core/stop.ts";
-import { contentDisposition } from "../documents/http.ts";
 import { startBackup } from "./archive.ts";
 import { registerAutomaticBackups } from "./automatic.ts";
+import { DOWNLOADED_KEY, lastDownloadedBackup } from "./downloaded.ts";
 import { assertPassphraseRight, PROTECTED_TYPE, passphraseFromHeader, registerProtection } from "./protection.ts";
 import { createRestoreStager, MAX_TOTAL_BYTES } from "./restore.ts";
 import { assertBackupRight, backupRight } from "./right.ts";
@@ -38,19 +39,6 @@ import { assertBackupRight, backupRight } from "./right.ts";
 export { applyPendingRestore } from "./restore.ts";
 
 const BACKUP_TYPES = /^application\/(zip|vnd\.outpost\.backup)\b/i;
-/** The last backup saved from Settings: a fact about this library, kept with the others. */
-const DOWNLOADED_KEY = "backup.downloaded";
-
-/** The last backup saved from Settings to the device that asked for it, or null. */
-export function lastDownloadedBackup(ctx: Pick<AppContext, "sqlite">): BackupDownloaded | null {
-  const row = ctx.sqlite.prepare("SELECT value FROM library_meta WHERE key = ?").get(DOWNLOADED_KEY) as { value: string } | undefined;
-  try {
-    const value = JSON.parse(row?.value ?? "null") as BackupDownloaded | null;
-    return value && typeof value.at === "number" && typeof value.name === "string" && typeof value.bytes === "number" ? value : null;
-  } catch {
-    return null;
-  }
-}
 
 export async function registerBackup(app: FastifyInstance, ctx: AppContext): Promise<void> {
   const { dataDir } = ctx.config;

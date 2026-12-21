@@ -29,11 +29,11 @@ import type {
 import type { AppContext } from "../../core/context.ts";
 import { AppError, notFound } from "../../core/errors.ts";
 import { pathExists, safeFileName } from "../../core/fs-safe.ts";
+import { extensionOf, formatForExt, SNIFF_BYTES } from "../../core/ingest/file-types.ts";
+import { INCOMING_DIR, readHead } from "../../core/ingest/staging.ts";
 import { type JobRow, PermanentJobError } from "../../core/jobs.ts";
 import type { CollectionRow } from "../collections/service.ts";
 import { type AudioFacts, readAudioFacts } from "../documents/audio-tags.ts";
-import { extensionOf, formatForExt, SNIFF_BYTES } from "../documents/file-types.ts";
-import { INCOMING_DIR, readHead } from "../documents/staging.ts";
 import { DEFAULT_EXTRACT_LIMITS, extractArchive, newBudget } from "../imports/extract.ts";
 import { bookFacts, chapterTitle, describeBook, matchLibrivox, orderChapters } from "./assemble.ts";
 import type { Received } from "./receive.ts";

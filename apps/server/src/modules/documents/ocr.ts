@@ -18,6 +18,7 @@ import { eq } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, messageOf } from "../../core/errors.ts";
 import { replacedByLink } from "../../core/fs-safe.ts";
+import { formatForExt } from "../../core/ingest/file-types.ts";
 import { type JobRow, PermanentJobError } from "../../core/jobs.ts";
 import { documents } from "../../db/schema.ts";
 import { OcrFailure, runOcr } from "../ocr/host.ts";
@@ -25,7 +26,6 @@ import { engineInstalled, installedLanguages, LANGUAGE_FOLDER, languageName, par
 import { DEFAULT_PROVIDER, MAX_OCR_PAGES, MAX_PDF_BYTES, MAX_SOURCE_PIXELS, type OcrLanguageFile, type OcrPage } from "../ocr/types.ts";
 import { type ExtractedSection, tidyText, withHeading } from "./extract-types.ts";
 import type { ExtractedStore, StoredDocumentText } from "./extracted-store.ts";
-import { formatForExt } from "./file-types.ts";
 import type { PdfBudget } from "./pdf-budget.ts";
 
 type DocumentRow = typeof documents.$inferSelect;

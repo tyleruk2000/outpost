@@ -226,11 +226,3 @@ export function createAttachmentStore(ctx: AppContext): AttachmentStore {
 
   return store;
 }
-
-/** `Content-Disposition` value with a name that survives non-ASCII characters. */
-export function contentDisposition(kind: "inline" | "attachment", filename: string): string {
-  const fallback = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
-  // encodeURIComponent leaves a few characters that the header syntax (RFC 5987) does not allow bare.
-  const encoded = encodeURIComponent(filename).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
-  return `${kind}; filename="${fallback}"; filename*=UTF-8''${encoded}`;
-}

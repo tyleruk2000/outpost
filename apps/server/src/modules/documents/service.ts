@@ -30,13 +30,6 @@ import { AppError, badRequest, messageOf, notFound } from "../../core/errors.ts"
 import { assertMayOpen, openRegularFile, READ_NO_FOLLOW, resolveInside, safeFileName } from "../../core/fs-safe.ts";
 import { sha256File } from "../../core/hashing.ts";
 import { newId } from "../../core/ids.ts";
-import { type JobRow, PermanentJobError } from "../../core/jobs.ts";
-import { bookChapters, bookDetails, collections, documents, documentTags, tags } from "../../db/schema.ts";
-import type { LocationRow } from "../storage/service.ts";
-import { readAudioFacts } from "./audio-tags.ts";
-import { ExtractionFailure, runExtraction } from "./extract-host.ts";
-import { type Extracted, type ExtractedSection, type ExtractKind, withHeading } from "./extract-types.ts";
-import { createExtractedStore } from "./extracted-store.ts";
 import {
   assertContentMatches,
   defaultTitle,
@@ -46,9 +39,7 @@ import {
   formatForName,
   isEpubHead,
   SUPPORTED_TYPES_TEXT,
-} from "./file-types.ts";
-import { createDocumentOcr } from "./ocr.ts";
-import { createPdfBudget } from "./pdf-budget.ts";
+} from "../../core/ingest/file-types.ts";
 import {
   changedWhileRead,
   describeWriteError,
@@ -66,7 +57,16 @@ import {
   replacedSinceChecked,
   type StagedFile,
   tooLarge,
-} from "./staging.ts";
+} from "../../core/ingest/staging.ts";
+import { type JobRow, PermanentJobError } from "../../core/jobs.ts";
+import { bookChapters, bookDetails, collections, documents, documentTags, tags } from "../../db/schema.ts";
+import type { LocationRow } from "../storage/service.ts";
+import { readAudioFacts } from "./audio-tags.ts";
+import { ExtractionFailure, runExtraction } from "./extract-host.ts";
+import { type Extracted, type ExtractedSection, type ExtractKind, withHeading } from "./extract-types.ts";
+import { createExtractedStore } from "./extracted-store.ts";
+import { createDocumentOcr } from "./ocr.ts";
+import { createPdfBudget } from "./pdf-budget.ts";
 
 /** Said with a document added from a file that was to be moved, when the original was left where it was. */
 const ORIGINAL_LEFT =

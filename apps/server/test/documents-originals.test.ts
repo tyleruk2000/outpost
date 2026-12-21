@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { identityOf, moveOriginal, readHead } from "../src/modules/documents/staging.ts";
+import { identityOf, moveOriginal, readHead } from "../src/core/ingest/staging.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
 let app: TestApp;
