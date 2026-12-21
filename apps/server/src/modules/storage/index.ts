@@ -48,7 +48,8 @@ export async function registerStorage(app: FastifyInstance, ctx: AppContext): Pr
     if (timer) clearInterval(timer);
     timer = setInterval(() => {
       // While space is being reclaimed nothing can be written; the next check sees whatever changed.
-      if (ctx.services.database?.busy()) return;
+      // This timer can fire while a slow start is still registering modules, before `database` has: asked first.
+      if ("database" in ctx.services && ctx.services.database.busy()) return;
       const search = Date.now() - searchedAt >= SEARCH_EVERY_MS;
       if (search) searchedAt = Date.now();
       storage.refresh({ search }).catch((error) => ctx.log.error({ err: error }, "storage check failed"));

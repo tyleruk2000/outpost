@@ -36,8 +36,15 @@ declare module "../../core/context.ts" {
 module in the order of `modules/index.ts`. In the body of `register<Name>`, use only
 services registered before yours: the others are not there yet. Inside a route handler, a
 job or a callback every service exists, whatever the order, and modules do call later ones
-there (`storage` asks `database` whether it is busy). Nothing checks the first rule: a
-service read too early is `undefined` at start-up. Clean up with `ctx.onClose.push(fn)`.
+there (`storage` asks `database` whether it is busy). Because every service exists by then,
+none is optional in its type and none is read with `?.`; a test holds the code to that.
+
+The first rule is checked when the server runs from source (`pnpm dev` and every test):
+`ctx.services` is then read through `core/registration-check.ts`, and a read of a service
+that no module has provided yet throws at start, naming it. The packaged app has no such
+check: there an early read is `undefined`, as before. A timer or a device that can call back
+while a slow start is still registering asks first (`"database" in ctx.services`, as
+`storage`'s regular check, the mesh link and the vectors' timer do). Clean up with `ctx.onClose.push(fn)`.
 
 ## What the core gives you
 

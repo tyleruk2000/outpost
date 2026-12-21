@@ -130,7 +130,7 @@ export function createGeofabrikAdapter({ client, ctx }: AdapterDeps, regions: Re
   }
 
   /** A country file kept for this region, which is read again rather than downloaded. */
-  const keptFor = (regionId: string) => ctx.services.countryFiles?.kept(regionId) ?? null;
+  const keptFor = (regionId: string) => ctx.services.countryFiles.kept(regionId);
   const keptItem = (kept: NonNullable<ReturnType<typeof keptFor>>) => ({
     bytes: 0,
     exact: true,

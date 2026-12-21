@@ -295,7 +295,7 @@ export function createStreetsService(ctx: AppContext): StreetsService {
     const { state, message } = await connection.describe();
     const installed = state !== "not-installed";
     const ready = state === "ready";
-    const roadsInstalled = (ctx.services.roads?.list().networks.length ?? 0) > 0;
+    const roadsInstalled = ctx.services.roads.list().networks.length > 0;
     const tileset = installed ? tiles.tileset() : null;
     return {
       state,

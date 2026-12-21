@@ -173,8 +173,9 @@ export function createMeshtasticLink(ctx: AppContext, store: MeshStore, secrets:
       };
       store.saveHeard(heard);
       // Kept for the range view too (modules/heard), only for a radio switched on for the map.
-      if (known?.onMap)
-        ctx.services.heard?.recordMesh({
+      // The link is opened as this module registers, and a packet can arrive before `heard` has: asked first.
+      if (known?.onMap && "heard" in ctx.services)
+        ctx.services.heard.recordMesh({
           id,
           name: known.longName ?? known.shortName ?? id,
           lat: uplink.lat,

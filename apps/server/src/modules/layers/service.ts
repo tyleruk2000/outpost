@@ -804,7 +804,7 @@ export function createLayersService(ctx: AppContext, client: HttpClient): Layers
       if (collections.isBusy(id)) throw conflict("That set is being moved or checked. Try again when that has finished.");
       // A read of the same source file under way would put the kind back when it finishes, from what it was asked to read.
       const regionId = meta.request?.scope.regions?.[0];
-      if (regionId && ctx.services.countryFiles?.pending().some((entry) => entry.regionId === regionId && entry.state !== "failed"))
+      if (regionId && ctx.services.countryFiles.pending().some((entry) => entry.regionId === regionId && entry.state !== "failed"))
         throw conflict(`${row.title.replace(/:.*$/, "")}'s source file is being read or downloaded. Try again once that has finished.`);
       const of = found.find((entry) => entry.layer === layer);
       const rest = kinds.filter((each) => each !== layer);

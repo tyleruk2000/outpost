@@ -187,7 +187,8 @@ export async function registerSemantic(app: FastifyInstance, ctx: AppContext): P
     const provider = currentProvider();
     if (!provider || isIndexing()) return;
     // Nothing can be written while space is being reclaimed: asked by itself, it asks again later.
-    if (!byPerson && ctx.services.database?.busy()) {
+    // Asked by a timer, which can fire while a slow start is still registering modules, before `database` has.
+    if (!byPerson && "database" in ctx.services && ctx.services.database.busy()) {
       laterIndexing();
       return;
     }

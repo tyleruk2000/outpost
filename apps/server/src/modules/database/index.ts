@@ -250,7 +250,7 @@ export async function registerDatabase(app: FastifyInstance, ctx: AppContext): P
   function writesUnderWay(exceptRequest?: object): string[] {
     const found = new Set<string>();
     for (const [request, label] of inFlight) if (request !== exceptRequest) found.add(label);
-    if (ctx.services.answers?.status().busy) found.add("The model is writing a reply");
+    if (ctx.services.answers.status().busy) found.add("The model is writing a reply");
     return [...found];
   }
 

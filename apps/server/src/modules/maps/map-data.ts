@@ -479,7 +479,7 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
     const regions = createRegionIndex(ctx, client).kept();
     // Drawn areas listed by now (their maps and satellite pictures): a set asked for the same box is named for its area.
     const drawn = other.flatMap((each) => (each.bbox ? [{ name: each.title.replace(/\s*\(terrain\)$/i, ""), bbox: each.bbox }] : []));
-    for (const pack of ctx.services.layers?.packs() ?? []) {
+    for (const pack of ctx.services.layers.packs()) {
       const row = collections.get(pack.id);
       if (!row) continue;
       inDatabase.set(`collection:${row.id}`, Math.max(0, pack.sizeBytes - (row.sizeBytes ?? 0)));
@@ -520,8 +520,8 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
     }
 
     // ── Roads for routes ──
-    const roads = ctx.services.roads?.list();
-    for (const network of roads?.networks ?? []) {
+    const roads = ctx.services.roads.list();
+    for (const network of roads.networks) {
       put(network.country, {
         ...base("roads", `road-network:${network.id}`, network.name),
         state: network.available ? "ready" : "missing",
@@ -545,9 +545,9 @@ export function createMapData(ctx: AppContext, client: HttpClient) {
     }
 
     // ── Streets for routes (the optional add-on): only where it is installed ──
-    const streets = ctx.services.streets?.mapDataItems() ?? [];
+    const streets = ctx.services.streets.mapDataItems();
     for (const { country, item } of streets) put(country, item);
-    const streetsInstalled = ctx.services.streets?.connection.installed() ?? false;
+    const streetsInstalled = ctx.services.streets.connection.installed();
 
     // ── Country files: kept, on their way, and what was read ──
     const countryFiles: MapDataItem[] = [];
@@ -688,7 +688,8 @@ export function createMapDataAdd(ctx: AppContext, osNames: () => OsNamesService 
    * shelters never takes hospitals away. Asked for none (an update): the kinds held, or the usual six.
    */
   function placeLayers(regionId: string, asked: string[] | undefined): string[] {
-    const held = (ctx.services.layers?.packs() ?? [])
+    const held = ctx.services.layers
+      .packs()
       .filter((pack) => pack.provider === "osm-extract" && pack.request?.scope.regions?.[0] === regionId)
       .flatMap((pack) => pack.request?.layers ?? pack.layers);
     const base = asked ?? (held.length > 0 ? held : DEFAULT_PLACE_LAYERS);
@@ -938,7 +939,7 @@ export function createMapDataWhere(
      */
     const partAt = (lat: number, lon: number, code: string, town?: Pick<PlaceDto, "source" | "admin1">): MapDataWhereResult["part"] => {
       if (!listed) return null;
-      const suggested = ctx.services.layers?.regions({ lat, lon }).suggested ?? [];
+      const suggested = ctx.services.layers.regions({ lat, lon }).suggested;
       const whole = wholeOf(code)?.id;
       for (const entry of suggested) {
         const region = listed.find((each) => each.id === entry.id);
@@ -959,8 +960,7 @@ export function createMapDataWhere(
       );
       const preset = presets().find((each) => names.has(foldName(each.name)) && countryOfArea(each.bbox, each.id) === code);
       if (preset) return preset.bbox;
-      const store = ctx.services.layers?.store;
-      if (!store) return null;
+      const store = ctx.services.layers.store;
       for (const name of names) {
         let hits: ReturnType<typeof store.search> = [];
         try {
@@ -977,7 +977,7 @@ export function createMapDataWhere(
 
     // The country whose kept roads hold the point, before the outlines (an enclave, or an area a provider's file for
     // another country holds): the file with the data is the one to add to (roads/reach-cells.ts).
-    const fileCountryAt = (lat: number, lon: number) => ctx.services.roads?.countryAt(lat, lon) ?? countryLookup(lat, lon, null);
+    const fileCountryAt = (lat: number, lon: number) => ctx.services.roads.countryAt(lat, lon) ?? countryLookup(lat, lon, null);
 
     for (const code of (query.countries ?? "").split(",").filter(Boolean)) {
       const found = countryResult(code.toUpperCase());

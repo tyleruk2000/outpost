@@ -346,7 +346,9 @@ e2e/                 Playwright tests against the packaged app
 `app.ts` registers `settings`, `access`, `storage` and `system` itself, then the feature
 modules in the order of `modules/index.ts`. While a module is registering, only the
 services registered before it exist. Once the server has started every service exists, and
-handlers, jobs and callbacks do call modules registered later.
+handlers, jobs and callbacks do call modules registered later. Run from source (development
+and tests), a service read before its module has registered throws at start
+(`core/registration-check.ts`); the packaged app does not carry out that check.
 [development/server-modules.md](development/server-modules.md) is the contract a module
 works to.
 

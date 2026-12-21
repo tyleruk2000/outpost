@@ -19,6 +19,7 @@ import { INSTANCE_FILE, type InstanceLock, takeInstanceLock } from "./core/insta
 import { JobQueue } from "./core/jobs.ts";
 import { registerReaderLocale } from "./core/locale.ts";
 import { isBundled } from "./core/paths.ts";
+import { checkRegistrationOrder } from "./core/registration-check.ts";
 import { sqliteWorkersExited } from "./core/sqlite-worker.ts";
 import { journalWarning, openDatabase } from "./db/client.ts";
 import { registerAccess } from "./modules/access/index.ts";
@@ -203,6 +204,9 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
   const stopping = new AbortController();
   // One listener for each open live-events stream; a house full of open tabs is not a leak.
   setMaxListeners(0, stopping.signal);
+  // From source (development and tests) a service read before its module has registered fails
+  // there and then; the packaged app keeps the plain object (core/registration-check.ts).
+  const order = isBundled ? undefined : checkRegistrationOrder({} as Services);
   const ctx: AppContext = {
     config,
     db,
@@ -210,7 +214,7 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
     events,
     jobs: new JobQueue(db, events, app.log),
     log: app.log,
-    services: {} as Services,
+    services: order?.services ?? ({} as Services),
     instance,
     stopping: stopping.signal,
     onClose: [],
@@ -231,7 +235,7 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
     // holding it) is refused with the reason, not reported as a fault.
     if (/^SQLITE_(BUSY|LOCKED)/.test(String((error as { code?: unknown }).code ?? ""))) {
       const message =
-        ctx.services.database?.busy() ?? "Outpost's database is busy with other work, and nothing could be changed. Try again in a moment.";
+        ctx.services.database.busy() ?? "Outpost's database is busy with other work, and nothing could be changed. Try again in a moment.";
       return reply.status(409).send({ error: { code: "conflict", message } });
     }
     const status = (error as { statusCode?: number }).statusCode;
@@ -252,6 +256,7 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
   await registerStorage(app, ctx);
   await registerSystem(app, ctx);
   for (const register of modules) await register(app, ctx);
+  order?.done();
 
   // ── The web app ──
   const indexFile = path.join(config.webDir, "index.html");

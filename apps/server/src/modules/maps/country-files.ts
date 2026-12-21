@@ -447,7 +447,7 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
   function startStreets(work: CountryFileWork) {
     if (!work.streets) return;
     try {
-      ctx.services.streets?.tiles.buildOrWait({
+      ctx.services.streets.tiles.buildOrWait({
         regions: [work.regionId],
         ...(work.streets.workLocationId ? { workLocationId: work.streets.workLocationId } : {}),
       });
@@ -540,7 +540,7 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
       );
 
     if (input.streets && !input.keep) throw badRequest("Walking and cycling are built from the source file: keep it to build them.");
-    if (input.streets && !ctx.services.streets?.connection.installed())
+    if (input.streets && !ctx.services.streets.connection.installed())
       throw badRequest("Walking and cycling come with an optional add-on that is not part of this installation.");
 
     let region = input.region;
@@ -587,7 +587,7 @@ export function createCountryFiles(ctx: AppContext, client: HttpClient): Country
         // Kept already, and only walking and cycling asked for: built from it now.
         // While another build is under way it waits for it, and says so (Offline maps, and the answer here).
         const built = streets
-          ? ctx.services.streets?.tiles.buildOrWait({
+          ? ctx.services.streets.tiles.buildOrWait({
               regions: [region.id],
               ...(streets.workLocationId ? { workLocationId: streets.workLocationId } : {}),
             })

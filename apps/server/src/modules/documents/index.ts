@@ -103,7 +103,7 @@ export async function registerDocuments(app: FastifyInstance, ctx: AppContext): 
   app.get<IdParams>("/api/documents/:id", async (request): Promise<DocumentResponse> => {
     const document = service.get(request.params.id);
     // A chapter of a book also says where it comes in the book and what is on either side.
-    const chapter = document.book ? ctx.services.books?.chapterOf(document.id) : undefined;
+    const chapter = document.book ? ctx.services.books.chapterOf(document.id) : undefined;
     return chapter ? { document, chapter } : { document };
   });
 
@@ -152,7 +152,7 @@ export async function registerDocuments(app: FastifyInstance, ctx: AppContext): 
     const document = service.get(request.params.id);
     if (document.type !== "markdown") throw new AppError("unsupported", `"${document.title}" is not a Markdown file.`);
     // Links into Outpost's catalogue are looked up as the file is read, so they follow what is in the library now.
-    const resolve: LinkResolver = (entryId, chapterKey) => ctx.services.catalog?.linkTarget(entryId, chapterKey);
+    const resolve: LinkResolver = (entryId, chapterKey) => ctx.services.catalog.linkTarget(entryId, chapterKey);
     return { documentId: document.id, ...(await readMarkdownDocument(await service.pathForReading(document.id), { resolve })) };
   });
 
