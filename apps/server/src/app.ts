@@ -19,6 +19,7 @@ import { INSTANCE_FILE, type InstanceLock, takeInstanceLock } from "./core/insta
 import { JobQueue } from "./core/jobs.ts";
 import { registerReaderLocale } from "./core/locale.ts";
 import { isBundled } from "./core/paths.ts";
+import { createPersonalRegistry } from "./core/personal.ts";
 import { checkRegistrationOrder } from "./core/registration-check.ts";
 import { sqliteWorkersExited } from "./core/sqlite-worker.ts";
 import { journalWarning, openDatabase } from "./db/client.ts";
@@ -215,6 +216,7 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
     jobs: new JobQueue(db, events, app.log),
     log: app.log,
     services: order?.services ?? ({} as Services),
+    personal: createPersonalRegistry(),
     instance,
     stopping: stopping.signal,
     onClose: [],

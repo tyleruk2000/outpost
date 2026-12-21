@@ -14,6 +14,7 @@ import type { Db, Sqlite } from "../db/client.ts";
 import type { EventBus } from "./events.ts";
 import type { InstanceLock } from "./instance-lock.ts";
 import type { JobQueue } from "./jobs.ts";
+import type { PersonalRegistry } from "./personal.ts";
 
 // biome-ignore lint/suspicious/noEmptyInterface: extended by modules through declaration merging
 export interface Services {}
@@ -26,6 +27,8 @@ export interface AppContext {
   jobs: JobQueue;
   log: FastifyBaseLogger;
   services: Services;
+  /** What each module keeps of a person's own: read by "erase everything" and by removing a household (core/personal.ts). */
+  personal: PersonalRegistry;
   /** This server's hold on its data folder: proves to a second start that this is the one holding it. */
   instance: Pick<InstanceLock, "prove">;
   /**

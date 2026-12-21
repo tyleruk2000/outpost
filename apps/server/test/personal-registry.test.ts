@@ -101,8 +101,7 @@ describe("a household with a different number of rows in each of its tables", ()
 
   it("says what goes with it table by table, and sends the same live events when it goes", () => {
     for (const [index, table] of ROW_TABLES.entries()) fill(table, index + 1);
-    // Three of the five one-row tables, so that a table counted twice or not at all shows.
-    for (const table of ONE_ROW_TABLES.slice(0, 3)) fill(table, 1, "id");
+    for (const table of ONE_ROW_TABLES) fill(table, 1, "id");
     const holds: HouseholdHolds = app.ctx.services.households.holds(id);
     expect(JSON.stringify(holds)).toBe(HOLDS);
 
@@ -118,6 +117,70 @@ describe("a household with a different number of rows in each of its tables", ()
       expect(app.ctx.sqlite.prepare(`SELECT count(*) FROM "${table}" WHERE id = ?`).pluck().get(id), table).toBe(0);
     }
   });
+});
+
+describe("a module that registers what it keeps, and is named nowhere else", () => {
+  let app: TestApp;
+  let erasedAfter: string[] | null = null;
+  beforeAll(async () => {
+    app = await createTestApp({}, undefined, { voacapData: false });
+    app.ctx.sqlite.exec("CREATE TABLE test_kept (id INTEGER PRIMARY KEY, household_id TEXT NOT NULL)");
+    app.ctx.sqlite.exec("CREATE TABLE test_kept_one (id TEXT PRIMARY KEY)");
+    const heard = listen(app);
+    app.ctx.personal.register({
+      key: "test-kept",
+      count: () => ({ heard: 40, routes: 2 }),
+      eraseAll(failed) {
+        erasedAfter = [...heard.types];
+        failed("One of the test's things", "It would not go.");
+        app.ctx.sqlite.exec("DELETE FROM test_kept; DELETE FROM test_kept_one");
+        return { heard: 40, routes: 2 };
+      },
+      household: { rows: [{ table: "test_kept", holds: "sowings" }], singletons: ["test_kept_one"], events: ["calibre.changed"] },
+    });
+  });
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  it("may register once", () => {
+    expect(() => app.ctx.personal.register({ key: "test-kept", eraseAll: () => ({}) })).toThrow(/twice/);
+  });
+
+  it("has its household rows counted and removed with the household, and its event sent", async () => {
+    const made = await app.api("POST", "/api/households", { name: "Caravan" });
+    const id: string = made.body.household.id;
+    app.ctx.sqlite.prepare("INSERT INTO test_kept (household_id) VALUES (?), (?), ('another')").run(id, id);
+    app.ctx.sqlite.prepare("INSERT INTO test_kept_one (id) VALUES (?), ('another')").run(id);
+    expect(app.ctx.services.households.holds(id)).toMatchObject({ sowings: 2, papers: 1 });
+    const heard = listen(app);
+    app.ctx.services.households.remove(id, { confirm: true });
+    heard.stop();
+    expect(heard.types).toContain("calibre.changed");
+    // Its own went; another household's stayed.
+    expect(app.ctx.sqlite.prepare("SELECT household_id FROM test_kept").pluck().all()).toEqual(["another"]);
+    expect(app.ctx.sqlite.prepare("SELECT id FROM test_kept_one").pluck().all()).toEqual(["another"]);
+  });
+
+  it("is counted in the plan and erased after the modules that have always been erased, its figures added to theirs", async () => {
+    const plan = (await app.api<CleanupPlan>("POST", "/api/manage/plan", { scope: "everything" })).body;
+    expect(plan.personal).toMatchObject({ heard: 40, routes: 2 });
+    const started = await app.api("POST", "/api/manage/cleanup/everything", { confirm: "erase everything" });
+    const job = await waitFor(
+      () => {
+        const row = app.ctx.jobs.get(started.body.job.id);
+        return row && ["succeeded", "failed", "cancelled"].includes(row.state) ? row : undefined;
+      },
+      "the erase to finish",
+      30_000,
+    );
+    const result = job.result as CleanupResult;
+    expect(result.personal).toMatchObject({ heard: 40, routes: 2 });
+    expect(result.failed).toEqual([{ title: "One of the test's things", reason: "It would not go." }]);
+    // The modules that have always been erased went first: the board is the last of them to send an event from an empty server.
+    expect(erasedAfter?.at(-1)).toBe("board.changed");
+    expect(app.ctx.sqlite.prepare("SELECT count(*) FROM test_kept").pluck().get()).toBe(0);
+  }, 60_000);
 });
 
 /** The tables whose rows carry a `household_id` and go with their household, as they were listed. */
@@ -193,7 +256,7 @@ const EVENTS = [
   "storage.changed",
 ];
 const HOLDS =
-  '{"supplies":1,"shoppingLines":2,"emergencyPlans":3,"logEntries":4,"routineChecks":5,"sowings":6,"powerPlans":7,"medicalSheets":0,"papers":3,"positions":0,"people":0,"peopleOnlyHere":0,"theirMedicalSheets":0}';
+  '{"supplies":1,"shoppingLines":2,"emergencyPlans":3,"logEntries":4,"routineChecks":5,"sowings":6,"powerPlans":7,"medicalSheets":0,"papers":5,"positions":0,"people":0,"peopleOnlyHere":0,"theirMedicalSheets":0}';
 /** After `households.changed`, one event for each module that kept something for the household. Their order is not held: nothing reads it. */
 const REMOVE_EVENTS = [
   "emergency-plans.changed",

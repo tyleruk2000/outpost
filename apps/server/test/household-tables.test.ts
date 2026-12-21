@@ -1,23 +1,25 @@
 /**
  * Every table that holds a household's rows, against the household lists.
  *
- * Removing a household deletes its rows from the tables named in HOUSEHOLD_ROW_TABLES and
- * HOUSEHOLD_SINGLETON_TABLES (modules/households/service.ts), and the screen says first
- * what goes with it (`holds`). A table with a `household_id` column that is in neither
- * list keeps its rows when its household is removed: rows of a household that no longer
- * exists, counted nowhere. So a table with that column, read here from schema.ts, must be
- * in the list or in EXCEPTIONS below with the reason; and then a household with a row in
- * every one of them is removed for real, and nothing of it may be left.
+ * Removing a household deletes its rows from the tables the modules registered as kept
+ * for a household (`household.rows` and `household.singletons` of `ctx.personal.register`,
+ * core/personal.ts; gathered by `householdKeeping` in modules/households/service.ts), and
+ * the screen says first what goes with it (`holds`). A table with a `household_id` column
+ * that no module registered keeps its rows when its household is removed: rows of a
+ * household that no longer exists, counted nowhere. So a table with that column, read
+ * here from schema.ts, must be registered or in EXCEPTIONS below with the reason; and
+ * then a household with a row in every one of them is removed for real, and nothing of
+ * it may be left.
  */
 import { getTableName, is } from "drizzle-orm";
 import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as schema from "../src/db/schema.ts";
-import { HOUSEHOLD_ROW_TABLES, HOUSEHOLD_SINGLETON_TABLES } from "../src/modules/households/service.ts";
+import { householdKeeping } from "../src/modules/households/service.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 
 /**
- * Tables with a `household_id` column that are not in HOUSEHOLD_ROW_TABLES on purpose:
+ * Tables with a `household_id` column that no module registers as a household's rows, on purpose:
  * why, and what removing the household does with their rows instead.
  */
 const EXCEPTIONS: Record<string, string> = {
@@ -37,26 +39,43 @@ const withHouseholdId = [...configs]
   .map(([name]) => name)
   .sort();
 
+let app: TestApp;
+/** The tables registered as holding a household's rows, and the one-row tables keyed by its id. */
+let HOUSEHOLD_ROW_TABLES: string[];
+let HOUSEHOLD_SINGLETON_TABLES: readonly string[];
+
+beforeAll(async () => {
+  app = await createTestApp({}, undefined, { voacapData: false });
+  const keeping = householdKeeping(app.ctx);
+  HOUSEHOLD_ROW_TABLES = keeping.rows.map((row) => row.table);
+  HOUSEHOLD_SINGLETON_TABLES = keeping.singletons;
+});
+afterAll(async () => {
+  await app?.close();
+});
+
 describe("tables with a household_id column", () => {
   it("are found in the schema at all (or this test checks nothing)", () => {
+    expect(HOUSEHOLD_ROW_TABLES.length).toBeGreaterThan(0);
+    expect(HOUSEHOLD_SINGLETON_TABLES.length).toBeGreaterThan(0);
     expect(withHouseholdId.length).toBeGreaterThanOrEqual(HOUSEHOLD_ROW_TABLES.length);
     expect(withHouseholdId).toContain("supply_items");
   });
 
-  it("are each in HOUSEHOLD_ROW_TABLES, or excepted here with a reason", () => {
+  it("are each registered as a household's rows, or excepted here with a reason", () => {
     const listed = new Set<string>(HOUSEHOLD_ROW_TABLES);
     const undecided = withHouseholdId.filter((name) => !listed.has(name) && !Object.hasOwn(EXCEPTIONS, name));
     expect(
       undecided,
-      "These tables have a household_id column and are in neither HOUSEHOLD_ROW_TABLES (modules/households/service.ts) nor EXCEPTIONS: removing a household would leave their rows behind. Add each to the list (and to holds() and docs/development/households.md), or to EXCEPTIONS with what removing does instead.",
+      "These tables have a household_id column and are neither registered by their module (household.rows of ctx.personal.register, see docs/development/households.md) nor in EXCEPTIONS: removing a household would leave their rows behind. Register each, or add it to EXCEPTIONS with what removing does instead.",
     ).toEqual([]);
   });
 
   it("have no line left over: every table listed or excepted exists and has the column, and none is both", () => {
-    for (const name of HOUSEHOLD_ROW_TABLES) expect(withHouseholdId, `HOUSEHOLD_ROW_TABLES: ${name}`).toContain(name);
+    for (const name of HOUSEHOLD_ROW_TABLES) expect(withHouseholdId, `registered as a household's rows: ${name}`).toContain(name);
     for (const [name, reason] of Object.entries(EXCEPTIONS)) {
       expect(withHouseholdId, `EXCEPTIONS: ${name}`).toContain(name);
-      expect(HOUSEHOLD_ROW_TABLES as readonly string[], `${name} is listed and excepted`).not.toContain(name);
+      expect(HOUSEHOLD_ROW_TABLES, `${name} is registered and excepted`).not.toContain(name);
       expect(reason.length, name).toBeGreaterThan(20);
     }
     expect(new Set(HOUSEHOLD_ROW_TABLES).size).toBe(HOUSEHOLD_ROW_TABLES.length);
@@ -75,21 +94,16 @@ describe("tables with a household_id column", () => {
 });
 
 describe("removing a household that has a row in every one of its tables", () => {
-  let app: TestApp;
   let id: string;
   let personId: string;
 
   beforeAll(async () => {
-    app = await createTestApp({}, undefined, { voacapData: false });
     const made = await app.api("POST", "/api/households", { name: "Caravan" });
     expect(made.status, JSON.stringify(made.body)).toBe(200);
     id = made.body.household.id;
     const person = await app.api("POST", "/api/people", { kind: "person", name: "Cat", band: "19-64", sex: "female", householdIds: [id] });
     expect(person.status, JSON.stringify(person.body)).toBe(200);
     personId = person.body.person.id;
-  });
-  afterAll(async () => {
-    await app?.close();
   });
 
   const count = (sql: string, ...params: unknown[]) =>

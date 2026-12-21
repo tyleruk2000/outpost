@@ -34,6 +34,7 @@ import {
 import type { AppContext } from "../../core/context.ts";
 import { badRequest, conflict, notFound } from "../../core/errors.ts";
 import { newId } from "../../core/ids.ts";
+import type { PersonalHousehold } from "../../core/personal.ts";
 import { countryFound } from "../layers/borders.ts";
 
 /** The country a home is in, from the countries' outlines, and any other a few kilometres off. */
@@ -45,25 +46,48 @@ const countryFields = (lat: number, lon: number): { country: string | null; coun
 /** The settings row that says which household is current (not one of the Settings screen's). */
 export const CURRENT_SETTING = "households.current";
 
-/** Tables with a `household_id` column whose rows belong to one household and go with it. */
-export const HOUSEHOLD_ROW_TABLES = [
-  "supply_items",
-  "supply_shopping",
-  "emergency_plans",
-  "event_log",
-  "routine_checks",
-  "garden_sowings",
-  "power_plans",
-] as const;
+/**
+ * What the modules not yet moved to the registry (core/personal.ts) keep for a household,
+ * as it was written out here by hand. A module that registers its own is taken off.
+ */
+const NOT_YET_REGISTERED: PersonalHousehold[] = [
+  {
+    rows: [
+      { table: "supply_items", holds: "supplies" },
+      { table: "supply_shopping", holds: "shoppingLines" },
+    ],
+    singletons: ["supply_household"],
+    events: ["supplies.changed"],
+  },
+  { rows: [{ table: "emergency_plans", holds: "emergencyPlans" }], events: ["emergency-plans.changed"] },
+  {
+    rows: [
+      { table: "event_log", holds: "logEntries" },
+      { table: "routine_checks", holds: "routineChecks" },
+    ],
+    events: ["readiness.changed"],
+  },
+  { rows: [{ table: "garden_sowings", holds: "sowings" }], singletons: ["garden_settings"], events: ["garden.changed"] },
+  { rows: [{ table: "power_plans", holds: "powerPlans" }], events: ["power.changed"] },
+  { singletons: ["comms_plans", "household_book", "household_binder"], events: ["household-papers.changed"] },
+];
 
-/** One-row tables keyed by household id (the row's `id` is the household's id). */
-export const HOUSEHOLD_SINGLETON_TABLES = [
-  "supply_household",
-  "comms_plans",
-  "household_book",
-  "household_binder",
-  "garden_settings",
-] as const;
+/**
+ * What goes with a household, from what each module registered (core/personal.ts):
+ * the tables with a `household_id` column whose rows are one household's, the one-row
+ * tables keyed by the household's id, and the live events to send once one is removed.
+ *
+ * Not here, because `remove()` deals with them itself: `medical_sheets` (a sheet goes
+ * with its person, not the household), `household_people` and `household_positions`.
+ */
+export function householdKeeping(ctx: Pick<AppContext, "personal">): Required<PersonalHousehold> {
+  const parts = [...NOT_YET_REGISTERED, ...ctx.personal.entries().flatMap((entry) => (entry.household ? [entry.household] : []))];
+  return {
+    rows: parts.flatMap((part) => part.rows ?? []),
+    singletons: parts.flatMap((part) => part.singletons ?? []),
+    events: [...new Set(parts.flatMap((part) => part.events ?? []))],
+  };
+}
 
 export interface HouseholdsKept {
   households: number;
@@ -513,21 +537,25 @@ export function createHouseholdsService(ctx: AppContext): HouseholdsService {
       const sheetsOf = (ids: string[]) =>
         ids.length === 0 ? 0 : count(`SELECT count(*) FROM medical_sheets WHERE member_id IN (${ids.map(() => "?").join(", ")})`, ...ids);
       const rowsIn = (table: string) => count(`SELECT count(*) FROM ${table} WHERE household_id = ?`, id);
-      return {
-        supplies: rowsIn("supply_items"),
-        shoppingLines: rowsIn("supply_shopping"),
-        emergencyPlans: rowsIn("emergency_plans"),
-        logEntries: rowsIn("event_log"),
-        routineChecks: rowsIn("routine_checks"),
-        sowings: rowsIn("garden_sowings"),
-        powerPlans: rowsIn("power_plans"),
+      const keeping = householdKeeping(ctx);
+      const holds: HouseholdHolds = {
+        supplies: 0,
+        shoppingLines: 0,
+        emergencyPlans: 0,
+        logEntries: 0,
+        routineChecks: 0,
+        sowings: 0,
+        powerPlans: 0,
         medicalSheets: count("SELECT count(*) FROM medical_sheets WHERE household_id = ? AND member_id IS NULL", id),
-        papers: HOUSEHOLD_SINGLETON_TABLES.reduce((sum, table) => sum + count(`SELECT count(*) FROM ${table} WHERE id = ?`, id), 0),
+        papers: keeping.singletons.reduce((sum, table) => sum + count(`SELECT count(*) FROM ${table} WHERE id = ?`, id), 0),
         positions: rowsIn("household_positions"),
         people: people.length,
         peopleOnlyHere: onlyHere.length,
         theirMedicalSheets: sheetsOf(onlyHere),
       };
+      // Each module's own rows, under the field it registered them for.
+      for (const { table, holds: field } of keeping.rows) holds[field] += rowsIn(table);
+      return holds;
     },
 
     remove(id, { confirm }) {
@@ -540,9 +568,10 @@ export function createHouseholdsService(ctx: AppContext): HouseholdsService {
           { holds },
         );
       }
+      const keeping = householdKeeping(ctx);
       sqlite.transaction(() => {
-        for (const table of HOUSEHOLD_ROW_TABLES) sqlite.prepare(`DELETE FROM ${table} WHERE household_id = ?`).run(id);
-        for (const table of HOUSEHOLD_SINGLETON_TABLES) sqlite.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
+        for (const { table } of keeping.rows) sqlite.prepare(`DELETE FROM ${table} WHERE household_id = ?`).run(id);
+        for (const table of keeping.singletons) sqlite.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
         // Sheets of nobody in particular kept with this household go with it; a person's sheets stay with the person.
         sqlite.prepare("DELETE FROM medical_sheets WHERE household_id = ? AND member_id IS NULL").run(id);
         sqlite.prepare("UPDATE medical_sheets SET household_id = NULL WHERE household_id = ?").run(id);
@@ -553,15 +582,7 @@ export function createHouseholdsService(ctx: AppContext): HouseholdsService {
       const wasCurrent = storedCurrent() === id;
       if (wasCurrent) sqlite.prepare("DELETE FROM settings WHERE key = ?").run(CURRENT_SETTING);
       changed({ currentChanged: wasCurrent });
-      for (const type of [
-        "supplies.changed",
-        "emergency-plans.changed",
-        "readiness.changed",
-        "garden.changed",
-        "power.changed",
-        "household-papers.changed",
-      ] as const)
-        ctx.events.publish({ type });
+      for (const type of keeping.events) ctx.events.publish({ type });
     },
 
     setPeople(id, personIds) {

@@ -33,6 +33,7 @@ import type { AppContext } from "../../core/context.ts";
 import { AppError, conflict, messageOf } from "../../core/errors.ts";
 import { type JobRow, type JobRun, StoppedWithResult } from "../../core/jobs.ts";
 import { localBy, type RequestOrigin } from "../../core/local.ts";
+import { addPersonal, type PersonalCounted, type PersonalEntry, type PersonalErased } from "../../core/personal.ts";
 import {
   attachments as attachmentsTable,
   calibreImports,
@@ -168,6 +169,73 @@ function summarise(result: CleanupResult): string {
   return parts.join(" ");
 }
 
+/**
+ * The order "erase everything" has always erased in, by the name each module registers
+ * what it keeps under (`ctx.personal.register`, core/personal.ts). It is kept as it was
+ * because nobody has shown that every module's erasing is independent of the others'.
+ * A module that is not named here needs no line: it is erased after these, in the order
+ * the modules registered.
+ */
+const ERASE_ORDER = [
+  "notes",
+  "maps",
+  "roads",
+  "maps.country-files",
+  "contacts",
+  "chat",
+  "repeaters",
+  "propagation",
+  "power",
+  "power.devices",
+  "supplies",
+  "households",
+  "nuclear",
+  "network",
+  "weather",
+  "emergency-plans",
+  "household-papers",
+  "readiness",
+  "morse",
+  "games",
+  "garden",
+  "board",
+  "learning",
+  "highlights.reference",
+  "heard",
+];
+
+/** The result's `personal` with nothing in it yet: the fields in the order they have always been written. */
+const nothingPersonal = (): NonNullable<CleanupResult["personal"]> => ({
+  pages: 0,
+  attachments: 0,
+  places: 0,
+  routes: 0,
+  contacts: 0,
+  conversations: 0,
+  repeaters: 0,
+  repeaterLists: 0,
+  radio: { plans: 0, observations: 0, equipment: 0, saved: 0 },
+  powerPlans: 0,
+  powerDevices: 0,
+  supplies: { items: 0, members: 0, shopping: 0, barcodes: 0 },
+  nuclearScenarios: 0,
+  networkDevices: 0,
+  weather: { places: 0, readings: 0, copies: 0, copyBytes: 0 },
+  emergencyPlans: 0,
+  householdPapers: 0,
+  households: { households: 0, positions: 0 },
+  readiness: 0,
+  morse: { sessions: 0, progress: 0 },
+  games: { saves: 0 },
+  garden: { sowings: 0, settings: 0 },
+  board: { messages: 0, files: 0, fileBytes: 0 },
+  learning: { learners: 0, pages: 0 },
+  heard: 0,
+  pgpKeys: 0,
+  driveMerges: 0,
+  settings: 0,
+});
+
 export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Surveyor): Cleanup {
   const { db, sqlite, config } = ctx;
   const { storage, downloads, documents, collections, settings } = ctx.services;
@@ -271,7 +339,14 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
     if (request.scope === "everything") {
       const count = (statement: string) => (sqlite.prepare(statement).get() as { n: number }).n;
       const attachmentBytes = (sqlite.prepare("SELECT coalesce(sum(size_bytes), 0) AS n FROM attachments").get() as { n: number }).n;
-      result.personal = {
+      const personal: NonNullable<CleanupPlan["personal"]> = {
+        ...nothingPersonal(),
+        attachments: emptyTally(),
+        vectors: 0,
+        previous: emptyTally(),
+      };
+      // What the modules not yet moved to the registry keep, as it was written out here.
+      const notYetRegistered: PersonalCounted = {
         pages: count("SELECT count(*) AS n FROM notes"),
         attachments: { count: count("SELECT count(*) AS n FROM attachments"), bytes: attachmentBytes },
         places: count("SELECT count(*) AS n FROM markers"),
@@ -297,12 +372,19 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         board: ctx.services.board.kept.count(),
         learning: ctx.services.learning.kept.count(),
         heard: ctx.services.heard.kept.count(),
+      };
+      addPersonal(personal, notYetRegistered);
+      // What each module registered that it keeps (core/personal.ts).
+      for (const entry of ctx.personal.entries()) if (entry.count) addPersonal(personal, entry.count());
+      // What belongs to no one module, which this erase clears itself.
+      addPersonal(personal, {
         pgpKeys: count("SELECT count(*) AS n FROM pgp_keys"),
         driveMerges: count("SELECT count(*) AS n FROM drive_merges"),
         settings: count("SELECT count(*) AS n FROM settings"),
         vectors: count("SELECT count(*) AS n FROM embeddings"),
         previous: previousData(),
-      };
+      });
+      result.personal = personal;
     }
     result.changes = acts;
     return { plan: result, acts };
@@ -560,111 +642,107 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
 
   async function erasePersonal(result: CleanupResult): Promise<void> {
     const { notes, maps } = ctx.services;
-    const personal = {
-      pages: 0,
-      attachments: 0,
-      places: 0,
-      routes: 0,
-      contacts: 0,
-      conversations: 0,
-      repeaters: 0,
-      repeaterLists: 0,
-      radio: { plans: 0, observations: 0, equipment: 0, saved: 0 },
-      powerPlans: 0,
-      powerDevices: 0,
-      supplies: { items: 0, members: 0, shopping: 0, barcodes: 0 },
-      nuclearScenarios: 0,
-      networkDevices: 0,
-      weather: { places: 0, readings: 0, copies: 0, copyBytes: 0 },
-      emergencyPlans: 0,
-      householdPapers: 0,
-      households: { households: 0, positions: 0 },
-      readiness: 0,
-      morse: { sessions: 0, progress: 0 },
-      games: { saves: 0 },
-      garden: { sowings: 0, settings: 0 },
-      board: { messages: 0, files: 0, fileBytes: 0 },
-      learning: { learners: 0, pages: 0 },
-      heard: 0,
-      pgpKeys: 0,
-      driveMerges: 0,
-      settings: 0,
-    };
-    personal.attachments = (sqlite.prepare("SELECT count(*) AS n FROM attachments").get() as { n: number }).n;
+    const personal = nothingPersonal();
+    const failed = (title: string, reason: string) => noteFailed(result, title, reason);
 
-    // Pages go the way a person deletes them: to the trash, then for good, which takes
-    // their attachments with them.
-    for (const row of db.select({ id: notesTable.id, trashedAt: notesTable.trashedAt }).from(notesTable).all()) {
-      try {
-        if (row.trashedAt === null) notes.trash(row.id);
-      } catch {
-        // Went with a parent page.
-      }
+    /** The erasing of the modules not yet moved to the registry, as it was written out here, under the name each will register. */
+    const notYetRegistered: Record<string, PersonalEntry["eraseAll"]> = {
+      async notes() {
+        const erased = { attachments: (sqlite.prepare("SELECT count(*) AS n FROM attachments").get() as { n: number }).n, pages: 0 };
+        // Pages go the way a person deletes them: to the trash, then for good, which takes
+        // their attachments with them.
+        for (const row of db.select({ id: notesTable.id, trashedAt: notesTable.trashedAt }).from(notesTable).all()) {
+          try {
+            if (row.trashedAt === null) notes.trash(row.id);
+          } catch {
+            // Went with a parent page.
+          }
+        }
+        for (const row of db.select({ id: notesTable.id }).from(notesTable).all()) {
+          if (!db.select({ id: notesTable.id }).from(notesTable).where(eq(notesTable.id, row.id)).get()) continue;
+          try {
+            erased.pages += (await notes.deletePermanently(row.id)).deletedNotes;
+          } catch (error) {
+            failed("A page", messageOf(error));
+          }
+        }
+        return erased;
+      },
+      maps() {
+        const erased = { places: 0, routes: 0 };
+        for (const marker of maps.annotations.listMarkers()) {
+          maps.annotations.removeMarker(marker.id);
+          erased.places += 1;
+        }
+        for (const track of maps.annotations.listTracks()) {
+          maps.annotations.removeTrack(track.id);
+          erased.routes += 1;
+        }
+        return erased;
+      },
+      // Saved road routes count as routes; the road networks go too (their files with the data folder's).
+      roads: async () => ({ routes: await ctx.services.roads.eraseAll() }),
+      // What country files were read: history only, its kept files went with the collections above.
+      "maps.country-files"() {
+        sqlite.prepare("DELETE FROM country_files").run();
+        return {};
+      },
+      // Contacts are other people's details as well as the person's own: every one goes, with its place in search.
+      contacts: () => ({ contacts: ctx.services.contacts.eraseAll() }),
+      // Conversations with a model are the person's own words, and a reply being written is stopped first.
+      chat: async () => ({ conversations: await ctx.services.chat.eraseAll() }),
+      // Lists of repeaters a person brought in, and the entries they added or changed themselves.
+      async repeaters() {
+        const erased = await ctx.services.repeaters.eraseAll();
+        return { repeaters: erased.repeaters, repeaterLists: erased.lists };
+      },
+      // Communication plans, the contact log, equipment profiles, and saved predictions and coverage maps.
+      propagation: () => ({ radio: ctx.services.propagation.kept.eraseAll() }),
+      // Power plans: batteries, loads and charging a person described.
+      power: () => ({ powerPlans: ctx.services.power.kept.eraseAll() }),
+      // Devices of a person's own for the battery calculators: names and figures they typed.
+      "power.devices": () => ({ powerDevices: ctx.services.powerDevices.eraseAll() }),
+      // Stored supplies, the household they are for, the shopping list and the barcodes remembered.
+      supplies: () => ({ supplies: ctx.services.supplies.eraseAll() }),
+      // The households, who is in each and where a portable one has been. The first is made again, empty, when next needed.
+      households: () => ({ households: ctx.services.households.kept.eraseAll() }),
+      // Scenarios saved in the nuclear effects simulator: the places and notes are the person's own.
+      nuclear: () => ({ nuclearScenarios: ctx.services.nuclear.eraseAll() }),
+      // Devices found on the network, with the names and notes given them: names there can be people's names.
+      network: () => ({ networkDevices: ctx.services.network.eraseAll() }),
+      // Weather places, the copies fetched for them, and barometer readings.
+      weather: () => ({ weather: ctx.services.weather.eraseAll() }),
+      // Emergency plans: the household's steps, people, places and supplies for each.
+      "emergency-plans": () => ({ emergencyPlans: ctx.services.emergencyPlans.kept.eraseAll() }),
+      // The household's papers: medical sheets, the communication plan and the record of the binder last made.
+      "household-papers": () => ({ householdPapers: ctx.services.householdPapers.kept.eraseAll() }),
+      // Readiness: the log of events, the routine checks and the offline drills kept.
+      readiness: () => ({ readiness: ctx.services.readiness.kept.eraseAll() }),
+      // The Morse trainer: its progress, settings and practice sessions.
+      morse: () => ({ morse: ctx.services.morse.kept.eraseAll() }),
+      // The games: the allotment and each game's tally.
+      games: () => ({ games: ctx.services.games.kept.eraseAll() }),
+      // The garden: the record of sowings and the last-frost date.
+      garden: () => ({ garden: ctx.services.garden.kept.eraseAll() }),
+      // The household board: messages, check-ins (with any positions) and the files sent on it.
+      board: async () => ({ board: await ctx.services.board.kept.eraseAll() }),
+      // Learning progress: where each learner got to in the reference archives.
+      learning: () => ({ learning: ctx.services.learning.kept.eraseAll() }),
+      // Passages marked on pages of reference archives, with their notes. (Those in documents went with the documents.)
+      "highlights.reference"() {
+        ctx.services.highlights.reference.eraseAll();
+        return {};
+      },
+      // Heard on the radio: the receivers, and the stations, aircraft and ships they heard, with their trails.
+      heard: () => ({ heard: ctx.services.heard.kept.eraseAll() }),
+    };
+
+    // Each module erases what it keeps (core/personal.ts), in the order it always went.
+    const registered = new Map(ctx.personal.entries().map((entry) => [entry.key, entry.eraseAll]));
+    for (const key of [...ERASE_ORDER, ...[...registered.keys()].filter((name) => !ERASE_ORDER.includes(name))]) {
+      const eraseAll = registered.get(key) ?? notYetRegistered[key];
+      if (eraseAll) addPersonal<PersonalErased>(personal, await eraseAll(failed));
     }
-    for (const row of db.select({ id: notesTable.id }).from(notesTable).all()) {
-      if (!db.select({ id: notesTable.id }).from(notesTable).where(eq(notesTable.id, row.id)).get()) continue;
-      try {
-        personal.pages += (await notes.deletePermanently(row.id)).deletedNotes;
-      } catch (error) {
-        noteFailed(result, "A page", messageOf(error));
-      }
-    }
-    for (const marker of maps.annotations.listMarkers()) {
-      maps.annotations.removeMarker(marker.id);
-      personal.places += 1;
-    }
-    for (const track of maps.annotations.listTracks()) {
-      maps.annotations.removeTrack(track.id);
-      personal.routes += 1;
-    }
-    // Saved road routes count as routes; the road networks go too (their files with the data folder's).
-    personal.routes += await ctx.services.roads.eraseAll();
-    // What country files were read: history only, its kept files went with the collections above.
-    sqlite.prepare("DELETE FROM country_files").run();
-    // Contacts are other people's details as well as the person's own: every one goes, with its place in search.
-    personal.contacts = ctx.services.contacts.eraseAll();
-    // Conversations with a model are the person's own words, and a reply being written is stopped first.
-    personal.conversations = await ctx.services.chat.eraseAll();
-    // Lists of repeaters a person brought in, and the entries they added or changed themselves.
-    const repeaters = await ctx.services.repeaters.eraseAll();
-    personal.repeaters = repeaters.repeaters;
-    personal.repeaterLists = repeaters.lists;
-    // Communication plans, the contact log, equipment profiles, and saved predictions and coverage maps.
-    personal.radio = ctx.services.propagation.kept.eraseAll();
-    // Power plans: batteries, loads and charging a person described.
-    personal.powerPlans = ctx.services.power.kept.eraseAll();
-    // Devices of a person's own for the battery calculators: names and figures they typed.
-    personal.powerDevices = ctx.services.powerDevices.eraseAll();
-    // Stored supplies, the household they are for, the shopping list and the barcodes remembered.
-    personal.supplies = ctx.services.supplies.eraseAll();
-    // The households, who is in each and where a portable one has been. The first is made again, empty, when next needed.
-    personal.households = ctx.services.households.kept.eraseAll();
-    // Scenarios saved in the nuclear effects simulator: the places and notes are the person's own.
-    personal.nuclearScenarios = ctx.services.nuclear.eraseAll();
-    // Devices found on the network, with the names and notes given them: names there can be people's names.
-    personal.networkDevices = ctx.services.network.eraseAll();
-    // Weather places, the copies fetched for them, and barometer readings.
-    personal.weather = ctx.services.weather.eraseAll();
-    // Emergency plans: the household's steps, people, places and supplies for each.
-    personal.emergencyPlans = ctx.services.emergencyPlans.kept.eraseAll();
-    // The household's papers: medical sheets, the communication plan and the record of the binder last made.
-    personal.householdPapers = ctx.services.householdPapers.kept.eraseAll();
-    // Readiness: the log of events, the routine checks and the offline drills kept.
-    personal.readiness = ctx.services.readiness.kept.eraseAll();
-    // The Morse trainer: its progress, settings and practice sessions.
-    personal.morse = ctx.services.morse.kept.eraseAll();
-    // The games: the allotment and each game's tally.
-    personal.games = ctx.services.games.kept.eraseAll();
-    // The garden: the record of sowings and the last-frost date.
-    personal.garden = ctx.services.garden.kept.eraseAll();
-    // The household board: messages, check-ins (with any positions) and the files sent on it.
-    personal.board = await ctx.services.board.kept.eraseAll();
-    // Learning progress: where each learner got to in the reference archives.
-    personal.learning = ctx.services.learning.kept.eraseAll();
-    // Passages marked on pages of reference archives, with their notes. (Those in documents went with the documents.)
-    ctx.services.highlights.reference.eraseAll();
-    // Heard on the radio: the receivers, and the stations, aircraft and ships they heard, with their trails.
-    personal.heard = ctx.services.heard.kept.eraseAll();
 
     // Whatever is left belongs to records that no longer exist: attachments no page
     // used, import reports, history, vectors, and the settings.
