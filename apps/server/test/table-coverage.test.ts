@@ -18,6 +18,7 @@ import * as schema from "../src/db/schema.ts";
 import { groupOf } from "../src/modules/database/inspect.ts";
 import { prepareDriveDatabase } from "../src/modules/portable/database.ts";
 import { waitFor } from "./fixtures/downloads/file-server.ts";
+import { configs, fillEveryTable, PLACES_PACK, valueFor as valueIn, WORD } from "./fixtures/every-table.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { tempDir } from "./temp.ts";
 
@@ -234,16 +235,6 @@ const TABLES: Record<string, Decision> = {
   learning_topics: { group: "library", drive: true },
 };
 
-/** A word put in every text column, to look for in the full-text indexes' own storage. */
-const WORD = "zqvlantern";
-const PLACES_PACK = "places-pack";
-
-const configs = new Map(
-  (Object.values(schema) as unknown[])
-    .filter((value): value is SQLiteTable => is(value, SQLiteTable))
-    .map((table) => [getTableName(table), getTableConfig(table)]),
-);
-
 let app: TestApp;
 /** How many rows each table had once filled. */
 let filled: Map<string, number>;
@@ -263,61 +254,11 @@ function liveTables(db: Database.Database): { tables: string[]; virtual: string[
   return { tables: rows.map((row) => row.name).filter((name) => !shadow.has(name)), virtual, shadow };
 }
 
-/** The value a column gets: the same for a column and every column that refers to it. */
-function valueFor(table: string, columnName: string): unknown {
-  if (table === "storage_locations" && columnName === "id") return app.ctx.services.storage.getDefault().id;
-  // Place names belong to a place-names pack (added by fillEveryTable), reference records to a reference pack.
-  if (table === "places" && columnName === "collection_id") return PLACES_PACK;
-  if (table !== "collections" && columnName === "collection_id") return valueFor("collections", "id");
-  if (table === "collections" && columnName === "kind") return "dataset";
-  // Kept for a weather place: tidied away at start when there is none.
-  if (table === "weather_cache" && columnName === "place_id") return valueFor("weather_places", "id");
-  if (table === "collections" && columnName === "meta") return JSON.stringify({ reference: { provider: "import" } });
-  const column = configs.get(table)!.columns.find((candidate) => candidate.name === columnName)!;
-  const enumValues = (column as { enumValues?: string[] }).enumValues;
-  if (enumValues && enumValues.length > 0) return enumValues[0];
-  switch (column.getSQLType()) {
-    case "text":
-      return column.columnType === "SQLiteTextJson" ? "{}" : `${WORD} ${table} ${columnName}`;
-    case "real":
-      return 1.5;
-    case "blob":
-      return Buffer.from(WORD);
-    default:
-      return 1;
-  }
-}
-
-/** One row in every table of schema.ts, the tables it refers to first. Columns that may be empty are left empty. */
-function fillEveryTable(db: Database.Database): void {
-  const done = new Set<string>();
-  const visit = (name: string) => {
-    if (done.has(name)) return;
-    done.add(name);
-    const config = configs.get(name)!;
-    const refs = new Map<string, unknown>();
-    for (const fk of config.foreignKeys) {
-      const reference = fk.reference();
-      const target = getTableName(reference.foreignTable);
-      if (target !== name) visit(target);
-      for (const [i, column] of reference.columns.entries()) refs.set(column.name, valueFor(target, reference.foreignColumns[i]!.name));
-    }
-    const columns = config.columns.filter((column) => column.notNull && !column.hasDefault).map((column) => column.name);
-    const values = columns.map((column) => (refs.has(column) ? refs.get(column) : valueFor(name, column)));
-    db.prepare(
-      `INSERT OR IGNORE INTO "${name}" (${columns.map((c) => `"${c}"`).join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
-    ).run(...values);
-  };
-  for (const name of configs.keys()) visit(name);
-  const columns = configs.get("collections")!.columns.map((column) => `"${column.name}"`);
-  db.prepare(
-    `INSERT INTO collections (${columns.join(", ")}) SELECT ${columns.map((column) => (column === '"id"' ? "?" : column === '"kind"' ? "'places'" : column)).join(", ")} FROM collections`,
-  ).run(PLACES_PACK);
-}
+const valueFor = (table: string, columnName: string) => valueIn(app, table, columnName);
 
 beforeAll(async () => {
   app = await createTestApp();
-  fillEveryTable(app.ctx.sqlite);
+  fillEveryTable(app);
   filled = new Map(liveTables(app.ctx.sqlite).tables.map((table) => [table, countIn(app.ctx.sqlite, table)]));
 });
 afterAll(async () => {
