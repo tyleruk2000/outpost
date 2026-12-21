@@ -11,11 +11,12 @@
  * The table is a forecast of a monthly smoothed number. Nothing here knows what the
  * Sun is doing today.
  */
-import { createHash } from "node:crypto";
+
 import fs from "node:fs";
 import path from "node:path";
 import type { SolarMonth } from "@outpost/shared";
 import { writeOwnFileSync } from "../../core/fs-safe.ts";
+import { sha256Hex } from "../../core/ids.ts";
 import { appRoot } from "../../core/paths.ts";
 
 export interface SolarTable {
@@ -84,8 +85,6 @@ export function parseSolarTable(text: string): SolarMonth[] {
   return months.sort((a, b) => a.month.localeCompare(b.month));
 }
 
-const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-
 export function includedManifest(): IncludedManifest {
   return JSON.parse(fs.readFileSync(path.join(appRoot, "engines/solar/solar.json"), "utf8")) as IncludedManifest;
 }
@@ -94,7 +93,7 @@ export function includedManifest(): IncludedManifest {
 export function includedSolarTable(): SolarTable {
   const manifest = includedManifest();
   const bytes = fs.readFileSync(path.join(appRoot, "engines/solar", manifest.file));
-  const sum = sha256(bytes);
+  const sum = sha256Hex(bytes);
   if (sum !== manifest.sha256) throw new SolarTableError("The solar cycle table that ships with Outpost does not match its checksum.");
   return {
     months: parseSolarTable(bytes.toString("utf8")),
@@ -145,7 +144,7 @@ export function downloadedSolarTable(dataDir: string): (SolarTable & { collectio
       months: parseSolarTable(bytes.toString("utf8")),
       dataDate: info.dataDate,
       origin: "downloaded",
-      sha256: sha256(bytes),
+      sha256: sha256Hex(bytes),
       bytes: bytes.length,
       source: info.source,
       collectionId: info.collectionId,

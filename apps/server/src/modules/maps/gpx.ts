@@ -10,7 +10,7 @@
  */
 import { Worker } from "node:worker_threads";
 import type { Bbox, RouteElevation, TrackSource } from "@outpost/shared";
-import { ASCENT_THRESHOLD_METERS, haversineMeters } from "@outpost/shared";
+import { ASCENT_THRESHOLD_METERS, escapeXml, haversineMeters } from "@outpost/shared";
 import type { Feature, FeatureCollection, LineString, MultiLineString, Point, Position } from "geojson";
 import { AppError, badRequest, conflict } from "../../core/errors.ts";
 import { workerUrl } from "../../core/paths.ts";
@@ -158,20 +158,6 @@ export function trackStats(collection: TrackCollection): TrackStats {
 }
 
 // ── Writing ─────────────────────────────────────────────────────────────────
-
-/** Text made safe inside an XML element or attribute. Characters XML 1.0 forbids are dropped. */
-export function escapeXml(value: string): string {
-  return (
-    value
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: removing control characters is the point
-      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&apos;")
-  );
-}
 
 export interface GpxWaypoint {
   name: string;

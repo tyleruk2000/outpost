@@ -13,7 +13,13 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type { DocumentDto, DocumentEpubChapterResponse, DocumentEpubResponse, EpubContentsEntry } from "@outpost/shared";
+import {
+  type DocumentDto,
+  type DocumentEpubChapterResponse,
+  type DocumentEpubResponse,
+  type EpubContentsEntry,
+  formatBytes,
+} from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { contentDisposition } from "../../core/content-disposition.ts";
@@ -60,8 +66,6 @@ const REMEMBERED_BOOKS = 16;
 
 /** As for every file a person uploaded: an origin of its own, and nothing loaded from anywhere. */
 const PICTURE_CSP = "sandbox; default-src 'none'; style-src 'unsafe-inline'";
-
-const megabytes = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 
 /** Why a book or a part of it is not shown, for the web app to choose its words by. */
 type Reason = "protected" | "damaged" | "too_large";
@@ -304,7 +308,7 @@ export function createEpubReader(ctx: AppContext, documents: DocumentsService): 
           );
         if (size > MAX_CHAPTER_BYTES) {
           throw tooLarge(
-            `This chapter is ${megabytes(size)} of markup, and Outpost shows chapters of up to ${megabytes(MAX_CHAPTER_BYTES)}.`,
+            `This chapter is ${formatBytes(size)} of markup, and Outpost shows chapters of up to ${formatBytes(MAX_CHAPTER_BYTES)}.`,
           );
         }
         const source = decodeMarkup(await zip.read(item.path, MAX_CHAPTER_BYTES));
@@ -341,7 +345,7 @@ export function createEpubReader(ctx: AppContext, documents: DocumentsService): 
         if (size > MAX_PICTURE_BYTES) {
           throw refusal(
             "too_large",
-            `This picture is ${megabytes(size)}, which is more than Outpost shows from inside a book.`,
+            `This picture is ${formatBytes(size)}, which is more than Outpost shows from inside a book.`,
             "too_large",
           );
         }

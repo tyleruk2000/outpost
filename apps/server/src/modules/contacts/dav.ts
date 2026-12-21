@@ -32,7 +32,7 @@
  * It has been tested with a CardDAV client library (see test/contacts-dav.test.ts),
  * not with a phone.
  */
-import { ownValue } from "@outpost/shared";
+import { escapeXml, ownValue } from "@outpost/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AppContext } from "../../core/context.ts";
 import { sha256Hex } from "../../core/ids.ts";
@@ -71,16 +71,6 @@ interface DavRequest {
   textMatches: string[];
   matchAll: boolean;
 }
-
-export const escapeXml = (text: string): string =>
-  text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    // Characters XML 1.0 cannot hold at all.
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: these are exactly the characters being removed
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "");
 
 /** Reads the little XML a client sends. Throws `XmlSyntaxError` for anything that is not well-formed. */
 export function readDavRequest(body: string): DavRequest {

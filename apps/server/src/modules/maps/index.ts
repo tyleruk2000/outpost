@@ -7,6 +7,7 @@
  * GPX tracks. The browser draws the map with MapLibre against the endpoints here and
  * never needs the network.
  */
+
 import { MARKER_COLORS, type MapDataResponse, type MapOverview, type MarkerColor, RECORDING_ID_PATTERN } from "@outpost/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -15,6 +16,7 @@ import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
+import { goneSignal } from "../../core/request-gone.ts";
 import type { Fetcher } from "../downloads/types.ts";
 import { countryOfPoint } from "../roads/countries.ts";
 import {
@@ -51,7 +53,7 @@ import { createPointHeight, pointHeightQuery } from "./point-height.ts";
 import { createRegionsService, estimateSchema, importSchema, type RegionsService, startRegionSchema } from "./regions.ts";
 import { createRelayPlanner, relayQuery } from "./relay.ts";
 import { registerRouteFinder } from "./route-finder/index.ts";
-import { createSightRanger, goneSignal, sendRangeLines, sightRangeQuery, wantsLines } from "./sight-range.ts";
+import { createSightRanger, sendRangeLines, sightRangeQuery, wantsLines } from "./sight-range.ts";
 import { createSourceResolver } from "./source.ts";
 import { createStreetNames } from "./street-names.ts";
 import { createTerrainProfiler, type TerrainProfiler, terrainProfileQuery } from "./terrain-profile.ts";

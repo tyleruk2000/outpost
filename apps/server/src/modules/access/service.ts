@@ -13,11 +13,13 @@
  * (modules/backup/restore.ts), a portable drive carries neither, and erasing everything
  * (which empties the settings table) goes back to no PIN.
  */
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+
+import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { AccessState } from "@outpost/shared";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
+import { sha256Hex } from "../../core/ids.ts";
 
 export const PIN_KEY = "access.pin";
 export const DEVICES_KEY = "access.devices";
@@ -41,8 +43,6 @@ const storedPin = z.object({ hash: z.string(), salt: z.string(), setAt: z.number
 const storedDevices = z.array(z.object({ hash: z.string(), unlockedAt: z.number(), seenAt: z.number() }));
 type StoredPin = z.infer<typeof storedPin>;
 type StoredDevice = z.infer<typeof storedDevices>[number];
-
-const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
 export interface AccessService {
   /** Whether a PIN is set. */
@@ -103,7 +103,7 @@ export function createAccessService(ctx: AppContext): AccessService {
 
     deviceOf(token, now = Date.now()) {
       if (!token) return null;
-      const hash = sha256(token);
+      const hash = sha256Hex(token);
       const list = devices();
       const device = list.find((candidate) => candidate.hash === hash);
       if (!device || now - device.seenAt >= DEVICE_DAYS * DAY_MS) return null;
@@ -157,21 +157,21 @@ export function createAccessService(ctx: AppContext): AccessService {
       const list = live(now)
         .sort((a, b) => b.seenAt - a.seenAt)
         .slice(0, MOST_DEVICES - 1);
-      list.push({ hash: sha256(token), unlockedAt: now, seenAt: now });
+      list.push({ hash: sha256Hex(token), unlockedAt: now, seenAt: now });
       saveDevices(list);
       return token;
     },
 
     lock(token) {
       if (!token) return;
-      const hash = sha256(token);
+      const hash = sha256Hex(token);
       const list = devices();
       const kept = list.filter((device) => device.hash !== hash);
       if (kept.length !== list.length) saveDevices(kept);
     },
 
     lockOthers(token) {
-      const hash = token ? sha256(token) : null;
+      const hash = token ? sha256Hex(token) : null;
       const list = devices();
       const kept = list.filter((device) => device.hash === hash);
       saveDevices(kept);

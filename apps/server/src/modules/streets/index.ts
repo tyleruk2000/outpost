@@ -6,6 +6,7 @@
  * Without the service (most installations) every route here says so plainly, except a
  * drive's reachable areas, which come from Outpost's own main roads instead.
  */
+
 import type {
   MapDataItem,
   RoadDistanceUnit,
@@ -22,11 +23,12 @@ import type {
 } from "@outpost/shared";
 import { STREETS_REACH_MAX_AREAS, STREETS_REACH_MINUTES, type StreetsBuildRequest, type StreetsBuildResponse } from "@outpost/shared";
 import { eq } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import type { Parsed } from "../../core/contract.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
+import { goneSignal } from "../../core/request-gone.ts";
 import { markers } from "../../db/schema.ts";
 import { countryOf } from "../layers/countries.ts";
 import { OSM_CREDIT } from "../maps/route-finder/sources.ts";
@@ -615,15 +617,6 @@ export function createStreetsService(ctx: AppContext): StreetsService {
   }
 
   return { connection, tiles, status, route, reach, mapDataItems };
-}
-
-/** Fires when the browser that asked has gone away, so the question to the streets service is dropped too. */
-function goneSignal(reply: FastifyReply): AbortSignal {
-  const controller = new AbortController();
-  reply.raw.once("close", () => {
-    if (!reply.raw.writableFinished) controller.abort();
-  });
-  return controller.signal;
 }
 
 export async function registerStreets(app: FastifyInstance, ctx: AppContext): Promise<void> {

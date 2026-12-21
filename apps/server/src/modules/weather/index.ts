@@ -12,6 +12,7 @@
  * `GET /api/weather/home-warnings` is for other screens (the scenario planner): the
  * warnings in force for the home place when they were last fetched. It fetches nothing.
  */
+
 import {
   DEFAULT_RIVER_KM,
   HEIGHT_RANGE,
@@ -33,12 +34,13 @@ import {
   type WeatherResponse,
   WIND_POINTS,
 } from "@outpost/shared";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import { badRequest } from "../../core/errors.ts";
 import { createHttpClient } from "../../core/http.ts";
+import { goneSignal } from "../../core/request-gone.ts";
 import { isTimeZone, writeReadingsCsv } from "./csv.ts";
 import { PLACES_FILE_MAX_BYTES, readPlacesFile } from "./places-file.ts";
 import { createWeatherService, type WeatherService } from "./service.ts";
@@ -48,15 +50,6 @@ declare module "../../core/context.ts" {
   interface Services {
     weather: WeatherService;
   }
-}
-
-/** Fires when the browser that asked has gone away, so the requests to the publishers are dropped too. */
-function goneSignal(reply: FastifyReply): AbortSignal {
-  const controller = new AbortController();
-  reply.raw.once("close", () => {
-    if (!reply.raw.writableFinished) controller.abort();
-  });
-  return controller.signal;
 }
 
 const idParams = z.object({ id: z.string().min(1).max(64) });

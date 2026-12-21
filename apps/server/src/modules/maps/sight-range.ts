@@ -46,6 +46,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { chooseEncoding } from "../../core/compress.ts";
 import { AppError } from "../../core/errors.ts";
+import { goneSignal } from "../../core/request-gone.ts";
 import type { ElevationSampler } from "./elevation.ts";
 import { position } from "./terrain-profile.ts";
 import type { TileServer } from "./tile-server.ts";
@@ -263,15 +264,6 @@ export function createSightRanger(sampler: ElevationSampler, tiles: Pick<TileSer
 /** True when the request asks for the answer a line at a time. */
 export function wantsLines(request: FastifyRequest): boolean {
   return /application\/x-ndjson/i.test(request.headers.accept ?? "");
-}
-
-/** Fires when the browser that asked has gone away (or asked something else instead), so the work stops too. */
-export function goneSignal(reply: FastifyReply): AbortSignal {
-  const controller = new AbortController();
-  reply.raw.once("close", () => {
-    if (!reply.raw.writableFinished) controller.abort();
-  });
-  return controller.signal;
 }
 
 /**

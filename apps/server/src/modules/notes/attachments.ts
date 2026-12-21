@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { type Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import type { AttachmentDto } from "@outpost/shared";
+import { type AttachmentDto, formatBytes } from "@outpost/shared";
 import { eq } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, notFound } from "../../core/errors.ts";
@@ -65,8 +65,6 @@ const FILE_TYPES: Record<string, FileType> = {
 };
 
 const ACCEPTED = "pictures (PNG, JPEG, GIF, WebP, SVG), PDF, text (TXT, Markdown, CSV, JSON), GPX tracks and ZIP archives";
-
-const megabytes = (bytes: number) => Math.round(bytes / (1024 * 1024));
 
 function typeOf(name: string): FileType {
   const extension = path.extname(name).slice(1).toLowerCase();
@@ -144,7 +142,7 @@ export function createAttachmentStore(ctx: AppContext): AttachmentStore {
             done(
               new AppError(
                 "too_large",
-                `"${name}" is larger than ${megabytes(MAX_ATTACHMENT_BYTES)} MB, the most a page attachment can be. Add large files to the library instead.`,
+                `"${name}" is larger than ${formatBytes(MAX_ATTACHMENT_BYTES)}, the most a page attachment can be. Add large files to the library instead.`,
               ),
             );
             return;

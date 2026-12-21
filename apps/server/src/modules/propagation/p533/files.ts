@@ -11,9 +11,10 @@
  *   <data directory>/propagation/p533/iturhfprop.wasm   preferred
  *   <app>/engines/p533/engine/iturhfprop.wasm           where the build script puts it
  */
-import { createHash } from "node:crypto";
+
 import fs from "node:fs";
 import path from "node:path";
+import { sha256Hex } from "../../../core/ids.ts";
 import { appRoot } from "../../../core/paths.ts";
 import { EngineUnavailable } from "../engine.ts";
 import builtIn from "./manifest.json" with { type: "json" };
@@ -86,8 +87,6 @@ export function mapsManifest(overridePath: string | null): MapsManifest {
   }
 }
 
-export const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-
 export function enginePaths(dataDir: string): string[] {
   return [
     path.join(dataDir, "propagation/p533", P533_MANIFEST.wasm.file),
@@ -115,7 +114,7 @@ export function loadEngine(dataDir: string): { file: string; bytes: Uint8Array }
   const found = findEngine(dataDir);
   if (!found) throw new EngineUnavailable(`The P.533 engine is not built on this computer. ${BUILD_HINT}`);
   const bytes = new Uint8Array(fs.readFileSync(found.file));
-  if (sha256(bytes) !== P533_MANIFEST.wasm.sha256) {
+  if (sha256Hex(bytes) !== P533_MANIFEST.wasm.sha256) {
     throw new EngineUnavailable(
       `The P.533 engine at ${found.file} is not the file Outpost expects (its checksum differs), so it is not used. Build it again with node scripts/build-p533-engine.mjs.`,
     );
@@ -156,7 +155,7 @@ export class MapsBundle {
     } finally {
       fs.closeSync(fd);
     }
-    if (sha256(bytes) !== entry.sha256) {
+    if (sha256Hex(bytes) !== entry.sha256) {
       throw new EngineUnavailable(`${name} in the P.533 maps does not match its checksum, so it is not used. Download the maps again.`);
     }
     // A month's map is 11 MB; two months are kept, and the small tables always.

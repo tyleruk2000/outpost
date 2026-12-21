@@ -13,6 +13,7 @@
  * so only Outpost's own pages can cause it (`core/guard.ts`). Nothing else in this
  * module contacts anybody. See `sources.ts` and `fetch.ts`.
  */
+
 import {
   MAX_REPEATER_FILE_BYTES,
   REPEATER_BAND_IDS,
@@ -24,25 +25,17 @@ import {
   type RepeaterBand,
   type RepeaterMode,
 } from "@outpost/shared";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
 import { createHttpClient, USER_AGENT } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
+import { goneSignal } from "../../core/request-gone.ts";
 import { createRepeaterFetchClient } from "./fetch.ts";
 import { createRepeatersService, type ImportOptions, type RepeatersService, type RepeaterUpload } from "./service.ts";
 import { loadRepeaterSources } from "./sources.ts";
-
-/** Fires when the browser that asked has gone away, so the request to the publisher is dropped too. */
-function goneSignal(reply: FastifyReply): AbortSignal {
-  const controller = new AbortController();
-  reply.raw.once("close", () => {
-    if (!reply.raw.writableFinished) controller.abort();
-  });
-  return controller.signal;
-}
 
 declare module "../../core/context.ts" {
   interface Services {

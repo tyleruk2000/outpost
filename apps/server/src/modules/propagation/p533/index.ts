@@ -13,22 +13,24 @@
  * is an ordinary prediction with those antennas, so it is kept and found again like any
  * other; the person's own prediction is not touched.
  */
+
 import fs from "node:fs";
 import { ANTENNA_PRESETS, noiseSetting, type PredictionRequest, type SecondModelComparison, type SecondModelStatus } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../../core/context.ts";
 import { AppError, badRequest, conflict } from "../../../core/errors.ts";
+import { sha256Hex } from "../../../core/ids.ts";
 import { toJobDto } from "../../../core/jobs.ts";
 import type { DownloadRow, Installer } from "../../downloads/types.ts";
 import { EngineUnavailable } from "../engine.ts";
 import { EngineRefused } from "../host.ts";
 import type { PropagationService } from "../service.ts";
 import { checked } from "../shapes.ts";
-import { registerEngineBuild } from "./build.ts";
+import { megabytes, registerEngineBuild } from "./build.ts";
 import { buildComparison, comparedFrequencies, comparisonKeyBody } from "./compare.ts";
 import type { P533EngineOptions } from "./engine.ts";
-import { BUILD_HINT, findEngine, mapsManifest, P533_MANIFEST, sha256 } from "./files.ts";
+import { BUILD_HINT, findEngine, mapsManifest, P533_MANIFEST } from "./files.ts";
 import { createP533Host, type P533Host } from "./host.ts";
 import { NOISE_NAMES } from "./input.ts";
 import {
@@ -42,7 +44,6 @@ import {
 } from "./maps.ts";
 
 const ISOTROPIC = ANTENNA_PRESETS.find((preset) => preset.id === "isotropic")!.spec;
-const megabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`;
 
 export interface SecondModel {
   status(): SecondModelStatus;
@@ -83,7 +84,7 @@ export function registerSecondModel(app: FastifyInstance, ctx: AppContext, servi
     }
     const at = `${found.file} ${stat.size} ${stat.mtimeMs}`;
     if (!engineChecks.has(at)) {
-      const ok = sha256(new Uint8Array(fs.readFileSync(found.file))) === P533_MANIFEST.wasm.sha256;
+      const ok = sha256Hex(new Uint8Array(fs.readFileSync(found.file))) === P533_MANIFEST.wasm.sha256;
       engineChecks.set(
         at,
         ok

@@ -18,10 +18,11 @@
  * and named, never run. Nothing here reaches the network; this file is also read by the
  * propagation worker.
  */
-import { createHash } from "node:crypto";
+
 import fs from "node:fs";
 import path from "node:path";
 import { writeOwnFileSync } from "../../../core/fs-safe.ts";
+import { sha256Hex } from "../../../core/ids.ts";
 import { appRoot } from "../../../core/paths.ts";
 import { EngineUnavailable } from "../engine.ts";
 
@@ -80,8 +81,6 @@ export const OLD_APP_COPY = path.join(appRoot, "engines/voacap/data/itshfbc");
 export const workingCopyDir = (dataDir: string) => path.join(dataDir, "propagation/voacap-coefficients");
 const INFO = "installed.json";
 
-const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-
 /**
  * The list of files: Outpost's own, or for testing one named by
  * OUTPOST_VOACAP_DATA_MANIFEST (a JSON file of the same shape), so that the download can be
@@ -138,7 +137,7 @@ export function readCoefficients(dir: string, manifest: CoefficientsManifest): A
           : `VOACAP's data on this computer is not complete: ${entry.path} is missing (expected at ${file}), so nothing is predicted from it.`,
       );
     }
-    if (bytes.length !== entry.bytes || sha256(bytes) !== entry.sha256) {
+    if (bytes.length !== entry.bytes || sha256Hex(bytes) !== entry.sha256) {
       throw new EngineDataMissing(
         `VOACAP's data on this computer is damaged: ${entry.path} does not match its checksum, so nothing is predicted from it.`,
       );
@@ -150,12 +149,12 @@ export function readCoefficients(dir: string, manifest: CoefficientsManifest): A
 
 /** The files of a downloaded bundle, each checked. */
 export function splitBundle(bundle: Uint8Array, manifest: CoefficientsManifest): Map<string, Uint8Array> {
-  if (bundle.length !== manifest.bytes || sha256(bundle) !== manifest.sha256)
+  if (bundle.length !== manifest.bytes || sha256Hex(bundle) !== manifest.sha256)
     throw new EngineUnavailable("The downloaded VOACAP data is not the set Outpost expects, so it was not used.");
   const files = new Map<string, Uint8Array>();
   for (const entry of manifest.files) {
     const bytes = bundle.subarray(entry.offset, entry.offset + entry.bytes);
-    if (bytes.length !== entry.bytes || sha256(bytes) !== entry.sha256)
+    if (bytes.length !== entry.bytes || sha256Hex(bytes) !== entry.sha256)
       throw new EngineUnavailable(`${entry.path} in the downloaded VOACAP data does not match its checksum, so it was not used.`);
     files.set(entry.path, bytes);
   }
@@ -178,7 +177,7 @@ export function writeWorkingCopy(
   fs.rmSync(partial, { recursive: true, force: true });
   for (const entry of manifest.files) {
     const bytes = read(entry);
-    if (bytes.length !== entry.bytes || sha256(bytes) !== entry.sha256)
+    if (bytes.length !== entry.bytes || sha256Hex(bytes) !== entry.sha256)
       throw new EngineUnavailable(`${entry.path} does not match its checksum, so the VOACAP data was not installed.`);
     fs.mkdirSync(path.dirname(path.join(partial, entry.path)), { recursive: true });
     fs.writeFileSync(path.join(partial, entry.path), bytes);

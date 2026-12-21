@@ -1,8 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
-import { haversineMeters, type MarkerDto, type TrackDto, type TrackImportResponse, type TrackWithGeometryDto } from "@outpost/shared";
+import {
+  escapeXml,
+  haversineMeters,
+  type MarkerDto,
+  type TrackDto,
+  type TrackImportResponse,
+  type TrackWithGeometryDto,
+} from "@outpost/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildGpx, escapeXml, parseGpx, splitCollection, trackStats } from "../src/modules/maps/gpx.ts";
+import { buildGpx, parseGpx, splitCollection, trackStats } from "../src/modules/maps/gpx.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 import { threadMs } from "./thread-time.ts";
 

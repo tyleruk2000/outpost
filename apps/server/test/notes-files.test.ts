@@ -234,7 +234,8 @@ describe("attachments", () => {
     const tooBig = await upload("bigger.png", Buffer.concat([atLimit, Buffer.from([0])]));
     expect(tooBig.status).toBe(413);
     expect(tooBig.body.error.code).toBe("too_large");
-    expect(tooBig.body.error.message).toMatch(/larger than 50 MB/);
+    // The size as every screen writes sizes (a million bytes to the megabyte): the limit is 50 × 1024 × 1024 bytes.
+    expect(tooBig.body.error.message).toMatch(/larger than 52\.4 MB, the most a page attachment can be/);
     expect(storedFiles()).toHaveLength(1);
   });
 

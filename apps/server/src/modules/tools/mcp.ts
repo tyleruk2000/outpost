@@ -25,11 +25,13 @@
  *    `text/plain` without asking first, never `application/json`.
  *  - A small allowance of requests per address, worked out from timestamps.
  */
+
 import net from "node:net";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { limitKey } from "../../core/address-key.ts";
 import type { AppContext } from "../../core/context.ts";
 import { AppError } from "../../core/errors.ts";
+import { goneSignal } from "../../core/request-gone.ts";
 import { VERSION } from "../../core/version.ts";
 import type { ToolsService } from "./index.ts";
 
@@ -347,7 +349,7 @@ export async function registerMcp(app: FastifyInstance, ctx: AppContext, tools: 
     const meta = isObject(params._meta) ? params._meta : null;
     const headerVersion = header(request, "mcp-protocol-version");
 
-    const signal = AbortSignal.any([ctx.stopping, closed(reply)]);
+    const signal = AbortSignal.any([ctx.stopping, goneSignal(reply)]);
     const done = (result: Record<string, unknown> | RpcError, extra: Record<string, unknown> = {}) =>
       result instanceof RpcError
         ? sendError(reply, result)
@@ -453,13 +455,4 @@ export async function registerMcp(app: FastifyInstance, ctx: AppContext, tools: 
           .send(JSON.stringify({ jsonrpc: "2.0", error: { code: INVALID_REQUEST, message: "Only POST is answered here." } })),
     });
   });
-}
-
-/** Fires when the client goes before the answer is sent. */
-function closed(reply: FastifyReply): AbortSignal {
-  const controller = new AbortController();
-  reply.raw.once("close", () => {
-    if (!reply.raw.writableFinished) controller.abort();
-  });
-  return controller.signal;
 }

@@ -138,3 +138,4 @@ export * from "./weather-zambretti.ts";
 export * from "./webp-lossless.ts";
 export * from "./webpages.ts";
 export * from "./wmm.ts";
+export * from "./xml.ts";

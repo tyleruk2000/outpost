@@ -5,24 +5,17 @@
  * Searching and previewing are `POST`: each makes Outpost ask a server on the internet,
  * and only a request from Outpost's own pages may cause that (see `core/guard.ts`).
  */
-import type { FastifyInstance, FastifyReply } from "fastify";
+
+import type { FastifyInstance } from "fastify";
 import { PROJECT_CLIENT_NAME } from "../../../core/client-name.ts";
 import type { AppContext } from "../../../core/context.ts";
 import type { HttpClient } from "../../../core/http.ts";
+import { goneSignal } from "../../../core/request-gone.ts";
 import type { AnnotationsService } from "../annotations.ts";
 import type { ElevationSampler } from "../elevation.ts";
 import { createOverpassClient } from "./overpass.ts";
 import { createRouteFinder, type RouteFinderService, routeAddSchema, routePreviewSchema, routeSearchSchema } from "./service.ts";
 import { loadRouteSources } from "./sources.ts";
-
-/** Fires when the browser that asked has gone away, so the question to the source is dropped too. */
-function goneSignal(reply: FastifyReply): AbortSignal {
-  const controller = new AbortController();
-  reply.raw.once("close", () => {
-    if (!reply.raw.writableFinished) controller.abort();
-  });
-  return controller.signal;
-}
 
 export function registerRouteFinder(
   app: FastifyInstance,

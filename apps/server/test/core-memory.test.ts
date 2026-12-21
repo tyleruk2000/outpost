@@ -217,7 +217,7 @@ describe("heavy jobs when memory is low", () => {
     expect(queue.get(light.id)?.state).toBe("running");
     expect(queue.get(b.id)).toMatchObject({ state: "queued" });
     expect(queue.get(b.id)?.progressMessage).toBe(
-      "Waiting for memory: “Reading France” is running, and only 300 MB is free. This starts when one of them ends or more is free.",
+      "Waiting for memory: “Reading France” is running, and only 315 MB is free. This starts when one of them ends or more is free.",
     );
     const waiting = queue.detail(b.id).waiting;
     expect(waiting.reason).toBe("memory");
@@ -334,7 +334,7 @@ describe("heavy jobs when memory is low", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(queue.get(a.id)?.state).toBe("queued");
     expect(queue.get(a.id)?.progressMessage).toBe(
-      "Waiting for memory: “Kent: walking and cycling” is running, and only 300 MB is free. This starts when one of them ends or more is free.",
+      "Waiting for memory: “Kent: walking and cycling” is running, and only 315 MB is free. This starts when one of them ends or more is free.",
     );
     expect(queue.detail(a.id).waiting.running.map((job) => job.title)).toEqual(["Kent: walking and cycling"]);
     expect(queue.outsideHeavy().map((job) => job.id)).toEqual(["streets1"]);

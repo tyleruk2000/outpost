@@ -3,9 +3,9 @@
  * both ways. The Garmin names asserted here are the ones found in GPSBabel's table of
  * them (see `src/modules/maps/waypoint-symbols.ts` for the source and the date).
  */
-import { MARKER_ICONS, type MarkerDto, type MarkerIcon, type TrackImportResponse } from "@outpost/shared";
+import { escapeXml, MARKER_ICONS, type MarkerDto, type MarkerIcon, type TrackImportResponse } from "@outpost/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { escapeXml, parseGpx } from "../src/modules/maps/gpx.ts";
+import { parseGpx } from "../src/modules/maps/gpx.ts";
 import { iconForSymbol, KNOWN_SYMBOLS, SYMBOL_FOR_ICON, symbolForPlace } from "../src/modules/maps/waypoint-symbols.ts";
 import { createTestApp, type TestApp } from "./helpers.ts";
 

@@ -87,7 +87,8 @@ export function buildManifest(overridePath: string | null): BuildManifest {
 }
 
 const platformKey = () => `${process.platform}-${process.arch}`;
-const megabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`;
+/** A size in whole megabytes (of a million bytes) for a sentence about the engine: "38 MB". */
+export const megabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`;
 
 /** Outpost's own two parts of the build: the recipe and the glue. */
 const recipe = () => ({ script: path.join(appRoot, "engines/p533/build/compile.sh"), glue: path.join(appRoot, "engines/p533/glue") });

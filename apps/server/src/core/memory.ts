@@ -190,9 +190,6 @@ export function lowMemoryBytes(reading: MemoryReading): number {
  */
 export const memorySource = { read: (): MemoryReading => readMemory() };
 
-/** Megabytes, rounded, for a sentence. */
-export const megabytes = (bytes: number) => `${Math.max(0, Math.round(bytes / MiB)).toLocaleString("en")} MB`;
-
 /**
  * Bytes that several readers share: each takes what it will hold before it starts and
  * gives it back when it ends, and one that would go past the budget waits its turn, in

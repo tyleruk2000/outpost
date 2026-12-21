@@ -9,7 +9,7 @@
  * Work runs inside the server process, one named queue per kind of work, each with its
  * own concurrency limit so that, say, three downloads do not starve text extraction.
  */
-import type { JobDetail, JobEventKind, JobRef, JobWaiting } from "@outpost/shared";
+import { formatBytes, type JobDetail, type JobEventKind, type JobRef, type JobWaiting } from "@outpost/shared";
 import { and, asc, eq, gt, inArray, isNotNull, lt, lte, ne, notInArray, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import type { Db } from "../db/client.ts";
@@ -18,7 +18,7 @@ import { AppError, classifyNetworkError, messageOf, networkSentence } from "./er
 import type { EventBus } from "./events.ts";
 import { newId } from "./ids.ts";
 import type { RequestOrigin } from "./local.ts";
-import { HEAVY_JOB_TYPES, lowMemoryBytes, MEMORY_RECHECK_MS, type MemoryReading, megabytes, memorySource } from "./memory.ts";
+import { HEAVY_JOB_TYPES, lowMemoryBytes, MEMORY_RECHECK_MS, type MemoryReading, memorySource } from "./memory.ts";
 
 /** How a queued job waiting for memory begins its message; the message is cleared when it starts. */
 export const MEMORY_WAIT_PREFIX = "Waiting for memory: ";
@@ -832,7 +832,7 @@ export class JobQueue {
     if (reading.free >= this.memory.low(reading)) return false;
     const first = `“${heavy[0]!.title}”`;
     const what = heavy.length === 1 ? `${first} is running` : `${first} and ${heavy.length - 1} more are running`;
-    const words = `${MEMORY_WAIT_PREFIX}${what}, and only ${megabytes(reading.free)} is free. This starts when one of them ends or more is free.`;
+    const words = `${MEMORY_WAIT_PREFIX}${what}, and only ${formatBytes(Math.max(0, reading.free))} is free. This starts when one of them ends or more is free.`;
     this.memoryWaits.set(job.id, words);
     if (!this.memoryWaitSince.has(job.id)) {
       this.memoryWaitSince.set(job.id, now);

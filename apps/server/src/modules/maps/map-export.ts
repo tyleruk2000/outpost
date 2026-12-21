@@ -9,9 +9,9 @@
  * polygon it was, its rings gathered by `outlineAreas`: in GPX it stays a closed line,
  * since GPX has no areas.
  */
-import { MARKER_COLOR_HEX, type MarkerColor, outlineAreas } from "@outpost/shared";
+import { escapeXml, MARKER_COLOR_HEX, type MarkerColor, outlineAreas } from "@outpost/shared";
 import type { Position } from "geojson";
-import { decimal, escapeXml, type GpxDocument, type GpxWaypoint } from "./gpx.ts";
+import { decimal, type GpxDocument, type GpxWaypoint } from "./gpx.ts";
 
 export interface ExportRoute {
   name: string;

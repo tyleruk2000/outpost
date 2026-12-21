@@ -7,11 +7,12 @@
  * and only a request from Outpost's own pages may cause that (`core/guard.ts`). Nothing is
  * fetched otherwise.
  */
+
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { HISTORICAL_RECORD_TYPES, haversineMeters, REFERENCE_IMPORT_FORMATS, REFERENCE_LAYERS } from "@outpost/shared";
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { contentDisposition } from "../../core/content-disposition.ts";
 import type { AppContext } from "../../core/context.ts";
@@ -19,6 +20,7 @@ import { AppError, badRequest, conflict, notFound } from "../../core/errors.ts";
 import { pathExists, placeWithoutReplacing, safeFileName } from "../../core/fs-safe.ts";
 import { createHttpClient } from "../../core/http.ts";
 import { registerMultipart } from "../../core/multipart.ts";
+import { goneSignal } from "../../core/request-gone.ts";
 import { TEMPLATES } from "./adapters/imports.ts";
 import { PROVIDERS } from "./providers.ts";
 import { createQueryFetcher, QUERY_FETCHER } from "./query-fetcher.ts";
@@ -211,7 +213,7 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
 
   app.get("/api/reference/catalogue", async () => service.catalogue());
 
-  app.post("/api/reference/estimate", async (request, reply) => service.estimate(estimateSchema.parse(request.body), gone(reply)));
+  app.post("/api/reference/estimate", async (request, reply) => service.estimate(estimateSchema.parse(request.body), goneSignal(reply)));
 
   app.post("/api/reference/downloads", async (request) => {
     const started = await service.start(startSchema.parse(request.body));
@@ -229,7 +231,7 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
   });
 
   /** Reads Geofabrik's list of regions, on a press: one file of about 500 kB. */
-  app.post("/api/reference/regions", async (_request, reply) => service.refreshRegions(gone(reply)));
+  app.post("/api/reference/regions", async (_request, reply) => service.refreshRegions(goneSignal(reply)));
 
   const removeQuery = z.object({ deleteFiles: z.string().max(10).optional() });
   app.delete<{ Params: { id: string } }>("/api/reference/packs/:id", async (request) => {
@@ -435,13 +437,4 @@ export async function registerLayers(app: FastifyInstance, ctx: AppContext): Pro
       .parse(request.query);
     return service.population.sum(query.lat, query.lon, query.radiusKm);
   });
-}
-
-/** Fires when the browser that asked has gone away, so the question to the source is dropped too. */
-function gone(reply: FastifyReply): AbortSignal {
-  const controller = new AbortController();
-  reply.raw.once("close", () => {
-    if (!reply.raw.writableFinished) controller.abort();
-  });
-  return controller.signal;
 }

@@ -12,9 +12,10 @@
  * (`scripts/build-app.mjs` copies what is shipped). The engine sees the two sets as one
  * folder, as VOACAP's own `itshfbc` tree.
  */
-import { createHash } from "node:crypto";
+
 import fs from "node:fs";
 import path from "node:path";
+import { sha256Hex } from "../../../core/ids.ts";
 import { appRoot } from "../../../core/paths.ts";
 import { EngineUnavailable } from "../engine.ts";
 import { type CoefficientsManifest, coefficientsManifest, readCoefficients, workingCopyDir } from "./coefficients.ts";
@@ -62,8 +63,6 @@ export function voacapPaths(dataDir: string, options: { coefficientsDir?: string
   };
 }
 
-const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
-
 function readJson<T>(file: string, what: string): T {
   let text: string;
   try {
@@ -98,7 +97,7 @@ export function loadEngineFile(paths: VoacapPaths): LoadedEngineFile {
       `The propagation engine is missing (${file}). The HF propagation engine was not installed with this copy of Outpost.`,
     );
   }
-  if (sha256(wasm) !== manifest.wasm.sha256) {
+  if (sha256Hex(wasm) !== manifest.wasm.sha256) {
     throw new EngineUnavailable(
       `The propagation engine file is not the one this copy of Outpost was built with (${file}: its checksum does not match). Reinstall Outpost to put it back.`,
     );
@@ -136,7 +135,7 @@ export function loadDataset(paths: VoacapPaths): LoadedDataset {
           `A propagation data file is missing: ${entry.path} (${group.title.toLowerCase()}), expected at ${file}. Reinstall Outpost to put it back.`,
         );
       }
-      if (sha256(content) !== entry.sha256) {
+      if (sha256Hex(content) !== entry.sha256) {
         throw new EngineUnavailable(
           `A propagation data file is damaged: ${entry.path} (${group.title.toLowerCase()}) does not match its checksum. Predictions are refused rather than made from it; reinstall Outpost to put it back.`,
         );
