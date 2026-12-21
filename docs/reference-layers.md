@@ -257,9 +257,18 @@ found once Geofabrik's list of regions has been read, which the first **Check si
 3. Say what happens to the source file, then **Download**. Each region is its own set.
 
 Sizes run from Cumbria's 46 MB to England's 1.72 GB and the United States' 12.3 GB. The
-file is deleted once read or kept, as you choose on the source file's line. A state the
-size of Ohio takes about a minute and 650 MB of memory to read on a Mac; it has not yet
-been timed on a Raspberry Pi. Germany's whole-country
+file is deleted once read or kept, as you choose on the source file's line.
+
+Reading takes a bounded amount of memory whatever the size of the file and however many
+kinds are ticked. What matches is set aside on disk as it is found (in the temporary
+folder of the disk Outpost runs from: about 230 MB for the United Kingdom with every
+kind ticked, gone when the read ends), and the positions of paths and routes are then
+read in rounds of at most 256 MB each. Where a container's memory limit leaves less than
+that, the rounds are smaller and there are more of them: the read takes longer, and does
+not stop. The United Kingdom (2.29 GB) with every kind ticked took 3 minutes 10 seconds
+and 430 MB of memory in all on a Mac; it has not yet been timed on a Raspberry Pi. (Until
+December 2026 the same read held everything that matched in memory, 2.3 GB, and stopped
+Outpost in a container limited to 1 GB.) Germany's whole-country
 file is on another host, which Outpost does not follow: choose its Länder.
 
 ### A second source for the United States (not built)
