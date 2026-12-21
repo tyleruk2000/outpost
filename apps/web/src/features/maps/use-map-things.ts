@@ -14,7 +14,6 @@ import type { HeardTools } from "@/features/heard/card";
 import { useHeardOnMap } from "@/features/heard/use-heard-on-map";
 import { useRangeOnMap } from "@/features/heard/use-range-on-map";
 import type { useHome } from "@/features/households/home";
-import { useHouseholdsOnMap } from "@/features/households/map";
 import { useReferenceLayers } from "@/features/layers/use-reference-layers";
 import { useMeshOnMap } from "@/features/mesh/map";
 import { type SightStart, useRepeatersOnMap } from "@/features/repeaters/map/use-repeaters-on-map";
@@ -185,11 +184,10 @@ export function useMapThings({
   const satellitesLayer = useSatellitesOnMap({ engine });
   // /maps?satellite=<NORAD number>, from "Show on the map" on Radio → Satellites.
   useAddressSatellite({ location, focusSatellite: satellitesLayer.focus });
+  // Every household's home is drawn, labelled with its name (features/households/map-overlay.ts).
   useOverlayStage(MAP_OVERLAYS, "after-links", overlayContext, onMap);
   // APRS, aircraft and ships (features/heard), and the one card for anything heard, with the map's tools from there.
   // "Near home" is the current household's home: its saved place, or where a portable household was last said to be.
-  // Every household's home is drawn, labelled with its name (features/households/map.ts).
-  useHouseholdsOnMap({ engine });
   const homeMarker = useMemo(
     () => (directionsHome ? { lat: directionsHome.lat, lon: directionsHome.lon, name: homeLabel(directionsHome, Date.now()) } : null),
     [directionsHome],
