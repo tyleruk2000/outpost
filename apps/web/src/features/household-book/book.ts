@@ -23,7 +23,6 @@ import {
   bookChanges,
   bookPlanIds,
   bookSectionLabel,
-  categoryLabel,
   compassPoint,
   daysWords,
   EMERGENCY_NUMBERS,
@@ -103,8 +102,7 @@ import {
 import { BLEACH_STEPS, METHODS, PLANNING_FIGURES, WATER_SOURCES } from "@/features/tools/water/guidance";
 import { purificationBlocks } from "@/features/tools/water/purification-sheet";
 import { formatLongDate } from "@/lib/utils";
-import type { LastingRow } from "./book-figures";
-import { lastingDrawing, powerCutTimeline, safeWaterFlow, waterNeedsDrawing } from "./book-figures";
+import { powerCutTimeline, safeWaterFlow, waterNeedsDrawing } from "./book-figures";
 import { radioPlansContent } from "./book-radio";
 import { CDC_HYGIENE, FIRST_AID_PAGES, FIRST_AID_POINTERS, KIT_FROM_PAGES, NHS_CREDIT, NHS_READ, RECOVERY_POSITION } from "./first-aid";
 import { journeyFigure, journeyMapMostHeight } from "./journey-map";
@@ -135,6 +133,7 @@ import { fridgeSheets } from "./sections/fridge-sheets";
 import { keepingInTouch } from "./sections/keeping-in-touch";
 import { people } from "./sections/people";
 import { places } from "./sections/places";
+import { supplies } from "./sections/supplies";
 import { CDC_SAFE_WATER, FM_21_76 } from "./water-words";
 
 // The names other files know this one by, now kept beside the sections.
@@ -160,57 +159,6 @@ export function emergencyNumberFor(answers: BookAnswers, country: string | null,
 }
 
 // ── Sections ────────────────────────────────────────────────────────────────
-
-function supplies(c: Context): Section {
-  const items = c.supplies?.items ?? [];
-  const content: Content[] = [];
-  if (c.outlook)
-    content.push(
-      callout(
-        "know",
-        "How long it lasts",
-        para(
-          `Food for ${daysWords(c.outlook.food.days)}, water for ${daysWords(c.outlook.water.days)}, for the household as set in Supplies. Planning figures, not dietary advice.`,
-          0,
-        ),
-        { keep: true },
-      ),
-    );
-  if (c.outlook && items.length > 0) {
-    const outlook = c.outlook;
-    const rows: LastingRow[] = [
-      { label: "Food", days: outlook.food.days, why: "no one to feed, or no food counted" },
-      { label: "Water to drink", days: outlook.water.daysDrinking, why: "no water counted" },
-      { label: "Water for all uses", days: outlook.water.daysAllUses, why: "no water counted" },
-      ...(outlook.petFood ? [{ label: "Pet food", days: outlook.petFood.days, why: "no pet food counted" }] : []),
-    ];
-    content.push(
-      figure(lastingDrawing(c.measure, rows, outlook.daysWanted).svg, {
-        title: "How long it lasts, against the days we want",
-        width: c.measure,
-        caption:
-          "As Supplies works it out from what is entered there, eaten and drunk in date order; what passes its use-by first is not counted.",
-      }),
-    );
-  }
-  if (items.length === 0) content.push(para("Nothing is kept in Supplies yet."));
-  else
-    content.push(
-      dataTable(
-        ["What", "How much", "Where", "Date"],
-        [...items]
-          .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
-          .map((item) => [
-            `**${item.name}** (${categoryLabel(item.category)})`,
-            `${item.quantity} ${item.unit}`.trim(),
-            item.location,
-            item.date ?? "",
-          ]),
-      ),
-    );
-  c.summary.supplies = items.map((item) => item.name);
-  return { subtitle: "What is kept, where and until when.", content };
-}
 
 /** A6, in points: 105 by 148 mm. */
 const A6 = { width: (105 / 25.4) * 72, height: (148 / 25.4) * 72 };
