@@ -5,7 +5,7 @@
  * Nothing the server says about a key is taken on trust except its bytes. The name,
  * the fingerprint, whether it has expired: all of that is worked out here from the key.
  */
-import type { StoredKeyResponse, StoredKeysResponse, StoredPrivateKeyResponse } from "@outpost/shared";
+import type { SaveKeyBody, SavePrivateKeyBody, StoredKeyResponse, StoredKeysResponse, StoredPrivateKeyResponse } from "@outpost/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useSyncExternalStore } from "react";
 import { api } from "@/lib/api";
@@ -108,10 +108,10 @@ export const useUnlocked = (): ReadonlyMap<string, number> => useSyncExternalSto
 // ── Changing the shelf ──
 
 export async function putPublicKey(publicKey: string, mine: boolean): Promise<void> {
-  await api.put<StoredKeyResponse>("/api/encryption/keys", { publicKey, mine });
+  await api.put<StoredKeyResponse>("/api/encryption/keys", { publicKey, mine } satisfies SaveKeyBody);
 }
 export async function putPrivateKeyOnOutpost(fingerprint: string, privateKey: string): Promise<void> {
-  await api.put<StoredKeyResponse>(`/api/encryption/keys/${fingerprint}/private`, { privateKey });
+  await api.put<StoredKeyResponse>(`/api/encryption/keys/${fingerprint}/private`, { privateKey } satisfies SavePrivateKeyBody);
 }
 export async function removePrivateKeyFromOutpost(fingerprint: string): Promise<void> {
   await api.delete<StoredKeyResponse>(`/api/encryption/keys/${fingerprint}/private`);
