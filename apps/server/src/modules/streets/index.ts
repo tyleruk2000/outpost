@@ -27,9 +27,9 @@ import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import type { Parsed } from "../../core/contract.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
+import { countryOf } from "../../core/geo/countries.ts";
 import { goneSignal } from "../../core/request-gone.ts";
 import { markers } from "../../db/schema.ts";
-import { countryOf } from "../layers/countries.ts";
 import { OSM_CREDIT } from "../maps/route-finder/sources.ts";
 import { countryLookup, roadCredit } from "../roads/plan.ts";
 import {

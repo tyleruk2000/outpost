@@ -27,6 +27,7 @@ import {
 } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, notFound } from "../../core/errors.ts";
+import { COUNTRIES, countryOf } from "../../core/geo/countries.ts";
 import type { HttpClient } from "../../core/http.ts";
 import { newId } from "../../core/ids.ts";
 import { PermanentJobError } from "../../core/jobs.ts";
@@ -45,7 +46,6 @@ import { createOurAirportsAdapter } from "./adapters/ourairports.ts";
 import { createOverpassAdapter } from "./adapters/overpass.ts";
 import { createWikidataAdapter } from "./adapters/wikidata.ts";
 import { createWorldPopAdapter } from "./adapters/worldpop.ts";
-import { COUNTRIES, countryOf } from "./countries.ts";
 import { kindLabel } from "./kinds.ts";
 import { createPopulationService, type PopulationMeta, type PopulationService } from "./population.ts";
 import { LINKED, PROVIDERS } from "./providers.ts";

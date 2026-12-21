@@ -11,8 +11,8 @@
  */
 import type { Bbox } from "@outpost/shared";
 import type { AppContext } from "../../core/context.ts";
+import { countryOf } from "../../core/geo/countries.ts";
 import { blobs, readHeader } from "../layers/adapters/pbf.ts";
-import { countryOf } from "../layers/countries.ts";
 import type { TerrainArchive } from "./heights-convert.ts";
 import { cellsFor, HGT_BYTES, type HgtCell } from "./hgt.ts";
 

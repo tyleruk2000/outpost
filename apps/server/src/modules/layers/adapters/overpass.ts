@@ -13,10 +13,10 @@ import type { Bbox, ReferenceEstimateItem, ReferenceEstimateRequest } from "@out
 import { PROJECT_CLIENT_NAME } from "../../../core/client-name.ts";
 import { AppError } from "../../../core/errors.ts";
 import { assertMayOpen } from "../../../core/fs-safe.ts";
+import { countryOf } from "../../../core/geo/countries.ts";
 import type { HttpClient } from "../../../core/http.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
 import { loadRouteSources, type RouteSource } from "../../maps/route-finder/sources.ts";
-import { countryOf } from "../countries.ts";
 import { PROVIDERS } from "../providers.ts";
 import { QUERY_FETCHER, type QuerySpec } from "../query-fetcher.ts";
 import type { AdapterDeps, ReferenceAdapter } from "../types.ts";

@@ -10,7 +10,7 @@
  * give another country, is covered by the file that has its roads.
  */
 import type { RoadCoverageCountry, RoadCoverageResponse, RoadMissingCountry, RoadNetworkBuilding, RoadNetworkDto } from "@outpost/shared";
-import { countryOf } from "../layers/countries.ts";
+import { countryOf } from "../../core/geo/countries.ts";
 import { countryOfPoint, inNorthernIreland } from "./countries.ts";
 import { meters } from "./graph.ts";
 import { countryByFiles, type ReachCells, reachWithin } from "./reach-cells.ts";

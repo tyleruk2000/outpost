@@ -4,8 +4,8 @@
  * places people are told to go when telephones fail or in an emergency; each canton's
  * page about them is kept with the point.
  */
+import { countryOf } from "../../../core/geo/countries.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
-import { countryOf } from "../countries.ts";
 import { PROVIDERS } from "../providers.ts";
 import type { AdapterDeps, ReferenceAdapter } from "../types.ts";
 import { readGeoJsonFile, textProp } from "./geojson.ts";

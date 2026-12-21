@@ -20,9 +20,9 @@ import fs from "node:fs";
 import path from "node:path";
 import type { ReferenceRegionDto, ReferenceRegionsResponse } from "@outpost/shared";
 import type { AppContext } from "../../../core/context.ts";
+import { COUNTRIES } from "../../../core/geo/countries.ts";
 import type { HttpClient } from "../../../core/http.ts";
 import { countryOfPoint } from "../borders.ts";
-import { COUNTRIES } from "../countries.ts";
 import { foldName } from "../store.ts";
 import { fetchText } from "./http.ts";
 

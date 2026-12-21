@@ -5,8 +5,8 @@
  * chosen countries are kept from it.
  */
 import type { ReferenceEstimateItem, ReferenceLayerId } from "@outpost/shared";
+import { boxOfCountries } from "../../../core/geo/countries.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
-import { boxOfCountries } from "../countries.ts";
 import { PROVIDERS } from "../providers.ts";
 import type { AdapterDeps, ReferenceAdapter } from "../types.ts";
 import { readGeoJsonFile, textProp } from "./geojson.ts";

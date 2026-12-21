@@ -57,10 +57,10 @@ import { AppError, badRequest, conflict } from "../../core/errors.ts";
 /** A thing asked for that is not there, said as a whole sentence. */
 const gone = (message: string) => new AppError("not_found", message);
 
+import { COUNTRIES } from "../../core/geo/countries.ts";
 import { newId } from "../../core/ids.ts";
 import { weatherCache, weatherPlaces, weatherReadings } from "../../db/schema.ts";
 import { countryOfPoint } from "../layers/borders.ts";
-import { COUNTRIES } from "../layers/countries.ts";
 
 const countryNameOf = (code: string): string => COUNTRIES.find((entry) => entry.code === code)?.name ?? code;
 

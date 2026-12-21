@@ -5,8 +5,8 @@
  * made; the grid is read into the population service (population.ts).
  */
 import { AppError } from "../../../core/errors.ts";
+import { countryOf } from "../../../core/geo/countries.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
-import { countryOf } from "../countries.ts";
 import type { PopulationMeta, PopulationService } from "../population.ts";
 import { PROVIDERS } from "../providers.ts";
 import type { AdapterDeps, EstimatedItem, ReferenceAdapter } from "../types.ts";

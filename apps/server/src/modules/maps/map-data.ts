@@ -33,6 +33,7 @@ import {
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest } from "../../core/errors.ts";
+import { COUNTRIES, countryOf } from "../../core/geo/countries.ts";
 import type { HttpClient } from "../../core/http.ts";
 import type { JobRow } from "../../core/jobs.ts";
 import type { CollectionRow } from "../collections/service.ts";
@@ -41,7 +42,6 @@ import { resolveGeofabrikFile } from "../layers/adapters/geofabrik-file.ts";
 import { createRegionIndex, GEOFABRIK_BASE, type GeofabrikRegion, nameFromId } from "../layers/adapters/geofabrik-regions.ts";
 import { EXTRACT_LAYERS } from "../layers/adapters/osm-tags.ts";
 import { countryOfPoint } from "../layers/borders.ts";
-import { COUNTRIES, countryOf } from "../layers/countries.ts";
 import { foldName } from "../layers/store.ts";
 import { countryLookup } from "../roads/plan.ts";
 import { DEFAULT_PLACE_LAYERS, isCountryFileDownload } from "./country-files.ts";

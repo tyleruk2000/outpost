@@ -6,8 +6,8 @@
  * from the same repository in the same install (`ourairports-frequencies.ts`).
  */
 import type { Bbox } from "@outpost/shared";
+import { boxOfCountries } from "../../../core/geo/countries.ts";
 import { PermanentJobError } from "../../../core/jobs.ts";
-import { boxOfCountries } from "../countries.ts";
 import { checkDegrees } from "../crs.ts";
 import { PROVIDERS } from "../providers.ts";
 import type { AdapterDeps, ReferenceAdapter } from "../types.ts";
