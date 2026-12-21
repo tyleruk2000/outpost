@@ -42,7 +42,7 @@ import { coverageFeatures } from "../map/layers";
 import type { PlanMapHandle } from "../map/plan-map";
 import { PlaceInput } from "../place-field";
 import { BasisNotice } from "../results";
-import { CellReading } from "./cell-reading";
+import { ReadCell } from "./cell-reading";
 import { CoverageExport } from "./coverage-export";
 import { Legend } from "./coverage-legend";
 import { gridWords } from "./coverage-words";
@@ -586,52 +586,17 @@ export default function CoveragePage() {
             <>
               <Legend result={result} quantity={quantity} utcHour={utcHour} />
               <CoverageExport result={result} quantity={quantity} utcHour={utcHour} />
-              <Section
-                title="Read a cell"
-                description="Press a cell on the map, or give a place, to read every figure the map holds for it."
-              >
-                <form
-                  className="flex flex-wrap items-end gap-2"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const place = parseCoordinates(readText);
-                    if (!place) {
-                      setReadProblem("Give coordinates (52.49, -1.89), a grid reference or a locator (IO92BL).");
-                      return;
-                    }
-                    const index = coverageCellAt(result.grid, place.lat, place.lon);
-                    setSelected(index);
-                    setReadProblem(index === null ? "That place is outside the area that was worked out." : "");
-                  }}
-                >
-                  <Field label="A place" className="min-w-0 flex-1 basis-56">
-                    {(ids) => (
-                      <Input
-                        {...ids}
-                        value={readText}
-                        onChange={(event) => setReadText(event.target.value)}
-                        placeholder="52.49, -1.89"
-                        autoComplete="off"
-                        spellCheck={false}
-                        className="font-mono"
-                      />
-                    )}
-                  </Field>
-                  <Button type="submit">Read this place</Button>
-                </form>
-                {readProblem ? (
-                  <p role="alert" className="mt-2 text-small text-danger">
-                    {readProblem}
-                  </p>
-                ) : null}
-                <div className="mt-4 border-t border-border pt-4">
-                  {selected === null ? (
-                    <p className="text-small text-ink-muted">No cell chosen yet.</p>
-                  ) : (
-                    <CellReading result={result} index={selected} utcHour={utcHour} onPlanner={toPlanner} />
-                  )}
-                </div>
-              </Section>
+              <ReadCell
+                result={result}
+                utcHour={utcHour}
+                selected={selected}
+                setSelected={setSelected}
+                readText={readText}
+                setReadText={setReadText}
+                readProblem={readProblem}
+                setReadProblem={setReadProblem}
+                toPlanner={toPlanner}
+              />
 
               <Section title="What this map rests on">
                 <BasisNotice basis={result.basis} />
