@@ -12,6 +12,7 @@ import {
   type CommsPlan,
   type CommsResolved,
   type FrequencyEntry,
+  type GrabCardSize,
   type GridFormat,
   MEDICAL_CAVEAT,
   type MedicalRecord,
@@ -41,7 +42,7 @@ import {
 } from "@/features/print-kit";
 import { formatShortDate } from "@/lib/utils";
 import { contactLines, levelLabel, stepText } from "./comms-words";
-import { A6_HEIGHT, A6_WIDTH, type GrabCardSize, type GrabHousehold, type GrabPerson, gridLines } from "./grab-cards";
+import { A6_HEIGHT, A6_WIDTH, type GrabHousehold, type GrabPerson, gridLines } from "./grab-cards";
 import { type ContactsNow, medicineLeftWords, reach } from "./medical-words";
 
 const madeWords = (made: Date) => `Made ${formatShortDate(made)} in Outpost`;

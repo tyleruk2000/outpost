@@ -13,13 +13,12 @@
  * Black on white. A number is never broken across lines. What does not fit at the
  * smallest size is said (`overflow`), never silently dropped.
  */
-import { formatDecimal, formatDms, formatOsGridRef, type GridFormat, toMaidenhead } from "@outpost/shared";
+import { formatDecimal, formatDms, formatOsGridRef, type GrabCardSize, type GridFormat, toMaidenhead } from "@outpost/shared";
 import { CARD_HEIGHT, CARD_WIDTH, type CardPaper, Column, cropMarks, dashed, shift } from "@/features/emergency-plans/cards";
 import { PAPERS, PT_PER_MM } from "@/features/maps/print/paper";
 import { INK, MUTED, type Sheet, type SheetItem } from "@/features/maps/print/sheet";
 import { formatShortDate } from "@/lib/utils";
 
-export type GrabCardSize = "wallet" | "a6";
 export const A6_WIDTH = 105 * PT_PER_MM;
 export const A6_HEIGHT = 148 * PT_PER_MM;
 

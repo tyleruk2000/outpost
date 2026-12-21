@@ -5,7 +5,7 @@
  * typed here: the card is what Outpost holds now, so it is up to date whenever it is
  * made again.
  */
-import { GRID_FORMATS, type GridFormat, NO_HOME_PLACE } from "@outpost/shared";
+import { GRID_FORMATS, type GrabCardSize, type GridFormat, NO_HOME_PLACE } from "@outpost/shared";
 import { LockKeyhole } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -21,7 +21,6 @@ import { kitPdfOf, useKitPdf } from "@/features/print-kit/use-kit-pdf";
 import { readStored, writeStored } from "@/lib/device-storage";
 import { formatShortDate } from "@/lib/utils";
 import { GrabCardView } from "./grab-card-view";
-import type { GrabCardSize } from "./grab-cards";
 import { grabHousehold, grabPerson, useHouseholdSources } from "./household-data";
 import { grabCardsDocument, grabOverflow } from "./kit-papers";
 import { libraryQuestion, PaperPreview } from "./paper-pdf";
