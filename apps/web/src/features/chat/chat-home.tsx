@@ -5,7 +5,7 @@
  * ever left in the list. "Ask about this" on a document or a page of notes arrives here
  * with that item named above the box.
  */
-import type { ChatConversationSummary } from "@outpost/shared";
+import type { ChatConversationSummary, DocumentResponse, NoteResponse } from "@outpost/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, PencilLine, Search, Trash2, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -247,8 +247,8 @@ function NewConversation() {
     retry: false,
     queryFn: async () =>
       about?.kind === "note"
-        ? (await api.get<{ note: { title: string } }>(`/api/notes/${about.id}`)).note.title
-        : (await api.get<{ document: { title: string } }>(`/api/documents/${about?.id}`)).document.title,
+        ? (await api.get<NoteResponse>(`/api/notes/${about.id}`)).note.title
+        : (await api.get<DocumentResponse>(`/api/documents/${about?.id}`)).document.title,
   });
   const aboutTitle = item.data ?? carried;
   const status = useChatStatus().data;
