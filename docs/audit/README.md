@@ -339,8 +339,97 @@ Set by the owner for any work under this plan:
 8. Review each change before starting the next ticket.
 9. Document architectural decisions and the debt that remains, in the bead and in this file.
 
-**No refactoring starts until the owner authorises it.** The owner decides which phases (or
-which beads) to start; until then every bead under `outpost-p5g8` stays open and unclaimed.
+**The owner authorised every finding on 19 December 2026**, to be done in the plan's order under
+these rules. What was done is recorded under "Decisions taken and the debt that remains".
+
+## Decisions taken and the debt that remains
+
+The owner authorised every finding on 19 December 2026. This section is rule 9's record: what
+was decided while the work was done, and what is still owed. The bead for each finding holds
+the detail.
+
+### Phases 0 and 1 (finished 21 December 2026)
+
+- **Guards before moves.** Tests now fail on an import cycle between web features or server
+  modules, on an event name that is not in `packages/shared/src/server-events.ts`, on a table
+  with no owner, and on a stored browser key that is not listed.
+- **Dependencies.** The pin policy and each decision are in
+  `docs/development/dependencies.md`. Base images are pinned by digest. Debt: the move off
+  Debian 12 (DP-3) waits for a test on the Pi.
+- **Bundle and start.** The server bundle is ASCII and the build fails otherwise; the
+  compile cache is kept under the data folder. Measured on a Pi 5: memory 241 MB to 190 MB,
+  start time unchanged.
+- **Debt:** `isolate: false` for the web suite (TM-8) needs three shuffled green runs first.
+
+### Phase 2 (finished 21 December 2026)
+
+- **AR-1.** Each module registers what it keeps for a household (`core/personal.ts`); "Erase
+  everything" and removing a household read that registry. The medical sheets, household
+  people and positions tables, and the order of erasing, stay written out by name because
+  independence between modules' erasing was not proved. After a household is removed the same
+  six events go out in another order.
+- **PF-8 and PF-2.** A tab that comes back is sent the events it missed (the server keeps its
+  latest 1,000); the report's smaller option was not taken because the stream is closed while
+  a tab is hidden.
+- **CQ-12.** Sizes in messages count in units of 1,000. The owner then chose (21 December) to
+  round the limits themselves to decimal numbers; that change is its own bead.
+- **TM-11.** The configuration table is generated from the schema and checked. The owner
+  chose (21 December) that a real install ignores the 20 stand-in variables unless one
+  variable allows them; that change is its own bead.
+- **Debt:** the web side of the shared types (CQ-2); 76 end-to-end sleeps, 27 of which need a
+  "settled" attribute on the map and sheets (TM-9); search at 10,000 pages missed its target by
+  7 points and needs the `group` design (PF-3); worker and main heap limits (PF-1, PF-4) wait
+  for memory limits to be on on the Pi.
+
+### Phase 3 (in progress)
+
+- **CQ-1 (part).** Five sections of `MapsPage` moved into hooks of their own beside the page
+  (`useContourLines`, `useMovePlace`, `useMapOverlays`, `useMapDrop`, `useMapGestures`), each
+  called where its section stood so effects keep their order; shared state (the place in hand,
+  the draft, the pin, the menu) stays in the page and is passed in. `useRouteDrawing` was not
+  made because drawing already lives in `draw/use-draw.ts`. Debt: the component is still about
+  1,750 lines against a target of 600; what remains is the JSX return and the cards, panel body
+  and tool lists built above it (to go into the chrome components), the effects that read the
+  address, and the opening and tool-switching callbacks. All 8 dependency-list suppressions
+  are still in the page.
+- **AR-3.** The OpenStreetMap and country code that maps, the reference layers and roads
+  shared (country list and outlines, the `.osm.pbf` reader and tag tables, Geofabrik's region
+  list and dated files, the route sources, the GeoTIFF reader with its decoders, and three
+  small helpers) moved unchanged to `core/geo/`. `test/module-cycles.test.ts` now allows no
+  loop and fails if another module reaches into `layers/adapters` or `maps/route-finder`. The
+  country-file orchestration stays in maps: it reaches roads, layers and streets only through
+  `ctx.services` at run time, and its job, personal key and event are all named `maps.*`.
+  Debt: `core/geo` holds reference-layer knowledge (`osm-tags.ts`, `food-tags.ts`) and a WebP
+  encoder only maps uses.
+- **CQ-9 (part).** `applyMerge` now holds only the order of work (194 lines); each kind's
+  steps are in `merge/apply-{pages,documents,places,tracks,collections}.ts` and take one
+  `MergeRun` (`apply-run.ts`). Every move was verbatim, with the same writes inside the same
+  transactions; `merge.test.ts` and `merge-alongside.test.ts` pass unchanged. The repeaters
+  factory went from 1,605 to 624 lines. Debt: `bringIn` and the `importing` lock it shares
+  with `mergeAll` and `eraseAll` stay in the factory, because moving them needs a shared lock
+  object and so is a rewrite; `undoMerge` is unsplit; the search, downloads, portable, kiwix,
+  documents and notes factories are not started, and the two `register*` functions need a
+  state object designed before their routes can move.
+- **CQ-8.** `PowerPlanPage` 702 to 215 lines, `CoveragePage` 684 to 297, `EncryptedNote` 604
+  to 223, and `book.ts` 2,661 to 349 with one file per section under
+  `household-book/sections/`. Before the first move the book's whole output was pinned by
+  fingerprint for five fixed households (`household-book.test.tsx`, "the whole book,
+  pinned"); that test must be updated in the same change whenever the book is meant to
+  change. Debt: the other 31 components over 300 lines are untouched (the soft rule applies
+  when they are next changed); the parent pages still own all state and pass it down.
+- **TM-4.** The suite can be run as four shards, each on its own ports, servers and empty
+  data folder (`pnpm e2e:shards`), and a 47-test `@smoke` subset runs in about six minutes
+  (`pnpm e2e:smoke`). On 21 December 2026 the shards ran 158, 153, 155 and 155 tests, 621 in
+  all, and all passed (the fourth on its second run). Debt: about one smoke test in five
+  cannot run twice on the same server, and `maps-touch.iphone.spec.ts:176` fails about one
+  run in five on its own.
+- **TM-1 stage 3.** `.github/workflows/nightly.yml` runs the Chromium projects in four shards
+  on Linux and the iPhone project on macOS, builds and starts the Docker image for amd64 and
+  arm64 without pushing, and runs the Pi script tests; it needs no secret. Debt: until its
+  first run it was checked only as YAML; the streets image and the P.533 engine are not
+  built in CI.
+- **Not started:** AR-4 steps 2-3 (overlay registry; it can start on `use-map-overlays.ts`),
+  AR-9, AR-13, PF-9.
 
 ## Bead index
 
