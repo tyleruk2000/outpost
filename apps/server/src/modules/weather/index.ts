@@ -162,6 +162,12 @@ export async function registerWeather(app: FastifyInstance, ctx: AppContext): Pr
     jmaPrefecture,
   });
   ctx.services.weather = service;
+  // Weather places, the copies fetched for them, and barometer readings: all of it goes with "erase everything".
+  ctx.personal.register({
+    key: "weather",
+    count: () => ({ weather: service.count() }),
+    eraseAll: () => ({ weather: service.eraseAll() }),
+  });
 
   app.get(
     "/api/weather",

@@ -361,7 +361,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
         supplies: ctx.services.supplies.count(),
         nuclearScenarios: ctx.services.nuclear.count(),
         networkDevices: ctx.services.network.count(),
-        weather: ctx.services.weather.count(),
         households: ctx.services.households.kept.count(),
       };
       addPersonal(personal, notYetRegistered);
@@ -701,8 +700,6 @@ export function createCleanup(ctx: AppContext, inventory: Inventory, survey: Sur
       nuclear: () => ({ nuclearScenarios: ctx.services.nuclear.eraseAll() }),
       // Devices found on the network, with the names and notes given them: names there can be people's names.
       network: () => ({ networkDevices: ctx.services.network.eraseAll() }),
-      // Weather places, the copies fetched for them, and barometer readings.
-      weather: () => ({ weather: ctx.services.weather.eraseAll() }),
       // Passages marked on pages of reference archives, with their notes. (Those in documents went with the documents.)
       "highlights.reference"() {
         ctx.services.highlights.reference.eraseAll();
