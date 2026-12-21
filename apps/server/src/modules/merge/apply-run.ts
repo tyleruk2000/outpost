@@ -38,7 +38,7 @@ export const driveIsThere = (merge: Pick<MergeRow, "drivePath">): boolean =>
 
 export type NewAction = Omit<typeof driveMergeActions.$inferInsert, "mergeId" | "seq" | "createdAt">;
 
-const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+const MAX_ATTACHMENT_BYTES = 50_000_000;
 export const PREFIX = { note: "/notes/", document: "/library/documents/", attachment: "/api/attachments/" } as const;
 
 export const dateWords = (time: number) => dateInWords(time);

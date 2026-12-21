@@ -81,7 +81,7 @@ export const SUPPLY_LIMITS = {
   members: 40,
   shoppingLines: 500,
   quantity: 1_000_000,
-  csvBytes: 2 * 1024 * 1024,
+  csvBytes: 2_000_000,
 } as const;
 
 /** The largest figure an item takes for each of its numbers, so that a slip (kJ for kcal) is refused where it is typed. */

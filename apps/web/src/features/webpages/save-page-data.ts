@@ -60,7 +60,7 @@ export function refusalTitle(error: unknown): string {
   return "The page could not be fetched";
 }
 
-const megabytes = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`;
+const megabytes = (bytes: number) => `${Math.round(bytes / 1_000_000)} MB`;
 
 /** "example.org", "example.org and cdn.example.net", "example.org and 3 other hosts". */
 export function hostsLine(hosts: readonly string[]): string {

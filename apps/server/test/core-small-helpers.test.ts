@@ -1,6 +1,6 @@
 /** The helpers every module shares in place of its own copy (audit finding CQ-12). */
 import { EventEmitter } from "node:events";
-import { escapeXml, formatBytes } from "@outpost/shared";
+import { escapeXml, formatByteLimit, formatBytes } from "@outpost/shared";
 import type { FastifyReply } from "fastify";
 import { describe, expect, it } from "vitest";
 import { sha256Hex } from "../src/core/ids.ts";
@@ -38,8 +38,20 @@ describe("sha256Hex", () => {
 
 describe("a size in a sentence", () => {
   it("is in units of a thousand, as the screens write sizes, where it was in units of 1,024 called MB", () => {
-    // The three limits whose messages changed: a page attachment, a chapter of a book, a picture in one.
+    // A size that was round in units of 1,024 is not round as it is written.
     expect([50, 2, 16].map((mib) => formatBytes(mib * 1024 * 1024))).toEqual(["52.4 MB", "2.10 MB", "16.8 MB"]);
+    // So the limits themselves are whole numbers of a million bytes, and a limit is written without its noughts.
+    expect([50_000_000, 2_000_000, 16_000_000, 8_000_000_000, 64_000, 1000].map(formatByteLimit)).toEqual([
+      "50 MB",
+      "2 MB",
+      "16 MB",
+      "8 GB",
+      "64 kB",
+      "1 kB",
+    ]);
+    // What is not whole keeps its figures, and a size that is not a limit is written as ever.
+    expect([1_500_000_000, 262_144, 2_048_000_000, 999].map(formatByteLimit)).toEqual(["1.50 GB", "262 kB", "2.05 GB", "999 bytes"]);
+    expect(formatBytes(50_000_000)).toBe("50.0 MB");
     // Memory free, in the words a waiting job gives.
     expect([300, 1024].map((mib) => formatBytes(mib * 1024 * 1024))).toEqual(["315 MB", "1.07 GB"]);
   });

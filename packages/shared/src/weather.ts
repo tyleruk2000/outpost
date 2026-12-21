@@ -202,7 +202,7 @@ export interface WeatherPlacesImportResult {
   notPoints: number;
 }
 
-export const WEATHER_LIMITS = { places: 12, name: 120, readings: 50_000, csvBytes: 4 * 1024 * 1024, note: 400 } as const;
+export const WEATHER_LIMITS = { places: 12, name: 120, readings: 50_000, csvBytes: 4_000_000, note: 400 } as const;
 
 // ── What is kept ────────────────────────────────────────────────────────────
 

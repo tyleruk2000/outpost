@@ -81,7 +81,7 @@ export const CONTACT_LIMITS = {
   label: 60,
   note: 20_000,
   /** A vCard file: an iPhone's export carries a photo with every contact that has one. */
-  fileBytes: 50 * 1024 * 1024,
+  fileBytes: 50_000_000,
   /** Cards read from one file. */
   cards: 20_000,
 } as const;

@@ -29,7 +29,7 @@ type Sqlite = InstanceType<typeof Database>;
 const MANIFEST = "outpost-portable.json";
 const MAX_MANIFEST_BYTES = 64 * 1024;
 /** The largest drive database that will be copied in to be read. */
-export const MAX_DATABASE_BYTES = 32 * 1024 ** 3;
+export const MAX_DATABASE_BYTES = 32_000_000_000;
 const SPACE_RESERVE = 512 * 1024 * 1024;
 const KEPT_FOLDER = /^data-before-update-(\d{4})-(\d{2})-(\d{2})-(\d{2})-(\d{2})-(\d{2})$/;
 const MAX_KEPT_FOLDERS = 50;

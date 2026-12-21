@@ -58,11 +58,11 @@ import { readPageInWorker } from "./read-host.ts";
 import type { Article } from "./readable.ts";
 
 export const WEB_PAGE_LIMITS: WebPageLimits = {
-  pageBytes: 5 * 1024 * 1024,
+  pageBytes: 5_000_000,
   pageSeconds: 20,
   pictures: 30,
-  pictureBytes: 5 * 1024 * 1024,
-  picturesTotalBytes: 20 * 1024 * 1024,
+  pictureBytes: 5_000_000,
+  picturesTotalBytes: 20_000_000,
 };
 
 const PAGE_ACCEPT = "text/html, application/xhtml+xml";

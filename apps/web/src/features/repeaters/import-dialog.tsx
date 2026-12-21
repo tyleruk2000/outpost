@@ -11,6 +11,7 @@
  */
 import {
   bandName,
+  formatByteLimit,
   formatBytes,
   formatMHz,
   formatShift,
@@ -387,7 +388,9 @@ export function ImportDialog({
     setPreview(null);
     if (chosen.size > MAX_REPEATER_FILE_BYTES) {
       setFile(null);
-      setProblem(`That file is ${formatBytes(chosen.size)}. Outpost reads repeater files up to ${formatBytes(MAX_REPEATER_FILE_BYTES)}.`);
+      setProblem(
+        `That file is ${formatBytes(chosen.size)}. Outpost reads repeater files up to ${formatByteLimit(MAX_REPEATER_FILE_BYTES)}.`,
+      );
       return;
     }
     setFile(chosen);

@@ -6,7 +6,7 @@
 import { MET_OFFICE_REGION_IDS, type MetOfficeRegionId, WEATHER_LIMITS, type WeatherPlace } from "@outpost/shared";
 import { badRequest } from "../../core/errors.ts";
 
-export const PLACES_FILE_MAX_BYTES = 1024 * 1024;
+export const PLACES_FILE_MAX_BYTES = 1_000_000;
 
 export function placesGeoJson(places: WeatherPlace[]): string {
   const features = places.map((place) => ({

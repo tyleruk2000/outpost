@@ -17,7 +17,7 @@ import { countTilesInBbox } from "./pmtiles/tiles.ts";
 import { hostOf } from "./source.ts";
 
 /** Largest extract Outpost will make in one go. */
-export const MAX_EXTRACT_BYTES = 60 * 1024 ** 3;
+export const MAX_EXTRACT_BYTES = 60_000_000_000;
 /**
  * Largest box, in tile positions, that is planned at all. Planning holds the index of
  * every tile in the box in memory, at roughly 64 bytes a tile while it works. Over
@@ -63,7 +63,7 @@ function summarise(plan: ExtractPlan): PlanSummary {
 }
 
 function gigabytes(bytes: number): string {
-  return `${(bytes / 1024 ** 3).toFixed(bytes < 10 * 1024 ** 3 ? 1 : 0)} GB`;
+  return `${(bytes / 1e9).toFixed(bytes < 10e9 ? 1 : 0)} GB`;
 }
 
 /** Refuses boxes so large that even planning them would be unreasonable. */

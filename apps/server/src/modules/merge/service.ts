@@ -24,7 +24,7 @@ import type {
   MergeUndo,
   NoteDoc,
 } from "@outpost/shared";
-import { formatBytes } from "@outpost/shared";
+import { formatByteLimit, formatBytes } from "@outpost/shared";
 import { desc, eq } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, conflict, messageOf, notFound } from "../../core/errors.ts";
@@ -288,7 +288,7 @@ export function createMergeService(ctx: AppContext): MergeService {
               else if (source.size !== theirs.sizeBytes)
                 item.blocked = "Its file on the drive is not the size its record says. It may be damaged.";
               else if (source.size > config.maxUploadBytes)
-                item.blocked = `It is larger than this server accepts for one file (${formatBytes(config.maxUploadBytes)}).`;
+                item.blocked = `It is larger than this server accepts for one file (${formatByteLimit(config.maxUploadBytes)}).`;
             } else if (item.kind === "collection") {
               const theirs = drive.collections.find((entry) => entry.id === item.driveItemId)!;
               const source = await fileInside(libraryRoot, theirs.relPath);

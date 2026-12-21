@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { type Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { type AttachmentDto, formatBytes } from "@outpost/shared";
+import { type AttachmentDto, formatByteLimit } from "@outpost/shared";
 import { eq } from "drizzle-orm";
 import type { AppContext } from "../../core/context.ts";
 import { AppError, badRequest, notFound } from "../../core/errors.ts";
@@ -25,7 +25,7 @@ import { attachmentHref } from "./content/schema.ts";
 
 export type AttachmentRow = typeof attachments.$inferSelect;
 
-export const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+export const MAX_ATTACHMENT_BYTES = 50_000_000;
 /** How much of the start of a file is looked at to check its type. */
 const SNIFF_BYTES = 4096;
 
@@ -142,7 +142,7 @@ export function createAttachmentStore(ctx: AppContext): AttachmentStore {
             done(
               new AppError(
                 "too_large",
-                `"${name}" is larger than ${formatBytes(MAX_ATTACHMENT_BYTES)}, the most a page attachment can be. Add large files to the library instead.`,
+                `"${name}" is larger than ${formatByteLimit(MAX_ATTACHMENT_BYTES)}, the most a page attachment can be. Add large files to the library instead.`,
               ),
             );
             return;

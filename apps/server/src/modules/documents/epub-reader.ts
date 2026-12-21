@@ -18,6 +18,7 @@ import {
   type DocumentEpubChapterResponse,
   type DocumentEpubResponse,
   type EpubContentsEntry,
+  formatByteLimit,
   formatBytes,
 } from "@outpost/shared";
 import type { FastifyInstance } from "fastify";
@@ -50,14 +51,14 @@ import { openZip, type ZipReader } from "./zip.ts";
  * several times its size, so this is the same limit a Markdown file is held to. Books
  * made by the usual tools split their text into files well under it.
  */
-export const MAX_CHAPTER_BYTES = 2 * 1024 * 1024;
+export const MAX_CHAPTER_BYTES = 2_000_000;
 /**
  * Most tags in a chapter. Every element costs memory whatever it holds, so a page of
  * nothing but tiny elements is refused by count rather than by size.
  */
 export const MAX_CHAPTER_TAGS = 120_000;
 /** The largest picture sent from a book, and the largest drawing (SVG is text, and is read through). */
-export const MAX_PICTURE_BYTES = 16 * 1024 * 1024;
+export const MAX_PICTURE_BYTES = 16_000_000;
 export const MAX_SVG_BYTES = 2 * 1024 * 1024;
 /** Largest package file or table of contents read here, on the server's own thread. */
 const MAX_DESCRIPTION_BYTES = 4 * 1024 * 1024;
@@ -308,7 +309,7 @@ export function createEpubReader(ctx: AppContext, documents: DocumentsService): 
           );
         if (size > MAX_CHAPTER_BYTES) {
           throw tooLarge(
-            `This chapter is ${formatBytes(size)} of markup, and Outpost shows chapters of up to ${formatBytes(MAX_CHAPTER_BYTES)}.`,
+            `This chapter is ${formatBytes(size)} of markup, and Outpost shows chapters of up to ${formatByteLimit(MAX_CHAPTER_BYTES)}.`,
           );
         }
         const source = decodeMarkup(await zip.read(item.path, MAX_CHAPTER_BYTES));

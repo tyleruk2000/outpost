@@ -41,7 +41,7 @@ const HEAD_BYTES = 64;
 /** The most lines looked at from the end of a file: every picture it could number, and blank lines among them. */
 const MAX_CLOSING_LINES = 12_000;
 /** The largest picture read back out of a file, in bytes of base64 (about 9 MB of picture). */
-const MAX_ENCODED_BYTES = 12 * 1024 * 1024;
+const MAX_ENCODED_BYTES = 12_000_000;
 
 /** Which raster type these bytes are, by their first bytes; undefined for anything else. */
 export function pictureTypeOf(bytes: Buffer): PictureMime | undefined {

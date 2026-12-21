@@ -310,7 +310,7 @@ export function createDocumentOcr(ctx: AppContext, hooks: OcrHooks): DocumentOcr
         );
       }
       if (kind === "pdf" && stat.size > MAX_PDF_BYTES) {
-        const megabytes = Math.round(MAX_PDF_BYTES / (1024 * 1024));
+        const megabytes = Math.round(MAX_PDF_BYTES / 1_000_000);
         throw new PermanentJobError(`This PDF is larger than ${megabytes} MB, which is more than OCR will read.`, "too_large");
       }
 

@@ -235,7 +235,7 @@ of what each feature does are in its own guide.
   made as Outpost makes them imported, decrypted and signed in GnuPG 2.2.40, 2.4.4, 2.4.7, 2.4.8 and
   2.4.9 on Debian and Ubuntu, except with libgcrypt 1.12.0: see [encryption.md](encryption.md#working-with-gnupg)). Outpost's use of OpenPGP.js has not been
   audited.
-- A 1 GiB file did not complete in Chromium (the browser cancelled the save), so the limit is 512 MiB.
+- A 1 GiB file did not complete in Chromium (the browser cancelled the save), so the limit is 512 MB.
 
 ### Contacts
 

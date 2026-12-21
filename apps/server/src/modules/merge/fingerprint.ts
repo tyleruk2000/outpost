@@ -33,9 +33,9 @@ export const LIMITS = {
   highlights: 200_000,
   versions: 500_000,
   /** A page's stored content; the same limit a page has at home. */
-  pageBytes: 5 * 1024 * 1024,
+  pageBytes: 5_000_000,
   /** A track's geometry; the same limit a GPX file has. */
-  trackBytes: 20 * 1024 * 1024,
+  trackBytes: 20_000_000,
   title: 300,
   text: 20_000,
   /** The symbol a place had in a GPX file; the same limit the GPX reader has. */

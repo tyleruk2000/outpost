@@ -71,7 +71,7 @@ fresh from its `ArduinoSerialInterface.cpp` and `companion_protocol.md`.
 `apps/server/src/modules/board/transport.ts`, on `ctx.services.board`: `addTransport({ name,
 carries(channel), send(message), refuse? })`, `receive({ channel, source, externalId,
 author, body, … })` (stored once per source and id), `onMessage(listener)` and `setMeta(id,
-meta)` (at most 4 KB; announces `board.changed` with `delivery`). Messages live in
+meta)` (at most 4,096 bytes; announces `board.changed` with `delivery`). Messages live in
 `board_messages` (`source`, `external_id`, `meta`) and files in `board_files` and `board/`.
 
 ## Estimated range accuracy

@@ -26,7 +26,7 @@ const PAGE_FORMATS: Record<string, ImportItemFormat> = {
  * ahead of time that a file will be left out.
  */
 const ATTACHABLE = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".txt", ".md", ".csv", ".json", ".gpx", ".zip"]);
-export const MAX_ATTACHABLE_BYTES = 50 * 1024 * 1024;
+export const MAX_ATTACHABLE_BYTES = 50_000_000;
 
 /** Folder pages are told apart from files by a trailing slash, which no file path has. */
 export const folderPath = (dir: string): string => `${dir}/`;

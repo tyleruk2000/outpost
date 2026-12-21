@@ -15,7 +15,7 @@ import { MAX_GPX_BYTES, parseGpxSafely, parseMapFileSafely } from "./gpx.ts";
 import { readKml } from "./kml-reader.ts";
 import type { MapFileFormat, ParsedMapFile } from "./map-file-limits.ts";
 
-const MEGABYTES = MAX_GPX_BYTES / (1024 * 1024);
+const MEGABYTES = MAX_GPX_BYTES / 1_000_000;
 
 /** Which format a file is in, from its name and then from its first bytes. Undefined when it is none Outpost reads. */
 export function mapFileFormat(filename: string | undefined, bytes: Buffer): MapFileFormat | undefined {

@@ -360,7 +360,7 @@ reads their `database.js` with a parser that accepts only a literal list of stri
 numbers, arrays and objects and runs nothing, bounded to 4 MB, 20,000 documents and 50
 files each, with names cut and checked so a file cannot leave its archive. The reader draws
 the list as text. Sizes are asked by `HEAD`; **Add all** is one job per collection, one
-file at a time, stopping before the location has under 256 MiB free.
+file at a time, stopping before the location has under 256 MB free.
 
 ### Learning progress
 

@@ -325,7 +325,7 @@ export function sanitizeDoc(input: unknown, options: SanitizeOptions = {}): Note
   if (serialisedBytes(input) > maxBytes) {
     throw new AppError(
       "too_large",
-      `This page is too large to save (the limit is ${Math.round(maxBytes / (1024 * 1024))} MB). Split it into smaller pages, or attach big images as files instead of pasting them.`,
+      `This page is too large to save (the limit is ${Math.round(maxBytes / 1_000_000)} MB). Split it into smaller pages, or attach big images as files instead of pasting them.`,
     );
   }
   const { blockContent } = createSanitizer(options.maxDepth ?? MAX_DOC_DEPTH);

@@ -105,12 +105,12 @@ export const MAX_PAGE_PIXELS = 12_000_000;
 /** Resolution a PDF page is drawn at when its scan is finer than this. */
 export const MAX_PAGE_DPI = 300;
 /** Image files larger than this are not read. */
-export const MAX_IMAGE_BYTES = 64 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 64_000_000;
 /**
  * PDFs larger than this are not read. The file is read in pieces, but drawing every page
  * reads most of it, and what was read is held until the document is closed.
  */
-export const MAX_PDF_BYTES = 512 * 1024 * 1024;
+export const MAX_PDF_BYTES = 512_000_000;
 /** Most pages of one PDF that OCR is run on. */
 export const MAX_OCR_PAGES = 1000;
 /**

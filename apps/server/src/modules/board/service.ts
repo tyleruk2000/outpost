@@ -695,7 +695,7 @@ export function createBoardService(ctx: AppContext): BoardService {
       if (statements.heard.get(incoming.source, incoming.externalId)) return null;
       const meta = incoming.meta ?? null;
       if (meta && Buffer.byteLength(JSON.stringify(meta)) > META_MAX_BYTES)
-        throw new Error("What a transport keeps with a message is at most 4 KB.");
+        throw new Error("What a transport keeps with a message is at most 4,096 bytes.");
       const row = insert({
         id: newId(),
         channel: incoming.channel,
@@ -720,7 +720,7 @@ export function createBoardService(ctx: AppContext): BoardService {
 
     setMeta(id, meta) {
       if (Buffer.byteLength(JSON.stringify(meta)) > META_MAX_BYTES)
-        throw new Error("What a transport keeps with a message is at most 4 KB.");
+        throw new Error("What a transport keeps with a message is at most 4,096 bytes.");
       const row = getRow(id);
       db.update(boardMessages).set({ meta }).where(eq(boardMessages.id, id)).run();
       // The screens show what became of it (handed to the radio, failed) without a reload.

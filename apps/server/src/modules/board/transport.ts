@@ -66,7 +66,7 @@ export interface IncomingMessage {
   status?: CheckInStatus | null;
   place?: string | null;
   position?: BoardPosition | null;
-  /** Anything the transport wants kept with it (node id, signal report). At most 4 KB as JSON. */
+  /** Anything the transport wants kept with it (node id, signal report). At most 4,096 bytes as JSON. */
   meta?: Record<string, unknown>;
 }
 

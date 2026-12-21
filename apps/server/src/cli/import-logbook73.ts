@@ -638,7 +638,7 @@ async function main(argv: string[]): Promise<number> {
   if (fs.existsSync(biome)) spawnSync(biome, ["format", "--write", manifestFile, packsFile], { stdio: "ignore" });
 
   console.log(`LogBook73 ${commit.slice(0, 12)} (${committed})`);
-  console.log(`${books.length} books, ${chapterCount} chapters, ${(bytes / (1024 * 1024)).toFixed(2)} MB of Markdown in ${bundledDir}`);
+  console.log(`${books.length} books, ${chapterCount} chapters, ${(bytes / 1_000_000).toFixed(2)} MB of Markdown in ${bundledDir}`);
   console.log(`${report.chapters} links to other chapters rewritten, ${anchors} of them and of the links within a chapter to a heading.`);
   const dropped = [...report.dropped].sort((a, b) => b[1] - a[1]);
   console.log(

@@ -62,7 +62,7 @@ function validatorOf(etag: string | null, lastModified: string | null): string |
  * The most a download may be when neither it nor the server states a size. Every
  * catalogue entry and every file Outpost offers states one; this is only a backstop.
  */
-export const UNSTATED_MAX_BYTES = 8 * 1024 ** 3;
+export const UNSTATED_MAX_BYTES = 8_000_000_000;
 
 /** What a download to a network share is written in: a multiple of every page size Linux uses (4, 16 and 64 KiB). */
 export const NETWORK_BLOCK_BYTES = 1024 * 1024;
@@ -232,7 +232,7 @@ async function attempt(client: HttpClient, context: FetchContext, stated: number
               }
               if (total === null && stated === null) {
                 throw new PermanentJobError(
-                  `This download states no size and has gone past ${Math.round(unstatedMax / 1024 ** 3)} GB, the most Outpost takes from a file of unknown size. It was stopped.`,
+                  `This download states no size and has gone past ${Math.round(unstatedMax / 1_000_000_000)} GB, the most Outpost takes from a file of unknown size. It was stopped.`,
                   "upstream",
                 );
               }

@@ -360,7 +360,7 @@ function ImportDialog({ defaultUnit, defaultHeight, onClose }: { defaultUnit: Pr
                 onChange={async (event) => {
                   const file = event.target.files?.[0];
                   if (!file) return;
-                  if (file.size > 4 * 1024 * 1024) return setError("That file is larger than 4 MB.");
+                  if (file.size > 4_000_000) return setError("That file is larger than 4 MB.");
                   let body: string;
                   try {
                     body = await file.text();

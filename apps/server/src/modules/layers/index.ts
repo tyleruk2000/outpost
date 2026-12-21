@@ -32,7 +32,7 @@ declare module "../../core/context.ts" {
 }
 
 export const IMPORT_JOB = "layers.import";
-const MAX_UPLOAD_BYTES = 32 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 32_000_000;
 
 const list = <T extends string>(values: readonly [T, ...T[]]) =>
   z

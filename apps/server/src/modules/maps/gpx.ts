@@ -17,7 +17,7 @@ import { workerUrl } from "../../core/paths.ts";
 import { readGpx } from "./gpx-reader.ts";
 import type { ParsedMapFile } from "./map-file-limits.ts";
 
-export const MAX_GPX_BYTES = 20 * 1024 * 1024;
+export const MAX_GPX_BYTES = 20_000_000;
 
 export type TrackFeature = Feature<LineString | MultiLineString | Point, TrackProperties>;
 /**

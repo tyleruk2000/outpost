@@ -38,7 +38,7 @@ export interface LiteralLimits {
   maxValues: number;
 }
 
-export const DEFAULT_LITERAL_LIMITS: LiteralLimits = { maxLength: 4 * 1024 * 1024, maxDepth: 6, maxValues: 1_000_000 };
+export const DEFAULT_LITERAL_LIMITS: LiteralLimits = { maxLength: 4_000_000, maxDepth: 6, maxValues: 1_000_000 };
 
 /** Why a file was refused. `at` is the position in the source, for the log; the text is never shown as HTML. */
 export class LiteralError extends Error {

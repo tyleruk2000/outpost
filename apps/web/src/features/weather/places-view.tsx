@@ -136,7 +136,7 @@ export function PlacesView({ places }: { places: WeatherPlace[] }) {
         </Button>
         <BringInFile
           accept=".geojson,.json,application/geo+json,application/json"
-          maxBytes={1024 * 1024}
+          maxBytes={1_000_000}
           onFile={async (text) => {
             const result = await bringIn.mutateAsync(text);
             return placesWords(result);

@@ -49,7 +49,7 @@ import { engineProblem, modeLine, type PropagationService } from "./service.ts";
 import { antenna, noise, power } from "./shapes.ts";
 
 /** An ADIF file larger than this is refused. A log of 100,000 contacts is about 30 MB. */
-export const MAX_ADIF_BYTES = 64 * 1024 * 1024;
+export const MAX_ADIF_BYTES = 64_000_000;
 /**
  * A file no larger than this is brought in while the request waits; a larger one is a
  * job. Set by measurement (docs/hf-propagation.md has the figures): reading and writing
@@ -57,7 +57,7 @@ export const MAX_ADIF_BYTES = 64 * 1024 * 1024;
  * this is some 450 contacts and 8 ms, and a file of the barest contacts (70 bytes) about
  * 25 ms.
  */
-export const ADIF_DIRECT_BYTES = 128 * 1024;
+export const ADIF_DIRECT_BYTES = 128_000;
 export const ADIF_IMPORT_JOB = "propagation.adif-import";
 /** Records read and written before a job looks up from the work. */
 const IMPORT_BATCH = 200;

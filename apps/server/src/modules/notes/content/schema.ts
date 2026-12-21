@@ -66,7 +66,7 @@ export const MARK_ORDER: readonly NoteMarkType[] = ["link", "bold", "italic", "s
 
 export const CALLOUT_VARIANTS: readonly NoteCalloutVariant[] = ["info", "warning", "success", "danger"];
 
-export const MAX_DOC_BYTES = 5 * 1024 * 1024;
+export const MAX_DOC_BYTES = 5_000_000;
 export const MAX_DOC_DEPTH = 40;
 
 export function ruleOf(type: unknown): NodeRule | undefined {

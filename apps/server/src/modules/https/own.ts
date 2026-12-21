@@ -23,7 +23,7 @@ import { looksLikePkcs12, Pkcs12Error, readPkcs12 } from "./pkcs12.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 /** A file larger than this is not a certificate or a key. */
-export const MOST_FILE_BYTES = 256 * 1024;
+export const MOST_FILE_BYTES = 256_000;
 /** Apple devices refuse a server certificate valid for longer than this, whoever issued it. */
 const APPLE_MOST_DAYS = 825;
 const SERVER_AUTH = "1.3.6.1.5.5.7.3.1";

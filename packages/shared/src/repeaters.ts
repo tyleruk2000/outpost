@@ -683,7 +683,7 @@ export interface RepeaterImportResult {
 /** No more rows than this are read from one file. */
 export const MAX_REPEATER_ROWS = 100_000;
 /** The largest file read. */
-export const MAX_REPEATER_FILE_BYTES = 16 * 1024 * 1024;
+export const MAX_REPEATER_FILE_BYTES = 16_000_000;
 
 // ── Taking a set out ────────────────────────────────────────────────────────
 

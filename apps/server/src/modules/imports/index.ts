@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { formatBytes, IMPORT_EXTENSIONS, type ImportListResponse, type ImportResponse } from "@outpost/shared";
+import { formatByteLimit, IMPORT_EXTENSIONS, type ImportListResponse, type ImportResponse } from "@outpost/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { AppContext } from "../../core/context.ts";
@@ -98,7 +98,7 @@ async function receive(request: FastifyRequest, ctx: AppContext, service: Import
       const target = path.join(dir, stored);
       await pipeline(part.file, fs.createWriteStream(target, { flags: "wx" }));
       if (part.file.truncated) {
-        throw new AppError("too_large", `"${name}" is larger than the ${formatBytes(maxBytes)} this server accepts for one file.`);
+        throw new AppError("too_large", `"${name}" is larger than the ${formatByteLimit(maxBytes)} this server accepts for one file.`);
       }
       upload.names.push(stored);
       upload.sizeBytes += (await fs.promises.stat(target)).size;

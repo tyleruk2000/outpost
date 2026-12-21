@@ -370,7 +370,7 @@ export function loadConfig(given: NodeJS.ProcessEnv = process.env): Config {
     },
     catalogDir: parsed.OUTPOST_CATALOG_DIR ? path.resolve(parsed.OUTPOST_CATALOG_DIR) : defaultCatalogDir,
     webDir: parsed.OUTPOST_WEB_DIR ? path.resolve(parsed.OUTPOST_WEB_DIR) : defaultWebDir,
-    maxUploadBytes: parsed.OUTPOST_MAX_UPLOAD_MB * 1024 * 1024,
+    maxUploadBytes: parsed.OUTPOST_MAX_UPLOAD_MB * 1_000_000,
     allowPrivateDownloads: parsed.OUTPOST_ALLOW_PRIVATE_DOWNLOADS,
     solarTableUrl: parsed.OUTPOST_SOLAR_TABLE_URL,
     p533MapsManifest: parsed.OUTPOST_P533_MAPS_MANIFEST ? path.resolve(parsed.OUTPOST_P533_MAPS_MANIFEST) : null,

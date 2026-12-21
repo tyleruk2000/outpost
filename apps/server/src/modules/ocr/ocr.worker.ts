@@ -35,7 +35,7 @@ async function read(engine: OcrEngine, image: OcrImage, index: number, page: num
 }
 
 async function readImage(engine: OcrEngine, request: OcrRequest): Promise<void> {
-  const megabytes = Math.round(MAX_IMAGE_BYTES / (1024 * 1024));
+  const megabytes = Math.round(MAX_IMAGE_BYTES / 1_000_000);
   const megapixels = Math.round(MAX_SOURCE_PIXELS / 1_000_000);
   // Opened by its own name, not through a link, and read through the handle that was checked.
   const { handle, stat } = await openRegularFile(request.filePath);

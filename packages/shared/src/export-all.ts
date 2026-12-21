@@ -83,7 +83,7 @@ export const EXPORT_FOLDER = "outpost-exports";
 export const PLAN_FILE_FORMATS = { power: "outpost-power-plan", radio: "outpost-communication-plan" } as const;
 export const PLAN_FILE_VERSION = 1;
 /** The largest plan file either screen reads back in. */
-export const PLAN_FILE_MAX_BYTES = 1024 * 1024;
+export const PLAN_FILE_MAX_BYTES = 1_000_000;
 
 export interface PlanFile<T> {
   format: (typeof PLAN_FILE_FORMATS)[keyof typeof PLAN_FILE_FORMATS];

@@ -44,7 +44,7 @@ export interface StagedFile {
 }
 
 export function tooLarge(originalName: string, maxBytes: number): AppError {
-  const megabytes = Math.floor(maxBytes / (1024 * 1024));
+  const megabytes = Math.floor(maxBytes / 1_000_000);
   return new AppError(
     "too_large",
     `"${originalName}" is larger than the ${megabytes.toLocaleString("en")} MB this server accepts per file. Whoever runs this server can raise the limit with OUTPOST_MAX_UPLOAD_MB.`,

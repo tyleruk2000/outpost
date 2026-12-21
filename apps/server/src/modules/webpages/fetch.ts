@@ -59,7 +59,7 @@ export class PrivateAddressError extends AppError {
 }
 
 export function megabytes(bytes: number): string {
-  const value = bytes / (1024 * 1024);
+  const value = bytes / 1_000_000;
   return `${Number.isInteger(value) ? value : value.toFixed(1)} MB`;
 }
 

@@ -157,7 +157,7 @@ export function createRepeaterFetchClient(
           () =>
             new AppError(
               "too_large",
-              `The file from ${host} is larger than ${Math.round(maxBytes / (1024 * 1024))} MB, which is more than Outpost reads as a list of repeaters. Nothing was kept.`,
+              `The file from ${host} is larger than ${Math.round(maxBytes / 1_000_000)} MB, which is more than Outpost reads as a list of repeaters. Nothing was kept.`,
             ),
         );
         const text = bytes.toString("utf8");

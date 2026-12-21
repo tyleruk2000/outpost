@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SaveWebPage } from "./save-page";
 import { creditLine, hostsLine, picturesLabel, resultOf } from "./save-page-data";
 
-const MB = 1024 * 1024;
+const MB = 1_000_000;
 const page = (change: Partial<WebPagePreview> = {}): WebPagePreview => ({
   previewId: "p1",
   requestedUrl: "https://gazette.example/articles/rainwater",

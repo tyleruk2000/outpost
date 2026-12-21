@@ -18,7 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { formatBytes } from "@outpost/shared";
+import { formatByteLimit, formatBytes } from "@outpost/shared";
 import yauzl from "yauzl";
 import { AppError } from "../../core/errors.ts";
 import { resolveInside } from "../../core/fs-safe.ts";
@@ -41,7 +41,7 @@ export interface ExtractLimits {
 
 export const DEFAULT_EXTRACT_LIMITS: Omit<ExtractLimits, "maxFileBytes"> = {
   maxEntries: 50_000,
-  maxTotalBytes: 8 * 1024 ** 3,
+  maxTotalBytes: 8_000_000_000,
   maxRatio: 200,
   ratioFloorBytes: 1024 * 1024,
   freeReserveBytes: 512 * 1024 * 1024,
@@ -245,13 +245,13 @@ export async function extractArchive(zipPath: string, destDir: string, options: 
             )
           : new AppError(
               "too_large",
-              `"${label}" unpacks to more than ${formatBytes(limits.maxTotalBytes)}, which is more than Outpost imports at once. Split it into smaller archives.`,
+              `"${label}" unpacks to more than ${formatByteLimit(limits.maxTotalBytes)}, which is more than Outpost imports at once. Split it into smaller archives.`,
             );
       }
       if (size > limits.maxFileBytes) {
         result.leftOut.push({
           path: name,
-          reason: `It is larger than the ${formatBytes(limits.maxFileBytes)} this server accepts for one file.`,
+          reason: `It is larger than the ${formatByteLimit(limits.maxFileBytes)} this server accepts for one file.`,
         });
         continue;
       }

@@ -108,7 +108,7 @@ export function createWikidataAdapter({ client }: AdapterDeps): ReferenceAdapter
         method: "GET",
         url: urlOf(wikidataQuery(countries)),
         accept: "application/sparql-results+json",
-        maxBytes: 32 * 1048576,
+        maxBytes: 32_000_000,
       };
       return {
         url: WIKIDATA_SPARQL,

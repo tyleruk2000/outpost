@@ -110,7 +110,7 @@ export function createQueryFetcher(client: HttpClient, options: { gapMs?: number
             received += chunk.byteLength;
             if (received > spec.maxBytes) {
               throw new PermanentJobError(
-                `The answer from ${host} is larger than ${Math.round(spec.maxBytes / 1048576)} MB. Choose a smaller area or fewer layers.`,
+                `The answer from ${host} is larger than ${Math.round(spec.maxBytes / 1_000_000)} MB. Choose a smaller area or fewer layers.`,
               );
             }
             await throttle(chunk.byteLength);

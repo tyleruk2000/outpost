@@ -185,7 +185,7 @@ async function assemble(config: Config, instance: InstanceLock): Promise<BuiltAp
               : {}),
           },
     logController: new RequestLog(),
-    bodyLimit: 20 * 1024 * 1024,
+    bodyLimit: 20_000_000,
     // Behind a reverse proxy, client addresses come from X-Forwarded-For only when asked.
     trustProxy: false,
     routerOptions: { maxParamLength: 2000 },

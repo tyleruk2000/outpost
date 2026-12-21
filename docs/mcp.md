@@ -86,7 +86,7 @@ format is on the same page.
 There are **no tokens or accounts**. Instead, every request must: come from this computer
 or a private home-network address (never a public one); not come through a proxy; be
 addressed to a name Outpost answers to; come from no web page of another site; be
-`application/json`, at most 256 KB; and keep within 20 requests in a burst, then one a
+`application/json`, at most 262 kB (262,144 bytes); and keep within 20 requests in a burst, then one a
 second per address (past that, `429` with `Retry-After`). Anything else is refused.
 
 Anything on your home network that passes those rules can read what the switched-on areas

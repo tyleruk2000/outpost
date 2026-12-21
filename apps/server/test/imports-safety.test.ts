@@ -126,7 +126,7 @@ describe("archives that are too much", () => {
         { name: "a.md", content: "a".repeat(600) },
         { name: "b.md", content: "b".repeat(600) },
       ]),
-      /unpacks to more than 1\.00 kB, which is more than Outpost imports at once/,
+      /unpacks to more than 1 kB, which is more than Outpost imports at once/,
     );
   });
 
@@ -235,9 +235,9 @@ describe("the upload itself", () => {
   it("refuses a file over the server's upload limit and keeps nothing", async () => {
     await app.close();
     app = await createTestApp({ OUTPOST_MAX_UPLOAD_MB: "1" });
-    const refused = await uploadImport(app, [{ name: "big.md", content: Buffer.alloc(1024 * 1024 + 10, "a") }]);
+    const refused = await uploadImport(app, [{ name: "big.md", content: Buffer.alloc(1_000_000 + 10, "a") }]);
     expect(refused.status).toBe(413);
-    expect(refused.body.error.message).toBe('"big.md" is larger than the 1.05 MB this server accepts for one file.');
+    expect(refused.body.error.message).toBe('"big.md" is larger than the 1 MB this server accepts for one file.');
     expect(everythingUnder(stagingRoot())).toEqual([]);
   });
 });

@@ -24,7 +24,7 @@ import type {
   ImportSource,
   NoteDoc,
 } from "@outpost/shared";
-import { formatBytes } from "@outpost/shared";
+import { formatByteLimit, formatBytes } from "@outpost/shared";
 import { messageOf } from "../../core/errors.ts";
 import { resolveInside } from "../../core/fs-safe.ts";
 import { sha256Hex } from "../../core/ids.ts";
@@ -63,7 +63,7 @@ import {
 } from "./names.ts";
 
 /** A page holds about 5 MB as a document; a source file near that size cannot become one. */
-const MAX_PAGE_SOURCE_BYTES = 4 * 1024 * 1024;
+const MAX_PAGE_SOURCE_BYTES = 4_000_000;
 
 export interface TreeFile {
   /** Relative to the import's tree, `/` separators. */
@@ -529,7 +529,7 @@ export async function buildPlan(input: PlanInput, deps: PlanDeps): Promise<Impor
         file.path,
         file.sizeBytes,
         parentPath,
-        `At ${formatBytes(file.sizeBytes)} it is too large to attach to a page (the limit is ${formatBytes(MAX_ATTACHABLE_BYTES)}).`,
+        `At ${formatBytes(file.sizeBytes)} it is too large to attach to a page (the limit is ${formatByteLimit(MAX_ATTACHABLE_BYTES)}).`,
       );
     } else others.push({ ...base, title: name, kind: "attachment" });
   }

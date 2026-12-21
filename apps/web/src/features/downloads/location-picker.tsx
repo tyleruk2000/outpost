@@ -6,7 +6,7 @@ import { ChoiceList } from "./choice-list";
  * transfer. Mirrored here so a location is marked too small before the person picks it;
  * the server still has the last word when the transfer starts.
  */
-export const SPACE_RESERVE_BYTES = 256 * 1024 * 1024;
+export const SPACE_RESERVE_BYTES = 256_000_000;
 
 export type LocationProblem = "disconnected" | "too_small" | null;
 

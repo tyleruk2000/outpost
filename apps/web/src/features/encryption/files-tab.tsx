@@ -35,7 +35,7 @@ import { OptionalPassphrase, SignerPicker } from "./text-tab";
  * through this screen in Chromium and came back identical; see docs/encryption.md for the
  * times and what limits it.
  */
-export const MAX_FILE_BYTES = 512 * 1024 * 1024;
+export const MAX_FILE_BYTES = 512_000_000;
 /** An encrypted file is a little larger than what is in it, and one written as text is larger by a third. */
 export const MAX_ENCRYPTED_FILE_BYTES = Math.ceil(MAX_FILE_BYTES * 1.4);
 const NO_SIGNER = "none";

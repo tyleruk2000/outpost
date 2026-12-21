@@ -24,7 +24,7 @@ async function site(host?: string): Promise<Site> {
   return started;
 }
 
-const MB = 1024 * 1024;
+const MB = 1_000_000;
 
 /** Looks at a page, as the screen does before anything is saved. */
 const preview = (target: TestApp, url: string) => target.api("POST", "/api/webpages/preview", { url });

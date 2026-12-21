@@ -478,9 +478,10 @@ describe("what is accepted", () => {
     await app.close();
     app = await createTestApp({ OUTPOST_MAX_UPLOAD_MB: "1" });
     const { status, body } = await upload([
-      { name: "huge.txt", content: "x".repeat(1024 * 1024 + 4096) },
+      // A megabyte is a million bytes, as the message and every screen count them.
+      { name: "huge.txt", content: "x".repeat(1_000_000 + 4096) },
       { name: "small.txt", content: "fits easily" },
-      { name: "exact.txt", content: "y".repeat(1024 * 1024) },
+      { name: "exact.txt", content: "y".repeat(1_000_000) },
     ]);
     expect(status).toBe(200);
     expect(body.results[0]).toMatchObject({ originalName: "huge.txt", status: "rejected", code: "too_large" });

@@ -28,7 +28,7 @@ export const EXCLUDED_SOURCES: Record<string, string> = {
   "private-coffee": "Its terms of use exclude projects related to warfare and military applications.",
 };
 const TIMEOUT = 25;
-const MAX_ANSWER_BYTES = 96 * 1048576;
+const MAX_ANSWER_BYTES = 96_000_000;
 /**
  * Food and supplies is asked for an area about a county across at most (Devon is about
  * 1.6° by 1°), never a country: a country's shops, taps and fuel stations is more than a

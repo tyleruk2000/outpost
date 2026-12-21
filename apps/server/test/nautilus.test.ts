@@ -193,13 +193,13 @@ describe("reading a list written as a script, without running it", () => {
     expect(parseDatabaseLiteral(`var DATABASE = [${"1,".repeat(40)}]`, limits)).toHaveLength(40);
 
     // At the real limits: four megabytes that are one string, and a file past the limit.
-    const big = `var DATABASE = ['${"x".repeat(4 * 1024 * 1024 - 40)}']`;
+    const big = `var DATABASE = ['${"x".repeat(4_000_000 - 40)}']`;
     // This thread's own time (`thread-time.ts`), not the clock's, which a busy machine runs on.
     const started = threadMs();
     expect(parseDatabaseLiteral(big)).toHaveLength(1);
     expect(refused(`${big}${" ".repeat(64)}`)).toMatch(/larger than Outpost reads/);
     // And one made of as many values as will fit, which is the most work a file can ask for.
-    expect(refused(`var DATABASE = [${"1,".repeat(2_000_000)}]`)).toMatch(/more values/);
+    expect(refused(`var DATABASE = [${"1,".repeat(1_900_000)}]`)).toMatch(/more values/);
     expect(parseDatabaseLiteral(`var DATABASE = [${"1,".repeat(900_000)}]`)).toHaveLength(900_000);
     expect(threadMs() - started).toBeLessThan(5000);
   });

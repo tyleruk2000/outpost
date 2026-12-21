@@ -75,7 +75,7 @@ export const LARGE_GPX: Record<string, LargeGpx> = {
     title: "20 MB of points with sixty attributes each",
     build: () => {
       const extra = Array.from({ length: 60 }, (_, i) => ` x${i}="${i}"`).join("");
-      return inTrack(`<trkpt lat="1" lon="1"${extra}/>`.repeat(38_000));
+      return inTrack(`<trkpt lat="1" lon="1"${extra}/>`.repeat(36_000));
     },
     refusal: null,
     heapMb: 64,

@@ -12,7 +12,7 @@ import { containsPoint, geometryBbox } from "../store.ts";
 import type { GeoJsonGeometry } from "../types.ts";
 
 /** Larger than this is refused rather than read into memory. */
-export const MAX_GEOJSON_BYTES = 160 * 1024 * 1024;
+export const MAX_GEOJSON_BYTES = 160_000_000;
 
 export interface ReadFeature {
   /** The feature's own `id`, where the file gives one. */
@@ -72,7 +72,7 @@ export async function readGeoJsonFile(
   const stat = await fs.promises.stat(filePath);
   if (stat.size > MAX_GEOJSON_BYTES) {
     throw new PermanentJobError(
-      `The file is ${Math.round(stat.size / 1048576)} MB; GeoJSON files over 160 MB are not read. Split it, or keep only the area you need.`,
+      `The file is ${Math.round(stat.size / 1_000_000)} MB; GeoJSON files over 160 MB are not read. Split it, or keep only the area you need.`,
     );
   }
   let parsed: unknown;

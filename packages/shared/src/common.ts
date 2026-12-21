@@ -60,6 +60,14 @@ export function formatBytes(bytes: number | null | undefined, fractionDigits?: n
   return `${value.toFixed(digits)} ${units[unit]}`;
 }
 
+/**
+ * A limit in words: as `formatBytes`, without the noughts after a whole number, so that a limit of
+ * 50,000,000 bytes reads "50 MB" and not "50.0 MB". "1.5 GB" stays as it is.
+ */
+export function formatByteLimit(bytes: number): string {
+  return formatBytes(bytes).replace(/\.0+(?= )/, "");
+}
+
 /** "1 second", "3 minutes", "2 hours 5 minutes" — for remaining-time estimates. Never less than a second. */
 export function formatDuration(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "";

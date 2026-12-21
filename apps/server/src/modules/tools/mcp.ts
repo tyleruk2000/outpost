@@ -26,6 +26,7 @@
  *  - A small allowance of requests per address, worked out from timestamps.
  */
 import net from "node:net";
+import { formatByteLimit } from "@outpost/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { limitKey } from "../../core/address-key.ts";
 import type { AppContext } from "../../core/context.ts";
@@ -435,7 +436,7 @@ export async function registerMcp(app: FastifyInstance, ctx: AppContext, tools: 
       reply.header("Cache-Control", "no-store");
       // The request guard's own refusals (a Host this server does not answer to) keep their words.
       if (error instanceof AppError) return refuse(reply, error.status, INVALID_REQUEST, error.message);
-      if (status === 413) return refuse(reply, 413, INVALID_REQUEST, `The request is larger than ${MAX_BODY_BYTES / 1024} KB.`);
+      if (status === 413) return refuse(reply, 413, INVALID_REQUEST, `The request is larger than ${formatByteLimit(MAX_BODY_BYTES)}.`);
       if (status && status >= 400 && status < 500) return refuse(reply, status, INVALID_REQUEST, "The request could not be read.");
       request.log.error({ err: error }, "the MCP endpoint failed");
       return refuse(reply, 500, INTERNAL_ERROR, "Something went wrong on the server. The log has the details.");

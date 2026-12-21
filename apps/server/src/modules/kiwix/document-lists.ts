@@ -204,7 +204,7 @@ export function registerDocumentLists(app: FastifyInstance, ctx: AppContext, opt
     const source = await readText(data.response, MAX_DATABASE_BYTES);
     if (source === undefined) {
       return unreadable(
-        `This collection's list of documents is larger than Outpost reads (${Math.round(MAX_DATABASE_BYTES / (1024 * 1024))} MB).`,
+        `This collection's list of documents is larger than Outpost reads (${Math.round(MAX_DATABASE_BYTES / 1_000_000)} MB).`,
       );
     }
     try {

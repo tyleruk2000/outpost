@@ -42,7 +42,7 @@ import {
 /** A page is kept with the pages inside it. Past this many, keep the parts that matter one by one. */
 export const MAX_KEPT_PAGES = 300;
 /** A picture or attached file larger than this is left on the server and counted as left out. */
-export const MAX_KEPT_FILE_BYTES = 50 * 1024 * 1024;
+export const MAX_KEPT_FILE_BYTES = 50_000_000;
 
 export const notePath = (id: string) => `/api/notes/${id}`;
 export const trackPath = (id: string) => `/api/maps/tracks/${id}`;

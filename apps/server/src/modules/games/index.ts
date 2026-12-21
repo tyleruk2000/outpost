@@ -37,7 +37,7 @@ import { registerAllotment } from "./allotment.ts";
 import { registerSteading } from "./steading.ts";
 
 /** The most a row's state may be, written out as JSON. The allotment's is a few kilobytes. */
-export const GAME_SAVE_MAX_BYTES = 64 * 1024;
+export const GAME_SAVE_MAX_BYTES = 64_000;
 
 /** One game's row, read and written with its version. */
 export interface GameSaveRow {
@@ -126,7 +126,7 @@ export async function registerGames(app: FastifyInstance, ctx: AppContext): Prom
         const next = change(existing);
         const text = JSON.stringify(next.state);
         if (Buffer.byteLength(text) > GAME_SAVE_MAX_BYTES)
-          throw new AppError("too_large", `The ${id} save would be larger than ${GAME_SAVE_MAX_BYTES / 1024} KB, so it was not kept.`);
+          throw new AppError("too_large", `The ${id} save would be larger than ${GAME_SAVE_MAX_BYTES / 1000} kB, so it was not kept.`);
         const now = Date.now();
         if (existing) {
           db.update(gameSaves)

@@ -23,6 +23,8 @@ import { createSourceFetcher, MAX_ANSWER_BYTES, MAX_BYTES_OF, WEATHER_SOURCES } 
 
 const KIB = 1024;
 const MIB = 1024 * 1024;
+/** A megabyte as a person is told it: the limits a message states are whole numbers of these. */
+const MB = 1_000_000;
 
 interface Sent {
   /** Set when the reader gave the stream up before its end. */
@@ -151,8 +153,8 @@ describe("every caller's limit, at its boundary", () => {
     expect(await books(1000, `\uFEFF${feed}`)).toEqual([]);
   });
 
-  it("repeater lists: 16 MiB unless told otherwise", async () => {
-    expect(MAX_REPEATER_FILE_BYTES).toBe(16 * MIB);
+  it("repeater lists: 16 MB (of a million bytes, as the message says it) unless told otherwise", async () => {
+    expect(MAX_REPEATER_FILE_BYTES).toBe(16 * MB);
     const source = {
       kind: "fetch",
       name: "Stand-in",
@@ -165,12 +167,12 @@ describe("every caller's limit, at its boundary", () => {
         clientOf(() => answer(bytes, "Callsign,Output\n")),
         { userAgent: "test", maxBytes },
       ).get(source);
-    expect((await get(16 * MIB)).sizeBytes).toBe(16 * MIB);
-    expect(await messageOf(get(16 * MIB + 1))).toBe(
+    expect((await get(16 * MB)).sizeBytes).toBe(16 * MB);
+    expect(await messageOf(get(16 * MB + 1))).toBe(
       "The file from example.org is larger than 16 MB, which is more than Outpost reads as a list of repeaters. Nothing was kept.",
     );
-    expect((await get(MIB, MIB)).sizeBytes).toBe(MIB);
-    expect(await messageOf(get(MIB + 1, MIB))).toMatch(/is larger than 1 MB/);
+    expect((await get(MB, MB)).sizeBytes).toBe(MB);
+    expect(await messageOf(get(MB + 1, MB))).toMatch(/is larger than 1 MB/);
   });
 
   it("route searches: what the caller allows (6 MiB to search, 24 MiB for a route)", async () => {
@@ -201,8 +203,8 @@ describe("every caller's limit, at its boundary", () => {
     expect(error).toMatchObject({ code: "too_large", message: "example.org sent more than was expected for /a/file.md5." });
   });
 
-  it("airport frequencies: 16 MiB, by what is read and by what is stated", async () => {
-    expect(FREQUENCIES_MAX_BYTES).toBe(16 * MIB);
+  it("airport frequencies: 16 MB, by what is read and by what is stated", async () => {
+    expect(FREQUENCIES_MAX_BYTES).toBe(16 * MB);
     const header = '"id","airport_ref","airport_ident","type","description","frequency_mhz"\n1,2,"EGLL","TWR","Tower",118.5\n';
     const get = (bytes: number, init?: ResponseInit) =>
       fetchFrequencies(
@@ -210,21 +212,21 @@ describe("every caller's limit, at its boundary", () => {
         "https://example.org/airport-frequencies.csv",
         new AbortController().signal,
       );
-    expect(await get(16 * MIB)).toMatchObject({ ok: true, rows: 1 });
-    expect(await get(16 * MIB + 1)).toEqual({
+    expect(await get(16 * MB)).toMatchObject({ ok: true, rows: 1 });
+    expect(await get(16 * MB + 1)).toEqual({
       ok: false,
       reason: "airport-frequencies.csv is far larger than it should be (more than 16 MB)",
     });
-    expect(await get(200, { headers: { "content-length": String(16 * MIB + 1) } })).toEqual({
+    expect(await get(200, { headers: { "content-length": String(16 * MB + 1) } })).toEqual({
       ok: false,
-      reason: "airport-frequencies.csv is far larger than it should be (16,777,217 bytes)",
+      reason: "airport-frequencies.csv is far larger than it should be (16,000,001 bytes)",
     });
-    expect(await get(200, { headers: { "content-length": String(16 * MIB) } })).toMatchObject({ ok: true });
+    expect(await get(200, { headers: { "content-length": String(16 * MB) } })).toMatchObject({ ok: true });
   });
 
-  it("weather sources: 2 MiB, and more for the three large feeds", async () => {
-    expect(MAX_ANSWER_BYTES).toBe(2 * MIB);
-    expect(MAX_BYTES_OF).toEqual({ meteoalarm: 12 * MIB, gdacs: 4 * MIB, "jma-warnings": 16 * MIB });
+  it("weather sources: 2 MB, and more for the three large feeds", async () => {
+    expect(MAX_ANSWER_BYTES).toBe(2 * MB);
+    expect(MAX_BYTES_OF).toEqual({ meteoalarm: 12 * MB, gdacs: 4 * MB, "jma-warnings": 16 * MB });
     const ordinary = (Object.keys(WEATHER_SOURCES) as Array<keyof typeof WEATHER_SOURCES>).find((id) => !(id in MAX_BYTES_OF))!;
     const get = (source: keyof typeof WEATHER_SOURCES, bytes: number, init?: ResponseInit) =>
       createSourceFetcher(
@@ -232,10 +234,10 @@ describe("every caller's limit, at its boundary", () => {
         {},
       ).get(source, `https://${WEATHER_SOURCES[source].host}/feed`);
     for (const [source, limit] of [
-      [ordinary, 2 * MIB],
-      ["meteoalarm", 12 * MIB],
-      ["gdacs", 4 * MIB],
-      ["jma-warnings", 16 * MIB],
+      [ordinary, 2 * MB],
+      ["meteoalarm", 12 * MB],
+      ["gdacs", 4 * MB],
+      ["jma-warnings", 16 * MB],
     ] as const) {
       const words = `${WEATHER_SOURCES[source].publisher} sent more than Outpost will keep.`;
       expect((await get(source, limit)).bytes).toBe(limit);

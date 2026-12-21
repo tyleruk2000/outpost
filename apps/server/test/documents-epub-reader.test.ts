@@ -395,7 +395,7 @@ describe("a chapter", () => {
     expect(big.status).toBe(413);
     expect(big.body.error).toMatchObject({ code: "too_large", details: { reason: "too_large" } });
     expect(big.body.error.message).toMatch(
-      /^This chapter is 2\.\d\d MB of markup, and Outpost shows chapters of up to 2\.10 MB\. The other chapters/,
+      /^This chapter is 2\.\d\d MB of markup, and Outpost shows chapters of up to 2 MB\. The other chapters/,
     );
 
     expect((await chapterOf(book.id, 2)).body.blocks).toEqual([{ t: "paragraph", c: [{ t: "text", v: "A chapter of ordinary size." }] }]);
@@ -557,7 +557,7 @@ describe("pictures from inside a book", () => {
     const book = await add("big-picture.epub", await hutBook({ extra: [{ name: "OEBPS/images/huge.png", content: huge }] }));
     const refused = await fileOf(book.id, "OEBPS/images/huge.png");
     expect(refused.statusCode).toBe(413);
-    expect(refused.json().error.message).toBe("This picture is 16.8 MB, which is more than Outpost shows from inside a book.");
+    expect(refused.json().error.message).toBe("This picture is 16.0 MB, which is more than Outpost shows from inside a book.");
   });
 
   it("tells pictures from everything else by their bytes", () => {

@@ -248,10 +248,10 @@ export const SWPC_FILES = {
 
 /** How large an answer may be, by source, when it is more than `MAX_ANSWER_BYTES`: a large country's MeteoAlarm feed is about 3 MB. */
 export const MAX_BYTES_OF: Partial<Record<WeatherSourceId, number>> = {
-  meteoalarm: 12 * 1024 * 1024,
-  gdacs: 4 * 1024 * 1024,
+  meteoalarm: 12_000_000,
+  gdacs: 4_000_000,
   // JMA's long feed lists every message of the past few days: about 4 MB on 22 November 2026.
-  "jma-warnings": 16 * 1024 * 1024,
+  "jma-warnings": 16_000_000,
 };
 
 /** The most CAP documents fetched from MetService's feed on one press. */
@@ -355,7 +355,7 @@ export function sentWords(url: string): string {
 }
 
 /** The most one answer may be. The largest real one is about 10 kB. */
-export const MAX_ANSWER_BYTES = 2 * 1024 * 1024;
+export const MAX_ANSWER_BYTES = 2_000_000;
 
 export interface SourceFetcher {
   /** Fetches one address of a declared publisher and gives back its text and size. */

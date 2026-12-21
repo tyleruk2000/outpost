@@ -127,7 +127,7 @@ export function createFsaAdapter({ ctx, client }: AdapterDeps): ReferenceAdapter
         method: "GET",
         url,
         accept: "application/json",
-        maxBytes: 64 * 1048576,
+        maxBytes: 64_000_000,
         userAgent: USER_AGENT,
         headers: HEADERS,
       };

@@ -4,7 +4,7 @@ Routes are in [api.md](../api.md). This page holds what the guides leave out.
 
 ## Games
 
-- Server state: `game_saves`, one row per game (JSON state up to 64 KB, a version per
+- Server state: `game_saves`, one row per game (JSON state up to 64 kB, a version per
   write). Results: `POST /api/games/:game/results`, sent once when a game ends.
 - Browser state: `localStorage` `outpost.games.<game>`, read in `try`/`catch` and checked
   field by field; written a moment after a move and on page hide; tabs follow each other

@@ -19,9 +19,9 @@ import { withoutPictureData } from "./embedded-pictures.ts";
 import { type Extracted, type ExtractedSection, tidyText } from "./extract-types.ts";
 
 /** Most of a plain text, CSV or JSON file that is read for search. */
-export const MAX_TEXT_BYTES = 32 * 1024 * 1024;
+export const MAX_TEXT_BYTES = 32_000_000;
 /** Markdown and HTML are parsed into a tree several times their size, so less is read. */
-export const MAX_MARKUP_BYTES = 8 * 1024 * 1024;
+export const MAX_MARKUP_BYTES = 8_000_000;
 
 /** Decodes text, honouring a byte-order mark; anything without one is read as UTF-8. */
 export function decodeText(bytes: Buffer): string {
@@ -47,7 +47,7 @@ async function readStart(file: string, maxBytes: number): Promise<{ text: string
     // End on a whole line so the cut does not leave half a word or half a character.
     const lastBreak = text.lastIndexOf("\n");
     if (lastBreak > text.length / 2) text = text.slice(0, lastBreak);
-    const megabytes = Math.round(maxBytes / (1024 * 1024));
+    const megabytes = Math.round(maxBytes / 1_000_000);
     return { text, note: `This file is very large, so only its first ${megabytes} MB can be searched.` };
   } finally {
     await handle.close();

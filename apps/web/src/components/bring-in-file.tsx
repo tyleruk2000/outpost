@@ -4,7 +4,7 @@
  * wrote. Each file is read and sent in turn; what each one made is said in one message,
  * and a file that could not be read is said by name, without stopping the others.
  */
-import { formatBytes } from "@outpost/shared";
+import { formatByteLimit } from "@outpost/shared";
 import { FileUp } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -37,7 +37,7 @@ export function BringInFile({
     try {
       for (const file of files) {
         if (file.size > maxBytes) {
-          notify.error(`${file.name} is larger than ${formatBytes(maxBytes)}, so it was not read.`);
+          notify.error(`${file.name} is larger than ${formatByteLimit(maxBytes)}, so it was not read.`);
           continue;
         }
         try {

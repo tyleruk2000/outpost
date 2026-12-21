@@ -114,7 +114,7 @@ unknown); a key no longer good (treat as unsigned); or **Not signed**.
 **Encrypt** a file to keys or a passphrase, as `.gpg` or as text (`.asc`, a third
 larger). **Decrypt** a `.gpg`, `.pgp` or `.asc` file. Nothing is uploaded, and a
 decrypted file is offered only after all of it passes its integrity check. Limits:
-**537 MB** to encrypt and 752 MB to decrypt; use GnuPG for larger. Encrypted files are not
+**512 MB** to encrypt and 717 MB to decrypt; use GnuPG for larger. Encrypted files are not
 added to the library.
 
 ## Pages of notes

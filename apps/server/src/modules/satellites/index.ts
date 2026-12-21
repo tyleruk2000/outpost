@@ -68,7 +68,7 @@ import { findInArchives } from "./wikipedia-offline.ts";
 const GROUPS: SatelliteGroup[] = ["stations", "amateur", "weather"];
 /** LogBook73's floor for each group: a list smaller than this is taken to be a fault at the publisher, not the truth. */
 const MINIMUM_ROWS: Record<SatelliteGroup, number> = { stations: 5, amateur: 40, weather: 20 };
-const MAX_BYTES = 16 * 1024 * 1024;
+const MAX_BYTES = 16_000_000;
 
 type SourceId = SatelliteSourceState["id"];
 const SOURCE_IDS: SourceId[] = ["celestrak", "satnogs", "satnogs-satellites"];
@@ -101,10 +101,10 @@ async function readText(http: HttpClient, url: string, accept: string): Promise<
   }
   if (Number(response.headers.get("content-length") ?? 0) > MAX_BYTES) {
     await response.body?.cancel();
-    throw new Error(`${host} sent more than ${MAX_BYTES / 1024 / 1024} MB.`);
+    throw new Error(`${host} sent more than ${MAX_BYTES / 1_000_000} MB.`);
   }
   const text = await response.text();
-  if (text.length > MAX_BYTES) throw new Error(`${host} sent more than ${MAX_BYTES / 1024 / 1024} MB.`);
+  if (text.length > MAX_BYTES) throw new Error(`${host} sent more than ${MAX_BYTES / 1_000_000} MB.`);
   return text;
 }
 

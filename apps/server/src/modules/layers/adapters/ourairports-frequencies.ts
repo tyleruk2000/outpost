@@ -22,7 +22,7 @@ export const FREQUENCIES_FILE = "airport-frequencies.csv";
 /** The file's size, uncompressed, when it was fetched on 17 November 2026 (30,397 rows). */
 export const FREQUENCIES_KNOWN_BYTES = 1_302_744;
 /** About twelve times the file's size on the day: anything larger is not the file Outpost knows. */
-export const FREQUENCIES_MAX_BYTES = 16 * 1024 * 1024;
+export const FREQUENCIES_MAX_BYTES = 16_000_000;
 const COLUMNS = ["airport_ident", "type", "description", "frequency_mhz"];
 
 /** Where the airport's frequencies are kept in its fields: the rows, and the date of the file. */
@@ -137,7 +137,7 @@ export async function fetchFrequencies(client: HttpClient, url: string, signal: 
     if (error === tooLarge) {
       return {
         ok: false,
-        reason: `${FREQUENCIES_FILE} is far larger than it should be (more than ${FREQUENCIES_MAX_BYTES / 1024 / 1024} MB)`,
+        reason: `${FREQUENCIES_FILE} is far larger than it should be (more than ${FREQUENCIES_MAX_BYTES / 1_000_000} MB)`,
       };
     }
     signal.throwIfAborted();

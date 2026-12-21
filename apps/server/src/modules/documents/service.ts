@@ -83,7 +83,7 @@ const MAX_TAG_LENGTH = 50;
 const MAX_TITLE_LENGTH = 300;
 const MAX_SOURCE_LENGTH = 1000;
 /** A whole PDF is held in memory while it is read, so very large ones are not attempted. */
-const MAX_PDF_BYTES = 512 * 1024 * 1024;
+const MAX_PDF_BYTES = 512_000_000;
 /** Part files older than this at start-up belong to uploads that never finished. */
 const STALE_PART_MS = 24 * 60 * 60 * 1000;
 
@@ -792,7 +792,7 @@ export function createDocumentsService(ctx: AppContext): DocumentsService {
         return { extraction };
       }
       if (format.type === "pdf" && row.sizeBytes > MAX_PDF_BYTES) {
-        const megabytes = Math.round(MAX_PDF_BYTES / (1024 * 1024));
+        const megabytes = Math.round(MAX_PDF_BYTES / 1_000_000);
         setExtraction(
           id,
           "unsupported",

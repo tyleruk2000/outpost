@@ -234,8 +234,46 @@ describe("attachments", () => {
     const tooBig = await upload("bigger.png", Buffer.concat([atLimit, Buffer.from([0])]));
     expect(tooBig.status).toBe(413);
     expect(tooBig.body.error.code).toBe("too_large");
-    // The size as every screen writes sizes (a million bytes to the megabyte): the limit is 50 × 1024 × 1024 bytes.
-    expect(tooBig.body.error.message).toMatch(/larger than 52\.4 MB, the most a page attachment can be/);
+    // The size as every screen writes sizes (a million bytes to the megabyte): the limit is 50,000,000 bytes.
+    expect(MAX_ATTACHMENT_BYTES).toBe(50_000_000);
+    expect(tooBig.body.error.message).toMatch(/larger than 50 MB, the most a page attachment can be/);
+    expect(storedFiles()).toHaveLength(1);
+  });
+
+  it("still serves a file kept while the limit was 50 × 1,024 × 1,024 bytes, and refuses a new one of that size", async () => {
+    // Between the limit as it is (50,000,000 bytes) and as it was (52,428,800): an attachment an earlier Outpost accepted.
+    const OLD_LIMIT = 50 * 1024 * 1024;
+    const size = 52_000_000;
+    expect(size).toBeGreaterThan(MAX_ATTACHMENT_BYTES);
+    expect(size).toBeLessThan(OLD_LIMIT);
+    const older = Buffer.concat([PNG, Buffer.alloc(size - PNG.length, 7)]);
+
+    // Put there as that Outpost left it: the file in the store and its row, at the size it was accepted at.
+    const note = await createNote({ title: "With a large picture" });
+    const small = await upload("old.png", PNG, { noteId: note.id });
+    expect(small.status, JSON.stringify(small.body)).toBe(200);
+    const id = small.body.attachment.id as string;
+    const row = app.ctx.sqlite.prepare("SELECT rel_path AS relPath FROM attachments WHERE id = ?").get(id) as { relPath: string };
+    fs.writeFileSync(path.join(attachmentsDir(), row.relPath), older);
+    app.ctx.sqlite
+      .prepare("UPDATE attachments SET size_bytes = ?, sha256 = ? WHERE id = ?")
+      .run(size, createHash("sha256").update(older).digest("hex"), id);
+
+    // It is read whole.
+    const served = await app.app.inject({ method: "GET", url: `/api/attachments/${id}`, headers: { host: "localhost" } });
+    expect(served.statusCode).toBe(200);
+    expect(served.headers["content-length"]).toBe(String(size));
+    expect(served.rawPayload.equals(older)).toBe(true);
+    // And the page that shows it is still saved and read with it.
+    const saved = await app.api("PATCH", `/api/notes/${note.id}`, { content: doc(p(text("The view")), image(id, "The view")) });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(JSON.stringify((await app.api("GET", `/api/notes/${note.id}`)).body.note.content)).toContain(`/api/attachments/${id}`);
+
+    // Only a new upload of that size is refused, and it does not disturb the one that is kept.
+    const again = await upload("new.png", older, { noteId: note.id });
+    expect(again.status).toBe(413);
+    expect(again.body.error.message).toMatch(/larger than 50 MB, the most a page attachment can be/);
+    expect((await app.app.inject({ method: "GET", url: `/api/attachments/${id}`, headers: { host: "localhost" } })).statusCode).toBe(200);
     expect(storedFiles()).toHaveLength(1);
   });
 
