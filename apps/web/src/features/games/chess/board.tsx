@@ -5,9 +5,10 @@
  * kind has its own outline, and the two sides differ in more than colour, as in printed
  * diagrams: white's are drawn open, black's solid with their inner lines picked out.
  */
-import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { boardSurface } from "../kit/frame";
+import { useBoardDrag } from "../kit/use-board-drag";
+import { useGridFocus } from "../kit/use-grid-focus";
 import { FILES, fileOf, type Kind, kindOf, rankOf, sideOf, squareAt } from "./engine";
 
 const BASE = "M27 78 H73 Q78 78 78 83 V88 Q78 92 73 92 H27 Q22 92 22 88 V83 Q22 78 27 78 Z";
@@ -126,49 +127,13 @@ function nextFocus(square: number, key: string, flipped: boolean): number | null
   }
 }
 
-interface Drag {
-  pointer: number;
-  square: number;
-  x: number;
-  y: number;
-  moving: boolean;
-  element: HTMLElement | null;
-}
-
 export function Board({ board, flipped, selected, targets, marked, checked, draggable, label, onSquare, onCancel }: BoardProps) {
-  const [focus, setFocus] = useState<number>(() => squareAt(4, flipped ? 6 : 1));
-  const buttons = useRef(new Map<number, HTMLButtonElement>());
-  const drag = useRef<Drag | null>(null);
-  const swallowClick = useRef(false);
-
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      onCancel();
-      return;
-    }
-    const to = nextFocus(focus, event.key, flipped);
-    if (to === null) return;
-    event.preventDefault();
-    setFocus(to);
-    buttons.current.get(to)?.focus();
-  };
-
-  const endDrag = (event: PointerEvent<HTMLButtonElement>, drop: boolean) => {
-    const current = drag.current;
-    if (!current || current.pointer !== event.pointerId) return;
-    drag.current = null;
-    if (current.element) {
-      current.element.style.transform = "";
-      current.element.style.zIndex = "";
-    }
-    if (!current.moving) return;
-    swallowClick.current = true;
-    setTimeout(() => (swallowClick.current = false), 0);
-    if (!drop) return;
-    const under = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-square]");
-    const to = under ? Number(under.dataset.square) : null;
-    if (to !== null && targets.has(to)) onSquare(to);
-  };
+  const grid = useGridFocus(
+    () => squareAt(4, flipped ? 6 : 1),
+    (from, key) => nextFocus(from, key, flipped),
+    onCancel,
+  );
+  const drag = useBoardDrag({ attribute: "data-square", piece: "[data-piece]", picked: selected, targets, onPlace: onSquare });
 
   const rows = Array.from({ length: 8 }, (_, row) => row);
 
@@ -177,7 +142,7 @@ export function Board({ board, flipped, selected, targets, marked, checked, drag
       className={cn("relative aspect-square w-full max-w-[34rem] overflow-hidden rounded-panel border border-border-strong", boardSurface)}
     >
       {/* biome-ignore lint/a11y/useSemanticElements: a board of buttons moved through with the arrow keys, not a table of data */}
-      <div role="grid" aria-label="Board" onKeyDown={onKeyDown} className="grid size-full grid-rows-8">
+      <div role="grid" aria-label="Board" onKeyDown={grid.onKeyDown} className="grid size-full grid-rows-8">
         {rows.map((row) => (
           // biome-ignore lint/a11y/useSemanticElements lint/a11y/useFocusableInteractive: a row of the board, not of a table; its squares take the focus
           <div key={row} role="row" className="grid grid-cols-8">
@@ -192,49 +157,12 @@ export function Board({ board, flipped, selected, targets, marked, checked, drag
                 // biome-ignore lint/a11y/useSemanticElements lint/a11y/useFocusableInteractive: a square of the board; the button inside it takes the focus
                 <div key={column} role="gridcell" className="relative">
                   <button
-                    ref={(element) => {
-                      if (element) buttons.current.set(square, element);
-                      else buttons.current.delete(square);
-                    }}
+                    {...grid.cell(square)}
+                    {...drag.cell(square, canDrag)}
                     type="button"
                     data-square={square}
-                    tabIndex={square === focus ? 0 : -1}
                     aria-label={label(square)}
                     aria-pressed={selected === square ? true : undefined}
-                    onFocus={() => setFocus(square)}
-                    onClick={() => {
-                      if (swallowClick.current) return;
-                      onSquare(square);
-                    }}
-                    onPointerDown={(event) => {
-                      if (!canDrag || event.button !== 0) return;
-                      drag.current = {
-                        pointer: event.pointerId,
-                        square,
-                        x: event.clientX,
-                        y: event.clientY,
-                        moving: false,
-                        element: event.currentTarget.querySelector<HTMLElement>("[data-piece]"),
-                      };
-                    }}
-                    onPointerMove={(event) => {
-                      const current = drag.current;
-                      if (!current || current.pointer !== event.pointerId) return;
-                      const dx = event.clientX - current.x;
-                      const dy = event.clientY - current.y;
-                      if (!current.moving) {
-                        if (Math.hypot(dx, dy) < 8) return;
-                        current.moving = true;
-                        event.currentTarget.setPointerCapture(event.pointerId);
-                        if (selected !== current.square) onSquare(current.square);
-                      }
-                      if (current.element) {
-                        current.element.style.transform = `translate(${dx}px, ${dy}px)`;
-                        current.element.style.zIndex = "30";
-                      }
-                    }}
-                    onPointerUp={(event) => endDrag(event, true)}
-                    onPointerCancel={(event) => endDrag(event, false)}
                     className={cn(
                       "relative flex size-full items-center justify-center outline-offset-[-3px]",
                       light ? "bg-game-board-light text-game-board-dark" : "bg-game-board-dark text-game-board-light",

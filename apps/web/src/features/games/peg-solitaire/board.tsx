@@ -5,9 +5,10 @@
  * dragged. Everything is drawn in SVG from the game tokens.
  */
 import { type Board, columnOf, isHole, isHoleAt, placeAt, rowOf, SIZE } from "@outpost/shared/games/peg-solitaire";
-import { type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { boardSurface } from "../kit/frame";
+import { useBoardDrag } from "../kit/use-board-drag";
+import { useGridFocus } from "../kit/use-grid-focus";
 
 export interface PegBoardProps {
   board: Board;
@@ -70,50 +71,9 @@ export function Peg({ lifted }: { lifted: boolean }) {
   );
 }
 
-interface Drag {
-  pointer: number;
-  place: number;
-  x: number;
-  y: number;
-  moving: boolean;
-  element: HTMLElement | null;
-}
-
 export function PegBoard({ board, picked, targets, draggable, label, onHole, onCancel, firstFocus }: PegBoardProps) {
-  const [focus, setFocus] = useState(firstFocus);
-  const buttons = useRef(new Map<number, HTMLButtonElement>());
-  const drag = useRef<Drag | null>(null);
-  const swallowClick = useRef(false);
-
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") {
-      onCancel();
-      return;
-    }
-    const to = nextFocus(focus, event.key);
-    if (to === null) return;
-    event.preventDefault();
-    setFocus(to);
-    buttons.current.get(to)?.focus();
-  };
-
-  const endDrag = (event: PointerEvent<HTMLButtonElement>, drop: boolean) => {
-    const current = drag.current;
-    if (!current || current.pointer !== event.pointerId) return;
-    drag.current = null;
-    if (current.element) {
-      current.element.style.transform = "";
-      current.element.style.zIndex = "";
-    }
-    if (!current.moving) return;
-    // The click that follows a drag is not a tap.
-    swallowClick.current = true;
-    setTimeout(() => (swallowClick.current = false), 0);
-    if (!drop) return;
-    const under = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-hole]");
-    const to = under ? Number(under.dataset.hole) : null;
-    if (to !== null && targets.has(to)) onHole(to);
-  };
+  const grid = useGridFocus(firstFocus, nextFocus, onCancel);
+  const drag = useBoardDrag({ attribute: "data-hole", piece: "[data-peg]", picked: picked, targets, onPlace: onHole });
 
   const places = Array.from({ length: SIZE }, (_, index) => index);
 
@@ -123,7 +83,7 @@ export function PegBoard({ board, picked, targets, draggable, label, onHole, onC
         <path d={CROSS} fill="var(--game-peg-board)" stroke="var(--game-peg-board-edge)" strokeWidth="0.05" />
       </svg>
       {/* biome-ignore lint/a11y/useSemanticElements: a board of buttons moved through with the arrow keys, not a table of data */}
-      <div role="grid" aria-label="Board" onKeyDown={onKeyDown} className="relative grid size-full grid-rows-7">
+      <div role="grid" aria-label="Board" onKeyDown={grid.onKeyDown} className="relative grid size-full grid-rows-7">
         {places.map((row) => (
           // biome-ignore lint/a11y/useSemanticElements lint/a11y/useFocusableInteractive: a row of the board, not of a table; its holes take the focus
           <div key={row} role="row" className="grid grid-cols-7">
@@ -138,50 +98,12 @@ export function PegBoard({ board, picked, targets, draggable, label, onHole, onC
                 // biome-ignore lint/a11y/useSemanticElements lint/a11y/useFocusableInteractive: a hole of the board; the button inside it takes the focus
                 <div key={column} role="gridcell" className="relative">
                   <button
-                    ref={(element) => {
-                      if (element) buttons.current.set(place, element);
-                      else buttons.current.delete(place);
-                    }}
+                    {...grid.cell(place)}
+                    {...drag.cell(place, canDrag)}
                     type="button"
                     data-hole={place}
-                    tabIndex={place === focus ? 0 : -1}
                     aria-label={label(place)}
                     aria-pressed={isPicked ? true : undefined}
-                    onFocus={() => setFocus(place)}
-                    onClick={() => {
-                      if (swallowClick.current) return;
-                      onHole(place);
-                    }}
-                    onPointerDown={(event) => {
-                      if (!canDrag || event.button !== 0) return;
-                      drag.current = {
-                        pointer: event.pointerId,
-                        place,
-                        x: event.clientX,
-                        y: event.clientY,
-                        moving: false,
-                        element: event.currentTarget.querySelector<HTMLElement>("[data-peg]"),
-                      };
-                    }}
-                    onPointerMove={(event) => {
-                      const current = drag.current;
-                      if (!current || current.pointer !== event.pointerId) return;
-                      const dx = event.clientX - current.x;
-                      const dy = event.clientY - current.y;
-                      if (!current.moving) {
-                        if (Math.hypot(dx, dy) < 8) return;
-                        current.moving = true;
-                        event.currentTarget.setPointerCapture(event.pointerId);
-                        // Picking the peg up picks it, as a tap would.
-                        if (picked !== current.place) onHole(current.place);
-                      }
-                      if (current.element) {
-                        current.element.style.transform = `translate(${dx}px, ${dy}px)`;
-                        current.element.style.zIndex = "30";
-                      }
-                    }}
-                    onPointerUp={(event) => endDrag(event, true)}
-                    onPointerCancel={(event) => endDrag(event, false)}
                     className={cn("absolute inset-0 rounded-full outline-offset-[-2px]", canDrag && "touch-none")}
                   >
                     <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full">
